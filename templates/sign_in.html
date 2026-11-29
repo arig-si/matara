@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Matara{% endblock %}
+{% block content %}
+<h1>Sign in</h1>
+{% if let Some(msg) = error %}<p class="error" role="alert">{{ msg }}</p>{% endif %}
+{% if password_enabled %}
+<form method="post" action="/auth/sign-in" class="card">
+<input type="hidden" name="csrf" value="{{ ui.csrf }}">
+{% if let Some(r) = return_to %}<input type="hidden" name="return_to" value="{{ r }}">{% endif %}
+<label>Email <input type="email" name="email" autocomplete="username" required></label>
+<label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+<button type="submit">Sign in</button>
+</form>
+{% endif %}
+{% if let Some(label) = oidc_label %}
+<p><a class="button" href="/auth/oidc/start?purpose=sign_in{% if let Some(r) = return_to_query %}&amp;return_to={{ r }}{% endif %}">Sign in with {{ label }}</a></p>
+{% endif %}
+{% endblock %}

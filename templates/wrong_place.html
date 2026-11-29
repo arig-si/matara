@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Matara API{% endblock %}
+{% block content %}
+<h1>This is Matara's API, not a website</h1>
+<p>Matara serves Work Orders over REST, SSE and WebSocket. There are no pages here besides sign-in and your account.</p>
+<ul>
+<li><a href="/auth/sign-in">Sign in</a></li>
+<li><a href="/account">Your account and API tokens</a></li>
+<li><a href="/rest/v1/openapi.json">REST API description (OpenAPI)</a></li>
+<li><a href="/websocket/v1/asyncapi.json">WebSocket API description (AsyncAPI)</a></li>
+</ul>
+{% endblock %}

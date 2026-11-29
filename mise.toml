@@ -1,0 +1,5 @@
+[tools]
+rust = { version = "1.100.0", profile = "minimal", components = "rustfmt,clippy" }
+postgres = "18.7"
+node = "24.22.3"
+uv = "0.13.9"

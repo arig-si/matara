@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Account · Matara{% endblock %}
+{% block content %}
+<h1>Account</h1>
+{% if let Some(msg) = notice %}<p class="notice" role="status">{{ msg }}</p>{% endif %}
+<dl class="card">
+<dt>Name</dt><dd>{{ name }}</dd>
+<dt>Email</dt><dd>{% if let Some(e) = email %}{{ e }}{% else %}none{% endif %}</dd>
+<dt>Role</dt><dd>{{ role }}</dd>
+</dl>
+<h2>Linked identities</h2>
+{% if identities.is_empty() %}<p>No external identities are linked.</p>{% else %}
+<table>
+<thead><tr><th>Issuer</th><th>Subject</th><th>Last sign-in</th></tr></thead>
+<tbody>
+{% for i in identities %}<tr><td>{{ i.issuer }}</td><td>{{ i.subject }}</td><td>{{ i.last_login }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+{% if let Some(label) = oidc_label %}
+<p><a class="button" href="/auth/oidc/start?purpose=link&amp;return_to=%2Faccount">Link another identity ({{ label }})</a></p>
+{% endif %}
+<h2>Personal API tokens</h2>
+{% if tokens.is_empty() %}<p>You have no personal API tokens.</p>{% else %}
+<table>
+<thead><tr><th>Name</th><th>Prefix</th><th>Scopes</th><th>Expires</th><th>Last used</th><th></th></tr></thead>
+<tbody>
+{% for t in tokens %}<tr>
+<td>{{ t.name }}</td><td><code>{{ t.prefix }}</code></td><td>{{ t.scopes }}</td><td>{{ t.expires }}</td><td>{{ t.last_used }}</td>
+<td>{% if t.revoked %}revoked{% else %}
+<form method="post" action="/account/tokens/{{ t.id }}/revoke" class="inline">
+<input type="hidden" name="csrf" value="{{ ui.csrf }}">
+<button type="submit">Revoke</button>
+</form>{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+<p><a class="button" href="/account/tokens/new">Create a personal API token</a></p>
+{% endblock %}

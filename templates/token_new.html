@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}New API token · Matara{% endblock %}
+{% block content %}
+<h1>New personal API token</h1>
+{% if let Some(msg) = error %}<p class="error" role="alert">{{ msg }}</p>{% endif %}
+<form method="post" action="/account/tokens" class="card">
+<input type="hidden" name="csrf" value="{{ ui.csrf }}">
+<label>Name <input type="text" name="name" value="{{ name }}" maxlength="200" required></label>
+<fieldset>
+<legend>Scopes</legend>
+{% for s in scopes %}<label class="check"><input type="checkbox" name="scopes" value="{{ s.value }}"{% if s.checked %} checked{% endif %}> {{ s.value }}</label>
+{% endfor %}
+</fieldset>
+<label>Expires at (optional, UTC, for example 2030-01-31T12:00) <input type="text" name="expires_at" value="{{ expires_at }}"></label>
+<button type="submit">Create token</button>
+</form>
+{% endblock %}

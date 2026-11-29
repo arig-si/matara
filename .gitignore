@@ -1,0 +1,7 @@
+/target/
+**/*.rs.bk
+.env
+node_modules/
+/acceptance/.venv/
+__pycache__/
+scripts/node_modules/

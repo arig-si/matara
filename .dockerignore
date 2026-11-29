@@ -1,0 +1,8 @@
+target/
+.git/
+.pgdata/
+.pgsock/
+.env
+**/node_modules/
+acceptance/.venv/
+**/__pycache__/
