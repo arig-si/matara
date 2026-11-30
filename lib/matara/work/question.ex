@@ -38,17 +38,35 @@ defmodule Matara.Work.Question do
   end
 
   def open_order_count(%{kind: :person} = scope) do
+    from(order in subquery(open_orders(scope)), select: count(order.order_id, :distinct))
+    |> Repo.one()
+  end
+
+  def open_order_count(_scope), do: 0
+
+  def open_orders(%{kind: :person} = scope) do
     from(q in __MODULE__,
       join: item in ^Access.items(scope),
       on: item.id == q.item_id,
       where: q.state == "open",
       where: ^recipient_fields(scope),
-      select: count(item.order_id, :distinct)
+      select: %{order_id: item.order_id}
     )
-    |> Repo.one()
   end
 
-  def open_order_count(_scope), do: 0
+  def addressed_open_by_order(%{kind: :person} = scope) do
+    from q in __MODULE__,
+      join: item in ^readable_items(scope, "me"),
+      on: item.id == q.item_id,
+      where: q.state == "open",
+      where: ^recipient_fields(scope),
+      group_by: item.order_id,
+      select: %{
+        order_id: item.order_id,
+        count: count(),
+        oldest_at: type(min(fragment("uuid_extract_timestamp(?)", q.id)), :utc_datetime_usec)
+      }
+  end
 
   defp readable_items(%{kind: :runner, subject_id: id}, "me"),
     do: from(i in Item, where: i.id == ^id or i.parent_id == ^id)

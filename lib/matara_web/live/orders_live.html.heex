@@ -4,42 +4,74 @@
   needs_you_count={@needs_you_count}
   section={:orders}
 >
-  <header class="mb-(--panel-gap) space-y-2">
+  <header class="mb-(--panel-gap)">
     <h1 id="orders-title" class="theme-title">Work Orders</h1>
-    <p class="text-(--muted)">Follow the state and spend of each Work Order.</p>
   </header>
 
-  <Card.card :if={@orders} variant="theme-panel" aria-labelledby="orders-title">
-    <p :if={@orders.data == []}>No Work Orders yet. Orders appear here when submitted.</p>
+  <Card.card
+    :if={@rows}
+    id="orders-panel"
+    variant="theme-panel"
+    aria-labelledby="orders-title"
+    phx-hook=".PreserveFocus"
+  >
+    <div :if={@rows == []} class="space-y-2">
+      <h2 class="theme-heading">No Work Orders yet</h2>
+      <p>
+        Submit your first Work Order with the Matara CLI using <code>matara wo create &lt;file&gt;</code>.
+      </p>
+      <a
+        class="theme-link"
+        href="https://arig-si.github.io/getting-started/quickstart/#5-create-a-work-order"
+      >
+        Create a Work Order in the Matara quickstart
+      </a>
+    </div>
     <Table.table
-      :if={@orders.data != []}
+      :if={@rows != []}
       id="orders"
-      rows={@streams.orders}
-      row_item={fn {_id, order} -> order end}
       variant="theme-table"
       aria-label="Work Orders"
       tabindex="0"
-      class="whitespace-nowrap [&_td:last-child]:text-right"
+      class="orders-table"
     >
-      <:col :let={order} label="Work Order">
-        <.link
-          navigate={~p"/orders/#{order.id}"}
-          class={["theme-link", order.state == "cancelled" && "work-cancelled"]}
-        >
-          Work Order #{order.id}
-        </.link>
-      </:col>
-      <:col :let={order} label="State">
-        <.state_badge state={order.state} />
-      </:col>
-      <:col :let={order} label="Spend / Budget" label_class="text-right">
-        {usd(order.spent_nano)} / {usd(order.budget_nano)}
-      </:col>
+      <:header class="orders-title-column">Work Order</:header>
+      <:header class="orders-floor-column">Floor</:header>
+      <:header>State</:header>
+      <:header>Submitted</:header>
+      <:header>Ended</:header>
+      <:header class="whitespace-nowrap text-right">Spend / Budget</:header>
+      <tr
+        :for={{key, row} <- @rows}
+        :key={key}
+        id={"orders-#{key}"}
+        class={
+          cond do
+            is_binary(row) -> "orders-section"
+            row.section == 2 -> "orders-ended"
+            true -> nil
+          end
+        }
+      >
+        <.cells row={row} now={@now} />
+      </tr>
     </Table.table>
-    <.load_more
-      :if={@orders.next_after}
-      label="Load more Work Orders"
-      class="mt-4"
-    />
+    <.load_more :if={@more?} label="Load more Work Orders" class="mt-4" />
   </Card.card>
 </Layouts.app>
+
+<script :type={Phoenix.LiveView.ColocatedHook} name=".PreserveFocus">
+  export default {
+    beforeUpdate() {
+      const active = document.activeElement
+      this.active = this.el.contains(active) ? active : null
+    },
+    updated() {
+      // Moving an existing row can blur its focused link or timestamp.
+      if (this.active?.isConnected && document.activeElement === document.body) {
+        this.active.focus({preventScroll: true})
+      }
+      this.active = null
+    }
+  }
+</script>

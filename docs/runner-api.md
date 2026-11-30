@@ -127,12 +127,18 @@ Subtract `push_back_round` from `handoff_rounds` for rounds remaining.
 ### Wake
 
 Every connection starts with a `state` event carrying `{"state":"…"}`
-and an `inbox` event carrying `{"pending":n}` if `n > 0`. Use the
+followed by an `approval_changed` event carrying `{"revision":n}`.
+An `inbox` event carries `{"pending":n}` if `n > 0`. Use the
 initial state as a baseline and wake for a positive initial count.
 Later state changes and changes to a positive inbox count wake the runner.
 The server tracks zero counts silently. On `accepted` or `cancelled`, the
 server sends the state and a matching terminal event then closes the stream.
 This also applies when connecting during token grace.
+
+The approval revision is the latest History sequence for an approval answer or
+closure on this item, or zero. The server sends it when it increases and on every
+reconnect. Use it to trigger the authoritative callback GET independently of
+the inbox cursor.
 
 Connections are independent. The server rechecks the bearer on History
 notifications and idle keep-alives. Ignore unknown events and keep-alive
@@ -142,6 +148,9 @@ Each event has one JSON data line and ends with a blank line.
 ```text
 event: state
 data: {"state":"in_work"}
+
+event: approval_changed
+data: {"revision":0}
 
 event: inbox
 data: {"pending":1}
@@ -159,6 +168,63 @@ data: {"state":"cancelled"}
 Reconnect for a fresh snapshot on interruption or 30 seconds of stream
 silence with 250 ms–10 s backoff. Keep a 60-second poll fallback while idle.
 
+### Approval callbacks
+
+Use the item bearer and `Accept: application/json`. JSON writes take a bare
+object and use `Content-Type: application/json`. Paths below are relative to
+`/rest/v1` on the configured Matara origin.
+
+| Method and path | Request and response |
+| --- | --- |
+| `GET /items/{item_id}/approval-session` | Query `run`. Returns `200` with `data.epoch`. |
+| `PUT /items/{item_id}/approval-session` | Send `run`, `runner_session_id` and `expected_epoch`. Returns `200` with `data` containing `run`, `runner_session_id` and `epoch`. |
+| `DELETE /items/{item_id}/approval-session` | Query `run` and `runner_session_id`. Releases ownership and closes waiting callbacks with `204`. |
+| `PUT /items/{item_id}/approval-diagnostics/{request_id}` | Send `run`, `runner_session_id` and `tool_name` under the same ownership fence. Returns `204` on creation or an identical retry. |
+| `POST /items/{item_id}/approval-requests` | Send `run`, `runner_session_id`, `request_id`, `tool_name`, `title`, `arguments`, `reason` and `offered_actions`. Returns the record under `data`, with `201` on creation or `200` on an identical retry. |
+| `GET /items/{item_id}/approval-requests/{id}` | Query `run` and `runner_session_id`. Returns `200` with the record under `data`. |
+| `PUT /items/{item_id}/approval-requests/{id}/close` | Send `run` and `runner_session_id`. Withdraws a lost callback with `200` and the record under `data`. |
+
+Generate a fresh session UUID per ACP connection and assigned run. Read the
+epoch and claim in the background. Retry “Approval run is not running yet”
+while the connection lives. Retry a lost claim response with the original body.
+A fenced owner stops approval handling for that connection.
+Changes to Wanted alone, such as a budget pause or a waited Question, leave
+an existing callback and its ownership live.
+
+Generate one request UUID per callback and keep its raise body stable across
+retries. Send `reject` plus `allow_once`, `allow_for_work_item`, or both.
+`arguments` can be any JSON value, including null when
+unavailable. `reason` can be null. Keep the native ACP option mapping and
+responder in memory for the live connection.
+
+When the harness offers no representable allow, decline the callback and PUT
+the diagnostic with the callback's request UUID and a nonempty tool name.
+Matara records an `approval_untranslatable` history event for the Work Item,
+with one event per request UUID and Work Item. Reusing that UUID with a
+different tool name conflicts. The diagnostic creates neither an ApprovalRequest
+nor an approval wake hint.
+
+Register for approval hints before raising. After the receipt, GET the
+returned record ID immediately, on an approval hint or reconnect, and on the
+`MATARUNNER_POLL_SECONDS` fallback (60 seconds by default). The record's
+`state` is `waiting`, `answered` or `closed`. For `answered`, verify the
+record ID and offered action and consume the responder once if its run and
+connection are still live. Cancel the callback on `closed`, an ended or
+replaced owner, `401`, `403`, or `404` after a receipt. Keep callbacks across
+transient disconnects and retry transient HTTP failures with bounded request
+timeouts. Withdraw lost callbacks and release the session when the ACP
+connection ends.
+
+People use a person bearer to list waiting requests at
+`GET /approval-requests`, read a record at `GET /approval-requests/{id}`,
+or answer it at `PUT /approval-requests/{id}/answer` with `{"action":"reject"}`.
+The list accepts `work_order_id`, `limit` and `after`, and returns
+`{"data":[…],"next_after":null}` on the last page.
+
+Conflicts return `409` with `errors.detail`. Invalid input returns `422`
+with field errors. An already answered request can still be read with the
+person GET, including after its runner session ends.
+
 ### Reports and retries
 
 Session status-specific fields follow. A question mark indicates an optional
@@ -169,9 +235,14 @@ field. Deadlines are RFC 3339. For a model-account wait use
 | --- | --- |
 | `working` | `turn?` |
 | `idle` | `reason?` |
-| `waiting` | `waiting_for,until?,reason?,turn?` |
+| `waiting` for a model account | `waiting_for,until?,reason?,turn?` |
+| `waiting` for an approval | `waiting_for: "approval",turn,runner_session_id` |
 | `retrying` | `until,retry,retries,reason?,turn?` |
 | `gave_up` | `reason,turn?` |
+
+After a raise receipt, report the approval wait with the owning session UUID
+and a positive turn. Report `working` again when the last callback is released
+and the turn continues. Keep heartbeats and ACP updates active during the wait.
 
 Keep the five-second heartbeat loop and send a beat on resume. The next
 beat replaces a failed one. The runner drops a Session report refused with

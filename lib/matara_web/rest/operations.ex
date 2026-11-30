@@ -339,12 +339,17 @@ defmodule MataraWeb.Rest.Operations do
         session_body(
           "waiting",
           %{
-            waiting_for: required_text(200),
+            waiting_for: %{required_text(200) | not: enum(["approval"])},
             until: timestamp(),
             reason: reason,
             turn: counter(1)
           },
           [:waiting_for]
+        ),
+        session_body(
+          "waiting",
+          %{waiting_for: enum(["approval"]), turn: counter(1), runner_session_id: id()},
+          [:waiting_for, :turn, :runner_session_id]
         ),
         session_body(
           "retrying",
@@ -356,6 +361,137 @@ defmodule MataraWeb.Rest.Operations do
     }
 
     write(:report_session, "Item", [:id], schema)
+  end
+
+  def operation(:list_approval_requests) do
+    filter = Operation.parameter(:work_order_id, :query, id(), "Filter by Work Order")
+
+    %{
+      page(:list_approval_requests, "ApprovalRequest", [], [filter])
+      | description:
+          "Person bearer. Lists waiting requests in ascending ID order. " <>
+            "An order outside your approval scope has an empty list."
+    }
+  end
+
+  def operation(:get_approval_request) do
+    %{
+      read(:get_approval_request, "ApprovalRequest", [:id])
+      | description: "Person bearer. Available in any state to the order's approval authority."
+    }
+  end
+
+  def operation(:answer_approval_request) do
+    write(
+      :answer_approval_request,
+      "ApprovalRequest",
+      [:id],
+      object(%{action: approval_action()}),
+      description:
+        "Person bearer. Choose one of the offered actions. Repeated or stale answers conflict."
+    )
+  end
+
+  def operation(:get_approval_session) do
+    params = path_parameters([:item_id]) ++ approval_query([:run])
+    response = data_schema(object(%{epoch: counter(0)}))
+
+    %{
+      build(:get_approval_session, params, response, 200, nil)
+      | description: "Assigned item bearer. Reads the fence for this run."
+    }
+  end
+
+  def operation(:claim_approval_session) do
+    body = approval_owner() |> Map.put(:expected_epoch, counter(0)) |> object() |> request_body()
+    response = approval_owner() |> Map.put(:epoch, counter(0)) |> object() |> data_schema()
+
+    %{
+      build(:claim_approval_session, path_parameters([:item_id]), response, 200, body)
+      | description:
+          "Assigned item bearer. Claims ownership at the expected epoch. " <>
+            "Retry a lost response with the same body."
+    }
+  end
+
+  def operation(:release_approval_session) do
+    params = path_parameters([:item_id]) ++ approval_query([:run, :runner_session_id])
+
+    %{
+      build_operation(:release_approval_session, params, 204, %Response{
+        description: "Session released"
+      })
+      | description: "Owning item bearer. Releases the session and closes its waiting requests."
+    }
+  end
+
+  def operation(:record_approval_diagnostic) do
+    params = path_parameters([:item_id, :request_id])
+
+    body =
+      approval_owner()
+      |> Map.put(:tool_name, approval_payload().tool_name)
+      |> object()
+      |> request_body()
+
+    %{
+      build_operation(
+        :record_approval_diagnostic,
+        params,
+        204,
+        %Response{description: "Diagnostic recorded or identical retry"},
+        body,
+        %{409 => "The approval session is no longer eligible or the tool name changed on retry"}
+      )
+      | description:
+          "Owning item bearer. Record an untranslatable permission in Work Item history. " <>
+            "Use a stable request UUID per callback."
+    }
+  end
+
+  def operation(:raise_approval_request) do
+    actions = %{
+      approval_actions()
+      | minItems: 2,
+        not: array(enum(~w(allow_once allow_for_work_item))),
+        description: "Must contain reject and at least one supported allow."
+    }
+
+    schema =
+      approval_payload()
+      |> Map.merge(approval_owner())
+      |> Map.put(:request_id, id())
+      |> Map.put(:offered_actions, actions)
+      |> object()
+
+    operation =
+      write(:raise_approval_request, "ApprovalRequest", [:item_id], schema,
+        status: 201,
+        description:
+          "Owning item bearer. Use a stable request ID per callback. " <>
+            "An identical retry returns the original record."
+      )
+
+    receipt = json_response("Identical retry", data_schema(ref("ApprovalRequest")))
+    %{operation | responses: Map.put(operation.responses, 200, receipt)}
+  end
+
+  def operation(:get_runner_approval_request) do
+    params = path_parameters([:item_id, :id]) ++ approval_query([:run, :runner_session_id])
+    response = data_schema(ref("ApprovalRequest"))
+
+    %{
+      build(:get_runner_approval_request, params, response, 200, nil)
+      | description:
+          "Owning item bearer. Authoritative read before delivering a callback decision."
+    }
+  end
+
+  def operation(:close_approval_request) do
+    write(:close_approval_request, "ApprovalRequest", [:item_id, :id], object(approval_owner()),
+      description:
+        "Owning item bearer. Withdraws a lost callback and preserves any recorded answer."
+    )
   end
 
   def operation(:report_spend) do
@@ -425,6 +561,20 @@ defmodule MataraWeb.Rest.Operations do
   defp session_body(status, fields, required \\ []) do
     fields = Map.merge(fields, %{status: enum([status]), run: counter(0)})
     object(fields, [:status, :run | required])
+  end
+
+  defp approval_owner, do: %{run: counter(0), runner_session_id: id()}
+
+  defp approval_query(fields) do
+    Enum.map(fields, fn field ->
+      Operation.parameter(
+        field,
+        :query,
+        Map.fetch!(approval_owner(), field),
+        Phoenix.Naming.humanize(field),
+        required: true
+      )
+    end)
   end
 
   defp read(name, resource, path) do

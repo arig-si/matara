@@ -5,7 +5,9 @@ defmodule Matara.History.Event do
   @kinds ~w(submitted created returned accepted rejected paused resumed budget_changed
             work_order_changed spend_reported profile_changed question_asked question_answered
             question_closed cursor_moved repository_created pushed_back committed amended
-            cancelled wanted_changed actual_changed session_changed retried not_responding)
+            cancelled wanted_changed actual_changed session_changed retried not_responding
+            approval_request_raised approval_request_answered approval_request_closed
+            approval_untranslatable)
 
   schema "history_events" do
     field :seq, :integer

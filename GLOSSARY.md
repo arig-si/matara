@@ -4,6 +4,8 @@ Matara models the configuration and identities used to hand off and carry out Wo
 
 ## Language
 
+- **ApprovalRequest** — A harness permission request held by a *Runner* for a person to decide. It belongs to one *Run* of a *Work Item* and offers only actions the harness can carry out.
+
 - **Attempt** — One pass at fulfilling a *Work Item*, numbered from one and advanced by rejection.
 - **File** — A blob identified by its SHA-256 digest within one *Floor*.
 - **Floor** — A workspace with a history of Revisions.

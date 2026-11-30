@@ -2,6 +2,7 @@ defmodule MataraWeb.Rest.WakeController do
   use MataraWeb, :controller
 
   alias Matara.Inbox
+  alias Matara.Work.Approvals
   alias MataraWeb.Rest.Errors
 
   @keep_alive_ms 5_000
@@ -25,40 +26,45 @@ defmodule MataraWeb.Rest.WakeController do
   end
 
   defp open(conn, scope, order_id, id) do
-    case Inbox.wake_snapshot(scope, id) do
-      {:ok, inbox, frames} ->
-        conn = conn |> put_resp_content_type("text/event-stream") |> send_chunked(200)
+    with {:ok, inbox, [state | frames]} <- Inbox.wake_snapshot(scope, id),
+         {:ok, revision} <- Approvals.wake_revision(scope, id) do
+      conn = conn |> put_resp_content_type("text/event-stream") |> send_chunked(200)
 
-        case send_frames(conn, frames, []) do
-          {:ok, conn} -> stream(conn, scope, order_id, inbox)
-          {:error, _reason} -> conn
-        end
-
+      case send_frames(conn, [state, approval_frame(revision) | frames], []) do
+        {:ok, conn} -> stream(conn, scope, order_id, inbox, revision)
+        {:error, _reason} -> conn
+      end
+    else
       {:error, reason} ->
         Errors.context(conn, reason)
     end
   end
 
-  defp stream(conn, _scope, _order_id, %{terminal: terminal}) when not is_nil(terminal),
-    do: conn
+  defp stream(conn, _scope, _order_id, %{terminal: terminal}, _revision)
+       when not is_nil(terminal),
+       do: conn
 
-  defp stream(conn, scope, order_id, inbox) do
+  defp stream(conn, scope, order_id, inbox, revision) do
     receive do
-      {:history_changed, ^order_id} -> refresh(conn, scope, order_id, inbox, [])
+      {:history_changed, ^order_id} -> refresh(conn, scope, order_id, inbox, revision, [])
       :token_revoked -> conn
     after
-      @keep_alive_ms -> refresh(conn, scope, order_id, inbox, ": keep-alive\n\n")
+      @keep_alive_ms -> refresh(conn, scope, order_id, inbox, revision, ": keep-alive\n\n")
     end
   end
 
-  defp refresh(conn, scope, order_id, inbox, comment) do
+  defp refresh(conn, scope, order_id, inbox, revision, comment) do
     with {:ok, next, frames} <- Inbox.wake_changes(scope, order_id, inbox),
-         {:ok, streamed} <- send_frames(conn, frames, comment) do
-      stream(streamed, scope, order_id, next)
+         {:ok, latest} <- Approvals.wake_revision(scope, inbox.item_id),
+         hints = for(true <- [latest > revision], do: approval_frame(latest)),
+         {:ok, streamed} <- send_frames(conn, hints ++ frames, comment) do
+      stream(streamed, scope, order_id, next, max(latest, revision))
     else
       _ -> conn
     end
   end
+
+  defp approval_frame(revision), do: {"approval_changed", %{revision: revision}}
 
   defp send_frames(conn, [], []), do: {:ok, conn}
 

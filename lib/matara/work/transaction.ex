@@ -3,7 +3,7 @@ defmodule Matara.Work.Transaction do
 
   import Ecto.Query
   alias Matara.{Floors, History, Repo}
-  alias Matara.Work.{Access, Item, Order, Wanted}
+  alias Matara.Work.{Access, ApprovalSession, Approvals, Item, Order, Wanted}
 
   def run(actor, kind, operation) do
     outermost? = not Repo.in_transaction?()
@@ -12,6 +12,8 @@ defmodule Matara.Work.Transaction do
       Repo.transact(fn ->
         with {:ok, order, value, events} <- command_events(kind, operation.()) do
           {value, events} = refresh_wanted(value, events)
+          {value, closures} = Approvals.close_ended(order, value, events)
+          events = events ++ closures
           History.append(order, actor, events)
           {:ok, {value, order.id, events}}
         end
@@ -39,6 +41,7 @@ defmodule Matara.Work.Transaction do
     {:ok, order, value, events}
   end
 
+  defp command_events(_kind, {:ok, order, value, events}), do: {:ok, order, value, events}
   defp command_events(_kind, {:error, _} = error), do: error
 
   defp refresh_wanted(value, events) do
@@ -106,15 +109,22 @@ defmodule Matara.Work.Transaction do
     {:ok, order, Item.project(after_item), changed, state_change(attrs, before, after_item)}
   end
 
-  def state_change(attrs, %{state: state}, %{state: state}), do: attrs
+  def state_change(attrs, before, after_item) do
+    attrs =
+      if before.state == after_item.state do
+        attrs
+      else
+        Map.merge(attrs, %{
+          from_state: before.state,
+          to_state: after_item.state,
+          refresh_wanted: true
+        })
+      end
 
-  def state_change(attrs, before, after_item),
-    do:
-      Map.merge(attrs, %{
-        from_state: before.state,
-        to_state: after_item.state,
-        refresh_wanted: true
-      })
+    if ApprovalSession.run_ended?(before, after_item),
+      do: Map.put(attrs, :approval_run_ended, true),
+      else: attrs
+  end
 
   def persist(before, after_items) do
     Enum.zip_reduce(before, after_items, [], fn

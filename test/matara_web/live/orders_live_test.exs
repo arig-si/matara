@@ -1,0 +1,157 @@
+defmodule MataraWeb.OrdersLiveTest do
+  use MataraWeb.ConnCase, async: true
+
+  import Phoenix.LiveViewTest
+
+  alias Matara.{AcceptanceFixtures, Accounts, Floors, Work}
+  alias Matara.Accounts.Scope
+
+  setup %{conn: conn} do
+    owner = AcceptanceFixtures.person(:owner)
+    member = Scope.for_user(AcceptanceFixtures.person(:member))
+    viewer = Scope.for_user(owner)
+    assert {:ok, floor} = Floors.create_floor(viewer, %{"name" => "Release Floor"})
+    revision = floor.default_revision_id
+    assert {:ok, %{data: [group]}} = Floors.list_groups(viewer, revision, %{})
+
+    assert {:ok, _station} =
+             Floors.create_station(viewer, revision, %{"group_id" => group.id, "name" => "build"})
+
+    assert {:ok, %{token: token}} = Accounts.issue_runtime_token(owner.email)
+    assert {:ok, runtime} = Accounts.authenticate_token(token)
+
+    %{
+      conn: log_in_user(conn, owner),
+      viewer: viewer,
+      member: member,
+      floor: floor,
+      runtime: runtime
+    }
+  end
+
+  test "orders sections before slicing and refreshes the same loaded depth", ctx do
+    cancelled = submit(ctx, ctx.viewer, "Cancelled delivery")
+    other_customer = submit(ctx, ctx.member, "Another customer's return")
+    open = for n <- 1..48, do: submit(ctx, ctx.viewer, "Open delivery #{n}")
+    question = submit(ctx, ctx.member, "Customer Question")
+
+    review =
+      submit(ctx, ctx.member, "Your returned delivery", %{"customer_id" => ctx.viewer.subject_id})
+
+    assert {:ok, _} = Work.act(ctx.viewer, cancelled.root_item_id, "cancel", %{})
+
+    assert {:ok, _} =
+             Work.ask_question(runner(ctx, question), question.root_item_id, %{
+               "text" => "Which release?"
+             })
+
+    return_order(other_customer, runner(ctx, other_customer))
+    return_order(review, runner(ctx, review))
+
+    open_titles =
+      Enum.map(
+        Enum.sort_by(open, &{-DateTime.to_unix(&1.created_at, :microsecond), &1.id}),
+        & &1.title
+      )
+
+    assert {:ok, view, html} = live(ctx.conn, ~p"/orders")
+    assert titles(html) == [question.title, review.title] ++ open_titles
+    refute has_element?(view, "#orders-ended")
+
+    assert titles(render_click(element(view, "button", "Load more Work Orders"))) ==
+             [question.title, review.title] ++
+               open_titles ++ [other_customer.title, cancelled.title]
+
+    assert {:ok, _} = Work.act(ctx.viewer, review.root_item_id, "accept", %{})
+
+    assert titles(render(view)) ==
+             [question.title] ++
+               open_titles ++ [other_customer.title, review.title, cancelled.title]
+
+    refute has_element?(view, "button", "Load more Work Orders")
+  end
+
+  test "a waiting ApprovalRequest the viewer may answer puts the order under Needs you", ctx do
+    waiting = submit(ctx, ctx.viewer, "Delivery awaiting approval")
+    plain = submit(ctx, ctx.viewer, "Plain delivery")
+
+    assert {:ok, view, html} = live(ctx.conn, ~p"/orders")
+    assert titles(html) == [plain.title, waiting.title]
+
+    raise_approval(runner(ctx, waiting), waiting)
+
+    html = render(view)
+    assert titles(html) == [waiting.title, plain.title]
+    assert has_element?(view, "#orders td div", "Needs you · 1 approval waiting")
+  end
+
+  test "links to the detail using the title and omits the visible order ID", ctx do
+    order = submit(ctx, ctx.viewer, "Ship the release notes")
+    assert {:ok, _view, html} = live(ctx.conn, ~p"/orders")
+    document = LazyHTML.from_document(html)
+    links = LazyHTML.query(document, ~s(#orders a[href="/orders/#{order.id}"]))
+    assert Enum.map(links, &LazyHTML.text/1) == [order.title]
+    refute LazyHTML.text(LazyHTML.query(document, "#orders")) =~ order.id
+  end
+
+  defp titles(html) do
+    html
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("#orders tr a")
+    |> Enum.map(&LazyHTML.text/1)
+  end
+
+  defp submit(ctx, scope, title, attrs \\ %{}) do
+    assert {:ok, order} =
+             Work.submit_order(
+               scope,
+               Map.merge(
+                 %{
+                   "floor_id" => ctx.floor.id,
+                   "title" => title,
+                   "request" => "Deliver it",
+                   "budget_nano" => 40_000_000_000
+                 },
+                 attrs
+               )
+             )
+
+    order
+  end
+
+  defp runner(ctx, %{root_item_id: root}) do
+    assert {:ok, %{token: token}} = Accounts.mint_runner_token(ctx.runtime, root)
+    assert {:ok, scope} = Accounts.authenticate_token(token)
+    scope
+  end
+
+  defp raise_approval(runner, %{root_item_id: item}) do
+    assert {:ok, %{epoch: epoch}} =
+             Matara.Work.Approvals.get_session(runner, item, %{"run" => "0"})
+
+    session = %{"run" => 0, "runner_session_id" => Ecto.UUID.generate()}
+
+    assert {:ok, _} =
+             Matara.Work.Approvals.claim_session(
+               runner,
+               item,
+               Map.put(session, "expected_epoch", epoch)
+             )
+
+    attrs =
+      Map.merge(session, %{
+        "request_id" => Ecto.UUID.generate(),
+        "tool_name" => "record",
+        "title" => "Record a label",
+        "arguments" => [],
+        "offered_actions" => ["reject", "allow_once"]
+      })
+
+    assert {:ok, :created, _} = Matara.Work.Approvals.raise_request(runner, item, attrs)
+  end
+
+  defp return_order(%{root_item_id: root}, runner) do
+    assert {:ok, _} = Work.act(runner, root, "commit", %{"understanding" => "Ready"})
+    assert {:ok, _} = Work.act(runner, root, "return", %{"result" => "Delivered"})
+  end
+end

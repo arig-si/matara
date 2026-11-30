@@ -16,7 +16,12 @@ defmodule MataraWeb.OrderLive do
   import MataraWeb.WorkComponents,
     only: [load_more: 1, state_bead: 1, station_name: 2, usd: 1, visible_hold?: 1]
 
-  @collections %{"items" => :items, "questions" => :questions, "history" => :history}
+  @collections %{
+    "items" => :items,
+    "questions" => :questions,
+    "approval_requests" => :approval_requests,
+    "history" => :history
+  }
 
   @customer_actions ~w(amend accept reject cancel change_budget change_profile retry)
 
@@ -83,6 +88,36 @@ defmodule MataraWeb.OrderLive do
       _ ->
         {:noreply, announce(socket, :error, "This Question is unavailable for an answer")}
     end
+  end
+
+  def handle_event(
+        "answer_approval_request",
+        %{"approval_request_id" => id, "action" => action},
+        socket
+      )
+      when is_binary(action) do
+    %{current_scope: scope, ranges: ranges} = socket.assigns
+
+    result =
+      if Enum.any?(ranges.approval_requests.data, &(&1.id == id)) do
+        Work.answer_approval_request(scope, id, %{"action" => action})
+      else
+        {:error, :not_found}
+      end
+
+    socket =
+      case result do
+        {:ok, _request} ->
+          put_flash(socket, :info, "Approval request answered")
+
+        {:error, {:rule, message}} ->
+          put_flash(socket, :error, message)
+
+        {:error, _reason} ->
+          put_flash(socket, :error, "This approval request could not be answered")
+      end
+
+    {:noreply, reload(socket)}
   end
 
   def handle_event("choose_action", %{"action" => action}, socket) when action != "accept" do
@@ -200,6 +235,10 @@ defmodule MataraWeb.OrderLive do
          {:ok, answerable} <-
            Question.filter(scope, id, %{"state" => "open", "addressed_to" => "me"}),
          {:ok, questions} <- read.(:questions, &read_questions(answerable, &1)),
+         {:ok, approval_requests} <-
+           read.(:approval_requests, fn params ->
+             Work.list_approval_requests(scope, Map.put(params, "work_order_id", id))
+           end),
          {:ok, history} <- read.(:history, &read_history(scope, id, &1)) do
       forms =
         Map.new(questions.data, fn q ->
@@ -237,7 +276,12 @@ defmodule MataraWeb.OrderLive do
             |> Enum.reduce(%{}, fn {state, count}, acc ->
               Map.update(acc, state, count, &(&1 + count))
             end),
-          ranges: %{items: items, questions: questions, history: history},
+          ranges: %{
+            items: items,
+            questions: questions,
+            approval_requests: approval_requests,
+            history: history
+          },
           item_rows: rows
         )
         |> PageRange.stream_rows(:items, socket.assigns[:item_rows], rows, & &1.id)

@@ -13,6 +13,9 @@ defmodule MataraWeb.OrderComponents do
   def state_label("in_review"), do: "returned, being reviewed"
   def state_label(state), do: String.replace(state, "_", " ")
 
+  def work_status_label(_state, true), do: "waiting for an approval"
+  def work_status_label(state, false), do: state_label(state)
+
   def display_state(item), do: if(visible_hold?(item), do: "held", else: item.state)
 
   def order_date(at), do: Calendar.strftime(at, "%b %-d, %Y at %H:%M UTC")
@@ -231,6 +234,38 @@ defmodule MataraWeb.OrderComponents do
     """
   end
 
+  attr :request, :map, required: true
+
+  def approval_request(assigns) do
+    ~H"""
+    <div id={"approval-request-#{@request.id}"} class="order-question">
+      <p class="order-meta"><strong>{@request.station_name}</strong> · {@request.tool_name}</p>
+      <p class="order-question-text">{@request.title}</p>
+      <p :if={@request.reason} class="order-question-text">{@request.reason}</p>
+      <p class="theme-label">Arguments</p>
+      <pre class="whitespace-pre-wrap wrap-anywhere"><code>{JSON.encode!(@request.arguments) |> Jason.Formatter.pretty_print()}</code></pre>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <Button.button
+          :for={action <- @request.offered_actions}
+          type="button"
+          variant="default"
+          color="primary"
+          phx-click="answer_approval_request"
+          phx-value-approval_request_id={@request.id}
+          phx-value-action={action}
+          phx-disable-with="Sending…"
+        >
+          {approval_action_label(action)}
+        </Button.button>
+      </div>
+    </div>
+    """
+  end
+
+  defp approval_action_label("allow_once"), do: "Allow once"
+  defp approval_action_label("reject"), do: "Reject"
+  defp approval_action_label("allow_for_work_item"), do: "Allow for this Work Item"
+
   attr :item, :map, required: true
 
   def item_status(assigns) do
@@ -240,9 +275,10 @@ defmodule MataraWeb.OrderComponents do
     <div class="order-status" data-work-state={@state}>
       <.state_bead state={@state} />
       <span>
-        {state_label(@state)}<span :if={@state == "held" && @item.held_detail}> · {@item.held_detail}</span><span :if={
-          @item.push_back_count > 0
-        }> · {@item.push_back_count} {if(@item.push_back_count == 1,
+        {work_status_label(@state, @item.approval_waiting)}<span :if={
+          @state == "held" && @item.held_detail
+        }> · {@item.held_detail}</span><span :if={@item.push_back_count > 0}> · {@item.push_back_count} {if(
+          @item.push_back_count == 1,
           do: "push back",
           else: "push backs"
         )}</span>
@@ -324,6 +360,19 @@ defmodule MataraWeb.OrderComponents do
   defp history_verb(%{kind: "question_asked"}), do: {"asked a Question about", "held"}
   defp history_verb(%{kind: "question_answered"}), do: {"answered a Question about", "in_work"}
   defp history_verb(%{kind: "question_closed"}), do: {"closed a Question about", "held"}
+
+  defp history_verb(%{kind: "approval_request_raised"}),
+    do: {"requested approval for", "held"}
+
+  defp history_verb(%{kind: "approval_request_answered"}),
+    do: {"answered an approval request for", "in_work"}
+
+  defp history_verb(%{kind: "approval_request_closed"}),
+    do: {"closed an approval request for", "held"}
+
+  defp history_verb(%{kind: "approval_untranslatable"}),
+    do: {"reported a permission diagnostic for", "in_work"}
+
   defp history_verb(%{kind: "rejected"}), do: {"sent back", "held"}
   defp history_verb(%{kind: "pushed_back"}), do: {"pushed back on", "pushed_back"}
   defp history_verb(%{kind: "committed"}), do: {"committed to", "in_work"}
@@ -342,6 +391,18 @@ defmodule MataraWeb.OrderComponents do
   defp history_detail(%{kind: kind, detail: detail}) when kind in ~w(created submitted),
     do: if(is_integer(detail["budget_nano"]), do: usd(detail["budget_nano"]))
 
+  defp history_detail(%{kind: "approval_request_raised", detail: detail}),
+    do: detail["tool_name"]
+
+  defp history_detail(%{kind: "approval_request_answered", detail: detail}),
+    do: approval_history_detail(detail["tool_name"], detail["action"], &approval_action_label/1)
+
+  defp history_detail(%{kind: "approval_request_closed", detail: detail}),
+    do: approval_history_detail(detail["tool_name"], detail["close_reason"], &state_label/1)
+
+  defp history_detail(%{kind: "approval_untranslatable", detail: %{"tool_name" => tool_name}}),
+    do: "#{tool_name} — the harness offered no answer Matara can give"
+
   defp history_detail(%{detail: detail}) do
     case Enum.find_value(~w(reason_text held_detail reason reasons text answer), &detail[&1]) do
       value when is_binary(value) ->
@@ -354,6 +415,10 @@ defmodule MataraWeb.OrderComponents do
         nil
     end
   end
+
+  defp approval_history_detail(tool, nil, _label), do: tool
+  defp approval_history_detail(nil, value, label), do: label.(value)
+  defp approval_history_detail(tool, value, label), do: "#{tool} · #{label.(value)}"
 
   attr :title, :string, required: true
   attr :attachments, :list, required: true

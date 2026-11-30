@@ -103,6 +103,21 @@ defmodule MataraWeb.Router do
           get "/orders/:id/questions", Controller, :list_questions
           put "/questions/:id/answer", Controller, :answer_question
           get "/orders/:id/history", Controller, :list_events
+
+          get "/approval-requests", Controller, :list_approval_requests
+          get "/approval-requests/:id", Controller, :get_approval_request
+          put "/approval-requests/:id/answer", Controller, :answer_approval_request
+          get "/items/:item_id/approval-session", Controller, :get_approval_session
+          put "/items/:item_id/approval-session", Controller, :claim_approval_session
+          delete "/items/:item_id/approval-session", Controller, :release_approval_session
+
+          put "/items/:item_id/approval-diagnostics/:request_id",
+              Controller,
+              :record_approval_diagnostic
+
+          post "/items/:item_id/approval-requests", Controller, :raise_approval_request
+          get "/items/:item_id/approval-requests/:id", Controller, :get_runner_approval_request
+          put "/items/:item_id/approval-requests/:id/close", Controller, :close_approval_request
         end
       end
     end

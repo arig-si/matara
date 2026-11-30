@@ -3,11 +3,15 @@ defmodule Matara.Work do
 
   import Ecto.Query
   alias Matara.{Files, Floors, Inbox, Repo}
-  alias Matara.Floors.{Revision, Station}
+  alias Matara.Accounts.Scope
+  alias Matara.Floors.{Floor, Revision, Station}
+  alias Matara.History.Event
 
   alias Matara.Work.{
     Access,
     Actions,
+    ApprovalRequest,
+    Approvals,
     Attachments,
     GitStorage,
     Input,
@@ -50,6 +54,97 @@ defmodule Matara.Work do
     end
   end
 
+  @doc false
+  def list_screen_orders(%Scope{kind: :person} = scope, limit) do
+    with {:ok, scope} <- Access.refresh(scope) do
+      {rows, rest} =
+        scope
+        |> orders_screen_query()
+        |> limit(^(limit + 1))
+        |> Repo.all()
+        |> Enum.split(limit)
+
+      {:ok, %{data: rows, more?: rest != []}}
+    end
+  end
+
+  defp orders_screen_query(scope) do
+    terminal = ~w(accepted cancelled)
+    awaiting_customer = ~w(in_review pushed_back)
+    member? = Scope.member?(scope)
+
+    transition =
+      from e in Event,
+        where: e.item_id == parent_as(:root).id and not is_nil(e.to_state),
+        where: is_nil(e.from_state) or e.from_state != e.to_state,
+        order_by: [desc: e.seq],
+        limit: 1,
+        select: %{at: e.at, state: e.to_state}
+
+    rows =
+      from [order, root, revision] in order_roots(Access.orders(scope)),
+        join: floor in Floor,
+        on: floor.id == revision.floor_id,
+        left_lateral_join: transition in subquery(transition),
+        on: root.state in ^(terminal ++ awaiting_customer) and transition.state == root.state,
+        left_join: questions in subquery(Question.addressed_open_by_order(scope)),
+        on: questions.order_id == order.id,
+        left_join: approvals in subquery(Approvals.waiting_by_order(scope)),
+        on: approvals.order_id == order.id,
+        select: %{
+          id: order.id,
+          title: root.title,
+          state: root.state,
+          spent_nano: root.spent_nano,
+          budget_nano: root.budget_nano,
+          created_at: type(fragment("uuid_extract_timestamp(?)", order.id), :utc_datetime_usec),
+          floor_name: floor.name,
+          held_kind: root.held_kind,
+          question_count: coalesce(questions.count, 0),
+          approval_count: coalesce(approvals.count, 0),
+          ended_at:
+            type(
+              fragment(
+                "CASE WHEN ? IN (?) THEN ? END",
+                root.state,
+                splice(^terminal),
+                transition.at
+              ),
+              :utc_datetime_usec
+            ),
+          section:
+            fragment(
+              "CASE WHEN ? IN (?) THEN 2 WHEN ? OR ? IS NOT NULL OR ? IS NOT NULL THEN 0 ELSE 1 END",
+              root.state,
+              splice(^terminal),
+              ^member? and root.state in ^awaiting_customer and
+                coalesce(order.customer_id, order.submitted_by_user_id) ==
+                  type(^scope.subject_id, :binary_id),
+              questions.count,
+              approvals.count
+            ),
+          attention_at:
+            fragment(
+              "LEAST(?, ?, CASE WHEN ? THEN ? END)",
+              questions.oldest_at,
+              approvals.oldest_at,
+              ^member? and root.state in ^awaiting_customer and
+                coalesce(order.customer_id, order.submitted_by_user_id) ==
+                  type(^scope.subject_id, :binary_id),
+              transition.at
+            )
+        }
+
+    from row in subquery(rows),
+      order_by: [
+        asc: row.section,
+        asc_nulls_last: fragment("CASE WHEN ? = 0 THEN ? END", row.section, row.attention_at),
+        desc_nulls_last:
+          fragment("CASE WHEN ? = 1 THEN ? ELSE ? END", row.section, row.created_at, row.ended_at),
+        asc: row.id
+      ]
+  end
+
   def get_order(scope, order_id) do
     with {:ok, scope} <- Access.refresh(scope),
          {:ok, order} <- Access.order(scope, order_id) do
@@ -59,7 +154,15 @@ defmodule Matara.Work do
         |> with_root()
         |> select_merge([_order, root], %{
           request: root.request,
-          acceptance: root.acceptance
+          acceptance: root.acceptance,
+          approval_waiting:
+            exists(
+              from request in ApprovalRequest.waiting(),
+                join: item in Item,
+                on: item.id == request.item_id,
+                where: item.order_id == parent_as(:order).id,
+                select: 1
+            )
         })
         |> Repo.one()
 
@@ -83,11 +186,20 @@ defmodule Matara.Work do
         where: i.order_id == ^order.id,
         select_merge: %{
           created_at: type(fragment("uuid_extract_timestamp(?)", i.id), :utc_datetime_usec),
-          state_changed_at: subquery(last_state_change)
+          state_changed_at: subquery(last_state_change),
+          approval_waiting:
+            exists(
+              from request in ApprovalRequest.waiting(),
+                where: request.item_id == parent_as(:item).id,
+                select: 1
+            )
         }
       )
       |> Page.list(:id, page, fn item ->
-        Map.merge(Item.project(item), Map.take(item, [:created_at, :state_changed_at]))
+        Map.merge(
+          Item.project(item),
+          Map.take(item, [:created_at, :state_changed_at, :approval_waiting])
+        )
       end)
     end
   end
@@ -130,7 +242,11 @@ defmodule Matara.Work do
   def get_item(scope, item_id) do
     with {:ok, scope} <- Access.refresh(scope),
          {:ok, item} <- Access.item(scope, item_id) do
-      detail = Map.put(Item.project(item), :request, item.request)
+      approval_waiting =
+        Repo.exists?(where(ApprovalRequest.waiting(), [request], request.item_id == ^item.id))
+
+      detail =
+        Map.merge(Item.project(item), %{request: item.request, approval_waiting: approval_waiting})
 
       detail =
         if scope.kind == :runner, do: Map.merge(detail, Tree.allocation(item)), else: detail
@@ -335,6 +451,11 @@ defmodule Matara.Work do
       end
     end)
   end
+
+  defdelegate list_approval_requests(scope, page), to: Approvals
+  defdelegate get_approval_request(scope, id), to: Approvals
+  defdelegate answer_approval_request(scope, id, attrs), to: Approvals
+  defdelegate needs_you_order_count(scope), to: Approvals
 
   def list_questions(scope, order_id, page) do
     with {:ok, scope} <- Access.refresh(scope),
@@ -565,12 +686,18 @@ defmodule Matara.Work do
     Repo.insert(struct!(item, values))
   end
 
-  defp with_root(query) do
+  defp order_roots(query) do
     from o in query,
+      as: :order,
       join: i in Item,
+      as: :root,
       on: i.id == o.root_item_id,
       join: r in Revision,
-      on: r.id == o.revision_id,
+      on: r.id == o.revision_id
+  end
+
+  defp with_root(query) do
+    from [o, i, r] in order_roots(query),
       select: %{
         id: o.id,
         revision_id: o.revision_id,

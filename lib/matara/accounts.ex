@@ -8,7 +8,7 @@ defmodule Matara.Accounts do
 
   alias Matara.Accounts.{AccessToken, Scope, User, UserNotifier, UserToken}
 
-  alias Matara.Work.{Access, Actions, Input, Item, Page, Transaction}
+  alias Matara.Work.{Access, Actions, Approvals, Input, Item, Page, Transaction}
 
   @doc "Authenticates a bearer credential and resolves its current principal."
   def authenticate_token(raw) when is_binary(raw) and byte_size(raw) == 43 do
@@ -200,16 +200,32 @@ defmodule Matara.Accounts do
 
     with {:ok, scope} <- refresh_scope(scope),
          {:ok, token} <- visible_token(scope, id),
-         :ok <- require_admin(scope) do
-      case Repo.delete_all(from stored in AccessToken, where: stored.id == ^token.id) do
-        {1, _} ->
-          if outermost?, do: notify_revoked(id)
+         :ok <- require_admin(scope),
+         {:ok, token} <- revoke(scope, token) do
+      if outermost?, do: notify_revoked(token.id)
+      {:ok, token_metadata(token)}
+    end
+  end
 
-          {:ok, token_metadata(token)}
-
-        {0, _} ->
-          {:error, :not_found}
+  defp revoke(scope, %AccessToken{kind: :runner, subject_id: item_id} = token) do
+    Transaction.run(scope, nil, fn ->
+      with {:ok, item} <- Access.item(scope, item_id),
+           {:ok, order} <- Transaction.lock(item.order_id),
+           {:ok, scope} <- refresh_scope(scope),
+           :ok <- require_admin(scope),
+           {:ok, item} <- Access.item(scope, item_id),
+           {:ok, token} <- delete_token(token) do
+        {:ok, order, token, Approvals.retire_token(item, token.id)}
       end
+    end)
+  end
+
+  defp revoke(_scope, token), do: delete_token(token)
+
+  defp delete_token(token) do
+    case Repo.delete_all(from stored in AccessToken, where: stored.id == ^token.id) do
+      {1, _} -> {:ok, token}
+      {0, _} -> {:error, :not_found}
     end
   end
 

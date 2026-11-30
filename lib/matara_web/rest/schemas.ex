@@ -83,13 +83,17 @@ defmodule MataraWeb.Rest.Schemas do
         ),
       "Order" => object(order_fields()),
       "OrderDetail" =>
-        object(Map.merge(order_fields(), Map.take(work_item_input(), [:request, :acceptance]))),
+        order_fields()
+        |> Map.merge(Map.take(work_item_input(), [:request, :acceptance]))
+        |> Map.put(:approval_waiting, boolean())
+        |> object(),
       "Item" => object(item),
       "ItemListEntry" =>
         object(
           Map.merge(item, %{
             created_at: timestamp(),
-            state_changed_at: nullable(timestamp())
+            state_changed_at: nullable(timestamp()),
+            approval_waiting: boolean()
           })
         ),
       "PushBackItem" => object(Map.put(item, :handoff_rounds, integer(0))),
@@ -98,6 +102,7 @@ defmodule MataraWeb.Rest.Schemas do
         |> Map.take([:id, :parent_id, :station_id, :title, :state, :budget_nano, :spent_nano])
         |> object(),
       "ItemDetail" => item_detail(item),
+      "ApprovalRequest" => approval_request(),
       "Question" =>
         object(%{
           id: id(),
@@ -185,6 +190,48 @@ defmodule MataraWeb.Rest.Schemas do
     do: enum(~w(customer budget question held_gave_up held_crashes held_not_responding))
 
   def question_state, do: enum(~w(open answered closed))
+
+  def approval_action, do: enum(~w(allow_once reject allow_for_work_item))
+
+  def approval_actions do
+    %{array(approval_action()) | minItems: 1, maxItems: 3, uniqueItems: true}
+  end
+
+  def approval_payload do
+    %{
+      tool_name: %{text() | minLength: 1},
+      title: %{text() | minLength: 1},
+      arguments: %Schema{
+        nullable: true,
+        description: "Any JSON value. Null indicates unavailable tool input."
+      },
+      reason: nullable(text()),
+      offered_actions: approval_actions()
+    }
+  end
+
+  defp approval_request do
+    object(
+      Map.merge(approval_payload(), %{
+        id: id(),
+        work_item_id: id(),
+        work_order_id: id(),
+        station_id: id(),
+        station_name: key(),
+        attempt: integer(1),
+        run: counter(0),
+        state: enum(~w(waiting answered closed)),
+        raised_at: timestamp(),
+        action: %{nullable(approval_action()) | enum: [nil | approval_action().enum]},
+        answered_by_id: nullable(id()),
+        answered_at: nullable(timestamp()),
+        closed_at: nullable(timestamp()),
+        close_reason:
+          nullable(enum([nil | ~w(order_ended item_ended run_ended session_lost callback_lost)]))
+      })
+    )
+  end
+
   defp question_party, do: object(%{kind: enum(~w(station user)), id: id()})
 
   defp question_recipient do
@@ -313,7 +360,7 @@ defmodule MataraWeb.Rest.Schemas do
   end
 
   defp item_detail(item) do
-    fields = Map.put(item, :request, required_text(100_000))
+    fields = Map.merge(item, %{request: required_text(100_000), approval_waiting: boolean()})
     allocation = %{held_nano: integer(0), unallocated_nano: %Schema{type: :integer}}
     object(Map.merge(fields, allocation), Map.keys(fields))
   end

@@ -3,6 +3,7 @@ defmodule Matara.Floors.Profile do
   import Ecto.Changeset
   import Matara.Floors.Configuration
 
+  alias Matara.Floors.HarnessSettings
   alias Matara.Text
 
   @primary_key {:id, Ecto.UUID, autogenerate: [version: 7]}
@@ -28,5 +29,20 @@ defmodule Matara.Floors.Profile do
     |> Text.validate(:effort, 32)
     |> Text.validate(:cost_hint, 200)
     |> validate_object(:harness_settings)
+    |> validate_harness_settings()
+  end
+
+  defp validate_harness_settings(changeset) do
+    if Keyword.has_key?(changeset.errors, :harness_settings) do
+      changeset
+    else
+      harness = get_field(changeset, :harness)
+      settings = get_field(changeset, :harness_settings)
+
+      Enum.reduce(HarnessSettings.errors(harness, settings), changeset, fn {field, message},
+                                                                           acc ->
+        add_error(acc, :harness_settings, "%{setting} #{message}", setting: field)
+      end)
+    end
   end
 end

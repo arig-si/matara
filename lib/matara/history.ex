@@ -6,16 +6,26 @@ defmodule Matara.History do
   alias Matara.Floors.Station
   alias Matara.History.Event
   alias Matara.Repo
-  alias Matara.Work.{Access, Input, Item, Page}
+  alias Matara.Work.{Access, ApprovalRequest, Input, Item, Page}
 
   @orders_topic "work-orders"
   @questions_topic "work-questions"
   @question_events ~w(question_asked question_answered question_closed)
+  @approval_revision_kinds ~w(approval_request_answered approval_request_closed)
+  @approval_kinds ["approval_request_raised" | @approval_revision_kinds]
   @screen_kinds ~w(created committed question_asked question_answered returned accepted
-                   rejected pushed_back paused cancelled)
+                   rejected pushed_back paused cancelled approval_untranslatable) ++
+                  @approval_kinds
   @hold_reasons ~w(held_gave_up held_crashes held_not_responding)
   @event_fields [:target_station_id, :from_state, :to_state, :attempt]
-  @event_options [:actor, :refresh_wanted, :wanted_item_id, :explicit_act, :previous_wanted]
+  @event_options [
+    :actor,
+    :refresh_wanted,
+    :wanted_item_id,
+    :explicit_act,
+    :previous_wanted,
+    :approval_run_ended
+  ]
   @inbox_cursors %{item_id: :binary_id, cursor: :integer}
 
   def subscribe_orders, do: Phoenix.PubSub.subscribe(Matara.PubSub, @orders_topic)
@@ -36,7 +46,7 @@ defmodule Matara.History do
          {:ok, filters} <- Input.parse(page, [order: ~w(asc desc)], [:order]),
          {:ok, query} <- filter_kinds(query, page["kind"]) do
       direction = if filters[:order] == "desc", do: :desc, else: :asc
-      Page.history(query, page, direction, &Event.project/1)
+      query |> with_approval_detail() |> Page.history(page, direction, &Event.project/1)
     end
   end
 
@@ -49,6 +59,7 @@ defmodule Matara.History do
           (event.kind == "wanted_changed" and
              fragment("?->>'reason'", event.detail) in ^@hold_reasons)
       )
+      |> with_approval_detail()
       |> Page.history(page, :desc, &Event.project/1)
     end
   end
@@ -61,6 +72,50 @@ defmodule Matara.History do
 
       {:ok, from(e in Event, where: e.order_id == ^order.id and e.item_id in subquery(readable))}
     end
+  end
+
+  defp with_approval_detail(query) do
+    from event in query,
+      left_join: request in ApprovalRequest,
+      on:
+        event.kind in ^@approval_kinds and event.item_id == request.item_id and
+          fragment("(?->>'approval_request_id')::uuid", event.detail) == request.id,
+      select_merge: %{
+        detail:
+          fragment(
+            """
+            ? || jsonb_strip_nulls(jsonb_build_object(
+              'tool_name', ?,
+              'action', CASE WHEN ? = 'approval_request_answered' THEN ? END
+            ))
+            """,
+            event.detail,
+            request.tool_name,
+            event.kind,
+            request.action
+          )
+      }
+  end
+
+  @doc false
+  def approval_revision(item_id) do
+    Repo.one(
+      from event in Event,
+        where: event.item_id == ^item_id and event.kind in ^@approval_revision_kinds,
+        order_by: [desc: event.seq],
+        limit: 1,
+        select: event.seq
+    ) || 0
+  end
+
+  @doc false
+  def approval_diagnostic_tool(item_id, request_id) do
+    Repo.one(
+      from event in Event,
+        where: event.item_id == ^item_id and event.kind == "approval_untranslatable",
+        where: fragment("?->>'request_id'", event.detail) == ^request_id,
+        select: fragment("?->>'tool_name'", event.detail)
+    )
   end
 
   @doc false

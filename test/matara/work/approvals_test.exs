@@ -1,0 +1,201 @@
+defmodule Matara.Work.ApprovalsTest do
+  use Matara.DataCase, async: true
+
+  alias Matara.{AcceptanceFixtures, Accounts, Floors, History, Work}
+  alias Matara.Accounts.Scope
+  alias Matara.Work.Approvals
+
+  setup do
+    owner = Scope.for_user(AcceptanceFixtures.person(:owner))
+    submitter = Scope.for_user(AcceptanceFixtures.person(:member))
+    {:ok, floor} = Floors.create_floor(owner, %{"name" => "Approvals"})
+    {:ok, %{data: [group]}} = Floors.list_groups(owner, floor.default_revision_id, %{})
+
+    {:ok, _station} =
+      Floors.create_station(owner, floor.default_revision_id, %{
+        "group_id" => group.id,
+        "name" => "build"
+      })
+
+    attrs = %{
+      "floor_id" => floor.id,
+      "title" => "Delivery",
+      "request" => "Prepare the delivery",
+      "budget_nano" => 100
+    }
+
+    {:ok, %{id: order, root_item_id: item}} = Work.submit_order(submitter, attrs)
+    {:ok, runtime} = Accounts.authenticate_token(AcceptanceFixtures.runtime_fixture(owner.user))
+    {:ok, %{token: token}} = Accounts.mint_runner_token(runtime, item)
+    {:ok, runner} = Accounts.authenticate_token(token)
+    session = claim(runner, item, 0)
+
+    %{
+      owner: owner,
+      submitter: submitter,
+      order: order,
+      item: item,
+      runtime: runtime,
+      runner: runner,
+      session: session
+    }
+  end
+
+  test "a named customer and Owners may answer, with the submitter as fallback", ctx do
+    viewer = Scope.for_user(AcceptanceFixtures.person(:viewer))
+    submitter_id = ctx.submitter.subject_id
+    viewer_id = viewer.subject_id
+    owner_id = ctx.owner.subject_id
+    request = raise_request(ctx)
+
+    assert {:ok, %{answered_by_id: ^submitter_id}} = answer(ctx.submitter, request)
+
+    Matara.Work.Order
+    |> Repo.get!(ctx.order)
+    |> Ecto.Changeset.change(customer_id: viewer_id)
+    |> Repo.update!()
+
+    request = raise_request(ctx)
+    assert {:error, :not_found} = answer(ctx.submitter, request)
+    assert {:error, :not_found} = Work.get_approval_request(ctx.submitter, request.id)
+    assert {:error, :forbidden} = answer(ctx.runner, request)
+    assert {:ok, %{data: []}} = Work.list_approval_requests(ctx.submitter, %{})
+    assert Work.needs_you_order_count(viewer) == 1
+    assert {:ok, %{answered_by_id: ^viewer_id}} = answer(viewer, request)
+    assert Work.needs_you_order_count(viewer) == 0
+    assert {:ok, %{answered_by_id: ^owner_id}} = answer(ctx.owner, raise_request(ctx))
+  end
+
+  test "only offered actions may be chosen and exactly one concurrent answer wins", ctx do
+    request = raise_request(ctx)
+    id = request.id
+
+    assert {:error, %Ecto.Changeset{errors: [action: {"must be one of: allow_once, reject", []}]}} =
+             Work.answer_approval_request(ctx.owner, id, %{"action" => "allow_for_work_item"})
+
+    assert {:ok, %{approval_waiting: true}} = Work.get_item(ctx.submitter, ctx.item)
+    assert {:ok, %{approval_waiting: true}} = Work.get_order(ctx.submitter, ctx.order)
+
+    assert {:ok, %{data: [%{approval_waiting: true}]}} =
+             Work.list_items(ctx.submitter, ctx.order, %{})
+
+    results =
+      [ctx.owner, ctx.submitter]
+      |> Task.async_stream(&answer(&1, request))
+      |> Enum.map(fn {:ok, result} -> result end)
+
+    assert [{:ok, %{state: "answered", action: "reject", answered_at: at, closed_at: at}}] =
+             Enum.filter(results, &match?({:ok, _}, &1))
+
+    assert {:error, {:rule, "ApprovalRequest was already answered"}} in results
+    assert {:ok, %{approval_waiting: false}} = Work.get_order(ctx.submitter, ctx.order)
+
+    assert {:ok, %{data: [%{seq: seq, detail: %{"approval_request_id" => ^id}}]}} =
+             History.list_events(ctx.owner, ctx.order, %{"kind" => "approval_request_answered"})
+
+    assert {:ok, ^seq} = Approvals.wake_revision(ctx.runner, ctx.item)
+  end
+
+  test "a same-generation replacement closes waiting and fences answered callbacks", ctx do
+    answered = raise_request(ctx)
+    assert {:ok, %{state: "answered"}} = answer(ctx.owner, answered)
+    waiting = raise_request(ctx)
+
+    assert {:ok, _} =
+             Work.report_session(
+               ctx.runner,
+               ctx.item,
+               Map.merge(ctx.session, %{
+                 "status" => "waiting",
+                 "waiting_for" => "approval",
+                 "turn" => 1
+               })
+             )
+
+    next = claim(ctx.runner, ctx.item, 0)
+    assert {:ok, %{session: nil, approval_waiting: false}} = Work.get_item(ctx.owner, ctx.item)
+
+    assert {:ok, %{state: "closed", close_reason: "session_lost"}} =
+             Work.get_approval_request(ctx.owner, waiting.id)
+
+    assert {:error, {:rule, "ApprovalRequest closed: session lost"}} = answer(ctx.owner, waiting)
+
+    assert {:error, {:rule, "Approval session was replaced"}} =
+             Approvals.get_request(ctx.runner, ctx.item, answered.id, ctx.session)
+
+    assert {:error, {:rule, "Approval session was replaced"}} =
+             Approvals.release_session(ctx.runner, ctx.item, ctx.session)
+
+    assert :ok = Approvals.release_session(ctx.runner, ctx.item, next)
+  end
+
+  test "a waited Question preserves the callback until Actual ends the run", ctx do
+    assert {:ok, _} = Work.act(ctx.runner, ctx.item, "commit", %{"understanding" => "Ready"})
+
+    assert {:ok, _} =
+             Work.report_actual(ctx.runtime, ctx.item, %{"value" => "running", "run" => 0})
+
+    request = raise_request(ctx)
+
+    assert {:ok, _} =
+             Work.ask_question(ctx.runner, ctx.item, %{"text" => "Which release?", "wait" => true})
+
+    assert {:ok, _} =
+             Work.report_actual(ctx.runtime, ctx.item, %{
+               "value" => "waiting",
+               "run" => 0,
+               "waiting_for" => "question"
+             })
+
+    assert {:ok, %{state: "answered"}} = answer(ctx.submitter, request)
+    request = raise_request(ctx)
+
+    assert {:ok, _} =
+             Work.report_actual(ctx.runtime, ctx.item, %{"value" => "stopped", "run" => 0})
+
+    assert {:ok, %{state: "closed", close_reason: "run_ended"}} =
+             Work.get_approval_request(ctx.owner, request.id)
+  end
+
+  defp claim(runner, item, run) do
+    assert {:ok, %{epoch: epoch}} =
+             Approvals.get_session(runner, item, %{"run" => to_string(run)})
+
+    session = %{"run" => run, "runner_session_id" => Ecto.UUID.generate()}
+    claim = Map.put(session, "expected_epoch", epoch)
+    session_id = session["runner_session_id"]
+
+    assert {:ok, %{runner_session_id: ^session_id} = receipt} =
+             Approvals.claim_session(runner, item, claim)
+
+    assert {:ok, ^receipt} = Approvals.claim_session(runner, item, claim)
+    session
+  end
+
+  defp raise_request(ctx) do
+    attrs =
+      Map.merge(ctx.session, %{
+        "request_id" => Ecto.UUID.generate(),
+        "tool_name" => "record",
+        "title" => "Record a label",
+        "arguments" => ["value", %{"key" => nil}],
+        "offered_actions" => ["reject", "allow_once"]
+      })
+
+    assert {:ok, :created,
+            %{state: "waiting", offered_actions: ["allow_once", "reject"]} = request} =
+             Approvals.raise_request(ctx.runner, ctx.item, attrs)
+
+    assert {:ok, :existing, ^request} =
+             Approvals.raise_request(
+               ctx.runner,
+               ctx.item,
+               Map.put(attrs, "offered_actions", ["allow_once", "reject"])
+             )
+
+    request
+  end
+
+  defp answer(scope, request),
+    do: Work.answer_approval_request(scope, request.id, %{"action" => "reject"})
+end

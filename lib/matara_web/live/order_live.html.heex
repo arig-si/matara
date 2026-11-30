@@ -7,10 +7,18 @@
   <% floor = @topology.floor %>
   <% {primary, secondary} = @actions %>
   <% question_count = @question_counts |> Map.values() |> Enum.sum() %>
+  <% has_approval_requests = @ranges.approval_requests.data != [] %>
+  <% needs_you_anchor =
+    cond do
+      question_count > 0 -> "#open-questions"
+      has_approval_requests -> "#open-approval-requests"
+      true -> nil
+    end %>
   <% accepted = Map.get(@item_counts, "accepted", 0) %>
   <% cancelled = Map.get(@item_counts, "cancelled", 0) %>
   <% total = @item_counts |> Map.values() |> Enum.sum() %>
   <% state = display_state(@root_item) %>
+  <% state_changed_at = if !@order.approval_waiting, do: @state_changed_at %>
   <article class="work-order">
     <header class="order-head">
       <nav aria-label="Breadcrumb" class="order-meta">
@@ -78,12 +86,14 @@
       <Card.card variant="theme-panel" aria-label="State">
         <p class="theme-label">State</p>
         <p class="theme-fact order-status" data-work-state={state}>
-          <.state_bead state={state} /> {String.capitalize(state_label(state))}
+          <.state_bead state={state} /> {String.capitalize(
+            work_status_label(state, @order.approval_waiting)
+          )}
         </p>
-        <p :if={@state_changed_at || question_count > 0} class="order-meta">
-          <span :if={@state_changed_at}>for {elapsed(@state_changed_at)}</span>
-          <span :if={@state_changed_at && question_count > 0}> · </span>
-          <a :if={question_count > 0} href="#open-questions" class="theme-link">needs you</a>
+        <p :if={state_changed_at || needs_you_anchor} class="order-meta">
+          <span :if={state_changed_at}>for {elapsed(state_changed_at)}</span>
+          <span :if={state_changed_at && needs_you_anchor}> · </span>
+          <a :if={needs_you_anchor} href={needs_you_anchor} class="theme-link">needs you</a>
         </p>
       </Card.card>
       <Card.card variant="theme-panel" aria-label="Budget">
@@ -177,6 +187,25 @@
         :if={@ranges.questions.next_after}
         label="Load more Questions"
         phx-value-collection="questions"
+      />
+    </Card.card>
+
+    <Card.card
+      :if={has_approval_requests}
+      id="open-approval-requests"
+      variant="theme-needs-you"
+      aria-labelledby="approval-requests-heading"
+    >
+      <div class="order-section-head">
+        <h2 id="approval-requests-heading" class="theme-heading">
+          Needs you · Approval requests
+        </h2>
+      </div>
+      <.approval_request :for={request <- @ranges.approval_requests.data} request={request} />
+      <.load_more
+        :if={@ranges.approval_requests.next_after}
+        label="Load more approval requests"
+        phx-value-collection="approval_requests"
       />
     </Card.card>
 

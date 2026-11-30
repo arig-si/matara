@@ -4,7 +4,7 @@ defmodule Matara.Work.Run do
   import Ecto.Query
   alias Matara.{Floors, Repo}
   alias Matara.Floors.{Floor, Revision, Station}
-  alias Matara.Work.{Access, Input, Item, Order, Page, Transaction}
+  alias Matara.Work.{Access, ApprovalSession, Input, Item, Order, Page, Transaction}
 
   @actual_values ~w(running waiting suspended stopped crashed)
   @report_rules [
@@ -104,7 +104,8 @@ defmodule Matara.Work.Run do
       with :ok <- Access.supplier(scope, item),
            {:ok, %{status: status}} <- Input.parse(attrs, status: Map.keys(@session_statuses)),
            {:ok, values} <- session_fields(status, attrs),
-           :ok <- check_generation(item, values.run) do
+           :ok <- check_generation(item, values.run),
+           :ok <- verify_approval_wait(scope, order, item, values) do
         fields = Map.new(@session_fields, &{&1, values[&1]})
         store_report(order, item, :session, "status", status, fields)
       end
@@ -116,6 +117,17 @@ defmodule Matara.Work.Run do
 
   defp actual_fields(_value, attrs),
     do: parse_fields(attrs, @actual_rules, [], [:waiting_for])
+
+  defp session_fields("waiting", %{"waiting_for" => "approval"} = attrs) do
+    rules = [
+      waiting_for: ["approval"],
+      run: :integer,
+      turn: {:at_least, 1},
+      runner_session_id: :id
+    ]
+
+    parse_fields(attrs, rules, Keyword.keys(rules), [:until, :reason, :retry, :retries])
+  end
 
   defp session_fields(status, attrs) do
     {required, optional} = Map.fetch!(@session_statuses, status)
@@ -132,6 +144,11 @@ defmodule Matara.Work.Run do
       {:ok, values}
     end
   end
+
+  defp verify_approval_wait(scope, order, item, %{runner_session_id: _} = values),
+    do: ApprovalSession.verify(scope, order, item, values)
+
+  defp verify_approval_wait(_scope, _order, _item, _values), do: :ok
 
   defp parse_fields(attrs, rules, required, refused) do
     case Enum.find(refused, &Map.has_key?(attrs, Atom.to_string(&1))) do

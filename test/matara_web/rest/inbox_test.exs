@@ -5,6 +5,9 @@ defmodule MataraWeb.Rest.InboxTest do
   alias Matara.Accounts.Scope
   alias Matara.Work.Item
 
+  import Matara.AcceptanceFixtures, only: [person_token: 1, request: 4, resource: 4, resource: 3]
+  import Phoenix.ConnTest, only: [json_response: 2]
+
   setup do
     customer = Scope.for_user(AcceptanceFixtures.person(:owner))
     {:ok, floor} = Floors.create_floor(customer, %{"name" => "Inbox fixtures"})
@@ -30,7 +33,35 @@ defmodule MataraWeb.Rest.InboxTest do
     {:ok, runtime} = Accounts.authenticate_token(runtime_token)
     {:ok, %{token: token}} = Accounts.mint_runner_token(runtime, item_id)
     {:ok, runner} = Accounts.authenticate_token(token)
-    %{customer: customer, runner: runner, item_id: item_id, token: token}
+    %{customer: customer, runner: runner, item_id: item_id, token: token, runtime: runtime_token}
+  end
+
+  test "approval routes require a bearer and preserve runtime exclusion", %{
+    item_id: item,
+    runtime: runtime
+  } do
+    id = Ecto.UUID.generate()
+    approval = "/approval-requests/#{id}"
+    session = "/items/#{item}/approval-session"
+    requests = "/items/#{item}/approval-requests"
+
+    for {method, path} <- [
+          {:get, "/approval-requests"},
+          {:get, approval},
+          {:put, approval <> "/answer"},
+          {:get, session},
+          {:put, session},
+          {:delete, session},
+          {:post, requests},
+          {:get, requests <> "/#{id}"},
+          {:put, requests <> "/#{id}/close"}
+        ] do
+      assert %{"errors" => %{"detail" => "Authentication required"}} =
+               request("invalid", method, path, %{}) |> json_response(401)
+
+      assert %{"errors" => %{"detail" => "Not found"}} =
+               request(runtime, method, path, %{}) |> json_response(404)
+    end
   end
 
   test "an answer becomes an ordered inbox entry and reading advances History's cursor", ctx do
@@ -63,7 +94,8 @@ defmodule MataraWeb.Rest.InboxTest do
     stream = Req.get!("#{url}/#{id}/wake", headers: headers, into: :self)
     assert stream.status == 200
     assert ["text/event-stream" <> _] = Req.Response.get_header(stream, "content-type")
-    await_frames(stream, frame("state", %{state: "in_handoff"}))
+    baseline = frame("approval_changed", %{revision: 0})
+    await_frames(stream, frame("state", %{state: "in_handoff"}) <> baseline)
 
     assert {:ok, _} = Work.act(customer, id, "change_budget", %{"delta_nano" => 1})
     await_frames(stream, frame("inbox", %{pending: 1}))
@@ -87,10 +119,123 @@ defmodule MataraWeb.Rest.InboxTest do
     terminal = frame("state", %{state: "cancelled"}) <> frame("cancelled", %{state: "cancelled"})
     await_frames(stream, terminal)
     assert next_chunk(stream) == [:done]
-    assert Req.get!("#{url}/#{id}/wake", headers: headers).body == terminal
+
+    assert Req.get!("#{url}/#{id}/wake", headers: headers).body ==
+             frame("state", %{state: "cancelled"}) <>
+               baseline <> frame("cancelled", %{state: "cancelled"})
+  end
+
+  test "REST approvals notify wake clients on answer and supply the revision on reconnect", %{
+    customer: customer,
+    item_id: item_id,
+    token: runner
+  } do
+    owner = person_token(customer.user).token
+    item_path = "/items/#{item_id}"
+    session_path = item_path <> "/approval-session"
+    requests_path = item_path <> "/approval-requests"
+    human_path = "/approval-requests"
+    session_id = Ecto.UUID.generate()
+    session = %{"run" => 0, "runner_session_id" => session_id}
+    query = "?run=0&runner_session_id=#{session_id}"
+
+    assert %{"epoch" => epoch} = resource(runner, :get, session_path <> "?run=0")
+    claim = Map.put(session, "expected_epoch", epoch)
+    receipt = Map.put(session, "epoch", epoch + 1)
+    assert resource(runner, :put, session_path, claim) == receipt
+    assert resource(runner, :put, session_path, claim) == receipt
+
+    server = start_supervised!({Bandit, plug: MataraWeb.Endpoint, port: 0, startup_log: false})
+    {:ok, {_address, port}} = ThousandIsland.listener_info(server)
+    url = "http://127.0.0.1:#{port}/rest/v1#{item_path}/wake"
+    headers = [authorization: "Bearer #{runner}", accept: "text/event-stream"]
+    stream = Req.get!(url, headers: headers, into: :self)
+    initial_state = frame("state", %{state: "in_handoff"})
+    await_frames(stream, initial_state <> frame("approval_changed", %{revision: 0}))
+
+    raise_body =
+      Map.merge(session, %{
+        "request_id" => Ecto.UUID.generate(),
+        "tool_name" => "fixture",
+        "title" => "Record fixture",
+        "arguments" => [%{"value" => nil}, 42],
+        "reason" => nil,
+        "offered_actions" => ["allow_once", "reject"]
+      })
+
+    assert %{"id" => id, "state" => "waiting", "arguments" => [%{"value" => nil}, 42]} =
+             waiting = resource(runner, :post, requests_path, raise_body)
+
+    refute Map.has_key?(waiting, "runner_session_id")
+    refute Map.has_key?(waiting, "request_id")
+
+    assert %{"data" => ^waiting} =
+             request(runner, :post, requests_path, raise_body) |> json_response(200)
+
+    assert request(runner, :get, human_path, %{}) |> json_response(403)
+    assert request(owner, :get, session_path <> "?run=0", %{}) |> json_response(403)
+
+    assert %{"data" => [^waiting], "next_after" => nil} =
+             request(owner, :get, human_path <> "?limit=1", %{}) |> json_response(200)
+
+    assert resource(owner, :get, "#{human_path}/#{id}") == waiting
+    assert resource(runner, :get, "#{requests_path}/#{id}#{query}") == waiting
+
+    report =
+      Map.merge(session, %{"status" => "waiting", "waiting_for" => "approval", "turn" => 2})
+
+    assert %{"session" => %{"waiting_for" => "approval", "turn" => 2} = saved} =
+             resource(runner, :put, item_path <> "/session", report)
+
+    refute Map.has_key?(saved, "runner_session_id")
+
+    answer_path = "#{human_path}/#{id}/answer"
+
+    assert %{"errors" => %{"action" => ["must be one of: allow_once, reject"]}} =
+             request(owner, :put, answer_path, %{"action" => "allow_for_work_item"})
+             |> json_response(422)
+
+    answer = %{"action" => "reject"}
+
+    assert %{"state" => "answered", "action" => "reject"} =
+             answered = resource(owner, :put, answer_path, answer)
+
+    assert request(owner, :put, answer_path, answer) |> json_response(409)
+    assert resource(runner, :get, "#{requests_path}/#{id}#{query}") == answered
+    assert resource(runner, :put, "#{requests_path}/#{id}/close", session) == answered
+
+    revision = next_approval_revision(stream)
+    assert revision > 0
+
+    reconnect = Req.get!(url, headers: headers, into: :self)
+    await_frames(reconnect, initial_state <> frame("approval_changed", %{revision: revision}))
+
+    next_body = Map.put(raise_body, "request_id", Ecto.UUID.generate())
+    assert %{"id" => next_id} = resource(runner, :post, requests_path, next_body)
+
+    assert %{"state" => "closed", "close_reason" => "callback_lost"} =
+             resource(runner, :put, "#{requests_path}/#{next_id}/close", session)
+
+    closed_revision = next_approval_revision(reconnect)
+    assert closed_revision > revision
+    assert next_approval_revision(stream) == closed_revision
+
+    assert %{status: 204, resp_body: ""} =
+             request(runner, :delete, session_path <> query, %{})
+
+    assert request(runner, :get, "#{requests_path}/#{id}#{query}", %{}) |> json_response(409)
+
+    Req.cancel_async_response(stream)
+    Req.cancel_async_response(reconnect)
   end
 
   defp frame(name, data), do: "event: #{name}\ndata: #{JSON.encode!(data)}\n\n"
+
+  defp next_approval_revision(stream) do
+    assert [{:data, <<"event: approval_changed\ndata: ", json::binary>>}] = next_chunk(stream)
+    assert %{"revision" => revision} = JSON.decode!(String.trim(json))
+    revision
+  end
 
   defp await_frames(stream, expected, buffer \\ "") do
     assert [{:data, bytes}] = next_chunk(stream)

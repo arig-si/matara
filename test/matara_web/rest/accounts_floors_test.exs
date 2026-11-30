@@ -145,6 +145,76 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
     assert_operation_response(denied, "list_floors")
   end
 
+  test "Floor station profiles validate native harness settings and name invalid fields" do
+    {_, owner} = owner_fixture()
+    %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Approval profiles"})
+    [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
+    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+    path = "/revisions/#{revision}/stations"
+
+    profile = fn harness, settings ->
+      %{
+        "name" => String.replace(harness, "_", "-"),
+        "model" => "example",
+        "when" => "By default",
+        "harness" => harness,
+        "recommended" => harness == "codex",
+        "harness_settings" => settings
+      }
+    end
+
+    claude = %{
+      "mode" => "default",
+      "settings_json" => %{"permissions" => %{"allow" => ["mcp__matara__*"]}}
+    }
+
+    codex = %{
+      "mode" => "permission-profile:container",
+      "mcp_servers" => %{
+        "matara" => %{"default_tools_approval_mode" => "approve"},
+        "business" => %{
+          "url" => "http://127.0.0.1:17631/mcp",
+          "tools" => %{"record" => %{"approval_mode" => "prompt"}}
+        }
+      }
+    }
+
+    attrs = fn profiles -> %{"group_id" => group, "name" => "build", "profiles" => profiles} end
+
+    for {harness, invalid, field} <- [
+          {"claude_code", %{"mode" => "manual"}, "mode"},
+          {"claude_code", %{"settings_json" => []}, "settings_json"},
+          {"codex", %{"mode" => "default"}, "mode"},
+          {"codex", put_in(codex, ["mcp_servers", "matara", "url"], "http://fixture.local"),
+           "mcp_servers.matara.url"},
+          {"codex",
+           put_in(codex, ["mcp_servers", "business", "tools", "record", "approval_mode"], "ask"),
+           "mcp_servers.business.tools.record.approval_mode"}
+        ] do
+      response =
+        request(
+          owner,
+          :post,
+          path,
+          attrs.([%{profile.(harness, invalid) | "recommended" => true}])
+        )
+
+      assert %{"errors" => %{"profiles" => [message]}} = json_response(response, 422)
+      assert String.starts_with?(message, "harness_settings #{field} ")
+    end
+
+    assert %{"profiles" => profiles} =
+             resource(
+               owner,
+               :post,
+               path,
+               attrs.([profile.("claude_code", claude), profile.("codex", codex)])
+             )
+
+    assert %{"claude_code" => ^claude, "codex" => ^codex} =
+             Map.new(profiles, &{&1["harness"], &1["harness_settings"]})
+  end
+
   test "an install-wide runtime discovers Floors and launches a Work Item" do
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Runtime walkthrough"})

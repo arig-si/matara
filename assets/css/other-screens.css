@@ -30,3 +30,31 @@
   flex: 1;
   border-block-start: 1px solid var(--hairline);
 }
+
+.theme-table .orders-table { min-width: 48rem; }
+.orders-title-column { width: 40%; }
+.orders-floor-column { width: 16%; }
+.orders-table td { vertical-align: top; }
+.orders-link { font-weight: 600; overflow-wrap: anywhere; }
+.orders-ended .orders-link { font-weight: 400; }
+.orders-ended,
+.orders-floor,
+.orders-questions { color: var(--muted); }
+.orders-floor { overflow-wrap: anywhere; }
+.orders-questions { font-size: .875em; }
+.orders-table #orders-needs-you th { color: var(--needs-you-border); }
+
+.orders-time { position: relative; }
+.orders-time span {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  inset-block-end: 100%;
+  inset-inline-end: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--hairline);
+  background: var(--panel-fill);
+  color: var(--text);
+}
+.orders-time:hover span,
+.orders-time:focus span { display: block; }
