@@ -1,0 +1,594 @@
+defmodule Matara.Work do
+  @moduledoc "Work Orders, their item trees, and the commands that change them."
+
+  import Ecto.Query
+  alias Matara.{Files, Floors, Inbox, Repo}
+  alias Matara.Floors.{Revision, Station}
+
+  alias Matara.Work.{
+    Access,
+    Actions,
+    Attachments,
+    GitStorage,
+    Input,
+    Item,
+    Order,
+    Page,
+    Question,
+    Repository,
+    Run,
+    SpendReport,
+    Transaction,
+    Tree,
+    Wanted
+  }
+
+  @item_fields [
+    title: {:nonempty_string, 1_000},
+    request: {:nonempty_string, 100_000},
+    acceptance: {:string, 100_000},
+    profile: :string,
+    budget_nano: :positive
+  ]
+  @optional_item_fields [:acceptance, :profile]
+  @owner_fields [customer_id: :id, due_on: :iso_date]
+  @owner_keys Keyword.keys(@owner_fields)
+
+  def list_orders(scope, page) do
+    with {:ok, scope} <- Access.refresh(scope),
+         {:ok, filters} <-
+           Input.parse(page, [floor_id: :id, order: ~w(asc desc)], [:floor_id, :order]) do
+      query = with_root(Access.orders(scope))
+
+      query =
+        if floor = filters[:floor_id],
+          do: where(query, [_, _, r], r.floor_id == ^floor),
+          else: query
+
+      direction = if filters[:order] == "desc", do: :desc, else: :asc
+      Page.list(query, :id, page, &Function.identity/1, :id, direction)
+    end
+  end
+
+  def get_order(scope, order_id) do
+    with {:ok, scope} <- Access.refresh(scope),
+         {:ok, order} <- Access.order(scope, order_id) do
+      detail =
+        Order
+        |> where([o], o.id == ^order.id)
+        |> with_root()
+        |> select_merge([_order, root], %{
+          request: root.request,
+          acceptance: root.acceptance
+        })
+        |> Repo.one()
+
+      {:ok, detail}
+    end
+  end
+
+  def list_items(scope, order_id, page) do
+    with {:ok, scope} <- Access.refresh(scope),
+         {:ok, order} <- Access.order(scope, order_id) do
+      last_state_change =
+        from e in Matara.History.Event,
+          where: e.item_id == parent_as(:item).id and not is_nil(e.to_state),
+          where: is_nil(e.from_state) or e.from_state != e.to_state,
+          order_by: [desc: e.seq],
+          limit: 1,
+          select: e.at
+
+      from(i in Access.items(scope),
+        as: :item,
+        where: i.order_id == ^order.id,
+        select_merge: %{
+          created_at: type(fragment("uuid_extract_timestamp(?)", i.id), :utc_datetime_usec),
+          state_changed_at: subquery(last_state_change)
+        }
+      )
+      |> Page.list(:id, page, fn item ->
+        Map.merge(Item.project(item), Map.take(item, [:created_at, :state_changed_at]))
+      end)
+    end
+  end
+
+  def list_children(scope, parent_id, page) do
+    with {:ok, scope} <- Access.refresh(scope),
+         {:ok, parent} <- Access.item(scope, parent_id),
+         :ok <- children_reader(scope, parent) do
+      fields = [:id, :parent_id, :station_id, :title, :state, :budget_nano, :spent_nano]
+      parent.id |> Tree.children() |> Page.list(:id, page, &Map.take(&1, fields))
+    end
+  end
+
+  def budget(scope, item_id) do
+    with {:ok, scope} <- Access.refresh(scope),
+         {:ok, item} <- Access.item(scope, item_id),
+         :ok <- Access.supplier(scope, item) do
+      children =
+        from(child in Tree.children(item.id),
+          join: station in Station,
+          on: station.id == child.station_id,
+          order_by: child.id,
+          select: %{
+            id: child.id,
+            title: child.title,
+            budget_nano: child.budget_nano,
+            spent_nano: child.spent_nano,
+            state: child.state,
+            supplier: station.name
+          }
+        )
+
+      {:ok, Map.put(Tree.allocation(item), :children, Repo.all(children))}
+    end
+  end
+
+  defp children_reader(%{kind: :runner} = scope, item), do: Access.supplier(scope, item)
+  defp children_reader(_scope, _item), do: :ok
+
+  def get_item(scope, item_id) do
+    with {:ok, scope} <- Access.refresh(scope),
+         {:ok, item} <- Access.item(scope, item_id) do
+      detail = Map.put(Item.project(item), :request, item.request)
+
+      detail =
+        if scope.kind == :runner, do: Map.merge(detail, Tree.allocation(item)), else: detail
+
+      {:ok, detail}
+    end
+  end
+
+  def agent_view(scope, item_id) do
+    with {:ok, scope} <- Access.refresh(scope),
+         {:ok, item} <- Access.item(scope, item_id),
+         :ok <- Access.supplier(scope, item),
+         {:ok, config} <- Floors.agent_configuration(scope, item.station_id, item.profile) do
+      %{attachments: attachments} = Attachments.history_detail(config.floor_id, item.attachments)
+
+      fields =
+        Map.take(item, [
+          :title,
+          :request,
+          :acceptance,
+          :state,
+          :attempt,
+          :commitment,
+          :result,
+          :order_id,
+          :budget_nano,
+          :spent_nano,
+          :actual,
+          :session
+        ])
+
+      {:ok,
+       Map.merge(fields, %{
+         work_item_id: item.id,
+         handoff_rounds: config.handoff_rounds,
+         push_back_round: item.push_back_count,
+         pending: Inbox.pending(item),
+         attachments: attachments,
+         station: config.station,
+         profile: config.profile,
+         stations: with_station_load(config.stations)
+       })
+       |> Map.merge(agent_customer(item))}
+    end
+  end
+
+  defp agent_customer(%{parent_id: nil, order_id: order_id}) do
+    order = project_order(order_id)
+
+    %{
+      kind: "work_order",
+      customer_id: order.customer_id,
+      submitted_by: order.submitted_by,
+      customer_station_name: nil
+    }
+  end
+
+  defp agent_customer(item) do
+    name =
+      if item.customer_station_id do
+        Repo.one(from s in Station, where: s.id == ^item.customer_station_id, select: s.name)
+      end
+
+    %{kind: "work_item", customer_id: nil, submitted_by: nil, customer_station_name: name}
+  end
+
+  def get_input_file(scope, item_id, sha256) do
+    sha256 = String.downcase(sha256)
+
+    with {:ok, scope} <- Access.refresh(scope),
+         {:ok, item} <- Access.item(scope, item_id),
+         :ok <- Access.supplier(scope, item),
+         true <- Enum.any?(item.attachments, &(&1["file_sha256"] == sha256)),
+         {:ok, revision} <- item_revision(scope, item) do
+      Files.get_file(scope, revision.floor_id, sha256)
+    else
+      false -> {:error, :not_found}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp item_revision(scope, item) do
+    with {:ok, _station, revision} <- Floors.runner_station(scope, item.station_id),
+         do: {:ok, revision}
+  end
+
+  defp with_station_load([]), do: []
+
+  defp with_station_load(stations) do
+    ids = Enum.map(stations, & &1.id)
+
+    loads =
+      from(item in Item,
+        where: item.station_id in ^ids and item.state == "in_work",
+        group_by: item.station_id,
+        select: {item.station_id, count()}
+      )
+      |> Repo.all()
+      |> Map.new()
+
+    Enum.map(stations, fn station ->
+      station
+      |> Map.take([:name, :title, :job, :profiles])
+      |> Map.put(:load, Map.get(loads, station.id, 0))
+    end)
+  end
+
+  def park_runner(scope, item_id) do
+    Transaction.item(scope, item_id, "runner_parked", fn scope, order, item ->
+      with :ok <- Access.supplier(scope, item) do
+        if not Item.final?(item) and is_nil(Item.parked_since(item)) do
+          save_parked(item, %{
+            "run" => item.wanted["run"],
+            "since" => DateTime.to_iso8601(DateTime.utc_now())
+          })
+        end
+
+        {:ok, order, nil, [], %{}}
+      end
+    end)
+  end
+
+  @doc "Clears the parked mark for the supplying runner's Work Item."
+  def clear_parked(scope, item_id) do
+    Transaction.item(scope, item_id, "runner_unparked", fn scope, order, item ->
+      with :ok <- Access.supplier(scope, item) do
+        item = if item.state == "paused", do: item, else: save_parked(item, nil)
+        {:ok, order, item, [], %{}}
+      end
+    end)
+  end
+
+  def runner_command_allowed(scope) do
+    with {:ok, scope} <- Access.refresh(scope), do: Access.runner_command_allowed(scope)
+  end
+
+  defp save_parked(%{parked: parked} = item, parked), do: item
+
+  defp save_parked(item, parked),
+    do: item |> Ecto.Changeset.change(parked: parked) |> Repo.update!()
+
+  def list_repositories(scope, order_id, page) do
+    with {:ok, scope} <- Access.refresh(scope),
+         {:ok, order} <- Access.order(scope, order_id) do
+      Repository.list(order.id, page)
+    end
+  end
+
+  def access_repository(scope, order_id, name, service) do
+    with {:ok, scope} <- Access.refresh(scope),
+         :ok <- repository_service(scope, service),
+         {:ok, order} <- Access.order(scope, order_id),
+         {:ok, repository} <- Repository.fetch(order.id, name),
+         {:ok, %{floor_id: floor_id}} <- Floors.get_revision(scope, order.revision_id) do
+      {:ok, %{repository | floor_id: floor_id}}
+    end
+  end
+
+  defp repository_service(%{kind: :runner}, _service), do: :ok
+  defp repository_service(%{kind: :person}, "upload-pack"), do: :ok
+  defp repository_service(_scope, _service), do: {:error, :forbidden}
+
+  def create_repository(scope, item_id, attrs) do
+    with {:ok, scope} <- Access.refresh(scope),
+         {:ok, item} <- Access.item(scope, item_id),
+         :ok <- Access.supplier(scope, item),
+         :ok <- Access.runner_command_allowed(scope, item),
+         :ok <- Actions.require_open_state(item, "create_repository", false),
+         {:ok, changeset} <- Repository.prepare(item.order_id, attrs),
+         {:ok, order} <- Access.order(scope, item.order_id),
+         {:ok, %{floor_id: floor_id}} <- Floors.get_revision(scope, order.revision_id) do
+      storage = GitStorage.backend()
+      repository = %{Ecto.Changeset.apply_changes(changeset) | floor_id: floor_id}
+
+      case storage.create(repository, fn ->
+             record_repository(scope, item_id, changeset)
+           end) do
+        {:error, why} when is_binary(why) ->
+          {:error,
+           {:rule,
+            "Could not create Repository #{Ecto.Changeset.get_field(changeset, :name)}: #{why}"}}
+
+        result ->
+          result
+      end
+    end
+  end
+
+  defp record_repository(scope, item_id, changeset) do
+    Transaction.item(scope, item_id, "repository_created", fn scope, order, item ->
+      with :ok <- Access.supplier(scope, item),
+           :ok <- Access.runner_command_allowed(scope, item),
+           :ok <- Actions.require_open_state(item, "create_repository", false),
+           {:ok, repository} <- Repo.insert(changeset) do
+        detail = %{
+          repository_id: repository.id,
+          name: repository.name,
+          deliverable: repository.deliverable
+        }
+
+        {:ok, order, Repository.project(repository), [item], detail}
+      end
+    end)
+  end
+
+  def list_questions(scope, order_id, page) do
+    with {:ok, scope} <- Access.refresh(scope),
+         {:ok, order} <- Access.order(scope, order_id),
+         {:ok, query} <- Question.filter(scope, order.id, page) do
+      Page.list(query, :id, page, &Question.project/1)
+    end
+  end
+
+  def submit_order(scope, attrs) do
+    with {:ok, scope} <- Access.refresh(scope),
+         :ok <- Access.person_writer(scope),
+         {:ok, values} <-
+           Input.parse(
+             attrs,
+             [floor_id: :id, revision_id: :id, customer_email: {:nonempty_string, 160}] ++
+               @owner_fields,
+             [:revision_id, :customer_email | @owner_keys]
+           ),
+         {:ok, values} <- resolve_customer(scope, values) do
+      Transaction.run(scope, "submitted", fn ->
+        with {:ok, %{floor_id: floor_id, revision_id: revision_id, station_id: station_id}} <-
+               Floors.freeze_for_order(scope, values.floor_id, Map.get(values, :revision_id)),
+             {:ok, item_values} <- item_attrs(scope, attrs, revision_id, floor_id, station_id),
+             {:ok, order} <-
+               %Order{
+                 revision_id: revision_id,
+                 submitted_by_user_id: scope.subject_id
+               }
+               |> Order.owner_changeset(values)
+               |> Repo.insert(),
+             {:ok, root} <- insert_item(order, nil, item_values),
+             {:ok, order} <-
+               order |> Ecto.Changeset.change(root_item_id: root.id) |> Repo.update() do
+          data = %{
+            budget_nano: root.budget_nano,
+            profile: root.profile,
+            customer_id: order.customer_id,
+            due_on: owner_event_value(order.due_on),
+            to_state: root.state,
+            target_station_id: root.station_id
+          }
+
+          data = Map.merge(data, Attachments.history_detail(floor_id, root.attachments))
+
+          {:ok, order, project_order(order.id), [root], data}
+        end
+      end)
+    end
+  end
+
+  defp resolve_customer(_scope, %{customer_email: email, customer_id: id})
+       when not is_nil(email) and not is_nil(id),
+       do: Input.invalid(:customer_email, "give either customer_email or customer_id")
+
+  defp resolve_customer(scope, %{customer_email: email} = values) when is_binary(email) do
+    case Matara.Accounts.get_person_by_email(scope, email) do
+      {:ok, person} -> {:ok, Map.put(values, :customer_id, person.id)}
+      {:error, :not_found} -> Input.invalid(:customer_email, "must identify a visible person")
+      error -> error
+    end
+  end
+
+  defp resolve_customer(_scope, values), do: {:ok, values}
+
+  def create_child(scope, parent_id, attrs) do
+    Transaction.item(scope, parent_id, "created", fn scope, order, parent ->
+      with :ok <- Access.supplier(scope, parent),
+           :ok <- Access.runner_command_allowed(scope, parent),
+           :ok <-
+             Actions.require_state(parent, "create_work_item", ~w(in_handoff pushed_back in_work)),
+           {:ok, target} <- child_target(attrs),
+           {:ok, station_id} <-
+             Floors.route_child(order.revision_id, parent.station_id, target),
+           {:ok, %{floor_id: floor_id}} <- Floors.get_revision(scope, order.revision_id),
+           {:ok, values} <- item_attrs(scope, attrs, order.revision_id, floor_id, station_id),
+           :ok <- Tree.check_unallocated(parent, values.budget_nano),
+           {:ok, child} <- insert_item(order, parent, values) do
+        data = %{
+          parent_title: parent.title,
+          budget_nano: child.budget_nano,
+          profile: child.profile,
+          to_state: child.state,
+          target_station_id: child.station_id
+        }
+
+        data = Map.merge(data, Attachments.history_detail(floor_id, child.attachments))
+        {:ok, order, Item.project(child), [child], data}
+      end
+    end)
+  end
+
+  def act(scope, item_id, "return", attrs) do
+    with {:ok, {item, _empty}} <- Actions.return_result(scope, item_id, attrs), do: {:ok, item}
+  end
+
+  def act(scope, item_id, action, attrs) do
+    event =
+      case action do
+        "change_budget" -> "budget_changed"
+        "change_profile" -> "profile_changed"
+        "commit" -> "committed"
+        "push_back" -> "pushed_back"
+        "amend" -> "amended"
+        "accept" -> "accepted"
+        "reject" -> "rejected"
+        "cancel" -> "cancelled"
+        "retry" -> "retried"
+        _ -> nil
+      end
+
+    if event do
+      with :ok <- Actions.validate(action, attrs) do
+        Transaction.item(
+          scope,
+          item_id,
+          event,
+          Actions.access(action),
+          &Actions.apply(&1, &2, &3, action, attrs)
+        )
+      end
+    else
+      {:error, :conflict}
+    end
+  end
+
+  def return_result(scope, attrs), do: Actions.return_result(scope, scope.subject_id, attrs)
+
+  defdelegate list_runs(scope, floor_id, page), to: Run, as: :list
+  defdelegate report_actual(scope, item_id, attrs), to: Run
+  defdelegate report_session(scope, item_id, attrs), to: Run
+
+  def report_spend(scope, item_id, attrs) do
+    Transaction.item(scope, item_id, "spend_reported", fn scope, order, item ->
+      with :ok <- Access.supplier(scope, item),
+           {:ok, %{amount_nano: amount}} <- Input.parse(attrs, amount_nano: :integer) do
+        item = save_parked(item, nil)
+
+        if amount == 0 do
+          {:ok, order, SpendReport.receipt(item, nil), [], %{}}
+        else
+          Tree.report_spend(order, item, SpendReport.new(item, amount, attrs))
+        end
+      end
+    end)
+  end
+
+  def ask_question(scope, item_id, attrs) do
+    Transaction.item(scope, item_id, "question_asked", :own_or_child, fn scope, order, item ->
+      with :ok <- Access.runner_command_allowed(scope, item),
+           {:ok, question} <- Question.ask(scope, order, item, attrs) do
+        data = %{
+          question_id: question.id,
+          text: question.text,
+          wait: question.wait,
+          refresh_wanted: question.wait,
+          wanted_item_id: question.asking_item_id,
+          target_item_id: question.asked_to_item_id,
+          asked_to: Question.recipient(question),
+          regarding_id: question.regarding_id
+        }
+
+        data =
+          if question.asked_to_kind == "station",
+            do: Map.put(data, :target_station_id, question.asked_to_id),
+            else: data
+
+        value = Map.put(Question.project(question), :asked_to, Question.named_recipient(question))
+        {:ok, order, value, [item], data}
+      end
+    end)
+  end
+
+  def answer_question(scope, question_id, attrs) do
+    Transaction.run(scope, "question_answered", fn ->
+      with {:ok, scope} <- Access.refresh(scope),
+           {:ok, {_question, item}} <- Access.question(scope, question_id),
+           {:ok, order} <- Transaction.lock(item.order_id),
+           {:ok, scope} <- Access.refresh(scope),
+           {:ok, {question, item}} <- Access.question(scope, question_id),
+           :ok <- Access.runner_command_allowed(scope, item),
+           {:ok, question} <- Question.answer(question, scope, attrs) do
+        data = %{
+          answer: question.answer,
+          refresh_wanted: question.wait,
+          wanted_item_id: question.asking_item_id,
+          question_id: question.id,
+          target_item_id: question.asking_item_id,
+          target_station_id: question.asking_station_id
+        }
+
+        {:ok, order, Question.project(question), [item], data}
+      end
+    end)
+  end
+
+  defp child_target(%{"supplier" => _name, "supplying_station_id" => _id}),
+    do: Input.invalid(:supplier, "give either supplier or supplying_station_id")
+
+  defp child_target(%{"supplier" => _name} = attrs) do
+    with {:ok, %{supplier: name}} <- Input.parse(attrs, supplier: {:nonempty_string, 64}),
+         do: {:ok, {:name, name}}
+  end
+
+  defp child_target(attrs) do
+    with {:ok, %{supplying_station_id: id}} <- Input.parse(attrs, supplying_station_id: :id),
+         do: {:ok, {:id, id}}
+  end
+
+  defp item_attrs(scope, attrs, revision_id, floor_id, station_id) do
+    with {:ok, values} <- Input.parse(attrs, @item_fields, @optional_item_fields),
+         {:ok, profile} <- Floors.select_profile(revision_id, station_id, values[:profile]),
+         {:ok, attachments} <-
+           Attachments.validate(scope, floor_id, Map.get(attrs, "attachments", [])) do
+      {:ok,
+       Map.merge(values, %{station_id: station_id, profile: profile, attachments: attachments})}
+    end
+  end
+
+  defp insert_item(order, parent, values) do
+    item = %Item{
+      order_id: order.id,
+      wanted: Wanted.initial(),
+      parent_id: parent && parent.id,
+      customer_station_id: parent && parent.station_id
+    }
+
+    Repo.insert(struct!(item, values))
+  end
+
+  defp with_root(query) do
+    from o in query,
+      join: i in Item,
+      on: i.id == o.root_item_id,
+      join: r in Revision,
+      on: r.id == o.revision_id,
+      select: %{
+        id: o.id,
+        revision_id: o.revision_id,
+        floor_id: r.floor_id,
+        root_item_id: i.id,
+        title: i.title,
+        created_at: type(fragment("uuid_extract_timestamp(?)", o.id), :utc_datetime_usec),
+        submitted_by: %{kind: "person", id: o.submitted_by_user_id},
+        customer_id: o.customer_id,
+        due_on: o.due_on,
+        state: i.state,
+        budget_nano: i.budget_nano,
+        spent_nano: i.spent_nano
+      }
+  end
+
+  defp project_order(id), do: Repo.one(with_root(from o in Order, where: o.id == ^id))
+
+  defp owner_event_value(%Date{} = date), do: Date.to_iso8601(date)
+  defp owner_event_value(value), do: value
+end

@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 1 ]; then
+  echo "Usage: bin/person-token EMAIL" >&2
+  exit 1
+fi
+
+cd -P -- "$(dirname -- "$0")"
+exec ./matara eval 'Matara.Release.person_token(System.argv())' "$@"

@@ -27,7 +27,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/arig-si/engine
+          images: ghcr.io/arig-si/matara
           # v1.2.3 -> 1.2.3; "latest" is added only for a version without a pre-release part.
           tags: |
             type=semver,pattern={{version}}

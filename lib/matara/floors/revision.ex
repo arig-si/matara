@@ -1,0 +1,37 @@
+defmodule Matara.Floors.Revision do
+  use Matara.Schema
+  import Ecto.Changeset
+  import Matara.Floors.Configuration
+
+  schema "revisions" do
+    belongs_to :floor, Matara.Floors.Floor
+    field :number, :integer
+    field :frozen, :boolean, default: false
+    field :runtime, :map, default: %{}
+    field :handoff_rounds, :integer, default: 5
+    field :load_on_start, {:array, :string}, default: []
+  end
+
+  def changeset(revision, attrs) do
+    revision
+    |> cast(attrs, [:runtime, :handoff_rounds, :load_on_start],
+      empty_values: [],
+      force_changes: true
+    )
+    |> validate_required([:handoff_rounds])
+    |> validate_number(:handoff_rounds,
+      greater_than_or_equal_to: 0,
+      less_than_or_equal_to: 9_223_372_036_854_775_807
+    )
+    |> validate_keys(:load_on_start, 25)
+    |> validate_object(:runtime)
+    |> validate_change(:runtime, fn :runtime, runtime ->
+      for {key, present?} <- [
+            {"runtime.floor_services", Map.has_key?(runtime, "floor_services")},
+            {"runtime.docker.pull", match?(%{"pull" => _}, Map.get(runtime, "docker"))}
+          ],
+          present?,
+          do: {:runtime, "#{key} has been removed"}
+    end)
+  end
+end

@@ -1,0 +1,44 @@
+services:
+  engine:
+    build: .
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PORT:-4000}:${PORT:-4000}"
+    environment:
+      DATABASE_URL: "ecto://matara:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db/matara"
+      SECRET_KEY_BASE: "${SECRET_KEY_BASE:?Set SECRET_KEY_BASE}"
+      PORT: "${PORT:-4000}"
+      PHX_HOST: "${PHX_HOST:-localhost}"
+      PHX_SCHEME: "${PHX_SCHEME:-http}"
+      PHX_PUBLIC_PORT: "${PHX_PUBLIC_PORT:-}"
+      MATARA_RUNNER_URL: "${MATARA_RUNNER_URL:-}"
+      POOL_SIZE: "${POOL_SIZE:-10}"
+      MATARA_RUNNER_SILENT_AFTER: "${MATARA_RUNNER_SILENT_AFTER:-60}"
+    volumes:
+      - app:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:$${PORT}/favicon.ico"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  db:
+    image: postgres:18-bookworm
+    environment:
+      POSTGRES_USER: matara
+      POSTGRES_DB: matara
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "matara", "-d", "matara"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+volumes:
+  app:
+  postgres:

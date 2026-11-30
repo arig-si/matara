@@ -1,0 +1,206 @@
+defmodule MataraWeb.Rest.Controller do
+  use MataraWeb, :controller
+
+  alias Matara.{Accounts, Files, Floors, History, Inbox, Work}
+  alias Matara.Work.{Heartbeat, Input, Transcripts}
+  alias MataraWeb.Rest.{Errors, Operations}
+
+  action_fallback MataraWeb.Rest.FallbackController
+
+  plug :require_json_object when action != :browser_transcript
+
+  defdelegate open_api_operation(action), to: Operations, as: :operation
+
+  def action(conn, _opts) do
+    with {:ok, path} <- path_params(conn.path_params) do
+      params = Map.merge(conn.query_params, path)
+      apply(__MODULE__, action_name(conn), [conn, conn.assigns.current_scope, params])
+    else
+      :error -> Errors.invalid(conn, %{id: ["is invalid"]})
+    end
+  end
+
+  def list_people(conn, scope, page),
+    do: respond(conn, Accounts.list_people(scope, page_params(page)))
+
+  def create_person(conn, scope, _params),
+    do: respond(conn, Accounts.create_person(scope, conn.body_params), :created)
+
+  def get_person(conn, scope, %{id: id}), do: respond(conn, Accounts.get_person(scope, id))
+
+  def issue_token(conn, scope, _params),
+    do: respond(conn, Accounts.issue_token(scope, conn.body_params), :created)
+
+  def revoke_token(conn, scope, %{id: id}), do: respond(conn, Accounts.revoke_token(scope, id))
+
+  def mint_runner_token(conn, scope, %{id: id}),
+    do: respond(conn, Accounts.mint_runner_token(scope, id), :created)
+
+  def list_floors(conn, scope, page),
+    do: respond(conn, Floors.list_floors(scope, page_params(page)))
+
+  def create_floor(conn, scope, _params),
+    do: respond(conn, Floors.create_floor(scope, conn.body_params), :created)
+
+  def rename_floor(conn, scope, %{id: id}),
+    do: respond(conn, Floors.rename_floor(scope, id, conn.body_params))
+
+  def delete_floor(conn, scope, %{id: id}),
+    do: respond(conn, Floors.delete_floor(scope, id))
+
+  def list_runs(conn, scope, %{id: id} = params),
+    do: respond(conn, Work.list_runs(scope, id, page_params(params)))
+
+  def report_heartbeat(conn, scope, %{id: id}),
+    do: respond(conn, Heartbeat.report(scope, id, conn.body_params))
+
+  def list_revisions(conn, scope, %{id: id} = params),
+    do: respond(conn, Floors.list_revisions(scope, id, page_params(params)))
+
+  def update_revision(conn, scope, %{id: id}),
+    do: respond(conn, Floors.update_revision(scope, id, conn.body_params))
+
+  def fork_revision(conn, scope, %{id: id}),
+    do: respond(conn, Floors.fork_revision(scope, id), :created)
+
+  def list_groups(conn, scope, %{id: id} = params),
+    do: respond(conn, Floors.list_groups(scope, id, page_params(params)))
+
+  def create_group(conn, scope, %{id: id}),
+    do: respond(conn, Floors.create_group(scope, id, conn.body_params), :created)
+
+  def update_group(conn, scope, %{id: id}),
+    do: respond(conn, Floors.update_group(scope, id, conn.body_params))
+
+  def delete_group(conn, scope, %{id: id}),
+    do: respond(conn, Floors.delete_group(scope, id))
+
+  def list_stations(conn, scope, %{id: id} = params),
+    do: respond(conn, Floors.list_stations(scope, id, page_params(params)))
+
+  def create_station(conn, scope, %{id: id}),
+    do: respond(conn, Floors.create_station(scope, id, conn.body_params), :created)
+
+  def update_station(conn, scope, %{id: id}),
+    do: respond(conn, Floors.update_station(scope, id, conn.body_params))
+
+  def delete_station(conn, scope, %{id: id}),
+    do: respond(conn, Floors.delete_station(scope, id))
+
+  def list_orders(conn, scope, page),
+    do: respond(conn, Work.list_orders(scope, Map.take(page, ~w(after limit floor_id order))))
+
+  def submit_order(conn, scope, _params),
+    do: respond(conn, Work.submit_order(scope, conn.body_params), :created)
+
+  def get_order(conn, scope, %{id: id}), do: respond(conn, Work.get_order(scope, id))
+
+  def list_items(conn, scope, %{id: id} = params),
+    do: respond(conn, Work.list_items(scope, id, page_params(params)))
+
+  def get_item(conn, scope, %{id: id}), do: respond(conn, Work.get_item(scope, id))
+
+  def station_setup(conn, scope, %{id: id}), do: respond(conn, Files.station_setup(scope, id))
+
+  def agent_view(conn, scope, %{id: id}) do
+    with {:ok, view} <- Work.agent_view(scope, id) do
+      attachments = Enum.map(view.attachments, &agent_attachment(&1, id))
+      json(conn, %{data: %{view | attachments: attachments}})
+    end
+  end
+
+  defp agent_attachment(%{label: label, file: file}, id) do
+    file
+    |> Map.put(:label, label)
+    |> Map.put(:url, ~p"/rest/v1/items/#{id}/attachments/#{file.sha256}")
+  end
+
+  defp agent_attachment(%{"label" => label, "url" => url}, _id) do
+    %{label: label, url: url, size: nil, sha256: nil, media_type: nil}
+  end
+
+  def read_inbox(conn, scope, %{id: id}), do: respond(conn, Inbox.read_and_mark(scope, id))
+
+  def runner_heartbeat(conn, scope, %{id: id}),
+    do: respond(conn, Heartbeat.report_runner(scope, id, conn.body_params))
+
+  def park_runner(conn, scope, %{id: id}) do
+    with {:ok, nil} <- Work.park_runner(scope, id), do: send_resp(conn, 204, "")
+  end
+
+  def list_children(conn, scope, %{id: id} = params),
+    do: respond(conn, Work.list_children(scope, id, page_params(params)))
+
+  def create_child(conn, scope, %{id: id}),
+    do: respond(conn, Work.create_child(scope, id, conn.body_params), :created)
+
+  def act(conn, scope, %{id: id, action: action}),
+    do: respond(conn, Work.act(scope, id, action, conn.body_params))
+
+  def report_actual(conn, scope, %{id: id}),
+    do: respond(conn, Work.report_actual(scope, id, conn.body_params))
+
+  def report_session(conn, scope, %{id: id}),
+    do: respond(conn, Work.report_session(scope, id, conn.body_params))
+
+  def report_spend(conn, scope, %{id: id}),
+    do: respond(conn, Work.report_spend(scope, id, conn.body_params))
+
+  def append_transcript(conn, scope, %{id: id}),
+    do: respond(conn, Transcripts.append(scope, id, conn.body_params))
+
+  def read_transcript(conn, scope, %{id: id} = params) do
+    with {:ok, body} <- Transcripts.read(scope, id, params["attempt"]) do
+      conn
+      |> put_resp_header("cache-control", "no-store")
+      |> put_resp_header("x-content-type-options", "nosniff")
+      |> put_resp_content_type("text/plain")
+      |> send_resp(200, body)
+    end
+  end
+
+  def browser_transcript(conn, scope, params), do: read_transcript(conn, scope, params)
+
+  def list_questions(conn, scope, %{id: id}),
+    do: respond(conn, Work.list_questions(scope, id, conn.query_params))
+
+  def answer_question(conn, scope, %{id: id}),
+    do: respond(conn, Work.answer_question(scope, id, conn.body_params))
+
+  def list_events(conn, scope, %{id: id} = params),
+    do:
+      respond(
+        conn,
+        History.list_events(scope, id, Map.take(params, ~w(after before limit order kind)))
+      )
+
+  defp path_params(%{"id" => text} = params) do
+    with {:ok, id} <- Input.parse_id(text) do
+      {:ok, %{id: id, action: params["action"]}}
+    end
+  end
+
+  defp path_params(_params), do: {:ok, %{}}
+
+  defp page_params(params), do: Map.take(params, ["after", "limit"])
+
+  defp respond(conn, result, status \\ :ok)
+  defp respond(conn, {:ok, %{data: _, next_after: _} = page}, :ok), do: json(conn, page)
+  defp respond(conn, {:ok, data}, status), do: conn |> put_status(status) |> json(%{data: data})
+  defp respond(_conn, {:error, _} = error, _status), do: error
+
+  defp require_json_object(conn, _opts) do
+    if open_api_operation(action_name(conn)).requestBody do
+      with [header | _] <- get_req_header(conn, "content-type"),
+           {:ok, "application", "json", _params} <- Plug.Conn.Utils.content_type(header),
+           false <- Map.get(conn.private, :rest_empty_json_body, false),
+           false <- Map.has_key?(conn.body_params, "_json") do
+        conn
+      else
+        _ -> conn |> Errors.invalid(%{request: ["requires a JSON object"]}) |> halt()
+      end
+    else
+      conn
+    end
+  end
+end

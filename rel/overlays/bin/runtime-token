@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 2 ]; then
+  echo "Usage: bin/runtime-token OWNER_EMAIL FILE" >&2
+  exit 64
+fi
+
+umask 077
+exec "$(dirname "$0")/matara" eval 'apply(Matara.RuntimeToken, :issue, System.argv())' "$@"

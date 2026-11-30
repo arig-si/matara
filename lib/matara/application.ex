@@ -1,0 +1,39 @@
+defmodule Matara.Application do
+  # See https://elixir.hexdocs.pm/Application.html
+  # for more information on OTP Applications
+  @moduledoc false
+
+  use Application
+
+  @impl true
+  def start(_type, _args) do
+    children = [
+      MataraWeb.Telemetry,
+      Matara.Repo,
+      {MataraWeb.Mcp.Server, transport: {:streamable_http, start: true}},
+      {DNSCluster, query: Application.get_env(:matara, :dns_cluster_query) || :ignore},
+      {Phoenix.PubSub, name: Matara.PubSub}
+    ]
+
+    children = children ++ heartbeat_children() ++ [MataraWeb.Endpoint]
+
+    # See https://elixir.hexdocs.pm/Supervisor.html
+    # for other strategies and supported options
+    opts = [strategy: :one_for_one, name: Matara.Supervisor]
+    Supervisor.start_link(children, opts)
+  end
+
+  defp heartbeat_children do
+    if Matara.Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox,
+      do: [],
+      else: [Matara.Work.HeartbeatClock]
+  end
+
+  # Tell Phoenix to update the endpoint configuration
+  # whenever the application is updated.
+  @impl true
+  def config_change(changed, _new, removed) do
+    MataraWeb.Endpoint.config_change(changed, removed)
+    :ok
+  end
+end

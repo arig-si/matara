@@ -1,9 +1,0 @@
-{
-  "name": "matara-scripts",
-  "private": true,
-  "type": "module",
-  "description": "Validators used by scripts/check.sh",
-  "dependencies": {
-    "@asyncapi/parser": "^3.6.6"
-  }
-}

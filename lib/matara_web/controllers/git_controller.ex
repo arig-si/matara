@@ -1,0 +1,51 @@
+defmodule MataraWeb.GitController do
+  use MataraWeb, :controller
+
+  alias Matara.Work
+  alias Matara.Work.GitStorage
+  alias MataraWeb.Endpoint
+  alias MataraWeb.Rest.Errors
+
+  plug MataraWeb.Rest.BearerAuth, :text when action != :not_found
+
+  def clone_url(%{order_id: order_id, name: name}, base_url \\ Endpoint.url()),
+    do: base_url <> Endpoint.path("/work_orders/#{order_id}/git/#{name}.git")
+
+  def refs(conn, %{"id" => id, "repo" => repo}) do
+    case URI.query_decoder(conn.query_string) |> Enum.to_list() do
+      [{"service", "git-" <> service}] when service in ["upload-pack", "receive-pack"] ->
+        serve(conn, id, repo, service, :advertise)
+
+      _ ->
+        not_found(conn, %{})
+    end
+  end
+
+  def upload(conn, %{"id" => id, "repo" => repo}),
+    do: serve(conn, id, repo, "upload-pack", :rpc)
+
+  def receive_pack(conn, %{"id" => id, "repo" => repo}),
+    do: serve(conn, id, repo, "receive-pack", :rpc)
+
+  def not_found(conn, _params), do: error(conn, :not_found)
+
+  defp serve(%{assigns: %{current_scope: scope}} = conn, id, repo, service, mode) do
+    with [name, ""] when name != "" <- String.split(repo, ".git"),
+         {:ok, repository} <- Work.access_repository(scope, id, name, service),
+         :ok <- if(service == "receive-pack", do: Work.runner_command_allowed(scope), else: :ok) do
+      GitStorage.backend().serve(conn, repository, service, mode)
+    else
+      {:error, reason} -> error(conn, reason)
+      _ -> not_found(conn, %{})
+    end
+  end
+
+  defp error(conn, {:unknown_repository, id, name}),
+    do: conn |> put_status(404) |> text("Work Order #{id} has no Repository #{name}")
+
+  defp error(conn, :unauthenticated),
+    do: MataraWeb.Rest.BearerAuth.unauthenticated(conn, :text)
+
+  defp error(conn, {:rule, message}), do: text(put_status(conn, :conflict), message)
+  defp error(conn, status), do: text(put_status(conn, status), Errors.message(status))
+end

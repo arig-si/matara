@@ -1,0 +1,26 @@
+defmodule Matara.AccountsFixtures do
+  import Ecto.Query
+
+  alias Matara.Accounts.{Scope, User, UserToken}
+  alias Matara.Repo
+
+  def unique_user_email, do: "user#{System.unique_integer()}@example.com"
+
+  def user_fixture(attrs \\ %{}) do
+    attrs = Enum.into(attrs, %{email: unique_user_email()})
+
+    %User{}
+    |> User.email_changeset(attrs)
+    |> User.confirm_changeset()
+    |> Repo.insert!()
+  end
+
+  def user_scope_fixture, do: Scope.for_user(user_fixture())
+  def user_scope_fixture(user), do: Scope.for_user(user)
+
+  def override_token_authenticated_at(token, authenticated_at) do
+    Repo.update_all(from(row in UserToken, where: row.token == ^token),
+      set: [authenticated_at: authenticated_at]
+    )
+  end
+end

@@ -1,0 +1,46 @@
+defmodule Matara.Floors.Floor do
+  use Matara.Schema
+  import Ecto.Changeset
+  import Matara.Floors.Configuration
+
+  alias Matara.Text
+
+  schema "floors" do
+    field :name, :string
+    field :top_group_name, :string
+    belongs_to :default_revision, Matara.Floors.Revision, type: Ecto.UUID
+  end
+
+  def create_changeset(floor, attrs) do
+    changeset = rename_changeset(floor, attrs) |> cast(attrs, [:top_group_name], empty_values: [])
+
+    changeset =
+      case {get_change(changeset, :name), changeset.params} do
+        {name, params} when is_binary(name) and not is_map_key(params, "top_group_name") ->
+          key = key_from_name(name)
+          put_change(changeset, :top_group_name, if(key?(key), do: key, else: "top"))
+
+        _ ->
+          changeset
+      end
+
+    changeset
+    |> validate_required([:top_group_name])
+    |> validate_key(:top_group_name)
+  end
+
+  def update_changeset(floor, attrs) do
+    floor
+    |> rename_changeset(attrs)
+    |> cast(attrs, [:default_revision_id], empty_values: [], force_changes: true)
+    |> validate_required([:default_revision_id])
+  end
+
+  def rename_changeset(floor, attrs) do
+    floor
+    |> cast(attrs, [:name], empty_values: [])
+    |> validate_required([:name])
+    |> Text.validate(:name, 200, :nonempty_string)
+    |> unique_constraint(:name)
+  end
+end

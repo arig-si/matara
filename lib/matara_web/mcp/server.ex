@@ -1,0 +1,171 @@
+defmodule MataraWeb.Mcp.Server do
+  @moduledoc false
+
+  use Anubis.Server,
+    name: "matara",
+    version: "0.1.0",
+    capabilities: [:tools],
+    protocol_versions: ~w(2025-03-26 2025-06-18 2025-11-25)
+
+  alias Anubis.Server.{Component.Tool, Response}
+  alias Matara.Work
+  alias Matara.AgentTools.{Allocation, Lifecycle, Reads, Repositories}
+  alias Matara.Work.Input
+  alias MataraWeb.Rest.Errors
+
+  @money %{"type" => ["number", "string"]}
+  @attachments %{
+    "type" => ["array", "null"],
+    "description" => "Each attachment needs a label and either a File SHA-256 digest or a URL.",
+    "items" => %{
+      "type" => "object",
+      "oneOf" =>
+        for {target, other} <- [{"file_sha256", "url"}, {"url", "file_sha256"}] do
+          %{
+            "type" => "object",
+            "properties" => %{
+              "label" => %{"type" => "string"},
+              target => %{"type" => "string"},
+              other => %{"type" => "null"}
+            },
+            "required" => ["label", target],
+            "additionalProperties" => false
+          }
+        end
+    }
+  }
+
+  @tools [
+    {"work_item", Reads, "Read your Work Item, including its request, handoff and inputs.", [],
+     []},
+    {"work_order", Reads, "Read the Work Order your item belongs to.", [], []},
+    {"stations", Reads, "List the Stations you send to and their load and profiles.", [], []},
+    {"create_work_item", Allocation,
+     "Create a child for a Station you send to, using your budget. Without a profile, use the supplier's recommended one. Returns the new Work Item id.",
+     [:supplier, :title, :request, :acceptance, budget: @money],
+     [:profile, attachments: @attachments]},
+    {"commit_work_item", Lifecycle,
+     "Commit to your item at the end of handoff, stating your understanding. It is in work at once.",
+     [:understanding], []},
+    {"push_back", Lifecycle, "Push back on your item during handoff, giving your reasons.",
+     [:reasons], []},
+    {"amend_work_item", Lifecycle,
+     "Amend an item you created or reply to its supplier's push back.", [:item_id, :reply],
+     [:title, :request, :acceptance]},
+    {"create_repository", Repositories,
+     "Create an empty git Repository with main as its default branch and return its clone URL.",
+     [:name], [deliverable: %{"type" => "boolean", "default" => false}]},
+    {"repositories", Repositories,
+     "List the git Repositories of your Work Order, with clone URLs and deliverable marks.", [],
+     []},
+    {"return_result", Lifecycle, "Return your item's result to its customer.", [:result], []},
+    {"accept", Lifecycle, "Accept the result of an item you created.", [:item_id], []},
+    {"reject", Lifecycle, "Reject the result of an item you created, giving a reason.",
+     [:item_id, :reason], []},
+    {"cancel", Lifecycle, "Cancel an item you created and its open descendants.", [:item_id],
+     [:reason]},
+    {"retry", Lifecycle, "Ask for an item you created to be started again as it is.", [:item_id],
+     [:reason]},
+    {"budget", Allocation, "See your budget, spend, unallocated budget and items you created.",
+     [], []},
+    {"add_budget", Allocation, "Move budget from your item to an item you created.",
+     [:item_id, amount: @money], []},
+    {"ask", Lifecycle,
+     "Ask your customer a Question, or use item_id to ask the supplier of a Work Item you created. When forwarding to your customer, regarding takes the id of an earlier open Question addressed to you.",
+     [:text], [:item_id, :regarding, wait: %{"type" => ["boolean", "null"], "default" => false}]},
+    {"answer", Lifecycle, "Answer a question asked of you.", [:question_id, :answer], []},
+    {"inbox", Reads,
+     "Read unread entries, oldest first. Entries are marked read unless your Work Item is paused for budget.",
+     [], []}
+  ]
+
+  field = fn
+    {key, schema}, _type -> {Atom.to_string(key), schema}
+    key, type -> {Atom.to_string(key), %{"type" => type}}
+  end
+
+  {schemas, dispatch} =
+    Enum.map_reduce(@tools, %{}, fn {name, module, description, required, optional}, dispatch ->
+      required_fields = Enum.map(required, &field.(&1, "string"))
+      optional_fields = Enum.map(optional, &field.(&1, ["string", "null"]))
+      properties = Map.new(required_fields ++ optional_fields)
+      required = Enum.map(required_fields, &elem(&1, 0))
+      schema = %{"type" => "object", "properties" => properties, "required" => required}
+
+      {{name, description, schema},
+       Map.put(dispatch, name, {module, required, Map.keys(properties)})}
+    end)
+
+  @schemas schemas
+  @dispatch dispatch
+  @reads ~w(work_item work_order stations repositories budget inbox)
+  @id_fields [{"item_id", "Work Item"}, {"question_id", "Question"}, {"regarding", "Question"}]
+
+  @impl Anubis.Server
+  def server_instructions(%{assigns: %{current_scope: %{subject_id: id}}}) do
+    "The work item tools of Matara for Work Item #{id}. You are the Station that supplies it: read it with work_item, review it in its handoff and commit_work_item or push_back, send work to the Stations below you with create_work_item, reply to their push backs with amend_work_item, check inbox for questions, answers and results, share code through the Work Order's git Repositories (create_repository, repositories), and finish with return_result."
+  end
+
+  @impl Anubis.Server
+  def server_tools(_tools, _frame) do
+    Enum.map(@schemas, fn {name, description, schema} ->
+      # Receive the raw arguments so Matara can return input errors as tool results.
+      %Tool{
+        name: name,
+        description: description,
+        input_schema: schema,
+        validate_input: &{:ok, &1}
+      }
+    end)
+  end
+
+  @impl Anubis.Server
+  def handle_tool_call(name, args, %{assigns: %{current_scope: scope}} = frame) do
+    {module, required, fields} = Map.fetch!(@dispatch, name)
+    args = Map.take(args, fields)
+
+    result =
+      with :ok <- allow_tool(name, scope),
+           :ok <- require_fields(args, required),
+           :ok <- validate_ids(args) do
+        module.call(name, scope, exact_money(name, args))
+      end
+
+    {:reply, tool_response(result), frame}
+  end
+
+  defp allow_tool(name, _scope) when name in @reads, do: :ok
+  defp allow_tool(_name, scope), do: Work.runner_command_allowed(scope)
+
+  # Work validates field values. Keep the tool's required fields and check IDs
+  # before Work uses them to look up an item or Question.
+  defp require_fields(args, required) do
+    case Enum.find(required, &is_nil(args[&1])) do
+      nil -> :ok
+      field -> {:error, "#{field} is required."}
+    end
+  end
+
+  defp validate_ids(args) do
+    Enum.find_value(@id_fields, :ok, fn {field, type} ->
+      value = args[field]
+
+      if not is_nil(value) and Input.parse_id(value) == :error do
+        {:error, "#{field} must be a #{type} id in UUID format."}
+      end
+    end)
+  end
+
+  defp exact_money("create_work_item", %{"budget" => {:json_decimal, value}} = args),
+    do: %{args | "budget" => value}
+
+  defp exact_money("add_budget", %{"amount" => {:json_decimal, value}} = args),
+    do: %{args | "amount" => value}
+
+  defp exact_money(_name, args), do: args
+
+  defp tool_response({:ok, text}), do: Response.tool() |> Response.text(text)
+
+  defp tool_response({:error, reason}),
+    do: Response.tool() |> Response.error(Errors.tool_message(reason))
+end

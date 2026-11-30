@@ -1,8 +1,0 @@
-{% extends "base.html" %}
-{% block title %}API token created · Matara{% endblock %}
-{% block content %}
-<h1>API token created</h1>
-<p>Copy the secret of <strong>{{ name }}</strong> now. It is shown only once and cannot be recovered.</p>
-<p><code id="secret" class="secret">{{ secret }}</code> <button type="button" data-copy="#secret" class="copy">Copy</button></p>
-<p><a href="/account">Back to the account</a></p>
-{% endblock %}

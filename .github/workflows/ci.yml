@@ -12,10 +12,6 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  CARGO_TERM_COLOR: always
-  CARGO_INCREMENTAL: "0"
-
 jobs:
   dco:
     # Every commit of a pull request needs a Signed-off-by line (see CONTRIBUTING.md). Merge commits are skipped.
@@ -45,104 +41,56 @@ jobs:
           echo "All commits are signed off."
 
   check:
-    # fmt, clippy and the Rust tests. The tests start no Postgres of their own when MATARA_TEST_DATABASE_URL is set
-    # (tests/support/pg.rs): each test gets its own database, created from a migrated template, on this server.
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     services:
       postgres:
-        image: postgres:18.7
+        # The version compose.yaml runs; the schema uses uuidv7(), which needs PostgreSQL 18.
+        image: postgres:18-bookworm
         env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_INITDB_ARGS: "--locale=C --encoding=UTF8"
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
     env:
-      MATARA_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      MIX_ENV: test
+      # The Postgres service container, over TCP (see the README's Tests section).
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@v5
-      - name: Install the toolchain from rust-toolchain.toml
-        run: |
-          rustup toolchain install --profile minimal
-          rustup show active-toolchain
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --all --check
-      - run: cargo clippy --locked --all-targets --all-features -- -D warnings
-      - run: cargo test --locked
 
-  docs-and-assets:
-    # The gates of scripts/check.sh that are not Rust: the committed asset bundle is what assets/src builds, and the
-    # served OpenAPI and AsyncAPI documents validate.
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - name: Install the toolchain from rust-toolchain.toml
-        run: |
-          rustup toolchain install --profile minimal
-          rustup show active-toolchain
-      - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-node@v5
+      # Versions match mise.toml (erlang 29.1.2, elixir 1.20.5-otp-29) and the Dockerfile.
+      - uses: erlef/setup-beam@v1
         with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: |
-            assets/package-lock.json
-            scripts/package-lock.json
-      - uses: astral-sh/setup-uv@v6
-      - name: assets/dist is up to date
-        working-directory: assets
-        run: |
-          npm ci --no-audit --no-fund
-          npm run --silent check
-      - name: Served documents validate
-        env:
-          MATARA_BASE_URL: http://localhost:8080
-        run: |
-          set -eu
-          npm ci --prefix scripts --no-audit --no-fund
-          cargo run --locked -q -- openapi > "$RUNNER_TEMP/openapi.json"
-          cargo run --locked -q -- asyncapi > "$RUNNER_TEMP/asyncapi.json"
-          uvx openapi-spec-validator "$RUNNER_TEMP/openapi.json"
-          node scripts/validate-asyncapi.mjs "$RUNNER_TEMP/asyncapi.json"
+          otp-version: "29.1.2"
+          elixir-version: "1.20.5"
+          version-type: strict
 
-  acceptance:
-    # The black-box suite in acceptance/ (ADR-0012): it runs the built binary against throwaway Postgres clusters that
-    # it starts itself (initdb, pg_ctl), so it needs the Postgres 18 server binaries on PATH, not a service container.
-    # No Docker, no network beyond installing packages.
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - name: Install the toolchain from rust-toolchain.toml
-        run: |
-          rustup toolchain install --profile minimal
-          rustup show active-toolchain
-      - uses: Swatinem/rust-cache@v2
-      - name: Install Postgres 18 server binaries (PGDG)
-        run: |
-          set -eu
-          sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl -fsSLo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          . /etc/os-release
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends postgresql-18
-          # The distribution's postgres service starts on its own; the suite runs its own clusters.
-          sudo systemctl stop postgresql || true
-          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/cache@v4
         with:
-          enable-cache: true
-          cache-dependency-glob: acceptance/uv.lock
-      - run: cargo build --locked
-      - name: Acceptance suite
-        working-directory: acceptance
-        env:
-          MATARA_BIN: ${{ github.workspace }}/target/debug/matara
-          PG_BIN: /usr/lib/postgresql/18/bin
+          path: |
+            deps
+            _build
+          key: mix-${{ runner.os }}-29.1.2-1.20.5-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            mix-${{ runner.os }}-29.1.2-1.20.5-
+
+      - run: mix deps.get
+      - run: mix format --check-formatted
+      - run: mix compile --warnings-as-errors
+
+      - name: Build assets
         run: |
-          uv run --frozen pytest
-          uv run --frozen python tools/coverage.py --check
+          mix assets.setup
+          mix assets.build
+
+      # The test alias creates and migrates the matara_test database first.
+      - run: mix test

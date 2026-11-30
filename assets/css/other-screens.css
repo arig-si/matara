@@ -1,0 +1,32 @@
+.floor-revisions .accordion-description {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.floor-group, .floor-station {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--well-border);
+  border-radius: var(--panel-radius);
+  background: var(--well-fill);
+}
+
+.floor-station {
+  border-color: var(--station-border);
+  border-radius: var(--station-radius);
+  background: var(--station-fill);
+}
+
+.login-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+}
+
+.login-divider::before, .login-divider::after {
+  content: "";
+  flex: 1;
+  border-block-start: 1px solid var(--hairline);
+}

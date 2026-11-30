@@ -1,0 +1,45 @@
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  needs_you_count={@needs_you_count}
+  section={:orders}
+>
+  <header class="mb-(--panel-gap) space-y-2">
+    <h1 id="orders-title" class="theme-title">Work Orders</h1>
+    <p class="text-(--muted)">Follow the state and spend of each Work Order.</p>
+  </header>
+
+  <Card.card :if={@orders} variant="theme-panel" aria-labelledby="orders-title">
+    <p :if={@orders.data == []}>No Work Orders yet. Orders appear here when submitted.</p>
+    <Table.table
+      :if={@orders.data != []}
+      id="orders"
+      rows={@streams.orders}
+      row_item={fn {_id, order} -> order end}
+      variant="theme-table"
+      aria-label="Work Orders"
+      tabindex="0"
+      class="whitespace-nowrap [&_td:last-child]:text-right"
+    >
+      <:col :let={order} label="Work Order">
+        <.link
+          navigate={~p"/orders/#{order.id}"}
+          class={["theme-link", order.state == "cancelled" && "work-cancelled"]}
+        >
+          Work Order #{order.id}
+        </.link>
+      </:col>
+      <:col :let={order} label="State">
+        <.state_badge state={order.state} />
+      </:col>
+      <:col :let={order} label="Spend / Budget" label_class="text-right">
+        {usd(order.spent_nano)} / {usd(order.budget_nano)}
+      </:col>
+    </Table.table>
+    <.load_more
+      :if={@orders.next_after}
+      label="Load more Work Orders"
+      class="mt-4"
+    />
+  </Card.card>
+</Layouts.app>

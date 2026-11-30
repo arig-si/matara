@@ -1,0 +1,50 @@
+defmodule Matara.AgentTools.Allocation do
+  @moduledoc false
+
+  import Matara.Money, only: [format: 1]
+  alias Matara.{Money, Work}
+
+  def call("create_work_item", scope, args) do
+    with {:ok, amount} <- Money.parse(args["budget"], "budget"),
+         attrs = args |> Map.take(~w(supplier title request acceptance profile attachments)),
+         attrs = attrs |> Map.put("budget_nano", amount) |> omit_nil_attachments(),
+         {:ok, child} <- Work.create_child(scope, scope.subject_id, attrs) do
+      {:ok,
+       "Created Work Item #{child.id} for #{args["supplier"]} with budget #{format(amount)} " <>
+         "and profile #{child.profile || "none"}. Its state is #{child.state}. " <>
+         "Its result will arrive in your inbox."}
+    end
+  end
+
+  def call("budget", scope, _args) do
+    with {:ok, budget} <- Work.budget(scope, scope.subject_id) do
+      {:ok,
+       "Your Work Item #{budget.id}: budget #{format(budget.budget_nano)}, spent #{format(budget.spent_nano)} " <>
+         "(including what your items spent), unallocated #{format(budget.unallocated_nano)}." <>
+         children_text(budget.children)}
+    end
+  end
+
+  def call("add_budget", scope, args) do
+    with {:ok, amount} <- Money.parse(args["amount"], "amount"),
+         {:ok, child} <-
+           Work.act(scope, args["item_id"], "change_budget", %{"delta_nano" => amount}) do
+      {:ok,
+       "Added #{format(amount)} to Work Item #{child.id}. Its budget is now #{format(child.budget_nano)} " <>
+         "(spent #{format(child.spent_nano)}), state #{child.state}."}
+    end
+  end
+
+  defp omit_nil_attachments(%{"attachments" => nil} = attrs), do: Map.delete(attrs, "attachments")
+  defp omit_nil_attachments(attrs), do: attrs
+
+  defp children_text([]), do: "\nYou have created no items."
+
+  defp children_text(children) do
+    "\nItems you created:" <>
+      Enum.map_join(children, fn child ->
+        "\n- Work Item #{child.id} for #{child.supplier} \"#{child.title}\": budget #{format(child.budget_nano)}, " <>
+          "spent #{format(child.spent_nano)}, state #{child.state}"
+      end)
+  end
+end

@@ -1,0 +1,159 @@
+# What a runtime does
+
+1. Read one installation-wide Runtime token from a file and use it to list Floors.
+2. Read the runs for each Floor.
+3. Use Wanted, Actual, the image and the selected Profile to decide which
+   runners to start, keep running, replace or stop.
+4. Mint a Work Item token for each runner you start and pass it to that runner.
+5. Report changes to Actual. Each runner sends its own heartbeat.
+
+Run `bin/runtime-token OWNER_EMAIL FILE` from the Matara release with access
+to the release database. The email must identify an existing owner. The command
+writes the bearer token to a new private file. Send it as
+`Authorization: Bearer <runtime-token>` on every call below. Paths use
+`/rest/v1`. Send `Content-Type: application/json` with JSON bodies.
+
+Both lists return `{data, next_after}`, ordered by ascending ID. The default
+page size is 50. Pass `next_after` as `?after=...` until it is null.
+
+## Launch generations
+
+Use `max(actual.run + 1, wanted.run)`, treating missing Actual as run 0.
+The first launch uses run 1 when Wanted starts at run 0. Report Actual as
+running before creating the container, and pass the same generation to the
+runner as `MATARUNNER_RUN`.
+The engine accepts heartbeat, Session and Actual reports at or above the
+stored `actual.run`. A lower generation returns 409 without changing the item.
+`wanted.run` requests a replacement.
+
+Keep the item's home and work volumes when replacing a runner. Session
+recovery belongs to the runner. The engine sets holds for give-up, repeated
+crashes and repeated silences. The silence detail reports the count and the
+heartbeat threshold in seconds. An Owner may retry any held Work Item through
+`POST /rest/v1/items/{id}/actions/retry`. The parent Station retains retry
+access to its held children.
+
+Provide `MATARUNNER_ENGINE_URL`, `MATARUNNER_RUN`,
+`MATARUNNER_STATION_ID`, `MATARUNNER_WORK_ITEM_ID`, and
+`MATARUNNER_RUNNER_TOKEN_FILE=/run/matara/token` to the runner container.
+Copy its token to that file before start, owned by UID 1000 with mode `0400`.
+
+## List Floors
+
+```http
+GET /rest/v1/floors HTTP/1.1
+Authorization: Bearer <runtime-token>
+```
+
+```json
+{
+  "data": [{
+    "id": "019adaa0-0000-7000-8000-000000000001",
+    "name": "Build",
+    "top_group_name": "build",
+    "default_revision_id": "019adaa0-0000-7000-8000-000000000002",
+    "default_revision_number": 1
+  }],
+  "next_after": null
+}
+```
+
+## List a Floor's runs
+
+The list includes a Work Item until Wanted and Actual are both stopped.
+The image comes from `runtime.docker.image` on the Work Order's Revision.
+Image, selected profile and Actual can each be null.
+
+```http
+GET /rest/v1/floors/019adaa0-0000-7000-8000-000000000001/runs HTTP/1.1
+Authorization: Bearer <runtime-token>
+```
+
+```json
+{
+  "data": [{
+    "work_item_id": "019adaa0-0000-7000-8000-000000000004",
+    "supplying_station_id": "019adaa0-0000-7000-8000-000000000003",
+    "station_name": "build",
+    "wanted": {
+      "value": "running", "run": 0, "since": "2026-11-29T14:10:00Z",
+      "question_id": null, "reason": null, "detail": null
+    },
+    "actual": null,
+    "image": "example.com/matara-runner:1",
+    "profile": {
+      "name": "default", "harness": "codex", "model": "gpt-6.2-sol",
+      "effort": "medium", "harness_settings": {}
+    }
+  }],
+  "next_after": null
+}
+```
+
+## Mint a runner token
+
+Send an empty request. The token belongs to this Work Item and is returned
+on issuance. A Work Item that is accepted or cancelled returns 409.
+
+```http
+POST /rest/v1/items/019adaa0-0000-7000-8000-000000000004/runner-token HTTP/1.1
+Authorization: Bearer <runtime-token>
+Content-Length: 0
+```
+
+HTTP 201
+
+```json
+{"data":{"id":"019adaa0-0000-7000-8000-000000000005","token":"<runner-token>"}}
+```
+
+## Report Actual
+
+Use `running`, `waiting`, `suspended`, `stopped`, or `crashed` for `value`.
+Send `waiting_for` only with `waiting`, where it is required. The report
+also accepts `reason` and `crashes`. Send `run` explicitly when launching.
+If omitted, the report keeps the stored generation, or uses zero for an item
+without Actual.
+
+```http
+PUT /rest/v1/items/019adaa0-0000-7000-8000-000000000004/actual HTTP/1.1
+Authorization: Bearer <runtime-token>
+Content-Type: application/json
+
+{"value":"running","run":1}
+```
+
+HTTP 200 (selected response fields)
+
+```json
+{
+  "data": {
+    "id": "019adaa0-0000-7000-8000-000000000004",
+    "actual": {
+      "value": "running", "run": 1, "since": "2026-11-29T14:10:01Z",
+      "crashes": 0, "waiting_for": null, "reason": null
+    }
+  }
+}
+```
+
+## Batch runner heartbeats
+
+Runtimes can report runner heartbeats in batches for a Floor. Runners that
+report their own heartbeats do not need to be included.
+
+```http
+POST /rest/v1/floors/019adaa0-0000-7000-8000-000000000001/heartbeat HTTP/1.1
+Authorization: Bearer <runtime-token>
+Content-Type: application/json
+
+{"runners":[{"work_item_id":"019adaa0-0000-7000-8000-000000000002","run":1}]}
+```
+
+HTTP 200
+
+```json
+{
+  "data": {}
+}
+```

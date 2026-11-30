@@ -1,0 +1,437 @@
+defmodule MataraWeb.Rest.Schemas do
+  alias Matara.History.Event
+  alias OpenApiSpex.{Reference, Schema}
+
+  @actions ~w(commit push_back amend return accept reject cancel change_budget change_profile retry)
+
+  def components do
+    item = item_fields()
+
+    %{
+      "Person" => object(%{id: id(), email: text(160), role: person_role()}),
+      "Token" =>
+        object(
+          %{
+            id: id(),
+            kind: token_kind(),
+            subject_id: %{
+              nullable(id())
+              | description: "Person or Work Item identifier. Null for Runtime."
+            }
+          },
+          [:id, :kind, :subject_id]
+        ),
+      "IssuedToken" =>
+        object(%{
+          id: id(),
+          token: %Schema{type: :string, description: "Bearer credential returned only on issue."}
+        }),
+      "Floor" =>
+        object(
+          %{
+            id: id(),
+            name: required_text(200),
+            revision_id: %{id() | description: "Revision visible to the runner."},
+            default_revision_id: id(),
+            default_revision_number: integer(1),
+            top_group_name: key()
+          },
+          [:id, :name, :top_group_name]
+        ),
+      "Run" => run(item),
+      "Revision" =>
+        object(
+          Map.merge(revision_fields(), %{
+            id: id(),
+            floor_id: id(),
+            number: integer(1),
+            frozen: boolean()
+          })
+        ),
+      "Group" => object(Map.merge(group_fields(), %{id: id(), revision_id: id()})),
+      "Station" =>
+        object(
+          Map.merge(station_fields(), %{
+            id: id(),
+            revision_id: id(),
+            profiles: array(ref("Profile"))
+          }),
+          [:id, :revision_id, :group_id, :name, :title, :job, :position, :skills, :profiles]
+        ),
+      "Profile" => object(profile_fields(), Map.keys(profile_fields()) -- [:harness_settings]),
+      "StationSetup" =>
+        object(%{
+          station_id: id(),
+          floor_revision_id: id(),
+          load_on_start: array(key()),
+          skills: array(object(%{name: key(), sha256: text(64), size: integer(0)}))
+        }),
+      "AgentView" => agent_view(item),
+      "Inbox" =>
+        object(%{
+          entries: array(object(%{seq: integer(1), text: text()})),
+          pending: integer(0),
+          text: text()
+        }),
+      "SpendReceipt" =>
+        object(
+          Map.merge(item, %{
+            filed: boolean(),
+            amount_nano: integer(0),
+            spend_report_id: nullable(id())
+          })
+        ),
+      "Order" => object(order_fields()),
+      "OrderDetail" =>
+        object(Map.merge(order_fields(), Map.take(work_item_input(), [:request, :acceptance]))),
+      "Item" => object(item),
+      "ItemListEntry" =>
+        object(
+          Map.merge(item, %{
+            created_at: timestamp(),
+            state_changed_at: nullable(timestamp())
+          })
+        ),
+      "PushBackItem" => object(Map.put(item, :handoff_rounds, integer(0))),
+      "ChildAllocation" =>
+        item
+        |> Map.take([:id, :parent_id, :station_id, :title, :state, :budget_nano, :spent_nano])
+        |> object(),
+      "ItemDetail" => item_detail(item),
+      "Question" =>
+        object(%{
+          id: id(),
+          item_id: id(),
+          asking_station_id: id(),
+          asked_to: question_recipient(),
+          text: required_text(20_000),
+          wait: boolean(),
+          regarding_id: nullable(id()),
+          state: question_state(),
+          answer: nullable(required_text(20_000)),
+          answered_by: nullable(question_party()),
+          answered_at: nullable(timestamp())
+        }),
+      "Event" =>
+        object(%{
+          id: id(),
+          seq: integer(1),
+          at: timestamp(),
+          kind: enum(Event.kinds()),
+          actor:
+            object(%{
+              kind: enum(~w(person runner runtime system)),
+              id: nullable(id()),
+              name: text()
+            }),
+          work_order_id: id(),
+          work_item_id: id(),
+          target_station_id: nullable(id()),
+          from_state: nullable(item_state()),
+          to_state: nullable(item_state()),
+          attempt: integer(1),
+          detail: %Schema{type: :object, additionalProperties: true}
+        }),
+      "Error" => object(%{errors: object(%{detail: text()})}),
+      "ValidationError" =>
+        object(%{
+          errors: %Schema{type: :object, additionalProperties: array(text()), minProperties: 1}
+        })
+    }
+  end
+
+  def ref(name), do: %Reference{"$ref": "#/components/schemas/" <> name}
+
+  def object(properties), do: object(properties, Map.keys(properties))
+
+  def object(properties, required) do
+    %Schema{
+      type: :object,
+      properties: properties,
+      required: if(required == [], do: nil, else: required),
+      additionalProperties: false
+    }
+  end
+
+  def data_schema(resource), do: object(%{data: resource})
+
+  def array(items), do: %Schema{type: :array, items: items}
+  def boolean, do: %Schema{type: :boolean}
+  def text, do: %Schema{type: :string}
+  def text(max), do: %{text() | maxLength: max}
+  def id, do: %Schema{type: :string, format: :uuid}
+
+  def integer(minimum),
+    do: %Schema{
+      type: :integer,
+      minimum: minimum,
+      format: :int64,
+      maximum: 9_223_372_036_854_775_807
+    }
+
+  def counter(minimum), do: %Schema{type: :integer, minimum: minimum}
+
+  def nullable(schema), do: %{schema | nullable: true}
+  def enum(values), do: %Schema{type: :string, enum: values}
+
+  def actions, do: @actions
+  def actual_value, do: enum(~w(running waiting suspended stopped crashed))
+  def timestamp, do: %Schema{type: :string, format: :"date-time"}
+
+  defp wanted_value, do: enum(~w(running idle stopped))
+  defp held_kind, do: enum(~w(gave_up crashes not_responding))
+
+  defp wanted_reason,
+    do: enum(~w(customer budget question held_gave_up held_crashes held_not_responding))
+
+  def question_state, do: enum(~w(open answered closed))
+  defp question_party, do: object(%{kind: enum(~w(station user)), id: id()})
+
+  defp question_recipient do
+    object(Map.put(question_party().properties, :name, key()), [:kind, :id])
+  end
+
+  def required_text(max), do: %{text(max) | minLength: 1}
+  def signed_integer, do: integer(-9_223_372_036_854_775_808)
+
+  defp item_state,
+    do: enum(~w(in_handoff pushed_back in_work in_review paused accepted cancelled))
+
+  def order_owner_fields do
+    %{customer_id: nullable(id()), due_on: nullable(%Schema{type: :string, format: :date})}
+  end
+
+  defp order_fields do
+    Map.merge(order_owner_fields(), %{
+      id: id(),
+      revision_id: id(),
+      floor_id: id(),
+      root_item_id: id(),
+      title: required_text(1_000),
+      created_at: timestamp(),
+      submitted_by: order_submitter(),
+      state: item_state(),
+      budget_nano: integer(1),
+      spent_nano: integer(0)
+    })
+  end
+
+  defp order_submitter, do: object(%{kind: enum(["person"]), id: id()})
+
+  def work_item_input do
+    %{
+      title: required_text(1_000),
+      request: required_text(100_000),
+      acceptance: nullable(text(100_000)),
+      profile: nullable(%{text(64) | pattern: "^[a-z][a-z0-9-]*$"}),
+      budget_nano: integer(1),
+      attachments: attachments()
+    }
+  end
+
+  def attachments, do: %{array(attachment()) | maxItems: 100}
+
+  defp attachment do
+    url = %{
+      text()
+      | maxLength: 2_048,
+        format: :uri,
+        description: "An absolute HTTP or HTTPS URL."
+    }
+
+    digest = %{text() | minLength: 64, maxLength: 64, pattern: "^[0-9a-f]{64}$"}
+    label = required_text(200)
+    null_only = %{nullable(text()) | enum: [nil]}
+
+    %Schema{
+      type: :object,
+      oneOf: [
+        object(%{label: label, url: url, file_sha256: null_only}, [:label, :url]),
+        object(%{label: label, file_sha256: digest, url: null_only}, [:label, :file_sha256])
+      ]
+    }
+  end
+
+  defp run(item) do
+    object(%{
+      work_item_id: id(),
+      supplying_station_id: id(),
+      station_name: key(),
+      wanted: item.wanted,
+      actual: item.actual,
+      image: nullable(text()),
+      profile: selected_profile()
+    })
+  end
+
+  defp selected_profile do
+    profile_fields()
+    |> Map.take([:name, :harness, :model, :effort, :harness_settings])
+    |> object()
+    |> nullable()
+  end
+
+  defp agent_view(item) do
+    station = station_fields()
+    station_fields = Map.take(station, [:name, :title, :job])
+    peer_profile = profile_fields() |> Map.delete(:harness_settings) |> object()
+
+    shared_fields =
+      ~w(order_id title acceptance state attempt commitment result budget_nano spent_nano
+         actual session)a
+
+    item
+    |> Map.take(shared_fields)
+    |> Map.merge(%{
+      work_item_id: id(),
+      kind: enum(~w(work_order work_item)),
+      customer_id: nullable(id()),
+      submitted_by: nullable(order_submitter()),
+      customer_station_name: nullable(station.name),
+      request: required_text(100_000),
+      handoff_rounds: integer(0),
+      push_back_round: item.push_back_count,
+      pending: integer(0),
+      attachments:
+        array(
+          object(%{
+            label: required_text(200),
+            url: text(),
+            sha256: nullable(text(64)),
+            size: nullable(integer(0)),
+            media_type: nullable(text())
+          })
+        ),
+      station: object(Map.merge(station_fields, %{id: id(), prompt: station.prompt})),
+      profile: selected_profile(),
+      stations:
+        array(
+          object(Map.merge(station_fields, %{load: integer(0), profiles: array(peer_profile)}))
+        )
+    })
+    |> object()
+  end
+
+  defp item_detail(item) do
+    fields = Map.put(item, :request, required_text(100_000))
+    allocation = %{held_nano: integer(0), unallocated_nano: %Schema{type: :integer}}
+    object(Map.merge(fields, allocation), Map.keys(fields))
+  end
+
+  defp item_fields do
+    work_item_input()
+    |> Map.delete(:request)
+    |> Map.merge(%{
+      id: id(),
+      order_id: id(),
+      parent_id: nullable(id()),
+      station_id: id(),
+      customer_station_id: nullable(id()),
+      current_station_id: nullable(id()),
+      returned_attempt: nullable(integer(1)),
+      returned_attachments: attachments(),
+      state: item_state(),
+      attempt: integer(1),
+      cursor: integer(0),
+      own_spend_nano: integer(0),
+      spent_nano: integer(0),
+      heard: nullable(object(%{at: timestamp(), run: nullable(counter(0))})),
+      parked_since: nullable(timestamp()),
+      not_responding:
+        nullable(object(%{since: timestamp(), run: counter(0), heard_at: nullable(timestamp())})),
+      silences: counter(0),
+      held_kind: nullable(held_kind()),
+      held_detail: nullable(text(2_000)),
+      push_back_count: integer(0),
+      cancelled_children_count: integer(0),
+      commitment: nullable(text(100_000)),
+      wanted:
+        object(%{
+          value: wanted_value(),
+          question_id: nullable(id()),
+          reason: nullable(wanted_reason()),
+          detail: nullable(text(2_000)),
+          since: timestamp(),
+          run: counter(0)
+        }),
+      actual:
+        nullable(
+          object(%{
+            value: actual_value(),
+            waiting_for: nullable(required_text(200)),
+            reason: nullable(text(2_000)),
+            since: timestamp(),
+            crashes: counter(0),
+            run: counter(0)
+          })
+        ),
+      session:
+        nullable(
+          object(%{
+            status: enum(~w(working idle waiting retrying gave_up)),
+            waiting_for: nullable(required_text(200)),
+            until: nullable(timestamp()),
+            reason: nullable(text(2_000)),
+            retry: nullable(counter(1)),
+            retries: nullable(counter(1)),
+            turn: nullable(counter(1)),
+            run: nullable(counter(0)),
+            since: timestamp()
+          })
+        ),
+      result: nullable(text())
+    })
+  end
+
+  def key,
+    do: %{text(64) | minLength: 1, pattern: "^[a-z][a-z0-9-]*$"}
+
+  defp keys(max), do: %{array(key()) | maxItems: max, uniqueItems: true}
+
+  defp position, do: integer(0)
+
+  defp configuration_object do
+    %Schema{type: :object, description: "Opaque JSON object of up to 65,536 bytes."}
+  end
+
+  def revision_fields,
+    do: %{runtime: configuration_object(), handoff_rounds: integer(0), load_on_start: keys(25)}
+
+  def group_fields do
+    %{
+      name: key(),
+      parent_group_id: nullable(id()),
+      root_station_id: nullable(id()),
+      position: position()
+    }
+  end
+
+  def station_fields do
+    %{
+      group_id: id(),
+      name: key(),
+      title: nullable(text(200)),
+      job: nullable(text(500)),
+      prompt: nullable(text(10_000)),
+      position: position(),
+      skills: keys(100),
+      profiles: array(object(profile_fields(), [:name, :harness, :model, :when]))
+    }
+  end
+
+  defp profile_fields do
+    %{
+      name: key(),
+      harness: required_text(64),
+      model: required_text(200),
+      when: required_text(500),
+      effort: nullable(text(32)),
+      cost_hint: nullable(text(200)),
+      recommended: boolean(),
+      harness_settings: configuration_object()
+    }
+  end
+
+  def person_role, do: enum(~w(owner admin member viewer))
+  def token_kind, do: enum(~w(person runtime runner))
+end

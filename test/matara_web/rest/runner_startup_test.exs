@@ -1,0 +1,70 @@
+defmodule MataraWeb.Rest.RunnerStartupTest do
+  use MataraWeb.ConnCase, async: true
+
+  import Matara.AcceptanceFixtures
+
+  test "a run credential starts a runner against the engine REST API" do
+    {user, owner} = owner_fixture()
+    %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Runner startup"})
+    [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
+    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+
+    %{"id" => station} =
+      resource(owner, :post, "/revisions/#{revision}/stations", %{
+        "group_id" => group,
+        "name" => "build",
+        "prompt" => "Build the change.",
+        "profiles" => [
+          %{
+            "name" => "default",
+            "harness" => "codex",
+            "model" => "example",
+            "when" => "By default",
+            "recommended" => true
+          }
+        ]
+      })
+
+    resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => station})
+    runtime = runtime_fixture(user)
+
+    %{"root_item_id" => item_id} =
+      resource(owner, :post, "/orders", %{
+        "floor_id" => floor,
+        "title" => "Startup",
+        "request" => "Run the task.",
+        "budget_nano" => 1_000
+      })
+
+    item = "/items/#{item_id}"
+    %{"token" => runner} = resource(runtime, :post, item <> "/runner-token", %{})
+
+    assert %{
+             "station_id" => ^station,
+             "floor_revision_id" => ^revision,
+             "load_on_start" => [],
+             "skills" => []
+           } = resource(runner, :get, "/stations/#{station}/setup")
+
+    assert %{
+             "work_item_id" => ^item_id,
+             "request" => "Run the task.",
+             "state" => "in_handoff",
+             "pending" => 0,
+             "station" => %{"id" => ^station, "prompt" => "Build the change."},
+             "profile" => %{"name" => "default", "harness_settings" => %{}}
+           } = resource(runner, :get, item <> "/agent")
+
+    assert %{"heard" => %{"run" => 0, "at" => heard_at}} =
+             resource(runner, :put, item <> "/heartbeat", %{"run" => 0})
+
+    assert {:ok, _, 0} = DateTime.from_iso8601(heard_at)
+
+    assert %{"session" => %{"status" => "working", "run" => 0, "turn" => 1}} =
+             resource(runner, :put, item <> "/session", %{
+               "status" => "working",
+               "turn" => 1,
+               "run" => 0
+             })
+  end
+end

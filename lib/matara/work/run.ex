@@ -1,0 +1,210 @@
+defmodule Matara.Work.Run do
+  @moduledoc false
+
+  import Ecto.Query
+  alias Matara.{Floors, Repo}
+  alias Matara.Floors.{Floor, Revision, Station}
+  alias Matara.Work.{Access, Input, Item, Order, Page, Transaction}
+
+  @actual_values ~w(running waiting suspended stopped crashed)
+  @report_rules [
+    waiting_for: {:nonempty_string, 200},
+    until: :string,
+    reason: {:string, 2_000},
+    retry: {:at_least, 1},
+    retries: {:at_least, 1},
+    turn: {:at_least, 1},
+    crashes: {:at_least, 0},
+    run: {:at_least, 0}
+  ]
+  @actual_rules Keyword.take(@report_rules, [:waiting_for, :reason, :crashes, :run])
+  @session_rules Keyword.delete(@report_rules, :crashes)
+  @session_fields Keyword.keys(@session_rules)
+  @session_statuses %{
+    "working" => {[], [:turn, :run]},
+    "idle" => {[], [:reason, :run]},
+    "waiting" => {[:waiting_for], [:until, :reason, :turn, :run]},
+    "retrying" => {[:until, :retry, :retries], [:reason, :turn, :run]},
+    "gave_up" => {[:reason], [:turn, :run]}
+  }
+
+  def list(scope, floor_id, page) do
+    with {:ok, scope} <- Access.refresh(scope),
+         :ok <- Access.runtime(scope),
+         {:ok, floor_id} <- Input.parse_id(floor_id),
+         %Floor{} <- Repo.get(Floor, floor_id) do
+      query =
+        from item in Item,
+          join: order in Order,
+          on: item.order_id == order.id,
+          join: revision in Revision,
+          on: order.revision_id == revision.id,
+          join: station in Station,
+          on: item.station_id == station.id,
+          where: revision.floor_id == ^floor_id,
+          where:
+            fragment(
+              "(?->>'value', ?->>'value') IS DISTINCT FROM ('stopped', 'stopped')",
+              item.wanted,
+              item.actual
+            ),
+          select: %{
+            id: item.id,
+            supplying_station_id: station.id,
+            station_name: station.name,
+            profiles: station.profiles,
+            profile_name: item.profile,
+            wanted: item.wanted,
+            actual: item.actual,
+            image:
+              fragment(
+                "CASE WHEN json_typeof(? #> '{docker,image}') = 'string' THEN ? #>> '{docker,image}' END",
+                revision.runtime,
+                revision.runtime
+              )
+          }
+
+      Page.list(query, :id, page, &launch_details/1)
+    else
+      :error -> {:error, :not_found}
+      nil -> {:error, :not_found}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp launch_details(row) do
+    row
+    |> Map.drop([:id, :profiles, :profile_name])
+    |> Map.put(:work_item_id, row.id)
+    |> Map.put(:profile, Floors.selected_profile(row.profiles, row.profile_name))
+  end
+
+  def report_actual(scope, id, attrs) do
+    Transaction.item(scope, id, "actual_changed", :runtime, fn scope, order, item ->
+      with :ok <- Access.runtime(scope),
+           {:ok, %{value: value}} <- Input.parse(attrs, value: @actual_values),
+           {:ok, values} <- actual_fields(value, attrs),
+           :ok <- check_generation(item, values[:run]) do
+        old = item.actual || %{}
+
+        fields = %{
+          waiting_for: values[:waiting_for],
+          reason: values[:reason],
+          crashes: Map.get(values, :crashes, Map.get(old, "crashes", 0)),
+          run: Map.get(values, :run, Map.get(old, "run", 0))
+        }
+
+        store_report(order, item, :actual, "value", value, fields)
+      end
+    end)
+  end
+
+  def report_session(scope, id, attrs) do
+    Transaction.item(scope, id, "session_changed", fn scope, order, item ->
+      with :ok <- Access.supplier(scope, item),
+           {:ok, %{status: status}} <- Input.parse(attrs, status: Map.keys(@session_statuses)),
+           {:ok, values} <- session_fields(status, attrs),
+           :ok <- check_generation(item, values.run) do
+        fields = Map.new(@session_fields, &{&1, values[&1]})
+        store_report(order, item, :session, "status", status, fields)
+      end
+    end)
+  end
+
+  defp actual_fields("waiting", attrs),
+    do: parse_fields(attrs, @actual_rules, [:waiting_for], [])
+
+  defp actual_fields(_value, attrs),
+    do: parse_fields(attrs, @actual_rules, [], [:waiting_for])
+
+  defp session_fields(status, attrs) do
+    {required, optional} = Map.fetch!(@session_statuses, status)
+    refused = @session_fields -- (required ++ optional)
+
+    rules =
+      if status == "gave_up",
+        do: Keyword.put(@session_rules, :reason, {:nonempty_string, 2_000}),
+        else: @session_rules
+
+    with {:ok, values} <- parse_fields(attrs, rules, [:run | required], refused),
+         :ok <- check_until(values),
+         :ok <- check_retries(values) do
+      {:ok, values}
+    end
+  end
+
+  defp parse_fields(attrs, rules, required, refused) do
+    case Enum.find(refused, &Map.has_key?(attrs, Atom.to_string(&1))) do
+      nil ->
+        rules = Keyword.drop(rules, refused)
+
+        optional =
+          for {field, _rule} <- rules,
+              field not in required,
+              field == :reason or not Map.has_key?(attrs, Atom.to_string(field)),
+              do: field
+
+        Input.parse(attrs, rules, optional)
+
+      field ->
+        Input.invalid(field, "is not allowed for this report")
+    end
+  end
+
+  defp check_until(%{until: until}) do
+    rfc3339 =
+      ~r/\A[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?([Zz]|[+-][0-9]{2}:[0-9]{2})\z/
+
+    with true <- Regex.match?(rfc3339, until),
+         {:ok, _timestamp, _offset} <- DateTime.from_iso8601(String.upcase(until)) do
+      :ok
+    else
+      _ -> Input.invalid(:until, "must be an RFC 3339 time")
+    end
+  end
+
+  defp check_until(_values), do: :ok
+
+  defp check_retries(%{retry: retry, retries: retries}) when retries < retry,
+    do: Input.invalid(:retries, "must be at least retry")
+
+  defp check_retries(_values), do: :ok
+
+  def check_generation(%{actual: %{"run" => previous}}, run)
+      when is_integer(run) and run < previous,
+      do: {:error, :conflict}
+
+  def check_generation(_item, _run), do: :ok
+
+  defp store_report(order, item, field, state_key, state, fields) do
+    previous = Map.get(item, field) || %{}
+
+    facts =
+      Map.new(fields, fn {key, value} -> {Atom.to_string(key), value} end)
+      |> Map.put(state_key, state)
+
+    if Map.delete(previous, "since") == facts do
+      {:ok, order, Item.project(item), [], %{}}
+    else
+      data =
+        Map.merge(fields, %{
+          old: previous[state_key],
+          new: state,
+          target_station_id: item.station_id,
+          refresh_wanted: true
+        })
+
+      report = Map.put(facts, "since", report_since(field, previous, facts))
+      Transaction.update_item(order, item, Map.put(item, field, report), data)
+    end
+  end
+
+  defp report_since(
+         :actual,
+         %{"value" => "running", "run" => run, "since" => since},
+         %{"value" => "running", "run" => run}
+       ),
+       do: since
+
+  defp report_since(_field, _previous, _facts), do: DateTime.utc_now() |> DateTime.to_iso8601()
+end
