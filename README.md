@@ -1,5 +1,9 @@
 # Matara
 
+> Looking to install and use Matara? Start at the [quickstart](https://github.com/arig-si/matara-ce#quickstart). This repository is one of Matara's components; the `matara` command downloads and runs it for you.
+
+Integrating with Matara? See [APIs](#apis). Developing Matara? [Use Docker Compose](#run-matara-with-docker-compose) or [run from source](#run-from-source).
+
 Matara coordinates work across agents. You submit a brief and budget, then
 follow assignments, questions, spending, and results in the web interface.
 This repository provides Matara's coordination engine, web interface, and APIs.
@@ -33,10 +37,13 @@ Stations use it to share code, and the submitter can clone it.
 
 ### Start the full stack with the Matara CLI
 
-From a Matara CLI checkout, run `cargo install --path .`. You also need
-Docker and Docker Compose 2.24 or newer. Start Docker and run the following
-commands with your own Floor directory and brief. Set `runtime.docker.image`
-in the Floor's `floor.yaml` to the Station image you provide.
+This is the recommended way to run Matara. Follow the [quickstart](https://github.com/arig-si/matara-ce#quickstart) to install the CLI and start the stack.
+
+With the CLI installed, you also need Docker and Docker Compose 2.24 or
+newer. Start Docker and run the following commands with your own Floor
+directory and brief. A Station that names no image runs on the published
+`matarunner` image; set `runtime.docker.image` in the Floor's `floor.yaml`
+to use your own.
 
 ```sh
 matara docker up
@@ -51,6 +58,8 @@ the brief. The stack publishes Matara on loopback and gives runners
 `http://matara:4000` on its Docker network.
 
 ### Run Matara with Docker Compose
+
+Use this setup if you're developing Matara and want to build it from your checkout with Docker Compose.
 
 With Docker Compose v2 and OpenSSL installed, build and start Matara and
 PostgreSQL from a checkout of this repository.
@@ -91,6 +100,8 @@ Set the runtime's `MATARA_TOKEN_FILE` to that file and its `MATARA_URL` to a
 Matara URL the runtime can reach.
 
 ### Run from source
+
+Use this setup if you're developing Matara with a local Elixir toolchain.
 
 Install mise, PostgreSQL 18 or newer, Git, and a C build toolchain. Start
 PostgreSQL and ensure your database role can create databases. From the
@@ -173,7 +184,8 @@ permission to create it.
 
 ## APIs
 
-- The REST OpenAPI document is served at `/rest/v1/openapi.json`.
+- Read the [REST OpenAPI document](docs/openapi.json) offline or fetch it from a running Matara at `/rest/v1/openapi.json`.
+  Regenerate the file from the repository root with `mise exec -- mix openapi.spec.json --spec MataraWeb.Rest.ApiSpec --start-app=false --pretty=true docs/openapi.json`.
 - Runner launch, REST operations, and MCP tools are described in the [Runner API](docs/runner-api.md).
 - Runtime reconciliation and runner token issuance are described in the [Runtime API](docs/runtime-api.md).
 
