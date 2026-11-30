@@ -3,7 +3,7 @@ defmodule MataraWeb.Mcp.Server do
 
   use Anubis.Server,
     name: "matara",
-    version: "0.1.0",
+    version: "0.2.0",
     capabilities: [:tools],
     protocol_versions: ~w(2025-03-26 2025-06-18 2025-11-25)
 
