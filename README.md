@@ -2,8 +2,9 @@
 
 Matara coordinates work across agents. You submit a brief and budget, then
 follow assignments, questions, spending, and results in the web interface.
-This repository provides the engine, web interface, and APIs. The Matara CLI
-can start a Docker stack with the engine and a runtime that launches workers.
+This repository provides Matara's coordination engine, web interface, and APIs.
+The Matara CLI can start a Docker stack with Matara and a runtime that launches
+workers.
 
 ## Concepts
 
@@ -46,30 +47,30 @@ matara wo create ./brief.md --floor my-floor --budget 5
 Use the address and password file printed by `matara docker up` to open the
 web interface. If your Station uses the stack's model proxy, sign in with
 `matara docker login claude` or `matara docker login codex` before submitting
-the brief. The stack publishes the engine on loopback and gives runners
-`http://engine:4000` on its Docker network.
+the brief. The stack publishes Matara on loopback and gives runners
+`http://matara:4000` on its Docker network.
 
-### Run the engine with Docker Compose
+### Run Matara with Docker Compose
 
-With Docker Compose v2 and OpenSSL installed, build and start the engine and
+With Docker Compose v2 and OpenSSL installed, build and start Matara and
 PostgreSQL from a checkout of this repository.
 
 ```sh
 export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
 export SECRET_KEY_BASE="$(openssl rand -hex 64)"
 docker compose up --build --wait
-docker compose exec engine bin/first-owner owner@example.com
+docker compose exec matara bin/first-owner owner@example.com
 ```
 
 The server applies migrations before it starts. Sign in at
 [http://localhost:4000/users/log-in](http://localhost:4000/users/log-in)
 with the printed password. Use the printed bearer token for API requests.
 
-The `postgres` volume stores database records and the `app` volume stores
+The `postgres` volume stores database records and the `matara-data` volume stores
 Files and Repositories under `/data/matara`. Keep both volumes and the same
 secrets across restarts. Compose can read the secrets from a local `.env` file.
 
-The engine-only Compose project starts the web interface and APIs. To connect
+The standalone Compose project starts the web interface and APIs. To connect
 a Docker runtime separately, issue a runtime token for the owner and save it
 to a private file on the host.
 
@@ -77,7 +78,7 @@ to a private file on the host.
 (
   umask 077
   set -C
-  docker compose exec -T engine sh -ec '
+  docker compose exec -T matara sh -ec '
     dir=$(mktemp -d)
     trap '\''rm -rf "$dir"'\'' EXIT
     bin/runtime-token "$1" "$dir/token" >&2
@@ -86,8 +87,8 @@ to a private file on the host.
 )
 ```
 
-Set the runtime's `MATARA_TOKEN_FILE` to that file and its `MATARA_URL` to an
-engine URL the runtime can reach.
+Set the runtime's `MATARA_TOKEN_FILE` to that file and its `MATARA_URL` to a
+Matara URL the runtime can reach.
 
 ### Run from source
 
@@ -118,10 +119,10 @@ The socket directory defaults to the system temporary directory. Set
 `PGHOST` to your PostgreSQL socket directory, and set `PGUSER` or `PGPASSWORD`
 as needed. The username falls back to `USER`, then `matarunner`.
 
-## Engine settings
+## Matara settings
 
 For a standalone release, set `DATABASE_URL` and `SECRET_KEY_BASE` before
-running `bin/server`. The script migrates the database and starts the engine.
+running `bin/server`. The script migrates the database and starts Matara.
 Use `bin/first-owner EMAIL` after the database is ready.
 
 | Variable | Setting |
@@ -129,30 +130,30 @@ Use `bin/first-owner EMAIL` after the database is ready.
 | `PHX_HOST` | Hostname or IP used in public links, including File URLs and Git clone URLs shown to people. Defaults to `localhost` in Compose and `example.com` in a standalone release. |
 | `PHX_PUBLIC_PORT` | Port used in public links. Defaults to `443` for HTTPS and to `PORT` for HTTP. Set it if your proxy serves a different port. |
 | `PHX_SCHEME` | Public URL scheme. Defaults to `http` in Compose and `https` in a standalone release. Use `https` with a TLS-terminating proxy that forwards `X-Forwarded-Proto`. |
-| `MATARA_RUNNER_URL` | Engine URL reachable by runners. Used for runner-facing links, including Git clone URLs. When unset or blank, it falls back to the public engine URL. The Matara CLI Docker stack sets it to `http://engine:4000`. |
-| `PORT` | Engine listen port and the published port in the engine-only Compose project. Defaults to `4000`. |
-| `DATABASE_URL` | Required PostgreSQL connection URL for releases. The engine-only Compose project builds it from `POSTGRES_PASSWORD`, which must be URL-safe. |
+| `MATARA_RUNNER_URL` | Matara URL reachable by runners. Used for runner-facing links, including Git clone URLs. When unset or blank, it falls back to the public Matara URL. The Matara CLI Docker stack sets it to `http://matara:4000`. |
+| `PORT` | Matara listen port and the published port in the standalone Compose project. Defaults to `4000`. |
+| `DATABASE_URL` | Required PostgreSQL connection URL for releases. The standalone Compose project builds it from `POSTGRES_PASSWORD`, which must be URL-safe. |
 | `SECRET_KEY_BASE` | Required Phoenix secret for releases. Generate one with `mix phx.gen.secret` or the Compose command above. |
 | `POOL_SIZE` | Release database connection pool size. Defaults to `10`. |
 | `ECTO_IPV6` | Set to `true` or `1` to enable IPv6 database connections in a release. |
 | `DNS_CLUSTER_QUERY` | Optional DNS query for release cluster discovery. |
 | `MATARA_RUNNER_SILENT_AFTER` | Seconds before a runner is considered silent. Defaults to `60`. |
-| `MATARA_FILES_DIR` | Writable storage directory for local Files and Repositories. When unset, it defaults to `matara-data` under the working directory. The engine image sets it to `/data/matara`. Use a persistent filesystem that supports hard links. |
+| `MATARA_FILES_DIR` | Writable storage directory for local Files and Repositories. When unset, it defaults to `matara-data` under the working directory. The Matara image sets it to `/data/matara`. Use a persistent filesystem that supports hard links. |
 
 ### Optional storage services
 
-The engine can use either service independently. Set its variables in the
-engine process or pass them into the engine container.
+Matara can use either service independently. Set its variables in the
+Matara process or pass them into the Matara container.
 
 - For Files, set `MATARA_STORAGE_ENDPOINT`, `MATARA_STORAGE_BUCKET`,
   `MATARA_STORAGE_ACCESS_KEY_ID`, and `MATARA_STORAGE_SECRET_ACCESS_KEY` for a
   path-style S3-compatible bucket. `MATARA_STORAGE_REGION` defaults to
-  `us-east-1`. Give each engine database its own bucket so cleanup can remove
+  `us-east-1`. Give each Matara database its own bucket so cleanup can remove
   objects after the last Floor reference disappears.
 - For Repositories, set `WALGIT_URL` and either `WALGIT_TOKEN` or
   `WALGIT_TOKEN_FILE`. The latter names a file containing the bearer token.
   In the CLI Docker stack, set `WALGIT_URL` and `WALGIT_TOKEN` in
-  `~/.matara/docker/engine.env` or in `engine.env` in your custom stack directory.
+  `~/.matara/docker/matara.env` or in `matara.env` in your custom stack directory.
 
 ## Tests
 
@@ -176,5 +177,5 @@ permission to create it.
 - Runner launch, REST operations, and MCP tools are described in the [Runner API](docs/runner-api.md).
 - Runtime reconciliation and runner token issuance are described in the [Runtime API](docs/runtime-api.md).
 
-See the [glossary](GLOSSARY.md) for more terms used by the engine and the
+See the [glossary](GLOSSARY.md) for more terms used by Matara and the
 [theme guide](docs/themes.md) for UI development.

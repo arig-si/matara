@@ -7,7 +7,7 @@ defmodule Matara.Files.S3Test do
   alias Matara.Files
 
   @tag :tmp_dir
-  test "streams Files through the engine and cleans up the bucket", %{tmp_dir: dir} do
+  test "streams Files through Matara and cleans up the bucket", %{tmp_dir: dir} do
     data = :binary.copy(<<0, 255>>, 70_000)
     digest = Base.encode16(:crypto.hash(:sha256, data), case: :lower)
     upload = %Plug.Upload{path: Path.join(dir, "upload"), filename: "upload"}

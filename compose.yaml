@@ -1,5 +1,5 @@
 services:
-  engine:
+  matara:
     build: .
     init: true
     depends_on:
@@ -18,7 +18,7 @@ services:
       POOL_SIZE: "${POOL_SIZE:-10}"
       MATARA_RUNNER_SILENT_AFTER: "${MATARA_RUNNER_SILENT_AFTER:-60}"
     volumes:
-      - app:/data
+      - matara-data:/data
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:$${PORT}/favicon.ico"]
       interval: 2s
@@ -40,5 +40,5 @@ services:
       retries: 30
 
 volumes:
-  app:
+  matara-data:
   postgres:

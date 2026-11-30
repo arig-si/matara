@@ -2,11 +2,11 @@
 
 ## What the runner does
 
-1. Read `MATARUNNER_ENGINE_URL` and `MATARUNNER_STATION_ID`. Read the
+1. Read `MATARUNNER_MATARA_URL` and `MATARUNNER_STATION_ID`. Read the
    bearer from the file named by `MATARUNNER_RUNNER_TOKEN_FILE`.
    Use `MATARUNNER_WORK_ITEM_ID` and `MATARUNNER_RUN` for a fixed launch,
    or take the item ID and run from the listener assignment described below.
-2. Use `Authorization: Bearer <runner-token>` on every engine call, including
+2. Use `Authorization: Bearer <runner-token>` on every call to Matara, including
    downloads, wake and MCP. Start the direct heartbeat and open wake as soon
    as the assignment is known. Use its run for heartbeat and Session reports.
 3. Read Station setup and download its Skills in setup order. Validate size,
@@ -16,7 +16,7 @@
 4. Start the harness selected by the agent view. Configure spawned Codex and
    Claude Code for Git and give each the `matara` MCP server and its bearer
    through private harness configuration. For `remote-acp`, authenticate
-   the relay's upstream MCP requests and maintain an engine-side session.
+   the relay's upstream MCP requests and maintain a session in Matara.
 5. Report Session changes and file transcript parts and spend. Report parked
    at idle points. Refresh the agent view when wake signals work and poll
    while idle as a fallback.
@@ -33,14 +33,14 @@ The mint returns HTTP 201 with `data.id` and `data.token`. See the
 The Runtime chooses `max(actual.run + 1, wanted.run)`, treating missing
 Actual as run 0. The first launch uses run 1 when Wanted starts at run 0.
 The Runtime reports Actual as running before creating the container and
-gives that generation to the runner. The engine accepts
+gives that generation to the runner. Matara accepts
 heartbeat, Session and Actual reports at or above stored `actual.run`. A lower
 generation returns 409 without changing the item. `wanted.run` requests a
 replacement. Minting for an accepted or cancelled item returns 409. Existing
 item tokens expire one hour after acceptance or cancellation, leaving time for
 final reads and reports.
 
-The container receives `MATARUNNER_ENGINE_URL`, `MATARUNNER_STATION_ID`,
+The container receives `MATARUNNER_MATARA_URL`, `MATARUNNER_STATION_ID`,
 `MATARUNNER_WORK_ITEM_ID`, `MATARUNNER_RUN` and
 `MATARUNNER_RUNNER_TOKEN_FILE=/run/matara/token`. Copy the token file before
 start, owned by UID 1000 with mode 0400. The runner trims surrounding
@@ -55,7 +55,7 @@ startup. For a different item, start a new process with its bearer.
 For a Substrate actor, `MATARUNNER_WORK_ITEM_FROM` names the file read on
 readiness probes. The file contains the same JSON assignment. On resume,
 a newer run for the same item updates the next heartbeat and Session report.
-The runner refreshes the item from the Engine during resume.
+The runner refreshes the item from Matara during resume.
 
 ## Replacement after a crash
 
@@ -118,7 +118,7 @@ Subtract `push_back_round` from `handoff_rounds` for rounds remaining.
   `status,waiting_for,until,reason,retry,retries,turn,run,since`.
 - `attachments` entries have `label,url,sha256,size,media_type`. For a File,
   require the exact item-relative attachment path from the table, then
-  request it from the configured engine origin with the item bearer and
+  request it from the configured Matara origin with the item bearer and
   redirects disabled. Check the exact size and SHA-256 before writing the
   bytes to `<MATARUNNER_HOME>/inputs/<item-id>/<sha256>`. An external link
   has an absolute URL and null digest, size and media type. Pass it through
@@ -189,7 +189,7 @@ agent view at 1, 2, 4, 8 and 16 seconds.
 ## MCP
 
 Configure the Streamable HTTP server `matara` at
-`<engine-origin>/work_items/<item-id>/mcp`. Keep the bearer out of prompts,
+`<matara-origin>/work_items/<item-id>/mcp`. Keep the bearer out of prompts,
 arguments and logs. A Codex configuration can reference its environment.
 
 ```toml
@@ -207,7 +207,7 @@ with `MCP_PROTOCOL_NEGOTIATION=legacy`. This setup is separate from the
 session's system prompt.
 
 The server accepts an absent `Origin` or one matching the configured
-engine origin. The bearer must belong to the item in the URL. A runner
+Matara origin. The bearer must belong to the item in the URL. A runner
 bearer for a different item receives 404 and a person or runtime bearer
 receives 403.
 
@@ -252,15 +252,15 @@ returns 405 for the optional GET stream. Tool responses travel on POST.
 ## Git
 
 For spawned Codex and Claude Code, pass
-`http.<engine-origin>/.extraHeader` with `Authorization: Bearer <runner-token>`
-and `http.<engine-origin>/.followRedirects=false` in `GIT_CONFIG_PARAMETERS`.
+`http.<matara-origin>/.extraHeader` with `Authorization: Bearer <runner-token>`
+and `http.<matara-origin>/.followRedirects=false` in `GIT_CONFIG_PARAMETERS`.
 Keep the bearer out of clone URLs and agent-facing text. The `remote-acp`
 relay authenticates MCP calls. Git commands on the remote agent host use
 that host's own Git configuration and credentials.
 
 `work_item` labels both the Work Item ID and the Work Order ID.
 Use the complete clone URL printed by `create_repository` or `repositories`, of the form
-`<engine-origin>/work_orders/<order-id>/git/<name>.git`. The agent uses
+`<matara-origin>/work_orders/<order-id>/git/<name>.git`. The agent uses
 ordinary Git commands against them. Runner credentials grant clone, fetch
 and push within their Work Order. On root return, deliverable Repositories
 with refs are bundled as result Files.

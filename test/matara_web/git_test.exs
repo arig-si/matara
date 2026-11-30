@@ -47,7 +47,7 @@ defmodule MataraWeb.GitTest do
   test "clone addresses and sharing guidance are delivered to runners", ctx do
     alias MataraWeb.Endpoint
 
-    runner_url = "http://engine:4000"
+    runner_url = "http://matara:4000"
     path = repo_path(ctx.order)
     public_url = Endpoint.url()
     refute public_url == runner_url
@@ -184,7 +184,7 @@ defmodule MataraWeb.GitTest do
     assert message == "#{ctx.order} has no Repository absent"
   end
 
-  test "walgit creates, advertises refs and accepts a streamed push through the engine", ctx do
+  test "walgit creates, advertises refs and accepts a streamed push through Matara", ctx do
     import Plug.Conn
 
     parent = self()
@@ -216,7 +216,7 @@ defmodule MataraWeb.GitTest do
 
     for {key, value} <- [
           {Matara.Work.GitStorage, Matara.Work.GitStorage.Walgit},
-          {Matara.Work.GitStorage.Walgit, [url: "http://127.0.0.1:#{port}", token: "engine"]}
+          {Matara.Work.GitStorage.Walgit, [url: "http://127.0.0.1:#{port}", token: "matara"]}
         ] do
       old = Application.fetch_env(:matara, key)
       Application.put_env(:matara, key, value)
@@ -233,7 +233,7 @@ defmodule MataraWeb.GitTest do
 
     path = "/#{ctx.floor}/#{ctx.order}.app"
     assert_receive {"PUT", ^path, "", headers}
-    assert {"authorization", "Bearer engine"} in headers
+    assert {"authorization", "Bearer matara"} in headers
 
     get_path = path <> ".git/info/refs"
     fetch = repo_path(ctx.order) <> "/info/refs?service=git-upload-pack"
@@ -242,7 +242,7 @@ defmodule MataraWeb.GitTest do
              http(ctx.base, ctx.runner, :get, fetch, headers: [{"git-protocol", "version=2"}])
 
     assert_receive {"GET", ^get_path, "service=git-upload-pack", headers}
-    assert {"authorization", "Bearer engine"} in headers
+    assert {"authorization", "Bearer matara"} in headers
     assert {"git-protocol", "version=2"} in headers
     assert response_headers["content-type"] == ["application/x-git-upload-pack-advertisement"]
     refute Map.has_key?(response_headers, "x-walgit-storage")

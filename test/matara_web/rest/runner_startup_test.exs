@@ -3,7 +3,7 @@ defmodule MataraWeb.Rest.RunnerStartupTest do
 
   import Matara.AcceptanceFixtures
 
-  test "a run credential starts a runner against the engine REST API" do
+  test "a run credential starts a runner against the Matara REST API" do
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Runner startup"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")

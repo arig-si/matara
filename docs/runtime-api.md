@@ -22,18 +22,18 @@ Use `max(actual.run + 1, wanted.run)`, treating missing Actual as run 0.
 The first launch uses run 1 when Wanted starts at run 0. Report Actual as
 running before creating the container, and pass the same generation to the
 runner as `MATARUNNER_RUN`.
-The engine accepts heartbeat, Session and Actual reports at or above the
+Matara accepts heartbeat, Session and Actual reports at or above the
 stored `actual.run`. A lower generation returns 409 without changing the item.
 `wanted.run` requests a replacement.
 
 Keep the item's home and work volumes when replacing a runner. Session
-recovery belongs to the runner. The engine sets holds for give-up, repeated
+recovery belongs to the runner. Matara sets holds for give-up, repeated
 crashes and repeated silences. The silence detail reports the count and the
 heartbeat threshold in seconds. An Owner may retry any held Work Item through
 `POST /rest/v1/items/{id}/actions/retry`. The parent Station retains retry
 access to its held children.
 
-Provide `MATARUNNER_ENGINE_URL`, `MATARUNNER_RUN`,
+Provide `MATARUNNER_MATARA_URL`, `MATARUNNER_RUN`,
 `MATARUNNER_STATION_ID`, `MATARUNNER_WORK_ITEM_ID`, and
 `MATARUNNER_RUNNER_TOKEN_FILE=/run/matara/token` to the runner container.
 Copy its token to that file before start, owned by UID 1000 with mode `0400`.
