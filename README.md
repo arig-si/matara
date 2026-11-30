@@ -1,6 +1,6 @@
 # Matara
 
-> Looking to install and use Matara? Start at the [quickstart](https://github.com/arig-si/matara-ce#quickstart). This repository is one of Matara's components; the `matara` command downloads and runs it for you.
+> Looking to install and use Matara? Start at the [quickstart](https://arig-si.github.io/getting-started/quickstart/). This repository is one of Matara's components; the `matara` command downloads and runs it for you.
 
 Integrating with Matara? See [APIs](#apis). Developing Matara? [Use Docker Compose](#run-matara-with-docker-compose) or [run from source](#run-from-source).
 
@@ -37,7 +37,7 @@ Stations use it to share code, and the submitter can clone it.
 
 ### Start the full stack with the Matara CLI
 
-This is the recommended way to run Matara. Follow the [quickstart](https://github.com/arig-si/matara-ce#quickstart) to install the CLI and start the stack.
+This is the recommended way to run Matara. Follow the [quickstart](https://arig-si.github.io/getting-started/quickstart/) to install the CLI and start the stack.
 
 With the CLI installed, you also need Docker and Docker Compose 2.24 or
 newer. Start Docker and run the following commands with your own Floor
