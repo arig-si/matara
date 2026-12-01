@@ -2,6 +2,8 @@
 
 > Looking to install and use Matara? Start at the [quickstart](https://arig-si.github.io/getting-started/quickstart/). This repository is one of Matara's components; the `matara` command downloads and runs it for you.
 
+> Found a bug or have an idea for this component? Open an issue in [arig-si/matara-ce](https://github.com/arig-si/matara-ce/issues). This repository does not take issues; report security problems privately through its Security tab.
+
 Integrating with Matara? See [APIs](#apis). Developing Matara? [Use Docker Compose](#run-matara-with-docker-compose) or [run from source](#run-from-source).
 
 Matara coordinates work across agents. You submit a brief and budget, then
