@@ -4,6 +4,8 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-01
+
 ### Added
 
 - Stations can declare MCP servers. Matara forwards the harness's calls to them and stores the Floor secrets they need. (#1)
