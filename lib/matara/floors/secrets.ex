@@ -7,7 +7,6 @@ defmodule Matara.Floors.Secrets do
   alias Matara.Accounts.Scope
   alias Matara.Floors.{Configuration, Floor, Secret}
   alias Matara.Work.{Input, Page}
-  alias MataraWeb.Endpoint
 
   @salt "floor-mcp-secret:v1"
   @max_value_bytes 8192
@@ -40,7 +39,7 @@ defmodule Matara.Floors.Secrets do
         secret = %Secret{
           floor_id: floor.id,
           name: name,
-          ciphertext: Phoenix.Token.encrypt(Endpoint, @salt, value),
+          ciphertext: encrypt(value),
           last_set_at: DateTime.utc_now(:microsecond)
         }
 
@@ -124,11 +123,57 @@ defmodule Matara.Floors.Secrets do
 
   defp decrypt_values(ciphertexts, names) do
     Enum.reduce_while(names, {:ok, %{}}, fn name, {:ok, values} ->
-      case Phoenix.Token.decrypt(Endpoint, @salt, Map.fetch!(ciphertexts, name),
-             max_age: :infinity
-           ) do
-        {:ok, value} when is_binary(value) -> {:cont, {:ok, Map.put(values, name, value)}}
-        _error -> {:halt, {:error, :secret_unavailable}}
+      case decrypt(Map.fetch!(ciphertexts, name)) do
+        {:ok, value} -> {:cont, {:ok, Map.put(values, name, value)}}
+        :error -> {:halt, {:error, :secret_unavailable}}
+      end
+    end)
+  end
+
+  defp encrypt(value), do: Phoenix.Token.encrypt(current_key(), @salt, value)
+
+  # Reads with MATARA_SECRETS_KEY, then with MATARA_SECRETS_KEY_PREVIOUS if set.
+  defp decrypt(ciphertext) do
+    [current_key(), Application.get_env(:matara, :secrets_key_previous)]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.find_value(:error, fn key ->
+      case Phoenix.Token.decrypt(key, @salt, ciphertext, max_age: :infinity) do
+        {:ok, value} when is_binary(value) -> {:ok, value}
+        _error -> nil
+      end
+    end)
+  end
+
+  defp current_key, do: Application.fetch_env!(:matara, :secrets_key)
+
+  @doc """
+  Re-encrypts every stored Floor secret with the current key, in one
+  transaction. Returns `{:error, count}` and changes nothing when `count`
+  stored values can be read with neither key.
+  """
+  def reencrypt_all do
+    Repo.transact(fn ->
+      rows =
+        Repo.all(from secret in Secret, select: {secret.floor_id, secret.name, secret.ciphertext})
+
+      decrypted =
+        Enum.map(rows, fn {floor_id, name, ciphertext} ->
+          {floor_id, name, decrypt(ciphertext)}
+        end)
+
+      case Enum.count(decrypted, &(elem(&1, 2) == :error)) do
+        0 ->
+          for {floor_id, name, {:ok, value}} <- decrypted do
+            Repo.update_all(
+              from(secret in rows(floor_id), where: secret.name == ^name),
+              set: [ciphertext: encrypt(value)]
+            )
+          end
+
+          {:ok, length(rows)}
+
+        unreadable ->
+          {:error, unreadable}
       end
     end)
   end

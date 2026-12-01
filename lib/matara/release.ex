@@ -47,6 +47,21 @@ defmodule Matara.Release do
     end)
   end
 
+  def reencrypt_secrets do
+    load_app!()
+
+    run_command(fn _repo ->
+      case Matara.Floors.Secrets.reencrypt_all() do
+        {:ok, count} ->
+          {:ok, "Re-encrypted #{count} Floor secrets with the current MATARA_SECRETS_KEY."}
+
+        {:error, count} ->
+          {:error,
+           "#{count} Floor secrets can be read with neither MATARA_SECRETS_KEY nor MATARA_SECRETS_KEY_PREVIOUS. Nothing was changed."}
+      end
+    end)
+  end
+
   @doc false
   def run_command(command, startup_error \\ nil) do
     case Ecto.Migrator.with_repo(Repo, command) do

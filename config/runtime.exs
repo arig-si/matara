@@ -108,6 +108,33 @@ if config_env() == :prod do
       You can generate one by calling: mix phx.gen.secret
       """
 
+  secrets_key =
+    case System.get_env("MATARA_SECRETS_KEY") do
+      key when is_binary(key) and byte_size(key) >= 32 ->
+        key
+
+      nil ->
+        raise """
+        environment variable MATARA_SECRETS_KEY is missing.
+        It encrypts Floor secrets and must be at least 32 characters.
+        You can generate one by calling: mix phx.gen.secret
+        """
+
+      _short ->
+        raise """
+        environment variable MATARA_SECRETS_KEY is too short.
+        It encrypts Floor secrets and must be at least 32 characters.
+        You can generate one by calling: mix phx.gen.secret
+        """
+    end
+
+  config :matara,
+    secrets_key: secrets_key,
+    secrets_key_previous:
+      System.get_env("MATARA_SECRETS_KEY_PREVIOUS", "")
+      |> String.trim()
+      |> then(&if(&1 == "", do: nil, else: &1))
+
   host = System.get_env("PHX_HOST", "example.com")
 
   scheme =
