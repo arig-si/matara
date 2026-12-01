@@ -6,7 +6,7 @@ defmodule Matara.Work.Run do
   alias Matara.Floors.{Floor, Revision, Station}
   alias Matara.Work.{Access, ApprovalSession, Input, Item, Order, Page, Transaction}
 
-  @actual_values ~w(running waiting suspended stopped crashed)
+  @actual_values ~w(running waiting suspended stopped crashed image_incompatible)
   @report_rules [
     waiting_for: {:nonempty_string, 200},
     until: :string,
@@ -86,7 +86,8 @@ defmodule Matara.Work.Run do
       with :ok <- Access.runtime(scope),
            {:ok, %{value: value}} <- Input.parse(attrs, value: @actual_values),
            {:ok, values} <- actual_fields(value, attrs),
-           :ok <- check_generation(item, values[:run]) do
+           :ok <- check_generation(item, values[:run]),
+           :ok <- check_actual_intent(item, value, values) do
         old = item.actual || %{}
 
         fields = %{
@@ -113,6 +114,14 @@ defmodule Matara.Work.Run do
         store_report(order, item, :session, "status", status, fields, output)
       end
     end)
+  end
+
+  defp actual_fields("image_incompatible", attrs) do
+    rules = [run: {:at_least, 1}, reason: {:nonblank_string, 2_000}]
+
+    with {:ok, values} <- parse_fields(attrs, rules, [:run, :reason], [:waiting_for, :crashes]) do
+      {:ok, Map.update!(values, :reason, &String.trim/1)}
+    end
   end
 
   defp actual_fields("waiting", attrs),
@@ -209,6 +218,30 @@ defmodule Matara.Work.Run do
 
   def check_generation(_item, _run), do: :ok
 
+  defp check_actual_intent(item, "image_incompatible", %{run: run, reason: reason}) do
+    cond do
+      run < item.wanted["run"] ->
+        {:error, :conflict}
+
+      match?(%{"value" => "image_incompatible", "run" => ^run, "reason" => ^reason}, item.actual) ->
+        :ok
+
+      item.wanted["value"] == "running" ->
+        :ok
+
+      true ->
+        {:error, :conflict}
+    end
+  end
+
+  defp check_actual_intent(%{held_kind: "image_incompatible", wanted: wanted}, value, _fields) do
+    if wanted["value"] == "stopped" and value == "stopped",
+      do: :ok,
+      else: {:error, :conflict}
+  end
+
+  defp check_actual_intent(_item, _value, _fields), do: :ok
+
   defp store_report(order, item, field, state_key, state, fields, output \\ nil) do
     previous = Map.get(item, field) || %{}
 
@@ -220,9 +253,17 @@ defmodule Matara.Work.Run do
 
     updated =
       case {field, same_report?, item.held_kind} do
-        {:session, true, kind} when kind != "gave_up" -> item
-        {:session, _, _} -> Item.put_setup_output(item, output)
-        {:actual, _, _} -> item
+        {:session, true, kind} when kind != "gave_up" ->
+          item
+
+        {:session, _, _} ->
+          Item.put_setup_output(item, output)
+
+        {:actual, false, _} when state == "image_incompatible" ->
+          %{item | held_kind: state, held_detail: fields.reason}
+
+        {:actual, _, _} ->
+          item
       end
 
     if same_report? and updated == item do

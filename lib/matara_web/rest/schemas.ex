@@ -211,14 +211,17 @@ defmodule MataraWeb.Rest.Schemas do
   def enum(values), do: %Schema{type: :string, enum: values}
 
   def actions, do: @actions
-  def actual_value, do: enum(~w(running waiting suspended stopped crashed))
+  def actual_value, do: enum(~w(running waiting suspended stopped crashed image_incompatible))
   def timestamp, do: %Schema{type: :string, format: :"date-time"}
 
   defp wanted_value, do: enum(~w(running idle stopped))
-  defp held_kind, do: enum(~w(gave_up crashes not_responding))
+  defp held_kind, do: enum(~w(gave_up crashes not_responding image_incompatible))
 
   defp wanted_reason,
-    do: enum(~w(customer budget question held_gave_up held_crashes held_not_responding))
+    do:
+      enum(
+        ~w(customer budget question held_gave_up held_crashes held_not_responding held_image_incompatible)
+      )
 
   def question_state, do: enum(~w(open answered closed))
 

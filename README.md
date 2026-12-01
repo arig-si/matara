@@ -43,9 +43,16 @@ This is the recommended way to run Matara. Follow the [quickstart](https://arig-
 
 With the CLI installed, you also need Docker and Docker Compose 2.24 or
 newer. Start Docker and run the following commands with your own Floor
-directory and brief. A Station that names no image runs on the published
-`matarunner` image; set `runtime.docker.image` in the Floor's `floor.yaml`
-to use your own.
+directory and brief. The stack uses its configured `matarunner` release image
+by default. Set `runtime.docker.image` in the Floor's `floor.yaml` to select a
+custom Station image for that Revision. Use Linux on the release image's
+architecture with Debian-stable-compatible glibc and its loader, libstdc++
+and libgcc, an executable `/bin/sh`, Git on the image's PATH, and writable
+`/tmp`. Debian stable slim with Git is a baseline. HTTPS connections that
+use the Station image's trust store also need trusted CA roots. Matara
+supplies the Runner and its harness adapters from the installed release. A
+definitive launch image rejection puts the Work Item on hold with a reason
+and a Retry action.
 
 ```sh
 matara docker up

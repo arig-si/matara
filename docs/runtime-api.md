@@ -23,13 +23,13 @@ Use `max(actual.run + 1, wanted.run)`, treating missing Actual as run 0.
 The first launch uses run 1 when Wanted starts at run 0. Report Actual as
 running before creating the container, and pass the same generation to the
 runner as `MATARA_RUN`.
-Matara accepts heartbeat, Session and Actual reports at or above the
-stored `actual.run`. A lower generation returns 409 without changing the item.
-`wanted.run` requests a replacement.
+For ordinary reports, a generation below stored `actual.run` returns 409
+without changing the item. `wanted.run` requests a replacement. Image
+rejections also observe the Wanted generation floor.
 
 Keep the item's home and work volumes when replacing a runner. Session
-recovery belongs to the runner. Matara sets holds for give-up, repeated
-crashes and repeated silences. The silence detail reports the count and the
+recovery belongs to the runner. Matara sets holds for image rejection,
+give-up, repeated crashes and repeated silences. The silence detail reports the count and the
 heartbeat threshold in seconds. An Owner may retry any held Work Item through
 `POST /rest/v1/items/{id}/actions/retry`. The parent Station retains retry
 access to its held children.
@@ -115,7 +115,8 @@ HTTP 201
 
 ## Report Actual
 
-Use `running`, `waiting`, `suspended`, `stopped`, or `crashed` for `value`.
+Ordinary reports use `running`, `waiting`, `suspended`, `stopped`, or
+`crashed` for `value`.
 Send `waiting_for` only with `waiting`, where it is required. The report
 also accepts `reason` and `crashes`. Send `run` explicitly when launching.
 If omitted, the report keeps the stored generation, or uses zero for an item
@@ -142,6 +143,33 @@ HTTP 200 (selected response fields)
   }
 }
 ```
+
+### Report a Station image rejection
+
+Report `image_incompatible` when the Runtime definitively rejects the Station
+image for this launch. Use the generation planned for the launch, or the
+assigned generation if container start already began. Send the positive
+integer `run` explicitly and give a nonblank human-readable `reason` of at most
+2,000 characters. Matara trims surrounding whitespace. Omit `waiting_for` and
+`crashes`. Matara retains the existing crash count.
+
+```json
+{"value":"image_incompatible","run":17,"reason":"The Station image cannot execute /bin/sh."}
+```
+
+A new rejection requires Wanted to be `running`. The response immediately
+shows the typed Actual, `held_kind: image_incompatible`, the reason in
+`held_detail`, and Wanted `idle` with reason `held_image_incompatible` and
+the same detail. Repeating the same generation and reason leaves the hold
+and history unchanged. Reports below either generation floor return 409,
+as do new rejections while Wanted is idle or stopped. While the image hold
+is active, late launch reports cannot replace the typed Actual. Report
+`stopped` normally for terminal cleanup.
+
+Retry and other explicit acts that clear the image hold raise `wanted.run`
+past the rejected generation. A delayed copy of the rejection now returns
+409. Retry checks the image again with a fresh generation and keeps the
+item's home and work volumes.
 
 ## Batch runner heartbeats
 

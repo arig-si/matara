@@ -9,6 +9,7 @@ Matara models the configuration and identities used to hand off and carry out Wo
 - **Attempt** — One pass at fulfilling a *Work Item*, numbered from one and advanced by rejection.
 - **File** — A blob identified by its SHA-256 digest within one *Floor*.
 - **Floor** — A workspace with a history of Revisions.
+- **Hold** — A condition on a *Work Item* that suspends launch or replacement until an explicit act clears it.
 - **Profile** — A named runner configuration for one Station. A Work Item uses the selected Profile of its supplier Station, when present.
 - **Revision** — One version of a Floor's Runtime configuration and Station topology. The first Work Order using it freezes that configuration.
 - **Run** — An execution wanted for a *Work Item*, identified by an increasing number local to that item.

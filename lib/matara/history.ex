@@ -16,7 +16,8 @@ defmodule Matara.History do
   @screen_kinds ~w(created committed question_asked question_answered returned accepted
                    rejected pushed_back paused cancelled approval_untranslatable) ++
                   @approval_kinds
-  @hold_reasons ~w(held_gave_up held_crashes held_not_responding)
+  @inbox_hold_reasons ~w(held_gave_up held_crashes held_image_incompatible)
+  @hold_reasons ["held_not_responding" | @inbox_hold_reasons]
   @event_fields [:target_station_id, :from_state, :to_state, :attempt]
   @event_options [
     :actor,
@@ -146,6 +147,9 @@ defmodule Matara.History do
   end
 
   @doc false
+  def inbox_hold_reason?(reason), do: reason in @inbox_hold_reasons
+
+  @doc false
   def inbox_held_children(order_id, items) do
     Repo.all(
       from inbox in values(inbox_cursors(items), @inbox_cursors),
@@ -162,7 +166,7 @@ defmodule Matara.History do
               where:
                 e.kind in ~w(retried amended rejected cancelled) or
                   (e.kind == "wanted_changed" and
-                     fragment("?->>'reason'", e.detail) in ["held_gave_up", "held_crashes"]),
+                     fragment("?->>'reason'", e.detail) in ^@inbox_hold_reasons),
               order_by: [desc: e.seq],
               limit: 1,
               select: %{kind: e.kind}
