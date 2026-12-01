@@ -393,14 +393,34 @@ defmodule MataraWeb.Rest.Operations do
     waiting =
       Map.merge(fields, %{value: enum(["waiting"]), waiting_for: required_text(200)})
 
-    other = Map.put(fields, :value, enum(actual_value().enum -- ["waiting"]))
+    other = Map.put(fields, :value, enum(actual_value().enum -- ~w(waiting image_incompatible)))
+
+    image_incompatible =
+      object(%{
+        value: enum(["image_incompatible"]),
+        run: counter(1),
+        reason: %{
+          required_text(2_000)
+          | pattern: "\\S",
+            description:
+              "Nonblank human-readable rejection reason. Matara trims leading and trailing whitespace."
+        }
+      })
 
     schema = %Schema{
       type: :object,
-      oneOf: [object(waiting, [:value, :waiting_for]), object(other, [:value])]
+      oneOf: [
+        object(waiting, [:value, :waiting_for]),
+        object(other, [:value]),
+        image_incompatible
+      ]
     }
 
-    write(:report_actual, "Item", [:id], schema)
+    write(:report_actual, "Item", [:id], schema,
+      description:
+        "Runtime only. An image rejection below the stored Actual or Wanted generation conflicts. " <>
+          "A new rejection requires Wanted running and immediately holds the Work Item."
+    )
   end
 
   def operation(:report_session) do

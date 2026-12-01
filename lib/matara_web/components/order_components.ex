@@ -382,7 +382,7 @@ defmodule MataraWeb.OrderComponents do
   defp history_verb(%{kind: "committed"}), do: {"committed to", "in_work"}
 
   defp history_verb(%{kind: "wanted_changed", detail: %{"reason" => reason}})
-       when reason in ["held_gave_up", "held_crashes", "held_not_responding"],
+       when reason in ~w(held_gave_up held_crashes held_not_responding held_image_incompatible),
        do: {"held", "held"}
 
   defp history_verb(%{kind: kind, to_state: state})

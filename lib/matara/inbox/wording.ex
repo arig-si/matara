@@ -88,9 +88,14 @@ defmodule Matara.Inbox.Wording do
   end
 
   defp describe("wanted_changed", _actor, %{item_id: id, detail: d}, _station) do
-    kind = if d["reason"] == "held_crashes", do: "kept crashing on", else: "gave up on"
+    cause =
+      case d["reason"] do
+        "held_image_incompatible" -> "The Runtime rejected the Station image for Work Item #{id}"
+        "held_crashes" -> "The Station supplying Work Item #{id} kept crashing on it"
+        _ -> "The Station supplying Work Item #{id} gave up on it"
+      end
 
-    "The Station supplying Work Item #{id} #{kind} it, and it is on hold until you decide. Why:\n#{d["reason_text"]}\n" <>
+    "#{cause}, and it is on hold until you decide. Why:\n#{d["reason_text"]}\n" <>
       "retry(item_id: \"#{id}\", reason?) asks for it to be started again as it is; " <>
       "amend_work_item(item_id: \"#{id}\", reply, title?, request?, acceptance?) changes it first and sends it back to handoff; " <>
       "cancel(item_id: \"#{id}\", reason?) drops it. (reject is only for a result it returned.)"

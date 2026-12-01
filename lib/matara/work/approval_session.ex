@@ -17,7 +17,7 @@ defmodule Matara.Work.ApprovalSession do
     field :run, :integer
   end
 
-  @ended ~w(stopped crashed)
+  @ended ~w(stopped crashed image_incompatible)
 
   def parse_query_run(%{"run" => raw} = params) do
     case Input.parse_counter(raw, 0..Input.max_bigint()) do
