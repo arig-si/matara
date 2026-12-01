@@ -353,6 +353,7 @@ defmodule Matara.Floors do
               "floor_id" => floor.id,
               "floor_name" => floor.name,
               "revision_id" => revision.id,
+              "revision_number" => revision.number,
               "station_id" => station.id,
               "station_name" => station.name,
               "work_order_id" => order.id,

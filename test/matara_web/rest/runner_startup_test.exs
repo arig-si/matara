@@ -6,7 +6,11 @@ defmodule MataraWeb.Rest.RunnerStartupTest do
   test "a run credential starts a runner against the Matara REST API" do
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Runner startup"})
-    [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
+    [%{"id" => initial_revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
+
+    %{"id" => revision, "number" => 2} =
+      resource(owner, :post, "/revisions/#{initial_revision}/fork")
+
     [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
 
     %{"id" => station} =
@@ -31,6 +35,7 @@ defmodule MataraWeb.Rest.RunnerStartupTest do
     %{"root_item_id" => item_id, "id" => order} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
+        "revision_id" => revision,
         "title" => "Startup",
         "request" => "Run the task.",
         "budget_nano" => 1_000
@@ -54,6 +59,7 @@ defmodule MataraWeb.Rest.RunnerStartupTest do
              "floor_id" => ^floor,
              "floor_name" => "Renamed Floor",
              "revision_id" => ^revision,
+             "revision_number" => 2,
              "request" => "Run the task.",
              "state" => "in_handoff",
              "pending" => 0,

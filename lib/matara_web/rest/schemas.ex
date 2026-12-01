@@ -366,6 +366,7 @@ defmodule MataraWeb.Rest.Schemas do
       floor_id: id(),
       floor_name: text(),
       revision_id: id(),
+      revision_number: integer(1),
       kind: enum(~w(work_order work_item)),
       customer_id: nullable(id()),
       submitted_by: nullable(order_submitter()),
