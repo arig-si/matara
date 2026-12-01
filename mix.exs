@@ -4,7 +4,7 @@ defmodule Matara.MixProject do
   def project do
     [
       app: :matara,
-      version: "0.2.0",
+      version: "0.3.0",
       source_url: "https://github.com/arig-si/matara",
       package: [licenses: ["Apache-2.0"]],
       elixir: "~> 1.20",
