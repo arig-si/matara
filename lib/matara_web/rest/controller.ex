@@ -2,12 +2,14 @@ defmodule MataraWeb.Rest.Controller do
   use MataraWeb, :controller
 
   alias Matara.{Accounts, Files, Floors, History, Inbox, Work}
+  alias Matara.Accounts.Scope
+  alias Matara.Floors.Secrets
   alias Matara.Work.{Approvals, Heartbeat, Input, Transcripts}
   alias MataraWeb.Rest.{Errors, Operations}
 
   action_fallback MataraWeb.Rest.FallbackController
 
-  plug :require_json_object when action != :browser_transcript
+  plug :require_json_object when action not in [:browser_transcript, :set_secret]
 
   defdelegate open_api_operation(action), to: Operations, as: :operation
 
@@ -47,6 +49,30 @@ defmodule MataraWeb.Rest.Controller do
 
   def delete_floor(conn, scope, %{id: id}),
     do: respond(conn, Floors.delete_floor(scope, id))
+
+  def list_secrets(conn, scope, %{id: id} = params),
+    do: respond(conn, Secrets.list(scope, id, page_params(params)))
+
+  def set_secret(conn, %Scope{kind: :person, role: :owner} = scope, %{id: id}) do
+    with [header | _] <- get_req_header(conn, "content-type"),
+         {:ok, "application", "json", _params} <- Plug.Conn.Utils.content_type(header) do
+      case read_body(conn) do
+        {:ok, body, conn} -> write_secret(conn, scope, id, body)
+        {:more, _body, conn} -> Errors.request_too_large(conn)
+        {:error, _reason} -> Errors.bad_request(conn)
+      end
+    else
+      _ -> Errors.invalid(conn, %{request: ["requires a JSON object"]})
+    end
+  end
+
+  def set_secret(conn, _scope, _params), do: Errors.context(conn, :forbidden)
+
+  def delete_secret(conn, scope, %{id: id}),
+    do: respond(conn, Secrets.delete(scope, id, conn.path_params["name"]))
+
+  def list_secret_references(conn, scope, %{id: id} = params),
+    do: respond(conn, Secrets.list_references(scope, id, page_params(params)))
 
   def list_runs(conn, scope, %{id: id} = params),
     do: respond(conn, Work.list_runs(scope, id, page_params(params)))
@@ -249,6 +275,35 @@ defmodule MataraWeb.Rest.Controller do
   defp respond(conn, {:ok, %{data: _, next_after: _} = page}, :ok), do: json(conn, page)
   defp respond(conn, {:ok, data}, status), do: conn |> put_status(status) |> json(%{data: data})
   defp respond(_conn, {:error, _} = error, _status), do: error
+
+  defp write_secret(conn, scope, id, body) do
+    with {:ok, value} <- decode_secret(body),
+         {:ok, metadata} <- Secrets.set(scope, id, conn.path_params["name"], value) do
+      respond(conn, {:ok, metadata})
+    else
+      {:error, :invalid_secret_value} ->
+        Errors.invalid(conn, %{value: ["requires one string value"]})
+
+      {:error, :invalid_secret_json} ->
+        Errors.bad_request(conn)
+
+      {:error, reason} ->
+        Errors.context(conn, reason)
+    end
+  end
+
+  defp decode_secret(<<>>), do: {:error, :invalid_secret_value}
+
+  defp decode_secret(body) do
+    # Preserve the actual number of fields, including repeated keys.
+    object_finish = fn fields, acc -> {{:object, fields}, acc} end
+
+    case JSON.decode(body, nil, object_finish: object_finish) do
+      {{:object, [{"value", value}]}, nil, ""} when is_binary(value) -> {:ok, value}
+      {_value, nil, ""} -> {:error, :invalid_secret_value}
+      _result -> {:error, :invalid_secret_json}
+    end
+  end
 
   defp require_json_object(conn, _opts) do
     if open_api_operation(action_name(conn)).requestBody do

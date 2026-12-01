@@ -9,7 +9,7 @@ defmodule Matara.Floors do
 
   alias Matara.{Accounts, Files, Repo}
   alias Matara.Accounts.Scope
-  alias Matara.Floors.{Floor, Revision, Station, StationGroup}
+  alias Matara.Floors.{Floor, MCPServers, Profile, Revision, Station, StationGroup}
 
   alias Matara.Work.{Input, Order, Page}
 
@@ -167,7 +167,8 @@ defmodule Matara.Floors do
       next_number = Repo.aggregate(revisions_of(source.floor_id), :max, :number) + 1
       fork = struct(Revision, Map.put(config, :number, next_number))
 
-      with {:ok, fork} <- Repo.insert(fork),
+      with :ok <- validate_revision_profiles(source.id),
+           {:ok, fork} <- Repo.insert(fork),
            :ok <- Files.copy_skills(source.id, fork.id) do
         clone_topology(source.id, fork.id)
         {:ok, revision_projection(fork)}
@@ -177,7 +178,7 @@ defmodule Matara.Floors do
 
   def list_groups(scope, revision_id, page) do
     list_topology(scope, revision_id, page, StationGroup, :parent_group_id, fn group, _scope ->
-      group_projection(group)
+      {:ok, group_projection(group)}
     end)
   end
 
@@ -260,13 +261,16 @@ defmodule Matara.Floors do
   end
 
   def list_stations(scope, revision_id, page) do
-    list_topology(scope, revision_id, page, Station, :group_id, &station_projection/2)
+    list_topology(scope, revision_id, page, Station, :group_id, &loaded_station/2)
   end
 
   defp list_topology(scope, revision_id, page, schema, parent_key, project) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
-         {:ok, _revision} <- fetch(visible_revisions(scope), revision_id) do
-      Page.list_siblings(in_revision(schema, revision_id), parent_key, page, &project.(&1, scope))
+         {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
+      schema
+      |> in_revision(revision.id)
+      |> Page.list_siblings(parent_key, page, &Function.identity/1)
+      |> Page.map(&project.(&1, scope))
     end
   end
 
@@ -283,35 +287,79 @@ defmodule Matara.Floors do
 
   def runner_station(_scope, _id), do: {:error, :forbidden}
 
+  @doc "Resolves a declared MCP server for the bearer’s assigned Work Item."
+  def mcp_server_for_runner(%Scope{kind: :runner} = scope, item_id, name) do
+    with {:ok, %Scope{subject_id: ^item_id} = scope} <- Accounts.refresh_scope(scope),
+         {:ok, station, %Revision{frozen: true} = revision} <-
+           runner_station(scope, scope.station_id),
+         %{"url" => url, "headers" => headers} <-
+           Enum.find(station.mcp_servers, &(&1["name"] == name)) do
+      {:ok, %{floor_id: revision.floor_id, url: url, headers: headers}}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :not_found}
+    end
+  end
+
+  def mcp_server_for_runner(_scope, _item_id, _name), do: {:error, :forbidden}
+
+  @doc false
+  def mcp_secret_references(revision_id) do
+    stations =
+      from(station in in_revision(Station, revision_id),
+        select: {station.name, station.mcp_servers}
+      )
+
+    for {station, servers} <- Repo.all(stations),
+        %{"headers" => headers} <- servers,
+        {_header, %{"secret" => name}} <- headers,
+        into: MapSet.new() do
+      {station, name}
+    end
+    |> Enum.sort()
+  end
+
   def agent_configuration(scope, station_id, profile_name) do
     with {:ok, station, revision} <- runner_station(scope, station_id),
-         {:ok, group} <- fetch(in_revision(StationGroup, revision.id), station.group_id) do
+         {:ok, group} <- fetch(in_revision(StationGroup, revision.id), station.group_id),
+         {:ok, profile} <- selected_profile(station.profiles, profile_name) do
       peers = station |> destinations(group) |> order_by([peer], [peer.position, peer.id])
 
       {:ok,
        %{
          floor_id: revision.floor_id,
          handoff_rounds: revision.handoff_rounds,
-         station: Map.take(station, [:id, :name, :title, :job, :prompt]),
-         profile: selected_profile(station.profiles, profile_name),
+         station: assigned_station(station, profile),
+         profile: profile,
          stations: Enum.map(Repo.all(peers), &station_projection(&1, scope))
        }}
     end
   end
 
-  @doc false
-  def selected_profile(profiles, name) do
-    profiles
-    |> Enum.find(&(&1.name == name))
-    |> agent_profile()
+  defp assigned_station(station, profile) do
+    servers =
+      if profile && MCPServers.supported_harness?(profile.harness) do
+        Enum.map(station.mcp_servers, &%{name: &1["name"]})
+      else
+        []
+      end
+
+    station
+    |> Map.take([:id, :name, :title, :job, :prompt])
+    |> Map.put(:mcp_servers, servers)
   end
 
-  defp agent_profile(nil), do: nil
+  @doc false
+  def selected_profile(profiles, name) do
+    case Enum.find(profiles, &(&1.name == name)) do
+      nil ->
+        {:ok, nil}
 
-  defp agent_profile(profile) do
-    profile
-    |> Map.take([:name, :harness, :model, :effort])
-    |> Map.put(:harness_settings, profile.harness_settings || %{})
+      profile ->
+        with :ok <- Profile.validate_settings(profile) do
+          {:ok, Map.take(profile, [:name, :harness, :model, :effort, :harness_settings])}
+        end
+    end
   end
 
   def create_station(scope, revision_id, attrs) do
@@ -328,7 +376,8 @@ defmodule Matara.Floors do
 
   def delete_station(scope, id) do
     mutate_topology(scope, Station, id, [lock_row: true], fn station, revision ->
-      with :ok <- remove_root(station, revision),
+      with :ok <- validate_profiles(station.profiles),
+           :ok <- remove_root(station, revision),
            {:ok, deleted} <- Repo.delete(station) do
         {:ok, station_projection(deleted)}
       end
@@ -389,9 +438,29 @@ defmodule Matara.Floors do
          {:ok, scope} <- Accounts.refresh_scope(scope),
          :ok <- require_member(scope),
          {:ok, station_id} <- top_root(revision.id),
+         :ok <- validate_revision_profiles(revision.id),
          {:ok, _frozen} <- persist_freeze(revision) do
       {:ok, %{floor_id: floor.id, revision_id: revision.id, station_id: station_id}}
     end
+  end
+
+  defp validate_revision_profiles(revision_id) do
+    Station
+    |> in_revision(revision_id)
+    |> order_by([station], station.id)
+    |> select([station], station.profiles)
+    |> Repo.all()
+    |> List.flatten()
+    |> validate_profiles()
+  end
+
+  defp validate_profiles(profiles) do
+    Enum.reduce_while(profiles, :ok, fn profile, :ok ->
+      case Profile.validate_settings(profile) do
+        :ok -> {:cont, :ok}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
   end
 
   defp complete?(revision_id) do
@@ -466,7 +535,7 @@ defmodule Matara.Floors do
     with {:ok, station} <- fetch(in_revision(Station, revision_id), station_id) do
       case find_profile(station.profiles, name) do
         %{} = profile ->
-          {:ok, profile.name}
+          with :ok <- Profile.validate_settings(profile), do: {:ok, profile.name}
 
         nil when is_nil(name) ->
           {:ok, nil}
@@ -568,7 +637,8 @@ defmodule Matara.Floors do
 
     station_ids =
       Map.new(stations, fn station ->
-        fields = Map.take(station, [:name, :title, :job, :prompt, :position, :skills])
+        fields =
+          Map.take(station, [:name, :title, :job, :prompt, :position, :skills, :mcp_servers])
 
         clone =
           struct(
@@ -693,21 +763,42 @@ defmodule Matara.Floors do
   defp group_projection(group),
     do: Map.take(group, [:id, :revision_id, :name, :parent_group_id, :root_station_id, :position])
 
+  defp loaded_station(station, %Scope{kind: :runner, station_id: station_id} = scope)
+       when station.id != station_id,
+       do: {:ok, station_projection(station, scope)}
+
+  defp loaded_station(station, scope) do
+    with :ok <- validate_profiles(station.profiles), do: {:ok, station_projection(station, scope)}
+  end
+
   defp station_projection(station, %Scope{kind: :runner, station_id: station_id})
        when station.id != station_id do
     station
-    |> station_projection()
+    |> station_topology()
     |> Map.delete(:prompt)
     |> Map.update!(:profiles, fn profiles ->
       Enum.map(profiles, &Map.delete(&1, :harness_settings))
     end)
   end
 
+  defp station_projection(station, %Scope{kind: :runner}), do: station_topology(station)
   defp station_projection(station, _scope), do: station_projection(station)
 
   defp station_projection(station) do
     station
+    |> station_topology()
+    |> Map.put(:mcp_servers, station.mcp_servers)
+  end
+
+  defp station_topology(station) do
+    station
     |> Map.take([:id, :revision_id, :group_id, :name, :title, :job, :prompt, :position, :skills])
-    |> Map.put(:profiles, Enum.map(station.profiles, &Map.drop(Map.from_struct(&1), [:id])))
+    |> Map.put(:profiles, Enum.map(station.profiles, &profile_projection/1))
+  end
+
+  defp profile_projection(profile) do
+    profile
+    |> Map.from_struct()
+    |> Map.delete(:id)
   end
 end

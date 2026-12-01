@@ -59,6 +59,38 @@ web interface. If your Station uses the stack's model proxy, sign in with
 the brief. The stack publishes Matara on loopback and gives runners
 `http://matara:4000` on its Docker network.
 
+### Declare an MCP server for a Station
+
+Add the declaration under the Station in `floor.yaml`.
+
+```yaml
+mcp_servers:
+  - name: crm
+    url: http://host.docker.internal:8787/mcp
+    headers:
+      Authorization: { secret: crm-token }
+      X-Tenant: acme
+```
+
+Names are unique within the Station and `matara` is reserved. Use an
+absolute HTTP or HTTPS URL without credentials or a fragment. Header
+names are case-insensitive. A secret reference supplies the whole header
+value. An Owner can set it from a file with
+`matara floor secret set FLOOR crm-token --file PATH`. The value must be
+single-line ASCII with no surrounding whitespace or trailing newline.
+The same rule applies to literal header values.
+Use `matara floor secret status FLOOR` to check the Default Revision's
+references before submitting a Work Order.
+
+Station declarations support Codex and Claude Code. Floor load rejects
+the `mcp_servers` field on a Station with any `remote-acp` Profile.
+Codex approvals for external servers use `harness_settings.mcp_approvals`,
+keyed by the declared name. The built-in `matara` server stays allowed.
+A Codex Profile with `harness_settings.mcp_servers` fails validation, including
+when the Profile is already stored. To repair an editable Revision, update the
+Station's Profiles with settings that omit that key.
+[Runner API](docs/runner-api.md)
+
 ### Run Matara with Docker Compose
 
 Use this setup if you're developing Matara and want to build it from your checkout with Docker Compose.
@@ -72,6 +104,17 @@ export SECRET_KEY_BASE="$(openssl rand -hex 64)"
 docker compose up --build --wait
 docker compose exec matara bin/first-owner owner@example.com
 ```
+
+For an MCP server on the Docker host, use `host.docker.internal` in the
+declaration. Docker Desktop on macOS supplies that name. On native Linux,
+include the host-gateway mapping when starting the same project.
+
+```sh
+docker compose -f compose.yaml -f compose.linux.yaml up --build --wait
+```
+
+The MCP server on native Linux must listen on an address reachable from
+the Docker bridge.
 
 The server applies migrations before it starts. Sign in at
 [http://localhost:4000/users/log-in](http://localhost:4000/users/log-in)

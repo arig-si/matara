@@ -64,7 +64,9 @@ defmodule Matara.Work.Run do
               )
           }
 
-      Page.list(query, :id, page, &launch_details/1)
+      query
+      |> Page.list(:id, page, &Function.identity/1)
+      |> Page.map(&launch_details/1)
     else
       :error -> {:error, :not_found}
       nil -> {:error, :not_found}
@@ -73,10 +75,10 @@ defmodule Matara.Work.Run do
   end
 
   defp launch_details(row) do
-    row
-    |> Map.drop([:id, :profiles, :profile_name])
-    |> Map.put(:work_item_id, row.id)
-    |> Map.put(:profile, Floors.selected_profile(row.profiles, row.profile_name))
+    with {:ok, profile} <- Floors.selected_profile(row.profiles, row.profile_name) do
+      details = Map.drop(row, [:id, :profiles, :profile_name])
+      {:ok, Map.merge(details, %{work_item_id: row.id, profile: profile})}
+    end
   end
 
   def report_actual(scope, id, attrs) do

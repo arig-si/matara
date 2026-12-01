@@ -189,7 +189,7 @@ defmodule Matara.History do
   defp inbox_cursors(items),
     do: Enum.map(items, &%{item_id: &1.id, cursor: &1.cursor})
 
-  defp filter_kinds(query, nil), do: {:ok, query}
+  defp filter_kinds(query, nil), do: {:ok, where(query, [e], e.kind in ^Event.kinds())}
 
   defp filter_kinds(query, value) do
     kinds = if is_binary(value), do: String.split(value, ","), else: List.wrap(value)

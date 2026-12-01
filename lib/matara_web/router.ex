@@ -30,6 +30,7 @@ defmodule MataraWeb.Router do
     pipe_through :rest_bearer
 
     match :*, "/work_items/:id/mcp", Mcp.Transport, []
+    match :*, "/work_items/:id/mcp/:name", Mcp.Forward, []
   end
 
   scope "/work_orders/:id/git", MataraWeb, log: false do
@@ -66,6 +67,10 @@ defmodule MataraWeb.Router do
           post "/floors", Controller, :create_floor
           patch "/floors/:id", Controller, :rename_floor
           delete "/floors/:id", Controller, :delete_floor
+          get "/floors/:id/secrets", Controller, :list_secrets
+          put "/floors/:id/secrets/:name", Controller, :set_secret
+          delete "/floors/:id/secrets/:name", Controller, :delete_secret
+          get "/revisions/:id/secret-references", Controller, :list_secret_references
           get "/floors/:id/revisions", Controller, :list_revisions
           patch "/revisions/:id", Controller, :update_revision
           post "/revisions/:id/fork", Controller, :fork_revision

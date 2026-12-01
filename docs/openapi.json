@@ -239,10 +239,10 @@
             },
             "required": [
               "name",
+              "harness",
               "model",
-              "harness_settings",
               "effort",
-              "harness"
+              "harness_settings"
             ],
             "type": "object",
             "x-struct": null,
@@ -349,9 +349,9 @@
               "until",
               "retry",
               "since",
-              "turn",
               "waiting_for",
-              "retries"
+              "retries",
+              "turn"
             ],
             "type": "object",
             "x-struct": null,
@@ -416,6 +416,30 @@
                 "type": "string",
                 "x-struct": null,
                 "x-validate": null
+              },
+              "mcp_servers": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "pattern": "^[a-z][a-z0-9-]*$",
+                      "type": "string",
+                      "x-struct": null,
+                      "x-validate": null
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object",
+                  "x-struct": null,
+                  "x-validate": null
+                },
+                "type": "array",
+                "x-struct": null,
+                "x-validate": null
               }
             },
             "required": [
@@ -423,7 +447,8 @@
               "name",
               "title",
               "prompt",
-              "job"
+              "job",
+              "mcp_servers"
             ],
             "type": "object",
             "x-struct": null,
@@ -512,11 +537,11 @@
                     "required": [
                       "name",
                       "when",
-                      "model",
-                      "cost_hint",
-                      "effort",
+                      "recommended",
                       "harness",
-                      "recommended"
+                      "model",
+                      "effort",
+                      "cost_hint"
                     ],
                     "type": "object",
                     "x-struct": null,
@@ -600,21 +625,21 @@
           "result",
           "kind",
           "actual",
-          "attachments",
-          "acceptance",
-          "work_item_id",
           "attempt",
+          "order_id",
+          "work_item_id",
+          "acceptance",
+          "stations",
+          "station",
+          "attachments",
+          "spent_nano",
           "budget_nano",
           "customer_id",
-          "customer_station_name",
-          "handoff_rounds",
-          "push_back_round",
-          "station",
-          "stations",
-          "submitted_by",
           "commitment",
-          "order_id",
-          "spent_nano"
+          "submitted_by",
+          "customer_station_name",
+          "push_back_round",
+          "handoff_rounds"
         ],
         "type": "object",
         "x-struct": null,
@@ -684,10 +709,10 @@
           "id",
           "state",
           "title",
-          "budget_nano",
-          "station_id",
           "parent_id",
-          "spent_nano"
+          "station_id",
+          "spent_nano",
+          "budget_nano"
         ],
         "type": "object",
         "x-struct": null,
@@ -884,14 +909,14 @@
           "at",
           "seq",
           "kind",
-          "work_item_id",
+          "target_station_id",
+          "from_state",
+          "to_state",
           "attempt",
           "actor",
           "detail",
-          "from_state",
-          "target_station_id",
-          "to_state",
-          "work_order_id"
+          "work_order_id",
+          "work_item_id"
         ],
         "type": "object",
         "x-struct": null,
@@ -1002,9 +1027,9 @@
           "id",
           "name",
           "position",
-          "revision_id",
           "root_station_id",
-          "parent_group_id"
+          "parent_group_id",
+          "revision_id"
         ],
         "type": "object",
         "x-struct": null,
@@ -1607,9 +1632,9 @@
               "until",
               "retry",
               "since",
-              "turn",
               "waiting_for",
-              "retries"
+              "retries",
+              "turn"
             ],
             "type": "object",
             "x-struct": null,
@@ -1733,28 +1758,28 @@
           "cursor",
           "actual",
           "wanted",
-          "attachments",
-          "acceptance",
           "attempt",
-          "budget_nano",
-          "push_back_count",
-          "station_id",
-          "held_kind",
-          "cancelled_children_count",
-          "commitment",
-          "current_station_id",
-          "customer_station_id",
-          "heard",
-          "held_detail",
-          "not_responding",
           "order_id",
-          "own_spend_nano",
           "parent_id",
-          "parked_since",
+          "station_id",
+          "acceptance",
+          "attachments",
+          "held_kind",
+          "spent_nano",
+          "held_detail",
+          "push_back_count",
+          "not_responding",
+          "heard",
+          "budget_nano",
           "returned_attachments",
+          "commitment",
+          "own_spend_nano",
+          "customer_station_id",
+          "current_station_id",
           "returned_attempt",
+          "parked_since",
           "silences",
-          "spent_nano"
+          "cancelled_children_count"
         ],
         "type": "object",
         "x-struct": null,
@@ -2057,9 +2082,9 @@
               "until",
               "retry",
               "since",
-              "turn",
               "waiting_for",
-              "retries"
+              "retries",
+              "turn"
             ],
             "type": "object",
             "x-struct": null,
@@ -2419,39 +2444,39 @@
           }
         },
         "required": [
-          "id",
-          "profile",
-          "session",
-          "request",
-          "state",
-          "title",
-          "result",
-          "cursor",
-          "actual",
-          "wanted",
-          "attachments",
-          "acceptance",
-          "attempt",
-          "budget_nano",
           "push_back_count",
-          "station_id",
-          "held_kind",
-          "cancelled_children_count",
+          "attempt",
+          "profile",
           "commitment",
-          "current_station_id",
-          "customer_station_id",
-          "heard",
-          "held_detail",
-          "not_responding",
-          "order_id",
+          "budget_nano",
+          "attachments",
+          "state",
+          "session",
           "own_spend_nano",
-          "parent_id",
+          "station_id",
+          "acceptance",
+          "cancelled_children_count",
+          "current_station_id",
+          "silences",
           "parked_since",
+          "wanted",
+          "approval_waiting",
+          "not_responding",
+          "held_kind",
+          "id",
+          "spent_nano",
           "returned_attachments",
           "returned_attempt",
-          "silences",
-          "spent_nano",
-          "approval_waiting"
+          "heard",
+          "result",
+          "cursor",
+          "parent_id",
+          "title",
+          "request",
+          "order_id",
+          "customer_station_id",
+          "held_detail",
+          "actual"
         ],
         "type": "object",
         "x-struct": null,
@@ -2745,9 +2770,9 @@
               "until",
               "retry",
               "since",
-              "turn",
               "waiting_for",
-              "retries"
+              "retries",
+              "turn"
             ],
             "type": "object",
             "x-struct": null,
@@ -3109,40 +3134,40 @@
           }
         },
         "required": [
-          "parent_id",
-          "returned_attachments",
+          "push_back_count",
+          "attempt",
           "profile",
-          "held_detail",
-          "silences",
-          "heard",
+          "commitment",
+          "budget_nano",
           "attachments",
           "state",
           "session",
-          "order_id",
-          "not_responding",
-          "state_changed_at",
-          "returned_attempt",
-          "created_at",
-          "held_kind",
-          "customer_station_id",
-          "acceptance",
           "own_spend_nano",
-          "budget_nano",
-          "attempt",
-          "wanted",
-          "commitment",
+          "station_id",
+          "acceptance",
           "cancelled_children_count",
-          "id",
+          "current_station_id",
+          "silences",
           "parked_since",
+          "wanted",
+          "state_changed_at",
+          "approval_waiting",
+          "not_responding",
+          "held_kind",
+          "id",
+          "spent_nano",
+          "returned_attachments",
+          "returned_attempt",
+          "heard",
           "result",
           "cursor",
-          "spent_nano",
+          "parent_id",
           "title",
-          "station_id",
-          "current_station_id",
-          "push_back_count",
-          "actual",
-          "approval_waiting"
+          "order_id",
+          "customer_station_id",
+          "held_detail",
+          "created_at",
+          "actual"
         ],
         "type": "object",
         "x-struct": null,
@@ -3264,13 +3289,13 @@
           "state",
           "title",
           "floor_id",
-          "revision_id",
-          "created_at",
+          "spent_nano",
           "budget_nano",
           "customer_id",
-          "submitted_by",
-          "spent_nano",
           "root_item_id",
+          "revision_id",
+          "created_at",
+          "submitted_by",
           "due_on"
         ],
         "type": "object",
@@ -3414,15 +3439,15 @@
           "title",
           "acceptance",
           "floor_id",
-          "revision_id",
-          "created_at",
+          "spent_nano",
+          "approval_waiting",
           "budget_nano",
           "customer_id",
-          "submitted_by",
-          "spent_nano",
           "root_item_id",
-          "due_on",
-          "approval_waiting"
+          "revision_id",
+          "created_at",
+          "submitted_by",
+          "due_on"
         ],
         "type": "object",
         "x-struct": null,
@@ -3525,11 +3550,11 @@
         "required": [
           "name",
           "when",
-          "model",
-          "cost_hint",
-          "effort",
+          "recommended",
           "harness",
-          "recommended"
+          "model",
+          "effort",
+          "cost_hint"
         ],
         "type": "object",
         "x-struct": null,
@@ -4060,9 +4085,9 @@
               "until",
               "retry",
               "since",
-              "turn",
               "waiting_for",
-              "retries"
+              "retries",
+              "turn"
             ],
             "type": "object",
             "x-struct": null,
@@ -4186,29 +4211,29 @@
           "cursor",
           "actual",
           "wanted",
-          "attachments",
-          "acceptance",
           "attempt",
-          "budget_nano",
-          "push_back_count",
-          "handoff_rounds",
-          "station_id",
-          "held_kind",
-          "cancelled_children_count",
-          "commitment",
-          "current_station_id",
-          "customer_station_id",
-          "heard",
-          "held_detail",
-          "not_responding",
           "order_id",
-          "own_spend_nano",
           "parent_id",
-          "parked_since",
+          "station_id",
+          "acceptance",
+          "attachments",
+          "held_kind",
+          "spent_nano",
+          "held_detail",
+          "push_back_count",
+          "not_responding",
+          "heard",
+          "budget_nano",
           "returned_attachments",
+          "commitment",
+          "own_spend_nano",
+          "customer_station_id",
+          "handoff_rounds",
+          "current_station_id",
           "returned_attempt",
+          "parked_since",
           "silences",
-          "spent_nano"
+          "cancelled_children_count"
         ],
         "type": "object",
         "x-struct": null,
@@ -4348,13 +4373,13 @@
           "state",
           "text",
           "wait",
+          "item_id",
           "answer",
           "answered_at",
-          "answered_by",
-          "asked_to",
           "asking_station_id",
-          "item_id",
-          "regarding_id"
+          "asked_to",
+          "regarding_id",
+          "answered_by"
         ],
         "type": "object",
         "x-struct": null,
@@ -4424,8 +4449,8 @@
           "number",
           "floor_id",
           "handoff_rounds",
-          "frozen",
-          "load_on_start"
+          "load_on_start",
+          "frozen"
         ],
         "type": "object",
         "x-struct": null,
@@ -4544,10 +4569,10 @@
             },
             "required": [
               "name",
+              "harness",
               "model",
-              "harness_settings",
               "effort",
-              "harness"
+              "harness_settings"
             ],
             "type": "object",
             "x-struct": null,
@@ -4646,8 +4671,8 @@
           "actual",
           "wanted",
           "work_item_id",
-          "supplying_station_id",
-          "station_name"
+          "station_name",
+          "supplying_station_id"
         ],
         "type": "object",
         "x-struct": null,
@@ -4940,9 +4965,9 @@
               "until",
               "retry",
               "since",
-              "turn",
               "waiting_for",
-              "retries"
+              "retries",
+              "turn"
             ],
             "type": "object",
             "x-struct": null,
@@ -5307,38 +5332,38 @@
           }
         },
         "required": [
-          "parent_id",
-          "returned_attachments",
-          "spend_report_id",
+          "push_back_count",
+          "attempt",
           "profile",
-          "held_detail",
-          "silences",
-          "heard",
+          "commitment",
+          "budget_nano",
           "attachments",
           "state",
           "session",
-          "order_id",
-          "not_responding",
-          "returned_attempt",
-          "held_kind",
-          "customer_station_id",
-          "acceptance",
           "own_spend_nano",
-          "budget_nano",
-          "attempt",
-          "wanted",
-          "commitment",
+          "station_id",
+          "acceptance",
           "cancelled_children_count",
-          "id",
-          "filed",
+          "current_station_id",
+          "silences",
           "parked_since",
+          "wanted",
+          "filed",
+          "spend_report_id",
+          "not_responding",
+          "held_kind",
+          "id",
+          "spent_nano",
+          "returned_attachments",
+          "returned_attempt",
+          "heard",
           "result",
           "cursor",
-          "spent_nano",
+          "parent_id",
           "title",
-          "station_id",
-          "current_station_id",
-          "push_back_count",
+          "order_id",
+          "customer_station_id",
+          "held_detail",
           "amount_nano",
           "actual"
         ],
@@ -5426,18 +5451,87 @@
             "type": "string",
             "x-struct": null,
             "x-validate": null
+          },
+          "mcp_servers": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "headers": {
+                  "additionalProperties": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "x-struct": null,
+                        "x-validate": null
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "secret": {
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "pattern": "^[a-z][a-z0-9-]*$",
+                            "type": "string",
+                            "x-struct": null,
+                            "x-validate": null
+                          }
+                        },
+                        "required": [
+                          "secret"
+                        ],
+                        "type": "object",
+                        "x-struct": null,
+                        "x-validate": null
+                      }
+                    ],
+                    "x-struct": null,
+                    "x-validate": null
+                  },
+                  "type": "object",
+                  "x-struct": null,
+                  "x-validate": null
+                },
+                "name": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "pattern": "^[a-z][a-z0-9-]*$",
+                  "type": "string",
+                  "x-struct": null,
+                  "x-validate": null
+                },
+                "url": {
+                  "description": "Absolute HTTP(S) URL without userinfo or a fragment.",
+                  "format": "uri",
+                  "type": "string",
+                  "x-struct": null,
+                  "x-validate": null
+                }
+              },
+              "required": [
+                "name",
+                "url",
+                "headers"
+              ],
+              "type": "object",
+              "x-struct": null,
+              "x-validate": null
+            },
+            "type": "array",
+            "x-struct": null,
+            "x-validate": null
           }
         },
         "required": [
           "id",
+          "name",
+          "position",
+          "title",
+          "profiles",
           "revision_id",
           "group_id",
-          "name",
-          "title",
           "job",
-          "position",
-          "skills",
-          "profiles"
+          "mcp_servers",
+          "skills"
         ],
         "type": "object",
         "x-struct": null,
@@ -5513,10 +5607,10 @@
           }
         },
         "required": [
-          "floor_revision_id",
-          "load_on_start",
+          "station_id",
           "skills",
-          "station_id"
+          "load_on_start",
+          "floor_revision_id"
         ],
         "type": "object",
         "x-struct": null,
@@ -5749,18 +5843,186 @@
           "action",
           "title",
           "arguments",
-          "station_id",
-          "answered_at",
+          "attempt",
           "work_order_id",
           "work_item_id",
-          "attempt",
           "tool_name",
-          "offered_actions",
+          "station_id",
           "station_name",
+          "offered_actions",
           "raised_at",
-          "answered_by_id",
+          "close_reason",
           "closed_at",
-          "close_reason"
+          "answered_by_id",
+          "answered_at"
+        ],
+        "type": "object",
+        "x-struct": null,
+        "x-validate": null
+      },
+      "FloorSecret": {
+        "additionalProperties": false,
+        "properties": {
+          "last_set_at": {
+            "format": "date-time",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          }
+        },
+        "required": [
+          "name",
+          "last_set_at"
+        ],
+        "type": "object",
+        "x-struct": null,
+        "x-validate": null
+      },
+      "RunnerStationTopology": {
+        "additionalProperties": false,
+        "properties": {
+          "group_id": {
+            "format": "uuid",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "job": {
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "position": {
+            "format": "int64",
+            "maximum": 9223372036854775807,
+            "minimum": 0,
+            "type": "integer",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/Profile"
+            },
+            "type": "array",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "prompt": {
+            "maxLength": 10000,
+            "nullable": true,
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "revision_id": {
+            "format": "uuid",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "skills": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "type": "string",
+              "x-struct": null,
+              "x-validate": null
+            },
+            "maxItems": 100,
+            "type": "array",
+            "uniqueItems": true,
+            "x-struct": null,
+            "x-validate": null
+          },
+          "title": {
+            "maxLength": 200,
+            "nullable": true,
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "position",
+          "title",
+          "profiles",
+          "revision_id",
+          "group_id",
+          "job",
+          "skills"
+        ],
+        "type": "object",
+        "x-struct": null,
+        "x-validate": null
+      },
+      "SecretReferenceStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "set": {
+            "type": "boolean",
+            "x-struct": null,
+            "x-validate": null
+          }
+        },
+        "required": [
+          "name",
+          "set"
+        ],
+        "type": "object",
+        "x-struct": null,
+        "x-validate": null
+      },
+      "SetFloorSecret": {
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "description": "Complete ASCII HTTP header value, at most 8192 bytes.",
+            "maxLength": 8192,
+            "minLength": 1,
+            "type": "string",
+            "writeOnly": true,
+            "x-struct": null,
+            "x-validate": null
+          }
+        },
+        "required": [
+          "value"
         ],
         "type": "object",
         "x-struct": null,
@@ -8272,10 +8534,10 @@
                         "id",
                         "size",
                         "seq",
-                        "turn",
-                        "work_item_id",
                         "attempt",
-                        "created_at"
+                        "work_item_id",
+                        "created_at",
+                        "turn"
                       ],
                       "type": "object",
                       "x-struct": null,
@@ -8682,6 +8944,73 @@
                     "maxLength": 200,
                     "nullable": true,
                     "type": "string",
+                    "x-struct": null,
+                    "x-validate": null
+                  },
+                  "mcp_servers": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "headers": {
+                          "additionalProperties": {
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "x-struct": null,
+                                "x-validate": null
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "secret": {
+                                    "maxLength": 64,
+                                    "minLength": 1,
+                                    "pattern": "^[a-z][a-z0-9-]*$",
+                                    "type": "string",
+                                    "x-struct": null,
+                                    "x-validate": null
+                                  }
+                                },
+                                "required": [
+                                  "secret"
+                                ],
+                                "type": "object",
+                                "x-struct": null,
+                                "x-validate": null
+                              }
+                            ],
+                            "x-struct": null,
+                            "x-validate": null
+                          },
+                          "type": "object",
+                          "x-struct": null,
+                          "x-validate": null
+                        },
+                        "name": {
+                          "maxLength": 64,
+                          "minLength": 1,
+                          "pattern": "^[a-z][a-z0-9-]*$",
+                          "type": "string",
+                          "x-struct": null,
+                          "x-validate": null
+                        },
+                        "url": {
+                          "description": "Absolute HTTP(S) URL without userinfo or a fragment.",
+                          "format": "uri",
+                          "type": "string",
+                          "x-struct": null,
+                          "x-validate": null
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "url"
+                      ],
+                      "type": "object",
+                      "x-struct": null,
+                      "x-validate": null
+                    },
+                    "type": "array",
                     "x-struct": null,
                     "x-validate": null
                   }
@@ -12689,7 +13018,16 @@
                   "properties": {
                     "data": {
                       "items": {
-                        "$ref": "#/components/schemas/Station"
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/Station"
+                          },
+                          {
+                            "$ref": "#/components/schemas/RunnerStationTopology"
+                          }
+                        ],
+                        "x-struct": null,
+                        "x-validate": null
                       },
                       "type": "array",
                       "x-struct": null,
@@ -12964,6 +13302,73 @@
                     "maxLength": 200,
                     "nullable": true,
                     "type": "string",
+                    "x-struct": null,
+                    "x-validate": null
+                  },
+                  "mcp_servers": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "headers": {
+                          "additionalProperties": {
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "x-struct": null,
+                                "x-validate": null
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "secret": {
+                                    "maxLength": 64,
+                                    "minLength": 1,
+                                    "pattern": "^[a-z][a-z0-9-]*$",
+                                    "type": "string",
+                                    "x-struct": null,
+                                    "x-validate": null
+                                  }
+                                },
+                                "required": [
+                                  "secret"
+                                ],
+                                "type": "object",
+                                "x-struct": null,
+                                "x-validate": null
+                              }
+                            ],
+                            "x-struct": null,
+                            "x-validate": null
+                          },
+                          "type": "object",
+                          "x-struct": null,
+                          "x-validate": null
+                        },
+                        "name": {
+                          "maxLength": 64,
+                          "minLength": 1,
+                          "pattern": "^[a-z][a-z0-9-]*$",
+                          "type": "string",
+                          "x-struct": null,
+                          "x-validate": null
+                        },
+                        "url": {
+                          "description": "Absolute HTTP(S) URL without userinfo or a fragment.",
+                          "format": "uri",
+                          "type": "string",
+                          "x-struct": null,
+                          "x-validate": null
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "url"
+                      ],
+                      "type": "object",
+                      "x-struct": null,
+                      "x-validate": null
+                    },
+                    "type": "array",
                     "x-struct": null,
                     "x-validate": null
                   }
@@ -16236,8 +16641,8 @@
                 },
                 "required": [
                   "run",
-                  "runner_session_id",
-                  "tool_name"
+                  "tool_name",
+                  "runner_session_id"
                 ],
                 "type": "object",
                 "x-struct": null,
@@ -17612,6 +18017,685 @@
           }
         },
         "summary": "Answer approval request",
+        "tags": []
+      }
+    },
+    "/rest/v1/revisions/{id}/secret-references": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "operationId": "list_secret_references",
+        "parameters": [
+          {
+            "description": "Resource identifier",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string",
+              "x-struct": null,
+              "x-validate": null
+            }
+          },
+          {
+            "description": "Exclusive cursor",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "type": "string",
+              "x-struct": null,
+              "x-validate": null
+            }
+          },
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "x-struct": null,
+              "x-validate": null
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/SecretReferenceStatus"
+                      },
+                      "type": "array",
+                      "x-struct": null,
+                      "x-validate": null
+                    },
+                    "next_after": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "nullable": true,
+                      "pattern": "^[a-z][a-z0-9-]*$",
+                      "type": "string",
+                      "x-struct": null,
+                      "x-validate": null
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "next_after"
+                  ],
+                  "type": "object",
+                  "x-struct": null,
+                  "x-validate": null
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "enum": [
+                    "Bearer"
+                  ],
+                  "type": "string",
+                  "x-struct": null,
+                  "x-validate": null
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation forbidden for this principal"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource absent or outside this principal's scope"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Only application/json is available"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation conflicts with current state"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request body too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            },
+            "description": "Invalid request fields"
+          }
+        },
+        "summary": "List secret references",
+        "tags": []
+      }
+    },
+    "/rest/v1/floors/{id}/secrets": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "operationId": "list_secrets",
+        "parameters": [
+          {
+            "description": "Resource identifier",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string",
+              "x-struct": null,
+              "x-validate": null
+            }
+          },
+          {
+            "description": "Exclusive cursor",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "type": "string",
+              "x-struct": null,
+              "x-validate": null
+            }
+          },
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "x-struct": null,
+              "x-validate": null
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/FloorSecret"
+                      },
+                      "type": "array",
+                      "x-struct": null,
+                      "x-validate": null
+                    },
+                    "next_after": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "nullable": true,
+                      "pattern": "^[a-z][a-z0-9-]*$",
+                      "type": "string",
+                      "x-struct": null,
+                      "x-validate": null
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "next_after"
+                  ],
+                  "type": "object",
+                  "x-struct": null,
+                  "x-validate": null
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "enum": [
+                    "Bearer"
+                  ],
+                  "type": "string",
+                  "x-struct": null,
+                  "x-validate": null
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation forbidden for this principal"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource absent or outside this principal's scope"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Only application/json is available"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation conflicts with current state"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request body too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            },
+            "description": "Invalid request fields"
+          }
+        },
+        "summary": "List secrets",
+        "tags": []
+      }
+    },
+    "/rest/v1/floors/{id}/secrets/{name}": {
+      "delete": {
+        "callbacks": {},
+        "deprecated": false,
+        "operationId": "delete_secret",
+        "parameters": [
+          {
+            "description": "Resource identifier",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string",
+              "x-struct": null,
+              "x-validate": null
+            }
+          },
+          {
+            "description": "Secret name",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "type": "string",
+              "x-struct": null,
+              "x-validate": null
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FloorSecret"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object",
+                  "x-struct": null,
+                  "x-validate": null
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "enum": [
+                    "Bearer"
+                  ],
+                  "type": "string",
+                  "x-struct": null,
+                  "x-validate": null
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation forbidden for this principal"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource absent or outside this principal's scope"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Only application/json is available"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation conflicts with current state"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request body too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            },
+            "description": "Invalid request fields"
+          }
+        },
+        "summary": "Delete secret",
+        "tags": []
+      },
+      "put": {
+        "callbacks": {},
+        "deprecated": false,
+        "operationId": "set_secret",
+        "parameters": [
+          {
+            "description": "Resource identifier",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string",
+              "x-struct": null,
+              "x-validate": null
+            }
+          },
+          {
+            "description": "Secret name",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "type": "string",
+              "x-struct": null,
+              "x-validate": null
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetFloorSecret"
+              }
+            }
+          },
+          "description": "Request attributes",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FloorSecret"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object",
+                  "x-struct": null,
+                  "x-validate": null
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "enum": [
+                    "Bearer"
+                  ],
+                  "type": "string",
+                  "x-struct": null,
+                  "x-validate": null
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation forbidden for this principal"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource absent or outside this principal's scope"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Only application/json is available"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation conflicts with current state"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request body too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            },
+            "description": "Invalid request fields"
+          }
+        },
+        "summary": "Set secret",
         "tags": []
       }
     }

@@ -21,6 +21,10 @@ defmodule Matara.Work.Transaction do
 
     with {:ok, {value, order_id, events}} <- result do
       if outermost? and events != [] do
+        for {_kind, item, %{to_state: state}} <- events, Item.final?(%{state: state}) do
+          Item.notify_ended(item.id)
+        end
+
         History.notify(order_id, events)
         if kind == "submitted", do: Floors.notify_change()
       end

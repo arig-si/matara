@@ -168,28 +168,40 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
       "settings_json" => %{"permissions" => %{"allow" => ["mcp__matara__*"]}}
     }
 
-    codex = %{
-      "mode" => "permission-profile:container",
-      "mcp_servers" => %{
-        "matara" => %{"default_tools_approval_mode" => "approve"},
-        "business" => %{
-          "url" => "http://127.0.0.1:17631/mcp",
-          "tools" => %{"record" => %{"approval_mode" => "prompt"}}
-        }
-      }
+    approvals = %{
+      "default_tools_approval_mode" => "prompt",
+      "tools" => %{"lookup" => %{"approval_mode" => "approve"}}
     }
 
-    attrs = fn profiles -> %{"group_id" => group, "name" => "build", "profiles" => profiles} end
+    codex = %{
+      "mode" => "permission-profile:container",
+      "mcp_approvals" => %{"crm" => approvals}
+    }
+
+    attrs = fn profiles ->
+      %{
+        "group_id" => group,
+        "name" => "build",
+        "profiles" => profiles,
+        "mcp_servers" => [%{"name" => "crm", "url" => "http://host.docker.internal:8787/mcp"}]
+      }
+    end
 
     for {harness, invalid, field} <- [
           {"claude_code", %{"mode" => "manual"}, "mode"},
           {"claude_code", %{"settings_json" => []}, "settings_json"},
           {"codex", %{"mode" => "default"}, "mode"},
-          {"codex", put_in(codex, ["mcp_servers", "matara", "url"], "http://fixture.local"),
-           "mcp_servers.matara.url"},
+          {"codex", %{"mcp_servers" => %{}}, "mcp_servers"},
+          {"codex", %{"mcp_approvals" => %{"matara" => approvals}}, "mcp_approvals.matara"},
+          {"codex", %{"mcp_approvals" => %{"undeclared" => approvals}},
+           "mcp_approvals.undeclared"},
+          {"codex", put_in(codex, ["mcp_approvals", "crm", "url"], "http://example.test"),
+           "mcp_approvals.crm.url"},
+          {"codex", put_in(codex, ["mcp_approvals", "crm", "tools", "lookup"], %{}),
+           "mcp_approvals.crm.tools.lookup.approval_mode"},
           {"codex",
-           put_in(codex, ["mcp_servers", "business", "tools", "record", "approval_mode"], "ask"),
-           "mcp_servers.business.tools.record.approval_mode"}
+           put_in(codex, ["mcp_approvals", "crm", "tools", "lookup", "approval_mode"], "ask"),
+           "mcp_approvals.crm.tools.lookup.approval_mode"}
         ] do
       response =
         request(

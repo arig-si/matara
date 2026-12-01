@@ -5,7 +5,14 @@ defmodule Matara.Floors.Configuration do
   @key ~r/\A[a-z][a-z0-9-]{0,63}\z/
   @max_json_bytes 65_536
 
+  def key_pattern, do: @key
+
   def key?(value), do: is_binary(value) and Regex.match?(@key, value)
+
+  def http_field_value?(value) do
+    is_binary(value) and
+      not Regex.match?(~r/\A[ \t]|[ \t]\z|[\x00-\x08\x0A-\x1F\x7F-\xFF]/, value)
+  end
 
   def key_from_name(name) do
     name
