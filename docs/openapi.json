@@ -46,7 +46,8 @@
                   "waiting",
                   "suspended",
                   "stopped",
-                  "crashed"
+                  "crashed",
+                  "image_incompatible"
                 ],
                 "type": "string",
                 "x-struct": null,
@@ -1187,7 +1188,8 @@
                   "waiting",
                   "suspended",
                   "stopped",
-                  "crashed"
+                  "crashed",
+                  "image_incompatible"
                 ],
                 "type": "string",
                 "x-struct": null,
@@ -1389,7 +1391,8 @@
             "enum": [
               "gave_up",
               "crashes",
-              "not_responding"
+              "not_responding",
+              "image_incompatible"
             ],
             "nullable": true,
             "type": "string",
@@ -1732,7 +1735,8 @@
                   "question",
                   "held_gave_up",
                   "held_crashes",
-                  "held_not_responding"
+                  "held_not_responding",
+                  "held_image_incompatible"
                 ],
                 "nullable": true,
                 "type": "string",
@@ -1902,7 +1906,8 @@
                   "question",
                   "held_gave_up",
                   "held_crashes",
-                  "held_not_responding"
+                  "held_not_responding",
+                  "held_image_incompatible"
                 ],
                 "nullable": true,
                 "type": "string",
@@ -1979,7 +1984,8 @@
                   "waiting",
                   "suspended",
                   "stopped",
-                  "crashed"
+                  "crashed",
+                  "image_incompatible"
                 ],
                 "type": "string",
                 "x-struct": null,
@@ -2129,7 +2135,8 @@
             "enum": [
               "gave_up",
               "crashes",
-              "not_responding"
+              "not_responding",
+              "image_incompatible"
             ],
             "nullable": true,
             "type": "string",
@@ -2598,7 +2605,8 @@
                   "question",
                   "held_gave_up",
                   "held_crashes",
-                  "held_not_responding"
+                  "held_not_responding",
+                  "held_image_incompatible"
                 ],
                 "nullable": true,
                 "type": "string",
@@ -2675,7 +2683,8 @@
                   "waiting",
                   "suspended",
                   "stopped",
-                  "crashed"
+                  "crashed",
+                  "image_incompatible"
                 ],
                 "type": "string",
                 "x-struct": null,
@@ -2825,7 +2834,8 @@
             "enum": [
               "gave_up",
               "crashes",
-              "not_responding"
+              "not_responding",
+              "image_incompatible"
             ],
             "nullable": true,
             "type": "string",
@@ -3258,7 +3268,8 @@
             "enum": [
               "gave_up",
               "crashes",
-              "not_responding"
+              "not_responding",
+              "image_incompatible"
             ],
             "nullable": true,
             "type": "string",
@@ -3407,7 +3418,8 @@
             "enum": [
               "gave_up",
               "crashes",
-              "not_responding"
+              "not_responding",
+              "image_incompatible"
             ],
             "nullable": true,
             "type": "string",
@@ -3674,7 +3686,8 @@
                   "waiting",
                   "suspended",
                   "stopped",
-                  "crashed"
+                  "crashed",
+                  "image_incompatible"
                 ],
                 "type": "string",
                 "x-struct": null,
@@ -3884,7 +3897,8 @@
             "enum": [
               "gave_up",
               "crashes",
-              "not_responding"
+              "not_responding",
+              "image_incompatible"
             ],
             "nullable": true,
             "type": "string",
@@ -4227,7 +4241,8 @@
                   "question",
                   "held_gave_up",
                   "held_crashes",
-                  "held_not_responding"
+                  "held_not_responding",
+                  "held_image_incompatible"
                 ],
                 "nullable": true,
                 "type": "string",
@@ -4563,7 +4578,8 @@
                   "waiting",
                   "suspended",
                   "stopped",
-                  "crashed"
+                  "crashed",
+                  "image_incompatible"
                 ],
                 "type": "string",
                 "x-struct": null,
@@ -4685,7 +4701,8 @@
                   "question",
                   "held_gave_up",
                   "held_crashes",
-                  "held_not_responding"
+                  "held_not_responding",
+                  "held_image_incompatible"
                 ],
                 "nullable": true,
                 "type": "string",
@@ -4827,7 +4844,8 @@
                   "question",
                   "held_gave_up",
                   "held_crashes",
-                  "held_not_responding"
+                  "held_not_responding",
+                  "held_image_incompatible"
                 ],
                 "nullable": true,
                 "type": "string",
@@ -4904,7 +4922,8 @@
                   "waiting",
                   "suspended",
                   "stopped",
-                  "crashed"
+                  "crashed",
+                  "image_incompatible"
                 ],
                 "type": "string",
                 "x-struct": null,
@@ -5062,7 +5081,8 @@
             "enum": [
               "gave_up",
               "crashes",
-              "not_responding"
+              "not_responding",
+              "image_incompatible"
             ],
             "nullable": true,
             "type": "string",
@@ -12066,6 +12086,7 @@
       "put": {
         "callbacks": {},
         "deprecated": false,
+        "description": "Runtime only. An image rejection below the stored Actual or Wanted generation conflicts. A new rejection requires Wanted running and immediately holds the Work Item.",
         "operationId": "report_actual",
         "parameters": [
           {
@@ -12167,6 +12188,42 @@
                       }
                     },
                     "required": [
+                      "value"
+                    ],
+                    "type": "object",
+                    "x-struct": null,
+                    "x-validate": null
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "description": "Nonblank human-readable rejection reason. Matara trims leading and trailing whitespace.",
+                        "maxLength": 2000,
+                        "minLength": 1,
+                        "pattern": "\\S",
+                        "type": "string",
+                        "x-struct": null,
+                        "x-validate": null
+                      },
+                      "run": {
+                        "minimum": 1,
+                        "type": "integer",
+                        "x-struct": null,
+                        "x-validate": null
+                      },
+                      "value": {
+                        "enum": [
+                          "image_incompatible"
+                        ],
+                        "type": "string",
+                        "x-struct": null,
+                        "x-validate": null
+                      }
+                    },
+                    "required": [
+                      "reason",
+                      "run",
                       "value"
                     ],
                     "type": "object",

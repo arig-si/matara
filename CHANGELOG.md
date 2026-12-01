@@ -10,6 +10,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Extensions: services registered with Matara that Stations call through it, using keys Matara holds. (#5)
 - Station setup scripts run before the harness starts. A failing script holds the Work Item and shows the end of its output to people who can see the Work Order. (#5)
 - The identity an Extension receives includes `revision`, the Floor Revision number. Runners are given it at start. (#6)
+- A Work Item whose Station image cannot run the runner, such as an Alpine image, is held with a plain explanation before any token is issued. (#8)
 
 ### Security
 

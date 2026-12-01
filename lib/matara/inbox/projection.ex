@@ -1,6 +1,8 @@
 defmodule Matara.Inbox.Projection do
   @moduledoc false
 
+  alias Matara.History
+
   defstruct [
     :item_id,
     :station_id,
@@ -74,7 +76,7 @@ defmodule Matara.Inbox.Projection do
   end
 
   defp receive_event(inbox, %{kind: "wanted_changed"} = event, :child) do
-    if event.detail["reason"] in ["held_gave_up", "held_crashes"] and
+    if History.inbox_hold_reason?(event.detail["reason"]) and
          not MapSet.member?(inbox.held, event.item_id) do
       enqueue(%{inbox | held: MapSet.put(inbox.held, event.item_id)}, event)
     else

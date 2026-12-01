@@ -17,8 +17,8 @@ defmodule Matara.Work.Wanted do
   def refresh(item, opts) do
     now = DateTime.utc_now() |> DateTime.to_iso8601()
     old_hold = item.held_kind
-    item = refresh_hold(item, now, opts[:explicit_act] == true)
     old = Map.get(opts, :previous_wanted, item.wanted)
+    item = refresh_hold(item, now, opts[:explicit_act] == true)
     {value, question_id, reason, detail} = facts(item)
 
     changed? =
@@ -66,8 +66,21 @@ defmodule Matara.Work.Wanted do
   defp refresh_hold(item, now, true) do
     baseline = %{"since" => now, "crashes" => crashes(item)}
 
-    %{item | held_kind: nil, held_detail: nil, hold_baseline: baseline}
-    |> Map.replace(:silences, 0)
+    wanted =
+      if item.held_kind == "image_incompatible" do
+        Map.update!(item.wanted, "run", &max(&1, item.actual["run"] + 1))
+      else
+        item.wanted
+      end
+
+    %{
+      item
+      | held_kind: nil,
+        held_detail: nil,
+        hold_baseline: baseline,
+        silences: 0,
+        wanted: wanted
+    }
   end
 
   defp refresh_hold(item, _now, false) do
