@@ -8,6 +8,7 @@ defmodule Matara.Accounts.AccessToken do
     field :digest, :binary, redact: true
     field :kind, Ecto.Enum, values: [:person, :runtime, :runner]
     field :subject_id, Ecto.UUID
+    field :run, :integer
   end
 
   def person_subject(attrs) do

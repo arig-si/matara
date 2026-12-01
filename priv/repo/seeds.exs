@@ -201,7 +201,7 @@ if Mix.env() == :dev do
     end
 
     defp runner(runtime, id) do
-      {:ok, %{token: token}} = Accounts.mint_runner_token(runtime, id)
+      {:ok, %{token: token}} = Accounts.mint_runner_token(runtime, id, %{"run" => 1})
       {:ok, scope} = Accounts.authenticate_token(token)
       scope
     end

@@ -137,7 +137,14 @@ defmodule Matara.Work.Transaction do
 
       original, updated, changed ->
         fields = updated |> Map.from_struct() |> Map.drop([:__meta__, :id])
-        [original |> Ecto.Changeset.change(fields) |> Repo.update!() | changed]
+        changeset = Ecto.Changeset.change(original, fields)
+
+        opts =
+          if Ecto.Changeset.changed?(changeset, :setup_output_ciphertext),
+            do: [log: false],
+            else: []
+
+        [Repo.update!(changeset, opts) | changed]
     end)
   end
 end

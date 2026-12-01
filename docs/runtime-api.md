@@ -4,7 +4,8 @@
 2. Read the runs for each Floor.
 3. Use Wanted, Actual, the image and the selected Profile to decide which
    runners to start, keep running, replace or stop.
-4. Mint a Work Item token for each runner you start and pass it to that runner.
+4. Mint a Work Item token bound to the assigned generation for each runner
+   you start, and pass it to that runner.
 5. Report changes to Actual. Each runner sends its own heartbeat.
 
 Run `bin/runtime-token OWNER_EMAIL FILE` from the Matara release with access
@@ -21,7 +22,7 @@ page size is 50. Pass `next_after` as `?after=...` until it is null.
 Use `max(actual.run + 1, wanted.run)`, treating missing Actual as run 0.
 The first launch uses run 1 when Wanted starts at run 0. Report Actual as
 running before creating the container, and pass the same generation to the
-runner as `MATARUNNER_RUN`.
+runner as `MATARA_RUN`.
 Matara accepts heartbeat, Session and Actual reports at or above the
 stored `actual.run`. A lower generation returns 409 without changing the item.
 `wanted.run` requests a replacement.
@@ -33,10 +34,12 @@ heartbeat threshold in seconds. An Owner may retry any held Work Item through
 `POST /rest/v1/items/{id}/actions/retry`. The parent Station retains retry
 access to its held children.
 
-Provide `MATARUNNER_MATARA_URL`, `MATARUNNER_RUN`,
-`MATARUNNER_STATION_ID`, `MATARUNNER_WORK_ITEM_ID`, and
+Provide `MATARA_URL`, `MATARA_RUN`,
+`MATARA_STATION_ID`, `MATARA_WORK_ITEM_ID`, and
 `MATARUNNER_RUNNER_TOKEN_FILE=/run/matara/token` to the runner container.
 Copy its token to that file before start, owned by UID 1000 with mode `0400`.
+The runner uses that bearer and its assignment to populate the
+[Station setup and harness environment](runner-api.md#station-setup).
 
 ## List Floors
 
@@ -92,13 +95,16 @@ Authorization: Bearer <runtime-token>
 
 ## Mint a runner token
 
-Send an empty request. The token belongs to this Work Item and is returned
-on issuance. A Work Item that is accepted or cancelled returns 409.
+Send the positive integer generation assigned as `MATARA_RUN`. The token
+belongs to this Work Item and carries that generation for Extension calls,
+even before a report. A Work Item that is accepted or cancelled returns 409.
 
 ```http
 POST /rest/v1/items/019adaa0-0000-7000-8000-000000000004/runner-token HTTP/1.1
 Authorization: Bearer <runtime-token>
-Content-Length: 0
+Content-Type: application/json
+
+{"run":1}
 ```
 
 HTTP 201

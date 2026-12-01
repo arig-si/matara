@@ -41,15 +41,67 @@ defmodule MataraWeb.Rest.Operations do
   def operation(:revoke_token), do: write(:revoke_token, "Token", [:id], nil)
 
   def operation(:mint_runner_token) do
-    write(:mint_runner_token, "IssuedToken", [:id], nil,
+    write(:mint_runner_token, "IssuedToken", [:id], object(%{run: integer(1)}, [:run]),
       status: 201,
       description:
-        "Runtime only. Send an empty body to mint a runner token for a Work Item. " <>
-          "The token is scoped to the Work Item. Finished items return 409."
+        "Runtime only. Send the launch generation assigned as MATARA_RUN. " <>
+          "The token is bound to the Work Item and its Extension caller generation. " <>
+          "Finished items return 409."
     )
   end
 
   def operation(:list_floors), do: page(:list_floors, "Floor", [])
+
+  def operation(:list_extensions) do
+    params = pagination_parameters(ref("ExtensionIdentifier"))
+
+    %{
+      build(:list_extensions, params, ref("ExtensionPage"), 200, nil)
+      | description: "Owner only. Ordered by ascending ASCII identifier."
+    }
+  end
+
+  def operation(:register_extension) do
+    response =
+      Operation.response(
+        "Registered or replaced",
+        @json,
+        data_schema(ref("ExtensionRegistration")),
+        headers: %{"Cache-Control" => %Header{required: true, schema: enum(["no-store"])}}
+      )
+
+    operation =
+      build_operation(
+        :register_extension,
+        [extension_parameter()],
+        200,
+        response,
+        request_body(ref("RegisterExtension"))
+      )
+
+    %{
+      operation
+      | description:
+          "Owner only. Every successful write replaces the prior key. Save the new key from this response."
+    }
+  end
+
+  def operation(:delete_extension) do
+    operation =
+      build(:delete_extension, [extension_parameter()], data_schema(ref("Extension")), 200, nil)
+
+    %{operation | description: "Owner only. Returns metadata for the registration removed."}
+  end
+
+  def operation(:list_extension_references) do
+    params = path_parameters([:id]) ++ pagination_parameters(ref("ExtensionIdentifier"))
+
+    %{
+      build(:list_extension_references, params, ref("ExtensionReferencePage"), 200, nil)
+      | description:
+          "For people with access to the Revision. Lists distinct references in ascending ASCII identifier order with live registration status."
+    }
+  end
 
   def operation(:list_secrets), do: secret_page(:list_secrets, "FloorSecret")
 
@@ -282,7 +334,18 @@ defmodule MataraWeb.Rest.Operations do
       })
 
     schema = object(fields, [:floor_id, :title, :request, :budget_nano])
-    write(:submit_order, "Order", [], schema, status: 201)
+
+    operation =
+      write(:submit_order, "Order", [], schema,
+        status: 201,
+        description:
+          "Every Extension declared by a Station on the selected Revision must be registered."
+      )
+
+    put_in(
+      operation.responses[409].description,
+      "Operation conflicts with current state. A missing Extension is reported with its Station and identifier."
+    )
   end
 
   def operation(:list_children), do: page(:list_children, "ChildAllocation", [:id])
@@ -370,7 +433,18 @@ defmodule MataraWeb.Rest.Operations do
           %{until: timestamp(), retry: retry, retries: retries, reason: reason, turn: counter(1)},
           [:until, :retry, :retries]
         ),
-        session_body("gave_up", %{reason: required_text(2_000), turn: counter(1)}, [:reason])
+        session_body(
+          "gave_up",
+          %{
+            reason: required_text(2_000),
+            turn: counter(1),
+            setup_output: %{
+              text(2_000)
+              | description: "Private output tail for Work Order viewers."
+            }
+          },
+          [:reason]
+        )
       ]
     }
 
@@ -633,6 +707,9 @@ defmodule MataraWeb.Rest.Operations do
     do: Operation.request_body(description, media_type, schema, required: true)
 
   def json_response(description, schema), do: Operation.response(description, @json, schema)
+
+  defp extension_parameter,
+    do: path_parameter(:identifier, ref("ExtensionIdentifier"), "Extension identifier")
 
   defp secret_page(name, resource) do
     parameters = path_parameters([:id]) ++ pagination_parameters(key())

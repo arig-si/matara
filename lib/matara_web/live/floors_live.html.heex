@@ -73,6 +73,25 @@
                 phx-value-id={revision.id}
               />
             </div>
+
+            <div :if={revision.extension_references.data != []} class="space-y-1 text-sm">
+              <p class="theme-label">Extension references</p>
+              <ul class="space-y-1">
+                <li
+                  :for={extension <- revision.extension_references.data}
+                  id={"revision-#{revision.id}-extension-#{extension.identifier}"}
+                >
+                  <span class="font-mono">{extension.identifier}</span>
+                  · {if extension.registered, do: "registered", else: "missing"}
+                </li>
+              </ul>
+              <.load_more
+                :if={revision.extension_references.next_after}
+                label="Load more Extension references"
+                phx-value-collection="extension-references"
+                phx-value-id={revision.id}
+              />
+            </div>
             <.group_tree groups={revision.root_groups} revision={revision} />
             <div :if={revision.unmatched_stations != []} class="space-y-2">
               <p class="text-sm">Stations whose Groups are on another page</p>

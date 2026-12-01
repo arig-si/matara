@@ -3,7 +3,7 @@ defmodule Matara.Floors.Station do
   import Ecto.Changeset
   import Matara.Floors.Configuration
 
-  alias Matara.Floors.{MCPServers, Profile}
+  alias Matara.Floors.{ExtensionData, MCPServers, Profile}
   alias Matara.Text
 
   schema "stations" do
@@ -16,13 +16,17 @@ defmodule Matara.Floors.Station do
     field :position, :integer, default: 0
     field :skills, {:array, :string}, default: []
     field :mcp_servers, {:array, :map}, default: []
+    field :extensions, ExtensionData, default: %{}
+    field :setup, :string, redact: true
     embeds_many :profiles, Profile, on_replace: :delete
   end
 
   def changeset(station, attrs) do
     changeset =
       station
-      |> cast(attrs, [:group_id, :name, :title, :job, :prompt, :position, :skills],
+      |> cast(
+        attrs,
+        [:group_id, :name, :title, :job, :prompt, :position, :skills, :extensions, :setup],
         empty_values: []
       )
       |> validate_required([:group_id, :name, :position])
@@ -35,6 +39,8 @@ defmodule Matara.Floors.Station do
         less_than_or_equal_to: 9_223_372_036_854_775_807
       )
       |> validate_keys(:skills, 100)
+      |> validate_required(:extensions)
+      |> Text.validate(:setup, nil)
       |> cast_profiles()
       |> cast_mcp_servers()
       |> unique_constraint([:revision_id, :name], error_key: :name)
@@ -43,6 +49,28 @@ defmodule Matara.Floors.Station do
       changeset
       |> validate_profiles()
       |> validate_profile_mcp()
+      |> validate_profile_declarations()
+    else
+      changeset
+    end
+  end
+
+  defp validate_profile_declarations(changeset) do
+    if Enum.any?(get_field(changeset, :profiles), &(&1.harness == "remote-acp")) do
+      declared = [
+        extensions:
+          get_field(changeset, :extensions) != %{} or
+            (Map.has_key?(changeset.params, "extensions") and changeset.data.extensions == %{}),
+        setup: is_binary(get_field(changeset, :setup))
+      ]
+
+      Enum.reduce(declared, changeset, fn
+        {field, true}, acc ->
+          add_error(acc, field, "is unsupported with the remote-acp Profile harness")
+
+        {_field, false}, acc ->
+          acc
+      end)
     else
       changeset
     end

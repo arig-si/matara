@@ -70,8 +70,11 @@ defmodule MataraWeb.Endpoint do
   defp normalize_method(%Plug.Conn{path_info: ["work_items", _, "mcp", _]} = conn, _opts),
     do: conn
 
-  defp normalize_method(conn, _opts),
-    do: conn |> Plug.MethodOverride.call([]) |> Plug.Head.call([])
+  defp normalize_method(conn, _opts) do
+    if extension_forward_path?(conn.path_info),
+      do: conn,
+      else: conn |> Plug.MethodOverride.call([]) |> Plug.Head.call([])
+  end
 
   # Let the REST parser handle malformed query strings for the API.
   defp dashboard_request_logger(%Plug.Conn{path_info: ["rest", "v1" | _]} = conn, _opts),
@@ -86,7 +89,11 @@ defmodule MataraWeb.Endpoint do
   defp dashboard_request_logger(%Plug.Conn{path_info: ["work_items", _, "mcp", _]} = conn, _opts),
     do: conn
 
-  defp dashboard_request_logger(conn, _opts), do: RequestLogger.call(conn, @dashboard_logger)
+  defp dashboard_request_logger(conn, _opts) do
+    if extension_forward_path?(conn.path_info),
+      do: conn,
+      else: RequestLogger.call(conn, @dashboard_logger)
+  end
 
   @doc false
   def read_json_body(conn, opts) do
@@ -100,11 +107,26 @@ defmodule MataraWeb.Endpoint do
   end
 
   defp parse_endpoint_request(conn, opts) do
-    # Secret writes consume the body after authentication without populating request params.
-    if secret_write_path?(conn.path_info),
+    # These actions consume their bodies after routing, keeping private fields out
+    # of the connection published by Phoenix's router telemetry.
+    if secret_write_path?(conn.path_info) or private_body_route?(conn),
       do: fetch_rest_query(conn),
       else: parse_request(conn, opts)
   end
+
+  @doc false
+  def parse_private_rest_body(conn), do: parse_request(conn, [])
+
+  defp private_body_route?(%Plug.Conn{method: method, path_info: ["rest", "v1" | path]}) do
+    case {method, Enum.map(path, &URI.decode/1)} do
+      {"PUT", ["items", _id, "session"]} -> true
+      {"POST", ["revisions", _id, "stations"]} -> true
+      {"PATCH", ["stations", _id]} -> true
+      _ -> false
+    end
+  end
+
+  defp private_body_route?(_conn), do: false
 
   defp secret_write_path?([rest, version, floors, _id, secrets, _name]) do
     Enum.map([rest, version, floors, secrets], &URI.decode/1) == [
@@ -152,5 +174,15 @@ defmodule MataraWeb.Endpoint do
   defp parse_request(%Plug.Conn{path_info: ["work_items", _, "mcp", _]} = conn, _opts),
     do: conn
 
-  defp parse_request(conn, _opts), do: Plug.Parsers.call(conn, @request_parsers)
+  defp parse_request(conn, _opts) do
+    if extension_forward_path?(conn.path_info),
+      do: conn,
+      else: Plug.Parsers.call(conn, @request_parsers)
+  end
+
+  defp extension_forward_path?([items, _id, extensions, _identifier | _suffix]) do
+    URI.decode(items) == "work_items" and URI.decode(extensions) == "extensions"
+  end
+
+  defp extension_forward_path?(_path), do: false
 end

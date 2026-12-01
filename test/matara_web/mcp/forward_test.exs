@@ -7,12 +7,13 @@ defmodule MataraWeb.Mcp.ForwardTest do
   @protocol "2025-11-25"
   @session "crm-fixture-session"
 
-  setup do
+  setup tags do
     test = self()
 
     upstream =
       start_server(:crm_upstream, {__MODULE__, test}, http_options: [compress: false])
 
+    upstream_path = Map.get(tags, :upstream_path, "/mcp%2Fraw")
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "CRM fixture"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
@@ -45,7 +46,7 @@ defmodule MataraWeb.Mcp.ForwardTest do
           "mcp_servers" => [
             %{
               "name" => "crm",
-              "url" => upstream <> "/mcp%2Fraw?tenant=a+b&flag&repeat=%2f",
+              "url" => upstream <> upstream_path <> "?tenant=a+b&flag&repeat=%2f",
               "headers" => %{
                 "Authorization" => %{"secret" => "crm-token"},
                 "X-Tenant" => "acme"
@@ -67,7 +68,7 @@ defmodule MataraWeb.Mcp.ForwardTest do
       })
 
     runtime = runtime_fixture(user)
-    runner = resource(runtime, :post, "/items/#{id}/runner-token")["token"]
+    runner = resource(runtime, :post, "/items/#{id}/runner-token", %{"run" => 1})["token"]
 
     %{
       path: "/work_items/#{id}/mcp/crm",
@@ -100,7 +101,9 @@ defmodule MataraWeb.Mcp.ForwardTest do
         "budget_nano" => 1
       })["id"]
 
-    peer_token = resource(ctx.runtime, :post, "/items/#{peer}/runner-token")["token"]
+    peer_token =
+      resource(ctx.runtime, :post, "/items/#{peer}/runner-token", %{"run" => 1})["token"]
+
     peer_path = "/work_items/#{peer}/mcp/crm"
     assert response(proxy(ctx.runner, :get, peer_path), 404)
     assert response(proxy(peer_token, :get, ctx.path), 404)
@@ -141,6 +144,15 @@ defmodule MataraWeb.Mcp.ForwardTest do
 
     assert_received {:upstream, "DELETE", "/mcp%2Fraw", _, "",
                      %{credentials: true, session: [@session], protocol: [@protocol]}}
+  end
+
+  @tag upstream_path: "/api%2F.%2e%2fmcp"
+  test "refuses dot segments in the configured upstream path without dispatching", ctx do
+    assert %{"errors" => %{"detail" => detail}} =
+             ctx.runner |> proxy(:get, ctx.path) |> json_response(400)
+
+    assert detail == "Dot segments are not allowed in the forwarding path. No request was sent."
+    refute_received {:upstream, _, _, _, _, _}
   end
 
   test "sends idle SSE headers and each event over HTTP before the next event is released", ctx do

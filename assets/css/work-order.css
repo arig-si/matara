@@ -186,6 +186,7 @@
 .order-table td:first-child > div > span { font-weight: inherit; }
 .order-route, .order-item-details summary { color: var(--muted); }
 .order-table .order-status { font-weight: 700; }
+.order-setup-output { margin-block: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .order-item-title { padding-inline-start: min(40%, calc(var(--item-depth) * 22px)); }
 .order-item-details { display: inline; margin-inline-start: 4px; }
 .order-item-details[open] { display: block; margin-inline-start: 0; }

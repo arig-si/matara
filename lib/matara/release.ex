@@ -53,11 +53,12 @@ defmodule Matara.Release do
     run_command(fn _repo ->
       case Matara.Floors.Secrets.reencrypt_all() do
         {:ok, count} ->
-          {:ok, "Re-encrypted #{count} Floor secrets with the current MATARA_SECRETS_KEY."}
+          {:ok,
+           "Re-encrypted #{count} Floor secrets and Extension keys with the current MATARA_SECRETS_KEY."}
 
         {:error, count} ->
           {:error,
-           "#{count} Floor secrets can be read with neither MATARA_SECRETS_KEY nor MATARA_SECRETS_KEY_PREVIOUS. Nothing was changed."}
+           "#{count} Floor secrets or Extension keys can be read with neither MATARA_SECRETS_KEY nor MATARA_SECRETS_KEY_PREVIOUS. Nothing was changed."}
       end
     end)
   end

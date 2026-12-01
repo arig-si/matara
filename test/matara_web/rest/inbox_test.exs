@@ -31,7 +31,7 @@ defmodule MataraWeb.Rest.InboxTest do
       Accounts.issue_runtime_token(customer.user.email)
 
     {:ok, runtime} = Accounts.authenticate_token(runtime_token)
-    {:ok, %{token: token}} = Accounts.mint_runner_token(runtime, item_id)
+    {:ok, %{token: token}} = Accounts.mint_runner_token(runtime, item_id, %{"run" => 1})
     {:ok, runner} = Accounts.authenticate_token(token)
     %{customer: customer, runner: runner, item_id: item_id, token: token, runtime: runtime_token}
   end

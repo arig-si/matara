@@ -9,11 +9,23 @@ defmodule Matara.Floors do
 
   alias Matara.{Accounts, Files, Repo}
   alias Matara.Accounts.Scope
-  alias Matara.Floors.{Floor, MCPServers, Profile, Revision, Station, StationGroup}
 
-  alias Matara.Work.{Input, Order, Page}
+  alias Matara.Floors.{
+    Extension,
+    Extensions,
+    Floor,
+    MCPServers,
+    Profile,
+    Revision,
+    Station,
+    StationGroup
+  }
+
+  alias Matara.Work.{Input, Item, Order, Page}
 
   @topic "floors"
+  # Station writes can carry authored setup scripts.
+  @station_write_options [log: false, telemetry_event: nil]
 
   def subscribe, do: Phoenix.PubSub.subscribe(Matara.PubSub, @topic)
   def notify_change, do: Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :floors_changed)
@@ -303,6 +315,72 @@ defmodule Matara.Floors do
 
   def mcp_server_for_runner(_scope, _item_id, _name), do: {:error, :forbidden}
 
+  @doc "Resolves the current registration for an Extension declared by the pinned Station."
+  def extension_for_runner(%Scope{kind: :runner} = scope, item_id, identifier) do
+    with true <- Extension.identifier?(identifier),
+         {:ok, %Scope{subject_id: ^item_id, station_id: station_id, run: run}} <-
+           Accounts.refresh_scope(scope),
+         {:ok, assignment} <- extension_assignment(item_id, station_id),
+         {:ok, station_data} <- extension_declaration(assignment, identifier),
+         {:ok, context} <- extension_context(assignment, run),
+         {:ok, registration} <- Extensions.resolve(identifier) do
+      {:ok, Map.merge(registration, %{context: context, station_data: station_data})}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :not_found}
+    end
+  end
+
+  def extension_for_runner(_scope, _item_id, _identifier), do: {:error, :forbidden}
+
+  defp extension_assignment(item_id, station_id) do
+    assignment =
+      Repo.one(
+        from item in Item,
+          where: item.id == ^item_id and item.station_id == ^station_id,
+          join: order in Order,
+          on: order.id == item.order_id,
+          join: revision in Revision,
+          on: revision.id == order.revision_id and revision.frozen,
+          join: station in Station,
+          on: station.id == item.station_id and station.revision_id == revision.id,
+          join: floor in Floor,
+          on: floor.id == revision.floor_id,
+          select: %{
+            state: item.state,
+            extensions: station.extensions,
+            context: %{
+              "floor_id" => floor.id,
+              "floor_name" => floor.name,
+              "revision_id" => revision.id,
+              "station_id" => station.id,
+              "station_name" => station.name,
+              "work_order_id" => order.id,
+              "work_item_id" => item.id
+            }
+          }
+      )
+
+    case assignment do
+      nil -> {:error, :not_found}
+      data -> if Item.final?(data), do: {:error, :item_ended}, else: {:ok, data}
+    end
+  end
+
+  defp extension_declaration(assignment, identifier) do
+    case Map.fetch(assignment.extensions, identifier) do
+      :error -> {:error, :undeclared_extension}
+      {:ok, _} = declared -> declared
+    end
+  end
+
+  defp extension_context(assignment, run) when is_integer(run),
+    do: {:ok, Map.put(assignment.context, "run", run)}
+
+  defp extension_context(_assignment, nil) do
+    {:error, {:rule, "The runner token has no assigned launch generation. No request was sent."}}
+  end
+
   @doc false
   def mcp_secret_references(revision_id) do
     stations =
@@ -364,13 +442,17 @@ defmodule Matara.Floors do
 
   def create_station(scope, revision_id, attrs) do
     mutate_revision(scope, revision_id, fn revision ->
-      save_station(%Station{revision_id: revision.id}, attrs, &Repo.insert/1)
+      save_station(
+        %Station{revision_id: revision.id},
+        attrs,
+        &Repo.insert(&1, @station_write_options)
+      )
     end)
   end
 
   def update_station(scope, id, attrs) do
     mutate_topology(scope, Station, id, fn station, _revision ->
-      save_station(station, attrs, &Repo.update/1)
+      save_station(station, attrs, &Repo.update(&1, @station_write_options))
     end)
   end
 
@@ -638,7 +720,17 @@ defmodule Matara.Floors do
     station_ids =
       Map.new(stations, fn station ->
         fields =
-          Map.take(station, [:name, :title, :job, :prompt, :position, :skills, :mcp_servers])
+          Map.take(station, [
+            :name,
+            :title,
+            :job,
+            :prompt,
+            :position,
+            :skills,
+            :mcp_servers,
+            :extensions,
+            :setup
+          ])
 
         clone =
           struct(
@@ -649,7 +741,7 @@ defmodule Matara.Floors do
               profiles: Enum.map(station.profiles, &%{&1 | id: nil})
             })
           )
-          |> Repo.insert!()
+          |> Repo.insert!(@station_write_options)
 
         {station.id, clone.id}
       end)
@@ -787,7 +879,7 @@ defmodule Matara.Floors do
   defp station_projection(station) do
     station
     |> station_topology()
-    |> Map.put(:mcp_servers, station.mcp_servers)
+    |> Map.merge(Map.take(station, [:mcp_servers, :extensions, :setup]))
   end
 
   defp station_topology(station) do

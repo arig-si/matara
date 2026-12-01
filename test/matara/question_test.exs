@@ -97,7 +97,7 @@ defmodule Matara.QuestionTest do
   end
 
   defp runner(runtime, item) do
-    assert {:ok, %{token: token}} = Accounts.mint_runner_token(runtime, item)
+    assert {:ok, %{token: token}} = Accounts.mint_runner_token(runtime, item, %{"run" => 1})
     assert {:ok, scope} = Accounts.authenticate_token(token)
     scope
   end

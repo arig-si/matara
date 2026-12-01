@@ -120,7 +120,7 @@ defmodule MataraWeb.OrdersLiveTest do
   end
 
   defp runner(ctx, %{root_item_id: root}) do
-    assert {:ok, %{token: token}} = Accounts.mint_runner_token(ctx.runtime, root)
+    assert {:ok, %{token: token}} = Accounts.mint_runner_token(ctx.runtime, root, %{"run" => 1})
     assert {:ok, scope} = Accounts.authenticate_token(token)
     scope
   end

@@ -29,7 +29,7 @@ defmodule Matara.AgentTools.ReadsTest do
       Accounts.issue_runtime_token(customer.user.email)
 
     {:ok, runtime} = Accounts.authenticate_token(runtime_token)
-    {:ok, %{token: token}} = Accounts.mint_runner_token(runtime, id)
+    {:ok, %{token: token}} = Accounts.mint_runner_token(runtime, id, %{"run" => 1})
     {:ok, runner} = Accounts.authenticate_token(token)
     {:ok, question} = Work.ask_question(runner, id, %{"text" => "Which input?"})
     {:ok, _question} = Work.answer_question(customer, question.id, %{"answer" => "The brief."})

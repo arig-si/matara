@@ -105,11 +105,12 @@ defmodule Matara.Work.Run do
     Transaction.item(scope, id, "session_changed", fn scope, order, item ->
       with :ok <- Access.supplier(scope, item),
            {:ok, %{status: status}} <- Input.parse(attrs, status: Map.keys(@session_statuses)),
+           {:ok, output} <- setup_output(status, attrs),
            {:ok, values} <- session_fields(status, attrs),
            :ok <- check_generation(item, values.run),
            :ok <- verify_approval_wait(scope, order, item, values) do
         fields = Map.new(@session_fields, &{&1, values[&1]})
-        store_report(order, item, :session, "status", status, fields)
+        store_report(order, item, :session, "status", status, fields, output)
       end
     end)
   end
@@ -146,6 +147,19 @@ defmodule Matara.Work.Run do
       {:ok, values}
     end
   end
+
+  defp setup_output(_status, attrs) when not is_map_key(attrs, "setup_output"), do: {:ok, nil}
+
+  defp setup_output("gave_up", %{"setup_output" => output}) when is_binary(output) do
+    if Regex.match?(~r/\A.{0,2000}\z/su, output),
+      do: {:ok, output},
+      else: Input.invalid(:setup_output, "must contain at most 2000 Unicode characters")
+  end
+
+  defp setup_output("gave_up", _attrs), do: Input.invalid(:setup_output, "must be a string")
+
+  defp setup_output(_status, _attrs),
+    do: Input.invalid(:setup_output, "is not allowed for this report")
 
   defp verify_approval_wait(scope, order, item, %{runner_session_id: _} = values),
     do: ApprovalSession.verify(scope, order, item, values)
@@ -195,14 +209,23 @@ defmodule Matara.Work.Run do
 
   def check_generation(_item, _run), do: :ok
 
-  defp store_report(order, item, field, state_key, state, fields) do
+  defp store_report(order, item, field, state_key, state, fields, output \\ nil) do
     previous = Map.get(item, field) || %{}
 
     facts =
       Map.new(fields, fn {key, value} -> {Atom.to_string(key), value} end)
       |> Map.put(state_key, state)
 
-    if Map.delete(previous, "since") == facts do
+    same_report? = Map.delete(previous, "since") == facts
+
+    updated =
+      case {field, same_report?, item.held_kind} do
+        {:session, true, kind} when kind != "gave_up" -> item
+        {:session, _, _} -> Item.put_setup_output(item, output)
+        {:actual, _, _} -> item
+      end
+
+    if same_report? and updated == item do
       {:ok, order, Item.project(item), [], %{}}
     else
       data =
@@ -213,8 +236,19 @@ defmodule Matara.Work.Run do
           refresh_wanted: true
         })
 
-      report = Map.put(facts, "since", report_since(field, previous, facts))
-      Transaction.update_item(order, item, Map.put(item, field, report), data)
+      report =
+        if same_report?,
+          do: previous,
+          else: Map.put(facts, "since", report_since(field, previous, facts))
+
+      updated = Map.put(updated, field, report)
+
+      updated =
+        if field == :session and updated.held_kind == "gave_up" and is_binary(output),
+          do: %{updated | held_detail: report["reason"]},
+          else: updated
+
+      Transaction.update_item(order, item, updated, data)
     end
   end
 

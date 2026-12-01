@@ -220,7 +220,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
         "budget_nano" => 1_000
       })
 
-    %{"token" => runner} = resource(runtime, :post, "/items/#{item}/runner-token")
+    %{"token" => runner} = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
     setup = resource(runner, :get, "/stations/#{station}/setup")
     refute Map.has_key?(setup, "mcp_servers")
 
@@ -294,7 +294,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
 
     %{"root_item_id" => item} = resource(ctx.owner, :post, "/orders", order_attrs(ctx))
     runtime = runtime_fixture(ctx.user)
-    %{"token" => runner} = resource(runtime, :post, "/items/#{item}/runner-token")
+    %{"token" => runner} = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
 
     store_settings(station, %{"mode" => "agent", "mcp_servers" => %{}})
 
