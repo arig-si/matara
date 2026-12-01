@@ -28,7 +28,7 @@ defmodule MataraWeb.Rest.RunnerStartupTest do
     resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => station})
     runtime = runtime_fixture(user)
 
-    %{"root_item_id" => item_id} =
+    %{"root_item_id" => item_id, "id" => order} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
         "title" => "Startup",
@@ -36,8 +36,10 @@ defmodule MataraWeb.Rest.RunnerStartupTest do
         "budget_nano" => 1_000
       })
 
+    resource(owner, :patch, "/floors/#{floor}", %{"name" => "Renamed Floor"})
+
     item = "/items/#{item_id}"
-    %{"token" => runner} = resource(runtime, :post, item <> "/runner-token", %{})
+    %{"token" => runner} = resource(runtime, :post, item <> "/runner-token", %{"run" => 1})
 
     assert %{
              "station_id" => ^station,
@@ -48,11 +50,16 @@ defmodule MataraWeb.Rest.RunnerStartupTest do
 
     assert %{
              "work_item_id" => ^item_id,
+             "order_id" => ^order,
+             "floor_id" => ^floor,
+             "floor_name" => "Renamed Floor",
+             "revision_id" => ^revision,
              "request" => "Run the task.",
              "state" => "in_handoff",
              "pending" => 0,
              "station" => %{
                "id" => ^station,
+               "setup" => nil,
                "prompt" => "Build the change.",
                "mcp_servers" => []
              },

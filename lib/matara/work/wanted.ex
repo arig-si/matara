@@ -38,6 +38,11 @@ defmodule Matara.Work.Wanted do
 
     updated = %{item | wanted: wanted}
 
+    updated =
+      if Item.final?(updated) or updated.held_kind != "gave_up",
+        do: %{updated | setup_output_ciphertext: nil},
+        else: updated
+
     event =
       if changed? or run_changed? do
         {"wanted_changed", updated,

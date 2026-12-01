@@ -196,6 +196,39 @@ defmodule MataraWeb.Rest.SecretsTest do
       assert {:ok, [{"authorization", "Bearer keyed"}]} = Secrets.resolve_headers(floor, h)
     end
 
+    test "an Extension key follows MATARA_SECRETS_KEY, not SECRET_KEY_BASE", %{
+      token: token,
+      original: original
+    } do
+      alias Matara.Floors.Extensions
+
+      key =
+        resource(token, :put, "/extensions/com.example.keyed", %{"address" => "http://x.test"})[
+          "key"
+        ]
+
+      assert {:ok, %{key: ^key}} = Extensions.resolve("com.example.keyed")
+
+      endpoint = Application.fetch_env!(:matara, MataraWeb.Endpoint)
+      on_exit(fn -> Application.put_env(:matara, MataraWeb.Endpoint, endpoint) end)
+
+      Application.put_env(
+        :matara,
+        MataraWeb.Endpoint,
+        Keyword.put(endpoint, :secret_key_base, String.duplicate("rotated-", 12))
+      )
+
+      assert {:ok, %{key: ^key}} = Extensions.resolve("com.example.keyed")
+
+      Application.put_env(:matara, :secrets_key, String.duplicate("n", 40))
+      assert {:error, :extension_unavailable} = Extensions.resolve("com.example.keyed")
+
+      Application.put_env(:matara, :secrets_key_previous, original)
+      assert {:ok, 2} = Secrets.reencrypt_all()
+      Application.delete_env(:matara, :secrets_key_previous)
+      assert {:ok, %{key: ^key}} = Extensions.resolve("com.example.keyed")
+    end
+
     test "a wrong key gives secret_unavailable and no value", %{floor: floor, headers: h} do
       Application.put_env(:matara, :secrets_key, String.duplicate("w", 40))
       assert {:error, :secret_unavailable} = Secrets.resolve_headers(floor, h)
@@ -232,7 +265,7 @@ defmodule MataraWeb.Rest.SecretsTest do
     runtime = runtime_fixture(owner)
     station(token, revision, [])
     root = submit(token, floor) |> json_response(201) |> get_in(["data", "root_item_id"])
-    runner = resource(runtime, :post, "/items/#{root}/runner-token")["token"]
+    runner = resource(runtime, :post, "/items/#{root}/runner-token", %{"run" => 1})["token"]
 
     for {credential, status} <- [{runner, 403}, {runtime, 404}] do
       assert request(credential, :get, path) |> json_response(status)

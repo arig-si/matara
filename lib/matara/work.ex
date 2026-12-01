@@ -197,7 +197,7 @@ defmodule Matara.Work do
       )
       |> Page.list(:id, page, fn item ->
         Map.merge(
-          Item.project(item),
+          Item.project_for_viewer(item, scope),
           Map.take(item, [:created_at, :state_changed_at, :approval_waiting])
         )
       end)
@@ -246,12 +246,40 @@ defmodule Matara.Work do
         Repo.exists?(where(ApprovalRequest.waiting(), [request], request.item_id == ^item.id))
 
       detail =
-        Map.merge(Item.project(item), %{request: item.request, approval_waiting: approval_waiting})
+        Map.merge(Item.project_for_viewer(item, scope), %{
+          request: item.request,
+          approval_waiting: approval_waiting
+        })
 
       detail =
         if scope.kind == :runner, do: Map.merge(detail, Tree.allocation(item)), else: detail
 
       {:ok, detail}
+    end
+  end
+
+  def agent_bootstrap(scope, item_id) do
+    with {:ok, view} <- agent_view(scope, item_id) do
+      {floor_id, floor_name, revision_id, setup} =
+        Repo.one!(
+          from order in Order,
+            join: revision in Revision,
+            on: order.revision_id == revision.id,
+            join: floor in Floor,
+            on: revision.floor_id == floor.id,
+            join: station in Station,
+            on: station.revision_id == revision.id and station.id == ^view.station.id,
+            where: order.id == ^view.order_id,
+            select: {floor.id, floor.name, revision.id, station.setup}
+        )
+
+      {:ok,
+       Map.merge(view, %{
+         floor_id: floor_id,
+         floor_name: floor_name,
+         revision_id: revision_id,
+         station: Map.put(view.station, :setup, setup)
+       })}
     end
   end
 
@@ -479,6 +507,7 @@ defmodule Matara.Work do
       Transaction.run(scope, "submitted", fn ->
         with {:ok, %{floor_id: floor_id, revision_id: revision_id, station_id: station_id}} <-
                Floors.freeze_for_order(scope, values.floor_id, Map.get(values, :revision_id)),
+             :ok <- Floors.Extensions.check_references(revision_id),
              :ok <- Floors.Secrets.check_references(floor_id, revision_id),
              {:ok, item_values} <- item_attrs(scope, attrs, revision_id, floor_id, station_id),
              {:ok, order} <-
@@ -710,6 +739,7 @@ defmodule Matara.Work do
         customer_id: o.customer_id,
         due_on: o.due_on,
         state: i.state,
+        held_kind: i.held_kind,
         budget_nano: i.budget_nano,
         spent_nano: i.spent_nano
       }

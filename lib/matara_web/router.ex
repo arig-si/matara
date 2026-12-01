@@ -31,6 +31,8 @@ defmodule MataraWeb.Router do
 
     match :*, "/work_items/:id/mcp", Mcp.Transport, []
     match :*, "/work_items/:id/mcp/:name", Mcp.Forward, []
+    match :*, "/work_items/:id/extensions/:identifier", Extension.Forward, []
+    match :*, "/work_items/:id/extensions/:identifier/*suffix", Extension.Forward, []
   end
 
   scope "/work_orders/:id/git", MataraWeb, log: false do
@@ -54,6 +56,11 @@ defmodule MataraWeb.Router do
         post "/floors/:id/heartbeat", Controller, :report_heartbeat
         post "/items/:id/runner-token", Controller, :mint_runner_token
         put "/items/:id/actual", Controller, :report_actual
+
+        get "/extensions", Controller, :list_extensions
+        put "/extensions/:identifier", Controller, :register_extension
+        delete "/extensions/:identifier", Controller, :delete_extension
+        get "/revisions/:id/extension-references", Controller, :list_extension_references
 
         scope "/" do
           pipe_through :rest_non_runtime

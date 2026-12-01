@@ -169,8 +169,8 @@ defmodule Matara.Accounts do
     end)
   end
 
-  @doc "Issues a Work Item bearer credential for the Runtime."
-  def mint_runner_token(scope, item_id) do
+  @doc "Issues a Work Item bearer credential bound to a Runtime-assigned launch."
+  def mint_runner_token(scope, item_id, attrs) do
     Repo.transact(fn ->
       with {:ok, scope} <- refresh_scope(scope),
            :ok <- Access.runtime(scope),
@@ -178,8 +178,9 @@ defmodule Matara.Accounts do
            {:ok, _order} <- Transaction.lock(item.order_id),
            {:ok, scope} <- refresh_scope(scope),
            {:ok, item} <- Access.item_for(scope, item.id, :runtime),
-           :ok <- Actions.require_open_state(item, "mint a runner token") do
-        insert_token(%AccessToken{kind: :runner, subject_id: item.id})
+           :ok <- Actions.require_open_state(item, "mint a runner token"),
+           {:ok, %{run: run}} <- Input.parse(attrs, run: :positive) do
+        insert_token(%AccessToken{kind: :runner, subject_id: item.id, run: run})
       end
     end)
   end
@@ -244,7 +245,7 @@ defmodule Matara.Accounts do
   defp token_scope(%AccessToken{kind: :runtime, subject_id: nil, id: token_id}),
     do: {:ok, %Scope{kind: :runtime, token_id: token_id}}
 
-  defp token_scope(%AccessToken{kind: :runner, subject_id: id, id: token_id}) do
+  defp token_scope(%AccessToken{kind: :runner, subject_id: id, id: token_id, run: run}) do
     item =
       Repo.one(
         from item in Item,
@@ -259,7 +260,8 @@ defmodule Matara.Accounts do
          kind: :runner,
          subject_id: id,
          station_id: station_id,
-         token_id: token_id
+         token_id: token_id,
+         run: run
        }}
     else
       _ -> {:error, :unauthenticated}

@@ -284,6 +284,10 @@ defmodule MataraWeb.OrderComponents do
         )}</span>
       </span>
     </div>
+    <pre
+      :if={@state == "held" && @item[:setup_output] not in [nil, ""]}
+      class="order-setup-output"
+    >{@item.setup_output}</pre>
     """
   end
 

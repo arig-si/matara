@@ -7,7 +7,7 @@ defmodule Matara.Accounts.Scope do
 
   alias Matara.Accounts.User
 
-  defstruct [:kind, :subject_id, :role, :user, :token_id, :station_id]
+  defstruct [:kind, :subject_id, :role, :user, :token_id, :station_id, :run]
 
   @doc "Creates a scope for a user authenticated through the generated session."
   def for_user(%User{} = user) do

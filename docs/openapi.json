@@ -239,10 +239,10 @@
             },
             "required": [
               "name",
-              "harness",
               "model",
+              "harness_settings",
               "effort",
-              "harness_settings"
+              "harness"
             ],
             "type": "object",
             "x-struct": null,
@@ -349,9 +349,9 @@
               "until",
               "retry",
               "since",
+              "turn",
               "waiting_for",
-              "retries",
-              "turn"
+              "retries"
             ],
             "type": "object",
             "x-struct": null,
@@ -440,12 +440,19 @@
                 "type": "array",
                 "x-struct": null,
                 "x-validate": null
+              },
+              "setup": {
+                "nullable": true,
+                "type": "string",
+                "x-struct": null,
+                "x-validate": null
               }
             },
             "required": [
               "id",
               "name",
               "title",
+              "setup",
               "prompt",
               "job",
               "mcp_servers"
@@ -537,11 +544,11 @@
                     "required": [
                       "name",
                       "when",
-                      "recommended",
-                      "harness",
                       "model",
+                      "cost_hint",
                       "effort",
-                      "cost_hint"
+                      "harness",
+                      "recommended"
                     ],
                     "type": "object",
                     "x-struct": null,
@@ -613,6 +620,23 @@
             "type": "string",
             "x-struct": null,
             "x-validate": null
+          },
+          "floor_name": {
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "revision_id": {
+            "format": "uuid",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "floor_id": {
+            "format": "uuid",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
           }
         },
         "required": [
@@ -625,21 +649,24 @@
           "result",
           "kind",
           "actual",
-          "attempt",
+          "floor_id",
           "order_id",
-          "work_item_id",
+          "attempt",
+          "attachments",
+          "revision_id",
+          "commitment",
+          "handoff_rounds",
           "acceptance",
+          "budget_nano",
+          "spent_nano",
+          "customer_id",
           "stations",
           "station",
-          "attachments",
-          "spent_nano",
-          "budget_nano",
-          "customer_id",
-          "commitment",
           "submitted_by",
-          "customer_station_name",
+          "floor_name",
+          "work_item_id",
           "push_back_round",
-          "handoff_rounds"
+          "customer_station_name"
         ],
         "type": "object",
         "x-struct": null,
@@ -709,10 +736,10 @@
           "id",
           "state",
           "title",
-          "parent_id",
           "station_id",
-          "spent_nano",
-          "budget_nano"
+          "budget_nano",
+          "parent_id",
+          "spent_nano"
         ],
         "type": "object",
         "x-struct": null,
@@ -909,14 +936,14 @@
           "at",
           "seq",
           "kind",
-          "target_station_id",
-          "from_state",
-          "to_state",
-          "attempt",
-          "actor",
           "detail",
-          "work_order_id",
-          "work_item_id"
+          "attempt",
+          "target_station_id",
+          "actor",
+          "to_state",
+          "from_state",
+          "work_item_id",
+          "work_order_id"
         ],
         "type": "object",
         "x-struct": null,
@@ -1027,9 +1054,9 @@
           "id",
           "name",
           "position",
+          "revision_id",
           "root_station_id",
-          "parent_group_id",
-          "revision_id"
+          "parent_group_id"
         ],
         "type": "object",
         "x-struct": null,
@@ -1632,9 +1659,9 @@
               "until",
               "retry",
               "since",
+              "turn",
               "waiting_for",
-              "retries",
-              "turn"
+              "retries"
             ],
             "type": "object",
             "x-struct": null,
@@ -1758,28 +1785,28 @@
           "cursor",
           "actual",
           "wanted",
-          "attempt",
           "order_id",
-          "parent_id",
-          "station_id",
-          "acceptance",
+          "attempt",
           "attachments",
-          "held_kind",
-          "spent_nano",
-          "held_detail",
-          "push_back_count",
-          "not_responding",
-          "heard",
-          "budget_nano",
           "returned_attachments",
-          "commitment",
-          "own_spend_nano",
-          "customer_station_id",
-          "current_station_id",
           "returned_attempt",
-          "parked_since",
+          "customer_station_id",
+          "commitment",
+          "push_back_count",
+          "acceptance",
+          "station_id",
+          "budget_nano",
+          "held_kind",
+          "held_detail",
+          "cancelled_children_count",
+          "heard",
+          "not_responding",
+          "own_spend_nano",
+          "parent_id",
           "silences",
-          "cancelled_children_count"
+          "spent_nano",
+          "current_station_id",
+          "parked_since"
         ],
         "type": "object",
         "x-struct": null,
@@ -2082,9 +2109,9 @@
               "until",
               "retry",
               "since",
+              "turn",
               "waiting_for",
-              "retries",
-              "turn"
+              "retries"
             ],
             "type": "object",
             "x-struct": null,
@@ -2441,41 +2468,49 @@
             "type": "boolean",
             "x-struct": null,
             "x-validate": null
+          },
+          "setup_output": {
+            "description": "Person only. Null without a current setup hold.",
+            "maxLength": 2000,
+            "nullable": true,
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
           }
         },
         "required": [
-          "push_back_count",
-          "attempt",
-          "profile",
           "commitment",
-          "budget_nano",
-          "attachments",
+          "profile",
           "state",
           "session",
-          "own_spend_nano",
+          "heard",
+          "parked_since",
+          "current_station_id",
+          "returned_attachments",
+          "customer_station_id",
           "station_id",
           "acceptance",
-          "cancelled_children_count",
-          "current_station_id",
-          "silences",
-          "parked_since",
-          "wanted",
-          "approval_waiting",
           "not_responding",
-          "held_kind",
-          "id",
-          "spent_nano",
-          "returned_attachments",
+          "own_spend_nano",
+          "order_id",
+          "wanted",
+          "held_detail",
+          "attempt",
+          "silences",
           "returned_attempt",
-          "heard",
+          "attachments",
+          "parent_id",
+          "cancelled_children_count",
+          "held_kind",
+          "budget_nano",
+          "id",
+          "push_back_count",
+          "approval_waiting",
           "result",
           "cursor",
-          "parent_id",
           "title",
           "request",
-          "order_id",
-          "customer_station_id",
-          "held_detail",
+          "spent_nano",
           "actual"
         ],
         "type": "object",
@@ -2770,9 +2805,9 @@
               "until",
               "retry",
               "since",
+              "turn",
               "waiting_for",
-              "retries",
-              "turn"
+              "retries"
             ],
             "type": "object",
             "x-struct": null,
@@ -3131,43 +3166,51 @@
             "type": "boolean",
             "x-struct": null,
             "x-validate": null
+          },
+          "setup_output": {
+            "description": "Person only. Null without a current setup hold.",
+            "maxLength": 2000,
+            "nullable": true,
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
           }
         },
         "required": [
-          "push_back_count",
-          "attempt",
-          "profile",
-          "commitment",
-          "budget_nano",
-          "attachments",
-          "state",
-          "session",
-          "own_spend_nano",
-          "station_id",
-          "acceptance",
-          "cancelled_children_count",
-          "current_station_id",
-          "silences",
-          "parked_since",
-          "wanted",
-          "state_changed_at",
-          "approval_waiting",
-          "not_responding",
-          "held_kind",
           "id",
-          "spent_nano",
-          "returned_attachments",
-          "returned_attempt",
-          "heard",
+          "profile",
+          "session",
+          "state",
+          "title",
           "result",
           "cursor",
-          "parent_id",
-          "title",
+          "actual",
+          "wanted",
           "order_id",
+          "attempt",
+          "attachments",
+          "returned_attachments",
+          "returned_attempt",
           "customer_station_id",
+          "commitment",
+          "push_back_count",
+          "acceptance",
+          "station_id",
+          "budget_nano",
+          "held_kind",
           "held_detail",
+          "cancelled_children_count",
+          "heard",
+          "not_responding",
+          "own_spend_nano",
+          "parent_id",
+          "silences",
+          "spent_nano",
+          "current_station_id",
+          "parked_since",
           "created_at",
-          "actual"
+          "state_changed_at",
+          "approval_waiting"
         ],
         "type": "object",
         "x-struct": null,
@@ -3206,6 +3249,18 @@
           },
           "floor_id": {
             "format": "uuid",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "held_kind": {
+            "description": "Current hold on the root Work Item.",
+            "enum": [
+              "gave_up",
+              "crashes",
+              "not_responding"
+            ],
+            "nullable": true,
             "type": "string",
             "x-struct": null,
             "x-validate": null
@@ -3289,14 +3344,15 @@
           "state",
           "title",
           "floor_id",
-          "spent_nano",
-          "budget_nano",
-          "customer_id",
-          "root_item_id",
           "revision_id",
+          "root_item_id",
+          "budget_nano",
           "created_at",
+          "spent_nano",
+          "customer_id",
           "submitted_by",
-          "due_on"
+          "due_on",
+          "held_kind"
         ],
         "type": "object",
         "x-struct": null,
@@ -3342,6 +3398,18 @@
           },
           "floor_id": {
             "format": "uuid",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "held_kind": {
+            "description": "Current hold on the root Work Item.",
+            "enum": [
+              "gave_up",
+              "crashes",
+              "not_responding"
+            ],
+            "nullable": true,
             "type": "string",
             "x-struct": null,
             "x-validate": null
@@ -3437,17 +3505,18 @@
           "request",
           "state",
           "title",
-          "acceptance",
           "floor_id",
-          "spent_nano",
-          "approval_waiting",
-          "budget_nano",
-          "customer_id",
-          "root_item_id",
           "revision_id",
+          "root_item_id",
+          "acceptance",
+          "budget_nano",
+          "approval_waiting",
           "created_at",
+          "spent_nano",
+          "customer_id",
           "submitted_by",
-          "due_on"
+          "due_on",
+          "held_kind"
         ],
         "type": "object",
         "x-struct": null,
@@ -3550,11 +3619,11 @@
         "required": [
           "name",
           "when",
-          "recommended",
-          "harness",
           "model",
+          "cost_hint",
           "effort",
-          "cost_hint"
+          "harness",
+          "recommended"
         ],
         "type": "object",
         "x-struct": null,
@@ -4085,9 +4154,9 @@
               "until",
               "retry",
               "since",
+              "turn",
               "waiting_for",
-              "retries",
-              "turn"
+              "retries"
             ],
             "type": "object",
             "x-struct": null,
@@ -4211,29 +4280,29 @@
           "cursor",
           "actual",
           "wanted",
-          "attempt",
           "order_id",
-          "parent_id",
-          "station_id",
-          "acceptance",
+          "attempt",
           "attachments",
-          "held_kind",
-          "spent_nano",
-          "held_detail",
-          "push_back_count",
-          "not_responding",
-          "heard",
-          "budget_nano",
           "returned_attachments",
-          "commitment",
-          "own_spend_nano",
-          "customer_station_id",
-          "handoff_rounds",
-          "current_station_id",
           "returned_attempt",
-          "parked_since",
+          "customer_station_id",
+          "commitment",
+          "handoff_rounds",
+          "push_back_count",
+          "acceptance",
+          "station_id",
+          "budget_nano",
+          "held_kind",
+          "held_detail",
+          "cancelled_children_count",
+          "heard",
+          "not_responding",
+          "own_spend_nano",
+          "parent_id",
           "silences",
-          "cancelled_children_count"
+          "spent_nano",
+          "current_station_id",
+          "parked_since"
         ],
         "type": "object",
         "x-struct": null,
@@ -4375,10 +4444,10 @@
           "wait",
           "item_id",
           "answer",
-          "answered_at",
           "asking_station_id",
-          "asked_to",
           "regarding_id",
+          "answered_at",
+          "asked_to",
           "answered_by"
         ],
         "type": "object",
@@ -4449,8 +4518,8 @@
           "number",
           "floor_id",
           "handoff_rounds",
-          "load_on_start",
-          "frozen"
+          "frozen",
+          "load_on_start"
         ],
         "type": "object",
         "x-struct": null,
@@ -4569,10 +4638,10 @@
             },
             "required": [
               "name",
-              "harness",
               "model",
+              "harness_settings",
               "effort",
-              "harness_settings"
+              "harness"
             ],
             "type": "object",
             "x-struct": null,
@@ -4670,9 +4739,9 @@
           "image",
           "actual",
           "wanted",
+          "supplying_station_id",
           "work_item_id",
-          "station_name",
-          "supplying_station_id"
+          "station_name"
         ],
         "type": "object",
         "x-struct": null,
@@ -4965,9 +5034,9 @@
               "until",
               "retry",
               "since",
+              "turn",
               "waiting_for",
-              "retries",
-              "turn"
+              "retries"
             ],
             "type": "object",
             "x-struct": null,
@@ -5332,39 +5401,39 @@
           }
         },
         "required": [
-          "push_back_count",
-          "attempt",
-          "profile",
+          "amount_nano",
           "commitment",
-          "budget_nano",
-          "attachments",
+          "profile",
+          "spend_report_id",
           "state",
           "session",
-          "own_spend_nano",
+          "heard",
+          "parked_since",
+          "current_station_id",
+          "filed",
+          "returned_attachments",
+          "customer_station_id",
           "station_id",
           "acceptance",
-          "cancelled_children_count",
-          "current_station_id",
-          "silences",
-          "parked_since",
-          "wanted",
-          "filed",
-          "spend_report_id",
           "not_responding",
-          "held_kind",
-          "id",
-          "spent_nano",
-          "returned_attachments",
+          "own_spend_nano",
+          "order_id",
+          "wanted",
+          "held_detail",
+          "attempt",
+          "silences",
           "returned_attempt",
-          "heard",
+          "attachments",
+          "parent_id",
+          "cancelled_children_count",
+          "held_kind",
+          "budget_nano",
+          "id",
+          "push_back_count",
           "result",
           "cursor",
-          "parent_id",
           "title",
-          "order_id",
-          "customer_station_id",
-          "held_detail",
-          "amount_nano",
+          "spent_nano",
           "actual"
         ],
         "type": "object",
@@ -5519,6 +5588,24 @@
             "type": "array",
             "x-struct": null,
             "x-validate": null
+          },
+          "setup": {
+            "description": "UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Strings are unsupported with any remote-acp Profile. Setup can pass environment values to the harness as NAME=value lines in MATARA_ENV_FILE.",
+            "nullable": true,
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "extensions": {
+            "additionalProperties": {
+              "type": "object",
+              "x-struct": null,
+              "x-validate": null
+            },
+            "description": "Opaque JSON objects keyed by Extension identifier. Each key must satisfy the ExtensionIdentifier schema. Replaces the whole map on update. Unsupported with any remote-acp Profile except to clear existing data.",
+            "type": "object",
+            "x-struct": null,
+            "x-validate": null
           }
         },
         "required": [
@@ -5526,12 +5613,14 @@
           "name",
           "position",
           "title",
+          "extensions",
+          "setup",
           "profiles",
           "revision_id",
-          "group_id",
           "job",
           "mcp_servers",
-          "skills"
+          "skills",
+          "group_id"
         ],
         "type": "object",
         "x-struct": null,
@@ -5608,9 +5697,9 @@
         },
         "required": [
           "station_id",
-          "skills",
           "load_on_start",
-          "floor_revision_id"
+          "floor_revision_id",
+          "skills"
         ],
         "type": "object",
         "x-struct": null,
@@ -5844,17 +5933,17 @@
           "title",
           "arguments",
           "attempt",
-          "work_order_id",
-          "work_item_id",
-          "tool_name",
           "station_id",
-          "station_name",
-          "offered_actions",
-          "raised_at",
+          "answered_at",
+          "work_item_id",
+          "answered_by_id",
           "close_reason",
           "closed_at",
-          "answered_by_id",
-          "answered_at"
+          "offered_actions",
+          "raised_at",
+          "tool_name",
+          "work_order_id",
+          "station_name"
         ],
         "type": "object",
         "x-struct": null,
@@ -5975,9 +6064,9 @@
           "title",
           "profiles",
           "revision_id",
-          "group_id",
           "job",
-          "skills"
+          "skills",
+          "group_id"
         ],
         "type": "object",
         "x-struct": null,
@@ -6025,6 +6114,173 @@
           "value"
         ],
         "type": "object",
+        "x-struct": null,
+        "x-validate": null
+      },
+      "ExtensionRegistration": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/ExtensionAddress"
+          },
+          "identifier": {
+            "$ref": "#/components/schemas/ExtensionIdentifier"
+          },
+          "key": {
+            "description": "Credential disclosed only in the successful registration response.",
+            "maxLength": 43,
+            "minLength": 43,
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "registered_at": {
+            "format": "date-time",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          }
+        },
+        "required": [
+          "address",
+          "key",
+          "identifier",
+          "registered_at"
+        ],
+        "type": "object",
+        "x-struct": null,
+        "x-validate": null
+      },
+      "ExtensionAddress": {
+        "description": "Absolute HTTP(S) URL without credentials, a query or a fragment. An explicit port must be 1–65535. Encode the optional base path and use complete percent escapes.",
+        "format": "uri",
+        "type": "string",
+        "x-struct": null,
+        "x-validate": null
+      },
+      "Extension": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/ExtensionAddress"
+          },
+          "identifier": {
+            "$ref": "#/components/schemas/ExtensionIdentifier"
+          },
+          "registered_at": {
+            "format": "date-time",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          }
+        },
+        "required": [
+          "address",
+          "identifier",
+          "registered_at"
+        ],
+        "type": "object",
+        "x-struct": null,
+        "x-validate": null
+      },
+      "ExtensionPage": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Extension"
+            },
+            "type": "array",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "next_after": {
+            "maxLength": 253,
+            "minLength": 1,
+            "nullable": true,
+            "pattern": "^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          }
+        },
+        "required": [
+          "data",
+          "next_after"
+        ],
+        "type": "object",
+        "x-struct": null,
+        "x-validate": null
+      },
+      "ExtensionReferenceStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "identifier": {
+            "$ref": "#/components/schemas/ExtensionIdentifier"
+          },
+          "registered": {
+            "type": "boolean",
+            "x-struct": null,
+            "x-validate": null
+          }
+        },
+        "required": [
+          "registered",
+          "identifier"
+        ],
+        "type": "object",
+        "x-struct": null,
+        "x-validate": null
+      },
+      "ExtensionReferencePage": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ExtensionReferenceStatus"
+            },
+            "type": "array",
+            "x-struct": null,
+            "x-validate": null
+          },
+          "next_after": {
+            "maxLength": 253,
+            "minLength": 1,
+            "nullable": true,
+            "pattern": "^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$",
+            "type": "string",
+            "x-struct": null,
+            "x-validate": null
+          }
+        },
+        "required": [
+          "data",
+          "next_after"
+        ],
+        "type": "object",
+        "x-struct": null,
+        "x-validate": null
+      },
+      "RegisterExtension": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/ExtensionAddress"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "type": "object",
+        "x-struct": null,
+        "x-validate": null
+      },
+      "ExtensionIdentifier": {
+        "maxLength": 253,
+        "minLength": 1,
+        "pattern": "^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$",
+        "type": "string",
         "x-struct": null,
         "x-validate": null
       }
@@ -8535,8 +8791,8 @@
                         "size",
                         "seq",
                         "attempt",
-                        "work_item_id",
                         "created_at",
+                        "work_item_id",
                         "turn"
                       ],
                       "type": "object",
@@ -9011,6 +9267,24 @@
                       "x-validate": null
                     },
                     "type": "array",
+                    "x-struct": null,
+                    "x-validate": null
+                  },
+                  "setup": {
+                    "description": "UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Strings are unsupported with any remote-acp Profile. Setup can pass environment values to the harness as NAME=value lines in MATARA_ENV_FILE.",
+                    "nullable": true,
+                    "type": "string",
+                    "x-struct": null,
+                    "x-validate": null
+                  },
+                  "extensions": {
+                    "additionalProperties": {
+                      "type": "object",
+                      "x-struct": null,
+                      "x-validate": null
+                    },
+                    "description": "Opaque JSON objects keyed by Extension identifier. Each key must satisfy the ExtensionIdentifier schema. Replaces the whole map on update. Unsupported with any remote-acp Profile except to clear existing data.",
+                    "type": "object",
                     "x-struct": null,
                     "x-validate": null
                   }
@@ -13371,6 +13645,24 @@
                     "type": "array",
                     "x-struct": null,
                     "x-validate": null
+                  },
+                  "setup": {
+                    "description": "UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Strings are unsupported with any remote-acp Profile. Setup can pass environment values to the harness as NAME=value lines in MATARA_ENV_FILE.",
+                    "nullable": true,
+                    "type": "string",
+                    "x-struct": null,
+                    "x-validate": null
+                  },
+                  "extensions": {
+                    "additionalProperties": {
+                      "type": "object",
+                      "x-struct": null,
+                      "x-validate": null
+                    },
+                    "description": "Opaque JSON objects keyed by Extension identifier. Each key must satisfy the ExtensionIdentifier schema. Replaces the whole map on update. Unsupported with any remote-acp Profile except to clear existing data.",
+                    "type": "object",
+                    "x-struct": null,
+                    "x-validate": null
                   }
                 },
                 "required": [
@@ -15161,7 +15453,7 @@
       "post": {
         "callbacks": {},
         "deprecated": false,
-        "description": "Runtime only. Send an empty body to mint a runner token for a Work Item. The token is scoped to the Work Item. Finished items return 409.",
+        "description": "Runtime only. Send the launch generation assigned as MATARA_RUN. The token is bound to the Work Item and its Extension caller generation. Finished items return 409.",
         "operationId": "mint_runner_token",
         "parameters": [
           {
@@ -15177,6 +15469,33 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "run": {
+                    "format": "int64",
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "type": "integer",
+                    "x-struct": null,
+                    "x-validate": null
+                  }
+                },
+                "required": [
+                  "run"
+                ],
+                "type": "object",
+                "x-struct": null,
+                "x-validate": null
+              }
+            }
+          },
+          "description": "Request attributes",
+          "required": true
+        },
         "responses": {
           "201": {
             "content": {
@@ -15765,7 +16084,7 @@
                 }
               }
             },
-            "description": "Operation conflicts with current state"
+            "description": "Operation conflicts with current state. A missing Extension is reported with its Station and identifier."
           },
           "413": {
             "content": {
@@ -15789,7 +16108,8 @@
           }
         },
         "summary": "Submit order",
-        "tags": []
+        "tags": [],
+        "description": "Every Extension declared by a Station on the selected Revision must be registered."
       }
     },
     "/rest/v1/items/{id}/session": {
@@ -16079,6 +16399,13 @@
                       "turn": {
                         "minimum": 1,
                         "type": "integer",
+                        "x-struct": null,
+                        "x-validate": null
+                      },
+                      "setup_output": {
+                        "description": "Private output tail for Work Order viewers.",
+                        "maxLength": 2000,
+                        "type": "string",
                         "x-struct": null,
                         "x-validate": null
                       }
@@ -16641,8 +16968,8 @@
                 },
                 "required": [
                   "run",
-                  "tool_name",
-                  "runner_session_id"
+                  "runner_session_id",
+                  "tool_name"
                 ],
                 "type": "object",
                 "x-struct": null,
@@ -16863,9 +17190,9 @@
                   "title",
                   "arguments",
                   "request_id",
-                  "tool_name",
                   "offered_actions",
-                  "runner_session_id"
+                  "runner_session_id",
+                  "tool_name"
                 ],
                 "type": "object",
                 "x-struct": null,
@@ -18696,6 +19023,595 @@
           }
         },
         "summary": "Set secret",
+        "tags": []
+      }
+    },
+    "/rest/v1/extensions/{identifier}": {
+      "delete": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Owner only. Returns metadata for the registration removed.",
+        "operationId": "delete_extension",
+        "parameters": [
+          {
+            "description": "Extension identifier",
+            "in": "path",
+            "name": "identifier",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExtensionIdentifier"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Extension"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object",
+                  "x-struct": null,
+                  "x-validate": null
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "enum": [
+                    "Bearer"
+                  ],
+                  "type": "string",
+                  "x-struct": null,
+                  "x-validate": null
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation forbidden for this principal"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource absent or outside this principal's scope"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Only application/json is available"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation conflicts with current state"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request body too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            },
+            "description": "Invalid request fields"
+          }
+        },
+        "summary": "Delete extension",
+        "tags": []
+      },
+      "put": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Owner only. Every successful write replaces the prior key. Save the new key from this response.",
+        "operationId": "register_extension",
+        "parameters": [
+          {
+            "description": "Extension identifier",
+            "in": "path",
+            "name": "identifier",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExtensionIdentifier"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterExtension"
+              }
+            }
+          },
+          "description": "Request attributes",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ExtensionRegistration"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object",
+                  "x-struct": null,
+                  "x-validate": null
+                }
+              }
+            },
+            "description": "Registered or replaced",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "enum": [
+                    "no-store"
+                  ],
+                  "type": "string",
+                  "x-struct": null,
+                  "x-validate": null
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "enum": [
+                    "Bearer"
+                  ],
+                  "type": "string",
+                  "x-struct": null,
+                  "x-validate": null
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation forbidden for this principal"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource absent or outside this principal's scope"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Only application/json is available"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation conflicts with current state"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request body too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            },
+            "description": "Invalid request fields"
+          }
+        },
+        "summary": "Register extension",
+        "tags": []
+      }
+    },
+    "/rest/v1/extensions": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "Owner only. Ordered by ascending ASCII identifier.",
+        "operationId": "list_extensions",
+        "parameters": [
+          {
+            "description": "Exclusive cursor",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ExtensionIdentifier"
+            }
+          },
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "x-struct": null,
+              "x-validate": null
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionPage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "enum": [
+                    "Bearer"
+                  ],
+                  "type": "string",
+                  "x-struct": null,
+                  "x-validate": null
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation forbidden for this principal"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource absent or outside this principal's scope"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Only application/json is available"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation conflicts with current state"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request body too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            },
+            "description": "Invalid request fields"
+          }
+        },
+        "summary": "List extensions",
+        "tags": []
+      }
+    },
+    "/rest/v1/revisions/{id}/extension-references": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "For people with access to the Revision. Lists distinct references in ascending ASCII identifier order with live registration status.",
+        "operationId": "list_extension_references",
+        "parameters": [
+          {
+            "description": "Resource identifier",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string",
+              "x-struct": null,
+              "x-validate": null
+            }
+          },
+          {
+            "description": "Exclusive cursor",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ExtensionIdentifier"
+            }
+          },
+          {
+            "description": "Page size",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer",
+              "x-struct": null,
+              "x-validate": null
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionReferencePage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid bearer credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "enum": [
+                    "Bearer"
+                  ],
+                  "type": "string",
+                  "x-struct": null,
+                  "x-validate": null
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation forbidden for this principal"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource absent or outside this principal's scope"
+          },
+          "406": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Only application/json is available"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Operation conflicts with current state"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Request body too large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            },
+            "description": "Invalid request fields"
+          }
+        },
+        "summary": "List extension references",
         "tags": []
       }
     }

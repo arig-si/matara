@@ -130,14 +130,17 @@ defmodule Matara.Floors.Secrets do
     end)
   end
 
-  defp encrypt(value), do: Phoenix.Token.encrypt(current_key(), @salt, value)
+  @doc false
+  # Encrypts with MATARA_SECRETS_KEY. Floor secrets and Extension keys differ only by salt.
+  def encrypt(value, salt \\ @salt), do: Phoenix.Token.encrypt(current_key(), salt, value)
 
+  @doc false
   # Reads with MATARA_SECRETS_KEY, then with MATARA_SECRETS_KEY_PREVIOUS if set.
-  defp decrypt(ciphertext) do
+  def decrypt(ciphertext, salt \\ @salt) do
     [current_key(), Application.get_env(:matara, :secrets_key_previous)]
     |> Enum.reject(&is_nil/1)
     |> Enum.find_value(:error, fn key ->
-      case Phoenix.Token.decrypt(key, @salt, ciphertext, max_age: :infinity) do
+      case Phoenix.Token.decrypt(key, salt, ciphertext, max_age: :infinity) do
         {:ok, value} when is_binary(value) -> {:ok, value}
         _error -> nil
       end
@@ -147,27 +150,24 @@ defmodule Matara.Floors.Secrets do
   defp current_key, do: Application.fetch_env!(:matara, :secrets_key)
 
   @doc """
-  Re-encrypts every stored Floor secret with the current key, in one
-  transaction. Returns `{:error, count}` and changes nothing when `count`
+  Re-encrypts every stored Floor secret and Extension key with the current
+  key, in one transaction. Returns `{:error, count}` and changes nothing when `count`
   stored values can be read with neither key.
   """
   def reencrypt_all do
     Repo.transact(fn ->
-      rows =
-        Repo.all(from secret in Secret, select: {secret.floor_id, secret.name, secret.ciphertext})
+      secrets = Repo.all(from s in Secret, select: {s, @salt})
 
-      decrypted =
-        Enum.map(rows, fn {floor_id, name, ciphertext} ->
-          {floor_id, name, decrypt(ciphertext)}
-        end)
+      salt = Matara.Floors.Extensions.salt()
+      extensions = Repo.all(from e in Matara.Floors.Extension, select: {e, ^salt})
+
+      rows = secrets ++ extensions
+      decrypted = Enum.map(rows, fn {row, salt} -> {row, salt, decrypt(row.ciphertext, salt)} end)
 
       case Enum.count(decrypted, &(elem(&1, 2) == :error)) do
         0 ->
-          for {floor_id, name, {:ok, value}} <- decrypted do
-            Repo.update_all(
-              from(secret in rows(floor_id), where: secret.name == ^name),
-              set: [ciphertext: encrypt(value)]
-            )
+          for {row, salt, {:ok, value}} <- decrypted do
+            row |> Ecto.Changeset.change(ciphertext: encrypt(value, salt)) |> Repo.update!()
           end
 
           {:ok, length(rows)}

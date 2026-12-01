@@ -26,7 +26,7 @@ defmodule Matara.Work.ApprovalsTest do
 
     {:ok, %{id: order, root_item_id: item}} = Work.submit_order(submitter, attrs)
     {:ok, runtime} = Accounts.authenticate_token(AcceptanceFixtures.runtime_fixture(owner.user))
-    {:ok, %{token: token}} = Accounts.mint_runner_token(runtime, item)
+    {:ok, %{token: token}} = Accounts.mint_runner_token(runtime, item, %{"run" => 1})
     {:ok, runner} = Accounts.authenticate_token(token)
     session = claim(runner, item, 0)
 

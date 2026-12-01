@@ -3,13 +3,20 @@ defmodule MataraWeb.Rest.Controller do
 
   alias Matara.{Accounts, Files, Floors, History, Inbox, Work}
   alias Matara.Accounts.Scope
-  alias Matara.Floors.Secrets
+  alias Matara.Floors.{Extensions, Secrets}
   alias Matara.Work.{Approvals, Heartbeat, Input, Transcripts}
   alias MataraWeb.Rest.{Errors, Operations}
 
   action_fallback MataraWeb.Rest.FallbackController
 
-  plug :require_json_object when action not in [:browser_transcript, :set_secret]
+  plug :require_json_object
+       when action not in [
+              :browser_transcript,
+              :set_secret,
+              :create_station,
+              :update_station,
+              :report_session
+            ]
 
   defdelegate open_api_operation(action), to: Operations, as: :operation
 
@@ -36,7 +43,7 @@ defmodule MataraWeb.Rest.Controller do
   def revoke_token(conn, scope, %{id: id}), do: respond(conn, Accounts.revoke_token(scope, id))
 
   def mint_runner_token(conn, scope, %{id: id}),
-    do: respond(conn, Accounts.mint_runner_token(scope, id), :created)
+    do: respond(conn, Accounts.mint_runner_token(scope, id, conn.body_params), :created)
 
   def list_floors(conn, scope, page),
     do: respond(conn, Floors.list_floors(scope, page_params(page)))
@@ -49,6 +56,19 @@ defmodule MataraWeb.Rest.Controller do
 
   def delete_floor(conn, scope, %{id: id}),
     do: respond(conn, Floors.delete_floor(scope, id))
+
+  def list_extensions(conn, scope, params),
+    do: respond(conn, Extensions.list(scope, page_params(params)))
+
+  def register_extension(conn, scope, _params),
+    do:
+      respond(conn, Extensions.register(scope, conn.path_params["identifier"], conn.body_params))
+
+  def delete_extension(conn, scope, _params),
+    do: respond(conn, Extensions.delete(scope, conn.path_params["identifier"]))
+
+  def list_extension_references(conn, scope, %{id: id} = params),
+    do: respond(conn, Extensions.list_references(scope, id, page_params(params)))
 
   def list_secrets(conn, scope, %{id: id} = params),
     do: respond(conn, Secrets.list(scope, id, page_params(params)))
@@ -104,11 +124,17 @@ defmodule MataraWeb.Rest.Controller do
   def list_stations(conn, scope, %{id: id} = params),
     do: respond(conn, Floors.list_stations(scope, id, page_params(params)))
 
-  def create_station(conn, scope, %{id: id}),
-    do: respond(conn, Floors.create_station(scope, id, conn.body_params), :created)
+  def create_station(conn, scope, %{id: id}) do
+    with_private_body(conn, fn conn, attrs ->
+      respond(conn, Floors.create_station(scope, id, attrs), :created)
+    end)
+  end
 
-  def update_station(conn, scope, %{id: id}),
-    do: respond(conn, Floors.update_station(scope, id, conn.body_params))
+  def update_station(conn, scope, %{id: id}) do
+    with_private_body(conn, fn conn, attrs ->
+      respond(conn, Floors.update_station(scope, id, attrs))
+    end)
+  end
 
   def delete_station(conn, scope, %{id: id}),
     do: respond(conn, Floors.delete_station(scope, id))
@@ -129,9 +155,12 @@ defmodule MataraWeb.Rest.Controller do
   def station_setup(conn, scope, %{id: id}), do: respond(conn, Files.station_setup(scope, id))
 
   def agent_view(conn, scope, %{id: id}) do
-    with {:ok, view} <- Work.agent_view(scope, id) do
+    with {:ok, view} <- Work.agent_bootstrap(scope, id) do
       attachments = Enum.map(view.attachments, &agent_attachment(&1, id))
-      json(conn, %{data: %{view | attachments: attachments}})
+
+      conn
+      |> put_resp_header("cache-control", "no-store")
+      |> json(%{data: %{view | attachments: attachments}})
     end
   end
 
@@ -166,8 +195,11 @@ defmodule MataraWeb.Rest.Controller do
   def report_actual(conn, scope, %{id: id}),
     do: respond(conn, Work.report_actual(scope, id, conn.body_params))
 
-  def report_session(conn, scope, %{id: id}),
-    do: respond(conn, Work.report_session(scope, id, conn.body_params))
+  def report_session(conn, scope, %{id: id}) do
+    with_private_body(conn, fn conn, attrs ->
+      respond(conn, Work.report_session(scope, id, attrs))
+    end)
+  end
 
   def report_spend(conn, scope, %{id: id}),
     do: respond(conn, Work.report_spend(scope, id, conn.body_params))
@@ -305,18 +337,41 @@ defmodule MataraWeb.Rest.Controller do
     end
   end
 
-  defp require_json_object(conn, _opts) do
-    if open_api_operation(action_name(conn)).requestBody do
-      with [header | _] <- get_req_header(conn, "content-type"),
-           {:ok, "application", "json", _params} <- Plug.Conn.Utils.content_type(header),
-           false <- Map.get(conn.private, :rest_empty_json_body, false),
-           false <- Map.has_key?(conn.body_params, "_json") do
-        conn
-      else
-        _ -> conn |> Errors.invalid(%{request: ["requires a JSON object"]}) |> halt()
-      end
-    else
-      conn
+  defp with_private_body(conn, action) do
+    parsed = MataraWeb.Endpoint.parse_private_rest_body(conn)
+    clean = %{parsed | params: conn.params, body_params: conn.body_params}
+
+    cond do
+      parsed.halted ->
+        clean
+
+      json_object?(parsed) ->
+        case action.(clean, parsed.body_params) do
+          {:error, reason} -> Errors.context(clean, reason)
+          response -> response
+        end
+
+      true ->
+        invalid_json_object(clean)
     end
   end
+
+  defp require_json_object(conn, _opts) do
+    if open_api_operation(action_name(conn)).requestBody && not json_object?(conn),
+      do: invalid_json_object(conn),
+      else: conn
+  end
+
+  defp json_object?(conn) do
+    with [header | _] <- get_req_header(conn, "content-type"),
+         {:ok, "application", "json", _params} <- Plug.Conn.Utils.content_type(header) do
+      not Map.get(conn.private, :rest_empty_json_body, false) and
+        not Map.has_key?(conn.body_params, "_json")
+    else
+      _ -> false
+    end
+  end
+
+  defp invalid_json_object(conn),
+    do: conn |> Errors.invalid(%{request: ["requires a JSON object"]}) |> halt()
 end

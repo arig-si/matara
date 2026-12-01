@@ -2,7 +2,7 @@ defmodule MataraWeb.FloorsLive do
   use MataraWeb, :live_view
 
   alias Matara.Floors
-  alias Matara.Floors.Secrets
+  alias Matara.Floors.{Extensions, Secrets}
   alias MataraWeb.Components.{Accordion, Badge, Card, List}
   alias MataraWeb.PageRange
   import MataraWeb.WorkComponents, only: [load_more: 1]
@@ -23,7 +23,14 @@ defmodule MataraWeb.FloorsLive do
 
   def handle_event("more", %{"collection" => collection, "id" => id}, socket) do
     case Matara.Work.Input.parse_id(id) do
-      {:ok, id} when collection in ["revisions", "groups", "stations", "secret-references"] ->
+      {:ok, id}
+      when collection in [
+             "revisions",
+             "groups",
+             "stations",
+             "secret-references",
+             "extension-references"
+           ] ->
         {:noreply, load(socket, {collection, id})}
 
       _ ->
@@ -48,6 +55,7 @@ defmodule MataraWeb.FloorsLive do
               |> Map.put({"groups", revision.id}, revision.groups)
               |> Map.put({"stations", revision.id}, revision.stations)
               |> Map.put({"secret-references", revision.id}, revision.secret_references)
+              |> Map.put({"extension-references", revision.id}, revision.extension_references)
             end)
         end
 
@@ -79,6 +87,11 @@ defmodule MataraWeb.FloorsLive do
            read.(
              {"secret-references", revision.id},
              &Secrets.list_references(scope, revision.id, &1)
+           ),
+         {:ok, extension_references} <-
+           read.(
+             {"extension-references", revision.id},
+             &Extensions.list_references(scope, revision.id, &1)
            ) do
       group_ids = MapSet.new(groups.data, & &1.id)
       sorted_stations = sort_by_position(stations.data)
@@ -93,6 +106,7 @@ defmodule MataraWeb.FloorsLive do
          groups: groups,
          stations: stations,
          secret_references: secret_references,
+         extension_references: extension_references,
          root_groups: roots,
          groups_by_parent: Enum.group_by(children, & &1.parent_group_id),
          stations_by_group: Enum.group_by(sorted_stations, & &1.group_id),

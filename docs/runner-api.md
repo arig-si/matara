@@ -2,18 +2,20 @@
 
 ## What the runner does
 
-1. Read `MATARUNNER_MATARA_URL` and `MATARUNNER_STATION_ID`. Read the
+1. Read `MATARA_URL` and `MATARA_STATION_ID`. Read the
    bearer from the file named by `MATARUNNER_RUNNER_TOKEN_FILE`.
-   Use `MATARUNNER_WORK_ITEM_ID` and `MATARUNNER_RUN` for a fixed launch,
+   Use `MATARA_WORK_ITEM_ID` and `MATARA_RUN` for a fixed launch,
    or take the item ID and run from the listener assignment described below.
 2. Use `Authorization: Bearer <runner-token>` on every call to Matara, including
    downloads, wake and MCP. Start the direct heartbeat and open wake as soon
    as the assignment is known. Use its run for heartbeat and Session reports.
-3. Read Station setup and download its Skills in setup order. Validate size,
+3. Read the early Station Skills bootstrap and download its Skills in order. Validate size,
    SHA-256 and archive contents before unpacking. Read the agent view, check
    its Station ID, and download attached Files into the runner before passing
    local paths to the agent.
-4. Start the harness selected by the agent view. Configure spawned Codex and
+4. Run the assigned Station's script once for this launch after getting the
+   assignment and preparing Skills. Then open the transcript and start the
+   selected harness. Configure spawned Codex and
    Claude Code for Git and give each the `matara` MCP server and its bearer
    through private harness configuration. Add each declared server using
    its item-bound Matara address. For `remote-acp`, authenticate the
@@ -27,28 +29,30 @@
 ## Launch assignment
 
 The Runtime reads launch details from `GET /rest/v1/floors/{id}/runs`
-and sends an empty `POST /rest/v1/items/{id}/runner-token` for each launch.
+and sends `POST /rest/v1/items/{id}/runner-token` with the assigned
+generation in the JSON `run` field for each launch.
 The mint returns HTTP 201 with `data.id` and `data.token`. See the
 [Runtime API](runtime-api.md).
 
 The Runtime chooses `max(actual.run + 1, wanted.run)`, treating missing
 Actual as run 0. The first launch uses run 1 when Wanted starts at run 0.
 The Runtime reports Actual as running before creating the container and
-gives that generation to the runner. Matara accepts
+gives that generation to the runner. Extension calls use the generation bound
+to the token at minting, including calls before any report. Matara accepts
 heartbeat, Session and Actual reports at or above stored `actual.run`. A lower
 generation returns 409 without changing the item. `wanted.run` requests a
 replacement. Minting for an accepted or cancelled item returns 409. Existing
 item tokens expire one hour after acceptance or cancellation, leaving time for
 final reads and reports.
 
-The container receives `MATARUNNER_MATARA_URL`, `MATARUNNER_STATION_ID`,
-`MATARUNNER_WORK_ITEM_ID`, `MATARUNNER_RUN` and
+The container receives `MATARA_URL`, `MATARA_STATION_ID`,
+`MATARA_WORK_ITEM_ID`, `MATARA_RUN` and
 `MATARUNNER_RUNNER_TOKEN_FILE=/run/matara/token`. Copy the token file before
 start, owned by UID 1000 with mode 0400. The runner trims surrounding
 whitespace from the file.
 
 With `MATARUNNER_LISTEN` and no fixed item, wait for `GET /readyz` to
-return 200 after Station setup, then send `POST /work_item` with
+return 200 after Skills preparation, then send `POST /work_item` with
 `{"id":"<item-id>","run":1}` for run 1. The listener takes one assignment.
 Use a private listener address and provision the assigned item's bearer at
 startup. For a different item, start a new process with its bearer.
@@ -93,7 +97,7 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 | `GET /items/{id}` | 200 with the item detail. The item's runner bearer also gets `held_nano` and `unallocated_nano` next to `budget_nano` and `spent_nano`, all as integer nanodollars. These totals use the same allocation calculation as the `budget` tool. Spend includes descendant spend. Held is the sum of positive unspent budgets of open direct children. Unallocated can be negative. The paginated `GET /items/{id}/children` gives the direct-child allocation rows. |
 | `POST /items/{id}/inbox` | Empty request. Reads up to 100 entries for the runner's item, oldest first. A budget pause leaves the entries unread. Otherwise the read advances the cursor. 200 with `entries[{seq,text}],pending,text`. The cursor is shared with MCP. `pending` counts the entries left unread. |
 | `GET /items/{id}/wake` | Send `Accept: text/event-stream`. Read the response as SSE. |
-| `PUT /items/{id}/heartbeat` | Send `{"run":0}` for assignment run 0. 200 with the item and `heard:{at,run}` when active. The first direct heartbeat selects direct silence tracking for the item. |
+| `PUT /items/{id}/heartbeat` | Send `{"run":1}` for assignment run 1. 200 with the item and `heard:{at,run}` when active. The first direct heartbeat selects direct silence tracking for the item. |
 | `PUT /items/{id}/session` | Send `status,run` and the status-specific fields below. 200 with the updated item. |
 | `POST /items/{id}/spend` | Send `amount_nano,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,estimate,model`. Convert USD to whole nanodollars, rounding half up. 200 with the updated item and `filed,spend_report_id,amount_nano`. Zero yields `filed:false,spend_report_id:null,amount_nano:0` and creates no record. Counts above signed 64-bit max are clamped. A lost reply is ambiguous, so skip automatic retries for spend. |
 | `POST /items/{id}/transcript` | Send JSON `{turn,attempt?,file?,from?,jsonl}`, with raw JSONL in the UTF-8 string. Keep complete lines at part boundaries and each part at or below 1 MiB of raw UTF-8. Pair the stable file UUID with its byte offset for retries. 200 with `id,seq,work_item_id,attempt,turn,size,created_at`. A duplicate gives the original receipt. A new part after the item cap gives `seq:0,size:0`. |
@@ -101,7 +105,7 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 
 ### Agent view and Files
 
-The agent view includes `work_item_id,order_id,kind,title,request,attempt,
+The supplier-bearer agent view includes `work_item_id,order_id,floor_id,floor_name,revision_id,kind,title,request,attempt,
 acceptance,state,pending,handoff_rounds,push_back_round,commitment,result,
 budget_nano,spent_nano,customer_id,submitted_by,customer_station_name,
 attachments,station,profile,stations,actual,session`. The item states are
@@ -112,7 +116,9 @@ Subtract `push_back_round` from `handoff_rounds` for rounds remaining.
   an array of objects with only `name`, in declaration order, for the
   selected Codex or Claude Code Profile. With no declarations or any
   other selected harness, it is empty. Station topology and setup
-  responses omit the list.
+  responses omit the list. `station.setup` is a script string or null. The
+  runner uses it on initial assignment and keeps it out of model input.
+  The Floor name is current and the Revision is pinned to the Work Order.
 - The selected `profile` is null or has
   `name,harness,model,effort,harness_settings`.
 - `stations` lists allowed destinations in position and ID order.
@@ -128,6 +134,59 @@ Subtract `push_back_round` from `handoff_rounds` for rounds remaining.
   bytes to `<MATARUNNER_HOME>/inputs/<item-id>/<sha256>`. An external link
   has an absolute URL and null digest, size and media type. Pass it through
   without the bearer.
+
+### Station setup
+
+Before opening the transcript, starting ACP or reporting ready for work,
+pass the script on standard input to `/bin/sh -s`. It runs as the harness user
+with the same home and working directory. Files persist for the harness.
+To set values for Codex or Claude Code and their tool shells, append lines to
+the fresh private file named by `MATARA_ENV_FILE` during setup. Each line has
+a POSIX variable name followed by `=` and a value. The runner splits at the
+first `=` and reads the value literally, including any spaces or additional
+`=` characters. Empty values are allowed, and the last assignment wins. A
+malformed line or an assignment to a name starting with `MATARA_` fails setup
+before the harness starts. The file contents stay private.
+
+A warm wake or resume uses the existing setup results. A replacement
+container runs the script for its new launch. Keep heartbeat and wake active
+during setup.
+Cancellation or shutdown stops and reaps the setup process group.
+
+The setup shell and local Codex and Claude Code harnesses and tool shells
+receive these values. These values take precedence over Profile environment.
+
+| Variable | Source |
+| --- | --- |
+| `MATARA_URL` | Runner-side HTTP(S) origin without a trailing slash |
+| `MATARA_FLOOR_NAME` | Agent view `floor_name` |
+| `MATARA_FLOOR_ID` | Agent view `floor_id` |
+| `MATARA_REVISION_ID` | Agent view `revision_id` |
+| `MATARA_STATION_NAME` | Agent view `station.name` |
+| `MATARA_STATION_ID` | Agent view `station.id`, checked against launch config |
+| `MATARA_WORK_ORDER_ID` | Agent view `order_id` |
+| `MATARA_WORK_ITEM_ID` | Agent view `work_item_id`, checked against assignment |
+| `MATARA_RUN` | Assigned launch generation as decimal |
+| `MATARA_TOKEN` | Work Item bearer from the configured token file |
+
+The setup shell also receives `MATARA_ENV_FILE`. For example,
+`printf '%s\n' 'TICKETS_QUEUE=billing' >> "$MATARA_ENV_FILE"` gives the
+harness and its tool shells `TICKETS_QUEUE=billing`.
+
+A Station can use the script to provision a file through a declared Extension.
+
+```yaml
+- name: clerk
+  extensions:
+    com.example.tickets:
+      queues: [billing, returns]
+      may: { read: true, close: false }
+  setup: |
+    mkdir -p ~/.config/tickets
+    curl -fsS -H "Authorization: Bearer $MATARA_TOKEN" \
+      "$MATARA_URL/work_items/$MATARA_WORK_ITEM_ID/extensions/com.example.tickets/session" \
+      > ~/.config/tickets/session.json
+```
 
 ### Wake
 
@@ -243,7 +302,24 @@ field. Deadlines are RFC 3339. For a model-account wait use
 | `waiting` for a model account | `waiting_for,until?,reason?,turn?` |
 | `waiting` for an approval | `waiting_for: "approval",turn,runner_session_id` |
 | `retrying` | `until,retry,retries,reason?,turn?` |
-| `gave_up` | `reason,turn?` |
+| `gave_up` | `reason,turn?,setup_output?` |
+
+When setup fails, report the failure for the assigned run before starting the
+harness. Send a plain reason and up to 2,000 Unicode characters from the end
+of combined standard output and standard error. The report may use an empty
+string. A successful script's output is discarded.
+
+```json
+{"status":"gave_up","run":1,"reason":"Station setup failed (exit status 7).","setup_output":"last lines\n"}
+```
+
+Use `Station setup failed (signal N).` for a signal and
+`Station setup could not run.` with an empty tail for a spawn or pipe failure.
+The reason travels through the existing hold and History. The tail is visible
+to authorized people on the Work Order page and in item detail and list. It
+stays out of report responses, runner item projections, History, the transcript,
+model input and runner logs. Matara clears it when another report omits it or
+when the hold is released.
 
 After a raise receipt, report the approval wait with the owning session UUID
 and a positive turn. Report `working` again when the last callback is released
@@ -271,7 +347,7 @@ arguments and logs. A Codex configuration can reference its environment.
 ```toml
 [mcp_servers.matara]
 url = "http://localhost:4000/work_items/<item-id>/mcp"
-bearer_token_env_var = "MATARUNNER_RUNNER_TOKEN"
+bearer_token_env_var = "MATARA_TOKEN"
 ```
 
 For Claude Code, the runner uses an HTTP MCP server entry in the private
@@ -347,7 +423,7 @@ Use the same item bearer as for `matara`.
 For Claude Code, append an HTTP entry to both `session/new` and
 `session/resume` with the item bearer in the private Authorization
 header. For Codex, generate a native `[mcp_servers.crm]` table with that
-URL and `bearer_token_env_var = "MATARUNNER_RUNNER_TOKEN"`. The following Codex Profile settings apply to the `crm` server.
+URL and `bearer_token_env_var = "MATARA_TOKEN"`. The following Codex Profile settings apply to the `crm` server.
 
 ```json
 {
@@ -392,7 +468,9 @@ rejects protocol upgrades.
 
 An invalid bearer receives 401, a person or Runtime bearer receives
 403, and an item mismatch or undeclared server receives 404. A method
-outside GET, POST and DELETE receives 405. A missing Floor secret
+outside GET, POST and DELETE receives 405. An upstream path with an exact
+`.` or `..` segment, including one exposed by percent decoding, receives 400
+before dispatch. A missing Floor secret
 receives 409 with the server and secret names. If a secret cannot be read
 or upstream setup fails, a 502 reports that no request was sent. If a
 request write or upstream response fails before Matara sends final

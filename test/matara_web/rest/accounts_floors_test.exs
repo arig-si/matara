@@ -285,8 +285,13 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
 
     assert_operation_response(response, "list_runs")
 
+    for attrs <- [%{}, %{"run" => 0}, %{"run" => "1"}] do
+      assert %{"errors" => %{"run" => [_]}} =
+               request(runtime, :post, item <> "/runner-token", attrs) |> json_response(422)
+    end
+
     assert %{"data" => %{"token" => runner}} =
-             request(runtime, :post, item <> "/runner-token") |> json_response(201)
+             request(runtime, :post, item <> "/runner-token", %{"run" => 1}) |> json_response(201)
 
     assert %{"actual" => %{"run" => 1}} =
              resource(runtime, :put, item <> "/actual", %{"value" => "running", "run" => 1})

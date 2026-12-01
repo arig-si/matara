@@ -1,4 +1,4 @@
-defmodule MataraWeb.Mcp.Upstream do
+defmodule MataraWeb.HttpRelay.Upstream do
   @moduledoc false
 
   alias Matara.Work.Item
@@ -8,12 +8,8 @@ defmodule MataraWeb.Mcp.Upstream do
 
   # The worker owns the upstream socket so the relay can observe caller and
   # item termination even while Mint is blocked connecting, writing or reading.
-  def exchange(conn, item_id, url, headers, body, respond) do
-    uri = URI.parse(url)
-    target = target(uri, conn.query_string)
-
-    with true <- valid_target?(target),
-         downstream when downstream != :closed <- watch_downstream(conn) do
+  def exchange(conn, item_id, uri, target, headers, body, respond) do
+    with downstream when downstream != :closed <- watch_downstream(conn) do
       relay = Process.alias()
 
       {worker, monitor} =
@@ -45,7 +41,6 @@ defmodule MataraWeb.Mcp.Upstream do
 
       preserve_pipeline(result, downstream)
     else
-      false -> {:before_dispatch, conn}
       :closed -> disconnected(conn)
     end
   end
@@ -171,25 +166,6 @@ defmodule MataraWeb.Mcp.Upstream do
     Process.unlink(pid)
     Process.exit(pid, :kill)
   end
-
-  defp target(uri, inbound_query) do
-    path = uri.path || "/"
-
-    case {uri.query, inbound_query} do
-      {nil, ""} -> path
-      {configured, ""} -> path <> "?" <> configured
-      {configured, inbound} when configured in [nil, ""] -> path <> "?" <> inbound
-      {configured, inbound} -> path <> "?" <> configured <> "&" <> inbound
-    end
-  end
-
-  # A raw query can contain a literal percent. Check request-line boundaries
-  # ourselves so Mint does not require the target to be percent-encoded.
-  defp valid_target?(<<"/", _::binary>> = target) do
-    not Enum.any?(:binary.bin_to_list(target), &(&1 <= 32 or &1 in [?#, 127]))
-  end
-
-  defp valid_target?(_target), do: false
 
   defp connect(%URI{scheme: scheme, host: host, port: port}) when scheme in ["http", "https"] do
     protocol = if scheme == "https", do: :https, else: :http

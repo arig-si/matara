@@ -1,4 +1,5 @@
 defmodule MataraWeb.Rest.Schemas do
+  alias Matara.Floors.Extension
   alias Matara.History.Event
   alias OpenApiSpex.{Reference, Schema}
 
@@ -8,6 +9,30 @@ defmodule MataraWeb.Rest.Schemas do
     item = item_fields()
 
     %{
+      "ExtensionIdentifier" => extension_identifier(),
+      "ExtensionAddress" => %Schema{
+        type: :string,
+        format: :uri,
+        description:
+          "Absolute HTTP(S) URL without credentials, a query or a fragment. " <>
+            "An explicit port must be 1–65535. Encode the optional base path and use complete percent escapes."
+      },
+      "RegisterExtension" => object(%{address: ref("ExtensionAddress")}),
+      "Extension" => object(extension_fields()),
+      "ExtensionRegistration" =>
+        object(
+          Map.put(extension_fields(), :key, %Schema{
+            type: :string,
+            minLength: 43,
+            maxLength: 43,
+            pattern: "^[A-Za-z0-9_-]{43}$",
+            description: "Credential disclosed only in the successful registration response."
+          })
+        ),
+      "ExtensionReferenceStatus" =>
+        object(%{identifier: ref("ExtensionIdentifier"), registered: boolean()}),
+      "ExtensionPage" => extension_page("Extension"),
+      "ExtensionReferencePage" => extension_page("ExtensionReferenceStatus"),
       "FloorSecret" => object(%{name: key(), last_set_at: timestamp()}),
       "SecretReferenceStatus" => object(%{name: key(), set: boolean()}),
       "SetFloorSecret" =>
@@ -97,8 +122,10 @@ defmodule MataraWeb.Rest.Schemas do
           Map.merge(item, %{
             created_at: timestamp(),
             state_changed_at: nullable(timestamp()),
-            approval_waiting: boolean()
-          })
+            approval_waiting: boolean(),
+            setup_output: setup_output()
+          }),
+          Map.keys(item) ++ [:created_at, :state_changed_at, :approval_waiting]
         ),
       "PushBackItem" => object(Map.put(item, :handoff_rounds, integer(0))),
       "ChildAllocation" =>
@@ -262,6 +289,7 @@ defmodule MataraWeb.Rest.Schemas do
       created_at: timestamp(),
       submitted_by: order_submitter(),
       state: item_state(),
+      held_kind: %{nullable(held_kind()) | description: "Current hold on the root Work Item."},
       budget_nano: integer(1),
       spent_nano: integer(0)
     })
@@ -335,6 +363,9 @@ defmodule MataraWeb.Rest.Schemas do
     |> Map.take(shared_fields)
     |> Map.merge(%{
       work_item_id: id(),
+      floor_id: id(),
+      floor_name: text(),
+      revision_id: id(),
       kind: enum(~w(work_order work_item)),
       customer_id: nullable(id()),
       submitted_by: nullable(order_submitter()),
@@ -358,6 +389,7 @@ defmodule MataraWeb.Rest.Schemas do
           Map.merge(station_fields, %{
             id: id(),
             prompt: station.prompt,
+            setup: nullable(text()),
             mcp_servers: array(object(%{name: key()}))
           })
         ),
@@ -373,7 +405,15 @@ defmodule MataraWeb.Rest.Schemas do
   defp item_detail(item) do
     fields = Map.merge(item, %{request: required_text(100_000), approval_waiting: boolean()})
     allocation = %{held_nano: integer(0), unallocated_nano: %Schema{type: :integer}}
-    object(Map.merge(fields, allocation), Map.keys(fields))
+
+    object(
+      Map.merge(fields, Map.put(allocation, :setup_output, setup_output())),
+      Map.keys(fields)
+    )
+  end
+
+  defp setup_output do
+    %{nullable(text(2_000)) | description: "Person only. Null without a current setup hold."}
   end
 
   defp item_fields do
@@ -464,6 +504,22 @@ defmodule MataraWeb.Rest.Schemas do
     }
   end
 
+  defp extension_identifier do
+    %Schema{type: :string, minLength: 1, maxLength: 253, pattern: Extension.identifier_pattern()}
+  end
+
+  defp extension_fields do
+    %{
+      identifier: ref("ExtensionIdentifier"),
+      address: ref("ExtensionAddress"),
+      registered_at: timestamp()
+    }
+  end
+
+  defp extension_page(resource) do
+    object(%{data: array(ref(resource)), next_after: nullable(extension_identifier())})
+  end
+
   defp station_response(kind) do
     fields =
       Map.merge(station_fields(), %{
@@ -475,7 +531,7 @@ defmodule MataraWeb.Rest.Schemas do
     fields =
       case kind do
         :definition -> Map.put(fields, :mcp_servers, array(mcp_server([:name, :url, :headers])))
-        :runner -> Map.delete(fields, :mcp_servers)
+        :runner -> Map.drop(fields, [:mcp_servers, :extensions, :setup])
       end
 
     object(fields, Map.keys(fields) -- [:prompt])
@@ -491,6 +547,22 @@ defmodule MataraWeb.Rest.Schemas do
       position: position(),
       skills: keys(100),
       mcp_servers: array(mcp_server([:name, :url])),
+      extensions: %Schema{
+        type: :object,
+        additionalProperties: %Schema{type: :object},
+        description:
+          "Opaque JSON objects keyed by Extension identifier. Each key must satisfy the " <>
+            "ExtensionIdentifier schema. Replaces the whole map on update. " <>
+            "Unsupported with any remote-acp Profile except to clear existing data."
+      },
+      setup: %Schema{
+        type: :string,
+        nullable: true,
+        description:
+          "UTF-8 shell script without NUL. An empty string is a no-op script. " <>
+            "Null clears the script. Strings are unsupported with any remote-acp Profile. " <>
+            "Setup can pass environment values to the harness as NAME=value lines in MATARA_ENV_FILE."
+      },
       profiles: array(object(profile_fields(), [:name, :harness, :model, :when]))
     }
   end

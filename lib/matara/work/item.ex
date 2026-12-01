@@ -2,6 +2,8 @@ defmodule Matara.Work.Item do
   @moduledoc false
   use Matara.Schema
 
+  @setup_output_salt "work item setup output"
+
   schema "work_items" do
     field :approval_waiting, :boolean, virtual: true
     field :approval_epoch, :integer, default: 0
@@ -37,6 +39,7 @@ defmodule Matara.Work.Item do
     field :not_responding, :map
     field :silences, :integer, default: 0
     field :session, :map
+    field :setup_output_ciphertext, :string, redact: true
     field :result, :string
     field :commitment, :string
     field :cancelled_children_count, :integer, default: 0
@@ -58,6 +61,41 @@ defmodule Matara.Work.Item do
       parked_since: parked_since(item),
       session: item.session
     })
+  end
+
+  def project_for_viewer(item, %{kind: :person}),
+    do: Map.put(project(item), :setup_output, visible_setup_output(item))
+
+  def project_for_viewer(item, _scope), do: project(item)
+
+  defp visible_setup_output(
+         %{state: state, held_kind: "gave_up", session: %{"status" => "gave_up"}} = item
+       )
+       when state in ["in_handoff", "in_work"],
+       do: setup_output(item)
+
+  defp visible_setup_output(_item), do: nil
+
+  defp setup_output(%{setup_output_ciphertext: nil}), do: nil
+
+  defp setup_output(%{setup_output_ciphertext: ciphertext}) do
+    case Phoenix.Token.decrypt(MataraWeb.Endpoint, @setup_output_salt, ciphertext,
+           max_age: :infinity
+         ) do
+      {:ok, output} -> output
+      {:error, _} -> nil
+    end
+  end
+
+  def put_setup_output(item, nil), do: %{item | setup_output_ciphertext: nil}
+
+  def put_setup_output(item, output) do
+    if setup_output(item) == output do
+      item
+    else
+      ciphertext = Phoenix.Token.encrypt(MataraWeb.Endpoint, @setup_output_salt, output)
+      %{item | setup_output_ciphertext: ciphertext}
+    end
   end
 
   def current_station_id(%{state: state} = item)

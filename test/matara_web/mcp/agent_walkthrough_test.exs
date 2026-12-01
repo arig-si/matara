@@ -26,7 +26,7 @@ defmodule MataraWeb.Mcp.AgentWalkthroughTest do
       })
 
     runtime = runtime_fixture(user)
-    runner = resource(runtime, :post, "/items/#{item}/runner-token", %{})["token"]
+    runner = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})["token"]
     path = "/work_items/#{item}/mcp"
     base = mcp_conn(runner)
     client = %{"name" => "walkthrough", "version" => "1"}

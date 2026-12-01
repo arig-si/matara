@@ -91,6 +91,53 @@ when the Profile is already stored. To repair an editable Revision, update the
 Station's Profiles with settings that omit that key.
 [Runner API](docs/runner-api.md)
 
+### Declare Extensions and setup for a Station
+
+Under the Station in `floor.yaml`, declare the Extensions it uses and an
+optional shell script to prepare its workspace.
+
+```yaml
+- name: clerk
+  extensions:
+    com.example.tickets:
+      queues: [billing, returns]
+      may: { read: true, close: false }
+  setup: |
+    mkdir -p ~/.config/tickets
+    curl -fsS -H "Authorization: Bearer $MATARA_TOKEN" \
+      "$MATARA_URL/work_items/$MATARA_WORK_ITEM_ID/extensions/com.example.tickets/session" \
+      > ~/.config/tickets/session.json
+```
+
+Use a reverse-domain identifier with at least two lowercase ASCII labels.
+Digits are allowed and a hyphen may appear inside a label. Labels are 1–63
+characters and the complete identifier is at most 253 characters. Each Extension's
+value is a JSON-compatible map. Matara preserves its contents in Revision
+forks and Floor exports. A Station update that includes `extensions` replaces
+the map. Set it to `{}` to clear existing declarations. Set `setup` to `null`
+to remove a script. An empty string declares a no-op script.
+
+These declarations are available to Codex and Claude Code. A Station with
+any `remote-acp` Profile must omit both fields. An update can clear existing
+declarations while switching to a `remote-acp` Profile. The runner runs the
+script before starting the local harness. Files created by setup are
+available to the harness. To set variables for Codex or Claude Code and their
+tool shells, append `NAME=value` lines to the private `MATARA_ENV_FILE` during
+setup. See the [setup environment format](docs/runner-api.md#station-setup).
+
+An Owner registers an Extension installation-wide with
+`matara extension register com.example.tickets https://tickets.example/api`.
+Save the returned key for the Extension service. Each registration replaces
+the prior key and is the only time Matara returns the new key.
+Use `matara extension list` to see registration metadata and
+`matara extension remove com.example.tickets` to remove a registration.
+
+Floors can be loaded without registering their Extensions first. The Floors
+page and `matara floor extension status FLOOR` show registered and missing
+references for a Revision. The command uses the Default Revision unless you
+pass `--revision ID`. A Work Order can be submitted only when every
+Extension declared by its selected Revision is registered.
+
 ### Run Matara with Docker Compose
 
 Use this setup if you're developing Matara and want to build it from your checkout with Docker Compose.
@@ -191,8 +238,8 @@ Use `bin/first-owner EMAIL` after the database is ready.
 | `PORT` | Matara listen port and the published port in the standalone Compose project. Defaults to `4000`. |
 | `DATABASE_URL` | Required PostgreSQL connection URL for releases. The standalone Compose project builds it from `POSTGRES_PASSWORD`, which must be URL-safe. |
 | `SECRET_KEY_BASE` | Required Phoenix secret for releases. Generate one with `mix phx.gen.secret` or the Compose command above. |
-| `MATARA_SECRETS_KEY` | Required key that encrypts Floor secrets, at least 32 characters. Matara does not start without it. Generate one with `openssl rand -hex 32`. It is separate from `SECRET_KEY_BASE`, so each can be rotated on its own. |
-| `MATARA_SECRETS_KEY_PREVIOUS` | Optional. The key stored Floor secrets were encrypted with before a rotation. Matara reads with `MATARA_SECRETS_KEY` first, then with this one, and always writes with `MATARA_SECRETS_KEY`. |
+| `MATARA_SECRETS_KEY` | Required key that encrypts Floor secrets and Extension keys, at least 32 characters. Matara does not start without it. Generate one with `openssl rand -hex 32`. It is separate from `SECRET_KEY_BASE`, so each can be rotated on its own. |
+| `MATARA_SECRETS_KEY_PREVIOUS` | Optional. The key stored Floor secrets and Extension keys were encrypted with before a rotation. Matara reads with `MATARA_SECRETS_KEY` first, then with this one, and always writes with `MATARA_SECRETS_KEY`. |
 | `POOL_SIZE` | Release database connection pool size. Defaults to `10`. |
 | `ECTO_IPV6` | Set to `true` or `1` to enable IPv6 database connections in a release. |
 | `DNS_CLUSTER_QUERY` | Optional DNS query for release cluster discovery. |
@@ -216,11 +263,11 @@ Matara process or pass them into the Matara container.
 
 ### Rotating MATARA_SECRETS_KEY
 
-Rotating `SECRET_KEY_BASE` only signs people out; stored Floor secrets stay
-readable. To change `MATARA_SECRETS_KEY`:
+Rotating `SECRET_KEY_BASE` only signs people out; stored Floor secrets and
+Extension keys stay readable. To change `MATARA_SECRETS_KEY`:
 
 1. Set `MATARA_SECRETS_KEY_PREVIOUS` to the old key and `MATARA_SECRETS_KEY` to a new one (`openssl rand -hex 32`), then restart Matara.
-2. Run `bin/matara eval "Matara.Release.reencrypt_secrets()"`. It re-encrypts every stored Floor secret with the new key in one transaction. If any value can be read with neither key, it changes nothing and says how many.
+2. Run `bin/matara eval "Matara.Release.reencrypt_secrets()"`. It re-encrypts every stored Floor secret and Extension key with the new key in one transaction. If any value can be read with neither key, it changes nothing and says how many.
 3. Remove `MATARA_SECRETS_KEY_PREVIOUS` and restart.
 
 A Floor secret that neither key can read makes the Station's MCP call fail before dispatch, so no request is sent. Matara never logs the value or the keys.
@@ -244,8 +291,10 @@ permission to create it.
 ## APIs
 
 - Read the [REST OpenAPI document](docs/openapi.json) offline or fetch it from a running Matara at `/rest/v1/openapi.json`.
+  Order lists and detail include the root Work Item’s nullable `held_kind` alongside its lifecycle `state`.
   Regenerate the file from the repository root with `mise exec -- mix openapi.spec.json --spec MataraWeb.Rest.ApiSpec --start-app=false --pretty=true docs/openapi.json`.
 - Runner launch, REST operations, and MCP tools are described in the [Runner API](docs/runner-api.md).
+- [Writing an Extension](docs/writing-an-extension.md) describes calls from a Station to an Extension service.
 - Runtime reconciliation and runner token issuance are described in the [Runtime API](docs/runtime-api.md).
 
 See the [glossary](GLOSSARY.md) for more terms used by Matara and the

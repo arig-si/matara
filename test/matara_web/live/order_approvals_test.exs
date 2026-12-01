@@ -30,7 +30,7 @@ defmodule MataraWeb.OrderApprovalsTest do
       })
 
     item = "/items/#{item_id}"
-    %{"token" => runner} = resource(runtime, :post, item <> "/runner-token")
+    %{"token" => runner} = resource(runtime, :post, item <> "/runner-token", %{"run" => 1})
     resource(runtime, :put, item <> "/actual", %{"value" => "running", "run" => 1})
     session = Ecto.UUID.generate()
 
@@ -77,7 +77,9 @@ defmodule MataraWeb.OrderApprovalsTest do
              |> request(:put, path, Map.delete(body, "tool_name"))
              |> json_response(422)
 
-    %{"token" => other_runner} = resource(ctx.runtime, :post, ctx.item <> "/runner-token")
+    %{"token" => other_runner} =
+      resource(ctx.runtime, :post, ctx.item <> "/runner-token", %{"run" => 1})
+
     assert response(request(other_runner, :put, path, body), 409)
     assert response(request(ctx.runner, :put, path, body), 204) == ""
     assert response(request(ctx.runner, :put, path, body), 204) == ""
