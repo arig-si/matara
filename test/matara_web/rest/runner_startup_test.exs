@@ -51,7 +51,11 @@ defmodule MataraWeb.Rest.RunnerStartupTest do
              "request" => "Run the task.",
              "state" => "in_handoff",
              "pending" => 0,
-             "station" => %{"id" => ^station, "prompt" => "Build the change."},
+             "station" => %{
+               "id" => ^station,
+               "prompt" => "Build the change.",
+               "mcp_servers" => []
+             },
              "profile" => %{"name" => "default", "harness_settings" => %{}}
            } = resource(runner, :get, item <> "/agent")
 

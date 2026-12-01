@@ -8,6 +8,17 @@ defmodule MataraWeb.Rest.Schemas do
     item = item_fields()
 
     %{
+      "FloorSecret" => object(%{name: key(), last_set_at: timestamp()}),
+      "SecretReferenceStatus" => object(%{name: key(), set: boolean()}),
+      "SetFloorSecret" =>
+        object(%{
+          value: %{
+            text(8192)
+            | minLength: 1,
+              writeOnly: true,
+              description: "Complete ASCII HTTP header value, at most 8192 bytes."
+          }
+        }),
       "Person" => object(%{id: id(), email: text(160), role: person_role()}),
       "Token" =>
         object(
@@ -49,15 +60,8 @@ defmodule MataraWeb.Rest.Schemas do
           })
         ),
       "Group" => object(Map.merge(group_fields(), %{id: id(), revision_id: id()})),
-      "Station" =>
-        object(
-          Map.merge(station_fields(), %{
-            id: id(),
-            revision_id: id(),
-            profiles: array(ref("Profile"))
-          }),
-          [:id, :revision_id, :group_id, :name, :title, :job, :position, :skills, :profiles]
-        ),
+      "Station" => station_response(:definition),
+      "RunnerStationTopology" => station_response(:runner),
       "Profile" => object(profile_fields(), Map.keys(profile_fields()) -- [:harness_settings]),
       "StationSetup" =>
         object(%{
@@ -349,7 +353,14 @@ defmodule MataraWeb.Rest.Schemas do
             media_type: nullable(text())
           })
         ),
-      station: object(Map.merge(station_fields, %{id: id(), prompt: station.prompt})),
+      station:
+        object(
+          Map.merge(station_fields, %{
+            id: id(),
+            prompt: station.prompt,
+            mcp_servers: array(object(%{name: key()}))
+          })
+        ),
       profile: selected_profile(),
       stations:
         array(
@@ -453,6 +464,23 @@ defmodule MataraWeb.Rest.Schemas do
     }
   end
 
+  defp station_response(kind) do
+    fields =
+      Map.merge(station_fields(), %{
+        id: id(),
+        revision_id: id(),
+        profiles: array(ref("Profile"))
+      })
+
+    fields =
+      case kind do
+        :definition -> Map.put(fields, :mcp_servers, array(mcp_server([:name, :url, :headers])))
+        :runner -> Map.delete(fields, :mcp_servers)
+      end
+
+    object(fields, Map.keys(fields) -- [:prompt])
+  end
+
   def station_fields do
     %{
       group_id: id(),
@@ -462,8 +490,29 @@ defmodule MataraWeb.Rest.Schemas do
       prompt: nullable(text(10_000)),
       position: position(),
       skills: keys(100),
+      mcp_servers: array(mcp_server([:name, :url])),
       profiles: array(object(profile_fields(), [:name, :harness, :model, :when]))
     }
+  end
+
+  defp mcp_server(required) do
+    headers = %Schema{
+      type: :object,
+      additionalProperties: %Schema{oneOf: [text(), object(%{secret: key()})]}
+    }
+
+    object(
+      %{
+        name: key(),
+        url: %Schema{
+          type: :string,
+          format: :uri,
+          description: "Absolute HTTP(S) URL without userinfo or a fragment."
+        },
+        headers: headers
+      },
+      required
+    )
   end
 
   defp profile_fields do

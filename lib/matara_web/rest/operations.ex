@@ -51,6 +51,16 @@ defmodule MataraWeb.Rest.Operations do
 
   def operation(:list_floors), do: page(:list_floors, "Floor", [])
 
+  def operation(:list_secrets), do: secret_page(:list_secrets, "FloorSecret")
+
+  def operation(:list_secret_references),
+    do: secret_page(:list_secret_references, "SecretReferenceStatus")
+
+  def operation(:set_secret),
+    do: secret_mutation(:set_secret, request_body(ref("SetFloorSecret")))
+
+  def operation(:delete_secret), do: secret_mutation(:delete_secret, nil)
+
   def operation(:list_runs),
     do:
       page(:list_runs, "Run", [:id])
@@ -127,7 +137,11 @@ defmodule MataraWeb.Rest.Operations do
     )
   end
 
-  def operation(:list_stations), do: page(:list_stations, "Station", [:id])
+  def operation(:list_stations) do
+    station = %Schema{oneOf: [ref("Station"), ref("RunnerStationTopology")]}
+    parameters = path_parameters([:id]) ++ pagination_parameters(id())
+    build(:list_stations, parameters, page_schema(station, id()), 200, nil)
+  end
 
   def operation(:create_station) do
     schema = object(station_fields(), [:group_id, :name])
@@ -619,6 +633,16 @@ defmodule MataraWeb.Rest.Operations do
     do: Operation.request_body(description, media_type, schema, required: true)
 
   def json_response(description, schema), do: Operation.response(description, @json, schema)
+
+  defp secret_page(name, resource) do
+    parameters = path_parameters([:id]) ++ pagination_parameters(key())
+    build(name, parameters, page_schema(ref(resource), key()), 200, nil)
+  end
+
+  defp secret_mutation(name, body) do
+    parameters = path_parameters([:id]) ++ [path_parameter(:name, key(), "Secret name")]
+    build(name, parameters, data_schema(ref("FloorSecret")), 200, body)
+  end
 
   defp path_parameters(path),
     do: Enum.map(path, &path_parameter(&1, id(), "Resource identifier"))

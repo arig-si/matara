@@ -15,8 +15,9 @@
    local paths to the agent.
 4. Start the harness selected by the agent view. Configure spawned Codex and
    Claude Code for Git and give each the `matara` MCP server and its bearer
-   through private harness configuration. For `remote-acp`, authenticate
-   the relay's upstream MCP requests and maintain a session in Matara.
+   through private harness configuration. Add each declared server using
+   its item-bound Matara address. For `remote-acp`, authenticate the
+   relay's upstream MCP requests and maintain a session in Matara.
 5. Report Session changes and file transcript parts and spend. Report parked
    at idle points. Refresh the agent view when wake signals work and poll
    while idle as a fallback.
@@ -107,7 +108,11 @@ attachments,station,profile,stations,actual,session`. The item states are
 `in_handoff,pushed_back,in_work,paused,in_review,accepted,cancelled`.
 Subtract `push_back_round` from `handoff_rounds` for rounds remaining.
 
-- `station` has `id,name,title,job,prompt`.
+- `station` has `id,name,title,job,prompt,mcp_servers`. The server list is
+  an array of objects with only `name`, in declaration order, for the
+  selected Codex or Claude Code Profile. With no declarations or any
+  other selected harness, it is empty. Station topology and setup
+  responses omit the list.
 - The selected `profile` is null or has
   `name,harness,model,effort,harness_settings`.
 - `stations` lists allowed destinations in position and ID order.
@@ -319,6 +324,87 @@ stateful call after a lost reply.
 
 Use the REST wake connection for state and inbox signals. The MCP endpoint
 returns 405 for the optional GET stream. Tool responses travel on POST.
+
+### Declared HTTP MCP servers
+
+A Station in the Floor definition can declare `crm` as follows.
+
+```yaml
+mcp_servers:
+  - name: crm
+    url: http://host.docker.internal:8787/mcp
+    headers:
+      Authorization: { secret: crm-token }
+      X-Tenant: acme
+```
+
+For an agent view with `"mcp_servers":[{"name":"crm"}]`, give the
+harness a separate server named `crm` at
+`<matara-origin>/work_items/<item-id>/mcp/crm`. Derive the address from
+the configured Matara origin, the assigned item ID and the declared name.
+Use the same item bearer as for `matara`.
+
+For Claude Code, append an HTTP entry to both `session/new` and
+`session/resume` with the item bearer in the private Authorization
+header. For Codex, generate a native `[mcp_servers.crm]` table with that
+URL and `bearer_token_env_var = "MATARUNNER_RUNNER_TOKEN"`. The following Codex Profile settings apply to the `crm` server.
+
+```json
+{
+  "mcp_approvals": {
+    "crm": {
+      "default_tools_approval_mode": "prompt",
+      "tools": {
+        "lookup": {"approval_mode": "approve"}
+      }
+    }
+  }
+}
+```
+
+The server-level default and each named tool's approval mode use Codex's
+native `auto`, `writes`, `prompt` or `approve` values. The default and
+the tools map are optional. Each named tool requires an `approval_mode`.
+The built-in `matara` entry retains its `approve` default. Harness
+permission requests still use the approval callbacks above. Station
+declarations are supported for Codex and Claude Code. A Station with
+any `remote-acp` Profile cannot declare external MCP servers.
+
+Matara serves GET, POST and DELETE on the declared server route. The
+item bearer selects the Station in the Work Order's frozen Revision.
+Matara removes the runner Authorization header, adds the Station's
+configured headers and resolves secret references for each request.
+Configured header values are single-line ASCII. Matara forwards the
+query and buffers up to 8,000,000 bytes of request body before forwarding
+it. The upstream connection uses HTTP/1.1 over HTTP or HTTPS, with a
+20-second connect timeout per address family. After connecting, Matara
+sets no deadline for sending the request, awaiting final headers, or
+reading any response body. Matara dispatches each request once. It
+forwards MCP messages as opaque bytes, including progress notifications,
+cancellation and tasks. Disconnecting the caller or ending the Work Item
+(accepted or cancelled) releases the upstream connection. Closing the
+connection cannot undo work already received by the server.
+
+Matara relays the upstream status (including redirects and HTTP errors),
+end-to-end headers (including MCP session headers) and body. The proxy
+drops hop-by-hop headers, trailers and informational responses and
+rejects protocol upgrades.
+
+An invalid bearer receives 401, a person or Runtime bearer receives
+403, and an item mismatch or undeclared server receives 404. A method
+outside GET, POST and DELETE receives 405. A missing Floor secret
+receives 409 with the server and secret names. If a secret cannot be read
+or upstream setup fails, a 502 reports that no request was sent. If a
+request write or upstream response fails before Matara sends final
+headers, a 502 reports that the call may have run. A Work Item that ends
+before final headers receives 409, with the same distinction between
+no dispatch and possible execution.
+
+After final headers go out, HTTP cannot replace the response status.
+For an incomplete response Matara resets the HTTP/2 stream or closes
+the HTTP/1 connection without completing the advertised length or
+sending the final chunk marker. An HTTP/1.0 response delimited only by
+connection close cannot signal truncation separately from normal EOF.
 
 ## Git
 

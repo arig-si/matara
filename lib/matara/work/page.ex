@@ -23,6 +23,31 @@ defmodule Matara.Work.Page do
     end
   end
 
+  def map({:ok, page}, project) do
+    page.data
+    |> Enum.reduce_while({:ok, []}, fn entry, {:ok, data} ->
+      case project.(entry) do
+        {:ok, projected} -> {:cont, {:ok, [projected | data]}}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, data} -> {:ok, %{page | data: Enum.reverse(data)}}
+      {:error, _} = error -> error
+    end
+  end
+
+  def map({:error, _} = error, _project), do: error
+
+  def slice(sorted_entries, attrs, cursor_type) do
+    with {:ok, %{after: cursor, limit: limit}} <- params(attrs, cursor_type) do
+      {data, rest} =
+        sorted_entries |> Enum.drop_while(&(cursor != nil and &1 <= cursor)) |> Enum.split(limit)
+
+      {:ok, %{data: data, next_after: if(rest != [], do: List.last(data))}}
+    end
+  end
+
   def history(query, attrs, direction, project) do
     with {:ok, %{after: after_seq, limit: limit}} <- params(attrs, :seq),
          {:ok, before_seq} <- before_cursor(attrs["before"]) do

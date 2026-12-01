@@ -53,7 +53,7 @@ defmodule MataraWeb.Endpoint do
                      pass: ["*/*"],
                      json_decoder: Phoenix.json_library()
                    )
-  plug :parse_request
+  plug :parse_endpoint_request
 
   plug :normalize_method
   plug Plug.Session, @session_options
@@ -65,6 +65,9 @@ defmodule MataraWeb.Endpoint do
   def public_http?(_conn), do: config(:url)[:scheme] == "http"
 
   defp normalize_method(%Plug.Conn{path_info: ["work_orders", _, "git" | _]} = conn, _opts),
+    do: conn
+
+  defp normalize_method(%Plug.Conn{path_info: ["work_items", _, "mcp", _]} = conn, _opts),
     do: conn
 
   defp normalize_method(conn, _opts),
@@ -80,6 +83,9 @@ defmodule MataraWeb.Endpoint do
        ),
        do: conn
 
+  defp dashboard_request_logger(%Plug.Conn{path_info: ["work_items", _, "mcp", _]} = conn, _opts),
+    do: conn
+
   defp dashboard_request_logger(conn, _opts), do: RequestLogger.call(conn, @dashboard_logger)
 
   @doc false
@@ -93,18 +99,39 @@ defmodule MataraWeb.Endpoint do
     end
   end
 
+  defp parse_endpoint_request(conn, opts) do
+    # Secret writes consume the body after authentication without populating request params.
+    if secret_write_path?(conn.path_info),
+      do: fetch_rest_query(conn),
+      else: parse_request(conn, opts)
+  end
+
+  defp secret_write_path?([rest, version, floors, _id, secrets, _name]) do
+    Enum.map([rest, version, floors, secrets], &URI.decode/1) == [
+      "rest",
+      "v1",
+      "floors",
+      "secrets"
+    ]
+  end
+
+  defp secret_write_path?(_path), do: false
+
+  defp fetch_rest_query(conn) do
+    Plug.Conn.fetch_query_params(conn)
+  rescue
+    _error in Plug.Conn.InvalidQueryError ->
+      conn |> MataraWeb.Rest.Errors.bad_request() |> Plug.Conn.halt()
+  end
+
   # Parsing runs before the router can negotiate a format for the REST API.
   # Upload routes parse multipart after Bearer authentication, with their own ceiling.
   defp parse_request(
          %Plug.Conn{method: "POST", path_info: ["rest", "v1", resource, _id, collection]} = conn,
          _opts
        )
-       when {resource, collection} in [{"floors", "files"}, {"revisions", "skills"}] do
-    Plug.Conn.fetch_query_params(conn)
-  rescue
-    _error in Plug.Conn.InvalidQueryError ->
-      conn |> MataraWeb.Rest.Errors.bad_request() |> Plug.Conn.halt()
-  end
+       when {resource, collection} in [{"floors", "files"}, {"revisions", "skills"}],
+       do: fetch_rest_query(conn)
 
   defp parse_request(%Plug.Conn{path_info: ["rest", "v1" | _]} = conn, _opts) do
     Plug.Parsers.call(conn, @request_parsers)
@@ -120,6 +147,9 @@ defmodule MataraWeb.Endpoint do
     do: conn
 
   defp parse_request(%Plug.Conn{path_info: ["work_orders", _, "git" | _]} = conn, _opts),
+    do: conn
+
+  defp parse_request(%Plug.Conn{path_info: ["work_items", _, "mcp", _]} = conn, _opts),
     do: conn
 
   defp parse_request(conn, _opts), do: Plug.Parsers.call(conn, @request_parsers)

@@ -59,6 +59,38 @@ web interface. If your Station uses the stack's model proxy, sign in with
 the brief. The stack publishes Matara on loopback and gives runners
 `http://matara:4000` on its Docker network.
 
+### Declare an MCP server for a Station
+
+Add the declaration under the Station in `floor.yaml`.
+
+```yaml
+mcp_servers:
+  - name: crm
+    url: http://host.docker.internal:8787/mcp
+    headers:
+      Authorization: { secret: crm-token }
+      X-Tenant: acme
+```
+
+Names are unique within the Station and `matara` is reserved. Use an
+absolute HTTP or HTTPS URL without credentials or a fragment. Header
+names are case-insensitive. A secret reference supplies the whole header
+value. An Owner can set it from a file with
+`matara floor secret set FLOOR crm-token --file PATH`. The value must be
+single-line ASCII with no surrounding whitespace or trailing newline.
+The same rule applies to literal header values.
+Use `matara floor secret status FLOOR` to check the Default Revision's
+references before submitting a Work Order.
+
+Station declarations support Codex and Claude Code. Floor load rejects
+the `mcp_servers` field on a Station with any `remote-acp` Profile.
+Codex approvals for external servers use `harness_settings.mcp_approvals`,
+keyed by the declared name. The built-in `matara` server stays allowed.
+A Codex Profile with `harness_settings.mcp_servers` fails validation, including
+when the Profile is already stored. To repair an editable Revision, update the
+Station's Profiles with settings that omit that key.
+[Runner API](docs/runner-api.md)
+
 ### Run Matara with Docker Compose
 
 Use this setup if you're developing Matara and want to build it from your checkout with Docker Compose.
@@ -69,9 +101,21 @@ PostgreSQL from a checkout of this repository.
 ```sh
 export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
 export SECRET_KEY_BASE="$(openssl rand -hex 64)"
+export MATARA_SECRETS_KEY="$(openssl rand -hex 32)"
 docker compose up --build --wait
 docker compose exec matara bin/first-owner owner@example.com
 ```
+
+For an MCP server on the Docker host, use `host.docker.internal` in the
+declaration. Docker Desktop on macOS supplies that name. On native Linux,
+include the host-gateway mapping when starting the same project.
+
+```sh
+docker compose -f compose.yaml -f compose.linux.yaml up --build --wait
+```
+
+The MCP server on native Linux must listen on an address reachable from
+the Docker bridge.
 
 The server applies migrations before it starts. Sign in at
 [http://localhost:4000/users/log-in](http://localhost:4000/users/log-in)
@@ -79,7 +123,7 @@ with the printed password. Use the printed bearer token for API requests.
 
 The `postgres` volume stores database records and the `matara-data` volume stores
 Files and Repositories under `/data/matara`. Keep both volumes and the same
-secrets across restarts. Compose can read the secrets from a local `.env` file.
+secrets across restarts, including `MATARA_SECRETS_KEY`, without which stored Floor secrets cannot be read. Compose can read the secrets from a local `.env` file.
 
 The standalone Compose project starts the web interface and APIs. To connect
 a Docker runtime separately, issue a runtime token for the owner and save it
@@ -134,7 +178,7 @@ as needed. The username falls back to `USER`, then `matarunner`.
 
 ## Matara settings
 
-For a standalone release, set `DATABASE_URL` and `SECRET_KEY_BASE` before
+For a standalone release, set `DATABASE_URL`, `SECRET_KEY_BASE` and `MATARA_SECRETS_KEY` before
 running `bin/server`. The script migrates the database and starts Matara.
 Use `bin/first-owner EMAIL` after the database is ready.
 
@@ -147,6 +191,8 @@ Use `bin/first-owner EMAIL` after the database is ready.
 | `PORT` | Matara listen port and the published port in the standalone Compose project. Defaults to `4000`. |
 | `DATABASE_URL` | Required PostgreSQL connection URL for releases. The standalone Compose project builds it from `POSTGRES_PASSWORD`, which must be URL-safe. |
 | `SECRET_KEY_BASE` | Required Phoenix secret for releases. Generate one with `mix phx.gen.secret` or the Compose command above. |
+| `MATARA_SECRETS_KEY` | Required key that encrypts Floor secrets, at least 32 characters. Matara does not start without it. Generate one with `openssl rand -hex 32`. It is separate from `SECRET_KEY_BASE`, so each can be rotated on its own. |
+| `MATARA_SECRETS_KEY_PREVIOUS` | Optional. The key stored Floor secrets were encrypted with before a rotation. Matara reads with `MATARA_SECRETS_KEY` first, then with this one, and always writes with `MATARA_SECRETS_KEY`. |
 | `POOL_SIZE` | Release database connection pool size. Defaults to `10`. |
 | `ECTO_IPV6` | Set to `true` or `1` to enable IPv6 database connections in a release. |
 | `DNS_CLUSTER_QUERY` | Optional DNS query for release cluster discovery. |
@@ -167,6 +213,17 @@ Matara process or pass them into the Matara container.
   `WALGIT_TOKEN_FILE`. The latter names a file containing the bearer token.
   In the CLI Docker stack, set `WALGIT_URL` and `WALGIT_TOKEN` in
   `~/.matara/docker/matara.env` or in `matara.env` in your custom stack directory.
+
+### Rotating MATARA_SECRETS_KEY
+
+Rotating `SECRET_KEY_BASE` only signs people out; stored Floor secrets stay
+readable. To change `MATARA_SECRETS_KEY`:
+
+1. Set `MATARA_SECRETS_KEY_PREVIOUS` to the old key and `MATARA_SECRETS_KEY` to a new one (`openssl rand -hex 32`), then restart Matara.
+2. Run `bin/matara eval "Matara.Release.reencrypt_secrets()"`. It re-encrypts every stored Floor secret with the new key in one transaction. If any value can be read with neither key, it changes nothing and says how many.
+3. Remove `MATARA_SECRETS_KEY_PREVIOUS` and restart.
+
+A Floor secret that neither key can read makes the Station's MCP call fail before dispatch, so no request is sent. Matara never logs the value or the keys.
 
 ## Tests
 

@@ -28,11 +28,21 @@ defmodule Matara.Floors.Profile do
     |> Text.validate(:when, 500, :nonempty_string)
     |> Text.validate(:effort, 32)
     |> Text.validate(:cost_hint, 200)
-    |> validate_object(:harness_settings)
     |> validate_harness_settings()
   end
 
+  def settings_changeset(profile), do: profile |> change() |> validate_harness_settings()
+
+  def validate_settings(profile) do
+    case apply_action(settings_changeset(profile), :validate) do
+      {:ok, _profile} -> :ok
+      {:error, _changeset} = error -> error
+    end
+  end
+
   defp validate_harness_settings(changeset) do
+    changeset = validate_object(changeset, :harness_settings)
+
     if Keyword.has_key?(changeset.errors, :harness_settings) do
       changeset
     else

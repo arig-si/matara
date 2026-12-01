@@ -2,6 +2,7 @@ defmodule MataraWeb.FloorsLive do
   use MataraWeb, :live_view
 
   alias Matara.Floors
+  alias Matara.Floors.Secrets
   alias MataraWeb.Components.{Accordion, Badge, Card, List}
   alias MataraWeb.PageRange
   import MataraWeb.WorkComponents, only: [load_more: 1]
@@ -22,7 +23,7 @@ defmodule MataraWeb.FloorsLive do
 
   def handle_event("more", %{"collection" => collection, "id" => id}, socket) do
     case Matara.Work.Input.parse_id(id) do
-      {:ok, id} when collection in ["revisions", "groups", "stations"] ->
+      {:ok, id} when collection in ["revisions", "groups", "stations", "secret-references"] ->
         {:noreply, load(socket, {collection, id})}
 
       _ ->
@@ -46,6 +47,7 @@ defmodule MataraWeb.FloorsLive do
               acc
               |> Map.put({"groups", revision.id}, revision.groups)
               |> Map.put({"stations", revision.id}, revision.stations)
+              |> Map.put({"secret-references", revision.id}, revision.secret_references)
             end)
         end
 
@@ -72,7 +74,12 @@ defmodule MataraWeb.FloorsLive do
     with {:ok, groups} <-
            read.({"groups", revision.id}, &Floors.list_groups(scope, revision.id, &1)),
          {:ok, stations} <-
-           read.({"stations", revision.id}, &Floors.list_stations(scope, revision.id, &1)) do
+           read.({"stations", revision.id}, &Floors.list_stations(scope, revision.id, &1)),
+         {:ok, secret_references} <-
+           read.(
+             {"secret-references", revision.id},
+             &Secrets.list_references(scope, revision.id, &1)
+           ) do
       group_ids = MapSet.new(groups.data, & &1.id)
       sorted_stations = sort_by_position(stations.data)
 
@@ -85,6 +92,7 @@ defmodule MataraWeb.FloorsLive do
        Map.merge(revision, %{
          groups: groups,
          stations: stations,
+         secret_references: secret_references,
          root_groups: roots,
          groups_by_parent: Enum.group_by(children, & &1.parent_group_id),
          stations_by_group: Enum.group_by(sorted_stations, & &1.group_id),

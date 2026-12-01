@@ -72,6 +72,15 @@ defmodule Matara.Work.Item do
 
   def parked_since(_item), do: nil
 
+  def subscribe_ended(id), do: Phoenix.PubSub.subscribe(Matara.PubSub, ended_topic(id))
+
+  def unsubscribe_ended(id), do: Phoenix.PubSub.unsubscribe(Matara.PubSub, ended_topic(id))
+
+  def notify_ended(id),
+    do: Phoenix.PubSub.broadcast(Matara.PubSub, ended_topic(id), {:work_item_ended, id})
+
+  defp ended_topic(id), do: "work-item-ended:#{id}"
+
   def final_states, do: @final_states
   def final?(item), do: item.state in @final_states
 end
