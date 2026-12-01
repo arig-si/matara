@@ -105,12 +105,14 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 
 ### Agent view and Files
 
-The supplier-bearer agent view includes `work_item_id,order_id,floor_id,floor_name,revision_id,kind,title,request,attempt,
+The supplier-bearer agent view includes `work_item_id,order_id,floor_id,floor_name,revision_id,revision_number,kind,title,request,attempt,
 acceptance,state,pending,handoff_rounds,push_back_round,commitment,result,
 budget_nano,spent_nano,customer_id,submitted_by,customer_station_name,
 attachments,station,profile,stations,actual,session`. The item states are
 `in_handoff,pushed_back,in_work,paused,in_review,accepted,cancelled`.
 Subtract `push_back_round` from `handoff_rounds` for rounds remaining.
+The Floor name is current. The JSON integer `revision_number` comes from the
+Work Order's pinned Revision.
 
 - `station` has `id,name,title,job,prompt,mcp_servers`. The server list is
   an array of objects with only `name`, in declaration order, for the
@@ -118,7 +120,6 @@ Subtract `push_back_round` from `handoff_rounds` for rounds remaining.
   other selected harness, it is empty. Station topology and setup
   responses omit the list. `station.setup` is a script string or null. The
   runner uses it on initial assignment and keeps it out of model input.
-  The Floor name is current and the Revision is pinned to the Work Order.
 - The selected `profile` is null or has
   `name,harness,model,effort,harness_settings`.
 - `stations` lists allowed destinations in position and ID order.
@@ -162,6 +163,7 @@ receive these values. These values take precedence over Profile environment.
 | `MATARA_FLOOR_NAME` | Agent view `floor_name` |
 | `MATARA_FLOOR_ID` | Agent view `floor_id` |
 | `MATARA_REVISION_ID` | Agent view `revision_id` |
+| `MATARA_REVISION` | Agent view `revision_number` as a decimal string |
 | `MATARA_STATION_NAME` | Agent view `station.name` |
 | `MATARA_STATION_ID` | Agent view `station.id`, checked against launch config |
 | `MATARA_WORK_ORDER_ID` | Agent view `order_id` |

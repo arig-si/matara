@@ -260,7 +260,7 @@ defmodule Matara.Work do
 
   def agent_bootstrap(scope, item_id) do
     with {:ok, view} <- agent_view(scope, item_id) do
-      {floor_id, floor_name, revision_id, setup} =
+      {floor_id, floor_name, revision_id, revision_number, setup} =
         Repo.one!(
           from order in Order,
             join: revision in Revision,
@@ -270,7 +270,7 @@ defmodule Matara.Work do
             join: station in Station,
             on: station.revision_id == revision.id and station.id == ^view.station.id,
             where: order.id == ^view.order_id,
-            select: {floor.id, floor.name, revision.id, station.setup}
+            select: {floor.id, floor.name, revision.id, revision.number, station.setup}
         )
 
       {:ok,
@@ -278,6 +278,7 @@ defmodule Matara.Work do
          floor_id: floor_id,
          floor_name: floor_name,
          revision_id: revision_id,
+         revision_number: revision_number,
          station: Map.put(view.station, :setup, setup)
        })}
     end

@@ -14,7 +14,11 @@ defmodule MataraWeb.Extension.ForwardTest do
     upstream = start_server(:extension_upstream, {__MODULE__, self()})
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Tickets"})
-    [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
+    [%{"id" => initial_revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
+
+    %{"id" => revision, "number" => 2} =
+      resource(owner, :post, "/revisions/#{initial_revision}/fork")
+
     [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
 
     %{"id" => station} =
@@ -42,6 +46,7 @@ defmodule MataraWeb.Extension.ForwardTest do
     %{"id" => order, "root_item_id" => item} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
+        "revision_id" => revision,
         "title" => "Read a ticket",
         "request" => "Read a ticket.",
         "budget_nano" => 1_000_000_000
@@ -55,6 +60,7 @@ defmodule MataraWeb.Extension.ForwardTest do
       "floor_id" => floor,
       "floor_name" => "Tickets",
       "revision_id" => revision,
+      "revision_number" => 2,
       "station_id" => station,
       "station_name" => "clerk",
       "work_order_id" => order,
@@ -104,7 +110,7 @@ defmodule MataraWeb.Extension.ForwardTest do
 
     assert_receive {:upstream, "PROPFIND", "/api//a%2Fb/%2Efile/...", ^query, ^body, headers}
     assert credential_match?(headers, ctx.key_digest)
-    assert decoded(headers, "x-matara-context") == ctx.context
+    assert decoded(headers, "x-matara-context") === ctx.context
     assert decoded(headers, "x-matara-station-data") == @station_data
     assert header(headers, "x-drop") == []
     assert header(headers, "x-ordinary") == ["caller"]

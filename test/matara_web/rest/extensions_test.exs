@@ -280,6 +280,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
              "floor_id" => ctx.floor,
              "floor_name" => "Renamed Tickets Floor",
              "revision_id" => ctx.revision,
+             "revision_number" => 1,
              "station_id" => station_id,
              "station_name" => "clerk",
              "work_order_id" => order,
