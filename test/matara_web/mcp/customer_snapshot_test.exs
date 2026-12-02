@@ -777,6 +777,61 @@ defmodule MataraWeb.Mcp.CustomerSnapshotTest do
     assert_timeout(ctx.submitter, spec, root, "paused")
   end
 
+  test "a later Question answer does not supersede a masked Hold's Item evidence", ctx do
+    %{order: order, root: root, runner: runner} = submit(ctx)
+    spec = admit(ctx.submitter, order, %{"on" => ["trouble"]})
+    question_id = question(runner, root, "Please confirm")
+    act(runner, root, "commit", %{"understanding" => "Ready"})
+
+    assert {:ok, %{held_kind: "gave_up"}} =
+             Work.report_session(runner, root, %{
+               "status" => "gave_up",
+               "reason" => "Stuck",
+               "run" => 0
+             })
+
+    assert {:ok, %{state: "paused"}} =
+             Work.report_spend(runner, root, %{"amount_nano" => 10_000, "model" => "qa"})
+
+    assert Repo.get!(Item, root).wanted["reason"] == "budget"
+    from(e in Event, where: e.item_id == ^root) |> Repo.update_all(set: [at: @early])
+
+    assert {:ok, _} = Work.answer_question(ctx.submitter, question_id, %{"answer" => "Confirmed"})
+    set_event_at(event(root, "question_answered").seq, @late)
+
+    assert %{"reason" => "trouble", "signal" => %{"kind" => "hold", "work_item_id" => ^root}} =
+             evaluate(ctx.submitter, spec, true)
+  end
+
+  test "cutoff accepts historical timestamp spelling at equality and skips invalid evidence",
+       ctx do
+    %{order: order, root: root, runner: runner} = submit(ctx)
+    spec = admit(ctx.submitter, order, %{"on" => ["trouble"]})
+    valid_item = child(runner, root, ctx.build)
+
+    actual = %{"value" => "waiting", "waiting_for" => "input", "run" => 0}
+    timestamp = "2030-01-01 01:00:00+01:00"
+    update_item(root, actual: Map.put(actual, "since", "2029-02-30T00:00:00Z"))
+    update_item(valid_item, actual: Map.put(actual, "since", timestamp))
+
+    assert %{
+             "reason" => "trouble",
+             "signal" => %{
+               "kind" => "waiting",
+               "work_item_id" => ^valid_item,
+               "since" => ^timestamp
+             }
+           } = evaluate(ctx.submitter, spec, true)
+
+    update_item(valid_item, actual: Map.put(actual, "since", "2029-12-31 23:00:00+01:00"))
+
+    assert %{"reason" => "trouble", "signal" => %{"work_item_id" => ^valid_item}} =
+             evaluate(ctx.submitter, spec, true)
+
+    update_item(valid_item, actual: Map.put(actual, "since", "yesterday"))
+    assert_timeout(ctx.submitter, spec, root, "in_handoff")
+  end
+
   test "a root level uses its latest genuine state entry as deadline evidence", ctx do
     %{order: order, root: root, runner: runner} = submit(ctx)
     act(runner, root, "commit", %{"understanding" => "Ready"})

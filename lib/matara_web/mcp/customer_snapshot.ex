@@ -65,24 +65,8 @@ defmodule MataraWeb.Mcp.CustomerSnapshot do
       with {:ok, scope, order} <- scoped_order(scope, spec.work_order_id),
            {:ok, root} <- fetch_root(scope, order, [:id, :state, :held_kind]) do
         cutoff = if deadline_reached?, do: spec.deadline_at
-        events = root_events(scope, order)
-        on = Enum.map(spec.on, &to_string/1)
-
-        entry_timely? =
-          root.state in @signal_states and
-            ("state_change" in on or ("needs_you" in on and Scope.member?(scope))) and
-            timely_entry?(events, root.state, cutoff)
-
-        candidates = [
-          {"needs_you",
-           if("needs_you" in on, do: action_signal(scope, order, root, cutoff, entry_timely?))},
-          {"trouble",
-           if("trouble" in on, do: CustomerTrouble.signal(order_items(scope, order), cutoff))},
-          {"state_change",
-           if("state_change" in on, do: state_signal(events, root, spec, entry_timely?))}
-        ]
-
-        decide(order.id, root, candidates, deadline_reached?)
+        candidate = read_candidate(scope, order, root, spec, cutoff)
+        decide(order.id, root, candidate, deadline_reached?)
       end
     end)
   end
@@ -229,10 +213,26 @@ defmodule MataraWeb.Mcp.CustomerSnapshot do
     end
   end
 
-  defp action_signal(scope, order, root, cutoff, entry_timely?) do
+  defp read_candidate(scope, order, root, spec, cutoff) do
+    on = Enum.map(spec.on, &to_string/1)
+
+    candidate(on, "needs_you", fn -> action_signal(scope, order, root, cutoff) end) ||
+      candidate(on, "trouble", fn -> CustomerTrouble.signal(order_items(scope, order), cutoff) end) ||
+      candidate(on, "state_change", fn ->
+        state_signal(root_events(scope, order), root, spec, cutoff)
+      end)
+  end
+
+  defp candidate(on, reason, read) do
+    if reason in on do
+      if signal = read.(), do: {reason, signal}
+    end
+  end
+
+  defp action_signal(scope, order, root, cutoff) do
     question_signal(scope, order, cutoff) ||
       approval_signal(scope, order, cutoff) ||
-      root_signal(scope, order, root, cutoff, entry_timely?)
+      root_signal(scope, order, root, cutoff)
   end
 
   defp question_signal(scope, order, cutoff) do
@@ -283,17 +283,27 @@ defmodule MataraWeb.Mcp.CustomerSnapshot do
     )
   end
 
-  defp root_signal(scope, order, root, cutoff, entry_timely?) do
+  defp root_signal(scope, order, root, cutoff) do
     if Scope.member?(scope) do
-      (entry_timely? && state_need(root)) ||
-        if hold = hold_need(root) do
-          if is_nil(cutoff) or CustomerTrouble.timely_hold?(root_item(scope, order), cutoff),
-            do: hold
-        end
+      timely_state_need(scope, order, root, cutoff) ||
+        timely_hold_need(scope, order, root, cutoff)
     end
   end
 
-  defp state_signal(events, root, spec, entry_timely?) do
+  defp timely_state_need(scope, order, root, cutoff) do
+    if signal = state_need(root) do
+      if timely_entry?(root_events(scope, order), root.state, cutoff), do: signal
+    end
+  end
+
+  defp timely_hold_need(scope, order, root, cutoff) do
+    if signal = hold_need(root) do
+      if is_nil(cutoff) or CustomerTrouble.timely_hold?(root_item(scope, order), cutoff),
+        do: signal
+    end
+  end
+
+  defp state_signal(events, root, spec, cutoff) do
     Repo.one(
       from event in events,
         where:
@@ -309,7 +319,7 @@ defmodule MataraWeb.Mcp.CustomerSnapshot do
           seq: event.seq
         }
     ) ||
-      if entry_timely? and root.state in @signal_states do
+      if root.state in @signal_states and timely_entry?(events, root.state, cutoff) do
         %{kind: "root_state", work_item_id: root.id, state: root.state}
       end
   end
@@ -341,13 +351,11 @@ defmodule MataraWeb.Mcp.CustomerSnapshot do
     )
   end
 
-  defp decide(order_id, root, candidates, deadline_reached?) do
-    case Enum.find(candidates, fn {_reason, signal} -> signal != nil end) do
-      {reason, signal} -> result(order_id, root, reason, signal)
-      nil when deadline_reached? -> result(order_id, root, "timeout", nil)
-      nil -> :pending
-    end
-  end
+  defp decide(order_id, root, {reason, signal}, _deadline_reached?),
+    do: result(order_id, root, reason, signal)
+
+  defp decide(order_id, root, nil, true), do: result(order_id, root, "timeout", nil)
+  defp decide(_order_id, _root, nil, false), do: :pending
 
   defp result(order_id, root, reason, signal) do
     {:ok,

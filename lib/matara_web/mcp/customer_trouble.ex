@@ -5,11 +5,15 @@ defmodule MataraWeb.Mcp.CustomerTrouble do
 
   alias Matara.History.Event
   alias Matara.Repo
-  alias Matara.Work.{Item, Page}
+  alias Matara.Work.Page
 
   @fields ~w(id station_id title state held_kind held_detail wanted actual not_responding)a
   @kinds ~w(hold crashed waiting silence)a
-  @iso_timestamp "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:?[0-9]{2})$"
+  @iso_timestamp "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}:[0-9]{2}:[0-9]{2}" <>
+                   "([.][0-9]+)?([Zz]|[+-][0-9]{2}(:?[0-9]{2})?)$"
+  @related_record_events ~w(question_asked question_answered question_closed repository_created
+                            work_order_changed approval_request_raised approval_request_answered
+                            approval_request_closed approval_untranslatable)
 
   def page(items, params) do
     items
@@ -49,20 +53,35 @@ defmodule MataraWeb.Mcp.CustomerTrouble do
       silence: silence(cutoff)
     }
 
-    any_finding =
-      Enum.reduce(Map.values(predicates), dynamic(false), fn predicate, acc ->
-        dynamic(^predicate or ^acc)
-      end)
+    # Keep the current trouble predicate aligned with the partial index.
+    query =
+      from(item in items,
+        as: :troubled_item,
+        where: fragment("? NOT IN ('accepted', 'cancelled')", item.state),
+        where:
+          fragment(
+            """
+            ? IS NOT NULL OR ?->>'value' IN ('crashed', 'waiting')
+            OR jsonb_typeof(?) = 'object'
+            """,
+            item.held_kind,
+            item.actual,
+            item.not_responding
+          ),
+        select: map(item, ^@fields),
+        select_merge: ^predicates
+      )
 
-    final_states = Item.final_states()
+    if cutoff do
+      any_finding =
+        Enum.reduce(Map.values(predicates), dynamic(false), fn predicate, acc ->
+          dynamic(^predicate or ^acc)
+        end)
 
-    from(item in items,
-      as: :troubled_item,
-      where: item.state not in ^final_states,
-      where: ^any_finding,
-      select: map(item, ^@fields),
-      select_merge: ^predicates
-    )
+      where(query, ^any_finding)
+    else
+      query
+    end
   end
 
   defp hold(nil), do: dynamic([item], not is_nil(item.held_kind))
@@ -74,14 +93,19 @@ defmodule MataraWeb.Mcp.CustomerTrouble do
     since = dynamic([item], fragment("?->>'since'", item.wanted))
     timely_wanted = timely(since, cutoff)
 
-    # The latest History row can date a masked Hold. Filtering by date before
-    # choosing that row would also admit an item changed after the cutoff.
+    # A masked Hold can use the latest Item mutation as evidence. Question,
+    # approval and repository events describe related records. A resulting
+    # change to Wanted has its own wanted_changed event.
+    # Use an exact Item ID range with the matching index order. With a plain
+    # equality, PostgreSQL can prefer scanning the global sequence backward.
     latest_at =
       from event in Event,
         where:
           event.order_id == parent_as(:troubled_item).order_id and
-            event.item_id == parent_as(:troubled_item).id,
-        order_by: [desc: event.seq],
+            event.item_id >= parent_as(:troubled_item).id and
+            event.item_id <= parent_as(:troubled_item).id and
+            event.kind not in @related_record_events,
+        order_by: [desc: event.item_id, desc: event.order_id, desc: event.seq],
         limit: 1,
         select: event.at
 
