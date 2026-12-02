@@ -1,0 +1,76 @@
+defmodule MataraWeb.Mcp.CustomerServer do
+  @moduledoc false
+
+  use Anubis.Server,
+    name: "matara-customer",
+    version: "0.3.0",
+    capabilities: [:tools],
+    protocol_versions: ~w(2025-03-26 2025-06-18 2025-11-25)
+
+  alias Anubis.Server.{Component.Tool, Response}
+  alias Matara.Accounts
+  alias Matara.Accounts.Scope
+  alias Matara.Work.Input
+  alias MataraWeb.Mcp.CustomerTools
+  alias MataraWeb.Rest.Errors
+
+  @impl Anubis.Server
+  def server_tools(_tools, _frame) do
+    Enum.map(CustomerTools.definitions(), fn definition ->
+      %Tool{
+        name: definition.name,
+        description: definition.description,
+        input_schema: definition.inputSchema,
+        validate_input: &{:ok, &1}
+      }
+    end)
+  end
+
+  @impl Anubis.Server
+  def handle_tool_call(name, args, frame) do
+    result =
+      with {:ok, scope} <- request_scope(frame.context.headers) do
+        CustomerTools.call(scope, name, args)
+      end
+
+    {:reply, tool_response(result, frame.context.protocol_version), frame}
+  end
+
+  defp request_scope(%{
+         "matara-mcp-credential" => <<person_id::binary-size(36), ":", token_id::binary-size(36)>>
+       }) do
+    with {:ok, person_id} <- Input.parse_id(person_id),
+         {:ok, token_id} <- Input.parse_id(token_id) do
+      Accounts.refresh_scope(%Scope{kind: :person, subject_id: person_id, token_id: token_id})
+    else
+      :error -> {:error, :unauthenticated}
+    end
+  end
+
+  defp request_scope(_headers), do: {:error, :unauthenticated}
+
+  defp tool_response({:ok, payload}, protocol), do: encode(payload, protocol)
+
+  defp tool_response({:error, reason}, protocol) do
+    reason |> error_payload() |> encode(protocol) |> Map.put(:isError, true)
+  end
+
+  defp encode(payload, "2025-03-26"), do: Response.tool() |> Response.json(payload)
+  defp encode(payload, _protocol), do: Response.tool() |> Response.structured(payload)
+
+  defp error_payload(reason) when reason in [:unauthenticated, :forbidden, :not_found, :conflict],
+    do: %{code: reason, message: Errors.message(reason), fields: nil}
+
+  defp error_payload({:rule, message}) when is_binary(message),
+    do: %{code: :rule, message: message, fields: nil}
+
+  defp error_payload(%Ecto.Changeset{} = changeset),
+    do: %{
+      code: :invalid_input,
+      message: "Invalid input",
+      fields: Errors.changeset_fields_with_paths(changeset)
+    }
+
+  defp error_payload(_reason),
+    do: %{code: :internal_error, message: "Internal error", fields: nil}
+end

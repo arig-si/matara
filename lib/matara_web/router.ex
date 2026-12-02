@@ -29,6 +29,7 @@ defmodule MataraWeb.Router do
   scope "/", MataraWeb, log: false do
     pipe_through :rest_bearer
 
+    match :*, "/mcp", Mcp.CustomerTransport, []
     match :*, "/work_items/:id/mcp", Mcp.Transport, []
     match :*, "/work_items/:id/mcp/:name", Mcp.Forward, []
     match :*, "/work_items/:id/extensions/:identifier", Extension.Forward, []

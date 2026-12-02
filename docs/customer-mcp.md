@@ -1,0 +1,51 @@
+# Customer MCP
+
+Connect a remote MCP client to `https://matara.example/mcp` with an existing Matara Person bearer token. Send `Authorization: Bearer <PERSON_TOKEN>` on every request. For example, in Claude Code run:
+
+```sh
+claude mcp add --transport http matara https://matara.example/mcp --header "Authorization: Bearer <PERSON_TOKEN>"
+```
+
+Use the deployment's actual URL and keep the token private. The endpoint uses Streamable HTTP and supports protocol revisions `2025-03-26`, `2025-06-18`, and `2025-11-25`. Clients should initialize, send `notifications/initialized`, then send the negotiated protocol version and returned `Mcp-Session-Id` on subsequent calls. POST can return JSON or server-sent events. DELETE closes the session. After expiry, a server restart, or a 404 for an old session, initialize again. A new token for the same Person can reuse a live session.
+
+## Work Order workflow
+
+1. Call `list_floors` and use a returned Floor ID as `floor_id` in `create_work_order`. Supply `title`, `request`, and positive `budget_nano`. Omit `revision_id` to use the Floor's default Revision. If assigning a designated customer, supply either their `customer_id` or visible `customer_email`.
+2. Keep the receipt's `work_order_id` and call `get_work_order` to inspect the root, its commitment and result, actions under `needs_you`, and recorded trouble. Monitor progress by repeating this call. Consult `root.returned_attempt` and `root.attempt` to tell whether a stored result belongs to the current attempt.
+3. Call `answer` with a `question_id` and your answer. Call `amend_work_order` with a `work_order_id`, a reply, and any revised title, request, or acceptance criteria. Call `add_budget` with a nonzero `delta_nano`. Negative deltas reduce the budget. Increasing the budget above recorded spend can resume a budget-paused order.
+4. When the state is `in_review`, inspect `root.result` and call `accept_work_order` or `reject_work_order`. Include a reason when rejecting. Rejection starts the next attempt. Use `cancel_work_order` with an optional reason to cancel an open order and its open descendants.
+
+Use Work Order IDs for root actions and Question IDs for answers. Any Person can browse Floors and inspect Work Orders. Owners, Admins, and Members can submit and take root actions, including on orders submitted by others. A Viewer can answer an open Question addressed to them. Owners can answer any open Person-addressed Question. Everyone else can answer only their own. Root Questions go to the submitter. Approval requests go to the designated customer, or to the submitter if there is no designation. Owners can see all waiting approval requests. Handle approval decisions in the web UI, CLI, or [REST API](openapi.json). Use CLI or REST to upload and download Files. `create_work_order` can reference existing attachable Files by SHA-256 or add HTTP(S) links.
+
+## Amounts and pages
+
+Send monetary amounts as exact JSON integer tokens in nanodollars. USD 1 equals 1,000,000,000 nanodollars. The resulting budget must be between 1 and 9,223,372,036,854,775,807 inclusive. Use a lossless JSON parser and serializer for integers above 2^53−1 or below −(2^53−1).
+
+Pages have `data` and `next_after`. To continue `list_floors`, pass its `next_after` as `after`. In `get_work_order`, use `questions_after`, `approvals_after`, and `trouble_after` with the corresponding page's `next_after`. Each cursor is exclusive in ascending UUID order. A null `next_after` ends that page sequence. An omitted cursor starts its collection from the beginning. `limit` defaults to 50 and accepts 1–100, independently for each included collection. Each call reads current data, so changes between calls can affect later pages.
+
+## Results and errors
+
+Each call runs inline. Parse the full JSON object in the response's text content block. On the June and November 2025 revisions, the same object is also in `structuredContent`. This is an example of a successful submit receipt with `isError: false`:
+
+```json
+{
+  "work_order_id": "019b0000-0000-7000-8000-000000000001",
+  "root_item_id": "019b0000-0000-7000-8000-000000000002",
+  "state": "in_handoff",
+  "attempt": 1,
+  "budget_nano": 1000000000,
+  "spent_nano": 0
+}
+```
+
+A recognized tool's argument or domain failure has `isError: true`. For example:
+
+```json
+{
+  "code": "invalid_input",
+  "message": "Invalid input",
+  "fields": {"delta_nano": ["must be nonzero"]}
+}
+```
+
+Domain errors such as `forbidden`, `not_found`, or `rule` have `fields: null`. Read the error message and inspect current Work Order state before retrying a write.

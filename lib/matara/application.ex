@@ -11,6 +11,8 @@ defmodule Matara.Application do
       MataraWeb.Telemetry,
       Matara.Repo,
       {MataraWeb.Mcp.Server, transport: {:streamable_http, start: true}},
+      {MataraWeb.Mcp.CustomerServer,
+       transport: {:streamable_http, start: true}, session_store: false},
       {DNSCluster, query: Application.get_env(:matara, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Matara.PubSub}
     ]

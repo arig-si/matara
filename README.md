@@ -300,6 +300,7 @@ permission to create it.
 - Read the [REST OpenAPI document](docs/openapi.json) offline or fetch it from a running Matara at `/rest/v1/openapi.json`.
   Order lists and detail include the root Work Item’s nullable `held_kind` alongside its lifecycle `state`.
   Regenerate the file from the repository root with `mise exec -- mix openapi.spec.json --spec MataraWeb.Rest.ApiSpec --start-app=false --pretty=true docs/openapi.json`.
+- Use the [Customer MCP guide](docs/customer-mcp.md) to submit, monitor, and review Work Orders from an MCP client.
 - Runner launch, REST operations, and MCP tools are described in the [Runner API](docs/runner-api.md).
 - [Writing an Extension](docs/writing-an-extension.md) describes calls from a Station to an Extension service.
 - Runtime reconciliation and runner token issuance are described in the [Runtime API](docs/runtime-api.md).

@@ -22,15 +22,42 @@ defmodule Matara.Work.Approvals do
   def list_approval_requests(scope, page) do
     with {:ok, scope} <- scoped(scope, :person),
          {:ok, filters} <- Input.parse(page, [work_order_id: :id], [:work_order_id]) do
-      query = person_requests(ApprovalRequest.waiting(), scope)
-
-      query =
-        if id = filters[:work_order_id],
-          do: where(query, [_, item], item.order_id == ^id),
-          else: query
-
+      query = waiting_for_person(scope, filters[:work_order_id])
       Page.list(with_station(query), :id, page, &project_joined/1)
     end
+  end
+
+  @doc false
+  def list_approval_signals(%{kind: :person} = scope, order_id, page) do
+    query =
+      from [request, item, _order] in waiting_for_person(scope, order_id),
+        join: station in Station,
+        on: station.id == item.station_id,
+        select: %{
+          id: request.id,
+          work_item_id: item.id,
+          station_id: station.id,
+          station_name: station.name,
+          tool_name: request.tool_name,
+          title: request.title,
+          state: request.state,
+          raised_at: request.raised_at
+        }
+
+    Page.list(query, :id, page, fn request ->
+      request
+      |> Map.delete(:id)
+      |> Map.put(:approval_request_id, request.id)
+      |> Map.put(:raised_at, DateTime.to_iso8601(request.raised_at))
+    end)
+  end
+
+  defp waiting_for_person(scope, order_id) do
+    query = person_requests(ApprovalRequest.waiting(), scope)
+
+    if order_id,
+      do: where(query, [_, item], item.order_id == ^order_id),
+      else: query
   end
 
   def get_approval_request(scope, id) do

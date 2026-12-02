@@ -55,15 +55,28 @@ defmodule MataraWeb.Rest.Errors do
     if String.ends_with?(text, "."), do: text, else: text <> "."
   end
 
-  defp changeset_fields(changeset) do
-    fields =
-      Ecto.Changeset.traverse_errors(changeset, fn {message, opts} ->
-        Regex.replace(~r/%{(\w+)}/, message, fn _, key ->
-          opts |> Keyword.get(String.to_existing_atom(key), key) |> to_string()
-        end)
+  def changeset_fields_with_paths(changeset) do
+    {with_paths, other} = Enum.split_with(changeset.errors, fn {_, {_, opts}} -> opts[:path] end)
+
+    paths =
+      Enum.group_by(with_paths, fn {_, {_, opts}} -> opts[:path] end, fn {_, error} ->
+        interpolate_error(error)
       end)
 
+    Map.merge(changeset_fields(%{changeset | errors: other}), paths, fn _, left, right ->
+      left ++ right
+    end)
+  end
+
+  defp changeset_fields(changeset) do
+    fields = Ecto.Changeset.traverse_errors(changeset, &interpolate_error/1)
     Map.new(fields, fn {field, messages} -> {field, error_messages(messages)} end)
+  end
+
+  defp interpolate_error({message, opts}) do
+    Regex.replace(~r/%{(\w+)}/, message, fn _, key ->
+      opts |> Keyword.get(String.to_existing_atom(key), key) |> to_string()
+    end)
   end
 
   defp error_messages(messages) when is_list(messages),

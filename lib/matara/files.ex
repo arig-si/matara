@@ -115,6 +115,8 @@ defmodule Matara.Files do
       select: 1
   end
 
+  def digest?(sha256), do: is_binary(sha256) and Regex.match?(@digest, sha256)
+
   def file_attachable?(%Scope{kind: :runner} = scope, floor_id, sha256) do
     with true <- digest?(sha256),
          {:ok, query} <- file_read_query(scope, floor_id) do
@@ -373,7 +375,6 @@ defmodule Matara.Files do
   defp skill_path?(~c"./" ++ name), do: skill_path?(name)
   defp skill_path?(name), do: name == ~c"SKILL.md"
 
-  defp digest?(sha256), do: is_binary(sha256) and Regex.match?(@digest, sha256)
   defp file_metadata(file), do: Map.take(file, [:id, :sha256, :media_type, :size])
   defp skill_metadata(skill), do: Map.take(skill, [:id, :name, :file_sha256])
 

@@ -71,7 +71,7 @@ defmodule MataraWeb.Endpoint do
     do: conn
 
   defp normalize_method(conn, _opts) do
-    if extension_forward_path?(conn.path_info),
+    if custom_transport_path?(conn.path_info),
       do: conn,
       else: conn |> Plug.MethodOverride.call([]) |> Plug.Head.call([])
   end
@@ -90,7 +90,7 @@ defmodule MataraWeb.Endpoint do
     do: conn
 
   defp dashboard_request_logger(conn, _opts) do
-    if extension_forward_path?(conn.path_info),
+    if custom_transport_path?(conn.path_info),
       do: conn,
       else: RequestLogger.call(conn, @dashboard_logger)
   end
@@ -175,14 +175,17 @@ defmodule MataraWeb.Endpoint do
     do: conn
 
   defp parse_request(conn, _opts) do
-    if extension_forward_path?(conn.path_info),
+    if custom_transport_path?(conn.path_info),
       do: conn,
       else: Plug.Parsers.call(conn, @request_parsers)
   end
 
-  defp extension_forward_path?([items, _id, extensions, _identifier | _suffix]) do
+  # Phoenix matches routes after decoding each segment.
+  defp custom_transport_path?([segment]), do: URI.decode(segment) == "mcp"
+
+  defp custom_transport_path?([items, _id, extensions, _identifier | _suffix]) do
     URI.decode(items) == "work_items" and URI.decode(extensions) == "extensions"
   end
 
-  defp extension_forward_path?(_path), do: false
+  defp custom_transport_path?(_path), do: false
 end
