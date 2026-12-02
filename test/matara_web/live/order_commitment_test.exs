@@ -103,9 +103,10 @@ defmodule MataraWeb.OrderCommitmentTest do
     assert has_element?(view, "#order-commitment-more")
   end
 
-  test "See more pushes the open URL and URL patches control the dialog", ctx do
+  test "See more pushes and Close replaces the URL while preserving other parameters", ctx do
     store_commitment(ctx.order, @long_commitment)
     closed = ctx.order_path <> "?source=release%20notes&filter=ready"
+    query = %{"source" => "release notes", "filter" => "ready"}
     {:ok, view, _html} = live(ctx.conn, closed)
 
     assert has_element?(view, "dialog#order-commitment-dialog[data-open=false]")
@@ -118,19 +119,24 @@ defmodule MataraWeb.OrderCommitmentTest do
     )
     |> render_click()
 
-    path = ctx.order_path
-    assert %URI{path: ^path, query: query} = URI.parse(assert_patch(view))
-
-    assert URI.decode_query(query) == %{
-             "source" => "release notes",
-             "filter" => "ready",
-             "commitment" => "open"
-           }
-
+    opened = assert_order_patch(view, ctx.order_path, Map.put(query, "commitment", "open"))
     assert_open_dialog(view, @long_commitment)
 
     report_geometry(view, revision(view), false)
     refute has_element?(view, "#order-commitment-more")
+    assert_open_dialog(view, @long_commitment)
+
+    view
+    |> element(
+      "a#order-commitment-dialog-close[data-phx-link=patch][data-phx-link-state=replace]",
+      "Close"
+    )
+    |> render_click()
+
+    assert_order_patch(view, ctx.order_path, query)
+    assert has_element?(view, "dialog#order-commitment-dialog[data-open=false]")
+
+    render_patch(view, opened)
     assert_open_dialog(view, @long_commitment)
 
     render_patch(view, closed)
@@ -209,6 +215,13 @@ defmodule MataraWeb.OrderCommitmentTest do
 
   defp report_geometry(view, revision, overflow) do
     render_hook(view, "commitment_geometry", %{"revision" => revision, "overflow" => overflow})
+  end
+
+  defp assert_order_patch(view, path, params) do
+    destination = assert_patch(view)
+    assert %URI{path: ^path, query: query} = URI.parse(destination)
+    assert URI.decode_query(query) == params
+    destination
   end
 
   defp revision(view) do
