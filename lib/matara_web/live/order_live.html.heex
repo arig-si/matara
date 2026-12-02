@@ -140,6 +140,8 @@
           :if={@commitment_overflow?}
           id="order-commitment-more"
           class="theme-link order-commitment-more"
+          aria-haspopup="dialog"
+          aria-controls="order-commitment-dialog"
           patch={@commitment_open_path}
         >
           See more
