@@ -6,7 +6,7 @@ defmodule MataraWeb.OrderLive do
   alias Matara.Work.{Access, Item, Page, Question}
   alias Matara.Accounts.{Scope, User}
   alias Matara.Work.Heartbeat
-  alias MataraWeb.Components.{Button, Card, Dropdown, Table, TextareaField}
+  alias MataraWeb.Components.{Button, Card, Dialog, Dropdown, Table, TextareaField}
   alias MataraWeb.Components.Headless.Meter
   alias MataraWeb.{OrderNotFoundError, PageRange}
   import Matara.Work.Input, only: [parse_id: 1]
@@ -53,6 +53,25 @@ defmodule MataraWeb.OrderLive do
   end
 
   @impl true
+  def handle_params(params, uri, socket) do
+    query =
+      (URI.parse(uri).query || "")
+      |> URI.query_decoder()
+      |> Enum.reject(fn {key, _value} -> key == "commitment" end)
+
+    path = ~p"/orders/#{socket.assigns.order_id}"
+    close_path = if query == [], do: path, else: path <> "?" <> URI.encode_query(query)
+    open_path = path <> "?" <> URI.encode_query(query ++ [{"commitment", "open"}])
+
+    {:noreply,
+     assign(socket,
+       commitment_open?: params["commitment"] == "open",
+       commitment_open_path: open_path,
+       commitment_close_path: close_path
+     )}
+  end
+
+  @impl true
   def handle_info({kind, id}, %{assigns: %{order_id: id}} = socket)
       when kind in [:history_changed, :heartbeat_changed] do
     {:noreply, reload(socket)}
@@ -62,6 +81,15 @@ defmodule MataraWeb.OrderLive do
     do: {:noreply, socket}
 
   @impl true
+  def handle_event(
+        "commitment_geometry",
+        %{"revision" => revision, "overflow" => overflow},
+        %{assigns: %{commitment_revision: revision, commitment_text: text}} = socket
+      )
+      when is_boolean(overflow) and is_binary(text) do
+    {:noreply, assign(socket, :commitment_overflow?, overflow)}
+  end
+
   def handle_event("more", %{"collection" => name}, socket)
       when is_map_key(@collections, name) do
     {:noreply, reload(socket, @collections[name])}
@@ -258,6 +286,7 @@ defmodule MataraWeb.OrderLive do
 
       socket =
         socket
+        |> update_commitment(root.commitment)
         |> assign(
           current_scope: scope,
           order: order,
@@ -289,6 +318,22 @@ defmodule MataraWeb.OrderLive do
 
       {:ok, socket}
     end
+  end
+
+  defp update_commitment(
+         %{assigns: %{root_item: %{commitment: commitment}}} = socket,
+         commitment
+       ),
+       do: socket
+
+  defp update_commitment(socket, commitment) do
+    text = if String.trim(commitment || "") != "", do: commitment
+
+    assign(socket,
+      commitment_text: text,
+      commitment_revision: Integer.to_string(System.unique_integer([:positive])),
+      commitment_overflow?: false
+    )
   end
 
   defp read_questions(query, params) do

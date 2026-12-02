@@ -122,10 +122,41 @@
         </p>
       </Card.card>
       <Card.card variant="theme-panel" aria-label="The Floor committed to">
-        <p class="theme-label">The Floor committed to</p>
-        <p class="order-commitment">{@root_item.commitment || "No commitment"}</p>
+        <p id="order-commitment-label" class="theme-label" tabindex="-1">
+          The Floor committed to
+        </p>
+        <div
+          id="order-commitment-preview"
+          class={[
+            "order-commitment-preview",
+            @commitment_overflow? && "order-commitment-overflow"
+          ]}
+          data-commitment-revision={@commitment_revision}
+          phx-hook=".CommitmentPreview"
+        >
+          <p id="order-commitment-text" class="order-commitment" phx-no-format>{@commitment_text || "No commitment"}</p>
+        </div>
+        <.link
+          :if={@commitment_overflow?}
+          id="order-commitment-more"
+          class="theme-link order-commitment-more"
+          patch={@commitment_open_path}
+        >
+          See more
+        </.link>
       </Card.card>
     </section>
+
+    <Dialog.dialog
+      id="order-commitment-dialog"
+      title="The Floor committed to"
+      open={@commitment_open?}
+      close_path={@commitment_close_path}
+      return_focus="#order-commitment-more"
+      fallback_focus="#order-commitment-label"
+    >
+      <p id="order-commitment-dialog-text" class="order-commitment" phx-no-format>{@commitment_text || "No commitment"}</p>
+    </Dialog.dialog>
 
     <div id="question-status" aria-live="polite">
       <p
@@ -259,3 +290,43 @@
     </Card.card>
   </article>
 </Layouts.app>
+
+<script :type={Phoenix.LiveView.ColocatedHook} name=".CommitmentPreview">
+  export default {
+    mounted() {
+      this.text = this.el.firstElementChild
+      this.observer = new ResizeObserver(() => this.measure())
+      // The text can resize while the preview stays at its height cap.
+      this.observer.observe(this.el)
+      this.observer.observe(this.text)
+    },
+
+    updated() {
+      this.measure()
+    },
+
+    reconnected() {
+      this.lastReport = null
+      this.measure()
+    },
+
+    destroyed() {
+      this.observer.disconnect()
+      cancelAnimationFrame(this.frame)
+    },
+
+    measure() {
+      cancelAnimationFrame(this.frame)
+      this.frame = requestAnimationFrame(() => {
+        const revision = this.el.dataset.commitmentRevision
+        const overflow = this.text.getBoundingClientRect().height >
+          this.el.getBoundingClientRect().height
+
+        if (this.lastReport?.revision === revision && this.lastReport.overflow === overflow) return
+
+        this.lastReport = {revision, overflow}
+        this.pushEvent("commitment_geometry", this.lastReport, () => {})
+      })
+    }
+  }
+</script>
