@@ -48,6 +48,12 @@ defmodule MataraWeb.Mcp.AgentWalkthroughTest do
     listed = rpc(conn, path, "tools/list", %{})
     assert %{"result" => %{"tools" => tools}} = json_response(listed, 200)
 
+    both_meanings = ~r/\bquestions? or (?:a )?directions?\b/i
+    descriptions = Map.new(tools, &{&1["name"], &1["description"]})
+    assert descriptions["ask"] =~ both_meanings
+    assert descriptions["answer"] =~ both_meanings
+    assert info["instructions"] =~ both_meanings
+
     schemas = Map.new(tools, &{&1["name"], &1["inputSchema"]})
     assert %{"required" => ["text"], "properties" => ask_fields} = schemas["ask"]
     assert Enum.sort(Map.keys(ask_fields)) == ~w(item_id regarding text wait)

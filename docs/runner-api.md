@@ -390,8 +390,9 @@ and an object in `params.arguments`. Tool input refusals return text with
 `result.isError: true` and name the field, for example
 “attachments[0].label is required.” A malformed arguments envelope produces a
 JSON-RPC invalid-params error. Each attachment needs a label and either a File
-SHA-256 or a URL. The `regarding` field on `ask` takes an earlier open
-Ask's ID. An Ask carries a question or a request for direction. Call `answer`
+SHA-256 or a URL. An Ask carries a question or a direction and stays open
+until answered. When forwarding an Ask to your customer with `ask`, set
+`regarding` to the ID of an earlier open Ask addressed to you. Call `answer`
 with the `ask_id` and `answer` fields. Child allocation amounts accept exact
 USD numbers or strings with up to two decimal places.
 

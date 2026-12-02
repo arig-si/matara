@@ -120,18 +120,18 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
 
     assert {:ok, first_scope} = Accounts.authenticate_token(first_worker)
     assert {:ok, worker_scope} = Accounts.authenticate_token(worker)
-    assert {:ok, _} = Work.ask(first_scope, root, %{"text" => "Private root Question"})
+    assert {:ok, _} = Work.ask(first_scope, root, %{"text" => "Private root Ask"})
 
     assert [%{"seq" => child_seq, "work_item_id" => ^child_id}] =
              resource(worker, :get, "/orders/#{order_id}/history?limit=1")
 
     assert {:ok, _} =
-             Work.ask(first_scope, root, %{"text" => "Another private root Question"})
+             Work.ask(first_scope, root, %{"text" => "Another private root Ask"})
 
-    ask_attrs = %{"text" => "Child Question", "wait" => true}
+    ask_attrs = %{"text" => "Child Ask", "wait" => true}
     assert {:ok, %{id: ask}} = Work.ask(worker_scope, child_id, ask_attrs)
 
-    assert [%{"id" => ^ask, "item_id" => ^child_id, "text" => "Child Question"}] =
+    assert [%{"id" => ^ask, "item_id" => ^child_id, "text" => "Child Ask"}] =
              resource(worker, :get, "/orders/#{order_id}/asks?limit=1")
 
     assert %{"wanted" => %{"reason" => "ask", "ask_id" => ^ask}} =

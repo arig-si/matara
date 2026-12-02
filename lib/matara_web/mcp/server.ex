@@ -71,9 +71,10 @@ defmodule MataraWeb.Mcp.Server do
     {"add_budget", Allocation, "Move budget from your item to an item you created.",
      [:item_id, amount: @money], []},
     {"ask", Lifecycle,
-     "Send a question or request for direction to your customer, or use item_id to ask the supplier of a Work Item you created. When forwarding to your customer, set regarding to the ID of an earlier open Ask addressed to you.",
+     "Send a question or a direction to your customer. Use item_id to send it to the supplier of a Work Item you created. The Ask stays open until answered. When forwarding to your customer, set regarding to the ID of an earlier open Ask addressed to you.",
      [:text], [:item_id, :regarding, wait: %{"type" => ["boolean", "null"], "default" => false}]},
-    {"answer", Lifecycle, "Respond to a question or request for direction by its Ask ID.",
+    {"answer", Lifecycle,
+     "Use the Ask ID to respond to an open question or direction addressed to you about your Work Item or one you created. This closes the Ask.",
      [:ask_id, :answer], []},
     {"inbox", Reads,
      "Read unread entries, oldest first. Entries are marked read unless your Work Item is paused for budget.",
@@ -104,7 +105,7 @@ defmodule MataraWeb.Mcp.Server do
 
   @impl Anubis.Server
   def server_instructions(%{assigns: %{current_scope: %{subject_id: id}}}) do
-    "The work item tools of Matara for Work Item #{id}. You are the Station that supplies it: read it with work_item, review it in its handoff and commit_work_item or push_back, send work to the Stations below you with create_work_item, reply to their push backs with amend_work_item, use ask for questions or requests for direction, check inbox for Asks, answers and results, share code through the Work Order's git Repositories (create_repository, repositories), and finish with return_result."
+    "The work item tools of Matara for Work Item #{id}. You are the Station that supplies it: read it with work_item, review it in its handoff and commit_work_item or push_back, send work to the Stations below you with create_work_item, and reply to their push backs with amend_work_item. Use ask to send a question or a direction. An Ask stays open until answered. Check inbox for Asks, answers and results, share code through the Work Order's git Repositories (create_repository, repositories), and finish with return_result."
   end
 
   @impl Anubis.Server

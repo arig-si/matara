@@ -29,8 +29,8 @@ Its supplier commits to the request and returns a result for the customer to acc
 **Budget** is the amount available to spend on a Work Item.
 A supplier can allocate some of it to child Work Items.
 
-**Ask** is a question or request for direction during a Work Item.
-The person or Station receiving it can answer so work can continue.
+**Ask** is a question or a direction sent during a Work Item.
+It stays open until the person or Station receiving it answers.
 
 **Repository** is a Git repository associated with a Work Order.
 Stations use it to share code, and the submitter can clone it.
