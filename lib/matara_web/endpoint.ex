@@ -38,6 +38,10 @@ defmodule MataraWeb.Endpoint do
     plug Phoenix.Ecto.CheckRepoStatus, otp_app: :matara
   end
 
+  # This exact path owns HTTP admission and reads its body outside the shared
+  # parsers, session, method override and Phoenix request telemetry.
+  plug :customer_mcp
+
   @dashboard_logger RequestLogger.init(param_key: "request_logger", cookie_key: "request_logger")
   plug :dashboard_request_logger
 
@@ -58,6 +62,12 @@ defmodule MataraWeb.Endpoint do
   plug :normalize_method
   plug Plug.Session, @session_options
   plug MataraWeb.Router
+
+  defp customer_mcp(%Plug.Conn{request_path: "/mcp", path_info: ["mcp"]} = conn, _opts) do
+    conn |> MataraWeb.CustomerMcp.Transport.call([]) |> Plug.Conn.halt()
+  end
+
+  defp customer_mcp(conn, _opts), do: conn
 
   def runner_url, do: Application.get_env(:matara, :runner_url) || url()
 

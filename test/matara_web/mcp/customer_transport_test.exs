@@ -15,7 +15,6 @@ defmodule MataraWeb.Mcp.CustomerTransportTest do
   @media_headers [{"content-type", "application/json"}, {"accept", @accept}]
   @tool_names ~w(accept_work_order add_budget amend_work_order answer cancel_work_order create_work_order get_work_order list_floors reject_work_order wait_on_work_order)
   @unknown_task "6d02ef79-eef0-457d-9784-460f20d57196"
-  @activation System.get_env("CUSTOMER_MCP_TESTS")
 
   setup do
     owner = person(:owner)
@@ -23,8 +22,6 @@ defmodule MataraWeb.Mcp.CustomerTransportTest do
   end
 
   describe "transport binding" do
-    @describetag skip: @activation not in ["transport", "all"]
-
     test "checks Origin before method, authentication and parsing" do
       origin = @endpoint.url()
 
@@ -338,8 +335,6 @@ defmodule MataraWeb.Mcp.CustomerTransportTest do
   end
 
   describe "catalog and Tasks integration" do
-    @describetag skip: @activation != "all"
-
     test "a fresh caller gets an inline tool result with or without Tasks, and discovers ten guides",
          ctx do
       fixture = order_fixture(ctx.token)
