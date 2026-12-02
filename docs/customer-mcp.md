@@ -41,6 +41,20 @@ adapter fills in the v2 request metadata. The dispatcher adds the HTTP
 mirrors and reads the Engine's JSON response.
 [Tasks client API](https://github.com/modelcontextprotocol/ext-tasks/blob/v0.2.3/typescript/client/execution.md)
 
+If you administer an existing Engine installation, run this from the
+configured release directory with the email of the Person who will connect.
+The command writes the token to a new private file. If the client runs on
+another machine, place the token there using a secure transfer and keep the
+file readable only by its owner.
+
+```sh
+(
+  umask 077
+  set -C
+  bin/person-token customer@example.com > "$HOME/.matara-person-token"
+)
+```
+
 In a scratch directory, install the packages and set the endpoint and path
 to a private file containing only your Person token. Keep that file outside
 the project with owner-only permissions. The script reads it directly, so
@@ -154,11 +168,23 @@ try {
               JSON.parse(argument ?? "{}")
             );
 
-        if (command === "--start" && execution.kind === "task") {
-          await execution.detach();
-          // Let the adapter release the detached execution before closing the session.
-          await execution.result();
-          console.log(execution.handle.taskId);
+        if (command === "--start") {
+          if (execution.kind === "task") {
+            await execution.detach();
+            // Let the adapter release the detached execution before closing the session.
+            await execution.result();
+            const { taskId } = execution.handle;
+            if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(taskId)) {
+              throw new Error("Expected a wait task UUID");
+            }
+            console.log(taskId);
+          } else {
+            const { outcome } = await execution.settle();
+            const result = resultFromTaskOutcome(outcome);
+            if (!result.isError) throw new Error("Expected a wait task receipt");
+            console.error(JSON.stringify(result, null, 2));
+            process.exitCode = 1;
+          }
         } else {
           const { outcome } = await execution.settle();
           if (outcome.status === "cancelled") {
@@ -180,8 +206,9 @@ try {
 }
 ```
 
-List the schemas and find a Floor with a configured Station. Copy its
-`id` into `floor_id` and use the returned
+List the schemas and choose a Floor whose default Revision has a runnable
+root Station. Make sure a Runtime is configured to launch it. Copy the
+Floor's `id` into `floor_id` and use the returned
 `structuredContent.work_order_id` for subsequent calls. These examples
 use shell variables for IDs and `jq` to build arguments.
 
@@ -189,17 +216,18 @@ use shell variables for IDs and `jq` to build arguments.
 node customer.mjs --list
 node customer.mjs list_floors
 floor_id='REPLACE_WITH_FLOOR_ID'
-order_id=$(node customer.mjs create_work_order "$(jq -nc --arg id "$floor_id" \
-  '{floor_id:$id,title:"Draft a summary",request:"Summarize the current status of this Floor",budget_nano:1000000000}')" |
-  jq -er '.structuredContent.work_order_id')
-order_args=$(jq -nc --arg id "$order_id" '{work_order_id:$id}')
-
-task_id=$(node customer.mjs --start "$order_args")
-node customer.mjs --collect "$task_id"
+create_args=$(jq -nc --arg id "$floor_id" \
+  '{floor_id:$id,title:"Draft a summary",request:"Summarize the current status of this Floor",budget_nano:1000000000}') &&
+create_result=$(node customer.mjs create_work_order "$create_args") &&
+order_id=$(printf '%s\n' "$create_result" | jq -er '.structuredContent.work_order_id | strings | select(length > 0)') &&
+order_args=$(jq -nc --arg id "$order_id" '{work_order_id:$id}') &&
+task_id=$(node customer.mjs --start "$order_args") &&
+node customer.mjs --collect "$task_id" &&
 node customer.mjs get_work_order "$order_args"
 ```
 
-`--start` saves the handle for a separate process. You can also use
+`--start` prints only the task ID on success. If admission fails, it reports
+the error on stderr and exits unsuccessfully. You can also use
 `node customer.mjs wait_on_work_order "$order_args"` to start and collect
 in one process. When the Work Order is `in_review` and
 `root.returned_attempt` matches `root.attempt`, read the full `root.result`
@@ -219,9 +247,10 @@ selected conditions match, the priority is needs-you, trouble, then state
 change. A timeout is a successful tool result with `reason: "timeout"`
 and `signal: null`.
 
-- The call returns a flat `resultType: "task"` receipt with `taskId`, even
-  when the wait completes immediately. Save that ID. The wait survives a
-  disconnect and can be collected from a new client using the same Person.
+- A successfully admitted wait returns a flat `resultType: "task"` receipt
+  with `taskId`, even when it completes immediately. An admission failure
+  returns an error without creating a task. Save the ID from a receipt to
+  collect the wait from a new client using the same Person.
 - Poll `tasks/get` with `taskId` at the advertised `pollIntervalMs` (2 seconds)
   while the status is `working`. At `completed`, the snapshot's nested
   `result` is the original tool result, which may report `isError: true`.
@@ -277,7 +306,8 @@ to the designated customer, or to the submitter if no customer was named,
 with the existing Owner access.
 
 Use the web UI, CLI or REST for Floor administration, approval decisions
-and other operations outside these tools. Use the CLI or REST to transfer
-Files before referencing their digests in an order. Station workers
-continue to use the Work Item-scoped Runner API.
+and other operations outside these tools. Use the CLI or REST to upload
+input Files before referencing their digests in an order and to download
+delivered Files. Station workers continue to use the Work Item-scoped
+Runner API.
 [REST OpenAPI document](openapi.json) · [Runner MCP](runner-api.md#mcp)
