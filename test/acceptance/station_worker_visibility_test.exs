@@ -120,31 +120,48 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
 
     assert {:ok, first_scope} = Accounts.authenticate_token(first_worker)
     assert {:ok, worker_scope} = Accounts.authenticate_token(worker)
-    assert {:ok, _} = Work.ask_question(first_scope, root, %{"text" => "Private root Question"})
+    assert {:ok, _} = Work.ask(first_scope, root, %{"text" => "Private root Question"})
 
     assert [%{"seq" => child_seq, "work_item_id" => ^child_id}] =
              resource(worker, :get, "/orders/#{order_id}/history?limit=1")
 
     assert {:ok, _} =
-             Work.ask_question(first_scope, root, %{"text" => "Another private root Question"})
+             Work.ask(first_scope, root, %{"text" => "Another private root Question"})
 
-    question_attrs = %{"text" => "Child Question", "wait" => true}
-    assert {:ok, %{id: question}} = Work.ask_question(worker_scope, child_id, question_attrs)
+    ask_attrs = %{"text" => "Child Question", "wait" => true}
+    assert {:ok, %{id: ask}} = Work.ask(worker_scope, child_id, ask_attrs)
 
-    assert [%{"id" => ^question, "item_id" => ^child_id, "text" => "Child Question"}] =
-             resource(worker, :get, "/orders/#{order_id}/questions?limit=1")
+    assert [%{"id" => ^ask, "item_id" => ^child_id, "text" => "Child Question"}] =
+             resource(worker, :get, "/orders/#{order_id}/asks?limit=1")
 
-    assert %{"wanted" => %{"reason" => "question", "question_id" => ^question}} =
+    assert %{"wanted" => %{"reason" => "ask", "ask_id" => ^ask}} =
              resource(worker, :get, "/items/#{child_id}")
 
     assert [
-             %{"work_item_id" => ^child_id, "kind" => "question_asked"},
+             %{"work_item_id" => ^child_id, "kind" => "ask_asked"},
              %{"work_item_id" => ^child_id, "kind" => "wanted_changed"}
            ] = resource(worker, :get, "/orders/#{order_id}/history?after=#{child_seq}")
 
+    assert %{"data" => [%{"id" => ^ask, "regarding_id" => nil}], "next_after" => nil} =
+             first_worker
+             |> request(:get, "/orders/#{order_id}/asks?state=open&addressed_to=me&limit=1")
+             |> json_response(200)
+
+    assert [] =
+             resource(
+               first_worker,
+               :get,
+               "/orders/#{order_id}/asks?state=open&addressed_to=me&after=#{ask}&limit=1"
+             )
+
+    assert first_worker |> request(:get, "/orders/#{order_id}/questions") |> response(404)
+
     assert first_worker
-           |> request(:put, "/questions/#{question}/answer", %{"answer" => "Yes"})
-           |> response(200)
+           |> request(:put, "/questions/#{ask}/answer", %{"answer" => "Yes"})
+           |> response(404)
+
+    assert %{"id" => ^ask, "answer" => "Yes", "state" => "answered", "regarding_id" => nil} =
+             resource(first_worker, :put, "/asks/#{ask}/answer", %{"answer" => "Yes"})
   end
 
   defp upload_skill(scope, revision, tmp_dir) do

@@ -57,7 +57,7 @@ defmodule Matara.Inbox.Projection do
   defp update_state(inbox, %{to_state: state}), do: %{inbox | state: state}
 
   defp receive_event(inbox, %{kind: kind} = event, _relationship)
-       when kind in ~w(question_asked question_answered) do
+       when kind in ~w(ask_asked ask_answered) do
     if event.detail["target_item_id"] == inbox.item_id, do: enqueue(inbox, event), else: inbox
   end
 

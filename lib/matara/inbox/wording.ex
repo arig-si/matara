@@ -16,20 +16,20 @@ defmodule Matara.Inbox.Wording do
     %{seq: event.seq, text: describe(event.kind, event.actor["name"] || "", event, station)}
   end
 
-  defp describe("question_asked", actor, event, _station) do
+  defp describe("ask_asked", actor, event, _station) do
     d = event.detail
-    id = d["question_id"] || ""
+    id = d["ask_id"] || ""
     waiting = if d["wait"], do: " (they are waiting for your answer)", else: ""
 
     forwarded =
-      if d["regarding_id"], do: "\n(forwarded, regarding Question #{d["regarding_id"]})", else: ""
+      if d["regarding_id"], do: "\n(forwarded, regarding Ask #{d["regarding_id"]})", else: ""
 
-    "Question #{id} from #{actor} about Work Item #{event.item_id}#{waiting}:\n#{d["text"]}" <>
-      forwarded <> "\nAnswer it with answer(question_id: \"#{id}\", answer)."
+    "Ask #{id} from #{actor} about Work Item #{event.item_id}#{waiting}:\n#{d["text"]}" <>
+      forwarded <> "\nAnswer it with answer(ask_id: \"#{id}\", answer)."
   end
 
-  defp describe("question_answered", actor, %{detail: d}, _station),
-    do: "Answer to your Question #{d["question_id"]}, from #{actor}:\n#{d["answer"]}"
+  defp describe("ask_answered", actor, %{detail: d}, _station),
+    do: "Answer to your Ask #{d["ask_id"]}, from #{actor}:\n#{d["answer"]}"
 
   defp describe("rejected", actor, %{detail: d}, _station),
     do: "Your result was rejected by #{actor}. Reason:\n#{d["reason"]}"

@@ -125,7 +125,7 @@ defmodule MataraWeb.OrderComponents do
 
   attr :topology, :map, required: true
   attr :states, :map, required: true
-  attr :questions, :map, required: true
+  attr :asks, :map, required: true
 
   def floor_map(assigns) do
     assigns = assign(assigns, :legend, @legend)
@@ -148,7 +148,7 @@ defmodule MataraWeb.OrderComponents do
         group={group}
         topology={@topology}
         states={@states}
-        questions={@questions}
+        asks={@asks}
       />
     </Card.card>
     """
@@ -157,7 +157,7 @@ defmodule MataraWeb.OrderComponents do
   attr :group, :map, required: true
   attr :topology, :map, required: true
   attr :states, :map, required: true
-  attr :questions, :map, required: true
+  attr :asks, :map, required: true
 
   defp map_group(assigns) do
     stations = Map.get(assigns.topology.stations, assigns.group.id, [])
@@ -175,7 +175,7 @@ defmodule MataraWeb.OrderComponents do
         :if={@root}
         station={@root}
         states={@states[@root.id]}
-        needs_answer={Map.has_key?(@questions, @root.id)}
+        needs_answer={Map.has_key?(@asks, @root.id)}
       />
       <div :if={@peers != [] || @groups != []} class="order-map-well">
         <p class="theme-label">
@@ -186,12 +186,12 @@ defmodule MataraWeb.OrderComponents do
             :for={station <- @peers}
             station={station}
             states={@states[station.id]}
-            needs_answer={Map.has_key?(@questions, station.id)}
+            needs_answer={Map.has_key?(@asks, station.id)}
           />
         </div>
         <section :for={group <- @groups} class="order-map-subgroup" aria-label={group.name}>
           <p class="theme-label">{group.name}</p>
-          <.map_group group={group} topology={@topology} states={@states} questions={@questions} />
+          <.map_group group={group} topology={@topology} states={@states} asks={@asks} />
         </section>
       </div>
     </div>
@@ -238,10 +238,10 @@ defmodule MataraWeb.OrderComponents do
 
   def approval_request(assigns) do
     ~H"""
-    <div id={"approval-request-#{@request.id}"} class="order-question">
+    <div id={"approval-request-#{@request.id}"} class="order-response">
       <p class="order-meta"><strong>{@request.station_name}</strong> · {@request.tool_name}</p>
-      <p class="order-question-text">{@request.title}</p>
-      <p :if={@request.reason} class="order-question-text">{@request.reason}</p>
+      <p class="order-response-text">{@request.title}</p>
+      <p :if={@request.reason} class="order-response-text">{@request.reason}</p>
       <p class="theme-label">Arguments</p>
       <pre class="whitespace-pre-wrap wrap-anywhere"><code>{JSON.encode!(@request.arguments) |> Jason.Formatter.pretty_print()}</code></pre>
       <div class="mt-3 flex flex-wrap gap-2">
@@ -361,9 +361,9 @@ defmodule MataraWeb.OrderComponents do
     """
   end
 
-  defp history_verb(%{kind: "question_asked"}), do: {"asked a Question about", "held"}
-  defp history_verb(%{kind: "question_answered"}), do: {"answered a Question about", "in_work"}
-  defp history_verb(%{kind: "question_closed"}), do: {"closed a Question about", "held"}
+  defp history_verb(%{kind: "ask_asked"}), do: {"asked an Ask about", "held"}
+  defp history_verb(%{kind: "ask_answered"}), do: {"answered an Ask about", "in_work"}
+  defp history_verb(%{kind: "ask_closed"}), do: {"closed an Ask about", "held"}
 
   defp history_verb(%{kind: "approval_request_raised"}),
     do: {"requested approval for", "held"}

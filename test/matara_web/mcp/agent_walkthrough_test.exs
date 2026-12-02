@@ -48,6 +48,15 @@ defmodule MataraWeb.Mcp.AgentWalkthroughTest do
     listed = rpc(conn, path, "tools/list", %{})
     assert %{"result" => %{"tools" => tools}} = json_response(listed, 200)
 
+    schemas = Map.new(tools, &{&1["name"], &1["inputSchema"]})
+    assert %{"required" => ["text"], "properties" => ask_fields} = schemas["ask"]
+    assert Enum.sort(Map.keys(ask_fields)) == ~w(item_id regarding text wait)
+
+    assert %{"required" => ["ask_id", "answer"], "properties" => answer_fields} =
+             schemas["answer"]
+
+    assert Enum.sort(Map.keys(answer_fields)) == ~w(answer ask_id)
+
     assert Enum.sort(Enum.map(tools, & &1["name"])) ==
              ~w(accept add_budget amend_work_item answer ask budget cancel commit_work_item create_repository create_work_item inbox push_back reject repositories retry return_result stations work_item work_order)
 
@@ -77,7 +86,22 @@ defmodule MataraWeb.Mcp.AgentWalkthroughTest do
     assert call.("add_budget", amount, false) =~ "Added $0.03"
     excess = ~s({"item_id":"#{child_id}","amount":0.030})
     assert call.("add_budget", excess, true) =~ "in dollars and cents"
-    assert call.("ask", ~s({"text":"Is the result ready?"}), false) =~ "Asked Question"
+    assert call.("ask", ~s({"text":"Is the result ready?"}), false) =~ "Sent Ask"
+
+    worker_token =
+      resource(runtime, :post, "/items/#{child_id}/runner-token", %{"run" => 1})["token"]
+
+    assert {:ok, worker} = Matara.Accounts.authenticate_token(worker_token)
+
+    assert {:ok, %{id: ask_id}} =
+             Matara.Work.ask(worker, child_id, %{"text" => "Which branch?", "wait" => true})
+
+    assert call.("answer", ~s({"question_id":"#{ask_id}","answer":"Main"}), true) ==
+             "ask_id is required."
+
+    assert call.("answer", ~s({"ask_id":"#{ask_id}","answer":"Main"}), false) ==
+             "Answered Ask #{ask_id}. It is now answered."
+
     assert call.("repositories", "{}", false) == "Work Order #{order} has no Repositories."
     repo = ~s({"name":"empty","deliverable":true})
 

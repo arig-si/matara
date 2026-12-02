@@ -87,12 +87,12 @@ defmodule MataraWeb.OrdersLive do
         <.state_bead :if={@row.section != 2} state={@state} />
         {String.capitalize(state_label(@state))}
       </span>
-      <div :if={@row.section == 0 && @row.question_count > 0} class="orders-questions">
-        Needs you · {@row.question_count} {if @row.question_count == 1,
-          do: "open Question",
-          else: "open Questions"}
+      <div :if={@row.section == 0 && @row.ask_count > 0} class="orders-needs-you">
+        Needs you · {@row.ask_count} {if @row.ask_count == 1,
+          do: "open Ask",
+          else: "open Asks"}
       </div>
-      <div :if={@row.section == 0 && @row.approval_count > 0} class="orders-questions">
+      <div :if={@row.section == 0 && @row.approval_count > 0} class="orders-needs-you">
         Needs you · {@row.approval_count} {if @row.approval_count == 1,
           do: "approval waiting",
           else: "approvals waiting"}

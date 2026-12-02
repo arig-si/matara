@@ -71,9 +71,10 @@ defmodule MataraWeb.Mcp.Server do
     {"add_budget", Allocation, "Move budget from your item to an item you created.",
      [:item_id, amount: @money], []},
     {"ask", Lifecycle,
-     "Ask your customer a Question, or use item_id to ask the supplier of a Work Item you created. When forwarding to your customer, regarding takes the id of an earlier open Question addressed to you.",
+     "Send a question or request for direction to your customer, or use item_id to ask the supplier of a Work Item you created. When forwarding to your customer, set regarding to the ID of an earlier open Ask addressed to you.",
      [:text], [:item_id, :regarding, wait: %{"type" => ["boolean", "null"], "default" => false}]},
-    {"answer", Lifecycle, "Answer a question asked of you.", [:question_id, :answer], []},
+    {"answer", Lifecycle, "Respond to a question or request for direction by its Ask ID.",
+     [:ask_id, :answer], []},
     {"inbox", Reads,
      "Read unread entries, oldest first. Entries are marked read unless your Work Item is paused for budget.",
      [], []}
@@ -99,11 +100,11 @@ defmodule MataraWeb.Mcp.Server do
   @schemas schemas
   @dispatch dispatch
   @reads ~w(work_item work_order stations repositories budget inbox)
-  @id_fields [{"item_id", "Work Item"}, {"question_id", "Question"}, {"regarding", "Question"}]
+  @id_fields [{"item_id", "Work Item"}, {"ask_id", "Ask"}, {"regarding", "Ask"}]
 
   @impl Anubis.Server
   def server_instructions(%{assigns: %{current_scope: %{subject_id: id}}}) do
-    "The work item tools of Matara for Work Item #{id}. You are the Station that supplies it: read it with work_item, review it in its handoff and commit_work_item or push_back, send work to the Stations below you with create_work_item, reply to their push backs with amend_work_item, check inbox for questions, answers and results, share code through the Work Order's git Repositories (create_repository, repositories), and finish with return_result."
+    "The work item tools of Matara for Work Item #{id}. You are the Station that supplies it: read it with work_item, review it in its handoff and commit_work_item or push_back, send work to the Stations below you with create_work_item, reply to their push backs with amend_work_item, use ask for questions or requests for direction, check inbox for Asks, answers and results, share code through the Work Order's git Repositories (create_repository, repositories), and finish with return_result."
   end
 
   @impl Anubis.Server
@@ -138,7 +139,7 @@ defmodule MataraWeb.Mcp.Server do
   defp allow_tool(_name, scope), do: Work.runner_command_allowed(scope)
 
   # Work validates field values. Keep the tool's required fields and check IDs
-  # before Work uses them to look up an item or Question.
+  # before Work uses them to look up an item or Ask.
   defp require_fields(args, required) do
     case Enum.find(required, &is_nil(args[&1])) do
       nil -> :ok

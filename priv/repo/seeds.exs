@@ -135,7 +135,7 @@ if Mix.env() == :dev do
       Enum.each(children, &create_child(root, runtime, owner, &1))
 
       {:ok, _} =
-        Work.ask_question(root, root.subject_id, %{
+        Work.ask(root, root.subject_id, %{
           "text" => "Which hostname should the documentation website use?",
           "wait" => false
         })

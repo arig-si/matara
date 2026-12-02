@@ -66,16 +66,16 @@ defmodule MataraWeb.Rest.InboxTest do
 
   test "an answer becomes an ordered inbox entry and reading advances History's cursor", ctx do
     %{customer: customer, runner: runner, item_id: id} = ctx
-    assert {:ok, question} = Work.ask_question(runner, id, %{"text" => "Which input?"})
+    assert {:ok, ask} = Work.ask(runner, id, %{"text" => "Which input?"})
     assert Inbox.pending(Repo.get!(Item, id)) == 0
-    assert {:ok, _} = Work.answer_question(customer, question.id, %{"answer" => "The brief."})
+    assert {:ok, _} = Work.answer_ask(customer, ask.id, %{"answer" => "The brief."})
     assert Inbox.pending(Repo.get!(Item, id)) == 1
 
     assert {:ok, %{entries: [%{seq: seq, text: text}], pending: 0, text: batch}} =
              Inbox.read_and_mark(runner, id)
 
     assert text ==
-             "Answer to your Question #{question.id}, from #{customer.user.email}:\nThe brief."
+             "Answer to your Ask #{ask.id}, from #{customer.user.email}:\nThe brief."
 
     assert batch == "1 new, oldest first:\n\n1. #{text}"
     assert Repo.get!(Item, id).cursor == seq

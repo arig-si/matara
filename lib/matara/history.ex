@@ -9,11 +9,11 @@ defmodule Matara.History do
   alias Matara.Work.{Access, ApprovalRequest, Input, Item, Page}
 
   @orders_topic "work-orders"
-  @questions_topic "work-questions"
-  @question_events ~w(question_asked question_answered question_closed)
+  @asks_topic "work-asks"
+  @ask_events ~w(ask_asked ask_answered ask_closed)
   @approval_revision_kinds ~w(approval_request_answered approval_request_closed)
   @approval_kinds ["approval_request_raised" | @approval_revision_kinds]
-  @screen_kinds ~w(created committed question_asked question_answered returned accepted
+  @screen_kinds ~w(created committed ask_asked ask_answered returned accepted
                    rejected pushed_back paused cancelled approval_untranslatable) ++
                   @approval_kinds
   @inbox_hold_reasons ~w(held_gave_up held_crashes held_image_incompatible)
@@ -31,7 +31,7 @@ defmodule Matara.History do
 
   def subscribe_orders, do: Phoenix.PubSub.subscribe(Matara.PubSub, @orders_topic)
 
-  def subscribe_questions, do: Phoenix.PubSub.subscribe(Matara.PubSub, @questions_topic)
+  def subscribe_asks, do: Phoenix.PubSub.subscribe(Matara.PubSub, @asks_topic)
 
   def subscribe(scope, order_id) do
     with {:ok, scope} <- Access.refresh(scope),
@@ -137,7 +137,7 @@ defmodule Matara.History do
             (e.item_id == inbox.item_id or item.parent_id == inbox.item_id),
         where: e.order_id == ^order_id and e.seq > ^first_cursor,
         where:
-          (e.kind in ["question_asked", "question_answered"] and
+          (e.kind in ["ask_asked", "ask_answered"] and
              fragment("(?->>'target_item_id')::uuid", e.detail) == inbox.item_id) or
             (e.item_id == inbox.item_id and (e.kind in ^own_kinds or not is_nil(e.to_state))) or
             (item.parent_id == inbox.item_id and e.kind in ^child_kinds),
@@ -257,8 +257,8 @@ defmodule Matara.History do
     Phoenix.PubSub.broadcast(Matara.PubSub, topic(order_id), {:history_changed, order_id})
     Phoenix.PubSub.broadcast(Matara.PubSub, @orders_topic, :orders_changed)
 
-    if Enum.any?(events, fn {kind, _item, _attrs} -> kind in @question_events end) do
-      Phoenix.PubSub.broadcast(Matara.PubSub, @questions_topic, :questions_changed)
+    if Enum.any?(events, fn {kind, _item, _attrs} -> kind in @ask_events end) do
+      Phoenix.PubSub.broadcast(Matara.PubSub, @asks_topic, :asks_changed)
     end
   end
 

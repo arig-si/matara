@@ -9,11 +9,11 @@ defmodule Matara.Work.Approvals do
     Access,
     ApprovalRequest,
     ApprovalSession,
+    Ask,
     Input,
     Item,
     Order,
     Page,
-    Question,
     Transaction
   }
 
@@ -86,8 +86,8 @@ defmodule Matara.Work.Approvals do
         |> person_requests(scope)
         |> select([_, item], %{order_id: item.order_id})
 
-      questions = Question.open_orders(scope) |> union(^approvals)
-      Repo.one(from order in subquery(questions), select: count())
+      orders = Ask.open_orders(scope) |> union(^approvals)
+      Repo.one(from order in subquery(orders), select: count())
     else
       _ -> 0
     end

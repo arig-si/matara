@@ -3,7 +3,7 @@ defmodule Matara.Work.Access do
   import Ecto.Query
 
   alias Matara.Accounts.Scope
-  alias Matara.Work.{Input, Item, Order, Question}
+  alias Matara.Work.{Input, Item, Order, Ask}
   alias Matara.{Accounts, Repo}
 
   def refresh(scope), do: Accounts.refresh_scope(scope)
@@ -82,35 +82,35 @@ defmodule Matara.Work.Access do
     end
   end
 
-  def question(%Scope{kind: :runner, subject_id: item_id, station_id: station_id}, id)
+  def ask(%Scope{kind: :runner, subject_id: item_id, station_id: station_id}, id)
       when is_binary(id) do
     query =
-      from question in Question,
+      from ask in Ask,
         join: item in Item,
-        on: item.id == question.item_id,
+        on: item.id == ask.item_id,
         where:
-          question.asked_to_kind == "station" and question.asked_to_id == ^station_id and
-            question.asked_to_item_id == ^item_id and
+          ask.asked_to_kind == "station" and ask.asked_to_id == ^station_id and
+            ask.asked_to_item_id == ^item_id and
             (item.id == ^item_id or item.parent_id == ^item_id),
-        select: {question, item}
+        select: {ask, item}
 
     with {:ok, id} <- Input.parse_id(id),
-         {_, _} = result <- Repo.one(where(query, [question], question.id == ^id)) do
+         {_, _} = result <- Repo.one(where(query, [ask], ask.id == ^id)) do
       {:ok, result}
     else
       _ ->
         {:error,
          {:rule,
-          "question_id must identify a Question asked of you about Work Item #{item_id} or a Work Item you created."}}
+          "ask_id must identify an Ask addressed to you about Work Item #{item_id} or a Work Item you created."}}
     end
   end
 
-  def question(%Scope{kind: :runner}, _id), do: {:error, :not_found}
+  def ask(%Scope{kind: :runner}, _id), do: {:error, :not_found}
 
-  def question(scope, id) do
-    with {:ok, question} <- fetch(Question, id),
-         {:ok, item} <- item(scope, question.item_id) do
-      {:ok, {question, item}}
+  def ask(scope, id) do
+    with {:ok, ask} <- fetch(Ask, id),
+         {:ok, item} <- item(scope, ask.item_id) do
+      {:ok, {ask, item}}
     end
   end
 
