@@ -1,8 +1,3 @@
-:root:has(.work-order) {
-  /* Keep preview widths stable when a dialog locks page scrolling. */
-  scrollbar-gutter: stable;
-}
-
 .work-order {
   display: grid;
   gap: var(--panel-gap);
