@@ -6,8 +6,6 @@ defmodule MataraWeb.Mcp.CustomerSnapshotTest do
   alias Matara.Work.{ApprovalRequest, Approvals, Item}
   alias MataraWeb.Mcp.CustomerTools
 
-  @moduletag skip: "Enable when CustomerTools implements the snapshot and wait contract"
-
   @cutoff ~U[2030-01-01 00:00:00.000000Z]
   @early DateTime.add(@cutoff, -1, :second)
   @late DateTime.add(@cutoff, 1, :second)

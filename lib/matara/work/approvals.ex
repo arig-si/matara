@@ -22,15 +22,20 @@ defmodule Matara.Work.Approvals do
   def list_approval_requests(scope, page) do
     with {:ok, scope} <- scoped(scope, :person),
          {:ok, filters} <- Input.parse(page, [work_order_id: :id], [:work_order_id]) do
-      query = person_requests(ApprovalRequest.waiting(), scope)
-
-      query =
-        if id = filters[:work_order_id],
-          do: where(query, [_, item], item.order_id == ^id),
-          else: query
-
-      Page.list(with_station(query), :id, page, &project_joined/1)
+      scope
+      |> waiting_for_person(filters[:work_order_id])
+      |> with_station()
+      |> Page.list(:id, page, &project_joined/1)
     end
+  end
+
+  @doc false
+  def waiting_for_person(%{kind: :person} = scope, order_id) do
+    query = person_requests(ApprovalRequest.waiting(), scope)
+
+    if order_id,
+      do: where(query, [_, item], item.order_id == ^order_id),
+      else: query
   end
 
   def get_approval_request(scope, id) do
@@ -375,7 +380,7 @@ defmodule Matara.Work.Approvals do
   defp person_requests(query, scope) do
     query =
       from request in query,
-        join: item in Item,
+        join: item in ^Access.items(scope),
         on: item.id == request.item_id,
         join: order in Order,
         on: order.id == item.order_id
