@@ -5,8 +5,6 @@ defmodule MataraWeb.Mcp.CustomerToolsTest do
   alias Matara.Accounts.Scope
   alias MataraWeb.Mcp.CustomerTools
 
-  @moduletag skip: "Enable when CustomerTools is implemented"
-
   @catalog [
     {"list_floors", [], ~w(limit after), ~w(create_work_order.floor_id next_after)},
     {"create_work_order", ~w(floor_id title request budget_nano),
