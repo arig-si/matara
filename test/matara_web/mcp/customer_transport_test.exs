@@ -148,6 +148,38 @@ defmodule MataraWeb.Mcp.CustomerTransportTest do
       assert code in [-32700, -32600]
     end
 
+    test "accepts exact integral JSON-RPC numbers without rounding fractional ones", %{
+      token: token
+    } do
+      method = "server/discover"
+      headers = auth(token) ++ route(method)
+      body = envelope(method, %{}, id: "wire-id")
+      body = put_in(body, ["params", "_meta", "progressToken"], "wire-progress")
+      encoded = JSON.encode!(body)
+
+      for {id, expected} <- [
+            {"1.0", 1},
+            {"2e0", 2},
+            {"9.007199254740993e15", 9_007_199_254_740_993}
+          ] do
+        raw =
+          encoded
+          |> String.replace(~s("wire-id"), id)
+          |> String.replace(~s("wire-progress"), "100e-2")
+
+        assert %{"resultType" => "complete"} =
+                 result(send_wire(:post, "/mcp", raw, headers), expected)
+      end
+
+      for id <- ["1.00000000000000000000000000000000001", "1e999999999999999999"] do
+        raw = String.replace(encoded, ~s("wire-id"), id)
+        assert_error(send_wire(:post, "/mcp", raw, headers), 400, -32600, :absent)
+      end
+
+      raw = String.replace(encoded, ~s("wire-progress"), "1e-999999999999999999")
+      assert_error(send_wire(:post, "/mcp", raw, headers), 400, -32602, "wire-id")
+    end
+
     test "checks routing source fields, singleton mirrors and supported version in that order", %{
       token: token
     } do
@@ -437,6 +469,53 @@ defmodule MataraWeb.Mcp.CustomerTransportTest do
                resource(ctx.token, :get, "/orders"),
                &(&1["title"] in ["Fractional", "Exponent"])
              )
+    end
+
+    test "rejects malformed tool input responses before a write and ignores valid responses",
+         ctx do
+      %{"floor_id" => floor} = order_fixture(ctx.token)
+      before = resource(ctx.token, :get, "/orders")
+      tool = "create_work_order"
+      headers = auth(ctx.token) ++ route("tools/call", name: tool)
+
+      params = %{
+        "name" => tool,
+        "arguments" => %{
+          "floor_id" => floor,
+          "title" => "Wire input responses",
+          "request" => "Check a write.",
+          "budget_nano" => 100
+        },
+        "inputResponses" => %{
+          "unused" => %{
+            "model" => "example",
+            "role" => "assistant",
+            "content" => %{
+              "type" => "text",
+              "text" => "Ignored",
+              "annotations" => %{"priority" => "wire-priority"}
+            }
+          }
+        }
+      }
+
+      encoded = JSON.encode!(envelope("tools/call", params))
+
+      for priority <- [
+            "1.00000000000000000000000000000000001",
+            "-1e-999999999999999999",
+            "1e999999999999999999"
+          ] do
+        raw = String.replace(encoded, ~s("wire-priority"), priority)
+        assert_error(send_wire(:post, "/mcp", raw, headers), 400, -32602, 1)
+      end
+
+      assert resource(ctx.token, :get, "/orders") == before
+
+      raw = String.replace(encoded, ~s("wire-priority"), "0.99999999999999999999999999999999999")
+      assert %{"id" => id} = send_wire(:post, "/mcp", raw, headers) |> result() |> payload()
+      assert resource(ctx.token, :get, "/orders/#{id}")["title"] == "Wire input responses"
+      assert length(resource(ctx.token, :get, "/orders")) == length(before) + 1
     end
 
     test "working receipt is flat, polls are stateless, updates are inert and cancellation only stops the wait",

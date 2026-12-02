@@ -10,6 +10,8 @@ defmodule MataraWeb.CustomerMcp.Transport do
   alias Plug.Conn.Utils
 
   @max_body 1_048_576
+  @body_timeout 15_000
+  @read_size 16_384
   @quality ~r/\A(?:0\.[0-9]{1,3}|1(?:\.0{0,3})?)\z/
   @quality_parameter ~r/;[ \t]*q(?:[ \t=;]|\z)/i
   @quoted_value ~r/"(?:[^"\\]|\\.)*"/
@@ -47,19 +49,14 @@ defmodule MataraWeb.CustomerMcp.Transport do
            %Scope{kind: :person} = scope <- conn.assigns.current_scope,
            :ok <- check_content_type(conn),
            :ok <- check_accept(conn),
-           {:ok, body, conn} <- read_body(conn, length: @max_body + 1) do
-        if byte_size(body) <= @max_body do
-          reply(conn, Protocol.handle(body, conn.req_headers, scope))
-        else
-          send_resp(conn, 413, "")
-        end
+           {:ok, body, conn} <- read_request_body(conn) do
+        reply(conn, Protocol.handle(body, conn.req_headers, scope))
       else
         {:error, 405} -> conn |> put_resp_header("allow", "POST") |> send_resp(405, "")
         {:error, status} when is_integer(status) -> send_resp(conn, status, "")
         %{halted: true} = conn -> conn
         %Scope{} -> send_resp(conn, 403, "")
-        {:more, _, conn} -> send_resp(conn, 413, "")
-        {:error, _} -> send_resp(conn, 400, "")
+        {:body_error, status, conn} -> reject_body(conn, status)
       end
 
     headers =
@@ -68,6 +65,69 @@ defmodule MataraWeb.CustomerMcp.Transport do
       end)
 
     %{response | req_headers: headers, assigns: Map.delete(response.assigns, :current_scope)}
+  end
+
+  defp read_request_body(conn) do
+    deadline = System.monotonic_time(:millisecond) + @body_timeout
+    read_request_body(conn, <<>>, deadline)
+  end
+
+  defp read_request_body(conn, body, deadline) do
+    remaining_time = deadline - System.monotonic_time(:millisecond)
+
+    if remaining_time > 0 do
+      size = min(@read_size, @max_body + 1 - byte_size(body))
+
+      case read_body(conn, length: size, read_length: size, read_timeout: remaining_time) do
+        {status, chunk, conn} when status in [:ok, :more] ->
+          finish_read(conn, body, chunk, status, size, deadline)
+
+        {:error, :timeout} ->
+          {:body_error, 408, conn}
+
+        {:error, _reason} ->
+          {:body_error, 400, conn}
+      end
+    else
+      {:body_error, 408, conn}
+    end
+  rescue
+    exception in Bandit.HTTPError ->
+      case exception.plug_status do
+        :request_timeout -> {:body_error, 408, conn}
+        :bad_request -> {:body_error, 400, conn}
+        _ -> reraise exception, __STACKTRACE__
+      end
+  end
+
+  defp finish_read(conn, body, chunk, status, size, deadline) do
+    cond do
+      byte_size(body) + byte_size(chunk) > @max_body ->
+        {:body_error, 413, conn}
+
+      System.monotonic_time(:millisecond) >= deadline ->
+        {:body_error, 408, conn}
+
+      status == :ok ->
+        {:ok, body <> chunk, conn}
+
+      byte_size(chunk) < size ->
+        # Bandit HTTP/2 can signal a timeout as a short partial read.
+        {:body_error, 408, conn}
+
+      true ->
+        read_request_body(conn, body <> chunk, deadline)
+    end
+  end
+
+  defp reject_body(conn, status) do
+    # Prevent HTTP/1 from draining the incomplete body after sending the error.
+    conn =
+      if get_http_protocol(conn) in [:"HTTP/1.0", :"HTTP/1.1"],
+        do: put_resp_header(conn, "connection", "close"),
+        else: conn
+
+    send_resp(conn, status, "")
   end
 
   defp check_origin([]), do: :ok

@@ -4,7 +4,7 @@ defmodule MataraWeb.CustomerMcp.Protocol do
   require Logger
 
   alias Matara.CustomerMcp.Tasks
-  alias MataraWeb.CustomerMcp.{InputResponses, Result}
+  alias MataraWeb.CustomerMcp.{InputResponses, Numbers, Result}
   alias MataraWeb.Mcp.CustomerTools
 
   # These modules are delivered on sibling branches.
@@ -61,23 +61,27 @@ defmodule MataraWeb.CustomerMcp.Protocol do
        when is_binary(method) and not is_map_key(message, "result") and
               not is_map_key(message, "error") do
     case Map.fetch(message, "id") do
-      {:ok, id} when is_integer(id) or is_binary(id) ->
-        admit(id, method, Map.get(message, "params"), headers, scope)
+      {:ok, candidate} ->
+        case Numbers.request_id(candidate) do
+          {:ok, id} -> admit(id, method, Map.get(message, "params"), headers, scope)
+          :error -> invalid_request(nil)
+        end
 
       :error ->
         if String.starts_with?(method, "notifications/"),
           do: {400, nil},
           else: invalid_request(message)
-
-      _ ->
-        invalid_request(message)
     end
   end
 
   defp request(message, _headers, _scope), do: invalid_request(message)
 
-  defp invalid_request(%{"id" => id}) when is_integer(id) or is_binary(id),
-    do: error(id, 400, -32600, "Invalid request")
+  defp invalid_request(%{"id" => candidate}) do
+    case Numbers.request_id(candidate) do
+      {:ok, id} -> error(id, 400, -32600, "Invalid request")
+      :error -> invalid_request(nil)
+    end
+  end
 
   defp invalid_request(_message), do: error(:absent, 400, -32600, "Invalid request")
 
@@ -121,8 +125,7 @@ defmodule MataraWeb.CustomerMcp.Protocol do
   defp client_info?(_meta), do: false
 
   defp valid_progress_token?(meta) do
-    token = Map.get(meta, "progressToken", "")
-    is_binary(token) or is_integer(token)
+    match?({:ok, _}, Numbers.request_id(Map.get(meta, "progressToken", "")))
   end
 
   defp client_capabilities?(caps) do
@@ -227,7 +230,8 @@ defmodule MataraWeb.CustomerMcp.Protocol do
     arguments = Map.get(params, "arguments", %{})
 
     with :ok <- Tasks.rate_limit(scope, :tool),
-         true <- is_map(arguments) do
+         true <- is_map(arguments),
+         true <- InputResponses.valid?(Map.get(params, "inputResponses", %{})) do
       call_tool(scope, name, arguments)
     else
       false -> {:error, :invalid_params}

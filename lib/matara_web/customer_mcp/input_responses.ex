@@ -1,6 +1,8 @@
 defmodule MataraWeb.CustomerMcp.InputResponses do
   @moduledoc false
 
+  alias MataraWeb.CustomerMcp.Numbers
+
   # The Tasks v2 InputResponse union covers elicitation, roots and sampling.
   # Waits request none of these. Validate before ignoring unrecognized keys.
   def valid?(responses) when is_map(responses),
@@ -27,7 +29,7 @@ defmodule MataraWeb.CustomerMcp.InputResponses do
 
   defp form_value?(value) when is_binary(value) or is_boolean(value), do: true
   defp form_value?(value) when is_list(value), do: Enum.all?(value, &is_binary/1)
-  defp form_value?(value), do: integer?(value)
+  defp form_value?(value), do: Numbers.integer?(value)
 
   defp roots?(%{"roots" => roots}), do: array?(roots, &root?/1)
   defp roots?(_response), do: false
@@ -72,7 +74,7 @@ defmodule MataraWeb.CustomerMcp.InputResponses do
   defp content_block?(%{"type" => "resource_link", "uri" => uri, "name" => name} = block)
        when is_binary(uri) and is_binary(name) do
     strings?(block, ~w(description mimeType title)) and optional?(block, "icons", &icons?/1) and
-      optional?(block, "size", &integer?/1) and common_content?(block)
+      optional?(block, "size", &Numbers.integer?/1) and common_content?(block)
   end
 
   defp content_block?(%{"type" => "resource", "resource" => %{"uri" => uri} = resource} = block)
@@ -90,7 +92,8 @@ defmodule MataraWeb.CustomerMcp.InputResponses do
 
   defp annotations?(annotations) when is_map(annotations) do
     optional?(annotations, "audience", &array?(&1, fn role -> role in ~w(user assistant) end)) and
-      optional?(annotations, "priority", &priority?/1) and strings?(annotations, ~w(lastModified))
+      optional?(annotations, "priority", &Numbers.priority?/1) and
+      strings?(annotations, ~w(lastModified))
   end
 
   defp annotations?(_annotations), do: false
@@ -101,27 +104,6 @@ defmodule MataraWeb.CustomerMcp.InputResponses do
   end
 
   defp icon?(_icon), do: false
-
-  defp priority?({:json_decimal, token}) do
-    case Decimal.parse(token) do
-      {%Decimal{} = value, ""} ->
-        Decimal.compare(value, 0) != :lt and Decimal.compare(value, 1) != :gt
-
-      _ ->
-        false
-    end
-  end
-
-  defp priority?(value), do: value in [0, 1]
-
-  defp integer?({:json_decimal, token}) do
-    case Decimal.parse(token) do
-      {%Decimal{} = value, ""} -> Decimal.integer?(value)
-      _ -> false
-    end
-  end
-
-  defp integer?(value), do: is_integer(value)
 
   defp strings?(object, fields),
     do: Enum.all?(fields, &optional?(object, &1, fn v -> is_binary(v) end))
