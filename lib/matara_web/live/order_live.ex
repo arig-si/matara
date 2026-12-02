@@ -25,6 +25,10 @@ defmodule MataraWeb.OrderLive do
   }
 
   @customer_actions ~w(amend accept reject cancel change_budget change_profile retry)
+  @preview_geometry %{
+    "commitment_geometry" => :commitment_preview,
+    "request_geometry" => :request_preview
+  }
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
@@ -58,17 +62,24 @@ defmodule MataraWeb.OrderLive do
     query =
       (URI.parse(uri).query || "")
       |> URI.query_decoder()
-      |> Enum.reject(fn {key, _value} -> key == "commitment" end)
+      |> Enum.reject(fn {key, _value} -> key in ["commitment", "request"] end)
 
     path = ~p"/orders/#{socket.assigns.order_id}"
     close_path = if query == [], do: path, else: path <> "?" <> URI.encode_query(query)
-    open_path = path <> "?" <> URI.encode_query(query ++ [{"commitment", "open"}])
+
+    open_dialog =
+      cond do
+        params["commitment"] == "open" -> :commitment
+        params["request"] == "open" -> :request
+        true -> nil
+      end
 
     {:noreply,
      assign(socket,
-       commitment_open?: params["commitment"] == "open",
-       commitment_open_path: open_path,
-       commitment_close_path: close_path
+       open_dialog: open_dialog,
+       commitment_open_path: path <> "?" <> URI.encode_query(query ++ [{"commitment", "open"}]),
+       request_open_path: path <> "?" <> URI.encode_query(query ++ [{"request", "open"}]),
+       dialog_close_path: close_path
      )}
   end
 
@@ -83,12 +94,20 @@ defmodule MataraWeb.OrderLive do
 
   @impl true
   def handle_event(
-        "commitment_geometry",
+        event,
         %{"revision" => revision, "overflow" => overflow},
-        %{assigns: %{commitment_revision: revision, commitment_text: text}} = socket
+        socket
       )
-      when is_boolean(overflow) and is_binary(text) do
-    {:noreply, assign(socket, :commitment_overflow?, overflow)}
+      when is_map_key(@preview_geometry, event) and is_boolean(overflow) do
+    key = Map.fetch!(@preview_geometry, event)
+
+    case socket.assigns[key] do
+      %{revision: ^revision, text: text} = preview when is_binary(text) ->
+        {:noreply, assign(socket, key, %{preview | overflow?: overflow})}
+
+      _ ->
+        {:noreply, socket}
+    end
   end
 
   def handle_event("more", %{"collection" => name}, socket)
@@ -287,7 +306,8 @@ defmodule MataraWeb.OrderLive do
 
       socket =
         socket
-        |> update_commitment(root.commitment)
+        |> update_preview(:commitment_preview, root.commitment)
+        |> update_preview(:request_preview, root.request)
         |> assign(
           current_scope: scope,
           order: order,
@@ -321,26 +341,26 @@ defmodule MataraWeb.OrderLive do
     end
   end
 
-  defp update_commitment(
-         %{assigns: %{root_item: %{commitment: commitment}}} = socket,
-         commitment
-       ),
-       do: socket
+  defp update_preview(socket, key, source) do
+    case socket.assigns[key] do
+      %{source: ^source} ->
+        socket
 
-  defp update_commitment(socket, commitment) do
-    text = if String.trim(commitment || "") != "", do: commitment
+      _ ->
+        text = if String.trim(source || "") != "", do: source
 
-    assign(socket,
-      commitment_text: text,
-      commitment_html: render_commitment_markdown(text),
-      commitment_revision: Integer.to_string(System.unique_integer([:positive])),
-      commitment_overflow?: false
-    )
+        assign(socket, key, %{
+          source: source,
+          text: text,
+          revision: Integer.to_string(System.unique_integer([:positive])),
+          overflow?: false
+        })
+    end
   end
 
-  defp render_commitment_markdown(nil), do: nil
+  defp render_markdown(nil), do: nil
 
-  defp render_commitment_markdown(text) do
+  defp render_markdown(text) do
     MDEx.new(
       markdown: text,
       extension: [table: true],

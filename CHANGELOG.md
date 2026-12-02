@@ -4,6 +4,10 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- When a Work Order request takes more than two lines to preview, use “Read full request” to open it with Markdown formatting. (#12)
+
 ### Changed
 
 - Work Order cards show a plain-text preview of the Floor's commitment and render Markdown in the full commitment dialog. (#11)

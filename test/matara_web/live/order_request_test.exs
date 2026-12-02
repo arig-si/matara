@@ -7,8 +7,6 @@ defmodule MataraWeb.OrderRequestTest do
   alias Matara.Accounts.Scope
   alias Matara.Work.Item
 
-  @moduletag skip: "Enable when the Work Order request dialog is implemented"
-
   @request """
   # Release plan
 

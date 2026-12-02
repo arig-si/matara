@@ -94,7 +94,12 @@ defmodule MataraWeb.Components.Dialog do
 
           this.backdropPointer = null
           if (shouldOpen) {
-            dialog.showModal()
+            // Let other dialogs close during the patch before opening this one.
+            queueMicrotask(() => {
+              if (dialog.isConnected && dialog.dataset.open === "true" && !dialog.open) {
+                dialog.showModal()
+              }
+            })
             return
           }
 
