@@ -288,6 +288,53 @@
   background: var(--needs-you-fill);
 }
 
+:root:has(.theme-dialog:modal),
+:root:has(.theme-dialog:modal) body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.theme-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(44rem, calc(100% - 2 * var(--content-gutter)));
+  max-height: 80dvh;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--panel-fill);
+  border: var(--control-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--nav-shadow);
+}
+
+.theme-dialog:modal {
+  display: flex;
+  flex-direction: column;
+}
+
+.theme-dialog::backdrop {
+  background: color-mix(in srgb, var(--nav-fill) 65%, transparent);
+}
+
+.theme-dialog-header {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--panel-gap);
+  padding: 12px var(--panel-padding);
+  border-block-end: 1px solid var(--hairline);
+  overflow-wrap: anywhere;
+}
+
+.theme-dialog-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding: var(--panel-padding);
+}
+
 .page-banner p { margin-block-start: 8px; color: var(--muted); }
 .theme-link {
   color: var(--link);
