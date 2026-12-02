@@ -120,6 +120,26 @@ defmodule MataraWeb.Mcp.CustomerToolsTest do
       %{owner: owner, member: member, viewer: viewer, floor: floor, helper: helper}
     end
 
+    test "discovery and create use the Work Order title limit in grapheme clusters",
+         %{member: member, floor: floor} do
+      definitions = CustomerTools |> apply(:definitions, []) |> json_keys()
+      create = Enum.find(definitions, &(&1["name"] == "create_work_order"))
+      title_schema = get_in(create, ["inputSchema", "properties", "title"])
+
+      assert title_schema["description"] =~ "1000 grapheme clusters"
+      refute Map.has_key?(title_schema, "maxLength")
+
+      title = String.duplicate("e\u0301", 1_000)
+      attrs = Map.put(order_attrs(floor), "title", title)
+
+      assert {:ok, %{"title" => ^title}} = call(member, "create_work_order", attrs)
+
+      assert {:error, %Ecto.Changeset{errors: errors}} =
+               call(member, "create_work_order", Map.put(attrs, "title", title <> "x"))
+
+      assert Keyword.has_key?(errors, :title)
+    end
+
     test "create saves a delegated order on the default Revision with exact nano and request text",
          %{member: submitter, viewer: customer, floor: floor} do
       attrs =

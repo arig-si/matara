@@ -3,6 +3,7 @@ defmodule MataraWeb.Mcp.CustomerTools do
 
   alias Matara.{Accounts, Floors, Work}
   alias Matara.Accounts.Scope
+  alias Matara.Floors.Configuration
   alias Matara.Work.Input
   alias MataraWeb.Mcp.CustomerSnapshot
 
@@ -148,7 +149,13 @@ defmodule MataraWeb.Mcp.CustomerTools do
         "cancel_work_order",
         "Cancel this Work Order and its open descendants. Optionally give a reason. Use tasks/cancel to stop a wait while work continues.",
         [work_order_id: order_id],
-        reason: nullable(text("Reason for cancelling the Work Order.", 100_000))
+        reason:
+          nullable(
+            text(
+              "Reason for cancelling the Work Order. Matara trims surrounding whitespace and treats a blank reason as omitted.",
+              100_000
+            )
+          )
       )
     ]
   end
@@ -250,17 +257,15 @@ defmodule MataraWeb.Mcp.CustomerTools do
   defp validate_value(field, value, %{format: "date"}),
     do: validate_scalar(field, value, :iso_date)
 
-  defp validate_value(:profile, value, %{maxLength: max}) do
-    with :ok <- validate_scalar(:profile, value, {:nonempty_string, max}) do
-      if Regex.match?(~r/\A[a-z][a-z0-9-]*\z/, value),
-        do: :ok,
-        else: Input.invalid(:profile, "must be a Profile name")
-    end
+  defp validate_value(:profile, value, _property) do
+    if Configuration.key?(value),
+      do: :ok,
+      else: Input.invalid(:profile, "must be a Profile name")
   end
 
-  defp validate_value(field, value, %{type: "string", maxLength: max} = property) do
+  defp validate_value(field, value, %{type: "string"} = property) do
     rule = if property[:minLength] == 1, do: :nonempty_string, else: :string
-    validate_scalar(field, value, {rule, max})
+    validate_scalar(field, value, rule)
   end
 
   defp validate_value(:on, value, %{minItems: min, maxItems: max, items: %{enum: allowed}}) do
@@ -296,7 +301,12 @@ defmodule MataraWeb.Mcp.CustomerTools do
   defp nullable(schema), do: %{schema | type: [schema.type, "null"]}
 
   defp text(description, max, min \\ 0) do
-    %{type: "string", description: description, minLength: min, maxLength: max}
+    # Work measures text in grapheme clusters, while JSON Schema maxLength counts code points.
+    %{
+      type: "string",
+      description: "#{description} Maximum #{max} grapheme clusters.",
+      minLength: min
+    }
   end
 
   defp integer(description, min, max) do
@@ -325,7 +335,7 @@ defmodule MataraWeb.Mcp.CustomerTools do
             pattern: "^[Hh][Tt][Tt][Pp][Ss]?://",
             format: "uri",
             maxLength: 2_048,
-            description: "Absolute HTTP or HTTPS URL."
+            description: "Absolute HTTP or HTTPS URL, up to 2048 characters."
           }
         })
         |> Map.put(:oneOf, [
