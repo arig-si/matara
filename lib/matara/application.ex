@@ -15,7 +15,7 @@ defmodule Matara.Application do
       {Phoenix.PubSub, name: Matara.PubSub}
     ]
 
-    children = children ++ heartbeat_children() ++ [MataraWeb.Endpoint]
+    children = children ++ background_children() ++ [MataraWeb.Endpoint]
 
     # See https://elixir.hexdocs.pm/Supervisor.html
     # for other strategies and supported options
@@ -23,10 +23,10 @@ defmodule Matara.Application do
     Supervisor.start_link(children, opts)
   end
 
-  defp heartbeat_children do
+  defp background_children do
     if Matara.Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox,
       do: [],
-      else: [Matara.Work.HeartbeatClock]
+      else: [Matara.Work.HeartbeatClock, Matara.CustomerMcp.WaitSupervisor]
   end
 
   # Tell Phoenix to update the endpoint configuration

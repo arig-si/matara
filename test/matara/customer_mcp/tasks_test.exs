@@ -16,8 +16,6 @@ defmodule Matara.CustomerMcp.TasksTest do
   @ttl_1s 86_401_000
   @ttl_default 86_700_000
   @moduletag :customer_mcp_runtime
-  @enabled System.get_env("MATARA_RUN_CUSTOMER_TASK_TESTS") == "1"
-  @moduletag skip: not @enabled
 
   setup tags do
     unless tags[:committed] do
@@ -33,7 +31,8 @@ defmodule Matara.CustomerMcp.TasksTest do
 
     Application.put_env(:matara, WaitSupervisor,
       clock: fn -> Agent.get(clock, & &1) end,
-      automatic: false
+      automatic: false,
+      isolation: if(tags[:committed], do: :repeatable_read, else: :sandbox)
     )
 
     on_exit(fn ->
@@ -48,7 +47,7 @@ defmodule Matara.CustomerMcp.TasksTest do
   end
 
   @tag :committed
-  @tag skip: not @enabled or System.get_env("MIX_TEST_PARTITION") in [nil, ""]
+  @tag skip: System.get_env("MIX_TEST_PARTITION") in [nil, ""]
   test "committed receipts are visible across connections and concurrent admissions and cancels preserve active capacity",
        ctx do
     token = ctx.person.token
