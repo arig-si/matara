@@ -73,6 +73,29 @@ defmodule MataraWeb.OrderRequestTest do
     refute has_element?(view, "#order-request-more")
   end
 
+  test "a whitespace-only request can overflow and opens without the missing-request fallback",
+       %{conn: conn, order: order, path: path} do
+    store_root(order, request: " \n \n \n ")
+    {:ok, view, _html} = live(conn, path)
+
+    refute has_element?(view, "#order-request-more")
+    report_geometry(view, request_revision(view), true)
+    assert has_element?(view, "#order-request-more", "Read full request")
+
+    {:ok, direct, _html} = live(conn, path <> "?request=open")
+
+    assert has_element?(
+             direct,
+             "dialog#order-request-dialog[data-open=true] .order-dialog-markdown"
+           )
+
+    refute has_element?(
+             direct,
+             "dialog#order-request-dialog .order-dialog-markdown",
+             "No request"
+           )
+  end
+
   test "the request link pushes the URL and Close replaces it while preserving other parameters",
        %{conn: conn, path: path} do
     closed = path <> "?source=release%20notes"

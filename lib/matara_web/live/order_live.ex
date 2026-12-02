@@ -347,16 +347,20 @@ defmodule MataraWeb.OrderLive do
         socket
 
       _ ->
-        text = if String.trim(source || "") != "", do: source
-
         assign(socket, key, %{
           source: source,
-          text: text,
+          text: preview_text(key, source),
           revision: Integer.to_string(System.unique_integer([:positive])),
           overflow?: false
         })
     end
   end
+
+  defp preview_text(:commitment_preview, source),
+    do: if(String.trim(source || "") != "", do: source)
+
+  defp preview_text(:request_preview, ""), do: nil
+  defp preview_text(:request_preview, source), do: source
 
   defp render_markdown(nil), do: nil
 
