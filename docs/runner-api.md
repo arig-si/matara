@@ -342,6 +342,8 @@ agent view at 1, 2, 4, 8 and 16 seconds.
 
 ## MCP
 
+For Person-authenticated Work Order tools at `/mcp`, see the [Customer MCP guide](customer-mcp.md).
+
 Configure the Streamable HTTP server `matara` at
 `<matara-origin>/work_items/<item-id>/mcp`. Keep the bearer out of prompts,
 arguments and logs. A Codex configuration can reference its environment.

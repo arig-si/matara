@@ -4,6 +4,10 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- Customer MCP lets people submit, follow, and review Work Orders and collect or cancel durable waits with a Tasks v2 client.
+
 ### Changed
 
 - Work Order cards show a plain-text preview of the Floor's commitment and render Markdown in the full commitment dialog. (#11)

@@ -297,8 +297,12 @@ permission to create it.
 
 ## APIs
 
+- Connect a customer client to `POST /mcp` with a Person bearer to submit, follow,
+  and review Work Orders. The [Customer MCP guide](docs/customer-mcp.md) shows how
+  to discover tools and collect or cancel waits with a Tasks v2 client.
 - Read the [REST OpenAPI document](docs/openapi.json) offline or fetch it from a running Matara at `/rest/v1/openapi.json`.
   Order lists and detail include the root Work Item’s nullable `held_kind` alongside its lifecycle `state`.
+  For the MCP equivalents of customer REST operations, see the [Customer MCP tools](docs/customer-mcp.md#tools).
   Regenerate the file from the repository root with `mise exec -- mix openapi.spec.json --spec MataraWeb.Rest.ApiSpec --start-app=false --pretty=true docs/openapi.json`.
 - Runner launch, REST operations, and MCP tools are described in the [Runner API](docs/runner-api.md).
 - [Writing an Extension](docs/writing-an-extension.md) describes calls from a Station to an Extension service.
