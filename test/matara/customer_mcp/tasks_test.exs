@@ -484,19 +484,41 @@ defmodule Matara.CustomerMcp.TasksTest do
   end
 
   defp committed_fixture do
-    ctx = unboxed(&order_fixture/0)
-
-    # The committed case runs in a dedicated database partition. Remove its waits
-    # so an ensuing Sandbox test cannot claim them in a global scan.
-    on_exit(fn ->
-      unboxed(fn ->
-        Repo.query!("DELETE FROM customer_mcp_tasks WHERE person_id = $1::text::uuid", [
-          ctx.user.id
-        ])
-      end)
-    end)
+    {:ok, ctx} = unboxed(fn -> Repo.transact(fn -> {:ok, order_fixture()} end) end)
+    on_exit(fn -> unboxed(fn -> delete_committed_fixture(ctx) end) end)
 
     ctx
+  end
+
+  defp delete_committed_fixture(ctx) do
+    assert {:ok, :deleted} =
+             Repo.transact(fn ->
+               token_ids = [
+                 ctx.person.id,
+                 ctx.owner.id,
+                 ctx.runtime_scope.token_id,
+                 ctx.runner.token_id
+               ]
+
+               Repo.query!("DELETE FROM access_tokens WHERE id = ANY($1::text[]::uuid[])", [
+                 token_ids
+               ])
+
+               # History must go first. Deleting the order cascades to its items and tasks.
+               Repo.query!("DELETE FROM history_events WHERE order_id = $1::text::uuid", [
+                 ctx.order
+               ])
+
+               Repo.query!("DELETE FROM work_orders WHERE id = $1::text::uuid", [ctx.order])
+               Repo.query!("DELETE FROM floors WHERE id = $1::text::uuid", [ctx.floor.id])
+
+               Repo.query!("DELETE FROM users WHERE id IN ($1::text::uuid, $2::text::uuid)", [
+                 ctx.user.id,
+                 ctx.owner_scope.subject_id
+               ])
+
+               {:ok, :deleted}
+             end)
   end
 
   defp order_fixture do
