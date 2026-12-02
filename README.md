@@ -30,7 +30,7 @@ Its supplier commits to the request and returns a result for the customer to acc
 A supplier can allocate some of it to child Work Items.
 
 **Ask** is a question or a direction sent during a Work Item.
-It stays open until the person or Station receiving it answers.
+It stays open until answered or until its Work Item is accepted or cancelled.
 
 **Repository** is a Git repository associated with a Work Order.
 Stations use it to share code, and the submitter can clone it.

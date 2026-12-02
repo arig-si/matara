@@ -391,10 +391,11 @@ and an object in `params.arguments`. Tool input refusals return text with
 “attachments[0].label is required.” A malformed arguments envelope produces a
 JSON-RPC invalid-params error. Each attachment needs a label and either a File
 SHA-256 or a URL. An Ask carries a question or a direction and stays open
-until answered. When forwarding an Ask to your customer with `ask`, set
-`regarding` to the ID of an earlier open Ask addressed to you. Call `answer`
-with the `ask_id` and `answer` fields. Child allocation amounts accept exact
-USD numbers or strings with up to two decimal places.
+until answered or until its Work Item is accepted or cancelled. When
+forwarding an Ask to your customer with `ask`, set `regarding` to the ID of
+an earlier open Ask addressed to you. Call `answer` with the `ask_id` and
+`answer` fields. Child allocation amounts accept exact USD numbers or strings
+with up to two decimal places.
 
 During a budget pause, the runner can read its Work Item, Work Order,
 Stations, Repositories, Budget and inbox. Mutating tools return a refusal
