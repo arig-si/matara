@@ -159,6 +159,150 @@ defmodule MataraWeb.OrderCommitmentTest do
     assert_open_dialog(remounted, @long_commitment)
   end
 
+  test "the open dialog renders Markdown blocks, a table and an HTTPS link", ctx do
+    store_commitment(ctx.order, """
+    Review the **release notes** and read the [guide](https://example.com/guide).
+
+    > Test the upgrade first.
+
+    - Back up the database.
+    - Apply the migration.
+
+    ```text
+    check release
+    ```
+
+    | Step   | Status |
+    | ------ | ------ |
+    | Verify | Ready  |
+    """)
+
+    {:ok, view, _html} = live(ctx.conn, ctx.order_path <> "?commitment=open")
+
+    assert has_element?(view, "#order-commitment-dialog-text strong", "release notes")
+
+    assert has_element?(
+             view,
+             ~s(#order-commitment-dialog-text a[href="https://example.com/guide"]),
+             "guide"
+           )
+
+    assert has_element?(
+             view,
+             "#order-commitment-dialog-text blockquote",
+             "Test the upgrade first."
+           )
+
+    assert Enum.map(nodes(view, "#order-commitment-dialog-text ul > li"), &LazyHTML.text/1) == [
+             "Back up the database.",
+             "Apply the migration."
+           ]
+
+    assert text(view, "#order-commitment-dialog-text pre > code") == "check release"
+
+    assert Enum.map(nodes(view, "#order-commitment-dialog-text table tr th"), &LazyHTML.text/1) ==
+             ["Step", "Status"]
+
+    assert Enum.map(nodes(view, "#order-commitment-dialog-text table tr td"), &LazyHTML.text/1) ==
+             ["Verify", "Ready"]
+  end
+
+  test "Markdown heading levels fit below the dialog title and within HTML's heading range",
+       ctx do
+    store_commitment(ctx.order, """
+    # Release plan
+
+    ## Verification
+
+    ###### Final detail
+    """)
+
+    {:ok, view, _html} = live(ctx.conn, ctx.order_path <> "?commitment=open")
+
+    assert has_element?(view, "#order-commitment-dialog h2#order-commitment-dialog-title")
+
+    refute has_element?(
+             view,
+             "#order-commitment-dialog-text h1, #order-commitment-dialog-text h2"
+           )
+
+    assert has_element?(view, "#order-commitment-dialog-text h3", "Release plan")
+    assert has_element?(view, "#order-commitment-dialog-text h4", "Verification")
+    assert has_element?(view, "#order-commitment-dialog-text h6", "Final detail")
+  end
+
+  test "untrusted Markdown cannot add raw HTML elements or javascript links to the dialog", ctx do
+    store_commitment(ctx.order, """
+    Review the release notes.
+
+    <strong>Raw HTML</strong>
+
+    <script type="text/plain">Raw script element</script>
+
+    [Unsafe destination](javascript:void(0))
+    """)
+
+    {:ok, view, _html} = live(ctx.conn, ctx.order_path <> "?commitment=open")
+
+    assert has_element?(view, "#order-commitment-dialog-text", "Review the release notes.")
+    refute has_element?(view, "#order-commitment-dialog-text strong")
+    refute has_element?(view, "#order-commitment-dialog-text script")
+
+    hrefs = view |> nodes("#order-commitment-dialog-text a[href]") |> LazyHTML.attribute("href")
+
+    refute Enum.any?(hrefs, fn href ->
+             href
+             |> String.trim_leading()
+             |> String.downcase()
+             |> String.starts_with?("javascript:")
+           end)
+  end
+
+  test "single newlines in plain commitment text render as semantic line breaks", ctx do
+    store_commitment(ctx.order, """
+    Review the migration.
+    Check the package.
+    Publish the release.
+    """)
+
+    {:ok, view, _html} = live(ctx.conn, ctx.order_path <> "?commitment=open")
+
+    assert [{"p", _, [first, {"br", _, []}, second, {"br", _, []}, third]}] =
+             view |> nodes("#order-commitment-dialog-text p") |> LazyHTML.to_tree()
+
+    assert String.trim(first) == "Review the migration."
+    assert String.trim(second) == "Check the package."
+    assert String.trim(third) == "Publish the release."
+  end
+
+  test "the commitment preview keeps the original Markdown source when the dialog is open", ctx do
+    commitment = """
+    # Release plan
+    **Read** the [guide](https://example.com/guide).
+    """
+
+    store_commitment(ctx.order, commitment)
+    {:ok, view, _html} = live(ctx.conn, ctx.order_path <> "?commitment=open")
+
+    assert text(view, "#order-commitment-preview > #order-commitment-text.order-commitment") ==
+             String.trim(commitment)
+
+    refute has_element?(view, "#order-commitment-preview #order-commitment-text *")
+  end
+
+  test "an open dialog renders the latest Markdown after a history update", ctx do
+    store_commitment(ctx.order, "Prepare the release notes.")
+    {:ok, view, _html} = live(ctx.conn, ctx.order_path <> "?commitment=open")
+    assert_open_dialog(view, "Prepare the release notes.")
+
+    store_commitment(ctx.order, "Publish the **updated release notes**.")
+    send(view.pid, {:history_changed, ctx.order.id})
+
+    assert has_element?(view, "dialog#order-commitment-dialog[data-open=true]")
+    assert has_element?(view, "#order-commitment-dialog-text strong", "updated release notes")
+    assert text(view, "#order-commitment-dialog-text") == "Publish the updated release notes."
+  end
+
   test "identical history and heartbeat updates keep confirmed overflow and its revision", ctx do
     store_commitment(ctx.order, @long_commitment)
     {:ok, view, _html} = live(ctx.conn, ctx.order_path)
@@ -248,8 +392,12 @@ defmodule MataraWeb.OrderCommitmentTest do
 
     assert has_element?(view, "#order-commitment-dialog #order-commitment-dialog-close")
 
-    assert text(view, "#order-commitment-dialog #order-commitment-dialog-text") ==
-             String.trim(commitment)
+    rendered_text =
+      view
+      |> nodes("#order-commitment-dialog #order-commitment-dialog-text")
+      |> LazyHTML.text(separator: " ")
+
+    assert String.split(rendered_text) == String.split(commitment)
   end
 
   defp text(view, selector) do
