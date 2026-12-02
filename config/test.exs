@@ -64,3 +64,7 @@ config :phoenix,
   sort_verified_routes_query_params: true
 
 config :matara, secrets_key: "test-only-matara-secrets-key-0123456789abcdef"
+
+# Sandbox wraps Repo transactions in savepoints. The committed runtime case
+# overrides this setting when it checks out real, unboxed connections.
+config :matara, Matara.CustomerMcp.WaitSupervisor, isolation: :sandbox
