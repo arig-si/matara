@@ -6,7 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Work Order cards preview the Floor's commitment and open the full text in a dialog when more is available. (#11)
+- Work Order cards show a plain-text preview of the Floor's commitment and render Markdown in the full commitment dialog. (#11)
 
 ## [0.3.0] - 2026-12-01
 

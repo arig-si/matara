@@ -9,6 +9,7 @@ defmodule MataraWeb.OrderLive do
   alias MataraWeb.Components.{Button, Card, Dialog, Dropdown, Table, TextareaField}
   alias MataraWeb.Components.Headless.Meter
   alias MataraWeb.{OrderNotFoundError, PageRange}
+  alias MDEx.Document
   import Matara.Work.Input, only: [parse_id: 1]
   import Ecto.Query
   import MataraWeb.OrderComponents
@@ -331,9 +332,32 @@ defmodule MataraWeb.OrderLive do
 
     assign(socket,
       commitment_text: text,
+      commitment_html: render_commitment_markdown(text),
       commitment_revision: Integer.to_string(System.unique_integer([:positive])),
       commitment_overflow?: false
     )
+  end
+
+  defp render_commitment_markdown(nil), do: nil
+
+  defp render_commitment_markdown(text) do
+    MDEx.new(
+      markdown: text,
+      extension: [table: true],
+      render: [unsafe: false, escape: true, hardbreaks: true],
+      syntax_highlight: nil,
+      sanitize: Document.default_sanitize_options()
+    )
+    |> Document.append_steps(
+      demote_headings: fn doc ->
+        Document.update_nodes(doc, MDEx.Heading, &%{&1 | level: min(&1.level + 2, 6)})
+      end
+    )
+    |> MDEx.to_html()
+    |> case do
+      {:ok, html} -> Phoenix.HTML.raw(html)
+      {:error, _reason} -> text
+    end
   end
 
   defp read_questions(query, params) do

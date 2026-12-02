@@ -157,7 +157,7 @@
       return_focus="#order-commitment-more"
       fallback_focus="#order-commitment-label"
     >
-      <p id="order-commitment-dialog-text" class="order-commitment" phx-no-format>{@commitment_text || "No commitment"}</p>
+      <div id="order-commitment-dialog-text">{@commitment_html || "No commitment"}</div>
     </Dialog.dialog>
 
     <div id="question-status" aria-live="polite">
