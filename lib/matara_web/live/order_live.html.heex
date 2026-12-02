@@ -25,7 +25,7 @@
         <.link navigate={~p"/orders"} class="theme-link">Work Orders</.link> / {@order.title}
       </nav>
       <div class="order-head-line">
-        <h1 class="theme-title">{@order.title}</h1>
+        <h1 id="order-title" class="theme-title" tabindex="-1">{@order.title}</h1>
         <div :if={primary || secondary != []} id="root-work-actions" class="order-actions">
           <.form
             :if={match?({"accept", _}, primary)}
@@ -78,7 +78,25 @@
         )}</time>
         by {@submitter}
       </p>
-      <p :if={@order.request not in [nil, ""]} class="order-request">{@order.request}</p>
+      <p
+        :if={@request_preview.source not in [nil, ""]}
+        id="order-request-preview"
+        class="order-request"
+        data-preview="request"
+        data-request-revision={@request_preview.revision}
+        phx-hook=".OverflowPreview"
+        phx-no-format
+      >{@request_preview.source}</p>
+      <.link
+        :if={@request_preview.overflow?}
+        id="order-request-more"
+        class="theme-link order-preview-more"
+        aria-haspopup="dialog"
+        aria-controls="order-request-dialog"
+        patch={@request_open_path}
+      >
+        Read full request
+      </.link>
       <.action_editor :if={@selected_action} choice={@selected_action} item={@root_item} />
     </header>
 
@@ -129,17 +147,18 @@
           id="order-commitment-preview"
           class={[
             "order-commitment-preview",
-            @commitment_overflow? && "order-commitment-overflow"
+            @commitment_preview.overflow? && "order-commitment-overflow"
           ]}
-          data-commitment-revision={@commitment_revision}
-          phx-hook=".CommitmentPreview"
+          data-preview="commitment"
+          data-commitment-revision={@commitment_preview.revision}
+          phx-hook=".OverflowPreview"
         >
-          <p id="order-commitment-text" class="order-commitment" phx-no-format>{@commitment_text || "No commitment"}</p>
+          <p id="order-commitment-text" class="order-commitment" phx-no-format>{@commitment_preview.text || "No commitment"}</p>
         </div>
         <.link
-          :if={@commitment_overflow?}
+          :if={@commitment_preview.overflow?}
           id="order-commitment-more"
-          class="theme-link order-commitment-more"
+          class="theme-link order-preview-more"
           aria-haspopup="dialog"
           aria-controls="order-commitment-dialog"
           patch={@commitment_open_path}
@@ -150,14 +169,33 @@
     </section>
 
     <Dialog.dialog
+      id="order-request-dialog"
+      title="Work Order request"
+      open={@open_dialog == :request}
+      close_path={@dialog_close_path}
+      return_focus="#order-request-more"
+      fallback_focus="#order-title"
+    >
+      <div :if={@open_dialog == :request} class="order-dialog-markdown">
+        {render_markdown(@request_preview.text) || "No request"}
+      </div>
+    </Dialog.dialog>
+
+    <Dialog.dialog
       id="order-commitment-dialog"
       title="The Floor committed to"
-      open={@commitment_open?}
-      close_path={@commitment_close_path}
+      open={@open_dialog == :commitment}
+      close_path={@dialog_close_path}
       return_focus="#order-commitment-more"
       fallback_focus="#order-commitment-label"
     >
-      <div id="order-commitment-dialog-text">{@commitment_html || "No commitment"}</div>
+      <div
+        :if={@open_dialog == :commitment}
+        id="order-commitment-dialog-text"
+        class="order-dialog-markdown"
+      >
+        {render_markdown(@commitment_preview.text) || "No commitment"}
+      </div>
     </Dialog.dialog>
 
     <div id="question-status" aria-live="polite">
@@ -293,14 +331,20 @@
   </article>
 </Layouts.app>
 
-<script :type={Phoenix.LiveView.ColocatedHook} name=".CommitmentPreview">
+<script :type={Phoenix.LiveView.ColocatedHook} name=".OverflowPreview">
   export default {
     mounted() {
-      this.text = this.el.firstElementChild
-      this.observer = new ResizeObserver(() => this.measure())
-      // The text can resize while the preview stays at its height cap.
-      this.observer.observe(this.el)
-      this.observer.observe(this.text)
+      this.remeasure = () => this.measure()
+      this.resizeObserver = new ResizeObserver(this.remeasure)
+      this.resizeObserver.observe(this.el)
+
+      // The commitment text can resize while its wrapper stays at its height cap.
+      if (this.el.firstElementChild) this.resizeObserver.observe(this.el.firstElementChild)
+
+      // The theme can change text wrapping without changing the clamped height.
+      this.themeObserver = new MutationObserver(this.remeasure)
+      this.themeObserver.observe(document.documentElement, {attributeFilter: ["data-theme"]})
+      document.fonts.addEventListener("loadingdone", this.remeasure)
     },
 
     updated() {
@@ -313,21 +357,23 @@
     },
 
     destroyed() {
-      this.observer.disconnect()
+      this.resizeObserver.disconnect()
+      this.themeObserver.disconnect()
+      document.fonts.removeEventListener("loadingdone", this.remeasure)
       cancelAnimationFrame(this.frame)
     },
 
     measure() {
       cancelAnimationFrame(this.frame)
       this.frame = requestAnimationFrame(() => {
-        const revision = this.el.dataset.commitmentRevision
-        const overflow = this.text.getBoundingClientRect().height >
-          this.el.getBoundingClientRect().height
+        const preview = this.el.dataset.preview
+        const revision = this.el.dataset[`${preview}Revision`]
+        const overflow = this.el.scrollHeight > this.el.clientHeight
 
         if (this.lastReport?.revision === revision && this.lastReport.overflow === overflow) return
 
         this.lastReport = {revision, overflow}
-        this.pushEvent("commitment_geometry", this.lastReport, () => {})
+        this.pushEvent(`${preview}_geometry`, this.lastReport, () => {})
       })
     }
   }

@@ -288,6 +288,11 @@
   background: var(--needs-you-fill);
 }
 
+:root:has(.theme-dialog) {
+  /* Reserve scrollbar space before a dialog opens to prevent layout shifts. */
+  scrollbar-gutter: stable;
+}
+
 :root:has(.theme-dialog:modal),
 :root:has(.theme-dialog:modal) body {
   overflow: hidden;

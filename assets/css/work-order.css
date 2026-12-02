@@ -85,7 +85,7 @@
   mask-image: linear-gradient(to bottom, black calc(100% - .5lh), transparent);
 }
 
-.order-commitment-more {
+.order-preview-more {
   display: inline-flex;
   align-items: center;
   justify-self: start;
@@ -94,7 +94,7 @@
   font-size: 12.5px;
 }
 
-#order-commitment-dialog-text {
+.order-dialog-markdown {
   line-height: 1.6;
   overflow-wrap: anywhere;
 
@@ -318,7 +318,7 @@
 }
 
 @media (max-width: 859px), (pointer: coarse) {
-  .order-commitment-more { min-block-size: 44px; min-inline-size: 44px; }
+  .order-preview-more { min-block-size: 44px; min-inline-size: 44px; }
 }
 
 .order-more-trigger {
