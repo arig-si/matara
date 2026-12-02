@@ -7,7 +7,7 @@ defmodule Matara.CustomerMcp.TasksTest do
   alias Ecto.Adapters.SQL.Sandbox
   alias Matara.{AcceptanceFixtures, Accounts, Floors, History, Repo, Work}
   alias Matara.Accounts.Scope
-  alias Matara.CustomerMcp.WaitSupervisor
+  alias Matara.CustomerMcp.{Store, Tasks, WaitSupervisor}
   alias Matara.Work.Approvals
 
   @endpoint MataraWeb.Endpoint
@@ -44,6 +44,71 @@ defmodule Matara.CustomerMcp.TasksTest do
 
     ctx = if tags[:committed], do: committed_fixture(), else: order_fixture()
     Map.merge(ctx, %{clock: clock, now: now})
+  end
+
+  @tag :committed
+  @tag skip: System.get_env("MIX_TEST_PARTITION") in [nil, ""]
+  test "a blocked worker cannot complete or renew after its lease expires", ctx do
+    for timeout <- [1, 300] do
+      admitted_at = clock_now(ctx)
+      expires = DateTime.add(admitted_at, 10, :second)
+
+      {id, claim} =
+        unboxed(fn ->
+          id =
+            ctx.person.token
+            |> wait(ctx.order, %{"timeout_seconds" => timeout})
+            |> task_fields("task", "working", (86_400 + timeout) * 1_000)
+
+          assert {:ok, claims} = Store.claim(admitted_at)
+          {id, Enum.find(claims, &(&1.id == id))}
+        end)
+
+      advance_to(ctx, DateTime.add(expires, -1, :second))
+      parent = self()
+
+      locker =
+        Task.async(fn ->
+          unboxed(fn ->
+            Repo.transact(fn ->
+              Repo.query!(
+                "SELECT id FROM customer_mcp_tasks WHERE id = $1::text::uuid FOR UPDATE",
+                [
+                  id
+                ]
+              )
+
+              send(parent, {:row_locked, backend_pid()})
+              receive do: (:release -> {:ok, :released})
+            end)
+          end)
+        end)
+
+      assert_receive {:row_locked, locker_backend}, 5_000
+
+      worker =
+        Task.async(fn ->
+          unboxed(fn ->
+            send(parent, {:worker_backend, backend_pid()})
+            Tasks.recheck(claim, nil)
+          end)
+        end)
+
+      assert_receive {:worker_backend, worker_backend}, 5_000
+      await_backend_lock(worker_backend, locker_backend)
+      advance_to(ctx, expires)
+      send(locker.pid, :release)
+
+      assert {:ok, :released} = Task.await(locker)
+      assert {:ok, :stop} = Task.await(worker)
+
+      unboxed(fn ->
+        assert stored_status(id) == "working"
+        assert %{lease_id: lease_id, lease_until: lease_until} = Repo.reload!(claim)
+        assert lease_id == claim.lease_id
+        assert lease_until == claim.lease_until
+      end)
+    end
   end
 
   @tag :committed
@@ -341,6 +406,45 @@ defmodule Matara.CustomerMcp.TasksTest do
     assert [^id] = scan(runtime, ctx)
     assert stored_status(id) == "completed"
     assert_wait_result(ctx, snapshot(token, id), "in_handoff", "timeout", nil)
+  end
+
+  test "a permanent evaluator SQL error freezes a sanitized failed task", ctx do
+    {runtime, id} = faulted_evaluation(ctx, "22000")
+
+    result = snapshot(ctx.person.token, id)
+    assert result["status"] == "failed"
+    assert result["error"] == %{"code" => -32603, "message" => "Internal error"}
+    refute Map.has_key?(result, "result")
+
+    step(runtime, ctx, id)
+    assert snapshot(ctx.person.token, id) == result
+  end
+
+  test "a cancelled evaluator SQL statement can be retried after the deadline", ctx do
+    {runtime, id} = faulted_evaluation(ctx, "57014")
+    assert stored_status(id) == "working"
+
+    step(runtime, ctx, id)
+    assert_wait_result(ctx, snapshot(ctx.person.token, id), "in_handoff", "timeout", nil)
+  end
+
+  test "immediate completion can be admitted at the active-task limit", ctx do
+    token = ctx.person.token
+
+    for _ <- 1..16 do
+      token |> wait(ctx.order) |> task_fields("task", "working", @ttl_default)
+    end
+
+    wait_request(token, ctx.order) |> assert_capacity_error(2)
+    %{id: question_id} = ask(ctx)
+    id = token |> wait(ctx.order) |> task_fields("task", "completed", @ttl_default)
+
+    assert %{
+             "result" => %{"structuredContent" => %{"signal" => %{"question_id" => ^question_id}}}
+           } = snapshot(token, id)
+
+    wait_request(token, ctx.order, %{"on" => ["trouble"]}) |> assert_capacity_error(2)
+    assert count_tasks(ctx) == 17
   end
 
   test "at expiry all task RPCs return unknown before cleanup and the scanner removes only expired rows",
@@ -789,6 +893,44 @@ defmodule Matara.CustomerMcp.TasksTest do
   defp backend_pid do
     assert [[pid]] = Repo.query!("SELECT pg_backend_pid()").rows
     pid
+  end
+
+  defp await_backend_lock(worker, locker, stop_at \\ System.monotonic_time(:millisecond) + 2_000) do
+    %{rows: [[blockers]]} =
+      unboxed(fn -> Repo.query!("SELECT pg_blocking_pids($1::integer)", [worker]) end)
+
+    unless locker in blockers do
+      assert System.monotonic_time(:millisecond) < stop_at, "worker did not wait for the row lock"
+      Process.sleep(10)
+      await_backend_lock(worker, locker, stop_at)
+    end
+  end
+
+  defp faulted_evaluation(ctx, sqlstate) do
+    id =
+      ctx.person.token
+      |> wait(ctx.order, %{"timeout_seconds" => 1})
+      |> task_fields("task", "working", @ttl_1s)
+
+    runtime = start_runtime()
+    assert [^id] = scan(runtime, ctx)
+    advance_to(ctx, DateTime.add(ctx.now, 1, :second))
+
+    # Only this Sandbox connection sees the view. The production evaluator still runs real SQL.
+    Repo.query!("""
+    CREATE FUNCTION pg_temp.evaluator_fault() RETURNS boolean LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION USING ERRCODE = '#{sqlstate}', MESSAGE = 'private SQL failure'; END
+    $$
+    """)
+
+    Repo.query!("""
+    CREATE TEMP VIEW work_orders AS
+    SELECT * FROM public.work_orders WHERE pg_temp.evaluator_fault()
+    """)
+
+    step(runtime, ctx, id)
+    Repo.query!("DROP VIEW pg_temp.work_orders")
+    {runtime, id}
   end
 
   defp concurrent_requests(request) do

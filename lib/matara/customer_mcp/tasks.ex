@@ -29,9 +29,9 @@ defmodule Matara.CustomerMcp.Tasks do
              :ok <- Store.lock_admission(scope.subject_id),
              {:wait, spec} <- wait_spec(scope, args),
              now = Store.now(),
-             :ok <- check_capacity(scope.subject_id, now),
              spec = Map.put(spec, :deadline_at, DateTime.add(now, spec.timeout_seconds, :second)),
-             {:ok, fields} <- initial_outcome(CustomerTools.evaluate(scope, spec, false)) do
+             {:ok, fields} <- initial_outcome(CustomerTools.evaluate(scope, spec, false)),
+             :ok <- check_capacity(scope.subject_id, now, fields.status) do
           insert_task(scope, spec, now, fields, 3)
         end
       end)
@@ -110,14 +110,14 @@ defmodule Matara.CustomerMcp.Tasks do
 
   defp initial_outcome({:error, reason}), do: {:error, {:tool, reason}}
 
-  defp check_capacity(person_id, now) do
+  defp check_capacity(person_id, now, status) do
     query =
       from task in TaskRow,
         where: task.person_id == ^person_id and task.expires_at > ^now,
         select: {count(), filter(count(), task.status == "working"), min(task.expires_at)}
 
     case Repo.one(query) do
-      {_, working, _} when working >= 16 ->
+      {_, working, _} when status == "working" and working >= 16 ->
         {:error, {:rate_limited, 2}}
 
       {retained, _, earliest} when retained >= 512 ->
@@ -222,12 +222,41 @@ defmodule Matara.CustomerMcp.Tasks do
       {:error, :unauthorized} -> :cancelled
     end
   rescue
-    error in [Postgrex.Error, DBConnection.ConnectionError] -> reraise error, __STACKTRACE__
-    _error -> Repo.rollback(:evaluation_failed)
+    error in Postgrex.Error ->
+      if permanent_query_error?(error) do
+        Repo.rollback(:evaluation_failed)
+      else
+        reraise error, __STACKTRACE__
+      end
+
+    error in DBConnection.ConnectionError ->
+      reraise error, __STACKTRACE__
+
+    _error ->
+      Repo.rollback(:evaluation_failed)
   end
 
+  # SQLSTATE classes for bad data and invalid SQL.
+  defp permanent_query_error?(%Postgrex.Error{
+         postgres: %{pg_code: <<class::binary-size(2), _::binary>>}
+       }) do
+    class in ["22", "42"]
+  end
+
+  defp permanent_query_error?(_error), do: false
+
   defp apply_outcome(task, outcome, at) do
-    now = Store.now(at)
+    # The evaluator does not hold a task lock. Sample the write clock only once
+    # the row is locked so a worker cannot write using time sampled while waiting.
+    locked = from row in claim(task), lock: "FOR UPDATE", select: row.id
+
+    case Repo.one(locked) do
+      nil -> {:ok, :stop}
+      _id -> persist_outcome(task, outcome, Store.now(at))
+    end
+  end
+
+  defp persist_outcome(task, outcome, now) do
     query = live_claim(task, now)
 
     case outcome do
@@ -252,10 +281,12 @@ defmodule Matara.CustomerMcp.Tasks do
   end
 
   defp live_claim(task, now) do
+    from row in claim(task), where: row.lease_until > ^now and row.expires_at > ^now
+  end
+
+  defp claim(task) do
     from row in TaskRow,
-      where:
-        row.id == ^task.id and row.status == "working" and row.lease_id == ^task.lease_id and
-          row.lease_until > ^now and row.expires_at > ^now
+      where: row.id == ^task.id and row.status == "working" and row.lease_id == ^task.lease_id
   end
 
   defp write_terminal(query, task, status, now, outcome) do

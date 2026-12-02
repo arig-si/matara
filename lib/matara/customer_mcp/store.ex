@@ -75,14 +75,18 @@ defmodule Matara.CustomerMcp.Store do
             lock: "FOR UPDATE SKIP LOCKED",
             select: task.id
 
+        # Evaluate the locked batch once for the entire UPDATE, including with
+        # plans that rescan a join input.
         query =
-          from task in TaskRow,
-            join: id in subquery(due),
+          from(task in TaskRow,
+            join: id in "due",
             on: id.id == task.id,
             update: [
               set: [lease_id: fragment("gen_random_uuid()"), lease_until: ^lease_end(now)]
             ],
             select: task
+          )
+          |> with_cte("due", as: ^due, materialized: true)
 
         {_, tasks} = Repo.update_all(query, [], timeout: @timeout)
         {:ok, tasks}
@@ -104,7 +108,13 @@ defmodule Matara.CustomerMcp.Store do
             lock: "FOR UPDATE SKIP LOCKED",
             select: task.id
 
-        {count, _} = Repo.delete_all(from(task in TaskRow, where: task.id in subquery(expired)))
+        query =
+          from(task in TaskRow,
+            where: task.id in subquery(from(id in "expired", select: id.id))
+          )
+          |> with_cte("expired", as: ^expired, materialized: true)
+
+        {count, _} = Repo.delete_all(query)
         {:ok, count}
       end,
       :read_committed
