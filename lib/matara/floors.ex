@@ -42,6 +42,11 @@ defmodule Matara.Floors do
   defdelegate get_file(scope, floor_id, sha256), to: Files
   defdelegate file_readable?(scope, floor_id, sha256), to: Files
   defdelegate stream_file(file, acc, receive_chunk), to: Files
+  defdelegate record_files(floor_id, batch), to: Files
+  defdelegate file_metadata_by_digest(floor_id, digests), to: Files
+
+  @doc "Whether the Floor has a File with the digest, for a caller that has authorized access."
+  def file_exists?(floor_id, sha256), do: Files.file_exists?(floor_id, sha256)
 
   def subscribe, do: Phoenix.PubSub.subscribe(Matara.PubSub, @topic)
   def notify_change, do: Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :floors_changed)
@@ -137,7 +142,7 @@ defmodule Matara.Floors do
                end
              end
            end) do
-      Files.remove(floor.id, files)
+      Files.remove(files)
       {:ok, floor}
     end
   end

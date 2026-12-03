@@ -1,8 +1,7 @@
 defmodule Matara.Work.Actions do
   @moduledoc false
 
-  alias Matara.{Files, Floors, Repo}
-  alias Matara.Accounts.Scope
+  alias Matara.{Floors, Repo}
 
   alias Matara.Work.{
     Access,
@@ -77,7 +76,7 @@ defmodule Matara.Work.Actions do
            true <- item.attempt == observed.attempt || {:error, :conflict},
            {:ok, floor_id, attachments} <- return_attachments(scope, order, entries),
            true <- deliverables(order, item) == repositories || {:error, :conflict},
-           {:ok, bundles} <- Files.register_uploads(Scope.system(), floor_id, batch) do
+           {:ok, bundles} <- Floors.record_files(floor_id, batch) do
         bundle_attachments =
           for {%{name: name}, file} <- bundles do
             %{"label" => name <> ".bundle", "file_sha256" => file.sha256}

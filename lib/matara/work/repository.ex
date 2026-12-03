@@ -57,8 +57,8 @@ defmodule Matara.Work.Repository do
     |> Repo.all()
   end
 
-  def with_bundles([], floor_id, return),
-    do: Files.with_uploads(Scope.system(), floor_id, [], &return.(&1, []))
+  def with_bundles([], _floor_id, return),
+    do: Files.with_uploads(Scope.system(), [], &return.(&1, []))
 
   def with_bundles([first | _] = repositories, floor_id, return) do
     storage = GitStorage.backend()
@@ -68,7 +68,7 @@ defmodule Matara.Work.Repository do
                   Enum.reduce_while(repositories, {:ok, [], []}, fn repository, acc ->
                     prepare_bundle(storage, %{repository | floor_id: floor_id}, acc, dir)
                   end) do
-             Files.with_uploads(Scope.system(), floor_id, Enum.reverse(bundles), fn batch ->
+             Files.with_uploads(Scope.system(), Enum.reverse(bundles), fn batch ->
                return.(batch, Enum.reverse(empty))
              end)
            end

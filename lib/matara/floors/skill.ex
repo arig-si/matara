@@ -5,7 +5,6 @@ defmodule Matara.Floors.Skill do
   schema "skills" do
     field :revision_id, :binary_id
     field :name, :string
-    field :floor_id, :binary_id
-    field :file_sha256, :string
+    field :file_id, :binary_id
   end
 end

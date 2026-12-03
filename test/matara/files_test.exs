@@ -4,25 +4,19 @@ defmodule Matara.FilesTest do
   alias Matara.Accounts.Scope
   alias Matara.Files
 
-  @floor_id Ecto.UUID.generate()
+  @id Ecto.UUID.generate()
   @digest String.duplicate("a", 64)
 
   defp calls(scope) do
     [
-      fn -> Files.files_query(scope) end,
-      fn -> Files.get_file(scope, @floor_id, @digest) end,
-      fn -> Files.file_exists?(scope, @floor_id, @digest) end,
-      fn -> Files.file_metadata_by_digest(scope, @floor_id, [@digest]) end,
-      fn -> Files.floor_files(scope, @floor_id) end,
-      fn -> Files.remove_floor_files(scope, @floor_id) end,
-      fn ->
-        Files.stream_file(scope, %{storage_key: {@floor_id, @digest}}, nil, fn _, acc -> acc end)
-      end,
-      fn -> Files.with_uploads(scope, @floor_id, [], fn _batch -> :ok end) end,
-      fn ->
-        Files.with_upload(scope, @floor_id, "/nonexistent", "text/plain", fn _ -> :ok end)
-      end,
-      fn -> Files.register_uploads(scope, @floor_id, {[], fn _ -> :ok end}) end
+      fn -> Files.get_file(scope, @id) end,
+      fn -> Files.get_files(scope, [@id]) end,
+      fn -> Files.copy_files(scope, [@id]) end,
+      fn -> Files.delete_files(scope, [%{id: @id, sha256: @digest}]) end,
+      fn -> Files.stream_file(scope, %{sha256: @digest}, nil, fn _, acc -> acc end) end,
+      fn -> Files.with_uploads(scope, [], fn _batch -> :ok end) end,
+      fn -> Files.with_upload(scope, "/nonexistent", "text/plain", fn _ -> :ok end) end,
+      fn -> Files.register_uploads(scope, {[], fn _ -> :ok end}) end
     ]
   end
 
@@ -43,8 +37,9 @@ defmodule Matara.FilesTest do
   end
 
   test "serves the system scope" do
-    assert {:ok, []} = Files.floor_files(Scope.system(), @floor_id)
-    assert {:error, :not_found} = Files.get_file(Scope.system(), @floor_id, @digest)
+    assert {:ok, %{}} = Files.get_files(Scope.system(), [@id])
+    assert {:error, :not_found} = Files.get_file(Scope.system(), @id)
+    assert {:error, :not_found} = Files.copy_files(Scope.system(), [@id])
   end
 
   test "no other context accepts the system scope" do

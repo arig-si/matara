@@ -14,7 +14,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     ]
 
   alias Matara.Accounts.Scope
-  alias Matara.{Accounts, Files, Floors, Work}
+  alias Matara.{Accounts, Floors, Work}
 
   @tag :tmp_dir
   test "a child runner sees its own work across REST, storage and History",
@@ -24,8 +24,6 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     %{"id" => floor_id} = resource(owner, :post, "/floors", %{"name" => "Worker visibility"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor_id}/revisions")
     [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
-
-    on_exit(fn -> Files.remove_floor_files(Scope.system(), floor_id) end)
 
     files = "/floors/#{floor_id}/files"
     stations = "/revisions/#{revision}/stations"
@@ -108,8 +106,9 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     assert worker |> request(:get, files <> "/#{hidden}") |> response(404)
     assert worker |> request(:get, files <> "/#{visible}") |> response(200) == "child attachment"
 
-    assert Enum.map(resource(worker, :get, files), & &1["sha256"]) ==
-             Enum.sort([visible, archive])
+    # A Skill archive is not a Floor File; the runner reads it through its Skills.
+    assert Enum.map(resource(worker, :get, files), & &1["sha256"]) == [visible]
+    assert worker |> request(:get, files <> "/#{archive}") |> response(404)
 
     assert [%{"name" => "assigned", "file_sha256" => ^archive}] = resource(worker, :get, skills)
     assert resource(first_worker, :get, skills) == []

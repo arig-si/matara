@@ -2,9 +2,8 @@ defmodule Matara.Files.Storage do
   @moduledoc false
 
   alias Matara.Files.Storage.Disk
-  alias Matara.Files.File, as: StoredFile
 
-  @type key :: {floor_id :: String.t(), sha256 :: String.t()}
+  @type sha256 :: String.t()
   @type metadata :: %{sha256: String.t(), size: non_neg_integer()}
   @type config :: keyword()
   @type reason :: File.posix() | :not_found
@@ -19,13 +18,14 @@ defmodule Matara.Files.Storage do
   @type upload_error :: {:error, {:upload, upload(), File.Error.t()}}
 
   # Prepare bytes before registration, then supply a batch and publisher for the transaction.
-  @callback with_uploads(String.t(), [upload()], config(), (batch() -> result)) ::
+  @callback with_uploads([upload()], config(), (batch() -> result)) ::
               result | upload_error()
             when result: term()
-  @callback get(key(), acc, (binary(), acc -> {:cont, acc} | {:halt, acc}), config()) ::
+  @callback get(sha256(), acc, (binary(), acc -> {:cont, acc} | {:halt, acc}), config()) ::
               {:ok, acc} | {:error, reason()}
             when acc: term()
-  @callback delete(String.t(), [StoredFile.t()], config()) :: :ok | {:error, reason()}
+  # Called only once no File row uses the digest.
+  @callback delete(sha256(), config()) :: :ok | {:error, reason()}
 
   def backend, do: Application.get_env(:matara, :file_storage, {Disk, []})
 

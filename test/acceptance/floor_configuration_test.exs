@@ -4,7 +4,7 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
   import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
 
   alias Matara.Accounts.Scope
-  alias Matara.{Files, Floors}
+  alias Matara.Floors
 
   @tag :tmp_dir
   test "configures a Revision with a Skill, promotes it, and freezes it on submission", %{
@@ -36,8 +36,6 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
       filename: "playbook.tar.gz",
       content_type: "application/gzip"
     }
-
-    on_exit(fn -> Files.remove_floor_files(Scope.system(), floor) end)
 
     assert {:ok, %{name: "playbook"}} = Floors.put_skill(scope, fork, "playbook", upload)
 

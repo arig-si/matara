@@ -25,12 +25,12 @@ defmodule Matara.Work.Attachments do
     do: Floors.file_readable?(scope, floor_id, sha256)
 
   def file_attachable?(_scope, floor_id, sha256),
-    do: Files.file_exists?(Scope.system(), floor_id, sha256) == true
+    do: Floors.file_exists?(floor_id, sha256)
 
   @doc """
   Query of the Work Items the scope can access, joined to `:file` by its attachments.
 
-  Select `1` for each File, named `:file`, attached to an accessible Work Item of its Floor.
+  Select `1` for each Floor File, named `:file`, attached to an accessible Work Item of its Floor.
   """
   def attached_files(scope) do
     # Read the attempt's attachments from History after the current return is cleared.
@@ -96,8 +96,7 @@ defmodule Matara.Work.Attachments do
       if digests == [] do
         %{}
       else
-        {:ok, files} = Files.file_metadata_by_digest(Scope.system(), floor_id, digests)
-        files
+        Floors.file_metadata_by_digest(floor_id, digests)
       end
 
     entries =
