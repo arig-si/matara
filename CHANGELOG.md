@@ -14,6 +14,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - The web interface and APIs now use Asks for questions and directions. Existing Asks and their answers carry over on upgrade. (#14)
 - Work Order cards show a plain-text preview of the Floor's commitment and render Markdown in the full commitment dialog. (#11)
 - Skill moved from the Files context to the Floors context, with no change in behaviour. (#17)
+- Files now only stores File bytes and rows for Matara's own code; a Floor's Files moved to the Floors context and the attachment rule to the Work context, with no change in behaviour. (#18)
 
 ## [0.3.0] - 2026-12-01
 

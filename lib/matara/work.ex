@@ -2,7 +2,7 @@ defmodule Matara.Work do
   @moduledoc "Work Orders, their item trees, and the commands that change them."
 
   import Ecto.Query
-  alias Matara.{Files, Floors, Inbox, Repo}
+  alias Matara.{Floors, Inbox, Repo}
   alias Matara.Accounts.Scope
   alias Matara.Floors.{Floor, Revision, Station}
   alias Matara.History.Event
@@ -372,7 +372,7 @@ defmodule Matara.Work do
          :ok <- Access.supplier(scope, item),
          true <- Enum.any?(item.attachments, &(&1["file_sha256"] == sha256)),
          {:ok, revision} <- item_revision(scope, item) do
-      Files.get_file(scope, revision.floor_id, sha256)
+      Floors.get_file(scope, revision.floor_id, sha256)
     else
       false -> {:error, :not_found}
       {:error, _} = error -> error
@@ -503,6 +503,8 @@ defmodule Matara.Work do
     end)
   end
 
+  defdelegate attached_files(scope), to: Attachments
+  defdelegate file_attachable?(scope, floor_id, sha256), to: Attachments
   defdelegate list_approval_requests(scope, page), to: Approvals
   defdelegate get_approval_request(scope, id), to: Approvals
   defdelegate answer_approval_request(scope, id, attrs), to: Approvals

@@ -39,8 +39,8 @@ defmodule Matara.Files.S3Test do
     %{"id" => first} = resource(token, :post, "/floors", %{"name" => "First"})
     %{"id" => second} = resource(token, :post, "/floors", %{"name" => "Second"})
     size = byte_size(data)
-    assert {:ok, %{sha256: ^digest, size: ^size}} = Files.put_file(scope, first, upload)
-    assert {:ok, %{sha256: ^digest, size: ^size}} = Files.put_file(scope, second, upload)
+    assert {:ok, %{sha256: ^digest, size: ^size}} = Matara.Floors.put_file(scope, first, upload)
+    assert {:ok, %{sha256: ^digest, size: ^size}} = Matara.Floors.put_file(scope, second, upload)
     assert {:ok, _} = Matara.Floors.delete_floor(scope, first)
     conn = request(token, :get, "/floors/#{second}/files/#{digest}", %{})
     assert response(conn, 200) == data

@@ -7,12 +7,13 @@ defmodule Matara.Floors do
 
   import Ecto.Changeset
 
-  alias Matara.{Accounts, Files, Repo}
+  alias Matara.{Accounts, Repo}
   alias Matara.Accounts.Scope
 
   alias Matara.Floors.{
     Extension,
     Extensions,
+    Files,
     Floor,
     MCPServers,
     Profile,
@@ -36,8 +37,11 @@ defmodule Matara.Floors do
   defdelegate validate_skill_names(revision_id, names), to: Skills
   defdelegate copy_skills(source_revision_id, fork_revision_id), to: Skills
 
-  @doc "Query of the Skills assigned to the runner's Station, for reading their archive Files."
-  defdelegate assigned_skill_archives(scope), to: Skills, as: :assigned_skills
+  defdelegate put_file(scope, floor_id, upload), to: Files
+  defdelegate list_files(scope, floor_id, page), to: Files
+  defdelegate get_file(scope, floor_id, sha256), to: Files
+  defdelegate file_readable?(scope, floor_id, sha256), to: Files
+  defdelegate stream_file(file, acc, receive_chunk), to: Files
 
   def subscribe, do: Phoenix.PubSub.subscribe(Matara.PubSub, @topic)
   def notify_change, do: Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :floors_changed)
@@ -125,7 +129,7 @@ defmodule Matara.Floors do
              if used? do
                {:error, :conflict}
              else
-               files = Files.floor_files(floor.id)
+               files = Files.collect(floor.id)
 
                with {:ok, revision} <- fetch(revisions_of(id), floor.default_revision_id),
                     {:ok, floor} <- Repo.delete(floor) do
@@ -133,7 +137,7 @@ defmodule Matara.Floors do
                end
              end
            end) do
-      Files.remove_floor_files(floor.id, files)
+      Files.remove(floor.id, files)
       {:ok, floor}
     end
   end
