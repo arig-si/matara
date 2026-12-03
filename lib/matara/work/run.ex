@@ -2,8 +2,8 @@ defmodule Matara.Work.Run do
   @moduledoc false
 
   import Ecto.Query
-  alias Matara.{Floors, Repo}
-  alias Matara.Floors.{Floor, Revision, Station}
+  alias Matara.Floors
+  alias Matara.Floors.{Revision, Station}
   alias Matara.Work.{Access, ApprovalSession, Input, Item, Order, Page, Transaction}
 
   @actual_values ~w(running waiting suspended stopped crashed image_incompatible)
@@ -32,7 +32,7 @@ defmodule Matara.Work.Run do
     with {:ok, scope} <- Access.refresh(scope),
          :ok <- Access.runtime(scope),
          {:ok, floor_id} <- Input.parse_id(floor_id),
-         %Floor{} <- Repo.get(Floor, floor_id) do
+         {:ok, _floor} <- Floors.fetch_floor(floor_id) do
       query =
         from item in Item,
           join: order in Order,
@@ -69,7 +69,6 @@ defmodule Matara.Work.Run do
       |> Page.map(&launch_details/1)
     else
       :error -> {:error, :not_found}
-      nil -> {:error, :not_found}
       {:error, _} = error -> error
     end
   end

@@ -9,7 +9,7 @@ defmodule Matara.Floors.Files do
 
   alias Matara.{Accounts, Files, Floors, Repo, Work}
   alias Matara.Accounts.Scope
-  alias Matara.Floors.{Floor, FloorFile}
+  alias Matara.Floors.FloorFile
   alias Matara.Work.Page
 
   def put_file(scope, floor_id, upload) do
@@ -163,14 +163,9 @@ defmodule Matara.Floors.Files do
 
   defp lock_floor(floor_id, fun) do
     Repo.transact(fn ->
-      case Repo.one(
-             from floor in Floor,
-               where: floor.id == ^floor_id,
-               select: floor.id,
-               lock: "FOR KEY SHARE"
-           ) do
-        nil -> {:error, :not_found}
-        _floor -> fun.()
+      case Floors.lock_floor(floor_id, :key_share) do
+        {:ok, _floor} -> fun.()
+        {:error, :not_found} = error -> error
       end
     end)
   end

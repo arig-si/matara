@@ -53,7 +53,7 @@ defmodule Matara.Floors do
 
   def list_floors(scope, page) do
     with {:ok, scope} <- Accounts.refresh_scope(scope) do
-      floors = if scope.kind == :runtime, do: Floor, else: visible_floors(scope)
+      floors = if scope.kind == :runtime, do: floors(), else: visible_floors(scope)
 
       query =
         from floor in floors,
@@ -175,7 +175,7 @@ defmodule Matara.Floors do
       with {:ok, scope} <- Accounts.refresh_scope(scope),
            {:ok, _floor} <- fetch(visible_floors(scope), id),
            :ok <- require_admin(scope),
-           {:ok, floor} <- fetch(lock(Floor, "FOR UPDATE"), id),
+           {:ok, floor} <- lock_floor(id, :update),
            {:ok, scope} <- Accounts.refresh_scope(scope),
            :ok <- require_admin(scope) do
         fun.(floor)
@@ -388,6 +388,7 @@ defmodule Matara.Floors do
           on: revision.id == order.revision_id and revision.frozen,
           join: station in Station,
           on: station.id == item.station_id and station.revision_id == revision.id,
+          # Names the Floor of an existing Work Order, so it reads Floor unfiltered.
           join: floor in Floor,
           on: floor.id == revision.floor_id,
           select: %{
@@ -525,7 +526,7 @@ defmodule Matara.Floors do
 
   defp remove_root(station, revision) do
     group = Repo.get!(StationGroup, station.group_id)
-    floor = Repo.get!(Floor, revision.floor_id)
+    floor = Repo.get!(floors(), revision.floor_id)
 
     cond do
       group.root_station_id != station.id ->
@@ -556,7 +557,7 @@ defmodule Matara.Floors do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
          {:ok, _floor} <- fetch(visible_floors(scope), floor_id),
          :ok <- require_member(scope),
-         {:ok, floor} <- fetch(lock(Floor, "FOR UPDATE"), floor_id),
+         {:ok, floor} <- lock_floor(floor_id, :update),
          {:ok, revision} <-
            fetch(
              lock(revisions_of(floor.id), "FOR UPDATE"),
@@ -705,7 +706,7 @@ defmodule Matara.Floors do
   defp with_locked_revision(scope, id, fun) do
     transact_change(fn ->
       with {:ok, {scope, revision}} <- revision_for_admin(scope, id),
-           {:ok, _floor} <- fetch(lock(Floor, "FOR UPDATE"), revision.floor_id),
+           {:ok, _floor} <- lock_floor(revision.floor_id, :update),
            {:ok, revision} <- fetch(lock(Revision, "FOR UPDATE"), id),
            {:ok, scope} <- Accounts.refresh_scope(scope),
            :ok <- require_admin(scope) do
@@ -813,13 +814,29 @@ defmodule Matara.Floors do
     end)
   end
 
-  defp visible_floors(%Scope{kind: :person}), do: Floor
+  @doc "Fetches the Floor with the id."
+  def fetch_floor(id), do: fetch(floors(), id)
 
-  defp visible_floors(%Scope{kind: :runtime}), do: from(floor in Floor, where: false)
+  @doc "Whether a Floor with the id exists."
+  def floor_exists?(id), do: Repo.exists?(from floor in floors(), where: floor.id == ^id)
+
+  @doc """
+  Fetches the Floor with the id and locks its row until the transaction ends,
+  `FOR UPDATE` with `:update` and `FOR KEY SHARE` with `:key_share`.
+  """
+  def lock_floor(id, :update), do: fetch(lock(floors(), "FOR UPDATE"), id)
+  def lock_floor(id, :key_share), do: fetch(lock(floors(), "FOR KEY SHARE"), id)
+
+  # Every query that decides whether a Floor exists or may be used starts here.
+  defp floors, do: Floor
+
+  defp visible_floors(%Scope{kind: :person}), do: floors()
+
+  defp visible_floors(%Scope{kind: :runtime}), do: from(floor in floors(), where: false)
 
   defp visible_floors(%Scope{kind: :runner} = scope) do
     revisions = from rev in visible_revisions(scope), select: rev.floor_id
-    from floor in Floor, where: floor.id in subquery(revisions)
+    from floor in floors(), where: floor.id in subquery(revisions)
   end
 
   defp visible_revisions(%Scope{kind: :person}), do: Revision

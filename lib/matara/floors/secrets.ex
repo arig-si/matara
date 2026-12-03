@@ -5,7 +5,7 @@ defmodule Matara.Floors.Secrets do
 
   alias Matara.{Accounts, Floors, Repo}
   alias Matara.Accounts.Scope
-  alias Matara.Floors.{Configuration, Floor, Secret}
+  alias Matara.Floors.{Configuration, Secret}
   alias Matara.Work.{Input, Page}
 
   @salt "floor-mcp-secret:v1"
@@ -14,7 +14,7 @@ defmodule Matara.Floors.Secrets do
   def list(scope, floor_id, page) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
          :ok <- require_person(scope),
-         {:ok, floor} <- fetch_floor(Floor, floor_id) do
+         {:ok, floor} <- Floors.fetch_floor(floor_id) do
       floor.id
       |> rows()
       |> select([secret], map(secret, [:name, :last_set_at]))
@@ -185,7 +185,7 @@ defmodule Matara.Floors.Secrets do
       Repo.transact(fn ->
         with {:ok, scope} <- owner_scope(scope),
              :ok <- validate_name(name),
-             {:ok, floor} <- fetch_floor(lock(Floor, "FOR UPDATE"), floor_id),
+             {:ok, floor} <- Floors.lock_floor(floor_id, :update),
              {:ok, _scope} <- owner_scope(scope) do
           write.(floor)
         end
@@ -205,15 +205,6 @@ defmodule Matara.Floors.Secrets do
 
   defp require_person(%Scope{kind: :person}), do: :ok
   defp require_person(_scope), do: {:error, :forbidden}
-
-  defp fetch_floor(query, id) do
-    with {:ok, id} <- Input.parse_id(id),
-         %Floor{} = floor <- Repo.get(query, id) do
-      {:ok, floor}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
 
   defp validate_name(name) do
     if Configuration.key?(name), do: :ok, else: Input.invalid(:name, "is invalid")

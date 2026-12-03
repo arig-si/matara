@@ -83,6 +83,7 @@ defmodule Matara.Work do
 
     rows =
       from [order, root, revision] in order_roots(Access.orders(scope)),
+        # Names the Floor of an existing Work Order, so it reads Floor unfiltered.
         join: floor in Floor,
         on: floor.id == revision.floor_id,
         left_lateral_join: transition in subquery(transition),
@@ -287,6 +288,7 @@ defmodule Matara.Work do
           from order in Order,
             join: revision in Revision,
             on: order.revision_id == revision.id,
+            # Names the Floor of an existing Work Order, so it reads Floor unfiltered.
             join: floor in Floor,
             on: revision.floor_id == floor.id,
             join: station in Station,
