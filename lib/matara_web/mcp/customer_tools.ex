@@ -47,7 +47,7 @@ defmodule MataraWeb.Mcp.CustomerTools do
       ),
       tool(
         "create_work_order",
-        "Submit title, request, floor_id and a positive budget_nano. Omit revision_id for the Floor default. Keep the returned work_order_id for get_work_order and review actions. To delegate, give customer_id or customer_email. Root Questions still go to the submitter. Approvals go to the designated customer.",
+        "Submit title, request, floor_id and a positive budget_nano. Omit revision_id for the Floor default. Keep the returned work_order_id for get_work_order and review actions. To delegate, give customer_id or customer_email. Root Asks still go to the submitter. Approvals go to the designated customer.",
         [
           floor_id: uuid("Floor UUID from list_floors.data[].id."),
           title: title,
@@ -82,11 +82,10 @@ defmodule MataraWeb.Mcp.CustomerTools do
       }),
       tool(
         "get_work_order",
-        "Inspect a Work Order by work_order_id. Read root.commitment and the full root.result. In needs_you, use questions.data[].question_id with answer, reply to a push_back with amend_work_order, and handle a paused budget with add_budget. For review, inspect the result for the current attempt, then accept_work_order or reject_work_order. ApprovalRequests are decided in Matara's CLI, REST or web UI. trouble identifies affected Work Items. Each page has its own next_after.",
+        "Inspect a Work Order by work_order_id. Read root.commitment and the full root.result. In needs_you, use asks.data[].ask_id with answer to respond to a question or direction, reply to a push_back with amend_work_order, and handle a paused budget with add_budget. For review, inspect the result for the current attempt, then accept_work_order or reject_work_order. ApprovalRequests are decided in Matara's CLI, REST or web UI. trouble identifies affected Work Items. Each page has its own next_after.",
         [work_order_id: order_id],
         limit: limit,
-        questions_after:
-          nullable(uuid("Question UUID from needs_you.questions.next_after. Exclusive cursor.")),
+        asks_after: nullable(uuid("Ask UUID from needs_you.asks.next_after. Exclusive cursor.")),
         approvals_after:
           nullable(
             uuid(
@@ -97,9 +96,9 @@ defmodule MataraWeb.Mcp.CustomerTools do
       ),
       tool(
         "answer",
-        "Answer an open Question addressed to you. Copy question_id from needs_you.questions and pass the answer text. ApprovalRequests have their own IDs and are decided in the CLI, web UI or REST.",
-        question_id: uuid("Question UUID from get_work_order.needs_you.questions."),
-        answer: text("Full answer to the Question.", 20_000, 1)
+        "Answer an open Ask (a question or direction). Copy ask_id from needs_you.asks.data and pass the answer text. An Owner can answer any Person-addressed Ask. Other People can answer Asks addressed to them. ApprovalRequests have their own IDs and are decided in the CLI, web UI or REST.",
+        ask_id: uuid("Ask UUID from get_work_order.needs_you.asks.data[].ask_id."),
+        answer: text("Full answer to the Ask.", 20_000, 1)
       ),
       tool(
         "amend_work_order",
@@ -172,15 +171,15 @@ defmodule MataraWeb.Mcp.CustomerTools do
 
   defp dispatch(scope, "get_work_order", args), do: CustomerSnapshot.get(scope, args)
 
-  defp dispatch(scope, "answer", %{"question_id" => id} = args) do
-    with {:ok, question} <- Work.answer_question(scope, id, Map.take(args, ["answer"])) do
+  defp dispatch(scope, "answer", %{"ask_id" => id} = args) do
+    with {:ok, ask} <- Work.answer_ask(scope, id, Map.take(args, ["answer"])) do
       {:ok,
        %{
-         question_id: question.id,
-         state: question.state,
-         answer: question.answer,
-         answered_by: question.answered_by,
-         answered_at: DateTime.to_iso8601(question.answered_at)
+         ask_id: ask.id,
+         state: ask.state,
+         answer: ask.answer,
+         answered_by: ask.answered_by,
+         answered_at: DateTime.to_iso8601(ask.answered_at)
        }}
     end
   end

@@ -31,13 +31,13 @@ defmodule Matara.AgentTools.ReadsTest do
     {:ok, runtime} = Accounts.authenticate_token(runtime_token)
     {:ok, %{token: token}} = Accounts.mint_runner_token(runtime, id, %{"run" => 1})
     {:ok, runner} = Accounts.authenticate_token(token)
-    {:ok, question} = Work.ask_question(runner, id, %{"text" => "Which input?"})
-    {:ok, _question} = Work.answer_question(customer, question.id, %{"answer" => "The brief."})
+    {:ok, ask} = Work.ask(runner, id, %{"text" => "Which input?"})
+    {:ok, _ask} = Work.answer_ask(customer, ask.id, %{"answer" => "The brief."})
 
     assert Repo.get!(Item, id).cursor == 0
 
     expected =
-      "1 new, oldest first:\n\n1. Answer to your Question #{question.id}, from #{customer.user.email}:\nThe brief."
+      "1 new, oldest first:\n\n1. Answer to your Ask #{ask.id}, from #{customer.user.email}:\nThe brief."
 
     assert {:ok, ^expected} = Reads.call("inbox", runner, %{})
     assert %Item{cursor: cursor} = Repo.get!(Item, id)

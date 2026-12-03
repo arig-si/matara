@@ -1,17 +1,17 @@
-defmodule Matara.QuestionTest do
+defmodule Matara.AskTest do
   use Matara.DataCase, async: true
 
   alias Matara.{AcceptanceFixtures, Accounts, Floors, History, Work}
   alias Matara.Accounts.Scope
 
-  test "submitter and other Owners can answer customer Questions while Stations answer their own" do
+  test "submitter and other Owners can answer customer Asks while Stations answer their own" do
     submitter = Scope.for_user(AcceptanceFixtures.person(:member))
     owner = Scope.for_user(AcceptanceFixtures.person(:owner))
     other_member = Scope.for_user(AcceptanceFixtures.person(:member))
     submitter_id = submitter.subject_id
     owner_id = owner.subject_id
 
-    assert {:ok, floor} = Floors.create_floor(owner, %{"name" => "Customer Questions"})
+    assert {:ok, floor} = Floors.create_floor(owner, %{"name" => "Customer Asks"})
     revision = floor.default_revision_id
     assert {:ok, %{data: [group]}} = Floors.list_groups(owner, revision, %{})
     assert {:ok, lead} = station(owner, revision, group.id, "lead")
@@ -37,59 +37,59 @@ defmodule Matara.QuestionTest do
 
     build_runner = runner(runtime, child)
 
-    assert {:ok, %{id: customer_question}} =
-             Work.ask_question(lead_runner, root, %{"text" => "Which release?"})
+    assert {:ok, %{id: customer_ask}} =
+             Work.ask(lead_runner, root, %{"text" => "Which release?"})
 
-    assert {:ok, %{id: internal_question}} =
-             Work.ask_question(build_runner, child, %{"text" => "Which branch?", "wait" => true})
+    assert {:ok, %{id: internal_ask}} =
+             Work.ask(build_runner, child, %{"text" => "Which branch?", "wait" => true})
 
     open_for_me = %{"state" => "open", "addressed_to" => "me"}
     reply = %{"answer" => "Use the latest."}
 
     for person <- [submitter, owner] do
-      assert {:ok, %{data: [%{id: ^customer_question}]}} =
-               Work.list_questions(person, order, open_for_me)
+      assert {:ok, %{data: [%{id: ^customer_ask}]}} =
+               Work.list_asks(person, order, open_for_me)
 
-      assert {:error, :forbidden} = Work.answer_question(person, internal_question, reply)
+      assert {:error, :forbidden} = Work.answer_ask(person, internal_ask, reply)
     end
 
-    assert {:ok, %{data: []}} = Work.list_questions(other_member, order, open_for_me)
-    assert {:ok, %{data: [_, _]}} = Work.list_questions(other_member, order, %{})
-    assert {:error, :forbidden} = Work.answer_question(other_member, customer_question, reply)
+    assert {:ok, %{data: []}} = Work.list_asks(other_member, order, open_for_me)
+    assert {:ok, %{data: [_, _]}} = Work.list_asks(other_member, order, %{})
+    assert {:error, :forbidden} = Work.answer_ask(other_member, customer_ask, reply)
 
-    assert {:ok, %{data: [%{id: ^internal_question}]}} =
-             Work.list_questions(lead_runner, order, open_for_me)
+    assert {:ok, %{data: [%{id: ^internal_ask}]}} =
+             Work.list_asks(lead_runner, order, open_for_me)
 
-    assert {:error, {:rule, _}} = Work.answer_question(build_runner, internal_question, reply)
-    assert {:error, {:rule, _}} = Work.answer_question(lead_runner, customer_question, reply)
+    assert {:error, {:rule, _}} = Work.answer_ask(build_runner, internal_ask, reply)
+    assert {:error, {:rule, _}} = Work.answer_ask(lead_runner, customer_ask, reply)
 
     assert {:ok,
             %{
               asked_to: %{kind: "user", id: ^submitter_id},
               answered_by: %{kind: "user", id: ^owner_id}
-            }} = Work.answer_question(owner, customer_question, reply)
+            }} = Work.answer_ask(owner, customer_ask, reply)
 
-    assert {:ok, %{data: [%{id: ^customer_question, answered_by: %{id: ^owner_id}}]}} =
-             Work.list_questions(owner, order, %{"state" => "answered", "addressed_to" => "me"})
+    assert {:ok, %{data: [%{id: ^customer_ask, answered_by: %{id: ^owner_id}}]}} =
+             Work.list_asks(owner, order, %{"state" => "answered", "addressed_to" => "me"})
 
     assert {:ok,
             %{
               data: [
                 %{
                   actor: %{"kind" => "person", "id" => ^owner_id},
-                  detail: %{"question_id" => ^customer_question}
+                  detail: %{"ask_id" => ^customer_ask}
                 }
               ]
-            }} = History.list_events(submitter, order, %{"kind" => "question_answered"})
+            }} = History.list_events(submitter, order, %{"kind" => "ask_answered"})
 
-    assert {:ok, %{id: another_question}} =
-             Work.ask_question(lead_runner, root, %{"text" => "When should it ship?"})
+    assert {:ok, %{id: another_ask}} =
+             Work.ask(lead_runner, root, %{"text" => "When should it ship?"})
 
     assert {:ok, %{answered_by: %{kind: "user", id: ^submitter_id}}} =
-             Work.answer_question(submitter, another_question, reply)
+             Work.answer_ask(submitter, another_ask, reply)
 
     assert {:ok, %{answered_by: %{kind: "station", id: ^lead_id}}} =
-             Work.answer_question(lead_runner, internal_question, reply)
+             Work.answer_ask(lead_runner, internal_ask, reply)
   end
 
   defp station(owner, revision, group, name) do

@@ -37,7 +37,7 @@ defmodule MataraWeb.Mcp.CustomerSnapshotTest do
     }
   end
 
-  test "delegated Questions follow the submitter and nested approvals follow the customer and Owner",
+  test "delegated Asks follow the submitter and nested approvals follow the customer and Owner",
        ctx do
     customer = person(:viewer)
     member = person(:member)
@@ -50,19 +50,19 @@ defmodule MataraWeb.Mcp.CustomerSnapshotTest do
     submitter_id = ctx.submitter.subject_id
     root_station = runner.station_id
 
-    station_question = question(child_runner, child, "Internal question")
-    question_id = question(runner, root, "Which release?\nInclude the date.")
+    station_ask = ask(child_runner, child, "Confirm the internal release.")
+    ask_id = ask(runner, root, "Which release?\nInclude the date.")
     approval_id = grant.id
 
     assert %{
              "needs_you" => %{
-               "questions" => %{"data" => [question], "next_after" => nil},
+               "asks" => %{"data" => [ask], "next_after" => nil},
                "approval_requests" => @empty_page
              }
            } = snapshot(ctx.submitter, order, %{"limit" => 1})
 
-    assert question == %{
-             "question_id" => question_id,
+    assert ask == %{
+             "ask_id" => ask_id,
              "work_item_id" => root,
              "asking_station_id" => root_station,
              "regarding_id" => nil,
@@ -74,7 +74,7 @@ defmodule MataraWeb.Mcp.CustomerSnapshotTest do
 
     assert %{
              "needs_you" => %{
-               "questions" => @empty_page,
+               "asks" => @empty_page,
                "approval_requests" => %{"data" => [approval], "next_after" => nil}
              }
            } = snapshot(customer, order)
@@ -98,41 +98,41 @@ defmodule MataraWeb.Mcp.CustomerSnapshotTest do
 
       assert %{
                "work_order_id" => ^order,
-               "needs_you" => %{"questions" => @empty_page, "approval_requests" => @empty_page}
+               "needs_you" => %{"asks" => @empty_page, "approval_requests" => @empty_page}
              } = payload
     end
 
     assert %{
              "needs_you" => %{
-               "questions" => %{"data" => [%{"question_id" => ^question_id}]},
+               "asks" => %{"data" => [%{"ask_id" => ^ask_id}]},
                "approval_requests" => %{"data" => [^approval]}
              }
            } = snapshot(ctx.owner, order, %{"limit" => 1})
 
-    assert {:error, :forbidden} = Work.answer_question(member, question_id, %{"answer" => "May?"})
+    assert {:error, :forbidden} = Work.answer_ask(member, ask_id, %{"answer" => "May?"})
 
     assert {:error, :forbidden} =
-             Work.answer_question(ctx.owner, station_question, %{"answer" => "Internal"})
+             Work.answer_ask(ctx.owner, station_ask, %{"answer" => "Internal"})
 
     assert {:ok, %{state: "answered"}} =
-             Work.answer_question(ctx.owner, question_id, %{"answer" => "June 1."})
+             Work.answer_ask(ctx.owner, ask_id, %{"answer" => "June 1."})
 
-    assert %{"needs_you" => %{"questions" => @empty_page}} = snapshot(ctx.submitter, order)
+    assert %{"needs_you" => %{"asks" => @empty_page}} = snapshot(ctx.submitter, order)
   end
 
   test "collection cursors are exclusive and independent and return fresh root state", ctx do
     %{order: order, root: root, runner: runner} = submit(ctx)
     %{root: other_root, runner: other_runner} = submit(ctx)
-    question(other_runner, other_root, "Question on another order")
+    ask(other_runner, other_root, "Which release on the other order?")
     raise_approval(ctx, other_root)
     report_waiting(ctx, child(other_runner, other_root, ctx.build))
 
     child = child(runner, root, ctx.build)
     child_runner = runner(ctx.runtime, child)
-    question(child_runner, child, "A Station-addressed question")
+    ask(child_runner, child, "Use the staging release.")
 
-    first_question = question(runner, root, "First")
-    second_question = question(runner, root, "Second", true)
+    first_ask = ask(runner, root, "First")
+    second_ask = ask(runner, root, "Second", true)
     [first_approval, second_approval] = approval_ids(ctx, child)
     sibling = child(runner, root, ctx.sibling)
     [first_trouble, second_trouble] = Enum.sort([child, sibling])
@@ -141,9 +141,9 @@ defmodule MataraWeb.Mcp.CustomerSnapshotTest do
     assert %{
              "state" => "in_handoff",
              "needs_you" => %{
-               "questions" => %{
-                 "data" => [%{"question_id" => ^first_question}],
-                 "next_after" => ^first_question
+               "asks" => %{
+                 "data" => [%{"ask_id" => ^first_ask}],
+                 "next_after" => ^first_ask
                },
                "approval_requests" => %{
                  "data" => [%{"approval_request_id" => ^first_approval}],
@@ -157,7 +157,7 @@ defmodule MataraWeb.Mcp.CustomerSnapshotTest do
            } = snapshot(ctx.submitter, order, %{"limit" => 1})
 
     assert {:ok, _} =
-             Work.answer_question(ctx.submitter, first_question, %{"answer" => "First answered"})
+             Work.answer_ask(ctx.submitter, first_ask, %{"answer" => "First answered"})
 
     act(ctx.submitter, root, "change_budget", %{"delta_nano" => 5})
 
@@ -165,8 +165,8 @@ defmodule MataraWeb.Mcp.CustomerSnapshotTest do
              "state" => "in_handoff",
              "budget_nano" => 10_005,
              "needs_you" => %{
-               "questions" => %{
-                 "data" => [%{"question_id" => ^second_question, "wait" => true}],
+               "asks" => %{
+                 "data" => [%{"ask_id" => ^second_ask, "wait" => true}],
                  "next_after" => nil
                },
                "approval_requests" => %{
@@ -178,13 +178,13 @@ defmodule MataraWeb.Mcp.CustomerSnapshotTest do
            } =
              snapshot(ctx.submitter, order, %{
                "limit" => 1,
-               "questions_after" => first_question,
+               "asks_after" => first_ask,
                "trouble_after" => first_trouble
              })
 
     assert %{
              "needs_you" => %{
-               "questions" => @empty_page,
+               "asks" => @empty_page,
                "approval_requests" => %{
                  "data" => [%{"approval_request_id" => ^second_approval}],
                  "next_after" => nil
@@ -194,7 +194,7 @@ defmodule MataraWeb.Mcp.CustomerSnapshotTest do
            } =
              snapshot(ctx.submitter, order, %{
                "limit" => 1,
-               "questions_after" => second_question,
+               "asks_after" => second_ask,
                "approvals_after" => first_approval,
                "trouble_after" => second_trouble
              })
@@ -205,12 +205,12 @@ defmodule MataraWeb.Mcp.CustomerSnapshotTest do
     assert %{
              "trouble" => @empty_page,
              "needs_you" => %{
-               "questions" => @empty_page,
+               "asks" => @empty_page,
                "approval_requests" => @empty_page
              }
            } =
              snapshot(ctx.submitter, order, %{
-               "questions_after" => "ffffffff-ffff-4fff-bfff-ffffffffffff",
+               "asks_after" => "ffffffff-ffff-4fff-bfff-ffffffffffff",
                "approvals_after" => "ffffffff-ffff-4fff-bfff-ffffffffffff",
                "trouble_after" => "ffffffff-ffff-4fff-bfff-ffffffffffff"
              })
@@ -529,7 +529,7 @@ defmodule MataraWeb.Mcp.CustomerSnapshotTest do
              },
              "needs_you" => %{
                "root" => nil,
-               "questions" => @empty_page,
+               "asks" => @empty_page,
                "approval_requests" => @empty_page
              },
              "trouble" => @empty_page
@@ -606,8 +606,8 @@ defmodule MataraWeb.Mcp.CustomerSnapshotTest do
     result
   end
 
-  defp question(runner, item, text, wait \\ false) do
-    assert {:ok, %{id: id}} = Work.ask_question(runner, item, %{"text" => text, "wait" => wait})
+  defp ask(runner, item, text, wait \\ false) do
+    assert {:ok, %{id: id}} = Work.ask(runner, item, %{"text" => text, "wait" => wait})
     id
   end
 

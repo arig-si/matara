@@ -39,9 +39,9 @@
 .orders-ended .orders-link { font-weight: 400; }
 .orders-ended,
 .orders-floor,
-.orders-questions { color: var(--muted); }
+.orders-needs-you { color: var(--muted); }
 .orders-floor { overflow-wrap: anywhere; }
-.orders-questions { font-size: .875em; }
+.orders-needs-you { font-size: .875em; }
 .orders-table #orders-needs-you th { color: var(--needs-you-border); }
 
 .orders-time { position: relative; }

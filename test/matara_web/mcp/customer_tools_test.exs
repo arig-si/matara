@@ -11,9 +11,9 @@ defmodule MataraWeb.Mcp.CustomerToolsTest do
     {"create_work_order", ~w(floor_id title request budget_nano),
      ~w(revision_id profile acceptance due_on customer_id customer_email attachments),
      ["work_order_id", "submitter", "designated customer"]},
-    {"get_work_order", ~w(work_order_id), ~w(limit questions_after approvals_after trouble_after),
+    {"get_work_order", ~w(work_order_id), ~w(limit asks_after approvals_after trouble_after),
      ["work_order_id", "root.result"]},
-    {"answer", ~w(question_id answer), [], ["question_id", "ApprovalRequests"]},
+    {"answer", ~w(ask_id answer), [], ["ask_id", "question or direction", "ApprovalRequests"]},
     {"amend_work_order", ~w(work_order_id reply), ~w(title request acceptance), ["handoff"]},
     {"add_budget", ~w(work_order_id delta_nano), [], ["nanodollars", "spent_nano"]},
     {"accept_work_order", ~w(work_order_id), [], ["in_review", "root.result"]},
@@ -82,7 +82,7 @@ defmodule MataraWeb.Mcp.CustomerToolsTest do
              call(viewer, "list_floors", %{"after" => last.id})
   end
 
-  test "invalid inputs return field errors before looking up Floors, Work Orders or Questions" do
+  test "invalid inputs return field errors before looking up Floors, Work Orders or Asks" do
     member = person(:member)
     id = Ecto.UUID.generate()
     attrs = order_attrs(%{id: id})
@@ -96,8 +96,11 @@ defmodule MataraWeb.Mcp.CustomerToolsTest do
       {"list_floors", %{"after" => "bad"}, :after},
       {"get_work_order", %{"work_order_id" => nil}, :work_order_id},
       {"get_work_order", %{"work_order_id" => id, "trouble_after" => false}, :trouble_after},
-      {"answer", %{"question_id" => id, "answer" => ""}, :answer},
-      {"answer", %{"question_id" => id, "answer" => String.duplicate("x", 20_001)}, :answer},
+      {"get_work_order", %{"work_order_id" => id, "asks_after" => "bad"}, :asks_after},
+      {"get_work_order", %{"work_order_id" => id, "questions_after" => id}, :arguments},
+      {"answer", %{"question_id" => id, "answer" => "Reply"}, :arguments},
+      {"answer", %{"ask_id" => id, "answer" => ""}, :answer},
+      {"answer", %{"ask_id" => id, "answer" => String.duplicate("x", 20_001)}, :answer},
       {"amend_work_order", %{"work_order_id" => id, "reply" => " \n"}, :reply},
       {"reject_work_order", %{"work_order_id" => id, "reason" => " \n"}, :reason},
       {"cancel_work_order", %{"work_order_id" => id, "reason" => "bad\0reason"}, :reason},
@@ -338,55 +341,55 @@ defmodule MataraWeb.Mcp.CustomerToolsTest do
       assert {:ok, %{customer_id: ^customer_id}} = Work.get_order(member, id)
     end
 
-    test "a delegated root Question goes to the submitter and accepts their full answer",
+    test "a delegated root Ask goes to the submitter and accepts their full answer",
          %{owner: owner, member: submitter, viewer: customer, floor: floor} do
       order = submit(submitter, floor, %{"customer_id" => customer.subject_id})
       runner = runner(owner, order.root_item_id)
       commit(runner, order.root_item_id)
-      question = ask(runner, order.root_item_id)
+      ask = ask(runner, order.root_item_id)
 
       args = %{
-        "question_id" => question.id,
+        "ask_id" => ask.id,
         "answer" => "  Use the signed release.\nSecond line."
       }
 
       for person <- [customer, person(:member), person(:admin)] do
-        assert_forbidden(person, "answer", args, :put, "/questions/#{question.id}/answer", %{
+        assert_forbidden(person, "answer", args, :put, "/asks/#{ask.id}/answer", %{
           "answer" => args["answer"]
         })
       end
 
-      assert_answer(submitter, order, question, args)
+      assert_answer(submitter, order, ask, args)
 
       assert {:error, {:rule, message}} =
                call(submitter, "answer", Map.put(args, "answer", "Replacement answer"))
 
-      assert message =~ "answered"
+      assert message == "Ask #{ask.id} is answered. You can only answer an open Ask."
     end
 
-    test "a Viewer recipient and an unrelated Owner can answer user-addressed Questions",
+    test "a Viewer recipient and an unrelated Owner can answer user-addressed Asks",
          %{owner: owner, member: recipient, floor: floor} do
       order = submit(recipient, floor)
       runner = runner(owner, order.root_item_id)
       commit(runner, order.root_item_id)
-      question = ask(runner, order.root_item_id)
+      ask = ask(runner, order.root_item_id)
       second = ask(runner, order.root_item_id)
 
       # Store the new role after the Member has submitted the order.
       viewer = recipient.user |> change(role: :viewer) |> Repo.update!() |> Scope.for_user()
 
-      assert_answer(viewer, order, question, %{
-        "question_id" => question.id,
+      assert_answer(viewer, order, ask, %{
+        "ask_id" => ask.id,
         "answer" => "Reply from the Viewer."
       })
 
       assert_answer(owner, order, second, %{
-        "question_id" => second.id,
+        "ask_id" => second.id,
         "answer" => "Reply from the Owner."
       })
     end
 
-    test "even an Owner cannot answer an open Station-addressed Question",
+    test "even an Owner cannot answer an open Station-addressed Ask",
          %{owner: owner, member: member, floor: floor, helper: station} do
       order = submit(member, floor)
       lead = runner(owner, order.root_item_id)
@@ -394,21 +397,21 @@ defmodule MataraWeb.Mcp.CustomerToolsTest do
       child = child(lead, order.root_item_id, station)
       helper = runner(owner, child.id)
       commit(helper, child.id)
-      question = ask(helper, child.id)
+      ask = ask(helper, child.id)
 
-      assert question.asked_to.kind == "station"
+      assert ask.asked_to.kind == "station"
 
       assert_forbidden(
         owner,
         "answer",
-        %{"question_id" => question.id, "answer" => "Branch A"},
+        %{"ask_id" => ask.id, "answer" => "Branch A"},
         :put,
-        "/questions/#{question.id}/answer",
+        "/asks/#{ask.id}/answer",
         %{"answer" => "Branch A"}
       )
 
       assert {:ok, %{data: [%{state: "open", answer: nil}]}} =
-               Work.list_questions(owner, order.id, %{})
+               Work.list_asks(owner, order.id, %{})
     end
 
     test "a cross-person Member amends, resumes budget, rejects and accepts the persisted root",
@@ -592,20 +595,20 @@ defmodule MataraWeb.Mcp.CustomerToolsTest do
   end
 
   defp ask(runner, item_id) do
-    assert {:ok, %{state: "open"} = question} =
-             Work.ask_question(runner, item_id, %{"text" => "Which release?", "wait" => false})
+    assert {:ok, %{state: "open"} = ask} =
+             Work.ask(runner, item_id, %{"text" => "Which release?", "wait" => false})
 
-    question
+    ask
   end
 
-  defp assert_answer(person, order, question, args) do
-    id = question.id
+  defp assert_answer(person, order, ask, args) do
+    id = ask.id
     answerer = person.subject_id
     answer = args["answer"]
 
     assert {:ok,
             %{
-              "question_id" => ^id,
+              "ask_id" => ^id,
               "state" => "answered",
               "answered_by" => %{"kind" => "user", "id" => ^answerer},
               "answer" => ^answer,
@@ -615,7 +618,7 @@ defmodule MataraWeb.Mcp.CustomerToolsTest do
     assert {:ok, _, 0} = DateTime.from_iso8601(answered_at)
 
     assert {:ok, %{data: answered}} =
-             Work.list_questions(person, order.id, %{"state" => "answered"})
+             Work.list_asks(person, order.id, %{"state" => "answered"})
 
     assert %{item_id: root} = persisted = Enum.find(answered, &(&1.id == id))
     assert root == order.root_item_id
@@ -624,7 +627,7 @@ defmodule MataraWeb.Mcp.CustomerToolsTest do
              persisted
              |> json_keys()
              |> Map.take(~w(state answered_by answer answered_at))
-             |> Map.put("question_id", id)
+             |> Map.put("ask_id", id)
   end
 
   defp assert_viewer_denied(viewer, order, tool, action, attrs) do

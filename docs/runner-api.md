@@ -254,7 +254,7 @@ Generate a fresh session UUID per ACP connection and assigned run. Read the
 epoch and claim in the background. Retry “Approval run is not running yet”
 while the connection lives. Retry a lost claim response with the original body.
 A fenced owner stops approval handling for that connection.
-Changes to Wanted alone, such as a budget pause or a waited Question, leave
+Changes to Wanted alone, such as a budget pause or a waited Ask, leave
 an existing callback and its ownership live.
 
 Generate one request UUID per callback and keep its raise body stable across
@@ -390,8 +390,11 @@ and an object in `params.arguments`. Tool input refusals return text with
 `result.isError: true` and name the field, for example
 “attachments[0].label is required.” A malformed arguments envelope produces a
 JSON-RPC invalid-params error. Each attachment needs a label and either a File
-SHA-256 or a URL. The `regarding` field on `ask` takes an earlier open
-Question's ID. Child allocation amounts accept exact USD numbers or strings
+SHA-256 or a URL. An Ask carries a question or a direction and stays open
+until answered or until its Work Item is accepted or cancelled. When
+forwarding an Ask to your customer with `ask`, set `regarding` to the ID of
+an earlier open Ask addressed to you. Call `answer` with the `ask_id` and
+`answer` fields. Child allocation amounts accept exact USD numbers or strings
 with up to two decimal places.
 
 During a budget pause, the runner can read its Work Item, Work Order,

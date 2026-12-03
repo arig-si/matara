@@ -1,12 +1,12 @@
 defmodule Matara.Work.Wanted do
   @moduledoc false
 
-  alias Matara.Work.{Heartbeat, Item, Question}
+  alias Matara.Work.{Heartbeat, Item, Ask}
 
   def initial do
     %{
       "value" => "running",
-      "question_id" => nil,
+      "ask_id" => nil,
       "reason" => nil,
       "detail" => nil,
       "since" => DateTime.utc_now() |> DateTime.to_iso8601(),
@@ -19,17 +19,17 @@ defmodule Matara.Work.Wanted do
     old_hold = item.held_kind
     old = Map.get(opts, :previous_wanted, item.wanted)
     item = refresh_hold(item, now, opts[:explicit_act] == true)
-    {value, question_id, reason, detail} = facts(item)
+    {value, ask_id, reason, detail} = facts(item)
 
     changed? =
-      old["value"] != value or old["question_id"] != question_id or
+      old["value"] != value or old["ask_id"] != ask_id or
         old["reason"] != reason or old["detail"] != detail or old_hold != item.held_kind
 
     run_changed? = old["run"] != item.wanted["run"]
 
     wanted = %{
       "value" => value,
-      "question_id" => question_id,
+      "ask_id" => ask_id,
       "reason" => reason,
       "detail" => detail,
       "since" => if(changed?, do: now, else: old["since"]),
@@ -49,7 +49,7 @@ defmodule Matara.Work.Wanted do
          %{
            old: old["value"],
            new: value,
-           question_id: question_id,
+           ask_id: ask_id,
            old_reason: old["reason"],
            reason: reason,
            reason_text: item.held_detail,
@@ -151,9 +151,9 @@ defmodule Matara.Work.Wanted do
     do: {"idle", nil, "held_" <> kind, detail}
 
   defp facts(item) do
-    case Question.waited_id(item) do
+    case Ask.waited_id(item) do
       nil -> {"running", nil, nil, nil}
-      question_id -> {"idle", question_id, "question", nil}
+      ask_id -> {"idle", ask_id, "ask", nil}
     end
   end
 end

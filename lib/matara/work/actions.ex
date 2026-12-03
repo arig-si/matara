@@ -8,7 +8,7 @@ defmodule Matara.Work.Actions do
     Attachments,
     Input,
     Item,
-    Question,
+    Ask,
     Rejection,
     Repository,
     Transaction,
@@ -144,7 +144,7 @@ defmodule Matara.Work.Actions do
 
   defp check_state(%{state: "in_handoff", id: id}, "amend") do
     rule(
-      "Work Item #{id} is in handoff and has no push back waiting for your reply. Wait for its supplier to commit or push back, or ask it a Question."
+      "Work Item #{id} is in handoff and has no push back waiting for your reply. Wait for its supplier to commit or push back, or send it an Ask."
     )
   end
 
@@ -257,7 +257,7 @@ defmodule Matara.Work.Actions do
 
   defp transition(_scope, order, item, "accept", _attrs) do
     updated = %{item | state: "accepted"}
-    events = Question.close_open(updated, "accepted")
+    events = Ask.close_open(updated, "accepted")
     {:ok, order, value, changed, data} = Transaction.update_item(order, item, updated, %{})
     {:ok, order, value, changed, data, events}
   end

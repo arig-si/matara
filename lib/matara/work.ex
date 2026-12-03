@@ -12,13 +12,13 @@ defmodule Matara.Work do
     Actions,
     ApprovalRequest,
     Approvals,
+    Ask,
     Attachments,
     GitStorage,
     Input,
     Item,
     Order,
     Page,
-    Question,
     Repository,
     Run,
     SpendReport,
@@ -87,8 +87,8 @@ defmodule Matara.Work do
         on: floor.id == revision.floor_id,
         left_lateral_join: transition in subquery(transition),
         on: root.state in ^(terminal ++ awaiting_customer) and transition.state == root.state,
-        left_join: questions in subquery(Question.addressed_open_by_order(scope)),
-        on: questions.order_id == order.id,
+        left_join: asks in subquery(Ask.addressed_open_by_order(scope)),
+        on: asks.order_id == order.id,
         left_join: approvals in subquery(Approvals.waiting_by_order(scope)),
         on: approvals.order_id == order.id,
         select: %{
@@ -100,7 +100,7 @@ defmodule Matara.Work do
           created_at: type(fragment("uuid_extract_timestamp(?)", order.id), :utc_datetime_usec),
           floor_name: floor.name,
           held_kind: root.held_kind,
-          question_count: coalesce(questions.count, 0),
+          ask_count: coalesce(asks.count, 0),
           approval_count: coalesce(approvals.count, 0),
           ended_at:
             type(
@@ -120,13 +120,13 @@ defmodule Matara.Work do
               ^member? and root.state in ^awaiting_customer and
                 coalesce(order.customer_id, order.submitted_by_user_id) ==
                   type(^scope.subject_id, :binary_id),
-              questions.count,
+              asks.count,
               approvals.count
             ),
           attention_at:
             fragment(
               "LEAST(?, ?, CASE WHEN ? THEN ? END)",
-              questions.oldest_at,
+              asks.oldest_at,
               approvals.oldest_at,
               ^member? and root.state in ^awaiting_customer and
                 coalesce(order.customer_id, order.submitted_by_user_id) ==
@@ -508,11 +508,11 @@ defmodule Matara.Work do
   defdelegate answer_approval_request(scope, id, attrs), to: Approvals
   defdelegate needs_you_order_count(scope), to: Approvals
 
-  def list_questions(scope, order_id, page) do
+  def list_asks(scope, order_id, page) do
     with {:ok, scope} <- Access.refresh(scope),
          {:ok, order} <- Access.order(scope, order_id),
-         {:ok, query} <- Question.filter(scope, order.id, page) do
-      Page.list(query, :id, page, &Question.project/1)
+         {:ok, query} <- Ask.filter(scope, order.id, page) do
+      Page.list(query, :id, page, &Ask.project/1)
     end
   end
 
@@ -656,51 +656,51 @@ defmodule Matara.Work do
     end)
   end
 
-  def ask_question(scope, item_id, attrs) do
-    Transaction.item(scope, item_id, "question_asked", :own_or_child, fn scope, order, item ->
+  def ask(scope, item_id, attrs) do
+    Transaction.item(scope, item_id, "ask_asked", :own_or_child, fn scope, order, item ->
       with :ok <- Access.runner_command_allowed(scope, item),
-           {:ok, question} <- Question.ask(scope, order, item, attrs) do
+           {:ok, ask} <- Ask.ask(scope, order, item, attrs) do
         data = %{
-          question_id: question.id,
-          text: question.text,
-          wait: question.wait,
-          refresh_wanted: question.wait,
-          wanted_item_id: question.asking_item_id,
-          target_item_id: question.asked_to_item_id,
-          asked_to: Question.recipient(question),
-          regarding_id: question.regarding_id
+          ask_id: ask.id,
+          text: ask.text,
+          wait: ask.wait,
+          refresh_wanted: ask.wait,
+          wanted_item_id: ask.asking_item_id,
+          target_item_id: ask.asked_to_item_id,
+          asked_to: Ask.recipient(ask),
+          regarding_id: ask.regarding_id
         }
 
         data =
-          if question.asked_to_kind == "station",
-            do: Map.put(data, :target_station_id, question.asked_to_id),
+          if ask.asked_to_kind == "station",
+            do: Map.put(data, :target_station_id, ask.asked_to_id),
             else: data
 
-        value = Map.put(Question.project(question), :asked_to, Question.named_recipient(question))
+        value = Map.put(Ask.project(ask), :asked_to, Ask.named_recipient(ask))
         {:ok, order, value, [item], data}
       end
     end)
   end
 
-  def answer_question(scope, question_id, attrs) do
-    Transaction.run(scope, "question_answered", fn ->
+  def answer_ask(scope, ask_id, attrs) do
+    Transaction.run(scope, "ask_answered", fn ->
       with {:ok, scope} <- Access.refresh(scope),
-           {:ok, {_question, item}} <- Access.question(scope, question_id),
+           {:ok, {_ask, item}} <- Access.ask(scope, ask_id),
            {:ok, order} <- Transaction.lock(item.order_id),
            {:ok, scope} <- Access.refresh(scope),
-           {:ok, {question, item}} <- Access.question(scope, question_id),
+           {:ok, {ask, item}} <- Access.ask(scope, ask_id),
            :ok <- Access.runner_command_allowed(scope, item),
-           {:ok, question} <- Question.answer(question, scope, attrs) do
+           {:ok, ask} <- Ask.answer(ask, scope, attrs) do
         data = %{
-          answer: question.answer,
-          refresh_wanted: question.wait,
-          wanted_item_id: question.asking_item_id,
-          question_id: question.id,
-          target_item_id: question.asking_item_id,
-          target_station_id: question.asking_station_id
+          answer: ask.answer,
+          refresh_wanted: ask.wait,
+          wanted_item_id: ask.asking_item_id,
+          ask_id: ask.id,
+          target_item_id: ask.asking_item_id,
+          target_station_id: ask.asking_station_id
         }
 
-        {:ok, order, Question.project(question), [item], data}
+        {:ok, order, Ask.project(ask), [item], data}
       end
     end)
   end

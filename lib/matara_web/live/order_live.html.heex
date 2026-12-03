@@ -6,11 +6,11 @@
 >
   <% floor = @topology.floor %>
   <% {primary, secondary} = @actions %>
-  <% question_count = @question_counts |> Map.values() |> Enum.sum() %>
+  <% ask_count = @ask_counts |> Map.values() |> Enum.sum() %>
   <% has_approval_requests = @ranges.approval_requests.data != [] %>
   <% needs_you_anchor =
     cond do
-      question_count > 0 -> "#open-questions"
+      ask_count > 0 -> "#open-asks"
       has_approval_requests -> "#open-approval-requests"
       true -> nil
     end %>
@@ -198,46 +198,46 @@
       </div>
     </Dialog.dialog>
 
-    <div id="question-status" aria-live="polite">
+    <div id="ask-status" aria-live="polite">
       <p
-        :if={@question_status}
-        id={@question_status.id}
+        :if={@ask_status}
+        id={@ask_status.id}
         tabindex="-1"
         phx-mounted={JS.focus()}
         class="order-answer-status"
-        data-work-state={if(@question_status.kind == :success, do: "accepted", else: "held")}
+        data-work-state={if(@ask_status.kind == :success, do: "accepted", else: "held")}
       >
-        {@question_status.text}
+        {@ask_status.text}
       </p>
     </div>
     <Card.card
-      :if={question_count > 0}
-      id="open-questions"
+      :if={ask_count > 0}
+      id="open-asks"
       variant="theme-needs-you"
-      aria-labelledby="questions-heading"
+      aria-labelledby="asks-heading"
     >
       <div class="order-section-head">
-        <h2 id="questions-heading" class="theme-heading">
-          Needs you · {question_count} {if(question_count == 1, do: "Question", else: "Questions")}
+        <h2 id="asks-heading" class="theme-heading">
+          Needs you · {ask_count} {if(ask_count == 1, do: "Ask", else: "Asks")}
         </h2>
         <p class="order-meta">The Floor keeps working on what does not depend on your answer</p>
       </div>
-      <div :for={question <- @ranges.questions.data} class="order-question">
+      <div :for={ask <- @ranges.asks.data} class="order-response">
         <p class="order-meta">
-          <strong>{station_name(@topology.names, question.asking_station_id)}</strong>
-          asks<span :if={question.asked_at}>, {elapsed(question.asked_at)} ago</span>
+          <strong>{station_name(@topology.names, ask.asking_station_id)}</strong>
+          asks<span :if={ask.asked_at}>, {elapsed(ask.asked_at)} ago</span>
         </p>
-        <p class="order-question-text">{question.text}</p>
+        <p class="order-response-text">{ask.text}</p>
         <.form
-          for={@answer_forms[question.id]}
-          id={"answer-question-#{question.id}"}
+          for={@answer_forms[ask.id]}
+          id={"answer-ask-#{ask.id}"}
           phx-change="draft_answer"
-          phx-submit="answer_question"
+          phx-submit="answer_ask"
         >
-          <input type="hidden" name="question_id" value={question.id} />
+          <input type="hidden" name="ask_id" value={ask.id} />
           <TextareaField.textarea_field
-            field={@answer_forms[question.id][:answer]}
-            aria-invalid={@answer_forms[question.id][:answer].errors != [] && "true"}
+            field={@answer_forms[ask.id][:answer]}
+            aria-invalid={@answer_forms[ask.id][:answer].errors != [] && "true"}
             aria-required="true"
             aria-label="Your answer"
             placeholder="Your answer"
@@ -255,9 +255,9 @@
         </.form>
       </div>
       <.load_more
-        :if={@ranges.questions.next_after}
-        label="Load more Questions"
-        phx-value-collection="questions"
+        :if={@ranges.asks.next_after}
+        label="Load more Asks"
+        phx-value-collection="asks"
       />
     </Card.card>
 
@@ -280,7 +280,7 @@
       />
     </Card.card>
 
-    <.floor_map topology={@topology} states={@station_states} questions={@question_counts} />
+    <.floor_map topology={@topology} states={@station_states} asks={@ask_counts} />
 
     <Card.card variant="theme-panel" aria-labelledby="work-items-heading">
       <div class="order-section-head">

@@ -3,7 +3,7 @@ defmodule MataraWeb.OrderLive do
 
   alias Matara.{Accounts, History, Money, Repo, Work}
   alias Matara.Floors.{Floor, Revision, Station, StationGroup}
-  alias Matara.Work.{Access, Item, Page, Question}
+  alias Matara.Work.{Access, Ask, Item, Page}
   alias Matara.Accounts.{Scope, User}
   alias Matara.Work.Heartbeat
   alias MataraWeb.Components.{Button, Card, Dialog, Dropdown, Table, TextareaField}
@@ -19,7 +19,7 @@ defmodule MataraWeb.OrderLive do
 
   @collections %{
     "items" => :items,
-    "questions" => :questions,
+    "asks" => :asks,
     "approval_requests" => :approval_requests,
     "history" => :history
   }
@@ -46,7 +46,7 @@ defmodule MataraWeb.OrderLive do
              selected_action: nil,
              ranges: %{},
              answer_forms: %{},
-             question_status: nil
+             ask_status: nil
            )
            |> stream_configure(:history, dom_id: &"event-#{&1.seq}")
            |> stream_configure(:items, dom_id: &"item-#{&1.id}")
@@ -115,7 +115,7 @@ defmodule MataraWeb.OrderLive do
     {:noreply, reload(socket, @collections[name])}
   end
 
-  def handle_event("draft_answer", %{"question_id" => id, "answer" => answer}, socket)
+  def handle_event("draft_answer", %{"ask_id" => id, "answer" => answer}, socket)
       when is_binary(answer) do
     with {:ok, id} <- parse_id(id),
          true <- Map.has_key?(socket.assigns.answer_forms, id) do
@@ -125,16 +125,16 @@ defmodule MataraWeb.OrderLive do
     end
   end
 
-  def handle_event("answer_question", %{"question_id" => id, "answer" => answer}, socket)
+  def handle_event("answer_ask", %{"ask_id" => id, "answer" => answer}, socket)
       when is_binary(answer) do
-    socket = assign(socket, :question_status, nil)
+    socket = assign(socket, :ask_status, nil)
 
     with {:ok, id} <- parse_id(id),
-         true <- addressed_question?(socket, id) do
+         true <- addressed_ask?(socket, id) do
       {:noreply, send_answer(socket, id, answer)}
     else
       _ ->
-        {:noreply, announce(socket, :error, "This Question is unavailable for an answer")}
+        {:noreply, announce(socket, :error, "This Ask is unavailable for an answer")}
     end
   end
 
@@ -281,15 +281,15 @@ defmodule MataraWeb.OrderLive do
          {:ok, root} <- Work.get_item(scope, order.root_item_id),
          {:ok, items} <- read.(:items, &Work.list_items(scope, id, &1)),
          {:ok, answerable} <-
-           Question.filter(scope, id, %{"state" => "open", "addressed_to" => "me"}),
-         {:ok, questions} <- read.(:questions, &read_questions(answerable, &1)),
+           Ask.filter(scope, id, %{"state" => "open", "addressed_to" => "me"}),
+         {:ok, asks} <- read.(:asks, &read_asks(answerable, &1)),
          {:ok, approval_requests} <-
            read.(:approval_requests, fn params ->
              Work.list_approval_requests(scope, Map.put(params, "work_order_id", id))
            end),
          {:ok, history} <- read.(:history, &read_history(scope, id, &1)) do
       forms =
-        Map.new(questions.data, fn q ->
+        Map.new(asks.data, fn q ->
           {q.id, Map.get_lazy(forms, q.id, fn -> answer_form(q.id, "", []) end)}
         end)
 
@@ -316,7 +316,7 @@ defmodule MataraWeb.OrderLive do
           state_changed_at: Enum.find_value(by_parent[nil] || [], & &1.state_changed_at),
           actions: actions,
           selected_action: selected,
-          question_counts: question_counts(answerable),
+          ask_counts: ask_counts(answerable),
           answer_forms: forms,
           station_states: station_states,
           item_counts:
@@ -328,7 +328,7 @@ defmodule MataraWeb.OrderLive do
             end),
           ranges: %{
             items: items,
-            questions: questions,
+            asks: asks,
             approval_requests: approval_requests,
             history: history
           },
@@ -384,7 +384,7 @@ defmodule MataraWeb.OrderLive do
     end
   end
 
-  defp read_questions(query, params) do
+  defp read_asks(query, params) do
     from(q in query,
       select: %{
         id: q.id,
@@ -456,7 +456,7 @@ defmodule MataraWeb.OrderLive do
     end)
   end
 
-  defp question_counts(query) do
+  defp ask_counts(query) do
     Repo.all(
       from q in query,
         join: i in Item,
@@ -516,18 +516,18 @@ defmodule MataraWeb.OrderLive do
     %{history | data: events}
   end
 
-  defp addressed_question?(socket, id) do
+  defp addressed_ask?(socket, id) do
     %{current_scope: scope, order_id: order_id} = socket.assigns
 
-    case Access.question(scope, id) do
-      {:ok, {question, %{order_id: ^order_id}}} -> Question.addressed_to?(question, scope)
+    case Access.ask(scope, id) do
+      {:ok, {ask, %{order_id: ^order_id}}} -> Ask.addressed_to?(ask, scope)
       _ -> false
     end
   end
 
   defp send_answer(socket, id, answer) do
-    case Work.answer_question(socket.assigns.current_scope, id, %{"answer" => answer}) do
-      {:ok, _question} ->
+    case Work.answer_ask(socket.assigns.current_scope, id, %{"answer" => answer}) do
+      {:ok, _ask} ->
         socket |> reload() |> announce(:success, "Answer sent")
 
       {:error, %Ecto.Changeset{errors: errors}} ->
@@ -547,7 +547,7 @@ defmodule MataraWeb.OrderLive do
   end
 
   defp answer_form(id, answer, errors) do
-    to_form(%{"answer" => answer}, id: "question-#{id}", errors: errors, action: :validate)
+    to_form(%{"answer" => answer}, id: "ask-#{id}", errors: errors, action: :validate)
   end
 
   defp announce(socket, kind, message) do
@@ -557,6 +557,6 @@ defmodule MataraWeb.OrderLive do
       text: message
     }
 
-    assign(socket, :question_status, status)
+    assign(socket, :ask_status, status)
   end
 end

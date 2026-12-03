@@ -65,7 +65,8 @@ Authorization: Bearer <runtime-token>
 
 The list includes a Work Item until Wanted and Actual are both stopped.
 The image comes from `runtime.docker.image` on the Work Order's Revision.
-Image, selected profile and Actual can each be null.
+Image, selected profile and Actual can each be null. A waited Ask sets Wanted
+to `idle` with `reason: "ask"` and the open Ask’s ID in `ask_id`.
 
 ```http
 GET /rest/v1/floors/019adaa0-0000-7000-8000-000000000001/runs HTTP/1.1
@@ -80,7 +81,7 @@ Authorization: Bearer <runtime-token>
     "station_name": "build",
     "wanted": {
       "value": "running", "run": 0, "since": "2026-11-29T14:10:00Z",
-      "question_id": null, "reason": null, "detail": null
+      "ask_id": null, "reason": null, "detail": null
     },
     "actual": null,
     "image": "example.com/matara-runner:1",

@@ -7,7 +7,7 @@
 Integrating with Matara? See [APIs](#apis). Developing Matara? [Use Docker Compose](#run-matara-with-docker-compose) or [run from source](#run-from-source).
 
 Matara coordinates work across agents. You submit a brief and budget, then
-follow assignments, questions, spending, and results in the web interface.
+follow assignments, Asks, spending, and results in the web interface.
 This repository provides Matara's coordination engine, web interface, and APIs.
 The Matara CLI can start a Docker stack with Matara and a runtime that launches
 workers.
@@ -29,8 +29,8 @@ Its supplier commits to the request and returns a result for the customer to acc
 **Budget** is the amount available to spend on a Work Item.
 A supplier can allocate some of it to child Work Items.
 
-**Question** is a request for clarification during a Work Item.
-The person or Station receiving it can answer so work can continue.
+**Ask** is a question or a direction sent during a Work Item.
+It stays open until answered or until its Work Item is accepted or cancelled.
 
 **Repository** is a Git repository associated with a Work Order.
 Stations use it to share code, and the submitter can clone it.
@@ -300,10 +300,16 @@ permission to create it.
 - Read the [REST OpenAPI document](docs/openapi.json) offline or fetch it from a running Matara at `/rest/v1/openapi.json`.
   Order lists and detail include the root Work Item’s nullable `held_kind` alongside its lifecycle `state`.
   Regenerate the file from the repository root with `mise exec -- mix openapi.spec.json --spec MataraWeb.Rest.ApiSpec --start-app=false --pretty=true docs/openapi.json`.
+
 - Use the [Customer MCP guide](docs/customer-mcp.md) to submit, monitor, and review Work Orders from an MCP client.
 - Runner launch, REST operations, and MCP tools are described in the [Runner API](docs/runner-api.md).
 - [Writing an Extension](docs/writing-an-extension.md) describes calls from a Station to an Extension service.
 - Runtime reconciliation and runner token issuance are described in the [Runtime API](docs/runtime-api.md).
+
+List Asks with `GET /rest/v1/orders/{id}/asks`. Use `state` and
+`addressed_to=me` to filter results, and `after` and `limit` to paginate.
+Answer with `PUT /rest/v1/asks/{id}/answer` and an `answer` string in the
+JSON body. The response contains the updated Ask in `data`.
 
 See the [glossary](GLOSSARY.md) for more terms used by Matara and the
 [theme guide](docs/themes.md) for UI development.

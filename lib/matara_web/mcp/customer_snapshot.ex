@@ -6,18 +6,18 @@ defmodule MataraWeb.Mcp.CustomerSnapshot do
   alias Matara.{Repo, Work}
   alias Matara.Accounts.Scope
   alias Matara.History.Event
-  alias Matara.Work.{Access, Approvals, Page, Question}
+  alias Matara.Work.{Access, Approvals, Ask, Page}
   alias MataraWeb.Mcp.CustomerTrouble
 
   @root_cues %{"in_review" => "review", "pushed_back" => "push_back", "paused" => "budget"}
-  @question_fields ~w(id item_id asking_station_id text wait regarding_id state asked_to_kind asked_to_id)a
+  @ask_fields ~w(id item_id asking_station_id text wait regarding_id state asked_to_kind asked_to_id)a
 
   def get(scope, %{"work_order_id" => id} = args) do
     read_snapshot(fn ->
       with {:ok, scope} <- Access.refresh(scope),
            :ok <- require_person(scope),
            {:ok, order} <- Work.get_order_snapshot(scope, id),
-           {:ok, questions} <- question_page(scope, order.id, page(args, "questions_after")),
+           {:ok, asks} <- ask_page(scope, order.id, page(args, "asks_after")),
            {:ok, approvals} <-
              Approvals.list_approval_signals(scope, order.id, page(args, "approvals_after")),
            {:ok, trouble} <- CustomerTrouble.page(scope, order.id, page(args, "trouble_after")) do
@@ -30,7 +30,7 @@ defmodule MataraWeb.Mcp.CustomerSnapshot do
            due_on: if(order.due_on, do: Date.to_iso8601(order.due_on)),
            needs_you: %{
              root: root_cue(scope, order),
-             questions: questions,
+             asks: asks,
              approval_requests: approvals
            },
            trouble: trouble
@@ -56,18 +56,18 @@ defmodule MataraWeb.Mcp.CustomerSnapshot do
 
   defp page(args, cursor), do: %{"limit" => Map.get(args, "limit", 50), "after" => args[cursor]}
 
-  defp question_page(scope, order_id, page) do
+  defp ask_page(scope, order_id, page) do
     with {:ok, query} <-
-           Question.filter(scope, order_id, %{"state" => "open", "addressed_to" => "me"}) do
+           Ask.filter(scope, order_id, %{"state" => "open", "addressed_to" => "me"}) do
       query
-      |> select([question], map(question, ^@question_fields))
-      |> Page.list(:id, page, fn question ->
-        question
+      |> select([ask], map(ask, ^@ask_fields))
+      |> Page.list(:id, page, fn ask ->
+        ask
         |> Map.drop([:id, :item_id, :asked_to_kind, :asked_to_id])
         |> Map.merge(%{
-          question_id: question.id,
-          work_item_id: question.item_id,
-          asked_to: Question.recipient(question)
+          ask_id: ask.id,
+          work_item_id: ask.item_id,
+          asked_to: Ask.recipient(ask)
         })
       end)
     end

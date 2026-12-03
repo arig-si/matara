@@ -113,8 +113,8 @@ defmodule MataraWeb.Router do
           post "/items/:id/actions/:action", Controller, :act
           put "/items/:id/session", Controller, :report_session
           post "/items/:id/spend", Controller, :report_spend
-          get "/orders/:id/questions", Controller, :list_questions
-          put "/questions/:id/answer", Controller, :answer_question
+          get "/orders/:id/asks", Controller, :list_asks
+          put "/asks/:id/answer", Controller, :answer_ask
           get "/orders/:id/history", Controller, :list_events
 
           get "/approval-requests", Controller, :list_approval_requests

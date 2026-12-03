@@ -134,18 +134,18 @@ defmodule MataraWeb.Rest.Schemas do
         |> object(),
       "ItemDetail" => item_detail(item),
       "ApprovalRequest" => approval_request(),
-      "Question" =>
+      "Ask" =>
         object(%{
           id: id(),
           item_id: id(),
           asking_station_id: id(),
-          asked_to: question_recipient(),
+          asked_to: ask_recipient(),
           text: required_text(20_000),
           wait: boolean(),
           regarding_id: nullable(id()),
-          state: question_state(),
+          state: ask_state(),
           answer: nullable(required_text(20_000)),
-          answered_by: nullable(question_party()),
+          answered_by: nullable(ask_party()),
           answered_at: nullable(timestamp())
         }),
       "Event" =>
@@ -220,10 +220,10 @@ defmodule MataraWeb.Rest.Schemas do
   defp wanted_reason,
     do:
       enum(
-        ~w(customer budget question held_gave_up held_crashes held_not_responding held_image_incompatible)
+        ~w(customer budget ask held_gave_up held_crashes held_not_responding held_image_incompatible)
       )
 
-  def question_state, do: enum(~w(open answered closed))
+  def ask_state, do: enum(~w(open answered closed))
 
   def approval_action, do: enum(~w(allow_once reject allow_for_work_item))
 
@@ -266,10 +266,10 @@ defmodule MataraWeb.Rest.Schemas do
     )
   end
 
-  defp question_party, do: object(%{kind: enum(~w(station user)), id: id()})
+  defp ask_party, do: object(%{kind: enum(~w(station user)), id: id()})
 
-  defp question_recipient do
-    object(Map.put(question_party().properties, :name, key()), [:kind, :id])
+  defp ask_recipient do
+    object(Map.put(ask_party().properties, :name, key()), [:kind, :id])
   end
 
   def required_text(max), do: %{text(max) | minLength: 1}
@@ -450,7 +450,7 @@ defmodule MataraWeb.Rest.Schemas do
       wanted:
         object(%{
           value: wanted_value(),
-          question_id: nullable(id()),
+          ask_id: nullable(id()),
           reason: nullable(wanted_reason()),
           detail: nullable(text(2_000)),
           since: timestamp(),
