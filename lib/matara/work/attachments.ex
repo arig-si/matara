@@ -9,12 +9,21 @@ defmodule Matara.Work.Attachments do
   @limit 100
   @url_limit 2_048
 
-  def validate(scope, floor_id, entries) when is_list(entries) and length(entries) <= @limit do
+  def validate(scope, floor_id, entries) do
+    validate_entries(entries, &Files.file_attachable?(scope, floor_id, &1))
+  end
+
+  def validate_input(entries) do
+    with {:ok, _attachments} <- validate_entries(entries, &Files.digest?/1), do: :ok
+  end
+
+  defp validate_entries(entries, attachable?)
+       when is_list(entries) and length(entries) <= @limit do
     result =
       entries
       |> Enum.with_index()
       |> Enum.reduce_while({:ok, []}, fn {entry, index}, {:ok, attachments} ->
-        case normalize(scope, floor_id, entry) do
+        case normalize(entry, attachable?) do
           {:ok, attachment} ->
             {:cont, {:ok, [attachment | attachments]}}
 
@@ -26,7 +35,7 @@ defmodule Matara.Work.Attachments do
     with {:ok, attachments} <- result, do: {:ok, Enum.reverse(attachments)}
   end
 
-  def validate(_scope, _floor_id, _entries),
+  defp validate_entries(_entries, _attachable?),
     do: invalid("must be an array of at most #{@limit} entries")
 
   def history_detail(floor_id, attachments) do
@@ -53,21 +62,21 @@ defmodule Matara.Work.Attachments do
     %{attachments: entries, attachment_count: length(entries)}
   end
 
-  defp normalize(scope, floor_id, %{"label" => label} = entry) when is_binary(label) do
+  defp normalize(%{"label" => label} = entry, attachable?) when is_binary(label) do
     with :ok <- validate_keys(entry),
          :ok <- validate_label(label),
-         {:ok, target} <- normalize_target(scope, floor_id, entry["url"], entry["file_sha256"]) do
+         {:ok, target} <- normalize_target(entry["url"], entry["file_sha256"], attachable?) do
       {:ok, Map.put(target, "label", label)}
     end
   end
 
-  defp normalize(_scope, _floor_id, %{"label" => nil}), do: {:error, ".label", "is required"}
-  defp normalize(_scope, _floor_id, %{"label" => _}), do: {:error, ".label", "must be a string"}
+  defp normalize(%{"label" => nil}, _attachable?), do: {:error, ".label", "is required"}
+  defp normalize(%{"label" => _}, _attachable?), do: {:error, ".label", "must be a string"}
 
-  defp normalize(_scope, _floor_id, entry) when is_map(entry),
+  defp normalize(entry, _attachable?) when is_map(entry),
     do: {:error, ".label", "is required"}
 
-  defp normalize(_scope, _floor_id, _entry), do: {:error, "", "must be an object"}
+  defp normalize(_entry, _attachable?), do: {:error, "", "must be an object"}
 
   defp validate_keys(entry) do
     case Enum.sort(Map.keys(entry) -- ~w(label url file_sha256)) do
@@ -89,7 +98,7 @@ defmodule Matara.Work.Attachments do
     end
   end
 
-  defp normalize_target(_scope, _floor_id, url, nil) when is_binary(url) do
+  defp normalize_target(url, nil, _attachable?) when is_binary(url) do
     with [] <- Text.errors(:url, url, :string, @url_limit),
          false <- Regex.match?(~r/\s/u, url),
          {:ok, %URI{scheme: scheme, host: host}} <- URI.new(url),
@@ -101,22 +110,22 @@ defmodule Matara.Work.Attachments do
     end
   end
 
-  defp normalize_target(scope, floor_id, nil, digest) when is_binary(digest) do
-    if Files.file_attachable?(scope, floor_id, digest),
+  defp normalize_target(nil, digest, attachable?) when is_binary(digest) do
+    if attachable?.(digest),
       do: {:ok, %{"file_sha256" => digest}},
       else: {:error, ".file_sha256", "must be the SHA-256 digest of a File you can attach"}
   end
 
-  defp normalize_target(_scope, _floor_id, nil, nil),
+  defp normalize_target(nil, nil, _attachable?),
     do: {:error, "", "must specify either url or file_sha256"}
 
-  defp normalize_target(_scope, _floor_id, _url, nil),
+  defp normalize_target(_url, nil, _attachable?),
     do: {:error, ".url", "must be a string"}
 
-  defp normalize_target(_scope, _floor_id, nil, _digest),
+  defp normalize_target(nil, _digest, _attachable?),
     do: {:error, ".file_sha256", "must be a string"}
 
-  defp normalize_target(_scope, _floor_id, _url, _digest),
+  defp normalize_target(_url, _digest, _attachable?),
     do: {:error, "", "must specify only one of url and file_sha256"}
 
   defp invalid(message, opts \\ []) do

@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Submit, monitor, and review Work Orders from an MCP client using the Customer MCP endpoint. (#15)
 - When a Work Order request takes more than two lines to preview, use “Read full request” to open it with Markdown formatting. (#12)
 
 ### Changed

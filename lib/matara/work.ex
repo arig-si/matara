@@ -150,11 +150,8 @@ defmodule Matara.Work do
          {:ok, order} <- Access.order(scope, order_id) do
       detail =
         Order
-        |> where([o], o.id == ^order.id)
-        |> with_root()
-        |> select_merge([_order, root], %{
-          request: root.request,
-          acceptance: root.acceptance,
+        |> order_detail(order.id)
+        |> select_merge([_order, _root], %{
           approval_waiting:
             exists(
               from request in ApprovalRequest.waiting(),
@@ -167,6 +164,31 @@ defmodule Matara.Work do
         |> Repo.one()
 
       {:ok, detail}
+    end
+  end
+
+  @doc false
+  def get_order_snapshot(%Scope{kind: :person} = scope, order_id) do
+    with {:ok, id} <- Input.parse_id(order_id),
+         order when not is_nil(order) <-
+           scope
+           |> Access.orders()
+           |> order_detail(id)
+           |> select_merge([_order, root], %{
+             root: %{
+               station_id: root.station_id,
+               profile: root.profile,
+               attempt: root.attempt,
+               commitment: root.commitment,
+               result: root.result,
+               returned_attempt: root.returned_attempt
+             },
+             push_back_count: root.push_back_count
+           })
+           |> Repo.one() do
+      {:ok, order}
+    else
+      _ -> {:error, :not_found}
     end
   end
 
@@ -725,6 +747,13 @@ defmodule Matara.Work do
       on: i.id == o.root_item_id,
       join: r in Revision,
       on: r.id == o.revision_id
+  end
+
+  defp order_detail(query, id) do
+    query
+    |> where([order], order.id == ^id)
+    |> with_root()
+    |> select_merge([_order, root], %{request: root.request, acceptance: root.acceptance})
   end
 
   defp with_root(query) do

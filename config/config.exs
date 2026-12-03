@@ -80,6 +80,9 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]
 
+# Anubis event details include native session IDs and raw protocol payloads.
+config :anubis_mcp, :log, false
+
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 config :phoenix, :filter_parameters, ["password", "token", "setup", "setup_output"]
