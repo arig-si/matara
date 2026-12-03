@@ -3,6 +3,7 @@ defmodule MataraWeb.Mcp.CustomerToolsTest do
 
   alias Matara.{AcceptanceFixtures, Accounts, Floors, History, Work}
   alias Matara.Files.File
+  alias Matara.Floors.FloorFile
   alias Matara.Accounts.Scope
   alias MataraWeb.Mcp.CustomerTools
 
@@ -218,7 +219,8 @@ defmodule MataraWeb.Mcp.CustomerToolsTest do
     test "create saves a delegated order on the default Revision with exact nano and request text",
          %{member: submitter, viewer: customer, floor: floor} do
       digest = String.duplicate("a", 64)
-      Repo.insert!(%File{floor_id: floor.id, sha256: digest, media_type: "text/plain", size: 7})
+      file = Repo.insert!(%File{sha256: digest, media_type: "text/plain", size: 7})
+      Repo.insert!(%FloorFile{floor_id: floor.id, file_id: file.id, sha256: digest})
 
       attrs =
         floor

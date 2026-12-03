@@ -42,6 +42,11 @@ defmodule Matara.Floors do
   defdelegate get_file(scope, floor_id, sha256), to: Files
   defdelegate file_readable?(scope, floor_id, sha256), to: Files
   defdelegate stream_file(file, acc, receive_chunk), to: Files
+  defdelegate record_files(floor_id, batch), to: Files
+  defdelegate file_metadata_by_digest(floor_id, digests), to: Files
+
+  @doc "Whether the Floor has a File with the digest, for a caller that has authorized access."
+  def file_exists?(floor_id, sha256), do: Files.file_exists?(floor_id, sha256)
 
   def subscribe, do: Phoenix.PubSub.subscribe(Matara.PubSub, @topic)
   def notify_change, do: Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :floors_changed)
@@ -116,30 +121,53 @@ defmodule Matara.Floors do
     end
   end
 
-  def delete_floor(scope, id) do
-    with {:ok, {floor, files}} <-
-           with_locked_floor(scope, id, fn floor ->
-             used? =
-               Repo.exists?(
-                 from order in Order,
-                   join: revision in ^revisions_of(id),
-                   on: order.revision_id == revision.id
-               )
+  @doc """
+  Deletes an unused Floor: its Floor Files and Skills with their Files, then the Floor.
 
-             if used? do
-               {:error, :conflict}
-             else
-               files = Files.collect(floor.id)
+  Each step commits on its own, so a repeated call finishes an interrupted one.
+  """
+  def delete_floor(scope, id), do: delete_floor(scope, id, 3)
 
-               with {:ok, revision} <- fetch(revisions_of(id), floor.default_revision_id),
-                    {:ok, floor} <- Repo.delete(floor) do
-                 {:ok, {floor_projection(floor, revision.number), files}}
-               end
+  defp delete_floor(scope, id, attempts) do
+    with :ok <- delete_held_files(scope, id, &Files.delete_floor_files/1),
+         :ok <- delete_held_files(scope, id, &Skills.delete_floor_skills/1) do
+      case with_locked_floor(scope, id, fn floor ->
+             with :ok <- floor_unused(id),
+                  :ok <- floor_empty(id),
+                  {:ok, revision} <- fetch(revisions_of(id), floor.default_revision_id),
+                  {:ok, floor} <- Repo.delete(floor) do
+               {:ok, floor_projection(floor, revision.number)}
              end
            end) do
-      Files.remove(floor.id, files)
-      {:ok, floor}
+        {:error, :pending} when attempts > 1 -> delete_floor(scope, id, attempts - 1)
+        {:error, :pending} -> {:error, :conflict}
+        result -> result
+      end
     end
+  end
+
+  defp delete_held_files(scope, id, delete_owners) do
+    with {:ok, file_ids} <-
+           with_locked_floor(scope, id, fn _floor ->
+             with :ok <- floor_unused(id), do: {:ok, delete_owners.(id)}
+           end) do
+      Files.delete_files(file_ids)
+    end
+  end
+
+  defp floor_unused(id) do
+    used? =
+      Repo.exists?(
+        from order in Order,
+          join: revision in ^revisions_of(id),
+          on: order.revision_id == revision.id
+      )
+
+    if used?, do: {:error, :conflict}, else: :ok
+  end
+
+  defp floor_empty(id) do
+    if Files.floor_files?(id) or Skills.floor_skills?(id), do: {:error, :pending}, else: :ok
   end
 
   defp with_locked_floor(scope, id, fun) do

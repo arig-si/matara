@@ -5,7 +5,7 @@ defmodule Matara.Files.Storage.Disk do
   alias Matara.Files.Storage
 
   @impl true
-  def with_uploads(floor_id, uploads, _config, record) do
+  def with_uploads(uploads, _config, record) do
     staging = Path.join(Storage.root(), "staging")
     dir = Path.join(staging, random_name())
     File.mkdir_p!(staging)
@@ -13,8 +13,7 @@ defmodule Matara.Files.Storage.Disk do
 
     try do
       with {:ok, staged} <- Storage.map_uploads(uploads, &stage(&1, dir)) do
-        # Only the final link needs the caller's Floor lock.
-        record.({staged, &publish(&1.temporary, {floor_id, &1.metadata.sha256})})
+        record.({staged, &publish(&1.temporary, &1.metadata.sha256)})
       end
     after
       File.rm_rf(dir)
@@ -35,8 +34,8 @@ defmodule Matara.Files.Storage.Disk do
     Base.url_encode64(:crypto.strong_rand_bytes(18), padding: false)
   end
 
-  defp publish(source, key) do
-    target = path(key)
+  defp publish(source, sha256) do
+    target = path(sha256)
 
     with :ok <- File.mkdir_p(Path.dirname(target)) do
       # Publish the complete file atomically without replacing a concurrent upload.
@@ -48,8 +47,8 @@ defmodule Matara.Files.Storage.Disk do
   end
 
   @impl true
-  def get(key, acc, receive_chunk, _config) do
-    source = path(key)
+  def get(sha256, acc, receive_chunk, _config) do
+    source = path(sha256)
 
     if File.regular?(source) do
       {:ok, source |> File.stream!(65_536) |> Enum.reduce_while(acc, receive_chunk)}
@@ -59,13 +58,12 @@ defmodule Matara.Files.Storage.Disk do
   end
 
   @impl true
-  def delete(floor_id, _files, _config) do
-    case File.rm_rf(floor_dir(floor_id)) do
-      {:ok, _paths} -> :ok
-      {:error, reason, _path} -> {:error, reason}
+  def delete(sha256, _config) do
+    case File.rm(path(sha256)) do
+      {:error, :enoent} -> :ok
+      result -> result
     end
   end
 
-  defp path({floor_id, sha256}), do: Path.join(floor_dir(floor_id), sha256)
-  defp floor_dir(floor_id), do: Path.join(Storage.root(), floor_id)
+  defp path(sha256), do: Path.join([Storage.root(), "files", sha256])
 end

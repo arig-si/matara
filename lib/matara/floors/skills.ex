@@ -7,7 +7,7 @@ defmodule Matara.Floors.Skills do
   alias Matara.{Accounts, Files, Floors, Repo}
   alias Matara.Accounts.Scope
   alias Matara.Files.Storage
-  alias Matara.Floors.{Skill, Station}
+  alias Matara.Floors.{Revision, Skill, Station}
   alias Matara.Work.Page
 
   @key ~r/\A[a-z][a-z0-9-]{0,63}\z/
@@ -21,26 +21,33 @@ defmodule Matara.Floors.Skills do
          :ok <- Files.validate_upload_size(path),
          :ok <- validate_archive(path),
          {:ok, skill} <- available_skill_name(revision, name) do
-      Files.with_upload(Scope.system(), revision.floor_id, path, upload.content_type, fn batch ->
-        Floors.mutate_revision(scope, revision_id, fn revision ->
-          register_skill(revision.floor_id, skill, batch)
+      Files.with_upload(Scope.system(), path, upload.content_type, fn batch ->
+        Floors.mutate_revision(scope, revision_id, fn _revision ->
+          register_skill(skill, batch)
         end)
       end)
     end
   end
 
   def delete_skill(scope, revision_id, name) do
-    Floors.mutate_revision(scope, revision_id, fn revision ->
-      with true <- is_binary(name) and Regex.match?(@key, name),
-           %Skill{} = skill <- Repo.get_by(skills(revision.id), name: name),
-           :ok <- skill_unused(revision.id, name),
-           {:ok, deleted} <- Repo.delete(skill) do
-        {:ok, skill_metadata(deleted)}
-      else
-        {:error, _reason} = error -> error
-        _missing -> {:error, :not_found}
-      end
-    end)
+    result =
+      Floors.mutate_revision(scope, revision_id, fn revision ->
+        with true <- is_binary(name) and Regex.match?(@key, name),
+             %Skill{} = skill <- Repo.get_by(skills(revision.id), name: name),
+             :ok <- skill_unused(revision.id, name),
+             {:ok, file} <- Files.get_file(Scope.system(), skill.file_id),
+             {:ok, deleted} <- Repo.delete(skill) do
+          {:ok, {skill_metadata(deleted, file), file}}
+        else
+          {:error, _reason} = error -> error
+          _missing -> {:error, :not_found}
+        end
+      end)
+
+    with {:ok, {skill, file}} <- result do
+      :ok = Files.delete_files(Scope.system(), [file])
+      {:ok, skill}
+    end
   end
 
   defp skill_unused(revision_id, name) do
@@ -53,16 +60,15 @@ defmodule Matara.Floors.Skills do
   end
 
   def station_setup(scope, station_id) do
-    with {:ok, station, revision} <- Floors.runner_station(scope, station_id),
-         {:ok, files} <- Files.files_query(Scope.system()) do
+    with {:ok, station, revision} <- Floors.runner_station(scope, station_id) do
+      skills = Repo.all(assigned_skills(scope))
+      {:ok, files} = Files.get_files(Scope.system(), Enum.map(skills, & &1.file_id))
+
       archives =
-        from(skill in assigned_skills(scope),
-          join: file in ^files,
-          on: file.floor_id == skill.floor_id and file.sha256 == skill.file_sha256,
-          select: {skill.name, %{name: skill.name, sha256: file.sha256, size: file.size}}
-        )
-        |> Repo.all()
-        |> Map.new()
+        Map.new(skills, fn skill ->
+          file = Map.fetch!(files, skill.file_id)
+          {skill.name, %{name: skill.name, sha256: file.sha256, size: file.size}}
+        end)
 
       if Enum.all?(station.skills, &Map.has_key?(archives, &1)) do
         {:ok,
@@ -79,27 +85,22 @@ defmodule Matara.Floors.Skills do
   end
 
   def list_skills(scope, revision_id, page) do
-    with {:ok, query} <- skill_read_query(scope, revision_id) do
-      Page.list(query, :name, page, &skill_metadata/1, @key)
+    with {:ok, query} <- skill_read_query(scope, revision_id),
+         {:ok, page} <- Page.list(query, :name, page, & &1, @key),
+         {:ok, files} <- Files.get_files(Scope.system(), Enum.map(page.data, & &1.file_id)) do
+      {:ok,
+       %{page | data: Enum.map(page.data, &skill_metadata(&1, Map.fetch!(files, &1.file_id)))}}
     end
   end
 
   def get_skill(scope, revision_id, name) do
     with {:ok, query} <- skill_read_query(scope, revision_id),
-         {:ok, files} <- Files.files_query(Scope.system()),
-         true <- is_binary(name) and Regex.match?(@key, name) do
-      query =
-        from skill in query,
-          where: skill.name == ^name,
-          join: file in ^files,
-          on: file.floor_id == skill.floor_id and file.sha256 == skill.file_sha256,
-          select: file
-
-      case Repo.one(query) do
-        nil -> {:error, :not_found}
-        file -> {:ok, %{Files.download(file) | media_type: "application/gzip"}}
-      end
+         true <- is_binary(name) and Regex.match?(@key, name),
+         %Skill{file_id: file_id} <- Repo.one(from skill in query, where: skill.name == ^name),
+         {:ok, file} <- Files.get_file(Scope.system(), file_id) do
+      {:ok, %{file | media_type: "application/gzip"}}
     else
+      nil -> {:error, :not_found}
       false -> {:error, :not_found}
       {:error, _} = error -> error
     end
@@ -140,32 +141,54 @@ defmodule Matara.Floors.Skills do
     end
   end
 
+  @doc "Copies the Skills to the fork, each with a new File of the same bytes."
   def copy_skills(source_revision_id, fork_revision_id) do
-    query =
-      from skill in skills(source_revision_id),
-        select: %{
-          revision_id: type(^fork_revision_id, :binary_id),
-          floor_id: skill.floor_id,
-          name: skill.name,
-          file_sha256: skill.file_sha256
-        }
+    skills = Repo.all(skills(source_revision_id))
 
-    Repo.insert_all(Skill, query)
-    :ok
+    with {:ok, copies} <- Files.copy_files(Scope.system(), Enum.map(skills, & &1.file_id)) do
+      rows =
+        for skill <- skills do
+          %{
+            revision_id: fork_revision_id,
+            name: skill.name,
+            file_id: Map.fetch!(copies, skill.file_id)
+          }
+        end
+
+      Repo.insert_all(Skill, rows)
+      :ok
+    end
+  end
+
+  @doc "Deletes the Skills of the Floor's Revisions and returns their File ids."
+  def delete_floor_skills(floor_id) do
+    {_count, file_ids} =
+      Repo.delete_all(from skill in floor_skills(floor_id), select: skill.file_id)
+
+    file_ids
+  end
+
+  def floor_skills?(floor_id), do: Repo.exists?(floor_skills(floor_id))
+
+  defp floor_skills(floor_id) do
+    revisions =
+      from revision in Revision, where: revision.floor_id == ^floor_id, select: revision.id
+
+    from skill in Skill, where: skill.revision_id in subquery(revisions)
   end
 
   defp skills(revision_id), do: from(skill in Skill, where: skill.revision_id == ^revision_id)
 
-  defp register_skill(floor_id, skill, batch) do
+  defp register_skill(skill, batch) do
     with {:ok, skill} <- check_skill_name(skill),
-         {:ok, [{_, file}]} <- Files.register_uploads(Scope.system(), floor_id, batch),
-         {:ok, saved} <- Repo.insert(put_change(skill, :file_sha256, file.sha256)) do
-      {:ok, skill_metadata(saved)}
+         {:ok, [{_, file}]} <- Files.register_uploads(Scope.system(), batch),
+         {:ok, saved} <- Repo.insert(put_change(skill, :file_id, file.id)) do
+      {:ok, skill_metadata(saved, file)}
     end
   end
 
   defp available_skill_name(revision, name) do
-    %Skill{revision_id: revision.id, floor_id: revision.floor_id}
+    %Skill{revision_id: revision.id}
     |> change(name: name)
     |> unique_constraint(:name, name: :skills_revision_id_name_index)
     |> check_skill_name()
@@ -206,5 +229,6 @@ defmodule Matara.Floors.Skills do
   defp skill_path?(~c"./" ++ name), do: skill_path?(name)
   defp skill_path?(name), do: name == ~c"SKILL.md"
 
-  defp skill_metadata(skill), do: Map.take(skill, [:id, :name, :file_sha256])
+  defp skill_metadata(skill, file),
+    do: skill |> Map.take([:id, :name]) |> Map.put(:file_sha256, file.sha256)
 end

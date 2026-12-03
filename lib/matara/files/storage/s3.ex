@@ -2,18 +2,14 @@ defmodule Matara.Files.Storage.S3 do
   @moduledoc false
   @behaviour Matara.Files.Storage
 
-  import Ecto.Query
-
-  alias Matara.Files.File, as: StoredFile
   alias Matara.Files.Storage
   alias Matara.Repo
 
   @impl true
-  def with_uploads(_floor_id, uploads, config, record) do
+  def with_uploads(uploads, config, record) do
     with {:ok, measured} <- Storage.map_uploads(uploads, &Storage.measure/1) do
       digests = measured |> Enum.map(& &1.metadata.sha256) |> Enum.uniq() |> Enum.sort()
 
-      # Keep deletion out until registration commits, without an open transaction during PUT.
       Repo.checkout(
         fn ->
           with_upload_locks(digests, fn ->
@@ -52,7 +48,7 @@ defmodule Matara.Files.Storage.S3 do
   end
 
   @impl true
-  def get({_floor_id, sha256}, acc, receive_chunk, config) do
+  def get(sha256, acc, receive_chunk, config) do
     into = fn
       {:data, chunk}, {request, %{status: 200} = response} ->
         {action, acc} = receive_chunk.(chunk, Map.get(response.private, __MODULE__, acc))
@@ -70,32 +66,9 @@ defmodule Matara.Files.Storage.S3 do
   end
 
   @impl true
-  def delete(_floor_id, files, config) do
-    files
-    |> Enum.uniq_by(& &1.sha256)
-    |> Enum.reduce_while(:ok, fn %StoredFile{sha256: sha256}, :ok ->
-      case delete_if_unused(sha256, config) do
-        {:ok, :ok} -> {:cont, :ok}
-        {:error, _reason} = error -> {:halt, error}
-      end
-    end)
-  end
-
-  defp delete_if_unused(sha256, config) do
-    Repo.transact(fn ->
-      Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [sha256])
-
-      if Repo.exists?(from file in StoredFile, where: file.sha256 == ^sha256) do
-        {:ok, :ok}
-      else
-        delete_object(sha256, config)
-      end
-    end)
-  end
-
-  defp delete_object(sha256, config) do
+  def delete(sha256, config) do
     case request(:delete, sha256, config) do
-      {:ok, %{status: status}} when status in 200..299 or status == 404 -> {:ok, :ok}
+      {:ok, %{status: status}} when status in 200..299 or status == 404 -> :ok
       _failure -> {:error, :eio}
     end
   end
