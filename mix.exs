@@ -72,6 +72,8 @@ defmodule Matara.MixProject do
       {:mint, "~> 1.11"},
       {:telemetry_metrics, "~> 1.0"},
       {:telemetry_poller, "~> 1.0"},
+      {:reach, "~> 2.8", only: [:dev, :test], runtime: false},
+      {:ex_ast, "~> 0.16.0", override: true},
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.2"},
       {:dns_cluster, "~> 0.2.0"},

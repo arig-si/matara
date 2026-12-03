@@ -40,3 +40,6 @@ npm-debug.log
 
 # Local Compose credentials.
 /.env
+
+# Local generated analysis files.
+reach_report/
