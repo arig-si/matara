@@ -70,10 +70,10 @@ defmodule Matara.Files.Storage.S3 do
   end
 
   @impl true
-  def delete(_floor_id, files, config) do
-    files
-    |> Enum.uniq_by(& &1.sha256)
-    |> Enum.reduce_while(:ok, fn %StoredFile{sha256: sha256}, :ok ->
+  def delete(_floor_id, digests, config) do
+    digests
+    |> Enum.uniq()
+    |> Enum.reduce_while(:ok, fn sha256, :ok ->
       case delete_if_unused(sha256, config) do
         {:ok, :ok} -> {:cont, :ok}
         {:error, _reason} = error -> {:halt, error}

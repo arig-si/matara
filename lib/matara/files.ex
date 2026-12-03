@@ -134,24 +134,23 @@ defmodule Matara.Files do
       )
   end
 
+  @doc "The digests of a Floor's Files, as `remove_floor_files/2` takes them."
   def floor_files(floor_id) do
     Repo.all(
       from file in File,
         where: file.floor_id == ^floor_id,
-        order_by: file.id
+        order_by: file.id,
+        select: file.sha256
     )
   end
 
-  def remove_floor_files(floor_id, files \\ []) do
+  @doc """
+  Removes from storage the Files a deleted Floor had. Run it after the Floor's
+  rows are gone: a File another Floor still has is kept. Safe to repeat.
+  """
+  def remove_floor_files(floor_id, digests \\ []) do
     {backend, config} = Storage.backend()
-
-    case backend.delete(floor_id, files, config) do
-      :ok ->
-        :ok
-
-      {:error, reason} ->
-        raise Elixir.File.Error, action: "delete Files", path: floor_id, reason: reason
-    end
+    backend.delete(floor_id, digests, config)
   end
 
   def stream_file(%{storage_key: key}, acc, receive_chunk) do
@@ -331,7 +330,7 @@ defmodule Matara.Files do
     Repo.get_by!(File, floor_id: floor_id, sha256: metadata.sha256)
   end
 
-  # Serialize generic File publication with Floor deletion and disk cleanup.
+  # Serialize generic File publication with Floor deletion.
   defp lock_floor(floor_id, fun) do
     Repo.transact(fn ->
       case Repo.one(

@@ -59,7 +59,7 @@ defmodule Matara.Files.Storage.Disk do
   end
 
   @impl true
-  def delete(floor_id, _files, _config) do
+  def delete(floor_id, _digests, _config) do
     case File.rm_rf(floor_dir(floor_id)) do
       {:ok, _paths} -> :ok
       {:error, reason, _path} -> {:error, reason}

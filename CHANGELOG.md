@@ -11,6 +11,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Deleting a Floor now happens in the background. `DELETE /rest/v1/floors/{id}` answers `202 Accepted` once the deletion is queued, and the Floor is listed until it is gone. A storage failure while removing the Floor's Files no longer fails the request and is retried. Upgrading runs a database migration that adds the job tables. (#16)
 - The web interface and APIs now use Asks for questions and directions. Existing Asks and their answers carry over on upgrade. (#14)
 - Work Order cards show a plain-text preview of the Floor's commitment and render Markdown in the full commitment dialog. (#11)
 

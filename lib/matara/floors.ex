@@ -22,6 +22,7 @@ defmodule Matara.Floors do
   }
 
   alias Matara.Work.{Input, Item, Order, Page}
+  alias Matara.Workers.{DeleteFloor, RemoveFloorFiles}
 
   @topic "floors"
   # Station writes can carry authored setup scripts.
@@ -100,30 +101,54 @@ defmodule Matara.Floors do
     end
   end
 
+  @doc """
+  Queues the deletion of a Floor that has no Work Orders. The Floor stays
+  visible until `Matara.Workers.DeleteFloor` has run.
+  """
   def delete_floor(scope, id) do
-    with {:ok, {floor, files}} <-
-           with_locked_floor(scope, id, fn floor ->
-             used? =
-               Repo.exists?(
-                 from order in Order,
-                   join: revision in ^revisions_of(id),
-                   on: order.revision_id == revision.id
-               )
-
-             if used? do
-               {:error, :conflict}
-             else
-               files = Files.floor_files(floor.id)
-
-               with {:ok, revision} <- fetch(revisions_of(id), floor.default_revision_id),
-                    {:ok, floor} <- Repo.delete(floor) do
-                 {:ok, {floor_projection(floor, revision.number), files}}
-               end
-             end
-           end) do
-      Files.remove_floor_files(floor.id, files)
-      {:ok, floor}
+    with {:ok, scope} <- Accounts.refresh_scope(scope),
+         {:ok, floor} <- fetch(visible_floors(scope), id),
+         :ok <- require_admin(scope),
+         :ok <- require_unused(floor.id),
+         {:ok, revision} <- fetch(revisions_of(floor.id), floor.default_revision_id),
+         {:ok, _job} <- Oban.insert(DeleteFloor.new(%{floor_id: floor.id})) do
+      {:ok, floor_projection(floor, revision.number)}
     end
+  end
+
+  @doc """
+  Deletes a Floor and queues the removal of its stored Files, for
+  `Matara.Workers.DeleteFloor`. Deleting a Floor that is already gone succeeds.
+  """
+  def delete_floor_now(id) do
+    transact_change(fn ->
+      case fetch(lock(Floor, "FOR UPDATE"), id) do
+        {:ok, floor} ->
+          digests = Files.floor_files(floor.id)
+          cleanup = RemoveFloorFiles.new(%{floor_id: floor.id, digests: digests})
+
+          # The cleanup job commits with the delete, so neither happens alone.
+          with :ok <- require_unused(floor.id),
+               {:ok, _floor} <- Repo.delete(floor),
+               {:ok, _job} <- Oban.insert(cleanup) do
+            {:ok, :deleted}
+          end
+
+        {:error, :not_found} ->
+          {:ok, :already_deleted}
+      end
+    end)
+  end
+
+  defp require_unused(floor_id) do
+    used? =
+      Repo.exists?(
+        from order in Order,
+          join: revision in ^revisions_of(floor_id),
+          on: order.revision_id == revision.id
+      )
+
+    if used?, do: {:error, :conflict}, else: :ok
   end
 
   defp with_locked_floor(scope, id, fun) do

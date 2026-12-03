@@ -43,6 +43,9 @@ config :matara, MataraWeb.Endpoint,
   secret_key_base: "AyIZ+vbUXdW7Q5I4Zj4nZZ+zxUYTIvfh8wT0vMaW2Cl9srnJkI6n8eYSu3i5BIhT",
   server: false
 
+# Tests run jobs themselves, with Oban.Testing.
+config :matara, Oban, testing: :manual
+
 # In test we don't send emails
 config :matara, Matara.Mailer, adapter: Swoosh.Adapters.Test
 

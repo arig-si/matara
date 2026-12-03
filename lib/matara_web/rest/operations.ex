@@ -139,7 +139,13 @@ defmodule MataraWeb.Rest.Operations do
     )
   end
 
-  def operation(:delete_floor), do: write(:delete_floor, "Floor", [:id], nil)
+  def operation(:delete_floor) do
+    write(:delete_floor, "Floor", [:id], nil,
+      status: 202,
+      description:
+        "Queues the deletion. The Floor and its stored Files are removed in the background, and the Floor is listed until then. A Floor with Work Orders cannot be deleted."
+    )
+  end
 
   def operation(:report_heartbeat) do
     runner =
@@ -748,7 +754,7 @@ defmodule MataraWeb.Rest.Operations do
     do: Operation.parameter(name, :path, schema, description, required: true)
 
   defp build(name, parameters, schema, status, body) do
-    description = if status == 201, do: "Created", else: "OK"
+    description = Map.get(%{201 => "Created", 202 => "Accepted"}, status, "OK")
     response = json_response(description, schema)
     build_operation(name, parameters, status, response, body)
   end

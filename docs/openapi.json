@@ -8073,6 +8073,7 @@
       "delete": {
         "callbacks": {},
         "deprecated": false,
+        "description": "Queues the deletion. The Floor and its stored Files are removed in the background, and the Floor is listed until then. A Floor with Work Orders cannot be deleted.",
         "operationId": "delete_floor",
         "parameters": [
           {
@@ -8089,7 +8090,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8108,7 +8109,7 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "Accepted"
           },
           "400": {
             "content": {

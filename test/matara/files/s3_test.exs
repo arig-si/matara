@@ -42,10 +42,14 @@ defmodule Matara.Files.S3Test do
     assert {:ok, %{sha256: ^digest, size: ^size}} = Files.put_file(scope, first, upload)
     assert {:ok, %{sha256: ^digest, size: ^size}} = Files.put_file(scope, second, upload)
     assert {:ok, _} = Matara.Floors.delete_floor(scope, first)
+    assert %{success: 2, failure: 0} = Oban.drain_queue(queue: :default, with_recursion: true)
+    # The second Floor still has the File, so the object stays in the bucket.
+    assert Agent.get(object, & &1) == data
     conn = request(token, :get, "/floors/#{second}/files/#{digest}", %{})
     assert response(conn, 200) == data
     assert get_resp_header(conn, "content-length") == [Integer.to_string(size)]
     assert {:ok, _} = Matara.Floors.delete_floor(scope, second)
+    assert %{success: 2, failure: 0} = Oban.drain_queue(queue: :default, with_recursion: true)
     assert Agent.get(object, & &1) == nil
   end
 

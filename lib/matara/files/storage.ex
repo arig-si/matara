@@ -2,7 +2,6 @@ defmodule Matara.Files.Storage do
   @moduledoc false
 
   alias Matara.Files.Storage.Disk
-  alias Matara.Files.File, as: StoredFile
 
   @type key :: {floor_id :: String.t(), sha256 :: String.t()}
   @type metadata :: %{sha256: String.t(), size: non_neg_integer()}
@@ -25,7 +24,9 @@ defmodule Matara.Files.Storage do
   @callback get(key(), acc, (binary(), acc -> {:cont, acc} | {:halt, acc}), config()) ::
               {:ok, acc} | {:error, reason()}
             when acc: term()
-  @callback delete(String.t(), [StoredFile.t()], config()) :: :ok | {:error, reason()}
+  # Remove a deleted Floor's bytes. Safe to repeat: the job that calls it is retried.
+  @callback delete(floor_id :: String.t(), digests :: [String.t()], config()) ::
+              :ok | {:error, reason()}
 
   def backend, do: Application.get_env(:matara, :file_storage, {Disk, []})
 

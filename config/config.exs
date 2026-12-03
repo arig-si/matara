@@ -28,6 +28,19 @@ config :matara, Matara.Repo,
   migration_primary_key: [type: :binary_id, default: {:fragment, "uuidv7()"}],
   migration_foreign_key: [type: :binary_id]
 
+# Background jobs. Workers live in lib/matara/workers.
+config :matara, Oban,
+  engine: Oban.Engines.Basic,
+  notifier: Oban.Notifiers.Postgres,
+  repo: Matara.Repo,
+  queues: [default: 10],
+  plugins: [
+    # Keep finished jobs for a week.
+    {Oban.Plugins.Pruner, max_age: 60 * 60 * 24 * 7},
+    # Return jobs to the queue when their node stopped while running them.
+    Oban.Plugins.Lifeline
+  ]
+
 # Configure the endpoint
 config :matara, MataraWeb.Endpoint,
   url: [host: "localhost"],

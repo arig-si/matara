@@ -279,6 +279,16 @@ Extension keys stay readable. To change `MATARA_SECRETS_KEY`:
 
 A Floor secret that neither key can read makes the Station's MCP call fail before dispatch, so no request is sent. Matara never logs the value or the keys.
 
+## Background jobs
+
+Matara runs background jobs with [Oban](https://hexdocs.pm/oban), which keeps
+them in the Matara database, so there is no extra service to run. Workers live
+in `lib/matara/workers`. To add a job, copy the shape of
+`Matara.Workers.DeleteFloor`, which deletes a Floor after the request has
+queued it; its module documentation lists the rules to follow. Tests run jobs
+themselves with `Oban.Testing`, as `test/matara/workers/delete_floor_test.exs`
+does.
+
 ## Tests
 
 Run `mise exec -- mix test` or `mise exec -- mix precommit` with PostgreSQL
