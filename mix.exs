@@ -49,6 +49,7 @@ defmodule Matara.MixProject do
       {:phoenix_ecto, "~> 4.5"},
       {:ecto_sql, "~> 3.13"},
       {:postgrex, ">= 0.0.0"},
+      {:oban, "~> 2.24"},
       {:open_api_spex, "~> 3.22"},
       {:anubis_mcp, "~> 2.2.0"},
       {:mishka_chelekom, "~> 0.0.10", only: :dev, runtime: false},

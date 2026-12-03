@@ -28,6 +28,16 @@ config :matara, Matara.Repo,
   migration_primary_key: [type: :binary_id, default: {:fragment, "uuidv7()"}],
   migration_foreign_key: [type: :binary_id]
 
+# Background jobs, kept in the Matara database.
+config :matara, Oban,
+  engine: Oban.Engines.Basic,
+  notifier: Oban.Notifiers.Postgres,
+  repo: Matara.Repo,
+  queues: [default: 10],
+  plugins: [
+    {Oban.Plugins.Cron, crontab: []}
+  ]
+
 # Configure the endpoint
 config :matara, MataraWeb.Endpoint,
   url: [host: "localhost"],

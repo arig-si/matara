@@ -14,7 +14,8 @@ defmodule Matara.Application do
       {MataraWeb.Mcp.CustomerServer,
        transport: {:streamable_http, start: true}, session_store: false},
       {DNSCluster, query: Application.get_env(:matara, :dns_cluster_query) || :ignore},
-      {Phoenix.PubSub, name: Matara.PubSub}
+      {Phoenix.PubSub, name: Matara.PubSub},
+      {Oban, oban_opts()}
     ]
 
     children = children ++ heartbeat_children() ++ [MataraWeb.Endpoint]
@@ -23,6 +24,19 @@ defmodule Matara.Application do
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: Matara.Supervisor]
     Supervisor.start_link(children, opts)
+  end
+
+  @doc "Oban's options. An IEx session runs no queues and no plugins, so no cron."
+  def oban_opts do
+    oban_opts = Application.fetch_env!(:matara, Oban)
+
+    if Code.ensure_loaded?(IEx) and IEx.started?() do
+      oban_opts
+      |> Keyword.put(:queues, false)
+      |> Keyword.put(:plugins, false)
+    else
+      oban_opts
+    end
   end
 
   defp heartbeat_children do
