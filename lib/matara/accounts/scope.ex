@@ -16,12 +16,6 @@ defmodule Matara.Accounts.Scope do
 
   def for_user(nil), do: nil
 
-  @doc """
-  The scope of Matara's own storage code.
-
-  Only `Matara.Files` accepts it, after a context has authorized the caller.
-  No other context accepts it, and the web layer never builds it.
-  """
   def system, do: %__MODULE__{kind: :system}
 
   def admin?(%__MODULE__{kind: :person, role: role}), do: role in [:owner, :admin]
