@@ -10,6 +10,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- The web interface and APIs now use Asks for questions and directions. Existing Asks and their answers carry over on upgrade. (#14)
 - Work Order cards show a plain-text preview of the Floor's commitment and render Markdown in the full commitment dialog. (#11)
 
 ## [0.3.0] - 2026-12-01

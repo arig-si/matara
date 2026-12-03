@@ -129,7 +129,7 @@ defmodule Matara.Work.ApprovalsTest do
     assert :ok = Approvals.release_session(ctx.runner, ctx.item, next)
   end
 
-  test "a waited Question preserves the callback until Actual ends the run", ctx do
+  test "a waited Ask preserves the callback until Actual ends the run", ctx do
     assert {:ok, _} = Work.act(ctx.runner, ctx.item, "commit", %{"understanding" => "Ready"})
 
     assert {:ok, _} =
@@ -138,13 +138,13 @@ defmodule Matara.Work.ApprovalsTest do
     request = raise_request(ctx)
 
     assert {:ok, _} =
-             Work.ask_question(ctx.runner, ctx.item, %{"text" => "Which release?", "wait" => true})
+             Work.ask(ctx.runner, ctx.item, %{"text" => "Which release?", "wait" => true})
 
     assert {:ok, _} =
              Work.report_actual(ctx.runtime, ctx.item, %{
                "value" => "waiting",
                "run" => 0,
-               "waiting_for" => "question"
+               "waiting_for" => "ask"
              })
 
     assert {:ok, %{state: "answered"}} = answer(ctx.submitter, request)

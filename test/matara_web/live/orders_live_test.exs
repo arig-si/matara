@@ -33,7 +33,7 @@ defmodule MataraWeb.OrdersLiveTest do
     cancelled = submit(ctx, ctx.viewer, "Cancelled delivery")
     other_customer = submit(ctx, ctx.member, "Another customer's return")
     open = for n <- 1..48, do: submit(ctx, ctx.viewer, "Open delivery #{n}")
-    question = submit(ctx, ctx.member, "Customer Question")
+    ask = submit(ctx, ctx.member, "Customer Ask")
 
     review =
       submit(ctx, ctx.member, "Your returned delivery", %{"customer_id" => ctx.viewer.subject_id})
@@ -41,7 +41,7 @@ defmodule MataraWeb.OrdersLiveTest do
     assert {:ok, _} = Work.act(ctx.viewer, cancelled.root_item_id, "cancel", %{})
 
     assert {:ok, _} =
-             Work.ask_question(runner(ctx, question), question.root_item_id, %{
+             Work.ask(runner(ctx, ask), ask.root_item_id, %{
                "text" => "Which release?"
              })
 
@@ -55,17 +55,17 @@ defmodule MataraWeb.OrdersLiveTest do
       )
 
     assert {:ok, view, html} = live(ctx.conn, ~p"/orders")
-    assert titles(html) == [question.title, review.title] ++ open_titles
+    assert titles(html) == [ask.title, review.title] ++ open_titles
     refute has_element?(view, "#orders-ended")
 
     assert titles(render_click(element(view, "button", "Load more Work Orders"))) ==
-             [question.title, review.title] ++
+             [ask.title, review.title] ++
                open_titles ++ [other_customer.title, cancelled.title]
 
     assert {:ok, _} = Work.act(ctx.viewer, review.root_item_id, "accept", %{})
 
     assert titles(render(view)) ==
-             [question.title] ++
+             [ask.title] ++
                open_titles ++ [other_customer.title, review.title, cancelled.title]
 
     refute has_element?(view, "button", "Load more Work Orders")

@@ -290,10 +290,10 @@ defmodule MataraWeb.Rest.Operations do
 
   def operation(:browser_transcript), do: nil
 
-  def operation(:list_questions) do
-    state = Operation.parameter(:state, :query, question_state(), "Question state")
-    addressed_to = Operation.parameter(:addressed_to, :query, enum(["me"]), "Questions for you")
-    page(:list_questions, "Question", [:id], [state, addressed_to])
+  def operation(:list_asks) do
+    state = Operation.parameter(:state, :query, ask_state(), "Ask state")
+    addressed_to = Operation.parameter(:addressed_to, :query, enum(["me"]), "Asks for you")
+    page(:list_asks, "Ask", [:id], [state, addressed_to])
   end
 
   def operation(:list_events) do
@@ -628,8 +628,8 @@ defmodule MataraWeb.Rest.Operations do
     write(:report_spend, "SpendReceipt", [:id], object(fields, [:amount_nano]))
   end
 
-  def operation(:answer_question),
-    do: write(:answer_question, "Question", [:id], object(%{answer: required_text(20_000)}))
+  def operation(:answer_ask),
+    do: write(:answer_ask, "Ask", [:id], object(%{answer: required_text(20_000)}))
 
   # OpenAPI cannot select a body schema based on a separate path parameter.
   def action_body("commit"), do: object(%{understanding: required_text(100_000)})

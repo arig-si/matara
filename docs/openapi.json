@@ -638,6 +638,14 @@
             "type": "string",
             "x-struct": null,
             "x-validate": null
+          },
+          "revision_number": {
+            "format": "int64",
+            "maximum": 9223372036854775807,
+            "minimum": 1,
+            "type": "integer",
+            "x-struct": null,
+            "x-validate": null
           }
         },
         "required": [
@@ -667,7 +675,8 @@
           "floor_name",
           "work_item_id",
           "push_back_round",
-          "customer_station_name"
+          "customer_station_name",
+          "revision_number"
         ],
         "type": "object",
         "x-struct": null,
@@ -866,9 +875,9 @@
               "work_order_changed",
               "spend_reported",
               "profile_changed",
-              "question_asked",
-              "question_answered",
-              "question_closed",
+              "ask_asked",
+              "ask_answered",
+              "ask_closed",
               "cursor_moved",
               "repository_created",
               "pushed_back",
@@ -1721,7 +1730,7 @@
                 "x-struct": null,
                 "x-validate": null
               },
-              "question_id": {
+              "ask_id": {
                 "format": "uuid",
                 "nullable": true,
                 "type": "string",
@@ -1732,7 +1741,7 @@
                 "enum": [
                   "customer",
                   "budget",
-                  "question",
+                  "ask",
                   "held_gave_up",
                   "held_crashes",
                   "held_not_responding",
@@ -1772,7 +1781,7 @@
               "run",
               "since",
               "detail",
-              "question_id"
+              "ask_id"
             ],
             "type": "object",
             "x-struct": null,
@@ -1892,7 +1901,7 @@
                 "x-struct": null,
                 "x-validate": null
               },
-              "question_id": {
+              "ask_id": {
                 "format": "uuid",
                 "nullable": true,
                 "type": "string",
@@ -1903,7 +1912,7 @@
                 "enum": [
                   "customer",
                   "budget",
-                  "question",
+                  "ask",
                   "held_gave_up",
                   "held_crashes",
                   "held_not_responding",
@@ -1943,7 +1952,7 @@
               "run",
               "since",
               "detail",
-              "question_id"
+              "ask_id"
             ],
             "type": "object",
             "x-struct": null,
@@ -2591,7 +2600,7 @@
                 "x-struct": null,
                 "x-validate": null
               },
-              "question_id": {
+              "ask_id": {
                 "format": "uuid",
                 "nullable": true,
                 "type": "string",
@@ -2602,7 +2611,7 @@
                 "enum": [
                   "customer",
                   "budget",
-                  "question",
+                  "ask",
                   "held_gave_up",
                   "held_crashes",
                   "held_not_responding",
@@ -2642,7 +2651,7 @@
               "run",
               "since",
               "detail",
-              "question_id"
+              "ask_id"
             ],
             "type": "object",
             "x-struct": null,
@@ -4227,7 +4236,7 @@
                 "x-struct": null,
                 "x-validate": null
               },
-              "question_id": {
+              "ask_id": {
                 "format": "uuid",
                 "nullable": true,
                 "type": "string",
@@ -4238,7 +4247,7 @@
                 "enum": [
                   "customer",
                   "budget",
-                  "question",
+                  "ask",
                   "held_gave_up",
                   "held_crashes",
                   "held_not_responding",
@@ -4278,7 +4287,7 @@
               "run",
               "since",
               "detail",
-              "question_id"
+              "ask_id"
             ],
             "type": "object",
             "x-struct": null,
@@ -4323,7 +4332,7 @@
         "x-struct": null,
         "x-validate": null
       },
-      "Question": {
+      "Ask": {
         "additionalProperties": false,
         "properties": {
           "answer": {
@@ -4687,7 +4696,7 @@
                 "x-struct": null,
                 "x-validate": null
               },
-              "question_id": {
+              "ask_id": {
                 "format": "uuid",
                 "nullable": true,
                 "type": "string",
@@ -4698,7 +4707,7 @@
                 "enum": [
                   "customer",
                   "budget",
-                  "question",
+                  "ask",
                   "held_gave_up",
                   "held_crashes",
                   "held_not_responding",
@@ -4738,7 +4747,7 @@
               "run",
               "since",
               "detail",
-              "question_id"
+              "ask_id"
             ],
             "type": "object",
             "x-struct": null,
@@ -4830,7 +4839,7 @@
                 "x-struct": null,
                 "x-validate": null
               },
-              "question_id": {
+              "ask_id": {
                 "format": "uuid",
                 "nullable": true,
                 "type": "string",
@@ -4841,7 +4850,7 @@
                 "enum": [
                   "customer",
                   "budget",
-                  "question",
+                  "ask",
                   "held_gave_up",
                   "held_crashes",
                   "held_not_responding",
@@ -4881,7 +4890,7 @@
               "run",
               "since",
               "detail",
-              "question_id"
+              "ask_id"
             ],
             "type": "object",
             "x-struct": null,
@@ -7895,11 +7904,11 @@
         "tags": []
       }
     },
-    "/rest/v1/questions/{id}/answer": {
+    "/rest/v1/asks/{id}/answer": {
       "put": {
         "callbacks": {},
         "deprecated": false,
-        "operationId": "answer_question",
+        "operationId": "answer_ask",
         "parameters": [
           {
             "description": "Resource identifier",
@@ -7948,7 +7957,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/Question"
+                      "$ref": "#/components/schemas/Ask"
                     }
                   },
                   "required": [
@@ -8056,7 +8065,7 @@
             "description": "Invalid request fields"
           }
         },
-        "summary": "Answer question",
+        "summary": "Answer ask",
         "tags": []
       }
     },
@@ -13855,11 +13864,11 @@
         "tags": []
       }
     },
-    "/rest/v1/orders/{id}/questions": {
+    "/rest/v1/orders/{id}/asks": {
       "get": {
         "callbacks": {},
         "deprecated": false,
-        "operationId": "list_questions",
+        "operationId": "list_asks",
         "parameters": [
           {
             "description": "Resource identifier",
@@ -13900,7 +13909,7 @@
             }
           },
           {
-            "description": "Question state",
+            "description": "Ask state",
             "in": "query",
             "name": "state",
             "required": false,
@@ -13916,7 +13925,7 @@
             }
           },
           {
-            "description": "Questions for you",
+            "description": "Asks for you",
             "in": "query",
             "name": "addressed_to",
             "required": false,
@@ -13939,7 +13948,7 @@
                   "properties": {
                     "data": {
                       "items": {
-                        "$ref": "#/components/schemas/Question"
+                        "$ref": "#/components/schemas/Ask"
                       },
                       "type": "array",
                       "x-struct": null,
@@ -14059,7 +14068,7 @@
             "description": "Invalid request fields"
           }
         },
-        "summary": "List questions",
+        "summary": "List asks",
         "tags": []
       }
     },
@@ -15332,9 +15341,9 @@
                   "work_order_changed",
                   "spend_reported",
                   "profile_changed",
-                  "question_asked",
-                  "question_answered",
-                  "question_closed",
+                  "ask_asked",
+                  "ask_answered",
+                  "ask_closed",
                   "cursor_moved",
                   "repository_created",
                   "pushed_back",

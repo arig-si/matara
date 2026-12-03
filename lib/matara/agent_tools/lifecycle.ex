@@ -21,16 +21,16 @@ defmodule Matara.AgentTools.Lifecycle do
       "regarding_id" => args["regarding"]
     }
 
-    with {:ok, question} <- Work.ask_question(scope, id, params) do
-      recipient = question.asked_to
+    with {:ok, ask} <- Work.ask(scope, id, params) do
+      recipient = ask.asked_to
       name = recipient[:name] || "#{String.capitalize(recipient.kind)} #{recipient.id}"
-      {:ok, "Asked Question #{question.id} to #{name}. The answer will arrive in your inbox."}
+      {:ok, "Sent Ask #{ask.id} to #{name}. The answer will arrive in your inbox."}
     end
   end
 
   def call("answer", scope, args) do
-    with {:ok, question} <- Work.answer_question(scope, args["question_id"], args) do
-      {:ok, "Answered Question #{question.id}. It is now #{question.state}."}
+    with {:ok, ask} <- Work.answer_ask(scope, args["ask_id"], args) do
+      {:ok, "Answered Ask #{ask.id}. It is now #{ask.state}."}
     end
   end
 

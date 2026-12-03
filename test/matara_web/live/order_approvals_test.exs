@@ -152,7 +152,7 @@ defmodule MataraWeb.OrderApprovalsTest do
              )
   end
 
-  test "a waiting approval appears and is answered live alongside a Question", ctx do
+  test "a waiting approval appears and is answered live alongside an Ask", ctx do
     %{
       conn: conn,
       owner: owner,
@@ -204,11 +204,11 @@ defmodule MataraWeb.OrderApprovalsTest do
 
     {:ok, runner_scope} = Accounts.authenticate_token(runner)
 
-    {:ok, %{id: question}} =
-      Work.ask_question(runner_scope, item_id, %{"text" => "Which release?"})
+    {:ok, %{id: ask}} =
+      Work.ask(runner_scope, item_id, %{"text" => "Which release?"})
 
-    question_form = "#answer-question-#{question}"
-    render_change(form(view, question_form, %{"answer" => "The latest"}))
+    ask_form = "#answer-ask-#{ask}"
+    render_change(form(view, ask_form, %{"answer" => "The latest"}))
 
     view |> element(selector <> " button[phx-value-action=reject]") |> render_click()
 
@@ -223,12 +223,12 @@ defmodule MataraWeb.OrderApprovalsTest do
            )
 
     assert has_element?(view, "[aria-label='Needs you: 1']")
-    assert has_element?(view, question_form <> " textarea", "The latest")
+    assert has_element?(view, ask_form <> " textarea", "The latest")
 
-    view |> form(question_form, %{"answer" => "The latest"}) |> render_submit()
+    view |> form(ask_form, %{"answer" => "The latest"}) |> render_submit()
 
     refute has_element?(view, "[aria-label^='Needs you:']")
-    assert has_element?(view, "#history", "answered a Question about")
+    assert has_element?(view, "#history", "answered an Ask about")
 
     %{"id" => closed_id} =
       resource(runner, :post, item <> "/approval-requests", %{

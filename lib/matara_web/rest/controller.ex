@@ -219,11 +219,11 @@ defmodule MataraWeb.Rest.Controller do
 
   def browser_transcript(conn, scope, params), do: read_transcript(conn, scope, params)
 
-  def list_questions(conn, scope, %{id: id}),
-    do: respond(conn, Work.list_questions(scope, id, conn.query_params))
+  def list_asks(conn, scope, %{id: id}),
+    do: respond(conn, Work.list_asks(scope, id, conn.query_params))
 
-  def answer_question(conn, scope, %{id: id}),
-    do: respond(conn, Work.answer_question(scope, id, conn.body_params))
+  def answer_ask(conn, scope, %{id: id}),
+    do: respond(conn, Work.answer_ask(scope, id, conn.body_params))
 
   def list_approval_requests(conn, scope, _params),
     do: respond(conn, Work.list_approval_requests(scope, conn.query_params))

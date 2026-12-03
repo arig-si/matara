@@ -2,7 +2,7 @@ defmodule Matara.Work.Tree do
   @moduledoc false
   import Ecto.Query
   alias Matara.{Money, Repo}
-  alias Matara.Work.{Input, Item, Question, SpendReport, Transaction}
+  alias Matara.Work.{Input, Item, Ask, SpendReport, Transaction}
 
   def children(parent_id), do: from(child in Item, where: child.parent_id == ^parent_id)
 
@@ -134,7 +134,7 @@ defmodule Matara.Work.Tree do
           |> Map.merge(%{target_station_id: item.station_id, explicit_act: item.id == target.id})
           |> Transaction.state_change(original, item)
 
-        [{"cancelled", [item], data} | Question.close_open(item, "cancelled")]
+        [{"cancelled", [item], data} | Ask.close_open(item, "cancelled")]
       end
       |> Enum.concat()
 
