@@ -122,7 +122,7 @@ defmodule Matara.Floors do
 
   @doc """
   Deletes an unused Floor. From then on no query sees it, but its name stays taken
-  until `hard_delete_floors/1` removes it.
+  until `hard_delete_floor/2` removes it.
   """
   def delete_floor(scope, id) do
     with_locked_floor(scope, :delete_floor, id, fn floor ->
@@ -136,41 +136,30 @@ defmodule Matara.Floors do
 
   @hard_delete_after_hours 12
 
-  @doc """
-  Removes the Floors deleted at least #{@hard_delete_after_hours} hours ago: for each, its
-  Floor Files and Skills with their Files, then the Floor.
-
-  Each step commits on its own, so the next call finishes an interrupted one. Returns the
-  ids of the Floors it removed, or the first error after trying every Floor.
-  """
-  def hard_delete_floors(scope) do
-    with :ok <- authorize(scope, :hard_delete_floors) do
-      cutoff = DateTime.add(DateTime.utc_now(), -@hard_delete_after_hours, :hour)
-
-      ids =
-        Repo.all(
-          from floor in deleted_floors(),
-            where: floor.deleted_at <= ^cutoff,
-            order_by: floor.deleted_at,
-            select: floor.id
-        )
-
-      results = Enum.map(ids, &hard_delete_floor(&1, 3))
-
-      case Enum.find(results, &match?({:error, _}, &1)) do
-        nil -> {:ok, for({:ok, id} <- results, do: id)}
-        error -> error
-      end
+  @doc "The ids of the Floors deleted at least #{@hard_delete_after_hours} hours ago."
+  def floors_due_for_hard_delete(scope) do
+    with :ok <- authorize(scope, :hard_delete_floor) do
+      {:ok, Repo.all(from floor in due_floors(), order_by: floor.deleted_at, select: floor.id)}
     end
   end
 
-  defp hard_delete_floor(id, attempts) do
+  @doc """
+  Removes a Floor deleted at least #{@hard_delete_after_hours} hours ago: its Floor Files and
+  Skills with their Files, then the Floor.
+
+  Each step commits on its own, so the next call finishes an interrupted one.
+  """
+  def hard_delete_floor(scope, id) do
+    with :ok <- authorize(scope, :hard_delete_floor), do: remove_floor(id, 3)
+  end
+
+  defp remove_floor(id, attempts) do
     with :ok <- delete_held_files(id, &Files.delete_floor_files/1),
          :ok <- delete_held_files(id, &Skills.delete_floor_skills/1) do
       case with_deleted_floor(id, fn floor ->
              with :ok <- floor_empty(id), {:ok, _floor} <- Repo.delete(floor), do: {:ok, id}
            end) do
-        {:error, :pending} when attempts > 1 -> hard_delete_floor(id, attempts - 1)
+        {:error, :pending} when attempts > 1 -> remove_floor(id, attempts - 1)
         {:error, :pending} -> {:error, :conflict}
         result -> result
       end
@@ -185,8 +174,13 @@ defmodule Matara.Floors do
 
   defp with_deleted_floor(id, fun) do
     Repo.transact(fn ->
-      with {:ok, floor} <- fetch(lock(deleted_floors(), "FOR UPDATE"), id), do: fun.(floor)
+      with {:ok, floor} <- fetch(lock(due_floors(), "FOR UPDATE"), id), do: fun.(floor)
     end)
+  end
+
+  defp due_floors do
+    cutoff = DateTime.add(DateTime.utc_now(), -@hard_delete_after_hours, :hour)
+    from floor in deleted_floors(), where: floor.deleted_at <= ^cutoff
   end
 
   defp floor_unused(id) do
@@ -868,7 +862,7 @@ defmodule Matara.Floors do
   def lock_floor(id, :key_share), do: fetch(lock(floors(), "FOR KEY SHARE"), id)
 
   # Every query that decides whether a Floor exists or may be used starts here.
-  # A deleted Floor does not exist; only `hard_delete_floors/1` reads it, through `deleted_floors/0`.
+  # A deleted Floor does not exist; only the hard delete reads it, through `deleted_floors/0`.
   defp floors, do: from(floor in Floor, where: is_nil(floor.deleted_at))
 
   defp deleted_floors, do: from(floor in Floor, where: not is_nil(floor.deleted_at))

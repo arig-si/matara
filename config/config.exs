@@ -35,7 +35,7 @@ config :matara, Oban,
   repo: Matara.Repo,
   queues: [default: 10],
   plugins: [
-    {Oban.Plugins.Cron, crontab: [{"*/10 * * * *", Matara.Floors.HardDeleteFloors}]}
+    {Oban.Plugins.Cron, crontab: [{"*/10 * * * *", Matara.Floors.ScheduleFloorHardDeletes}]}
   ]
 
 # Configure the endpoint

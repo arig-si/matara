@@ -176,7 +176,7 @@ defmodule Matara.Floors.FileOwnershipTest do
 
     deleted_at = DateTime.add(DateTime.utc_now(), -13, :hour)
     Repo.update_all(from(f in Floor, where: f.id == ^floor), set: [deleted_at: deleted_at])
-    assert {:ok, [^floor]} = Floors.hard_delete_floors(Scope.system())
+    assert {:ok, ^floor} = Floors.hard_delete_floor(Scope.system(), floor)
     refute Repo.exists?(from f in Floor, where: f.id == ^floor)
   end
 

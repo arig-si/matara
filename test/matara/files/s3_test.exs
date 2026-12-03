@@ -61,7 +61,7 @@ defmodule Matara.Files.S3Test do
       set: [deleted_at: deleted_at]
     )
 
-    assert {:ok, [^floor]} = Matara.Floors.hard_delete_floors(Scope.system())
+    assert {:ok, ^floor} = Matara.Floors.hard_delete_floor(Scope.system(), floor)
   end
 
   def init(opts), do: opts
