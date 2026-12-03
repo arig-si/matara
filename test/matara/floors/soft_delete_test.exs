@@ -52,20 +52,23 @@ defmodule Matara.Floors.SoftDeleteTest do
     assert %{"name" => "Reserved"} = resource(token, :post, "/floors", %{"name" => "Reserved"})
   end
 
-  test "the hard delete waits 12 hours after the deletion", %{token: token} do
+  test "a Floor is due for the hard delete 12 hours after its deletion", %{token: token} do
     %{"id" => floor} = resource(token, :post, "/floors", %{"name" => "Waiting"})
     resource(token, :delete, "/floors/#{floor}", %{})
 
     assert {:ok, []} = Floors.floors_due_for_hard_delete(Scope.system())
-    assert {:error, :not_found} = Floors.hard_delete_floor(Scope.system(), floor)
 
     backdate(floor, 12 * 60 - 1)
     assert {:ok, []} = Floors.floors_due_for_hard_delete(Scope.system())
-    assert {:error, :not_found} = Floors.hard_delete_floor(Scope.system(), floor)
-    assert Repo.exists?(from f in Floor, where: f.id == ^floor)
 
     backdate(floor, 12 * 60)
     assert {:ok, [^floor]} = Floors.floors_due_for_hard_delete(Scope.system())
+  end
+
+  test "the hard delete removes a deleted Floor", %{token: token} do
+    %{"id" => floor} = resource(token, :post, "/floors", %{"name" => "Removed"})
+    resource(token, :delete, "/floors/#{floor}", %{})
+
     assert {:ok, ^floor} = Floors.hard_delete_floor(Scope.system(), floor)
     refute Repo.exists?(from f in Floor, where: f.id == ^floor)
   end

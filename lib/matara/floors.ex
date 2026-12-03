@@ -139,48 +139,32 @@ defmodule Matara.Floors do
   @doc "The ids of the Floors deleted at least #{@hard_delete_after_hours} hours ago."
   def floors_due_for_hard_delete(scope) do
     with :ok <- authorize(scope, :hard_delete_floor) do
-      {:ok, Repo.all(from floor in due_floors(), order_by: floor.deleted_at, select: floor.id)}
+      cutoff = DateTime.add(DateTime.utc_now(), -@hard_delete_after_hours, :hour)
+
+      {:ok,
+       Repo.all(
+         from floor in deleted_floors(),
+           where: floor.deleted_at <= ^cutoff,
+           order_by: floor.deleted_at,
+           select: floor.id
+       )}
     end
   end
 
   @doc """
-  Removes a Floor deleted at least #{@hard_delete_after_hours} hours ago: its Floor Files and
-  Skills with their Files, then the Floor.
+  Permanently removes a deleted Floor: first its Files, held by its Floor Files and Skills,
+  then the Floor.
 
-  Each step commits on its own, so the next call finishes an interrupted one.
+  Nothing writes to a deleted Floor, so the steps need no lock; a repeated call finishes
+  an interrupted one.
   """
   def hard_delete_floor(scope, id) do
-    with :ok <- authorize(scope, :hard_delete_floor), do: remove_floor(id, 3)
-  end
-
-  defp remove_floor(id, attempts) do
-    with :ok <- delete_held_files(id, &Files.delete_floor_files/1),
-         :ok <- delete_held_files(id, &Skills.delete_floor_skills/1) do
-      case with_deleted_floor(id, fn floor ->
-             with :ok <- floor_empty(id), {:ok, _floor} <- Repo.delete(floor), do: {:ok, id}
-           end) do
-        {:error, :pending} when attempts > 1 -> remove_floor(id, attempts - 1)
-        {:error, :pending} -> {:error, :conflict}
-        result -> result
-      end
+    with :ok <- authorize(scope, :hard_delete_floor),
+         {:ok, floor} <- fetch(deleted_floors(), id),
+         :ok <- Files.delete_files(Files.delete_floor_files(id) ++ Skills.delete_floor_skills(id)),
+         {:ok, _floor} <- Repo.delete(floor) do
+      {:ok, id}
     end
-  end
-
-  defp delete_held_files(id, delete_owners) do
-    with {:ok, file_ids} <- with_deleted_floor(id, fn _floor -> {:ok, delete_owners.(id)} end) do
-      Files.delete_files(file_ids)
-    end
-  end
-
-  defp with_deleted_floor(id, fun) do
-    Repo.transact(fn ->
-      with {:ok, floor} <- fetch(lock(due_floors(), "FOR UPDATE"), id), do: fun.(floor)
-    end)
-  end
-
-  defp due_floors do
-    cutoff = DateTime.add(DateTime.utc_now(), -@hard_delete_after_hours, :hour)
-    from floor in deleted_floors(), where: floor.deleted_at <= ^cutoff
   end
 
   defp floor_unused(id) do
@@ -192,10 +176,6 @@ defmodule Matara.Floors do
       )
 
     if used?, do: {:error, :conflict}, else: :ok
-  end
-
-  defp floor_empty(id) do
-    if Files.floor_files?(id) or Skills.floor_skills?(id), do: {:error, :pending}, else: :ok
   end
 
   defp with_locked_floor(scope, action, id, fun) do
