@@ -17,6 +17,7 @@ defmodule Matara.Floors do
     MCPServers,
     Profile,
     Revision,
+    Skills,
     Station,
     StationGroup
   }
@@ -26,6 +27,17 @@ defmodule Matara.Floors do
   @topic "floors"
   # Station writes can carry authored setup scripts.
   @station_write_options [log: false, telemetry_event: nil]
+
+  defdelegate put_skill(scope, revision_id, name, upload), to: Skills
+  defdelegate delete_skill(scope, revision_id, name), to: Skills
+  defdelegate list_skills(scope, revision_id, page), to: Skills
+  defdelegate get_skill(scope, revision_id, name), to: Skills
+  defdelegate station_setup(scope, station_id), to: Skills
+  defdelegate validate_skill_names(revision_id, names), to: Skills
+  defdelegate copy_skills(source_revision_id, fork_revision_id), to: Skills
+
+  @doc "Query of the Skills assigned to the runner's Station, for reading their archive Files."
+  defdelegate assigned_skill_archives(scope), to: Skills, as: :assigned_skills
 
   def subscribe, do: Phoenix.PubSub.subscribe(Matara.PubSub, @topic)
   def notify_change, do: Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :floors_changed)
@@ -181,7 +193,7 @@ defmodule Matara.Floors do
 
       with :ok <- validate_revision_profiles(source.id),
            {:ok, fork} <- Repo.insert(fork),
-           :ok <- Files.copy_skills(source.id, fork.id) do
+           :ok <- copy_skills(source.id, fork.id) do
         clone_topology(source.id, fork.id)
         {:ok, revision_projection(fork)}
       end
@@ -700,7 +712,7 @@ defmodule Matara.Floors do
   defp validate_station_skills(changeset) do
     names = get_change(changeset, :skills, [])
 
-    case Files.validate_skill_names(changeset.data.revision_id, names) do
+    case validate_skill_names(changeset.data.revision_id, names) do
       :ok ->
         :ok
 

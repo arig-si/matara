@@ -1,4 +1,4 @@
-defmodule Matara.Files.Skill do
+defmodule Matara.Floors.Skill do
   @moduledoc false
   use Matara.Schema
 

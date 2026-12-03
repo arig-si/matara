@@ -14,7 +14,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     ]
 
   alias Matara.Accounts.Scope
-  alias Matara.{Accounts, Files, Work}
+  alias Matara.{Accounts, Files, Floors, Work}
 
   @tag :tmp_dir
   test "a child runner sees its own work across REST, storage and History",
@@ -176,7 +176,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
       filename: "assigned.tar.gz"
     }
 
-    assert {:ok, %{file_sha256: digest}} = Files.put_skill(scope, revision, "assigned", upload)
+    assert {:ok, %{file_sha256: digest}} = Floors.put_skill(scope, revision, "assigned", upload)
     digest
   end
 
