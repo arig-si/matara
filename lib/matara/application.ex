@@ -14,7 +14,8 @@ defmodule Matara.Application do
       {MataraWeb.Mcp.CustomerServer,
        transport: {:streamable_http, start: true}, session_store: false},
       {DNSCluster, query: Application.get_env(:matara, :dns_cluster_query) || :ignore},
-      {Phoenix.PubSub, name: Matara.PubSub}
+      {Phoenix.PubSub, name: Matara.PubSub},
+      {Oban, Application.fetch_env!(:matara, Oban)}
     ]
 
     children = children ++ heartbeat_children() ++ [MataraWeb.Endpoint]
