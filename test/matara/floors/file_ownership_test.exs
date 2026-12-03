@@ -169,7 +169,6 @@ defmodule Matara.Floors.FileOwnershipTest do
     assert Repo.exists?(from f in Floor, where: f.id == ^floor)
   end
 
-  # Deletes the Floor, makes it old enough, and runs the hard delete.
   defp hard_delete(scope, floor) do
     if Repo.exists?(from f in Floor, where: f.id == ^floor and is_nil(f.deleted_at)),
       do: assert({:ok, %{id: ^floor}} = Floors.delete_floor(scope, floor))

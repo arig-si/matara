@@ -1,10 +1,5 @@
 defmodule Matara.Floors.ScheduleFloorHardDeletes do
-  @moduledoc """
-  Run by Oban's Cron plugin: enqueues a `Matara.Floors.HardDeleteFloor` job for each Floor
-  due for its hard delete.
-
-  A failed run is not retried; the next scheduled run picks up what is left.
-  """
+  @moduledoc false
 
   use Oban.Worker, queue: :default, max_attempts: 1
 

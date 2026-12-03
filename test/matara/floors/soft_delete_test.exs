@@ -114,7 +114,6 @@ defmodule Matara.Floors.SoftDeleteTest do
     assert :ok = perform_job(HardDeleteFloor, %{floor_id: floor})
     refute Repo.exists?(from f in Floor, where: f.id == ^floor)
 
-    # A job for a Floor that is already gone has nothing left to do.
     assert :ok = perform_job(HardDeleteFloor, %{floor_id: floor})
   end
 

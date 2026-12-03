@@ -53,7 +53,6 @@ defmodule Matara.Files.S3Test do
     assert Agent.get(object, & &1) == nil
   end
 
-  # Makes the deleted Floor old enough and runs the hard delete.
   defp hard_delete(floor) do
     deleted_at = DateTime.add(DateTime.utc_now(), -13, :hour)
 

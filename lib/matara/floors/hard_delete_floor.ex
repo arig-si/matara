@@ -1,7 +1,5 @@
 defmodule Matara.Floors.HardDeleteFloor do
-  @moduledoc """
-  Hard-deletes one deleted Floor. A Floor has at most one such job waiting or running.
-  """
+  @moduledoc false
 
   use Oban.Worker,
     queue: :default,
@@ -14,7 +12,6 @@ defmodule Matara.Floors.HardDeleteFloor do
   def perform(%Oban.Job{args: %{"floor_id" => id}}) do
     case Floors.hard_delete_floor(Scope.system(), id) do
       {:ok, _id} -> :ok
-      # Already removed by an earlier job.
       {:error, :not_found} -> :ok
       {:error, _reason} = error -> error
     end
