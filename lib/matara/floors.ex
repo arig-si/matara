@@ -120,37 +120,38 @@ defmodule Matara.Floors do
     end
   end
 
-  @doc """
-  Deletes an unused Floor: its Floor Files and Skills with their Files, then the Floor.
-
-  Each step commits on its own, so a repeated call finishes an interrupted one.
-  """
-  def delete_floor(scope, id), do: delete_floor(scope, id, 3)
-
-  defp delete_floor(scope, id, attempts) do
-    with :ok <- delete_held_files(scope, id, &Files.delete_floor_files/1),
-         :ok <- delete_held_files(scope, id, &Skills.delete_floor_skills/1) do
-      case with_locked_floor(scope, :delete_floor, id, fn floor ->
-             with :ok <- floor_unused(id),
-                  :ok <- floor_empty(id),
-                  {:ok, revision} <- fetch(revisions_of(id), floor.default_revision_id),
-                  {:ok, floor} <- Repo.delete(floor) do
-               {:ok, floor_projection(floor, revision.number)}
-             end
-           end) do
-        {:error, :pending} when attempts > 1 -> delete_floor(scope, id, attempts - 1)
-        {:error, :pending} -> {:error, :conflict}
-        result -> result
+  def delete_floor(scope, id) do
+    with_locked_floor(scope, :delete_floor, id, fn floor ->
+      with :ok <- floor_unused(id),
+           {:ok, revision} <- fetch(revisions_of(id), floor.default_revision_id),
+           {:ok, floor} <- floor |> change(deleted_at: DateTime.utc_now()) |> Repo.update() do
+        {:ok, floor_projection(floor, revision.number)}
       end
+    end)
+  end
+
+  @hard_delete_after_hours 12
+
+  def floors_due_for_hard_delete(scope) do
+    with :ok <- authorize(scope, :hard_delete_floor) do
+      cutoff = DateTime.add(DateTime.utc_now(), -@hard_delete_after_hours, :hour)
+
+      {:ok,
+       Repo.all(
+         from floor in deleted_floors(),
+           where: floor.deleted_at <= ^cutoff,
+           order_by: floor.deleted_at,
+           select: floor.id
+       )}
     end
   end
 
-  defp delete_held_files(scope, id, delete_owners) do
-    with {:ok, file_ids} <-
-           with_locked_floor(scope, :delete_floor, id, fn _floor ->
-             with :ok <- floor_unused(id), do: {:ok, delete_owners.(id)}
-           end) do
-      Files.delete_files(file_ids)
+  def hard_delete_floor(scope, id) do
+    with :ok <- authorize(scope, :hard_delete_floor),
+         {:ok, floor} <- fetch(deleted_floors(), id),
+         :ok <- Files.delete_files(Files.delete_floor_files(id) ++ Skills.delete_floor_skills(id)),
+         {:ok, _floor} <- Repo.delete(floor) do
+      {:ok, id}
     end
   end
 
@@ -163,10 +164,6 @@ defmodule Matara.Floors do
       )
 
     if used?, do: {:error, :conflict}, else: :ok
-  end
-
-  defp floor_empty(id) do
-    if Files.floor_files?(id) or Skills.floor_skills?(id), do: {:error, :pending}, else: :ok
   end
 
   defp with_locked_floor(scope, action, id, fun) do
@@ -833,7 +830,9 @@ defmodule Matara.Floors do
   def lock_floor(id, :key_share), do: fetch(lock(floors(), "FOR KEY SHARE"), id)
 
   # Every query that decides whether a Floor exists or may be used starts here.
-  defp floors, do: Floor
+  defp floors, do: from(floor in Floor, where: is_nil(floor.deleted_at))
+
+  defp deleted_floors, do: from(floor in Floor, where: not is_nil(floor.deleted_at))
 
   # Visibility says which Floors and Revisions exist for the caller.
   # `authorize/2` says what the caller may do with them.

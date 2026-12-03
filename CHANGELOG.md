@@ -21,6 +21,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - The documentation now describes Files, Floor Files and Skill archives as they work: a File has no Floor or name, a Floor holds Floor Files, and a Skill's archive is not a Floor File. (#20)
 - Every check of whether a Floor exists or may be used now starts from one query in the Floors context, with no change in behaviour. (#22)
 - Which Floors and Revisions a caller can see is now decided apart from which actions it may perform, by one policy in the Floors context, with no change in behaviour. (#26)
+- Make deleting a Floor a soft delete (#27)
 
 ## [0.3.0] - 2026-12-01
 

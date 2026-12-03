@@ -40,11 +40,11 @@ defmodule Matara.Floors.FileOwnershipTest do
     assert first_id != second_id
     assert {:ok, %{id: ^first_id}} = Floors.put_file(scope, first, upload)
 
-    assert {:ok, _} = Floors.delete_floor(scope, first)
+    hard_delete(scope, first)
     assert File.exists?(stored(dir, digest))
     assert token |> request(:get, "/floors/#{second}/files/#{digest}", %{}) |> response(200)
 
-    assert {:ok, _} = Floors.delete_floor(scope, second)
+    hard_delete(scope, second)
     refute File.exists?(stored(dir, digest))
   end
 
@@ -130,24 +130,25 @@ defmodule Matara.Floors.FileOwnershipTest do
     {floor, digests} = floor_with_files(scope, token, dir, "Removed")
     file_ids = held_file_ids(floor)
 
-    assert {:ok, %{id: ^floor}} = Floors.delete_floor(scope, floor)
+    hard_delete(scope, floor)
     assert held_file_ids(floor) == []
     assert {:ok, %{}} == Files.get_files(Scope.system(), file_ids)
     for digest <- digests, do: refute(File.exists?(stored(dir, digest)))
   end
 
-  test "deleting a Floor again finishes an interrupted deletion", %{
+  test "the next hard delete finishes an interrupted one", %{
     scope: scope,
     token: token,
     tmp_dir: dir
   } do
     {floor, digests} = floor_with_files(scope, token, dir, "Interrupted")
     file_ids = held_file_ids(floor)
+    assert {:ok, %{id: ^floor}} = Floors.delete_floor(scope, floor)
 
     floor |> FloorsFiles.delete_floor_files() |> FloorsFiles.delete_files()
     assert [_skill_file] = held_file_ids(floor)
 
-    assert {:ok, %{id: ^floor}} = Floors.delete_floor(scope, floor)
+    hard_delete(scope, floor)
     assert held_file_ids(floor) == []
     assert {:ok, %{}} == Files.get_files(Scope.system(), file_ids)
     for digest <- digests, do: refute(File.exists?(stored(dir, digest)))
@@ -166,6 +167,16 @@ defmodule Matara.Floors.FileOwnershipTest do
     end
 
     assert Repo.exists?(from f in Floor, where: f.id == ^floor)
+  end
+
+  defp hard_delete(scope, floor) do
+    if Repo.exists?(from f in Floor, where: f.id == ^floor and is_nil(f.deleted_at)),
+      do: assert({:ok, %{id: ^floor}} = Floors.delete_floor(scope, floor))
+
+    deleted_at = DateTime.add(DateTime.utc_now(), -13, :hour)
+    Repo.update_all(from(f in Floor, where: f.id == ^floor), set: [deleted_at: deleted_at])
+    assert {:ok, ^floor} = Floors.hard_delete_floor(Scope.system(), floor)
+    refute Repo.exists?(from f in Floor, where: f.id == ^floor)
   end
 
   defp floor_with_files(scope, token, dir, name) do

@@ -3,6 +3,8 @@ defmodule Matara.Files.S3Test do
 
   import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
 
+  import Ecto.Query
+
   alias Matara.Accounts.Scope
   alias Matara.Files
 
@@ -42,11 +44,23 @@ defmodule Matara.Files.S3Test do
     assert {:ok, %{sha256: ^digest, size: ^size}} = Matara.Floors.put_file(scope, first, upload)
     assert {:ok, %{sha256: ^digest, size: ^size}} = Matara.Floors.put_file(scope, second, upload)
     assert {:ok, _} = Matara.Floors.delete_floor(scope, first)
+    hard_delete(first)
     conn = request(token, :get, "/floors/#{second}/files/#{digest}", %{})
     assert response(conn, 200) == data
     assert get_resp_header(conn, "content-length") == [Integer.to_string(size)]
     assert {:ok, _} = Matara.Floors.delete_floor(scope, second)
+    hard_delete(second)
     assert Agent.get(object, & &1) == nil
+  end
+
+  defp hard_delete(floor) do
+    deleted_at = DateTime.add(DateTime.utc_now(), -13, :hour)
+
+    Matara.Repo.update_all(from(f in Matara.Floors.Floor, where: f.id == ^floor),
+      set: [deleted_at: deleted_at]
+    )
+
+    assert {:ok, ^floor} = Matara.Floors.hard_delete_floor(Scope.system(), floor)
   end
 
   def init(opts), do: opts
