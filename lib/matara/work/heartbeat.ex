@@ -3,8 +3,8 @@ defmodule Matara.Work.Heartbeat do
 
   import Ecto.Query
 
-  alias Matara.Repo
-  alias Matara.Floors.{Floor, Revision}
+  alias Matara.{Floors, Repo}
+  alias Matara.Floors.Revision
   alias Matara.Work.{Access, Input, Item, Order, Transaction}
 
   @max_runners 10_000
@@ -96,7 +96,7 @@ defmodule Matara.Work.Heartbeat do
 
   defp store_heartbeat(floor_id, beats) do
     Repo.transact(fn ->
-      if Repo.exists?(from floor in Floor, where: floor.id == ^floor_id) do
+      if Floors.floor_exists?(floor_id) do
         items = heartbeat_items(floor_id, Map.keys(beats))
         {:ok, store_item_beats(items, beats, DateTime.utc_now())}
       else

@@ -407,6 +407,7 @@ defmodule MataraWeb.OrderLive do
   defp topology(order) do
     floor =
       Repo.one!(
+        # Names the Floor of an existing Work Order, so it reads Floor unfiltered.
         from f in Floor,
           join: r in Revision,
           on: r.floor_id == f.id,
