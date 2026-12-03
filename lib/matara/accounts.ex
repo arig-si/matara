@@ -28,6 +28,8 @@ defmodule Matara.Accounts do
     end
   end
 
+  def refresh_scope(%Scope{kind: :system} = scope), do: {:ok, scope}
+
   def refresh_scope(%Scope{kind: :person, token_id: nil, subject_id: id, user: %User{id: id}}) do
     case find(User, id) do
       %User{} = user -> {:ok, Scope.for_user(user)}

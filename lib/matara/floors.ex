@@ -52,11 +52,10 @@ defmodule Matara.Floors do
   def notify_change, do: Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :floors_changed)
 
   def list_floors(scope, page) do
-    with {:ok, scope} <- Accounts.refresh_scope(scope) do
-      floors = if scope.kind == :runtime, do: floors(), else: visible_floors(scope)
-
+    with {:ok, scope} <- Accounts.refresh_scope(scope),
+         :ok <- authorize(scope, :list_floors) do
       query =
-        from floor in floors,
+        from floor in visible_floors(scope),
           as: :floor,
           left_join: revision in Revision,
           on: revision.id == floor.default_revision_id,
@@ -89,7 +88,7 @@ defmodule Matara.Floors do
   def create_floor(scope, attrs) do
     transact_change(fn ->
       with {:ok, scope} <- Accounts.refresh_scope(scope),
-           :ok <- require_admin(scope),
+           :ok <- authorize(scope, :create_floor),
            {:ok, floor} <- %Floor{} |> Floor.create_changeset(attrs) |> Repo.insert(),
            {:ok, revision} <- Repo.insert(%Revision{floor_id: floor.id, number: 1}),
            {:ok, _group} <-
@@ -101,7 +100,7 @@ defmodule Matara.Floors do
   end
 
   def rename_floor(scope, id, attrs) do
-    with_locked_floor(scope, id, fn floor ->
+    with_locked_floor(scope, :rename_floor, id, fn floor ->
       changeset = Floor.update_changeset(floor, attrs)
 
       with {:ok, candidate} <- apply_action(changeset, :validate),
@@ -131,7 +130,7 @@ defmodule Matara.Floors do
   defp delete_floor(scope, id, attempts) do
     with :ok <- delete_held_files(scope, id, &Files.delete_floor_files/1),
          :ok <- delete_held_files(scope, id, &Skills.delete_floor_skills/1) do
-      case with_locked_floor(scope, id, fn floor ->
+      case with_locked_floor(scope, :delete_floor, id, fn floor ->
              with :ok <- floor_unused(id),
                   :ok <- floor_empty(id),
                   {:ok, revision} <- fetch(revisions_of(id), floor.default_revision_id),
@@ -148,7 +147,7 @@ defmodule Matara.Floors do
 
   defp delete_held_files(scope, id, delete_owners) do
     with {:ok, file_ids} <-
-           with_locked_floor(scope, id, fn _floor ->
+           with_locked_floor(scope, :delete_floor, id, fn _floor ->
              with :ok <- floor_unused(id), do: {:ok, delete_owners.(id)}
            end) do
       Files.delete_files(file_ids)
@@ -170,14 +169,14 @@ defmodule Matara.Floors do
     if Files.floor_files?(id) or Skills.floor_skills?(id), do: {:error, :pending}, else: :ok
   end
 
-  defp with_locked_floor(scope, id, fun) do
+  defp with_locked_floor(scope, action, id, fun) do
     transact_change(fn ->
       with {:ok, scope} <- Accounts.refresh_scope(scope),
            {:ok, _floor} <- fetch(visible_floors(scope), id),
-           :ok <- require_admin(scope),
+           :ok <- authorize(scope, action),
            {:ok, floor} <- lock_floor(id, :update),
            {:ok, scope} <- Accounts.refresh_scope(scope),
-           :ok <- require_admin(scope) do
+           :ok <- authorize(scope, action) do
         fun.(floor)
       end
     end)
@@ -185,6 +184,7 @@ defmodule Matara.Floors do
 
   def get_revision(scope, id) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
+         :ok <- authorize(scope, :get_revision),
          {:ok, revision} <- fetch(visible_revisions(scope), id) do
       {:ok, revision_projection(revision)}
     end
@@ -192,17 +192,16 @@ defmodule Matara.Floors do
 
   def authorize_file(scope, floor_id, access) when access in [:read, :write] do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
-         {:ok, _floor} <- fetch(visible_floors(scope), floor_id) do
-      case {access, scope} do
-        {:write, %Scope{kind: :runner}} -> {:error, :forbidden}
-        {:write, %Scope{kind: :person}} -> require_member(scope)
-        _ -> :ok
-      end
-    end
+         {:ok, _floor} <- fetch(visible_floors(scope), floor_id),
+         do: authorize(scope, file_action(access))
   end
+
+  defp file_action(:read), do: :read_file
+  defp file_action(:write), do: :write_file
 
   def list_revisions(scope, floor_id, page) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
+         :ok <- authorize(scope, :list_revisions),
          {:ok, _floor} <- fetch(visible_floors(scope), floor_id) do
       query = from rev in visible_revisions(scope), where: rev.floor_id == ^floor_id
       Page.list(query, :id, page, &revision_projection/1)
@@ -210,7 +209,7 @@ defmodule Matara.Floors do
   end
 
   def update_revision(scope, id, attrs) do
-    mutate_revision(scope, id, fn revision ->
+    change_revision(scope, :update_revision, id, fn revision ->
       with {:ok, revision} <- revision |> Revision.changeset(attrs) |> Repo.update() do
         {:ok, revision_projection(revision)}
       end
@@ -218,7 +217,7 @@ defmodule Matara.Floors do
   end
 
   def fork_revision(scope, id) do
-    with_locked_revision(scope, id, fn source ->
+    with_locked_revision(scope, :fork_revision, id, fn source ->
       config = Map.take(source, [:floor_id, :runtime, :handoff_rounds, :load_on_start])
       next_number = Repo.aggregate(revisions_of(source.floor_id), :max, :number) + 1
       fork = struct(Revision, Map.put(config, :number, next_number))
@@ -233,13 +232,14 @@ defmodule Matara.Floors do
   end
 
   def list_groups(scope, revision_id, page) do
-    list_topology(scope, revision_id, page, StationGroup, :parent_group_id, fn group, _scope ->
-      {:ok, group_projection(group)}
+    list_topology(scope, :list_groups, revision_id, page, StationGroup, :parent_group_id, fn
+      group, _scope ->
+        {:ok, group_projection(group)}
     end)
   end
 
   def create_group(scope, revision_id, attrs) do
-    mutate_revision(scope, revision_id, fn revision ->
+    change_revision(scope, :create_group, revision_id, fn revision ->
       %StationGroup{revision_id: revision.id}
       |> StationGroup.create_changeset(attrs)
       |> save_group(&Repo.insert/1)
@@ -247,13 +247,13 @@ defmodule Matara.Floors do
   end
 
   def update_group(scope, id, attrs) do
-    mutate_topology(scope, StationGroup, id, fn group, _revision ->
+    mutate_topology(scope, :update_group, StationGroup, id, fn group, _revision ->
       group |> StationGroup.update_changeset(attrs) |> save_group(&Repo.update/1)
     end)
   end
 
   def delete_group(scope, id) do
-    mutate_topology(scope, StationGroup, id, fn group, _revision ->
+    mutate_topology(scope, :delete_group, StationGroup, id, fn group, _revision ->
       with :ok <- group_deletable(group),
            {:ok, deleted} <- Repo.delete(group) do
         {:ok, group_projection(deleted)}
@@ -317,11 +317,12 @@ defmodule Matara.Floors do
   end
 
   def list_stations(scope, revision_id, page) do
-    list_topology(scope, revision_id, page, Station, :group_id, &loaded_station/2)
+    list_topology(scope, :list_stations, revision_id, page, Station, :group_id, &loaded_station/2)
   end
 
-  defp list_topology(scope, revision_id, page, schema, parent_key, project) do
+  defp list_topology(scope, action, revision_id, page, schema, parent_key, project) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
+         :ok <- authorize(scope, action),
          {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
       schema
       |> in_revision(revision.id)
@@ -330,7 +331,11 @@ defmodule Matara.Floors do
     end
   end
 
-  def runner_station(%Scope{kind: :runner} = scope, id) do
+  def runner_station(scope, id) do
+    with :ok <- authorize(scope, :runner_station), do: fetch_runner_station(scope, id)
+  end
+
+  defp fetch_runner_station(scope, id) do
     with {:ok, %Scope{station_id: ^id} = scope} <- Accounts.refresh_scope(scope),
          {:ok, station} <- fetch(Station, id),
          {:ok, revision} <- fetch(visible_revisions(scope), station.revision_id) do
@@ -341,13 +346,12 @@ defmodule Matara.Floors do
     end
   end
 
-  def runner_station(_scope, _id), do: {:error, :forbidden}
-
   @doc "Resolves a declared MCP server for the bearer’s assigned Work Item."
-  def mcp_server_for_runner(%Scope{kind: :runner} = scope, item_id, name) do
-    with {:ok, %Scope{subject_id: ^item_id} = scope} <- Accounts.refresh_scope(scope),
+  def mcp_server_for_runner(scope, item_id, name) do
+    with :ok <- authorize(scope, :resolve_mcp_server),
+         {:ok, %Scope{subject_id: ^item_id} = scope} <- Accounts.refresh_scope(scope),
          {:ok, station, %Revision{frozen: true} = revision} <-
-           runner_station(scope, scope.station_id),
+           fetch_runner_station(scope, scope.station_id),
          %{"url" => url, "headers" => headers} <-
            Enum.find(station.mcp_servers, &(&1["name"] == name)) do
       {:ok, %{floor_id: revision.floor_id, url: url, headers: headers}}
@@ -357,11 +361,10 @@ defmodule Matara.Floors do
     end
   end
 
-  def mcp_server_for_runner(_scope, _item_id, _name), do: {:error, :forbidden}
-
   @doc "Resolves the current registration for an Extension declared by the pinned Station."
-  def extension_for_runner(%Scope{kind: :runner} = scope, item_id, identifier) do
-    with true <- Extension.identifier?(identifier),
+  def extension_for_runner(scope, item_id, identifier) do
+    with :ok <- authorize(scope, :resolve_extension),
+         true <- Extension.identifier?(identifier),
          {:ok, %Scope{subject_id: ^item_id, station_id: station_id, run: run}} <-
            Accounts.refresh_scope(scope),
          {:ok, assignment} <- extension_assignment(item_id, station_id),
@@ -374,8 +377,6 @@ defmodule Matara.Floors do
       _ -> {:error, :not_found}
     end
   end
-
-  def extension_for_runner(_scope, _item_id, _identifier), do: {:error, :forbidden}
 
   defp extension_assignment(item_id, station_id) do
     assignment =
@@ -444,7 +445,8 @@ defmodule Matara.Floors do
   end
 
   def agent_configuration(scope, station_id, profile_name) do
-    with {:ok, station, revision} <- runner_station(scope, station_id),
+    with :ok <- authorize(scope, :agent_configuration),
+         {:ok, station, revision} <- fetch_runner_station(scope, station_id),
          {:ok, group} <- fetch(in_revision(StationGroup, revision.id), station.group_id),
          {:ok, profile} <- selected_profile(station.profiles, profile_name) do
       peers = station |> destinations(group) |> order_by([peer], [peer.position, peer.id])
@@ -487,7 +489,7 @@ defmodule Matara.Floors do
   end
 
   def create_station(scope, revision_id, attrs) do
-    mutate_revision(scope, revision_id, fn revision ->
+    change_revision(scope, :create_station, revision_id, fn revision ->
       save_station(
         %Station{revision_id: revision.id},
         attrs,
@@ -497,13 +499,13 @@ defmodule Matara.Floors do
   end
 
   def update_station(scope, id, attrs) do
-    mutate_topology(scope, Station, id, fn station, _revision ->
+    mutate_topology(scope, :update_station, Station, id, fn station, _revision ->
       save_station(station, attrs, &Repo.update(&1, @station_write_options))
     end)
   end
 
   def delete_station(scope, id) do
-    mutate_topology(scope, Station, id, [lock_row: true], fn station, revision ->
+    mutate_topology(scope, :delete_station, Station, id, [lock_row: true], fn station, revision ->
       with :ok <- validate_profiles(station.profiles),
            :ok <- remove_root(station, revision),
            {:ok, deleted} <- Repo.delete(station) do
@@ -512,10 +514,10 @@ defmodule Matara.Floors do
     end)
   end
 
-  defp mutate_topology(scope, schema, id, opts \\ [], fun) do
+  defp mutate_topology(scope, action, schema, id, opts \\ [], fun) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
          {:ok, row} <- fetch(visible_topology(scope, schema), id) do
-      mutate_revision(scope, row.revision_id, fn revision ->
+      change_revision(scope, action, row.revision_id, fn revision ->
         query = in_revision(schema, revision.id)
         query = if opts[:lock_row], do: lock(query, "FOR UPDATE"), else: query
 
@@ -556,7 +558,7 @@ defmodule Matara.Floors do
   defp freeze(scope, floor_id, revision_id) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
          {:ok, _floor} <- fetch(visible_floors(scope), floor_id),
-         :ok <- require_member(scope),
+         :ok <- authorize(scope, :freeze_for_order),
          {:ok, floor} <- lock_floor(floor_id, :update),
          {:ok, revision} <-
            fetch(
@@ -564,7 +566,7 @@ defmodule Matara.Floors do
              revision_id || floor.default_revision_id
            ),
          {:ok, scope} <- Accounts.refresh_scope(scope),
-         :ok <- require_member(scope),
+         :ok <- authorize(scope, :freeze_for_order),
          {:ok, station_id} <- top_root(revision.id),
          :ok <- validate_revision_profiles(revision.id),
          {:ok, _frozen} <- persist_freeze(revision) do
@@ -682,34 +684,37 @@ defmodule Matara.Floors do
   defp find_profile(profiles, nil), do: Enum.find(profiles, & &1.recommended)
   defp find_profile(profiles, name), do: Enum.find(profiles, &(&1.name == name))
 
-  def mutate_revision(scope, id, fun) do
-    with_locked_revision(scope, id, fn revision ->
-      with {:ok, revision} <- require_mutable(revision), do: fun.(revision)
-    end)
-  end
+  def mutate_revision(scope, id, fun), do: change_revision(scope, :mutate_revision, id, fun)
 
   def mutable_revision(scope, id) do
-    with {:ok, {_scope, revision}} <- revision_for_admin(scope, id), do: require_mutable(revision)
+    with {:ok, {_scope, revision}} <- revision_for_admin(scope, :mutable_revision, id),
+         do: require_mutable(revision)
+  end
+
+  defp change_revision(scope, action, id, fun) do
+    with_locked_revision(scope, action, id, fn revision ->
+      with {:ok, revision} <- require_mutable(revision), do: fun.(revision)
+    end)
   end
 
   defp require_mutable(%Revision{frozen: true}), do: {:error, :conflict}
   defp require_mutable(%Revision{} = revision), do: {:ok, revision}
 
-  defp revision_for_admin(scope, id) do
+  defp revision_for_admin(scope, action, id) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
          {:ok, revision} <- fetch(visible_revisions(scope), id),
-         :ok <- require_admin(scope) do
+         :ok <- authorize(scope, action) do
       {:ok, {scope, revision}}
     end
   end
 
-  defp with_locked_revision(scope, id, fun) do
+  defp with_locked_revision(scope, action, id, fun) do
     transact_change(fn ->
-      with {:ok, {scope, revision}} <- revision_for_admin(scope, id),
+      with {:ok, {scope, revision}} <- revision_for_admin(scope, action, id),
            {:ok, _floor} <- lock_floor(revision.floor_id, :update),
            {:ok, revision} <- fetch(lock(Revision, "FOR UPDATE"), id),
            {:ok, scope} <- Accounts.refresh_scope(scope),
-           :ok <- require_admin(scope) do
+           :ok <- authorize(scope, action) do
         fun.(revision)
       end
     end)
@@ -830,18 +835,17 @@ defmodule Matara.Floors do
   # Every query that decides whether a Floor exists or may be used starts here.
   defp floors, do: Floor
 
-  defp visible_floors(%Scope{kind: :person}), do: floors()
-
-  defp visible_floors(%Scope{kind: :runtime}), do: from(floor in floors(), where: false)
-
+  # Visibility says which Floors and Revisions exist for the caller.
+  # `authorize/2` says what the caller may do with them.
   defp visible_floors(%Scope{kind: :runner} = scope) do
     revisions = from rev in visible_revisions(scope), select: rev.floor_id
     from floor in floors(), where: floor.id in subquery(revisions)
   end
 
-  defp visible_revisions(%Scope{kind: :person}), do: Revision
+  defp visible_floors(%Scope{kind: kind}) when kind in [:person, :runtime, :system], do: floors()
 
-  defp visible_revisions(%Scope{kind: :runtime}), do: from(rev in Revision, where: false)
+  defp visible_revisions(%Scope{kind: kind}) when kind in [:person, :runtime, :system],
+    do: Revision
 
   defp visible_revisions(%Scope{kind: :runner, station_id: id}) do
     revisions = from station in Station, where: station.id == ^id, select: station.revision_id
@@ -852,6 +856,47 @@ defmodule Matara.Floors do
     revisions = from rev in visible_revisions(scope), select: rev.id
     from row in schema, where: row.revision_id in subquery(revisions)
   end
+
+  @reads [:list_revisions, :get_revision, :list_groups, :list_stations, :read_file]
+
+  @runner_actions [:runner_station, :agent_configuration, :resolve_mcp_server, :resolve_extension]
+
+  @admin_actions [
+    :create_floor,
+    :rename_floor,
+    :delete_floor,
+    :update_revision,
+    :fork_revision,
+    :mutate_revision,
+    :mutable_revision,
+    :create_group,
+    :update_group,
+    :delete_group,
+    :create_station,
+    :update_station,
+    :delete_station
+  ]
+
+  @member_actions [:write_file, :freeze_for_order]
+
+  # Whether the caller may perform the action; a refusal is always `:forbidden`.
+  # Checks that depend on a fetched row stay with it. Callers that check a role run it after
+  # the visibility fetch, so an id the caller cannot see stays `:not_found`.
+  defp authorize(%Scope{kind: :system}, _action), do: :ok
+  defp authorize(%Scope{kind: :runtime}, :list_floors), do: :ok
+  defp authorize(%Scope{kind: :person}, :list_floors), do: :ok
+  defp authorize(%Scope{kind: :runner}, :list_floors), do: :ok
+  defp authorize(%Scope{kind: :person}, action) when action in @reads, do: :ok
+  defp authorize(%Scope{kind: :runner}, action) when action in @reads, do: :ok
+  defp authorize(%Scope{kind: :runner}, action) when action in @runner_actions, do: :ok
+
+  defp authorize(%Scope{kind: :person} = scope, action) when action in @admin_actions,
+    do: require_admin(scope)
+
+  defp authorize(%Scope{kind: :person} = scope, action) when action in @member_actions,
+    do: require_member(scope)
+
+  defp authorize(_scope, _action), do: {:error, :forbidden}
 
   defp require_admin(scope) do
     if Scope.admin?(scope), do: :ok, else: {:error, :forbidden}
