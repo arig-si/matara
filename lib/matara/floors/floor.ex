@@ -8,6 +8,8 @@ defmodule Matara.Floors.Floor do
   schema "floors" do
     field :name, :string
     field :top_group_name, :string
+    # Set when the Floor is deleted; `Matara.Floors.HardDeleteFloors` removes the row later.
+    field :deleted_at, :utc_datetime_usec
     belongs_to :default_revision, Matara.Floors.Revision, type: Ecto.UUID
   end
 
