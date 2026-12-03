@@ -3,14 +3,65 @@ defmodule Matara.Work.Attachments do
 
   import Ecto.Changeset
   import Ecto.Query
-  alias Matara.{Files, Repo, Text}
-  alias Matara.Files.File
+  alias Matara.{Files, Floors, Text}
+  alias Matara.Accounts.Scope
+  alias Matara.Floors.Revision
+  alias Matara.History.Event
+  alias Matara.Work.{Access, Order}
 
   @limit 100
   @url_limit 2_048
 
   def validate(scope, floor_id, entries) do
-    validate_entries(entries, &Files.file_attachable?(scope, floor_id, &1))
+    validate_entries(entries, &file_attachable?(scope, floor_id, &1))
+  end
+
+  @doc """
+  Whether the scope can attach the File of the Floor with the digest.
+
+  A runner can attach what it can read. Anyone else can attach any File of the Floor.
+  """
+  def file_attachable?(%Scope{kind: :runner} = scope, floor_id, sha256),
+    do: Floors.file_readable?(scope, floor_id, sha256)
+
+  def file_attachable?(_scope, floor_id, sha256),
+    do: Files.file_exists?(Scope.system(), floor_id, sha256) == true
+
+  @doc """
+  Query of the Work Items the scope can access, joined to `:file` by its attachments.
+
+  Select `1` for each File, named `:file`, attached to an accessible Work Item of its Floor.
+  """
+  def attached_files(scope) do
+    # Read the attempt's attachments from History after the current return is cleared.
+    returned =
+      from event in Event,
+        where:
+          event.order_id == parent_as(:item).order_id and event.item_id == parent_as(:item).id and
+            event.kind == "returned",
+        where:
+          fragment(
+            "? -> 'attachments' @> jsonb_build_array(jsonb_build_object('file', jsonb_build_object('sha256', ?)))",
+            event.detail,
+            parent_as(:file).sha256
+          ),
+        select: 1
+
+    from item in Access.items(scope),
+      as: :item,
+      join: order in Order,
+      on: item.order_id == order.id,
+      join: revision in Revision,
+      on: order.revision_id == revision.id,
+      where: revision.floor_id == parent_as(:file).floor_id,
+      where:
+        fragment(
+          "to_jsonb(? || ?) @> jsonb_build_array(jsonb_build_object('file_sha256', ?))",
+          item.attachments,
+          item.returned_attachments,
+          parent_as(:file).sha256
+        ) or exists(subquery(returned)),
+      select: 1
   end
 
   def validate_input(entries) do
@@ -45,9 +96,8 @@ defmodule Matara.Work.Attachments do
       if digests == [] do
         %{}
       else
-        from(file in File, where: file.floor_id == ^floor_id and file.sha256 in ^digests)
-        |> Repo.all()
-        |> Map.new(&{&1.sha256, Map.take(&1, [:sha256, :size, :media_type])})
+        {:ok, files} = Files.file_metadata_by_digest(Scope.system(), floor_id, digests)
+        files
       end
 
     entries =

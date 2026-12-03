@@ -21,7 +21,7 @@ defmodule Matara.Floors.Skills do
          :ok <- Files.validate_upload_size(path),
          :ok <- validate_archive(path),
          {:ok, skill} <- available_skill_name(revision, name) do
-      Files.with_upload(revision.floor_id, path, upload.content_type, fn batch ->
+      Files.with_upload(Scope.system(), revision.floor_id, path, upload.content_type, fn batch ->
         Floors.mutate_revision(scope, revision_id, fn revision ->
           register_skill(revision.floor_id, skill, batch)
         end)
@@ -53,10 +53,11 @@ defmodule Matara.Floors.Skills do
   end
 
   def station_setup(scope, station_id) do
-    with {:ok, station, revision} <- Floors.runner_station(scope, station_id) do
+    with {:ok, station, revision} <- Floors.runner_station(scope, station_id),
+         {:ok, files} <- Files.files_query(Scope.system()) do
       archives =
         from(skill in assigned_skills(scope),
-          join: file in ^Files.files_query(),
+          join: file in ^files,
           on: file.floor_id == skill.floor_id and file.sha256 == skill.file_sha256,
           select: {skill.name, %{name: skill.name, sha256: file.sha256, size: file.size}}
         )
@@ -85,11 +86,12 @@ defmodule Matara.Floors.Skills do
 
   def get_skill(scope, revision_id, name) do
     with {:ok, query} <- skill_read_query(scope, revision_id),
+         {:ok, files} <- Files.files_query(Scope.system()),
          true <- is_binary(name) and Regex.match?(@key, name) do
       query =
         from skill in query,
           where: skill.name == ^name,
-          join: file in ^Files.files_query(),
+          join: file in ^files,
           on: file.floor_id == skill.floor_id and file.sha256 == skill.file_sha256,
           select: file
 
@@ -156,7 +158,7 @@ defmodule Matara.Floors.Skills do
 
   defp register_skill(floor_id, skill, batch) do
     with {:ok, skill} <- check_skill_name(skill),
-         {:ok, [{_, file}]} <- Files.register_uploads(floor_id, batch),
+         {:ok, [{_, file}]} <- Files.register_uploads(Scope.system(), floor_id, batch),
          {:ok, saved} <- Repo.insert(put_change(skill, :file_sha256, file.sha256)) do
       {:ok, skill_metadata(saved)}
     end

@@ -25,7 +25,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor_id}/revisions")
     [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
 
-    on_exit(fn -> Files.remove_floor_files(floor_id) end)
+    on_exit(fn -> Files.remove_floor_files(Scope.system(), floor_id) end)
 
     files = "/floors/#{floor_id}/files"
     stations = "/revisions/#{revision}/stations"
@@ -183,7 +183,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
   defp upload_file(scope, floor_id, path, bytes) do
     File.write!(path, bytes)
     upload = %Plug.Upload{path: path, content_type: "text/plain", filename: "attachment.txt"}
-    assert {:ok, %{sha256: digest}} = Files.put_file(scope, floor_id, upload)
+    assert {:ok, %{sha256: digest}} = Floors.put_file(scope, floor_id, upload)
     digest
   end
 end

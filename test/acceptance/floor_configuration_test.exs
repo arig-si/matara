@@ -37,7 +37,7 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
       content_type: "application/gzip"
     }
 
-    on_exit(fn -> Files.remove_floor_files(floor) end)
+    on_exit(fn -> Files.remove_floor_files(Scope.system(), floor) end)
 
     assert {:ok, %{name: "playbook"}} = Floors.put_skill(scope, fork, "playbook", upload)
 

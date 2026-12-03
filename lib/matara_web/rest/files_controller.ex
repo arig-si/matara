@@ -1,7 +1,7 @@
 defmodule MataraWeb.Rest.FilesController do
   use MataraWeb, :controller
 
-  alias Matara.{Files, Floors, Work}
+  alias Matara.{Floors, Work}
   alias Matara.Work.Input
   alias MataraWeb.Rest.{Errors, FileOperations}
 
@@ -24,7 +24,7 @@ defmodule MataraWeb.Rest.FilesController do
     end
   end
 
-  def list_files(conn, scope, id), do: list(conn, Files.list_files(scope, id, page(conn)))
+  def list_files(conn, scope, id), do: list(conn, Floors.list_files(scope, id, page(conn)))
   def list_skills(conn, scope, id), do: list(conn, Floors.list_skills(scope, id, page(conn)))
 
   def delete_skill(conn, scope, id) do
@@ -34,7 +34,7 @@ defmodule MataraWeb.Rest.FilesController do
   end
 
   def put_file(conn, scope, id),
-    do: created(conn, Files.put_file(scope, id, Map.get(conn.body_params, "file")))
+    do: created(conn, Floors.put_file(scope, id, Map.get(conn.body_params, "file")))
 
   def put_skill(conn, scope, id),
     do:
@@ -50,7 +50,7 @@ defmodule MataraWeb.Rest.FilesController do
 
   def download_file(conn, scope, id) do
     sha256 = conn.path_params["sha256"]
-    attachment(conn, Files.get_file(scope, id, sha256), sha256)
+    attachment(conn, Floors.get_file(scope, id, sha256), sha256)
   end
 
   def download_input(conn, scope, id) do
@@ -77,7 +77,7 @@ defmodule MataraWeb.Rest.FilesController do
       |> put_resp_header("content-disposition", ~s[attachment; filename="#{encoded}"])
       |> put_resp_header("content-length", Integer.to_string(file.size))
 
-    case Files.stream_file(file, download, &download_chunk/2) do
+    case Floors.stream_file(file, download, &download_chunk/2) do
       {:ok, %{state: :chunked} = download} ->
         download
 
