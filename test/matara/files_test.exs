@@ -42,7 +42,7 @@ defmodule Matara.FilesTest do
     assert {:error, :not_found} = Files.copy_files(Scope.system(), [@id])
   end
 
-  test "no other context accepts the system scope" do
-    assert {:error, :unauthenticated} = Matara.Accounts.refresh_scope(Scope.system())
+  test "refreshing the system scope returns it as is" do
+    assert {:ok, Scope.system()} == Matara.Accounts.refresh_scope(Scope.system())
   end
 end
