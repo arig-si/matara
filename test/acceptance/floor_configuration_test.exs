@@ -4,7 +4,7 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
   import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
 
   alias Matara.Accounts.Scope
-  alias Matara.Files
+  alias Matara.{Files, Floors}
 
   @tag :tmp_dir
   test "configures a Revision with a Skill, promotes it, and freezes it on submission", %{
@@ -39,7 +39,7 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
 
     on_exit(fn -> Files.remove_floor_files(floor) end)
 
-    assert {:ok, %{name: "playbook"}} = Files.put_skill(scope, fork, "playbook", upload)
+    assert {:ok, %{name: "playbook"}} = Floors.put_skill(scope, fork, "playbook", upload)
 
     assert %{"id" => station} =
              resource(token, :post, "/revisions/#{fork}/stations", %{

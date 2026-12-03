@@ -1,7 +1,7 @@
 defmodule MataraWeb.Rest.FilesController do
   use MataraWeb, :controller
 
-  alias Matara.{Files, Work}
+  alias Matara.{Files, Floors, Work}
   alias Matara.Work.Input
   alias MataraWeb.Rest.{Errors, FileOperations}
 
@@ -25,10 +25,10 @@ defmodule MataraWeb.Rest.FilesController do
   end
 
   def list_files(conn, scope, id), do: list(conn, Files.list_files(scope, id, page(conn)))
-  def list_skills(conn, scope, id), do: list(conn, Files.list_skills(scope, id, page(conn)))
+  def list_skills(conn, scope, id), do: list(conn, Floors.list_skills(scope, id, page(conn)))
 
   def delete_skill(conn, scope, id) do
-    with {:ok, skill} <- Files.delete_skill(scope, id, conn.path_params["name"]) do
+    with {:ok, skill} <- Floors.delete_skill(scope, id, conn.path_params["name"]) do
       json(conn, %{data: skill})
     end
   end
@@ -40,7 +40,7 @@ defmodule MataraWeb.Rest.FilesController do
     do:
       created(
         conn,
-        Files.put_skill(
+        Floors.put_skill(
           scope,
           id,
           Map.get(conn.body_params, "name"),
@@ -62,7 +62,7 @@ defmodule MataraWeb.Rest.FilesController do
 
   def download_skill(conn, scope, id) do
     name = conn.path_params["name"]
-    attachment(conn, Files.get_skill(scope, id, name), name <> ".tar.gz")
+    attachment(conn, Floors.get_skill(scope, id, name), name <> ".tar.gz")
   end
 
   defp attachment(conn, {:ok, file}, filename) do
