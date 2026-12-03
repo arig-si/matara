@@ -154,9 +154,6 @@ defmodule Matara.Floors do
   @doc """
   Permanently removes a deleted Floor: first its Files, held by its Floor Files and Skills,
   then the Floor.
-
-  Nothing writes to a deleted Floor, so the steps need no lock; a repeated call finishes
-  an interrupted one.
   """
   def hard_delete_floor(scope, id) do
     with :ok <- authorize(scope, :hard_delete_floor),
