@@ -6,7 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
-- The Reach code analysis package is available in development and test. (#23)
+- The Reach code analysis package is available in development and test, and is not part of a release. (#23, #24)
 - Matara includes Oban for background jobs, stored in the Matara database. Upgrading runs a migration that adds Oban's tables; no jobs run yet. (#21)
 - Submit, monitor, and review Work Orders from an MCP client using the Customer MCP endpoint. (#15)
 - When a Work Order request takes more than two lines to preview, use “Read full request” to open it with Markdown formatting. (#12)
