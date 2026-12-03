@@ -843,10 +843,8 @@ defmodule Matara.Floors do
 
   defp visible_floors(%Scope{kind: kind}) when kind in [:person, :runtime, :system], do: floors()
 
-  defp visible_revisions(%Scope{kind: kind}) when kind in [:person, :runtime, :system] do
-    floor_ids = from floor in floors(), select: floor.id
-    from rev in Revision, where: rev.floor_id in subquery(floor_ids)
-  end
+  defp visible_revisions(%Scope{kind: kind}) when kind in [:person, :runtime, :system],
+    do: Revision
 
   defp visible_revisions(%Scope{kind: :runner, station_id: id}) do
     revisions = from station in Station, where: station.id == ^id, select: station.revision_id

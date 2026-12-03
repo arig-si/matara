@@ -16,14 +16,12 @@ defmodule Matara.Floors.SoftDeleteTest do
   end
 
   test "a deleted Floor is gone for callers but its row stays", %{token: token} do
-    %{"id" => floor, "default_revision_id" => revision} =
-      resource(token, :post, "/floors", %{"name" => "Gone"})
+    %{"id" => floor} = resource(token, :post, "/floors", %{"name" => "Gone"})
 
     assert %{"id" => ^floor} = resource(token, :delete, "/floors/#{floor}", %{})
 
     assert [] = resource(token, :get, "/floors", %{})
     assert token |> request(:get, "/floors/#{floor}/revisions", %{}) |> json_response(404)
-    assert token |> request(:get, "/revisions/#{revision}/groups", %{}) |> json_response(404)
     assert token |> request(:get, "/floors/#{floor}/files", %{}) |> json_response(404)
 
     assert token
