@@ -1,11 +1,14 @@
 defmodule Matara.Floors.FileOwnershipTest do
-  # Points MATARA_FILES_DIR at a private directory to inspect stored bytes.
   use MataraWeb.ConnCase, async: false
 
   import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
 
+  import Ecto.Query
+
   alias Matara.Accounts.Scope
-  alias Matara.Floors
+  alias Matara.{Files, Floors, Repo}
+  alias Matara.Floors.{Floor, FloorFile, Revision, Skill}
+  alias Matara.Floors.Files, as: FloorsFiles
 
   setup %{tmp_dir: dir} do
     previous = System.get_env("MATARA_FILES_DIR")
@@ -91,6 +94,104 @@ defmodule Matara.Floors.FileOwnershipTest do
     assert token
            |> request(:get, "/revisions/#{fork}/skills/playbook", %{})
            |> response(200) == File.read!(upload.path)
+  end
+
+  test "deleting a File still held by a Floor File or a Skill is refused", %{
+    scope: scope,
+    token: token,
+    tmp_dir: dir
+  } do
+    %{"id" => floor, "default_revision_id" => revision} =
+      resource(token, :post, "/floors", %{"name" => "Held"})
+
+    assert {:ok, floor_file} = Floors.put_file(scope, floor, text_upload(dir, "held"))
+
+    assert {:ok, %{file_sha256: digest}} =
+             Floors.put_skill(scope, revision, "held", skill_upload(dir, "held"))
+
+    skill_file_id =
+      Repo.one!(from skill in Skill, where: skill.name == "held", select: skill.file_id)
+
+    assert {:ok, skill_file} = Files.get_file(Scope.system(), skill_file_id)
+    assert skill_file.sha256 == digest
+
+    for file <- [floor_file, skill_file] do
+      assert Files.delete_files(Scope.system(), [file]) == {:error, :held}
+      assert File.exists?(stored(dir, file.sha256))
+      assert {:ok, _} = Files.get_file(Scope.system(), file.id)
+    end
+  end
+
+  test "deleting a Floor removes its Floor Files, Skills, Files and bytes", %{
+    scope: scope,
+    token: token,
+    tmp_dir: dir
+  } do
+    {floor, digests} = floor_with_files(scope, token, dir, "Removed")
+    file_ids = held_file_ids(floor)
+
+    assert {:ok, %{id: ^floor}} = Floors.delete_floor(scope, floor)
+    assert held_file_ids(floor) == []
+    assert {:ok, %{}} == Files.get_files(Scope.system(), file_ids)
+    for digest <- digests, do: refute(File.exists?(stored(dir, digest)))
+  end
+
+  test "deleting a Floor again finishes an interrupted deletion", %{
+    scope: scope,
+    token: token,
+    tmp_dir: dir
+  } do
+    {floor, digests} = floor_with_files(scope, token, dir, "Interrupted")
+    file_ids = held_file_ids(floor)
+
+    floor |> FloorsFiles.delete_floor_files() |> FloorsFiles.delete_files()
+    assert [_skill_file] = held_file_ids(floor)
+
+    assert {:ok, %{id: ^floor}} = Floors.delete_floor(scope, floor)
+    assert held_file_ids(floor) == []
+    assert {:ok, %{}} == Files.get_files(Scope.system(), file_ids)
+    for digest <- digests, do: refute(File.exists?(stored(dir, digest)))
+  end
+
+  test "the database refuses to delete a Floor that still has a Floor File", %{
+    scope: scope,
+    token: token,
+    tmp_dir: dir
+  } do
+    %{"id" => floor} = resource(token, :post, "/floors", %{"name" => "Refused"})
+    assert {:ok, _} = Floors.put_file(scope, floor, text_upload(dir, "refused"))
+
+    assert_raise Postgrex.Error, ~r/foreign_key_violation/, fn ->
+      Repo.transact(fn -> {:ok, Repo.delete_all(from f in Floor, where: f.id == ^floor)} end)
+    end
+
+    assert Repo.exists?(from f in Floor, where: f.id == ^floor)
+  end
+
+  defp floor_with_files(scope, token, dir, name) do
+    %{"id" => floor, "default_revision_id" => revision} =
+      resource(token, :post, "/floors", %{"name" => name})
+
+    assert {:ok, %{sha256: note}} = Floors.put_file(scope, floor, text_upload(dir, name))
+
+    assert {:ok, %{file_sha256: archive}} =
+             Floors.put_skill(scope, revision, "playbook", skill_upload(dir, name))
+
+    for digest <- [note, archive], do: assert(File.exists?(stored(dir, digest)))
+    {floor, [note, archive]}
+  end
+
+  defp held_file_ids(floor) do
+    floor_files = from f in FloorFile, where: f.floor_id == ^floor, select: f.file_id
+
+    skills =
+      from s in Skill,
+        join: r in Revision,
+        on: r.id == s.revision_id,
+        where: r.floor_id == ^floor,
+        select: s.file_id
+
+    Repo.all(floor_files) ++ Repo.all(skills)
   end
 
   defp stored(dir, digest), do: Path.join([dir, "data", "files", digest])

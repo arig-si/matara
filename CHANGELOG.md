@@ -15,7 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Work Order cards show a plain-text preview of the Floor's commitment and render Markdown in the full commitment dialog. (#11)
 - Skill moved from the Files context to the Floors context, with no change in behaviour. (#17)
 - Files now only stores File bytes and rows for Matara's own code; a Floor's Files moved to the Floors context and the attachment rule to the Work context, with no change in behaviour. (#18)
-- Local File storage keeps each File's bytes once, at `files/<sha256>` under `MATARA_FILES_DIR`. The upgrade moves existing bytes there from their per-Floor directories; S3 storage is unchanged. Runners no longer see Skill archives among a Floor's Files; they download them as Skills. Deleting a Skill removes its archive's bytes unless other Files still use them. Internally, a File no longer belongs to a Floor. (#19)
+- Local File storage keeps each File's bytes once, at `files/<sha256>` under `MATARA_FILES_DIR`. The upgrade moves existing bytes there from their per-Floor directories; S3 storage is unchanged. Runners no longer see Skill archives among a Floor's Files; they download them as Skills. Deleting a Skill removes its archive's bytes unless other Files still use them. Deleting a Floor removes its Files and Skills first; if that is interrupted, the Floor stays with what is left, and deleting it again finishes. Internally, a File no longer belongs to a Floor. (#19)
 
 ## [0.3.0] - 2026-12-01
 

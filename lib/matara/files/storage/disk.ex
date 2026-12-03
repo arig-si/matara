@@ -13,7 +13,6 @@ defmodule Matara.Files.Storage.Disk do
 
     try do
       with {:ok, staged} <- Storage.map_uploads(uploads, &stage(&1, dir)) do
-        # Only the final link runs in the caller's transaction, under the digest's lock.
         record.({staged, &publish(&1.temporary, &1.metadata.sha256)})
       end
     after

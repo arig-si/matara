@@ -10,8 +10,6 @@ defmodule Matara.Files.Storage.S3 do
     with {:ok, measured} <- Storage.map_uploads(uploads, &Storage.measure/1) do
       digests = measured |> Enum.map(& &1.metadata.sha256) |> Enum.uniq() |> Enum.sort()
 
-      # Keep removal of the digest out until registration commits, without an open
-      # transaction during PUT. `Matara.Files` takes the exclusive lock before removal.
       Repo.checkout(
         fn ->
           with_upload_locks(digests, fn ->

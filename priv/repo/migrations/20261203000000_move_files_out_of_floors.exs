@@ -6,7 +6,7 @@ defmodule Matara.Repo.Migrations.MoveFilesOutOfFloors do
 
   def up do
     create table(:floor_files) do
-      add :floor_id, references(:floors, on_delete: :delete_all), null: false
+      add :floor_id, references(:floors), null: false
       add :file_id, references(:files), null: false
       add :sha256, :text, null: false
     end
@@ -14,7 +14,6 @@ defmodule Matara.Repo.Migrations.MoveFilesOutOfFloors do
     create unique_index(:floor_files, [:file_id])
     create unique_index(:floor_files, [:floor_id, :sha256])
 
-    # Every File so far belonged to its Floor; it keeps its id as a Floor File.
     execute """
     INSERT INTO floor_files (id, floor_id, file_id, sha256)
     SELECT id, floor_id, id, sha256 FROM files
@@ -27,7 +26,6 @@ defmodule Matara.Repo.Migrations.MoveFilesOutOfFloors do
     drop constraint(:skills, "skills_file_sha256_fkey")
     drop index(:files, [:floor_id, :sha256])
 
-    # Each Skill gets its own File of the same bytes.
     execute """
     WITH archives AS MATERIALIZED (
       SELECT skill.id AS skill_id, uuidv7() AS file_id, file.sha256, file.media_type, file.size
@@ -49,7 +47,7 @@ defmodule Matara.Repo.Migrations.MoveFilesOutOfFloors do
 
     alter table(:skills) do
       modify :file_id, :binary_id, null: false
-      modify :revision_id, references(:revisions, on_delete: :delete_all), null: false
+      modify :revision_id, references(:revisions), null: false
       remove :file_sha256
       remove :floor_id
     end
@@ -58,23 +56,6 @@ defmodule Matara.Repo.Migrations.MoveFilesOutOfFloors do
 
     alter table(:files) do
       remove :floor_id
-    end
-
-    # A File goes with the row that holds it, through any cascade.
-    execute """
-    CREATE FUNCTION delete_held_file() RETURNS trigger LANGUAGE plpgsql AS $$
-    BEGIN
-      DELETE FROM files WHERE id = OLD.file_id;
-      RETURN NULL;
-    END
-    $$
-    """
-
-    for table <- ~w(floor_files skills) do
-      execute """
-      CREATE TRIGGER #{table}_delete_file AFTER DELETE ON #{table}
-      FOR EACH ROW EXECUTE FUNCTION delete_held_file()
-      """
     end
 
     flush()
@@ -110,7 +91,6 @@ defmodule Matara.Repo.Migrations.MoveFilesOutOfFloors do
         source = Path.join(source_dir, sha256)
         File.mkdir_p!(target_dir)
 
-        # Link, then unlink: the bytes stay reachable at one path or both.
         case File.ln(source, Path.join(target_dir, sha256)) do
           :ok ->
             :ok
@@ -125,7 +105,6 @@ defmodule Matara.Repo.Migrations.MoveFilesOutOfFloors do
         File.rm!(source)
       end
 
-      # Leave a directory that still holds anything else.
       File.rmdir(source_dir)
     end
 

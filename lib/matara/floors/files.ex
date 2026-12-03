@@ -9,7 +9,7 @@ defmodule Matara.Floors.Files do
 
   alias Matara.{Accounts, Files, Floors, Repo, Work}
   alias Matara.Accounts.Scope
-  alias Matara.Floors.{Floor, FloorFile, Revision, Skill}
+  alias Matara.Floors.{Floor, FloorFile}
   alias Matara.Work.Page
 
   def put_file(scope, floor_id, upload) do
@@ -48,7 +48,6 @@ defmodule Matara.Floors.Files do
   defp record_file(floor_id, upload, publish) do
     sha256 = upload.metadata.sha256
 
-    # Serialize uploads of the same bytes to the Floor.
     Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
       "floor_file:#{floor_id}:#{sha256}"
     ])
@@ -129,23 +128,24 @@ defmodule Matara.Floors.Files do
   def stream_file(file, acc, receive_chunk),
     do: Files.stream_file(Scope.system(), file, acc, receive_chunk)
 
-  @doc "The Files of the Floor's Floor Files and Skills, to delete after the Floor is deleted."
-  def collect(floor_id) do
-    floor_files = from file in FloorFile, where: file.floor_id == ^floor_id, select: file.file_id
+  @doc "Deletes the Floor's Floor Files and returns their File ids, for `delete_files/1`."
+  def delete_floor_files(floor_id) do
+    {_count, file_ids} =
+      Repo.delete_all(
+        from file in FloorFile, where: file.floor_id == ^floor_id, select: file.file_id
+      )
 
-    skills =
-      from skill in Skill,
-        join: revision in Revision,
-        on: revision.id == skill.revision_id,
-        where: revision.floor_id == ^floor_id,
-        select: skill.file_id
-
-    ids = Repo.all(floor_files) ++ Repo.all(skills)
-    {:ok, files} = Files.get_files(Scope.system(), ids)
-    Map.values(files)
+    file_ids
   end
 
-  def remove(files), do: Files.delete_files(Scope.system(), files)
+  def floor_files?(floor_id),
+    do: Repo.exists?(from file in FloorFile, where: file.floor_id == ^floor_id)
+
+  @doc "Deletes Files whose owner rows are gone, with bytes no other File uses."
+  def delete_files(file_ids) do
+    {:ok, files} = Files.get_files(Scope.system(), file_ids)
+    Files.delete_files(Scope.system(), Map.values(files))
+  end
 
   defp read_filter(scope, floor_id) do
     with :ok <- Floors.authorize_file(scope, floor_id, :read),
@@ -161,7 +161,6 @@ defmodule Matara.Floors.Files do
     where(query, exists(subquery(Work.attached_files(scope))))
   end
 
-  # Serialize generic File publication with Floor deletion.
   defp lock_floor(floor_id, fun) do
     Repo.transact(fn ->
       case Repo.one(

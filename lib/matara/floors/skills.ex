@@ -7,7 +7,7 @@ defmodule Matara.Floors.Skills do
   alias Matara.{Accounts, Files, Floors, Repo}
   alias Matara.Accounts.Scope
   alias Matara.Files.Storage
-  alias Matara.Floors.{Skill, Station}
+  alias Matara.Floors.{Revision, Skill, Station}
   alias Matara.Work.Page
 
   @key ~r/\A[a-z][a-z0-9-]{0,63}\z/
@@ -36,7 +36,6 @@ defmodule Matara.Floors.Skills do
              %Skill{} = skill <- Repo.get_by(skills(revision.id), name: name),
              :ok <- skill_unused(revision.id, name),
              {:ok, file} <- Files.get_file(Scope.system(), skill.file_id),
-             # Deleting the Skill deletes its File row too.
              {:ok, deleted} <- Repo.delete(skill) do
           {:ok, {skill_metadata(deleted, file), file}}
         else
@@ -159,6 +158,23 @@ defmodule Matara.Floors.Skills do
       Repo.insert_all(Skill, rows)
       :ok
     end
+  end
+
+  @doc "Deletes the Skills of the Floor's Revisions and returns their File ids."
+  def delete_floor_skills(floor_id) do
+    {_count, file_ids} =
+      Repo.delete_all(from skill in floor_skills(floor_id), select: skill.file_id)
+
+    file_ids
+  end
+
+  def floor_skills?(floor_id), do: Repo.exists?(floor_skills(floor_id))
+
+  defp floor_skills(floor_id) do
+    revisions =
+      from revision in Revision, where: revision.floor_id == ^floor_id, select: revision.id
+
+    from skill in Skill, where: skill.revision_id in subquery(revisions)
   end
 
   defp skills(revision_id), do: from(skill in Skill, where: skill.revision_id == ^revision_id)

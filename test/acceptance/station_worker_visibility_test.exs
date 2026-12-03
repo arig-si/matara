@@ -106,7 +106,6 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     assert worker |> request(:get, files <> "/#{hidden}") |> response(404)
     assert worker |> request(:get, files <> "/#{visible}") |> response(200) == "child attachment"
 
-    # A Skill archive is not a Floor File; the runner reads it through its Skills.
     assert Enum.map(resource(worker, :get, files), & &1["sha256"]) == [visible]
     assert worker |> request(:get, files <> "/#{archive}") |> response(404)
 

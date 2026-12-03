@@ -24,7 +24,6 @@ defmodule Matara.Files.Storage do
   @callback get(sha256(), acc, (binary(), acc -> {:cont, acc} | {:halt, acc}), config()) ::
               {:ok, acc} | {:error, reason()}
             when acc: term()
-  # Called only once no File row uses the digest.
   @callback delete(sha256(), config()) :: :ok | {:error, reason()}
 
   def backend, do: Application.get_env(:matara, :file_storage, {Disk, []})

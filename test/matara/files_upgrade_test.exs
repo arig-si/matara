@@ -64,7 +64,6 @@ defmodule Matara.FilesUpgradeTest do
       File.write!(path, sha256)
     end
 
-    # A move interrupted after linking one digest.
     File.mkdir_p!(Path.join(root, "files"))
     File.ln!(Path.join([root, Ecto.UUID.load!(second), note]), Path.join([root, "files", note]))
 
@@ -97,18 +96,25 @@ defmodule Matara.FilesUpgradeTest do
 
     assert File.ls!(root) == ["files"]
 
-    # Repeating the move changes nothing.
     assert move_disk_bytes() == :ok
     assert Enum.sort(File.ls!(Path.join(root, "files"))) == Enum.sort([archive, note])
 
-    # Each owner's deletion takes its File with it.
+    assert_raise Postgrex.Error, ~r/foreign_key_violation/, fn ->
+      Repo.query!("DELETE FROM files WHERE id = $1", [skill_file])
+    end
+
+    for {table, id} <- [{"floors", first}, {"floors", second}, {"revisions", revision}] do
+      assert_raise Postgrex.Error, ~r/foreign_key_violation/, fn ->
+        Repo.query!("DELETE FROM #{table} WHERE id = $1", [id])
+      end
+    end
+
     Repo.query!("DELETE FROM skills WHERE id = $1", [skill])
+    Repo.query!("DELETE FROM floor_files WHERE floor_id = $1", [second])
     Repo.query!("DELETE FROM floors WHERE id = $1", [second])
+    assert rows("SELECT count(*) FROM files") == [[4]]
+    assert rows("SELECT count(*) FROM floor_files") == [[2]]
 
-    assert rows("SELECT id FROM files ORDER BY id") ==
-             Enum.sort([[archive_file], [first_note]])
-
-    # The S3 backend leaves the Disk alone.
     legacy = Path.join([root, Ecto.UUID.generate(), note])
     File.mkdir_p!(Path.dirname(legacy))
     File.write!(legacy, note)
@@ -125,7 +131,6 @@ defmodule Matara.FilesUpgradeTest do
     end
   end
 
-  # The migration module is loaded by the migrator, not compiled with the tests.
   defp move_disk_bytes,
     do: apply(Module.concat(Matara.Repo.Migrations, MoveFilesOutOfFloors), :move_disk_bytes, [])
 

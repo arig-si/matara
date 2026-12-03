@@ -87,7 +87,6 @@ defmodule Matara.Files do
       ids = Enum.uniq(ids)
 
       Repo.transact(fn ->
-        # A locked source row keeps its digest in use until the copies commit.
         sources = Repo.all(from file in File, where: file.id in ^ids, lock: "FOR SHARE")
 
         if length(sources) == length(ids) do
@@ -106,14 +105,13 @@ defmodule Matara.Files do
   @doc """
   Deletes the Files and removes the bytes of each digest no remaining row uses.
 
-  Takes Files as `get_files/2` returned them; rows an owner's cascade already
-  deleted are skipped. Call it after the owner's transaction commits.
+  Takes Files as `get_files/2` returned them. The owner deletes its rows first:
+  a File an owner row still holds is refused with `{:error, :held}`. Call it
+  after the owner's transaction commits.
   """
   def delete_files(scope, files) do
-    with :ok <- authorize(scope) do
-      ids = Enum.map(files, & &1.id)
-      Repo.delete_all(from file in File, where: file.id in ^ids)
-
+    with :ok <- authorize(scope),
+         :ok <- delete_rows(Enum.map(files, & &1.id)) do
       files
       |> Enum.map(& &1.sha256)
       |> Enum.uniq()
@@ -121,12 +119,25 @@ defmodule Matara.Files do
     end
   end
 
+  defp delete_rows(ids) do
+    Repo.transact(fn ->
+      Repo.delete_all(from file in File, where: file.id in ^ids)
+      {:ok, :deleted}
+    end)
+
+    :ok
+  rescue
+    error in Postgrex.Error ->
+      if error.postgres[:code] == :foreign_key_violation,
+        do: {:error, :held},
+        else: reraise(error, __STACKTRACE__)
+  end
+
   defp remove_unused(sha256) do
     {backend, config} = Storage.backend()
 
     result =
       Repo.transact(fn ->
-        # Wait for uploads of the digest that have not committed their rows yet.
         Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [sha256])
 
         if Repo.exists?(from file in File, where: file.sha256 == ^sha256) do
@@ -166,7 +177,6 @@ defmodule Matara.Files do
       Repo.transact(fn ->
         Storage.map_uploads(uploads, fn upload ->
           sha256 = upload.metadata.sha256
-          # Hold off removal of the digest's bytes until this row commits.
           Repo.query!("SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 0))", [sha256])
 
           with :ok <- publish.(upload) do
