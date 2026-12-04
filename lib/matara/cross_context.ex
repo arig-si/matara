@@ -5,7 +5,7 @@ defmodule Matara.CrossContext do
   import Matara.Floors, only: [floor_projection: 2]
 
   def list_floors(scope, page) do
-    with {:ok, page} <- Floors.list_floors(scope, page) do
+    with {:ok, page} <- Floors.list_floors(scope, page, Revisions.visible_floor_ids(scope)) do
       {:ok, %{page | data: add_revisions(scope, page.data)}}
     end
   end
@@ -80,11 +80,15 @@ defmodule Matara.CrossContext do
     end
   end
 
-  def list_floor_files(scope, floor_id, page),
-    do: Floors.list_files(scope, floor_id, page, Work.attached_files(scope))
+  def list_floor_files(scope, floor_id, page) do
+    with {:ok, _floor} <- Revisions.fetch_visible_floor(scope, floor_id),
+         do: Floors.list_files(scope, floor_id, page, Work.attached_files(scope))
+  end
 
-  def get_floor_file(scope, floor_id, sha256),
-    do: Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope))
+  def get_floor_file(scope, floor_id, sha256) do
+    with {:ok, _floor} <- Revisions.fetch_visible_floor(scope, floor_id),
+         do: Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope))
+  end
 
   defp transact_change(fun) do
     result = Repo.transact(fun)

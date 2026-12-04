@@ -1,7 +1,7 @@
 defmodule Matara.Revisions.Queries.Revisions do
   import Ecto.Query
 
-  alias Matara.Repo
+  alias Matara.{Floors, Repo}
   alias Matara.Access.Scope
   alias Matara.Revisions.{Revision, Station, StationGroup}
 
@@ -12,6 +12,19 @@ defmodule Matara.Revisions.Queries.Revisions do
     revisions = from station in Station, where: station.id == ^id, select: station.revision_id
     from rev in Revision, where: rev.id in subquery(revisions)
   end
+
+  def fetch_visible_floor(%Scope{kind: :runner} = scope, floor_id) do
+    with {:ok, floor} <- Floors.fetch_floor(floor_id) do
+      if Repo.exists?(from rev in visible_revisions(scope), where: rev.floor_id == ^floor_id),
+        do: {:ok, floor},
+        else: {:error, :not_found}
+    end
+  end
+
+  def fetch_visible_floor(%Scope{kind: kind}, floor_id) when kind in [:person, :runtime, :system],
+    do: Floors.fetch_floor(floor_id)
+
+  def visible_floor_ids(scope), do: from(rev in visible_revisions(scope), select: rev.floor_id)
 
   def fetch_floor_revision(floor_id, revision_id) do
     Repo.fetch(from(rev in Revision, where: rev.floor_id == ^floor_id), revision_id)
