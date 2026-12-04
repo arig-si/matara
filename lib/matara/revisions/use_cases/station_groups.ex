@@ -1,6 +1,7 @@
 defmodule Matara.Revisions.UseCases.StationGroups do
   import Ecto.Changeset
   import Ecto.Query
+  import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, visible_revisions: 1]
 
   alias Matara.{Accounts, Repo}
   alias Matara.Access.Scope
@@ -10,7 +11,7 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   def list_groups(scope, revision_id, page) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
          :ok <- authorize(scope, :list_groups),
-         {:ok, revision} <- fetch(UseCases.Revisions.visible_revisions(scope), revision_id) do
+         {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
       StationGroup
       |> in_revision(revision.id)
       |> Page.list_siblings(:parent_group_id, page, &Function.identity/1)
@@ -52,7 +53,7 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   end
 
   defp visible_groups(scope) do
-    revisions = from rev in UseCases.Revisions.visible_revisions(scope), select: rev.id
+    revisions = from rev in visible_revisions(scope), select: rev.id
     from group in StationGroup, where: group.revision_id in subquery(revisions)
   end
 
@@ -115,10 +116,6 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   defp authorize(%Scope{kind: :person}, :list_groups), do: :ok
   defp authorize(%Scope{kind: :runner}, :list_groups), do: :ok
   defp authorize(_scope, _action), do: {:error, :forbidden}
-
-  defp in_revision(schema, revision_id) do
-    from row in schema, where: row.revision_id == ^revision_id
-  end
 
   defp fetch(query, id) do
     with {:ok, id} <- Input.parse_id(id),

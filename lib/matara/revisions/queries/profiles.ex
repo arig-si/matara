@@ -1,5 +1,5 @@
-defmodule Matara.Revisions.UseCases.Profiles do
-  import Ecto.Query
+defmodule Matara.Revisions.Queries.Profiles do
+  import Matara.Revisions.Queries.Revisions, only: [in_revision: 2]
 
   alias Matara.Repo
   alias Matara.Revisions.{Profile, Station}
@@ -39,10 +39,6 @@ defmodule Matara.Revisions.UseCases.Profiles do
 
   defp find_profile(profiles, nil), do: Enum.find(profiles, & &1.recommended)
   defp find_profile(profiles, name), do: Enum.find(profiles, &(&1.name == name))
-
-  defp in_revision(schema, revision_id) do
-    from row in schema, where: row.revision_id == ^revision_id
-  end
 
   defp fetch(query, id) do
     with {:ok, id} <- Input.parse_id(id),

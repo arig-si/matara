@@ -3,10 +3,13 @@ defmodule Matara.Revisions do
   The configuration held by a Revision.
   """
 
-  alias Matara.Revisions.UseCases
+  alias Matara.Revisions.{Queries, UseCases}
 
-  defdelegate select_profile(revision_id, station_id, name), to: UseCases.Profiles
-  defdelegate selected_profile(profiles, name), to: UseCases.Profiles
+  defdelegate find_station_id_for_handoff(revision_id, parent_station_id, target),
+    to: Queries.Stations
+
+  defdelegate select_profile(revision_id, station_id, name), to: Queries.Profiles
+  defdelegate selected_profile(profiles, name), to: Queries.Profiles
 
   defdelegate get_revision(scope, id), to: UseCases.Revisions
   defdelegate list_revisions(scope, floor_id, page), to: UseCases.Revisions

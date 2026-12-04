@@ -1,0 +1,18 @@
+defmodule Matara.Revisions.Queries.Revisions do
+  import Ecto.Query
+
+  alias Matara.Access.Scope
+  alias Matara.Revisions.{Revision, Station}
+
+  def visible_revisions(%Scope{kind: kind}) when kind in [:person, :runtime, :system],
+    do: Revision
+
+  def visible_revisions(%Scope{kind: :runner, station_id: id}) do
+    revisions = from station in Station, where: station.id == ^id, select: station.revision_id
+    from rev in Revision, where: rev.id in subquery(revisions)
+  end
+
+  def in_revision(schema, revision_id) do
+    from row in schema, where: row.revision_id == ^revision_id
+  end
+end
