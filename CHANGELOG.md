@@ -15,6 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Work, History and Inbox use the scope they are given instead of refreshing it (#49)
 - Floors, Extensions and Revisions use the scope they are given instead of refreshing it (#47)
 - Refresh the kept scope at long-lived entry points (#46)
 - Rename Question to Ask across the Matara engine (#14)
