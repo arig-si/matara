@@ -138,9 +138,6 @@ defmodule Matara.Floors.Files do
     file_ids
   end
 
-  def floor_files?(floor_id),
-    do: Repo.exists?(from file in FloorFile, where: file.floor_id == ^floor_id)
-
   @doc "Deletes Files whose owner rows are gone, with bytes no other File uses."
   def delete_files(file_ids) do
     {:ok, files} = Files.get_files(Scope.system(), file_ids)
