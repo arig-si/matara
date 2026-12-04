@@ -3,6 +3,7 @@ defmodule Matara.Revisions.Queries.Stations do
   import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, all_groups_rooted?: 1]
 
+  alias Matara.Extensions.Extension
   alias Matara.Repo
   alias Matara.Revisions.{Station, StationGroup}
 
@@ -46,6 +47,37 @@ defmodule Matara.Revisions.Queries.Stations do
       {station, name}
     end
     |> Enum.sort()
+  end
+
+  def check_extension_references(revision_id) do
+    missing =
+      from [station, reference, extension] in extension_references(revision_id),
+        where: is_nil(extension.identifier),
+        order_by: [
+          fragment("? COLLATE \"C\"", station.name),
+          fragment("? COLLATE \"C\"", reference.identifier)
+        ],
+        limit: 1,
+        select: {station.name, reference.identifier}
+
+    case Repo.one(missing) do
+      nil ->
+        :ok
+
+      {station, identifier} ->
+        {:error,
+         {:rule, "Station #{station} requires Extension #{identifier}, which is not registered."}}
+    end
+  end
+
+  def extension_references(revision_id) do
+    from station in Station,
+      where: station.revision_id == ^revision_id,
+      inner_lateral_join:
+        reference in fragment("(SELECT jsonb_object_keys(?) AS identifier)", station.extensions),
+      on: true,
+      left_join: extension in Extension,
+      on: extension.identifier == reference.identifier
   end
 
   defp route_destination(peers, _revision_id, {:name, name}) do

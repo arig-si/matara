@@ -15,6 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Move the Extension reference functions to the Revisions context (#52)
 - Move Extensions out of the Floors namespace (#51)
 - Accounts uses the scope it is given, and `Accounts.refresh_scope` reports a failed reload as not found (#50)
 - Work, History and Inbox use the scope they are given instead of refreshing it (#49)

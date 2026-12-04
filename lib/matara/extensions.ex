@@ -1,13 +1,12 @@
 defmodule Matara.Extensions do
-  @moduledoc "Installation Extension registration and Revision reference status."
+  @moduledoc "Installation Extension registration."
 
   import Ecto.Query
 
-  alias Matara.{Floors, Repo, Revisions}
+  alias Matara.{Floors, Repo}
   alias Matara.Access.Scope
   alias Matara.Extensions.Extension
   alias Matara.Floors.Secrets
-  alias Matara.Revisions.Station
   alias Matara.Work.{Input, Page}
 
   @salt "extension-key:v1"
@@ -64,43 +63,6 @@ defmodule Matara.Extensions do
     end
   end
 
-  def list_references(scope, revision_id, page) do
-    with :ok <- require_person(scope),
-         {:ok, revision} <- Revisions.get_revision(scope, revision_id) do
-      identifiers =
-        from [_station, reference, extension] in references(revision.id),
-          select: %{
-            identifier: fragment("? COLLATE \"C\"", reference.identifier),
-            registered: not is_nil(extension.identifier)
-          },
-          distinct: true
-
-      from(reference in subquery(identifiers))
-      |> Page.list(:identifier, page, &Function.identity/1, Extension.identifier_regex())
-    end
-  end
-
-  def check_references(revision_id) do
-    missing =
-      from [station, reference, extension] in references(revision_id),
-        where: is_nil(extension.identifier),
-        order_by: [
-          fragment("? COLLATE \"C\"", station.name),
-          fragment("? COLLATE \"C\"", reference.identifier)
-        ],
-        limit: 1,
-        select: {station.name, reference.identifier}
-
-    case Repo.one(missing) do
-      nil ->
-        :ok
-
-      {station, identifier} ->
-        {:error,
-         {:rule, "Station #{station} requires Extension #{identifier}, which is not registered."}}
-    end
-  end
-
   @doc false
   def resolve(identifier) do
     query =
@@ -127,21 +89,8 @@ defmodule Matara.Extensions do
     end
   end
 
-  defp references(revision_id) do
-    from station in Station,
-      where: station.revision_id == ^revision_id,
-      inner_lateral_join:
-        reference in fragment("(SELECT jsonb_object_keys(?) AS identifier)", station.extensions),
-      on: true,
-      left_join: extension in Extension,
-      on: extension.identifier == reference.identifier
-  end
-
   defp require_owner(%Scope{kind: :person, role: :owner}), do: :ok
   defp require_owner(_scope), do: {:error, :forbidden}
-
-  defp require_person(%Scope{kind: :person}), do: :ok
-  defp require_person(_scope), do: {:error, :forbidden}
 
   defp validate_identifier(identifier),
     do:

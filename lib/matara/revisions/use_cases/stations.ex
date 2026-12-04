@@ -11,6 +11,7 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   alias Matara.{Floors, Repo}
   alias Matara.Access.Scope
+  alias Matara.Extensions.Extension
   alias Matara.Revisions.{MCPServers, Queries, Revision, Station, StationGroup, UseCases}
   alias Matara.Work.Page
 
@@ -23,6 +24,24 @@ defmodule Matara.Revisions.UseCases.Stations do
       |> in_revision(revision.id)
       |> Page.list_siblings(:group_id, page, &Function.identity/1)
       |> Page.map(&loaded_station(&1, scope))
+    end
+  end
+
+  def list_extension_references(scope, revision_id, page) do
+    with :ok <- authorize(scope, :list_extension_references),
+         {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
+      references = Queries.Stations.extension_references(revision.id)
+
+      identifiers =
+        from [_station, reference, extension] in references,
+          select: %{
+            identifier: fragment("? COLLATE \"C\"", reference.identifier),
+            registered: not is_nil(extension.identifier)
+          },
+          distinct: true
+
+      from(reference in subquery(identifiers))
+      |> Page.list(:identifier, page, &Function.identity/1, Extension.identifier_regex())
     end
   end
 
@@ -185,7 +204,9 @@ defmodule Matara.Revisions.UseCases.Stations do
     end
   end
 
+  defp authorize(%Scope{kind: :system}, :list_extension_references), do: {:error, :forbidden}
   defp authorize(%Scope{kind: :system}, _action), do: :ok
+  defp authorize(%Scope{kind: :person}, :list_extension_references), do: :ok
   defp authorize(%Scope{kind: :person}, :list_stations), do: :ok
   defp authorize(%Scope{kind: :runner}, :list_stations), do: :ok
   defp authorize(%Scope{kind: :runner}, :runner_station), do: :ok
