@@ -2,10 +2,11 @@ defmodule MataraWeb.Rest.ExtensionsTest do
   use MataraWeb.ConnCase, async: true
 
   import Matara.AcceptanceFixtures
+  import Matara.Work, only: [extension_for_runner: 3]
   import OpenApiSpex.TestAssertions
   import Phoenix.LiveViewTest
 
-  alias Matara.{Accounts, Floors, Repo, Revisions}
+  alias Matara.{Accounts, Repo, Revisions}
   alias Matara.Work.Item
 
   @registry "/extensions"
@@ -231,15 +232,15 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     refute Map.has_key?(topology, "extensions")
 
     assert {:error, :forbidden} =
-             Floors.extension_for_runner(Accounts.scope_for_user(ctx.user), item, @identifier)
+             extension_for_runner(Accounts.scope_for_user(ctx.user), item, @identifier)
 
     assert {:error, :not_found} =
-             Floors.extension_for_runner(scope, Ecto.UUID.generate(), @identifier)
+             extension_for_runner(scope, Ecto.UUID.generate(), @identifier)
 
     register(ctx.owner, "/extensions/com.example.other", @address)
 
     assert {:error, :undeclared_extension} =
-             Floors.extension_for_runner(scope, item, "com.example.other")
+             extension_for_runner(scope, item, "com.example.other")
 
     updated_address = "https://new.example/path"
     replacement = register(ctx.owner, @path, updated_address)
@@ -251,7 +252,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
 
     assert ciphertext_hidden?
 
-    initial = Floors.extension_for_runner(scope, item, @identifier)
+    initial = extension_for_runner(scope, item, @identifier)
     assert {:ok, %{context: %{"run" => 1}}} = initial
 
     fork = resource(ctx.owner, :post, "/revisions/#{ctx.revision}/fork")["id"]
@@ -271,7 +272,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
 
     assert {:ok,
             %{address: ^updated_address, station_data: station_data, context: context} = dispatch} =
-             Floors.extension_for_runner(scope, item, @identifier)
+             extension_for_runner(scope, item, @identifier)
 
     key_matches? = dispatch.key == replacement["key"]
     assert key_matches?
@@ -292,12 +293,12 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     Repo.update_all(Matara.Extensions.Extension, set: [ciphertext: "corrupt"])
 
     assert {:error, :extension_unavailable} =
-             Floors.extension_for_runner(scope, item, @identifier)
+             extension_for_runner(scope, item, @identifier)
 
     resource(ctx.owner, :delete, @path)
 
     assert {:error, :unregistered_extension} =
-             Floors.extension_for_runner(scope, item, @identifier)
+             extension_for_runner(scope, item, @identifier)
 
     Repo.get!(Item, item)
     |> Ecto.Changeset.change(
@@ -306,7 +307,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     )
     |> Repo.update!()
 
-    assert {:error, :item_ended} = Floors.extension_for_runner(scope, item, @identifier)
+    assert {:error, :item_ended} = extension_for_runner(scope, item, @identifier)
   end
 
   defp register(owner, path, address), do: resource(owner, :put, path, %{"address" => address})

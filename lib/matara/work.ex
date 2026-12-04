@@ -2,8 +2,9 @@ defmodule Matara.Work do
   @moduledoc "Work Orders, their item trees, and the commands that change them."
 
   import Ecto.Query
-  alias Matara.{Floors, Inbox, Repo, Revisions}
+  alias Matara.{Extensions, Floors, Inbox, Repo, Revisions}
   alias Matara.Access.Scope
+  alias Matara.Extensions.Extension
   alias Matara.Floors.Floor
   alias Matara.Revisions.{Revision, Station}
   alias Matara.History.Event
@@ -356,6 +357,70 @@ defmodule Matara.Work do
       end
 
     %{kind: "work_item", customer_id: nil, submitted_by: nil, customer_station_name: name}
+  end
+
+  def extension_for_runner(scope, item_id, identifier) do
+    with :ok <- Access.extension_runner(scope),
+         true <- Extension.identifier?(identifier),
+         %Scope{subject_id: ^item_id, station_id: station_id, run: run} <- scope,
+         {:ok, assignment} <- extension_assignment(item_id, station_id),
+         {:ok, station_data} <- extension_declaration(assignment, identifier),
+         {:ok, context} <- extension_context(assignment, run),
+         {:ok, registration} <- Extensions.resolve(identifier) do
+      {:ok, Map.merge(registration, %{context: context, station_data: station_data})}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :not_found}
+    end
+  end
+
+  defp extension_assignment(item_id, station_id) do
+    assignment =
+      Repo.one(
+        from item in Item,
+          where: item.id == ^item_id and item.station_id == ^station_id,
+          join: order in Order,
+          on: order.id == item.order_id,
+          join: revision in Revision,
+          on: revision.id == order.revision_id and revision.frozen,
+          join: station in Station,
+          on: station.id == item.station_id and station.revision_id == revision.id,
+          join: floor in Floor,
+          on: floor.id == revision.floor_id,
+          select: %{
+            state: item.state,
+            extensions: station.extensions,
+            context: %{
+              "floor_id" => floor.id,
+              "floor_name" => floor.name,
+              "revision_id" => revision.id,
+              "revision_number" => revision.number,
+              "station_id" => station.id,
+              "station_name" => station.name,
+              "work_order_id" => order.id,
+              "work_item_id" => item.id
+            }
+          }
+      )
+
+    case assignment do
+      nil -> {:error, :not_found}
+      data -> if Item.final?(data), do: {:error, :item_ended}, else: {:ok, data}
+    end
+  end
+
+  defp extension_declaration(assignment, identifier) do
+    case Map.fetch(assignment.extensions, identifier) do
+      :error -> {:error, :undeclared_extension}
+      {:ok, _} = declared -> declared
+    end
+  end
+
+  defp extension_context(assignment, run) when is_integer(run),
+    do: {:ok, Map.put(assignment.context, "run", run)}
+
+  defp extension_context(_assignment, nil) do
+    {:error, {:rule, "The runner token has no assigned launch generation. No request was sent."}}
   end
 
   def get_input_file(scope, item_id, sha256) do
