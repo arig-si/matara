@@ -1,8 +1,4 @@
 # See deps/reach/guides/overview.md and deps/reach/guides/configuration.md
-#
-# `mix reach.check --arch` applies the layers and forbidden dependencies below to
-# remote function calls. `mix matara.arch.check` applies them to every module
-# reference, and fails when an `except_edges` pair no longer exists.
 [
   layers: [
     platform: [

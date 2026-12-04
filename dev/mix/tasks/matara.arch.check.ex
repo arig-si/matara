@@ -43,13 +43,6 @@ defmodule Mix.Tasks.Matara.Arch.Check do
 
   def run(_args), do: Mix.raise("Usage: mix matara.arch.check")
 
-  @doc """
-  Compares `{caller, callee, file, line}` references with the policy.
-
-  Returns the forbidden pairs found, each with its reference sites, the pairs
-  that are not recorded, the recorded pairs that were not found and the calling
-  modules that are in no layer. A pair is `{from_layer, to_layer, caller, callee}`.
-  """
   def check(references, %Config{deps: %{mode: :forbidlist} = deps, layers: layers}) do
     layer_of =
       references
@@ -106,7 +99,6 @@ defmodule Mix.Tasks.Matara.Arch.Check do
     [{tracer, _binary}] = Code.compile_file(@tracer)
     tracer.start()
 
-    # The protocols are consolidated already and this recompile does not change them.
     Code.put_compiler_option(:ignore_already_consolidated, true)
     Mix.Task.reenable("compile.elixir")
 

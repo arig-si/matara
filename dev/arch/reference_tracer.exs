@@ -1,7 +1,3 @@
-# A compiler tracer that records every reference from a module under `lib/` to
-# another module. `mix matara.arch.check` loads this file at run time. It is a
-# script because that task recompiles the whole project, which would unload a
-# tracer compiled as part of it.
 defmodule Matara.Arch.ReferenceTracer do
   @moduledoc false
 
@@ -12,10 +8,6 @@ defmodule Matara.Arch.ReferenceTracer do
     :ets.new(__MODULE__.Impls, [:named_table, :public, :set])
   end
 
-  @doc """
-  The recorded `{caller, callee, file, line}` tuples. A protocol implementation,
-  such as a derived `Inspect`, counts as the module it is implemented for.
-  """
   def references do
     impls = Map.new(:ets.tab2list(__MODULE__.Impls))
 
@@ -33,18 +25,13 @@ defmodule Matara.Arch.ReferenceTracer do
     :ok
   end
 
-  # Function and macro calls.
   def trace({kind, meta, module, _name, _arity}, env) when kind in @calls,
     do: record(module, meta, env)
 
   def trace({:struct_expansion, meta, module, _keys}, env), do: record(module, meta, env)
 
-  # A module name used as a value: query sources, associations, `defdelegate`
-  # targets and arguments.
   def trace({:alias_reference, meta, module}, env), do: record(module, meta, env)
 
-  # `alias`, `import` and `require` lines are not sites. Each use of what they
-  # bring in is traced, and an unused alias or import is a compiler warning.
   def trace(_event, _env), do: :ok
 
   defp record(_module, _meta, %{module: nil}), do: :ok
