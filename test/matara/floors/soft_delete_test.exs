@@ -5,11 +5,13 @@ defmodule Matara.Floors.SoftDeleteTest do
   import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
 
   import Ecto.Query
+  import Matara.CrossContext, only: [hard_delete_floor: 2]
 
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.{Floors, Repo}
-  alias Matara.Floors.{Floor, HardDeleteFloor, ScheduleFloorHardDeletes}
+  alias Matara.CrossContext.{HardDeleteFloor, ScheduleFloorHardDeletes}
+  alias Matara.Floors.Floor
 
   setup do
     {owner, token} = owner_fixture()
@@ -71,7 +73,7 @@ defmodule Matara.Floors.SoftDeleteTest do
            |> json_response(422)
 
     backdate(floor, 12 * 60)
-    assert {:ok, ^floor} = Floors.hard_delete_floor(Scope.system(), floor)
+    assert {:ok, ^floor} = hard_delete_floor(Scope.system(), floor)
 
     assert %{"name" => "Reserved"} = resource(token, :post, "/floors", %{"name" => "Reserved"})
   end
@@ -93,14 +95,14 @@ defmodule Matara.Floors.SoftDeleteTest do
     %{"id" => floor} = resource(token, :post, "/floors", %{"name" => "Removed"})
     resource(token, :delete, "/floors/#{floor}", %{})
 
-    assert {:ok, ^floor} = Floors.hard_delete_floor(Scope.system(), floor)
+    assert {:ok, ^floor} = hard_delete_floor(Scope.system(), floor)
     refute Repo.exists?(from f in Floor, where: f.id == ^floor)
   end
 
   test "the hard delete leaves Floors that are not deleted", %{token: token} do
     %{"id" => floor} = resource(token, :post, "/floors", %{"name" => "Kept"})
     assert {:ok, []} = Floors.floors_due_for_hard_delete(Scope.system())
-    assert {:error, :not_found} = Floors.hard_delete_floor(Scope.system(), floor)
+    assert {:error, :not_found} = hard_delete_floor(Scope.system(), floor)
     assert [%{"id" => ^floor}] = resource(token, :get, "/floors", %{})
   end
 
@@ -110,7 +112,7 @@ defmodule Matara.Floors.SoftDeleteTest do
     backdate(floor, 12 * 60)
 
     assert {:error, :forbidden} = Floors.floors_due_for_hard_delete(scope)
-    assert {:error, :forbidden} = Floors.hard_delete_floor(scope, floor)
+    assert {:error, :forbidden} = hard_delete_floor(scope, floor)
   end
 
   test "a cron job enqueues one unique hard delete job per due Floor", %{token: token} do

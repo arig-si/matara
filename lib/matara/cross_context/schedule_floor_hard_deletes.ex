@@ -1,11 +1,11 @@
-defmodule Matara.Floors.ScheduleFloorHardDeletes do
+defmodule Matara.CrossContext.ScheduleFloorHardDeletes do
   @moduledoc false
 
   use Oban.Worker, queue: :default, max_attempts: 1
 
   alias Matara.Access.Scope
+  alias Matara.CrossContext.HardDeleteFloor
   alias Matara.Floors
-  alias Matara.Floors.HardDeleteFloor
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do

@@ -44,4 +44,5 @@ defmodule Matara.Revisions do
   defdelegate list_skills(scope, revision_id, page), to: UseCases.Skills
   defdelegate get_skill(scope, revision_id, name), to: UseCases.Skills
   defdelegate station_setup(scope, station_id), to: UseCases.Skills
+  defdelegate delete_floor_skills(scope, floor_id), to: UseCases.Skills
 end

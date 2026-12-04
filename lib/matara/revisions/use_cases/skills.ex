@@ -3,6 +3,8 @@ defmodule Matara.Revisions.UseCases.Skills do
 
   import Ecto.Changeset
   import Ecto.Query
+  import Matara.Access.Scope, only: [system: 0]
+  import Matara.Files, only: [get_files: 2]
 
   alias Matara.{Files, Repo}
   alias Matara.Access.Scope
@@ -21,7 +23,7 @@ defmodule Matara.Revisions.UseCases.Skills do
          :ok <- Files.validate_upload_size(path),
          :ok <- validate_archive(path),
          {:ok, skill} <- available_skill_name(revision, name) do
-      Files.with_upload(Scope.system(), path, upload.content_type, fn batch ->
+      Files.with_upload(system(), path, upload.content_type, fn batch ->
         UseCases.Revisions.mutate_revision(scope, revision_id, fn _revision ->
           register_skill(skill, batch)
         end)
@@ -35,7 +37,7 @@ defmodule Matara.Revisions.UseCases.Skills do
         with true <- is_binary(name) and Regex.match?(@key, name),
              %Skill{} = skill <- Repo.get_by(skills(revision.id), name: name),
              :ok <- skill_unused(revision.id, name),
-             {:ok, file} <- Files.get_file(Scope.system(), skill.file_id),
+             {:ok, file} <- Files.get_file(system(), skill.file_id),
              {:ok, deleted} <- Repo.delete(skill) do
           {:ok, {skill_metadata(deleted, file), file}}
         else
@@ -45,7 +47,7 @@ defmodule Matara.Revisions.UseCases.Skills do
       end)
 
     with {:ok, {skill, file}} <- result do
-      :ok = Files.delete_files(Scope.system(), [file])
+      :ok = Files.delete_files(system(), [file])
       {:ok, skill}
     end
   end
@@ -62,7 +64,7 @@ defmodule Matara.Revisions.UseCases.Skills do
   def station_setup(scope, station_id) do
     with {:ok, station, revision} <- UseCases.Stations.runner_station(scope, station_id) do
       skills = Repo.all(assigned_skills(scope))
-      {:ok, files} = Files.get_files(Scope.system(), Enum.map(skills, & &1.file_id))
+      {:ok, files} = get_files(system(), Enum.map(skills, & &1.file_id))
 
       archives =
         Map.new(skills, fn skill ->
@@ -87,7 +89,7 @@ defmodule Matara.Revisions.UseCases.Skills do
   def list_skills(scope, revision_id, page) do
     with {:ok, query} <- skill_read_query(scope, revision_id),
          {:ok, page} <- Page.list(query, :name, page, & &1, @key),
-         {:ok, files} <- Files.get_files(Scope.system(), Enum.map(page.data, & &1.file_id)) do
+         {:ok, files} <- get_files(system(), Enum.map(page.data, & &1.file_id)) do
       {:ok,
        %{page | data: Enum.map(page.data, &skill_metadata(&1, Map.fetch!(files, &1.file_id)))}}
     end
@@ -97,7 +99,7 @@ defmodule Matara.Revisions.UseCases.Skills do
     with {:ok, query} <- skill_read_query(scope, revision_id),
          true <- is_binary(name) and Regex.match?(@key, name),
          %Skill{file_id: file_id} <- Repo.one(from skill in query, where: skill.name == ^name),
-         {:ok, file} <- Files.get_file(Scope.system(), file_id) do
+         {:ok, file} <- Files.get_file(system(), file_id) do
       {:ok, %{file | media_type: "application/gzip"}}
     else
       nil -> {:error, :not_found}
@@ -144,7 +146,7 @@ defmodule Matara.Revisions.UseCases.Skills do
   def copy_skills(source_revision_id, fork_revision_id) do
     skills = Repo.all(skills(source_revision_id))
 
-    with {:ok, copies} <- Files.copy_files(Scope.system(), Enum.map(skills, & &1.file_id)) do
+    with {:ok, copies} <- Files.copy_files(system(), Enum.map(skills, & &1.file_id)) do
       rows =
         for skill <- skills do
           %{
@@ -159,12 +161,14 @@ defmodule Matara.Revisions.UseCases.Skills do
     end
   end
 
-  @doc "Deletes the Skills of the Floor's Revisions and returns their File ids."
-  def delete_floor_skills(floor_id) do
-    {_count, file_ids} =
-      Repo.delete_all(from skill in floor_skills(floor_id), select: skill.file_id)
+  def delete_floor_skills(scope, floor_id) do
+    with :ok <- authorize(scope, :delete_floor_skills) do
+      {_count, file_ids} =
+        Repo.delete_all(from skill in floor_skills(floor_id), select: skill.file_id)
 
-    file_ids
+      {:ok, files} = get_files(system(), file_ids)
+      Files.delete_files(system(), Map.values(files))
+    end
   end
 
   def floor_skills?(floor_id), do: Repo.exists?(floor_skills(floor_id))
@@ -180,7 +184,7 @@ defmodule Matara.Revisions.UseCases.Skills do
 
   defp register_skill(skill, batch) do
     with {:ok, skill} <- check_skill_name(skill),
-         {:ok, [{_, file}]} <- Files.register_uploads(Scope.system(), batch),
+         {:ok, [{_, file}]} <- Files.register_uploads(system(), batch),
          {:ok, saved} <- Repo.insert(put_change(skill, :file_id, file.id)) do
       {:ok, skill_metadata(saved, file)}
     end
@@ -230,4 +234,7 @@ defmodule Matara.Revisions.UseCases.Skills do
 
   defp skill_metadata(skill, file),
     do: skill |> Map.take([:id, :name]) |> Map.put(:file_sha256, file.sha256)
+
+  defp authorize(%Scope{kind: :system}, :delete_floor_skills), do: :ok
+  defp authorize(_scope, _action), do: {:error, :forbidden}
 end
