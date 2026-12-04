@@ -3,10 +3,9 @@ defmodule Matara.Extensions do
 
   import Ecto.Query
 
-  alias Matara.Repo
+  alias Matara.{Encryption, Repo}
   alias Matara.Access.Scope
   alias Matara.Extensions.Extension
-  alias Matara.Floors.Secrets
   alias Matara.Work.{Input, Page}
 
   @topic "extensions"
@@ -36,7 +35,7 @@ defmodule Matara.Extensions do
       row = %Extension{
         identifier: identifier,
         address: address,
-        ciphertext: Secrets.encrypt(key, @salt),
+        ciphertext: Encryption.encrypt(key, @salt),
         registered_at: DateTime.utc_now(:microsecond)
       }
 
@@ -78,7 +77,7 @@ defmodule Matara.Extensions do
         {:error, :unregistered_extension}
 
       {address, ciphertext} ->
-        case Secrets.decrypt(ciphertext, @salt) do
+        case Encryption.decrypt(ciphertext, @salt) do
           {:ok, key} -> resolve_key(address, key)
           :error -> {:error, :extension_unavailable}
         end

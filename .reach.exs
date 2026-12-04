@@ -3,6 +3,7 @@
   layers: [
     platform: [
       "Matara",
+      "Matara.Encryption",
       "Matara.Repo",
       "Matara.Mailer",
       "Matara.Schema",
@@ -143,11 +144,7 @@
       {:storage, :ops},
       {:extensions, :accounts},
       {:extensions, :storage},
-      # Known violations, to be removed.
-      {:extensions, :floors,
-       except_edges: [
-         {"Matara.Extensions", "Matara.Floors.Secrets"}
-       ]},
+      {:extensions, :floors},
       {:extensions, :revisions},
       {:extensions, :work_orders},
       {:extensions, :work_agents},

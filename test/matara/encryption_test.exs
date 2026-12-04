@@ -1,0 +1,40 @@
+defmodule Matara.EncryptionTest do
+  use Matara.DataCase, async: true
+
+  import Matara.AcceptanceFixtures, only: [owner_fixture: 0]
+
+  alias Matara.{Accounts, Extensions, Floors, Repo}
+  alias Matara.Extensions.Extension
+  alias Matara.Floors.{Secret, Secrets}
+
+  @floor_ciphertext "XCP.0Wg4_PFQk5PfswrWClh9lGY84lAEVTX2X5jQj-yQ3s9mqoFqECjUXw02HxrgrjMH2cxwVZSROhjOcEAenkolC62GcTdr6xyRwpLXTTRzI7_MfqaxsH3NBQ"
+  @extension_ciphertext "XCP.RBwQK0Il60ioBMEtwFn6g-28dqMZAsSiGehExmcwNiUWlsHB1JE1AOGy3E_F0j0QKInMkNA6wzCu_4unqQEfZZp25JhT-nb0orUuCoxWIjFjD73iPNaZGvyxsX-4pXcDb2-62B0AgR4g"
+
+  test "reads a Floor secret stored before Matara.Encryption" do
+    {owner, _token} = owner_fixture()
+    scope = Accounts.scope_for_user(owner)
+    {:ok, floor} = Floors.create_floor(scope, %{"name" => "Stored secrets"})
+
+    Repo.insert!(%Secret{
+      floor_id: floor.id,
+      name: "crm-token",
+      ciphertext: @floor_ciphertext,
+      last_set_at: DateTime.utc_now(:microsecond)
+    })
+
+    assert Secrets.resolve_headers(floor.id, %{"Authorization" => %{"secret" => "crm-token"}}) ==
+             {:ok, [{"authorization", "floor-value-written-before"}]}
+  end
+
+  test "reads an Extension key stored before Matara.Encryption" do
+    Repo.insert!(%Extension{
+      identifier: "com.example.stored",
+      address: "http://x.test",
+      ciphertext: @extension_ciphertext,
+      registered_at: DateTime.utc_now(:microsecond)
+    })
+
+    assert Extensions.resolve("com.example.stored") ==
+             {:ok, %{address: "http://x.test", key: String.duplicate("A", 43)}}
+  end
+end
