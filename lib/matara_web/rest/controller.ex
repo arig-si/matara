@@ -1,7 +1,7 @@
 defmodule MataraWeb.Rest.Controller do
   use MataraWeb, :controller
 
-  alias Matara.{Accounts, Floors, History, Inbox, Work}
+  alias Matara.{Accounts, Floors, History, Inbox, Revisions, Work}
   alias Matara.Access.Scope
   alias Matara.Floors.{Extensions, Secrets}
   alias Matara.Work.{Approvals, Heartbeat, Input, Transcripts}
@@ -152,7 +152,7 @@ defmodule MataraWeb.Rest.Controller do
 
   def get_item(conn, scope, %{id: id}), do: respond(conn, Work.get_item(scope, id))
 
-  def station_setup(conn, scope, %{id: id}), do: respond(conn, Floors.station_setup(scope, id))
+  def station_setup(conn, scope, %{id: id}), do: respond(conn, Revisions.station_setup(scope, id))
 
   def agent_view(conn, scope, %{id: id}) do
     with {:ok, view} <- Work.agent_bootstrap(scope, id) do

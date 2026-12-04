@@ -7,7 +7,7 @@ defmodule Matara.Floors.FileOwnershipTest do
 
   alias Matara.Access.Scope
   alias Matara.Accounts
-  alias Matara.{Files, Floors, Repo}
+  alias Matara.{Files, Floors, Repo, Revisions}
   alias Matara.Floors.{Floor, FloorFile}
   alias Matara.Revisions.{Revision, Skill}
   alias Matara.Floors.Files, as: FloorsFiles
@@ -61,18 +61,18 @@ defmodule Matara.Floors.FileOwnershipTest do
     shared = skill_upload(dir, "shared")
 
     assert {:ok, %{file_sha256: shared_digest}} =
-             Floors.put_skill(scope, revision, "kept", shared)
+             Revisions.put_skill(scope, revision, "kept", shared)
 
     assert {:ok, %{sha256: ^shared_digest}} = Floors.put_file(scope, floor, shared)
-    assert {:ok, %{name: "kept"}} = Floors.delete_skill(scope, revision, "kept")
+    assert {:ok, %{name: "kept"}} = Revisions.delete_skill(scope, revision, "kept")
     assert File.exists?(stored(dir, shared_digest))
 
     alone = skill_upload(dir, "alone")
-    assert {:ok, %{file_sha256: digest}} = Floors.put_skill(scope, revision, "gone", alone)
+    assert {:ok, %{file_sha256: digest}} = Revisions.put_skill(scope, revision, "gone", alone)
     assert File.exists?(stored(dir, digest))
 
     assert {:ok, %{name: "gone", file_sha256: ^digest}} =
-             Floors.delete_skill(scope, revision, "gone")
+             Revisions.delete_skill(scope, revision, "gone")
 
     refute File.exists?(stored(dir, digest))
   end
@@ -84,10 +84,10 @@ defmodule Matara.Floors.FileOwnershipTest do
   } do
     %{"default_revision_id" => source} = resource(token, :post, "/floors", %{"name" => "Fork"})
     upload = skill_upload(dir, "forked")
-    assert {:ok, %{file_sha256: digest}} = Floors.put_skill(scope, source, "playbook", upload)
+    assert {:ok, %{file_sha256: digest}} = Revisions.put_skill(scope, source, "playbook", upload)
     %{"id" => fork} = resource(token, :post, "/revisions/#{source}/fork", %{})
 
-    assert {:ok, _} = Floors.delete_skill(scope, source, "playbook")
+    assert {:ok, _} = Revisions.delete_skill(scope, source, "playbook")
     assert File.exists?(stored(dir, digest))
 
     assert [%{"name" => "playbook", "file_sha256" => ^digest}] =
@@ -109,7 +109,7 @@ defmodule Matara.Floors.FileOwnershipTest do
     assert {:ok, floor_file} = Floors.put_file(scope, floor, text_upload(dir, "held"))
 
     assert {:ok, %{file_sha256: digest}} =
-             Floors.put_skill(scope, revision, "held", skill_upload(dir, "held"))
+             Revisions.put_skill(scope, revision, "held", skill_upload(dir, "held"))
 
     skill_file_id =
       Repo.one!(from skill in Skill, where: skill.name == "held", select: skill.file_id)
@@ -188,7 +188,7 @@ defmodule Matara.Floors.FileOwnershipTest do
     assert {:ok, %{sha256: note}} = Floors.put_file(scope, floor, text_upload(dir, name))
 
     assert {:ok, %{file_sha256: archive}} =
-             Floors.put_skill(scope, revision, "playbook", skill_upload(dir, name))
+             Revisions.put_skill(scope, revision, "playbook", skill_upload(dir, name))
 
     for digest <- [note, archive], do: assert(File.exists?(stored(dir, digest)))
     {floor, [note, archive]}

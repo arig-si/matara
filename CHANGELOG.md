@@ -29,6 +29,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Move the operator commands into a MataraOps layer. To re-encrypt secrets, run `bin/matara eval "MataraOps.Release.reencrypt_secrets()"`. (#32)
 - Move access tokens and the Scope into a new Access context (#33)
 - Move the Revision modules into a new Revisions context (#34)
+- Move the Skill functions from Matara.Floors to a new Matara.Revisions facade (#36)
 
 ## [0.3.0] - 2026-12-01
 
