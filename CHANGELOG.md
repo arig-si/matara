@@ -41,6 +41,10 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Share one record fetch in Matara.Repo and move the MCP secret references into Revisions (#44)
 - Move the runner Station reads from Matara.Floors into the Stations use-case slice (#45)
 
+### Fixed
+
+- Fix a race in the removed-person LiveView test (#48)
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
