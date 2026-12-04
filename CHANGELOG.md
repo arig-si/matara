@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Add a Reach architecture policy for the target context map, with today's violations as a baseline (#PR)
 - The Reach code analysis package is available in development and test, and is not part of a release. (#23, #24)
 - Install Oban for background jobs (#21)
 - Add a customer MCP endpoint for running Work Orders (#15)
