@@ -7,7 +7,7 @@ defmodule Matara.Floors.FileOwnershipTest do
 
   alias Matara.Access.Scope
   alias Matara.Accounts
-  alias Matara.{Files, Floors, Repo, Revisions}
+  alias Matara.{CrossContext, Files, Floors, Repo, Revisions}
   alias Matara.Floors.{Floor, FloorFile}
   alias Matara.Revisions.{Revision, Skill}
   alias Matara.Floors.Files, as: FloorsFiles
@@ -145,7 +145,7 @@ defmodule Matara.Floors.FileOwnershipTest do
   } do
     {floor, digests} = floor_with_files(scope, token, dir, "Interrupted")
     file_ids = held_file_ids(floor)
-    assert {:ok, %{id: ^floor}} = Floors.delete_floor(scope, floor)
+    assert {:ok, %{id: ^floor}} = CrossContext.delete_floor(scope, floor)
 
     floor |> FloorsFiles.delete_floor_files() |> FloorsFiles.delete_files()
     assert [_skill_file] = held_file_ids(floor)
@@ -173,7 +173,7 @@ defmodule Matara.Floors.FileOwnershipTest do
 
   defp hard_delete(scope, floor) do
     if Repo.exists?(from f in Floor, where: f.id == ^floor and is_nil(f.deleted_at)),
-      do: assert({:ok, %{id: ^floor}} = Floors.delete_floor(scope, floor))
+      do: assert({:ok, %{id: ^floor}} = CrossContext.delete_floor(scope, floor))
 
     deleted_at = DateTime.add(DateTime.utc_now(), -13, :hour)
     Repo.update_all(from(f in Floor, where: f.id == ^floor), set: [deleted_at: deleted_at])

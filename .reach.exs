@@ -84,6 +84,9 @@
       "Matara.Work.ApprovalRequest",
       "Matara.Work.ApprovalSession"
     ],
+    cross_context: [
+      "Matara.CrossContext"
+    ],
     web: [
       "MataraWeb",
       "MataraWeb.*"
@@ -104,6 +107,7 @@
       {:platform, :revisions},
       {:platform, :work_orders},
       {:platform, :work_agents},
+      {:platform, :cross_context},
       {:platform, :web},
       {:platform, :ops},
       {:access, :accounts},
@@ -113,6 +117,7 @@
       {:access, :revisions},
       {:access, :work_orders},
       {:access, :work_agents},
+      {:access, :cross_context},
       {:access, :web},
       {:access, :ops},
       {:accounts, :storage},
@@ -132,6 +137,7 @@
        except_edges: [
          {"Matara.Accounts", "Matara.Work.Approvals"}
        ]},
+      {:accounts, :cross_context},
       {:accounts, :web},
       {:accounts, :ops},
       {:storage, :accounts},
@@ -140,6 +146,7 @@
       {:storage, :revisions},
       {:storage, :work_orders},
       {:storage, :work_agents},
+      {:storage, :cross_context},
       {:storage, :web},
       {:storage, :ops},
       {:extensions, :accounts},
@@ -148,6 +155,7 @@
       {:extensions, :revisions},
       {:extensions, :work_orders},
       {:extensions, :work_agents},
+      {:extensions, :cross_context},
       {:extensions, :web},
       {:extensions, :ops},
       # Known violations, to be removed.
@@ -166,14 +174,15 @@
       # Known violations, to be removed.
       {:floors, :work_orders,
        except_edges: [
-         {"Matara.Floors", "Matara.Work.Order"},
          {"Matara.Floors.Files", "Matara.Work"}
        ]},
       {:floors, :work_agents},
+      {:floors, :cross_context},
       {:floors, :web},
       {:floors, :ops},
       {:revisions, :work_orders},
       {:revisions, :work_agents},
+      {:revisions, :cross_context},
       {:revisions, :web},
       {:revisions, :ops},
       # Known violations, to be removed.
@@ -187,14 +196,18 @@
          {"Matara.Work.Transaction", "Matara.Work.Approvals"},
          {"Matara.Work.Wanted", "Matara.Work.Heartbeat"}
        ]},
+      {:work_orders, :cross_context},
       # Known violations, to be removed.
       {:work_orders, :web,
        except_edges: [
          {"Matara.Work.Item", "MataraWeb.Endpoint"}
        ]},
       {:work_orders, :ops},
+      {:work_agents, :cross_context},
       {:work_agents, :web},
       {:work_agents, :ops},
+      {:cross_context, :web},
+      {:cross_context, :ops},
       {:web, :ops}
     ]
   ],

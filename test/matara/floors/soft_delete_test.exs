@@ -34,6 +34,31 @@ defmodule Matara.Floors.SoftDeleteTest do
     assert %DateTime{} = Repo.one!(from f in Floor, where: f.id == ^floor, select: f.deleted_at)
   end
 
+  test "a Floor with a Work Order is not deleted", %{token: token} do
+    %{"id" => floor} = resource(token, :post, "/floors", %{"name" => "Busy"})
+    [%{"id" => revision}] = resource(token, :get, "/floors/#{floor}/revisions", %{})
+    [%{"id" => group}] = resource(token, :get, "/revisions/#{revision}/groups", %{})
+
+    %{"id" => lead} =
+      resource(token, :post, "/revisions/#{revision}/stations", %{
+        "name" => "lead",
+        "group_id" => group
+      })
+
+    resource(token, :patch, "/groups/#{group}", %{"root_station_id" => lead})
+
+    resource(token, :post, "/orders", %{
+      "floor_id" => floor,
+      "title" => "Keep the Floor",
+      "request" => "Use the Floor.",
+      "budget_nano" => 1_000
+    })
+
+    assert token |> request(:delete, "/floors/#{floor}", %{}) |> json_response(409)
+    assert nil == Repo.one!(from f in Floor, where: f.id == ^floor, select: f.deleted_at)
+    assert [%{"id" => ^floor}] = resource(token, :get, "/floors", %{})
+  end
+
   test "a deleted Floor's name stays taken until the hard delete", %{token: token} do
     %{"id" => floor} = resource(token, :post, "/floors", %{"name" => "Reserved"})
     %{"id" => other} = resource(token, :post, "/floors", %{"name" => "Other"})

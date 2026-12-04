@@ -1,7 +1,7 @@
 defmodule MataraWeb.Rest.Controller do
   use MataraWeb, :controller
 
-  alias Matara.{Accounts, Floors, History, Inbox, Revisions, Work}
+  alias Matara.{Accounts, CrossContext, Floors, History, Inbox, Revisions, Work}
   alias Matara.Access.Scope
   alias Matara.Extensions
   alias Matara.Floors.Secrets
@@ -56,7 +56,7 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Floors.rename_floor(scope, id, conn.body_params))
 
   def delete_floor(conn, scope, %{id: id}),
-    do: respond(conn, Floors.delete_floor(scope, id))
+    do: respond(conn, CrossContext.delete_floor(scope, id))
 
   def list_extensions(conn, scope, params),
     do: respond(conn, Extensions.list(scope, page_params(params)))
