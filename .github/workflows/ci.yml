@@ -59,6 +59,9 @@ jobs:
 
       - run: mix reach.check --arch
 
+      # The same layers, applied to every module reference.
+      - run: mix matara.arch.check
+
       - name: Build assets
         run: |
           mix assets.setup

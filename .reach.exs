@@ -1,4 +1,8 @@
 # See deps/reach/guides/overview.md and deps/reach/guides/configuration.md
+#
+# `mix reach.check --arch` applies the layers and forbidden dependencies below to
+# remote function calls. `mix matara.arch.check` applies them to every module
+# reference, and fails when an `except_edges` pair no longer exists.
 [
   layers: [
     platform: [
@@ -151,7 +155,11 @@
          {"Matara.Floors.Extensions", "Matara.Floors"},
          {"Matara.Floors.Extensions", "Matara.Floors.Secrets"}
        ]},
-      {:extensions, :revisions},
+      # Known violations, to be removed.
+      {:extensions, :revisions,
+       except_edges: [
+         {"Matara.Floors.Extensions", "Matara.Revisions.Station"}
+       ]},
       {:extensions, :work_orders},
       {:extensions, :work_agents},
       {:extensions, :web},
@@ -166,12 +174,14 @@
          {"Matara.Floors", "Matara.Revisions.Station"},
          {"Matara.Floors", "Matara.Revisions.StationGroup"},
          {"Matara.Floors.Floor", "Matara.Revisions.Configuration"},
+         {"Matara.Floors.Floor", "Matara.Revisions.Revision"},
          {"Matara.Floors.Secrets", "Matara.Revisions.Configuration"}
        ]},
       # Known violations, to be removed.
       {:floors, :work_orders,
        except_edges: [
          {"Matara.Floors", "Matara.Work.Item"},
+         {"Matara.Floors", "Matara.Work.Order"},
          {"Matara.Floors.Files", "Matara.Work"}
        ]},
       {:floors, :work_agents},
@@ -185,12 +195,18 @@
       {:work_orders, :work_agents,
        except_edges: [
          {"Matara.Work", "Matara.Work.ApprovalRequest"},
+         {"Matara.History", "Matara.Work.ApprovalRequest"},
          {"Matara.Work", "Matara.Work.Approvals"},
+         {"Matara.Work", "Matara.Work.Run"},
          {"Matara.Work.Transaction", "Matara.Work.ApprovalSession"},
          {"Matara.Work.Transaction", "Matara.Work.Approvals"},
          {"Matara.Work.Wanted", "Matara.Work.Heartbeat"}
        ]},
-      {:work_orders, :web},
+      # Known violations, to be removed.
+      {:work_orders, :web,
+       except_edges: [
+         {"Matara.Work.Item", "MataraWeb.Endpoint"}
+       ]},
       {:work_orders, :ops},
       {:work_agents, :web},
       {:work_agents, :ops},
