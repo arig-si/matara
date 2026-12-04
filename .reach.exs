@@ -165,6 +165,7 @@
       # Known violations, to be removed.
       {:floors, :revisions,
        except_edges: [
+         {"Matara.Floors", "Matara.Revisions"},
          {"Matara.Floors", "Matara.Revisions.MCPServers"},
          {"Matara.Floors", "Matara.Revisions.Profile"},
          {"Matara.Floors", "Matara.Revisions.Revision"},

@@ -2,7 +2,7 @@ defmodule Matara.Work.Run do
   @moduledoc false
 
   import Ecto.Query
-  alias Matara.Floors
+  alias Matara.{Floors, Revisions}
   alias Matara.Revisions.{Revision, Station}
   alias Matara.Work.{Access, ApprovalSession, Input, Item, Order, Page, Transaction}
 
@@ -74,7 +74,7 @@ defmodule Matara.Work.Run do
   end
 
   defp launch_details(row) do
-    with {:ok, profile} <- Floors.selected_profile(row.profiles, row.profile_name) do
+    with {:ok, profile} <- Revisions.selected_profile(row.profiles, row.profile_name) do
       details = Map.drop(row, [:id, :profiles, :profile_name])
       {:ok, Map.merge(details, %{work_item_id: row.id, profile: profile})}
     end

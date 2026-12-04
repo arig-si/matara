@@ -5,6 +5,9 @@ defmodule Matara.Revisions do
 
   alias Matara.Revisions.UseCases
 
+  defdelegate select_profile(revision_id, station_id, name), to: UseCases.Profiles
+  defdelegate selected_profile(profiles, name), to: UseCases.Profiles
+
   defdelegate get_revision(scope, id), to: UseCases.Revisions
   defdelegate list_revisions(scope, floor_id, page), to: UseCases.Revisions
   defdelegate update_revision(scope, id, attrs), to: UseCases.Revisions

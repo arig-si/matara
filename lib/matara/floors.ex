@@ -7,7 +7,7 @@ defmodule Matara.Floors do
 
   import Ecto.Changeset
 
-  alias Matara.{Accounts, Repo}
+  alias Matara.{Accounts, Repo, Revisions}
   alias Matara.Access.Scope
 
   alias Matara.Floors.{Extension, Extensions, Files, Floor}
@@ -403,7 +403,7 @@ defmodule Matara.Floors do
     with :ok <- authorize(scope, :agent_configuration),
          {:ok, station, revision} <- fetch_runner_station(scope, station_id),
          {:ok, group} <- fetch(in_revision(StationGroup, revision.id), station.group_id),
-         {:ok, profile} <- selected_profile(station.profiles, profile_name) do
+         {:ok, profile} <- Revisions.selected_profile(station.profiles, profile_name) do
       peers = station |> destinations(group) |> order_by([peer], [peer.position, peer.id])
 
       {:ok,
@@ -428,19 +428,6 @@ defmodule Matara.Floors do
     station
     |> Map.take([:id, :name, :title, :job, :prompt])
     |> Map.put(:mcp_servers, servers)
-  end
-
-  @doc false
-  def selected_profile(profiles, name) do
-    case Enum.find(profiles, &(&1.name == name)) do
-      nil ->
-        {:ok, nil}
-
-      profile ->
-        with :ok <- Profile.validate_settings(profile) do
-          {:ok, Map.take(profile, [:name, :harness, :model, :effort, :harness_settings])}
-        end
-    end
   end
 
   def create_station(scope, revision_id, attrs) do
@@ -615,29 +602,6 @@ defmodule Matara.Floors do
   end
 
   defp destinations(_station, _group), do: from(station in Station, where: false)
-
-  def select_profile(revision_id, station_id, name) do
-    with {:ok, station} <- fetch(in_revision(Station, revision_id), station_id) do
-      case find_profile(station.profiles, name) do
-        %{} = profile ->
-          with :ok <- Profile.validate_settings(profile), do: {:ok, profile.name}
-
-        nil when is_nil(name) ->
-          {:ok, nil}
-
-        nil ->
-          names = Enum.map_join(station.profiles, ", ", & &1.name)
-          available = if names == "", do: "none", else: names
-
-          {:error,
-           {:rule,
-            "profile must name an available Profile at Station #{station.name} (#{available})."}}
-      end
-    end
-  end
-
-  defp find_profile(profiles, nil), do: Enum.find(profiles, & &1.recommended)
-  defp find_profile(profiles, name), do: Enum.find(profiles, &(&1.name == name))
 
   defp change_revision(scope, action, id, fun) do
     with_locked_revision(scope, action, id, fn revision ->
