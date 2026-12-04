@@ -7,4 +7,4 @@ if [ "$#" -ne 2 ]; then
 fi
 
 umask 077
-exec "$(dirname "$0")/matara" eval 'apply(Matara.RuntimeToken, :issue, System.argv())' "$@"
+exec "$(dirname "$0")/matara" eval 'apply(MataraOps.RuntimeToken, :issue, System.argv())' "$@"

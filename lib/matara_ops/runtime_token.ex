@@ -1,7 +1,8 @@
-defmodule Matara.RuntimeToken do
+defmodule MataraOps.RuntimeToken do
   @moduledoc false
 
-  alias Matara.{Accounts, Release}
+  alias Matara.Accounts
+  alias MataraOps.Release
 
   def issue(owner_email, path) do
     Release.run_command(

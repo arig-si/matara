@@ -2,4 +2,4 @@
 set -eu
 
 cd -P -- "$(dirname -- "$0")"
-exec ./matara eval 'Matara.Release.migrate()'
+exec ./matara eval 'MataraOps.Release.migrate()'

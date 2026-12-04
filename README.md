@@ -274,7 +274,7 @@ Rotating `SECRET_KEY_BASE` only signs people out; stored Floor secrets and
 Extension keys stay readable. To change `MATARA_SECRETS_KEY`:
 
 1. Set `MATARA_SECRETS_KEY_PREVIOUS` to the old key and `MATARA_SECRETS_KEY` to a new one (`openssl rand -hex 32`), then restart Matara.
-2. Run `bin/matara eval "Matara.Release.reencrypt_secrets()"`. It re-encrypts every stored Floor secret and Extension key with the new key in one transaction. If any value can be read with neither key, it changes nothing and says how many.
+2. Run `bin/matara eval "MataraOps.Release.reencrypt_secrets()"`. It re-encrypts every stored Floor secret and Extension key with the new key in one transaction. If any value can be read with neither key, it changes nothing and says how many.
 3. Remove `MATARA_SECRETS_KEY_PREVIOUS` and restart.
 
 A Floor secret that neither key can read makes the Station's MCP call fail before dispatch, so no request is sent. Matara never logs the value or the keys.

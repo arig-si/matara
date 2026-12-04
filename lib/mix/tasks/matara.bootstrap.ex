@@ -1,7 +1,7 @@
 defmodule Mix.Tasks.Matara.Bootstrap do
   use Mix.Task
 
-  alias Matara.Release
+  alias MataraOps.Release
 
   @shortdoc "Create the first owner and print their login and bearer token"
   @moduledoc """
