@@ -7,7 +7,7 @@ defmodule Matara.Floors.Files do
 
   import Ecto.Query
 
-  alias Matara.{Files, Floors, Repo, Work}
+  alias Matara.{Files, Floors, Repo}
   alias Matara.Access.Scope
   alias Matara.Floors.FloorFile
   alias Matara.Work.Page
@@ -64,8 +64,8 @@ defmodule Matara.Floors.Files do
     end
   end
 
-  def list_files(scope, floor_id, page) do
-    with {:ok, visible} <- read_filter(scope, floor_id),
+  def list_files(scope, floor_id, page, attached_files) do
+    with {:ok, visible} <- read_filter(scope, floor_id, attached_files),
          {:ok, page} <-
            Page.list(
              from(file in visible.(from(file in FloorFile, as: :file)),
@@ -81,8 +81,8 @@ defmodule Matara.Floors.Files do
     end
   end
 
-  def get_file(scope, floor_id, sha256) do
-    with {:ok, visible} <- read_filter(scope, floor_id),
+  def get_file(scope, floor_id, sha256, attached_files) do
+    with {:ok, visible} <- read_filter(scope, floor_id, attached_files),
          true <- Files.digest?(sha256),
          %FloorFile{file_id: file_id} <- Repo.one(floor_file(floor_id, sha256, visible)) do
       Files.get_file(Scope.system(), file_id)
@@ -93,8 +93,8 @@ defmodule Matara.Floors.Files do
   end
 
   @doc "Whether the scope can read a File of the Floor with the digest."
-  def file_readable?(scope, floor_id, sha256) do
-    case read_filter(scope, floor_id) do
+  def file_readable?(scope, floor_id, sha256, attached_files) do
+    case read_filter(scope, floor_id, attached_files) do
       {:ok, visible} -> file_exists?(floor_id, sha256, visible)
       _ -> false
     end
@@ -147,16 +147,17 @@ defmodule Matara.Floors.Files do
     Files.delete_files(Scope.system(), Map.values(files))
   end
 
-  defp read_filter(scope, floor_id) do
+  defp read_filter(scope, floor_id, attached_files) do
     with :ok <- Floors.authorize_file(scope, floor_id, :read),
-         do: {:ok, &visible_files(&1, scope)}
+         do: {:ok, &visible_files(&1, scope, attached_files)}
   end
 
-  defp visible_files(query, %Scope{kind: :person, role: role}) when role in [:owner, :admin],
-    do: query
+  defp visible_files(query, %Scope{kind: :person, role: role}, _attached_files)
+       when role in [:owner, :admin],
+       do: query
 
-  defp visible_files(query, %Scope{kind: kind} = scope) when kind in [:person, :runner] do
-    where(query, exists(subquery(Work.attached_files(scope))))
+  defp visible_files(query, %Scope{kind: kind}, attached_files) when kind in [:person, :runner] do
+    where(query, exists(subquery(attached_files)))
   end
 
   defp lock_floor(floor_id, fun) do

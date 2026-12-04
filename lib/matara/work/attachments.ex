@@ -22,7 +22,7 @@ defmodule Matara.Work.Attachments do
   A runner can attach what it can read. Anyone else can attach any File of the Floor.
   """
   def file_attachable?(%Scope{kind: :runner} = scope, floor_id, sha256),
-    do: Floors.file_readable?(scope, floor_id, sha256)
+    do: Floors.file_readable?(scope, floor_id, sha256, attached_files(scope))
 
   def file_attachable?(_scope, floor_id, sha256),
     do: Floors.file_exists?(floor_id, sha256)
