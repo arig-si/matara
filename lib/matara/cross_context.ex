@@ -1,5 +1,5 @@
 defmodule Matara.CrossContext do
-  alias Matara.{Floors, Repo, Work}
+  alias Matara.{Floors, Repo, Revisions, Work}
 
   def delete_floor(scope, id) do
     result =
@@ -11,6 +11,13 @@ defmodule Matara.CrossContext do
 
     if match?({:ok, _}, result), do: Floors.notify_change()
     result
+  end
+
+  def hard_delete_floor(scope, id) do
+    with {:ok, _floor} <- Floors.fetch_deleted_floor(scope, id),
+         :ok <- Revisions.delete_floor_skills(scope, id) do
+      Floors.hard_delete_floor(scope, id)
+    end
   end
 
   def list_floor_files(scope, floor_id, page),

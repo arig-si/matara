@@ -35,9 +35,7 @@
       "Matara.Floors.Secret",
       "Matara.Floors.Secrets",
       "Matara.Floors.FloorFile",
-      "Matara.Floors.Files",
-      "Matara.Floors.HardDeleteFloor",
-      "Matara.Floors.ScheduleFloorHardDeletes"
+      "Matara.Floors.Files"
     ],
     revisions: [
       "Matara.Revisions",
@@ -85,7 +83,9 @@
       "Matara.Work.ApprovalSession"
     ],
     cross_context: [
-      "Matara.CrossContext"
+      "Matara.CrossContext",
+      "Matara.CrossContext.HardDeleteFloor",
+      "Matara.CrossContext.ScheduleFloorHardDeletes"
     ],
     web: [
       "MataraWeb",
@@ -163,7 +163,6 @@
        except_edges: [
          {"Matara.Floors", "Matara.Revisions"},
          {"Matara.Floors", "Matara.Revisions.Revision"},
-         {"Matara.Floors", "Matara.Revisions.UseCases.Skills"},
          {"Matara.Floors", "Matara.Revisions.Station"},
          {"Matara.Floors", "Matara.Revisions.StationGroup"},
          {"Matara.Floors.Floor", "Matara.Revisions.Revision"}

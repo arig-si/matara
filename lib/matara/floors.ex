@@ -13,7 +13,6 @@ defmodule Matara.Floors do
 
   alias Matara.Floors.{Files, Floor}
   alias Matara.Revisions.{Revision, Station, StationGroup}
-  alias Matara.Revisions.UseCases.Skills
 
   alias Matara.Work.Page
 
@@ -125,10 +124,13 @@ defmodule Matara.Floors do
     end
   end
 
+  def fetch_deleted_floor(scope, id) do
+    with :ok <- authorize(scope, :hard_delete_floor), do: fetch(deleted_floors(), id)
+  end
+
   def hard_delete_floor(scope, id) do
-    with :ok <- authorize(scope, :hard_delete_floor),
-         {:ok, floor} <- fetch(deleted_floors(), id),
-         :ok <- Files.delete_files(Files.delete_floor_files(id) ++ Skills.delete_floor_skills(id)),
+    with {:ok, floor} <- fetch_deleted_floor(scope, id),
+         :ok <- Files.delete_files(Files.delete_floor_files(id)),
          {:ok, _floor} <- Repo.delete(floor) do
       {:ok, id}
     end

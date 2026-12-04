@@ -156,6 +156,71 @@ defmodule Matara.Floors.FileOwnershipTest do
     for digest <- digests, do: refute(File.exists?(stored(dir, digest)))
   end
 
+  test "the next hard delete finishes one interrupted after the Skills", %{
+    scope: scope,
+    token: token,
+    tmp_dir: dir
+  } do
+    {floor, digests} = floor_with_files(scope, token, dir, "Halfway")
+    file_ids = held_file_ids(floor)
+    assert {:ok, %{id: ^floor}} = CrossContext.delete_floor(scope, floor)
+
+    assert :ok = Revisions.delete_floor_skills(Scope.system(), floor)
+    assert [_floor_file] = held_file_ids(floor)
+
+    hard_delete(scope, floor)
+    assert held_file_ids(floor) == []
+    assert {:ok, %{}} == Files.get_files(Scope.system(), file_ids)
+    for digest <- digests, do: refute(File.exists?(stored(dir, digest)))
+  end
+
+  test "the hard delete removes shared bytes only when no other File uses them", %{
+    scope: scope,
+    token: token,
+    tmp_dir: dir
+  } do
+    %{"id" => floor, "default_revision_id" => revision} =
+      resource(token, :post, "/floors", %{"name" => "Sharing"})
+
+    %{"id" => other} = resource(token, :post, "/floors", %{"name" => "Other"})
+    shared = skill_upload(dir, "shared")
+
+    assert {:ok, %{file_sha256: digest}} = Revisions.put_skill(scope, revision, "shared", shared)
+    assert {:ok, %{sha256: ^digest}} = Floors.put_file(scope, floor, shared)
+    assert {:ok, %{sha256: ^digest}} = Floors.put_file(scope, other, shared)
+
+    hard_delete(scope, floor)
+    assert File.exists?(stored(dir, digest))
+
+    hard_delete(scope, other)
+    refute File.exists?(stored(dir, digest))
+  end
+
+  test "the hard delete keeps the Skills of a Floor that is not deleted", %{
+    scope: scope,
+    token: token,
+    tmp_dir: dir
+  } do
+    {floor, digests} = floor_with_files(scope, token, dir, "Live")
+    file_ids = held_file_ids(floor)
+
+    assert {:error, :not_found} = CrossContext.hard_delete_floor(Scope.system(), floor)
+    assert held_file_ids(floor) == file_ids
+    for digest <- digests, do: assert(File.exists?(stored(dir, digest)))
+  end
+
+  test "only the system scope deletes a Floor's Skills", %{
+    scope: scope,
+    token: token,
+    tmp_dir: dir
+  } do
+    {floor, _digests} = floor_with_files(scope, token, dir, "Guarded")
+    file_ids = held_file_ids(floor)
+
+    assert {:error, :forbidden} = Revisions.delete_floor_skills(scope, floor)
+    assert held_file_ids(floor) == file_ids
+  end
+
   test "the database refuses to delete a Floor that still has a Floor File", %{
     scope: scope,
     token: token,
@@ -177,7 +242,7 @@ defmodule Matara.Floors.FileOwnershipTest do
 
     deleted_at = DateTime.add(DateTime.utc_now(), -13, :hour)
     Repo.update_all(from(f in Floor, where: f.id == ^floor), set: [deleted_at: deleted_at])
-    assert {:ok, ^floor} = Floors.hard_delete_floor(Scope.system(), floor)
+    assert {:ok, ^floor} = CrossContext.hard_delete_floor(Scope.system(), floor)
     refute Repo.exists?(from f in Floor, where: f.id == ^floor)
   end
 
