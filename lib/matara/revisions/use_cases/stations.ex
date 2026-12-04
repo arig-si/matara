@@ -12,7 +12,18 @@ defmodule Matara.Revisions.UseCases.Stations do
   alias Matara.{Floors, Repo}
   alias Matara.Access.Scope
   alias Matara.Extensions.Extension
-  alias Matara.Revisions.{MCPServers, Queries, Revision, Station, StationGroup, UseCases}
+  alias Matara.Floors.Secrets
+
+  alias Matara.Revisions.{
+    Configuration,
+    MCPServers,
+    Queries,
+    Revision,
+    Station,
+    StationGroup,
+    UseCases
+  }
+
   alias Matara.Work.Page
 
   @write_options [log: false, telemetry_event: nil]
@@ -42,6 +53,16 @@ defmodule Matara.Revisions.UseCases.Stations do
 
       from(reference in subquery(identifiers))
       |> Page.list(:identifier, page, &Function.identity/1, Extension.identifier_regex())
+    end
+  end
+
+  def list_secret_references(scope, revision_id, page) do
+    with :ok <- authorize(scope, :list_secret_references),
+         {:ok, revision} <- fetch(visible_revisions(scope), revision_id),
+         {:ok, page} <-
+           Page.slice(secret_reference_names(revision.id), page, Configuration.key_pattern()) do
+      set = Secrets.stored_names(revision.floor_id, page.data)
+      {:ok, %{page | data: Enum.map(page.data, &%{name: &1, set: MapSet.member?(set, &1)})}}
     end
   end
 
@@ -101,6 +122,14 @@ defmodule Matara.Revisions.UseCases.Stations do
       {:error, _} = error -> error
       _ -> {:error, :not_found}
     end
+  end
+
+  defp secret_reference_names(revision_id) do
+    revision_id
+    |> Queries.Stations.mcp_secret_references()
+    |> Enum.map(&elem(&1, 1))
+    |> Enum.uniq()
+    |> Enum.sort()
   end
 
   defp fetch_runner_station(scope, id) do
@@ -205,8 +234,10 @@ defmodule Matara.Revisions.UseCases.Stations do
   end
 
   defp authorize(%Scope{kind: :system}, :list_extension_references), do: {:error, :forbidden}
+  defp authorize(%Scope{kind: :system}, :list_secret_references), do: {:error, :forbidden}
   defp authorize(%Scope{kind: :system}, _action), do: :ok
   defp authorize(%Scope{kind: :person}, :list_extension_references), do: :ok
+  defp authorize(%Scope{kind: :person}, :list_secret_references), do: :ok
   defp authorize(%Scope{kind: :person}, :list_stations), do: :ok
   defp authorize(%Scope{kind: :runner}, :list_stations), do: :ok
   defp authorize(%Scope{kind: :runner}, :runner_station), do: :ok

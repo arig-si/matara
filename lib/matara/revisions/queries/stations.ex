@@ -4,6 +4,7 @@ defmodule Matara.Revisions.Queries.Stations do
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, all_groups_rooted?: 1]
 
   alias Matara.Extensions.Extension
+  alias Matara.Floors.Secrets
   alias Matara.Repo
   alias Matara.Revisions.{Station, StationGroup}
 
@@ -47,6 +48,19 @@ defmodule Matara.Revisions.Queries.Stations do
       {station, name}
     end
     |> Enum.sort()
+  end
+
+  def check_secret_references(floor_id, revision_id) do
+    references = mcp_secret_references(revision_id)
+    set = Secrets.stored_names(floor_id, references |> Enum.map(&elem(&1, 1)) |> Enum.uniq())
+
+    case Enum.find(references, fn {_station, name} -> not MapSet.member?(set, name) end) do
+      nil ->
+        :ok
+
+      {station, name} ->
+        {:error, {:rule, "Station #{station} requires Floor secret #{name}, which is not set."}}
+    end
   end
 
   def check_extension_references(revision_id) do

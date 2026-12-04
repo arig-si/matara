@@ -11,6 +11,7 @@ defmodule Matara.Revisions do
   defdelegate find_top_root_station_id(revision_id), to: Queries.Stations
   defdelegate mcp_secret_references(revision_id), to: Queries.Stations
   defdelegate check_extension_references(revision_id), to: Queries.Stations
+  defdelegate check_secret_references(floor_id, revision_id), to: Queries.Stations
 
   defdelegate select_profile(revision_id, station_id, name), to: Queries.Profiles
   defdelegate selected_profile(profiles, name), to: Queries.Profiles
@@ -33,6 +34,7 @@ defmodule Matara.Revisions do
   defdelegate update_station(scope, id, attrs), to: UseCases.Stations
   defdelegate delete_station(scope, id), to: UseCases.Stations
   defdelegate list_extension_references(scope, revision_id, page), to: UseCases.Stations
+  defdelegate list_secret_references(scope, revision_id, page), to: UseCases.Stations
   defdelegate runner_station(scope, id), to: UseCases.Stations
   defdelegate agent_configuration(scope, station_id, profile_name), to: UseCases.Stations
   defdelegate mcp_server_for_runner(scope, item_id, name), to: UseCases.Stations

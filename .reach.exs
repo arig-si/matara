@@ -168,7 +168,6 @@
          {"Matara.Floors", "Matara.Revisions.StationGroup"},
          {"Matara.Floors.Floor", "Matara.Revisions.Configuration"},
          {"Matara.Floors.Floor", "Matara.Revisions.Revision"},
-         {"Matara.Floors.Secrets", "Matara.Revisions"},
          {"Matara.Floors.Secrets", "Matara.Revisions.Configuration"}
        ]},
       {:floors, :work_orders},

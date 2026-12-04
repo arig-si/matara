@@ -3,7 +3,7 @@ defmodule Matara.Floors.Secrets do
 
   import Ecto.Query
 
-  alias Matara.{Encryption, Floors, Repo, Revisions}
+  alias Matara.{Encryption, Floors, Repo}
   alias Matara.Access.Scope
   alias Matara.Floors.Secret
   alias Matara.Revisions.Configuration
@@ -19,16 +19,6 @@ defmodule Matara.Floors.Secrets do
       |> rows()
       |> select([secret], map(secret, [:name, :last_set_at]))
       |> Page.list(:name, page, &Function.identity/1, Configuration.key_pattern())
-    end
-  end
-
-  def list_references(scope, revision_id, page) do
-    with :ok <- require_person(scope),
-         {:ok, revision} <- Revisions.get_revision(scope, revision_id),
-         {:ok, page} <-
-           Page.slice(reference_names(revision.id), page, Configuration.key_pattern()) do
-      set = stored_names(revision.floor_id, page.data)
-      {:ok, %{page | data: Enum.map(page.data, &%{name: &1, set: MapSet.member?(set, &1)})}}
     end
   end
 
@@ -67,20 +57,6 @@ defmodule Matara.Floors.Secrets do
     end)
   end
 
-  def check_references(floor_id, revision_id) do
-    references = Revisions.mcp_secret_references(revision_id)
-    names = Enum.map(references, &elem(&1, 1)) |> Enum.uniq()
-    set = stored_names(floor_id, names)
-
-    case Enum.find(references, fn {_station, name} -> not MapSet.member?(set, name) end) do
-      nil ->
-        :ok
-
-      {station, name} ->
-        {:error, {:rule, "Station #{station} requires Floor secret #{name}, which is not set."}}
-    end
-  end
-
   @doc "Resolves a trusted Station declaration for one proxy dispatch."
   def resolve_headers(floor_id, headers) do
     names = Enum.flat_map(headers, &header_reference/1) |> Enum.uniq() |> Enum.sort()
@@ -104,14 +80,6 @@ defmodule Matara.Floors.Secrets do
       {:error, :secret_unavailable} = error -> error
       name when is_binary(name) -> {:error, {:missing_secret, name}}
     end
-  end
-
-  defp reference_names(revision_id) do
-    revision_id
-    |> Revisions.mcp_secret_references()
-    |> Enum.map(&elem(&1, 1))
-    |> Enum.uniq()
-    |> Enum.sort()
   end
 
   defp header_reference({_header, %{"secret" => name}}), do: [name]
@@ -199,9 +167,9 @@ defmodule Matara.Floors.Secrets do
     end
   end
 
-  defp stored_names(_floor_id, []), do: MapSet.new()
+  def stored_names(_floor_id, []), do: MapSet.new()
 
-  defp stored_names(floor_id, names) do
+  def stored_names(floor_id, names) do
     floor_id
     |> named_rows(names)
     |> select([secret], secret.name)
