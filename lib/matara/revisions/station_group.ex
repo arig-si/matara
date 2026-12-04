@@ -1,12 +1,12 @@
-defmodule Matara.Floors.StationGroup do
+defmodule Matara.Revisions.StationGroup do
   use Matara.Schema
   import Ecto.Changeset
-  import Matara.Floors.Configuration
+  import Matara.Revisions.Configuration
 
   schema "station_groups" do
-    belongs_to :revision, Matara.Floors.Revision
+    belongs_to :revision, Matara.Revisions.Revision
     belongs_to :parent_group, __MODULE__, type: Ecto.UUID
-    belongs_to :root_station, Matara.Floors.Station, type: Ecto.UUID
+    belongs_to :root_station, Matara.Revisions.Station, type: Ecto.UUID
     field :name, :string
     field :position, :integer, default: 0
   end

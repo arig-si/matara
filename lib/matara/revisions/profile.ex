@@ -1,9 +1,9 @@
-defmodule Matara.Floors.Profile do
+defmodule Matara.Revisions.Profile do
   use Matara.Schema
   import Ecto.Changeset
-  import Matara.Floors.Configuration
+  import Matara.Revisions.Configuration
 
-  alias Matara.Floors.HarnessSettings
+  alias Matara.Revisions.HarnessSettings
   alias Matara.Text
 
   @primary_key {:id, Ecto.UUID, autogenerate: [version: 7]}

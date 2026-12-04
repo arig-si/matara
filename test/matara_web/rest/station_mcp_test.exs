@@ -5,7 +5,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
   import OpenApiSpex.TestAssertions
 
   alias Matara.{Accounts, Floors, Repo}
-  alias Matara.Floors.Station
+  alias Matara.Revisions.Station
 
   @crm %{
     "name" => "crm",

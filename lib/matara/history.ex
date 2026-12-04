@@ -3,7 +3,7 @@ defmodule Matara.History do
 
   import Ecto.Query
   alias Matara.Accounts.User
-  alias Matara.Floors.Station
+  alias Matara.Revisions.Station
   alias Matara.History.Event
   alias Matara.Repo
   alias Matara.Work.{Access, ApprovalRequest, Input, Item, Page}

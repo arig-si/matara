@@ -2,7 +2,8 @@ defmodule MataraWeb.OrderLive do
   use MataraWeb, :live_view
 
   alias Matara.{Accounts, History, Money, Repo, Work}
-  alias Matara.Floors.{Floor, Revision, Station, StationGroup}
+  alias Matara.Floors.Floor
+  alias Matara.Revisions.{Revision, Station, StationGroup}
   alias Matara.Work.{Access, Ask, Item, Page}
   alias Matara.Access.Scope
   alias Matara.Accounts.User

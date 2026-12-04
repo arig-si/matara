@@ -1,7 +1,7 @@
 defmodule Matara.Floors.Floor do
   use Matara.Schema
   import Ecto.Changeset
-  import Matara.Floors.Configuration
+  import Matara.Revisions.Configuration
 
   alias Matara.Text
 
@@ -9,7 +9,7 @@ defmodule Matara.Floors.Floor do
     field :name, :string
     field :top_group_name, :string
     field :deleted_at, :utc_datetime_usec
-    belongs_to :default_revision, Matara.Floors.Revision, type: Ecto.UUID
+    belongs_to :default_revision, Matara.Revisions.Revision, type: Ecto.UUID
   end
 
   def create_changeset(floor, attrs) do

@@ -1,4 +1,4 @@
-defmodule Matara.Floors.Skills do
+defmodule Matara.Revisions.Skills do
   @moduledoc "Skill archives named by a Revision: upload, listing, download and Station setup."
 
   import Ecto.Changeset
@@ -7,7 +7,7 @@ defmodule Matara.Floors.Skills do
   alias Matara.{Accounts, Files, Floors, Repo}
   alias Matara.Access.Scope
   alias Matara.Files.Storage
-  alias Matara.Floors.{Revision, Skill, Station}
+  alias Matara.Revisions.{Revision, Skill, Station}
   alias Matara.Work.Page
 
   @key ~r/\A[a-z][a-z0-9-]{0,63}\z/

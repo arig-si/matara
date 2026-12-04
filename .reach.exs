@@ -38,16 +38,16 @@
       "Matara.Floors.ScheduleFloorHardDeletes"
     ],
     revisions: [
-      "Matara.Floors.Revision",
-      "Matara.Floors.StationGroup",
-      "Matara.Floors.Station",
-      "Matara.Floors.Profile",
-      "Matara.Floors.Skill",
-      "Matara.Floors.Skills",
-      "Matara.Floors.MCPServers",
-      "Matara.Floors.Configuration",
-      "Matara.Floors.HarnessSettings",
-      "Matara.Floors.ExtensionData"
+      "Matara.Revisions.Revision",
+      "Matara.Revisions.StationGroup",
+      "Matara.Revisions.Station",
+      "Matara.Revisions.Profile",
+      "Matara.Revisions.Skill",
+      "Matara.Revisions.Skills",
+      "Matara.Revisions.MCPServers",
+      "Matara.Revisions.Configuration",
+      "Matara.Revisions.HarnessSettings",
+      "Matara.Revisions.ExtensionData"
     ],
     work_orders: [
       "Matara.Work",
@@ -159,14 +159,14 @@
       # Known violations, to be removed.
       {:floors, :revisions,
        except_edges: [
-         {"Matara.Floors", "Matara.Floors.MCPServers"},
-         {"Matara.Floors", "Matara.Floors.Profile"},
-         {"Matara.Floors", "Matara.Floors.Revision"},
-         {"Matara.Floors", "Matara.Floors.Skills"},
-         {"Matara.Floors", "Matara.Floors.Station"},
-         {"Matara.Floors", "Matara.Floors.StationGroup"},
-         {"Matara.Floors.Floor", "Matara.Floors.Configuration"},
-         {"Matara.Floors.Secrets", "Matara.Floors.Configuration"}
+         {"Matara.Floors", "Matara.Revisions.MCPServers"},
+         {"Matara.Floors", "Matara.Revisions.Profile"},
+         {"Matara.Floors", "Matara.Revisions.Revision"},
+         {"Matara.Floors", "Matara.Revisions.Skills"},
+         {"Matara.Floors", "Matara.Revisions.Station"},
+         {"Matara.Floors", "Matara.Revisions.StationGroup"},
+         {"Matara.Floors.Floor", "Matara.Revisions.Configuration"},
+         {"Matara.Floors.Secrets", "Matara.Revisions.Configuration"}
        ]},
       # Known violations, to be removed.
       {:floors, :work_orders,

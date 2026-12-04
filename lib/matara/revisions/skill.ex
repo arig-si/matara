@@ -1,4 +1,4 @@
-defmodule Matara.Floors.Skill do
+defmodule Matara.Revisions.Skill do
   @moduledoc false
   use Matara.Schema
 

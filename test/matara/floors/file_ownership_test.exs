@@ -8,7 +8,8 @@ defmodule Matara.Floors.FileOwnershipTest do
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.{Files, Floors, Repo}
-  alias Matara.Floors.{Floor, FloorFile, Revision, Skill}
+  alias Matara.Floors.{Floor, FloorFile}
+  alias Matara.Revisions.{Revision, Skill}
   alias Matara.Floors.Files, as: FloorsFiles
 
   setup %{tmp_dir: dir} do

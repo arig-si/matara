@@ -2,7 +2,7 @@ defmodule Matara.Work.Approvals do
   @moduledoc "ApprovalRequests and the runner sessions that own their held callbacks."
 
   import Ecto.Query
-  alias Matara.Floors.Station
+  alias Matara.Revisions.Station
   alias Matara.{History, Repo}
 
   alias Matara.Work.{

@@ -5,7 +5,8 @@ defmodule Matara.Floors.Extensions do
 
   alias Matara.{Accounts, Floors, Repo}
   alias Matara.Access.Scope
-  alias Matara.Floors.{Extension, Secrets, Station}
+  alias Matara.Floors.{Extension, Secrets}
+  alias Matara.Revisions.Station
   alias Matara.Work.{Input, Page}
 
   @salt "extension-key:v1"

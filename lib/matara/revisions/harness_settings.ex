@@ -1,4 +1,4 @@
-defmodule Matara.Floors.HarnessSettings do
+defmodule Matara.Revisions.HarnessSettings do
   @moduledoc false
 
   @claude_modes ~w(default acceptEdits plan auto bypassPermissions)

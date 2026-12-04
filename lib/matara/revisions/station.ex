@@ -1,14 +1,14 @@
-defmodule Matara.Floors.Station do
+defmodule Matara.Revisions.Station do
   use Matara.Schema
   import Ecto.Changeset
-  import Matara.Floors.Configuration
+  import Matara.Revisions.Configuration
 
-  alias Matara.Floors.{ExtensionData, MCPServers, Profile}
+  alias Matara.Revisions.{ExtensionData, MCPServers, Profile}
   alias Matara.Text
 
   schema "stations" do
-    belongs_to :revision, Matara.Floors.Revision
-    belongs_to :group, Matara.Floors.StationGroup, type: Ecto.UUID
+    belongs_to :revision, Matara.Revisions.Revision
+    belongs_to :group, Matara.Revisions.StationGroup, type: Ecto.UUID
     field :name, :string
     field :title, :string
     field :job, :string
