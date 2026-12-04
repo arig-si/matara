@@ -1,7 +1,7 @@
 defmodule MataraWeb.FloorsLive do
   use MataraWeb, :live_view
 
-  alias Matara.{Extensions, Floors, Revisions}
+  alias Matara.{CrossContext, Extensions, Floors, Revisions}
   alias MataraWeb.Components.{Accordion, Badge, Card, List}
   alias MataraWeb.PageRange
   import MataraWeb.WorkComponents, only: [load_more: 1]
@@ -47,7 +47,7 @@ defmodule MataraWeb.FloorsLive do
 
     read = fn key, fetch -> PageRange.load(previous[key], key == more, fetch) end
 
-    with {:ok, floors} <- read.(:floors, &Floors.list_floors(scope, &1)),
+    with {:ok, floors} <- read.(:floors, &CrossContext.list_floors(scope, &1)),
          {:ok, branches} <- PageRange.map(floors.data, &floor_branch(scope, &1, read)) do
       ranges =
         for branch <- branches, reduce: %{floors: floors} do

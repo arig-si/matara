@@ -36,32 +36,14 @@ defmodule Matara.Floors do
     with :ok <- authorize(scope, :list_floors) do
       query =
         from floor in visible_floors(scope),
-          as: :floor,
-          left_join: revision in Revision,
-          on: revision.id == floor.default_revision_id,
           select: %{
             id: floor.id,
             name: floor.name,
             top_group_name: floor.top_group_name,
-            default_revision_id: floor.default_revision_id,
-            default_revision_number: revision.number
+            default_revision_id: floor.default_revision_id
           }
 
-      query =
-        case scope do
-          %Scope{kind: :runner} ->
-            visible =
-              from revision in visible_revisions(scope),
-                where: revision.floor_id == parent_as(:floor).id,
-                select: revision.id
-
-            select_merge(query, %{revision_id: subquery(visible)})
-
-          _scope ->
-            query
-        end
-
-      Page.list(query, :id, page, &visible_floor_projection(&1, scope))
+      Page.list(query, :id, page, & &1)
     end
   end
 
@@ -87,10 +69,7 @@ defmodule Matara.Floors do
 
   def mark_floor_deleted(scope, id) do
     with_locked_floor(scope, :delete_floor, id, fn floor ->
-      with {:ok, revision} <- fetch(revisions_of(id), floor.default_revision_id),
-           {:ok, floor} <- floor |> change(deleted_at: DateTime.utc_now()) |> Repo.update() do
-        {:ok, floor_projection(floor, revision.number)}
-      end
+      floor |> change(deleted_at: DateTime.utc_now()) |> Repo.update()
     end)
   end
 
@@ -206,8 +185,6 @@ defmodule Matara.Floors do
     if Scope.member?(scope), do: :ok, else: {:error, :forbidden}
   end
 
-  defp revisions_of(floor_id), do: from(rev in Revision, where: rev.floor_id == ^floor_id)
-
   defp transact_change(fun) do
     outermost? = not Repo.in_transaction?()
     result = Repo.transact(fun)
@@ -215,15 +192,6 @@ defmodule Matara.Floors do
     if outermost? and match?({:ok, _}, result), do: notify_change()
     result
   end
-
-  defp visible_floor_projection(
-         %{default_revision_id: default, revision_id: visible} = floor,
-         %Scope{kind: :runner}
-       )
-       when default != visible,
-       do: Map.drop(floor, [:default_revision_id, :default_revision_number])
-
-  defp visible_floor_projection(floor, _scope), do: floor
 
   def floor_projection(floor, default_number),
     do: %{
