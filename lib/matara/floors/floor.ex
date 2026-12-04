@@ -9,7 +9,7 @@ defmodule Matara.Floors.Floor do
     field :name, :string
     field :top_group_name, :string
     field :deleted_at, :utc_datetime_usec
-    belongs_to :default_revision, Matara.Revisions.Revision, type: Ecto.UUID
+    field :default_revision_id, Ecto.UUID
   end
 
   def create_changeset(floor, attrs) do

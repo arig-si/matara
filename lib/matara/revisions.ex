@@ -14,6 +14,8 @@ defmodule Matara.Revisions do
   defdelegate check_secret_references(floor_id, revision_id), to: Queries.Stations
 
   defdelegate fetch_floor_revision(floor_id, revision_id), to: Queries.Revisions
+  defdelegate revision_numbers(revision_ids), to: Queries.Revisions
+  defdelegate visible_revision_ids(scope, floor_ids), to: Queries.Revisions
 
   defdelegate select_profile(revision_id, station_id, name), to: Queries.Profiles
   defdelegate selected_profile(profiles, name), to: Queries.Profiles

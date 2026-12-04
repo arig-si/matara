@@ -17,6 +17,20 @@ defmodule Matara.Revisions.Queries.Revisions do
     Repo.fetch(from(rev in Revision, where: rev.floor_id == ^floor_id), revision_id)
   end
 
+  def revision_numbers(revision_ids) do
+    Repo.all(from rev in Revision, where: rev.id in ^revision_ids, select: {rev.id, rev.number})
+    |> Map.new()
+  end
+
+  def visible_revision_ids(scope, floor_ids) do
+    Repo.all(
+      from rev in visible_revisions(scope),
+        where: rev.floor_id in ^floor_ids,
+        select: {rev.floor_id, rev.id}
+    )
+    |> Map.new()
+  end
+
   def in_revision(schema, revision_id) do
     from row in schema, where: row.revision_id == ^revision_id
   end

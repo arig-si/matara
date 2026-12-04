@@ -1,7 +1,7 @@
 defmodule MataraWeb.CustomerMcp.Tools do
   @moduledoc false
 
-  alias Matara.{Accounts, Floors, Work}
+  alias Matara.{Accounts, CrossContext, Work}
   alias Matara.Access.Scope
   alias Matara.Configuration
   alias Matara.Work.{Attachments, Input}
@@ -168,7 +168,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
   defp require_person(%Scope{kind: :person}), do: :ok
   defp require_person(%Scope{}), do: {:error, :forbidden}
 
-  defp dispatch(scope, "list_floors", args), do: Floors.list_floors(scope, args)
+  defp dispatch(scope, "list_floors", args), do: CrossContext.list_floors(scope, args)
 
   defp dispatch(scope, "create_work_order", args) do
     with {:ok, order} <- Work.submit_order(scope, args) do

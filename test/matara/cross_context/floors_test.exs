@@ -3,11 +3,12 @@ defmodule Matara.CrossContext.FloorsTest do
 
   import Ecto.Query
   import Matara.AcceptanceFixtures, only: [person: 1]
-  import Matara.CrossContext, only: [create_floor: 2, rename_floor: 3]
+  import Matara.CrossContext, only: [create_floor: 2, list_floors: 2, rename_floor: 3]
 
   alias Matara.{Accounts, Floors, Repo, Revisions}
   alias Matara.Floors.Floor
-  alias Matara.Revisions.{Revision, StationGroup}
+  alias Matara.Access.Scope
+  alias Matara.Revisions.{Revision, Station, StationGroup}
 
   setup do
     %{scope: Accounts.scope_for_user(person(:owner))}
@@ -96,5 +97,50 @@ defmodule Matara.CrossContext.FloorsTest do
 
     assert {:error, :not_found} =
              Revisions.fetch_floor_revision(floor.id, other.default_revision_id)
+  end
+
+  test "listing Floors adds the default Revision number", %{scope: scope} do
+    {:ok, first} = create_floor(scope, %{"name" => "First"})
+    {:ok, second} = create_floor(scope, %{"name" => "Second"})
+
+    assert {:ok, %{data: floors, next_after: nil}} = list_floors(scope, %{})
+    assert Enum.sort_by([first, second], & &1.id) == floors
+  end
+
+  test "a runner lists only the Floor of its Revision, without a default it cannot see", %{
+    scope: scope
+  } do
+    {:ok, floor} = create_floor(scope, %{"name" => "Runner Floor"})
+    {:ok, _other} = create_floor(scope, %{"name" => "Other Floor"})
+    {:ok, fork} = Revisions.fork_revision(scope, floor.default_revision_id)
+
+    on_default = runner(floor.default_revision_id)
+    on_fork = runner(fork.id)
+
+    assert {:ok, %{data: [listed]}} = list_floors(on_default, %{})
+    assert listed == Map.put(floor, :revision_id, floor.default_revision_id)
+
+    assert {:ok, %{data: [listed]}} = list_floors(on_fork, %{})
+
+    assert listed == %{
+             id: floor.id,
+             name: floor.name,
+             top_group_name: floor.top_group_name,
+             revision_id: fork.id
+           }
+  end
+
+  defp runner(revision_id) do
+    group = Repo.one!(from g in StationGroup, where: g.revision_id == ^revision_id)
+
+    station =
+      Repo.insert!(%Station{
+        revision_id: revision_id,
+        group_id: group.id,
+        name: "worker",
+        title: "Worker"
+      })
+
+    %Scope{kind: :runner, subject_id: Ecto.UUID.generate(), station_id: station.id}
   end
 end

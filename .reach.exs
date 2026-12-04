@@ -162,8 +162,7 @@
       {:floors, :revisions,
        except_edges: [
          {"Matara.Floors", "Matara.Revisions.Revision"},
-         {"Matara.Floors", "Matara.Revisions.Station"},
-         {"Matara.Floors.Floor", "Matara.Revisions.Revision"}
+         {"Matara.Floors", "Matara.Revisions.Station"}
        ]},
       {:floors, :work_orders},
       {:floors, :work_agents},
