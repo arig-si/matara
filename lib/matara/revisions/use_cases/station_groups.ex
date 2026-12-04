@@ -1,12 +1,13 @@
 defmodule Matara.Revisions.UseCases.StationGroups do
   import Ecto.Changeset
   import Ecto.Query
+  import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, visible_revisions: 1]
 
   alias Matara.{Accounts, Repo}
   alias Matara.Access.Scope
   alias Matara.Revisions.{Station, StationGroup, UseCases}
-  alias Matara.Work.{Input, Page}
+  alias Matara.Work.Page
 
   def list_groups(scope, revision_id, page) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
@@ -116,15 +117,6 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   defp authorize(%Scope{kind: :person}, :list_groups), do: :ok
   defp authorize(%Scope{kind: :runner}, :list_groups), do: :ok
   defp authorize(_scope, _action), do: {:error, :forbidden}
-
-  defp fetch(query, id) do
-    with {:ok, id} <- Input.parse_id(id),
-         record when not is_nil(record) <- Repo.get(query, id) do
-      {:ok, record}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
 
   defp group_projection(group),
     do: Map.take(group, [:id, :revision_id, :name, :parent_group_id, :root_station_id, :position])

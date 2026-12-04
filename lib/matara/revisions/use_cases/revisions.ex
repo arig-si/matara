@@ -1,12 +1,13 @@
 defmodule Matara.Revisions.UseCases.Revisions do
   import Ecto.Query
   import Matara.Accounts, only: [refresh_scope: 1]
+  import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [visible_revisions: 1]
 
   alias Matara.{Floors, Repo}
   alias Matara.Access.Scope
   alias Matara.Revisions.Revision
-  alias Matara.Work.{Input, Page}
+  alias Matara.Work.Page
 
   def get_revision(scope, id) do
     with {:ok, scope} <- refresh_scope(scope),
@@ -82,15 +83,6 @@ defmodule Matara.Revisions.UseCases.Revisions do
 
   defp require_admin(scope) do
     if Scope.admin?(scope), do: :ok, else: {:error, :forbidden}
-  end
-
-  defp fetch(query, id) do
-    with {:ok, id} <- Input.parse_id(id),
-         record when not is_nil(record) <- Repo.get(query, id) do
-      {:ok, record}
-    else
-      _ -> {:error, :not_found}
-    end
   end
 
   defp transact_change(fun) do

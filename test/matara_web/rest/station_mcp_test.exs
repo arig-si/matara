@@ -171,7 +171,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
     assert {:ok, %{revision_id: revision}} =
              Repo.transact(fn -> Revisions.freeze_for_order(scope, ctx.floor, ctx.revision) end)
 
-    assert Floors.mcp_secret_references(revision) == refs
+    assert Revisions.mcp_secret_references(revision) == refs
 
     assert request(ctx.owner, :patch, "/stations/#{station}", %{"mcp_servers" => []})
            |> json_response(409)
@@ -194,7 +194,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
              Map.drop(source, ~w(id group_id revision_id))
 
     assert [%{harness_settings: %{"mode" => "agent"}}] = Repo.get!(Station, clone).profiles
-    assert Floors.mcp_secret_references(fork) == refs
+    assert Revisions.mcp_secret_references(fork) == refs
   end
 
   test "only the assigned agent view receives names, and the resolver is item-bound", ctx do

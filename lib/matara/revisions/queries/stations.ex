@@ -1,10 +1,10 @@
 defmodule Matara.Revisions.Queries.Stations do
   import Ecto.Query
+  import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, all_groups_rooted?: 1]
 
   alias Matara.Repo
   alias Matara.Revisions.{Station, StationGroup}
-  alias Matara.Work.Input
 
   def find_station_id_for_handoff(revision_id, parent_station_id, target) do
     with {:ok, parent} <- fetch(in_revision(Station, revision_id), parent_station_id),
@@ -28,6 +28,21 @@ defmodule Matara.Revisions.Queries.Stations do
     else
       _incomplete -> {:error, :conflict}
     end
+  end
+
+  def mcp_secret_references(revision_id) do
+    stations =
+      from(station in in_revision(Station, revision_id),
+        select: {station.name, station.mcp_servers}
+      )
+
+    for {station, servers} <- Repo.all(stations),
+        %{"headers" => headers} <- servers,
+        {_header, %{"secret" => name}} <- headers,
+        into: MapSet.new() do
+      {station, name}
+    end
+    |> Enum.sort()
   end
 
   defp route_destination(peers, _revision_id, {:name, name}) do
@@ -62,13 +77,4 @@ defmodule Matara.Revisions.Queries.Stations do
   end
 
   defp destinations(_station, _group), do: from(station in Station, where: false)
-
-  defp fetch(query, id) do
-    with {:ok, id} <- Input.parse_id(id),
-         record when not is_nil(record) <- Repo.get(query, id) do
-      {:ok, record}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
 end

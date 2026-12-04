@@ -6,12 +6,13 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   import Ecto.Changeset
   import Ecto.Query
+  import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, visible_revisions: 1]
 
   alias Matara.{Accounts, Floors, Repo}
   alias Matara.Access.Scope
   alias Matara.Revisions.{Queries, Station, StationGroup, UseCases}
-  alias Matara.Work.{Input, Page}
+  alias Matara.Work.Page
 
   @write_options [log: false, telemetry_event: nil]
 
@@ -130,15 +131,6 @@ defmodule Matara.Revisions.UseCases.Stations do
   defp authorize(%Scope{kind: :person}, :list_stations), do: :ok
   defp authorize(%Scope{kind: :runner}, :list_stations), do: :ok
   defp authorize(_scope, _action), do: {:error, :forbidden}
-
-  defp fetch(query, id) do
-    with {:ok, id} <- Input.parse_id(id),
-         record when not is_nil(record) <- Repo.get(query, id) do
-      {:ok, record}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
 
   defp loaded_station(station, %Scope{kind: :runner, station_id: station_id} = scope)
        when station.id != station_id,

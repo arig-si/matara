@@ -70,7 +70,7 @@ defmodule Matara.Floors.Secrets do
   end
 
   def check_references(floor_id, revision_id) do
-    references = Floors.mcp_secret_references(revision_id)
+    references = Revisions.mcp_secret_references(revision_id)
     names = Enum.map(references, &elem(&1, 1)) |> Enum.uniq()
     set = stored_names(floor_id, names)
 
@@ -110,7 +110,7 @@ defmodule Matara.Floors.Secrets do
 
   defp reference_names(revision_id) do
     revision_id
-    |> Floors.mcp_secret_references()
+    |> Revisions.mcp_secret_references()
     |> Enum.map(&elem(&1, 1))
     |> Enum.uniq()
     |> Enum.sort()
