@@ -11,11 +11,11 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   alias Matara.{Floors, Repo}
   alias Matara.Access.Scope
+  alias Matara.Configuration
   alias Matara.Extensions.Extension
   alias Matara.Floors.Secrets
 
   alias Matara.Revisions.{
-    Configuration,
     MCPServers,
     Queries,
     Revision,

@@ -1,7 +1,7 @@
 defmodule Matara.Revisions.StationGroup do
   use Matara.Schema
   import Ecto.Changeset
-  import Matara.Revisions.Configuration
+  import Matara.Configuration
 
   schema "station_groups" do
     belongs_to :revision, Matara.Revisions.Revision

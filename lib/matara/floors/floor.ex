@@ -1,7 +1,7 @@
 defmodule Matara.Floors.Floor do
   use Matara.Schema
   import Ecto.Changeset
-  import Matara.Revisions.Configuration
+  import Matara.Configuration
 
   alias Matara.Text
 
