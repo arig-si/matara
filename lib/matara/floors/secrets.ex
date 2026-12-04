@@ -5,7 +5,8 @@ defmodule Matara.Floors.Secrets do
 
   alias Matara.{Accounts, Floors, Repo}
   alias Matara.Access.Scope
-  alias Matara.Floors.{Configuration, Secret}
+  alias Matara.Floors.Secret
+  alias Matara.Revisions.Configuration
   alias Matara.Work.{Input, Page}
 
   @salt "floor-mcp-secret:v1"

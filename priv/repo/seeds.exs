@@ -6,7 +6,8 @@ if Mix.env() == :dev do
     alias Matara.{Accounts, Floors, History, Repo, Work}
     alias Matara.Access.Scope
     alias Matara.Accounts.User
-    alias Matara.Floors.{Floor, Revision}
+    alias Matara.Floors.Floor
+    alias Matara.Revisions.Revision
     alias Matara.Work.{Item, Order}
 
     @email "owner@example.com"

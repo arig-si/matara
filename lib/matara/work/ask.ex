@@ -3,7 +3,7 @@ defmodule Matara.Work.Ask do
   use Matara.Schema
   import Ecto.Query
 
-  alias Matara.Floors.Station
+  alias Matara.Revisions.Station
   alias Matara.Repo
   alias Matara.Work.{Access, Actions, Input, Item}
 

@@ -1,4 +1,4 @@
-defmodule Matara.Floors.ExtensionData do
+defmodule Matara.Revisions.ExtensionData do
   @moduledoc false
   use Ecto.Type
 

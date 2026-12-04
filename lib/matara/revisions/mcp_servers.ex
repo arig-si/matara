@@ -1,7 +1,7 @@
-defmodule Matara.Floors.MCPServers do
+defmodule Matara.Revisions.MCPServers do
   @moduledoc false
 
-  alias Matara.Floors.Configuration
+  alias Matara.Revisions.Configuration
 
   @harnesses ~w(codex claude_code claude-code)
   @field_token ~r/\A[!#$%&'*+.^_`|~0-9A-Za-z-]+\z/

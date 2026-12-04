@@ -5,7 +5,7 @@ defmodule Matara.Work.Attachments do
   import Ecto.Query
   alias Matara.{Files, Floors, Text}
   alias Matara.Access.Scope
-  alias Matara.Floors.Revision
+  alias Matara.Revisions.Revision
   alias Matara.History.Event
   alias Matara.Work.{Access, Order}
 

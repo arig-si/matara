@@ -4,7 +4,7 @@ defmodule Matara.Work.Heartbeat do
   import Ecto.Query
 
   alias Matara.{Floors, Repo}
-  alias Matara.Floors.Revision
+  alias Matara.Revisions.Revision
   alias Matara.Work.{Access, Input, Item, Order, Transaction}
 
   @max_runners 10_000

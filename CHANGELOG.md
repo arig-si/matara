@@ -27,6 +27,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Split the MCP modules into one namespace per endpoint (#31)
 - Move the operator commands into a MataraOps layer. To re-encrypt secrets, run `bin/matara eval "MataraOps.Release.reencrypt_secrets()"`. (#32)
 - Move access tokens and the Scope into a new Access context (#33)
+- Move the Revision modules into a new Revisions context (#34)
 
 ## [0.3.0] - 2026-12-01
 

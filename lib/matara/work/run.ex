@@ -3,7 +3,7 @@ defmodule Matara.Work.Run do
 
   import Ecto.Query
   alias Matara.Floors
-  alias Matara.Floors.{Revision, Station}
+  alias Matara.Revisions.{Revision, Station}
   alias Matara.Work.{Access, ApprovalSession, Input, Item, Order, Page, Transaction}
 
   @actual_values ~w(running waiting suspended stopped crashed image_incompatible)

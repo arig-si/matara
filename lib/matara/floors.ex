@@ -10,18 +10,8 @@ defmodule Matara.Floors do
   alias Matara.{Accounts, Repo}
   alias Matara.Access.Scope
 
-  alias Matara.Floors.{
-    Extension,
-    Extensions,
-    Files,
-    Floor,
-    MCPServers,
-    Profile,
-    Revision,
-    Skills,
-    Station,
-    StationGroup
-  }
+  alias Matara.Floors.{Extension, Extensions, Files, Floor}
+  alias Matara.Revisions.{MCPServers, Profile, Revision, Skills, Station, StationGroup}
 
   alias Matara.Work.{Input, Item, Order, Page}
 
