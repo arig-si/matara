@@ -15,13 +15,10 @@ defmodule Matara.Work.Transcripts do
   def append(scope, item_id, attrs) do
     Repo.transact(fn ->
       # The order lock also serializes against a reject changing the current attempt.
-      with {:ok, scope} <- Access.refresh(scope),
-           {:ok, item} <- Access.item(scope, item_id),
+      with {:ok, item} <- Access.item(scope, item_id),
            :ok <- Access.supplier(scope, item),
            {:ok, _order} <- Transaction.lock(item.order_id),
-           {:ok, scope} <- Access.refresh(scope),
            {:ok, item} <- Access.item(scope, item_id),
-           :ok <- Access.supplier(scope, item),
            {:ok, fields} <- Input.parse(attrs, [turn: 0..@max_turn, from: :integer], [:from]),
            {:ok, jsonl} <- part_bytes(attrs["jsonl"]),
            {:ok, file} <- dedupe_key(attrs["file"], fields[:from]) do
@@ -46,8 +43,7 @@ defmodule Matara.Work.Transcripts do
   end
 
   def read(scope, item_id, requested_attempt) do
-    with {:ok, scope} <- Access.refresh(scope),
-         {:ok, item} <- Access.item(scope, item_id),
+    with {:ok, item} <- Access.item(scope, item_id),
          :ok <- reader(scope, item),
          {:ok, attempt} <- read_attempt(requested_attempt) do
       parts =

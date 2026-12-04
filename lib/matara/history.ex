@@ -34,8 +34,7 @@ defmodule Matara.History do
   def subscribe_asks, do: Phoenix.PubSub.subscribe(Matara.PubSub, @asks_topic)
 
   def subscribe(scope, order_id) do
-    with {:ok, scope} <- Access.refresh(scope),
-         {:ok, _order} <- Access.order(scope, order_id) do
+    with {:ok, _order} <- Access.order(scope, order_id) do
       Phoenix.PubSub.subscribe(Matara.PubSub, topic(order_id))
     end
   end
@@ -66,8 +65,7 @@ defmodule Matara.History do
   end
 
   defp visible_events(scope, order_id) do
-    with {:ok, scope} <- Access.refresh(scope),
-         {:ok, order} <- Access.order(scope, order_id) do
+    with {:ok, order} <- Access.order(scope, order_id) do
       readable =
         from item in Access.items(scope), where: item.order_id == ^order.id, select: item.id
 

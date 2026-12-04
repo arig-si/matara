@@ -20,7 +20,7 @@ defmodule Matara.Work.Approvals do
   @session_fields [run: :integer, runner_session_id: :id]
 
   def list_approval_requests(scope, page) do
-    with {:ok, scope} <- scoped(scope, :person),
+    with :ok <- require_kind(scope, :person),
          {:ok, filters} <- Input.parse(page, [work_order_id: :id], [:work_order_id]) do
       query = waiting_for_person(scope, filters[:work_order_id])
       Page.list(with_station(query), :id, page, &project_joined/1)
@@ -61,7 +61,7 @@ defmodule Matara.Work.Approvals do
   end
 
   def get_approval_request(scope, id) do
-    with {:ok, scope} <- scoped(scope, :person),
+    with :ok <- require_kind(scope, :person),
          {:ok, joined} <- person_request(scope, id) do
       {:ok, project_joined(joined)}
     end
@@ -69,10 +69,9 @@ defmodule Matara.Work.Approvals do
 
   def answer_approval_request(scope, id, attrs) do
     Transaction.run(scope, "approval_request_answered", fn ->
-      with {:ok, scope} <- scoped(scope, :person),
+      with :ok <- require_kind(scope, :person),
            {:ok, %{item: item}} <- person_request(scope, id),
            {:ok, order} <- Transaction.lock(item.order_id),
-           {:ok, scope} <- scoped(scope, :person),
            {:ok, %{request: request, item: item, station: station}} <- person_request(scope, id),
            :ok <- require_waiting(request),
            :ok <- ApprovalSession.verify_request(order, item, request),
@@ -107,7 +106,7 @@ defmodule Matara.Work.Approvals do
   end
 
   def needs_you_order_count(scope) do
-    with {:ok, scope} <- scoped(scope, :person) do
+    with :ok <- require_kind(scope, :person) do
       approvals =
         ApprovalRequest.waiting()
         |> person_requests(scope)
@@ -271,7 +270,7 @@ defmodule Matara.Work.Approvals do
   end
 
   def wake_revision(scope, item_id) do
-    with {:ok, scope} <- scoped(scope, :runner),
+    with :ok <- require_kind(scope, :runner),
          {:ok, item} <- Access.item(scope, item_id),
          :ok <- Access.supplier(scope, item) do
       {:ok, History.approval_revision(item.id)}
@@ -377,14 +376,11 @@ defmodule Matara.Work.Approvals do
     end)
   end
 
-  defp scoped(scope, kind) do
-    with {:ok, scope} <- Access.refresh(scope) do
-      if scope.kind == kind, do: {:ok, scope}, else: {:error, :forbidden}
-    end
-  end
+  defp require_kind(%{kind: kind}, kind), do: :ok
+  defp require_kind(_scope, _kind), do: {:error, :forbidden}
 
   defp runner_command(scope, item_id, kind, command) do
-    with {:ok, scope} <- scoped(scope, :runner) do
+    with :ok <- require_kind(scope, :runner) do
       Transaction.item(scope, item_id, kind, fn scope, order, item ->
         with :ok <- Access.supplier(scope, item), do: command.(scope, order, item)
       end)

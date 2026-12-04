@@ -91,10 +91,8 @@ defmodule Matara.Work.Transaction do
 
   def item(scope, id, kind, access, operation) do
     run(scope, kind, fn ->
-      with {:ok, scope} <- Access.refresh(scope),
-           {:ok, item} <- Access.item_for(scope, id, access),
+      with {:ok, item} <- Access.item_for(scope, id, access),
            {:ok, order} <- lock(item.order_id),
-           {:ok, scope} <- Access.refresh(scope),
            {:ok, item} <- Access.item_for(scope, id, access) do
         operation.(scope, order, item)
       end

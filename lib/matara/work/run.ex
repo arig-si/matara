@@ -29,8 +29,7 @@ defmodule Matara.Work.Run do
   }
 
   def list(scope, floor_id, page) do
-    with {:ok, scope} <- Access.refresh(scope),
-         :ok <- Access.runtime(scope),
+    with :ok <- Access.runtime(scope),
          {:ok, floor_id} <- Input.parse_id(floor_id),
          {:ok, _floor} <- Floors.fetch_floor(floor_id) do
       query =

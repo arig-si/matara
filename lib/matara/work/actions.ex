@@ -53,7 +53,6 @@ defmodule Matara.Work.Actions do
 
   def return_result(scope, id, attrs) do
     with :ok <- validate("return", attrs),
-         {:ok, scope} <- Access.refresh(scope),
          {:ok, item} <- Access.item(scope, id),
          :ok <- available(scope, item, "return_result"),
          {:ok, order} <- Access.order(scope, item.order_id),

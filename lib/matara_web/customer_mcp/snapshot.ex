@@ -3,10 +3,10 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
 
   import Ecto.Query
 
-  alias Matara.{Repo, Work}
+  alias Matara.{Accounts, Repo, Work}
   alias Matara.Access.Scope
   alias Matara.History.Event
-  alias Matara.Work.{Access, Approvals, Ask, Page}
+  alias Matara.Work.{Approvals, Ask, Page}
   alias MataraWeb.CustomerMcp.Trouble
 
   @root_cues %{"in_review" => "review", "pushed_back" => "push_back", "paused" => "budget"}
@@ -14,7 +14,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
 
   def get(scope, %{"work_order_id" => id} = args) do
     read_snapshot(fn ->
-      with {:ok, scope} <- Access.refresh(scope),
+      with {:ok, scope} <- Accounts.refresh_scope(scope),
            :ok <- require_person(scope),
            {:ok, order} <- Work.get_order_snapshot(scope, id),
            {:ok, asks} <- ask_page(scope, order.id, page(args, "asks_after")),

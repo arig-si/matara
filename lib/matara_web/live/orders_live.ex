@@ -12,7 +12,6 @@ defmodule MataraWeb.OrdersLive do
     {1, "other-open", "Other open"},
     {2, "ended", "Ended"}
   ]
-  @unavailable "Work Orders unavailable"
 
   @impl true
   def mount(_params, _session, socket) do
@@ -39,20 +38,8 @@ defmodule MataraWeb.OrdersLive do
   defp load(socket) do
     %{current_scope: scope, limit: limit} = socket.assigns
 
-    case Work.list_screen_orders(scope, limit) do
-      {:ok, %{data: orders, more?: more?}} ->
-        socket =
-          if Phoenix.Flash.get(socket.assigns.flash, :error) == @unavailable,
-            do: clear_flash(socket, :error),
-            else: socket
-
-        assign(socket, rows: table_rows(orders), more?: more?, now: DateTime.utc_now())
-
-      {:error, _} ->
-        socket
-        |> assign(rows: nil, more?: false)
-        |> put_flash(:error, @unavailable)
-    end
+    {:ok, %{data: orders, more?: more?}} = Work.list_screen_orders(scope, limit)
+    assign(socket, rows: table_rows(orders), more?: more?, now: DateTime.utc_now())
   end
 
   defp table_rows(orders) do
