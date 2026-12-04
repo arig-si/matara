@@ -1,4 +1,4 @@
-defmodule MataraWeb.Mcp.Server do
+defmodule MataraWeb.WorkItemMcp.Server do
   @moduledoc false
 
   use Anubis.Server,
@@ -10,7 +10,7 @@ defmodule MataraWeb.Mcp.Server do
   alias Anubis.Server.{Component.Tool, Response}
   alias Matara.Work
   alias Matara.Work.Input
-  alias MataraWeb.Mcp.{Allocation, Lifecycle, Reads, Repositories}
+  alias MataraWeb.WorkItemMcp.{Allocation, Lifecycle, Reads, Repositories}
   alias MataraWeb.Rest.Errors
 
   @money %{"type" => ["number", "string"]}

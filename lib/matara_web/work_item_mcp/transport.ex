@@ -1,4 +1,4 @@
-defmodule MataraWeb.Mcp.Transport do
+defmodule MataraWeb.WorkItemMcp.Transport do
   @moduledoc false
 
   import Plug.Conn
@@ -11,7 +11,7 @@ defmodule MataraWeb.Mcp.Transport do
 
   @session_header "mcp-session-id"
   @session_salt "work item MCP session"
-  @transport StreamableHTTP.init(server: MataraWeb.Mcp.Server)
+  @transport StreamableHTTP.init(server: MataraWeb.WorkItemMcp.Server)
 
   def call(conn, _opts) do
     id = conn.path_params["id"]

@@ -1,4 +1,4 @@
-defmodule MataraWeb.Mcp.CustomerServer do
+defmodule MataraWeb.CustomerMcp.Server do
   @moduledoc false
 
   use Anubis.Server,
@@ -11,12 +11,12 @@ defmodule MataraWeb.Mcp.CustomerServer do
   alias Matara.Accounts
   alias Matara.Accounts.Scope
   alias Matara.Work.Input
-  alias MataraWeb.Mcp.CustomerTools
+  alias MataraWeb.CustomerMcp.Tools
   alias MataraWeb.Rest.Errors
 
   @impl Anubis.Server
   def server_tools(_tools, _frame) do
-    Enum.map(CustomerTools.definitions(), fn definition ->
+    Enum.map(Tools.definitions(), fn definition ->
       %Tool{
         name: definition.name,
         description: definition.description,
@@ -30,7 +30,7 @@ defmodule MataraWeb.Mcp.CustomerServer do
   def handle_tool_call(name, args, frame) do
     result =
       with {:ok, scope} <- request_scope(frame.context.headers) do
-        CustomerTools.call(scope, name, args)
+        Tools.call(scope, name, args)
       end
 
     {:reply, tool_response(result, frame.context.protocol_version), frame}

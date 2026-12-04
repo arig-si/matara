@@ -1,4 +1,4 @@
-defmodule MataraWeb.Mcp.CustomerTransport do
+defmodule MataraWeb.CustomerMcp.Transport do
   @moduledoc false
   @behaviour Plug
 
@@ -9,13 +9,13 @@ defmodule MataraWeb.Mcp.CustomerTransport do
   alias Anubis.Server.Transport.StreamableHTTP.Plug, as: StreamableHTTP
   alias Matara.Accounts.Scope
   alias MataraWeb.{Endpoint, Rest.Errors}
-  alias MataraWeb.Mcp.CustomerServer
+  alias MataraWeb.CustomerMcp.Server
 
   @session_header "mcp-session-id"
   @session_salt "customer MCP session"
   @credential_header "matara-mcp-credential"
-  @registry Registry.registry_name(CustomerServer)
-  @transport StreamableHTTP.init(server: CustomerServer)
+  @registry Registry.registry_name(Server)
+  @transport StreamableHTTP.init(server: Server)
 
   @impl true
   def init(opts), do: opts
