@@ -725,7 +725,7 @@ defmodule Matara.Work do
 
   defp item_attrs(scope, attrs, revision_id, floor_id, station_id) do
     with {:ok, values} <- Input.parse(attrs, @item_fields, @optional_item_fields),
-         {:ok, profile} <- Floors.select_profile(revision_id, station_id, values[:profile]),
+         {:ok, profile} <- Revisions.select_profile(revision_id, station_id, values[:profile]),
          {:ok, attachments} <-
            Attachments.validate(scope, floor_id, Map.get(attrs, "attachments", [])) do
       {:ok,

@@ -301,7 +301,7 @@ defmodule Matara.Work.Actions do
 
   defp transition(_scope, order, item, "change_profile", attrs) do
     with {:ok, %{profile: name}} <- Input.parse(attrs, profile: {:nonempty_string, 64}),
-         {:ok, profile} <- Floors.select_profile(order.revision_id, item.station_id, name) do
+         {:ok, profile} <- Revisions.select_profile(order.revision_id, item.station_id, name) do
       update(order, item, %{profile: profile}, %{
         old: item.profile,
         new: profile,
