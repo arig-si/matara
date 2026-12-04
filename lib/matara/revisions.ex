@@ -20,6 +20,11 @@ defmodule Matara.Revisions do
   defdelegate update_group(scope, id, attrs), to: UseCases.StationGroups
   defdelegate delete_group(scope, id), to: UseCases.StationGroups
 
+  defdelegate list_stations(scope, revision_id, page), to: UseCases.Stations
+  defdelegate create_station(scope, revision_id, attrs), to: UseCases.Stations
+  defdelegate update_station(scope, id, attrs), to: UseCases.Stations
+  defdelegate delete_station(scope, id), to: UseCases.Stations
+
   defdelegate put_skill(scope, revision_id, name, upload), to: UseCases.Skills
   defdelegate delete_skill(scope, revision_id, name), to: UseCases.Skills
   defdelegate list_skills(scope, revision_id, page), to: UseCases.Skills

@@ -11,7 +11,7 @@ defmodule Matara.Work.ApprovalsTest do
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     {:ok, _station} =
-      Floors.create_station(owner, floor.default_revision_id, %{
+      Revisions.create_station(owner, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "build"
       })

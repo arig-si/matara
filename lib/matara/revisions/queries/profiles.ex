@@ -37,6 +37,15 @@ defmodule Matara.Revisions.Queries.Profiles do
     end
   end
 
+  def validate_profiles(profiles) do
+    Enum.reduce_while(profiles, :ok, fn profile, :ok ->
+      case Profile.validate_settings(profile) do
+        :ok -> {:cont, :ok}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
+
   defp find_profile(profiles, nil), do: Enum.find(profiles, & &1.recommended)
   defp find_profile(profiles, name), do: Enum.find(profiles, &(&1.name == name))
 

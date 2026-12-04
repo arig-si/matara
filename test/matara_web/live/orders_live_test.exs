@@ -14,7 +14,10 @@ defmodule MataraWeb.OrdersLiveTest do
     assert {:ok, %{data: [group]}} = Revisions.list_groups(viewer, revision, %{})
 
     assert {:ok, _station} =
-             Floors.create_station(viewer, revision, %{"group_id" => group.id, "name" => "build"})
+             Revisions.create_station(viewer, revision, %{
+               "group_id" => group.id,
+               "name" => "build"
+             })
 
     assert {:ok, %{token: token}} = Accounts.issue_runtime_token(owner.email)
     assert {:ok, runtime} = Accounts.authenticate_token(token)

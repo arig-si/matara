@@ -82,7 +82,7 @@ defmodule MataraWeb.FloorsLive do
     with {:ok, groups} <-
            read.({"groups", revision.id}, &Revisions.list_groups(scope, revision.id, &1)),
          {:ok, stations} <-
-           read.({"stations", revision.id}, &Floors.list_stations(scope, revision.id, &1)),
+           read.({"stations", revision.id}, &Revisions.list_stations(scope, revision.id, &1)),
          {:ok, secret_references} <-
            read.(
              {"secret-references", revision.id},
