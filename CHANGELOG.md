@@ -23,6 +23,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Give Floor reads one entry point in Matara.Floors (#22)
 - Separate Floor visibility from the action policy (#26)
 - Make deleting a Floor a soft delete (#27)
+- Move the agent tools into the web layer
 
 ## [0.3.0] - 2026-12-01
 

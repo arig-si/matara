@@ -1,4 +1,4 @@
-defmodule Matara.AgentTools.Reads do
+defmodule MataraWeb.Mcp.Reads do
   @moduledoc false
 
   alias Matara.{Inbox, Money, Work}

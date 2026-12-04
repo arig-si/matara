@@ -1,4 +1,4 @@
-defmodule Matara.AgentTools.Allocation do
+defmodule MataraWeb.Mcp.Allocation do
   @moduledoc false
 
   import Matara.Money, only: [format: 1]

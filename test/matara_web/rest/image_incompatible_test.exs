@@ -5,7 +5,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
   import OpenApiSpex.TestAssertions
   import Phoenix.LiveViewTest
 
-  alias Matara.AgentTools.Reads
+  alias MataraWeb.Mcp.Reads
 
   @kind "image_incompatible"
   @held "held_image_incompatible"
