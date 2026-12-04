@@ -149,12 +149,7 @@
          {"Matara.Extensions", "Matara.Floors"},
          {"Matara.Extensions", "Matara.Floors.Secrets"}
        ]},
-      # Known violations, to be removed.
-      {:extensions, :revisions,
-       except_edges: [
-         {"Matara.Extensions", "Matara.Revisions"},
-         {"Matara.Extensions", "Matara.Revisions.Station"}
-       ]},
+      {:extensions, :revisions},
       {:extensions, :work_orders},
       {:extensions, :work_agents},
       {:extensions, :web},

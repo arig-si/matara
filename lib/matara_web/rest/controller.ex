@@ -69,7 +69,7 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Extensions.delete(scope, conn.path_params["identifier"]))
 
   def list_extension_references(conn, scope, %{id: id} = params),
-    do: respond(conn, Extensions.list_references(scope, id, page_params(params)))
+    do: respond(conn, Revisions.list_extension_references(scope, id, page_params(params)))
 
   def list_secrets(conn, scope, %{id: id} = params),
     do: respond(conn, Secrets.list(scope, id, page_params(params)))

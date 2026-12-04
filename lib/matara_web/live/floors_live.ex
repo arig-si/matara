@@ -2,7 +2,6 @@ defmodule MataraWeb.FloorsLive do
   use MataraWeb, :live_view
 
   alias Matara.{Floors, Revisions}
-  alias Matara.Extensions
   alias Matara.Floors.Secrets
   alias MataraWeb.Components.{Accordion, Badge, Card, List}
   alias MataraWeb.PageRange
@@ -92,7 +91,7 @@ defmodule MataraWeb.FloorsLive do
          {:ok, extension_references} <-
            read.(
              {"extension-references", revision.id},
-             &Extensions.list_references(scope, revision.id, &1)
+             &Revisions.list_extension_references(scope, revision.id, &1)
            ) do
       group_ids = MapSet.new(groups.data, & &1.id)
       sorted_stations = sort_by_position(stations.data)

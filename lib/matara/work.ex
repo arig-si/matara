@@ -2,7 +2,7 @@ defmodule Matara.Work do
   @moduledoc "Work Orders, their item trees, and the commands that change them."
 
   import Ecto.Query
-  alias Matara.{Extensions, Floors, Inbox, Repo, Revisions}
+  alias Matara.{Floors, Inbox, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.Floors.Floor
   alias Matara.Revisions.{Revision, Station}
@@ -518,7 +518,7 @@ defmodule Matara.Work do
       Transaction.run(scope, "submitted", fn ->
         with {:ok, %{floor_id: floor_id, revision_id: revision_id, station_id: station_id}} <-
                Revisions.freeze_for_order(scope, values.floor_id, Map.get(values, :revision_id)),
-             :ok <- Extensions.check_references(revision_id),
+             :ok <- Revisions.check_extension_references(revision_id),
              :ok <- Floors.Secrets.check_references(floor_id, revision_id),
              {:ok, item_values} <- item_attrs(scope, attrs, revision_id, floor_id, station_id),
              {:ok, order} <-
