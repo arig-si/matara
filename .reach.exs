@@ -166,7 +166,6 @@
       # Known violations, to be removed.
       {:floors, :work_orders,
        except_edges: [
-         {"Matara.Floors", "Matara.Work.Item"},
          {"Matara.Floors", "Matara.Work.Order"},
          {"Matara.Floors.Files", "Matara.Work"}
        ]},

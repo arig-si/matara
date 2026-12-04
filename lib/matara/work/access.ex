@@ -121,6 +121,9 @@ defmodule Matara.Work.Access do
   def runtime(%Scope{kind: :runtime}), do: :ok
   def runtime(_), do: {:error, :forbidden}
 
+  def extension_runner(%Scope{kind: kind}) when kind in [:runner, :system], do: :ok
+  def extension_runner(_), do: {:error, :forbidden}
+
   def action_customer(
         %Scope{kind: :runner, subject_id: parent_id, station_id: station_id},
         %{parent_id: parent_id, customer_station_id: station_id}

@@ -11,13 +11,11 @@ defmodule Matara.Floors do
   alias Matara.{Repo, Revisions}
   alias Matara.Access.Scope
 
-  alias Matara.Extensions
-  alias Matara.Extensions.Extension
   alias Matara.Floors.{Files, Floor}
   alias Matara.Revisions.{Revision, Station, StationGroup}
   alias Matara.Revisions.UseCases.Skills
 
-  alias Matara.Work.{Item, Order, Page}
+  alias Matara.Work.{Order, Page}
 
   @topic "floors"
 
@@ -166,72 +164,6 @@ defmodule Matara.Floors do
   defp file_action(:read), do: :read_file
   defp file_action(:write), do: :write_file
 
-  @doc "Resolves the current registration for an Extension declared by the pinned Station."
-  def extension_for_runner(scope, item_id, identifier) do
-    with :ok <- authorize(scope, :resolve_extension),
-         true <- Extension.identifier?(identifier),
-         %Scope{subject_id: ^item_id, station_id: station_id, run: run} <- scope,
-         {:ok, assignment} <- extension_assignment(item_id, station_id),
-         {:ok, station_data} <- extension_declaration(assignment, identifier),
-         {:ok, context} <- extension_context(assignment, run),
-         {:ok, registration} <- Extensions.resolve(identifier) do
-      {:ok, Map.merge(registration, %{context: context, station_data: station_data})}
-    else
-      {:error, _} = error -> error
-      _ -> {:error, :not_found}
-    end
-  end
-
-  defp extension_assignment(item_id, station_id) do
-    assignment =
-      Repo.one(
-        from item in Item,
-          where: item.id == ^item_id and item.station_id == ^station_id,
-          join: order in Order,
-          on: order.id == item.order_id,
-          join: revision in Revision,
-          on: revision.id == order.revision_id and revision.frozen,
-          join: station in Station,
-          on: station.id == item.station_id and station.revision_id == revision.id,
-          # Names the Floor of an existing Work Order, so it reads Floor unfiltered.
-          join: floor in Floor,
-          on: floor.id == revision.floor_id,
-          select: %{
-            state: item.state,
-            extensions: station.extensions,
-            context: %{
-              "floor_id" => floor.id,
-              "floor_name" => floor.name,
-              "revision_id" => revision.id,
-              "revision_number" => revision.number,
-              "station_id" => station.id,
-              "station_name" => station.name,
-              "work_order_id" => order.id,
-              "work_item_id" => item.id
-            }
-          }
-      )
-
-    case assignment do
-      nil -> {:error, :not_found}
-      data -> if Item.final?(data), do: {:error, :item_ended}, else: {:ok, data}
-    end
-  end
-
-  defp extension_declaration(assignment, identifier) do
-    case Map.fetch(assignment.extensions, identifier) do
-      :error -> {:error, :undeclared_extension}
-      {:ok, _} = declared -> declared
-    end
-  end
-
-  defp extension_context(assignment, run) when is_integer(run),
-    do: {:ok, Map.put(assignment.context, "run", run)}
-
-  defp extension_context(_assignment, nil) do
-    {:error, {:rule, "The runner token has no assigned launch generation. No request was sent."}}
-  end
-
   @doc "Fetches the Floor with the id."
   def fetch_floor(id), do: fetch(floors(), id)
 
@@ -268,8 +200,6 @@ defmodule Matara.Floors do
 
   @reads [:read_file]
 
-  @runner_actions [:resolve_extension]
-
   @admin_actions [:create_floor, :rename_floor, :delete_floor]
 
   @member_actions [:write_file]
@@ -283,7 +213,6 @@ defmodule Matara.Floors do
   defp authorize(%Scope{kind: :runner}, :list_floors), do: :ok
   defp authorize(%Scope{kind: :person}, action) when action in @reads, do: :ok
   defp authorize(%Scope{kind: :runner}, action) when action in @reads, do: :ok
-  defp authorize(%Scope{kind: :runner}, action) when action in @runner_actions, do: :ok
 
   defp authorize(%Scope{kind: :person} = scope, action) when action in @admin_actions,
     do: require_admin(scope)
