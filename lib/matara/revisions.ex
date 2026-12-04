@@ -8,6 +8,8 @@ defmodule Matara.Revisions do
   defdelegate find_station_id_for_handoff(revision_id, parent_station_id, target),
     to: Queries.Stations
 
+  defdelegate find_top_root_station_id(revision_id), to: Queries.Stations
+
   defdelegate select_profile(revision_id, station_id, name), to: Queries.Profiles
   defdelegate selected_profile(profiles, name), to: Queries.Profiles
 
@@ -16,6 +18,8 @@ defmodule Matara.Revisions do
   defdelegate update_revision(scope, id, attrs), to: UseCases.Revisions
 
   defdelegate fork_revision(scope, id), to: UseCases.Fork
+
+  defdelegate freeze_for_order(scope, floor_id, revision_id), to: UseCases.Freeze
 
   defdelegate list_groups(scope, revision_id, page), to: UseCases.StationGroups
   defdelegate create_group(scope, revision_id, attrs), to: UseCases.StationGroups
