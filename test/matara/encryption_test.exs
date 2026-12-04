@@ -3,7 +3,7 @@ defmodule Matara.EncryptionTest do
 
   import Matara.AcceptanceFixtures, only: [owner_fixture: 0]
 
-  alias Matara.{Accounts, Extensions, Floors, Repo}
+  alias Matara.{Accounts, CrossContext, Extensions, Floors, Repo}
   alias Matara.Extensions.Extension
   alias Matara.Floors.{Secret, Secrets}
 
@@ -13,7 +13,7 @@ defmodule Matara.EncryptionTest do
   test "reads a Floor secret stored before Matara.Encryption" do
     {owner, _token} = owner_fixture()
     scope = Accounts.scope_for_user(owner)
-    {:ok, floor} = Floors.create_floor(scope, %{"name" => "Stored secrets"})
+    {:ok, floor} = CrossContext.create_floor(scope, %{"name" => "Stored secrets"})
 
     Repo.insert!(%Secret{
       floor_id: floor.id,

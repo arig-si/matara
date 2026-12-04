@@ -1,7 +1,7 @@
 defmodule Matara.AskTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, Floors, History, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, History, Revisions, Work}
 
   test "submitter and other Owners can answer customer Asks while Stations answer their own" do
     submitter = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
@@ -10,7 +10,7 @@ defmodule Matara.AskTest do
     submitter_id = submitter.subject_id
     owner_id = owner.subject_id
 
-    assert {:ok, floor} = Floors.create_floor(owner, %{"name" => "Customer Asks"})
+    assert {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Customer Asks"})
     revision = floor.default_revision_id
     assert {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})
     assert {:ok, lead} = station(owner, revision, group.id, "lead")

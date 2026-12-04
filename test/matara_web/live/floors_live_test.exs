@@ -3,13 +3,13 @@ defmodule MataraWeb.FloorsLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias Matara.{AcceptanceFixtures, Accounts, Extensions, Floors, Revisions}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Extensions, Revisions}
 
   test "the Floors screen reloads when an Extension is registered or deleted", %{conn: conn} do
     owner = AcceptanceFixtures.person(:owner)
     scope = Accounts.scope_for_user(owner)
     identifier = "com.example.tickets"
-    {:ok, floor} = Floors.create_floor(scope, %{"name" => "Tickets Floor"})
+    {:ok, floor} = CrossContext.create_floor(scope, %{"name" => "Tickets Floor"})
     {:ok, %{data: [group]}} = Revisions.list_groups(scope, floor.default_revision_id, %{})
 
     {:ok, _station} =

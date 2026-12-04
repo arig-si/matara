@@ -3,7 +3,7 @@ defmodule MataraWeb.ScopeRefreshTest do
 
   import Phoenix.LiveViewTest
 
-  alias Matara.{AcceptanceFixtures, Accounts, Floors, Repo, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Repo, Revisions, Work}
 
   test "an open LiveView sends a removed person to log in on the next event", %{conn: conn} do
     person = AcceptanceFixtures.person(:member)
@@ -27,7 +27,7 @@ defmodule MataraWeb.ScopeRefreshTest do
   test "an open LiveView handles the next event with a lowered role", %{conn: conn} do
     owner = AcceptanceFixtures.person(:owner)
     scope = Accounts.scope_for_user(owner)
-    {:ok, floor} = Floors.create_floor(scope, %{"name" => "Release Floor"})
+    {:ok, floor} = CrossContext.create_floor(scope, %{"name" => "Release Floor"})
     {:ok, %{data: [group]}} = Revisions.list_groups(scope, floor.default_revision_id, %{})
 
     {:ok, _station} =

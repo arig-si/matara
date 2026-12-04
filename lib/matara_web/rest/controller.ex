@@ -50,10 +50,10 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Floors.list_floors(scope, page_params(page)))
 
   def create_floor(conn, scope, _params),
-    do: respond(conn, Floors.create_floor(scope, conn.body_params), :created)
+    do: respond(conn, CrossContext.create_floor(scope, conn.body_params), :created)
 
   def rename_floor(conn, scope, %{id: id}),
-    do: respond(conn, Floors.rename_floor(scope, id, conn.body_params))
+    do: respond(conn, CrossContext.rename_floor(scope, id, conn.body_params))
 
   def delete_floor(conn, scope, %{id: id}),
     do: respond(conn, CrossContext.delete_floor(scope, id))
