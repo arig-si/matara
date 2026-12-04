@@ -213,14 +213,14 @@ defmodule MataraWeb.UserAuth do
       end
   """
   def on_mount(:mount_current_scope, _params, session, socket) do
-    {:cont, mount_current_scope(socket, session)}
+    {:cont, socket |> mount_current_scope(session) |> attach_scope_refresh()}
   end
 
   def on_mount(:require_authenticated, _params, session, socket) do
     socket = mount_current_scope(socket, session)
 
     if socket.assigns.current_scope && socket.assigns.current_scope.user do
-      {:cont, socket}
+      {:cont, attach_scope_refresh(socket)}
     else
       socket =
         socket
@@ -243,6 +243,33 @@ defmodule MataraWeb.UserAuth do
         |> Phoenix.LiveView.redirect(to: ~p"/users/log-in")
 
       {:halt, socket}
+    end
+  end
+
+  defp attach_scope_refresh(socket) do
+    socket
+    |> Phoenix.LiveView.attach_hook(:refresh_scope, :handle_event, fn _event, _params, socket ->
+      refresh_current_scope(socket)
+    end)
+    |> Phoenix.LiveView.attach_hook(:refresh_scope, :handle_info, fn _message, socket ->
+      refresh_current_scope(socket)
+    end)
+  end
+
+  defp refresh_current_scope(%{assigns: %{current_scope: nil}} = socket), do: {:cont, socket}
+
+  defp refresh_current_scope(socket) do
+    case Accounts.refresh_scope(socket.assigns.current_scope) do
+      {:ok, scope} ->
+        {:cont, Phoenix.Component.assign(socket, :current_scope, scope)}
+
+      {:error, _reason} ->
+        socket =
+          socket
+          |> Phoenix.LiveView.put_flash(:error, "You must log in to access this page.")
+          |> Phoenix.LiveView.redirect(to: ~p"/users/log-in")
+
+        {:halt, socket}
     end
   end
 
