@@ -563,6 +563,15 @@ defmodule Matara.Work do
   defdelegate answer_approval_request(scope, id, attrs), to: Approvals
   defdelegate needs_you_order_count(scope), to: Approvals
 
+  def floor_has_orders?(floor_id) do
+    Repo.exists?(
+      from order in Order,
+        join: revision in Revision,
+        on: order.revision_id == revision.id,
+        where: revision.floor_id == ^floor_id
+    )
+  end
+
   def list_asks(scope, order_id, page) do
     with {:ok, order} <- Access.order(scope, order_id),
          {:ok, query} <- Ask.filter(scope, order.id, page) do

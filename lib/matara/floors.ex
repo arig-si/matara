@@ -15,7 +15,7 @@ defmodule Matara.Floors do
   alias Matara.Revisions.{Revision, Station, StationGroup}
   alias Matara.Revisions.UseCases.Skills
 
-  alias Matara.Work.{Order, Page}
+  alias Matara.Work.Page
 
   @topic "floors"
 
@@ -100,10 +100,9 @@ defmodule Matara.Floors do
     end
   end
 
-  def delete_floor(scope, id) do
+  def mark_floor_deleted(scope, id) do
     with_locked_floor(scope, :delete_floor, id, fn floor ->
-      with :ok <- floor_unused(id),
-           {:ok, revision} <- fetch(revisions_of(id), floor.default_revision_id),
+      with {:ok, revision} <- fetch(revisions_of(id), floor.default_revision_id),
            {:ok, floor} <- floor |> change(deleted_at: DateTime.utc_now()) |> Repo.update() do
         {:ok, floor_projection(floor, revision.number)}
       end
@@ -133,17 +132,6 @@ defmodule Matara.Floors do
          {:ok, _floor} <- Repo.delete(floor) do
       {:ok, id}
     end
-  end
-
-  defp floor_unused(id) do
-    used? =
-      Repo.exists?(
-        from order in Order,
-          join: revision in ^revisions_of(id),
-          on: order.revision_id == revision.id
-      )
-
-    if used?, do: {:error, :conflict}, else: :ok
   end
 
   defp with_locked_floor(scope, action, id, fun) do
