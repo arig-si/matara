@@ -1,10 +1,10 @@
-defmodule MataraWeb.Mcp.CustomerSnapshotTest do
+defmodule MataraWeb.CustomerMcp.SnapshotTest do
   use Matara.DataCase, async: true
 
   alias Matara.{AcceptanceFixtures, Accounts, Floors, Work}
   alias Matara.History.Event
   alias Matara.Work.{Approvals, Item}
-  alias MataraWeb.Mcp.CustomerSnapshot
+  alias MataraWeb.CustomerMcp.Snapshot
 
   @early ~U[2026-01-01 00:00:00.000000Z]
   @empty_page %{"data" => [], "next_after" => nil}
@@ -541,19 +541,19 @@ defmodule MataraWeb.Mcp.CustomerSnapshotTest do
     args = %{"work_order_id" => order}
 
     for non_person <- [runner, ctx.runtime] do
-      assert {:error, :forbidden} = CustomerSnapshot.get(non_person, args)
+      assert {:error, :forbidden} = Snapshot.get(non_person, args)
     end
 
     for id <- [root, Ecto.UUID.generate()] do
-      assert {:error, :not_found} = CustomerSnapshot.get(ctx.submitter, %{"work_order_id" => id})
+      assert {:error, :not_found} = Snapshot.get(ctx.submitter, %{"work_order_id" => id})
     end
 
     assert {:ok, _} = Accounts.revoke_token(ctx.owner, ctx.submitter.token_id)
-    assert {:error, :unauthenticated} = CustomerSnapshot.get(ctx.submitter, args)
+    assert {:error, :unauthenticated} = Snapshot.get(ctx.submitter, args)
   end
 
   defp snapshot(scope, order, args \\ %{}) do
-    assert {:ok, payload} = CustomerSnapshot.get(scope, Map.put(args, "work_order_id", order))
+    assert {:ok, payload} = Snapshot.get(scope, Map.put(args, "work_order_id", order))
     payload |> JSON.encode!() |> JSON.decode!()
   end
 

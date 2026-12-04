@@ -1,4 +1,4 @@
-defmodule MataraWeb.Mcp.PersonTransportTest do
+defmodule MataraWeb.CustomerMcp.TransportTest do
   use MataraWeb.ConnCase, async: false
 
   import Matara.AcceptanceFixtures,
@@ -396,7 +396,7 @@ defmodule MataraWeb.Mcp.PersonTransportTest do
     assert {:ok, {person_id, native_id}} =
              Phoenix.Token.verify(@endpoint, "customer MCP session", public_id)
 
-    registry = Anubis.Server.Registry.registry_name(MataraWeb.Mcp.CustomerServer)
+    registry = Anubis.Server.Registry.registry_name(MataraWeb.CustomerMcp.Server)
     assert {:ok, pid} = Anubis.Server.Registry.Local.lookup_session(registry, native_id)
     replacement = client |> bearer(second) |> session_headers(public_id, @protocol)
     call = %{"name" => "list_floors"}

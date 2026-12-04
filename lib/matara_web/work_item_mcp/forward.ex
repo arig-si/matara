@@ -1,4 +1,4 @@
-defmodule MataraWeb.Mcp.Forward do
+defmodule MataraWeb.WorkItemMcp.Forward do
   @moduledoc false
   @behaviour Plug
 

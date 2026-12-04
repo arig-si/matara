@@ -1,11 +1,11 @@
-defmodule MataraWeb.Mcp.CustomerTools do
+defmodule MataraWeb.CustomerMcp.Tools do
   @moduledoc false
 
   alias Matara.{Accounts, Floors, Work}
   alias Matara.Accounts.Scope
   alias Matara.Floors.Configuration
   alias Matara.Work.{Attachments, Input}
-  alias MataraWeb.Mcp.CustomerSnapshot
+  alias MataraWeb.CustomerMcp.Snapshot
 
   @max_bigint Input.max_bigint()
   @root_actions %{
@@ -169,7 +169,7 @@ defmodule MataraWeb.Mcp.CustomerTools do
     end
   end
 
-  defp dispatch(scope, "get_work_order", args), do: CustomerSnapshot.get(scope, args)
+  defp dispatch(scope, "get_work_order", args), do: Snapshot.get(scope, args)
 
   defp dispatch(scope, "answer", %{"ask_id" => id} = args) do
     with {:ok, ask} <- Work.answer_ask(scope, id, Map.take(args, ["answer"])) do

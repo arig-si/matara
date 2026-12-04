@@ -1,4 +1,4 @@
-defmodule MataraWeb.Mcp.CustomerTrouble do
+defmodule MataraWeb.CustomerMcp.Trouble do
   @moduledoc false
 
   import Ecto.Query

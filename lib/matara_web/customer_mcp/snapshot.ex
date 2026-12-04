@@ -1,4 +1,4 @@
-defmodule MataraWeb.Mcp.CustomerSnapshot do
+defmodule MataraWeb.CustomerMcp.Snapshot do
   @moduledoc false
 
   import Ecto.Query
@@ -7,7 +7,7 @@ defmodule MataraWeb.Mcp.CustomerSnapshot do
   alias Matara.Accounts.Scope
   alias Matara.History.Event
   alias Matara.Work.{Access, Approvals, Ask, Page}
-  alias MataraWeb.Mcp.CustomerTrouble
+  alias MataraWeb.CustomerMcp.Trouble
 
   @root_cues %{"in_review" => "review", "pushed_back" => "push_back", "paused" => "budget"}
   @ask_fields ~w(id item_id asking_station_id text wait regarding_id state asked_to_kind asked_to_id)a
@@ -20,7 +20,7 @@ defmodule MataraWeb.Mcp.CustomerSnapshot do
            {:ok, asks} <- ask_page(scope, order.id, page(args, "asks_after")),
            {:ok, approvals} <-
              Approvals.list_approval_signals(scope, order.id, page(args, "approvals_after")),
-           {:ok, trouble} <- CustomerTrouble.page(scope, order.id, page(args, "trouble_after")) do
+           {:ok, trouble} <- Trouble.page(scope, order.id, page(args, "trouble_after")) do
         {:ok,
          order
          |> Map.drop([:id, :push_back_count])

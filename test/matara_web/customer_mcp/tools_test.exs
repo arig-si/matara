@@ -1,11 +1,11 @@
-defmodule MataraWeb.Mcp.CustomerToolsTest do
+defmodule MataraWeb.CustomerMcp.ToolsTest do
   use Matara.DataCase, async: true
 
   alias Matara.{AcceptanceFixtures, Accounts, Floors, History, Work}
   alias Matara.Files.File
   alias Matara.Floors.FloorFile
   alias Matara.Accounts.Scope
-  alias MataraWeb.Mcp.CustomerTools
+  alias MataraWeb.CustomerMcp.Tools
 
   @catalog [
     {"list_floors", [], ~w(limit after), ~w(create_work_order.floor_id next_after)},
@@ -23,7 +23,7 @@ defmodule MataraWeb.Mcp.CustomerToolsTest do
   ]
 
   test "discovery exposes the nine tools in catalog order with a guide and closed input schema" do
-    definitions = CustomerTools.definitions() |> json_keys()
+    definitions = Tools.definitions() |> json_keys()
     assert Enum.map(definitions, &Map.fetch!(&1, "name")) == Enum.map(@catalog, &elem(&1, 0))
 
     for {definition, {name, required, optional, guide_phrases}} <- Enum.zip(definitions, @catalog) do
@@ -197,7 +197,7 @@ defmodule MataraWeb.Mcp.CustomerToolsTest do
 
     test "discovery and create use the Work Order title limit in grapheme clusters",
          %{member: member, floor: floor} do
-      definitions = CustomerTools.definitions() |> json_keys()
+      definitions = Tools.definitions() |> json_keys()
       create = Enum.find(definitions, &(&1["name"] == "create_work_order"))
       title_schema = get_in(create, ["inputSchema", "properties", "title"])
 
@@ -672,7 +672,7 @@ defmodule MataraWeb.Mcp.CustomerToolsTest do
   end
 
   defp call(scope, name, args) do
-    case CustomerTools.call(scope, name, args) do
+    case Tools.call(scope, name, args) do
       {:ok, payload} -> {:ok, json_keys(payload)}
       {:error, _} = error -> error
     end

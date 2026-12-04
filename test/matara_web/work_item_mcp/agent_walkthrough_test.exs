@@ -1,4 +1,4 @@
-defmodule MataraWeb.Mcp.AgentWalkthroughTest do
+defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
   use MataraWeb.ConnCase, async: false
 
   import Matara.AcceptanceFixtures,
