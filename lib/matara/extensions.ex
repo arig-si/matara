@@ -3,18 +3,21 @@ defmodule Matara.Extensions do
 
   import Ecto.Query
 
-  alias Matara.{Floors, Repo}
+  alias Matara.Repo
   alias Matara.Access.Scope
   alias Matara.Extensions.Extension
   alias Matara.Floors.Secrets
   alias Matara.Work.{Input, Page}
 
+  @topic "extensions"
   @salt "extension-key:v1"
   @metadata [:identifier, :address, :registered_at]
   @private_query [log: false, telemetry_event: nil]
 
   @doc false
   def salt, do: @salt
+
+  def subscribe, do: Phoenix.PubSub.subscribe(Matara.PubSub, @topic)
 
   def list(scope, page) do
     with :ok <- require_owner(scope) do
@@ -111,7 +114,7 @@ defmodule Matara.Extensions do
   end
 
   defp notify({:ok, _} = result) do
-    unless Repo.in_transaction?(), do: Floors.notify_change()
+    Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :extensions_changed)
     result
   end
 end

@@ -146,7 +146,6 @@
       # Known violations, to be removed.
       {:extensions, :floors,
        except_edges: [
-         {"Matara.Extensions", "Matara.Floors"},
          {"Matara.Extensions", "Matara.Floors.Secrets"}
        ]},
       {:extensions, :revisions},
