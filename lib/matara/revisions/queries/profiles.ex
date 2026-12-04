@@ -1,4 +1,5 @@
 defmodule Matara.Revisions.Queries.Profiles do
+  import Ecto.Query
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2]
 
   alias Matara.Repo
@@ -35,6 +36,16 @@ defmodule Matara.Revisions.Queries.Profiles do
           {:ok, Map.take(profile, [:name, :harness, :model, :effort, :harness_settings])}
         end
     end
+  end
+
+  def validate_revision_profiles(revision_id) do
+    Station
+    |> in_revision(revision_id)
+    |> order_by([station], station.id)
+    |> select([station], station.profiles)
+    |> Repo.all()
+    |> List.flatten()
+    |> validate_profiles()
   end
 
   def validate_profiles(profiles) do

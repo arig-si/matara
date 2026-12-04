@@ -35,6 +35,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Move the Station Group functions into a StationGroups use-case slice (#39)
 - Move the read-only Revisions functions into a Queries namespace (#40)
 - Move the Station functions from Matara.Floors into a Stations use-case slice (#41)
+- Move fork_revision into a Fork use-case slice (#42)
 
 ## [0.3.0] - 2026-12-01
 

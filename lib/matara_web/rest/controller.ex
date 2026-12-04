@@ -107,7 +107,7 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Revisions.update_revision(scope, id, conn.body_params))
 
   def fork_revision(conn, scope, %{id: id}),
-    do: respond(conn, Floors.fork_revision(scope, id), :created)
+    do: respond(conn, Revisions.fork_revision(scope, id), :created)
 
   def list_groups(conn, scope, %{id: id} = params),
     do: respond(conn, Revisions.list_groups(scope, id, page_params(params)))

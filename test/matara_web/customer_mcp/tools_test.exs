@@ -264,7 +264,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
     test "an explicit Revision and exact maximum budget are stored and optional nulls use defaults",
          %{owner: owner, member: member, floor: floor} do
-      assert {:ok, revision} = Floors.fork_revision(owner, floor.default_revision_id)
+      assert {:ok, revision} = Revisions.fork_revision(owner, floor.default_revision_id)
       refute revision.id == floor.default_revision_id
 
       attrs =
