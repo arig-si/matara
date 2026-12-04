@@ -186,91 +186,6 @@ defmodule Matara.Floors do
     end)
   end
 
-  def list_groups(scope, revision_id, page) do
-    list_topology(scope, :list_groups, revision_id, page, StationGroup, :parent_group_id, fn
-      group, _scope ->
-        {:ok, group_projection(group)}
-    end)
-  end
-
-  def create_group(scope, revision_id, attrs) do
-    change_revision(scope, :create_group, revision_id, fn revision ->
-      %StationGroup{revision_id: revision.id}
-      |> StationGroup.create_changeset(attrs)
-      |> save_group(&Repo.insert/1)
-    end)
-  end
-
-  def update_group(scope, id, attrs) do
-    mutate_topology(scope, :update_group, StationGroup, id, fn group, _revision ->
-      group |> StationGroup.update_changeset(attrs) |> save_group(&Repo.update/1)
-    end)
-  end
-
-  def delete_group(scope, id) do
-    mutate_topology(scope, :delete_group, StationGroup, id, fn group, _revision ->
-      with :ok <- group_deletable(group),
-           {:ok, deleted} <- Repo.delete(group) do
-        {:ok, group_projection(deleted)}
-      end
-    end)
-  end
-
-  defp group_deletable(%StationGroup{parent_group_id: nil}), do: {:error, :conflict}
-
-  defp group_deletable(group) do
-    if Repo.exists?(from row in StationGroup, where: row.parent_group_id == ^group.id) or
-         Repo.exists?(from row in Station, where: row.group_id == ^group.id) do
-      {:error, :conflict}
-    else
-      :ok
-    end
-  end
-
-  defp save_group(changeset, save) do
-    with {:ok, candidate} <- apply_action(changeset, :validate),
-         :ok <- check_parent(changeset.data, candidate.parent_group_id),
-         :ok <- check_root(candidate),
-         {:ok, saved} <- save.(changeset) do
-      {:ok, group_projection(saved)}
-    end
-  end
-
-  defp check_parent(%StationGroup{parent_group_id: id, id: group_id}, id)
-       when not is_nil(group_id), do: :ok
-
-  defp check_parent(%StationGroup{id: group_id, parent_group_id: old_parent}, parent_id)
-       when not is_nil(group_id) and (is_nil(old_parent) or is_nil(parent_id)),
-       do: {:error, :conflict}
-
-  defp check_parent(group, parent_id) do
-    groups = in_revision(StationGroup, group.revision_id)
-
-    with {:ok, parent} <- fetch(groups, parent_id) do
-      if ancestor?(groups, parent, group.id), do: {:error, :conflict}, else: :ok
-    end
-  end
-
-  defp ancestor?(_groups, %{id: id}, id), do: true
-  defp ancestor?(_groups, %{parent_group_id: nil}, _id), do: false
-
-  defp ancestor?(groups, %{parent_group_id: parent_id}, id),
-    do: ancestor?(groups, Repo.get!(groups, parent_id), id)
-
-  defp check_root(%StationGroup{id: nil, root_station_id: nil}), do: :ok
-
-  defp check_root(%StationGroup{root_station_id: nil} = group) do
-    if Repo.exists?(from row in Station, where: row.group_id == ^group.id),
-      do: {:error, :conflict},
-      else: :ok
-  end
-
-  defp check_root(group) do
-    with {:ok, station} <- fetch(in_revision(Station, group.revision_id), group.root_station_id) do
-      if station.group_id == group.id, do: :ok, else: {:error, :conflict}
-    end
-  end
-
   def list_stations(scope, revision_id, page) do
     list_topology(scope, :list_stations, revision_id, page, Station, :group_id, &loaded_station/2)
   end
@@ -773,7 +688,7 @@ defmodule Matara.Floors do
     from row in schema, where: row.revision_id in subquery(revisions)
   end
 
-  @reads [:list_groups, :list_stations, :read_file]
+  @reads [:list_stations, :read_file]
 
   @runner_actions [:runner_station, :agent_configuration, :resolve_mcp_server, :resolve_extension]
 
@@ -782,9 +697,6 @@ defmodule Matara.Floors do
     :rename_floor,
     :delete_floor,
     :fork_revision,
-    :create_group,
-    :update_group,
-    :delete_group,
     :create_station,
     :update_station,
     :delete_station
@@ -871,9 +783,6 @@ defmodule Matara.Floors do
         :handoff_rounds,
         :load_on_start
       ])
-
-  defp group_projection(group),
-    do: Map.take(group, [:id, :revision_id, :name, :parent_group_id, :root_station_id, :position])
 
   defp loaded_station(station, %Scope{kind: :runner, station_id: station_id} = scope)
        when station.id != station_id,

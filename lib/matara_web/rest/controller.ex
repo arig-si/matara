@@ -110,16 +110,16 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Floors.fork_revision(scope, id), :created)
 
   def list_groups(conn, scope, %{id: id} = params),
-    do: respond(conn, Floors.list_groups(scope, id, page_params(params)))
+    do: respond(conn, Revisions.list_groups(scope, id, page_params(params)))
 
   def create_group(conn, scope, %{id: id}),
-    do: respond(conn, Floors.create_group(scope, id, conn.body_params), :created)
+    do: respond(conn, Revisions.create_group(scope, id, conn.body_params), :created)
 
   def update_group(conn, scope, %{id: id}),
-    do: respond(conn, Floors.update_group(scope, id, conn.body_params))
+    do: respond(conn, Revisions.update_group(scope, id, conn.body_params))
 
   def delete_group(conn, scope, %{id: id}),
-    do: respond(conn, Floors.delete_group(scope, id))
+    do: respond(conn, Revisions.delete_group(scope, id))
 
   def list_stations(conn, scope, %{id: id} = params),
     do: respond(conn, Floors.list_stations(scope, id, page_params(params)))

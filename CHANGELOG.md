@@ -32,6 +32,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Move the Skill functions from Matara.Floors to a new Matara.Revisions facade (#36)
 - Move the Revision functions into a Revisions use-case slice (#37)
 - Move the Profile selection functions into a Profiles use-case slice (#38)
+- Move the Station Group functions into a StationGroups use-case slice (#39)
 
 ## [0.3.0] - 2026-12-01
 

@@ -1,7 +1,7 @@
 defmodule MataraWeb.CustomerMcp.ToolsTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, Floors, History, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, Floors, History, Revisions, Work}
   alias Matara.Files.File
   alias Matara.Floors.FloorFile
   alias MataraWeb.CustomerMcp.Tools
@@ -180,7 +180,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       viewer = person(:viewer)
       floor = floor(owner, "Deliveries")
       revision = floor.default_revision_id
-      assert {:ok, %{data: [group]}} = Floors.list_groups(owner, revision, %{})
+      assert {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})
 
       assert {:ok, _lead} =
                Floors.create_station(owner, revision, %{"group_id" => group.id, "name" => "lead"})
