@@ -24,7 +24,7 @@ defmodule Matara.IdentitiesTest do
              Accounts.revoke_token(admin, first_id)
 
     assert map_size(metadata) == 3
-    assert {:error, :unauthenticated} = Accounts.refresh_scope(first_scope)
+    assert {:error, :not_found} = Accounts.refresh_scope(first_scope)
     assert {:error, :unauthenticated} = Accounts.authenticate_token(first)
 
     assert {:ok, %Scope{token_id: ^second_id} = second_scope} =

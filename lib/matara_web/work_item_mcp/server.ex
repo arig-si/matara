@@ -127,7 +127,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
     args = Map.take(args, fields)
 
     result =
-      with {:ok, scope} <- Accounts.refresh_scope(scope),
+      with {:ok, scope} <- refresh_scope(scope),
            :ok <- allow_tool(name, scope),
            :ok <- require_fields(args, required),
            :ok <- validate_ids(args) do
@@ -135,6 +135,13 @@ defmodule MataraWeb.WorkItemMcp.Server do
       end
 
     {:reply, tool_response(result), frame}
+  end
+
+  defp refresh_scope(scope) do
+    case Accounts.refresh_scope(scope) do
+      {:ok, scope} -> {:ok, scope}
+      {:error, :not_found} -> {:error, :unauthenticated}
+    end
   end
 
   defp allow_tool(name, _scope) when name in @reads, do: :ok

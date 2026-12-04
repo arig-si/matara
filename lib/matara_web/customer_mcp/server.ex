@@ -40,10 +40,16 @@ defmodule MataraWeb.CustomerMcp.Server do
          "matara-mcp-credential" => <<person_id::binary-size(36), ":", token_id::binary-size(36)>>
        }) do
     with {:ok, person_id} <- Input.parse_id(person_id),
-         {:ok, token_id} <- Input.parse_id(token_id) do
-      Accounts.refresh_scope(%Scope{kind: :person, subject_id: person_id, token_id: token_id})
+         {:ok, token_id} <- Input.parse_id(token_id),
+         {:ok, scope} <-
+           Accounts.refresh_scope(%Scope{
+             kind: :person,
+             subject_id: person_id,
+             token_id: token_id
+           }) do
+      {:ok, scope}
     else
-      :error -> {:error, :unauthenticated}
+      _ -> {:error, :unauthenticated}
     end
   end
 

@@ -150,11 +150,18 @@ defmodule MataraWeb.CustomerMcp.Tools do
   end
 
   def call(scope, name, args) do
-    with {:ok, scope} <- Accounts.refresh_scope(scope),
+    with {:ok, scope} <- refresh_scope(scope),
          :ok <- require_person(scope),
          {:ok, schema} <- input_schema(name),
          {:ok, args} <- validate_args(args, schema) do
       dispatch(scope, name, args)
+    end
+  end
+
+  defp refresh_scope(scope) do
+    case Accounts.refresh_scope(scope) do
+      {:ok, scope} -> {:ok, scope}
+      {:error, :not_found} -> {:error, :unauthenticated}
     end
   end
 
