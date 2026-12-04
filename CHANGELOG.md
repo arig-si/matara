@@ -30,7 +30,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Move access tokens and the Scope into a new Access context (#33)
 - Move the Revision modules into a new Revisions context (#34)
 - Move the Skill functions from Matara.Floors to a new Matara.Revisions facade (#36)
-- Move the Revision functions into a Revisions use-case slice (#37)
+- Move the Revision functions into a Revisions use-case slice and rename Skills to UseCases.Skills (#37)
 
 ## [0.3.0] - 2026-12-01
 

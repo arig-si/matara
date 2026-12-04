@@ -1,4 +1,4 @@
-defmodule Matara.Revisions.Skills do
+defmodule Matara.Revisions.UseCases.Skills do
   @moduledoc "Skill archives named by a Revision: upload, listing, download and Station setup."
 
   import Ecto.Changeset
