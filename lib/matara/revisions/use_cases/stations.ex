@@ -6,18 +6,19 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   import Ecto.Changeset
   import Ecto.Query
+  import Matara.Accounts, only: [refresh_scope: 1]
   import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, visible_revisions: 1]
 
-  alias Matara.{Accounts, Floors, Repo}
+  alias Matara.{Floors, Repo}
   alias Matara.Access.Scope
-  alias Matara.Revisions.{Queries, Station, StationGroup, UseCases}
+  alias Matara.Revisions.{MCPServers, Queries, Revision, Station, StationGroup, UseCases}
   alias Matara.Work.Page
 
   @write_options [log: false, telemetry_event: nil]
 
   def list_stations(scope, revision_id, page) do
-    with {:ok, scope} <- Accounts.refresh_scope(scope),
+    with {:ok, scope} <- refresh_scope(scope),
          :ok <- authorize(scope, :list_stations),
          {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
       Station
@@ -49,8 +50,68 @@ defmodule Matara.Revisions.UseCases.Stations do
     end)
   end
 
+  def runner_station(scope, id) do
+    with :ok <- authorize(scope, :runner_station), do: fetch_runner_station(scope, id)
+  end
+
+  def agent_configuration(scope, station_id, profile_name) do
+    with :ok <- authorize(scope, :agent_configuration),
+         {:ok, station, revision} <- fetch_runner_station(scope, station_id),
+         {:ok, group} <- fetch(in_revision(StationGroup, revision.id), station.group_id),
+         {:ok, profile} <- Queries.Profiles.selected_profile(station.profiles, profile_name) do
+      peers = Queries.Stations.handoff_destinations(station, group)
+
+      {:ok,
+       %{
+         floor_id: revision.floor_id,
+         handoff_rounds: revision.handoff_rounds,
+         station: assigned_station(station, profile),
+         profile: profile,
+         stations: Enum.map(Repo.all(peers), &station_projection(&1, scope))
+       }}
+    end
+  end
+
+  def mcp_server_for_runner(scope, item_id, name) do
+    with :ok <- authorize(scope, :resolve_mcp_server),
+         {:ok, %Scope{subject_id: ^item_id} = scope} <- refresh_scope(scope),
+         {:ok, station, %Revision{frozen: true} = revision} <-
+           fetch_runner_station(scope, scope.station_id),
+         %{"url" => url, "headers" => headers} <-
+           Enum.find(station.mcp_servers, &(&1["name"] == name)) do
+      {:ok, %{floor_id: revision.floor_id, url: url, headers: headers}}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :not_found}
+    end
+  end
+
+  defp fetch_runner_station(scope, id) do
+    with {:ok, %Scope{station_id: ^id} = scope} <- refresh_scope(scope),
+         {:ok, station} <- fetch(Station, id),
+         {:ok, revision} <- fetch(visible_revisions(scope), station.revision_id) do
+      {:ok, station, revision}
+    else
+      {:ok, _scope} -> {:error, :not_found}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp assigned_station(station, profile) do
+    servers =
+      if profile && MCPServers.supported_harness?(profile.harness) do
+        Enum.map(station.mcp_servers, &%{name: &1["name"]})
+      else
+        []
+      end
+
+    station
+    |> Map.take([:id, :name, :title, :job, :prompt])
+    |> Map.put(:mcp_servers, servers)
+  end
+
   defp mutate_station(scope, id, query, fun) do
-    with {:ok, scope} <- Accounts.refresh_scope(scope),
+    with {:ok, scope} <- refresh_scope(scope),
          {:ok, station} <- fetch(visible_stations(scope), id) do
       UseCases.Revisions.mutate_revision(scope, station.revision_id, fn revision ->
         with {:ok, current_station} <- fetch(in_revision(query, revision.id), id),
@@ -130,6 +191,9 @@ defmodule Matara.Revisions.UseCases.Stations do
   defp authorize(%Scope{kind: :system}, _action), do: :ok
   defp authorize(%Scope{kind: :person}, :list_stations), do: :ok
   defp authorize(%Scope{kind: :runner}, :list_stations), do: :ok
+  defp authorize(%Scope{kind: :runner}, :runner_station), do: :ok
+  defp authorize(%Scope{kind: :runner}, :agent_configuration), do: :ok
+  defp authorize(%Scope{kind: :runner}, :resolve_mcp_server), do: :ok
   defp authorize(_scope, _action), do: {:error, :forbidden}
 
   defp loaded_station(station, %Scope{kind: :runner, station_id: station_id} = scope)

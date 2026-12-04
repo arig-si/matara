@@ -3,8 +3,9 @@ defmodule MataraWeb.Rest.StationMCPTest do
 
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
+  import Matara.Revisions, only: [mcp_server_for_runner: 3]
 
-  alias Matara.{Accounts, Floors, Repo, Revisions}
+  alias Matara.{Accounts, Repo, Revisions}
   alias Matara.Revisions.Station
 
   @crm %{
@@ -208,8 +209,19 @@ defmodule MataraWeb.Rest.StationMCPTest do
                Map.merge(ctx.attrs, %{"mcp_servers" => [crm], "profiles" => [codex_profile()]})
              )
 
-    peer = Map.merge(ctx.attrs, %{"name" => "peer", "mcp_servers" => [crm]})
+    peer =
+      Map.merge(ctx.attrs, %{
+        "name" => "peer",
+        "prompt" => "Peer prompt",
+        "setup" => "echo peer",
+        "extensions" => %{"com.example.tickets" => %{"queue" => "peer"}},
+        "mcp_servers" => [crm],
+        "profiles" => [codex_profile()]
+      })
+
     assert %{"id" => peer_id} = resource(ctx.owner, :post, ctx.path, peer)
+    address = %{"address" => "http://127.0.0.1:1/api/"}
+    resource(ctx.owner, :put, "/extensions/com.example.tickets", address)
     runtime = runtime_fixture(ctx.user)
 
     %{"root_item_id" => item} =
@@ -233,28 +245,29 @@ defmodule MataraWeb.Rest.StationMCPTest do
     assert [%{"name" => "crm"}] == assigned["mcp_servers"]
     assert %{"mode" => "agent"} == profile["harness_settings"]
     assert %{"name" => "peer"} = peer
-    refute Map.has_key?(peer, "mcp_servers")
+    assert_hidden_peer(peer)
 
     topology = request(runner, :get, ctx.path)
     assert %{"data" => stations} = json_response(topology, 200)
     assert_operation_response(topology, "list_stations")
     assert Enum.sort(Enum.map(stations, & &1["id"])) == Enum.sort([station, peer_id])
     refute Enum.any?(stations, &Map.has_key?(&1, "mcp_servers"))
+    assert_hidden_peer(Enum.find(stations, &(&1["id"] == peer_id)))
 
     assert {:ok, scope} = Accounts.authenticate_token(runner)
 
     assert {:ok, %{floor_id: floor, url: url, headers: %{"X-Tenant" => "acme"}}} =
-             Floors.mcp_server_for_runner(scope, item, "crm")
+             mcp_server_for_runner(scope, item, "crm")
 
     assert floor == ctx.floor
     assert url == crm["url"]
-    assert {:error, :not_found} = Floors.mcp_server_for_runner(scope, station, "crm")
-    assert {:error, :not_found} = Floors.mcp_server_for_runner(scope, item, "unknown")
+    assert {:error, :not_found} = mcp_server_for_runner(scope, station, "crm")
+    assert {:error, :not_found} = mcp_server_for_runner(scope, item, "unknown")
     assert {:ok, owner_scope} = Accounts.authenticate_token(ctx.owner)
-    assert {:error, :forbidden} = Floors.mcp_server_for_runner(owner_scope, item, "crm")
+    assert {:error, :forbidden} = mcp_server_for_runner(owner_scope, item, "crm")
 
     assert {:ok, _} = Accounts.revoke_token(owner_scope, scope.token_id)
-    assert {:error, :unauthenticated} = Floors.mcp_server_for_runner(scope, item, "crm")
+    assert {:error, :unauthenticated} = mcp_server_for_runner(scope, item, "crm")
   end
 
   test "stored unsupported settings prevent configuration use until explicitly replaced", ctx do
@@ -329,6 +342,14 @@ defmodule MataraWeb.Rest.StationMCPTest do
     |> Ecto.Changeset.change()
     |> Ecto.Changeset.put_embed(:profiles, [profile])
     |> Repo.update!()
+  end
+
+  defp assert_hidden_peer(peer) do
+    for key <- ["prompt", "setup", "extensions", "mcp_servers"],
+        do: refute(Map.has_key?(peer, key))
+
+    assert [profile] = peer["profiles"]
+    refute Map.has_key?(profile, "harness_settings")
   end
 
   defp codex_profile,

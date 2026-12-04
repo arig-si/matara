@@ -97,7 +97,8 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
              %{"id" => ^second, "prompt" => "Supplier prompt"}
            ] = resource(worker, :get, stations)
 
-    refute Map.has_key?(peer, "prompt")
+    for key <- ["prompt", "setup", "extensions", "mcp_servers"],
+        do: refute(Map.has_key?(peer, key))
 
     assert [%{"id" => ^first, "prompt" => "Customer prompt"}, _] =
              resource(viewer, :get, stations)

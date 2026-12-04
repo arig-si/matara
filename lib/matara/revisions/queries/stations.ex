@@ -9,9 +9,12 @@ defmodule Matara.Revisions.Queries.Stations do
   def find_station_id_for_handoff(revision_id, parent_station_id, target) do
     with {:ok, parent} <- fetch(in_revision(Station, revision_id), parent_station_id),
          {:ok, group} <- fetch(in_revision(StationGroup, revision_id), parent.group_id) do
-      peers = parent |> destinations(group) |> order_by([station], [station.position, station.id])
-      route_destination(peers, revision_id, target)
+      parent |> handoff_destinations(group) |> route_destination(revision_id, target)
     end
+  end
+
+  def handoff_destinations(station, group) do
+    station |> destinations(group) |> order_by([peer], [peer.position, peer.id])
   end
 
   def find_top_root_station_id(revision_id) do

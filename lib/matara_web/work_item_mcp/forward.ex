@@ -4,7 +4,7 @@ defmodule MataraWeb.WorkItemMcp.Forward do
 
   import Plug.Conn
 
-  alias Matara.Floors
+  alias Matara.Revisions
   alias Matara.Floors.Secrets
   alias Matara.Work.{Access, Item}
   alias MataraWeb.HttpRelay
@@ -20,7 +20,7 @@ defmodule MataraWeb.WorkItemMcp.Forward do
     scope = conn.assigns.current_scope
     conn = delete_req_header(conn, "authorization")
 
-    case Floors.mcp_server_for_runner(scope, item_id, name) do
+    case Revisions.mcp_server_for_runner(scope, item_id, name) do
       {:ok, declaration} -> forward(conn, scope, item_id, name, declaration)
       {:error, reason} -> Errors.context(conn, reason)
     end
