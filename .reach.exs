@@ -5,7 +5,6 @@
       "Matara",
       "Matara.Repo",
       "Matara.Mailer",
-      "Matara.Release",
       "Matara.Schema",
       "Matara.Text",
       "Matara.Work.Input",
@@ -74,7 +73,6 @@
       "Matara.Inbox.*"
     ],
     work_agents: [
-      "Matara.RuntimeToken",
       "Matara.Work.Run",
       "Matara.Work.Heartbeat",
       "Matara.Work.HeartbeatClock",
@@ -86,30 +84,26 @@
     ],
     web: [
       "MataraWeb",
-      "MataraWeb.*",
-      "Matara.Application",
-      "Mix.Tasks.Matara.Bootstrap"
+      "MataraWeb.*"
+    ],
+    ops: [
+      "MataraOps.*",
+      "Mix.Tasks.Matara.Bootstrap",
+      "Matara.Application"
     ]
   ],
   deps: [
     forbidden: [
       {:platform, :access},
-      # Known violations, to be removed.
-      {:platform, :accounts,
-       except_edges: [
-         {"Matara.Release", "Matara.Accounts"}
-       ]},
+      {:platform, :accounts},
       {:platform, :storage},
       {:platform, :extensions},
-      # Known violations, to be removed.
-      {:platform, :floors,
-       except_edges: [
-         {"Matara.Release", "Matara.Floors.Secrets"}
-       ]},
+      {:platform, :floors},
       {:platform, :revisions},
       {:platform, :work_orders},
       {:platform, :work_agents},
       {:platform, :web},
+      {:platform, :ops},
       {:access, :accounts},
       {:access, :storage},
       {:access, :extensions},
@@ -118,6 +112,7 @@
       {:access, :work_orders},
       {:access, :work_agents},
       {:access, :web},
+      {:access, :ops},
       # Known violations, to be removed.
       {:accounts, :access,
        except_edges: [
@@ -142,6 +137,7 @@
          {"Matara.Accounts", "Matara.Work.Approvals"}
        ]},
       {:accounts, :web},
+      {:accounts, :ops},
       {:storage, :access},
       {:storage, :accounts},
       {:storage, :extensions},
@@ -150,6 +146,7 @@
       {:storage, :work_orders},
       {:storage, :work_agents},
       {:storage, :web},
+      {:storage, :ops},
       {:extensions, :access},
       # Known violations, to be removed.
       {:extensions, :accounts,
@@ -167,6 +164,7 @@
       {:extensions, :work_orders},
       {:extensions, :work_agents},
       {:extensions, :web},
+      {:extensions, :ops},
       # Known violations, to be removed.
       {:floors, :revisions,
        except_edges: [
@@ -187,9 +185,11 @@
        ]},
       {:floors, :work_agents},
       {:floors, :web},
+      {:floors, :ops},
       {:revisions, :work_orders},
       {:revisions, :work_agents},
       {:revisions, :web},
+      {:revisions, :ops},
       # Known violations, to be removed.
       {:work_orders, :work_agents,
        except_edges: [
@@ -200,7 +200,10 @@
          {"Matara.Work.Wanted", "Matara.Work.Heartbeat"}
        ]},
       {:work_orders, :web},
-      {:work_agents, :web}
+      {:work_orders, :ops},
+      {:work_agents, :web},
+      {:work_agents, :ops},
+      {:web, :ops}
     ]
   ],
   checks: [

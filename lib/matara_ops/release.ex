@@ -1,4 +1,4 @@
-defmodule Matara.Release do
+defmodule MataraOps.Release do
   @moduledoc "Database commands for the Matara release."
 
   alias Matara.Accounts

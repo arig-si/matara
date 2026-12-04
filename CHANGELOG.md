@@ -25,6 +25,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Make deleting a Floor a soft delete (#27)
 - Move the agent tools into the web layer (#30)
 - Split the MCP modules into one namespace per endpoint (#31)
+- Move the operator commands into a MataraOps layer. To re-encrypt secrets, run `bin/matara eval "MataraOps.Release.reencrypt_secrets()"`. (#32)
 
 ## [0.3.0] - 2026-12-01
 
