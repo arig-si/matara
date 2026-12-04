@@ -33,6 +33,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Move the Revision functions into a Revisions use-case slice (#37)
 - Move the Profile selection functions into a Profiles use-case slice (#38)
 - Move the Station Group functions into a StationGroups use-case slice (#39)
+- Move the read-only Revisions functions into a Queries namespace (#40)
 
 ## [0.3.0] - 2026-12-01
 

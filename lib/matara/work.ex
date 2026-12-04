@@ -587,7 +587,11 @@ defmodule Matara.Work do
              Actions.require_state(parent, "create_work_item", ~w(in_handoff pushed_back in_work)),
            {:ok, target} <- child_target(attrs),
            {:ok, station_id} <-
-             Floors.route_child(order.revision_id, parent.station_id, target),
+             Revisions.find_station_id_for_handoff(
+               order.revision_id,
+               parent.station_id,
+               target
+             ),
            {:ok, %{floor_id: floor_id}} <- Revisions.get_revision(scope, order.revision_id),
            {:ok, values} <- item_attrs(scope, attrs, order.revision_id, floor_id, station_id),
            :ok <- Tree.check_unallocated(parent, values.budget_nano),

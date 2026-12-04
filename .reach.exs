@@ -48,7 +48,8 @@
       "Matara.Revisions.Configuration",
       "Matara.Revisions.HarnessSettings",
       "Matara.Revisions.ExtensionData",
-      "Matara.Revisions.UseCases.*"
+      "Matara.Revisions.UseCases.*",
+      "Matara.Revisions.Queries.*"
     ],
     work_orders: [
       "Matara.Work",

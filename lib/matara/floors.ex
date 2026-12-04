@@ -477,36 +477,6 @@ defmodule Matara.Floors do
     revision |> change(frozen: true) |> Repo.update()
   end
 
-  def route_child(revision_id, parent_station_id, target) do
-    with {:ok, parent} <- fetch(in_revision(Station, revision_id), parent_station_id),
-         {:ok, group} <- fetch(in_revision(StationGroup, revision_id), parent.group_id) do
-      peers = parent |> destinations(group) |> order_by([station], [station.position, station.id])
-      route_destination(peers, revision_id, target)
-    end
-  end
-
-  defp route_destination(peers, _revision_id, {:name, name}) do
-    case Repo.one(where(peers, [station], station.name == ^name)) do
-      nil ->
-        destinations =
-          case Repo.all(select(peers, [station], station.name)) do
-            [] -> "you have no destinations"
-            names -> "your destinations are #{Enum.join(names, ", ")}"
-          end
-
-        {:error, {:rule, "supplier must name a Station you send to, and #{destinations}."}}
-
-      station ->
-        {:ok, station.id}
-    end
-  end
-
-  defp route_destination(peers, revision_id, {:id, id}) do
-    with {:ok, station} <- fetch(in_revision(Station, revision_id), id) do
-      route_destination(peers, revision_id, {:name, station.name})
-    end
-  end
-
   defp destinations(station, %{root_station_id: root_id} = group) when station.id == root_id do
     from peer in in_revision(Station, station.revision_id),
       join: target in StationGroup,

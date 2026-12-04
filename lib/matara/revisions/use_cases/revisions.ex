@@ -3,13 +3,13 @@ defmodule Matara.Revisions.UseCases.Revisions do
 
   alias Matara.{Accounts, Floors, Repo}
   alias Matara.Access.Scope
-  alias Matara.Revisions.{Revision, Station}
+  alias Matara.Revisions.{Queries, Revision}
   alias Matara.Work.{Input, Page}
 
   def get_revision(scope, id) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
          :ok <- authorize(scope, :get_revision),
-         {:ok, revision} <- fetch(visible_revisions(scope), id) do
+         {:ok, revision} <- fetch(Queries.Revisions.visible_revisions(scope), id) do
       {:ok, revision_projection(revision)}
     end
   end
@@ -18,7 +18,9 @@ defmodule Matara.Revisions.UseCases.Revisions do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
          :ok <- authorize(scope, :list_revisions),
          {:ok, _floor} <- Floors.fetch_visible_floor(scope, floor_id) do
-      query = from rev in visible_revisions(scope), where: rev.floor_id == ^floor_id
+      query =
+        from rev in Queries.Revisions.visible_revisions(scope), where: rev.floor_id == ^floor_id
+
       Page.list(query, :id, page, &revision_projection/1)
     end
   end
@@ -49,7 +51,7 @@ defmodule Matara.Revisions.UseCases.Revisions do
 
   defp revision_for_admin(scope, action, id) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
-         {:ok, revision} <- fetch(visible_revisions(scope), id),
+         {:ok, revision} <- fetch(Queries.Revisions.visible_revisions(scope), id),
          :ok <- authorize(scope, action) do
       {:ok, {scope, revision}}
     end
@@ -65,14 +67,6 @@ defmodule Matara.Revisions.UseCases.Revisions do
         fun.(revision)
       end
     end)
-  end
-
-  def visible_revisions(%Scope{kind: kind}) when kind in [:person, :runtime, :system],
-    do: Revision
-
-  def visible_revisions(%Scope{kind: :runner, station_id: id}) do
-    revisions = from station in Station, where: station.id == ^id, select: station.revision_id
-    from rev in Revision, where: rev.id in subquery(revisions)
   end
 
   @reads [:get_revision, :list_revisions]
