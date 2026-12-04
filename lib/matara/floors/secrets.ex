@@ -3,7 +3,7 @@ defmodule Matara.Floors.Secrets do
 
   import Ecto.Query
 
-  alias Matara.{Floors, Repo, Revisions}
+  alias Matara.{Encryption, Floors, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.Floors.Secret
   alias Matara.Revisions.Configuration
@@ -38,7 +38,7 @@ defmodule Matara.Floors.Secrets do
         secret = %Secret{
           floor_id: floor.id,
           name: name,
-          ciphertext: encrypt(value),
+          ciphertext: Encryption.encrypt(value, @salt),
           last_set_at: DateTime.utc_now(:microsecond)
         }
 
@@ -122,31 +122,12 @@ defmodule Matara.Floors.Secrets do
 
   defp decrypt_values(ciphertexts, names) do
     Enum.reduce_while(names, {:ok, %{}}, fn name, {:ok, values} ->
-      case decrypt(Map.fetch!(ciphertexts, name)) do
+      case Encryption.decrypt(Map.fetch!(ciphertexts, name), @salt) do
         {:ok, value} -> {:cont, {:ok, Map.put(values, name, value)}}
         :error -> {:halt, {:error, :secret_unavailable}}
       end
     end)
   end
-
-  @doc false
-  # Encrypts with MATARA_SECRETS_KEY. Floor secrets and Extension keys differ only by salt.
-  def encrypt(value, salt \\ @salt), do: Phoenix.Token.encrypt(current_key(), salt, value)
-
-  @doc false
-  # Reads with MATARA_SECRETS_KEY, then with MATARA_SECRETS_KEY_PREVIOUS if set.
-  def decrypt(ciphertext, salt \\ @salt) do
-    [current_key(), Application.get_env(:matara, :secrets_key_previous)]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.find_value(:error, fn key ->
-      case Phoenix.Token.decrypt(key, salt, ciphertext, max_age: :infinity) do
-        {:ok, value} when is_binary(value) -> {:ok, value}
-        _error -> nil
-      end
-    end)
-  end
-
-  defp current_key, do: Application.fetch_env!(:matara, :secrets_key)
 
   @doc """
   Re-encrypts every stored Floor secret and Extension key with the current
@@ -161,12 +142,16 @@ defmodule Matara.Floors.Secrets do
       extensions = Repo.all(from e in Matara.Extensions.Extension, select: {e, ^salt})
 
       rows = secrets ++ extensions
-      decrypted = Enum.map(rows, fn {row, salt} -> {row, salt, decrypt(row.ciphertext, salt)} end)
+
+      decrypted =
+        Enum.map(rows, fn {row, salt} -> {row, salt, Encryption.decrypt(row.ciphertext, salt)} end)
 
       case Enum.count(decrypted, &(elem(&1, 2) == :error)) do
         0 ->
           for {row, salt, {:ok, value}} <- decrypted do
-            row |> Ecto.Changeset.change(ciphertext: encrypt(value, salt)) |> Repo.update!()
+            row
+            |> Ecto.Changeset.change(ciphertext: Encryption.encrypt(value, salt))
+            |> Repo.update!()
           end
 
           {:ok, length(rows)}
