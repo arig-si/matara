@@ -1,7 +1,7 @@
 defmodule MataraWeb.Rest.FilesController do
   use MataraWeb, :controller
 
-  alias Matara.{Floors, Revisions, Work}
+  alias Matara.{CrossContext, Floors, Revisions, Work}
   alias Matara.Work.Input
   alias MataraWeb.Rest.{Errors, FileOperations}
 
@@ -24,7 +24,9 @@ defmodule MataraWeb.Rest.FilesController do
     end
   end
 
-  def list_files(conn, scope, id), do: list(conn, Floors.list_files(scope, id, page(conn)))
+  def list_files(conn, scope, id),
+    do: list(conn, CrossContext.list_floor_files(scope, id, page(conn)))
+
   def list_skills(conn, scope, id), do: list(conn, Revisions.list_skills(scope, id, page(conn)))
 
   def delete_skill(conn, scope, id) do
@@ -50,7 +52,7 @@ defmodule MataraWeb.Rest.FilesController do
 
   def download_file(conn, scope, id) do
     sha256 = conn.path_params["sha256"]
-    attachment(conn, Floors.get_file(scope, id, sha256), sha256)
+    attachment(conn, CrossContext.get_floor_file(scope, id, sha256), sha256)
   end
 
   def download_input(conn, scope, id) do

@@ -20,9 +20,9 @@ defmodule Matara.Floors do
   @topic "floors"
 
   defdelegate put_file(scope, floor_id, upload), to: Files
-  defdelegate list_files(scope, floor_id, page), to: Files
-  defdelegate get_file(scope, floor_id, sha256), to: Files
-  defdelegate file_readable?(scope, floor_id, sha256), to: Files
+  defdelegate list_files(scope, floor_id, page, attached_files), to: Files
+  defdelegate get_file(scope, floor_id, sha256, attached_files), to: Files
+  defdelegate file_readable?(scope, floor_id, sha256, attached_files), to: Files
   defdelegate stream_file(file, acc, receive_chunk), to: Files
   defdelegate record_files(floor_id, batch), to: Files
   defdelegate file_metadata_by_digest(floor_id, digests), to: Files

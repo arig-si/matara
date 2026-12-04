@@ -171,11 +171,7 @@
          {"Matara.Floors.Secrets", "Matara.Revisions"},
          {"Matara.Floors.Secrets", "Matara.Revisions.Configuration"}
        ]},
-      # Known violations, to be removed.
-      {:floors, :work_orders,
-       except_edges: [
-         {"Matara.Floors.Files", "Matara.Work"}
-       ]},
+      {:floors, :work_orders},
       {:floors, :work_agents},
       {:floors, :cross_context},
       {:floors, :web},

@@ -430,7 +430,7 @@ defmodule Matara.Work do
          :ok <- Access.supplier(scope, item),
          true <- Enum.any?(item.attachments, &(&1["file_sha256"] == sha256)),
          {:ok, revision} <- item_revision(scope, item) do
-      Floors.get_file(scope, revision.floor_id, sha256)
+      Floors.get_file(scope, revision.floor_id, sha256, Attachments.attached_files(scope))
     else
       false -> {:error, :not_found}
       {:error, _} = error -> error
