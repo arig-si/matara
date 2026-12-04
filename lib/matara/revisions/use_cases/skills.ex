@@ -4,7 +4,7 @@ defmodule Matara.Revisions.UseCases.Skills do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Matara.{Accounts, Files, Floors, Repo}
+  alias Matara.{Accounts, Files, Repo}
   alias Matara.Access.Scope
   alias Matara.Files.Storage
   alias Matara.Revisions.{Revision, Skill, Station, UseCases}
@@ -60,7 +60,7 @@ defmodule Matara.Revisions.UseCases.Skills do
   end
 
   def station_setup(scope, station_id) do
-    with {:ok, station, revision} <- Floors.runner_station(scope, station_id) do
+    with {:ok, station, revision} <- UseCases.Stations.runner_station(scope, station_id) do
       skills = Repo.all(assigned_skills(scope))
       {:ok, files} = Files.get_files(Scope.system(), Enum.map(skills, & &1.file_id))
 

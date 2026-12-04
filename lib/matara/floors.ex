@@ -12,7 +12,7 @@ defmodule Matara.Floors do
   alias Matara.Access.Scope
 
   alias Matara.Floors.{Extension, Extensions, Files, Floor}
-  alias Matara.Revisions.{MCPServers, Revision, Station, StationGroup}
+  alias Matara.Revisions.{Revision, Station, StationGroup}
   alias Matara.Revisions.UseCases.Skills
 
   alias Matara.Work.{Item, Order, Page}
@@ -170,36 +170,6 @@ defmodule Matara.Floors do
   defp file_action(:read), do: :read_file
   defp file_action(:write), do: :write_file
 
-  def runner_station(scope, id) do
-    with :ok <- authorize(scope, :runner_station), do: fetch_runner_station(scope, id)
-  end
-
-  defp fetch_runner_station(scope, id) do
-    with {:ok, %Scope{station_id: ^id} = scope} <- Accounts.refresh_scope(scope),
-         {:ok, station} <- fetch(Station, id),
-         {:ok, revision} <- fetch(visible_revisions(scope), station.revision_id) do
-      {:ok, station, revision}
-    else
-      {:ok, _scope} -> {:error, :not_found}
-      {:error, _} = error -> error
-    end
-  end
-
-  @doc "Resolves a declared MCP server for the bearer’s assigned Work Item."
-  def mcp_server_for_runner(scope, item_id, name) do
-    with :ok <- authorize(scope, :resolve_mcp_server),
-         {:ok, %Scope{subject_id: ^item_id} = scope} <- Accounts.refresh_scope(scope),
-         {:ok, station, %Revision{frozen: true} = revision} <-
-           fetch_runner_station(scope, scope.station_id),
-         %{"url" => url, "headers" => headers} <-
-           Enum.find(station.mcp_servers, &(&1["name"] == name)) do
-      {:ok, %{floor_id: revision.floor_id, url: url, headers: headers}}
-    else
-      {:error, _} = error -> error
-      _ -> {:error, :not_found}
-    end
-  end
-
   @doc "Resolves the current registration for an Extension declared by the pinned Station."
   def extension_for_runner(scope, item_id, identifier) do
     with :ok <- authorize(scope, :resolve_extension),
@@ -267,48 +237,6 @@ defmodule Matara.Floors do
     {:error, {:rule, "The runner token has no assigned launch generation. No request was sent."}}
   end
 
-  def agent_configuration(scope, station_id, profile_name) do
-    with :ok <- authorize(scope, :agent_configuration),
-         {:ok, station, revision} <- fetch_runner_station(scope, station_id),
-         {:ok, group} <- fetch(in_revision(StationGroup, revision.id), station.group_id),
-         {:ok, profile} <- Revisions.selected_profile(station.profiles, profile_name) do
-      peers = station |> destinations(group) |> order_by([peer], [peer.position, peer.id])
-
-      {:ok,
-       %{
-         floor_id: revision.floor_id,
-         handoff_rounds: revision.handoff_rounds,
-         station: assigned_station(station, profile),
-         profile: profile,
-         stations: Enum.map(Repo.all(peers), &station_projection(&1, scope))
-       }}
-    end
-  end
-
-  defp assigned_station(station, profile) do
-    servers =
-      if profile && MCPServers.supported_harness?(profile.harness) do
-        Enum.map(station.mcp_servers, &%{name: &1["name"]})
-      else
-        []
-      end
-
-    station
-    |> Map.take([:id, :name, :title, :job, :prompt])
-    |> Map.put(:mcp_servers, servers)
-  end
-
-  defp destinations(station, %{root_station_id: root_id} = group) when station.id == root_id do
-    from peer in in_revision(Station, station.revision_id),
-      join: target in StationGroup,
-      on: target.id == peer.group_id,
-      where:
-        (peer.group_id == ^group.id and peer.id != ^station.id) or
-          (target.parent_group_id == ^group.id and target.root_station_id == peer.id)
-  end
-
-  defp destinations(_station, _group), do: from(station in Station, where: false)
-
   @doc "Fetches the Floor with the id."
   def fetch_floor(id), do: fetch(floors(), id)
 
@@ -338,9 +266,6 @@ defmodule Matara.Floors do
 
   defp visible_floors(%Scope{kind: kind}) when kind in [:person, :runtime, :system], do: floors()
 
-  defp visible_revisions(%Scope{kind: kind}) when kind in [:person, :runtime, :system],
-    do: Revision
-
   defp visible_revisions(%Scope{kind: :runner, station_id: id}) do
     revisions = from station in Station, where: station.id == ^id, select: station.revision_id
     from rev in Revision, where: rev.id in subquery(revisions)
@@ -348,7 +273,7 @@ defmodule Matara.Floors do
 
   @reads [:read_file]
 
-  @runner_actions [:runner_station, :agent_configuration, :resolve_mcp_server, :resolve_extension]
+  @runner_actions [:resolve_extension]
 
   @admin_actions [:create_floor, :rename_floor, :delete_floor]
 
@@ -383,10 +308,6 @@ defmodule Matara.Floors do
 
   defp revisions_of(floor_id), do: from(rev in Revision, where: rev.floor_id == ^floor_id)
 
-  defp in_revision(schema, revision_id) do
-    from row in schema, where: row.revision_id == ^revision_id
-  end
-
   defp transact_change(fun) do
     outermost? = not Repo.in_transaction?()
     result = Repo.transact(fun)
@@ -412,35 +333,4 @@ defmodule Matara.Floors do
       default_revision_id: floor.default_revision_id,
       default_revision_number: default_number
     }
-
-  defp station_projection(station, %Scope{kind: :runner, station_id: station_id})
-       when station.id != station_id do
-    station
-    |> station_topology()
-    |> Map.delete(:prompt)
-    |> Map.update!(:profiles, fn profiles ->
-      Enum.map(profiles, &Map.delete(&1, :harness_settings))
-    end)
-  end
-
-  defp station_projection(station, %Scope{kind: :runner}), do: station_topology(station)
-  defp station_projection(station, _scope), do: station_projection(station)
-
-  defp station_projection(station) do
-    station
-    |> station_topology()
-    |> Map.merge(Map.take(station, [:mcp_servers, :extensions, :setup]))
-  end
-
-  defp station_topology(station) do
-    station
-    |> Map.take([:id, :revision_id, :group_id, :name, :title, :job, :prompt, :position, :skills])
-    |> Map.put(:profiles, Enum.map(station.profiles, &profile_projection/1))
-  end
-
-  defp profile_projection(profile) do
-    profile
-    |> Map.from_struct()
-    |> Map.delete(:id)
-  end
 end

@@ -167,7 +167,6 @@
       {:floors, :revisions,
        except_edges: [
          {"Matara.Floors", "Matara.Revisions"},
-         {"Matara.Floors", "Matara.Revisions.MCPServers"},
          {"Matara.Floors", "Matara.Revisions.Revision"},
          {"Matara.Floors", "Matara.Revisions.UseCases.Skills"},
          {"Matara.Floors", "Matara.Revisions.Station"},

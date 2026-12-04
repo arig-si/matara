@@ -31,6 +31,9 @@ defmodule Matara.Revisions do
   defdelegate create_station(scope, revision_id, attrs), to: UseCases.Stations
   defdelegate update_station(scope, id, attrs), to: UseCases.Stations
   defdelegate delete_station(scope, id), to: UseCases.Stations
+  defdelegate runner_station(scope, id), to: UseCases.Stations
+  defdelegate agent_configuration(scope, station_id, profile_name), to: UseCases.Stations
+  defdelegate mcp_server_for_runner(scope, item_id, name), to: UseCases.Stations
 
   defdelegate put_skill(scope, revision_id, name, upload), to: UseCases.Skills
   defdelegate delete_skill(scope, revision_id, name), to: UseCases.Skills

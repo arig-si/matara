@@ -3,8 +3,9 @@ defmodule MataraWeb.Rest.StationMCPTest do
 
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
+  import Matara.Revisions, only: [mcp_server_for_runner: 3]
 
-  alias Matara.{Accounts, Floors, Repo, Revisions}
+  alias Matara.{Accounts, Repo, Revisions}
   alias Matara.Revisions.Station
 
   @crm %{
@@ -256,17 +257,17 @@ defmodule MataraWeb.Rest.StationMCPTest do
     assert {:ok, scope} = Accounts.authenticate_token(runner)
 
     assert {:ok, %{floor_id: floor, url: url, headers: %{"X-Tenant" => "acme"}}} =
-             Floors.mcp_server_for_runner(scope, item, "crm")
+             mcp_server_for_runner(scope, item, "crm")
 
     assert floor == ctx.floor
     assert url == crm["url"]
-    assert {:error, :not_found} = Floors.mcp_server_for_runner(scope, station, "crm")
-    assert {:error, :not_found} = Floors.mcp_server_for_runner(scope, item, "unknown")
+    assert {:error, :not_found} = mcp_server_for_runner(scope, station, "crm")
+    assert {:error, :not_found} = mcp_server_for_runner(scope, item, "unknown")
     assert {:ok, owner_scope} = Accounts.authenticate_token(ctx.owner)
-    assert {:error, :forbidden} = Floors.mcp_server_for_runner(owner_scope, item, "crm")
+    assert {:error, :forbidden} = mcp_server_for_runner(owner_scope, item, "crm")
 
     assert {:ok, _} = Accounts.revoke_token(owner_scope, scope.token_id)
-    assert {:error, :unauthenticated} = Floors.mcp_server_for_runner(scope, item, "crm")
+    assert {:error, :unauthenticated} = mcp_server_for_runner(scope, item, "crm")
   end
 
   test "stored unsupported settings prevent configuration use until explicitly replaced", ctx do

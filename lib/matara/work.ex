@@ -313,7 +313,7 @@ defmodule Matara.Work do
     with {:ok, scope} <- Access.refresh(scope),
          {:ok, item} <- Access.item(scope, item_id),
          :ok <- Access.supplier(scope, item),
-         {:ok, config} <- Floors.agent_configuration(scope, item.station_id, item.profile) do
+         {:ok, config} <- Revisions.agent_configuration(scope, item.station_id, item.profile) do
       %{attachments: attachments} = Attachments.history_detail(config.floor_id, item.attachments)
 
       fields =
@@ -383,7 +383,7 @@ defmodule Matara.Work do
   end
 
   defp item_revision(scope, item) do
-    with {:ok, _station, revision} <- Floors.runner_station(scope, item.station_id),
+    with {:ok, _station, revision} <- Revisions.runner_station(scope, item.station_id),
          do: {:ok, revision}
   end
 
