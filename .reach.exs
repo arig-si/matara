@@ -24,8 +24,8 @@
       "Matara.Files.*"
     ],
     extensions: [
-      "Matara.Floors.Extension",
-      "Matara.Floors.Extensions"
+      "Matara.Extensions.Extension",
+      "Matara.Extensions"
     ],
     floors: [
       "Matara.Floors",
@@ -146,14 +146,14 @@
       # Known violations, to be removed.
       {:extensions, :floors,
        except_edges: [
-         {"Matara.Floors.Extensions", "Matara.Floors"},
-         {"Matara.Floors.Extensions", "Matara.Floors.Secrets"}
+         {"Matara.Extensions", "Matara.Floors"},
+         {"Matara.Extensions", "Matara.Floors.Secrets"}
        ]},
       # Known violations, to be removed.
       {:extensions, :revisions,
        except_edges: [
-         {"Matara.Floors.Extensions", "Matara.Revisions"},
-         {"Matara.Floors.Extensions", "Matara.Revisions.Station"}
+         {"Matara.Extensions", "Matara.Revisions"},
+         {"Matara.Extensions", "Matara.Revisions.Station"}
        ]},
       {:extensions, :work_orders},
       {:extensions, :work_agents},

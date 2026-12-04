@@ -243,7 +243,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
 
     updated_address = "https://new.example/path"
     replacement = register(ctx.owner, @path, updated_address)
-    stored = Repo.get!(Matara.Floors.Extension, @identifier)
+    stored = Repo.get!(Matara.Extensions.Extension, @identifier)
 
     ciphertext_hidden? =
       not String.contains?(stored.ciphertext, replacement["key"]) and
@@ -289,7 +289,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
              "run" => 1
            }
 
-    Repo.update_all(Matara.Floors.Extension, set: [ciphertext: "corrupt"])
+    Repo.update_all(Matara.Extensions.Extension, set: [ciphertext: "corrupt"])
 
     assert {:error, :extension_unavailable} =
              Floors.extension_for_runner(scope, item, @identifier)

@@ -5,7 +5,7 @@ defmodule MataraWeb.Extension.Forward do
   import Plug.Conn
 
   alias Matara.Floors
-  alias Matara.Floors.Extension
+  alias Matara.Extensions.Extension
   alias MataraWeb.HttpRelay
   alias MataraWeb.Rest.Errors
 

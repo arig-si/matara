@@ -2,7 +2,7 @@ defmodule Matara.Revisions.ExtensionData do
   @moduledoc false
   use Ecto.Type
 
-  alias Matara.Floors.Extension
+  alias Matara.Extensions.Extension
 
   def type, do: :map
 

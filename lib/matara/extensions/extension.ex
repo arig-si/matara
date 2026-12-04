@@ -1,4 +1,4 @@
-defmodule Matara.Floors.Extension do
+defmodule Matara.Extensions.Extension do
   @moduledoc false
   use Ecto.Schema
 
