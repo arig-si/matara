@@ -157,8 +157,8 @@ defmodule Matara.Floors.Secrets do
     Repo.transact(fn ->
       secrets = Repo.all(from s in Secret, select: {s, @salt})
 
-      salt = Matara.Floors.Extensions.salt()
-      extensions = Repo.all(from e in Matara.Floors.Extension, select: {e, ^salt})
+      salt = Matara.Extensions.salt()
+      extensions = Repo.all(from e in Matara.Extensions.Extension, select: {e, ^salt})
 
       rows = secrets ++ extensions
       decrypted = Enum.map(rows, fn {row, salt} -> {row, salt, decrypt(row.ciphertext, salt)} end)

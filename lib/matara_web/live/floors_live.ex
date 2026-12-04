@@ -2,7 +2,8 @@ defmodule MataraWeb.FloorsLive do
   use MataraWeb, :live_view
 
   alias Matara.{Floors, Revisions}
-  alias Matara.Floors.{Extensions, Secrets}
+  alias Matara.Extensions
+  alias Matara.Floors.Secrets
   alias MataraWeb.Components.{Accordion, Badge, Card, List}
   alias MataraWeb.PageRange
   import MataraWeb.WorkComponents, only: [load_more: 1]

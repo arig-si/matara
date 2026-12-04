@@ -1,5 +1,5 @@
 defmodule MataraWeb.Rest.Schemas do
-  alias Matara.Floors.Extension
+  alias Matara.Extensions.Extension
   alias Matara.History.Event
   alias OpenApiSpex.{Reference, Schema}
 

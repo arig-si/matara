@@ -1,11 +1,12 @@
-defmodule Matara.Floors.Extensions do
+defmodule Matara.Extensions do
   @moduledoc "Installation Extension registration and Revision reference status."
 
   import Ecto.Query
 
   alias Matara.{Floors, Repo, Revisions}
   alias Matara.Access.Scope
-  alias Matara.Floors.{Extension, Secrets}
+  alias Matara.Extensions.Extension
+  alias Matara.Floors.Secrets
   alias Matara.Revisions.Station
   alias Matara.Work.{Input, Page}
 

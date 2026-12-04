@@ -200,7 +200,7 @@ defmodule MataraWeb.Rest.SecretsTest do
       token: token,
       original: original
     } do
-      alias Matara.Floors.Extensions
+      alias Matara.Extensions
 
       key =
         resource(token, :put, "/extensions/com.example.keyed", %{"address" => "http://x.test"})[

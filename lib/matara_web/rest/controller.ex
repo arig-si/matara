@@ -3,7 +3,8 @@ defmodule MataraWeb.Rest.Controller do
 
   alias Matara.{Accounts, Floors, History, Inbox, Revisions, Work}
   alias Matara.Access.Scope
-  alias Matara.Floors.{Extensions, Secrets}
+  alias Matara.Extensions
+  alias Matara.Floors.Secrets
   alias Matara.Work.{Approvals, Heartbeat, Input, Transcripts}
   alias MataraWeb.Rest.{Errors, Operations}
 
