@@ -171,8 +171,6 @@ defmodule Matara.Revisions.UseCases.Skills do
     end
   end
 
-  def floor_skills?(floor_id), do: Repo.exists?(floor_skills(floor_id))
-
   defp floor_skills(floor_id) do
     revisions =
       from revision in Revision, where: revision.floor_id == ^floor_id, select: revision.id
