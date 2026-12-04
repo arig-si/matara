@@ -3,6 +3,7 @@
   layers: [
     platform: [
       "Matara",
+      "Matara.Configuration",
       "Matara.Encryption",
       "Matara.Repo",
       "Matara.Mailer",
@@ -46,7 +47,6 @@
       "Matara.Revisions.Profile",
       "Matara.Revisions.Skill",
       "Matara.Revisions.MCPServers",
-      "Matara.Revisions.Configuration",
       "Matara.Revisions.HarnessSettings",
       "Matara.Revisions.ExtensionData",
       "Matara.Revisions.UseCases.*",
@@ -166,9 +166,7 @@
          {"Matara.Floors", "Matara.Revisions.UseCases.Skills"},
          {"Matara.Floors", "Matara.Revisions.Station"},
          {"Matara.Floors", "Matara.Revisions.StationGroup"},
-         {"Matara.Floors.Floor", "Matara.Revisions.Configuration"},
-         {"Matara.Floors.Floor", "Matara.Revisions.Revision"},
-         {"Matara.Floors.Secrets", "Matara.Revisions.Configuration"}
+         {"Matara.Floors.Floor", "Matara.Revisions.Revision"}
        ]},
       {:floors, :work_orders},
       {:floors, :work_agents},

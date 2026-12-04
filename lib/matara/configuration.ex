@@ -1,4 +1,4 @@
-defmodule Matara.Revisions.Configuration do
+defmodule Matara.Configuration do
   @moduledoc false
   import Ecto.Changeset
 

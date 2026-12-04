@@ -1,7 +1,7 @@
 defmodule Matara.Revisions.Revision do
   use Matara.Schema
   import Ecto.Changeset
-  import Matara.Revisions.Configuration
+  import Matara.Configuration
 
   schema "revisions" do
     belongs_to :floor, Matara.Floors.Floor

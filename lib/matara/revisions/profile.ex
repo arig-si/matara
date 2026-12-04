@@ -1,7 +1,7 @@
 defmodule Matara.Revisions.Profile do
   use Matara.Schema
   import Ecto.Changeset
-  import Matara.Revisions.Configuration
+  import Matara.Configuration
 
   alias Matara.Revisions.HarnessSettings
   alias Matara.Text

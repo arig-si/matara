@@ -15,6 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Move Matara.Revisions.Configuration to the platform layer (#59)
 - Move the Floor secret reference functions to the Revisions context (#58)
 - Have callers pass the attached-files query to Floors.Files (#57)
 - Move the Floor's Work Order check out of Floors into Matara.CrossContext (#56)
