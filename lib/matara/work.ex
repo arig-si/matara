@@ -2,7 +2,7 @@ defmodule Matara.Work do
   @moduledoc "Work Orders, their item trees, and the commands that change them."
 
   import Ecto.Query
-  alias Matara.{Floors, Inbox, Repo}
+  alias Matara.{Floors, Inbox, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.Floors.Floor
   alias Matara.Revisions.{Revision, Station}
@@ -454,7 +454,7 @@ defmodule Matara.Work do
          :ok <- repository_service(scope, service),
          {:ok, order} <- Access.order(scope, order_id),
          {:ok, repository} <- Repository.fetch(order.id, name),
-         {:ok, %{floor_id: floor_id}} <- Floors.get_revision(scope, order.revision_id) do
+         {:ok, %{floor_id: floor_id}} <- Revisions.get_revision(scope, order.revision_id) do
       {:ok, %{repository | floor_id: floor_id}}
     end
   end
@@ -471,7 +471,7 @@ defmodule Matara.Work do
          :ok <- Actions.require_open_state(item, "create_repository", false),
          {:ok, changeset} <- Repository.prepare(item.order_id, attrs),
          {:ok, order} <- Access.order(scope, item.order_id),
-         {:ok, %{floor_id: floor_id}} <- Floors.get_revision(scope, order.revision_id) do
+         {:ok, %{floor_id: floor_id}} <- Revisions.get_revision(scope, order.revision_id) do
       storage = GitStorage.backend()
       repository = %{Ecto.Changeset.apply_changes(changeset) | floor_id: floor_id}
 
@@ -588,7 +588,7 @@ defmodule Matara.Work do
            {:ok, target} <- child_target(attrs),
            {:ok, station_id} <-
              Floors.route_child(order.revision_id, parent.station_id, target),
-           {:ok, %{floor_id: floor_id}} <- Floors.get_revision(scope, order.revision_id),
+           {:ok, %{floor_id: floor_id}} <- Revisions.get_revision(scope, order.revision_id),
            {:ok, values} <- item_attrs(scope, attrs, order.revision_id, floor_id, station_id),
            :ok <- Tree.check_unallocated(parent, values.budget_nano),
            {:ok, child} <- insert_item(order, parent, values) do

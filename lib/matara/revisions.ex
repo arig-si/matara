@@ -3,7 +3,11 @@ defmodule Matara.Revisions do
   The configuration held by a Revision.
   """
 
-  alias Matara.Revisions.Skills
+  alias Matara.Revisions.{Skills, UseCases}
+
+  defdelegate get_revision(scope, id), to: UseCases.Revisions
+  defdelegate list_revisions(scope, floor_id, page), to: UseCases.Revisions
+  defdelegate update_revision(scope, id, attrs), to: UseCases.Revisions
 
   defdelegate put_skill(scope, revision_id, name, upload), to: Skills
   defdelegate delete_skill(scope, revision_id, name), to: Skills

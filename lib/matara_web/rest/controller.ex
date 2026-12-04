@@ -101,10 +101,10 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Heartbeat.report(scope, id, conn.body_params))
 
   def list_revisions(conn, scope, %{id: id} = params),
-    do: respond(conn, Floors.list_revisions(scope, id, page_params(params)))
+    do: respond(conn, Revisions.list_revisions(scope, id, page_params(params)))
 
   def update_revision(conn, scope, %{id: id}),
-    do: respond(conn, Floors.update_revision(scope, id, conn.body_params))
+    do: respond(conn, Revisions.update_revision(scope, id, conn.body_params))
 
   def fork_revision(conn, scope, %{id: id}),
     do: respond(conn, Floors.fork_revision(scope, id), :created)

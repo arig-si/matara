@@ -3,7 +3,7 @@ defmodule Matara.Floors.Extensions do
 
   import Ecto.Query
 
-  alias Matara.{Accounts, Floors, Repo}
+  alias Matara.{Accounts, Floors, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.Floors.{Extension, Secrets}
   alias Matara.Revisions.Station
@@ -66,7 +66,7 @@ defmodule Matara.Floors.Extensions do
   def list_references(scope, revision_id, page) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
          :ok <- require_person(scope),
-         {:ok, revision} <- Floors.get_revision(scope, revision_id) do
+         {:ok, revision} <- Revisions.get_revision(scope, revision_id) do
       identifiers =
         from [_station, reference, extension] in references(revision.id),
           select: %{

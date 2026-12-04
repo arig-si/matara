@@ -1,7 +1,7 @@
 defmodule MataraWeb.FloorsLive do
   use MataraWeb, :live_view
 
-  alias Matara.Floors
+  alias Matara.{Floors, Revisions}
   alias Matara.Floors.{Extensions, Secrets}
   alias MataraWeb.Components.{Accordion, Badge, Card, List}
   alias MataraWeb.PageRange
@@ -72,7 +72,7 @@ defmodule MataraWeb.FloorsLive do
 
   defp floor_branch(scope, floor, read) do
     with {:ok, revisions} <-
-           read.({"revisions", floor.id}, &Floors.list_revisions(scope, floor.id, &1)),
+           read.({"revisions", floor.id}, &Revisions.list_revisions(scope, floor.id, &1)),
          {:ok, branches} <- PageRange.map(revisions.data, &revision_branch(scope, &1, read)) do
       {:ok, Map.merge(floor, %{revisions: revisions, branches: branches})}
     end
