@@ -13,6 +13,10 @@ defmodule Matara.Revisions.Queries.Revisions do
     from rev in Revision, where: rev.id in subquery(revisions)
   end
 
+  def fetch_floor_revision(floor_id, revision_id) do
+    Repo.fetch(from(rev in Revision, where: rev.floor_id == ^floor_id), revision_id)
+  end
+
   def in_revision(schema, revision_id) do
     from row in schema, where: row.revision_id == ^revision_id
   end

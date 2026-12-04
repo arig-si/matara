@@ -13,9 +13,12 @@ defmodule Matara.Revisions do
   defdelegate check_extension_references(revision_id), to: Queries.Stations
   defdelegate check_secret_references(floor_id, revision_id), to: Queries.Stations
 
+  defdelegate fetch_floor_revision(floor_id, revision_id), to: Queries.Revisions
+
   defdelegate select_profile(revision_id, station_id, name), to: Queries.Profiles
   defdelegate selected_profile(profiles, name), to: Queries.Profiles
 
+  defdelegate create_first_revision(scope, floor), to: UseCases.Revisions
   defdelegate get_revision(scope, id), to: UseCases.Revisions
   defdelegate list_revisions(scope, floor_id, page), to: UseCases.Revisions
   defdelegate update_revision(scope, id, attrs), to: UseCases.Revisions

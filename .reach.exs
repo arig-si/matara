@@ -161,10 +161,8 @@
       # Known violations, to be removed.
       {:floors, :revisions,
        except_edges: [
-         {"Matara.Floors", "Matara.Revisions"},
          {"Matara.Floors", "Matara.Revisions.Revision"},
          {"Matara.Floors", "Matara.Revisions.Station"},
-         {"Matara.Floors", "Matara.Revisions.StationGroup"},
          {"Matara.Floors.Floor", "Matara.Revisions.Revision"}
        ]},
       {:floors, :work_orders},

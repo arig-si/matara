@@ -35,6 +35,7 @@ defmodule Matara.Floors.Floor do
     |> rename_changeset(attrs)
     |> cast(attrs, [:default_revision_id], empty_values: [], force_changes: true)
     |> validate_required([:default_revision_id])
+    |> foreign_key_constraint(:default_revision_id)
   end
 
   def rename_changeset(floor, attrs) do

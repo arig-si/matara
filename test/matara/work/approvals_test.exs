@@ -1,13 +1,13 @@
 defmodule Matara.Work.ApprovalsTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, Floors, History, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, History, Revisions, Work}
   alias Matara.Work.Approvals
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
     submitter = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
-    {:ok, floor} = Floors.create_floor(owner, %{"name" => "Approvals"})
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Approvals"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     {:ok, _station} =

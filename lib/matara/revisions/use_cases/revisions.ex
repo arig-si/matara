@@ -5,7 +5,7 @@ defmodule Matara.Revisions.UseCases.Revisions do
 
   alias Matara.{Floors, Repo}
   alias Matara.Access.Scope
-  alias Matara.Revisions.Revision
+  alias Matara.Revisions.{Revision, StationGroup}
   alias Matara.Work.Page
 
   def get_revision(scope, id) do
@@ -20,6 +20,18 @@ defmodule Matara.Revisions.UseCases.Revisions do
          {:ok, _floor} <- Floors.fetch_visible_floor(scope, floor_id) do
       query = from rev in visible_revisions(scope), where: rev.floor_id == ^floor_id
       Page.list(query, :id, page, &revision_projection/1)
+    end
+  end
+
+  def create_first_revision(scope, floor) do
+    with :ok <- authorize(scope, :create_first_revision) do
+      Repo.transact(fn ->
+        with {:ok, revision} <- Repo.insert(%Revision{floor_id: floor.id, number: 1}),
+             {:ok, _group} <-
+               Repo.insert(%StationGroup{revision_id: revision.id, name: floor.top_group_name}) do
+          {:ok, revision_projection(revision)}
+        end
+      end)
     end
   end
 
@@ -63,7 +75,7 @@ defmodule Matara.Revisions.UseCases.Revisions do
 
   @reads [:get_revision, :list_revisions]
 
-  @admin_actions [:mutable_revision, :with_locked_revision]
+  @admin_actions [:create_first_revision, :mutable_revision, :with_locked_revision]
 
   defp authorize(%Scope{kind: :system}, _action), do: :ok
   defp authorize(%Scope{kind: :person}, action) when action in @reads, do: :ok

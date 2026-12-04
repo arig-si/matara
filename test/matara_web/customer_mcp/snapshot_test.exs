@@ -1,7 +1,7 @@
 defmodule MataraWeb.CustomerMcp.SnapshotTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, Floors, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, Work}
   alias Matara.History.Event
   alias Matara.Work.{Approvals, Item}
   alias MataraWeb.CustomerMcp.Snapshot
@@ -12,7 +12,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   setup do
     owner = person(:owner)
     submitter = person(:member)
-    {:ok, floor} = Floors.create_floor(owner, %{"name" => "Customer snapshot"})
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Customer snapshot"})
     revision = floor.default_revision_id
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})
     station(owner, revision, group.id, "lead")

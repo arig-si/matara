@@ -3,13 +3,13 @@ defmodule MataraWeb.OrdersLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias Matara.{AcceptanceFixtures, Accounts, Floors, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, Work}
 
   setup %{conn: conn} do
     owner = AcceptanceFixtures.person(:owner)
     member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
     viewer = Accounts.scope_for_user(owner)
-    assert {:ok, floor} = Floors.create_floor(viewer, %{"name" => "Release Floor"})
+    assert {:ok, floor} = CrossContext.create_floor(viewer, %{"name" => "Release Floor"})
     revision = floor.default_revision_id
     assert {:ok, %{data: [group]}} = Revisions.list_groups(viewer, revision, %{})
 

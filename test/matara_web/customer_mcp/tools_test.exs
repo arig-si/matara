@@ -1,7 +1,7 @@
 defmodule MataraWeb.CustomerMcp.ToolsTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, Floors, History, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Floors, History, Revisions, Work}
   alias Matara.Files.File
   alias Matara.Floors.FloorFile
   alias MataraWeb.CustomerMcp.Tools
@@ -548,7 +548,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   defp floor(owner, name) do
-    assert {:ok, floor} = Floors.create_floor(owner, %{"name" => name})
+    assert {:ok, floor} = CrossContext.create_floor(owner, %{"name" => name})
     floor
   end
 

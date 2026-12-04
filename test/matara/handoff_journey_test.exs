@@ -1,7 +1,7 @@
 defmodule Matara.HandoffJourneyTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{Accounts, AccountsFixtures, Floors, Repo, Revisions, Work}
+  alias Matara.{Accounts, AccountsFixtures, CrossContext, Repo, Revisions, Work}
   alias Matara.Work.{Rejection, SpendReport}
 
   test "a customer and supplier hand off, pause, reject and finish with open descendants" do
@@ -9,7 +9,7 @@ defmodule Matara.HandoffJourneyTest do
       AccountsFixtures.user_fixture() |> Ecto.Changeset.change(role: :owner) |> Repo.update!()
 
     customer = Accounts.scope_for_user(customer)
-    {:ok, floor} = Floors.create_floor(customer, %{"name" => "Handoff journey"})
+    {:ok, floor} = CrossContext.create_floor(customer, %{"name" => "Handoff journey"})
     {:ok, %{data: [group]}} = Revisions.list_groups(customer, floor.default_revision_id, %{})
     _supplier = station(customer, floor.default_revision_id, group.id, "supplier")
     helper = station(customer, floor.default_revision_id, group.id, "helper")
@@ -102,7 +102,7 @@ defmodule Matara.HandoffJourneyTest do
 
   test "an Owner can retry a held child" do
     owner = Accounts.scope_for_user(Matara.AcceptanceFixtures.person(:owner))
-    {:ok, floor} = Floors.create_floor(owner, %{"name" => "Retry held child"})
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Retry held child"})
     revision = floor.default_revision_id
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})
     station(owner, revision, group.id, "lead")

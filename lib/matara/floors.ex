@@ -8,11 +8,11 @@ defmodule Matara.Floors do
   import Ecto.Changeset
   import Matara.Repo, only: [fetch: 2]
 
-  alias Matara.{Repo, Revisions}
+  alias Matara.Repo
   alias Matara.Access.Scope
 
   alias Matara.Floors.{Files, Floor}
-  alias Matara.Revisions.{Revision, Station, StationGroup}
+  alias Matara.Revisions.{Revision, Station}
 
   alias Matara.Work.Page
 
@@ -67,36 +67,22 @@ defmodule Matara.Floors do
 
   def create_floor(scope, attrs) do
     transact_change(fn ->
-      with :ok <- authorize(scope, :create_floor),
-           {:ok, floor} <- %Floor{} |> Floor.create_changeset(attrs) |> Repo.insert(),
-           {:ok, revision} <- Repo.insert(%Revision{floor_id: floor.id, number: 1}),
-           {:ok, _group} <-
-             Repo.insert(%StationGroup{revision_id: revision.id, name: floor.top_group_name}),
-           {:ok, floor} <- floor |> change(default_revision_id: revision.id) |> Repo.update() do
-        {:ok, floor_projection(floor, revision.number)}
+      with :ok <- authorize(scope, :create_floor) do
+        %Floor{} |> Floor.create_changeset(attrs) |> Repo.insert()
       end
     end)
+  end
+
+  def set_default_revision(scope, floor, revision_id) do
+    with :ok <- authorize(scope, :create_floor) do
+      floor |> change(default_revision_id: revision_id) |> Repo.update()
+    end
   end
 
   def rename_floor(scope, id, attrs) do
     with_locked_floor(scope, :rename_floor, id, fn floor ->
-      changeset = Floor.update_changeset(floor, attrs)
-
-      with {:ok, candidate} <- apply_action(changeset, :validate),
-           {:ok, revision} <- fetch(revisions_of(id), candidate.default_revision_id),
-           :ok <- check_default_selection(attrs, revision),
-           {:ok, floor} <- Repo.update(changeset) do
-        {:ok, floor_projection(floor, revision.number)}
-      end
+      floor |> Floor.update_changeset(attrs) |> Repo.update()
     end)
-  end
-
-  defp check_default_selection(attrs, revision) do
-    if Map.has_key?(attrs, "default_revision_id") or Map.has_key?(attrs, :default_revision_id) do
-      with {:ok, _station_id} <- Revisions.find_top_root_station_id(revision.id), do: :ok
-    else
-      :ok
-    end
   end
 
   def mark_floor_deleted(scope, id) do
@@ -239,7 +225,7 @@ defmodule Matara.Floors do
 
   defp visible_floor_projection(floor, _scope), do: floor
 
-  defp floor_projection(floor, default_number),
+  def floor_projection(floor, default_number),
     do: %{
       id: floor.id,
       name: floor.name,

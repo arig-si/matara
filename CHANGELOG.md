@@ -15,6 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Create and rename a Floor in Matara.CrossContext; renaming a Floor to a default Revision of another Floor is now a validation error on `default_revision_id` instead of not found, and a taken name is reported before the default Revision is checked (#62)
 - Sequence a Floor's hard delete in Matara.CrossContext (#60)
 - Move Matara.Revisions.Configuration to the platform layer (#59)
 - Move the Floor secret reference functions to the Revisions context (#58)
