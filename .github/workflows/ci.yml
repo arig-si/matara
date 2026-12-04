@@ -18,7 +18,6 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        # The version compose.yaml runs; the schema uses uuidv7(), which needs PostgreSQL 18.
         image: postgres:18-bookworm
         env:
           POSTGRES_USER: postgres
@@ -32,7 +31,6 @@ jobs:
           --health-retries 30
     env:
       MIX_ENV: test
-      # The Postgres service container, over TCP (see the README's Tests section).
       PGHOST: 127.0.0.1
       PGPORT: "5432"
       PGUSER: postgres
@@ -40,7 +38,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # Versions match mise.toml (erlang 29.1.2, elixir 1.20.5-otp-29) and the Dockerfile.
       - uses: erlef/setup-beam@v1
         with:
           otp-version: "29.1.2"
@@ -60,7 +57,6 @@ jobs:
       - run: mix format --check-formatted
       - run: mix compile --warnings-as-errors
 
-      # Fails on a dependency between contexts that .reach.exs does not allow.
       - run: mix reach.check --arch
 
       - name: Build assets
@@ -68,5 +64,4 @@ jobs:
           mix assets.setup
           mix assets.build
 
-      # The test alias creates and migrates the matara_test database first.
       - run: mix test
