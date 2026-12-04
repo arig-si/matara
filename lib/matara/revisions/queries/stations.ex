@@ -1,6 +1,6 @@
 defmodule Matara.Revisions.Queries.Stations do
   import Ecto.Query
-  import Matara.Revisions.Queries.Revisions, only: [in_revision: 2]
+  import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, all_groups_rooted?: 1]
 
   alias Matara.Repo
   alias Matara.Revisions.{Station, StationGroup}
@@ -11,6 +11,22 @@ defmodule Matara.Revisions.Queries.Stations do
          {:ok, group} <- fetch(in_revision(StationGroup, revision_id), parent.group_id) do
       peers = parent |> destinations(group) |> order_by([station], [station.position, station.id])
       route_destination(peers, revision_id, target)
+    end
+  end
+
+  def find_top_root_station_id(revision_id) do
+    groups = in_revision(StationGroup, revision_id)
+
+    with true <- all_groups_rooted?(revision_id),
+         station_id when not is_nil(station_id) <-
+           Repo.one(
+             from group in groups,
+               where: is_nil(group.parent_group_id),
+               select: group.root_station_id
+           ) do
+      {:ok, station_id}
+    else
+      _incomplete -> {:error, :conflict}
     end
   end
 

@@ -4,7 +4,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
 
-  alias Matara.{Accounts, Floors, Repo}
+  alias Matara.{Accounts, Floors, Repo, Revisions}
   alias Matara.Revisions.Station
 
   @crm %{
@@ -169,7 +169,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
     assert {:ok, scope} = Accounts.authenticate_token(ctx.owner)
 
     assert {:ok, %{revision_id: revision}} =
-             Repo.transact(fn -> Floors.freeze_for_order(scope, ctx.floor, ctx.revision) end)
+             Repo.transact(fn -> Revisions.freeze_for_order(scope, ctx.floor, ctx.revision) end)
 
     assert Floors.mcp_secret_references(revision) == refs
 

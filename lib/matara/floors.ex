@@ -11,7 +11,7 @@ defmodule Matara.Floors do
   alias Matara.Access.Scope
 
   alias Matara.Floors.{Extension, Extensions, Files, Floor}
-  alias Matara.Revisions.{MCPServers, Profile, Revision, Station, StationGroup}
+  alias Matara.Revisions.{MCPServers, Revision, Station, StationGroup}
   alias Matara.Revisions.UseCases.Skills
 
   alias Matara.Work.{Input, Item, Order, Page}
@@ -95,7 +95,7 @@ defmodule Matara.Floors do
 
   defp check_default_selection(attrs, revision) do
     if Map.has_key?(attrs, "default_revision_id") or Map.has_key?(attrs, :default_revision_id) do
-      with {:ok, _station_id} <- top_root(revision.id), do: :ok
+      with {:ok, _station_id} <- Revisions.find_top_root_station_id(revision.id), do: :ok
     else
       :ok
     end
@@ -313,79 +313,6 @@ defmodule Matara.Floors do
     |> Map.put(:mcp_servers, servers)
   end
 
-  @doc """
-  Resolves the selected or Default Revision and freezes it in the transaction
-  that inserts the Work Order, root and initial History.
-  """
-  def freeze_for_order(scope, floor_id, revision_id) do
-    if Repo.in_transaction?(), do: freeze(scope, floor_id, revision_id), else: {:error, :conflict}
-  end
-
-  defp freeze(scope, floor_id, revision_id) do
-    with {:ok, scope} <- Accounts.refresh_scope(scope),
-         {:ok, _floor} <- fetch(visible_floors(scope), floor_id),
-         :ok <- authorize(scope, :freeze_for_order),
-         {:ok, floor} <- lock_floor(floor_id, :update),
-         {:ok, revision} <-
-           fetch(
-             lock(revisions_of(floor.id), "FOR UPDATE"),
-             revision_id || floor.default_revision_id
-           ),
-         {:ok, scope} <- Accounts.refresh_scope(scope),
-         :ok <- authorize(scope, :freeze_for_order),
-         {:ok, station_id} <- top_root(revision.id),
-         :ok <- validate_revision_profiles(revision.id),
-         {:ok, _frozen} <- persist_freeze(revision) do
-      {:ok, %{floor_id: floor.id, revision_id: revision.id, station_id: station_id}}
-    end
-  end
-
-  defp validate_revision_profiles(revision_id) do
-    Station
-    |> in_revision(revision_id)
-    |> order_by([station], station.id)
-    |> select([station], station.profiles)
-    |> Repo.all()
-    |> List.flatten()
-    |> validate_profiles()
-  end
-
-  defp validate_profiles(profiles) do
-    Enum.reduce_while(profiles, :ok, fn profile, :ok ->
-      case Profile.validate_settings(profile) do
-        :ok -> {:cont, :ok}
-        {:error, _} = error -> {:halt, error}
-      end
-    end)
-  end
-
-  defp complete?(revision_id) do
-    groups = in_revision(StationGroup, revision_id)
-    not Repo.exists?(from group in groups, where: is_nil(group.root_station_id))
-  end
-
-  defp top_root(revision_id) do
-    groups = in_revision(StationGroup, revision_id)
-
-    with true <- complete?(revision_id),
-         station_id when not is_nil(station_id) <-
-           Repo.one(
-             from group in groups,
-               where: is_nil(group.parent_group_id),
-               select: group.root_station_id
-           ) do
-      {:ok, station_id}
-    else
-      _incomplete -> {:error, :conflict}
-    end
-  end
-
-  defp persist_freeze(%Revision{frozen: true} = revision), do: {:ok, revision}
-
-  defp persist_freeze(revision) do
-    revision |> change(frozen: true) |> Repo.update()
-  end
-
   defp destinations(station, %{root_station_id: root_id} = group) when station.id == root_id do
     from peer in in_revision(Station, station.revision_id),
       join: target in StationGroup,
@@ -440,7 +367,7 @@ defmodule Matara.Floors do
 
   @admin_actions [:create_floor, :rename_floor, :delete_floor]
 
-  @member_actions [:write_file, :freeze_for_order]
+  @member_actions [:write_file]
 
   # Whether the caller may perform the action; a refusal is always `:forbidden`.
   # Checks that depend on a fetched row stay with it. Callers that check a role run it after
