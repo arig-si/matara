@@ -8,7 +8,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
     protocol_versions: ~w(2025-03-26 2025-06-18 2025-11-25)
 
   alias Anubis.Server.{Component.Tool, Response}
-  alias Matara.Work
+  alias Matara.{Accounts, Work}
   alias Matara.Work.Input
   alias MataraWeb.WorkItemMcp.{Allocation, Lifecycle, Reads, Repositories}
   alias MataraWeb.Rest.Errors
@@ -127,7 +127,8 @@ defmodule MataraWeb.WorkItemMcp.Server do
     args = Map.take(args, fields)
 
     result =
-      with :ok <- allow_tool(name, scope),
+      with {:ok, scope} <- Accounts.refresh_scope(scope),
+           :ok <- allow_tool(name, scope),
            :ok <- require_fields(args, required),
            :ok <- validate_ids(args) do
         module.call(name, scope, exact_money(name, args))

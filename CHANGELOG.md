@@ -15,6 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Refresh the kept scope at long-lived entry points (#46)
 - Rename Question to Ask across the Matara engine (#14)
 - Cap the commitment preview and render Markdown in a dialog (#11)
 - Move Skill from the Files context to the Floors context (#17)
