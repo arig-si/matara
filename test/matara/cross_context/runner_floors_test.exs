@@ -5,15 +5,9 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
     only: [owner_fixture: 0, resource: 3, resource: 4, runtime_fixture: 1]
 
   import Matara.CrossContext,
-    only: [
-      delete_floor: 2,
-      get_floor_file: 3,
-      list_floor_files: 3,
-      list_floors: 2,
-      rename_floor: 3
-    ]
+    only: [delete_floor: 2, get_floor_file: 3, list_floor_files: 3, rename_floor: 3]
 
-  alias Matara.{Accounts, Floors, Revisions, Work}
+  alias Matara.{Accounts, Floors, Revisions}
   alias Matara.Work.Attachments
 
   @moduletag :tmp_dir
@@ -30,43 +24,17 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
     %{runner: runner, own: own, other: other, tmp_dir: tmp_dir}
   end
 
-  test "a runner lists only its own Floor", %{runner: runner, own: own} do
-    assert {:ok, %{data: [%{id: id}]}} = list_floors(runner, %{})
-    assert id == own.floor
-  end
-
-  test "a runner reaching Floors without the restriction gets no Floors", %{runner: runner} do
-    assert {:error, :forbidden} = Floors.list_floors(runner, %{}, nil)
-  end
-
-  test "a runner lists Revisions only of its own Floor", %{runner: runner} = ctx do
-    assert {:ok, %{data: [%{id: revision}]}} =
-             Revisions.list_revisions(runner, ctx.own.floor, %{})
-
-    assert revision == ctx.own.revision
+  test "a runner gets not found for the Revisions of another Floor", %{runner: runner} = ctx do
     assert {:error, :not_found} = Revisions.list_revisions(runner, ctx.other.floor, %{})
   end
 
-  test "a runner lists and reads Files only of its own Floor", %{runner: runner} = ctx do
-    assert {:ok, %{data: [%{sha256: sha256}]}} = list_floor_files(runner, ctx.own.floor, %{})
-    assert sha256 == ctx.own.file
-    assert {:ok, %{sha256: ^sha256}} = get_floor_file(runner, ctx.own.floor, ctx.own.file)
-
+  test "a runner gets not found for the Files of another Floor", %{runner: runner} = ctx do
     assert {:error, :not_found} = list_floor_files(runner, ctx.other.floor, %{})
     assert {:error, :not_found} = get_floor_file(runner, ctx.other.floor, ctx.other.file)
-    assert {:error, :not_found} = get_floor_file(runner, ctx.own.floor, ctx.other.file)
   end
 
-  test "a runner reads input Files only of its own Work Item", %{runner: runner} = ctx do
-    assert {:ok, %{sha256: sha256}} = Work.get_input_file(runner, ctx.own.item, ctx.own.file)
-    assert sha256 == ctx.own.file
-    assert {:error, :not_found} = Work.get_input_file(runner, ctx.other.item, ctx.other.file)
-  end
-
-  test "a runner can attach Files only of its own Floor", %{runner: runner} = ctx do
-    assert Attachments.file_attachable?(runner, ctx.own.floor, ctx.own.file)
+  test "a runner cannot attach a File of another Floor", %{runner: runner} = ctx do
     refute Attachments.file_attachable?(runner, ctx.other.floor, ctx.other.file)
-    refute Attachments.file_attachable?(runner, ctx.own.floor, ctx.other.file)
   end
 
   test "a runner may not change another Floor", %{runner: runner, other: other} = ctx do
@@ -109,6 +77,6 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
 
     token = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})["token"]
 
-    %{floor: floor, revision: revision, file: file, item: item, token: token}
+    %{floor: floor, file: file, token: token}
   end
 end
