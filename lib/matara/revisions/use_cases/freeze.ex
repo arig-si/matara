@@ -6,7 +6,6 @@ defmodule Matara.Revisions.UseCases.Freeze do
   alias Matara.{Floors, Repo}
   alias Matara.Access.Scope
   alias Matara.Revisions.{Queries, Revision}
-  alias Matara.Work.Input
 
   def freeze_for_order(scope, floor_id, revision_id) do
     if Repo.in_transaction?(), do: freeze(scope, floor_id, revision_id), else: {:error, :conflict}
@@ -18,7 +17,7 @@ defmodule Matara.Revisions.UseCases.Freeze do
          :ok <- authorize(scope, :freeze_for_order),
          {:ok, floor} <- Floors.lock_floor(floor_id, :update),
          {:ok, revision} <-
-           fetch(
+           Repo.fetch(
              lock(revisions_of(floor.id), "FOR UPDATE"),
              revision_id || floor.default_revision_id
            ),
@@ -46,13 +45,4 @@ defmodule Matara.Revisions.UseCases.Freeze do
   end
 
   defp authorize(_scope, _action), do: {:error, :forbidden}
-
-  defp fetch(query, id) do
-    with {:ok, id} <- Input.parse_id(id),
-         record when not is_nil(record) <- Repo.get(query, id) do
-      {:ok, record}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
 end

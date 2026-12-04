@@ -37,6 +37,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Move the Station functions from Matara.Floors into a Stations use-case slice (#41)
 - Move fork_revision into a Fork use-case slice (#42)
 - Move freeze_for_order from Matara.Floors into a Freeze use-case slice (#43)
+- Share one record fetch in Matara.Repo and move the MCP secret references into Revisions (#44)
 
 ## [0.3.0] - 2026-12-01
 

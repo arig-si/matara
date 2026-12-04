@@ -6,6 +6,7 @@ defmodule Matara.Floors do
   import Ecto.Query
 
   import Ecto.Changeset
+  import Matara.Repo, only: [fetch: 2]
 
   alias Matara.{Accounts, Repo, Revisions}
   alias Matara.Access.Scope
@@ -14,7 +15,7 @@ defmodule Matara.Floors do
   alias Matara.Revisions.{MCPServers, Revision, Station, StationGroup}
   alias Matara.Revisions.UseCases.Skills
 
-  alias Matara.Work.{Input, Item, Order, Page}
+  alias Matara.Work.{Item, Order, Page}
 
   @topic "floors"
 
@@ -266,22 +267,6 @@ defmodule Matara.Floors do
     {:error, {:rule, "The runner token has no assigned launch generation. No request was sent."}}
   end
 
-  @doc false
-  def mcp_secret_references(revision_id) do
-    stations =
-      from(station in in_revision(Station, revision_id),
-        select: {station.name, station.mcp_servers}
-      )
-
-    for {station, servers} <- Repo.all(stations),
-        %{"headers" => headers} <- servers,
-        {_header, %{"secret" => name}} <- headers,
-        into: MapSet.new() do
-      {station, name}
-    end
-    |> Enum.sort()
-  end
-
   def agent_configuration(scope, station_id, profile_name) do
     with :ok <- authorize(scope, :agent_configuration),
          {:ok, station, revision} <- fetch_runner_station(scope, station_id),
@@ -400,15 +385,6 @@ defmodule Matara.Floors do
 
   defp in_revision(schema, revision_id) do
     from row in schema, where: row.revision_id == ^revision_id
-  end
-
-  defp fetch(query, id) do
-    with {:ok, id} <- Input.parse_id(id),
-         record when not is_nil(record) <- Repo.get(query, id) do
-      {:ok, record}
-    else
-      _ -> {:error, :not_found}
-    end
   end
 
   defp transact_change(fun) do

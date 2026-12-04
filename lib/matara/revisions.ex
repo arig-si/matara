@@ -9,6 +9,7 @@ defmodule Matara.Revisions do
     to: Queries.Stations
 
   defdelegate find_top_root_station_id(revision_id), to: Queries.Stations
+  defdelegate mcp_secret_references(revision_id), to: Queries.Stations
 
   defdelegate select_profile(revision_id, station_id, name), to: Queries.Profiles
   defdelegate selected_profile(profiles, name), to: Queries.Profiles

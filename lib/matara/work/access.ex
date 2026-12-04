@@ -1,6 +1,7 @@
 defmodule Matara.Work.Access do
   @moduledoc false
   import Ecto.Query
+  import Matara.Repo, only: [fetch: 2]
 
   alias Matara.Access.Scope
   alias Matara.Work.{Input, Item, Order, Ask}
@@ -75,13 +76,6 @@ defmodule Matara.Work.Access do
 
   defp order_lookup(scope), do: orders(scope)
 
-  defp fetch(query, id) do
-    case Input.parse_id(id) do
-      {:ok, id} -> found(Repo.get(query, id))
-      :error -> {:error, :not_found}
-    end
-  end
-
   def ask(%Scope{kind: :runner, subject_id: item_id, station_id: station_id}, id)
       when is_binary(id) do
     query =
@@ -143,7 +137,4 @@ defmodule Matara.Work.Access do
     do: :ok
 
   def retry(scope, item), do: action_customer(scope, item)
-
-  defp found(nil), do: {:error, :not_found}
-  defp found(value), do: {:ok, value}
 end
