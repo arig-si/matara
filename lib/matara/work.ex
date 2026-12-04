@@ -593,7 +593,7 @@ defmodule Matara.Work do
         with {:ok, %{floor_id: floor_id, revision_id: revision_id, station_id: station_id}} <-
                Revisions.freeze_for_order(scope, values.floor_id, Map.get(values, :revision_id)),
              :ok <- Revisions.check_extension_references(revision_id),
-             :ok <- Floors.Secrets.check_references(floor_id, revision_id),
+             :ok <- Revisions.check_secret_references(floor_id, revision_id),
              {:ok, item_values} <- item_attrs(scope, attrs, revision_id, floor_id, station_id),
              {:ok, order} <-
                %Order{

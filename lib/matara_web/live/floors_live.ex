@@ -2,7 +2,6 @@ defmodule MataraWeb.FloorsLive do
   use MataraWeb, :live_view
 
   alias Matara.{Extensions, Floors, Revisions}
-  alias Matara.Floors.Secrets
   alias MataraWeb.Components.{Accordion, Badge, Card, List}
   alias MataraWeb.PageRange
   import MataraWeb.WorkComponents, only: [load_more: 1]
@@ -91,7 +90,7 @@ defmodule MataraWeb.FloorsLive do
          {:ok, secret_references} <-
            read.(
              {"secret-references", revision.id},
-             &Secrets.list_references(scope, revision.id, &1)
+             &Revisions.list_secret_references(scope, revision.id, &1)
            ),
          {:ok, extension_references} <-
            read.(
