@@ -1,5 +1,5 @@
 defmodule MataraWeb.ScopeRefreshTest do
-  use MataraWeb.ConnCase, async: true
+  use MataraWeb.ConnCase, async: false
 
   import Phoenix.LiveViewTest
 
@@ -11,13 +11,7 @@ defmodule MataraWeb.ScopeRefreshTest do
 
     Repo.delete!(person)
 
-    try do
-      render_click(view, "more", %{})
-    catch
-      :exit, _reason -> :ok
-    end
-
-    assert_redirect(view, "/users/log-in")
+    assert {:error, {:redirect, %{to: "/users/log-in"}}} = render_click(view, "more", %{})
   end
 
   test "an open LiveView sends a removed person to log in on the next message", %{conn: conn} do
