@@ -1,7 +1,7 @@
 defmodule MataraWeb.FloorsLive do
   use MataraWeb, :live_view
 
-  alias Matara.{Floors, Revisions}
+  alias Matara.{Extensions, Floors, Revisions}
   alias Matara.Floors.Secrets
   alias MataraWeb.Components.{Accordion, Badge, Card, List}
   alias MataraWeb.PageRange
@@ -9,12 +9,17 @@ defmodule MataraWeb.FloorsLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    if connected?(socket), do: Floors.subscribe()
+    if connected?(socket) do
+      Floors.subscribe()
+      Extensions.subscribe()
+    end
+
     {:ok, socket |> assign(page_title: "Floors", ranges: %{}) |> load()}
   end
 
   @impl true
-  def handle_info(:floors_changed, socket), do: {:noreply, load(socket)}
+  def handle_info(message, socket) when message in [:floors_changed, :extensions_changed],
+    do: {:noreply, load(socket)}
 
   @impl true
   def handle_event("more", %{"collection" => "floors"}, socket) do
