@@ -186,21 +186,6 @@ defmodule Matara.Floors do
     end)
   end
 
-  def list_stations(scope, revision_id, page) do
-    list_topology(scope, :list_stations, revision_id, page, Station, :group_id, &loaded_station/2)
-  end
-
-  defp list_topology(scope, action, revision_id, page, schema, parent_key, project) do
-    with {:ok, scope} <- Accounts.refresh_scope(scope),
-         :ok <- authorize(scope, action),
-         {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
-      schema
-      |> in_revision(revision.id)
-      |> Page.list_siblings(parent_key, page, &Function.identity/1)
-      |> Page.map(&project.(&1, scope))
-    end
-  end
-
   def runner_station(scope, id) do
     with :ok <- authorize(scope, :runner_station), do: fetch_runner_station(scope, id)
   end
@@ -345,65 +330,6 @@ defmodule Matara.Floors do
     |> Map.put(:mcp_servers, servers)
   end
 
-  def create_station(scope, revision_id, attrs) do
-    change_revision(scope, :create_station, revision_id, fn revision ->
-      save_station(
-        %Station{revision_id: revision.id},
-        attrs,
-        &Repo.insert(&1, @station_write_options)
-      )
-    end)
-  end
-
-  def update_station(scope, id, attrs) do
-    mutate_topology(scope, :update_station, Station, id, fn station, _revision ->
-      save_station(station, attrs, &Repo.update(&1, @station_write_options))
-    end)
-  end
-
-  def delete_station(scope, id) do
-    mutate_topology(scope, :delete_station, Station, id, [lock_row: true], fn station, revision ->
-      with :ok <- validate_profiles(station.profiles),
-           :ok <- remove_root(station, revision),
-           {:ok, deleted} <- Repo.delete(station) do
-        {:ok, station_projection(deleted)}
-      end
-    end)
-  end
-
-  defp mutate_topology(scope, action, schema, id, opts \\ [], fun) do
-    with {:ok, scope} <- Accounts.refresh_scope(scope),
-         {:ok, row} <- fetch(visible_topology(scope, schema), id) do
-      change_revision(scope, action, row.revision_id, fn revision ->
-        query = in_revision(schema, revision.id)
-        query = if opts[:lock_row], do: lock(query, "FOR UPDATE"), else: query
-
-        with {:ok, current_row} <- fetch(query, id), do: fun.(current_row, revision)
-      end)
-    end
-  end
-
-  defp remove_root(station, revision) do
-    group = Repo.get!(StationGroup, station.group_id)
-    floor = Repo.get!(floors(), revision.floor_id)
-
-    cond do
-      group.root_station_id != station.id ->
-        :ok
-
-      Repo.exists?(
-        from row in Station, where: row.group_id == ^group.id and row.id != ^station.id
-      ) ->
-        {:error, :conflict}
-
-      floor.default_revision_id == revision.id and complete?(revision.id) ->
-        {:error, :conflict}
-
-      true ->
-        with {:ok, _group} <- group |> change(root_station_id: nil) |> Repo.update(), do: :ok
-    end
-  end
-
   @doc """
   Resolves the selected or Default Revision and freezes it in the transaction
   that inserts the Work Order, root and initial History.
@@ -488,15 +414,6 @@ defmodule Matara.Floors do
 
   defp destinations(_station, _group), do: from(station in Station, where: false)
 
-  defp change_revision(scope, action, id, fun) do
-    with_locked_revision(scope, action, id, fn revision ->
-      with {:ok, revision} <- require_mutable(revision), do: fun.(revision)
-    end)
-  end
-
-  defp require_mutable(%Revision{frozen: true}), do: {:error, :conflict}
-  defp require_mutable(%Revision{} = revision), do: {:ok, revision}
-
   defp revision_for_admin(scope, action, id) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
          {:ok, revision} <- fetch(visible_revisions(scope), id),
@@ -515,47 +432,6 @@ defmodule Matara.Floors do
         fun.(revision)
       end
     end)
-  end
-
-  defp save_station(station, attrs, save) do
-    changeset = Station.changeset(station, attrs)
-
-    with {:ok, %{group_id: group_id}} <- apply_action(changeset, :validate),
-         {:ok, group} <- fetch(in_revision(StationGroup, station.revision_id), group_id),
-         :ok <- check_station_move(station, group_id),
-         :ok <- validate_station_skills(changeset),
-         {:ok, saved} <- save.(changeset),
-         :ok <- set_first_root(group, saved.id) do
-      {:ok, station_projection(saved)}
-    end
-  end
-
-  defp set_first_root(%StationGroup{root_station_id: nil} = group, station_id) do
-    with {:ok, _group} <- group |> change(root_station_id: station_id) |> Repo.update(), do: :ok
-  end
-
-  defp set_first_root(_group, _station_id), do: :ok
-
-  defp check_station_move(%Station{group_id: group_id}, group_id), do: :ok
-  defp check_station_move(%Station{id: nil}, _group_id), do: :ok
-
-  defp check_station_move(station, _group_id) do
-    group = Repo.get!(StationGroup, station.group_id)
-    if group.root_station_id == station.id, do: {:error, :conflict}, else: :ok
-  end
-
-  defp validate_station_skills(changeset) do
-    names = get_change(changeset, :skills, [])
-
-    case Skills.validate_skill_names(changeset.data.revision_id, names) do
-      :ok ->
-        :ok
-
-      {:error, name} ->
-        changeset
-        |> add_error(:skills, "contains an unknown Skill", name: name)
-        |> apply_action(:validate)
-    end
   end
 
   defp clone_topology(source_id, fork_id) do
@@ -653,12 +529,7 @@ defmodule Matara.Floors do
     from rev in Revision, where: rev.id in subquery(revisions)
   end
 
-  defp visible_topology(scope, schema) do
-    revisions = from rev in visible_revisions(scope), select: rev.id
-    from row in schema, where: row.revision_id in subquery(revisions)
-  end
-
-  @reads [:list_stations, :read_file]
+  @reads [:read_file]
 
   @runner_actions [:runner_station, :agent_configuration, :resolve_mcp_server, :resolve_extension]
 
@@ -666,10 +537,7 @@ defmodule Matara.Floors do
     :create_floor,
     :rename_floor,
     :delete_floor,
-    :fork_revision,
-    :create_station,
-    :update_station,
-    :delete_station
+    :fork_revision
   ]
 
   @member_actions [:write_file, :freeze_for_order]
@@ -753,14 +621,6 @@ defmodule Matara.Floors do
         :handoff_rounds,
         :load_on_start
       ])
-
-  defp loaded_station(station, %Scope{kind: :runner, station_id: station_id} = scope)
-       when station.id != station_id,
-       do: {:ok, station_projection(station, scope)}
-
-  defp loaded_station(station, scope) do
-    with :ok <- validate_profiles(station.profiles), do: {:ok, station_projection(station, scope)}
-  end
 
   defp station_projection(station, %Scope{kind: :runner, station_id: station_id})
        when station.id != station_id do

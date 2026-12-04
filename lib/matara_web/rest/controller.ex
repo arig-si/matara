@@ -122,22 +122,22 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Revisions.delete_group(scope, id))
 
   def list_stations(conn, scope, %{id: id} = params),
-    do: respond(conn, Floors.list_stations(scope, id, page_params(params)))
+    do: respond(conn, Revisions.list_stations(scope, id, page_params(params)))
 
   def create_station(conn, scope, %{id: id}) do
     with_private_body(conn, fn conn, attrs ->
-      respond(conn, Floors.create_station(scope, id, attrs), :created)
+      respond(conn, Revisions.create_station(scope, id, attrs), :created)
     end)
   end
 
   def update_station(conn, scope, %{id: id}) do
     with_private_body(conn, fn conn, attrs ->
-      respond(conn, Floors.update_station(scope, id, attrs))
+      respond(conn, Revisions.update_station(scope, id, attrs))
     end)
   end
 
   def delete_station(conn, scope, %{id: id}),
-    do: respond(conn, Floors.delete_station(scope, id))
+    do: respond(conn, Revisions.delete_station(scope, id))
 
   def list_orders(conn, scope, page),
     do: respond(conn, Work.list_orders(scope, Map.take(page, ~w(after limit floor_id order))))

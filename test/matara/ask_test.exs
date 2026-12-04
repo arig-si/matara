@@ -92,7 +92,7 @@ defmodule Matara.AskTest do
   end
 
   defp station(owner, revision, group, name) do
-    Floors.create_station(owner, revision, %{"group_id" => group, "name" => name})
+    Revisions.create_station(owner, revision, %{"group_id" => group, "name" => name})
   end
 
   defp runner(runtime, item) do

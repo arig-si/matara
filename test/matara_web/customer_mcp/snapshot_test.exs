@@ -568,7 +568,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
   defp station(scope, revision, group, name) do
     assert {:ok, station} =
-             Floors.create_station(scope, revision, %{"group_id" => group, "name" => name})
+             Revisions.create_station(scope, revision, %{"group_id" => group, "name" => name})
 
     station
   end

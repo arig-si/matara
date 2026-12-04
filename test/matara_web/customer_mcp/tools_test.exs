@@ -183,10 +183,13 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       assert {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})
 
       assert {:ok, _lead} =
-               Floors.create_station(owner, revision, %{"group_id" => group.id, "name" => "lead"})
+               Revisions.create_station(owner, revision, %{
+                 "group_id" => group.id,
+                 "name" => "lead"
+               })
 
       assert {:ok, helper} =
-               Floors.create_station(owner, revision, %{
+               Revisions.create_station(owner, revision, %{
                  "group_id" => group.id,
                  "name" => "helper"
                })

@@ -24,7 +24,7 @@ defmodule MataraWeb.OrderRequestTest do
     {:ok, %{data: [group]}} = Revisions.list_groups(scope, revision, %{})
 
     {:ok, _station} =
-      Floors.create_station(scope, revision, %{"group_id" => group.id, "name" => "build"})
+      Revisions.create_station(scope, revision, %{"group_id" => group.id, "name" => "build"})
 
     {:ok, order} =
       Work.submit_order(scope, %{

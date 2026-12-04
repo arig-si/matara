@@ -127,7 +127,10 @@ defmodule Matara.HandoffJourneyTest do
 
   defp station(owner, revision_id, group_id, name) do
     assert {:ok, station} =
-             Floors.create_station(owner, revision_id, %{"group_id" => group_id, "name" => name})
+             Revisions.create_station(owner, revision_id, %{
+               "group_id" => group_id,
+               "name" => name
+             })
 
     station
   end

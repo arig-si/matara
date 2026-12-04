@@ -13,7 +13,7 @@ defmodule MataraWeb.Rest.InboxTest do
     {:ok, %{data: [group]}} = Revisions.list_groups(customer, floor.default_revision_id, %{})
 
     {:ok, _station} =
-      Floors.create_station(customer, floor.default_revision_id, %{
+      Revisions.create_station(customer, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "supplier"
       })
