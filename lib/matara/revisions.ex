@@ -15,6 +15,8 @@ defmodule Matara.Revisions do
   defdelegate list_revisions(scope, floor_id, page), to: UseCases.Revisions
   defdelegate update_revision(scope, id, attrs), to: UseCases.Revisions
 
+  defdelegate fork_revision(scope, id), to: UseCases.Fork
+
   defdelegate list_groups(scope, revision_id, page), to: UseCases.StationGroups
   defdelegate create_group(scope, revision_id, attrs), to: UseCases.StationGroups
   defdelegate update_group(scope, id, attrs), to: UseCases.StationGroups

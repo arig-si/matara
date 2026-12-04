@@ -17,8 +17,6 @@ defmodule Matara.Floors do
   alias Matara.Work.{Input, Item, Order, Page}
 
   @topic "floors"
-  # Station writes can carry authored setup scripts.
-  @station_write_options [log: false, telemetry_event: nil]
 
   defdelegate put_file(scope, floor_id, upload), to: Files
   defdelegate list_files(scope, floor_id, page), to: Files
@@ -170,21 +168,6 @@ defmodule Matara.Floors do
 
   defp file_action(:read), do: :read_file
   defp file_action(:write), do: :write_file
-
-  def fork_revision(scope, id) do
-    with_locked_revision(scope, :fork_revision, id, fn source ->
-      config = Map.take(source, [:floor_id, :runtime, :handoff_rounds, :load_on_start])
-      next_number = Repo.aggregate(revisions_of(source.floor_id), :max, :number) + 1
-      fork = struct(Revision, Map.put(config, :number, next_number))
-
-      with :ok <- validate_revision_profiles(source.id),
-           {:ok, fork} <- Repo.insert(fork),
-           :ok <- Skills.copy_skills(source.id, fork.id) do
-        clone_topology(source.id, fork.id)
-        {:ok, revision_projection(fork)}
-      end
-    end)
-  end
 
   def runner_station(scope, id) do
     with :ok <- authorize(scope, :runner_station), do: fetch_runner_station(scope, id)
@@ -414,84 +397,6 @@ defmodule Matara.Floors do
 
   defp destinations(_station, _group), do: from(station in Station, where: false)
 
-  defp revision_for_admin(scope, action, id) do
-    with {:ok, scope} <- Accounts.refresh_scope(scope),
-         {:ok, revision} <- fetch(visible_revisions(scope), id),
-         :ok <- authorize(scope, action) do
-      {:ok, {scope, revision}}
-    end
-  end
-
-  defp with_locked_revision(scope, action, id, fun) do
-    transact_change(fn ->
-      with {:ok, {scope, revision}} <- revision_for_admin(scope, action, id),
-           {:ok, _floor} <- lock_floor(revision.floor_id, :update),
-           {:ok, revision} <- fetch(lock(Revision, "FOR UPDATE"), id),
-           {:ok, scope} <- Accounts.refresh_scope(scope),
-           :ok <- authorize(scope, action) do
-        fun.(revision)
-      end
-    end)
-  end
-
-  defp clone_topology(source_id, fork_id) do
-    groups = Repo.all(from group in in_revision(StationGroup, source_id), order_by: group.id)
-    by_parent = Enum.group_by(groups, & &1.parent_group_id)
-    group_ids = clone_groups(by_parent, nil, nil, fork_id, %{})
-
-    stations = Repo.all(from station in in_revision(Station, source_id), order_by: station.id)
-
-    station_ids =
-      Map.new(stations, fn station ->
-        fields =
-          Map.take(station, [
-            :name,
-            :title,
-            :job,
-            :prompt,
-            :position,
-            :skills,
-            :mcp_servers,
-            :extensions,
-            :setup
-          ])
-
-        clone =
-          struct(
-            Station,
-            Map.merge(fields, %{
-              revision_id: fork_id,
-              group_id: Map.fetch!(group_ids, station.group_id),
-              profiles: Enum.map(station.profiles, &%{&1 | id: nil})
-            })
-          )
-          |> Repo.insert!(@station_write_options)
-
-        {station.id, clone.id}
-      end)
-
-    for group <- groups, not is_nil(group.root_station_id) do
-      Repo.update_all(
-        from(clone in StationGroup, where: clone.id == ^Map.fetch!(group_ids, group.id)),
-        set: [root_station_id: Map.fetch!(station_ids, group.root_station_id)]
-      )
-    end
-  end
-
-  defp clone_groups(by_parent, source_parent_id, fork_parent_id, fork_id, ids) do
-    Enum.reduce(Map.get(by_parent, source_parent_id, []), ids, fn group, ids ->
-      clone =
-        Repo.insert!(%StationGroup{
-          revision_id: fork_id,
-          name: group.name,
-          position: group.position,
-          parent_group_id: fork_parent_id
-        })
-
-      clone_groups(by_parent, group.id, clone.id, fork_id, Map.put(ids, group.id, clone.id))
-    end)
-  end
-
   @doc "Fetches the Floor with the id."
   def fetch_floor(id), do: fetch(floors(), id)
 
@@ -533,12 +438,7 @@ defmodule Matara.Floors do
 
   @runner_actions [:runner_station, :agent_configuration, :resolve_mcp_server, :resolve_extension]
 
-  @admin_actions [
-    :create_floor,
-    :rename_floor,
-    :delete_floor,
-    :fork_revision
-  ]
+  @admin_actions [:create_floor, :rename_floor, :delete_floor]
 
   @member_actions [:write_file, :freeze_for_order]
 
@@ -609,18 +509,6 @@ defmodule Matara.Floors do
       default_revision_id: floor.default_revision_id,
       default_revision_number: default_number
     }
-
-  defp revision_projection(revision),
-    do:
-      Map.take(revision, [
-        :id,
-        :floor_id,
-        :number,
-        :frozen,
-        :runtime,
-        :handoff_rounds,
-        :load_on_start
-      ])
 
   defp station_projection(station, %Scope{kind: :runner, station_id: station_id})
        when station.id != station_id do

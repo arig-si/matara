@@ -26,24 +26,34 @@ defmodule Matara.Revisions.UseCases.Revisions do
   end
 
   def update_revision(scope, id, attrs) do
-    change_revision(scope, :update_revision, id, fn revision ->
+    mutate_revision(scope, id, fn revision ->
       with {:ok, revision} <- revision |> Revision.changeset(attrs) |> Repo.update() do
         {:ok, revision_projection(revision)}
       end
     end)
   end
 
-  def mutate_revision(scope, id, fun), do: change_revision(scope, :mutate_revision, id, fun)
+  def mutate_revision(scope, id, fun) do
+    with_locked_revision(scope, id, fn revision ->
+      with {:ok, revision} <- require_mutable(revision), do: fun.(revision)
+    end)
+  end
+
+  def with_locked_revision(scope, id, fun) do
+    transact_change(fn ->
+      with {:ok, {scope, revision}} <- revision_for_admin(scope, :with_locked_revision, id),
+           {:ok, _floor} <- Floors.lock_floor(revision.floor_id, :update),
+           {:ok, revision} <- fetch(lock(Revision, "FOR UPDATE"), id),
+           {:ok, scope} <- refresh_scope(scope),
+           :ok <- authorize(scope, :with_locked_revision) do
+        fun.(revision)
+      end
+    end)
+  end
 
   def mutable_revision(scope, id) do
     with {:ok, {_scope, revision}} <- revision_for_admin(scope, :mutable_revision, id),
          do: require_mutable(revision)
-  end
-
-  defp change_revision(scope, action, id, fun) do
-    with_locked_revision(scope, action, id, fn revision ->
-      with {:ok, revision} <- require_mutable(revision), do: fun.(revision)
-    end)
   end
 
   defp require_mutable(%Revision{frozen: true}), do: {:error, :conflict}
@@ -57,21 +67,9 @@ defmodule Matara.Revisions.UseCases.Revisions do
     end
   end
 
-  defp with_locked_revision(scope, action, id, fun) do
-    transact_change(fn ->
-      with {:ok, {scope, revision}} <- revision_for_admin(scope, action, id),
-           {:ok, _floor} <- Floors.lock_floor(revision.floor_id, :update),
-           {:ok, revision} <- fetch(lock(Revision, "FOR UPDATE"), id),
-           {:ok, scope} <- refresh_scope(scope),
-           :ok <- authorize(scope, action) do
-        fun.(revision)
-      end
-    end)
-  end
-
   @reads [:get_revision, :list_revisions]
 
-  @admin_actions [:update_revision, :mutate_revision, :mutable_revision]
+  @admin_actions [:mutable_revision, :with_locked_revision]
 
   defp authorize(%Scope{kind: :system}, _action), do: :ok
   defp authorize(%Scope{kind: :person}, action) when action in @reads, do: :ok
