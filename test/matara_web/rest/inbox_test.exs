@@ -2,6 +2,7 @@ defmodule MataraWeb.Rest.InboxTest do
   use Matara.DataCase, async: false
 
   alias Matara.{Accounts, AcceptanceFixtures, Floors, Inbox, Revisions, Work}
+  alias Matara.Access.AccessToken
   alias Matara.Work.Item
 
   import Matara.AcceptanceFixtures, only: [person_token: 1, request: 4, resource: 4, resource: 3]
@@ -122,6 +123,26 @@ defmodule MataraWeb.Rest.InboxTest do
     assert Req.get!("#{url}/#{id}/wake", headers: headers).body ==
              frame("state", %{state: "cancelled"}) <>
                baseline <> frame("cancelled", %{state: "cancelled"})
+  end
+
+  test "wake ends the stream when its runner token is gone without a revocation notice", ctx do
+    %{runner: runner, item_id: id, token: token} = ctx
+    server = start_supervised!({Bandit, plug: MataraWeb.Endpoint, port: 0, startup_log: false})
+    {:ok, {_address, port}} = ThousandIsland.listener_info(server)
+    url = "http://127.0.0.1:#{port}/rest/v1/items/#{id}/wake"
+    headers = [authorization: "Bearer #{token}", accept: "text/event-stream"]
+
+    stream = Req.get!(url, headers: headers, into: :self)
+    assert stream.status == 200
+
+    await_frames(
+      stream,
+      frame("state", %{state: "in_handoff"}) <> frame("approval_changed", %{revision: 0})
+    )
+
+    Repo.delete_all(from token in AccessToken, where: token.id == ^runner.token_id)
+
+    assert next_chunk(stream) == [:done]
   end
 
   test "REST approvals notify wake clients on answer and supply the revision on reconnect", %{
