@@ -208,8 +208,19 @@ defmodule MataraWeb.Rest.StationMCPTest do
                Map.merge(ctx.attrs, %{"mcp_servers" => [crm], "profiles" => [codex_profile()]})
              )
 
-    peer = Map.merge(ctx.attrs, %{"name" => "peer", "mcp_servers" => [crm]})
+    peer =
+      Map.merge(ctx.attrs, %{
+        "name" => "peer",
+        "prompt" => "Peer prompt",
+        "setup" => "echo peer",
+        "extensions" => %{"com.example.tickets" => %{"queue" => "peer"}},
+        "mcp_servers" => [crm],
+        "profiles" => [codex_profile()]
+      })
+
     assert %{"id" => peer_id} = resource(ctx.owner, :post, ctx.path, peer)
+    address = %{"address" => "http://127.0.0.1:1/api/"}
+    resource(ctx.owner, :put, "/extensions/com.example.tickets", address)
     runtime = runtime_fixture(ctx.user)
 
     %{"root_item_id" => item} =
@@ -233,13 +244,14 @@ defmodule MataraWeb.Rest.StationMCPTest do
     assert [%{"name" => "crm"}] == assigned["mcp_servers"]
     assert %{"mode" => "agent"} == profile["harness_settings"]
     assert %{"name" => "peer"} = peer
-    refute Map.has_key?(peer, "mcp_servers")
+    assert_hidden_peer(peer)
 
     topology = request(runner, :get, ctx.path)
     assert %{"data" => stations} = json_response(topology, 200)
     assert_operation_response(topology, "list_stations")
     assert Enum.sort(Enum.map(stations, & &1["id"])) == Enum.sort([station, peer_id])
     refute Enum.any?(stations, &Map.has_key?(&1, "mcp_servers"))
+    assert_hidden_peer(Enum.find(stations, &(&1["id"] == peer_id)))
 
     assert {:ok, scope} = Accounts.authenticate_token(runner)
 
@@ -329,6 +341,14 @@ defmodule MataraWeb.Rest.StationMCPTest do
     |> Ecto.Changeset.change()
     |> Ecto.Changeset.put_embed(:profiles, [profile])
     |> Repo.update!()
+  end
+
+  defp assert_hidden_peer(peer) do
+    for key <- ["prompt", "setup", "extensions", "mcp_servers"],
+        do: refute(Map.has_key?(peer, key))
+
+    assert [profile] = peer["profiles"]
+    refute Map.has_key?(profile, "harness_settings")
   end
 
   defp codex_profile,
