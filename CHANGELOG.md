@@ -15,7 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Move resolving an Extension for a runner to the Work context
+- Move resolving an Extension for a runner to the Work context (#55)
 - Move the encryption primitive into a platform module, Matara.Encryption (#54)
 - Give Extensions its own change broadcast (#53)
 - Move the Extension reference functions to the Revisions context (#52)
