@@ -84,10 +84,6 @@
       "Matara.Work.ApprovalRequest",
       "Matara.Work.ApprovalSession"
     ],
-    use_cases: [
-      "Matara.AgentTools",
-      "Matara.AgentTools.*"
-    ],
     web: [
       "MataraWeb",
       "MataraWeb.*",
@@ -113,7 +109,6 @@
       {:platform, :revisions},
       {:platform, :work_orders},
       {:platform, :work_agents},
-      {:platform, :use_cases},
       {:platform, :web},
       {:access, :accounts},
       {:access, :storage},
@@ -122,7 +117,6 @@
       {:access, :revisions},
       {:access, :work_orders},
       {:access, :work_agents},
-      {:access, :use_cases},
       {:access, :web},
       # Known violations, to be removed.
       {:accounts, :access,
@@ -147,7 +141,6 @@
        except_edges: [
          {"Matara.Accounts", "Matara.Work.Approvals"}
        ]},
-      {:accounts, :use_cases},
       {:accounts, :web},
       {:storage, :access},
       {:storage, :accounts},
@@ -156,7 +149,6 @@
       {:storage, :revisions},
       {:storage, :work_orders},
       {:storage, :work_agents},
-      {:storage, :use_cases},
       {:storage, :web},
       {:extensions, :access},
       # Known violations, to be removed.
@@ -174,7 +166,6 @@
       {:extensions, :revisions},
       {:extensions, :work_orders},
       {:extensions, :work_agents},
-      {:extensions, :use_cases},
       {:extensions, :web},
       # Known violations, to be removed.
       {:floors, :revisions,
@@ -195,11 +186,9 @@
          {"Matara.Floors.Files", "Matara.Work"}
        ]},
       {:floors, :work_agents},
-      {:floors, :use_cases},
       {:floors, :web},
       {:revisions, :work_orders},
       {:revisions, :work_agents},
-      {:revisions, :use_cases},
       {:revisions, :web},
       # Known violations, to be removed.
       {:work_orders, :work_agents,
@@ -210,17 +199,8 @@
          {"Matara.Work.Transaction", "Matara.Work.Approvals"},
          {"Matara.Work.Wanted", "Matara.Work.Heartbeat"}
        ]},
-      {:work_orders, :use_cases},
       {:work_orders, :web},
-      {:work_agents, :use_cases},
-      {:work_agents, :web},
-      # Known violations, to be removed.
-      {:use_cases, :web,
-       except_edges: [
-         {"Matara.AgentTools.Reads", "MataraWeb.Endpoint"},
-         {"Matara.AgentTools.Repositories", "MataraWeb.Endpoint"},
-         {"Matara.AgentTools.Repositories", "MataraWeb.GitController"}
-       ]}
+      {:work_agents, :web}
     ]
   ],
   checks: [

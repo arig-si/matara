@@ -1,9 +1,9 @@
-defmodule Matara.AgentTools.ReadsTest do
+defmodule MataraWeb.Mcp.ReadsTest do
   use Matara.DataCase, async: true
 
   alias Matara.{Accounts, AcceptanceFixtures, Floors, Work}
   alias Matara.Accounts.Scope
-  alias Matara.AgentTools.Reads
+  alias MataraWeb.Mcp.Reads
   alias Matara.Work.Item
 
   test "inbox returns formatted messages and advances the runner's cursor" do

@@ -1,4 +1,4 @@
-defmodule Matara.AgentTools.Repositories do
+defmodule MataraWeb.Mcp.Repositories do
   @moduledoc false
 
   alias Matara.Work

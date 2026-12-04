@@ -1,4 +1,4 @@
-defmodule Matara.AgentTools.Lifecycle do
+defmodule MataraWeb.Mcp.Lifecycle do
   @moduledoc false
 
   alias Matara.Work

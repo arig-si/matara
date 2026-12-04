@@ -6,7 +6,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
   import Phoenix.LiveViewTest
 
   alias Matara.{Repo, Work}
-  alias Matara.AgentTools.Reads
+  alias MataraWeb.Mcp.Reads
   alias Matara.Work.Item
 
   @script "printf setup-script-marker"

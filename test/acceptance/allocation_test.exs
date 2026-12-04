@@ -4,7 +4,7 @@ defmodule Matara.Acceptance.AllocationTest do
   import Matara.AcceptanceFixtures
 
   alias Matara.{Accounts, Work}
-  alias Matara.AgentTools.Allocation
+  alias MataraWeb.Mcp.Allocation
 
   test "creation and increases share the parent's remaining budget, and cancellation releases it" do
     {user, owner} = owner_fixture()
