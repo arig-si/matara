@@ -12,7 +12,6 @@ defmodule Matara.Floors do
   alias Matara.Access.Scope
 
   alias Matara.Floors.{Files, Floor}
-  alias Matara.Revisions.{Revision, Station}
 
   alias Matara.Work.Page
 
@@ -32,10 +31,11 @@ defmodule Matara.Floors do
   def subscribe, do: Phoenix.PubSub.subscribe(Matara.PubSub, @topic)
   def notify_change, do: Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :floors_changed)
 
-  def list_floors(scope, page) do
-    with :ok <- authorize(scope, :list_floors) do
+  def list_floors(scope, page, runner_floor_ids) do
+    with :ok <- authorize(scope, :list_floors),
+         {:ok, listed} <- listed_floors(scope, runner_floor_ids) do
       query =
-        from floor in visible_floors(scope),
+        from floor in listed,
           select: %{
             id: floor.id,
             name: floor.name,
@@ -103,7 +103,7 @@ defmodule Matara.Floors do
 
   defp with_locked_floor(scope, action, id, fun) do
     transact_change(fn ->
-      with {:ok, _floor} <- fetch(visible_floors(scope), id),
+      with {:ok, _floor} <- fetch_floor(id),
            :ok <- authorize(scope, action),
            {:ok, floor} <- lock_floor(id, :update) do
         fun.(floor)
@@ -112,7 +112,7 @@ defmodule Matara.Floors do
   end
 
   def authorize_file(scope, floor_id, access) when access in [:read, :write] do
-    with {:ok, _floor} <- fetch(visible_floors(scope), floor_id),
+    with {:ok, _floor} <- fetch_floor(floor_id),
          do: authorize(scope, file_action(access))
   end
 
@@ -121,8 +121,6 @@ defmodule Matara.Floors do
 
   @doc "Fetches the Floor with the id."
   def fetch_floor(id), do: fetch(floors(), id)
-
-  def fetch_visible_floor(scope, id), do: fetch(visible_floors(scope), id)
 
   @doc "Whether a Floor with the id exists."
   def floor_exists?(id), do: Repo.exists?(from floor in floors(), where: floor.id == ^id)
@@ -139,19 +137,13 @@ defmodule Matara.Floors do
 
   defp deleted_floors, do: from(floor in Floor, where: not is_nil(floor.deleted_at))
 
-  # Visibility says which Floors and Revisions exist for the caller.
-  # `authorize/2` says what the caller may do with them.
-  defp visible_floors(%Scope{kind: :runner} = scope) do
-    revisions = from rev in visible_revisions(scope), select: rev.floor_id
-    from floor in floors(), where: floor.id in subquery(revisions)
-  end
+  defp listed_floors(%Scope{kind: :runner}, %Ecto.Query{} = floor_ids),
+    do: {:ok, from(floor in floors(), where: floor.id in subquery(floor_ids))}
 
-  defp visible_floors(%Scope{kind: kind}) when kind in [:person, :runtime, :system], do: floors()
+  defp listed_floors(%Scope{kind: :runner}, _floor_ids), do: {:error, :forbidden}
 
-  defp visible_revisions(%Scope{kind: :runner, station_id: id}) do
-    revisions = from station in Station, where: station.id == ^id, select: station.revision_id
-    from rev in Revision, where: rev.id in subquery(revisions)
-  end
+  defp listed_floors(%Scope{kind: kind}, _floor_ids) when kind in [:person, :runtime, :system],
+    do: {:ok, floors()}
 
   @reads [:read_file]
 

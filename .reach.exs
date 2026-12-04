@@ -159,11 +159,7 @@
       {:extensions, :web},
       {:extensions, :ops},
       # Known violations, to be removed.
-      {:floors, :revisions,
-       except_edges: [
-         {"Matara.Floors", "Matara.Revisions.Revision"},
-         {"Matara.Floors", "Matara.Revisions.Station"}
-       ]},
+      {:floors, :revisions},
       {:floors, :work_orders},
       {:floors, :work_agents},
       {:floors, :cross_context},

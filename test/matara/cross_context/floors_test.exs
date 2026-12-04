@@ -130,6 +130,13 @@ defmodule Matara.CrossContext.FloorsTest do
            }
   end
 
+  test "a runner without the Floor restriction gets no Floors", %{scope: scope} do
+    {:ok, floor} = create_floor(scope, %{"name" => "Runner Floor"})
+
+    assert {:error, :forbidden} =
+             Floors.list_floors(runner(floor.default_revision_id), %{}, nil)
+  end
+
   defp runner(revision_id) do
     group = Repo.one!(from g in StationGroup, where: g.revision_id == ^revision_id)
 

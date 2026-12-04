@@ -1,7 +1,7 @@
 defmodule Matara.Revisions.UseCases.Revisions do
   import Ecto.Query
   import Matara.Repo, only: [fetch: 2]
-  import Matara.Revisions.Queries.Revisions, only: [visible_revisions: 1]
+  import Matara.Revisions.Queries.Revisions, only: [fetch_visible_floor: 2, visible_revisions: 1]
 
   alias Matara.{Floors, Repo}
   alias Matara.Access.Scope
@@ -17,7 +17,7 @@ defmodule Matara.Revisions.UseCases.Revisions do
 
   def list_revisions(scope, floor_id, page) do
     with :ok <- authorize(scope, :list_revisions),
-         {:ok, _floor} <- Floors.fetch_visible_floor(scope, floor_id) do
+         {:ok, _floor} <- fetch_visible_floor(scope, floor_id) do
       query = from rev in visible_revisions(scope), where: rev.floor_id == ^floor_id
       Page.list(query, :id, page, &revision_projection/1)
     end

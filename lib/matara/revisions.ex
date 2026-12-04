@@ -13,6 +13,8 @@ defmodule Matara.Revisions do
   defdelegate check_extension_references(revision_id), to: Queries.Stations
   defdelegate check_secret_references(floor_id, revision_id), to: Queries.Stations
 
+  defdelegate fetch_visible_floor(scope, floor_id), to: Queries.Revisions
+  defdelegate visible_floor_ids(scope), to: Queries.Revisions
   defdelegate fetch_floor_revision(floor_id, revision_id), to: Queries.Revisions
   defdelegate revision_numbers(revision_ids), to: Queries.Revisions
   defdelegate visible_revision_ids(scope, floor_ids), to: Queries.Revisions
