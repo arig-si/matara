@@ -8,7 +8,7 @@ defmodule Matara.Floors do
   import Ecto.Changeset
   import Matara.Repo, only: [fetch: 2]
 
-  alias Matara.{Accounts, Repo, Revisions}
+  alias Matara.{Repo, Revisions}
   alias Matara.Access.Scope
 
   alias Matara.Floors.{Extension, Extensions, Files, Floor}
@@ -34,8 +34,7 @@ defmodule Matara.Floors do
   def notify_change, do: Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :floors_changed)
 
   def list_floors(scope, page) do
-    with {:ok, scope} <- Accounts.refresh_scope(scope),
-         :ok <- authorize(scope, :list_floors) do
+    with :ok <- authorize(scope, :list_floors) do
       query =
         from floor in visible_floors(scope),
           as: :floor,
@@ -69,8 +68,7 @@ defmodule Matara.Floors do
 
   def create_floor(scope, attrs) do
     transact_change(fn ->
-      with {:ok, scope} <- Accounts.refresh_scope(scope),
-           :ok <- authorize(scope, :create_floor),
+      with :ok <- authorize(scope, :create_floor),
            {:ok, floor} <- %Floor{} |> Floor.create_changeset(attrs) |> Repo.insert(),
            {:ok, revision} <- Repo.insert(%Revision{floor_id: floor.id, number: 1}),
            {:ok, _group} <-
@@ -150,20 +148,16 @@ defmodule Matara.Floors do
 
   defp with_locked_floor(scope, action, id, fun) do
     transact_change(fn ->
-      with {:ok, scope} <- Accounts.refresh_scope(scope),
-           {:ok, _floor} <- fetch(visible_floors(scope), id),
+      with {:ok, _floor} <- fetch(visible_floors(scope), id),
            :ok <- authorize(scope, action),
-           {:ok, floor} <- lock_floor(id, :update),
-           {:ok, scope} <- Accounts.refresh_scope(scope),
-           :ok <- authorize(scope, action) do
+           {:ok, floor} <- lock_floor(id, :update) do
         fun.(floor)
       end
     end)
   end
 
   def authorize_file(scope, floor_id, access) when access in [:read, :write] do
-    with {:ok, scope} <- Accounts.refresh_scope(scope),
-         {:ok, _floor} <- fetch(visible_floors(scope), floor_id),
+    with {:ok, _floor} <- fetch(visible_floors(scope), floor_id),
          do: authorize(scope, file_action(access))
   end
 
@@ -174,8 +168,7 @@ defmodule Matara.Floors do
   def extension_for_runner(scope, item_id, identifier) do
     with :ok <- authorize(scope, :resolve_extension),
          true <- Extension.identifier?(identifier),
-         {:ok, %Scope{subject_id: ^item_id, station_id: station_id, run: run}} <-
-           Accounts.refresh_scope(scope),
+         %Scope{subject_id: ^item_id, station_id: station_id, run: run} <- scope,
          {:ok, assignment} <- extension_assignment(item_id, station_id),
          {:ok, station_data} <- extension_declaration(assignment, identifier),
          {:ok, context} <- extension_context(assignment, run),

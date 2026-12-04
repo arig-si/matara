@@ -3,7 +3,7 @@ defmodule Matara.Floors.Secrets do
 
   import Ecto.Query
 
-  alias Matara.{Accounts, Floors, Repo, Revisions}
+  alias Matara.{Floors, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.Floors.Secret
   alias Matara.Revisions.Configuration
@@ -13,8 +13,7 @@ defmodule Matara.Floors.Secrets do
   @max_value_bytes 8192
 
   def list(scope, floor_id, page) do
-    with {:ok, scope} <- Accounts.refresh_scope(scope),
-         :ok <- require_person(scope),
+    with :ok <- require_person(scope),
          {:ok, floor} <- Floors.fetch_floor(floor_id) do
       floor.id
       |> rows()
@@ -24,8 +23,7 @@ defmodule Matara.Floors.Secrets do
   end
 
   def list_references(scope, revision_id, page) do
-    with {:ok, scope} <- Accounts.refresh_scope(scope),
-         :ok <- require_person(scope),
+    with :ok <- require_person(scope),
          {:ok, revision} <- Revisions.get_revision(scope, revision_id),
          {:ok, page} <-
            Page.slice(reference_names(revision.id), page, Configuration.key_pattern()) do
@@ -184,10 +182,9 @@ defmodule Matara.Floors.Secrets do
 
     result =
       Repo.transact(fn ->
-        with {:ok, scope} <- owner_scope(scope),
+        with :ok <- require_owner(scope),
              :ok <- validate_name(name),
-             {:ok, floor} <- Floors.lock_floor(floor_id, :update),
-             {:ok, _scope} <- owner_scope(scope) do
+             {:ok, floor} <- Floors.lock_floor(floor_id, :update) do
           write.(floor)
         end
       end)
@@ -196,13 +193,8 @@ defmodule Matara.Floors.Secrets do
     result
   end
 
-  defp owner_scope(scope) do
-    case Accounts.refresh_scope(scope) do
-      {:ok, %Scope{kind: :person, role: :owner} = scope} -> {:ok, scope}
-      {:ok, _scope} -> {:error, :forbidden}
-      error -> error
-    end
-  end
+  defp require_owner(%Scope{kind: :person, role: :owner}), do: :ok
+  defp require_owner(_scope), do: {:error, :forbidden}
 
   defp require_person(%Scope{kind: :person}), do: :ok
   defp require_person(_scope), do: {:error, :forbidden}
