@@ -1,18 +1,19 @@
 defmodule Matara.Revisions.UseCases.StationGroups do
   import Ecto.Changeset
   import Ecto.Query
+  import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, visible_revisions: 1]
 
   alias Matara.{Accounts, Repo}
   alias Matara.Access.Scope
-  alias Matara.Revisions.{Queries, Station, StationGroup, UseCases}
+  alias Matara.Revisions.{Station, StationGroup, UseCases}
   alias Matara.Work.{Input, Page}
 
   def list_groups(scope, revision_id, page) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
          :ok <- authorize(scope, :list_groups),
-         {:ok, revision} <- fetch(Queries.Revisions.visible_revisions(scope), revision_id) do
+         {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
       StationGroup
-      |> Queries.Revisions.in_revision(revision.id)
+      |> in_revision(revision.id)
       |> Page.list_siblings(:parent_group_id, page, &Function.identity/1)
       |> Page.map(&{:ok, group_projection(&1)})
     end
@@ -45,15 +46,14 @@ defmodule Matara.Revisions.UseCases.StationGroups do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
          {:ok, group} <- fetch(visible_groups(scope), id) do
       UseCases.Revisions.mutate_revision(scope, group.revision_id, fn revision ->
-        with {:ok, current_group} <-
-               fetch(Queries.Revisions.in_revision(StationGroup, revision.id), id),
+        with {:ok, current_group} <- fetch(in_revision(StationGroup, revision.id), id),
              do: fun.(current_group)
       end)
     end
   end
 
   defp visible_groups(scope) do
-    revisions = from rev in Queries.Revisions.visible_revisions(scope), select: rev.id
+    revisions = from rev in visible_revisions(scope), select: rev.id
     from group in StationGroup, where: group.revision_id in subquery(revisions)
   end
 
@@ -85,7 +85,7 @@ defmodule Matara.Revisions.UseCases.StationGroups do
        do: {:error, :conflict}
 
   defp check_parent(group, parent_id) do
-    groups = Queries.Revisions.in_revision(StationGroup, group.revision_id)
+    groups = in_revision(StationGroup, group.revision_id)
 
     with {:ok, parent} <- fetch(groups, parent_id) do
       if ancestor?(groups, parent, group.id), do: {:error, :conflict}, else: :ok
@@ -107,8 +107,7 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   end
 
   defp check_root(group) do
-    with {:ok, station} <-
-           fetch(Queries.Revisions.in_revision(Station, group.revision_id), group.root_station_id) do
+    with {:ok, station} <- fetch(in_revision(Station, group.revision_id), group.root_station_id) do
       if station.group_id == group.id, do: :ok, else: {:error, :conflict}
     end
   end

@@ -1,10 +1,12 @@
 defmodule Matara.Revisions.Queries.Profiles do
+  import Matara.Revisions.Queries.Revisions, only: [in_revision: 2]
+
   alias Matara.Repo
-  alias Matara.Revisions.{Profile, Queries, Station}
+  alias Matara.Revisions.{Profile, Station}
   alias Matara.Work.Input
 
   def select_profile(revision_id, station_id, name) do
-    with {:ok, station} <- fetch(Queries.Revisions.in_revision(Station, revision_id), station_id) do
+    with {:ok, station} <- fetch(in_revision(Station, revision_id), station_id) do
       case find_profile(station.profiles, name) do
         %{} = profile ->
           with :ok <- Profile.validate_settings(profile), do: {:ok, profile.name}

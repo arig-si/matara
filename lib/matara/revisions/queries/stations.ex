@@ -1,15 +1,14 @@
 defmodule Matara.Revisions.Queries.Stations do
   import Ecto.Query
+  import Matara.Revisions.Queries.Revisions, only: [in_revision: 2]
 
   alias Matara.Repo
-  alias Matara.Revisions.{Queries, Station, StationGroup}
+  alias Matara.Revisions.{Station, StationGroup}
   alias Matara.Work.Input
 
   def find_station_id_for_handoff(revision_id, parent_station_id, target) do
-    with {:ok, parent} <-
-           fetch(Queries.Revisions.in_revision(Station, revision_id), parent_station_id),
-         {:ok, group} <-
-           fetch(Queries.Revisions.in_revision(StationGroup, revision_id), parent.group_id) do
+    with {:ok, parent} <- fetch(in_revision(Station, revision_id), parent_station_id),
+         {:ok, group} <- fetch(in_revision(StationGroup, revision_id), parent.group_id) do
       peers = parent |> destinations(group) |> order_by([station], [station.position, station.id])
       route_destination(peers, revision_id, target)
     end
@@ -32,13 +31,13 @@ defmodule Matara.Revisions.Queries.Stations do
   end
 
   defp route_destination(peers, revision_id, {:id, id}) do
-    with {:ok, station} <- fetch(Queries.Revisions.in_revision(Station, revision_id), id) do
+    with {:ok, station} <- fetch(in_revision(Station, revision_id), id) do
       route_destination(peers, revision_id, {:name, station.name})
     end
   end
 
   defp destinations(station, %{root_station_id: root_id} = group) when station.id == root_id do
-    from peer in Queries.Revisions.in_revision(Station, station.revision_id),
+    from peer in in_revision(Station, station.revision_id),
       join: target in StationGroup,
       on: target.id == peer.group_id,
       where:
