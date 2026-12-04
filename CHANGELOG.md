@@ -15,6 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Sequence a Floor's hard delete in Matara.CrossContext (#60)
 - Move Matara.Revisions.Configuration to the platform layer (#59)
 - Move the Floor secret reference functions to the Revisions context (#58)
 - Have callers pass the attached-files query to Floors.Files (#57)
