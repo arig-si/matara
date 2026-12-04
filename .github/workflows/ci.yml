@@ -59,6 +59,8 @@ jobs:
 
       - run: mix reach.check --arch
 
+      - run: mix matara.arch.check
+
       - name: Build assets
         run: |
           mix assets.setup
