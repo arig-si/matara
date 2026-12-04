@@ -20,7 +20,6 @@ defmodule Matara.Accounts do
 
   def authenticate_token(_raw), do: {:error, :unauthenticated}
 
-  @doc "Creates a scope for a user authenticated through the generated session."
   def scope_for_user(%User{} = user) do
     %Scope{kind: :person, subject_id: user.id, role: user.role, user: user}
   end
