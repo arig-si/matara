@@ -114,9 +114,7 @@ defmodule Matara.Extensions do
   end
 
   defp notify({:ok, _} = result) do
-    unless Repo.in_transaction?(),
-      do: Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :extensions_changed)
-
+    Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :extensions_changed)
     result
   end
 end
