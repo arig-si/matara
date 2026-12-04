@@ -44,11 +44,11 @@
       "Matara.Revisions.Station",
       "Matara.Revisions.Profile",
       "Matara.Revisions.Skill",
-      "Matara.Revisions.Skills",
       "Matara.Revisions.MCPServers",
       "Matara.Revisions.Configuration",
       "Matara.Revisions.HarnessSettings",
-      "Matara.Revisions.ExtensionData"
+      "Matara.Revisions.ExtensionData",
+      "Matara.Revisions.UseCases.*"
     ],
     work_orders: [
       "Matara.Work",
@@ -155,6 +155,7 @@
       # Known violations, to be removed.
       {:extensions, :revisions,
        except_edges: [
+         {"Matara.Floors.Extensions", "Matara.Revisions"},
          {"Matara.Floors.Extensions", "Matara.Revisions.Station"}
        ]},
       {:extensions, :work_orders},
@@ -167,11 +168,12 @@
          {"Matara.Floors", "Matara.Revisions.MCPServers"},
          {"Matara.Floors", "Matara.Revisions.Profile"},
          {"Matara.Floors", "Matara.Revisions.Revision"},
-         {"Matara.Floors", "Matara.Revisions.Skills"},
+         {"Matara.Floors", "Matara.Revisions.UseCases.Skills"},
          {"Matara.Floors", "Matara.Revisions.Station"},
          {"Matara.Floors", "Matara.Revisions.StationGroup"},
          {"Matara.Floors.Floor", "Matara.Revisions.Configuration"},
          {"Matara.Floors.Floor", "Matara.Revisions.Revision"},
+         {"Matara.Floors.Secrets", "Matara.Revisions"},
          {"Matara.Floors.Secrets", "Matara.Revisions.Configuration"}
        ]},
       # Known violations, to be removed.

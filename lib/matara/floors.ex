@@ -11,7 +11,8 @@ defmodule Matara.Floors do
   alias Matara.Access.Scope
 
   alias Matara.Floors.{Extension, Extensions, Files, Floor}
-  alias Matara.Revisions.{MCPServers, Profile, Revision, Skills, Station, StationGroup}
+  alias Matara.Revisions.{MCPServers, Profile, Revision, Station, StationGroup}
+  alias Matara.Revisions.UseCases.Skills
 
   alias Matara.Work.{Input, Item, Order, Page}
 
@@ -161,14 +162,6 @@ defmodule Matara.Floors do
     end)
   end
 
-  def get_revision(scope, id) do
-    with {:ok, scope} <- Accounts.refresh_scope(scope),
-         :ok <- authorize(scope, :get_revision),
-         {:ok, revision} <- fetch(visible_revisions(scope), id) do
-      {:ok, revision_projection(revision)}
-    end
-  end
-
   def authorize_file(scope, floor_id, access) when access in [:read, :write] do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
          {:ok, _floor} <- fetch(visible_floors(scope), floor_id),
@@ -177,23 +170,6 @@ defmodule Matara.Floors do
 
   defp file_action(:read), do: :read_file
   defp file_action(:write), do: :write_file
-
-  def list_revisions(scope, floor_id, page) do
-    with {:ok, scope} <- Accounts.refresh_scope(scope),
-         :ok <- authorize(scope, :list_revisions),
-         {:ok, _floor} <- fetch(visible_floors(scope), floor_id) do
-      query = from rev in visible_revisions(scope), where: rev.floor_id == ^floor_id
-      Page.list(query, :id, page, &revision_projection/1)
-    end
-  end
-
-  def update_revision(scope, id, attrs) do
-    change_revision(scope, :update_revision, id, fn revision ->
-      with {:ok, revision} <- revision |> Revision.changeset(attrs) |> Repo.update() do
-        {:ok, revision_projection(revision)}
-      end
-    end)
-  end
 
   def fork_revision(scope, id) do
     with_locked_revision(scope, :fork_revision, id, fn source ->
@@ -663,13 +639,6 @@ defmodule Matara.Floors do
   defp find_profile(profiles, nil), do: Enum.find(profiles, & &1.recommended)
   defp find_profile(profiles, name), do: Enum.find(profiles, &(&1.name == name))
 
-  def mutate_revision(scope, id, fun), do: change_revision(scope, :mutate_revision, id, fun)
-
-  def mutable_revision(scope, id) do
-    with {:ok, {_scope, revision}} <- revision_for_admin(scope, :mutable_revision, id),
-         do: require_mutable(revision)
-  end
-
   defp change_revision(scope, action, id, fun) do
     with_locked_revision(scope, action, id, fn revision ->
       with {:ok, revision} <- require_mutable(revision), do: fun.(revision)
@@ -801,6 +770,8 @@ defmodule Matara.Floors do
   @doc "Fetches the Floor with the id."
   def fetch_floor(id), do: fetch(floors(), id)
 
+  def fetch_visible_floor(scope, id), do: fetch(visible_floors(scope), id)
+
   @doc "Whether a Floor with the id exists."
   def floor_exists?(id), do: Repo.exists?(from floor in floors(), where: floor.id == ^id)
 
@@ -838,7 +809,7 @@ defmodule Matara.Floors do
     from row in schema, where: row.revision_id in subquery(revisions)
   end
 
-  @reads [:list_revisions, :get_revision, :list_groups, :list_stations, :read_file]
+  @reads [:list_groups, :list_stations, :read_file]
 
   @runner_actions [:runner_station, :agent_configuration, :resolve_mcp_server, :resolve_extension]
 
@@ -846,10 +817,7 @@ defmodule Matara.Floors do
     :create_floor,
     :rename_floor,
     :delete_floor,
-    :update_revision,
     :fork_revision,
-    :mutate_revision,
-    :mutable_revision,
     :create_group,
     :update_group,
     :delete_group,

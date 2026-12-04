@@ -1,7 +1,7 @@
 defmodule Matara.Work.Actions do
   @moduledoc false
 
-  alias Matara.{Floors, Repo}
+  alias Matara.{Floors, Repo, Revisions}
 
   alias Matara.Work.{
     Access,
@@ -108,7 +108,7 @@ defmodule Matara.Work.Actions do
   end
 
   defp return_attachments(scope, order, entries) do
-    with {:ok, %{floor_id: floor_id}} <- Floors.get_revision(scope, order.revision_id),
+    with {:ok, %{floor_id: floor_id}} <- Revisions.get_revision(scope, order.revision_id),
          {:ok, attachments} <- Attachments.validate(scope, floor_id, entries) do
       {:ok, floor_id, attachments}
     end
@@ -199,7 +199,7 @@ defmodule Matara.Work.Actions do
   end
 
   defp transition(scope, order, %{state: "in_handoff"} = item, "push_back", attrs) do
-    with {:ok, revision} <- Floors.get_revision(scope, order.revision_id),
+    with {:ok, revision} <- Revisions.get_revision(scope, order.revision_id),
          :ok <- check_rounds(item, revision.handoff_rounds),
          {:ok, %{reasons: reasons}} <- Input.parse(attrs, reasons: @long) do
       round = item.push_back_count + 1

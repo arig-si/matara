@@ -1,4 +1,4 @@
-defmodule Matara.Revisions.Skills do
+defmodule Matara.Revisions.UseCases.Skills do
   @moduledoc "Skill archives named by a Revision: upload, listing, download and Station setup."
 
   import Ecto.Changeset
@@ -7,7 +7,7 @@ defmodule Matara.Revisions.Skills do
   alias Matara.{Accounts, Files, Floors, Repo}
   alias Matara.Access.Scope
   alias Matara.Files.Storage
-  alias Matara.Revisions.{Revision, Skill, Station}
+  alias Matara.Revisions.{Revision, Skill, Station, UseCases}
   alias Matara.Work.Page
 
   @key ~r/\A[a-z][a-z0-9-]{0,63}\z/
@@ -15,14 +15,14 @@ defmodule Matara.Revisions.Skills do
   @max_skill_bytes 33_554_432
 
   def put_skill(scope, revision_id, name, upload) do
-    with {:ok, revision} <- Floors.mutable_revision(scope, revision_id),
+    with {:ok, revision} <- UseCases.Revisions.mutable_revision(scope, revision_id),
          {:ok, %{name: name}} <- validate_name(name),
          {:ok, path} <- Files.upload_path(upload),
          :ok <- Files.validate_upload_size(path),
          :ok <- validate_archive(path),
          {:ok, skill} <- available_skill_name(revision, name) do
       Files.with_upload(Scope.system(), path, upload.content_type, fn batch ->
-        Floors.mutate_revision(scope, revision_id, fn _revision ->
+        UseCases.Revisions.mutate_revision(scope, revision_id, fn _revision ->
           register_skill(skill, batch)
         end)
       end)
@@ -31,7 +31,7 @@ defmodule Matara.Revisions.Skills do
 
   def delete_skill(scope, revision_id, name) do
     result =
-      Floors.mutate_revision(scope, revision_id, fn revision ->
+      UseCases.Revisions.mutate_revision(scope, revision_id, fn revision ->
         with true <- is_binary(name) and Regex.match?(@key, name),
              %Skill{} = skill <- Repo.get_by(skills(revision.id), name: name),
              :ok <- skill_unused(revision.id, name),
@@ -107,7 +107,7 @@ defmodule Matara.Revisions.Skills do
   end
 
   defp skill_read_query(scope, revision_id) do
-    with {:ok, _revision} <- Floors.get_revision(scope, revision_id),
+    with {:ok, _revision} <- UseCases.Revisions.get_revision(scope, revision_id),
          {:ok, scope} <- Accounts.refresh_scope(scope) do
       case scope do
         %Scope{kind: :runner} ->

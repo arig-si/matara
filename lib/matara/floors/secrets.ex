@@ -3,7 +3,7 @@ defmodule Matara.Floors.Secrets do
 
   import Ecto.Query
 
-  alias Matara.{Accounts, Floors, Repo}
+  alias Matara.{Accounts, Floors, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.Floors.Secret
   alias Matara.Revisions.Configuration
@@ -26,7 +26,7 @@ defmodule Matara.Floors.Secrets do
   def list_references(scope, revision_id, page) do
     with {:ok, scope} <- Accounts.refresh_scope(scope),
          :ok <- require_person(scope),
-         {:ok, revision} <- Floors.get_revision(scope, revision_id),
+         {:ok, revision} <- Revisions.get_revision(scope, revision_id),
          {:ok, page} <-
            Page.slice(reference_names(revision.id), page, Configuration.key_pattern()) do
       set = stored_names(revision.floor_id, page.data)

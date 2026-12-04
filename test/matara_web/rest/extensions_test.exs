@@ -5,7 +5,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
   import OpenApiSpex.TestAssertions
   import Phoenix.LiveViewTest
 
-  alias Matara.{Accounts, Floors, Repo}
+  alias Matara.{Accounts, Floors, Repo, Revisions}
   alias Matara.Work.Item
 
   @registry "/extensions"
@@ -124,7 +124,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
              submit(ctx) |> json_response(409)
 
     assert {:ok, %{frozen: false}} =
-             Floors.get_revision(Accounts.scope_for_user(ctx.user), ctx.revision)
+             Revisions.get_revision(Accounts.scope_for_user(ctx.user), ctx.revision)
 
     assert resource(ctx.owner, :get, "/orders") == []
 
