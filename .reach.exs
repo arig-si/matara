@@ -1,19 +1,4 @@
-# Architecture policy for `mix reach.check --arch`.
-#
-# Each layer is a context of the map Matara is moving toward, lowest first.
-# A context may depend on the contexts listed before it, never on those
-# after it. The app services (access, accounts, storage, extensions) may
-# depend only on platform (Repo, PubSub, Oban, Mailer and shared helpers),
-# not on each other.
-#
-# Modules are assigned by where they belong in that map, not by where they
-# live today. A facade that spans two contexts is assigned to the lower one.
-#
-# Violations that exist today are listed under `except_edges`, one
-# caller module -> callee module per line, grouped by pair of contexts.
-# Remove an entry when its violation is fixed. A new call along a listed
-# module pair is not reported. The layer cycle those violations form is in
-# .reach-baseline.json.
+# See deps/reach/guides/overview.md and deps/reach/guides/configuration.md
 [
   layers: [
     platform: [
@@ -243,8 +228,7 @@
     baseline: ".reach-baseline.json",
     layer_coverage: [
       require_all_modules: true,
-      forbid_multiple_matches: true,
-      ignore: []
+      forbid_multiple_matches: true
     ]
   ]
 ]
