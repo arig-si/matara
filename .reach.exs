@@ -38,6 +38,7 @@
       "Matara.Floors.ScheduleFloorHardDeletes"
     ],
     revisions: [
+      "Matara.Revisions",
       "Matara.Revisions.Revision",
       "Matara.Revisions.StationGroup",
       "Matara.Revisions.Station",
