@@ -1,6 +1,5 @@
 defmodule Matara.Revisions.UseCases.Revisions do
   import Ecto.Query
-  import Matara.Accounts, only: [refresh_scope: 1]
   import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [visible_revisions: 1]
 
@@ -10,16 +9,14 @@ defmodule Matara.Revisions.UseCases.Revisions do
   alias Matara.Work.Page
 
   def get_revision(scope, id) do
-    with {:ok, scope} <- refresh_scope(scope),
-         :ok <- authorize(scope, :get_revision),
+    with :ok <- authorize(scope, :get_revision),
          {:ok, revision} <- fetch(visible_revisions(scope), id) do
       {:ok, revision_projection(revision)}
     end
   end
 
   def list_revisions(scope, floor_id, page) do
-    with {:ok, scope} <- refresh_scope(scope),
-         :ok <- authorize(scope, :list_revisions),
+    with :ok <- authorize(scope, :list_revisions),
          {:ok, _floor} <- Floors.fetch_visible_floor(scope, floor_id) do
       query = from rev in visible_revisions(scope), where: rev.floor_id == ^floor_id
       Page.list(query, :id, page, &revision_projection/1)
@@ -42,18 +39,16 @@ defmodule Matara.Revisions.UseCases.Revisions do
 
   def with_locked_revision(scope, id, fun) do
     transact_change(fn ->
-      with {:ok, {scope, revision}} <- revision_for_admin(scope, :with_locked_revision, id),
+      with {:ok, revision} <- revision_for_admin(scope, :with_locked_revision, id),
            {:ok, _floor} <- Floors.lock_floor(revision.floor_id, :update),
-           {:ok, revision} <- fetch(lock(Revision, "FOR UPDATE"), id),
-           {:ok, scope} <- refresh_scope(scope),
-           :ok <- authorize(scope, :with_locked_revision) do
+           {:ok, revision} <- fetch(lock(Revision, "FOR UPDATE"), id) do
         fun.(revision)
       end
     end)
   end
 
   def mutable_revision(scope, id) do
-    with {:ok, {_scope, revision}} <- revision_for_admin(scope, :mutable_revision, id),
+    with {:ok, revision} <- revision_for_admin(scope, :mutable_revision, id),
          do: require_mutable(revision)
   end
 
@@ -61,11 +56,9 @@ defmodule Matara.Revisions.UseCases.Revisions do
   defp require_mutable(%Revision{} = revision), do: {:ok, revision}
 
   defp revision_for_admin(scope, action, id) do
-    with {:ok, scope} <- refresh_scope(scope),
-         {:ok, revision} <- fetch(visible_revisions(scope), id),
-         :ok <- authorize(scope, action) do
-      {:ok, {scope, revision}}
-    end
+    with {:ok, revision} <- fetch(visible_revisions(scope), id),
+         :ok <- authorize(scope, action),
+         do: {:ok, revision}
   end
 
   @reads [:get_revision, :list_revisions]

@@ -7,7 +7,7 @@ defmodule Matara.Floors.Files do
 
   import Ecto.Query
 
-  alias Matara.{Accounts, Files, Floors, Repo, Work}
+  alias Matara.{Files, Floors, Repo, Work}
   alias Matara.Access.Scope
   alias Matara.Floors.FloorFile
   alias Matara.Work.Page
@@ -149,9 +149,7 @@ defmodule Matara.Floors.Files do
 
   defp read_filter(scope, floor_id) do
     with :ok <- Floors.authorize_file(scope, floor_id, :read),
-         {:ok, scope} <- Accounts.refresh_scope(scope) do
-      {:ok, &visible_files(&1, scope)}
-    end
+         do: {:ok, &visible_files(&1, scope)}
   end
 
   defp visible_files(query, %Scope{kind: :person, role: role}) when role in [:owner, :admin],
