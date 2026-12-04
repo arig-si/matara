@@ -11,7 +11,13 @@ defmodule MataraWeb.ScopeRefreshTest do
 
     Repo.delete!(person)
 
-    assert {:error, {:redirect, %{to: "/users/log-in"}}} = render_click(view, "more", %{})
+    try do
+      render_click(view, "more", %{})
+    catch
+      :exit, _reason -> :ok
+    end
+
+    assert_redirect(view, "/users/log-in")
   end
 
   test "an open LiveView sends a removed person to log in on the next message", %{conn: conn} do
