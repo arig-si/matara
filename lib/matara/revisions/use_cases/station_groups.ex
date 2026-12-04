@@ -4,14 +4,13 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, visible_revisions: 1]
 
-  alias Matara.{Accounts, Repo}
+  alias Matara.Repo
   alias Matara.Access.Scope
   alias Matara.Revisions.{Station, StationGroup, UseCases}
   alias Matara.Work.Page
 
   def list_groups(scope, revision_id, page) do
-    with {:ok, scope} <- Accounts.refresh_scope(scope),
-         :ok <- authorize(scope, :list_groups),
+    with :ok <- authorize(scope, :list_groups),
          {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
       StationGroup
       |> in_revision(revision.id)
@@ -44,8 +43,7 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   end
 
   defp mutate_group(scope, id, fun) do
-    with {:ok, scope} <- Accounts.refresh_scope(scope),
-         {:ok, group} <- fetch(visible_groups(scope), id) do
+    with {:ok, group} <- fetch(visible_groups(scope), id) do
       UseCases.Revisions.mutate_revision(scope, group.revision_id, fn revision ->
         with {:ok, current_group} <- fetch(in_revision(StationGroup, revision.id), id),
              do: fun.(current_group)

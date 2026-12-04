@@ -141,11 +141,7 @@
       {:storage, :work_agents},
       {:storage, :web},
       {:storage, :ops},
-      # Known violations, to be removed.
-      {:extensions, :accounts,
-       except_edges: [
-         {"Matara.Floors.Extensions", "Matara.Accounts"}
-       ]},
+      {:extensions, :accounts},
       {:extensions, :storage},
       # Known violations, to be removed.
       {:extensions, :floors,

@@ -4,7 +4,7 @@ defmodule Matara.Revisions.UseCases.Skills do
   import Ecto.Changeset
   import Ecto.Query
 
-  alias Matara.{Accounts, Files, Repo}
+  alias Matara.{Files, Repo}
   alias Matara.Access.Scope
   alias Matara.Files.Storage
   alias Matara.Revisions.{Revision, Skill, Station, UseCases}
@@ -107,8 +107,7 @@ defmodule Matara.Revisions.UseCases.Skills do
   end
 
   defp skill_read_query(scope, revision_id) do
-    with {:ok, _revision} <- UseCases.Revisions.get_revision(scope, revision_id),
-         {:ok, scope} <- Accounts.refresh_scope(scope) do
+    with {:ok, _revision} <- UseCases.Revisions.get_revision(scope, revision_id) do
       case scope do
         %Scope{kind: :runner} ->
           {:ok, from(skill in assigned_skills(scope), where: skill.revision_id == ^revision_id)}

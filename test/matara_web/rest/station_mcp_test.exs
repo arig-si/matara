@@ -267,7 +267,13 @@ defmodule MataraWeb.Rest.StationMCPTest do
     assert {:error, :forbidden} = mcp_server_for_runner(owner_scope, item, "crm")
 
     assert {:ok, _} = Accounts.revoke_token(owner_scope, scope.token_id)
-    assert {:error, :unauthenticated} = mcp_server_for_runner(scope, item, "crm")
+
+    forward =
+      build_conn()
+      |> put_req_header("authorization", "Bearer #{runner}")
+      |> get("/work_items/#{item}/mcp/crm")
+
+    assert response(forward, 401)
   end
 
   test "stored unsupported settings prevent configuration use until explicitly replaced", ctx do

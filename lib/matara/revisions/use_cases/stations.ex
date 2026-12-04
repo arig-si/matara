@@ -6,7 +6,6 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   import Ecto.Changeset
   import Ecto.Query
-  import Matara.Accounts, only: [refresh_scope: 1]
   import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, visible_revisions: 1]
 
@@ -18,8 +17,7 @@ defmodule Matara.Revisions.UseCases.Stations do
   @write_options [log: false, telemetry_event: nil]
 
   def list_stations(scope, revision_id, page) do
-    with {:ok, scope} <- refresh_scope(scope),
-         :ok <- authorize(scope, :list_stations),
+    with :ok <- authorize(scope, :list_stations),
          {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
       Station
       |> in_revision(revision.id)
@@ -74,7 +72,7 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   def mcp_server_for_runner(scope, item_id, name) do
     with :ok <- authorize(scope, :resolve_mcp_server),
-         {:ok, %Scope{subject_id: ^item_id} = scope} <- refresh_scope(scope),
+         %Scope{subject_id: ^item_id} <- scope,
          {:ok, station, %Revision{frozen: true} = revision} <-
            fetch_runner_station(scope, scope.station_id),
          %{"url" => url, "headers" => headers} <-
@@ -87,12 +85,12 @@ defmodule Matara.Revisions.UseCases.Stations do
   end
 
   defp fetch_runner_station(scope, id) do
-    with {:ok, %Scope{station_id: ^id} = scope} <- refresh_scope(scope),
+    with %Scope{station_id: ^id} <- scope,
          {:ok, station} <- fetch(Station, id),
          {:ok, revision} <- fetch(visible_revisions(scope), station.revision_id) do
       {:ok, station, revision}
     else
-      {:ok, _scope} -> {:error, :not_found}
+      %Scope{} -> {:error, :not_found}
       {:error, _} = error -> error
     end
   end
@@ -111,8 +109,7 @@ defmodule Matara.Revisions.UseCases.Stations do
   end
 
   defp mutate_station(scope, id, query, fun) do
-    with {:ok, scope} <- refresh_scope(scope),
-         {:ok, station} <- fetch(visible_stations(scope), id) do
+    with {:ok, station} <- fetch(visible_stations(scope), id) do
       UseCases.Revisions.mutate_revision(scope, station.revision_id, fn revision ->
         with {:ok, current_station} <- fetch(in_revision(query, revision.id), id),
              do: fun.(current_station, revision)
