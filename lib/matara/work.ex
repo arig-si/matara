@@ -556,7 +556,6 @@ defmodule Matara.Work do
     case Matara.Accounts.get_person_by_email(scope, email) do
       {:ok, person} -> {:ok, Map.put(values, :customer_id, person.id)}
       {:error, :not_found} -> Input.invalid(:customer_email, "must identify a visible person")
-      error -> error
     end
   end
 

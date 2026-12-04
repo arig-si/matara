@@ -14,7 +14,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
 
   def get(scope, %{"work_order_id" => id} = args) do
     read_snapshot(fn ->
-      with {:ok, scope} <- Accounts.refresh_scope(scope),
+      with {:ok, scope} <- refresh_scope(scope),
            :ok <- require_person(scope),
            {:ok, order} <- Work.get_order_snapshot(scope, id),
            {:ok, asks} <- ask_page(scope, order.id, page(args, "asks_after")),
@@ -37,6 +37,13 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
          })}
       end
     end)
+  end
+
+  defp refresh_scope(scope) do
+    case Accounts.refresh_scope(scope) do
+      {:ok, scope} -> {:ok, scope}
+      {:error, :not_found} -> {:error, :unauthenticated}
+    end
   end
 
   defp require_person(%Scope{kind: :person}), do: :ok

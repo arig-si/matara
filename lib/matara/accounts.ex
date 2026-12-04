@@ -29,9 +29,11 @@ defmodule Matara.Accounts do
   @doc "Reloads the principal and checks that its bearer credential, if any, is still valid."
   def refresh_scope(%Scope{token_id: token_id, kind: kind, subject_id: subject_id})
       when not is_nil(token_id) do
-    case find(AccessToken, token_id) do
-      %AccessToken{kind: ^kind, subject_id: ^subject_id} = token -> token_scope(token)
-      _ -> {:error, :unauthenticated}
+    with %AccessToken{kind: ^kind, subject_id: ^subject_id} = token <- find(AccessToken, token_id),
+         {:ok, scope} <- token_scope(token) do
+      {:ok, scope}
+    else
+      _ -> {:error, :not_found}
     end
   end
 
@@ -40,11 +42,11 @@ defmodule Matara.Accounts do
   def refresh_scope(%Scope{kind: :person, token_id: nil, subject_id: id, user: %User{id: id}}) do
     case find(User, id) do
       %User{} = user -> {:ok, scope_for_user(user)}
-      nil -> {:error, :unauthenticated}
+      nil -> {:error, :not_found}
     end
   end
 
-  def refresh_scope(_scope), do: {:error, :unauthenticated}
+  def refresh_scope(_scope), do: {:error, :not_found}
 
   def list_people(scope, page) do
     with {:ok, _owner} <- authorized_owner(scope) do
@@ -64,8 +66,7 @@ defmodule Matara.Accounts do
   end
 
   def get_person(scope, id) do
-    with {:ok, scope} <- refresh_scope(scope),
-         {:ok, user} <- found(find(User, id)),
+    with {:ok, user} <- found(find(User, id)),
          true <- person_visible?(scope, user.id) do
       {:ok, person_metadata(user)}
     else
@@ -75,8 +76,7 @@ defmodule Matara.Accounts do
   end
 
   def get_person_by_email(scope, email) do
-    with {:ok, scope} <- refresh_scope(scope),
-         {:ok, user} <- found(get_user_by_email(email)),
+    with {:ok, user} <- found(get_user_by_email(email)),
          true <- person_visible?(scope, user.id) do
       {:ok, person_metadata(user)}
     else
@@ -132,13 +132,7 @@ defmodule Matara.Accounts do
           select: user.id
       )
 
-    with {:ok, _owner} <- authorized_owner(owner),
-         true <- id in ids do
-      replace_person_token(id)
-    else
-      false -> {:error, :not_found}
-      error -> error
-    end
+    if id in ids, do: replace_person_token(id), else: {:error, :not_found}
   end
 
   @doc "Replaces a person's bearer credential from a trusted local process."
@@ -181,11 +175,9 @@ defmodule Matara.Accounts do
   @doc "Issues a Work Item bearer credential bound to a Runtime-assigned launch."
   def mint_runner_token(scope, item_id, attrs) do
     Repo.transact(fn ->
-      with {:ok, scope} <- refresh_scope(scope),
-           :ok <- Access.runtime(scope),
+      with :ok <- Access.runtime(scope),
            {:ok, item} <- Access.item_for(scope, item_id, :runtime),
            {:ok, _order} <- Transaction.lock(item.order_id),
-           {:ok, scope} <- refresh_scope(scope),
            {:ok, item} <- Access.item_for(scope, item.id, :runtime),
            :ok <- Actions.require_open_state(item, "mint a runner token"),
            {:ok, %{run: run}} <- Input.parse(attrs, run: :positive) do
@@ -208,8 +200,7 @@ defmodule Matara.Accounts do
   def revoke_token(scope, id) do
     outermost? = not Repo.in_transaction?()
 
-    with {:ok, scope} <- refresh_scope(scope),
-         {:ok, token} <- visible_token(scope, id),
+    with {:ok, token} <- visible_token(scope, id),
          :ok <- require_admin(scope),
          {:ok, token} <- revoke(scope, token) do
       if outermost?, do: notify_revoked(token.id)
@@ -221,8 +212,6 @@ defmodule Matara.Accounts do
     Transaction.run(scope, nil, fn ->
       with {:ok, item} <- Access.item(scope, item_id),
            {:ok, order} <- Transaction.lock(item.order_id),
-           {:ok, scope} <- refresh_scope(scope),
-           :ok <- require_admin(scope),
            {:ok, item} <- Access.item(scope, item_id),
            {:ok, token} <- delete_token(token) do
         {:ok, order, token, Approvals.retire_token(item, token.id)}
@@ -325,13 +314,8 @@ defmodule Matara.Accounts do
   defp found(nil), do: {:error, :not_found}
   defp found(record), do: {:ok, record}
 
-  defp authorized_owner(scope) do
-    case refresh_scope(scope) do
-      {:ok, %Scope{kind: :person, role: :owner} = owner} -> {:ok, owner}
-      {:ok, _scope} -> {:error, :forbidden}
-      error -> error
-    end
-  end
+  defp authorized_owner(%Scope{kind: :person, role: :owner} = owner), do: {:ok, owner}
+  defp authorized_owner(_scope), do: {:error, :forbidden}
 
   defp require_admin(scope) do
     if Scope.admin?(scope), do: :ok, else: {:error, :forbidden}
