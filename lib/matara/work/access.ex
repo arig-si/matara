@@ -5,9 +5,7 @@ defmodule Matara.Work.Access do
 
   alias Matara.Access.Scope
   alias Matara.Work.{Input, Item, Order, Ask}
-  alias Matara.{Accounts, Repo}
-
-  def refresh(scope), do: Accounts.refresh_scope(scope)
+  alias Matara.Repo
 
   def runner_command_allowed(scope, item \\ nil)
 

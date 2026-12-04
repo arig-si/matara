@@ -117,8 +117,7 @@ defmodule Matara.Inbox do
   end
 
   defp authorize(%Scope{kind: :runner} = scope, item_id) do
-    with {:ok, scope} <- Access.refresh(scope),
-         {:ok, item} <- Access.item(scope, item_id),
+    with {:ok, item} <- Access.item(scope, item_id),
          :ok <- Access.supplier(scope, item) do
       {:ok, item}
     end

@@ -40,8 +40,7 @@ defmodule Matara.Work do
   @owner_keys Keyword.keys(@owner_fields)
 
   def list_orders(scope, page) do
-    with {:ok, scope} <- Access.refresh(scope),
-         {:ok, filters} <-
+    with {:ok, filters} <-
            Input.parse(page, [floor_id: :id, order: ~w(asc desc)], [:floor_id, :order]) do
       query = with_root(Access.orders(scope))
 
@@ -57,16 +56,14 @@ defmodule Matara.Work do
 
   @doc false
   def list_screen_orders(%Scope{kind: :person} = scope, limit) do
-    with {:ok, scope} <- Access.refresh(scope) do
-      {rows, rest} =
-        scope
-        |> orders_screen_query()
-        |> limit(^(limit + 1))
-        |> Repo.all()
-        |> Enum.split(limit)
+    {rows, rest} =
+      scope
+      |> orders_screen_query()
+      |> limit(^(limit + 1))
+      |> Repo.all()
+      |> Enum.split(limit)
 
-      {:ok, %{data: rows, more?: rest != []}}
-    end
+    {:ok, %{data: rows, more?: rest != []}}
   end
 
   defp orders_screen_query(scope) do
@@ -148,8 +145,7 @@ defmodule Matara.Work do
   end
 
   def get_order(scope, order_id) do
-    with {:ok, scope} <- Access.refresh(scope),
-         {:ok, order} <- Access.order(scope, order_id) do
+    with {:ok, order} <- Access.order(scope, order_id) do
       detail =
         Order
         |> order_detail(order.id)
@@ -195,8 +191,7 @@ defmodule Matara.Work do
   end
 
   def list_items(scope, order_id, page) do
-    with {:ok, scope} <- Access.refresh(scope),
-         {:ok, order} <- Access.order(scope, order_id) do
+    with {:ok, order} <- Access.order(scope, order_id) do
       last_state_change =
         from e in Matara.History.Event,
           where: e.item_id == parent_as(:item).id and not is_nil(e.to_state),
@@ -229,8 +224,7 @@ defmodule Matara.Work do
   end
 
   def list_children(scope, parent_id, page) do
-    with {:ok, scope} <- Access.refresh(scope),
-         {:ok, parent} <- Access.item(scope, parent_id),
+    with {:ok, parent} <- Access.item(scope, parent_id),
          :ok <- children_reader(scope, parent) do
       fields = [:id, :parent_id, :station_id, :title, :state, :budget_nano, :spent_nano]
       parent.id |> Tree.children() |> Page.list(:id, page, &Map.take(&1, fields))
@@ -238,8 +232,7 @@ defmodule Matara.Work do
   end
 
   def budget(scope, item_id) do
-    with {:ok, scope} <- Access.refresh(scope),
-         {:ok, item} <- Access.item(scope, item_id),
+    with {:ok, item} <- Access.item(scope, item_id),
          :ok <- Access.supplier(scope, item) do
       children =
         from(child in Tree.children(item.id),
@@ -264,8 +257,7 @@ defmodule Matara.Work do
   defp children_reader(_scope, _item), do: :ok
 
   def get_item(scope, item_id) do
-    with {:ok, scope} <- Access.refresh(scope),
-         {:ok, item} <- Access.item(scope, item_id) do
+    with {:ok, item} <- Access.item(scope, item_id) do
       approval_waiting =
         Repo.exists?(where(ApprovalRequest.waiting(), [request], request.item_id == ^item.id))
 
@@ -310,8 +302,7 @@ defmodule Matara.Work do
   end
 
   def agent_view(scope, item_id) do
-    with {:ok, scope} <- Access.refresh(scope),
-         {:ok, item} <- Access.item(scope, item_id),
+    with {:ok, item} <- Access.item(scope, item_id),
          :ok <- Access.supplier(scope, item),
          {:ok, config} <- Revisions.agent_configuration(scope, item.station_id, item.profile) do
       %{attachments: attachments} = Attachments.history_detail(config.floor_id, item.attachments)
@@ -370,8 +361,7 @@ defmodule Matara.Work do
   def get_input_file(scope, item_id, sha256) do
     sha256 = String.downcase(sha256)
 
-    with {:ok, scope} <- Access.refresh(scope),
-         {:ok, item} <- Access.item(scope, item_id),
+    with {:ok, item} <- Access.item(scope, item_id),
          :ok <- Access.supplier(scope, item),
          true <- Enum.any?(item.attachments, &(&1["file_sha256"] == sha256)),
          {:ok, revision} <- item_revision(scope, item) do
@@ -433,9 +423,7 @@ defmodule Matara.Work do
     end)
   end
 
-  def runner_command_allowed(scope) do
-    with {:ok, scope} <- Access.refresh(scope), do: Access.runner_command_allowed(scope)
-  end
+  defdelegate runner_command_allowed(scope), to: Access
 
   defp save_parked(%{parked: parked} = item, parked), do: item
 
@@ -443,15 +431,13 @@ defmodule Matara.Work do
     do: item |> Ecto.Changeset.change(parked: parked) |> Repo.update!()
 
   def list_repositories(scope, order_id, page) do
-    with {:ok, scope} <- Access.refresh(scope),
-         {:ok, order} <- Access.order(scope, order_id) do
+    with {:ok, order} <- Access.order(scope, order_id) do
       Repository.list(order.id, page)
     end
   end
 
   def access_repository(scope, order_id, name, service) do
-    with {:ok, scope} <- Access.refresh(scope),
-         :ok <- repository_service(scope, service),
+    with :ok <- repository_service(scope, service),
          {:ok, order} <- Access.order(scope, order_id),
          {:ok, repository} <- Repository.fetch(order.id, name),
          {:ok, %{floor_id: floor_id}} <- Revisions.get_revision(scope, order.revision_id) do
@@ -464,8 +450,7 @@ defmodule Matara.Work do
   defp repository_service(_scope, _service), do: {:error, :forbidden}
 
   def create_repository(scope, item_id, attrs) do
-    with {:ok, scope} <- Access.refresh(scope),
-         {:ok, item} <- Access.item(scope, item_id),
+    with {:ok, item} <- Access.item(scope, item_id),
          :ok <- Access.supplier(scope, item),
          :ok <- Access.runner_command_allowed(scope, item),
          :ok <- Actions.require_open_state(item, "create_repository", false),
@@ -514,16 +499,14 @@ defmodule Matara.Work do
   defdelegate needs_you_order_count(scope), to: Approvals
 
   def list_asks(scope, order_id, page) do
-    with {:ok, scope} <- Access.refresh(scope),
-         {:ok, order} <- Access.order(scope, order_id),
+    with {:ok, order} <- Access.order(scope, order_id),
          {:ok, query} <- Ask.filter(scope, order.id, page) do
       Page.list(query, :id, page, &Ask.project/1)
     end
   end
 
   def submit_order(scope, attrs) do
-    with {:ok, scope} <- Access.refresh(scope),
-         :ok <- Access.person_writer(scope),
+    with :ok <- Access.person_writer(scope),
          {:ok, values} <-
            Input.parse(
              attrs,
@@ -693,10 +676,8 @@ defmodule Matara.Work do
 
   def answer_ask(scope, ask_id, attrs) do
     Transaction.run(scope, "ask_answered", fn ->
-      with {:ok, scope} <- Access.refresh(scope),
-           {:ok, {_ask, item}} <- Access.ask(scope, ask_id),
+      with {:ok, {_ask, item}} <- Access.ask(scope, ask_id),
            {:ok, order} <- Transaction.lock(item.order_id),
-           {:ok, scope} <- Access.refresh(scope),
            {:ok, {ask, item}} <- Access.ask(scope, ask_id),
            :ok <- Access.runner_command_allowed(scope, item),
            {:ok, ask} <- Ask.answer(ask, scope, attrs) do

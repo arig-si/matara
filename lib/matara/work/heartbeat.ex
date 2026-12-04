@@ -12,8 +12,7 @@ defmodule Matara.Work.Heartbeat do
   @sweep_batch_size 500
 
   def report(scope, floor_id, attrs) do
-    with {:ok, scope} <- Access.refresh(scope),
-         :ok <- Access.runtime(scope),
+    with :ok <- Access.runtime(scope),
          {:ok, floor_id} <- Input.parse_id(floor_id),
          {:ok, beats} <- parse_beats(attrs),
          {:ok, orders} <- store_heartbeat(floor_id, beats) do
