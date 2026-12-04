@@ -1,7 +1,7 @@
 defmodule MataraWeb.Rest.InboxTest do
   use Matara.DataCase, async: false
 
-  alias Matara.{Accounts, AcceptanceFixtures, Floors, Inbox, Work}
+  alias Matara.{Accounts, AcceptanceFixtures, Floors, Inbox, Revisions, Work}
   alias Matara.Work.Item
 
   import Matara.AcceptanceFixtures, only: [person_token: 1, request: 4, resource: 4, resource: 3]
@@ -10,7 +10,7 @@ defmodule MataraWeb.Rest.InboxTest do
   setup do
     customer = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
     {:ok, floor} = Floors.create_floor(customer, %{"name" => "Inbox fixtures"})
-    {:ok, %{data: [group]}} = Floors.list_groups(customer, floor.default_revision_id, %{})
+    {:ok, %{data: [group]}} = Revisions.list_groups(customer, floor.default_revision_id, %{})
 
     {:ok, _station} =
       Floors.create_station(customer, floor.default_revision_id, %{

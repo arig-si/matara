@@ -3,7 +3,7 @@ if Mix.env() == :dev do
   defmodule Matara.DevelopmentSeed do
     import Ecto.Query
 
-    alias Matara.{Accounts, Floors, History, Repo, Work}
+    alias Matara.{Accounts, Floors, History, Repo, Revisions, Work}
     alias Matara.Access.Scope
     alias Matara.Accounts.User
     alias Matara.Floors.Floor
@@ -79,7 +79,7 @@ if Mix.env() == :dev do
     defp create_order(owner) do
       {:ok, floor} = Floors.create_floor(owner, %{"name" => @floor})
       revision = floor.default_revision_id
-      {:ok, %{data: [group]}} = Floors.list_groups(owner, revision, %{})
+      {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})
 
       # The first Station is the root.
       for {{name, title}, position} <-

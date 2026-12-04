@@ -67,10 +67,10 @@ defmodule Matara.Revisions.UseCases.Revisions do
     end)
   end
 
-  defp visible_revisions(%Scope{kind: kind}) when kind in [:person, :runtime, :system],
+  def visible_revisions(%Scope{kind: kind}) when kind in [:person, :runtime, :system],
     do: Revision
 
-  defp visible_revisions(%Scope{kind: :runner, station_id: id}) do
+  def visible_revisions(%Scope{kind: :runner, station_id: id}) do
     revisions = from station in Station, where: station.id == ^id, select: station.revision_id
     from rev in Revision, where: rev.id in subquery(revisions)
   end

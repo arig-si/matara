@@ -3,7 +3,7 @@ defmodule MataraWeb.OrderCommitmentTest do
 
   import Phoenix.LiveViewTest
 
-  alias Matara.{AcceptanceFixtures, Floors, Repo, Work}
+  alias Matara.{AcceptanceFixtures, Floors, Repo, Revisions, Work}
   alias Matara.Accounts
   alias Matara.Work.Item
 
@@ -19,7 +19,7 @@ defmodule MataraWeb.OrderCommitmentTest do
     scope = Accounts.scope_for_user(owner)
     {:ok, floor} = Floors.create_floor(scope, %{"name" => "Release Floor"})
     revision = floor.default_revision_id
-    {:ok, %{data: [group]}} = Floors.list_groups(scope, revision, %{})
+    {:ok, %{data: [group]}} = Revisions.list_groups(scope, revision, %{})
 
     {:ok, _station} =
       Floors.create_station(scope, revision, %{"group_id" => group.id, "name" => "build"})
