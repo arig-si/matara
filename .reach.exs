@@ -11,8 +11,7 @@
       "Matara.Work.Page"
     ],
     access: [
-      "Matara.Accounts.AccessToken",
-      "Matara.Accounts.Scope"
+      "Matara.Access.*"
     ],
     accounts: [
       "Matara.Accounts",
@@ -113,12 +112,6 @@
       {:access, :work_agents},
       {:access, :web},
       {:access, :ops},
-      # Known violations, to be removed.
-      {:accounts, :access,
-       except_edges: [
-         {"Matara.Accounts", "Matara.Accounts.AccessToken"},
-         {"Matara.Accounts", "Matara.Accounts.Scope"}
-       ]},
       {:accounts, :storage},
       {:accounts, :extensions},
       {:accounts, :floors},
@@ -138,7 +131,6 @@
        ]},
       {:accounts, :web},
       {:accounts, :ops},
-      {:storage, :access},
       {:storage, :accounts},
       {:storage, :extensions},
       {:storage, :floors},
@@ -147,7 +139,6 @@
       {:storage, :work_agents},
       {:storage, :web},
       {:storage, :ops},
-      {:extensions, :access},
       # Known violations, to be removed.
       {:extensions, :accounts,
        except_edges: [

@@ -4,7 +4,6 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   alias Matara.{AcceptanceFixtures, Accounts, Floors, History, Work}
   alias Matara.Files.File
   alias Matara.Floors.FloorFile
-  alias Matara.Accounts.Scope
   alias MataraWeb.CustomerMcp.Tools
 
   @catalog [
@@ -378,7 +377,8 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       second = ask(runner, order.root_item_id)
 
       # Store the new role after the Member has submitted the order.
-      viewer = recipient.user |> change(role: :viewer) |> Repo.update!() |> Scope.for_user()
+      viewer =
+        recipient.user |> change(role: :viewer) |> Repo.update!() |> Accounts.scope_for_user()
 
       assert_answer(viewer, order, ask, %{
         "ask_id" => ask.id,
@@ -549,7 +549,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     floor
   end
 
-  defp person(role), do: role |> AcceptanceFixtures.person() |> Scope.for_user()
+  defp person(role), do: role |> AcceptanceFixtures.person() |> Accounts.scope_for_user()
 
   defp order_attrs(floor) do
     %{

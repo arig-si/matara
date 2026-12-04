@@ -6,7 +6,6 @@ defmodule MataraWeb.Rest.ExtensionsTest do
   import Phoenix.LiveViewTest
 
   alias Matara.{Accounts, Floors, Repo}
-  alias Matara.Accounts.Scope
   alias Matara.Work.Item
 
   @registry "/extensions"
@@ -124,7 +123,9 @@ defmodule MataraWeb.Rest.ExtensionsTest do
            } =
              submit(ctx) |> json_response(409)
 
-    assert {:ok, %{frozen: false}} = Floors.get_revision(Scope.for_user(ctx.user), ctx.revision)
+    assert {:ok, %{frozen: false}} =
+             Floors.get_revision(Accounts.scope_for_user(ctx.user), ctx.revision)
+
     assert resource(ctx.owner, :get, "/orders") == []
 
     viewer = person_token(person(:viewer)).token
@@ -230,7 +231,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     refute Map.has_key?(topology, "extensions")
 
     assert {:error, :forbidden} =
-             Floors.extension_for_runner(Scope.for_user(ctx.user), item, @identifier)
+             Floors.extension_for_runner(Accounts.scope_for_user(ctx.user), item, @identifier)
 
     assert {:error, :not_found} =
              Floors.extension_for_runner(scope, Ecto.UUID.generate(), @identifier)

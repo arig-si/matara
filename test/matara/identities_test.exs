@@ -2,7 +2,7 @@ defmodule Matara.IdentitiesTest do
   use Matara.DataCase, async: true
 
   alias Matara.Accounts
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
 
   import Matara.AcceptanceFixtures, only: [person_token: 1]
   import Matara.AccountsFixtures
@@ -38,6 +38,6 @@ defmodule Matara.IdentitiesTest do
 
   defp admin_scope do
     user = user_fixture() |> change(role: :admin) |> Repo.update!()
-    Scope.for_user(user)
+    Accounts.scope_for_user(user)
   end
 end

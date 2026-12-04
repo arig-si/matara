@@ -4,7 +4,7 @@ defmodule MataraWeb.OwnerBootstrapTest do
   import ExUnit.CaptureIO
 
   alias Matara.Accounts
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Mix.Tasks.Matara.Bootstrap
 
   test "the bootstrap command gives the first owner a password and bearer token", %{conn: conn} do

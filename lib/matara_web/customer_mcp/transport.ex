@@ -7,7 +7,7 @@ defmodule MataraWeb.CustomerMcp.Transport do
   alias Anubis.MCP.Error
   alias Anubis.Server.Registry
   alias Anubis.Server.Transport.StreamableHTTP.Plug, as: StreamableHTTP
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias MataraWeb.{Endpoint, Rest.Errors}
   alias MataraWeb.CustomerMcp.Server
 

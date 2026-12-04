@@ -8,7 +8,7 @@ defmodule Matara.Floors.Files do
   import Ecto.Query
 
   alias Matara.{Accounts, Files, Floors, Repo, Work}
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Matara.Floors.FloorFile
   alias Matara.Work.Page
 

@@ -6,7 +6,8 @@ defmodule Matara.Accounts do
   import Ecto.Query, warn: false
   alias Matara.Repo
 
-  alias Matara.Accounts.{AccessToken, Scope, User, UserNotifier, UserToken}
+  alias Matara.Access.{AccessToken, Scope}
+  alias Matara.Accounts.{User, UserNotifier, UserToken}
 
   alias Matara.Work.{Access, Actions, Approvals, Input, Item, Page, Transaction}
 
@@ -18,6 +19,13 @@ defmodule Matara.Accounts do
   end
 
   def authenticate_token(_raw), do: {:error, :unauthenticated}
+
+  @doc "Creates a scope for a user authenticated through the generated session."
+  def scope_for_user(%User{} = user) do
+    %Scope{kind: :person, subject_id: user.id, role: user.role, user: user}
+  end
+
+  def scope_for_user(nil), do: nil
 
   @doc "Reloads the principal and checks that its bearer credential, if any, is still valid."
   def refresh_scope(%Scope{token_id: token_id, kind: kind, subject_id: subject_id})
@@ -32,7 +40,7 @@ defmodule Matara.Accounts do
 
   def refresh_scope(%Scope{kind: :person, token_id: nil, subject_id: id, user: %User{id: id}}) do
     case find(User, id) do
-      %User{} = user -> {:ok, Scope.for_user(user)}
+      %User{} = user -> {:ok, scope_for_user(user)}
       nil -> {:error, :unauthenticated}
     end
   end
@@ -239,7 +247,7 @@ defmodule Matara.Accounts do
 
   defp token_scope(%AccessToken{kind: :person, subject_id: id, id: token_id}) do
     case find(User, id) do
-      %User{} = user -> {:ok, %{Scope.for_user(user) | token_id: token_id}}
+      %User{} = user -> {:ok, %{scope_for_user(user) | token_id: token_id}}
       nil -> {:error, :unauthenticated}
     end
   end

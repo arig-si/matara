@@ -2,7 +2,7 @@ defmodule MataraWeb.Rest.Controller do
   use MataraWeb, :controller
 
   alias Matara.{Accounts, Floors, History, Inbox, Work}
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Matara.Floors.{Extensions, Secrets}
   alias Matara.Work.{Approvals, Heartbeat, Input, Transcripts}
   alias MataraWeb.Rest.{Errors, Operations}

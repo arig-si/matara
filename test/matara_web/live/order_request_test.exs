@@ -4,7 +4,7 @@ defmodule MataraWeb.OrderRequestTest do
   import Phoenix.LiveViewTest
 
   alias Matara.{AcceptanceFixtures, Floors, Repo, Work}
-  alias Matara.Accounts.Scope
+  alias Matara.Accounts
   alias Matara.Work.Item
 
   @request """
@@ -18,7 +18,7 @@ defmodule MataraWeb.OrderRequestTest do
 
   setup %{conn: conn} do
     owner = AcceptanceFixtures.person(:owner)
-    scope = Scope.for_user(owner)
+    scope = Accounts.scope_for_user(owner)
     {:ok, floor} = Floors.create_floor(scope, %{"name" => "Release Floor"})
     revision = floor.default_revision_id
     {:ok, %{data: [group]}} = Floors.list_groups(scope, revision, %{})

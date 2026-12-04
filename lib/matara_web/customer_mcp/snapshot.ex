@@ -4,7 +4,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   import Ecto.Query
 
   alias Matara.{Repo, Work}
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Matara.History.Event
   alias Matara.Work.{Access, Approvals, Ask, Page}
   alias MataraWeb.CustomerMcp.Trouble

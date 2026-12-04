@@ -10,7 +10,7 @@ import Config
 config :matara, :scopes,
   user: [
     default: true,
-    module: Matara.Accounts.Scope,
+    module: Matara.Access.Scope,
     assign_key: :current_scope,
     access_path: [:user, :id],
     schema_key: :user_id,

@@ -8,7 +8,7 @@ defmodule Matara.Floors do
   import Ecto.Changeset
 
   alias Matara.{Accounts, Repo}
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
 
   alias Matara.Floors.{
     Extension,

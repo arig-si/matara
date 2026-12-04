@@ -2,12 +2,11 @@ defmodule Matara.Work.ApprovalsTest do
   use Matara.DataCase, async: true
 
   alias Matara.{AcceptanceFixtures, Accounts, Floors, History, Work}
-  alias Matara.Accounts.Scope
   alias Matara.Work.Approvals
 
   setup do
-    owner = Scope.for_user(AcceptanceFixtures.person(:owner))
-    submitter = Scope.for_user(AcceptanceFixtures.person(:member))
+    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
+    submitter = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
     {:ok, floor} = Floors.create_floor(owner, %{"name" => "Approvals"})
     {:ok, %{data: [group]}} = Floors.list_groups(owner, floor.default_revision_id, %{})
 
@@ -42,7 +41,7 @@ defmodule Matara.Work.ApprovalsTest do
   end
 
   test "a named customer and Owners may answer, with the submitter as fallback", ctx do
-    viewer = Scope.for_user(AcceptanceFixtures.person(:viewer))
+    viewer = Accounts.scope_for_user(AcceptanceFixtures.person(:viewer))
     submitter_id = ctx.submitter.subject_id
     viewer_id = viewer.subject_id
     owner_id = ctx.owner.subject_id

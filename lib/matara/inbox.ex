@@ -2,7 +2,7 @@ defmodule Matara.Inbox do
   @moduledoc "Runner inboxes derived from committed Work Order History."
 
   alias Matara.{Accounts, History}
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Matara.Inbox.{Projection, Wording}
   alias Matara.Work.{Access, Item, Transaction}
 

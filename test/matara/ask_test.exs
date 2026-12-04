@@ -2,12 +2,11 @@ defmodule Matara.AskTest do
   use Matara.DataCase, async: true
 
   alias Matara.{AcceptanceFixtures, Accounts, Floors, History, Work}
-  alias Matara.Accounts.Scope
 
   test "submitter and other Owners can answer customer Asks while Stations answer their own" do
-    submitter = Scope.for_user(AcceptanceFixtures.person(:member))
-    owner = Scope.for_user(AcceptanceFixtures.person(:owner))
-    other_member = Scope.for_user(AcceptanceFixtures.person(:member))
+    submitter = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
+    other_member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
     submitter_id = submitter.subject_id
     owner_id = owner.subject_id
 

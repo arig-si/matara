@@ -8,13 +8,13 @@ defmodule Matara.Files do
 
   This context authorizes no person or runner and applies no visibility rules.
   Every function that reads or writes File rows or stored bytes accepts only
-  `Matara.Accounts.Scope.system/0`; the owning contexts authorize their callers
+  `Matara.Access.Scope.system/0`; the owning contexts authorize their callers
   first and then call here.
   """
 
   import Ecto.Query
 
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Matara.Files.{File, Storage}
   alias Matara.Repo
 

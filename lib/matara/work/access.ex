@@ -2,7 +2,7 @@ defmodule Matara.Work.Access do
   @moduledoc false
   import Ecto.Query
 
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Matara.Work.{Input, Item, Order, Ask}
   alias Matara.{Accounts, Repo}
 

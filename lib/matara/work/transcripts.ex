@@ -2,7 +2,7 @@ defmodule Matara.Work.Transcripts do
   @moduledoc false
   import Ecto.Query
 
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Matara.Repo
   alias Matara.Work.{Access, Input, Transaction, TranscriptPart}
 

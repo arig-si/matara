@@ -2,14 +2,13 @@ defmodule MataraWeb.Rest.InboxTest do
   use Matara.DataCase, async: false
 
   alias Matara.{Accounts, AcceptanceFixtures, Floors, Inbox, Work}
-  alias Matara.Accounts.Scope
   alias Matara.Work.Item
 
   import Matara.AcceptanceFixtures, only: [person_token: 1, request: 4, resource: 4, resource: 3]
   import Phoenix.ConnTest, only: [json_response: 2]
 
   setup do
-    customer = Scope.for_user(AcceptanceFixtures.person(:owner))
+    customer = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
     {:ok, floor} = Floors.create_floor(customer, %{"name" => "Inbox fixtures"})
     {:ok, %{data: [group]}} = Floors.list_groups(customer, floor.default_revision_id, %{})
 

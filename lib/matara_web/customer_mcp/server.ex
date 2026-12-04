@@ -9,7 +9,7 @@ defmodule MataraWeb.CustomerMcp.Server do
 
   alias Anubis.Server.{Component.Tool, Response}
   alias Matara.Accounts
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Matara.Work.Input
   alias MataraWeb.CustomerMcp.Tools
   alias MataraWeb.Rest.Errors
