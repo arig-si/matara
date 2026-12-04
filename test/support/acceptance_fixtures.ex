@@ -4,7 +4,7 @@ defmodule Matara.AcceptanceFixtures do
   import Plug.Conn
 
   alias Matara.{Accounts, Repo}
-  alias Matara.Accounts.AccessToken
+  alias Matara.Access.AccessToken
 
   @endpoint MataraWeb.Endpoint
   @rest "/rest/v1"

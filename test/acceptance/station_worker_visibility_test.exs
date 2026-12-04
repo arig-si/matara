@@ -13,14 +13,13 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
       runtime_fixture: 1
     ]
 
-  alias Matara.Accounts.Scope
   alias Matara.{Accounts, Floors, Work}
 
   @tag :tmp_dir
   test "a child runner sees its own work across REST, storage and History",
        %{tmp_dir: tmp_dir} do
     {owner_user, owner} = owner_fixture()
-    scope = Scope.for_user(owner_user)
+    scope = Accounts.scope_for_user(owner_user)
     %{"id" => floor_id} = resource(owner, :post, "/floors", %{"name" => "Worker visibility"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor_id}/revisions")
     [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")

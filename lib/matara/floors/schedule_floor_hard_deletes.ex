@@ -3,7 +3,7 @@ defmodule Matara.Floors.ScheduleFloorHardDeletes do
 
   use Oban.Worker, queue: :default, max_attempts: 1
 
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Matara.Floors
   alias Matara.Floors.HardDeleteFloor
 

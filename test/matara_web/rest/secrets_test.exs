@@ -301,7 +301,7 @@ defmodule MataraWeb.Rest.SecretsTest do
              submit(token, floor) |> json_response(409)
 
     assert {:ok, %{frozen: false}} =
-             Floors.get_revision(Matara.Accounts.Scope.for_user(owner), revision)
+             Floors.get_revision(Matara.Accounts.scope_for_user(owner), revision)
 
     assert resource(token, :get, "/orders") == []
     response = request(token, :get, status <> "?limit=1")

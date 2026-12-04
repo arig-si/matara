@@ -4,12 +4,11 @@ defmodule MataraWeb.OrdersLiveTest do
   import Phoenix.LiveViewTest
 
   alias Matara.{AcceptanceFixtures, Accounts, Floors, Work}
-  alias Matara.Accounts.Scope
 
   setup %{conn: conn} do
     owner = AcceptanceFixtures.person(:owner)
-    member = Scope.for_user(AcceptanceFixtures.person(:member))
-    viewer = Scope.for_user(owner)
+    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    viewer = Accounts.scope_for_user(owner)
     assert {:ok, floor} = Floors.create_floor(viewer, %{"name" => "Release Floor"})
     revision = floor.default_revision_id
     assert {:ok, %{data: [group]}} = Floors.list_groups(viewer, revision, %{})

@@ -5,7 +5,8 @@ defmodule Matara.Files.S3Test do
 
   import Ecto.Query
 
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
+  alias Matara.Accounts
   alias Matara.Files
 
   @tag :tmp_dir
@@ -37,7 +38,7 @@ defmodule Matara.Files.S3Test do
     end)
 
     {owner, token} = owner_fixture()
-    scope = Scope.for_user(owner)
+    scope = Accounts.scope_for_user(owner)
     %{"id" => first} = resource(token, :post, "/floors", %{"name" => "First"})
     %{"id" => second} = resource(token, :post, "/floors", %{"name" => "Second"})
     size = byte_size(data)

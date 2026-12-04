@@ -5,7 +5,8 @@ defmodule Matara.Floors.FileOwnershipTest do
 
   import Ecto.Query
 
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
+  alias Matara.Accounts
   alias Matara.{Files, Floors, Repo}
   alias Matara.Floors.{Floor, FloorFile, Revision, Skill}
   alias Matara.Floors.Files, as: FloorsFiles
@@ -21,7 +22,7 @@ defmodule Matara.Floors.FileOwnershipTest do
     end)
 
     {owner, token} = owner_fixture()
-    %{scope: Scope.for_user(owner), token: token}
+    %{scope: Accounts.scope_for_user(owner), token: token}
   end
 
   @moduletag :tmp_dir

@@ -1,7 +1,7 @@
 defmodule Matara.FilesTest do
   use Matara.DataCase, async: true
 
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Matara.Files
 
   @id Ecto.UUID.generate()

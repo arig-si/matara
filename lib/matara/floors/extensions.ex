@@ -4,7 +4,7 @@ defmodule Matara.Floors.Extensions do
   import Ecto.Query
 
   alias Matara.{Accounts, Floors, Repo}
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Matara.Floors.{Extension, Secrets, Station}
   alias Matara.Work.{Input, Page}
 

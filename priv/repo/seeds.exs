@@ -4,7 +4,8 @@ if Mix.env() == :dev do
     import Ecto.Query
 
     alias Matara.{Accounts, Floors, History, Repo, Work}
-    alias Matara.Accounts.{Scope, User}
+    alias Matara.Access.Scope
+    alias Matara.Accounts.User
     alias Matara.Floors.{Floor, Revision}
     alias Matara.Work.{Item, Order}
 
@@ -18,7 +19,7 @@ if Mix.env() == :dev do
         Repo.transact(fn ->
           # Serialize concurrent seed runs and roll back the entire fixture on failure.
           Repo.query!("SELECT pg_advisory_xact_lock($1)", [1_412_014])
-          owner = Scope.for_user(seed_user())
+          owner = Accounts.scope_for_user(seed_user())
 
           case existing_order(owner.subject_id) do
             nil -> {:ok, {create_order(owner), true}}

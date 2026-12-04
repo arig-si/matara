@@ -1,4 +1,4 @@
-defmodule Matara.Accounts.AccessToken do
+defmodule Matara.Access.AccessToken do
   use Matara.Schema
   import Ecto.Changeset
 

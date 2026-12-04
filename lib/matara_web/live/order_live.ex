@@ -4,7 +4,8 @@ defmodule MataraWeb.OrderLive do
   alias Matara.{Accounts, History, Money, Repo, Work}
   alias Matara.Floors.{Floor, Revision, Station, StationGroup}
   alias Matara.Work.{Access, Ask, Item, Page}
-  alias Matara.Accounts.{Scope, User}
+  alias Matara.Access.Scope
+  alias Matara.Accounts.User
   alias Matara.Work.Heartbeat
   alias MataraWeb.Components.{Button, Card, Dialog, Dropdown, Table, TextareaField}
   alias MataraWeb.Components.Headless.Meter

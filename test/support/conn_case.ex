@@ -46,7 +46,7 @@ defmodule MataraWeb.ConnCase do
   """
   def register_and_log_in_user(%{conn: conn} = context) do
     user = Matara.AccountsFixtures.user_fixture()
-    scope = Matara.Accounts.Scope.for_user(user)
+    scope = Matara.Accounts.scope_for_user(user)
 
     opts =
       context

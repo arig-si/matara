@@ -6,13 +6,14 @@ defmodule Matara.Floors.SoftDeleteTest do
 
   import Ecto.Query
 
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
+  alias Matara.Accounts
   alias Matara.{Floors, Repo}
   alias Matara.Floors.{Floor, HardDeleteFloor, ScheduleFloorHardDeletes}
 
   setup do
     {owner, token} = owner_fixture()
-    %{scope: Scope.for_user(owner), token: token}
+    %{scope: Accounts.scope_for_user(owner), token: token}
   end
 
   test "a deleted Floor is gone for callers but its row stays", %{token: token} do

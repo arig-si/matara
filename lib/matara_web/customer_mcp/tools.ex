@@ -2,7 +2,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
   @moduledoc false
 
   alias Matara.{Accounts, Floors, Work}
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Matara.Floors.Configuration
   alias Matara.Work.{Attachments, Input}
   alias MataraWeb.CustomerMcp.Snapshot

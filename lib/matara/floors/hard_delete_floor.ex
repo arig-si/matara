@@ -5,7 +5,7 @@ defmodule Matara.Floors.HardDeleteFloor do
     queue: :default,
     unique: [keys: [:floor_id], period: :infinity, states: :incomplete]
 
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Matara.Floors
 
   @impl Oban.Worker

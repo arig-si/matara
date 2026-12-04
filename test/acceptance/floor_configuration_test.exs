@@ -3,7 +3,7 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
 
   import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
 
-  alias Matara.Accounts.Scope
+  alias Matara.Accounts
   alias Matara.Floors
 
   @tag :tmp_dir
@@ -11,7 +11,7 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
     tmp_dir: tmp_dir
   } do
     {owner, token} = owner_fixture()
-    scope = Scope.for_user(owner)
+    scope = Accounts.scope_for_user(owner)
 
     assert %{"id" => floor, "default_revision_id" => initial} =
              resource(token, :post, "/floors", %{"name" => "Configuration Journey"})

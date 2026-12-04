@@ -5,7 +5,7 @@ defmodule Matara.Work.Repository do
   import Ecto.Query
 
   alias Matara.{Files, Repo}
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Matara.Work.{GitStorage, Input, Page}
 
   @name ~r/\A[A-Za-z0-9][A-Za-z0-9_-]{0,62}\z/

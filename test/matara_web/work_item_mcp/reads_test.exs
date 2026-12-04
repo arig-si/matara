@@ -2,12 +2,11 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
   use Matara.DataCase, async: true
 
   alias Matara.{Accounts, AcceptanceFixtures, Floors, Work}
-  alias Matara.Accounts.Scope
   alias MataraWeb.WorkItemMcp.Reads
   alias Matara.Work.Item
 
   test "inbox returns formatted messages and advances the runner's cursor" do
-    customer = Scope.for_user(AcceptanceFixtures.person(:owner))
+    customer = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
     {:ok, floor} = Floors.create_floor(customer, %{"name" => "Inbox tool"})
     {:ok, %{data: [group]}} = Floors.list_groups(customer, floor.default_revision_id, %{})
 

@@ -416,7 +416,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
         second_call = Task.async(fn -> rpc_result(replacement, @path, "tools/call", call) end)
         wait_for_requests(pid, 2)
 
-        Matara.Repo.delete!(Matara.Repo.get!(Matara.Accounts.AccessToken, first_id))
+        Matara.Repo.delete!(Matara.Repo.get!(Matara.Access.AccessToken, first_id))
         {first_call, second_call}
       after
         :ok = :sys.resume(pid)

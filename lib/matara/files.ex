@@ -5,16 +5,11 @@ defmodule Matara.Files do
   A File row is one stored object, held by exactly one owner row in another
   context. Several rows may share a digest; the bytes are stored once per digest
   and removed when the last row with that digest is deleted.
-
-  This context authorizes no person or runner and applies no visibility rules.
-  Every function that reads or writes File rows or stored bytes accepts only
-  `Matara.Accounts.Scope.system/0`; the owning contexts authorize their callers
-  first and then call here.
   """
 
   import Ecto.Query
 
-  alias Matara.Accounts.Scope
+  alias Matara.Access.Scope
   alias Matara.Files.{File, Storage}
   alias Matara.Repo
 
