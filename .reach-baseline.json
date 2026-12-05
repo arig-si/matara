@@ -1,1 +1,1 @@
-{"version":2,"tool":"reach","findings":[{"source":"arch","kind":"layer_cycle","fingerprint":"sha256:0c5aa40bfddc1a66285834e631f84d5b34c8037ec207abafceb7786305acdd55","message":"layer cycle: work_agents -> work_orders -> work_agents","file":null,"line":null}],"scopes":{"arch":{"mix_env":null,"source":"paths","source_roots":["lib"],"file_count":149}}}
+{"version":2,"tool":"reach","findings":[],"scopes":{"arch":{"mix_env":null,"source":"paths","source_roots":["lib"],"file_count":152}}}
