@@ -178,8 +178,7 @@
          {"Matara.Work", "Matara.Work.Approvals"},
          {"Matara.Work", "Matara.Work.Run"},
          {"Matara.Work.Transaction", "Matara.Work.ApprovalSession"},
-         {"Matara.Work.Transaction", "Matara.Work.Approvals"},
-         {"Matara.Work.Wanted", "Matara.Work.Heartbeat"}
+         {"Matara.Work.Transaction", "Matara.Work.Approvals"}
        ]},
       {:work_orders, :cross_context},
       {:work_orders, :web},
