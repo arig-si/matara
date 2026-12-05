@@ -6,6 +6,7 @@ defmodule Matara.Floors do
   alias Matara.Floors.{Queries, UseCases}
 
   defdelegate subscribe, to: Queries.Floors
+  defdelegate floors_including_deleted, to: Queries.Floors
   defdelegate fetch_floor(id), to: Queries.Floors
   defdelegate floor_exists?(id), to: Queries.Floors
   defdelegate lock_floor(id, mode), to: Queries.Floors

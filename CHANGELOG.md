@@ -16,6 +16,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Join Floors through the Matara.Floors facade outside the Floors context
 - Give Matara.Floors the layout of Revisions and Work (#89)
 - Tidy up after the Work restructuring (#87)
 - Fold Work Actions into the Items slice and split Ask (#86)

@@ -3,7 +3,7 @@ defmodule MataraWeb.OrdersLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Floors, Revisions, Work}
 
   setup %{conn: conn} do
     owner = AcceptanceFixtures.person(:owner)
@@ -94,6 +94,17 @@ defmodule MataraWeb.OrdersLiveTest do
     links = LazyHTML.query(document, ~s(#orders a[href="/orders/#{order.id}"]))
     assert Enum.map(links, &LazyHTML.text/1) == [order.title]
     refute LazyHTML.text(LazyHTML.query(document, "#orders")) =~ order.id
+  end
+
+  test "an order on a deleted Floor still shows its Floor", ctx do
+    order = submit(ctx, ctx.viewer, "Ship from a deleted Floor")
+    assert {:ok, _} = Floors.mark_floor_deleted(ctx.viewer, ctx.floor.id)
+
+    assert {:ok, view, _html} = live(ctx.conn, ~p"/orders")
+    assert has_element?(view, "#orders td.orders-floor", ctx.floor.name)
+
+    assert {:ok, view, _html} = live(ctx.conn, ~p"/orders/#{order.id}")
+    assert has_element?(view, "#order-map-heading a", ctx.floor.name)
   end
 
   defp titles(html) do
