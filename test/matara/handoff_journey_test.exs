@@ -3,7 +3,7 @@ defmodule Matara.HandoffJourneyTest do
 
   import Matara.CrossContext, only: [authenticate_token: 1]
   alias Matara.{Accounts, AccountsFixtures, CrossContext, Repo, Revisions, Work}
-  alias Matara.Work.{Rejection, Run, SpendReport}
+  alias Matara.Work.{Rejection, SpendReport}
 
   test "a customer and supplier hand off, pause, reject and finish with open descendants" do
     customer =
@@ -30,7 +30,7 @@ defmodule Matara.HandoffJourneyTest do
              Accounts.issue_runtime_token(customer.user.email)
 
     assert {:ok, runtime} = authenticate_token(runtime_token)
-    assert {:ok, %{token: token}} = Matara.Work.RunnerTokens.mint(runtime, root, %{"run" => 1})
+    assert {:ok, %{token: token}} = Work.mint_runner_token(runtime, root, %{"run" => 1})
     assert {:ok, runner} = authenticate_token(token)
 
     assert {:error, :forbidden} =
@@ -68,7 +68,7 @@ defmodule Matara.HandoffJourneyTest do
              Work.act(customer, root, "change_budget", %{"delta_nano" => 1})
 
     assert {:ok, %{wanted: %{"reason" => "held_gave_up"}, session: %{"status" => "gave_up"}}} =
-             Run.report_session(runner, root, %{
+             Work.report_session(runner, root, %{
                "status" => "gave_up",
                "reason" => "Stuck",
                "run" => 0
@@ -113,14 +113,14 @@ defmodule Matara.HandoffJourneyTest do
     {:ok, %{root_item_id: root}} = Work.submit_order(owner, Map.put(attrs, "floor_id", floor.id))
     {:ok, %{token: runtime_token}} = Accounts.issue_runtime_token(owner.user.email)
     {:ok, runtime} = authenticate_token(runtime_token)
-    {:ok, %{token: parent_token}} = Matara.Work.RunnerTokens.mint(runtime, root, %{"run" => 1})
+    {:ok, %{token: parent_token}} = Work.mint_runner_token(runtime, root, %{"run" => 1})
     {:ok, parent} = authenticate_token(parent_token)
 
     {:ok, child} =
       Work.create_child(parent, root, Map.put(attrs, "supplying_station_id", build.id))
 
     assert {:ok, %{held_kind: "crashes"}} =
-             Run.report_actual(runtime, child.id, %{"value" => "crashed", "crashes" => 3})
+             Work.report_actual(runtime, child.id, %{"value" => "crashed", "crashes" => 3})
 
     assert {:ok, %{held_kind: nil, wanted: %{"value" => "running"}}} =
              Work.act(owner, child.id, "retry", %{})

@@ -123,7 +123,7 @@ defmodule MataraWeb.OrdersLiveTest do
 
   defp runner(ctx, %{root_item_id: root}) do
     assert {:ok, %{token: token}} =
-             Matara.Work.RunnerTokens.mint(ctx.runtime, root, %{"run" => 1})
+             Work.mint_runner_token(ctx.runtime, root, %{"run" => 1})
 
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope

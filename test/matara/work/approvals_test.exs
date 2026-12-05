@@ -2,9 +2,9 @@ defmodule Matara.Work.ApprovalsTest do
   use Matara.DataCase, async: true
 
   import Matara.Work.Approvals, only: [get_approval_request: 2]
-  import Matara.Work.Run, only: [report_actual: 3]
+  import Matara.Work, only: [report_actual: 3]
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, History, Revisions, Work}
-  alias Matara.Work.{Approvals, Run}
+  alias Matara.Work.Approvals
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
@@ -30,7 +30,7 @@ defmodule Matara.Work.ApprovalsTest do
     {:ok, runtime} =
       CrossContext.authenticate_token(AcceptanceFixtures.runtime_fixture(owner.user))
 
-    {:ok, %{token: token}} = Matara.Work.RunnerTokens.mint(runtime, item, %{"run" => 1})
+    {:ok, %{token: token}} = Work.mint_runner_token(runtime, item, %{"run" => 1})
     {:ok, runner} = CrossContext.authenticate_token(token)
     session = claim(runner, item, 0)
 
@@ -138,7 +138,7 @@ defmodule Matara.Work.ApprovalsTest do
     waiting = raise_request(ctx)
 
     assert {:ok, _} =
-             Run.report_session(
+             Work.report_session(
                ctx.runner,
                ctx.item,
                Map.merge(ctx.session, %{

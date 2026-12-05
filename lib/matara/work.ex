@@ -7,27 +7,11 @@ defmodule Matara.Work do
     Ask,
     Attachments,
     GitStorage,
-    Heartbeat,
     Item,
     Queries,
-    Run,
-    RunnerTokens,
-    Transcripts,
     UseCases
   }
 
-  defdelegate list_runs(scope, floor_id, page), to: Run, as: :list
-  defdelegate report_actual(scope, id, attrs), to: Run
-  defdelegate report_session(scope, id, attrs), to: Run
-  defdelegate report_heartbeat(scope, floor_id, attrs), to: Heartbeat, as: :report
-  defdelegate report_runner_heartbeat(scope, item_id, attrs), to: Heartbeat, as: :report_runner
-  defdelegate subscribe_order_heartbeats(order_id), to: Heartbeat, as: :subscribe_order
-  defdelegate append_transcript(scope, item_id, attrs), to: Transcripts, as: :append
-  defdelegate read_transcript(scope, item_id, requested_attempt), to: Transcripts, as: :read
-  defdelegate mint_runner_token(scope, item_id, attrs), to: RunnerTokens, as: :mint
-  defdelegate authenticate_runner_token(token), to: RunnerTokens, as: :authenticate
-  defdelegate refresh_runner_scope(scope), to: RunnerTokens, as: :refresh_scope
-  defdelegate revoke_runner_token(scope, token), to: RunnerTokens, as: :revoke
   defdelegate list_approval_requests(scope, page), to: Approvals
   defdelegate get_approval_request(scope, id), to: Approvals
   defdelegate answer_approval_request(scope, id, attrs), to: Approvals
@@ -84,6 +68,11 @@ defmodule Matara.Work do
 
   defdelegate addressed_open_ask_counts(scope, order_id), to: Queries.Asks
 
+  defdelegate subscribe_order_heartbeats(order_id), to: Queries.Heartbeats
+
+  defdelegate authenticate_runner_token(token), to: Queries.RunnerTokens
+  defdelegate refresh_runner_scope(scope), to: Queries.RunnerTokens
+
   defdelegate list_orders(scope, page), to: UseCases.Orders
   defdelegate get_order(scope, order_id), to: UseCases.Orders
   defdelegate get_order_snapshot(scope, order_id), to: UseCases.Orders
@@ -108,9 +97,21 @@ defmodule Matara.Work do
 
   defdelegate get_input_file(scope, item_id, sha256), to: UseCases.Attachments
 
+  defdelegate list_runs(scope, floor_id, page), to: UseCases.Runs
+  defdelegate report_actual(scope, id, attrs), to: UseCases.Runs
+  defdelegate report_session(scope, id, attrs), to: UseCases.Runs
   defdelegate agent_bootstrap(scope, item_id), to: UseCases.Runs
   defdelegate agent_view(scope, item_id), to: UseCases.Runs
   defdelegate extension_for_runner(scope, item_id, identifier), to: UseCases.Runs
   defdelegate park_runner(scope, item_id), to: UseCases.Runs
   defdelegate clear_parked(scope, item_id), to: UseCases.Runs
+
+  defdelegate report_heartbeat(scope, floor_id, attrs), to: UseCases.Heartbeats
+  defdelegate report_runner_heartbeat(scope, item_id, attrs), to: UseCases.Heartbeats
+
+  defdelegate append_transcript(scope, item_id, attrs), to: UseCases.Transcripts
+  defdelegate read_transcript(scope, item_id, requested_attempt), to: UseCases.Transcripts
+
+  defdelegate mint_runner_token(scope, item_id, attrs), to: UseCases.RunnerTokens
+  defdelegate revoke_runner_token(scope, token), to: UseCases.RunnerTokens
 end

@@ -28,7 +28,7 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
       Accounts.issue_runtime_token(customer.user.email)
 
     {:ok, runtime} = CrossContext.authenticate_token(runtime_token)
-    {:ok, %{token: token}} = Matara.Work.RunnerTokens.mint(runtime, id, %{"run" => 1})
+    {:ok, %{token: token}} = Work.mint_runner_token(runtime, id, %{"run" => 1})
     {:ok, runner} = CrossContext.authenticate_token(token)
     {:ok, ask} = Work.ask(runner, id, %{"text" => "Which input?"})
     {:ok, _ask} = Work.answer_ask(customer, ask.id, %{"answer" => "The brief."})

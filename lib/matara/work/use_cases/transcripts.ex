@@ -1,11 +1,10 @@
-defmodule Matara.Work.Transcripts do
-  @moduledoc false
+defmodule Matara.Work.UseCases.Transcripts do
   import Ecto.Query
-
-  alias Matara.Access.Scope
-  alias Matara.Repo
-  alias Matara.Input
   import Matara.Input, only: [invalid_input: 2]
+  import Matara.Work.Access, only: [item: 2]
+
+  alias Matara.{Input, Repo}
+  alias Matara.Access.Scope
   alias Matara.Work.{Access, Transaction, TranscriptPart}
 
   @cap 64 * 1024 * 1024
@@ -14,13 +13,12 @@ defmodule Matara.Work.Transcripts do
   @cut ~s({"kind":"cut","reason":"transcript over 64 MB"}\n)
   @receipt ~w(id seq work_item_id attempt turn size created_at)a
 
-  def append(scope, item_id, attrs) do
+  def append_transcript(scope, item_id, attrs) do
     Repo.transact(fn ->
-      # The order lock also serializes against a reject changing the current attempt.
-      with {:ok, item} <- Access.item(scope, item_id),
+      with {:ok, item} <- item(scope, item_id),
            :ok <- Access.supplier(scope, item),
            {:ok, _order} <- Transaction.lock(item.order_id),
-           {:ok, item} <- Access.item(scope, item_id),
+           {:ok, item} <- item(scope, item_id),
            {:ok, fields} <-
              Input.parse_input(attrs, [turn: 0..@max_turn, from: :integer], [:from]),
            {:ok, jsonl} <- part_bytes(attrs["jsonl"]),
@@ -45,8 +43,8 @@ defmodule Matara.Work.Transcripts do
     end)
   end
 
-  def read(scope, item_id, requested_attempt) do
-    with {:ok, item} <- Access.item(scope, item_id),
+  def read_transcript(scope, item_id, requested_attempt) do
+    with {:ok, item} <- item(scope, item_id),
          :ok <- reader(scope, item),
          {:ok, attempt} <- read_attempt(requested_attempt) do
       parts =
