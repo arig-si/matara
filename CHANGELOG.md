@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Publish an image for every commit on main (#88)
 - Add an architecture check that covers every module reference (#35)
 - Add a Reach architecture policy for the target context map, with today's violations as a baseline (#29)
 - The Reach code analysis package is available in development and test, and is not part of a release. (#23, #24)
