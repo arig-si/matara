@@ -15,6 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Revoke a runner token in Matara.Work (#68)
 - Mint a runner token in Matara.CrossContext (#67)
 - Stop Matara.Work.Wanted depending on Matara.Work.Heartbeat (#66)
 - Encrypt Work Item setup output with Matara.Encryption; setup output stored before the upgrade is no longer readable after it (#65)
