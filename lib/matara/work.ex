@@ -18,11 +18,15 @@ defmodule Matara.Work do
     Ask,
     Attachments,
     GitStorage,
+    Heartbeat,
     Item,
     Order,
     Repository,
+    Run,
+    RunnerTokens,
     SpendReport,
     Transaction,
+    Transcripts,
     Tree,
     Wanted
   }
@@ -37,6 +41,19 @@ defmodule Matara.Work do
   @optional_item_fields [:acceptance, :profile]
   @owner_fields [customer_id: :id, due_on: :iso_date]
   @owner_keys Keyword.keys(@owner_fields)
+
+  defdelegate list_runs(scope, floor_id, page), to: Run, as: :list
+  defdelegate report_actual(scope, id, attrs), to: Run
+  defdelegate report_session(scope, id, attrs), to: Run
+  defdelegate report_heartbeat(scope, floor_id, attrs), to: Heartbeat, as: :report
+  defdelegate report_runner_heartbeat(scope, item_id, attrs), to: Heartbeat, as: :report_runner
+  defdelegate subscribe_order_heartbeats(order_id), to: Heartbeat, as: :subscribe_order
+  defdelegate append_transcript(scope, item_id, attrs), to: Transcripts, as: :append
+  defdelegate read_transcript(scope, item_id, requested_attempt), to: Transcripts, as: :read
+  defdelegate mint_runner_token(scope, item_id, attrs), to: RunnerTokens, as: :mint
+  defdelegate authenticate_runner_token(token), to: RunnerTokens, as: :authenticate
+  defdelegate refresh_runner_scope(scope), to: RunnerTokens, as: :refresh_scope
+  defdelegate revoke_runner_token(scope, token), to: RunnerTokens, as: :revoke
 
   def order_roots(query) do
     from o in query,
