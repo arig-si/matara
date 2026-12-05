@@ -6,7 +6,7 @@ defmodule MataraWeb.Rest.Controller do
   alias Matara.Extensions
   alias Matara.Floors.Secrets
   alias Matara.Input
-  alias Matara.Work.{Approvals, Heartbeat, Run, RunnerTokens, Transcripts}
+  alias Matara.Work.Approvals
   alias MataraWeb.Rest.{Errors, Operations}
 
   action_fallback MataraWeb.Rest.FallbackController
@@ -46,7 +46,7 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, CrossContext.revoke_token(scope, id))
 
   def mint_runner_token(conn, scope, %{id: id}),
-    do: respond(conn, RunnerTokens.mint(scope, id, conn.body_params), :created)
+    do: respond(conn, Work.mint_runner_token(scope, id, conn.body_params), :created)
 
   def list_floors(conn, scope, page),
     do: respond(conn, CrossContext.list_floors(scope, page_params(page)))
@@ -98,10 +98,10 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Revisions.list_secret_references(scope, id, page_params(params)))
 
   def list_runs(conn, scope, %{id: id} = params),
-    do: respond(conn, Run.list(scope, id, page_params(params)))
+    do: respond(conn, Work.list_runs(scope, id, page_params(params)))
 
   def report_heartbeat(conn, scope, %{id: id}),
-    do: respond(conn, Heartbeat.report(scope, id, conn.body_params))
+    do: respond(conn, Work.report_heartbeat(scope, id, conn.body_params))
 
   def list_revisions(conn, scope, %{id: id} = params),
     do: respond(conn, Revisions.list_revisions(scope, id, page_params(params)))
@@ -180,7 +180,7 @@ defmodule MataraWeb.Rest.Controller do
   def read_inbox(conn, scope, %{id: id}), do: respond(conn, Inbox.read_and_mark(scope, id))
 
   def runner_heartbeat(conn, scope, %{id: id}),
-    do: respond(conn, Heartbeat.report_runner(scope, id, conn.body_params))
+    do: respond(conn, Work.report_runner_heartbeat(scope, id, conn.body_params))
 
   def park_runner(conn, scope, %{id: id}) do
     with {:ok, nil} <- Work.park_runner(scope, id), do: send_resp(conn, 204, "")
@@ -196,11 +196,11 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Work.act(scope, id, action, conn.body_params))
 
   def report_actual(conn, scope, %{id: id}),
-    do: respond(conn, Run.report_actual(scope, id, conn.body_params))
+    do: respond(conn, Work.report_actual(scope, id, conn.body_params))
 
   def report_session(conn, scope, %{id: id}) do
     with_private_body(conn, fn conn, attrs ->
-      respond(conn, Run.report_session(scope, id, attrs))
+      respond(conn, Work.report_session(scope, id, attrs))
     end)
   end
 
@@ -208,10 +208,10 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Work.report_spend(scope, id, conn.body_params))
 
   def append_transcript(conn, scope, %{id: id}),
-    do: respond(conn, Transcripts.append(scope, id, conn.body_params))
+    do: respond(conn, Work.append_transcript(scope, id, conn.body_params))
 
   def read_transcript(conn, scope, %{id: id} = params) do
-    with {:ok, body} <- Transcripts.read(scope, id, params["attempt"]) do
+    with {:ok, body} <- Work.read_transcript(scope, id, params["attempt"]) do
       conn
       |> put_resp_header("cache-control", "no-store")
       |> put_resp_header("x-content-type-options", "nosniff")

@@ -2,7 +2,7 @@ defmodule Matara.CrossContext do
   alias Matara.{Accounts, Floors, Repo, Revisions, Work}
   alias Matara.Access.{AccessToken, Scope, Tokens}
   alias Matara.CrossContext.OrdersScreen
-  alias Matara.Work.{Approvals, RunnerTokens}
+  alias Matara.Work.Approvals
 
   import Matara.Floors, only: [floor_projection: 2]
 
@@ -116,17 +116,17 @@ defmodule Matara.CrossContext do
 
   def authenticate_token(raw) do
     case Tokens.get_by_raw(raw) do
-      %AccessToken{kind: :runner} = token -> RunnerTokens.authenticate(token)
+      %AccessToken{kind: :runner} = token -> Work.authenticate_runner_token(token)
       token -> Accounts.authenticate_token(token)
     end
   end
 
-  def refresh_scope(%Scope{kind: :runner} = scope), do: RunnerTokens.refresh_scope(scope)
+  def refresh_scope(%Scope{kind: :runner} = scope), do: Work.refresh_runner_scope(scope)
   def refresh_scope(scope), do: Accounts.refresh_scope(scope)
 
   def revoke_token(scope, id) do
     case Tokens.get(id) do
-      %AccessToken{kind: :runner} = token -> RunnerTokens.revoke(scope, token)
+      %AccessToken{kind: :runner} = token -> Work.revoke_runner_token(scope, token)
       _ -> Accounts.revoke_token(scope, id)
     end
   end

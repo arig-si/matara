@@ -8,7 +8,6 @@ defmodule MataraWeb.OrderLive do
   alias Matara.Work.{Access, Approvals, Ask, Item}
   alias Matara.Access.Scope
   alias Matara.Accounts.User
-  alias Matara.Work.Heartbeat
   alias MataraWeb.Components.{Button, Card, Dialog, Dropdown, Table, TextareaField}
   alias MataraWeb.Components.Headless.Meter
   alias MataraWeb.{OrderNotFoundError, PageRange}
@@ -257,7 +256,7 @@ defmodule MataraWeb.OrderLive do
 
   defp subscribe(socket, scope, id) do
     if connected?(socket) do
-      with :ok <- History.subscribe(scope, id), do: Heartbeat.subscribe_order(id)
+      with :ok <- History.subscribe(scope, id), do: Work.subscribe_order_heartbeats(id)
     else
       :ok
     end
