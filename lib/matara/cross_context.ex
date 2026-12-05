@@ -1,6 +1,7 @@
 defmodule Matara.CrossContext do
   alias Matara.{Accounts, Floors, Repo, Revisions, Work}
   alias Matara.Access.{AccessToken, Scope, Tokens}
+  alias Matara.CrossContext.OrdersScreen
   alias Matara.Work.{Approvals, RunnerTokens}
 
   import Matara.Floors, only: [floor_projection: 2]
@@ -90,6 +91,8 @@ defmodule Matara.CrossContext do
     with {:ok, _floor} <- Revisions.fetch_visible_floor(scope, floor_id),
          do: Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope))
   end
+
+  defdelegate list_screen_orders(scope, limit), to: OrdersScreen
 
   def get_order(scope, order_id) do
     with {:ok, order} <- Work.get_order(scope, order_id),
