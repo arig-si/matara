@@ -90,7 +90,7 @@ defmodule Matara.Work.Approvals do
           )
           |> Repo.update!()
 
-        {:ok, order, ApprovalRequest.project(answered, item, station), [item], detail(request)}
+        {:ok, order, ApprovalRequest.project(answered, item, station), [item], detail(answered)}
       end
     end)
   end
@@ -390,11 +390,12 @@ defmodule Matara.Work.Approvals do
 
   defp unchanged(order, value), do: {:ok, order, value, []}
 
-  defp detail(%{id: id, attempt: attempt, close_reason: nil}),
-    do: %{approval_request_id: id, attempt: attempt}
-
-  defp detail(%{id: id, attempt: attempt, close_reason: reason}),
-    do: %{approval_request_id: id, attempt: attempt, close_reason: reason}
+  defp detail(request) do
+    request
+    |> Map.take([:attempt, :tool_name, :action, :close_reason])
+    |> Map.reject(fn {_key, value} -> is_nil(value) end)
+    |> Map.put(:approval_request_id, request.id)
+  end
 
   defp person_requests(query, scope) do
     query =

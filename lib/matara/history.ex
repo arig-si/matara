@@ -6,7 +6,7 @@ defmodule Matara.History do
   alias Matara.Revisions.Station
   alias Matara.History.Event
   alias Matara.Repo
-  alias Matara.Work.{Access, ApprovalRequest, Input, Item, Page}
+  alias Matara.Work.{Access, Input, Item, Page}
 
   @orders_topic "work-orders"
   @asks_topic "work-asks"
@@ -46,7 +46,7 @@ defmodule Matara.History do
          {:ok, filters} <- Input.parse(page, [order: ~w(asc desc)], [:order]),
          {:ok, query} <- filter_kinds(query, page["kind"]) do
       direction = if filters[:order] == "desc", do: :desc, else: :asc
-      query |> with_approval_detail() |> Page.history(page, direction, &Event.project/1)
+      Page.history(query, page, direction, &Event.project/1)
     end
   end
 
@@ -59,7 +59,6 @@ defmodule Matara.History do
           (event.kind == "wanted_changed" and
              fragment("?->>'reason'", event.detail) in ^@hold_reasons)
       )
-      |> with_approval_detail()
       |> Page.history(page, :desc, &Event.project/1)
     end
   end
@@ -71,29 +70,6 @@ defmodule Matara.History do
 
       {:ok, from(e in Event, where: e.order_id == ^order.id and e.item_id in subquery(readable))}
     end
-  end
-
-  defp with_approval_detail(query) do
-    from event in query,
-      left_join: request in ApprovalRequest,
-      on:
-        event.kind in ^@approval_kinds and event.item_id == request.item_id and
-          fragment("(?->>'approval_request_id')::uuid", event.detail) == request.id,
-      select_merge: %{
-        detail:
-          fragment(
-            """
-            ? || jsonb_strip_nulls(jsonb_build_object(
-              'tool_name', ?,
-              'action', CASE WHEN ? = 'approval_request_answered' THEN ? END
-            ))
-            """,
-            event.detail,
-            request.tool_name,
-            event.kind,
-            request.action
-          )
-      }
   end
 
   @doc false
