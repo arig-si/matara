@@ -1,7 +1,7 @@
 defmodule MataraWeb.CustomerMcp.Tools do
   @moduledoc false
 
-  alias Matara.{Accounts, CrossContext, Work}
+  alias Matara.{CrossContext, Work}
   alias Matara.Access.Scope
   alias Matara.Configuration
   alias Matara.Work.{Attachments, Input}
@@ -159,7 +159,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
   end
 
   defp refresh_scope(scope) do
-    case Accounts.refresh_scope(scope) do
+    case CrossContext.refresh_scope(scope) do
       {:ok, scope} -> {:ok, scope}
       {:error, :not_found} -> {:error, :unauthenticated}
     end

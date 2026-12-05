@@ -13,8 +13,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
       runtime_fixture: 1
     ]
 
-  alias Matara.{Accounts, Floors, Revisions, Work}
-
+  alias Matara.{Accounts, CrossContext, Floors, Revisions, Work}
   @tag :tmp_dir
   test "a child runner sees its own work across REST, storage and History",
        %{tmp_dir: tmp_dir} do
@@ -116,8 +115,8 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     assert viewer |> request(:get, files <> "/#{archive}") |> response(404)
     assert viewer |> request(:get, files <> "/#{hidden}") |> response(200) == "root attachment"
 
-    assert {:ok, first_scope} = Accounts.authenticate_token(first_worker)
-    assert {:ok, worker_scope} = Accounts.authenticate_token(worker)
+    assert {:ok, first_scope} = CrossContext.authenticate_token(first_worker)
+    assert {:ok, worker_scope} = CrossContext.authenticate_token(worker)
     assert {:ok, _} = Work.ask(first_scope, root, %{"text" => "Private root Ask"})
 
     assert [%{"seq" => child_seq, "work_item_id" => ^child_id}] =

@@ -43,6 +43,6 @@ defmodule Matara.FilesTest do
   end
 
   test "refreshing the system scope returns it as is" do
-    assert {:ok, Scope.system()} == Matara.Accounts.refresh_scope(Scope.system())
+    assert {:ok, Scope.system()} == Matara.CrossContext.refresh_scope(Scope.system())
   end
 end

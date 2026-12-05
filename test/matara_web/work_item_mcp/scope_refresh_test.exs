@@ -29,7 +29,7 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
 
     runtime = runtime_fixture(user)
     runner = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})["token"]
-    {:ok, scope} = Accounts.authenticate_token(runner)
+    {:ok, scope} = CrossContext.authenticate_token(runner)
 
     %{item: item, runner: runner, scope: scope, owner: Accounts.scope_for_user(user)}
   end

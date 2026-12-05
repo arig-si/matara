@@ -6,7 +6,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
   import OpenApiSpex.TestAssertions
   import Phoenix.LiveViewTest
 
-  alias Matara.{Accounts, Repo, Revisions}
+  alias Matara.{Accounts, CrossContext, Repo, Revisions}
   alias Matara.Work.Item
 
   @registry "/extensions"
@@ -220,7 +220,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     %{"id" => order, "root_item_id" => item} = json_response(submit(ctx), 201)["data"]
     runtime = runtime_fixture(ctx.user)
     runner = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})["token"]
-    {:ok, scope} = Accounts.authenticate_token(runner)
+    {:ok, scope} = CrossContext.authenticate_token(runner)
 
     assert request(runner, :get, @registry) |> json_response(403)
 

@@ -2,7 +2,7 @@ defmodule MataraWeb.Rest.BearerAuth do
   @behaviour Plug
 
   import Plug.Conn
-  alias Matara.Accounts
+  alias Matara.CrossContext
   alias MataraWeb.Rest.Errors
 
   @impl true
@@ -15,7 +15,7 @@ defmodule MataraWeb.Rest.BearerAuth do
     with [authorization] <- get_req_header(conn, "authorization"),
          [scheme, token] <- String.split(authorization, " ", trim: true),
          "bearer" <- String.downcase(scheme, :ascii),
-         {:ok, scope} <- Accounts.authenticate_token(token) do
+         {:ok, scope} <- CrossContext.authenticate_token(token) do
       assign(conn, :current_scope, scope)
     else
       _ -> conn |> unauthenticated(format) |> halt()

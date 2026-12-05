@@ -97,7 +97,7 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
     worker_token =
       resource(runtime, :post, "/items/#{child_id}/runner-token", %{"run" => 1})["token"]
 
-    assert {:ok, worker} = Matara.Accounts.authenticate_token(worker_token)
+    assert {:ok, worker} = Matara.CrossContext.authenticate_token(worker_token)
 
     assert {:ok, %{id: ask_id}} =
              Matara.Work.ask(worker, child_id, %{"text" => "Which branch?", "wait" => true})

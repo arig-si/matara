@@ -22,7 +22,7 @@ defmodule Matara.AskTest do
              Work.submit_order(submitter, Map.put(attrs, "floor_id", floor.id))
 
     assert {:ok, %{token: token}} = Accounts.issue_runtime_token(owner.user.email)
-    assert {:ok, runtime} = Accounts.authenticate_token(token)
+    assert {:ok, runtime} = CrossContext.authenticate_token(token)
     lead_runner = runner(runtime, root)
 
     assert {:ok, _} = Work.act(lead_runner, root, "commit", %{"understanding" => "Ready"})
@@ -97,7 +97,7 @@ defmodule Matara.AskTest do
 
   defp runner(runtime, item) do
     assert {:ok, %{token: token}} = CrossContext.mint_runner_token(runtime, item, %{"run" => 1})
-    assert {:ok, scope} = Accounts.authenticate_token(token)
+    assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
   end
 end

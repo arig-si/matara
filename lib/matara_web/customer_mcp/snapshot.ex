@@ -3,7 +3,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
 
   import Ecto.Query
 
-  alias Matara.{Accounts, Repo, Work}
+  alias Matara.{CrossContext, Repo, Work}
   alias Matara.Access.Scope
   alias Matara.History.Event
   alias Matara.Work.{Approvals, Ask, Page}
@@ -40,7 +40,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   end
 
   defp refresh_scope(scope) do
-    case Accounts.refresh_scope(scope) do
+    case CrossContext.refresh_scope(scope) do
       {:ok, scope} -> {:ok, scope}
       {:error, :not_found} -> {:error, :unauthenticated}
     end

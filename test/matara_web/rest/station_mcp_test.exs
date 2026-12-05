@@ -5,7 +5,8 @@ defmodule MataraWeb.Rest.StationMCPTest do
   import OpenApiSpex.TestAssertions
   import Matara.Revisions, only: [mcp_server_for_runner: 3]
 
-  alias Matara.{Accounts, CrossContext, Repo, Revisions}
+  import Matara.CrossContext, only: [authenticate_token: 1]
+  alias Matara.{CrossContext, Repo, Revisions}
   alias Matara.Revisions.Station
 
   @crm %{
@@ -167,7 +168,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
     )
 
     refs = [{"accounts", "crm-access"}, {"accounts", "crm-token"}, {"sales", "crm-token"}]
-    assert {:ok, scope} = Accounts.authenticate_token(ctx.owner)
+    assert {:ok, scope} = authenticate_token(ctx.owner)
 
     assert {:ok, %{revision_id: revision}} =
              Repo.transact(fn -> Revisions.freeze_for_order(scope, ctx.floor, ctx.revision) end)
@@ -254,7 +255,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
     refute Enum.any?(stations, &Map.has_key?(&1, "mcp_servers"))
     assert_hidden_peer(Enum.find(stations, &(&1["id"] == peer_id)))
 
-    assert {:ok, scope} = Accounts.authenticate_token(runner)
+    assert {:ok, scope} = authenticate_token(runner)
 
     assert {:ok, %{floor_id: floor, url: url, headers: %{"X-Tenant" => "acme"}}} =
              mcp_server_for_runner(scope, item, "crm")
@@ -263,7 +264,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
     assert url == crm["url"]
     assert {:error, :not_found} = mcp_server_for_runner(scope, station, "crm")
     assert {:error, :not_found} = mcp_server_for_runner(scope, item, "unknown")
-    assert {:ok, owner_scope} = Accounts.authenticate_token(ctx.owner)
+    assert {:ok, owner_scope} = authenticate_token(ctx.owner)
     assert {:error, :forbidden} = mcp_server_for_runner(owner_scope, item, "crm")
 
     assert {:ok, _} = CrossContext.revoke_token(owner_scope, scope.token_id)

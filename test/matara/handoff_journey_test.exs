@@ -1,6 +1,7 @@
 defmodule Matara.HandoffJourneyTest do
   use Matara.DataCase, async: true
 
+  import Matara.CrossContext, only: [authenticate_token: 1]
   alias Matara.{Accounts, AccountsFixtures, CrossContext, Repo, Revisions, Work}
   alias Matara.Work.{Rejection, SpendReport}
 
@@ -28,9 +29,9 @@ defmodule Matara.HandoffJourneyTest do
     assert {:ok, %{token: runtime_token}} =
              Accounts.issue_runtime_token(customer.user.email)
 
-    assert {:ok, runtime} = Accounts.authenticate_token(runtime_token)
+    assert {:ok, runtime} = authenticate_token(runtime_token)
     assert {:ok, %{token: token}} = CrossContext.mint_runner_token(runtime, root, %{"run" => 1})
-    assert {:ok, runner} = Accounts.authenticate_token(token)
+    assert {:ok, runner} = authenticate_token(token)
 
     assert {:error, :forbidden} =
              Work.act(customer, root, "commit", %{"understanding" => "Ready"})
@@ -111,9 +112,9 @@ defmodule Matara.HandoffJourneyTest do
     attrs = %{"title" => "Build", "request" => "Build", "budget_nano" => 100}
     {:ok, %{root_item_id: root}} = Work.submit_order(owner, Map.put(attrs, "floor_id", floor.id))
     {:ok, %{token: runtime_token}} = Accounts.issue_runtime_token(owner.user.email)
-    {:ok, runtime} = Accounts.authenticate_token(runtime_token)
+    {:ok, runtime} = authenticate_token(runtime_token)
     {:ok, %{token: parent_token}} = CrossContext.mint_runner_token(runtime, root, %{"run" => 1})
-    {:ok, parent} = Accounts.authenticate_token(parent_token)
+    {:ok, parent} = authenticate_token(parent_token)
 
     {:ok, child} =
       Work.create_child(parent, root, Map.put(attrs, "supplying_station_id", build.id))

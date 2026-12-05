@@ -41,7 +41,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
         "budget_nano" => 100
       })
 
-    {:ok, customer} = Matara.Accounts.authenticate_token(lead_runner)
+    {:ok, customer} = Matara.CrossContext.authenticate_token(lead_runner)
 
     %{
       user: user,

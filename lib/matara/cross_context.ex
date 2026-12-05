@@ -90,6 +90,10 @@ defmodule Matara.CrossContext do
          do: Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope))
   end
 
+  def authenticate_token(raw), do: Accounts.authenticate_token(raw, &Work.runner_station_id/1)
+
+  def refresh_scope(scope), do: Accounts.refresh_scope(scope, &Work.runner_station_id/1)
+
   def mint_runner_token(scope, item_id, attrs) do
     Repo.transact(fn ->
       with {:ok, item} <- Work.lock_open_item(scope, item_id),
