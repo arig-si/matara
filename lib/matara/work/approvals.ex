@@ -6,25 +6,18 @@ defmodule Matara.Work.Approvals do
   alias Matara.Revisions.Station
   alias Matara.{History, Repo}
 
-  alias Matara.Work.{
-    Access,
-    ApprovalRequest,
-    ApprovalSession,
-    Ask,
-    Input,
-    Item,
-    Order,
-    Page,
-    Transaction
-  }
+  alias Matara.Input
+  import Matara.Input, only: [parse_input: 2, parse_input: 3]
+  alias Matara.Page
+  alias Matara.Work.{Access, ApprovalRequest, ApprovalSession, Ask, Item, Order, Transaction}
 
   @session_fields [run: :integer, runner_session_id: :id]
 
   def list_approval_requests(scope, page) do
     with :ok <- require_kind(scope, :person),
-         {:ok, filters} <- Input.parse(page, [work_order_id: :id], [:work_order_id]) do
+         {:ok, filters} <- parse_input(page, [work_order_id: :id], [:work_order_id]) do
       query = waiting_for_person(scope, filters[:work_order_id])
-      Page.list(with_station(query), :id, page, &project_joined/1)
+      Page.paginate(with_station(query), :id, page, &project_joined/1)
     end
   end
 
@@ -45,7 +38,7 @@ defmodule Matara.Work.Approvals do
           raised_at: request.raised_at
         }
 
-    Page.list(query, :id, page, fn request ->
+    Page.paginate(query, :id, page, fn request ->
       request
       |> Map.delete(:id)
       |> Map.put(:approval_request_id, request.id)
@@ -142,7 +135,7 @@ defmodule Matara.Work.Approvals do
   def get_session(scope, item_id, params) do
     runner_command(scope, item_id, nil, fn _scope, order, item ->
       with {:ok, params} <- ApprovalSession.parse_query_run(params),
-           {:ok, %{run: run}} <- Input.parse(params, run: :integer),
+           {:ok, %{run: run}} <- parse_input(params, run: :integer),
            :ok <- ApprovalSession.open(order, item),
            :ok <- ApprovalSession.eligible_run(item, run, :claim) do
         unchanged(order, %{epoch: item.approval_epoch})
@@ -154,7 +147,7 @@ defmodule Matara.Work.Approvals do
     result =
       runner_command(scope, item_id, nil, fn scope, order, item ->
         with {:ok, %{run: run} = values} <-
-               Input.parse(attrs, @session_fields ++ [expected_epoch: :integer]),
+               parse_input(attrs, @session_fields ++ [expected_epoch: :integer]),
              :ok <- ApprovalSession.open(order, item),
              :ok <- ApprovalSession.eligible_run(item, run, :claim) do
           case ApprovalSession.claim(scope, item, values) do
@@ -176,7 +169,7 @@ defmodule Matara.Work.Approvals do
     result =
       runner_command(scope, item_id, nil, fn scope, order, item ->
         with {:ok, params} <- ApprovalSession.parse_query_run(params),
-             {:ok, session} <- Input.parse(params, @session_fields),
+             {:ok, session} <- parse_input(params, @session_fields),
              :ok <- ApprovalSession.verify(scope, order, item, session) do
           ApprovalSession.advance(item)
           close_waiting(order, item, nil, "session_lost")
@@ -198,7 +191,7 @@ defmodule Matara.Work.Approvals do
               reason: :string
             ]
 
-        with {:ok, fields} <- Input.parse(attrs, rules, [:reason]),
+        with {:ok, fields} <- parse_input(attrs, rules, [:reason]),
              :ok <- ApprovalSession.verify(scope, order, item, fields),
              {:ok, actions} <- ApprovalRequest.normalize_actions(attrs["offered_actions"]),
              {:ok, arguments_json} <- encode_arguments(attrs["arguments"]) do
@@ -242,7 +235,7 @@ defmodule Matara.Work.Approvals do
     result =
       runner_command(scope, item_id, "approval_untranslatable", fn scope, order, item ->
         with {:ok, %{tool_name: tool_name} = fields} <-
-               Input.parse(attrs, @session_fields ++ [tool_name: :nonempty_string]),
+               parse_input(attrs, @session_fields ++ [tool_name: :nonempty_string]),
              :ok <- ApprovalSession.verify(scope, order, item, fields) do
           case History.approval_diagnostic_tool(item.id, request_id) do
             nil -> {:ok, order, nil, [item], %{request_id: request_id, tool_name: tool_name}}
@@ -258,7 +251,7 @@ defmodule Matara.Work.Approvals do
   def get_request(scope, item_id, id, params) do
     runner_command(scope, item_id, nil, fn scope, order, item ->
       with {:ok, params} <- ApprovalSession.parse_query_run(params),
-           {:ok, session} <- Input.parse(params, @session_fields),
+           {:ok, session} <- parse_input(params, @session_fields),
            :ok <- ApprovalSession.verify(scope, order, item, session),
            {:ok, request} <- runner_request(item, id, session) do
         unchanged(order, project(request, item))
@@ -268,7 +261,7 @@ defmodule Matara.Work.Approvals do
 
   def close_request(scope, item_id, id, attrs) do
     runner_command(scope, item_id, "approval_request_closed", fn scope, order, item ->
-      with {:ok, session} <- Input.parse(attrs, @session_fields),
+      with {:ok, session} <- parse_input(attrs, @session_fields),
            :ok <- ApprovalSession.verify(scope, order, item, session),
            {:ok, request} <- runner_request(item, id, session) do
         if request.state == "waiting" do
@@ -444,7 +437,7 @@ defmodule Matara.Work.Approvals do
   end
 
   defp person_request(scope, id) do
-    with {:ok, id} <- Input.parse_id(id),
+    with {:ok, id} <- Input.parse_uuid(id),
          joined when not is_nil(joined) <-
            ApprovalRequest
            |> person_requests(scope)
@@ -458,7 +451,7 @@ defmodule Matara.Work.Approvals do
   end
 
   defp runner_request(item, id, session) do
-    with {:ok, id} <- Input.parse_id(id),
+    with {:ok, id} <- Input.parse_uuid(id),
          %ApprovalRequest{} = request <-
            Repo.get_by(ApprovalRequest,
              id: id,
@@ -491,14 +484,18 @@ defmodule Matara.Work.Approvals do
 
     if action in request.offered_actions,
       do: {:ok, action},
-      else: Input.invalid(:action, "must be one of: #{Enum.join(request.offered_actions, ", ")}")
+      else:
+        Input.invalid_input(
+          :action,
+          "must be one of: #{Enum.join(request.offered_actions, ", ")}"
+        )
   end
 
   # JSON text supports arbitrary JSON values, including escaped NUL characters.
   defp encode_arguments(arguments) do
     case Jason.encode(arguments) do
       {:ok, encoded} -> {:ok, encoded}
-      {:error, _} -> Input.invalid(:arguments, "must be a JSON value")
+      {:error, _} -> Input.invalid_input(:arguments, "must be a JSON value")
     end
   end
 end

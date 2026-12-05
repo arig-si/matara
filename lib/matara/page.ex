@@ -1,14 +1,14 @@
-defmodule Matara.Work.Page do
+defmodule Matara.Page do
   @moduledoc false
 
   import Ecto.Changeset
   import Ecto.Query
   alias Matara.Repo
-  alias Matara.Work.Input
+  alias Matara.Input
 
   @nil_uuid "00000000-0000-0000-0000-000000000000"
 
-  def list(query, key, attrs, project, cursor_type \\ :id, direction \\ :asc) do
+  def paginate(query, key, attrs, project, cursor_type \\ :id, direction \\ :asc) do
     with {:ok, %{limit: limit} = page} <- params(attrs, cursor_type) do
       query =
         case Map.get(page, :after) do
@@ -23,7 +23,7 @@ defmodule Matara.Work.Page do
     end
   end
 
-  def map({:ok, page}, project) do
+  def map_page({:ok, page}, project) do
     page.data
     |> Enum.reduce_while({:ok, []}, fn entry, {:ok, data} ->
       case project.(entry) do
@@ -37,9 +37,9 @@ defmodule Matara.Work.Page do
     end
   end
 
-  def map({:error, _} = error, _project), do: error
+  def map_page({:error, _} = error, _project), do: error
 
-  def slice(sorted_entries, attrs, cursor_type) do
+  def paginate_list(sorted_entries, attrs, cursor_type) do
     with {:ok, %{after: cursor, limit: limit}} <- params(attrs, cursor_type) do
       {data, rest} =
         sorted_entries |> Enum.drop_while(&(cursor != nil and &1 <= cursor)) |> Enum.split(limit)
@@ -48,7 +48,7 @@ defmodule Matara.Work.Page do
     end
   end
 
-  def history(query, attrs, direction, project) do
+  def paginate_by_seq(query, attrs, direction, project) do
     with {:ok, %{after: after_seq, limit: limit}} <- params(attrs, :seq),
          {:ok, before_seq} <- before_cursor(attrs["before"]) do
       query = where(query, [event], event.seq > ^after_seq)
@@ -71,11 +71,11 @@ defmodule Matara.Work.Page do
   defp before_cursor(value) do
     case Input.parse_counter(value, 1..Input.max_bigint()) do
       {:ok, cursor} -> {:ok, cursor}
-      :error -> Input.invalid(:before, "is invalid")
+      :error -> Input.invalid_input(:before, "is invalid")
     end
   end
 
-  def list_siblings(query, parent_key, attrs, project) do
+  def paginate_siblings(query, parent_key, attrs, project) do
     with {:ok, %{after: cursor, limit: limit}} <- params(attrs, :id),
          {:ok, query} <- after_sibling(query, parent_key, cursor) do
       query
@@ -134,7 +134,7 @@ defmodule Matara.Work.Page do
       case cursor_type do
         :id ->
           validate_change(changeset, :after, fn :after, _id ->
-            case Input.parse_id(Map.get(attrs, "after", Map.get(attrs, :after))) do
+            case Input.parse_uuid(Map.get(attrs, "after", Map.get(attrs, :after))) do
               {:ok, _id} -> []
               :error -> [after: "is invalid"]
             end

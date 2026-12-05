@@ -5,7 +5,8 @@ defmodule MataraWeb.Rest.Controller do
   alias Matara.Access.Scope
   alias Matara.Extensions
   alias Matara.Floors.Secrets
-  alias Matara.Work.{Approvals, Heartbeat, Input, Run, RunnerTokens, Transcripts}
+  alias Matara.Input
+  alias Matara.Work.{Approvals, Heartbeat, Run, RunnerTokens, Transcripts}
   alias MataraWeb.Rest.{Errors, Operations}
 
   action_fallback MataraWeb.Rest.FallbackController
@@ -297,7 +298,7 @@ defmodule MataraWeb.Rest.Controller do
   defp path_params(_params), do: {:ok, %{}}
 
   defp path_id(text, field) do
-    case Input.parse_id(text) do
+    case Input.parse_uuid(text) do
       {:ok, id} -> {:ok, id}
       :error -> {:error, field}
     end

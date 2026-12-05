@@ -7,7 +7,8 @@ defmodule Matara.Floors.Secrets do
   alias Matara.Access.Scope
   alias Matara.Floors.Secret
   alias Matara.Configuration
-  alias Matara.Work.{Input, Page}
+  alias Matara.Input
+  alias Matara.Page
 
   @salt "floor-mcp-secret:v1"
   @max_value_bytes 8192
@@ -18,7 +19,7 @@ defmodule Matara.Floors.Secrets do
       floor.id
       |> rows()
       |> select([secret], map(secret, [:name, :last_set_at]))
-      |> Page.list(:name, page, &Function.identity/1, Configuration.key_pattern())
+      |> Page.paginate(:name, page, &Function.identity/1, Configuration.key_pattern())
     end
   end
 
@@ -153,14 +154,14 @@ defmodule Matara.Floors.Secrets do
   defp require_person(_scope), do: {:error, :forbidden}
 
   defp validate_name(name) do
-    if Configuration.key?(name), do: :ok, else: Input.invalid(:name, "is invalid")
+    if Configuration.key?(name), do: :ok, else: Input.invalid_input(:name, "is invalid")
   end
 
   defp validate_value(value) do
     if Configuration.http_field_value?(value) and byte_size(value) in 1..@max_value_bytes do
       :ok
     else
-      Input.invalid(
+      Input.invalid_input(
         :value,
         "must be a nonempty ASCII HTTP header value of at most #{@max_value_bytes} bytes"
       )

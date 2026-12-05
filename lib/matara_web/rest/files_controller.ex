@@ -2,7 +2,7 @@ defmodule MataraWeb.Rest.FilesController do
   use MataraWeb, :controller
 
   alias Matara.{CrossContext, Floors, Revisions, Work}
-  alias Matara.Work.Input
+  alias Matara.Input
   alias MataraWeb.Rest.{Errors, FileOperations}
 
   @upload_parser Plug.Parsers.init(
@@ -17,7 +17,7 @@ defmodule MataraWeb.Rest.FilesController do
   defdelegate open_api_operation(action), to: FileOperations, as: :operation
 
   def action(conn, _opts) do
-    with {:ok, id} <- Input.parse_id(conn.path_params["id"]) do
+    with {:ok, id} <- Input.parse_uuid(conn.path_params["id"]) do
       apply(__MODULE__, action_name(conn), [conn, conn.assigns.current_scope, id])
     else
       _ -> Errors.invalid(conn, %{id: ["is invalid"]})

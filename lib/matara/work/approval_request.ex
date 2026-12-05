@@ -54,7 +54,7 @@ defmodule Matara.Work.ApprovalRequest do
   def normalize_actions(_actions), do: invalid_actions()
 
   defp invalid_actions do
-    Matara.Work.Input.invalid(
+    Matara.Input.invalid_input(
       :offered_actions,
       "must contain reject and at least one of allow_once or allow_for_work_item, without duplicates or other actions"
     )

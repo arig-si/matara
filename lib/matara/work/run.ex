@@ -4,7 +4,10 @@ defmodule Matara.Work.Run do
   import Ecto.Query
   alias Matara.{Floors, Revisions}
   alias Matara.Revisions.{Revision, Station}
-  alias Matara.Work.{Access, ApprovalSession, Input, Item, Order, Page, Transaction}
+  alias Matara.Input
+  import Matara.Input, only: [parse_input: 2, parse_input: 3, invalid_input: 2]
+  alias Matara.Page
+  alias Matara.Work.{Access, ApprovalSession, Item, Order, Transaction}
 
   @actual_values ~w(running waiting suspended stopped crashed image_incompatible)
   @report_rules [
@@ -30,7 +33,7 @@ defmodule Matara.Work.Run do
 
   def list(scope, floor_id, page) do
     with :ok <- Access.runtime(scope),
-         {:ok, floor_id} <- Input.parse_id(floor_id),
+         {:ok, floor_id} <- Input.parse_uuid(floor_id),
          {:ok, _floor} <- Floors.fetch_floor(floor_id) do
       query =
         from item in Item,
@@ -64,8 +67,8 @@ defmodule Matara.Work.Run do
           }
 
       query
-      |> Page.list(:id, page, &Function.identity/1)
-      |> Page.map(&launch_details/1)
+      |> Page.paginate(:id, page, &Function.identity/1)
+      |> Page.map_page(&launch_details/1)
     else
       :error -> {:error, :not_found}
       {:error, _} = error -> error
@@ -82,7 +85,7 @@ defmodule Matara.Work.Run do
   def report_actual(scope, id, attrs) do
     Transaction.item(scope, id, "actual_changed", :runtime, fn scope, order, item ->
       with :ok <- Access.runtime(scope),
-           {:ok, %{value: value}} <- Input.parse(attrs, value: @actual_values),
+           {:ok, %{value: value}} <- parse_input(attrs, value: @actual_values),
            {:ok, values} <- actual_fields(value, attrs),
            :ok <- check_generation(item, values[:run]),
            :ok <- check_actual_intent(item, value, values) do
@@ -103,7 +106,7 @@ defmodule Matara.Work.Run do
   def report_session(scope, id, attrs) do
     Transaction.item(scope, id, "session_changed", fn scope, order, item ->
       with :ok <- Access.supplier(scope, item),
-           {:ok, %{status: status}} <- Input.parse(attrs, status: Map.keys(@session_statuses)),
+           {:ok, %{status: status}} <- parse_input(attrs, status: Map.keys(@session_statuses)),
            {:ok, output} <- setup_output(status, attrs),
            {:ok, values} <- session_fields(status, attrs),
            :ok <- check_generation(item, values.run),
@@ -160,13 +163,13 @@ defmodule Matara.Work.Run do
   defp setup_output("gave_up", %{"setup_output" => output}) when is_binary(output) do
     if Regex.match?(~r/\A.{0,2000}\z/su, output),
       do: {:ok, output},
-      else: Input.invalid(:setup_output, "must contain at most 2000 Unicode characters")
+      else: invalid_input(:setup_output, "must contain at most 2000 Unicode characters")
   end
 
-  defp setup_output("gave_up", _attrs), do: Input.invalid(:setup_output, "must be a string")
+  defp setup_output("gave_up", _attrs), do: invalid_input(:setup_output, "must be a string")
 
   defp setup_output(_status, _attrs),
-    do: Input.invalid(:setup_output, "is not allowed for this report")
+    do: invalid_input(:setup_output, "is not allowed for this report")
 
   defp verify_approval_wait(scope, order, item, %{runner_session_id: _} = values),
     do: ApprovalSession.verify(scope, order, item, values)
@@ -184,10 +187,10 @@ defmodule Matara.Work.Run do
               field == :reason or not Map.has_key?(attrs, Atom.to_string(field)),
               do: field
 
-        Input.parse(attrs, rules, optional)
+        parse_input(attrs, rules, optional)
 
       field ->
-        Input.invalid(field, "is not allowed for this report")
+        invalid_input(field, "is not allowed for this report")
     end
   end
 
@@ -199,14 +202,14 @@ defmodule Matara.Work.Run do
          {:ok, _timestamp, _offset} <- DateTime.from_iso8601(String.upcase(until)) do
       :ok
     else
-      _ -> Input.invalid(:until, "must be an RFC 3339 time")
+      _ -> invalid_input(:until, "must be an RFC 3339 time")
     end
   end
 
   defp check_until(_values), do: :ok
 
   defp check_retries(%{retry: retry, retries: retries}) when retries < retry,
-    do: Input.invalid(:retries, "must be at least retry")
+    do: invalid_input(:retries, "must be at least retry")
 
   defp check_retries(_values), do: :ok
 

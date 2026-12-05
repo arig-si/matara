@@ -2,7 +2,8 @@ defmodule Matara.Work.RunnerTokens do
   import Ecto.Query
   alias Matara.Repo
   alias Matara.Access.{AccessToken, Scope, Tokens}
-  alias Matara.Work.{Access, Actions, Approvals, Input, Item, Transaction}
+  alias Matara.Input
+  alias Matara.Work.{Access, Actions, Approvals, Item, Transaction}
 
   def mint(scope, item_id, attrs) do
     Repo.transact(fn ->
@@ -11,7 +12,7 @@ defmodule Matara.Work.RunnerTokens do
            {:ok, _order} <- Transaction.lock(item.order_id),
            {:ok, item} <- Access.item_for(scope, item.id, :runtime),
            :ok <- Actions.require_open_state(item, "mint a runner token"),
-           {:ok, %{run: run}} <- Input.parse(attrs, run: :positive) do
+           {:ok, %{run: run}} <- Input.parse_input(attrs, run: :positive) do
         Tokens.insert(%AccessToken{kind: :runner, subject_id: item.id, run: run})
       end
     end)

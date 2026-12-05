@@ -3,17 +3,9 @@ defmodule Matara.Work.Actions do
 
   alias Matara.{Floors, Repo, Revisions}
 
-  alias Matara.Work.{
-    Access,
-    Attachments,
-    Input,
-    Item,
-    Ask,
-    Rejection,
-    Repository,
-    Transaction,
-    Tree
-  }
+  alias Matara.Input
+  import Matara.Input, only: [parse_input: 2, parse_input: 3]
+  alias Matara.Work.{Access, Attachments, Item, Ask, Rejection, Repository, Transaction, Tree}
 
   @supplier_actions ~w(commit push_back return_result)
   @child_actions ~w(amend accept reject cancel change_budget retry)
@@ -45,7 +37,7 @@ defmodule Matara.Work.Actions do
     end
   end
 
-  def validate(_action, _attrs), do: Input.invalid(:request, "must be an object")
+  def validate(_action, _attrs), do: Input.invalid_input(:request, "must be an object")
 
   def apply(scope, order, item, action, attrs) do
     with :ok <- available(scope, item, action), do: transition(scope, order, item, action, attrs)
@@ -56,7 +48,7 @@ defmodule Matara.Work.Actions do
          {:ok, item} <- Access.item(scope, id),
          :ok <- available(scope, item, "return_result"),
          {:ok, order} <- Access.order(scope, item.order_id),
-         {:ok, %{result: result}} <- Input.parse(attrs, result: @long),
+         {:ok, %{result: result}} <- parse_input(attrs, result: @long),
          entries = Map.get(attrs, "attachments", []),
          {:ok, floor_id, _attachments} <- return_attachments(scope, order, entries) do
       repositories = deliverables(order, item)
@@ -187,7 +179,7 @@ defmodule Matara.Work.Actions do
     do: rule("Work Item #{item.id} is #{item.state}. #{requirement}")
 
   defp transition(_scope, order, %{state: "in_handoff"} = item, "commit", attrs) do
-    with {:ok, %{understanding: understanding}} <- Input.parse(attrs, understanding: @long) do
+    with {:ok, %{understanding: understanding}} <- parse_input(attrs, understanding: @long) do
       updated = %{item | state: "in_work", commitment: understanding}
 
       Tree.check_budget(order, item, updated, %{
@@ -200,7 +192,7 @@ defmodule Matara.Work.Actions do
   defp transition(scope, order, %{state: "in_handoff"} = item, "push_back", attrs) do
     with {:ok, revision} <- Revisions.get_revision(scope, order.revision_id),
          :ok <- check_rounds(item, revision.handoff_rounds),
-         {:ok, %{reasons: reasons}} <- Input.parse(attrs, reasons: @long) do
+         {:ok, %{reasons: reasons}} <- parse_input(attrs, reasons: @long) do
       round = item.push_back_count + 1
       changes = %{state: "pushed_back", push_back_count: round}
 
@@ -225,7 +217,7 @@ defmodule Matara.Work.Actions do
       acceptance: {:string, 100_000}
     ]
 
-    with {:ok, values} <- Input.parse(attrs, fields, [:title, :request, :acceptance]) do
+    with {:ok, values} <- parse_input(attrs, fields, [:title, :request, :acceptance]) do
       edits =
         values
         |> Map.delete(:reply)
@@ -262,7 +254,7 @@ defmodule Matara.Work.Actions do
   end
 
   defp transition(scope, order, item, "reject", attrs) do
-    with {:ok, %{reason: reason}} <- Input.parse(attrs, reason: @long),
+    with {:ok, %{reason: reason}} <- parse_input(attrs, reason: @long),
          {:ok, _rejection} <- insert_rejection(scope, item, reason) do
       updated = %{item | state: "in_work", attempt: item.attempt + 1}
 
@@ -280,7 +272,7 @@ defmodule Matara.Work.Actions do
   end
 
   defp transition(_scope, order, item, "cancel", attrs) do
-    with {:ok, values} <- Input.parse(attrs, [reason: {:string, 100_000}], [:reason]) do
+    with {:ok, values} <- parse_input(attrs, [reason: {:string, 100_000}], [:reason]) do
       Tree.cancel(order, item, %{reason: optional_reason(values), cancelled_with: item.id})
     end
   end
@@ -288,7 +280,7 @@ defmodule Matara.Work.Actions do
   defp transition(scope, order, item, "change_budget", attrs) do
     max = Input.max_bigint()
 
-    with {:ok, %{delta_nano: delta}} <- Input.parse(attrs, delta_nano: (-max - 1)..max),
+    with {:ok, %{delta_nano: delta}} <- parse_input(attrs, delta_nano: (-max - 1)..max),
          :ok <- authorize_delta(scope, delta),
          budget = item.budget_nano + delta,
          :ok <- Tree.check_budget_increase(item, delta),
@@ -299,7 +291,7 @@ defmodule Matara.Work.Actions do
   end
 
   defp transition(_scope, order, item, "change_profile", attrs) do
-    with {:ok, %{profile: name}} <- Input.parse(attrs, profile: {:nonempty_string, 64}),
+    with {:ok, %{profile: name}} <- parse_input(attrs, profile: {:nonempty_string, 64}),
          {:ok, profile} <- Revisions.select_profile(order.revision_id, item.station_id, name) do
       update(order, item, %{profile: profile}, %{
         old: item.profile,
@@ -310,7 +302,7 @@ defmodule Matara.Work.Actions do
   end
 
   defp transition(_scope, order, item, "retry", attrs) when not is_nil(item.held_kind) do
-    with {:ok, values} <- Input.parse(attrs, [reason: {:string, 100_000}], [:reason]) do
+    with {:ok, values} <- parse_input(attrs, [reason: {:string, 100_000}], [:reason]) do
       data = %{
         held: item.held_kind,
         held_detail: item.held_detail,
@@ -332,7 +324,7 @@ defmodule Matara.Work.Actions do
   defp validate_budget(delta, budget) do
     if delta != 0 and budget in 1..Input.max_bigint(),
       do: :ok,
-      else: Input.invalid(:delta_nano, "must change the budget to a positive 64-bit value")
+      else: Input.invalid_input(:delta_nano, "must change the budget to a positive 64-bit value")
   end
 
   defp authorize_delta(%{kind: :runner}, delta) when delta <= 0,

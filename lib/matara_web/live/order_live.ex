@@ -4,7 +4,8 @@ defmodule MataraWeb.OrderLive do
   alias Matara.{CrossContext, History, Money, Repo, Work}
   alias Matara.Floors.Floor
   alias Matara.Revisions.{Revision, Station, StationGroup}
-  alias Matara.Work.{Access, Approvals, Ask, Item, Page}
+  alias Matara.Page
+  alias Matara.Work.{Access, Approvals, Ask, Item}
   alias Matara.Access.Scope
   alias Matara.Accounts.User
   alias Matara.Work.Heartbeat
@@ -12,7 +13,7 @@ defmodule MataraWeb.OrderLive do
   alias MataraWeb.Components.Headless.Meter
   alias MataraWeb.{OrderNotFoundError, PageRange}
   alias MDEx.Document
-  import Matara.Work.Input, only: [parse_id: 1]
+  import Matara.Input, only: [parse_uuid: 1]
   import Ecto.Query
   import MataraWeb.OrderComponents
 
@@ -36,7 +37,7 @@ defmodule MataraWeb.OrderLive do
   def mount(%{"id" => id}, _session, socket) do
     scope = socket.assigns.current_scope
 
-    with {:ok, id} <- parse_id(id),
+    with {:ok, id} <- parse_uuid(id),
          {:ok, order} <- Work.get_order(scope, id),
          :ok <- subscribe(socket, scope, id),
          {:ok, socket} <-
@@ -119,7 +120,7 @@ defmodule MataraWeb.OrderLive do
 
   def handle_event("draft_answer", %{"ask_id" => id, "answer" => answer}, socket)
       when is_binary(answer) do
-    with {:ok, id} <- parse_id(id),
+    with {:ok, id} <- parse_uuid(id),
          true <- Map.has_key?(socket.assigns.answer_forms, id) do
       {:noreply, put_answer_form(socket, id, answer)}
     else
@@ -131,7 +132,7 @@ defmodule MataraWeb.OrderLive do
       when is_binary(answer) do
     socket = assign(socket, :ask_status, nil)
 
-    with {:ok, id} <- parse_id(id),
+    with {:ok, id} <- parse_uuid(id),
          true <- addressed_ask?(socket, id) do
       {:noreply, send_answer(socket, id, answer)}
     else
@@ -394,7 +395,7 @@ defmodule MataraWeb.OrderLive do
         asked_at: type(fragment("uuid_extract_timestamp(?)", q.id), :utc_datetime_usec)
       }
     )
-    |> Page.list(:id, params, &Function.identity/1)
+    |> Page.paginate(:id, params, &Function.identity/1)
   end
 
   defp read_history(scope, id, params) do

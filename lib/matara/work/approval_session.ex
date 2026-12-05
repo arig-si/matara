@@ -4,7 +4,8 @@ defmodule Matara.Work.ApprovalSession do
 
   import Ecto.Query
   alias Matara.Repo
-  alias Matara.Work.{Item, Input}
+  alias Matara.Input
+  alias Matara.Work.Item
 
   # A session owns approvals only while its epoch matches the Work Item.
   # Keep retired and rejected IDs so a fenced process cannot claim again.
@@ -20,7 +21,7 @@ defmodule Matara.Work.ApprovalSession do
   def parse_query_run(%{"run" => raw} = params) do
     case Input.parse_counter(raw, 0..Input.max_bigint()) do
       {:ok, run} -> {:ok, Map.put(params, "run", run)}
-      :error -> Input.invalid(:run, "must be a nonnegative whole number")
+      :error -> Input.invalid_input(:run, "must be a nonnegative whole number")
     end
   end
 

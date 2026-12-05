@@ -1,7 +1,7 @@
 defmodule Matara.Money do
   @moduledoc "Parse dollars and cents exactly and display nanodollars as currency."
 
-  @max_nano Matara.Work.Input.max_bigint()
+  @max_nano Matara.Input.max_bigint()
   @nano_per_cent 10_000_000
 
   def parse(value, field, mode \\ :positive) do

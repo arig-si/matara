@@ -5,7 +5,9 @@ defmodule Matara.Work.Ask do
 
   alias Matara.Revisions.Station
   alias Matara.Repo
-  alias Matara.Work.{Access, Actions, Input, Item}
+  alias Matara.Input
+  import Matara.Input, only: [parse_input: 2, parse_input: 3]
+  alias Matara.Work.{Access, Actions, Item}
 
   @states ~w(open answered closed)
   @text {:nonempty_string, 20_000}
@@ -28,7 +30,7 @@ defmodule Matara.Work.Ask do
 
   def filter(scope, order_id, params) do
     with {:ok, values} <-
-           Input.parse(params, [state: @states, addressed_to: ["me"]], [:state, :addressed_to]) do
+           parse_input(params, [state: @states, addressed_to: ["me"]], [:state, :addressed_to]) do
       filters = if values[:addressed_to], do: recipient_fields(scope), else: []
       filters = if state = values[:state], do: [state: state] ++ filters, else: filters
       items = readable_items(scope, values[:addressed_to])
@@ -77,7 +79,7 @@ defmodule Matara.Work.Ask do
     with {:ok, kind, id, recipient_item_id} <- recipient(scope, order, item),
          :ok <- Actions.require_open_state(item, "ask", scope.subject_id != item.id),
          {:ok, values} <-
-           Input.parse(attrs, [text: @text, regarding_id: :id], [:regarding_id]),
+           parse_input(attrs, [text: @text, regarding_id: :id], [:regarding_id]),
          {:ok, wait} <- wait(Map.get(attrs, "wait")),
          :ok <- validate_forward(values[:regarding_id], scope, item) do
       Repo.insert(%__MODULE__{
@@ -97,7 +99,7 @@ defmodule Matara.Work.Ask do
   def answer(ask, scope, attrs) do
     with true <- addressed_to?(ask, scope) || {:error, :forbidden},
          :ok <- require_open(ask),
-         {:ok, %{answer: answer}} <- Input.parse(attrs, answer: @text) do
+         {:ok, %{answer: answer}} <- parse_input(attrs, answer: @text) do
       ask
       |> Ecto.Changeset.change(
         state: "answered",
@@ -228,7 +230,7 @@ defmodule Matara.Work.Ask do
          Repo.exists?(where(__MODULE__, ^([id: id, state: "open"] ++ recipient_fields(scope)))) do
       :ok
     else
-      Input.invalid(
+      Input.invalid_input(
         :regarding_id,
         "must refer to an open Ask addressed to you when asking your customer"
       )
@@ -237,5 +239,5 @@ defmodule Matara.Work.Ask do
 
   defp wait(nil), do: {:ok, false}
   defp wait(value) when is_boolean(value), do: {:ok, value}
-  defp wait(_value), do: Input.invalid(:wait, "must be a boolean")
+  defp wait(_value), do: Input.invalid_input(:wait, "must be a boolean")
 end

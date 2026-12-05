@@ -6,7 +6,9 @@ defmodule Matara.Work.Repository do
 
   alias Matara.{Files, Repo}
   alias Matara.Access.Scope
-  alias Matara.Work.{GitStorage, Input, Page}
+  alias Matara.Input
+  alias Matara.Page
+  alias Matara.Work.GitStorage
 
   @name ~r/\A[A-Za-z0-9][A-Za-z0-9_-]{0,62}\z/
 
@@ -34,7 +36,7 @@ defmodule Matara.Work.Repository do
         if changeset.valid?, do: {:ok, changeset}, else: {:error, changeset}
       end)
     else
-      _ -> Input.invalid(:deliverable, "must be a boolean")
+      _ -> Input.invalid_input(:deliverable, "must be a boolean")
     end
   end
 
@@ -107,7 +109,7 @@ defmodule Matara.Work.Repository do
 
   def list(order_id, page) do
     with {:ok, query} <- filter(in_order(order_id), page) do
-      Page.list(query, :name, page, &project/1, @name)
+      Page.paginate(query, :name, page, &project/1, @name)
     end
   end
 
@@ -118,7 +120,9 @@ defmodule Matara.Work.Repository do
     {:ok, where(query, [r], r.deliverable == ^deliverable)}
   end
 
-  defp filter(_query, %{"deliverable" => _}), do: Input.invalid(:deliverable, "must be a boolean")
+  defp filter(_query, %{"deliverable" => _}),
+    do: Input.invalid_input(:deliverable, "must be a boolean")
+
   defp filter(query, _page), do: {:ok, query}
 
   def project(repository), do: Map.take(repository, [:id, :order_id, :name, :deliverable])

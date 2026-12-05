@@ -4,7 +4,9 @@ defmodule Matara.Work.Transcripts do
 
   alias Matara.Access.Scope
   alias Matara.Repo
-  alias Matara.Work.{Access, Input, Transaction, TranscriptPart}
+  alias Matara.Input
+  import Matara.Input, only: [invalid_input: 2]
+  alias Matara.Work.{Access, Transaction, TranscriptPart}
 
   @cap 64 * 1024 * 1024
   @max_part 1024 * 1024
@@ -19,7 +21,8 @@ defmodule Matara.Work.Transcripts do
            :ok <- Access.supplier(scope, item),
            {:ok, _order} <- Transaction.lock(item.order_id),
            {:ok, item} <- Access.item(scope, item_id),
-           {:ok, fields} <- Input.parse(attrs, [turn: 0..@max_turn, from: :integer], [:from]),
+           {:ok, fields} <-
+             Input.parse_input(attrs, [turn: 0..@max_turn, from: :integer], [:from]),
            {:ok, jsonl} <- part_bytes(attrs["jsonl"]),
            {:ok, file} <- dedupe_key(attrs["file"], fields[:from]) do
         part = %TranscriptPart{
@@ -76,7 +79,7 @@ defmodule Matara.Work.Transcripts do
   defp read_attempt(text) do
     case Input.parse_counter(text, 1..@max_turn) do
       {:ok, number} -> {:ok, number}
-      _ -> Input.invalid(:attempt, "must be a positive 32-bit integer")
+      _ -> invalid_input(:attempt, "must be a positive 32-bit integer")
     end
   end
 
@@ -88,19 +91,19 @@ defmodule Matara.Work.Transcripts do
   defp part_bytes(bytes) when is_binary(bytes) and byte_size(bytes) in 1..@max_part,
     do: {:ok, bytes}
 
-  defp part_bytes(_value), do: Input.invalid(:jsonl, "must be a string of 1 to 1048576 bytes")
+  defp part_bytes(_value), do: invalid_input(:jsonl, "must be a string of 1 to 1048576 bytes")
 
   defp dedupe_key(nil, nil), do: {:ok, nil}
-  defp dedupe_key(_file, nil), do: Input.invalid(:from, "is required with file")
+  defp dedupe_key(_file, nil), do: invalid_input(:from, "is required with file")
 
   defp dedupe_key(file, _offset) when is_binary(file) and byte_size(file) == 36 do
     case Ecto.UUID.cast(file) do
       {:ok, uuid} -> {:ok, uuid}
-      :error -> Input.invalid(:file, "must be a UUID")
+      :error -> invalid_input(:file, "must be a UUID")
     end
   end
 
-  defp dedupe_key(_file, _offset), do: Input.invalid(:file, "must be a UUID")
+  defp dedupe_key(_file, _offset), do: invalid_input(:file, "must be a UUID")
 
   defp duplicate(%{file: nil}), do: nil
 

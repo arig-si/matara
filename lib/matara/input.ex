@@ -1,4 +1,4 @@
-defmodule Matara.Work.Input do
+defmodule Matara.Input do
   @moduledoc false
   import Ecto.Changeset
 
@@ -6,8 +6,8 @@ defmodule Matara.Work.Input do
 
   @max_bigint 9_223_372_036_854_775_807
 
-  def parse_id(id) when is_binary(id) and byte_size(id) == 36, do: Ecto.UUID.cast(id)
-  def parse_id(_id), do: :error
+  def parse_uuid(id) when is_binary(id) and byte_size(id) == 36, do: Ecto.UUID.cast(id)
+  def parse_uuid(_id), do: :error
 
   def parse_counter(value, range) when is_integer(value) do
     if value in range, do: {:ok, value}, else: :error
@@ -24,11 +24,11 @@ defmodule Matara.Work.Input do
 
   def max_bigint, do: @max_bigint
 
-  def invalid(field, message), do: {:error, add_error(change({%{}, %{}}), field, message)}
+  def invalid_input(field, message), do: {:error, add_error(change({%{}, %{}}), field, message)}
 
-  def parse(attrs, fields, optional \\ [])
+  def parse_input(attrs, fields, optional \\ [])
 
-  def parse(attrs, fields, optional) when is_map(attrs) do
+  def parse_input(attrs, fields, optional) when is_map(attrs) do
     types =
       Map.new(fields, fn
         {field, :id} ->
@@ -62,7 +62,7 @@ defmodule Matara.Work.Input do
     |> apply_action(:validate)
   end
 
-  def parse(_attrs, _fields, _optional), do: invalid(:request, "must be an object")
+  def parse_input(_attrs, _fields, _optional), do: invalid_input(:request, "must be an object")
 
   defp validate_value(field, {rule, limit}, _raw, text)
        when rule in [:string, :nonblank_string, :nonempty_string],
@@ -77,7 +77,7 @@ defmodule Matara.Work.Input do
   end
 
   defp validate_value(field, :id, raw, _value) do
-    case parse_id(raw) do
+    case parse_uuid(raw) do
       {:ok, _id} -> []
       :error -> [{field, "must be a UUID"}]
     end

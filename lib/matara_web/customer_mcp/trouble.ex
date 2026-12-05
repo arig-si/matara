@@ -3,7 +3,8 @@ defmodule MataraWeb.CustomerMcp.Trouble do
 
   import Ecto.Query
 
-  alias Matara.Work.{Access, Item, Page}
+  alias Matara.Page
+  alias Matara.Work.{Access, Item}
 
   def page(scope, order_id, page) do
     query =
@@ -56,7 +57,7 @@ defmodule MataraWeb.CustomerMcp.Trouble do
             )
         }
 
-    Page.list(query, :id, page, fn item ->
+    Page.paginate(query, :id, page, fn item ->
       %{
         work_item_id: item.id,
         station_id: item.station_id,

@@ -26,7 +26,7 @@ defmodule MataraWeb.FloorsLive do
   end
 
   def handle_event("more", %{"collection" => collection, "id" => id}, socket) do
-    case Matara.Work.Input.parse_id(id) do
+    case Matara.Input.parse_uuid(id) do
       {:ok, id}
       when collection in [
              "revisions",

@@ -6,7 +6,8 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   alias Matara.{CrossContext, Repo, Work}
   alias Matara.Access.Scope
   alias Matara.History.Event
-  alias Matara.Work.{Approvals, Ask, Page}
+  alias Matara.Page
+  alias Matara.Work.{Approvals, Ask}
   alias MataraWeb.CustomerMcp.Trouble
 
   @root_cues %{"in_review" => "review", "pushed_back" => "push_back", "paused" => "budget"}
@@ -68,7 +69,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
            Ask.filter(scope, order_id, %{"state" => "open", "addressed_to" => "me"}) do
       query
       |> select([ask], map(ask, ^@ask_fields))
-      |> Page.list(:id, page, fn ask ->
+      |> Page.paginate(:id, page, fn ask ->
         ask
         |> Map.drop([:id, :item_id, :asked_to_kind, :asked_to_id])
         |> Map.merge(%{

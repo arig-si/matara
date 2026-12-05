@@ -24,7 +24,7 @@ defmodule Matara.Revisions.UseCases.Stations do
     UseCases
   }
 
-  alias Matara.Work.Page
+  alias Matara.Page
 
   @write_options [log: false, telemetry_event: nil]
 
@@ -33,8 +33,8 @@ defmodule Matara.Revisions.UseCases.Stations do
          {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
       Station
       |> in_revision(revision.id)
-      |> Page.list_siblings(:group_id, page, &Function.identity/1)
-      |> Page.map(&loaded_station(&1, scope))
+      |> Page.paginate_siblings(:group_id, page, &Function.identity/1)
+      |> Page.map_page(&loaded_station(&1, scope))
     end
   end
 
@@ -52,7 +52,7 @@ defmodule Matara.Revisions.UseCases.Stations do
           distinct: true
 
       from(reference in subquery(identifiers))
-      |> Page.list(:identifier, page, &Function.identity/1, Extension.identifier_regex())
+      |> Page.paginate(:identifier, page, &Function.identity/1, Extension.identifier_regex())
     end
   end
 
@@ -60,7 +60,11 @@ defmodule Matara.Revisions.UseCases.Stations do
     with :ok <- authorize(scope, :list_secret_references),
          {:ok, revision} <- fetch(visible_revisions(scope), revision_id),
          {:ok, page} <-
-           Page.slice(secret_reference_names(revision.id), page, Configuration.key_pattern()) do
+           Page.paginate_list(
+             secret_reference_names(revision.id),
+             page,
+             Configuration.key_pattern()
+           ) do
       set = Secrets.stored_names(revision.floor_id, page.data)
       {:ok, %{page | data: Enum.map(page.data, &%{name: &1, set: MapSet.member?(set, &1)})}}
     end

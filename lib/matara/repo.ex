@@ -3,10 +3,10 @@ defmodule Matara.Repo do
     otp_app: :matara,
     adapter: Ecto.Adapters.Postgres
 
-  alias Matara.Work.Input
+  alias Matara.Input
 
   def fetch(query, id) do
-    with {:ok, id} <- Input.parse_id(id),
+    with {:ok, id} <- Input.parse_uuid(id),
          record when not is_nil(record) <- get(query, id) do
       {:ok, record}
     else

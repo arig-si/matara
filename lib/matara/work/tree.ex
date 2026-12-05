@@ -2,7 +2,8 @@ defmodule Matara.Work.Tree do
   @moduledoc false
   import Ecto.Query
   alias Matara.{Money, Repo}
-  alias Matara.Work.{Input, Item, Ask, SpendReport, Transaction}
+  alias Matara.Input
+  alias Matara.Work.{Item, Ask, SpendReport, Transaction}
 
   def children(parent_id), do: from(child in Item, where: child.parent_id == ^parent_id)
 
@@ -64,7 +65,7 @@ defmodule Matara.Work.Tree do
         {:ok, order, SpendReport.receipt(item, report), changed, attrs, events}
       end
     else
-      Input.invalid(:amount_nano, "would exceed 64-bit spend for this item or an ancestor")
+      Input.invalid_input(:amount_nano, "would exceed 64-bit spend for this item or an ancestor")
     end
   end
 
