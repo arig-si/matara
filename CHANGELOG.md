@@ -15,6 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Turn Matara.Work into a facade over use-case and query slices (#81)
 - Reach the rest of the Work context through Matara.Work from web and CrossContext (#80)
 - Reach approvals through Matara.Work from web and CrossContext (#79)
 - Reach runs, heartbeats, transcripts and runner tokens through Matara.Work from web and CrossContext (#78)

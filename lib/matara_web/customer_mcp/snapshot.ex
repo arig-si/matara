@@ -6,11 +6,9 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   alias Matara.{CrossContext, Repo, Work}
   alias Matara.Access.Scope
   alias Matara.History.Event
-  alias Matara.Page
   alias MataraWeb.CustomerMcp.Trouble
 
   @root_cues %{"in_review" => "review", "pushed_back" => "push_back", "paused" => "budget"}
-  @ask_fields ~w(id item_id asking_station_id text wait regarding_id state asked_to_kind asked_to_id)a
 
   def get(scope, %{"work_order_id" => id} = args) do
     read_snapshot(fn ->
@@ -64,20 +62,19 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   defp page(args, cursor), do: %{"limit" => Map.get(args, "limit", 50), "after" => args[cursor]}
 
   defp ask_page(scope, order_id, page) do
-    with {:ok, query} <-
-           Work.filter_asks(scope, order_id, %{"state" => "open", "addressed_to" => "me"}) do
-      query
-      |> select([ask], map(ask, ^@ask_fields))
-      |> Page.paginate(:id, page, fn ask ->
-        ask
-        |> Map.drop([:id, :item_id, :asked_to_kind, :asked_to_id])
-        |> Map.merge(%{
-          ask_id: ask.id,
-          work_item_id: ask.item_id,
-          asked_to: Work.ask_recipient(ask)
-        })
-      end)
+    with {:ok, page} <- Work.list_addressed_open_asks(scope, order_id, page) do
+      {:ok, %{page | data: Enum.map(page.data, &ask_entry/1)}}
     end
+  end
+
+  defp ask_entry(ask) do
+    ask
+    |> Map.drop([:id, :item_id, :asked_to_kind, :asked_to_id, :asked_at])
+    |> Map.merge(%{
+      ask_id: ask.id,
+      work_item_id: ask.item_id,
+      asked_to: Work.ask_recipient(ask)
+    })
   end
 
   defp root_cue(scope, order) do
