@@ -514,6 +514,16 @@ defmodule Matara.Work do
   defp repository_service(%{kind: :person}, "upload-pack"), do: :ok
   defp repository_service(_scope, _service), do: {:error, :forbidden}
 
+  def lock_open_item(scope, item_id) do
+    with :ok <- Access.runtime(scope),
+         {:ok, item} <- Access.item_for(scope, item_id, :runtime),
+         {:ok, _order} <- Transaction.lock(item.order_id),
+         {:ok, item} <- Access.item_for(scope, item.id, :runtime),
+         :ok <- Actions.require_open_state(item, "mint a runner token") do
+      {:ok, item}
+    end
+  end
+
   def create_repository(scope, item_id, attrs) do
     with {:ok, item} <- Access.item(scope, item_id),
          :ok <- Access.supplier(scope, item),

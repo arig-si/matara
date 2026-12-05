@@ -9,7 +9,7 @@ defmodule Matara.Accounts do
   alias Matara.Access.{AccessToken, Scope}
   alias Matara.Accounts.{User, UserNotifier, UserToken}
 
-  alias Matara.Work.{Access, Actions, Approvals, Input, Item, Page, Transaction}
+  alias Matara.Work.{Access, Approvals, Input, Item, Page, Transaction}
 
   @doc "Authenticates a bearer credential and resolves its current principal."
   def authenticate_token(raw) when is_binary(raw) and byte_size(raw) == 43 do
@@ -172,19 +172,13 @@ defmodule Matara.Accounts do
     end)
   end
 
-  @doc "Issues a Work Item bearer credential bound to a Runtime-assigned launch."
-  def mint_runner_token(scope, item_id, attrs) do
-    Repo.transact(fn ->
-      with :ok <- Access.runtime(scope),
-           {:ok, item} <- Access.item_for(scope, item_id, :runtime),
-           {:ok, _order} <- Transaction.lock(item.order_id),
-           {:ok, item} <- Access.item_for(scope, item.id, :runtime),
-           :ok <- Actions.require_open_state(item, "mint a runner token"),
-           {:ok, %{run: run}} <- Input.parse(attrs, run: :positive) do
-        insert_token(%AccessToken{kind: :runner, subject_id: item.id, run: run})
-      end
-    end)
+  def mint_runner_token(%Scope{kind: :runtime}, item_id, attrs) do
+    with {:ok, %{run: run}} <- Input.parse(attrs, run: :positive) do
+      insert_token(%AccessToken{kind: :runner, subject_id: item_id, run: run})
+    end
   end
+
+  def mint_runner_token(_scope, _item_id, _attrs), do: {:error, :forbidden}
 
   defp insert_token(token) do
     raw = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
