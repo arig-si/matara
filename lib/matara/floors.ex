@@ -3,194 +3,39 @@ defmodule Matara.Floors do
   Floor and Revision configuration, including the snapshot used for Work Orders.
   """
 
-  import Ecto.Query
+  alias Matara.Floors.{Queries, UseCases}
 
-  import Ecto.Changeset
-  import Matara.Repo, only: [fetch: 2]
+  defdelegate subscribe, to: Queries.Floors
+  defdelegate fetch_floor(id), to: Queries.Floors
+  defdelegate floor_exists?(id), to: Queries.Floors
+  defdelegate lock_floor(id, mode), to: Queries.Floors
+  defdelegate floor_projection(floor, default_number), to: Queries.Floors
 
-  alias Matara.Repo
-  alias Matara.Access.Scope
+  defdelegate file_exists?(floor_id, sha256), to: Queries.Files
+  defdelegate file_metadata_by_digest(floor_id, digests), to: Queries.Files
+  defdelegate stream_file(file, acc, receive_chunk), to: Queries.Files
 
-  alias Matara.Floors.{Files, Floor}
+  defdelegate resolve_secret_headers(floor_id, headers), to: Queries.Secrets
+  defdelegate stored_secret_names(floor_id, names), to: Queries.Secrets
 
-  alias Matara.Page
+  defdelegate notify_change, to: UseCases.Floors
+  defdelegate list_floors(scope, page, runner_floor_ids), to: UseCases.Floors
+  defdelegate create_floor(scope, attrs), to: UseCases.Floors
+  defdelegate set_default_revision(scope, floor, revision_id), to: UseCases.Floors
+  defdelegate rename_floor(scope, id, attrs), to: UseCases.Floors
+  defdelegate mark_floor_deleted(scope, id), to: UseCases.Floors
+  defdelegate floors_due_for_hard_delete(scope), to: UseCases.Floors
+  defdelegate fetch_deleted_floor(scope, id), to: UseCases.Floors
+  defdelegate hard_delete_floor(scope, id), to: UseCases.Floors
 
-  @topic "floors"
+  defdelegate put_file(scope, floor_id, upload), to: UseCases.Files
+  defdelegate list_files(scope, floor_id, page, attached_files), to: UseCases.Files
+  defdelegate get_file(scope, floor_id, sha256, attached_files), to: UseCases.Files
+  defdelegate file_readable?(scope, floor_id, sha256, attached_files), to: UseCases.Files
+  defdelegate record_files(floor_id, batch), to: UseCases.Files
 
-  defdelegate put_file(scope, floor_id, upload), to: Files
-  defdelegate list_files(scope, floor_id, page, attached_files), to: Files
-  defdelegate get_file(scope, floor_id, sha256, attached_files), to: Files
-  defdelegate file_readable?(scope, floor_id, sha256, attached_files), to: Files
-  defdelegate stream_file(file, acc, receive_chunk), to: Files
-  defdelegate record_files(floor_id, batch), to: Files
-  defdelegate file_metadata_by_digest(floor_id, digests), to: Files
-
-  @doc "Whether the Floor has a File with the digest, for a caller that has authorized access."
-  def file_exists?(floor_id, sha256), do: Files.file_exists?(floor_id, sha256)
-
-  def subscribe, do: Phoenix.PubSub.subscribe(Matara.PubSub, @topic)
-  def notify_change, do: Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :floors_changed)
-
-  def list_floors(scope, page, runner_floor_ids) do
-    with :ok <- authorize(scope, :list_floors),
-         {:ok, listed} <- listed_floors(scope, runner_floor_ids) do
-      query =
-        from floor in listed,
-          select: %{
-            id: floor.id,
-            name: floor.name,
-            top_group_name: floor.top_group_name,
-            default_revision_id: floor.default_revision_id
-          }
-
-      Page.paginate(query, :id, page, & &1)
-    end
-  end
-
-  def create_floor(scope, attrs) do
-    transact_change(fn ->
-      with :ok <- authorize(scope, :create_floor) do
-        %Floor{} |> Floor.create_changeset(attrs) |> Repo.insert()
-      end
-    end)
-  end
-
-  def set_default_revision(scope, floor, revision_id) do
-    with :ok <- authorize(scope, :create_floor) do
-      floor |> change(default_revision_id: revision_id) |> Repo.update()
-    end
-  end
-
-  def rename_floor(scope, id, attrs) do
-    with_locked_floor(scope, :rename_floor, id, fn floor ->
-      floor |> Floor.update_changeset(attrs) |> Repo.update()
-    end)
-  end
-
-  def mark_floor_deleted(scope, id) do
-    with_locked_floor(scope, :delete_floor, id, fn floor ->
-      floor |> change(deleted_at: DateTime.utc_now()) |> Repo.update()
-    end)
-  end
-
-  @hard_delete_after_hours 12
-
-  def floors_due_for_hard_delete(scope) do
-    with :ok <- authorize(scope, :hard_delete_floor) do
-      cutoff = DateTime.add(DateTime.utc_now(), -@hard_delete_after_hours, :hour)
-
-      {:ok,
-       Repo.all(
-         from floor in deleted_floors(),
-           where: floor.deleted_at <= ^cutoff,
-           order_by: floor.deleted_at,
-           select: floor.id
-       )}
-    end
-  end
-
-  def fetch_deleted_floor(scope, id) do
-    with :ok <- authorize(scope, :hard_delete_floor), do: fetch(deleted_floors(), id)
-  end
-
-  def hard_delete_floor(scope, id) do
-    with {:ok, floor} <- fetch_deleted_floor(scope, id),
-         :ok <- Files.delete_files(Files.delete_floor_files(id)),
-         {:ok, _floor} <- Repo.delete(floor) do
-      {:ok, id}
-    end
-  end
-
-  defp with_locked_floor(scope, action, id, fun) do
-    transact_change(fn ->
-      with {:ok, _floor} <- fetch_floor(id),
-           :ok <- authorize(scope, action),
-           {:ok, floor} <- lock_floor(id, :update) do
-        fun.(floor)
-      end
-    end)
-  end
-
-  def authorize_file(scope, floor_id, access) when access in [:read, :write] do
-    with {:ok, _floor} <- fetch_floor(floor_id),
-         do: authorize(scope, file_action(access))
-  end
-
-  defp file_action(:read), do: :read_file
-  defp file_action(:write), do: :write_file
-
-  @doc "Fetches the Floor with the id."
-  def fetch_floor(id), do: fetch(floors(), id)
-
-  @doc "Whether a Floor with the id exists."
-  def floor_exists?(id), do: Repo.exists?(from floor in floors(), where: floor.id == ^id)
-
-  @doc """
-  Fetches the Floor with the id and locks its row until the transaction ends,
-  `FOR UPDATE` with `:update` and `FOR KEY SHARE` with `:key_share`.
-  """
-  def lock_floor(id, :update), do: fetch(lock(floors(), "FOR UPDATE"), id)
-  def lock_floor(id, :key_share), do: fetch(lock(floors(), "FOR KEY SHARE"), id)
-
-  # Every query that decides whether a Floor exists or may be used starts here.
-  defp floors, do: from(floor in Floor, where: is_nil(floor.deleted_at))
-
-  defp deleted_floors, do: from(floor in Floor, where: not is_nil(floor.deleted_at))
-
-  defp listed_floors(%Scope{kind: :runner}, %Ecto.Query{} = floor_ids),
-    do: {:ok, from(floor in floors(), where: floor.id in subquery(floor_ids))}
-
-  defp listed_floors(%Scope{kind: :runner}, _floor_ids), do: {:error, :forbidden}
-
-  defp listed_floors(%Scope{kind: kind}, _floor_ids) when kind in [:person, :runtime, :system],
-    do: {:ok, floors()}
-
-  @reads [:read_file]
-
-  @admin_actions [:create_floor, :rename_floor, :delete_floor]
-
-  @member_actions [:write_file]
-
-  # Whether the caller may perform the action; a refusal is always `:forbidden`.
-  # Checks that depend on a fetched row stay with it. Callers that check a role run it after
-  # the visibility fetch, so an id the caller cannot see stays `:not_found`.
-  defp authorize(%Scope{kind: :system}, _action), do: :ok
-  defp authorize(%Scope{kind: :runtime}, :list_floors), do: :ok
-  defp authorize(%Scope{kind: :person}, :list_floors), do: :ok
-  defp authorize(%Scope{kind: :runner}, :list_floors), do: :ok
-  defp authorize(%Scope{kind: :person}, action) when action in @reads, do: :ok
-  defp authorize(%Scope{kind: :runner}, action) when action in @reads, do: :ok
-
-  defp authorize(%Scope{kind: :person} = scope, action) when action in @admin_actions,
-    do: require_admin(scope)
-
-  defp authorize(%Scope{kind: :person} = scope, action) when action in @member_actions,
-    do: require_member(scope)
-
-  defp authorize(_scope, _action), do: {:error, :forbidden}
-
-  defp require_admin(scope) do
-    if Scope.admin?(scope), do: :ok, else: {:error, :forbidden}
-  end
-
-  defp require_member(scope) do
-    if Scope.member?(scope), do: :ok, else: {:error, :forbidden}
-  end
-
-  defp transact_change(fun) do
-    outermost? = not Repo.in_transaction?()
-    result = Repo.transact(fun)
-
-    if outermost? and match?({:ok, _}, result), do: notify_change()
-    result
-  end
-
-  def floor_projection(floor, default_number),
-    do: %{
-      id: floor.id,
-      name: floor.name,
-      top_group_name: floor.top_group_name,
-      default_revision_id: floor.default_revision_id,
-      default_revision_number: default_number
-    }
+  defdelegate list_secrets(scope, floor_id, page), to: UseCases.Secrets
+  defdelegate set_secret(scope, floor_id, name, value), to: UseCases.Secrets
+  defdelegate delete_secret(scope, floor_id, name), to: UseCases.Secrets
+  defdelegate reencrypt_all, to: UseCases.Secrets
 end

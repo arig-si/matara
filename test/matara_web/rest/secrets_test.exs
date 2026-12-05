@@ -5,8 +5,7 @@ defmodule MataraWeb.Rest.SecretsTest do
   import OpenApiSpex.TestAssertions
   import Phoenix.LiveViewTest
 
-  alias Matara.{Repo, Revisions}
-  alias Matara.Floors.Secrets
+  alias Matara.{Floors, Repo, Revisions}
 
   setup do
     {owner, token} = owner_fixture()
@@ -147,15 +146,17 @@ defmodule MataraWeb.Rest.SecretsTest do
     headers = %{"X-Tenant" => "acme", "Authorization" => %{"secret" => "crm-token"}}
 
     assert {:ok, [{"authorization", ^value}, {"x-tenant", "acme"}]} =
-             Secrets.resolve_headers(floor, headers)
+             Floors.resolve_secret_headers(floor, headers)
 
     other = resource(token, :post, "/floors", %{"name" => "Other Floor"})["id"]
-    assert {:error, {:missing_secret, "crm-token"}} = Secrets.resolve_headers(other, headers)
+
+    assert {:error, {:missing_secret, "crm-token"}} =
+             Floors.resolve_secret_headers(other, headers)
 
     other_headers = Map.put(headers, "X-Other", %{"secret" => "crm-z-token"})
 
     assert {:error, {:missing_secret, "crm-token"}} =
-             Secrets.resolve_headers(other, other_headers)
+             Floors.resolve_secret_headers(other, other_headers)
 
     assert resource(token, :get, "/floors/#{other}/secrets") == []
 
@@ -163,11 +164,13 @@ defmodule MataraWeb.Rest.SecretsTest do
     resource(token, :put, path <> "/crm-token", %{"value" => replacement})
 
     assert {:ok, [{"authorization", ^replacement}, {"x-tenant", "acme"}]} =
-             Secrets.resolve_headers(floor, headers)
+             Floors.resolve_secret_headers(floor, headers)
 
     Repo.update_all(Matara.Floors.Secret, set: [ciphertext: "corrupt"])
-    assert {:error, :secret_unavailable} = Secrets.resolve_headers(floor, headers)
-    assert {:ok, [{"x-tenant", "acme"}]} = Secrets.resolve_headers(floor, %{"X-Tenant" => "acme"})
+    assert {:error, :secret_unavailable} = Floors.resolve_secret_headers(floor, headers)
+
+    assert {:ok, [{"x-tenant", "acme"}]} =
+             Floors.resolve_secret_headers(floor, %{"X-Tenant" => "acme"})
   end
 
   describe "secrets key" do
@@ -193,7 +196,7 @@ defmodule MataraWeb.Rest.SecretsTest do
         Keyword.put(endpoint, :secret_key_base, String.duplicate("rotated-", 12))
       )
 
-      assert {:ok, [{"authorization", "Bearer keyed"}]} = Secrets.resolve_headers(floor, h)
+      assert {:ok, [{"authorization", "Bearer keyed"}]} = Floors.resolve_secret_headers(floor, h)
     end
 
     test "an Extension key follows MATARA_SECRETS_KEY, not SECRET_KEY_BASE", %{
@@ -224,14 +227,14 @@ defmodule MataraWeb.Rest.SecretsTest do
       assert {:error, :extension_unavailable} = Extensions.resolve("com.example.keyed")
 
       Application.put_env(:matara, :secrets_key_previous, original)
-      assert {:ok, 2} = Secrets.reencrypt_all()
+      assert {:ok, 2} = Floors.reencrypt_all()
       Application.delete_env(:matara, :secrets_key_previous)
       assert {:ok, %{key: ^key}} = Extensions.resolve("com.example.keyed")
     end
 
     test "a wrong key gives secret_unavailable and no value", %{floor: floor, headers: h} do
       Application.put_env(:matara, :secrets_key, String.duplicate("w", 40))
-      assert {:error, :secret_unavailable} = Secrets.resolve_headers(floor, h)
+      assert {:error, :secret_unavailable} = Floors.resolve_secret_headers(floor, h)
     end
 
     test "the previous key is read, the current key writes, re-encryption drops the previous",
@@ -239,21 +242,21 @@ defmodule MataraWeb.Rest.SecretsTest do
       new = String.duplicate("n", 40)
       Application.put_env(:matara, :secrets_key, new)
       Application.put_env(:matara, :secrets_key_previous, original)
-      assert {:ok, [{"authorization", "Bearer keyed"}]} = Secrets.resolve_headers(floor, h)
+      assert {:ok, [{"authorization", "Bearer keyed"}]} = Floors.resolve_secret_headers(floor, h)
 
       resource(token, :put, path <> "/crm-new", %{"value" => "Bearer new"})
       Application.delete_env(:matara, :secrets_key_previous)
-      assert {:error, :secret_unavailable} = Secrets.resolve_headers(floor, h)
+      assert {:error, :secret_unavailable} = Floors.resolve_secret_headers(floor, h)
 
       Application.put_env(:matara, :secrets_key_previous, original)
-      assert {:ok, 2} = Secrets.reencrypt_all()
+      assert {:ok, 2} = Floors.reencrypt_all()
       Application.delete_env(:matara, :secrets_key_previous)
-      assert {:ok, [{"authorization", "Bearer keyed"}]} = Secrets.resolve_headers(floor, h)
+      assert {:ok, [{"authorization", "Bearer keyed"}]} = Floors.resolve_secret_headers(floor, h)
     end
 
     test "re-encryption changes nothing when a value is unreadable", %{floor: floor} do
       Repo.update_all(Matara.Floors.Secret, set: [ciphertext: "corrupt"])
-      assert {:error, 1} = Secrets.reencrypt_all()
+      assert {:error, 1} = Floors.reencrypt_all()
 
       assert Repo.get_by!(Matara.Floors.Secret, floor_id: floor, name: "crm-token").ciphertext ==
                "corrupt"

@@ -33,9 +33,9 @@
       "Matara.Floors",
       "Matara.Floors.Floor",
       "Matara.Floors.Secret",
-      "Matara.Floors.Secrets",
       "Matara.Floors.FloorFile",
-      "Matara.Floors.Files"
+      "Matara.Floors.UseCases.*",
+      "Matara.Floors.Queries.*"
     ],
     revisions: [
       "Matara.Revisions",
@@ -159,7 +159,7 @@
   calls: [
     forbidden: [
       {["MataraWeb", "MataraWeb.*", "Matara.CrossContext", "Matara.CrossContext.*"],
-       ["Matara.Work.*.*"]}
+       ["Matara.Floors.*.*", "Matara.Work.*.*"]}
     ]
   ],
   checks: [

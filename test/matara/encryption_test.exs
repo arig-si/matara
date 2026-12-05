@@ -5,7 +5,7 @@ defmodule Matara.EncryptionTest do
 
   alias Matara.{Accounts, CrossContext, Extensions, Floors, Repo}
   alias Matara.Extensions.Extension
-  alias Matara.Floors.{Secret, Secrets}
+  alias Matara.Floors.Secret
 
   @floor_ciphertext "XCP.0Wg4_PFQk5PfswrWClh9lGY84lAEVTX2X5jQj-yQ3s9mqoFqECjUXw02HxrgrjMH2cxwVZSROhjOcEAenkolC62GcTdr6xyRwpLXTTRzI7_MfqaxsH3NBQ"
   @extension_ciphertext "XCP.RBwQK0Il60ioBMEtwFn6g-28dqMZAsSiGehExmcwNiUWlsHB1JE1AOGy3E_F0j0QKInMkNA6wzCu_4unqQEfZZp25JhT-nb0orUuCoxWIjFjD73iPNaZGvyxsX-4pXcDb2-62B0AgR4g"
@@ -22,7 +22,9 @@ defmodule Matara.EncryptionTest do
       last_set_at: DateTime.utc_now(:microsecond)
     })
 
-    assert Secrets.resolve_headers(floor.id, %{"Authorization" => %{"secret" => "crm-token"}}) ==
+    assert Floors.resolve_secret_headers(floor.id, %{
+             "Authorization" => %{"secret" => "crm-token"}
+           }) ==
              {:ok, [{"authorization", "floor-value-written-before"}]}
   end
 

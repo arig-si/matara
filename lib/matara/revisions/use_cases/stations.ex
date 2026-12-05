@@ -13,7 +13,6 @@ defmodule Matara.Revisions.UseCases.Stations do
   alias Matara.Access.Scope
   alias Matara.Configuration
   alias Matara.Extensions.Extension
-  alias Matara.Floors.Secrets
 
   alias Matara.Revisions.{
     MCPServers,
@@ -65,7 +64,7 @@ defmodule Matara.Revisions.UseCases.Stations do
              page,
              Configuration.key_pattern()
            ) do
-      set = Secrets.stored_names(revision.floor_id, page.data)
+      set = Floors.stored_secret_names(revision.floor_id, page.data)
       {:ok, %{page | data: Enum.map(page.data, &%{name: &1, set: MapSet.member?(set, &1)})}}
     end
   end
