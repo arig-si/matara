@@ -127,15 +127,9 @@
       # Known violations, to be removed.
       {:accounts, :work_orders,
        except_edges: [
-         {"Matara.Accounts", "Matara.Work.Access"},
-         {"Matara.Accounts", "Matara.Work.Item"},
-         {"Matara.Accounts", "Matara.Work.Transaction"}
+         {"Matara.Accounts", "Matara.Work.Item"}
        ]},
-      # Known violations, to be removed.
-      {:accounts, :work_agents,
-       except_edges: [
-         {"Matara.Accounts", "Matara.Work.Approvals"}
-       ]},
+      {:accounts, :work_agents},
       {:accounts, :cross_context},
       {:accounts, :web},
       {:accounts, :ops},

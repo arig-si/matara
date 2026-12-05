@@ -5,7 +5,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
   import OpenApiSpex.TestAssertions
   import Matara.Revisions, only: [mcp_server_for_runner: 3]
 
-  alias Matara.{Accounts, Repo, Revisions}
+  alias Matara.{Accounts, CrossContext, Repo, Revisions}
   alias Matara.Revisions.Station
 
   @crm %{
@@ -266,7 +266,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
     assert {:ok, owner_scope} = Accounts.authenticate_token(ctx.owner)
     assert {:error, :forbidden} = mcp_server_for_runner(owner_scope, item, "crm")
 
-    assert {:ok, _} = Accounts.revoke_token(owner_scope, scope.token_id)
+    assert {:ok, _} = CrossContext.revoke_token(owner_scope, scope.token_id)
 
     forward =
       build_conn()

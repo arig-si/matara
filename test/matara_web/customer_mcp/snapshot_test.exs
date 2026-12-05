@@ -551,7 +551,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
       assert {:error, :not_found} = Snapshot.get(ctx.submitter, %{"work_order_id" => id})
     end
 
-    assert {:ok, _} = Accounts.revoke_token(ctx.owner, ctx.submitter.token_id)
+    assert {:ok, _} = CrossContext.revoke_token(ctx.owner, ctx.submitter.token_id)
     assert {:error, :unauthenticated} = Snapshot.get(ctx.submitter, args)
   end
 
