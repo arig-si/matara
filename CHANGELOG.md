@@ -15,6 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Rename Matara.Work.Input and Matara.Work.Page to Matara.Input and Matara.Page (#77)
 - Merge the work_orders and work_agents Reach layers into work (#76)
 - Move the run ended rule from Matara.Work.ApprovalSession to Matara.Work.Item (#75)
 - Move the Work Orders screen query to Matara.CrossContext (#74)

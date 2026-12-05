@@ -10,7 +10,7 @@ defmodule Matara.Floors.Files do
   alias Matara.{Files, Floors, Repo}
   alias Matara.Access.Scope
   alias Matara.Floors.FloorFile
-  alias Matara.Work.Page
+  alias Matara.Page
 
   def put_file(scope, floor_id, upload) do
     with :ok <- Floors.authorize_file(scope, floor_id, :write),
@@ -67,7 +67,7 @@ defmodule Matara.Floors.Files do
   def list_files(scope, floor_id, page, attached_files) do
     with {:ok, visible} <- read_filter(scope, floor_id, attached_files),
          {:ok, page} <-
-           Page.list(
+           Page.paginate(
              from(file in visible.(from(file in FloorFile, as: :file)),
                where: file.floor_id == ^floor_id
              ),

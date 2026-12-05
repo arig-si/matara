@@ -5,7 +5,8 @@ defmodule Matara.Work.Heartbeat do
 
   alias Matara.{Floors, Repo}
   alias Matara.Revisions.Revision
-  alias Matara.Work.{Access, Input, Item, Order, Transaction}
+  alias Matara.Input
+  alias Matara.Work.{Access, Item, Order, Transaction}
 
   @max_runners 10_000
   @max_reported_run 2_147_483_647
@@ -13,7 +14,7 @@ defmodule Matara.Work.Heartbeat do
 
   def report(scope, floor_id, attrs) do
     with :ok <- Access.runtime(scope),
-         {:ok, floor_id} <- Input.parse_id(floor_id),
+         {:ok, floor_id} <- Input.parse_uuid(floor_id),
          {:ok, beats} <- parse_beats(attrs),
          {:ok, orders} <- store_heartbeat(floor_id, beats) do
       Enum.each(orders, &notify_order/1)
@@ -28,7 +29,7 @@ defmodule Matara.Work.Heartbeat do
     result =
       Transaction.item(scope, item_id, "runner_heartbeat", fn scope, order, item ->
         with :ok <- Access.supplier(scope, item),
-             {:ok, %{run: run}} <- Input.parse(attrs, run: {:at_least, 0}),
+             {:ok, %{run: run}} <- Input.parse_input(attrs, run: {:at_least, 0}),
              at = DateTime.to_iso8601(DateTime.utc_now()),
              {:ok, beat} <- accepted_beat(item, [run], actual_run(item), at) do
           touch_runner(order, item, beat)
@@ -80,7 +81,7 @@ defmodule Matara.Work.Heartbeat do
        when is_list(runners) and length(runners) <= @max_runners do
     beats =
       for %{"work_item_id" => id} = line <- runners,
-          {:ok, id} <- [Input.parse_id(id)],
+          {:ok, id} <- [Input.parse_uuid(id)],
           run = Map.get(line, "run", :unknown),
           run == :unknown or (is_integer(run) and run in 0..@max_reported_run),
           reduce: %{} do
@@ -91,7 +92,7 @@ defmodule Matara.Work.Heartbeat do
   end
 
   defp parse_beats(_attrs),
-    do: Input.invalid(:runners, "must be a list of at most #{@max_runners} entries")
+    do: Input.invalid_input(:runners, "must be a list of at most #{@max_runners} entries")
 
   defp store_heartbeat(floor_id, beats) do
     Repo.transact(fn ->

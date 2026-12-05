@@ -9,8 +9,8 @@
       "Matara.Mailer",
       "Matara.Schema",
       "Matara.Text",
-      "Matara.Work.Input",
-      "Matara.Work.Page"
+      "Matara.Input",
+      "Matara.Page"
     ],
     access: [
       "Matara.Access.*"

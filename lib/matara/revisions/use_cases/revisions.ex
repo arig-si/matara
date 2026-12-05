@@ -6,7 +6,7 @@ defmodule Matara.Revisions.UseCases.Revisions do
   alias Matara.{Floors, Repo}
   alias Matara.Access.Scope
   alias Matara.Revisions.{Revision, StationGroup}
-  alias Matara.Work.Page
+  alias Matara.Page
 
   def get_revision(scope, id) do
     with :ok <- authorize(scope, :get_revision),
@@ -19,7 +19,7 @@ defmodule Matara.Revisions.UseCases.Revisions do
     with :ok <- authorize(scope, :list_revisions),
          {:ok, _floor} <- fetch_visible_floor(scope, floor_id) do
       query = from rev in visible_revisions(scope), where: rev.floor_id == ^floor_id
-      Page.list(query, :id, page, &revision_projection/1)
+      Page.paginate(query, :id, page, &revision_projection/1)
     end
   end
 

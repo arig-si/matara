@@ -4,7 +4,8 @@ defmodule Matara.Work.Access do
   import Matara.Repo, only: [fetch: 2]
 
   alias Matara.Access.Scope
-  alias Matara.Work.{Input, Item, Order, Ask}
+  alias Matara.Input
+  alias Matara.Work.{Item, Order, Ask}
   alias Matara.Repo
 
   def runner_command_allowed(scope, item \\ nil)
@@ -46,7 +47,7 @@ defmodule Matara.Work.Access do
   def item_for(%Scope{kind: :runtime}, id, :runtime), do: fetch(Item, id)
 
   def item_for(%Scope{kind: :runner, subject_id: item_id} = scope, id, :own_or_child) do
-    case Input.parse_id(id) do
+    case Input.parse_uuid(id) do
       {:ok, ^item_id} -> item(scope, item_id)
       _ -> item_for(scope, id, :child)
     end
@@ -86,7 +87,7 @@ defmodule Matara.Work.Access do
             (item.id == ^item_id or item.parent_id == ^item_id),
         select: {ask, item}
 
-    with {:ok, id} <- Input.parse_id(id),
+    with {:ok, id} <- Input.parse_uuid(id),
          {_, _} = result <- Repo.one(where(query, [ask], ask.id == ^id)) do
       {:ok, result}
     else

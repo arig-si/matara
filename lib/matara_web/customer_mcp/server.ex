@@ -10,7 +10,7 @@ defmodule MataraWeb.CustomerMcp.Server do
   alias Anubis.Server.{Component.Tool, Response}
   alias Matara.CrossContext
   alias Matara.Access.Scope
-  alias Matara.Work.Input
+  alias Matara.Input
   alias MataraWeb.CustomerMcp.Tools
   alias MataraWeb.Rest.Errors
 
@@ -39,8 +39,8 @@ defmodule MataraWeb.CustomerMcp.Server do
   defp request_scope(%{
          "matara-mcp-credential" => <<person_id::binary-size(36), ":", token_id::binary-size(36)>>
        }) do
-    with {:ok, person_id} <- Input.parse_id(person_id),
-         {:ok, token_id} <- Input.parse_id(token_id),
+    with {:ok, person_id} <- Input.parse_uuid(person_id),
+         {:ok, token_id} <- Input.parse_uuid(token_id),
          {:ok, scope} <-
            CrossContext.refresh_scope(%Scope{
              kind: :person,

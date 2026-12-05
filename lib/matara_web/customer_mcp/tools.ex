@@ -4,7 +4,9 @@ defmodule MataraWeb.CustomerMcp.Tools do
   alias Matara.{CrossContext, Work}
   alias Matara.Access.Scope
   alias Matara.Configuration
-  alias Matara.Work.{Attachments, Input}
+  alias Matara.Input
+  import Matara.Input, only: [invalid_input: 2]
+  alias Matara.Work.Attachments
   alias MataraWeb.CustomerMcp.Snapshot
 
   @max_bigint Input.max_bigint()
@@ -219,7 +221,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
   defp input_schema(name) do
     case Enum.find(tool_specs(), &(&1.name == name)) do
       %{inputSchema: schema} -> {:ok, schema}
-      nil -> Input.invalid(:name, "must name a customer tool")
+      nil -> invalid_input(:name, "must name a customer tool")
     end
   end
 
@@ -233,12 +235,12 @@ defmodule MataraWeb.CustomerMcp.Tools do
     end
   end
 
-  defp validate_args(_args, _schema), do: Input.invalid(:arguments, "must be an object")
+  defp validate_args(_args, _schema), do: invalid_input(:arguments, "must be an object")
 
   defp validate_keys(args, allowed) do
     if Map.keys(args) -- allowed == [],
       do: :ok,
-      else: Input.invalid(:arguments, "contains an unknown property")
+      else: invalid_input(:arguments, "contains an unknown property")
   end
 
   defp validate_fields(args, schema) do
@@ -249,7 +251,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
             validate_value(field, value, property)
 
           :error ->
-            if field in schema.required, do: Input.invalid(field, "is required"), else: :ok
+            if field in schema.required, do: invalid_input(field, "is required"), else: :ok
         end
 
       if result == :ok, do: {:cont, :ok}, else: {:halt, result}
@@ -258,7 +260,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
 
   defp validate_customer(%{"customer_id" => id, "customer_email" => email})
        when not is_nil(id) and not is_nil(email),
-       do: Input.invalid(:customer_email, "give either customer_email or customer_id")
+       do: invalid_input(:customer_email, "give either customer_email or customer_id")
 
   defp validate_customer(_args), do: :ok
 
@@ -267,11 +269,11 @@ defmodule MataraWeb.CustomerMcp.Tools do
   defp validate_value(field, value, %{type: [type, "null"]} = property),
     do: validate_value(field, value, %{property | type: type})
 
-  defp validate_value(field, nil, _property), do: Input.invalid(field, "must not be null")
+  defp validate_value(field, nil, _property), do: invalid_input(field, "must not be null")
 
   defp validate_value(field, value, %{type: "integer", minimum: min, maximum: max} = property) do
     if value === 0 and property[:not] == %{const: 0} do
-      Input.invalid(field, "must be nonzero")
+      invalid_input(field, "must be nonzero")
     else
       validate_scalar(field, value, min..max)
     end
@@ -286,15 +288,19 @@ defmodule MataraWeb.CustomerMcp.Tools do
   defp validate_value(:profile, value, _property) do
     if Configuration.key?(value),
       do: :ok,
-      else: Input.invalid(:profile, "must be a Profile name")
+      else: invalid_input(:profile, "must be a Profile name")
   end
 
   defp validate_value(field, value, %{type: "string", grapheme_limit: max} = property) do
-    # Presence was checked above. Work.Input applies the selected text rule to the raw text.
+    # Presence was checked above. Matara.Input applies the selected text rule to the raw text.
     with {:ok, _} <-
-           Input.parse(%{Atom.to_string(field) => value}, [{field, {text_rule(property), max}}], [
-             field
-           ]),
+           Input.parse_input(
+             %{Atom.to_string(field) => value},
+             [{field, {text_rule(property), max}}],
+             [
+               field
+             ]
+           ),
          do: :ok
   end
 
@@ -306,7 +312,8 @@ defmodule MataraWeb.CustomerMcp.Tools do
   defp text_rule(_property), do: :string
 
   defp validate_scalar(field, value, rule) do
-    with {:ok, _} <- Input.parse(%{Atom.to_string(field) => value}, [{field, rule}]), do: :ok
+    with {:ok, _} <- Input.parse_input(%{Atom.to_string(field) => value}, [{field, rule}]),
+         do: :ok
   end
 
   defp tool(name, description, required, optional \\ []) do

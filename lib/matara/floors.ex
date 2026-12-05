@@ -13,7 +13,7 @@ defmodule Matara.Floors do
 
   alias Matara.Floors.{Files, Floor}
 
-  alias Matara.Work.Page
+  alias Matara.Page
 
   @topic "floors"
 
@@ -43,7 +43,7 @@ defmodule Matara.Floors do
             default_revision_id: floor.default_revision_id
           }
 
-      Page.list(query, :id, page, & &1)
+      Page.paginate(query, :id, page, & &1)
     end
   end
 

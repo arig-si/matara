@@ -2,7 +2,7 @@ defmodule Matara.Access.Tokens do
   import Ecto.Query
   alias Matara.Repo
   alias Matara.Access.AccessToken
-  alias Matara.Work.Input
+  alias Matara.Input
 
   def get_by_raw(raw) when is_binary(raw) and byte_size(raw) == 43,
     do: Repo.get_by(AccessToken, digest: digest(raw))
@@ -10,7 +10,7 @@ defmodule Matara.Access.Tokens do
   def get_by_raw(_raw), do: nil
 
   def get(id) do
-    case Input.parse_id(id) do
+    case Input.parse_uuid(id) do
       {:ok, id} -> Repo.get(AccessToken, id)
       :error -> nil
     end

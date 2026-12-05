@@ -2,7 +2,7 @@ defmodule Matara.Access.AccessToken do
   use Matara.Schema
   import Ecto.Changeset
 
-  alias Matara.Work.Input
+  alias Matara.Input
 
   schema "access_tokens" do
     field :digest, :binary, redact: true
@@ -17,7 +17,7 @@ defmodule Matara.Access.AccessToken do
     |> validate_required([:kind, :subject_id])
     |> validate_inclusion(:kind, [:person])
     |> validate_change(:subject_id, fn :subject_id, _id ->
-      case Input.parse_id(Map.get(attrs, "subject_id", Map.get(attrs, :subject_id))) do
+      case Input.parse_uuid(Map.get(attrs, "subject_id", Map.get(attrs, :subject_id))) do
         {:ok, _id} -> []
         :error -> [subject_id: "is invalid"]
       end

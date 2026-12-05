@@ -10,7 +10,8 @@ defmodule Matara.Accounts do
   alias Matara.Access.{AccessToken, Scope, Tokens}
   alias Matara.Accounts.{User, UserNotifier, UserToken}
 
-  alias Matara.Work.{Input, Page}
+  alias Matara.Input
+  alias Matara.Page
 
   def authenticate_token(%AccessToken{} = token), do: token_scope(token)
   def authenticate_token(nil), do: {:error, :unauthenticated}
@@ -44,7 +45,7 @@ defmodule Matara.Accounts do
 
   def list_people(scope, page) do
     with {:ok, _owner} <- authorized_owner(scope) do
-      Page.list(User, :id, page, &person_metadata/1)
+      Page.paginate(User, :id, page, &person_metadata/1)
     end
   end
 
@@ -210,7 +211,7 @@ defmodule Matara.Accounts do
   defp person_metadata(user), do: Map.take(user, [:id, :email, :role])
 
   defp find(schema, id) do
-    case Input.parse_id(id) do
+    case Input.parse_uuid(id) do
       {:ok, id} -> Repo.get(schema, id)
       :error -> nil
     end

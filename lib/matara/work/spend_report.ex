@@ -4,7 +4,7 @@ defmodule Matara.Work.SpendReport do
 
   alias Matara.Work.Item
 
-  @max_token_count Matara.Work.Input.max_bigint()
+  @max_token_count Matara.Input.max_bigint()
   @token_fields [:input_tokens, :output_tokens, :cache_read_tokens, :cache_write_tokens]
 
   schema "work_spend_reports" do

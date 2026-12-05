@@ -6,7 +6,8 @@ defmodule Matara.Extensions do
   alias Matara.{Encryption, Repo}
   alias Matara.Access.Scope
   alias Matara.Extensions.Extension
-  alias Matara.Work.{Input, Page}
+  alias Matara.Input
+  alias Matara.Page
 
   @topic "extensions"
   @salt "extension-key:v1"
@@ -21,7 +22,7 @@ defmodule Matara.Extensions do
   def list(scope, page) do
     with :ok <- require_owner(scope) do
       from(extension in Extension, select: map(extension, ^@metadata))
-      |> Page.list(:identifier, page, &Function.identity/1, Extension.identifier_regex())
+      |> Page.paginate(:identifier, page, &Function.identity/1, Extension.identifier_regex())
     end
   end
 
@@ -98,14 +99,14 @@ defmodule Matara.Extensions do
     do:
       if(Extension.identifier?(identifier),
         do: :ok,
-        else: Input.invalid(:identifier, "is invalid")
+        else: Input.invalid_input(:identifier, "is invalid")
       )
 
   defp validate_address(address) do
     if Extension.address?(address) do
       :ok
     else
-      Input.invalid(
+      Input.invalid_input(
         :address,
         "must be an absolute HTTP(S) URL without credentials, a query, or a fragment"
       )

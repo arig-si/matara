@@ -6,7 +6,9 @@ defmodule Matara.History do
   alias Matara.Revisions.Station
   alias Matara.History.Event
   alias Matara.Repo
-  alias Matara.Work.{Access, Input, Item, Page}
+  alias Matara.Input
+  alias Matara.Page
+  alias Matara.Work.{Access, Item}
 
   @orders_topic "work-orders"
   @asks_topic "work-asks"
@@ -43,10 +45,10 @@ defmodule Matara.History do
 
   def list_events(scope, order_id, page) do
     with {:ok, query} <- visible_events(scope, order_id),
-         {:ok, filters} <- Input.parse(page, [order: ~w(asc desc)], [:order]),
+         {:ok, filters} <- Input.parse_input(page, [order: ~w(asc desc)], [:order]),
          {:ok, query} <- filter_kinds(query, page["kind"]) do
       direction = if filters[:order] == "desc", do: :desc, else: :asc
-      Page.history(query, page, direction, &Event.project/1)
+      Page.paginate_by_seq(query, page, direction, &Event.project/1)
     end
   end
 
@@ -59,7 +61,7 @@ defmodule Matara.History do
           (event.kind == "wanted_changed" and
              fragment("?->>'reason'", event.detail) in ^@hold_reasons)
       )
-      |> Page.history(page, :desc, &Event.project/1)
+      |> Page.paginate_by_seq(page, :desc, &Event.project/1)
     end
   end
 
@@ -174,7 +176,7 @@ defmodule Matara.History do
 
     if kinds != [] and Enum.all?(kinds, &(&1 in Event.kinds())),
       do: {:ok, where(query, [event], event.kind in ^kinds)},
-      else: Input.invalid(:kind, "must contain History kinds")
+      else: Input.invalid_input(:kind, "must contain History kinds")
   end
 
   @doc false

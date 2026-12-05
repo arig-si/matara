@@ -8,16 +8,18 @@ defmodule Matara.Work do
   alias Matara.Floors.Floor
   alias Matara.Revisions.{Revision, Station}
 
+  alias Matara.Input
+  import Matara.Input, only: [parse_input: 2, parse_input: 3, invalid_input: 2]
+  import Matara.Page, only: [paginate: 4, paginate: 6]
+
   alias Matara.Work.{
     Access,
     Actions,
     Ask,
     Attachments,
     GitStorage,
-    Input,
     Item,
     Order,
-    Page,
     Repository,
     SpendReport,
     Transaction,
@@ -48,7 +50,7 @@ defmodule Matara.Work do
 
   def list_orders(scope, page) do
     with {:ok, filters} <-
-           Input.parse(page, [floor_id: :id, order: ~w(asc desc)], [:floor_id, :order]) do
+           parse_input(page, [floor_id: :id, order: ~w(asc desc)], [:floor_id, :order]) do
       query = with_root(Access.orders(scope))
 
       query =
@@ -57,7 +59,7 @@ defmodule Matara.Work do
           else: query
 
       direction = if filters[:order] == "desc", do: :desc, else: :asc
-      Page.list(query, :id, page, &Function.identity/1, :id, direction)
+      paginate(query, :id, page, &Function.identity/1, :id, direction)
     end
   end
 
@@ -69,7 +71,7 @@ defmodule Matara.Work do
 
   @doc false
   def get_order_snapshot(%Scope{kind: :person} = scope, order_id) do
-    with {:ok, id} <- Input.parse_id(order_id),
+    with {:ok, id} <- Input.parse_uuid(order_id),
          order when not is_nil(order) <-
            scope
            |> Access.orders()
@@ -110,7 +112,7 @@ defmodule Matara.Work do
           state_changed_at: subquery(last_state_change)
         }
       )
-      |> Page.list(:id, page, fn item ->
+      |> paginate(:id, page, fn item ->
         Map.merge(
           Item.project_for_viewer(item, scope),
           Map.take(item, [:created_at, :state_changed_at])
@@ -123,7 +125,7 @@ defmodule Matara.Work do
     with {:ok, parent} <- Access.item(scope, parent_id),
          :ok <- children_reader(scope, parent) do
       fields = [:id, :parent_id, :station_id, :title, :state, :budget_nano, :spent_nano]
-      parent.id |> Tree.children() |> Page.list(:id, page, &Map.take(&1, fields))
+      parent.id |> Tree.children() |> paginate(:id, page, &Map.take(&1, fields))
     end
   end
 
@@ -459,14 +461,14 @@ defmodule Matara.Work do
   def list_asks(scope, order_id, page) do
     with {:ok, order} <- Access.order(scope, order_id),
          {:ok, query} <- Ask.filter(scope, order.id, page) do
-      Page.list(query, :id, page, &Ask.project/1)
+      paginate(query, :id, page, &Ask.project/1)
     end
   end
 
   def submit_order(scope, attrs) do
     with :ok <- Access.person_writer(scope),
          {:ok, values} <-
-           Input.parse(
+           parse_input(
              attrs,
              [floor_id: :id, revision_id: :id, customer_email: {:nonempty_string, 160}] ++
                @owner_fields,
@@ -508,12 +510,12 @@ defmodule Matara.Work do
 
   defp resolve_customer(_scope, %{customer_email: email, customer_id: id})
        when not is_nil(email) and not is_nil(id),
-       do: Input.invalid(:customer_email, "give either customer_email or customer_id")
+       do: invalid_input(:customer_email, "give either customer_email or customer_id")
 
   defp resolve_customer(scope, %{customer_email: email} = values) when is_binary(email) do
     case Matara.Accounts.get_person_by_email(scope, email) do
       {:ok, person} -> {:ok, Map.put(values, :customer_id, person.id)}
-      {:error, :not_found} -> Input.invalid(:customer_email, "must identify a visible person")
+      {:error, :not_found} -> invalid_input(:customer_email, "must identify a visible person")
     end
   end
 
@@ -589,7 +591,7 @@ defmodule Matara.Work do
   def report_spend(scope, item_id, attrs) do
     Transaction.item(scope, item_id, "spend_reported", fn scope, order, item ->
       with :ok <- Access.supplier(scope, item),
-           {:ok, %{amount_nano: amount}} <- Input.parse(attrs, amount_nano: :integer) do
+           {:ok, %{amount_nano: amount}} <- parse_input(attrs, amount_nano: :integer) do
         item = save_parked(item, nil)
 
         if amount == 0 do
@@ -649,20 +651,20 @@ defmodule Matara.Work do
   end
 
   defp child_target(%{"supplier" => _name, "supplying_station_id" => _id}),
-    do: Input.invalid(:supplier, "give either supplier or supplying_station_id")
+    do: invalid_input(:supplier, "give either supplier or supplying_station_id")
 
   defp child_target(%{"supplier" => _name} = attrs) do
-    with {:ok, %{supplier: name}} <- Input.parse(attrs, supplier: {:nonempty_string, 64}),
+    with {:ok, %{supplier: name}} <- parse_input(attrs, supplier: {:nonempty_string, 64}),
          do: {:ok, {:name, name}}
   end
 
   defp child_target(attrs) do
-    with {:ok, %{supplying_station_id: id}} <- Input.parse(attrs, supplying_station_id: :id),
+    with {:ok, %{supplying_station_id: id}} <- parse_input(attrs, supplying_station_id: :id),
          do: {:ok, {:id, id}}
   end
 
   defp item_attrs(scope, attrs, revision_id, floor_id, station_id) do
-    with {:ok, values} <- Input.parse(attrs, @item_fields, @optional_item_fields),
+    with {:ok, values} <- parse_input(attrs, @item_fields, @optional_item_fields),
          {:ok, profile} <- Revisions.select_profile(revision_id, station_id, values[:profile]),
          {:ok, attachments} <-
            Attachments.validate(scope, floor_id, Map.get(attrs, "attachments", [])) do

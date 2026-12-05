@@ -9,7 +9,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
 
   alias Anubis.Server.{Component.Tool, Response}
   alias Matara.{CrossContext, Work}
-  alias Matara.Work.Input
+  alias Matara.Input
   alias MataraWeb.WorkItemMcp.{Allocation, Lifecycle, Reads, Repositories}
   alias MataraWeb.Rest.Errors
 
@@ -160,7 +160,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
     Enum.find_value(@id_fields, :ok, fn {field, type} ->
       value = args[field]
 
-      if not is_nil(value) and Input.parse_id(value) == :error do
+      if not is_nil(value) and Input.parse_uuid(value) == :error do
         {:error, "#{field} must be a #{type} id in UUID format."}
       end
     end)

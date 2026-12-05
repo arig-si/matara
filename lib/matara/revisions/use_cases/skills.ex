@@ -10,7 +10,7 @@ defmodule Matara.Revisions.UseCases.Skills do
   alias Matara.Access.Scope
   alias Matara.Files.Storage
   alias Matara.Revisions.{Revision, Skill, Station, UseCases}
-  alias Matara.Work.Page
+  alias Matara.Page
 
   @key ~r/\A[a-z][a-z0-9-]{0,63}\z/
   @max_skill_entries 1_000
@@ -88,7 +88,7 @@ defmodule Matara.Revisions.UseCases.Skills do
 
   def list_skills(scope, revision_id, page) do
     with {:ok, query} <- skill_read_query(scope, revision_id),
-         {:ok, page} <- Page.list(query, :name, page, & &1, @key),
+         {:ok, page} <- Page.paginate(query, :name, page, & &1, @key),
          {:ok, files} <- get_files(system(), Enum.map(page.data, & &1.file_id)) do
       {:ok,
        %{page | data: Enum.map(page.data, &skill_metadata(&1, Map.fetch!(files, &1.file_id)))}}

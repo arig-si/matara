@@ -7,15 +7,15 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   alias Matara.Repo
   alias Matara.Access.Scope
   alias Matara.Revisions.{Station, StationGroup, UseCases}
-  alias Matara.Work.Page
+  alias Matara.Page
 
   def list_groups(scope, revision_id, page) do
     with :ok <- authorize(scope, :list_groups),
          {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
       StationGroup
       |> in_revision(revision.id)
-      |> Page.list_siblings(:parent_group_id, page, &Function.identity/1)
-      |> Page.map(&{:ok, group_projection(&1)})
+      |> Page.paginate_siblings(:parent_group_id, page, &Function.identity/1)
+      |> Page.map_page(&{:ok, group_projection(&1)})
     end
   end
 
