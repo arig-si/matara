@@ -15,7 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Merge the work_orders and work_agents Reach layers into work
+- Merge the work_orders and work_agents Reach layers into work (#76)
 - Move the run ended rule from Matara.Work.ApprovalSession to Matara.Work.Item (#75)
 - Move the Work Orders screen query to Matara.CrossContext (#74)
 - Add the approval_waiting flag in Matara.CrossContext (#73)
