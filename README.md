@@ -245,8 +245,8 @@ Use `bin/first-owner EMAIL` after the database is ready.
 | `PORT` | Matara listen port and the published port in the standalone Compose project. Defaults to `4000`. |
 | `DATABASE_URL` | Required PostgreSQL connection URL for releases. The standalone Compose project builds it from `POSTGRES_PASSWORD`, which must be URL-safe. |
 | `SECRET_KEY_BASE` | Required Phoenix secret for releases. Generate one with `mix phx.gen.secret` or the Compose command above. |
-| `MATARA_SECRETS_KEY` | Required key that encrypts Floor secrets and Extension keys, at least 32 characters. Matara does not start without it. Generate one with `openssl rand -hex 32`. It is separate from `SECRET_KEY_BASE`, so each can be rotated on its own. |
-| `MATARA_SECRETS_KEY_PREVIOUS` | Optional. The key stored Floor secrets and Extension keys were encrypted with before a rotation. Matara reads with `MATARA_SECRETS_KEY` first, then with this one, and always writes with `MATARA_SECRETS_KEY`. |
+| `MATARA_SECRETS_KEY` | Required key that encrypts Floor secrets, Extension keys and Work Item setup output, at least 32 characters. Matara does not start without it. Generate one with `openssl rand -hex 32`. It is separate from `SECRET_KEY_BASE`, so each can be rotated on its own. |
+| `MATARA_SECRETS_KEY_PREVIOUS` | Optional. The key stored values were encrypted with before a rotation. Matara reads with `MATARA_SECRETS_KEY` first, then with this one, and always writes with `MATARA_SECRETS_KEY`. |
 | `POOL_SIZE` | Release database connection pool size. Defaults to `10`. |
 | `ECTO_IPV6` | Set to `true` or `1` to enable IPv6 database connections in a release. |
 | `DNS_CLUSTER_QUERY` | Optional DNS query for release cluster discovery. |
@@ -274,7 +274,7 @@ Rotating `SECRET_KEY_BASE` only signs people out; stored Floor secrets and
 Extension keys stay readable. To change `MATARA_SECRETS_KEY`:
 
 1. Set `MATARA_SECRETS_KEY_PREVIOUS` to the old key and `MATARA_SECRETS_KEY` to a new one (`openssl rand -hex 32`), then restart Matara.
-2. Run `bin/matara eval "MataraOps.Release.reencrypt_secrets()"`. It re-encrypts every stored Floor secret and Extension key with the new key in one transaction. If any value can be read with neither key, it changes nothing and says how many.
+2. Run `bin/matara eval "MataraOps.Release.reencrypt_secrets()"`. It re-encrypts every stored Floor secret and Extension key with the new key in one transaction. If any value can be read with neither key, it changes nothing and says how many. It does not re-encrypt Work Item setup output, which cannot be read after step 3.
 3. Remove `MATARA_SECRETS_KEY_PREVIOUS` and restart.
 
 A Floor secret that neither key can read makes the Station's MCP call fail before dispatch, so no request is sent. Matara never logs the value or the keys.

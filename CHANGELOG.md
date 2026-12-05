@@ -15,6 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Encrypt Work Item setup output with Matara.Encryption; setup output stored before the upgrade is no longer readable after it (#65)
 - Move the runner's Floor visibility to Revisions; a runner that renames or deletes another Floor, or uploads a File to it, now gets forbidden instead of not found (#64)
 - List Floors in Matara.CrossContext (#63)
 - Create and rename a Floor in Matara.CrossContext; renaming a Floor to a default Revision of another Floor is now a validation error on `default_revision_id` instead of not found, and a taken name is reported before the default Revision is checked (#62)

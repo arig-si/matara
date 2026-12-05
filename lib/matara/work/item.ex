@@ -1,6 +1,7 @@
 defmodule Matara.Work.Item do
   @moduledoc false
   use Matara.Schema
+  alias Matara.Encryption
 
   @setup_output_salt "work item setup output"
 
@@ -79,11 +80,9 @@ defmodule Matara.Work.Item do
   defp setup_output(%{setup_output_ciphertext: nil}), do: nil
 
   defp setup_output(%{setup_output_ciphertext: ciphertext}) do
-    case Phoenix.Token.decrypt(MataraWeb.Endpoint, @setup_output_salt, ciphertext,
-           max_age: :infinity
-         ) do
+    case Encryption.decrypt(ciphertext, @setup_output_salt) do
       {:ok, output} -> output
-      {:error, _} -> nil
+      :error -> nil
     end
   end
 
@@ -93,7 +92,7 @@ defmodule Matara.Work.Item do
     if setup_output(item) == output do
       item
     else
-      ciphertext = Phoenix.Token.encrypt(MataraWeb.Endpoint, @setup_output_salt, output)
+      ciphertext = Encryption.encrypt(output, @setup_output_salt)
       %{item | setup_output_ciphertext: ciphertext}
     end
   end
