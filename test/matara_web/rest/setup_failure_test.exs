@@ -185,6 +185,23 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     assert Repo.get!(Item, child).setup_output_ciphertext == nil
   end
 
+  test "a setup output that cannot be decrypted reads as nil",
+       %{owner: owner, runtime: runtime, runner: runner, child: child, item: item} do
+    resource(runtime, :put, item <> "/actual", %{"value" => "running", "run" => 1})
+    report = %{"status" => "gave_up", "run" => 1, "reason" => @reason, "setup_output" => @tail}
+    resource(runner, :put, item <> "/session", report)
+    assert %{"setup_output" => @tail} = resource(owner, :get, item)
+
+    ciphertext = Phoenix.Token.encrypt(MataraWeb.Endpoint, "work item setup output", @tail)
+
+    Item
+    |> Repo.get!(child)
+    |> Ecto.Changeset.change(setup_output_ciphertext: ciphertext)
+    |> Repo.update!()
+
+    assert %{"setup_output" => nil} = resource(owner, :get, item)
+  end
+
   test "order lists and detail expose the root hold without replacing its lifecycle state", ctx do
     path = "/orders/#{ctx.order}"
     assert %{"state" => "in_work", "held_kind" => nil} = resource(ctx.owner, :get, path)

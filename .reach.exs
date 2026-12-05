@@ -182,11 +182,7 @@
          {"Matara.Work.Wanted", "Matara.Work.Heartbeat"}
        ]},
       {:work_orders, :cross_context},
-      # Known violations, to be removed.
-      {:work_orders, :web,
-       except_edges: [
-         {"Matara.Work.Item", "MataraWeb.Endpoint"}
-       ]},
+      {:work_orders, :web},
       {:work_orders, :ops},
       {:work_agents, :cross_context},
       {:work_agents, :web},
