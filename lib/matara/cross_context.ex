@@ -1,7 +1,7 @@
 defmodule Matara.CrossContext do
   alias Matara.{Accounts, Floors, Repo, Revisions, Work}
   alias Matara.Access.{AccessToken, Scope, Tokens}
-  alias Matara.Work.RunnerTokens
+  alias Matara.Work.{Approvals, RunnerTokens}
 
   import Matara.Floors, only: [floor_projection: 2]
 
@@ -90,6 +90,26 @@ defmodule Matara.CrossContext do
     with {:ok, _floor} <- Revisions.fetch_visible_floor(scope, floor_id),
          do: Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope))
   end
+
+  def get_order(scope, order_id) do
+    with {:ok, order} <- Work.get_order(scope, order_id),
+         do: {:ok, Map.merge(order, %{approval_waiting: Approvals.order_waiting?(order.id)})}
+  end
+
+  def list_items(scope, order_id, page) do
+    with {:ok, page} <- Work.list_items(scope, order_id, page) do
+      waiting = page.data |> Enum.map(& &1.id) |> Approvals.waiting_item_ids()
+      {:ok, %{page | data: Enum.map(page.data, &add_approval_waiting(&1, waiting))}}
+    end
+  end
+
+  def get_item(scope, item_id) do
+    with {:ok, item} <- Work.get_item(scope, item_id),
+         do: {:ok, add_approval_waiting(item, Approvals.waiting_item_ids([item.id]))}
+  end
+
+  defp add_approval_waiting(item, waiting),
+    do: Map.merge(item, %{approval_waiting: MapSet.member?(waiting, item.id)})
 
   def authenticate_token(raw) do
     case Tokens.get_by_raw(raw) do

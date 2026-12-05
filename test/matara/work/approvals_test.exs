@@ -109,11 +109,11 @@ defmodule Matara.Work.ApprovalsTest do
     assert {:error, %Ecto.Changeset{errors: [action: {"must be one of: allow_once, reject", []}]}} =
              Approvals.answer_approval_request(ctx.owner, id, %{"action" => "allow_for_work_item"})
 
-    assert {:ok, %{approval_waiting: true}} = Work.get_item(ctx.submitter, ctx.item)
-    assert {:ok, %{approval_waiting: true}} = Work.get_order(ctx.submitter, ctx.order)
+    assert {:ok, %{approval_waiting: true}} = CrossContext.get_item(ctx.submitter, ctx.item)
+    assert {:ok, %{approval_waiting: true}} = CrossContext.get_order(ctx.submitter, ctx.order)
 
     assert {:ok, %{data: [%{approval_waiting: true}]}} =
-             Work.list_items(ctx.submitter, ctx.order, %{})
+             CrossContext.list_items(ctx.submitter, ctx.order, %{})
 
     results =
       [ctx.owner, ctx.submitter]
@@ -124,7 +124,7 @@ defmodule Matara.Work.ApprovalsTest do
              Enum.filter(results, &match?({:ok, _}, &1))
 
     assert {:error, {:rule, "ApprovalRequest was already answered"}} in results
-    assert {:ok, %{approval_waiting: false}} = Work.get_order(ctx.submitter, ctx.order)
+    assert {:ok, %{approval_waiting: false}} = CrossContext.get_order(ctx.submitter, ctx.order)
 
     assert {:ok, %{data: [%{seq: seq, detail: %{"approval_request_id" => ^id}}]}} =
              History.list_events(ctx.owner, ctx.order, %{"kind" => "approval_request_answered"})
@@ -149,7 +149,9 @@ defmodule Matara.Work.ApprovalsTest do
              )
 
     next = claim(ctx.runner, ctx.item, 0)
-    assert {:ok, %{session: nil, approval_waiting: false}} = Work.get_item(ctx.owner, ctx.item)
+
+    assert {:ok, %{session: nil, approval_waiting: false}} =
+             CrossContext.get_item(ctx.owner, ctx.item)
 
     assert {:ok, %{state: "closed", close_reason: "session_lost"}} =
              get_approval_request(ctx.owner, waiting.id)

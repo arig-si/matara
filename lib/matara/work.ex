@@ -12,7 +12,6 @@ defmodule Matara.Work do
   alias Matara.Work.{
     Access,
     Actions,
-    ApprovalRequest,
     Approvals,
     Ask,
     Attachments,
@@ -146,22 +145,7 @@ defmodule Matara.Work do
 
   def get_order(scope, order_id) do
     with {:ok, order} <- Access.order(scope, order_id) do
-      detail =
-        Order
-        |> order_detail(order.id)
-        |> select_merge([_order, _root], %{
-          approval_waiting:
-            exists(
-              from request in ApprovalRequest.waiting(),
-                join: item in Item,
-                on: item.id == request.item_id,
-                where: item.order_id == parent_as(:order).id,
-                select: 1
-            )
-        })
-        |> Repo.one()
-
-      {:ok, detail}
+      {:ok, Order |> order_detail(order.id) |> Repo.one()}
     end
   end
 
@@ -205,19 +189,13 @@ defmodule Matara.Work do
         where: i.order_id == ^order.id,
         select_merge: %{
           created_at: type(fragment("uuid_extract_timestamp(?)", i.id), :utc_datetime_usec),
-          state_changed_at: subquery(last_state_change),
-          approval_waiting:
-            exists(
-              from request in ApprovalRequest.waiting(),
-                where: request.item_id == parent_as(:item).id,
-                select: 1
-            )
+          state_changed_at: subquery(last_state_change)
         }
       )
       |> Page.list(:id, page, fn item ->
         Map.merge(
           Item.project_for_viewer(item, scope),
-          Map.take(item, [:created_at, :state_changed_at, :approval_waiting])
+          Map.take(item, [:created_at, :state_changed_at])
         )
       end)
     end
@@ -258,14 +236,7 @@ defmodule Matara.Work do
 
   def get_item(scope, item_id) do
     with {:ok, item} <- Access.item(scope, item_id) do
-      approval_waiting =
-        Repo.exists?(where(ApprovalRequest.waiting(), [request], request.item_id == ^item.id))
-
-      detail =
-        Map.merge(Item.project_for_viewer(item, scope), %{
-          request: item.request,
-          approval_waiting: approval_waiting
-        })
+      detail = Map.put(Item.project_for_viewer(item, scope), :request, item.request)
 
       detail =
         if scope.kind == :runner, do: Map.merge(detail, Tree.allocation(item)), else: detail

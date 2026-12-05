@@ -1,7 +1,7 @@
 defmodule MataraWeb.OrderLive do
   use MataraWeb, :live_view
 
-  alias Matara.{History, Money, Repo, Work}
+  alias Matara.{CrossContext, History, Money, Repo, Work}
   alias Matara.Floors.Floor
   alias Matara.Revisions.{Revision, Station, StationGroup}
   alias Matara.Work.{Access, Approvals, Ask, Item, Page}
@@ -278,9 +278,9 @@ defmodule MataraWeb.OrderLive do
     %{current_scope: scope, order_id: id, ranges: previous, answer_forms: forms} = socket.assigns
     read = fn key, fetch -> PageRange.load(previous[key], key == more, fetch) end
 
-    with {:ok, order} <- Work.get_order(scope, id),
+    with {:ok, order} <- CrossContext.get_order(scope, id),
          {:ok, root} <- Work.get_item(scope, order.root_item_id),
-         {:ok, items} <- read.(:items, &Work.list_items(scope, id, &1)),
+         {:ok, items} <- read.(:items, &CrossContext.list_items(scope, id, &1)),
          {:ok, answerable} <-
            Ask.filter(scope, id, %{"state" => "open", "addressed_to" => "me"}),
          {:ok, asks} <- read.(:asks, &read_asks(answerable, &1)),
