@@ -83,6 +83,20 @@ defmodule Matara.Work do
   defdelegate order_approval_waiting?(order_id), to: Approvals, as: :order_waiting?
   defdelegate approval_waiting_item_ids(item_ids), to: Approvals, as: :waiting_item_ids
   defdelegate approvals_waiting_by_order(scope), to: Approvals, as: :waiting_by_order
+  defdelegate visible_orders(scope), to: Access, as: :orders
+  defdelegate visible_items(scope), to: Access, as: :items
+  defdelegate fetch_visible_item(scope, id), to: Access, as: :item
+  defdelegate fetch_visible_ask(scope, id), to: Access, as: :ask
+  defdelegate filter_asks(scope, order_id, params), to: Ask, as: :filter
+  defdelegate ask_recipient(ask), to: Ask, as: :recipient
+  defdelegate ask_addressed_to?(ask, scope), to: Ask, as: :addressed_to?
+  defdelegate addressed_open_asks_by_order(scope), to: Ask, as: :addressed_open_by_order
+  defdelegate item_final?(item), to: Item, as: :final?
+  defdelegate final_item_states(), to: Item, as: :final_states
+  defdelegate subscribe_item_ended(id), to: Item, as: :subscribe_ended
+  defdelegate unsubscribe_item_ended(id), to: Item, as: :unsubscribe_ended
+  defdelegate validate_attachment_input(entries), to: Attachments, as: :validate_input
+  defdelegate git_storage_backend(), to: GitStorage, as: :backend
 
   def order_roots(query) do
     from o in query,

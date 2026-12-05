@@ -5,7 +5,6 @@ defmodule Matara.CrossContext.OrdersScreen do
   alias Matara.Access.Scope
   alias Matara.Floors.Floor
   alias Matara.History.Event
-  alias Matara.Work.{Access, Ask}
 
   def list_screen_orders(%Scope{kind: :person} = scope, limit) do
     {rows, rest} =
@@ -32,12 +31,12 @@ defmodule Matara.CrossContext.OrdersScreen do
         select: %{at: e.at, state: e.to_state}
 
     rows =
-      from [order, root, revision] in Work.order_roots(Access.orders(scope)),
+      from [order, root, revision] in Work.order_roots(Work.visible_orders(scope)),
         join: floor in Floor,
         on: floor.id == revision.floor_id,
         left_lateral_join: transition in subquery(transition),
         on: root.state in ^(terminal ++ awaiting_customer) and transition.state == root.state,
-        left_join: asks in subquery(Ask.addressed_open_by_order(scope)),
+        left_join: asks in subquery(Work.addressed_open_asks_by_order(scope)),
         on: asks.order_id == order.id,
         left_join: approvals in subquery(Work.approvals_waiting_by_order(scope)),
         on: approvals.order_id == order.id,
