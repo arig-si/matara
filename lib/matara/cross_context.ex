@@ -1,6 +1,7 @@
 defmodule Matara.CrossContext do
   alias Matara.{Accounts, Floors, Repo, Revisions, Work}
-  alias Matara.Access.Scope
+  alias Matara.Access.{AccessToken, Scope, Tokens}
+  alias Matara.Work.RunnerTokens
 
   import Matara.Floors, only: [floor_projection: 2]
 
@@ -90,26 +91,20 @@ defmodule Matara.CrossContext do
          do: Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope))
   end
 
-  def authenticate_token(raw), do: Accounts.authenticate_token(raw, &Work.runner_station_id/1)
-
-  def refresh_scope(scope), do: Accounts.refresh_scope(scope, &Work.runner_station_id/1)
-
-  def mint_runner_token(scope, item_id, attrs) do
-    Repo.transact(fn ->
-      with {:ok, item} <- Work.lock_open_item(scope, item_id),
-           do: Accounts.mint_runner_token(scope, item.id, attrs)
-    end)
+  def authenticate_token(raw) do
+    case Tokens.get_by_raw(raw) do
+      %AccessToken{kind: :runner} = token -> RunnerTokens.authenticate(token)
+      token -> Accounts.authenticate_token(token)
+    end
   end
 
-  def revoke_token(scope, id) do
-    with {:ok, token} <- Accounts.revocable_token(scope, id) do
-      case token do
-        %{kind: :runner, subject_id: item_id} ->
-          Work.revoke_runner_token(scope, item_id, token.id)
+  def refresh_scope(%Scope{kind: :runner} = scope), do: RunnerTokens.refresh_scope(scope)
+  def refresh_scope(scope), do: Accounts.refresh_scope(scope)
 
-        _ ->
-          Accounts.revoke_token(scope, token.id)
-      end
+  def revoke_token(scope, id) do
+    case Tokens.get(id) do
+      %AccessToken{kind: :runner} = token -> RunnerTokens.revoke(scope, token)
+      _ -> Accounts.revoke_token(scope, id)
     end
   end
 

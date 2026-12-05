@@ -4,7 +4,7 @@ defmodule Matara.Work.Approvals do
   import Ecto.Query
   import Matara.Work.Access, only: [item: 2]
   alias Matara.Revisions.Station
-  alias Matara.{Accounts, History, Repo}
+  alias Matara.{History, Repo}
 
   alias Matara.Work.{
     Access,
@@ -340,26 +340,7 @@ defmodule Matara.Work.Approvals do
 
   defp update_session_projection(value, _item), do: value
 
-  def revoke_runner_token(scope, item_id, token_id) do
-    outermost? = not Repo.in_transaction?()
-
-    result =
-      Transaction.run(scope, nil, fn ->
-        with {:ok, item} <- item(scope, item_id),
-             {:ok, order} <- Transaction.lock(item.order_id),
-             {:ok, item} <- item(scope, item_id),
-             {:ok, token} <- Accounts.delete_runner_token(token_id) do
-          {:ok, order, token, retire_token(item, token_id)}
-        end
-      end)
-
-    with {:ok, token} <- result do
-      if outermost?, do: Accounts.notify_token_revoked(token.id)
-      {:ok, token}
-    end
-  end
-
-  defp retire_token(item, token_id) do
+  def retire_token(item, token_id) do
     case ApprovalSession.current(item) do
       %{token_id: ^token_id} ->
         ApprovalSession.advance(item)

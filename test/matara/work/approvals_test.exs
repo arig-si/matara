@@ -28,7 +28,7 @@ defmodule Matara.Work.ApprovalsTest do
     {:ok, runtime} =
       CrossContext.authenticate_token(AcceptanceFixtures.runtime_fixture(owner.user))
 
-    {:ok, %{token: token}} = CrossContext.mint_runner_token(runtime, item, %{"run" => 1})
+    {:ok, %{token: token}} = Matara.Work.RunnerTokens.mint(runtime, item, %{"run" => 1})
     {:ok, runner} = CrossContext.authenticate_token(token)
     session = claim(runner, item, 0)
 
@@ -134,9 +134,10 @@ defmodule Matara.Work.ApprovalsTest do
   test "revoking a runner token retires its approval session and broadcasts once", ctx do
     token_id = ctx.runner.token_id
     waiting = raise_request(ctx)
-    :ok = Accounts.subscribe_token(token_id)
+    :ok = Matara.Access.Tokens.subscribe(token_id)
 
-    assert {:error, :forbidden} = Accounts.revoke_token(ctx.owner, token_id)
+    assert {:error, :not_found} = Accounts.revoke_token(ctx.owner, token_id)
+    assert {:error, :not_found} = Accounts.refresh_scope(ctx.runner)
     assert {:ok, _scope} = CrossContext.refresh_scope(ctx.runner)
     refute_received :token_revoked
 

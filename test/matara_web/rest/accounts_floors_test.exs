@@ -114,8 +114,8 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
     assert request(previous, :get, "/people/#{owner_id}") |> json_response(404)
 
     legacy = person_token(Matara.Accounts.get_user_by_email(email))
-    :ok = Matara.Accounts.subscribe_token(previous_id)
-    :ok = Matara.Accounts.subscribe_token(legacy.id)
+    :ok = Matara.Access.Tokens.subscribe(previous_id)
+    :ok = Matara.Access.Tokens.subscribe(legacy.id)
     assert %{"token" => replacement} = resource(owner, :post, "/tokens", issue)
     assert_receive :token_revoked
     assert_receive :token_revoked
