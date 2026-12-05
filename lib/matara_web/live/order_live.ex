@@ -5,7 +5,6 @@ defmodule MataraWeb.OrderLive do
   alias Matara.Floors.Floor
   alias Matara.Revisions.{Revision, Station, StationGroup}
   alias Matara.Page
-  alias Matara.Work.{Access, Ask, Item}
   alias Matara.Access.Scope
   alias Matara.Accounts.User
   alias MataraWeb.Components.{Button, Card, Dialog, Dropdown, Table, TextareaField}
@@ -13,6 +12,7 @@ defmodule MataraWeb.OrderLive do
   alias MataraWeb.{OrderNotFoundError, PageRange}
   alias MDEx.Document
   import Matara.Input, only: [parse_uuid: 1]
+  import Matara.Work, only: [visible_items: 1]
   import Ecto.Query
   import MataraWeb.OrderComponents
 
@@ -227,7 +227,7 @@ defmodule MataraWeb.OrderLive do
   defp action_attrs(attrs, _action), do: {:ok, attrs}
 
   defp customer_actions(item, scope) do
-    if Scope.member?(scope) and not Item.final?(item) do
+    if Scope.member?(scope) and not Work.item_final?(item) do
       primary =
         cond do
           item.state == "in_review" -> {"accept", "Accept"}
@@ -282,7 +282,7 @@ defmodule MataraWeb.OrderLive do
          {:ok, root} <- Work.get_item(scope, order.root_item_id),
          {:ok, items} <- read.(:items, &CrossContext.list_items(scope, id, &1)),
          {:ok, answerable} <-
-           Ask.filter(scope, id, %{"state" => "open", "addressed_to" => "me"}),
+           Work.filter_asks(scope, id, %{"state" => "open", "addressed_to" => "me"}),
          {:ok, asks} <- read.(:asks, &read_asks(answerable, &1)),
          {:ok, approval_requests} <-
            read.(:approval_requests, fn params ->
@@ -300,10 +300,10 @@ defmodule MataraWeb.OrderLive do
         end)
 
       rows = %{items | data: item_rows(by_parent, nil, 0, socket.assigns.topology.names)}
-      history = describe_history(history, order, socket.assigns.topology)
+      history = describe_history(scope, history, order, socket.assigns.topology)
       {primary, secondary} = actions = customer_actions(root, scope)
       selected = Enum.find([primary | secondary], &(&1 == socket.assigns.selected_action))
-      station_states = station_states(id)
+      station_states = station_states(scope, id)
 
       socket =
         socket
@@ -317,7 +317,7 @@ defmodule MataraWeb.OrderLive do
           state_changed_at: Enum.find_value(by_parent[nil] || [], & &1.state_changed_at),
           actions: actions,
           selected_action: selected,
-          ask_counts: ask_counts(answerable),
+          ask_counts: ask_counts(scope, answerable),
           answer_forms: forms,
           station_states: station_states,
           item_counts:
@@ -445,8 +445,8 @@ defmodule MataraWeb.OrderLive do
   end
 
   # The table is paginated. Counts and beads summarize the entire order.
-  defp station_states(id) do
-    from(i in Item,
+  defp station_states(scope, id) do
+    from(i in visible_items(scope),
       where: i.order_id == ^id,
       group_by: [i.station_id, i.state, not is_nil(i.held_kind)],
       select:
@@ -458,10 +458,10 @@ defmodule MataraWeb.OrderLive do
     end)
   end
 
-  defp ask_counts(query) do
+  defp ask_counts(scope, query) do
     Repo.all(
       from q in query,
-        join: i in Item,
+        join: i in ^visible_items(scope),
         on: i.id == q.item_id,
         group_by: i.station_id,
         select: {i.station_id, count()}
@@ -489,12 +489,14 @@ defmodule MataraWeb.OrderLive do
     end)
   end
 
-  defp describe_history(history, order, topology) do
+  defp describe_history(scope, history, order, topology) do
     ids = Enum.map(history.data, & &1.work_item_id)
 
     names =
       Repo.all(
-        from i in Item, where: i.order_id == ^order.id and i.id in ^ids, select: {i.id, i.title}
+        from i in visible_items(scope),
+          where: i.order_id == ^order.id and i.id in ^ids,
+          select: {i.id, i.title}
       )
       |> Map.new()
 
@@ -521,8 +523,8 @@ defmodule MataraWeb.OrderLive do
   defp addressed_ask?(socket, id) do
     %{current_scope: scope, order_id: order_id} = socket.assigns
 
-    case Access.ask(scope, id) do
-      {:ok, {ask, %{order_id: ^order_id}}} -> Ask.addressed_to?(ask, scope)
+    case Work.fetch_visible_ask(scope, id) do
+      {:ok, {ask, %{order_id: ^order_id}}} -> Work.ask_addressed_to?(ask, scope)
       _ -> false
     end
   end

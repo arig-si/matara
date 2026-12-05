@@ -4,12 +4,12 @@ defmodule MataraWeb.CustomerMcp.Trouble do
   import Ecto.Query
 
   alias Matara.Page
-  alias Matara.Work.{Access, Item}
+  alias Matara.Work
 
   def page(scope, order_id, page) do
     query =
-      from item in Access.items(scope),
-        where: item.order_id == ^order_id and item.state not in ^Item.final_states(),
+      from item in Work.visible_items(scope),
+        where: item.order_id == ^order_id and item.state not in ^Work.final_item_states(),
         where:
           not is_nil(item.held_kind) or
             fragment("?->>'value'", item.actual) in ["crashed", "waiting"] or

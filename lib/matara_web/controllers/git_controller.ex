@@ -2,7 +2,6 @@ defmodule MataraWeb.GitController do
   use MataraWeb, :controller
 
   alias Matara.Work
-  alias Matara.Work.GitStorage
   alias MataraWeb.Endpoint
   alias MataraWeb.Rest.Errors
 
@@ -33,7 +32,7 @@ defmodule MataraWeb.GitController do
     with [name, ""] when name != "" <- String.split(repo, ".git"),
          {:ok, repository} <- Work.access_repository(scope, id, name, service),
          :ok <- if(service == "receive-pack", do: Work.runner_command_allowed(scope), else: :ok) do
-      GitStorage.backend().serve(conn, repository, service, mode)
+      Work.git_storage_backend().serve(conn, repository, service, mode)
     else
       {:error, reason} -> error(conn, reason)
       _ -> not_found(conn, %{})

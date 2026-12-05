@@ -6,7 +6,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
   alias Matara.Configuration
   alias Matara.Input
   import Matara.Input, only: [invalid_input: 2]
-  alias Matara.Work.Attachments
   alias MataraWeb.CustomerMcp.Snapshot
 
   @max_bigint Input.max_bigint()
@@ -305,7 +304,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
   end
 
   defp validate_value(:attachments, value, %{type: "array"}),
-    do: Attachments.validate_input(value)
+    do: Work.validate_attachment_input(value)
 
   defp text_rule(%{nonblank: true}), do: :nonblank_string
   defp text_rule(%{minLength: 1}), do: :nonempty_string
