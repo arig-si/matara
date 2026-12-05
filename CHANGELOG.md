@@ -15,7 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Give Matara.Floors the facade, use-case slice and query layout of Revisions and Work
+- Give Matara.Floors the layout of Revisions and Work (#89)
 - Tidy up after the Work restructuring (#87)
 - Fold Work Actions into the Items slice and split Ask (#86)
 - Give each Work use-case slice its own authorize (#85)
