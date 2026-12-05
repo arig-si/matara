@@ -68,6 +68,38 @@ defmodule Matara.Work.ApprovalsTest do
     assert {:ok, %{answered_by_id: ^owner_id}} = answer(ctx.owner, raise_request(ctx))
   end
 
+  test "approval events carry the tool name, and the answer carries the action", ctx do
+    %{id: answered} = request = raise_request(ctx)
+    assert {:ok, _} = answer(ctx.owner, request)
+    %{id: closed} = raise_request(ctx)
+    assert {:ok, _} = Approvals.close_request(ctx.runner, ctx.item, closed, ctx.session)
+    %{id: lost} = raise_request(ctx)
+    assert :ok = Approvals.release_session(ctx.runner, ctx.item, ctx.session)
+
+    raised = &%{"approval_request_id" => &1, "tool_name" => "record"}
+
+    expected = [
+      {"approval_request_raised", raised.(answered)},
+      {"approval_request_answered", Map.put(raised.(answered), "action", "reject")},
+      {"approval_request_raised", raised.(closed)},
+      {"approval_request_closed", Map.put(raised.(closed), "close_reason", "callback_lost")},
+      {"approval_request_raised", raised.(lost)},
+      {"approval_request_closed", Map.put(raised.(lost), "close_reason", "session_lost")}
+    ]
+
+    kinds = "approval_request_raised,approval_request_answered,approval_request_closed"
+
+    assert {:ok, %{data: events}} = History.list_events(ctx.owner, ctx.order, %{"kind" => kinds})
+    assert Enum.map(events, &{&1.kind, &1.detail}) == expected
+
+    assert {:ok, %{data: screen}} = History.list_screen_events(ctx.owner, ctx.order, %{})
+
+    assert screen
+           |> Enum.filter(&String.starts_with?(&1.kind, "approval_request_"))
+           |> Enum.reverse()
+           |> Enum.map(&{&1.kind, &1.detail}) == expected
+  end
+
   test "only offered actions may be chosen and exactly one concurrent answer wins", ctx do
     request = raise_request(ctx)
     id = request.id

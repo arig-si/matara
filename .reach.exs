@@ -164,7 +164,6 @@
       {:work_orders, :work_agents,
        except_edges: [
          {"Matara.Work", "Matara.Work.ApprovalRequest"},
-         {"Matara.History", "Matara.Work.ApprovalRequest"},
          {"Matara.Work", "Matara.Work.Approvals"},
          {"Matara.Work", "Matara.Work.Run"},
          {"Matara.Work.Transaction", "Matara.Work.ApprovalSession"},
