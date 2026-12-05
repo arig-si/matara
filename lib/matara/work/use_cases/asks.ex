@@ -2,7 +2,7 @@ defmodule Matara.Work.UseCases.Asks do
   import Ecto.Query, only: [where: 2]
   import Matara.Input, only: [parse_input: 2, parse_input: 3]
   import Matara.Work.Ask, only: [project: 1]
-  import Matara.Work.Item, only: [is_customer: 2]
+  import Matara.Work.Item, only: [is_customer: 2, is_supplier: 2]
 
   alias Matara.{Input, Page, Repo}
   alias Matara.Work.{Access, Ask, Item, Queries, Transaction}
@@ -17,7 +17,7 @@ defmodule Matara.Work.UseCases.Asks do
   end
 
   def ask(scope, item_id, attrs) do
-    Transaction.item(scope, item_id, "ask_asked", :own_or_child, fn scope, order, item ->
+    Transaction.run_on_item(scope, item_id, "ask_asked", :own_or_child, fn scope, order, item ->
       with :ok <- Access.runner_command_allowed(scope, item),
            {:ok, ask} <- insert_ask(scope, order, item, attrs) do
         data = %{
@@ -105,19 +105,14 @@ defmodule Matara.Work.UseCases.Asks do
   defp require_open(%{id: id, state: state}),
     do: {:error, {:rule, "Ask #{id} is #{state}. You can only answer an open Ask."}}
 
-  defp recipient(
-         %{kind: :runner, subject_id: item_id, station_id: station_id},
-         order,
-         %{id: item_id, station_id: station_id} = item
-       ) do
+  defp recipient(scope, order, item) when is_supplier(scope, item) do
     case item.customer_station_id do
       nil -> {:ok, "user", order.submitted_by_user_id, nil}
       customer_id -> {:ok, "station", customer_id, item.parent_id}
     end
   end
 
-  defp recipient(%{kind: :runner} = scope, _order, item) when is_customer(scope, item),
-    do: {:ok, "station", item.station_id, item.id}
+  defp recipient(_scope, _order, item), do: {:ok, "station", item.station_id, item.id}
 
   defp validate_forward(nil, _scope, _item), do: :ok
 
@@ -137,12 +132,7 @@ defmodule Matara.Work.UseCases.Asks do
   defp wait(value) when is_boolean(value), do: {:ok, value}
   defp wait(_value), do: Input.invalid_input(:wait, "must be a boolean")
 
-  defp authorize(
-         %{kind: :runner, subject_id: item_id, station_id: station_id},
-         :ask,
-         %{id: item_id, station_id: station_id}
-       ),
-       do: :ok
+  defp authorize(scope, :ask, item) when is_supplier(scope, item), do: :ok
 
   defp authorize(%{kind: :runner} = scope, :ask, item) when is_customer(scope, item), do: :ok
 

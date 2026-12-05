@@ -11,11 +11,12 @@ defmodule Matara.Work.UseCaseRulesTest do
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Rules"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
-    {:ok, _station} =
-      Revisions.create_station(owner, floor.default_revision_id, %{
-        "group_id" => group.id,
-        "name" => "build"
-      })
+    [_lead, build] =
+      for name <- ["lead", "build"] do
+        attrs = %{"group_id" => group.id, "name" => name}
+        {:ok, station} = Revisions.create_station(owner, floor.default_revision_id, attrs)
+        station
+      end
 
     attrs = %{
       "floor_id" => floor.id,
@@ -37,6 +38,7 @@ defmodule Matara.Work.UseCaseRulesTest do
       member: member,
       viewer: viewer,
       floor: floor.id,
+      station: build.id,
       order: order,
       item: item,
       attrs: attrs,
@@ -78,6 +80,62 @@ defmodule Matara.Work.UseCaseRulesTest do
       assert {:error, :forbidden} = Work.create_child(ctx.owner, ctx.item, child)
       assert {:error, :forbidden} = Work.create_child(ctx.stranger, ctx.item, child)
       assert {:error, %Ecto.Changeset{}} = Work.create_child(ctx.runner, ctx.item, child)
+    end
+  end
+
+  describe "Asks" do
+    setup ctx do
+      {:ok, _} = Work.act(ctx.runner, ctx.item, "commit", %{"understanding" => "Ready"})
+
+      child = Map.put(ctx.attrs, "supplying_station_id", ctx.station)
+
+      {:ok, %{id: child}} =
+        Work.create_child(ctx.runner, ctx.item, %{child | "budget_nano" => 1})
+
+      {:ok, %{token: token}} = Work.mint_runner_token(ctx.runtime, child, %{"run" => 1})
+      {:ok, child_runner} = CrossContext.authenticate_token(token)
+
+      %{child: child, child_runner: child_runner}
+    end
+
+    test "only the supplier and the customer's runner may ask", ctx do
+      attrs = %{"text" => "Which release?"}
+
+      assert {:ok, %{asked_to: %{kind: "user"}}} = Work.ask(ctx.runner, ctx.item, attrs)
+
+      assert {:ok, %{asked_to: %{kind: "station"}}} =
+               Work.ask(ctx.child_runner, ctx.child, attrs)
+
+      assert {:ok, %{asked_to: %{kind: "station", id: station}}} =
+               Work.ask(ctx.runner, ctx.child, attrs)
+
+      assert station == ctx.station
+
+      assert {:error, :forbidden} = Work.ask(ctx.stranger, ctx.item, attrs)
+      assert {:error, :forbidden} = Work.ask(ctx.stranger, ctx.child, attrs)
+      assert {:error, {:rule, _}} = Work.ask(ctx.child_runner, ctx.item, attrs)
+      assert {:error, :forbidden} = Work.ask(ctx.owner, ctx.item, attrs)
+      assert {:error, :forbidden} = Work.ask(ctx.member, ctx.item, attrs)
+      assert {:error, :not_found} = Work.ask(ctx.runtime, ctx.item, attrs)
+    end
+
+    test "only the recipient may answer", ctx do
+      question = %{"text" => "Which release?"}
+      {:ok, %{id: to_user}} = Work.ask(ctx.runner, ctx.item, question)
+      {:ok, %{id: to_customer}} = Work.ask(ctx.child_runner, ctx.child, question)
+      {:ok, %{id: to_supplier}} = Work.ask(ctx.runner, ctx.child, question)
+      reply = %{"answer" => "The latest."}
+
+      assert {:error, :forbidden} = Work.answer_ask(ctx.viewer, to_user, reply)
+      assert {:error, :forbidden} = Work.answer_ask(ctx.owner, to_customer, reply)
+      assert {:error, :not_found} = Work.answer_ask(ctx.runtime, to_user, reply)
+      assert {:error, {:rule, _}} = Work.answer_ask(ctx.runner, to_user, reply)
+      assert {:error, {:rule, _}} = Work.answer_ask(ctx.child_runner, to_customer, reply)
+      assert {:error, {:rule, _}} = Work.answer_ask(ctx.runner, to_supplier, reply)
+
+      assert {:ok, %{state: "answered"}} = Work.answer_ask(ctx.member, to_user, reply)
+      assert {:ok, %{state: "answered"}} = Work.answer_ask(ctx.runner, to_customer, reply)
+      assert {:ok, %{state: "answered"}} = Work.answer_ask(ctx.child_runner, to_supplier, reply)
     end
   end
 

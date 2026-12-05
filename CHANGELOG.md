@@ -15,6 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Tidy up after the Work restructuring (#87)
 - Fold Work Actions into the Items slice and split Ask (#86)
 - Give each Work use-case slice its own authorize (#85)
 - Move the Work visibility functions into Matara.Work.Queries (#84)

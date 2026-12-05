@@ -4,7 +4,7 @@ defmodule Matara.Work.UseCases.Items do
   import Matara.Revisions, only: [get_revision: 2]
   import Matara.Work.Item, only: [is_customer: 2, is_supplier: 2]
   import Matara.Work.Queries.Items, only: [fetch_visible_item: 2]
-  import Matara.Work.Transaction, only: [item: 4, item: 5]
+  import Matara.Work.Transaction, only: [run_on_item: 4, run_on_item: 5]
   import Matara.Work.Tree, only: [check_budget: 4, check_budget: 5]
 
   alias Matara.{Floors, Input, Page, Repo, Revisions}
@@ -114,7 +114,7 @@ defmodule Matara.Work.UseCases.Items do
   end
 
   def create_child(scope, parent_id, attrs) do
-    item(scope, parent_id, "created", fn scope, order, parent ->
+    run_on_item(scope, parent_id, "created", fn scope, order, parent ->
       with :ok <- authorize(scope, :create_child, parent),
            :ok <- Access.runner_command_allowed(scope, parent),
            :ok <-
@@ -165,7 +165,7 @@ defmodule Matara.Work.UseCases.Items do
 
     if event do
       with :ok <- validate(action, attrs) do
-        item(
+        run_on_item(
           scope,
           item_id,
           event,
@@ -181,7 +181,7 @@ defmodule Matara.Work.UseCases.Items do
   def return_result(scope, attrs), do: return_result(scope, scope.subject_id, attrs)
 
   def report_spend(scope, item_id, attrs) do
-    item(scope, item_id, "spend_reported", fn scope, order, item ->
+    run_on_item(scope, item_id, "spend_reported", fn scope, order, item ->
       with :ok <- authorize(scope, :report_spend, item),
            {:ok, %{amount_nano: amount}} <- parse_input(attrs, amount_nano: :integer) do
         item = UseCases.Runs.save_parked(item, nil)
@@ -271,7 +271,7 @@ defmodule Matara.Work.UseCases.Items do
   end
 
   defp commit_return(scope, observed, result, entries, repositories, batch) do
-    item(scope, observed.id, "returned", fn scope, order, item ->
+    run_on_item(scope, observed.id, "returned", fn scope, order, item ->
       with :ok <- available(scope, item, "return_result"),
            true <- item.attempt == observed.attempt || {:error, :conflict},
            {:ok, floor_id, attachments} <- return_attachments(scope, order, entries),

@@ -218,7 +218,7 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
 
   defp runner_command(scope, item_id, kind, action, command) do
     with :ok <- authorize(scope, action) do
-      Transaction.item(scope, item_id, kind, fn scope, order, item ->
+      Transaction.run_on_item(scope, item_id, kind, fn scope, order, item ->
         with :ok <- authorize(scope, action, item), do: command.(scope, order, item)
       end)
     end

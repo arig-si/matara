@@ -27,7 +27,7 @@ defmodule Matara.Work.UseCases.Heartbeats do
 
   def report_runner_heartbeat(scope, item_id, attrs) do
     result =
-      Transaction.item(scope, item_id, "runner_heartbeat", fn scope, order, item ->
+      Transaction.run_on_item(scope, item_id, "runner_heartbeat", fn scope, order, item ->
         with :ok <- authorize(scope, :report_runner_heartbeat, item),
              {:ok, %{run: run}} <- Input.parse_input(attrs, run: {:at_least, 0}),
              at = DateTime.to_iso8601(DateTime.utc_now()),

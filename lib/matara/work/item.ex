@@ -1,6 +1,7 @@
 defmodule Matara.Work.Item do
   @moduledoc false
   use Matara.Schema
+  import Matara.Access.Scope, only: [is_member: 1]
   alias Matara.Access.Scope
   alias Matara.Encryption
 
@@ -54,8 +55,7 @@ defmodule Matara.Work.Item do
            when is_struct(scope, Scope) and
                   ((scope.kind == :runner and scope.subject_id == item.parent_id and
                       scope.station_id == item.customer_station_id) or
-                     (is_nil(item.parent_id) and scope.kind == :person and
-                        scope.role in [:owner, :admin, :member]))
+                     (is_nil(item.parent_id) and is_member(scope)))
 
   @final_states ["accepted", "cancelled"]
   @open_states ~w(in_handoff pushed_back in_work paused in_review)

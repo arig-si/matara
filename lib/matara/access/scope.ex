@@ -9,9 +9,17 @@ defmodule Matara.Access.Scope do
 
   def system, do: %__MODULE__{kind: :system}
 
-  def admin?(%__MODULE__{kind: :person, role: role}), do: role in [:owner, :admin]
+  defguard is_admin(scope)
+           when is_struct(scope, __MODULE__) and scope.kind == :person and
+                  scope.role in [:owner, :admin]
+
+  defguard is_member(scope)
+           when is_struct(scope, __MODULE__) and scope.kind == :person and
+                  scope.role in [:owner, :admin, :member]
+
+  def admin?(%__MODULE__{} = scope) when is_admin(scope), do: true
   def admin?(%__MODULE__{}), do: false
 
-  def member?(%__MODULE__{kind: :person, role: role}), do: role in [:owner, :admin, :member]
+  def member?(%__MODULE__{} = scope) when is_member(scope), do: true
   def member?(%__MODULE__{}), do: false
 end

@@ -28,15 +28,13 @@ defmodule Matara.Work do
   defdelegate floor_has_orders?(floor_id), to: Queries.Orders
 
   defdelegate fetch_visible_item(scope, id), to: Queries.Items
-  defdelegate list_troubled_items(scope, order_id, page), to: Queries.Items, as: :troubled_items
+  defdelegate list_troubled_items(scope, order_id, page), to: Queries.Items
   defdelegate item_state_counts(scope, order_id), to: Queries.Items
   defdelegate item_titles(scope, order_id, ids), to: Queries.Items
 
   defdelegate fetch_visible_ask(scope, id), to: Queries.Asks
 
-  defdelegate list_addressed_open_asks(scope, order_id, page),
-    to: Queries.Asks,
-    as: :addressed_open_asks
+  defdelegate list_addressed_open_asks(scope, order_id, page), to: Queries.Asks
 
   defdelegate addressed_open_ask_counts(scope, order_id), to: Queries.Asks
 
