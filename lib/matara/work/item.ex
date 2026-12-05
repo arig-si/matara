@@ -46,6 +46,7 @@ defmodule Matara.Work.Item do
   end
 
   @final_states ["accepted", "cancelled"]
+  @ended_run_values ~w(stopped crashed image_incompatible)
   @fields ~w(id order_id parent_id station_id customer_station_id title acceptance profile attachments
              returned_attachments returned_attempt state attempt cursor budget_nano own_spend_nano spent_nano
              held_kind held_detail push_back_count commitment result cancelled_children_count
@@ -119,4 +120,15 @@ defmodule Matara.Work.Item do
 
   def final_states, do: @final_states
   def final?(item), do: item.state in @final_states
+
+  def ended_run_values, do: @ended_run_values
+
+  def run_ended?(before, after_item) do
+    previous = before.actual || %{}
+    actual = after_item.actual || %{}
+
+    before.attempt != after_item.attempt or
+      Map.get(previous, "run", 0) < Map.get(actual, "run", 0) or
+      (previous["value"] not in @ended_run_values and actual["value"] in @ended_run_values)
+  end
 end

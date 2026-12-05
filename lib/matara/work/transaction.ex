@@ -3,7 +3,7 @@ defmodule Matara.Work.Transaction do
 
   import Ecto.Query
   alias Matara.{Floors, History, Repo}
-  alias Matara.Work.{Access, ApprovalSession, Approvals, Item, Order, Wanted}
+  alias Matara.Work.{Access, Approvals, Item, Order, Wanted}
 
   def run(actor, kind, operation) do
     outermost? = not Repo.in_transaction?()
@@ -123,8 +123,8 @@ defmodule Matara.Work.Transaction do
         })
       end
 
-    if ApprovalSession.run_ended?(before, after_item),
-      do: Map.put(attrs, :approval_run_ended, true),
+    if Item.run_ended?(before, after_item),
+      do: Map.put(attrs, :run_ended, true),
       else: attrs
   end
 

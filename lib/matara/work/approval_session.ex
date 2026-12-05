@@ -17,8 +17,6 @@ defmodule Matara.Work.ApprovalSession do
     field :run, :integer
   end
 
-  @ended ~w(stopped crashed image_incompatible)
-
   def parse_query_run(%{"run" => raw} = params) do
     case Input.parse_counter(raw, 0..Input.max_bigint()) do
       {:ok, run} -> {:ok, Map.put(params, "run", run)}
@@ -105,7 +103,7 @@ defmodule Matara.Work.ApprovalSession do
     value = get_in(item.actual, ["value"])
 
     cond do
-      run < actual_run or (run == actual_run and value in @ended) ->
+      run < actual_run or (run == actual_run and value in Item.ended_run_values()) ->
         {:error, {:rule, "Approval run ended"}}
 
       run > actual_run or (phase == :claim and value in ["waiting", "suspended"]) ->
@@ -138,15 +136,6 @@ defmodule Matara.Work.ApprovalSession do
     else
       _ -> {:error, {:rule, "ApprovalRequest closed: session lost"}}
     end
-  end
-
-  def run_ended?(before, after_item) do
-    previous = before.actual || %{}
-    actual = after_item.actual || %{}
-
-    before.attempt != after_item.attempt or
-      Map.get(previous, "run", 0) < Map.get(actual, "run", 0) or
-      (previous["value"] not in @ended and actual["value"] in @ended)
   end
 
   defp replaced, do: {:error, {:rule, "Approval session was replaced"}}

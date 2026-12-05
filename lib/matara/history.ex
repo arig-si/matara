@@ -25,7 +25,7 @@ defmodule Matara.History do
     :wanted_item_id,
     :explicit_act,
     :previous_wanted,
-    :approval_run_ended
+    :run_ended
   ]
   @inbox_cursors %{item_id: :binary_id, cursor: :integer}
 
