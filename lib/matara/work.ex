@@ -572,6 +572,7 @@ defmodule Matara.Work do
   defdelegate get_approval_request(scope, id), to: Approvals
   defdelegate answer_approval_request(scope, id, attrs), to: Approvals
   defdelegate needs_you_order_count(scope), to: Approvals
+  defdelegate revoke_runner_token(scope, item_id, token_id), to: Approvals
 
   def floor_has_orders?(floor_id) do
     Repo.exists?(

@@ -1,7 +1,7 @@
 defmodule Matara.IdentitiesTest do
   use Matara.DataCase, async: true
 
-  alias Matara.Accounts
+  alias Matara.{Accounts, CrossContext}
   alias Matara.Access.Scope
 
   import Matara.AcceptanceFixtures, only: [person_token: 1]
@@ -17,11 +17,11 @@ defmodule Matara.IdentitiesTest do
     assert {:ok, %Scope{kind: :person, subject_id: ^viewer_id} = first_scope} =
              Accounts.authenticate_token(first)
 
-    assert {:error, :not_found} = Accounts.revoke_token(user_scope_fixture(), first_id)
-    assert {:error, :forbidden} = Accounts.revoke_token(first_scope, first_id)
+    assert {:error, :not_found} = CrossContext.revoke_token(user_scope_fixture(), first_id)
+    assert {:error, :forbidden} = CrossContext.revoke_token(first_scope, first_id)
 
     assert {:ok, %{id: ^first_id, kind: :person, subject_id: ^viewer_id} = metadata} =
-             Accounts.revoke_token(admin, first_id)
+             CrossContext.revoke_token(admin, first_id)
 
     assert map_size(metadata) == 3
     assert {:error, :not_found} = Accounts.refresh_scope(first_scope)

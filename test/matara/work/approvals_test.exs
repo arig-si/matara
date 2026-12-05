@@ -128,6 +128,25 @@ defmodule Matara.Work.ApprovalsTest do
     assert :ok = Approvals.release_session(ctx.runner, ctx.item, next)
   end
 
+  test "revoking a runner token retires its approval session and broadcasts once", ctx do
+    token_id = ctx.runner.token_id
+    waiting = raise_request(ctx)
+    :ok = Accounts.subscribe_token(token_id)
+
+    assert {:error, :forbidden} = Accounts.revoke_token(ctx.owner, token_id)
+    assert {:ok, _scope} = Accounts.refresh_scope(ctx.runner)
+    refute_received :token_revoked
+
+    assert {:ok, %{id: ^token_id, kind: :runner}} = CrossContext.revoke_token(ctx.owner, token_id)
+    assert_received :token_revoked
+    refute_received :token_revoked
+
+    assert {:ok, %{state: "closed", close_reason: "session_lost"}} =
+             Work.get_approval_request(ctx.owner, waiting.id)
+
+    assert {:error, :not_found} = CrossContext.revoke_token(ctx.owner, token_id)
+  end
+
   test "a waited Ask preserves the callback until Actual ends the run", ctx do
     assert {:ok, _} = Work.act(ctx.runner, ctx.item, "commit", %{"understanding" => "Ready"})
 

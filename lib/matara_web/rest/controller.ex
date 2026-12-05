@@ -41,7 +41,8 @@ defmodule MataraWeb.Rest.Controller do
   def issue_token(conn, scope, _params),
     do: respond(conn, Accounts.issue_token(scope, conn.body_params), :created)
 
-  def revoke_token(conn, scope, %{id: id}), do: respond(conn, Accounts.revoke_token(scope, id))
+  def revoke_token(conn, scope, %{id: id}),
+    do: respond(conn, CrossContext.revoke_token(scope, id))
 
   def mint_runner_token(conn, scope, %{id: id}),
     do: respond(conn, CrossContext.mint_runner_token(scope, id, conn.body_params), :created)

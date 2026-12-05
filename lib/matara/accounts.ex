@@ -9,7 +9,7 @@ defmodule Matara.Accounts do
   alias Matara.Access.{AccessToken, Scope}
   alias Matara.Accounts.{User, UserNotifier, UserToken}
 
-  alias Matara.Work.{Access, Approvals, Input, Item, Page, Transaction}
+  alias Matara.Work.{Input, Item, Page}
 
   @doc "Authenticates a bearer credential and resolves its current principal."
   def authenticate_token(raw) when is_binary(raw) and byte_size(raw) == 43 do
@@ -116,7 +116,7 @@ defmodule Matara.Accounts do
     with {:ok, owner} <- authorized_owner(scope),
          {:ok, %{subject_id: id}} <- AccessToken.person_subject(attrs),
          {:ok, {issued, revoked_ids}} <- Repo.transact(fn -> rotate_for_owner(owner, id) end) do
-      if notify?, do: Enum.each(revoked_ids, &notify_revoked/1)
+      if notify?, do: Enum.each(revoked_ids, &notify_token_revoked/1)
       {:ok, issued}
     end
   end
@@ -191,29 +191,23 @@ defmodule Matara.Accounts do
   def subscribe_token(id), do: Phoenix.PubSub.subscribe(Matara.PubSub, token_topic(id))
   def unsubscribe_token(id), do: Phoenix.PubSub.unsubscribe(Matara.PubSub, token_topic(id))
 
+  def revocable_token(scope, id) do
+    with {:ok, token} <- visible_token(scope, id),
+         :ok <- require_admin(scope),
+         do: {:ok, token_metadata(token)}
+  end
+
   def revoke_token(scope, id) do
     outermost? = not Repo.in_transaction?()
 
-    with {:ok, token} <- visible_token(scope, id),
-         :ok <- require_admin(scope),
-         {:ok, token} <- revoke(scope, token) do
-      if outermost?, do: notify_revoked(token.id)
-      {:ok, token_metadata(token)}
+    with {:ok, token} <- revocable_token(scope, id),
+         {:ok, token} <- delete_token(token) do
+      if outermost?, do: notify_token_revoked(token.id)
+      {:ok, token}
     end
   end
 
-  defp revoke(scope, %AccessToken{kind: :runner, subject_id: item_id} = token) do
-    Transaction.run(scope, nil, fn ->
-      with {:ok, item} <- Access.item(scope, item_id),
-           {:ok, order} <- Transaction.lock(item.order_id),
-           {:ok, item} <- Access.item(scope, item_id),
-           {:ok, token} <- delete_token(token) do
-        {:ok, order, token, Approvals.retire_token(item, token.id)}
-      end
-    end)
-  end
-
-  defp revoke(_scope, token), do: delete_token(token)
+  defp delete_token(%{kind: :runner}), do: {:error, :forbidden}
 
   defp delete_token(token) do
     case Repo.delete_all(from stored in AccessToken, where: stored.id == ^token.id) do
@@ -222,7 +216,19 @@ defmodule Matara.Accounts do
     end
   end
 
-  defp notify_revoked(id),
+  def delete_runner_token(id) do
+    query =
+      from token in AccessToken,
+        where: token.id == ^id and token.kind == :runner,
+        select: map(token, [:id, :kind, :subject_id])
+
+    case Repo.delete_all(query) do
+      {1, [token]} -> {:ok, token}
+      {0, _} -> {:error, :not_found}
+    end
+  end
+
+  def notify_token_revoked(id),
     do: Phoenix.PubSub.broadcast(Matara.PubSub, token_topic(id), :token_revoked)
 
   defp token_topic(id), do: "access-token:#{id}"

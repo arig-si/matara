@@ -5,7 +5,7 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
     only: [owner_fixture: 0, resource: 3, resource: 4, runtime_fixture: 1]
 
   alias Anubis.Server.Frame
-  alias Matara.Accounts
+  alias Matara.{Accounts, CrossContext}
   alias MataraWeb.WorkItemMcp.Server
 
   @protocol "2025-11-25"
@@ -53,7 +53,7 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
     assert %{"result" => %{"isError" => false}} =
              json_response(rpc(conn, path, "tools/call", params), 200)
 
-    assert {:ok, _token} = Accounts.revoke_token(ctx.owner, ctx.scope.token_id)
+    assert {:ok, _token} = CrossContext.revoke_token(ctx.owner, ctx.scope.token_id)
 
     assert response(rpc(conn, path, "tools/call", params), 401)
   end
@@ -63,7 +63,7 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
     frame = Frame.new(%{current_scope: ctx.scope})
     assert {:reply, %{isError: false}, _frame} = Server.handle_tool_call("work_item", %{}, frame)
 
-    assert {:ok, _token} = Accounts.revoke_token(ctx.owner, ctx.scope.token_id)
+    assert {:ok, _token} = CrossContext.revoke_token(ctx.owner, ctx.scope.token_id)
 
     assert {:reply, %{isError: true, content: [%{"text" => "Authentication required."}]}, _frame} =
              Server.handle_tool_call("work_item", %{}, frame)

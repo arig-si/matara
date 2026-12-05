@@ -97,6 +97,18 @@ defmodule Matara.CrossContext do
     end)
   end
 
+  def revoke_token(scope, id) do
+    with {:ok, token} <- Accounts.revocable_token(scope, id) do
+      case token do
+        %{kind: :runner, subject_id: item_id} ->
+          Work.revoke_runner_token(scope, item_id, token.id)
+
+        _ ->
+          Accounts.revoke_token(scope, token.id)
+      end
+    end
+  end
+
   defp transact_change(fun) do
     result = Repo.transact(fun)
     if match?({:ok, _}, result), do: Floors.notify_change()
