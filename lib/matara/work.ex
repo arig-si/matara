@@ -11,9 +11,6 @@ defmodule Matara.Work do
     UseCases
   }
 
-  defdelegate visible_orders(scope), to: Access, as: :orders
-  defdelegate fetch_visible_item(scope, id), to: Access, as: :item
-  defdelegate fetch_visible_ask(scope, id), to: Access, as: :ask
   defdelegate ask_recipient(ask), to: Ask, as: :recipient
   defdelegate ask_addressed_to?(ask, scope), to: Ask, as: :addressed_to?
   defdelegate addressed_open_asks_by_order(scope), to: Ask, as: :addressed_open_by_order
@@ -26,12 +23,16 @@ defmodule Matara.Work do
   defdelegate attached_files(scope), to: Attachments
   defdelegate file_attachable?(scope, floor_id, sha256), to: Attachments
 
+  defdelegate visible_orders(scope), to: Queries.Orders
   defdelegate order_roots(query), to: Queries.Orders
   defdelegate floor_has_orders?(floor_id), to: Queries.Orders
 
+  defdelegate fetch_visible_item(scope, id), to: Queries.Items
   defdelegate list_troubled_items(scope, order_id, page), to: Queries.Items, as: :troubled_items
   defdelegate item_state_counts(scope, order_id), to: Queries.Items
   defdelegate item_titles(scope, order_id, ids), to: Queries.Items
+
+  defdelegate fetch_visible_ask(scope, id), to: Queries.Asks
 
   defdelegate list_addressed_open_asks(scope, order_id, page),
     to: Queries.Asks,

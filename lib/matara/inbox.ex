@@ -4,7 +4,7 @@ defmodule Matara.Inbox do
   alias Matara.History
   alias Matara.Access.{Scope, Tokens}
   alias Matara.Inbox.{Projection, Wording}
-  alias Matara.Work.{Access, Item, Transaction}
+  alias Matara.Work.{Access, Item, Queries, Transaction}
 
   @doc "Counts unread entries for an already-authorized Work Item."
   def pending(%Item{} = item) do
@@ -117,7 +117,7 @@ defmodule Matara.Inbox do
   end
 
   defp authorize(%Scope{kind: :runner} = scope, item_id) do
-    with {:ok, item} <- Access.item(scope, item_id),
+    with {:ok, item} <- Queries.Items.fetch_visible_item(scope, item_id),
          :ok <- Access.supplier(scope, item) do
       {:ok, item}
     end

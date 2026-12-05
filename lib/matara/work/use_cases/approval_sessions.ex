@@ -1,10 +1,9 @@
 defmodule Matara.Work.UseCases.ApprovalSessions do
   import Matara.Input, only: [parse_input: 2]
-  import Matara.Work.Access, only: [item: 2]
   import Matara.Work.ApprovalClosing, only: [approval_closure_events: 1]
 
   alias Matara.History
-  alias Matara.Work.{Access, ApprovalSession, Transaction}
+  alias Matara.Work.{Access, ApprovalSession, Queries, Transaction}
 
   @session_fields [run: :integer, runner_session_id: :id]
 
@@ -57,7 +56,7 @@ defmodule Matara.Work.UseCases.ApprovalSessions do
 
   def approval_wake_revision(scope, item_id) do
     with :ok <- require_kind(scope, :runner),
-         {:ok, item} <- item(scope, item_id),
+         {:ok, item} <- Queries.Items.fetch_visible_item(scope, item_id),
          :ok <- Access.supplier(scope, item) do
       {:ok, History.approval_revision(item.id)}
     end

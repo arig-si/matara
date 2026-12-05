@@ -11,7 +11,7 @@ defmodule Matara.Work.UseCases.Orders do
   def list_orders(scope, page) do
     with {:ok, filters} <-
            Input.parse_input(page, [floor_id: :id, order: ~w(asc desc)], [:floor_id, :order]) do
-      query = Queries.Orders.with_root(Access.orders(scope))
+      query = Queries.Orders.with_root(Queries.Orders.visible_orders(scope))
 
       query =
         if floor = filters[:floor_id],
@@ -24,7 +24,7 @@ defmodule Matara.Work.UseCases.Orders do
   end
 
   def get_order(scope, order_id) do
-    with {:ok, order} <- Access.order(scope, order_id) do
+    with {:ok, order} <- Queries.Orders.fetch_visible_order(scope, order_id) do
       {:ok, Order |> Queries.Orders.order_detail(order.id) |> Repo.one()}
     end
   end
@@ -33,7 +33,7 @@ defmodule Matara.Work.UseCases.Orders do
     with {:ok, id} <- Input.parse_uuid(order_id),
          order when not is_nil(order) <-
            scope
-           |> Access.orders()
+           |> Queries.Orders.visible_orders()
            |> Queries.Orders.order_detail(id)
            |> select_merge([_order, root], %{
              root: %{

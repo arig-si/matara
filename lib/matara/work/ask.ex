@@ -7,7 +7,7 @@ defmodule Matara.Work.Ask do
   alias Matara.Repo
   alias Matara.Input
   import Matara.Input, only: [parse_input: 2, parse_input: 3]
-  alias Matara.Work.{Access, Actions, Item}
+  alias Matara.Work.{Access, Actions, Item, Queries}
 
   @states ~w(open answered closed)
   @text {:nonempty_string, 20_000}
@@ -48,7 +48,7 @@ defmodule Matara.Work.Ask do
 
   def open_orders(%{kind: :person} = scope) do
     from(q in __MODULE__,
-      join: item in ^Access.items(scope),
+      join: item in ^Queries.Items.visible_items(scope),
       on: item.id == q.item_id,
       where: q.state == "open",
       where: ^recipient_fields(scope),
@@ -73,7 +73,7 @@ defmodule Matara.Work.Ask do
   defp readable_items(%{kind: :runner, subject_id: id}, "me"),
     do: from(i in Item, where: i.id == ^id or i.parent_id == ^id)
 
-  defp readable_items(scope, _recipient), do: Access.items(scope)
+  defp readable_items(scope, _recipient), do: Queries.Items.visible_items(scope)
 
   def ask(scope, order, item, attrs) do
     with {:ok, kind, id, recipient_item_id} <- recipient(scope, order, item),

@@ -5,7 +5,18 @@ defmodule Matara.Work.Actions do
 
   alias Matara.Input
   import Matara.Input, only: [parse_input: 2, parse_input: 3]
-  alias Matara.Work.{Access, Attachments, Item, Ask, Rejection, Repository, Transaction, Tree}
+
+  alias Matara.Work.{
+    Access,
+    Attachments,
+    Item,
+    Ask,
+    Rejection,
+    Repository,
+    Queries,
+    Transaction,
+    Tree
+  }
 
   @supplier_actions ~w(commit push_back return_result)
   @child_actions ~w(amend accept reject cancel change_budget retry)
@@ -45,9 +56,9 @@ defmodule Matara.Work.Actions do
 
   def return_result(scope, id, attrs) do
     with :ok <- validate("return", attrs),
-         {:ok, item} <- Access.item(scope, id),
+         {:ok, item} <- Queries.Items.fetch_visible_item(scope, id),
          :ok <- available(scope, item, "return_result"),
-         {:ok, order} <- Access.order(scope, item.order_id),
+         {:ok, order} <- Queries.Orders.fetch_visible_order(scope, item.order_id),
          {:ok, %{result: result}} <- parse_input(attrs, result: @long),
          entries = Map.get(attrs, "attachments", []),
          {:ok, floor_id, _attachments} <- return_attachments(scope, order, entries) do

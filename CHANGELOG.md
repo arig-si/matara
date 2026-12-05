@@ -15,6 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Move the Work visibility functions into Matara.Work.Queries (#84)
 - Turn Matara.Work.Approvals into slices (#83)
 - Turn Work runs, heartbeats, transcripts and runner tokens into slices (#82)
 - Turn Matara.Work into a facade over use-case and query slices (#81)

@@ -1,7 +1,7 @@
 defmodule Matara.Work.UseCases.Transcripts do
   import Ecto.Query
   import Matara.Input, only: [invalid_input: 2]
-  import Matara.Work.Access, only: [item: 2]
+  import Matara.Work.Queries.Items, only: [fetch_visible_item: 2]
 
   alias Matara.{Input, Repo}
   alias Matara.Access.Scope
@@ -15,10 +15,10 @@ defmodule Matara.Work.UseCases.Transcripts do
 
   def append_transcript(scope, item_id, attrs) do
     Repo.transact(fn ->
-      with {:ok, item} <- item(scope, item_id),
+      with {:ok, item} <- fetch_visible_item(scope, item_id),
            :ok <- Access.supplier(scope, item),
            {:ok, _order} <- Transaction.lock(item.order_id),
-           {:ok, item} <- item(scope, item_id),
+           {:ok, item} <- fetch_visible_item(scope, item_id),
            {:ok, fields} <-
              Input.parse_input(attrs, [turn: 0..@max_turn, from: :integer], [:from]),
            {:ok, jsonl} <- part_bytes(attrs["jsonl"]),
@@ -44,7 +44,7 @@ defmodule Matara.Work.UseCases.Transcripts do
   end
 
   def read_transcript(scope, item_id, requested_attempt) do
-    with {:ok, item} <- item(scope, item_id),
+    with {:ok, item} <- fetch_visible_item(scope, item_id),
          :ok <- reader(scope, item),
          {:ok, attempt} <- read_attempt(requested_attempt) do
       parts =

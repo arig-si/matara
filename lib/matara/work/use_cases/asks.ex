@@ -2,10 +2,10 @@ defmodule Matara.Work.UseCases.Asks do
   import Matara.Work.Ask, only: [project: 1]
 
   alias Matara.Page
-  alias Matara.Work.{Access, Ask, Transaction}
+  alias Matara.Work.{Access, Ask, Queries, Transaction}
 
   def list_asks(scope, order_id, page) do
-    with {:ok, order} <- Access.order(scope, order_id),
+    with {:ok, order} <- Queries.Orders.fetch_visible_order(scope, order_id),
          {:ok, query} <- Ask.filter(scope, order.id, page) do
       Page.paginate(query, :id, page, &project/1)
     end
@@ -39,9 +39,9 @@ defmodule Matara.Work.UseCases.Asks do
 
   def answer_ask(scope, ask_id, attrs) do
     Transaction.run(scope, "ask_answered", fn ->
-      with {:ok, {_ask, item}} <- Access.ask(scope, ask_id),
+      with {:ok, {_ask, item}} <- Queries.Asks.fetch_visible_ask(scope, ask_id),
            {:ok, order} <- Transaction.lock(item.order_id),
-           {:ok, {ask, item}} <- Access.ask(scope, ask_id),
+           {:ok, {ask, item}} <- Queries.Asks.fetch_visible_ask(scope, ask_id),
            :ok <- Access.runner_command_allowed(scope, item),
            {:ok, ask} <- Ask.answer(ask, scope, attrs) do
         data = %{

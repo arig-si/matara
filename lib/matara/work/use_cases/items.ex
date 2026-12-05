@@ -1,7 +1,8 @@
 defmodule Matara.Work.UseCases.Items do
   import Ecto.Query
   import Matara.Input, only: [parse_input: 2]
-  import Matara.Work.Access, only: [item: 2, supplier: 2]
+  import Matara.Work.Access, only: [supplier: 2]
+  import Matara.Work.Queries.Items, only: [fetch_visible_item: 2]
 
   alias Matara.{Input, Page, Repo, Revisions}
   alias Matara.Revisions.Station
@@ -12,6 +13,7 @@ defmodule Matara.Work.UseCases.Items do
     Attachments,
     Item,
     SpendReport,
+    Queries,
     Transaction,
     Tree,
     UseCases,
@@ -28,7 +30,7 @@ defmodule Matara.Work.UseCases.Items do
   @optional_item_fields [:acceptance, :profile]
 
   def list_items(scope, order_id, page) do
-    with {:ok, order} <- Access.order(scope, order_id) do
+    with {:ok, order} <- Queries.Orders.fetch_visible_order(scope, order_id) do
       last_state_change =
         from e in Matara.History.Event,
           where: e.item_id == parent_as(:item).id and not is_nil(e.to_state),
@@ -37,7 +39,7 @@ defmodule Matara.Work.UseCases.Items do
           limit: 1,
           select: e.at
 
-      from(i in Access.items(scope),
+      from(i in Queries.Items.visible_items(scope),
         as: :item,
         where: i.order_id == ^order.id,
         select_merge: %{
@@ -55,7 +57,7 @@ defmodule Matara.Work.UseCases.Items do
   end
 
   def list_children(scope, parent_id, page) do
-    with {:ok, parent} <- item(scope, parent_id),
+    with {:ok, parent} <- fetch_visible_item(scope, parent_id),
          :ok <- children_reader(scope, parent) do
       fields = [:id, :parent_id, :station_id, :title, :state, :budget_nano, :spent_nano]
       parent.id |> Tree.children() |> Page.paginate(:id, page, &Map.take(&1, fields))
@@ -63,7 +65,7 @@ defmodule Matara.Work.UseCases.Items do
   end
 
   def budget(scope, item_id) do
-    with {:ok, item} <- item(scope, item_id),
+    with {:ok, item} <- fetch_visible_item(scope, item_id),
          :ok <- supplier(scope, item) do
       children =
         from(child in Tree.children(item.id),
@@ -88,7 +90,7 @@ defmodule Matara.Work.UseCases.Items do
   defp children_reader(_scope, _item), do: :ok
 
   def get_item(scope, item_id) do
-    with {:ok, item} <- item(scope, item_id) do
+    with {:ok, item} <- fetch_visible_item(scope, item_id) do
       detail = Map.put(Item.project_for_viewer(item, scope), :request, item.request)
 
       detail =

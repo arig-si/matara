@@ -1,12 +1,7 @@
 defmodule Matara.Work.Access do
   @moduledoc false
-  import Ecto.Query
-  import Matara.Repo, only: [fetch: 2]
-
   alias Matara.Access.Scope
-  alias Matara.Input
-  alias Matara.Work.{Item, Order, Ask}
-  alias Matara.Repo
+  alias Matara.Work.Queries
 
   def runner_command_allowed(scope, item \\ nil)
 
@@ -19,93 +14,11 @@ defmodule Matara.Work.Access do
   def runner_command_allowed(%Scope{kind: :runner, subject_id: id}, %{id: id}), do: :ok
 
   def runner_command_allowed(%Scope{kind: :runner, subject_id: id} = scope, _target) do
-    with {:ok, own_item} <- item(scope, id), do: runner_command_allowed(scope, own_item)
+    with {:ok, own_item} <- Queries.Items.fetch_visible_item(scope, id),
+         do: runner_command_allowed(scope, own_item)
   end
 
   def runner_command_allowed(_scope, _item), do: :ok
-
-  def orders(%Scope{kind: :runner} = scope) do
-    readable = from item in items(scope), select: item.id
-    from order in Order, where: order.root_item_id in subquery(readable)
-  end
-
-  def orders(%Scope{kind: :person}), do: Order
-
-  def orders(%Scope{kind: :runtime}), do: from(order in Order, where: false)
-
-  def items(%Scope{kind: :runner, subject_id: item_id}) do
-    from item in Item, where: item.id == ^item_id
-  end
-
-  def items(%Scope{kind: :person}), do: Item
-
-  def items(%Scope{kind: :runtime}), do: from(item in Item, where: false)
-
-  def order(scope, id), do: fetch(order_lookup(scope), id)
-  def item(scope, id), do: fetch(items(scope), id)
-
-  def item_for(%Scope{kind: :runtime}, id, :runtime), do: fetch(Item, id)
-
-  def item_for(%Scope{kind: :runner, subject_id: item_id} = scope, id, :own_or_child) do
-    case Input.parse_uuid(id) do
-      {:ok, ^item_id} -> item(scope, item_id)
-      _ -> item_for(scope, id, :child)
-    end
-  end
-
-  def item_for(%Scope{kind: :runner, subject_id: parent_id}, id, :child) when is_binary(id) do
-    case fetch(from(item in Item, where: item.parent_id == ^parent_id), id) do
-      {:ok, child} ->
-        {:ok, child}
-
-      {:error, :not_found} ->
-        {:error,
-         {:rule, "item_id must identify a Work Item you created from Work Item #{parent_id}."}}
-    end
-  end
-
-  def item_for(%Scope{kind: :runner}, _id, :child), do: {:error, :not_found}
-
-  def item_for(scope, id, _mode), do: item(scope, id)
-
-  defp order_lookup(%Scope{kind: :runner} = scope) do
-    readable = from item in items(scope), select: item.order_id
-    from order in Order, where: order.id in subquery(readable)
-  end
-
-  defp order_lookup(scope), do: orders(scope)
-
-  def ask(%Scope{kind: :runner, subject_id: item_id, station_id: station_id}, id)
-      when is_binary(id) do
-    query =
-      from ask in Ask,
-        join: item in Item,
-        on: item.id == ask.item_id,
-        where:
-          ask.asked_to_kind == "station" and ask.asked_to_id == ^station_id and
-            ask.asked_to_item_id == ^item_id and
-            (item.id == ^item_id or item.parent_id == ^item_id),
-        select: {ask, item}
-
-    with {:ok, id} <- Input.parse_uuid(id),
-         {_, _} = result <- Repo.one(where(query, [ask], ask.id == ^id)) do
-      {:ok, result}
-    else
-      _ ->
-        {:error,
-         {:rule,
-          "ask_id must identify an Ask addressed to you about Work Item #{item_id} or a Work Item you created."}}
-    end
-  end
-
-  def ask(%Scope{kind: :runner}, _id), do: {:error, :not_found}
-
-  def ask(scope, id) do
-    with {:ok, ask} <- fetch(Ask, id),
-         {:ok, item} <- item(scope, ask.item_id) do
-      {:ok, {ask, item}}
-    end
-  end
 
   def person_writer(scope) do
     if Scope.member?(scope), do: :ok, else: {:error, :forbidden}
