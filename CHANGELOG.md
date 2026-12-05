@@ -15,6 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Call Matara.Work.Approvals and Matara.Work.Run directly instead of through Matara.Work (#72)
 - Record the approval detail in History when an approval event is appended (#71)
 - Make Matara.Work the owner of runner tokens (#70)
 - Move resolving a runner's scope out of Matara.Accounts (#69)

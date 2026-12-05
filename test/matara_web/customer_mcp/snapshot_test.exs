@@ -2,9 +2,10 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   use Matara.DataCase, async: true
 
   import Matara.CrossContext, only: [authenticate_token: 1]
+  import Matara.Work.Run, only: [report_actual: 3]
   alias Matara.{AcceptanceFixtures, CrossContext, Revisions, Work}
   alias Matara.History.Event
-  alias Matara.Work.{Approvals, Item}
+  alias Matara.Work.{Approvals, Item, Run}
   alias MataraWeb.CustomerMcp.Snapshot
 
   @early ~U[2026-01-01 00:00:00.000000Z]
@@ -322,7 +323,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     image = child(runner, root, ctx.sibling)
 
     assert {:ok, %{held_kind: "crashes", actual: actual}} =
-             Work.report_actual(ctx.runtime, crash, %{
+             report_actual(ctx.runtime, crash, %{
                "value" => "crashed",
                "crashes" => 3,
                "reason" => "Exited",
@@ -330,7 +331,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              })
 
     assert {:ok, %{held_kind: "image_incompatible"}} =
-             Work.report_actual(ctx.runtime, image, %{
+             report_actual(ctx.runtime, image, %{
                "value" => "image_incompatible",
                "reason" => "Missing support",
                "run" => 1
@@ -460,7 +461,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     act(runner, root, "commit", %{"understanding" => "Ready"})
 
     assert {:ok, %{held_kind: "gave_up"}} =
-             Work.report_session(runner, root, %{
+             Run.report_session(runner, root, %{
                "status" => "gave_up",
                "reason" => "Stuck",
                "run" => 0
@@ -648,7 +649,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
   defp report_waiting(ctx, item) do
     assert {:ok, %{actual: actual}} =
-             Work.report_actual(ctx.runtime, item, %{
+             report_actual(ctx.runtime, item, %{
                "value" => "waiting",
                "waiting_for" => "dependency",
                "reason" => "Waiting for input",

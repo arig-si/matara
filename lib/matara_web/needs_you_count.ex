@@ -4,7 +4,8 @@ defmodule MataraWeb.NeedsYouCount do
   import Phoenix.Component, only: [assign: 3]
   import Phoenix.LiveView, only: [attach_hook: 4, connected?: 1]
 
-  alias Matara.{History, Work}
+  alias Matara.History
+  alias Matara.Work.Approvals
   alias MataraWeb.OrdersLive
 
   def on_mount(:default, _params, _session, socket) do
@@ -27,6 +28,10 @@ defmodule MataraWeb.NeedsYouCount do
   defp handle_info(_message, socket), do: {:cont, socket}
 
   defp refresh(socket) do
-    assign(socket, :needs_you_count, Work.needs_you_order_count(socket.assigns.current_scope))
+    assign(
+      socket,
+      :needs_you_count,
+      Approvals.needs_you_order_count(socket.assigns.current_scope)
+    )
   end
 end

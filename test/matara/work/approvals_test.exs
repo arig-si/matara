@@ -1,8 +1,10 @@
 defmodule Matara.Work.ApprovalsTest do
   use Matara.DataCase, async: true
 
+  import Matara.Work.Approvals, only: [get_approval_request: 2]
+  import Matara.Work.Run, only: [report_actual: 3]
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, History, Revisions, Work}
-  alias Matara.Work.Approvals
+  alias Matara.Work.{Approvals, Run}
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
@@ -59,12 +61,12 @@ defmodule Matara.Work.ApprovalsTest do
 
     request = raise_request(ctx)
     assert {:error, :not_found} = answer(ctx.submitter, request)
-    assert {:error, :not_found} = Work.get_approval_request(ctx.submitter, request.id)
+    assert {:error, :not_found} = get_approval_request(ctx.submitter, request.id)
     assert {:error, :forbidden} = answer(ctx.runner, request)
-    assert {:ok, %{data: []}} = Work.list_approval_requests(ctx.submitter, %{})
-    assert Work.needs_you_order_count(viewer) == 1
+    assert {:ok, %{data: []}} = Approvals.list_approval_requests(ctx.submitter, %{})
+    assert Approvals.needs_you_order_count(viewer) == 1
     assert {:ok, %{answered_by_id: ^viewer_id}} = answer(viewer, request)
-    assert Work.needs_you_order_count(viewer) == 0
+    assert Approvals.needs_you_order_count(viewer) == 0
     assert {:ok, %{answered_by_id: ^owner_id}} = answer(ctx.owner, raise_request(ctx))
   end
 
@@ -105,7 +107,7 @@ defmodule Matara.Work.ApprovalsTest do
     id = request.id
 
     assert {:error, %Ecto.Changeset{errors: [action: {"must be one of: allow_once, reject", []}]}} =
-             Work.answer_approval_request(ctx.owner, id, %{"action" => "allow_for_work_item"})
+             Approvals.answer_approval_request(ctx.owner, id, %{"action" => "allow_for_work_item"})
 
     assert {:ok, %{approval_waiting: true}} = Work.get_item(ctx.submitter, ctx.item)
     assert {:ok, %{approval_waiting: true}} = Work.get_order(ctx.submitter, ctx.order)
@@ -136,7 +138,7 @@ defmodule Matara.Work.ApprovalsTest do
     waiting = raise_request(ctx)
 
     assert {:ok, _} =
-             Work.report_session(
+             Run.report_session(
                ctx.runner,
                ctx.item,
                Map.merge(ctx.session, %{
@@ -150,7 +152,7 @@ defmodule Matara.Work.ApprovalsTest do
     assert {:ok, %{session: nil, approval_waiting: false}} = Work.get_item(ctx.owner, ctx.item)
 
     assert {:ok, %{state: "closed", close_reason: "session_lost"}} =
-             Work.get_approval_request(ctx.owner, waiting.id)
+             get_approval_request(ctx.owner, waiting.id)
 
     assert {:error, {:rule, "ApprovalRequest closed: session lost"}} = answer(ctx.owner, waiting)
 
@@ -178,7 +180,7 @@ defmodule Matara.Work.ApprovalsTest do
     refute_received :token_revoked
 
     assert {:ok, %{state: "closed", close_reason: "session_lost"}} =
-             Work.get_approval_request(ctx.owner, waiting.id)
+             get_approval_request(ctx.owner, waiting.id)
 
     assert {:error, :not_found} = CrossContext.revoke_token(ctx.owner, token_id)
   end
@@ -187,7 +189,7 @@ defmodule Matara.Work.ApprovalsTest do
     assert {:ok, _} = Work.act(ctx.runner, ctx.item, "commit", %{"understanding" => "Ready"})
 
     assert {:ok, _} =
-             Work.report_actual(ctx.runtime, ctx.item, %{"value" => "running", "run" => 0})
+             report_actual(ctx.runtime, ctx.item, %{"value" => "running", "run" => 0})
 
     request = raise_request(ctx)
 
@@ -195,7 +197,7 @@ defmodule Matara.Work.ApprovalsTest do
              Work.ask(ctx.runner, ctx.item, %{"text" => "Which release?", "wait" => true})
 
     assert {:ok, _} =
-             Work.report_actual(ctx.runtime, ctx.item, %{
+             report_actual(ctx.runtime, ctx.item, %{
                "value" => "waiting",
                "run" => 0,
                "waiting_for" => "ask"
@@ -205,10 +207,10 @@ defmodule Matara.Work.ApprovalsTest do
     request = raise_request(ctx)
 
     assert {:ok, _} =
-             Work.report_actual(ctx.runtime, ctx.item, %{"value" => "stopped", "run" => 0})
+             report_actual(ctx.runtime, ctx.item, %{"value" => "stopped", "run" => 0})
 
     assert {:ok, %{state: "closed", close_reason: "run_ended"}} =
-             Work.get_approval_request(ctx.owner, request.id)
+             get_approval_request(ctx.owner, request.id)
   end
 
   defp claim(runner, item, run) do
@@ -251,5 +253,5 @@ defmodule Matara.Work.ApprovalsTest do
   end
 
   defp answer(scope, request),
-    do: Work.answer_approval_request(scope, request.id, %{"action" => "reject"})
+    do: Approvals.answer_approval_request(scope, request.id, %{"action" => "reject"})
 end
