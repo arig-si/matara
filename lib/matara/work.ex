@@ -15,6 +15,7 @@ defmodule Matara.Work do
   alias Matara.Work.{
     Access,
     Actions,
+    Approvals,
     Ask,
     Attachments,
     GitStorage,
@@ -54,6 +55,34 @@ defmodule Matara.Work do
   defdelegate authenticate_runner_token(token), to: RunnerTokens, as: :authenticate
   defdelegate refresh_runner_scope(scope), to: RunnerTokens, as: :refresh_scope
   defdelegate revoke_runner_token(scope, token), to: RunnerTokens, as: :revoke
+  defdelegate list_approval_requests(scope, page), to: Approvals
+  defdelegate get_approval_request(scope, id), to: Approvals
+  defdelegate answer_approval_request(scope, id, attrs), to: Approvals
+  defdelegate list_approval_signals(scope, order_id, page), to: Approvals
+  defdelegate needs_you_order_count(scope), to: Approvals
+  defdelegate get_approval_session(scope, item_id, params), to: Approvals, as: :get_session
+  defdelegate claim_approval_session(scope, item_id, attrs), to: Approvals, as: :claim_session
+
+  defdelegate release_approval_session(scope, item_id, params),
+    to: Approvals,
+    as: :release_session
+
+  defdelegate raise_approval_request(scope, item_id, attrs), to: Approvals, as: :raise_request
+
+  defdelegate get_runner_approval_request(scope, item_id, id, params),
+    to: Approvals,
+    as: :get_request
+
+  defdelegate close_approval_request(scope, item_id, id, attrs), to: Approvals, as: :close_request
+
+  defdelegate record_approval_diagnostic(scope, item_id, request_id, attrs),
+    to: Approvals,
+    as: :record_diagnostic
+
+  defdelegate approval_wake_revision(scope, item_id), to: Approvals, as: :wake_revision
+  defdelegate order_approval_waiting?(order_id), to: Approvals, as: :order_waiting?
+  defdelegate approval_waiting_item_ids(item_ids), to: Approvals, as: :waiting_item_ids
+  defdelegate approvals_waiting_by_order(scope), to: Approvals, as: :waiting_by_order
 
   def order_roots(query) do
     from o in query,

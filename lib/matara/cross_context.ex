@@ -2,7 +2,6 @@ defmodule Matara.CrossContext do
   alias Matara.{Accounts, Floors, Repo, Revisions, Work}
   alias Matara.Access.{AccessToken, Scope, Tokens}
   alias Matara.CrossContext.OrdersScreen
-  alias Matara.Work.Approvals
 
   import Matara.Floors, only: [floor_projection: 2]
 
@@ -96,19 +95,19 @@ defmodule Matara.CrossContext do
 
   def get_order(scope, order_id) do
     with {:ok, order} <- Work.get_order(scope, order_id),
-         do: {:ok, Map.merge(order, %{approval_waiting: Approvals.order_waiting?(order.id)})}
+         do: {:ok, Map.merge(order, %{approval_waiting: Work.order_approval_waiting?(order.id)})}
   end
 
   def list_items(scope, order_id, page) do
     with {:ok, page} <- Work.list_items(scope, order_id, page) do
-      waiting = page.data |> Enum.map(& &1.id) |> Approvals.waiting_item_ids()
+      waiting = page.data |> Enum.map(& &1.id) |> Work.approval_waiting_item_ids()
       {:ok, %{page | data: Enum.map(page.data, &add_approval_waiting(&1, waiting))}}
     end
   end
 
   def get_item(scope, item_id) do
     with {:ok, item} <- Work.get_item(scope, item_id),
-         do: {:ok, add_approval_waiting(item, Approvals.waiting_item_ids([item.id]))}
+         do: {:ok, add_approval_waiting(item, Work.approval_waiting_item_ids([item.id]))}
   end
 
   defp add_approval_waiting(item, waiting),
