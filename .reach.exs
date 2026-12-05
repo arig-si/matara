@@ -79,7 +79,9 @@
       "Matara.Work.Approvals",
       "Matara.Work.ApprovalRequest",
       "Matara.Work.ApprovalSession",
-      "Matara.Work.RunnerTokens"
+      "Matara.Work.RunnerTokens",
+      "Matara.Work.UseCases.*",
+      "Matara.Work.Queries.*"
     ],
     cross_context: [
       "Matara.CrossContext",
@@ -158,6 +160,12 @@
       {:cross_context, :web},
       {:cross_context, :ops},
       {:web, :ops}
+    ]
+  ],
+  calls: [
+    forbidden: [
+      {["MataraWeb", "MataraWeb.*", "Matara.CrossContext", "Matara.CrossContext.*"],
+       ["Matara.Work.*.*"]}
     ]
   ],
   checks: [

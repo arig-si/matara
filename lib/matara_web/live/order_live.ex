@@ -4,7 +4,6 @@ defmodule MataraWeb.OrderLive do
   alias Matara.{CrossContext, History, Money, Repo, Work}
   alias Matara.Floors.Floor
   alias Matara.Revisions.{Revision, Station, StationGroup}
-  alias Matara.Page
   alias Matara.Access.Scope
   alias Matara.Accounts.User
   alias MataraWeb.Components.{Button, Card, Dialog, Dropdown, Table, TextareaField}
@@ -12,7 +11,6 @@ defmodule MataraWeb.OrderLive do
   alias MataraWeb.{OrderNotFoundError, PageRange}
   alias MDEx.Document
   import Matara.Input, only: [parse_uuid: 1]
-  import Matara.Work, only: [visible_items: 1]
   import Ecto.Query
   import MataraWeb.OrderComponents
 
@@ -281,9 +279,8 @@ defmodule MataraWeb.OrderLive do
     with {:ok, order} <- CrossContext.get_order(scope, id),
          {:ok, root} <- Work.get_item(scope, order.root_item_id),
          {:ok, items} <- read.(:items, &CrossContext.list_items(scope, id, &1)),
-         {:ok, answerable} <-
-           Work.filter_asks(scope, id, %{"state" => "open", "addressed_to" => "me"}),
-         {:ok, asks} <- read.(:asks, &read_asks(answerable, &1)),
+         {:ok, ask_counts} <- Work.addressed_open_ask_counts(scope, id),
+         {:ok, asks} <- read.(:asks, &Work.list_addressed_open_asks(scope, id, &1)),
          {:ok, approval_requests} <-
            read.(:approval_requests, fn params ->
              Work.list_approval_requests(scope, Map.put(params, "work_order_id", id))
@@ -317,7 +314,7 @@ defmodule MataraWeb.OrderLive do
           state_changed_at: Enum.find_value(by_parent[nil] || [], & &1.state_changed_at),
           actions: actions,
           selected_action: selected,
-          ask_counts: ask_counts(scope, answerable),
+          ask_counts: ask_counts,
           answer_forms: forms,
           station_states: station_states,
           item_counts:
@@ -385,18 +382,6 @@ defmodule MataraWeb.OrderLive do
     end
   end
 
-  defp read_asks(query, params) do
-    from(q in query,
-      select: %{
-        id: q.id,
-        asking_station_id: q.asking_station_id,
-        text: q.text,
-        asked_at: type(fragment("uuid_extract_timestamp(?)", q.id), :utc_datetime_usec)
-      }
-    )
-    |> Page.paginate(:id, params, &Function.identity/1)
-  end
-
   defp read_history(scope, id, params) do
     params = %{"before" => params["after"] && to_string(params["after"])}
 
@@ -446,27 +431,11 @@ defmodule MataraWeb.OrderLive do
 
   # The table is paginated. Counts and beads summarize the entire order.
   defp station_states(scope, id) do
-    from(i in visible_items(scope),
-      where: i.order_id == ^id,
-      group_by: [i.station_id, i.state, not is_nil(i.held_kind)],
-      select:
-        {%{station_id: i.station_id, state: i.state, held_kind: not is_nil(i.held_kind)}, count()}
-    )
-    |> Repo.all()
+    scope
+    |> Work.item_state_counts(id)
     |> Enum.group_by(fn {item, _count} -> item.station_id end, fn {item, count} ->
       {display_state(%{item | held_kind: if(item.held_kind, do: "held")}), count}
     end)
-  end
-
-  defp ask_counts(scope, query) do
-    Repo.all(
-      from q in query,
-        join: i in ^visible_items(scope),
-        on: i.id == q.item_id,
-        group_by: i.station_id,
-        select: {i.station_id, count()}
-    )
-    |> Map.new()
   end
 
   defp item_rows(by_parent, parent_id, depth, names) do
@@ -492,13 +461,7 @@ defmodule MataraWeb.OrderLive do
   defp describe_history(scope, history, order, topology) do
     ids = Enum.map(history.data, & &1.work_item_id)
 
-    names =
-      Repo.all(
-        from i in visible_items(scope),
-          where: i.order_id == ^order.id and i.id in ^ids,
-          select: {i.id, i.title}
-      )
-      |> Map.new()
+    names = Work.item_titles(scope, order.id, ids)
 
     events =
       Enum.map(history.data, fn event ->
