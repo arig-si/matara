@@ -1,10 +1,9 @@
 defmodule MataraWeb.Rest.Controller do
   use MataraWeb, :controller
 
-  alias Matara.{Accounts, CrossContext, History, Inbox, Revisions, Work}
+  alias Matara.{Accounts, CrossContext, Floors, History, Inbox, Revisions, Work}
   alias Matara.Access.Scope
   alias Matara.Extensions
-  alias Matara.Floors.Secrets
   alias Matara.Input
   alias MataraWeb.Rest.{Errors, Operations}
 
@@ -73,7 +72,7 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Revisions.list_extension_references(scope, id, page_params(params)))
 
   def list_secrets(conn, scope, %{id: id} = params),
-    do: respond(conn, Secrets.list(scope, id, page_params(params)))
+    do: respond(conn, Floors.list_secrets(scope, id, page_params(params)))
 
   def set_secret(conn, %Scope{kind: :person, role: :owner} = scope, %{id: id}) do
     with [header | _] <- get_req_header(conn, "content-type"),
@@ -91,7 +90,7 @@ defmodule MataraWeb.Rest.Controller do
   def set_secret(conn, _scope, _params), do: Errors.context(conn, :forbidden)
 
   def delete_secret(conn, scope, %{id: id}),
-    do: respond(conn, Secrets.delete(scope, id, conn.path_params["name"]))
+    do: respond(conn, Floors.delete_secret(scope, id, conn.path_params["name"]))
 
   def list_secret_references(conn, scope, %{id: id} = params),
     do: respond(conn, Revisions.list_secret_references(scope, id, page_params(params)))
@@ -312,7 +311,7 @@ defmodule MataraWeb.Rest.Controller do
 
   defp write_secret(conn, scope, id, body) do
     with {:ok, value} <- decode_secret(body),
-         {:ok, metadata} <- Secrets.set(scope, id, conn.path_params["name"], value) do
+         {:ok, metadata} <- Floors.set_secret(scope, id, conn.path_params["name"], value) do
       respond(conn, {:ok, metadata})
     else
       {:error, :invalid_secret_value} ->

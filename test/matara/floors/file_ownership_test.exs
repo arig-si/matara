@@ -10,7 +10,7 @@ defmodule Matara.Floors.FileOwnershipTest do
   alias Matara.{CrossContext, Files, Floors, Repo, Revisions}
   alias Matara.Floors.{Floor, FloorFile}
   alias Matara.Revisions.{Revision, Skill}
-  alias Matara.Floors.Files, as: FloorsFiles
+  alias Matara.Floors.UseCases.Files, as: FloorsFiles
 
   setup %{tmp_dir: dir} do
     previous = System.get_env("MATARA_FILES_DIR")

@@ -1,23 +1,18 @@
-defmodule Matara.Floors.Files do
-  @moduledoc """
-  A Floor's Files: upload, listing, download, and removal with the Floor.
-
-  Each Floor File holds one File, and a Floor has one Floor File per digest.
-  """
-
+defmodule Matara.Floors.UseCases.Files do
   import Ecto.Query
+  import Matara.Access.Scope, only: [is_admin: 1, is_member: 1, system: 0]
 
-  alias Matara.{Files, Floors, Repo}
+  alias Matara.{Files, Repo}
   alias Matara.Access.Scope
-  alias Matara.Floors.FloorFile
+  alias Matara.Floors.{FloorFile, Queries}
   alias Matara.Page
 
   def put_file(scope, floor_id, upload) do
-    with :ok <- Floors.authorize_file(scope, floor_id, :write),
+    with :ok <- authorize_file(scope, floor_id, :write_file),
          {:ok, path} <- Files.upload_path(upload) do
-      Files.with_upload(Scope.system(), path, upload.content_type, fn batch ->
+      Files.with_upload(system(), path, upload.content_type, fn batch ->
         lock_floor(floor_id, fn ->
-          with :ok <- Floors.authorize_file(scope, floor_id, :write),
+          with :ok <- authorize_file(scope, floor_id, :write_file),
                {:ok, [{_, file}]} <- record_files(floor_id, batch) do
             {:ok, file}
           end
@@ -26,11 +21,6 @@ defmodule Matara.Floors.Files do
     end
   end
 
-  @doc """
-  Records prepared uploads as Floor Files, inside the caller's transaction.
-
-  Bytes the Floor already holds return its existing File.
-  """
   def record_files(floor_id, {uploads, publish}) do
     uploads
     |> Enum.reduce_while({:ok, []}, fn upload, {:ok, recorded} ->
@@ -54,10 +44,10 @@ defmodule Matara.Floors.Files do
 
     case Repo.get_by(FloorFile, floor_id: floor_id, sha256: sha256) do
       %FloorFile{file_id: file_id} ->
-        Files.get_file(Scope.system(), file_id)
+        Files.get_file(system(), file_id)
 
       nil ->
-        with {:ok, [{_, file}]} <- Files.register_uploads(Scope.system(), {[upload], publish}) do
+        with {:ok, [{_, file}]} <- Files.register_uploads(system(), {[upload], publish}) do
           Repo.insert!(%FloorFile{floor_id: floor_id, file_id: file.id, sha256: file.sha256})
           {:ok, file}
         end
@@ -76,7 +66,7 @@ defmodule Matara.Floors.Files do
              & &1,
              Files.digest_format()
            ),
-         {:ok, files} <- Files.get_files(Scope.system(), Enum.map(page.data, & &1.file_id)) do
+         {:ok, files} <- Files.get_files(system(), Enum.map(page.data, & &1.file_id)) do
       {:ok, %{page | data: Enum.map(page.data, &Map.fetch!(files, &1.file_id))}}
     end
   end
@@ -84,51 +74,22 @@ defmodule Matara.Floors.Files do
   def get_file(scope, floor_id, sha256, attached_files) do
     with {:ok, visible} <- read_filter(scope, floor_id, attached_files),
          true <- Files.digest?(sha256),
-         %FloorFile{file_id: file_id} <- Repo.one(floor_file(floor_id, sha256, visible)) do
-      Files.get_file(Scope.system(), file_id)
+         %FloorFile{file_id: file_id} <-
+           Repo.one(Queries.Files.floor_file(floor_id, sha256, visible)) do
+      Files.get_file(system(), file_id)
     else
       {:error, _} = error -> error
       _ -> {:error, :not_found}
     end
   end
 
-  @doc "Whether the scope can read a File of the Floor with the digest."
   def file_readable?(scope, floor_id, sha256, attached_files) do
     case read_filter(scope, floor_id, attached_files) do
-      {:ok, visible} -> file_exists?(floor_id, sha256, visible)
+      {:ok, visible} -> Queries.Files.file_exists?(floor_id, sha256, visible)
       _ -> false
     end
   end
 
-  @doc "Whether the Floor has a File with the digest, for a caller that has authorized access."
-  def file_exists?(floor_id, sha256, visible \\ & &1) do
-    Files.digest?(sha256) and Repo.exists?(floor_file(floor_id, sha256, visible))
-  end
-
-  @doc "Metadata of the Floor's Files with the digests, by digest."
-  def file_metadata_by_digest(floor_id, digests) do
-    floor_files =
-      Repo.all(
-        from file in FloorFile, where: file.floor_id == ^floor_id and file.sha256 in ^digests
-      )
-
-    {:ok, files} = Files.get_files(Scope.system(), Enum.map(floor_files, & &1.file_id))
-
-    Map.new(floor_files, fn %{sha256: sha256, file_id: id} ->
-      {sha256, Map.take(Map.fetch!(files, id), [:sha256, :size, :media_type])}
-    end)
-  end
-
-  defp floor_file(floor_id, sha256, visible) do
-    query = from file in FloorFile, as: :file, where: file.floor_id == ^floor_id
-    from file in visible.(query), where: file.sha256 == ^sha256
-  end
-
-  @doc "Streams a File that `get_file/3`, or a Skill download, returned."
-  def stream_file(file, acc, receive_chunk),
-    do: Files.stream_file(Scope.system(), file, acc, receive_chunk)
-
-  @doc "Deletes the Floor's Floor Files and returns their File ids, for `delete_files/1`."
   def delete_floor_files(floor_id) do
     {_count, file_ids} =
       Repo.delete_all(
@@ -138,20 +99,17 @@ defmodule Matara.Floors.Files do
     file_ids
   end
 
-  @doc "Deletes Files whose owner rows are gone, with bytes no other File uses."
   def delete_files(file_ids) do
-    {:ok, files} = Files.get_files(Scope.system(), file_ids)
-    Files.delete_files(Scope.system(), Map.values(files))
+    {:ok, files} = Files.get_files(system(), file_ids)
+    Files.delete_files(system(), Map.values(files))
   end
 
   defp read_filter(scope, floor_id, attached_files) do
-    with :ok <- Floors.authorize_file(scope, floor_id, :read),
+    with :ok <- authorize_file(scope, floor_id, :read_file),
          do: {:ok, &visible_files(&1, scope, attached_files)}
   end
 
-  defp visible_files(query, %Scope{kind: :person, role: role}, _attached_files)
-       when role in [:owner, :admin],
-       do: query
+  defp visible_files(query, scope, _attached_files) when is_admin(scope), do: query
 
   defp visible_files(query, %Scope{kind: kind}, attached_files) when kind in [:person, :runner] do
     where(query, exists(subquery(attached_files)))
@@ -159,10 +117,20 @@ defmodule Matara.Floors.Files do
 
   defp lock_floor(floor_id, fun) do
     Repo.transact(fn ->
-      case Floors.lock_floor(floor_id, :key_share) do
+      case Queries.Floors.lock_floor(floor_id, :key_share) do
         {:ok, _floor} -> fun.()
         {:error, :not_found} = error -> error
       end
     end)
   end
+
+  defp authorize_file(scope, floor_id, action) do
+    with {:ok, _floor} <- Queries.Floors.fetch_floor(floor_id), do: authorize(scope, action)
+  end
+
+  defp authorize(%Scope{kind: :system}, _action), do: :ok
+  defp authorize(%Scope{kind: :person}, :read_file), do: :ok
+  defp authorize(%Scope{kind: :runner}, :read_file), do: :ok
+  defp authorize(scope, :write_file) when is_member(scope), do: :ok
+  defp authorize(_scope, _action), do: {:error, :forbidden}
 end

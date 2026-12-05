@@ -5,7 +5,7 @@ defmodule MataraWeb.WorkItemMcp.Forward do
   import Plug.Conn
 
   alias Matara.Revisions
-  alias Matara.Floors.Secrets
+  alias Matara.Floors
   alias Matara.Work
   alias MataraWeb.HttpRelay
   alias MataraWeb.Rest.Errors
@@ -46,7 +46,7 @@ defmodule MataraWeb.WorkItemMcp.Forward do
   end
 
   defp dispatch(conn, item_id, name, declaration, body) do
-    case Secrets.resolve_headers(declaration.floor_id, declaration.headers) do
+    case Floors.resolve_secret_headers(declaration.floor_id, declaration.headers) do
       {:ok, headers} ->
         uri = URI.parse(declaration.url)
         target = target(uri, conn.query_string)
