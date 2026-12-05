@@ -164,7 +164,6 @@
       # Known violations, to be removed.
       {:work_orders, :work_agents,
        except_edges: [
-         {"Matara.Work.Transaction", "Matara.Work.ApprovalSession"},
          {"Matara.Work.Transaction", "Matara.Work.Approvals"}
        ]},
       {:work_orders, :cross_context},

@@ -302,7 +302,7 @@ defmodule Matara.Work.Approvals do
     changes =
       Map.new(
         for {_kind, item, attrs} <- events,
-            Item.final?(item) or attrs[:approval_run_ended],
+            Item.final?(item) or attrs[:run_ended],
             do: {item.id, item}
       )
 
@@ -327,7 +327,7 @@ defmodule Matara.Work.Approvals do
   end
 
   defp retire_ended(items, root, value, events) do
-    run_fences = MapSet.new(for {_, item, %{approval_run_ended: true}} <- events, do: item.id)
+    run_fences = MapSet.new(for {_, item, %{run_ended: true}} <- events, do: item.id)
 
     {reasons, value} =
       Enum.reduce(items, {%{}, value}, fn item, {reasons, value} ->
