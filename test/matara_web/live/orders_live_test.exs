@@ -20,7 +20,7 @@ defmodule MataraWeb.OrdersLiveTest do
              })
 
     assert {:ok, %{token: token}} = Accounts.issue_runtime_token(owner.email)
-    assert {:ok, runtime} = Accounts.authenticate_token(token)
+    assert {:ok, runtime} = CrossContext.authenticate_token(token)
 
     %{
       conn: log_in_user(conn, owner),
@@ -125,7 +125,7 @@ defmodule MataraWeb.OrdersLiveTest do
     assert {:ok, %{token: token}} =
              CrossContext.mint_runner_token(ctx.runtime, root, %{"run" => 1})
 
-    assert {:ok, scope} = Accounts.authenticate_token(token)
+    assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
   end
 

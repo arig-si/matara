@@ -15,6 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Move resolving a runner's scope out of Matara.Accounts (#69)
 - Revoke a runner token in Matara.Work (#68)
 - Mint a runner token in Matara.CrossContext (#67)
 - Stop Matara.Work.Wanted depending on Matara.Work.Heartbeat (#66)

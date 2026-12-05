@@ -1,7 +1,8 @@
 defmodule MataraWeb.CustomerMcp.SnapshotTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, Work}
+  import Matara.CrossContext, only: [authenticate_token: 1]
+  alias Matara.{AcceptanceFixtures, CrossContext, Revisions, Work}
   alias Matara.History.Event
   alias Matara.Work.{Approvals, Item}
   alias MataraWeb.CustomerMcp.Snapshot
@@ -27,7 +28,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     build = station(owner, revision, build_group.id, "build")
     verify = station(owner, revision, build_group.id, "verify")
     runtime_token = AcceptanceFixtures.runtime_fixture(owner.user)
-    {:ok, runtime} = Accounts.authenticate_token(runtime_token)
+    {:ok, runtime} = authenticate_token(runtime_token)
 
     %{
       owner: owner,
@@ -562,7 +563,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
   defp person(role) do
     token = role |> AcceptanceFixtures.person() |> AcceptanceFixtures.person_token()
-    assert {:ok, scope} = Accounts.authenticate_token(token.token)
+    assert {:ok, scope} = authenticate_token(token.token)
     scope
   end
 
@@ -588,7 +589,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
   defp runner(runtime, item) do
     assert {:ok, %{token: token}} = CrossContext.mint_runner_token(runtime, item, %{"run" => 1})
-    assert {:ok, scope} = Accounts.authenticate_token(token)
+    assert {:ok, scope} = authenticate_token(token)
     scope
   end
 

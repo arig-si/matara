@@ -8,7 +8,7 @@ defmodule MataraWeb.CustomerMcp.Server do
     protocol_versions: ~w(2025-03-26 2025-06-18 2025-11-25)
 
   alias Anubis.Server.{Component.Tool, Response}
-  alias Matara.Accounts
+  alias Matara.CrossContext
   alias Matara.Access.Scope
   alias Matara.Work.Input
   alias MataraWeb.CustomerMcp.Tools
@@ -42,7 +42,7 @@ defmodule MataraWeb.CustomerMcp.Server do
     with {:ok, person_id} <- Input.parse_id(person_id),
          {:ok, token_id} <- Input.parse_id(token_id),
          {:ok, scope} <-
-           Accounts.refresh_scope(%Scope{
+           CrossContext.refresh_scope(%Scope{
              kind: :person,
              subject_id: person_id,
              token_id: token_id

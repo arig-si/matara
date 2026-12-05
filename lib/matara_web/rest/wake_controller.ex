@@ -1,7 +1,7 @@
 defmodule MataraWeb.Rest.WakeController do
   use MataraWeb, :controller
 
-  alias Matara.{Accounts, Inbox}
+  alias Matara.{CrossContext, Inbox}
   alias Matara.Work.Approvals
   alias MataraWeb.Rest.Errors
 
@@ -57,7 +57,7 @@ defmodule MataraWeb.Rest.WakeController do
       :refresh_scope ->
         flush(:refresh_scope)
 
-        case Accounts.refresh_scope(state.scope) do
+        case CrossContext.refresh_scope(state.scope) do
           {:ok, scope} -> stream(conn, %{state | scope: scope})
           {:error, _reason} -> conn
         end

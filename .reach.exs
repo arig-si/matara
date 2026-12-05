@@ -124,11 +124,7 @@
       {:accounts, :extensions},
       {:accounts, :floors},
       {:accounts, :revisions},
-      # Known violations, to be removed.
-      {:accounts, :work_orders,
-       except_edges: [
-         {"Matara.Accounts", "Matara.Work.Item"}
-       ]},
+      {:accounts, :work_orders},
       {:accounts, :work_agents},
       {:accounts, :cross_context},
       {:accounts, :web},

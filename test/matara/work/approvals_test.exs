@@ -24,9 +24,12 @@ defmodule Matara.Work.ApprovalsTest do
     }
 
     {:ok, %{id: order, root_item_id: item}} = Work.submit_order(submitter, attrs)
-    {:ok, runtime} = Accounts.authenticate_token(AcceptanceFixtures.runtime_fixture(owner.user))
+
+    {:ok, runtime} =
+      CrossContext.authenticate_token(AcceptanceFixtures.runtime_fixture(owner.user))
+
     {:ok, %{token: token}} = CrossContext.mint_runner_token(runtime, item, %{"run" => 1})
-    {:ok, runner} = Accounts.authenticate_token(token)
+    {:ok, runner} = CrossContext.authenticate_token(token)
     session = claim(runner, item, 0)
 
     %{
@@ -134,7 +137,7 @@ defmodule Matara.Work.ApprovalsTest do
     :ok = Accounts.subscribe_token(token_id)
 
     assert {:error, :forbidden} = Accounts.revoke_token(ctx.owner, token_id)
-    assert {:ok, _scope} = Accounts.refresh_scope(ctx.runner)
+    assert {:ok, _scope} = CrossContext.refresh_scope(ctx.runner)
     refute_received :token_revoked
 
     assert {:ok, %{id: ^token_id, kind: :runner}} = CrossContext.revoke_token(ctx.owner, token_id)

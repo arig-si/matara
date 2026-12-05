@@ -7,7 +7,7 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
   import Matara.CrossContext,
     only: [delete_floor: 2, get_floor_file: 3, list_floor_files: 3, rename_floor: 3]
 
-  alias Matara.{Accounts, Floors, Revisions}
+  alias Matara.{Accounts, CrossContext, Floors, Revisions}
   alias Matara.Work.Attachments
 
   @moduletag :tmp_dir
@@ -19,7 +19,7 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
 
     own = floor_with_order(owner, scope, runtime, tmp_dir, "Own")
     other = floor_with_order(owner, scope, runtime, tmp_dir, "Other")
-    {:ok, runner} = Accounts.authenticate_token(own.token)
+    {:ok, runner} = CrossContext.authenticate_token(own.token)
 
     %{runner: runner, own: own, other: other, tmp_dir: tmp_dir}
   end

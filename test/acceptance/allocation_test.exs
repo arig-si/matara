@@ -3,7 +3,7 @@ defmodule Matara.Acceptance.AllocationTest do
 
   import Matara.AcceptanceFixtures
 
-  alias Matara.{Accounts, Work}
+  alias Matara.{CrossContext, Work}
   alias MataraWeb.WorkItemMcp.Allocation
 
   test "creation and increases share the parent's remaining budget, and cancellation releases it" do
@@ -27,7 +27,7 @@ defmodule Matara.Acceptance.AllocationTest do
 
     runtime = runtime_fixture(user)
     token = resource(runtime, :post, "/items/#{root}/runner-token", %{"run" => 1})["token"]
-    assert {:ok, scope} = Accounts.authenticate_token(token)
+    assert {:ok, scope} = CrossContext.authenticate_token(token)
 
     %{"id" => child} =
       resource(token, :post, "/items/#{root}/children", %{

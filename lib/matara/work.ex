@@ -524,6 +524,35 @@ defmodule Matara.Work do
     end
   end
 
+  def runner_station_id(item_id) do
+    item =
+      Repo.one(
+        from item in Item,
+          where: item.id == ^item_id,
+          select: map(item, [:state, :wanted, :station_id])
+      )
+
+    with %{station_id: station_id} <- item,
+         true <- within_runner_lifetime?(item) do
+      {:ok, station_id}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  defp within_runner_lifetime?(item) do
+    if Item.final?(item) do
+      with %{"value" => "stopped", "since" => since} when is_binary(since) <- item.wanted,
+           {:ok, stopped_at, _offset} <- DateTime.from_iso8601(since) do
+        DateTime.before?(DateTime.utc_now(), DateTime.add(stopped_at, 1, :hour))
+      else
+        _ -> false
+      end
+    else
+      true
+    end
+  end
+
   def create_repository(scope, item_id, attrs) do
     with {:ok, item} <- Access.item(scope, item_id),
          :ok <- Access.supplier(scope, item),

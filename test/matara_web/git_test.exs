@@ -3,8 +3,7 @@ defmodule MataraWeb.GitTest do
 
   import Matara.AcceptanceFixtures
 
-  alias Matara.{Accounts, Work}
-
+  alias Matara.{CrossContext, Work}
   @moduletag :tmp_dir
   setup %{tmp_dir: dir} do
     previous = System.get_env("MATARA_FILES_DIR")
@@ -255,7 +254,7 @@ defmodule MataraWeb.GitTest do
   end
 
   defp create_repository(ctx, attrs) do
-    assert {:ok, scope} = Accounts.authenticate_token(ctx.runner)
+    assert {:ok, scope} = CrossContext.authenticate_token(ctx.runner)
     Work.create_repository(scope, ctx.item, attrs)
   end
 

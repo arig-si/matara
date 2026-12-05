@@ -3,7 +3,7 @@ defmodule MataraWeb.OwnerBootstrapTest do
 
   import ExUnit.CaptureIO
 
-  alias Matara.Accounts
+  alias Matara.{Accounts, CrossContext}
   alias Matara.Access.Scope
   alias Mix.Tasks.Matara.Bootstrap
 
@@ -22,7 +22,7 @@ defmodule MataraWeb.OwnerBootstrapTest do
              Accounts.get_user_by_session_token(get_session(conn, :user_token))
 
     assert {:ok, %Scope{kind: :person, role: :owner, subject_id: ^owner_id}} =
-             Accounts.authenticate_token(token)
+             CrossContext.authenticate_token(token)
 
     assert_raise Mix.Error, ~r/already has an owner or admin/, fn ->
       Bootstrap.run(["another@example.com"])

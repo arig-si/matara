@@ -4,7 +4,7 @@ defmodule MataraWeb.UserAuth do
   import Plug.Conn
   import Phoenix.Controller
 
-  alias Matara.Accounts
+  alias Matara.{Accounts, CrossContext}
   alias Matara.Access.Scope
 
   # Make the remember me cookie valid for 14 days. This should match
@@ -259,7 +259,7 @@ defmodule MataraWeb.UserAuth do
   defp refresh_current_scope(%{assigns: %{current_scope: nil}} = socket), do: {:cont, socket}
 
   defp refresh_current_scope(socket) do
-    case Accounts.refresh_scope(socket.assigns.current_scope) do
+    case CrossContext.refresh_scope(socket.assigns.current_scope) do
       {:ok, scope} ->
         {:cont, Phoenix.Component.assign(socket, :current_scope, scope)}
 

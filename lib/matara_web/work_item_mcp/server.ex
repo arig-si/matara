@@ -8,7 +8,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
     protocol_versions: ~w(2025-03-26 2025-06-18 2025-11-25)
 
   alias Anubis.Server.{Component.Tool, Response}
-  alias Matara.{Accounts, Work}
+  alias Matara.{CrossContext, Work}
   alias Matara.Work.Input
   alias MataraWeb.WorkItemMcp.{Allocation, Lifecycle, Reads, Repositories}
   alias MataraWeb.Rest.Errors
@@ -138,7 +138,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
   end
 
   defp refresh_scope(scope) do
-    case Accounts.refresh_scope(scope) do
+    case CrossContext.refresh_scope(scope) do
       {:ok, scope} -> {:ok, scope}
       {:error, :not_found} -> {:error, :unauthenticated}
     end

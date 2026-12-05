@@ -9,16 +9,16 @@ defmodule Matara.Accounts do
   alias Matara.Access.{AccessToken, Scope}
   alias Matara.Accounts.{User, UserNotifier, UserToken}
 
-  alias Matara.Work.{Input, Item, Page}
+  alias Matara.Work.{Input, Page}
 
-  @doc "Authenticates a bearer credential and resolves its current principal."
-  def authenticate_token(raw) when is_binary(raw) and byte_size(raw) == 43 do
+  def authenticate_token(raw, runner_station)
+      when is_binary(raw) and byte_size(raw) == 43 and is_function(runner_station, 1) do
     AccessToken
     |> Repo.get_by(digest: token_digest(raw))
-    |> token_scope()
+    |> token_scope(runner_station)
   end
 
-  def authenticate_token(_raw), do: {:error, :unauthenticated}
+  def authenticate_token(_raw, _runner_station), do: {:error, :unauthenticated}
 
   def scope_for_user(%User{} = user) do
     %Scope{kind: :person, subject_id: user.id, role: user.role, user: user}
@@ -26,27 +26,32 @@ defmodule Matara.Accounts do
 
   def scope_for_user(nil), do: nil
 
-  @doc "Reloads the principal and checks that its bearer credential, if any, is still valid."
-  def refresh_scope(%Scope{token_id: token_id, kind: kind, subject_id: subject_id})
-      when not is_nil(token_id) do
+  def refresh_scope(
+        %Scope{token_id: token_id, kind: kind, subject_id: subject_id},
+        runner_station
+      )
+      when not is_nil(token_id) and is_function(runner_station, 1) do
     with %AccessToken{kind: ^kind, subject_id: ^subject_id} = token <- find(AccessToken, token_id),
-         {:ok, scope} <- token_scope(token) do
+         {:ok, scope} <- token_scope(token, runner_station) do
       {:ok, scope}
     else
       _ -> {:error, :not_found}
     end
   end
 
-  def refresh_scope(%Scope{kind: :system} = scope), do: {:ok, scope}
+  def refresh_scope(%Scope{kind: :system} = scope, _runner_station), do: {:ok, scope}
 
-  def refresh_scope(%Scope{kind: :person, token_id: nil, subject_id: id, user: %User{id: id}}) do
+  def refresh_scope(
+        %Scope{kind: :person, token_id: nil, subject_id: id, user: %User{id: id}},
+        _runner_station
+      ) do
     case find(User, id) do
       %User{} = user -> {:ok, scope_for_user(user)}
       nil -> {:error, :not_found}
     end
   end
 
-  def refresh_scope(_scope), do: {:error, :not_found}
+  def refresh_scope(_scope, _runner_station), do: {:error, :not_found}
 
   def list_people(scope, page) do
     with {:ok, _owner} <- authorized_owner(scope) do
@@ -233,53 +238,37 @@ defmodule Matara.Accounts do
 
   defp token_topic(id), do: "access-token:#{id}"
 
-  defp token_scope(%AccessToken{kind: :person, subject_id: id, id: token_id}) do
+  defp token_scope(%AccessToken{kind: :person, subject_id: id, id: token_id}, _runner_station) do
     case find(User, id) do
       %User{} = user -> {:ok, %{scope_for_user(user) | token_id: token_id}}
       nil -> {:error, :unauthenticated}
     end
   end
 
-  defp token_scope(%AccessToken{kind: :runtime, subject_id: nil, id: token_id}),
+  defp token_scope(%AccessToken{kind: :runtime, subject_id: nil, id: token_id}, _runner_station),
     do: {:ok, %Scope{kind: :runtime, token_id: token_id}}
 
-  defp token_scope(%AccessToken{kind: :runner, subject_id: id, id: token_id, run: run}) do
-    item =
-      Repo.one(
-        from item in Item,
-          where: item.id == ^id,
-          select: map(item, [:state, :wanted, :station_id])
-      )
+  defp token_scope(
+         %AccessToken{kind: :runner, subject_id: id, id: token_id, run: run},
+         runner_station
+       ) do
+    case runner_station.(id) do
+      {:ok, station_id} ->
+        {:ok,
+         %Scope{
+           kind: :runner,
+           subject_id: id,
+           station_id: station_id,
+           token_id: token_id,
+           run: run
+         }}
 
-    with %{station_id: station_id} <- item,
-         true <- within_runner_lifetime?(item) do
-      {:ok,
-       %Scope{
-         kind: :runner,
-         subject_id: id,
-         station_id: station_id,
-         token_id: token_id,
-         run: run
-       }}
-    else
-      _ -> {:error, :unauthenticated}
+      _ ->
+        {:error, :unauthenticated}
     end
   end
 
-  defp token_scope(nil), do: {:error, :unauthenticated}
-
-  defp within_runner_lifetime?(item) do
-    if Item.final?(item) do
-      with %{"value" => "stopped", "since" => since} when is_binary(since) <- item.wanted,
-           {:ok, stopped_at, _offset} <- DateTime.from_iso8601(since) do
-        DateTime.before?(DateTime.utc_now(), DateTime.add(stopped_at, 1, :hour))
-      else
-        _ -> false
-      end
-    else
-      true
-    end
-  end
+  defp token_scope(nil, _runner_station), do: {:error, :unauthenticated}
 
   defp person_visible?(scope, id),
     do: Scope.admin?(scope) or (scope.kind == :person and scope.subject_id == id)

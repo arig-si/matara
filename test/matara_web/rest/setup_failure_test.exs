@@ -5,7 +5,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
   import OpenApiSpex.TestAssertions
   import Phoenix.LiveViewTest
 
-  alias Matara.{Repo, Work}
+  alias Matara.{CrossContext, Repo, Work}
   alias MataraWeb.WorkItemMcp.Reads
   alias Matara.Work.Item
 
@@ -82,7 +82,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     assert %{"station" => %{"id" => ^station, "setup" => @script}} =
              resource(runner, :get, item <> "/agent")
 
-    {:ok, supplier_scope} = Matara.Accounts.authenticate_token(runner)
+    {:ok, supplier_scope} = CrossContext.authenticate_token(runner)
     assert {:ok, view} = Work.agent_view(supplier_scope, child)
     refute Map.has_key?(view.station, :setup)
 
@@ -168,7 +168,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     events = resource(owner, :get, "/orders/#{order}/history")
     refute JSON.encode!(events) =~ "setup-output-marker"
     assert response(request(viewer, :get, item <> "/transcript"), 200) == ""
-    {:ok, customer_scope} = Matara.Accounts.authenticate_token(lead_runner)
+    {:ok, customer_scope} = CrossContext.authenticate_token(lead_runner)
     assert {:ok, inbox} = Reads.call("inbox", customer_scope, %{})
     assert inbox =~ @reason
     refute inbox =~ "setup-output-marker"

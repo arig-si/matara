@@ -4,7 +4,7 @@ defmodule MataraWeb.OrderApprovalsTest do
   import Matara.AcceptanceFixtures
   import Phoenix.LiveViewTest
 
-  alias Matara.{Accounts, History, Work}
+  alias Matara.{CrossContext, History, Work}
 
   setup do
     {owner, person} = owner_fixture()
@@ -202,7 +202,7 @@ defmodule MataraWeb.OrderApprovalsTest do
              "requested approval for Build the feature · fixture_record"
            )
 
-    {:ok, runner_scope} = Accounts.authenticate_token(runner)
+    {:ok, runner_scope} = CrossContext.authenticate_token(runner)
 
     {:ok, %{id: ask}} =
       Work.ask(runner_scope, item_id, %{"text" => "Which release?"})
