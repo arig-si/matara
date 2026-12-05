@@ -1,7 +1,9 @@
 defmodule Matara.Work.UseCases.Repositories do
+  import Matara.Work.Item, only: [is_supplier: 2]
   import Matara.Work.Queries.Orders, only: [fetch_visible_order: 2]
 
   alias Matara.{Repo, Revisions}
+  alias Matara.Access.Scope
   alias Matara.Work.{Access, Actions, GitStorage, Repository, Queries, Transaction}
 
   def list_repositories(scope, order_id, page) do
@@ -11,7 +13,9 @@ defmodule Matara.Work.UseCases.Repositories do
   end
 
   def access_repository(scope, order_id, name, service) do
-    with :ok <- repository_service(scope, service),
+    action = if service == "upload-pack", do: :fetch_repository, else: :push_repository
+
+    with :ok <- authorize(scope, action),
          {:ok, order} <- fetch_visible_order(scope, order_id),
          {:ok, repository} <- Repository.fetch(order.id, name),
          {:ok, %{floor_id: floor_id}} <- Revisions.get_revision(scope, order.revision_id) do
@@ -19,13 +23,9 @@ defmodule Matara.Work.UseCases.Repositories do
     end
   end
 
-  defp repository_service(%{kind: :runner}, _service), do: :ok
-  defp repository_service(%{kind: :person}, "upload-pack"), do: :ok
-  defp repository_service(_scope, _service), do: {:error, :forbidden}
-
   def create_repository(scope, item_id, attrs) do
     with {:ok, item} <- Queries.Items.fetch_visible_item(scope, item_id),
-         :ok <- Access.supplier(scope, item),
+         :ok <- authorize(scope, :create_repository, item),
          :ok <- Access.runner_command_allowed(scope, item),
          :ok <- Actions.require_open_state(item, "create_repository", false),
          {:ok, changeset} <- Repository.prepare(item.order_id, attrs),
@@ -50,7 +50,7 @@ defmodule Matara.Work.UseCases.Repositories do
 
   defp record_repository(scope, item_id, changeset) do
     Transaction.item(scope, item_id, "repository_created", fn scope, order, item ->
-      with :ok <- Access.supplier(scope, item),
+      with :ok <- authorize(scope, :create_repository, item),
            :ok <- Access.runner_command_allowed(scope, item),
            :ok <- Actions.require_open_state(item, "create_repository", false),
            {:ok, repository} <- Repo.insert(changeset) do
@@ -64,4 +64,12 @@ defmodule Matara.Work.UseCases.Repositories do
       end
     end)
   end
+
+  defp authorize(%Scope{kind: :runner}, :fetch_repository), do: :ok
+  defp authorize(%Scope{kind: :runner}, :push_repository), do: :ok
+  defp authorize(%Scope{kind: :person}, :fetch_repository), do: :ok
+  defp authorize(_scope, _action), do: {:error, :forbidden}
+
+  defp authorize(scope, :create_repository, item) when is_supplier(scope, item), do: :ok
+  defp authorize(_scope, _action, _item), do: {:error, :forbidden}
 end

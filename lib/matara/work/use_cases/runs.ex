@@ -1,7 +1,7 @@
 defmodule Matara.Work.UseCases.Runs do
   import Ecto.Query
   import Matara.Input, only: [parse_input: 2, parse_input: 3, invalid_input: 2]
-  import Matara.Work.Access, only: [supplier: 2]
+  import Matara.Work.Item, only: [is_supplier: 2]
   import Matara.Work.Transaction, only: [item: 4, item: 5]
 
   alias Matara.{Extensions, Floors, Inbox, Input, Page, Repo, Revisions}
@@ -9,7 +9,7 @@ defmodule Matara.Work.UseCases.Runs do
   alias Matara.Extensions.Extension
   alias Matara.Floors.Floor
   alias Matara.Revisions.{Revision, Station}
-  alias Matara.Work.{Access, ApprovalSession, Attachments, Item, Order, Queries, Transaction}
+  alias Matara.Work.{ApprovalSession, Attachments, Item, Order, Queries, Transaction}
 
   @actual_values ~w(running waiting suspended stopped crashed image_incompatible)
   @report_rules [
@@ -61,7 +61,7 @@ defmodule Matara.Work.UseCases.Runs do
 
   def agent_view(scope, item_id) do
     with {:ok, item} <- Queries.Items.fetch_visible_item(scope, item_id),
-         :ok <- supplier(scope, item),
+         :ok <- authorize(scope, :agent_view, item),
          {:ok, config} <- Revisions.agent_configuration(scope, item.station_id, item.profile) do
       %{attachments: attachments} = Attachments.history_detail(config.floor_id, item.attachments)
 
@@ -117,7 +117,7 @@ defmodule Matara.Work.UseCases.Runs do
   end
 
   def extension_for_runner(scope, item_id, identifier) do
-    with :ok <- Access.extension_runner(scope),
+    with :ok <- authorize(scope, :extension_for_runner),
          true <- Extension.identifier?(identifier),
          %Scope{subject_id: ^item_id, station_id: station_id, run: run} <- scope,
          {:ok, assignment} <- extension_assignment(item_id, station_id),
@@ -203,7 +203,7 @@ defmodule Matara.Work.UseCases.Runs do
 
   def park_runner(scope, item_id) do
     item(scope, item_id, "runner_parked", fn scope, order, item ->
-      with :ok <- supplier(scope, item) do
+      with :ok <- authorize(scope, :park_runner, item) do
         if not Item.final?(item) and is_nil(Item.parked_since(item)) do
           save_parked(item, %{
             "run" => item.wanted["run"],
@@ -218,7 +218,7 @@ defmodule Matara.Work.UseCases.Runs do
 
   def clear_parked(scope, item_id) do
     item(scope, item_id, "runner_unparked", fn scope, order, item ->
-      with :ok <- supplier(scope, item) do
+      with :ok <- authorize(scope, :clear_parked, item) do
         item = if item.state == "paused", do: item, else: save_parked(item, nil)
         {:ok, order, item, [], %{}}
       end
@@ -231,7 +231,7 @@ defmodule Matara.Work.UseCases.Runs do
     do: item |> Ecto.Changeset.change(parked: parked) |> Repo.update!()
 
   def list_runs(scope, floor_id, page) do
-    with :ok <- Access.runtime(scope),
+    with :ok <- authorize(scope, :list_runs),
          {:ok, floor_id} <- Input.parse_uuid(floor_id),
          {:ok, _floor} <- Floors.fetch_floor(floor_id) do
       query =
@@ -283,7 +283,7 @@ defmodule Matara.Work.UseCases.Runs do
 
   def report_actual(scope, id, attrs) do
     item(scope, id, "actual_changed", :runtime, fn scope, order, item ->
-      with :ok <- Access.runtime(scope),
+      with :ok <- authorize(scope, :report_actual),
            {:ok, %{value: value}} <- parse_input(attrs, value: @actual_values),
            {:ok, values} <- actual_fields(value, attrs),
            :ok <- check_generation(item, values[:run]),
@@ -304,7 +304,7 @@ defmodule Matara.Work.UseCases.Runs do
 
   def report_session(scope, id, attrs) do
     item(scope, id, "session_changed", fn scope, order, item ->
-      with :ok <- supplier(scope, item),
+      with :ok <- authorize(scope, :report_session, item),
            {:ok, %{status: status}} <- parse_input(attrs, status: Map.keys(@session_statuses)),
            {:ok, output} <- setup_output(status, attrs),
            {:ok, values} <- session_fields(status, attrs),
@@ -501,4 +501,16 @@ defmodule Matara.Work.UseCases.Runs do
        do: since
 
   defp report_since(_field, _previous, _facts), do: DateTime.utc_now() |> DateTime.to_iso8601()
+
+  defp authorize(%Scope{kind: :runner}, :extension_for_runner), do: :ok
+  defp authorize(%Scope{kind: :system}, :extension_for_runner), do: :ok
+  defp authorize(%Scope{kind: :runtime}, :list_runs), do: :ok
+  defp authorize(%Scope{kind: :runtime}, :report_actual), do: :ok
+  defp authorize(_scope, _action), do: {:error, :forbidden}
+
+  defp authorize(scope, :agent_view, item) when is_supplier(scope, item), do: :ok
+  defp authorize(scope, :park_runner, item) when is_supplier(scope, item), do: :ok
+  defp authorize(scope, :clear_parked, item) when is_supplier(scope, item), do: :ok
+  defp authorize(scope, :report_session, item) when is_supplier(scope, item), do: :ok
+  defp authorize(_scope, _action, _item), do: {:error, :forbidden}
 end

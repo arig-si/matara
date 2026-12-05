@@ -1,11 +1,12 @@
 defmodule Matara.Work.UseCases.Transcripts do
   import Ecto.Query
   import Matara.Input, only: [invalid_input: 2]
+  import Matara.Work.Item, only: [is_supplier: 2]
   import Matara.Work.Queries.Items, only: [fetch_visible_item: 2]
 
   alias Matara.{Input, Repo}
   alias Matara.Access.Scope
-  alias Matara.Work.{Access, Transaction, TranscriptPart}
+  alias Matara.Work.{Transaction, TranscriptPart}
 
   @cap 64 * 1024 * 1024
   @max_part 1024 * 1024
@@ -16,7 +17,7 @@ defmodule Matara.Work.UseCases.Transcripts do
   def append_transcript(scope, item_id, attrs) do
     Repo.transact(fn ->
       with {:ok, item} <- fetch_visible_item(scope, item_id),
-           :ok <- Access.supplier(scope, item),
+           :ok <- authorize(scope, :append_transcript, item),
            {:ok, _order} <- Transaction.lock(item.order_id),
            {:ok, item} <- fetch_visible_item(scope, item_id),
            {:ok, fields} <-
@@ -45,7 +46,7 @@ defmodule Matara.Work.UseCases.Transcripts do
 
   def read_transcript(scope, item_id, requested_attempt) do
     with {:ok, item} <- fetch_visible_item(scope, item_id),
-         :ok <- reader(scope, item),
+         :ok <- authorize(scope, :read_transcript),
          {:ok, attempt} <- read_attempt(requested_attempt) do
       parts =
         from part in TranscriptPart,
@@ -68,9 +69,6 @@ defmodule Matara.Work.UseCases.Transcripts do
       end
     end
   end
-
-  defp reader(%Scope{kind: :person}, _item), do: :ok
-  defp reader(_scope, _item), do: {:error, :forbidden}
 
   defp read_attempt(nil), do: {:ok, nil}
 
@@ -134,4 +132,10 @@ defmodule Matara.Work.UseCases.Transcripts do
 
     with {:ok, _cut} <- Repo.insert(cut), do: {:ok, total + byte_size(@cut)}
   end
+
+  defp authorize(%Scope{kind: :person}, :read_transcript), do: :ok
+  defp authorize(_scope, _action), do: {:error, :forbidden}
+
+  defp authorize(scope, :append_transcript, item) when is_supplier(scope, item), do: :ok
+  defp authorize(_scope, _action, _item), do: {:error, :forbidden}
 end

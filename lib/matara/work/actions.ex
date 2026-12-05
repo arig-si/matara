@@ -3,8 +3,10 @@ defmodule Matara.Work.Actions do
 
   alias Matara.{Floors, Repo, Revisions}
 
+  alias Matara.Access.Scope
   alias Matara.Input
   import Matara.Input, only: [parse_input: 2, parse_input: 3]
+  import Matara.Work.Item, only: [is_customer: 2, is_supplier: 2]
 
   alias Matara.Work.{
     Access,
@@ -121,13 +123,21 @@ defmodule Matara.Work.Actions do
 
   defp deliverables(_order, _item), do: []
 
-  defp authorize(scope, item, action) when action in @supplier_actions,
-    do: Access.supplier(scope, item)
+  defp authorize(scope, item, action)
+       when action in @supplier_actions and is_supplier(scope, item),
+       do: :ok
 
-  defp authorize(scope, item, "retry"), do: Access.retry(scope, item)
+  defp authorize(_scope, _item, action) when action in @supplier_actions, do: {:error, :forbidden}
 
-  defp authorize(scope, item, action) when action in @customer_actions,
-    do: Access.action_customer(scope, item)
+  defp authorize(%Scope{kind: :person, role: :owner}, %{held_kind: kind}, "retry")
+       when not is_nil(kind),
+       do: :ok
+
+  defp authorize(scope, item, action)
+       when action in @customer_actions and is_customer(scope, item),
+       do: :ok
+
+  defp authorize(_scope, _item, action) when action in @customer_actions, do: {:error, :forbidden}
 
   defp authorize(_scope, _item, _action), do: {:error, :conflict}
 

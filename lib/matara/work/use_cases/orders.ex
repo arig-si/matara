@@ -3,7 +3,7 @@ defmodule Matara.Work.UseCases.Orders do
 
   alias Matara.{Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
-  alias Matara.Work.{Access, Attachments, Order, Queries, Transaction, UseCases}
+  alias Matara.Work.{Attachments, Order, Queries, Transaction, UseCases}
 
   @owner_fields [customer_id: :id, due_on: :iso_date]
   @owner_keys Keyword.keys(@owner_fields)
@@ -54,7 +54,7 @@ defmodule Matara.Work.UseCases.Orders do
   end
 
   def submit_order(scope, attrs) do
-    with :ok <- Access.person_writer(scope),
+    with :ok <- authorize(scope, :submit_order),
          {:ok, values} <-
            Input.parse_input(
              attrs,
@@ -115,4 +115,9 @@ defmodule Matara.Work.UseCases.Orders do
 
   defp owner_event_value(%Date{} = date), do: Date.to_iso8601(date)
   defp owner_event_value(value), do: value
+
+  defp authorize(%Scope{kind: :person, role: :owner}, :submit_order), do: :ok
+  defp authorize(%Scope{kind: :person, role: :admin}, :submit_order), do: :ok
+  defp authorize(%Scope{kind: :person, role: :member}, :submit_order), do: :ok
+  defp authorize(_scope, _action), do: {:error, :forbidden}
 end
