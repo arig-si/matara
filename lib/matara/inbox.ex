@@ -24,7 +24,7 @@ defmodule Matara.Inbox do
   end
 
   def read_and_mark(scope, item_id) do
-    Transaction.item(scope, item_id, "cursor_moved", fn
+    Transaction.run_on_item(scope, item_id, "cursor_moved", fn
       scope, order, item when is_supplier(scope, item) ->
         inbox = snapshot(item)
 

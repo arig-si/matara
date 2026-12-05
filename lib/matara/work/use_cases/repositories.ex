@@ -49,7 +49,7 @@ defmodule Matara.Work.UseCases.Repositories do
   end
 
   defp record_repository(scope, item_id, changeset) do
-    Transaction.item(scope, item_id, "repository_created", fn scope, order, item ->
+    Transaction.run_on_item(scope, item_id, "repository_created", fn scope, order, item ->
       with :ok <- authorize(scope, :create_repository, item),
            :ok <- Access.runner_command_allowed(scope, item),
            :ok <- Item.require_open_state(item, "create_repository", false),

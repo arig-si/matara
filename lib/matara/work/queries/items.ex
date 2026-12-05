@@ -41,7 +41,7 @@ defmodule Matara.Work.Queries.Items do
 
   def fetch_accessible_item(scope, id, _mode), do: fetch_visible_item(scope, id)
 
-  def troubled_items(scope, order_id, page) do
+  def list_troubled_items(scope, order_id, page) do
     query =
       from item in visible_items(scope),
         where: item.order_id == ^order_id and item.state not in ^Item.final_states(),

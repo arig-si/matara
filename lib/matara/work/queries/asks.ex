@@ -46,7 +46,7 @@ defmodule Matara.Work.Queries.Asks do
     end
   end
 
-  def addressed_open_asks(scope, order_id, page) do
+  def list_addressed_open_asks(scope, order_id, page) do
     with {:ok, query} <- filter(scope, order_id, @addressed_open) do
       query
       |> select([ask], map(ask, ^@ask_fields))
@@ -83,13 +83,6 @@ defmodule Matara.Work.Queries.Asks do
       {:ok, where(Ask, [q], q.item_id in subquery(readable)) |> where(^filters)}
     end
   end
-
-  def open_order_count(%{kind: :person} = scope) do
-    from(order in subquery(open_orders(scope)), select: count(order.order_id, :distinct))
-    |> Repo.one()
-  end
-
-  def open_order_count(_scope), do: 0
 
   def open_orders(%{kind: :person} = scope) do
     from(q in Ask,

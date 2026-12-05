@@ -2,7 +2,7 @@ defmodule Matara.Work.UseCases.Runs do
   import Ecto.Query
   import Matara.Input, only: [parse_input: 2, parse_input: 3, invalid_input: 2]
   import Matara.Work.Item, only: [is_supplier: 2]
-  import Matara.Work.Transaction, only: [item: 4, item: 5]
+  import Matara.Work.Transaction, only: [run_on_item: 4, run_on_item: 5]
 
   alias Matara.{Extensions, Floors, Inbox, Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
@@ -202,7 +202,7 @@ defmodule Matara.Work.UseCases.Runs do
   end
 
   def park_runner(scope, item_id) do
-    item(scope, item_id, "runner_parked", fn scope, order, item ->
+    run_on_item(scope, item_id, "runner_parked", fn scope, order, item ->
       with :ok <- authorize(scope, :park_runner, item) do
         if not Item.final?(item) and is_nil(Item.parked_since(item)) do
           save_parked(item, %{
@@ -217,7 +217,7 @@ defmodule Matara.Work.UseCases.Runs do
   end
 
   def clear_parked(scope, item_id) do
-    item(scope, item_id, "runner_unparked", fn scope, order, item ->
+    run_on_item(scope, item_id, "runner_unparked", fn scope, order, item ->
       with :ok <- authorize(scope, :clear_parked, item) do
         item = if item.state == "paused", do: item, else: save_parked(item, nil)
         {:ok, order, item, [], %{}}
@@ -282,7 +282,7 @@ defmodule Matara.Work.UseCases.Runs do
   end
 
   def report_actual(scope, id, attrs) do
-    item(scope, id, "actual_changed", :runtime, fn scope, order, item ->
+    run_on_item(scope, id, "actual_changed", :runtime, fn scope, order, item ->
       with :ok <- authorize(scope, :report_actual),
            {:ok, %{value: value}} <- parse_input(attrs, value: @actual_values),
            {:ok, values} <- actual_fields(value, attrs),
@@ -303,7 +303,7 @@ defmodule Matara.Work.UseCases.Runs do
   end
 
   def report_session(scope, id, attrs) do
-    item(scope, id, "session_changed", fn scope, order, item ->
+    run_on_item(scope, id, "session_changed", fn scope, order, item ->
       with :ok <- authorize(scope, :report_session, item),
            {:ok, %{status: status}} <- parse_input(attrs, status: Map.keys(@session_statuses)),
            {:ok, output} <- setup_output(status, attrs),

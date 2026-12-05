@@ -87,9 +87,10 @@ defmodule Matara.Work.Transaction do
 
   defp put_run_intent(value, _updates), do: value
 
-  def item(scope, id, kind, operation), do: item(scope, id, kind, :own, operation)
+  def run_on_item(scope, id, kind, operation),
+    do: run_on_item(scope, id, kind, :own, operation)
 
-  def item(scope, id, kind, access, operation) do
+  def run_on_item(scope, id, kind, access, operation) do
     run(scope, kind, fn ->
       with {:ok, item} <- Queries.Items.fetch_accessible_item(scope, id, access),
            {:ok, order} <- lock(item.order_id),

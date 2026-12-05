@@ -1,5 +1,6 @@
 defmodule Matara.Work.UseCases.Orders do
   import Ecto.Query
+  import Matara.Access.Scope, only: [is_member: 1]
 
   alias Matara.{Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
@@ -116,8 +117,6 @@ defmodule Matara.Work.UseCases.Orders do
   defp owner_event_value(%Date{} = date), do: Date.to_iso8601(date)
   defp owner_event_value(value), do: value
 
-  defp authorize(%Scope{kind: :person, role: :owner}, :submit_order), do: :ok
-  defp authorize(%Scope{kind: :person, role: :admin}, :submit_order), do: :ok
-  defp authorize(%Scope{kind: :person, role: :member}, :submit_order), do: :ok
+  defp authorize(scope, :submit_order) when is_member(scope), do: :ok
   defp authorize(_scope, _action), do: {:error, :forbidden}
 end

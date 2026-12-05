@@ -1,4 +1,6 @@
 defmodule Matara.Work.UseCases.RunnerTokens do
+  import Matara.Access.Scope, only: [is_admin: 1]
+
   alias Matara.{Input, Repo}
   alias Matara.Access.{AccessToken, Scope, Tokens}
   alias Matara.Work.{ApprovalClosing, Item, Queries, Transaction}
@@ -40,7 +42,6 @@ defmodule Matara.Work.UseCases.RunnerTokens do
   end
 
   defp authorize(%Scope{kind: :runtime}, :mint_runner_token), do: :ok
-  defp authorize(%Scope{kind: :person, role: :owner}, :revoke_runner_token), do: :ok
-  defp authorize(%Scope{kind: :person, role: :admin}, :revoke_runner_token), do: :ok
+  defp authorize(scope, :revoke_runner_token) when is_admin(scope), do: :ok
   defp authorize(_scope, _action), do: {:error, :forbidden}
 end

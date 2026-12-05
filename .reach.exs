@@ -139,7 +139,6 @@
       {:extensions, :cross_context},
       {:extensions, :web},
       {:extensions, :ops},
-      # Known violations, to be removed.
       {:floors, :revisions},
       {:floors, :work},
       {:floors, :cross_context},
