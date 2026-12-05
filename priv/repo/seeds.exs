@@ -8,7 +8,7 @@ if Mix.env() == :dev do
     alias Matara.Accounts.User
     alias Matara.Floors.Floor
     alias Matara.Revisions.Revision
-    alias Matara.Work.{Item, Order}
+    alias Matara.Work.{Item, Order, Run}
 
     @email "owner@example.com"
     @password "matara-screen-preview"
@@ -186,7 +186,7 @@ if Mix.env() == :dev do
 
     defp finish_child(:hold, _root, supplier, runtime) do
       {:ok, _} =
-        Work.report_actual(runtime, supplier.subject_id, %{"value" => "crashed", "crashes" => 3})
+        Run.report_actual(runtime, supplier.subject_id, %{"value" => "crashed", "crashes" => 3})
     end
 
     defp finish_child(outcome, root, supplier, _runtime)

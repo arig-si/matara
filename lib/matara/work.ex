@@ -22,7 +22,6 @@ defmodule Matara.Work do
     Order,
     Page,
     Repository,
-    Run,
     SpendReport,
     Transaction,
     Tree,
@@ -558,10 +557,6 @@ defmodule Matara.Work do
 
   defdelegate attached_files(scope), to: Attachments
   defdelegate file_attachable?(scope, floor_id, sha256), to: Attachments
-  defdelegate list_approval_requests(scope, page), to: Approvals
-  defdelegate get_approval_request(scope, id), to: Approvals
-  defdelegate answer_approval_request(scope, id, attrs), to: Approvals
-  defdelegate needs_you_order_count(scope), to: Approvals
 
   def floor_has_orders?(floor_id) do
     Repo.exists?(
@@ -701,10 +696,6 @@ defmodule Matara.Work do
   end
 
   def return_result(scope, attrs), do: Actions.return_result(scope, scope.subject_id, attrs)
-
-  defdelegate list_runs(scope, floor_id, page), to: Run, as: :list
-  defdelegate report_actual(scope, item_id, attrs), to: Run
-  defdelegate report_session(scope, item_id, attrs), to: Run
 
   def report_spend(scope, item_id, attrs) do
     Transaction.item(scope, item_id, "spend_reported", fn scope, order, item ->

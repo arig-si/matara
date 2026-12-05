@@ -3,7 +3,7 @@ defmodule Matara.HandoffJourneyTest do
 
   import Matara.CrossContext, only: [authenticate_token: 1]
   alias Matara.{Accounts, AccountsFixtures, CrossContext, Repo, Revisions, Work}
-  alias Matara.Work.{Rejection, SpendReport}
+  alias Matara.Work.{Rejection, Run, SpendReport}
 
   test "a customer and supplier hand off, pause, reject and finish with open descendants" do
     customer =
@@ -68,7 +68,7 @@ defmodule Matara.HandoffJourneyTest do
              Work.act(customer, root, "change_budget", %{"delta_nano" => 1})
 
     assert {:ok, %{wanted: %{"reason" => "held_gave_up"}, session: %{"status" => "gave_up"}}} =
-             Work.report_session(runner, root, %{
+             Run.report_session(runner, root, %{
                "status" => "gave_up",
                "reason" => "Stuck",
                "run" => 0
@@ -120,7 +120,7 @@ defmodule Matara.HandoffJourneyTest do
       Work.create_child(parent, root, Map.put(attrs, "supplying_station_id", build.id))
 
     assert {:ok, %{held_kind: "crashes"}} =
-             Work.report_actual(runtime, child.id, %{"value" => "crashed", "crashes" => 3})
+             Run.report_actual(runtime, child.id, %{"value" => "crashed", "crashes" => 3})
 
     assert {:ok, %{held_kind: nil, wanted: %{"value" => "running"}}} =
              Work.act(owner, child.id, "retry", %{})

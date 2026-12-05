@@ -5,7 +5,7 @@ defmodule MataraWeb.Rest.Controller do
   alias Matara.Access.Scope
   alias Matara.Extensions
   alias Matara.Floors.Secrets
-  alias Matara.Work.{Approvals, Heartbeat, Input, RunnerTokens, Transcripts}
+  alias Matara.Work.{Approvals, Heartbeat, Input, Run, RunnerTokens, Transcripts}
   alias MataraWeb.Rest.{Errors, Operations}
 
   action_fallback MataraWeb.Rest.FallbackController
@@ -97,7 +97,7 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Revisions.list_secret_references(scope, id, page_params(params)))
 
   def list_runs(conn, scope, %{id: id} = params),
-    do: respond(conn, Work.list_runs(scope, id, page_params(params)))
+    do: respond(conn, Run.list(scope, id, page_params(params)))
 
   def report_heartbeat(conn, scope, %{id: id}),
     do: respond(conn, Heartbeat.report(scope, id, conn.body_params))
@@ -195,11 +195,11 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Work.act(scope, id, action, conn.body_params))
 
   def report_actual(conn, scope, %{id: id}),
-    do: respond(conn, Work.report_actual(scope, id, conn.body_params))
+    do: respond(conn, Run.report_actual(scope, id, conn.body_params))
 
   def report_session(conn, scope, %{id: id}) do
     with_private_body(conn, fn conn, attrs ->
-      respond(conn, Work.report_session(scope, id, attrs))
+      respond(conn, Run.report_session(scope, id, attrs))
     end)
   end
 
@@ -228,13 +228,13 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Work.answer_ask(scope, id, conn.body_params))
 
   def list_approval_requests(conn, scope, _params),
-    do: respond(conn, Work.list_approval_requests(scope, conn.query_params))
+    do: respond(conn, Approvals.list_approval_requests(scope, conn.query_params))
 
   def get_approval_request(conn, scope, %{id: id}),
-    do: respond(conn, Work.get_approval_request(scope, id))
+    do: respond(conn, Approvals.get_approval_request(scope, id))
 
   def answer_approval_request(conn, scope, %{id: id}),
-    do: respond(conn, Work.answer_approval_request(scope, id, conn.body_params))
+    do: respond(conn, Approvals.answer_approval_request(scope, id, conn.body_params))
 
   def get_approval_session(conn, scope, %{item_id: item_id}),
     do: respond(conn, Approvals.get_session(scope, item_id, conn.query_params))
