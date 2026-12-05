@@ -13,7 +13,7 @@ defmodule Matara.Work do
 
   defdelegate ask_recipient(ask), to: Ask, as: :recipient
   defdelegate ask_addressed_to?(ask, scope), to: Ask, as: :addressed_to?
-  defdelegate addressed_open_asks_by_order(scope), to: Ask, as: :addressed_open_by_order
+  defdelegate addressed_open_asks_by_order(scope), to: Queries.Asks
   defdelegate item_final?(item), to: Item, as: :final?
   defdelegate subscribe_item_ended(id), to: Item, as: :subscribe_ended
   defdelegate unsubscribe_item_ended(id), to: Item, as: :unsubscribe_ended

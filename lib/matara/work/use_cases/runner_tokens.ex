@@ -1,7 +1,7 @@
 defmodule Matara.Work.UseCases.RunnerTokens do
   alias Matara.{Input, Repo}
   alias Matara.Access.{AccessToken, Scope, Tokens}
-  alias Matara.Work.{Actions, ApprovalClosing, Queries, Transaction}
+  alias Matara.Work.{ApprovalClosing, Item, Queries, Transaction}
 
   def mint_runner_token(scope, item_id, attrs) do
     Repo.transact(fn ->
@@ -9,7 +9,7 @@ defmodule Matara.Work.UseCases.RunnerTokens do
            {:ok, item} <- Queries.Items.fetch_accessible_item(scope, item_id, :runtime),
            {:ok, _order} <- Transaction.lock(item.order_id),
            {:ok, item} <- Queries.Items.fetch_accessible_item(scope, item.id, :runtime),
-           :ok <- Actions.require_open_state(item, "mint a runner token"),
+           :ok <- Item.require_open_state(item, "mint a runner token"),
            {:ok, %{run: run}} <- Input.parse_input(attrs, run: :positive) do
         Tokens.insert(%AccessToken{kind: :runner, subject_id: item.id, run: run})
       end
