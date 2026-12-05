@@ -73,7 +73,7 @@
       "Matara.Inbox.*",
       "Matara.Work.HeartbeatClock",
       "Matara.Work.TranscriptPart",
-      "Matara.Work.Approvals",
+      "Matara.Work.ApprovalClosing",
       "Matara.Work.ApprovalRequest",
       "Matara.Work.ApprovalSession",
       "Matara.Work.UseCases.*",

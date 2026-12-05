@@ -1,7 +1,7 @@
 defmodule Matara.Work.UseCases.RunnerTokens do
   alias Matara.{Input, Repo}
   alias Matara.Access.{AccessToken, Scope, Tokens}
-  alias Matara.Work.{Access, Actions, Approvals, Transaction}
+  alias Matara.Work.{Access, Actions, ApprovalClosing, Transaction}
 
   def mint_runner_token(scope, item_id, attrs) do
     Repo.transact(fn ->
@@ -26,7 +26,7 @@ defmodule Matara.Work.UseCases.RunnerTokens do
                {:ok, order} <- Transaction.lock(item.order_id),
                {:ok, item} <- Access.item(scope, item_id),
                {:ok, token} <- Tokens.delete(token_id) do
-            {:ok, order, token, Approvals.retire_token(item, token_id)}
+            {:ok, order, token, ApprovalClosing.retire_approval_token(item, token_id)}
           end
         end)
       else

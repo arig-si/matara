@@ -131,12 +131,12 @@ defmodule MataraWeb.OrdersLiveTest do
 
   defp raise_approval(runner, %{root_item_id: item}) do
     assert {:ok, %{epoch: epoch}} =
-             Matara.Work.Approvals.get_session(runner, item, %{"run" => "0"})
+             Matara.Work.get_approval_session(runner, item, %{"run" => "0"})
 
     session = %{"run" => 0, "runner_session_id" => Ecto.UUID.generate()}
 
     assert {:ok, _} =
-             Matara.Work.Approvals.claim_session(
+             Matara.Work.claim_approval_session(
                runner,
                item,
                Map.put(session, "expected_epoch", epoch)
@@ -151,7 +151,7 @@ defmodule MataraWeb.OrdersLiveTest do
         "offered_actions" => ["reject", "allow_once"]
       })
 
-    assert {:ok, :created, _} = Matara.Work.Approvals.raise_request(runner, item, attrs)
+    assert {:ok, :created, _} = Matara.Work.raise_approval_request(runner, item, attrs)
   end
 
   defp return_order(%{root_item_id: root}, runner) do

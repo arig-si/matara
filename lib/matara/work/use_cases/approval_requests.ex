@@ -1,15 +1,14 @@
-defmodule Matara.Work.Approvals do
-  @moduledoc "ApprovalRequests and the runner sessions that own their held callbacks."
-
+defmodule Matara.Work.UseCases.ApprovalRequests do
   import Ecto.Query
-  import Matara.Work.Access, only: [item: 2]
-  alias Matara.Revisions.Station
-  alias Matara.{History, Repo}
-
-  alias Matara.Input
   import Matara.Input, only: [parse_input: 2, parse_input: 3]
-  alias Matara.Page
-  alias Matara.Work.{Access, ApprovalRequest, ApprovalSession, Ask, Item, Order, Transaction}
+  import Matara.Work.ApprovalClosing, only: [approval_event_detail: 1]
+  import Matara.Work.ApprovalRequest, only: [project: 3]
+  import Matara.Work.ApprovalSession, only: [verify: 4]
+  import Matara.Work.Queries.ApprovalRequests, only: [answerable_by: 2]
+
+  alias Matara.{History, Input, Page, Repo}
+  alias Matara.Revisions.Station
+  alias Matara.Work.{Access, ApprovalRequest, ApprovalSession, Ask, Transaction}
 
   @session_fields [run: :integer, runner_session_id: :id]
 
@@ -21,7 +20,6 @@ defmodule Matara.Work.Approvals do
     end
   end
 
-  @doc false
   def list_approval_signals(%{kind: :person} = scope, order_id, page) do
     query =
       from [request, item, _order] in waiting_for_person(scope, order_id),
@@ -47,7 +45,7 @@ defmodule Matara.Work.Approvals do
   end
 
   defp waiting_for_person(scope, order_id) do
-    query = person_requests(ApprovalRequest.waiting(), scope)
+    query = answerable_by(ApprovalRequest.waiting(), scope)
 
     if order_id,
       do: where(query, [_, item], item.order_id == ^order_id),
@@ -83,46 +81,16 @@ defmodule Matara.Work.Approvals do
           )
           |> Repo.update!()
 
-        {:ok, order, ApprovalRequest.project(answered, item, station), [item], detail(answered)}
+        {:ok, order, project(answered, item, station), [item], approval_event_detail(answered)}
       end
     end)
-  end
-
-  # Waiting ApprovalRequests the person may answer, per Work Order, for the Work Orders list.
-  def waiting_by_order(%{kind: :person} = scope) do
-    from [request, item] in person_requests(ApprovalRequest.waiting(), scope),
-      group_by: item.order_id,
-      select: %{
-        order_id: item.order_id,
-        count: count(),
-        oldest_at: type(min(request.raised_at), :utc_datetime_usec)
-      }
-  end
-
-  def waiting_item_ids(item_ids) do
-    from(request in ApprovalRequest.waiting(),
-      where: request.item_id in ^item_ids,
-      distinct: true,
-      select: request.item_id
-    )
-    |> Repo.all()
-    |> MapSet.new()
-  end
-
-  def order_waiting?(order_id) do
-    from(request in ApprovalRequest.waiting(),
-      join: item in Item,
-      on: item.id == request.item_id,
-      where: item.order_id == ^order_id
-    )
-    |> Repo.exists?()
   end
 
   def needs_you_order_count(scope) do
     with :ok <- require_kind(scope, :person) do
       approvals =
         ApprovalRequest.waiting()
-        |> person_requests(scope)
+        |> answerable_by(scope)
         |> select([_, item], %{order_id: item.order_id})
 
       orders = Ask.open_orders(scope) |> union(^approvals)
@@ -132,54 +100,7 @@ defmodule Matara.Work.Approvals do
     end
   end
 
-  def get_session(scope, item_id, params) do
-    runner_command(scope, item_id, nil, fn _scope, order, item ->
-      with {:ok, params} <- ApprovalSession.parse_query_run(params),
-           {:ok, %{run: run}} <- parse_input(params, run: :integer),
-           :ok <- ApprovalSession.open(order, item),
-           :ok <- ApprovalSession.eligible_run(item, run, :claim) do
-        unchanged(order, %{epoch: item.approval_epoch})
-      end
-    end)
-  end
-
-  def claim_session(scope, item_id, attrs) do
-    result =
-      runner_command(scope, item_id, nil, fn scope, order, item ->
-        with {:ok, %{run: run} = values} <-
-               parse_input(attrs, @session_fields ++ [expected_epoch: :integer]),
-             :ok <- ApprovalSession.open(order, item),
-             :ok <- ApprovalSession.eligible_run(item, run, :claim) do
-          case ApprovalSession.claim(scope, item, values) do
-            {:claimed, receipt} -> close_waiting(order, item, receipt, "session_lost")
-            {:existing, receipt} -> unchanged(order, receipt)
-            {:fenced, error} -> unchanged(order, error)
-            {:error, _} = error -> error
-          end
-        end
-      end)
-
-    case result do
-      {:ok, {:error, _} = error} -> error
-      result -> result
-    end
-  end
-
-  def release_session(scope, item_id, params) do
-    result =
-      runner_command(scope, item_id, nil, fn scope, order, item ->
-        with {:ok, params} <- ApprovalSession.parse_query_run(params),
-             {:ok, session} <- parse_input(params, @session_fields),
-             :ok <- ApprovalSession.verify(scope, order, item, session) do
-          ApprovalSession.advance(item)
-          close_waiting(order, item, nil, "session_lost")
-        end
-      end)
-
-    with {:ok, nil} <- result, do: :ok
-  end
-
-  def raise_request(scope, item_id, attrs) do
+  def raise_approval_request(scope, item_id, attrs) do
     result =
       runner_command(scope, item_id, "approval_request_raised", fn scope, order, item ->
         rules =
@@ -192,7 +113,7 @@ defmodule Matara.Work.Approvals do
             ]
 
         with {:ok, fields} <- parse_input(attrs, rules, [:reason]),
-             :ok <- ApprovalSession.verify(scope, order, item, fields),
+             :ok <- verify(scope, order, item, fields),
              {:ok, actions} <- ApprovalRequest.normalize_actions(attrs["offered_actions"]),
              {:ok, arguments_json} <- encode_arguments(attrs["arguments"]) do
           fields =
@@ -218,7 +139,8 @@ defmodule Matara.Work.Approvals do
                 )
                 |> Repo.insert!()
 
-              {:ok, order, {:created, project(request, item)}, [item], detail(request)}
+              {:ok, order, {:created, project(request, item)}, [item],
+               approval_event_detail(request)}
 
             request ->
               if ApprovalRequest.same_payload?(request, fields, attrs["arguments"]),
@@ -231,12 +153,12 @@ defmodule Matara.Work.Approvals do
     with {:ok, {status, request}} <- result, do: {:ok, status, request}
   end
 
-  def record_diagnostic(scope, item_id, request_id, attrs) do
+  def record_approval_diagnostic(scope, item_id, request_id, attrs) do
     result =
       runner_command(scope, item_id, "approval_untranslatable", fn scope, order, item ->
         with {:ok, %{tool_name: tool_name} = fields} <-
                parse_input(attrs, @session_fields ++ [tool_name: :nonempty_string]),
-             :ok <- ApprovalSession.verify(scope, order, item, fields) do
+             :ok <- verify(scope, order, item, fields) do
           case History.approval_diagnostic_tool(item.id, request_id) do
             nil -> {:ok, order, nil, [item], %{request_id: request_id, tool_name: tool_name}}
             ^tool_name -> unchanged(order, nil)
@@ -248,21 +170,21 @@ defmodule Matara.Work.Approvals do
     with {:ok, nil} <- result, do: :ok
   end
 
-  def get_request(scope, item_id, id, params) do
+  def get_runner_approval_request(scope, item_id, id, params) do
     runner_command(scope, item_id, nil, fn scope, order, item ->
       with {:ok, params} <- ApprovalSession.parse_query_run(params),
            {:ok, session} <- parse_input(params, @session_fields),
-           :ok <- ApprovalSession.verify(scope, order, item, session),
+           :ok <- verify(scope, order, item, session),
            {:ok, request} <- runner_request(item, id, session) do
         unchanged(order, project(request, item))
       end
     end)
   end
 
-  def close_request(scope, item_id, id, attrs) do
+  def close_approval_request(scope, item_id, id, attrs) do
     runner_command(scope, item_id, "approval_request_closed", fn scope, order, item ->
       with {:ok, session} <- parse_input(attrs, @session_fields),
-           :ok <- ApprovalSession.verify(scope, order, item, session),
+           :ok <- verify(scope, order, item, session),
            {:ok, request} <- runner_request(item, id, session) do
         if request.state == "waiting" do
           request =
@@ -274,118 +196,11 @@ defmodule Matara.Work.Approvals do
             )
             |> Repo.update!()
 
-          {:ok, order, project(request, item), [item], detail(request)}
+          {:ok, order, project(request, item), [item], approval_event_detail(request)}
         else
           unchanged(order, project(request, item))
         end
       end
-    end)
-  end
-
-  def wake_revision(scope, item_id) do
-    with :ok <- require_kind(scope, :runner),
-         {:ok, item} <- item(scope, item_id),
-         :ok <- Access.supplier(scope, item) do
-      {:ok, History.approval_revision(item.id)}
-    end
-  end
-
-  # Runs after Wanted has been recomputed, under the order lock.
-  def close_ended(order, value, events) do
-    changes =
-      Map.new(
-        for {_kind, item, attrs} <- events,
-            Item.final?(item) or attrs[:run_ended],
-            do: {item.id, item}
-      )
-
-    if map_size(changes) == 0 do
-      {value, []}
-    else
-      root = Repo.get!(Item, order.root_item_id)
-
-      items =
-        if Item.final?(root) do
-          order
-          |> ApprovalSession.owned_items()
-          |> Repo.all()
-          |> Enum.reduce(changes, &Map.put(&2, &1.id, &1))
-          |> Map.values()
-        else
-          Map.values(changes)
-        end
-
-      retire_ended(items, root, value, events)
-    end
-  end
-
-  defp retire_ended(items, root, value, events) do
-    run_fences = MapSet.new(for {_, item, %{run_ended: true}} <- events, do: item.id)
-
-    {reasons, value} =
-      Enum.reduce(items, {%{}, value}, fn item, {reasons, value} ->
-        run_ended? = MapSet.member?(run_fences, item.id)
-
-        reason =
-          cond do
-            Item.final?(root) -> "order_ended"
-            Item.final?(item) -> "item_ended"
-            run_ended? -> "run_ended"
-          end
-
-        value =
-          if run_ended? or ApprovalSession.current(item) do
-            updated = ApprovalSession.advance(item)
-            update_session_projection(value, updated)
-          else
-            value
-          end
-
-        {Map.put(reasons, item.id, {item, reason}), value}
-      end)
-
-    {value, closure_events(reasons)}
-  end
-
-  defp update_session_projection(%{id: id, session: _} = value, %{id: id, session: session}),
-    do: %{value | session: session}
-
-  defp update_session_projection(value, _item), do: value
-
-  def retire_token(item, token_id) do
-    case ApprovalSession.current(item) do
-      %{token_id: ^token_id} ->
-        ApprovalSession.advance(item)
-        closure_events(%{item.id => {item, "session_lost"}})
-
-      _ ->
-        []
-    end
-  end
-
-  defp close_waiting(order, item, value, reason) do
-    {:ok, order, value, closure_events(%{item.id => {item, reason}})}
-  end
-
-  defp closure_events(reasons) do
-    now = DateTime.utc_now()
-
-    reasons
-    |> Enum.group_by(fn {_id, {_item, reason}} -> reason end, fn {id, _} -> id end)
-    |> Enum.flat_map(fn {reason, ids} ->
-      {_, closed} =
-        from(request in ApprovalRequest.waiting(),
-          where: request.item_id in ^ids,
-          select: request
-        )
-        |> Repo.update_all(set: [state: "closed", closed_at: now, close_reason: reason])
-
-      closed
-    end)
-    |> Enum.sort_by(& &1.id)
-    |> Enum.map(fn request ->
-      {item, _reason} = Map.fetch!(reasons, request.item_id)
-      {"approval_request_closed", item, detail(request)}
     end)
   end
 
@@ -402,33 +217,6 @@ defmodule Matara.Work.Approvals do
 
   defp unchanged(order, value), do: {:ok, order, value, []}
 
-  defp detail(request) do
-    request
-    |> Map.take([:attempt, :tool_name, :action, :close_reason])
-    |> Map.reject(fn {_key, value} -> is_nil(value) end)
-    |> Map.put(:approval_request_id, request.id)
-  end
-
-  defp person_requests(query, scope) do
-    query =
-      from request in query,
-        join: item in Item,
-        on: item.id == request.item_id,
-        join: order in Order,
-        on: order.id == item.order_id
-
-    if scope.role == :owner do
-      query
-    else
-      where(
-        query,
-        [_, _, order],
-        coalesce(order.customer_id, order.submitted_by_user_id) ==
-          type(^scope.subject_id, :binary_id)
-      )
-    end
-  end
-
   defp with_station(query) do
     from [request, item, _order] in query,
       join: station in Station,
@@ -440,7 +228,7 @@ defmodule Matara.Work.Approvals do
     with {:ok, id} <- Input.parse_uuid(id),
          joined when not is_nil(joined) <-
            ApprovalRequest
-           |> person_requests(scope)
+           |> answerable_by(scope)
            |> with_station()
            |> where([request], request.id == ^id)
            |> Repo.one() do
@@ -466,10 +254,10 @@ defmodule Matara.Work.Approvals do
   end
 
   defp project(request, item),
-    do: ApprovalRequest.project(request, item, Repo.get!(Station, item.station_id).name)
+    do: project(request, item, Repo.get!(Station, item.station_id).name)
 
   defp project_joined(%{request: request, item: item, station: station}),
-    do: ApprovalRequest.project(request, item, station)
+    do: project(request, item, station)
 
   defp require_waiting(%{state: "waiting"}), do: :ok
 
@@ -491,7 +279,6 @@ defmodule Matara.Work.Approvals do
         )
   end
 
-  # JSON text supports arbitrary JSON values, including escaped NUL characters.
   defp encode_arguments(arguments) do
     case Jason.encode(arguments) do
       {:ok, encoded} -> {:ok, encoded}
