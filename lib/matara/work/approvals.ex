@@ -106,6 +106,25 @@ defmodule Matara.Work.Approvals do
       }
   end
 
+  def waiting_item_ids(item_ids) do
+    from(request in ApprovalRequest.waiting(),
+      where: request.item_id in ^item_ids,
+      distinct: true,
+      select: request.item_id
+    )
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
+  def order_waiting?(order_id) do
+    from(request in ApprovalRequest.waiting(),
+      join: item in Item,
+      on: item.id == request.item_id,
+      where: item.order_id == ^order_id
+    )
+    |> Repo.exists?()
+  end
+
   def needs_you_order_count(scope) do
     with :ok <- require_kind(scope, :person) do
       approvals =

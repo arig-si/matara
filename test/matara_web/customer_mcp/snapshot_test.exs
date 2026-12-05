@@ -95,7 +95,10 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              "title" => "Record delivery"
            }
 
-    assert {:ok, %{approval_waiting: true}} = Work.get_order(admin, order)
+    assert {:ok, %{approval_waiting: true}} = CrossContext.get_order(admin, order)
+    assert {:ok, %{data: items}} = CrossContext.list_items(admin, order, %{})
+    assert for(%{approval_waiting: true, id: id} <- items, do: id) == [grandchild]
+    assert length(items) > 1
 
     for reader <- [member, admin] do
       payload = snapshot(reader, order)

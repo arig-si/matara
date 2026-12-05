@@ -147,12 +147,12 @@ defmodule MataraWeb.Rest.Controller do
   def submit_order(conn, scope, _params),
     do: respond(conn, Work.submit_order(scope, conn.body_params), :created)
 
-  def get_order(conn, scope, %{id: id}), do: respond(conn, Work.get_order(scope, id))
+  def get_order(conn, scope, %{id: id}), do: respond(conn, CrossContext.get_order(scope, id))
 
   def list_items(conn, scope, %{id: id} = params),
-    do: respond(conn, Work.list_items(scope, id, page_params(params)))
+    do: respond(conn, CrossContext.list_items(scope, id, page_params(params)))
 
-  def get_item(conn, scope, %{id: id}), do: respond(conn, Work.get_item(scope, id))
+  def get_item(conn, scope, %{id: id}), do: respond(conn, CrossContext.get_item(scope, id))
 
   def station_setup(conn, scope, %{id: id}), do: respond(conn, Revisions.station_setup(scope, id))
 

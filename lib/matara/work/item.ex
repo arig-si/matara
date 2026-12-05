@@ -6,7 +6,6 @@ defmodule Matara.Work.Item do
   @setup_output_salt "work item setup output"
 
   schema "work_items" do
-    field :approval_waiting, :boolean, virtual: true
     field :approval_epoch, :integer, default: 0
     field :created_at, :utc_datetime_usec, virtual: true
     field :state_changed_at, :utc_datetime_usec, virtual: true
