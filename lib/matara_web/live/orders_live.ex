@@ -1,7 +1,7 @@
 defmodule MataraWeb.OrdersLive do
   use MataraWeb, :live_view
 
-  alias Matara.{History, Work}
+  alias Matara.{CrossContext, History}
   alias MataraWeb.Components.{Card, Table}
   import MataraWeb.OrderComponents, only: [display_state: 1, state_label: 1]
   import MataraWeb.WorkComponents, only: [load_more: 1, state_bead: 1, usd: 1]
@@ -38,7 +38,7 @@ defmodule MataraWeb.OrdersLive do
   defp load(socket) do
     %{current_scope: scope, limit: limit} = socket.assigns
 
-    {:ok, %{data: orders, more?: more?}} = Work.list_screen_orders(scope, limit)
+    {:ok, %{data: orders, more?: more?}} = CrossContext.list_screen_orders(scope, limit)
     assign(socket, rows: table_rows(orders), more?: more?, now: DateTime.utc_now())
   end
 

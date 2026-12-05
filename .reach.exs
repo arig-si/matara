@@ -86,6 +86,7 @@
     cross_context: [
       "Matara.CrossContext",
       "Matara.CrossContext.HardDeleteFloor",
+      "Matara.CrossContext.OrdersScreen",
       "Matara.CrossContext.ScheduleFloorHardDeletes"
     ],
     web: [
@@ -163,7 +164,6 @@
       # Known violations, to be removed.
       {:work_orders, :work_agents,
        except_edges: [
-         {"Matara.Work", "Matara.Work.Approvals"},
          {"Matara.Work.Transaction", "Matara.Work.ApprovalSession"},
          {"Matara.Work.Transaction", "Matara.Work.Approvals"}
        ]},
