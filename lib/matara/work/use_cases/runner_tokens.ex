@@ -1,0 +1,41 @@
+defmodule Matara.Work.UseCases.RunnerTokens do
+  alias Matara.{Input, Repo}
+  alias Matara.Access.{AccessToken, Scope, Tokens}
+  alias Matara.Work.{Access, Actions, Approvals, Transaction}
+
+  def mint_runner_token(scope, item_id, attrs) do
+    Repo.transact(fn ->
+      with :ok <- Access.runtime(scope),
+           {:ok, item} <- Access.item_for(scope, item_id, :runtime),
+           {:ok, _order} <- Transaction.lock(item.order_id),
+           {:ok, item} <- Access.item_for(scope, item.id, :runtime),
+           :ok <- Actions.require_open_state(item, "mint a runner token"),
+           {:ok, %{run: run}} <- Input.parse_input(attrs, run: :positive) do
+        Tokens.insert(%AccessToken{kind: :runner, subject_id: item.id, run: run})
+      end
+    end)
+  end
+
+  def revoke_runner_token(scope, %AccessToken{kind: :runner, id: token_id, subject_id: item_id}) do
+    outermost? = not Repo.in_transaction?()
+
+    result =
+      if Scope.admin?(scope) do
+        Transaction.run(scope, nil, fn ->
+          with {:ok, item} <- Access.item(scope, item_id),
+               {:ok, order} <- Transaction.lock(item.order_id),
+               {:ok, item} <- Access.item(scope, item_id),
+               {:ok, token} <- Tokens.delete(token_id) do
+            {:ok, order, token, Approvals.retire_token(item, token_id)}
+          end
+        end)
+      else
+        {:error, :not_found}
+      end
+
+    with {:ok, token} <- result do
+      if outermost?, do: Tokens.notify_revoked(token.id)
+      {:ok, token}
+    end
+  end
+end

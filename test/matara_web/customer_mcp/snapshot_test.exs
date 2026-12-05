@@ -2,10 +2,10 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   use Matara.DataCase, async: true
 
   import Matara.CrossContext, only: [authenticate_token: 1]
-  import Matara.Work.Run, only: [report_actual: 3]
+  import Matara.Work, only: [report_actual: 3]
   alias Matara.{AcceptanceFixtures, CrossContext, Revisions, Work}
   alias Matara.History.Event
-  alias Matara.Work.{Approvals, Item, Run}
+  alias Matara.Work.{Approvals, Item}
   alias MataraWeb.CustomerMcp.Snapshot
 
   @early ~U[2026-01-01 00:00:00.000000Z]
@@ -464,7 +464,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     act(runner, root, "commit", %{"understanding" => "Ready"})
 
     assert {:ok, %{held_kind: "gave_up"}} =
-             Run.report_session(runner, root, %{
+             Work.report_session(runner, root, %{
                "status" => "gave_up",
                "reason" => "Stuck",
                "run" => 0
@@ -592,7 +592,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   end
 
   defp runner(runtime, item) do
-    assert {:ok, %{token: token}} = Matara.Work.RunnerTokens.mint(runtime, item, %{"run" => 1})
+    assert {:ok, %{token: token}} = Work.mint_runner_token(runtime, item, %{"run" => 1})
     assert {:ok, scope} = authenticate_token(token)
     scope
   end

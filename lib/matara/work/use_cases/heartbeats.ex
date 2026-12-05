@@ -1,18 +1,16 @@
-defmodule Matara.Work.Heartbeat do
-  @moduledoc false
-
+defmodule Matara.Work.UseCases.Heartbeats do
   import Ecto.Query
+  import Matara.Repo, only: [all: 1]
 
-  alias Matara.{Floors, Repo}
+  alias Matara.{Floors, Input, Repo}
   alias Matara.Revisions.Revision
-  alias Matara.Input
-  alias Matara.Work.{Access, Item, Order, Transaction}
+  alias Matara.Work.{Access, Item, Order, Queries, Transaction}
 
   @max_runners 10_000
   @max_reported_run 2_147_483_647
   @sweep_batch_size 500
 
-  def report(scope, floor_id, attrs) do
+  def report_heartbeat(scope, floor_id, attrs) do
     with :ok <- Access.runtime(scope),
          {:ok, floor_id} <- Input.parse_uuid(floor_id),
          {:ok, beats} <- parse_beats(attrs),
@@ -25,7 +23,7 @@ defmodule Matara.Work.Heartbeat do
     end
   end
 
-  def report_runner(scope, item_id, attrs) do
+  def report_runner_heartbeat(scope, item_id, attrs) do
     result =
       Transaction.item(scope, item_id, "runner_heartbeat", fn scope, order, item ->
         with :ok <- Access.supplier(scope, item),
@@ -55,12 +53,8 @@ defmodule Matara.Work.Heartbeat do
     end
   end
 
-  def subscribe_order(order_id), do: Phoenix.PubSub.subscribe(Matara.PubSub, topic(order_id))
-
-  def silent_after, do: Application.fetch_env!(:matara, :runner_silent_after_ms)
-
-  def sweep do
-    silence = silent_after()
+  def sweep_silent_runners do
+    silence = Queries.Heartbeats.runner_silent_after()
     now = DateTime.utc_now()
 
     candidates =
@@ -120,8 +114,7 @@ defmodule Matara.Work.Heartbeat do
 
     orders = from item in items, select: item.order_id
 
-    # Item commands and silence judgments share these locks. Take them in ID order.
-    Repo.all(
+    all(
       from order in Order,
         where: order.id in subquery(orders),
         order_by: order.id,
@@ -129,7 +122,7 @@ defmodule Matara.Work.Heartbeat do
         select: order.id
     )
 
-    Repo.all(from item in items, select: map(item, [:id, :actual, :not_responding]))
+    all(from item in items, select: map(item, [:id, :actual, :not_responding]))
   end
 
   defp store_item_beats(items, beats, now) do
@@ -188,7 +181,7 @@ defmodule Matara.Work.Heartbeat do
   defp sweep_batch(query, after_id, now, silence) do
     batch = if after_id, do: where(query, [item], item.id > ^after_id), else: query
 
-    case Repo.all(batch) do
+    case all(batch) do
       [] ->
         :ok
 
@@ -216,7 +209,6 @@ defmodule Matara.Work.Heartbeat do
         end
       end)
 
-    # The finding already refreshes the Work Order through History.
     if changed == :forgotten, do: notify_order(candidate.order_id)
   end
 
@@ -297,7 +289,10 @@ defmodule Matara.Work.Heartbeat do
   defp elapsed(now, then), do: DateTime.diff(now, then, :millisecond)
 
   defp notify_order(order_id),
-    do: Phoenix.PubSub.broadcast(Matara.PubSub, topic(order_id), {:heartbeat_changed, order_id})
-
-  defp topic(order_id), do: "work-heartbeat:#{order_id}"
+    do:
+      Phoenix.PubSub.broadcast(
+        Matara.PubSub,
+        Queries.Heartbeats.order_heartbeat_topic(order_id),
+        {:heartbeat_changed, order_id}
+      )
 end

@@ -575,7 +575,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
              |> CrossContext.authenticate_token()
 
     assert {:ok, %{token: token}} =
-             Matara.Work.RunnerTokens.mint(runtime, item_id, %{"run" => 1})
+             Work.mint_runner_token(runtime, item_id, %{"run" => 1})
 
     assert {:ok, runner} = CrossContext.authenticate_token(token)
     runner
