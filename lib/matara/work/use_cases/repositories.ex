@@ -4,7 +4,7 @@ defmodule Matara.Work.UseCases.Repositories do
 
   alias Matara.{Repo, Revisions}
   alias Matara.Access.Scope
-  alias Matara.Work.{Access, Actions, GitStorage, Repository, Queries, Transaction}
+  alias Matara.Work.{Access, GitStorage, Item, Repository, Queries, Transaction}
 
   def list_repositories(scope, order_id, page) do
     with {:ok, order} <- fetch_visible_order(scope, order_id) do
@@ -27,7 +27,7 @@ defmodule Matara.Work.UseCases.Repositories do
     with {:ok, item} <- Queries.Items.fetch_visible_item(scope, item_id),
          :ok <- authorize(scope, :create_repository, item),
          :ok <- Access.runner_command_allowed(scope, item),
-         :ok <- Actions.require_open_state(item, "create_repository", false),
+         :ok <- Item.require_open_state(item, "create_repository", false),
          {:ok, changeset} <- Repository.prepare(item.order_id, attrs),
          {:ok, order} <- fetch_visible_order(scope, item.order_id),
          {:ok, %{floor_id: floor_id}} <- Revisions.get_revision(scope, order.revision_id) do
@@ -52,7 +52,7 @@ defmodule Matara.Work.UseCases.Repositories do
     Transaction.item(scope, item_id, "repository_created", fn scope, order, item ->
       with :ok <- authorize(scope, :create_repository, item),
            :ok <- Access.runner_command_allowed(scope, item),
-           :ok <- Actions.require_open_state(item, "create_repository", false),
+           :ok <- Item.require_open_state(item, "create_repository", false),
            {:ok, repository} <- Repo.insert(changeset) do
         detail = %{
           repository_id: repository.id,

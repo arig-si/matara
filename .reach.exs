@@ -55,7 +55,6 @@
       "Matara.Work.Order",
       "Matara.Work.Item",
       "Matara.Work.Ask",
-      "Matara.Work.Actions",
       "Matara.Work.Access",
       "Matara.Work.Transaction",
       "Matara.Work.Tree",

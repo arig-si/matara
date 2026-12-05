@@ -10,7 +10,7 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
   alias Matara.{History, Input, Page, Repo}
   alias Matara.Access.Scope
   alias Matara.Revisions.Station
-  alias Matara.Work.{ApprovalRequest, ApprovalSession, Ask, Transaction}
+  alias Matara.Work.{ApprovalRequest, ApprovalSession, Queries, Transaction}
 
   @session_fields [run: :integer, runner_session_id: :id]
 
@@ -95,7 +95,7 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
         |> answerable_by(scope)
         |> select([_, item], %{order_id: item.order_id})
 
-      orders = Ask.open_orders(scope) |> union(^approvals)
+      orders = Queries.Asks.open_orders(scope) |> union(^approvals)
       Repo.one(from order in subquery(orders), select: count())
     else
       _ -> 0

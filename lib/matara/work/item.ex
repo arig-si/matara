@@ -58,6 +58,7 @@ defmodule Matara.Work.Item do
                         scope.role in [:owner, :admin, :member]))
 
   @final_states ["accepted", "cancelled"]
+  @open_states ~w(in_handoff pushed_back in_work paused in_review)
   @ended_run_values ~w(stopped crashed image_incompatible)
   @fields ~w(id order_id parent_id station_id customer_station_id title acceptance profile attachments
              returned_attachments returned_attempt state attempt cursor budget_nano own_spend_nano spent_nano
@@ -132,6 +133,66 @@ defmodule Matara.Work.Item do
 
   def final_states, do: @final_states
   def final?(item), do: item.state in @final_states
+
+  def check_state(%{state: "pushed_back", id: id}, action)
+      when action in ~w(commit push_back) do
+    rule(
+      "Your push back on Work Item #{id} is still waiting for your customer's reply. End your turn. The reply arrives in your inbox."
+    )
+  end
+
+  def check_state(%{state: state, id: id}, action)
+      when action in ~w(commit push_back) and state != "in_handoff" do
+    verb = if action == "commit", do: "commit", else: "push back"
+    rule("You can only #{verb} on Work Item #{id} during handoff, and it is currently #{state}.")
+  end
+
+  def check_state(%{state: "in_handoff", id: id}, "amend") do
+    rule(
+      "Work Item #{id} is in handoff and has no push back waiting for your reply. Wait for its supplier to commit or push back, or send it an Ask."
+    )
+  end
+
+  def check_state(%{state: "in_review", id: id}, "amend") do
+    rule(
+      "Work Item #{id} has returned its result. Use accept(item_id) or reject(item_id, reason)."
+    )
+  end
+
+  def check_state(%{state: state, id: id}, action)
+      when action in ~w(amend cancel retry) and state in @final_states do
+    verb = %{"amend" => "amended", "cancel" => "cancelled", "retry" => "retried"}[action]
+    rule("Work Item #{id} can no longer be #{verb} because it is #{state}.")
+  end
+
+  def check_state(item, action) when action in ~w(accept reject),
+    do: require_state(item, action, ["in_review"])
+
+  def check_state(item, "retry"), do: require_state(item, "retry", ~w(in_handoff in_work))
+  def check_state(item, "return_result"), do: require_state(item, "return_result", ["in_work"])
+  def check_state(item, "change_budget"), do: require_open_state(item, "add_budget")
+  def check_state(item, "change_profile"), do: require_open_state(item, "change the profile")
+  def check_state(%{state: state}, _action) when state in @final_states, do: {:error, :conflict}
+  def check_state(_item, _action), do: :ok
+
+  def require_open_state(item, action, allow_paused? \\ true) do
+    allowed = if allow_paused?, do: @open_states, else: List.delete(@open_states, "paused")
+    if final?(item), do: require_state(item, action, allowed), else: :ok
+  end
+
+  def require_state(item, action, allowed) do
+    if item.state in allowed do
+      :ok
+    else
+      states = Enum.join(allowed, " or ")
+      state_rule(item, "You can only #{action} while it is #{states}.")
+    end
+  end
+
+  def state_rule(item, requirement),
+    do: rule("Work Item #{item.id} is #{item.state}. #{requirement}")
+
+  defp rule(message), do: {:error, {:rule, message}}
 
   def ended_run_values, do: @ended_run_values
 
