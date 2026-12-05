@@ -588,7 +588,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   end
 
   defp runner(runtime, item) do
-    assert {:ok, %{token: token}} = CrossContext.mint_runner_token(runtime, item, %{"run" => 1})
+    assert {:ok, %{token: token}} = Matara.Work.RunnerTokens.mint(runtime, item, %{"run" => 1})
     assert {:ok, scope} = authenticate_token(token)
     scope
   end

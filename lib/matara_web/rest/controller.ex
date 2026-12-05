@@ -5,7 +5,7 @@ defmodule MataraWeb.Rest.Controller do
   alias Matara.Access.Scope
   alias Matara.Extensions
   alias Matara.Floors.Secrets
-  alias Matara.Work.{Approvals, Heartbeat, Input, Transcripts}
+  alias Matara.Work.{Approvals, Heartbeat, Input, RunnerTokens, Transcripts}
   alias MataraWeb.Rest.{Errors, Operations}
 
   action_fallback MataraWeb.Rest.FallbackController
@@ -45,7 +45,7 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, CrossContext.revoke_token(scope, id))
 
   def mint_runner_token(conn, scope, %{id: id}),
-    do: respond(conn, CrossContext.mint_runner_token(scope, id, conn.body_params), :created)
+    do: respond(conn, RunnerTokens.mint(scope, id, conn.body_params), :created)
 
   def list_floors(conn, scope, page),
     do: respond(conn, CrossContext.list_floors(scope, page_params(page)))

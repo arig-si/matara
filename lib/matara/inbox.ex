@@ -1,8 +1,8 @@
 defmodule Matara.Inbox do
   @moduledoc "Runner inboxes derived from committed Work Order History."
 
-  alias Matara.{Accounts, History}
-  alias Matara.Access.Scope
+  alias Matara.History
+  alias Matara.Access.{Scope, Tokens}
   alias Matara.Inbox.{Projection, Wording}
   alias Matara.Work.{Access, Item, Transaction}
 
@@ -75,7 +75,7 @@ defmodule Matara.Inbox do
   def subscribe(scope, item_id) do
     with {:ok, item} <- authorize(scope, item_id),
          :ok <- History.subscribe(scope, item.order_id),
-         :ok <- Accounts.subscribe_token(scope.token_id) do
+         :ok <- Tokens.subscribe(scope.token_id) do
       {:ok, item.order_id}
     end
   end
@@ -83,7 +83,7 @@ defmodule Matara.Inbox do
   @doc false
   def unsubscribe(scope, order_id) do
     History.unsubscribe(order_id)
-    Accounts.unsubscribe_token(scope.token_id)
+    Tokens.unsubscribe(scope.token_id)
   end
 
   @doc false

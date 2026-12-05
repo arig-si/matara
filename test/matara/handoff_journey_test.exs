@@ -30,7 +30,7 @@ defmodule Matara.HandoffJourneyTest do
              Accounts.issue_runtime_token(customer.user.email)
 
     assert {:ok, runtime} = authenticate_token(runtime_token)
-    assert {:ok, %{token: token}} = CrossContext.mint_runner_token(runtime, root, %{"run" => 1})
+    assert {:ok, %{token: token}} = Matara.Work.RunnerTokens.mint(runtime, root, %{"run" => 1})
     assert {:ok, runner} = authenticate_token(token)
 
     assert {:error, :forbidden} =
@@ -113,7 +113,7 @@ defmodule Matara.HandoffJourneyTest do
     {:ok, %{root_item_id: root}} = Work.submit_order(owner, Map.put(attrs, "floor_id", floor.id))
     {:ok, %{token: runtime_token}} = Accounts.issue_runtime_token(owner.user.email)
     {:ok, runtime} = authenticate_token(runtime_token)
-    {:ok, %{token: parent_token}} = CrossContext.mint_runner_token(runtime, root, %{"run" => 1})
+    {:ok, %{token: parent_token}} = Matara.Work.RunnerTokens.mint(runtime, root, %{"run" => 1})
     {:ok, parent} = authenticate_token(parent_token)
 
     {:ok, child} =

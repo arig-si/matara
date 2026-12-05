@@ -514,45 +514,6 @@ defmodule Matara.Work do
   defp repository_service(%{kind: :person}, "upload-pack"), do: :ok
   defp repository_service(_scope, _service), do: {:error, :forbidden}
 
-  def lock_open_item(scope, item_id) do
-    with :ok <- Access.runtime(scope),
-         {:ok, item} <- Access.item_for(scope, item_id, :runtime),
-         {:ok, _order} <- Transaction.lock(item.order_id),
-         {:ok, item} <- Access.item_for(scope, item.id, :runtime),
-         :ok <- Actions.require_open_state(item, "mint a runner token") do
-      {:ok, item}
-    end
-  end
-
-  def runner_station_id(item_id) do
-    item =
-      Repo.one(
-        from item in Item,
-          where: item.id == ^item_id,
-          select: map(item, [:state, :wanted, :station_id])
-      )
-
-    with %{station_id: station_id} <- item,
-         true <- within_runner_lifetime?(item) do
-      {:ok, station_id}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
-
-  defp within_runner_lifetime?(item) do
-    if Item.final?(item) do
-      with %{"value" => "stopped", "since" => since} when is_binary(since) <- item.wanted,
-           {:ok, stopped_at, _offset} <- DateTime.from_iso8601(since) do
-        DateTime.before?(DateTime.utc_now(), DateTime.add(stopped_at, 1, :hour))
-      else
-        _ -> false
-      end
-    else
-      true
-    end
-  end
-
   def create_repository(scope, item_id, attrs) do
     with {:ok, item} <- Access.item(scope, item_id),
          :ok <- Access.supplier(scope, item),
@@ -601,7 +562,6 @@ defmodule Matara.Work do
   defdelegate get_approval_request(scope, id), to: Approvals
   defdelegate answer_approval_request(scope, id, attrs), to: Approvals
   defdelegate needs_you_order_count(scope), to: Approvals
-  defdelegate revoke_runner_token(scope, item_id, token_id), to: Approvals
 
   def floor_has_orders?(floor_id) do
     Repo.exists?(

@@ -80,7 +80,8 @@
       "Matara.Work.TranscriptPart",
       "Matara.Work.Approvals",
       "Matara.Work.ApprovalRequest",
-      "Matara.Work.ApprovalSession"
+      "Matara.Work.ApprovalSession",
+      "Matara.Work.RunnerTokens"
     ],
     cross_context: [
       "Matara.CrossContext",

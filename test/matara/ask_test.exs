@@ -96,7 +96,7 @@ defmodule Matara.AskTest do
   end
 
   defp runner(runtime, item) do
-    assert {:ok, %{token: token}} = CrossContext.mint_runner_token(runtime, item, %{"run" => 1})
+    assert {:ok, %{token: token}} = Matara.Work.RunnerTokens.mint(runtime, item, %{"run" => 1})
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
   end
