@@ -1,7 +1,7 @@
 defmodule Matara.Work.Wanted do
   @moduledoc false
 
-  alias Matara.Work.{Heartbeat, Item, Ask}
+  alias Matara.Work.{Item, Ask}
 
   def initial do
     %{
@@ -123,7 +123,7 @@ defmodule Matara.Work.Wanted do
   end
 
   defp hold_detail("not_responding", count) do
-    seconds = div(Heartbeat.silent_after(), 1_000)
+    seconds = div(Application.fetch_env!(:matara, :runner_silent_after_ms), 1_000)
     "the runner did not respond #{count} times in a row, each time for #{seconds} s or more"
   end
 
