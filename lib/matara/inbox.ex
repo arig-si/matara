@@ -1,10 +1,12 @@
 defmodule Matara.Inbox do
   @moduledoc "Runner inboxes derived from committed Work Order History."
 
+  import Matara.Work.Item, only: [is_supplier: 2]
+
   alias Matara.History
   alias Matara.Access.{Scope, Tokens}
   alias Matara.Inbox.{Projection, Wording}
-  alias Matara.Work.{Access, Item, Queries, Transaction}
+  alias Matara.Work.{Item, Queries, Transaction}
 
   @doc "Counts unread entries for an already-authorized Work Item."
   def pending(%Item{} = item) do
@@ -21,14 +23,9 @@ defmodule Matara.Inbox do
     |> Map.new(fn {id, inbox} -> {id, inbox.pending} end)
   end
 
-  @doc """
-  Reads up to 100 unread entries for the runner's item, oldest first.
-  The order lock serializes reads with History writes and cursor changes. The returned
-  pending count is the number left unread, including these entries during a budget pause.
-  """
   def read_and_mark(scope, item_id) do
-    Transaction.item(scope, item_id, "cursor_moved", fn scope, order, item ->
-      with :ok <- Access.supplier(scope, item) do
+    Transaction.item(scope, item_id, "cursor_moved", fn
+      scope, order, item when is_supplier(scope, item) ->
         inbox = snapshot(item)
 
         entries =
@@ -48,7 +45,9 @@ defmodule Matara.Inbox do
         }
 
         acknowledge(order, item, List.last(entries), inbox.pending, result)
-      end
+
+      _scope, _order, _item ->
+        {:error, :forbidden}
     end)
   end
 
@@ -117,9 +116,10 @@ defmodule Matara.Inbox do
   end
 
   defp authorize(%Scope{kind: :runner} = scope, item_id) do
-    with {:ok, item} <- Queries.Items.fetch_visible_item(scope, item_id),
-         :ok <- Access.supplier(scope, item) do
-      {:ok, item}
+    case Queries.Items.fetch_visible_item(scope, item_id) do
+      {:ok, item} when is_supplier(scope, item) -> {:ok, item}
+      {:ok, _item} -> {:error, :forbidden}
+      error -> error
     end
   end
 

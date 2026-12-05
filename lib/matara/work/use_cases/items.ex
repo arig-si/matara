@@ -1,10 +1,11 @@
 defmodule Matara.Work.UseCases.Items do
   import Ecto.Query
   import Matara.Input, only: [parse_input: 2]
-  import Matara.Work.Access, only: [supplier: 2]
+  import Matara.Work.Item, only: [is_supplier: 2]
   import Matara.Work.Queries.Items, only: [fetch_visible_item: 2]
 
   alias Matara.{Input, Page, Repo, Revisions}
+  alias Matara.Access.Scope
   alias Matara.Revisions.Station
 
   alias Matara.Work.{
@@ -58,7 +59,7 @@ defmodule Matara.Work.UseCases.Items do
 
   def list_children(scope, parent_id, page) do
     with {:ok, parent} <- fetch_visible_item(scope, parent_id),
-         :ok <- children_reader(scope, parent) do
+         :ok <- authorize(scope, :list_children, parent) do
       fields = [:id, :parent_id, :station_id, :title, :state, :budget_nano, :spent_nano]
       parent.id |> Tree.children() |> Page.paginate(:id, page, &Map.take(&1, fields))
     end
@@ -66,7 +67,7 @@ defmodule Matara.Work.UseCases.Items do
 
   def budget(scope, item_id) do
     with {:ok, item} <- fetch_visible_item(scope, item_id),
-         :ok <- supplier(scope, item) do
+         :ok <- authorize(scope, :budget, item) do
       children =
         from(child in Tree.children(item.id),
           join: station in Station,
@@ -86,9 +87,6 @@ defmodule Matara.Work.UseCases.Items do
     end
   end
 
-  defp children_reader(%{kind: :runner} = scope, item), do: supplier(scope, item)
-  defp children_reader(_scope, _item), do: :ok
-
   def get_item(scope, item_id) do
     with {:ok, item} <- fetch_visible_item(scope, item_id) do
       detail = Map.put(Item.project_for_viewer(item, scope), :request, item.request)
@@ -102,7 +100,7 @@ defmodule Matara.Work.UseCases.Items do
 
   def create_child(scope, parent_id, attrs) do
     Transaction.item(scope, parent_id, "created", fn scope, order, parent ->
-      with :ok <- supplier(scope, parent),
+      with :ok <- authorize(scope, :create_child, parent),
            :ok <- Access.runner_command_allowed(scope, parent),
            :ok <-
              Actions.require_state(parent, "create_work_item", ~w(in_handoff pushed_back in_work)),
@@ -169,7 +167,7 @@ defmodule Matara.Work.UseCases.Items do
 
   def report_spend(scope, item_id, attrs) do
     Transaction.item(scope, item_id, "spend_reported", fn scope, order, item ->
-      with :ok <- supplier(scope, item),
+      with :ok <- authorize(scope, :report_spend, item),
            {:ok, %{amount_nano: amount}} <- parse_input(attrs, amount_nano: :integer) do
         item = UseCases.Runs.save_parked(item, nil)
 
@@ -215,4 +213,11 @@ defmodule Matara.Work.UseCases.Items do
 
     Repo.insert(struct!(item, values))
   end
+
+  defp authorize(scope, :list_children, item) when is_supplier(scope, item), do: :ok
+  defp authorize(%Scope{kind: kind}, :list_children, _item) when kind != :runner, do: :ok
+  defp authorize(scope, :budget, item) when is_supplier(scope, item), do: :ok
+  defp authorize(scope, :create_child, item) when is_supplier(scope, item), do: :ok
+  defp authorize(scope, :report_spend, item) when is_supplier(scope, item), do: :ok
+  defp authorize(_scope, _action, _item), do: {:error, :forbidden}
 end

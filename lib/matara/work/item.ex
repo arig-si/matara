@@ -1,6 +1,7 @@
 defmodule Matara.Work.Item do
   @moduledoc false
   use Matara.Schema
+  alias Matara.Access.Scope
   alias Matara.Encryption
 
   @setup_output_salt "work item setup output"
@@ -44,6 +45,17 @@ defmodule Matara.Work.Item do
     field :commitment, :string
     field :cancelled_children_count, :integer, default: 0
   end
+
+  defguard is_supplier(scope, item)
+           when is_struct(scope, Scope) and scope.kind == :runner and
+                  scope.subject_id == item.id and scope.station_id == item.station_id
+
+  defguard is_customer(scope, item)
+           when is_struct(scope, Scope) and
+                  ((scope.kind == :runner and scope.subject_id == item.parent_id and
+                      scope.station_id == item.customer_station_id) or
+                     (is_nil(item.parent_id) and scope.kind == :person and
+                        scope.role in [:owner, :admin, :member]))
 
   @final_states ["accepted", "cancelled"]
   @ended_run_values ~w(stopped crashed image_incompatible)

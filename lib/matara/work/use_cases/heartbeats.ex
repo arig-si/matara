@@ -1,17 +1,19 @@
 defmodule Matara.Work.UseCases.Heartbeats do
   import Ecto.Query
   import Matara.Repo, only: [all: 1]
+  import Matara.Work.Item, only: [is_supplier: 2]
 
   alias Matara.{Floors, Input, Repo}
+  alias Matara.Access.Scope
   alias Matara.Revisions.Revision
-  alias Matara.Work.{Access, Item, Order, Queries, Transaction}
+  alias Matara.Work.{Item, Order, Queries, Transaction}
 
   @max_runners 10_000
   @max_reported_run 2_147_483_647
   @sweep_batch_size 500
 
   def report_heartbeat(scope, floor_id, attrs) do
-    with :ok <- Access.runtime(scope),
+    with :ok <- authorize(scope, :report_heartbeat),
          {:ok, floor_id} <- Input.parse_uuid(floor_id),
          {:ok, beats} <- parse_beats(attrs),
          {:ok, orders} <- store_heartbeat(floor_id, beats) do
@@ -26,7 +28,7 @@ defmodule Matara.Work.UseCases.Heartbeats do
   def report_runner_heartbeat(scope, item_id, attrs) do
     result =
       Transaction.item(scope, item_id, "runner_heartbeat", fn scope, order, item ->
-        with :ok <- Access.supplier(scope, item),
+        with :ok <- authorize(scope, :report_runner_heartbeat, item),
              {:ok, %{run: run}} <- Input.parse_input(attrs, run: {:at_least, 0}),
              at = DateTime.to_iso8601(DateTime.utc_now()),
              {:ok, beat} <- accepted_beat(item, [run], actual_run(item), at) do
@@ -295,4 +297,10 @@ defmodule Matara.Work.UseCases.Heartbeats do
         Queries.Heartbeats.order_heartbeat_topic(order_id),
         {:heartbeat_changed, order_id}
       )
+
+  defp authorize(%Scope{kind: :runtime}, :report_heartbeat), do: :ok
+  defp authorize(_scope, _action), do: {:error, :forbidden}
+
+  defp authorize(scope, :report_runner_heartbeat, item) when is_supplier(scope, item), do: :ok
+  defp authorize(_scope, _action, _item), do: {:error, :forbidden}
 end

@@ -4,16 +4,18 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
   import Matara.Work.ApprovalClosing, only: [approval_event_detail: 1]
   import Matara.Work.ApprovalRequest, only: [project: 3]
   import Matara.Work.ApprovalSession, only: [verify: 4]
+  import Matara.Work.Item, only: [is_supplier: 2]
   import Matara.Work.Queries.ApprovalRequests, only: [answerable_by: 2]
 
   alias Matara.{History, Input, Page, Repo}
+  alias Matara.Access.Scope
   alias Matara.Revisions.Station
-  alias Matara.Work.{Access, ApprovalRequest, ApprovalSession, Ask, Transaction}
+  alias Matara.Work.{ApprovalRequest, ApprovalSession, Ask, Transaction}
 
   @session_fields [run: :integer, runner_session_id: :id]
 
   def list_approval_requests(scope, page) do
-    with :ok <- require_kind(scope, :person),
+    with :ok <- authorize(scope, :list_approval_requests),
          {:ok, filters} <- parse_input(page, [work_order_id: :id], [:work_order_id]) do
       query = waiting_for_person(scope, filters[:work_order_id])
       Page.paginate(with_station(query), :id, page, &project_joined/1)
@@ -53,7 +55,7 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
   end
 
   def get_approval_request(scope, id) do
-    with :ok <- require_kind(scope, :person),
+    with :ok <- authorize(scope, :get_approval_request),
          {:ok, joined} <- person_request(scope, id) do
       {:ok, project_joined(joined)}
     end
@@ -61,7 +63,7 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
 
   def answer_approval_request(scope, id, attrs) do
     Transaction.run(scope, "approval_request_answered", fn ->
-      with :ok <- require_kind(scope, :person),
+      with :ok <- authorize(scope, :answer_approval_request),
            {:ok, %{item: item}} <- person_request(scope, id),
            {:ok, order} <- Transaction.lock(item.order_id),
            {:ok, %{request: request, item: item, station: station}} <- person_request(scope, id),
@@ -87,7 +89,7 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
   end
 
   def needs_you_order_count(scope) do
-    with :ok <- require_kind(scope, :person) do
+    with :ok <- authorize(scope, :needs_you_order_count) do
       approvals =
         ApprovalRequest.waiting()
         |> answerable_by(scope)
@@ -102,7 +104,9 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
 
   def raise_approval_request(scope, item_id, attrs) do
     result =
-      runner_command(scope, item_id, "approval_request_raised", fn scope, order, item ->
+      runner_command(scope, item_id, "approval_request_raised", :raise_approval_request, fn scope,
+                                                                                            order,
+                                                                                            item ->
         rules =
           @session_fields ++
             [
@@ -155,23 +159,29 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
 
   def record_approval_diagnostic(scope, item_id, request_id, attrs) do
     result =
-      runner_command(scope, item_id, "approval_untranslatable", fn scope, order, item ->
-        with {:ok, %{tool_name: tool_name} = fields} <-
-               parse_input(attrs, @session_fields ++ [tool_name: :nonempty_string]),
-             :ok <- verify(scope, order, item, fields) do
-          case History.approval_diagnostic_tool(item.id, request_id) do
-            nil -> {:ok, order, nil, [item], %{request_id: request_id, tool_name: tool_name}}
-            ^tool_name -> unchanged(order, nil)
-            _ -> {:error, {:rule, "Approval diagnostic retry used a different tool name"}}
+      runner_command(
+        scope,
+        item_id,
+        "approval_untranslatable",
+        :record_approval_diagnostic,
+        fn scope, order, item ->
+          with {:ok, %{tool_name: tool_name} = fields} <-
+                 parse_input(attrs, @session_fields ++ [tool_name: :nonempty_string]),
+               :ok <- verify(scope, order, item, fields) do
+            case History.approval_diagnostic_tool(item.id, request_id) do
+              nil -> {:ok, order, nil, [item], %{request_id: request_id, tool_name: tool_name}}
+              ^tool_name -> unchanged(order, nil)
+              _ -> {:error, {:rule, "Approval diagnostic retry used a different tool name"}}
+            end
           end
         end
-      end)
+      )
 
     with {:ok, nil} <- result, do: :ok
   end
 
   def get_runner_approval_request(scope, item_id, id, params) do
-    runner_command(scope, item_id, nil, fn scope, order, item ->
+    runner_command(scope, item_id, nil, :get_runner_approval_request, fn scope, order, item ->
       with {:ok, params} <- ApprovalSession.parse_query_run(params),
            {:ok, session} <- parse_input(params, @session_fields),
            :ok <- verify(scope, order, item, session),
@@ -182,7 +192,9 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
   end
 
   def close_approval_request(scope, item_id, id, attrs) do
-    runner_command(scope, item_id, "approval_request_closed", fn scope, order, item ->
+    runner_command(scope, item_id, "approval_request_closed", :close_approval_request, fn scope,
+                                                                                          order,
+                                                                                          item ->
       with {:ok, session} <- parse_input(attrs, @session_fields),
            :ok <- verify(scope, order, item, session),
            {:ok, request} <- runner_request(item, id, session) do
@@ -204,13 +216,10 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
     end)
   end
 
-  defp require_kind(%{kind: kind}, kind), do: :ok
-  defp require_kind(_scope, _kind), do: {:error, :forbidden}
-
-  defp runner_command(scope, item_id, kind, command) do
-    with :ok <- require_kind(scope, :runner) do
+  defp runner_command(scope, item_id, kind, action, command) do
+    with :ok <- authorize(scope, action) do
       Transaction.item(scope, item_id, kind, fn scope, order, item ->
-        with :ok <- Access.supplier(scope, item), do: command.(scope, order, item)
+        with :ok <- authorize(scope, action, item), do: command.(scope, order, item)
       end)
     end
   end
@@ -285,4 +294,20 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
       {:error, _} -> Input.invalid_input(:arguments, "must be a JSON value")
     end
   end
+
+  defp authorize(%Scope{kind: :person}, :list_approval_requests), do: :ok
+  defp authorize(%Scope{kind: :person}, :get_approval_request), do: :ok
+  defp authorize(%Scope{kind: :person}, :answer_approval_request), do: :ok
+  defp authorize(%Scope{kind: :person}, :needs_you_order_count), do: :ok
+  defp authorize(%Scope{kind: :runner}, :raise_approval_request), do: :ok
+  defp authorize(%Scope{kind: :runner}, :record_approval_diagnostic), do: :ok
+  defp authorize(%Scope{kind: :runner}, :get_runner_approval_request), do: :ok
+  defp authorize(%Scope{kind: :runner}, :close_approval_request), do: :ok
+  defp authorize(_scope, _action), do: {:error, :forbidden}
+
+  defp authorize(scope, :raise_approval_request, item) when is_supplier(scope, item), do: :ok
+  defp authorize(scope, :record_approval_diagnostic, item) when is_supplier(scope, item), do: :ok
+  defp authorize(scope, :get_runner_approval_request, item) when is_supplier(scope, item), do: :ok
+  defp authorize(scope, :close_approval_request, item) when is_supplier(scope, item), do: :ok
+  defp authorize(_scope, _action, _item), do: {:error, :forbidden}
 end

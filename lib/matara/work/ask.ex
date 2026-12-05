@@ -7,7 +7,8 @@ defmodule Matara.Work.Ask do
   alias Matara.Repo
   alias Matara.Input
   import Matara.Input, only: [parse_input: 2, parse_input: 3]
-  alias Matara.Work.{Access, Actions, Item, Queries}
+  import Matara.Work.Item, only: [is_customer: 2]
+  alias Matara.Work.{Actions, Item, Queries}
 
   @states ~w(open answered closed)
   @text {:nonempty_string, 20_000}
@@ -195,11 +196,8 @@ defmodule Matara.Work.Ask do
     end
   end
 
-  defp recipient(%{kind: :runner} = scope, _order, item) do
-    with :ok <- Access.action_customer(scope, item) do
-      {:ok, "station", item.station_id, item.id}
-    end
-  end
+  defp recipient(%{kind: :runner} = scope, _order, item) when is_customer(scope, item),
+    do: {:ok, "station", item.station_id, item.id}
 
   defp recipient(_scope, _order, _item), do: {:error, :forbidden}
 
