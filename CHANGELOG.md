@@ -15,7 +15,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Make Matara.Work the owner of runner tokens
+- Make Matara.Work the owner of runner tokens (#70)
 - Move resolving a runner's scope out of Matara.Accounts (#69)
 - Revoke a runner token in Matara.Work (#68)
 - Mint a runner token in Matara.CrossContext (#67)
