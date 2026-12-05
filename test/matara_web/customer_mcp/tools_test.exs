@@ -572,7 +572,9 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     assert {:ok, runtime} =
              owner.user |> AcceptanceFixtures.runtime_fixture() |> Accounts.authenticate_token()
 
-    assert {:ok, %{token: token}} = Accounts.mint_runner_token(runtime, item_id, %{"run" => 1})
+    assert {:ok, %{token: token}} =
+             CrossContext.mint_runner_token(runtime, item_id, %{"run" => 1})
+
     assert {:ok, runner} = Accounts.authenticate_token(token)
     runner
   end

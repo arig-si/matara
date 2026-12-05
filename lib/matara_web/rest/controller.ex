@@ -44,7 +44,7 @@ defmodule MataraWeb.Rest.Controller do
   def revoke_token(conn, scope, %{id: id}), do: respond(conn, Accounts.revoke_token(scope, id))
 
   def mint_runner_token(conn, scope, %{id: id}),
-    do: respond(conn, Accounts.mint_runner_token(scope, id, conn.body_params), :created)
+    do: respond(conn, CrossContext.mint_runner_token(scope, id, conn.body_params), :created)
 
   def list_floors(conn, scope, page),
     do: respond(conn, CrossContext.list_floors(scope, page_params(page)))

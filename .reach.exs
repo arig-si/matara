@@ -128,7 +128,6 @@
       {:accounts, :work_orders,
        except_edges: [
          {"Matara.Accounts", "Matara.Work.Access"},
-         {"Matara.Accounts", "Matara.Work.Actions"},
          {"Matara.Accounts", "Matara.Work.Item"},
          {"Matara.Accounts", "Matara.Work.Transaction"}
        ]},

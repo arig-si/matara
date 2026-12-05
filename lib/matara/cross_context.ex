@@ -1,5 +1,5 @@
 defmodule Matara.CrossContext do
-  alias Matara.{Floors, Repo, Revisions, Work}
+  alias Matara.{Accounts, Floors, Repo, Revisions, Work}
   alias Matara.Access.Scope
 
   import Matara.Floors, only: [floor_projection: 2]
@@ -88,6 +88,13 @@ defmodule Matara.CrossContext do
   def get_floor_file(scope, floor_id, sha256) do
     with {:ok, _floor} <- Revisions.fetch_visible_floor(scope, floor_id),
          do: Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope))
+  end
+
+  def mint_runner_token(scope, item_id, attrs) do
+    Repo.transact(fn ->
+      with {:ok, item} <- Work.lock_open_item(scope, item_id),
+           do: Accounts.mint_runner_token(scope, item.id, attrs)
+    end)
   end
 
   defp transact_change(fun) do
