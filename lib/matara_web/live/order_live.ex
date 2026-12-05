@@ -5,7 +5,7 @@ defmodule MataraWeb.OrderLive do
   alias Matara.Floors.Floor
   alias Matara.Revisions.{Revision, Station, StationGroup}
   alias Matara.Page
-  alias Matara.Work.{Access, Approvals, Ask, Item}
+  alias Matara.Work.{Access, Ask, Item}
   alias Matara.Access.Scope
   alias Matara.Accounts.User
   alias MataraWeb.Components.{Button, Card, Dialog, Dropdown, Table, TextareaField}
@@ -150,7 +150,7 @@ defmodule MataraWeb.OrderLive do
 
     result =
       if Enum.any?(ranges.approval_requests.data, &(&1.id == id)) do
-        Approvals.answer_approval_request(scope, id, %{"action" => action})
+        Work.answer_approval_request(scope, id, %{"action" => action})
       else
         {:error, :not_found}
       end
@@ -286,7 +286,7 @@ defmodule MataraWeb.OrderLive do
          {:ok, asks} <- read.(:asks, &read_asks(answerable, &1)),
          {:ok, approval_requests} <-
            read.(:approval_requests, fn params ->
-             Approvals.list_approval_requests(scope, Map.put(params, "work_order_id", id))
+             Work.list_approval_requests(scope, Map.put(params, "work_order_id", id))
            end),
          {:ok, history} <- read.(:history, &read_history(scope, id, &1)) do
       forms =

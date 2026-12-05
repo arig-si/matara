@@ -7,7 +7,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   alias Matara.Access.Scope
   alias Matara.History.Event
   alias Matara.Page
-  alias Matara.Work.{Approvals, Ask}
+  alias Matara.Work.Ask
   alias MataraWeb.CustomerMcp.Trouble
 
   @root_cues %{"in_review" => "review", "pushed_back" => "push_back", "paused" => "budget"}
@@ -20,7 +20,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
            {:ok, order} <- Work.get_order_snapshot(scope, id),
            {:ok, asks} <- ask_page(scope, order.id, page(args, "asks_after")),
            {:ok, approvals} <-
-             Approvals.list_approval_signals(scope, order.id, page(args, "approvals_after")),
+             Work.list_approval_signals(scope, order.id, page(args, "approvals_after")),
            {:ok, trouble} <- Trouble.page(scope, order.id, page(args, "trouble_after")) do
         {:ok,
          order

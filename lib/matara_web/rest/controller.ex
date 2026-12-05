@@ -6,7 +6,6 @@ defmodule MataraWeb.Rest.Controller do
   alias Matara.Extensions
   alias Matara.Floors.Secrets
   alias Matara.Input
-  alias Matara.Work.Approvals
   alias MataraWeb.Rest.{Errors, Operations}
 
   action_fallback MataraWeb.Rest.FallbackController
@@ -229,28 +228,28 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Work.answer_ask(scope, id, conn.body_params))
 
   def list_approval_requests(conn, scope, _params),
-    do: respond(conn, Approvals.list_approval_requests(scope, conn.query_params))
+    do: respond(conn, Work.list_approval_requests(scope, conn.query_params))
 
   def get_approval_request(conn, scope, %{id: id}),
-    do: respond(conn, Approvals.get_approval_request(scope, id))
+    do: respond(conn, Work.get_approval_request(scope, id))
 
   def answer_approval_request(conn, scope, %{id: id}),
-    do: respond(conn, Approvals.answer_approval_request(scope, id, conn.body_params))
+    do: respond(conn, Work.answer_approval_request(scope, id, conn.body_params))
 
   def get_approval_session(conn, scope, %{item_id: item_id}),
-    do: respond(conn, Approvals.get_session(scope, item_id, conn.query_params))
+    do: respond(conn, Work.get_approval_session(scope, item_id, conn.query_params))
 
   def claim_approval_session(conn, scope, %{item_id: item_id}),
-    do: respond(conn, Approvals.claim_session(scope, item_id, conn.body_params))
+    do: respond(conn, Work.claim_approval_session(scope, item_id, conn.body_params))
 
   def release_approval_session(conn, scope, %{item_id: item_id}) do
-    with :ok <- Approvals.release_session(scope, item_id, conn.query_params) do
+    with :ok <- Work.release_approval_session(scope, item_id, conn.query_params) do
       send_resp(conn, :no_content, "")
     end
   end
 
   def raise_approval_request(conn, scope, %{item_id: item_id}) do
-    case Approvals.raise_request(scope, item_id, conn.body_params) do
+    case Work.raise_approval_request(scope, item_id, conn.body_params) do
       {:ok, :created, record} -> respond(conn, {:ok, record}, :created)
       {:ok, :existing, record} -> respond(conn, {:ok, record})
       {:error, _} = error -> error
@@ -258,16 +257,16 @@ defmodule MataraWeb.Rest.Controller do
   end
 
   def record_approval_diagnostic(conn, scope, %{item_id: item_id, request_id: request_id}) do
-    with :ok <- Approvals.record_diagnostic(scope, item_id, request_id, conn.body_params) do
+    with :ok <- Work.record_approval_diagnostic(scope, item_id, request_id, conn.body_params) do
       send_resp(conn, :no_content, "")
     end
   end
 
   def get_runner_approval_request(conn, scope, %{item_id: item_id, id: id}),
-    do: respond(conn, Approvals.get_request(scope, item_id, id, conn.query_params))
+    do: respond(conn, Work.get_runner_approval_request(scope, item_id, id, conn.query_params))
 
   def close_approval_request(conn, scope, %{item_id: item_id, id: id}),
-    do: respond(conn, Approvals.close_request(scope, item_id, id, conn.body_params))
+    do: respond(conn, Work.close_approval_request(scope, item_id, id, conn.body_params))
 
   def list_events(conn, scope, %{id: id} = params),
     do:
