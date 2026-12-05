@@ -1,10 +1,8 @@
 defmodule Matara.Work.ApprovalsTest do
   use Matara.DataCase, async: true
 
-  import Matara.Work.Approvals, only: [get_approval_request: 2]
-  import Matara.Work, only: [report_actual: 3]
+  import Matara.Work, only: [get_approval_request: 2, report_actual: 3]
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, History, Revisions, Work}
-  alias Matara.Work.Approvals
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
@@ -63,10 +61,10 @@ defmodule Matara.Work.ApprovalsTest do
     assert {:error, :not_found} = answer(ctx.submitter, request)
     assert {:error, :not_found} = get_approval_request(ctx.submitter, request.id)
     assert {:error, :forbidden} = answer(ctx.runner, request)
-    assert {:ok, %{data: []}} = Approvals.list_approval_requests(ctx.submitter, %{})
-    assert Approvals.needs_you_order_count(viewer) == 1
+    assert {:ok, %{data: []}} = Work.list_approval_requests(ctx.submitter, %{})
+    assert Work.needs_you_order_count(viewer) == 1
     assert {:ok, %{answered_by_id: ^viewer_id}} = answer(viewer, request)
-    assert Approvals.needs_you_order_count(viewer) == 0
+    assert Work.needs_you_order_count(viewer) == 0
     assert {:ok, %{answered_by_id: ^owner_id}} = answer(ctx.owner, raise_request(ctx))
   end
 
@@ -74,9 +72,9 @@ defmodule Matara.Work.ApprovalsTest do
     %{id: answered} = request = raise_request(ctx)
     assert {:ok, _} = answer(ctx.owner, request)
     %{id: closed} = raise_request(ctx)
-    assert {:ok, _} = Approvals.close_request(ctx.runner, ctx.item, closed, ctx.session)
+    assert {:ok, _} = Work.close_approval_request(ctx.runner, ctx.item, closed, ctx.session)
     %{id: lost} = raise_request(ctx)
-    assert :ok = Approvals.release_session(ctx.runner, ctx.item, ctx.session)
+    assert :ok = Work.release_approval_session(ctx.runner, ctx.item, ctx.session)
 
     raised = &%{"approval_request_id" => &1, "tool_name" => "record"}
 
@@ -107,7 +105,7 @@ defmodule Matara.Work.ApprovalsTest do
     id = request.id
 
     assert {:error, %Ecto.Changeset{errors: [action: {"must be one of: allow_once, reject", []}]}} =
-             Approvals.answer_approval_request(ctx.owner, id, %{"action" => "allow_for_work_item"})
+             Work.answer_approval_request(ctx.owner, id, %{"action" => "allow_for_work_item"})
 
     assert {:ok, %{approval_waiting: true}} = CrossContext.get_item(ctx.submitter, ctx.item)
     assert {:ok, %{approval_waiting: true}} = CrossContext.get_order(ctx.submitter, ctx.order)
@@ -129,7 +127,7 @@ defmodule Matara.Work.ApprovalsTest do
     assert {:ok, %{data: [%{seq: seq, detail: %{"approval_request_id" => ^id}}]}} =
              History.list_events(ctx.owner, ctx.order, %{"kind" => "approval_request_answered"})
 
-    assert {:ok, ^seq} = Approvals.wake_revision(ctx.runner, ctx.item)
+    assert {:ok, ^seq} = Work.approval_wake_revision(ctx.runner, ctx.item)
   end
 
   test "a same-generation replacement closes waiting and fences answered callbacks", ctx do
@@ -159,12 +157,12 @@ defmodule Matara.Work.ApprovalsTest do
     assert {:error, {:rule, "ApprovalRequest closed: session lost"}} = answer(ctx.owner, waiting)
 
     assert {:error, {:rule, "Approval session was replaced"}} =
-             Approvals.get_request(ctx.runner, ctx.item, answered.id, ctx.session)
+             Work.get_runner_approval_request(ctx.runner, ctx.item, answered.id, ctx.session)
 
     assert {:error, {:rule, "Approval session was replaced"}} =
-             Approvals.release_session(ctx.runner, ctx.item, ctx.session)
+             Work.release_approval_session(ctx.runner, ctx.item, ctx.session)
 
-    assert :ok = Approvals.release_session(ctx.runner, ctx.item, next)
+    assert :ok = Work.release_approval_session(ctx.runner, ctx.item, next)
   end
 
   test "revoking a runner token retires its approval session and broadcasts once", ctx do
@@ -217,16 +215,16 @@ defmodule Matara.Work.ApprovalsTest do
 
   defp claim(runner, item, run) do
     assert {:ok, %{epoch: epoch}} =
-             Approvals.get_session(runner, item, %{"run" => to_string(run)})
+             Work.get_approval_session(runner, item, %{"run" => to_string(run)})
 
     session = %{"run" => run, "runner_session_id" => Ecto.UUID.generate()}
     claim = Map.put(session, "expected_epoch", epoch)
     session_id = session["runner_session_id"]
 
     assert {:ok, %{runner_session_id: ^session_id} = receipt} =
-             Approvals.claim_session(runner, item, claim)
+             Work.claim_approval_session(runner, item, claim)
 
-    assert {:ok, ^receipt} = Approvals.claim_session(runner, item, claim)
+    assert {:ok, ^receipt} = Work.claim_approval_session(runner, item, claim)
     session
   end
 
@@ -242,10 +240,10 @@ defmodule Matara.Work.ApprovalsTest do
 
     assert {:ok, :created,
             %{state: "waiting", offered_actions: ["allow_once", "reject"]} = request} =
-             Approvals.raise_request(ctx.runner, ctx.item, attrs)
+             Work.raise_approval_request(ctx.runner, ctx.item, attrs)
 
     assert {:ok, :existing, ^request} =
-             Approvals.raise_request(
+             Work.raise_approval_request(
                ctx.runner,
                ctx.item,
                Map.put(attrs, "offered_actions", ["allow_once", "reject"])
@@ -255,5 +253,5 @@ defmodule Matara.Work.ApprovalsTest do
   end
 
   defp answer(scope, request),
-    do: Approvals.answer_approval_request(scope, request.id, %{"action" => "reject"})
+    do: Work.answer_approval_request(scope, request.id, %{"action" => "reject"})
 end

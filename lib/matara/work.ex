@@ -3,7 +3,6 @@ defmodule Matara.Work do
 
   alias Matara.Work.{
     Access,
-    Approvals,
     Ask,
     Attachments,
     GitStorage,
@@ -12,34 +11,6 @@ defmodule Matara.Work do
     UseCases
   }
 
-  defdelegate list_approval_requests(scope, page), to: Approvals
-  defdelegate get_approval_request(scope, id), to: Approvals
-  defdelegate answer_approval_request(scope, id, attrs), to: Approvals
-  defdelegate list_approval_signals(scope, order_id, page), to: Approvals
-  defdelegate needs_you_order_count(scope), to: Approvals
-  defdelegate get_approval_session(scope, item_id, params), to: Approvals, as: :get_session
-  defdelegate claim_approval_session(scope, item_id, attrs), to: Approvals, as: :claim_session
-
-  defdelegate release_approval_session(scope, item_id, params),
-    to: Approvals,
-    as: :release_session
-
-  defdelegate raise_approval_request(scope, item_id, attrs), to: Approvals, as: :raise_request
-
-  defdelegate get_runner_approval_request(scope, item_id, id, params),
-    to: Approvals,
-    as: :get_request
-
-  defdelegate close_approval_request(scope, item_id, id, attrs), to: Approvals, as: :close_request
-
-  defdelegate record_approval_diagnostic(scope, item_id, request_id, attrs),
-    to: Approvals,
-    as: :record_diagnostic
-
-  defdelegate approval_wake_revision(scope, item_id), to: Approvals, as: :wake_revision
-  defdelegate order_approval_waiting?(order_id), to: Approvals, as: :order_waiting?
-  defdelegate approval_waiting_item_ids(item_ids), to: Approvals, as: :waiting_item_ids
-  defdelegate approvals_waiting_by_order(scope), to: Approvals, as: :waiting_by_order
   defdelegate visible_orders(scope), to: Access, as: :orders
   defdelegate fetch_visible_item(scope, id), to: Access, as: :item
   defdelegate fetch_visible_ask(scope, id), to: Access, as: :ask
@@ -68,6 +39,10 @@ defmodule Matara.Work do
 
   defdelegate addressed_open_ask_counts(scope, order_id), to: Queries.Asks
 
+  defdelegate order_approval_waiting?(order_id), to: Queries.ApprovalRequests
+  defdelegate approval_waiting_item_ids(item_ids), to: Queries.ApprovalRequests
+  defdelegate approvals_waiting_by_order(scope), to: Queries.ApprovalRequests
+
   defdelegate subscribe_order_heartbeats(order_id), to: Queries.Heartbeats
 
   defdelegate authenticate_runner_token(token), to: Queries.RunnerTokens
@@ -90,6 +65,26 @@ defmodule Matara.Work do
   defdelegate list_asks(scope, order_id, page), to: UseCases.Asks
   defdelegate ask(scope, item_id, attrs), to: UseCases.Asks
   defdelegate answer_ask(scope, ask_id, attrs), to: UseCases.Asks
+
+  defdelegate list_approval_requests(scope, page), to: UseCases.ApprovalRequests
+  defdelegate get_approval_request(scope, id), to: UseCases.ApprovalRequests
+  defdelegate answer_approval_request(scope, id, attrs), to: UseCases.ApprovalRequests
+  defdelegate list_approval_signals(scope, order_id, page), to: UseCases.ApprovalRequests
+  defdelegate needs_you_order_count(scope), to: UseCases.ApprovalRequests
+  defdelegate raise_approval_request(scope, item_id, attrs), to: UseCases.ApprovalRequests
+
+  defdelegate get_runner_approval_request(scope, item_id, id, params),
+    to: UseCases.ApprovalRequests
+
+  defdelegate close_approval_request(scope, item_id, id, attrs), to: UseCases.ApprovalRequests
+
+  defdelegate record_approval_diagnostic(scope, item_id, request_id, attrs),
+    to: UseCases.ApprovalRequests
+
+  defdelegate get_approval_session(scope, item_id, params), to: UseCases.ApprovalSessions
+  defdelegate claim_approval_session(scope, item_id, attrs), to: UseCases.ApprovalSessions
+  defdelegate release_approval_session(scope, item_id, params), to: UseCases.ApprovalSessions
+  defdelegate approval_wake_revision(scope, item_id), to: UseCases.ApprovalSessions
 
   defdelegate list_repositories(scope, order_id, page), to: UseCases.Repositories
   defdelegate access_repository(scope, order_id, name, service), to: UseCases.Repositories

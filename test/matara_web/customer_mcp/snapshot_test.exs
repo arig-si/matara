@@ -5,7 +5,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   import Matara.Work, only: [report_actual: 3]
   alias Matara.{AcceptanceFixtures, CrossContext, Revisions, Work}
   alias Matara.History.Event
-  alias Matara.Work.{Approvals, Item}
+  alias Matara.Work.Item
   alias MataraWeb.CustomerMcp.Snapshot
 
   @early ~U[2026-01-01 00:00:00.000000Z]
@@ -629,11 +629,11 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
   defp raise_approvals(ctx, item, count) do
     runner = runner(ctx.runtime, item)
-    assert {:ok, %{epoch: epoch}} = Approvals.get_session(runner, item, %{"run" => "0"})
+    assert {:ok, %{epoch: epoch}} = Work.get_approval_session(runner, item, %{"run" => "0"})
     session = %{"run" => 0, "runner_session_id" => Ecto.UUID.generate()}
 
     assert {:ok, _} =
-             Approvals.claim_session(runner, item, Map.put(session, "expected_epoch", epoch))
+             Work.claim_approval_session(runner, item, Map.put(session, "expected_epoch", epoch))
 
     for _ <- 1..count do
       attrs =
@@ -645,7 +645,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
           "arguments" => %{"private" => "Do not expose"}
         })
 
-      assert {:ok, :created, approval} = Approvals.raise_request(runner, item, attrs)
+      assert {:ok, :created, approval} = Work.raise_approval_request(runner, item, attrs)
       approval
     end
   end

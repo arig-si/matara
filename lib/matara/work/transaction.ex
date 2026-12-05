@@ -3,7 +3,7 @@ defmodule Matara.Work.Transaction do
 
   import Ecto.Query
   alias Matara.{Floors, History, Repo}
-  alias Matara.Work.{Access, Approvals, Item, Order, Wanted}
+  alias Matara.Work.{Access, ApprovalClosing, Item, Order, Wanted}
 
   def run(actor, kind, operation) do
     outermost? = not Repo.in_transaction?()
@@ -12,7 +12,7 @@ defmodule Matara.Work.Transaction do
       Repo.transact(fn ->
         with {:ok, order, value, events} <- command_events(kind, operation.()) do
           {value, events} = refresh_wanted(value, events)
-          {value, closures} = Approvals.close_ended(order, value, events)
+          {value, closures} = ApprovalClosing.close_ended_approval_requests(order, value, events)
           events = events ++ closures
           History.append(order, actor, events)
           {:ok, {value, order.id, events}}
