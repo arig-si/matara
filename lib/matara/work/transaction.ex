@@ -3,7 +3,7 @@ defmodule Matara.Work.Transaction do
 
   import Ecto.Query
   alias Matara.{Floors, History, Repo}
-  alias Matara.Work.{Access, ApprovalClosing, Item, Order, Wanted}
+  alias Matara.Work.{ApprovalClosing, Item, Order, Wanted, Queries}
 
   def run(actor, kind, operation) do
     outermost? = not Repo.in_transaction?()
@@ -91,9 +91,9 @@ defmodule Matara.Work.Transaction do
 
   def item(scope, id, kind, access, operation) do
     run(scope, kind, fn ->
-      with {:ok, item} <- Access.item_for(scope, id, access),
+      with {:ok, item} <- Queries.Items.fetch_accessible_item(scope, id, access),
            {:ok, order} <- lock(item.order_id),
-           {:ok, item} <- Access.item_for(scope, id, access) do
+           {:ok, item} <- Queries.Items.fetch_accessible_item(scope, id, access) do
         operation.(scope, order, item)
       end
     end)

@@ -60,7 +60,7 @@ defmodule Matara.Work.UseCases.Runs do
   end
 
   def agent_view(scope, item_id) do
-    with {:ok, item} <- Access.item(scope, item_id),
+    with {:ok, item} <- Queries.Items.fetch_visible_item(scope, item_id),
          :ok <- supplier(scope, item),
          {:ok, config} <- Revisions.agent_configuration(scope, item.station_id, item.profile) do
       %{attachments: attachments} = Attachments.history_detail(config.floor_id, item.attachments)

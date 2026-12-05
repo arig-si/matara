@@ -7,7 +7,7 @@ defmodule Matara.Work.Attachments do
   alias Matara.Access.Scope
   alias Matara.Revisions.Revision
   alias Matara.History.Event
-  alias Matara.Work.{Access, Order}
+  alias Matara.Work.{Order, Queries}
 
   @limit 100
   @url_limit 2_048
@@ -47,7 +47,7 @@ defmodule Matara.Work.Attachments do
           ),
         select: 1
 
-    from item in Access.items(scope),
+    from item in Queries.Items.visible_items(scope),
       as: :item,
       join: order in Order,
       on: item.order_id == order.id,

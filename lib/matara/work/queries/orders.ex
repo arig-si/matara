@@ -1,9 +1,23 @@
 defmodule Matara.Work.Queries.Orders do
   import Ecto.Query
+  import Matara.Repo, only: [fetch: 2]
 
+  alias Matara.Access.Scope
   alias Matara.Repo
   alias Matara.Revisions.Revision
   alias Matara.Work.{Item, Order}
+  alias Matara.Work.Queries.Items
+
+  def visible_orders(%Scope{kind: :runner} = scope) do
+    readable = from item in Items.visible_items(scope), select: item.id
+    from order in Order, where: order.root_item_id in subquery(readable)
+  end
+
+  def visible_orders(%Scope{kind: :person}), do: Order
+
+  def visible_orders(%Scope{kind: :runtime}), do: from(order in Order, where: false)
+
+  def fetch_visible_order(scope, id), do: fetch(order_lookup(scope), id)
 
   def order_roots(query) do
     from o in query,
@@ -51,4 +65,11 @@ defmodule Matara.Work.Queries.Orders do
   end
 
   def project_order(id), do: Repo.one(with_root(from o in Order, where: o.id == ^id))
+
+  defp order_lookup(%Scope{kind: :runner} = scope) do
+    readable = from item in Items.visible_items(scope), select: item.order_id
+    from order in Order, where: order.id in subquery(readable)
+  end
+
+  defp order_lookup(scope), do: visible_orders(scope)
 end

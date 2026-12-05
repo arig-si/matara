@@ -8,7 +8,7 @@ defmodule Matara.History do
   alias Matara.Repo
   alias Matara.Input
   alias Matara.Page
-  alias Matara.Work.{Access, Item}
+  alias Matara.Work.{Item, Queries}
 
   @orders_topic "work-orders"
   @asks_topic "work-asks"
@@ -36,7 +36,7 @@ defmodule Matara.History do
   def subscribe_asks, do: Phoenix.PubSub.subscribe(Matara.PubSub, @asks_topic)
 
   def subscribe(scope, order_id) do
-    with {:ok, _order} <- Access.order(scope, order_id) do
+    with {:ok, _order} <- Queries.Orders.fetch_visible_order(scope, order_id) do
       Phoenix.PubSub.subscribe(Matara.PubSub, topic(order_id))
     end
   end
@@ -66,9 +66,11 @@ defmodule Matara.History do
   end
 
   defp visible_events(scope, order_id) do
-    with {:ok, order} <- Access.order(scope, order_id) do
+    with {:ok, order} <- Queries.Orders.fetch_visible_order(scope, order_id) do
       readable =
-        from item in Access.items(scope), where: item.order_id == ^order.id, select: item.id
+        from item in Queries.Items.visible_items(scope),
+          where: item.order_id == ^order.id,
+          select: item.id
 
       {:ok, from(e in Event, where: e.order_id == ^order.id and e.item_id in subquery(readable))}
     end
