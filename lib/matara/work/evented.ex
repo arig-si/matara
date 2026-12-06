@@ -1,11 +1,5 @@
 defmodule Matara.Work.Evented do
-  @moduledoc """
-  Entry points of the event-sourced Work context. An entry point first does
-  what it needs from other contexts, each in its own transaction, then reads
-  the Work Order's stream, calls the action and appends its events at the
-  version it read. A concurrent append makes it return
-  `{:error, :wrong_expected_version}`.
-  """
+  @moduledoc false
 
   import Matara.Access.Scope, only: [is_member: 1]
 
