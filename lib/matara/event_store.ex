@@ -11,7 +11,10 @@ defmodule Matara.EventStore do
   `:any`, `:no_stream` or `:stream_exists`. A mismatch returns
   `{:error, :wrong_expected_version}`. `append_multi/5` adds an append to an
   `Ecto.Multi`; put inline projection steps before it, so the partition lock is
-  taken last and held briefly.
+  taken last and held briefly. For a partition that does not exist yet it returns
+  `{:error, :partition_not_found}`: call `create_partition/1` outside the
+  transaction and run the command again. `append/4` and `link/4` do this
+  themselves.
 
   A subscriber receives `{:events, [RecordedEvent.t()]}` and calls `ack/2` with
   the `event_number` of the last event it handled before the next batch comes.
@@ -19,6 +22,7 @@ defmodule Matara.EventStore do
 
   alias Matara.EventStore.{Streams, Subscriptions}
 
+  defdelegate create_partition(partition), to: Streams
   defdelegate append(stream_name, expected, events, opts), to: Streams
   defdelegate append_multi(multi, stream_name, expected, events, opts), to: Streams
   defdelegate link(stream_name, expected, event_ids, opts), to: Streams

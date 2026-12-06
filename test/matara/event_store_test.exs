@@ -103,6 +103,11 @@ defmodule Matara.EventStoreTest do
   end
 
   describe "append_multi/5" do
+    setup do
+      :ok = EventStore.create_partition("billing")
+      :ok = EventStore.create_partition("inventory")
+    end
+
     test "commits inline projections with the append" do
       result =
         Multi.new()
@@ -142,6 +147,21 @@ defmodule Matara.EventStoreTest do
                |> Repo.transaction()
 
       assert numbers("$all:billing") == [1, 2]
+    end
+
+    test "needs the partition to exist" do
+      multi =
+        EventStore.append_multi(Multi.new(), "parcel-1", :no_stream, [event(1)],
+          partition: "shipping"
+        )
+
+      assert {:error, {:event_store, "parcel-1", :stream}, :partition_not_found, _} =
+               Repo.transaction(multi)
+
+      assert :ok = EventStore.create_partition("shipping")
+      assert :ok = EventStore.create_partition("shipping")
+      assert {:ok, _} = Repo.transaction(multi)
+      assert numbers("$all:shipping") == [1]
     end
 
     test "refuses to append to two partitions in one transaction" do

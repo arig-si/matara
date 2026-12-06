@@ -10,14 +10,25 @@ defmodule Matara.EventStore.Streams do
 
   def channel, do: @channel
 
+  def create_partition(partition) do
+    Repo.insert_all(StoredStream, [%{stream_name: StoredStream.partition_name(partition)}],
+      on_conflict: :nothing,
+      conflict_target: :stream_name
+    )
+
+    :ok
+  end
+
   def append(stream_name, expected, events, opts) do
-    Multi.new()
-    |> append_multi(stream_name, expected, events, opts)
-    |> Repo.transaction()
-    |> case do
-      {:ok, changes} -> {:ok, changes[{:event_store, stream_name, :stream}].version}
-      {:error, _step, reason, _changes} -> {:error, reason}
-    end
+    with_partition(opts, fn ->
+      Multi.new()
+      |> append_multi(stream_name, expected, events, opts)
+      |> Repo.transaction()
+      |> case do
+        {:ok, changes} -> {:ok, changes[{:event_store, stream_name, :stream}].version}
+        {:error, _step, reason, _changes} -> {:error, reason}
+      end
+    end)
   end
 
   def append_multi(multi, stream_name, expected, events, opts)
@@ -52,18 +63,31 @@ defmodule Matara.EventStore.Streams do
     partition_name = opts |> Keyword.fetch!(:partition) |> StoredStream.partition_name()
     count = length(event_ids)
 
-    Multi.new()
-    |> Multi.run(:stream, fn repo, _changes ->
-      bump(repo, stream_name, expected, count, partition_name, opts[:stream_type])
+    with_partition(opts, fn ->
+      Multi.new()
+      |> Multi.run(:stream, fn repo, _changes ->
+        bump(repo, stream_name, expected, count, partition_name, opts[:stream_type])
+      end)
+      |> Multi.run(:originals, fn repo, _changes -> originals(repo, event_ids) end)
+      |> Multi.run(:link, fn repo, %{stream: stream, originals: originals} ->
+        insert_links(repo, event_ids, originals, stream.id, stream.version - count + 1)
+      end)
+      |> Repo.transaction()
+      |> case do
+        {:ok, %{stream: stream}} -> {:ok, stream.version}
+        {:error, _step, reason, _changes} -> {:error, reason}
+      end
     end)
-    |> Multi.run(:originals, fn repo, _changes -> originals(repo, event_ids) end)
-    |> Multi.run(:link, fn repo, %{stream: stream, originals: originals} ->
-      insert_links(repo, event_ids, originals, stream.id, stream.version - count + 1)
-    end)
-    |> Repo.transaction()
-    |> case do
-      {:ok, %{stream: stream}} -> {:ok, stream.version}
-      {:error, _step, reason, _changes} -> {:error, reason}
+  end
+
+  defp with_partition(opts, transaction) do
+    case transaction.() do
+      {:error, :partition_not_found} ->
+        opts |> Keyword.fetch!(:partition) |> create_partition()
+        transaction.()
+
+      result ->
+        result
     end
   end
 
@@ -156,8 +180,16 @@ defmodule Matara.EventStore.Streams do
   end
 
   defp bump(repo, stream_name, expected, count, partition_name, stream_type) do
-    partition_id = partition_id(repo, partition_name)
+    case partition_id(repo, partition_name) do
+      nil ->
+        {:error, :partition_not_found}
 
+      partition_id ->
+        bump(repo, stream_name, expected, count, partition_name, partition_id, stream_type)
+    end
+  end
+
+  defp bump(repo, stream_name, expected, count, partition_name, partition_id, stream_type) do
     case bumped(repo, expected, stream_name, count, partition_id, stream_type) do
       [%{partition_stream_id: ^partition_id} = stream] ->
         {:ok,
@@ -218,25 +250,8 @@ defmodule Matara.EventStore.Streams do
   end
 
   defp partition_id(repo, partition_name) do
-    %{rows: rows} =
-      repo.query!(
-        """
-        WITH created AS (
-          INSERT INTO event_store_streams (stream_name) VALUES ($1)
-          ON CONFLICT (stream_name) DO NOTHING
-          RETURNING id
-        )
-        SELECT id FROM created
-        UNION ALL
-        SELECT id FROM event_store_streams WHERE stream_name = $1
-        """,
-        [partition_name]
-      )
-
-    case rows do
-      [[id] | _] -> id
-      [] -> partition_id(repo, partition_name)
-    end
+    from(stream in StoredStream, where: stream.stream_name == ^partition_name, select: stream.id)
+    |> repo.one()
   end
 
   defp bump_partition(repo, partition_id, ids, original_stream_id, first_original_version) do
