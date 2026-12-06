@@ -4,7 +4,7 @@ defmodule Matara.Work.Queries.Events do
 
   alias Matara.Work.Event
 
-  @approval_revision_kinds ~w(approval_request_answered approval_request_closed)
+  @approval_revision_kinds Event.approval_revision_kinds()
 
   def approval_revision(item_id) do
     one(

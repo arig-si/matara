@@ -4,7 +4,7 @@ defmodule Matara.Work.UseCases.Events do
   alias Matara.Page
   alias Matara.Work.{Event, History, Queries}
 
-  @approval_revision_kinds ~w(approval_request_answered approval_request_closed)
+  @approval_revision_kinds Event.approval_revision_kinds()
   @approval_kinds ["approval_request_raised" | @approval_revision_kinds]
   @screen_kinds ~w(created committed ask_asked ask_answered returned accepted
                    rejected pushed_back paused cancelled approval_untranslatable) ++
