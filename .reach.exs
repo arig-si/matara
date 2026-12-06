@@ -78,7 +78,14 @@
       "Matara.Work.ApprovalRequest",
       "Matara.Work.ApprovalSession",
       "Matara.Work.UseCases.*",
-      "Matara.Work.Queries.*"
+      "Matara.Work.Queries.*",
+      "Matara.Work.Ids",
+      "Matara.Work.WorkOrder",
+      "Matara.Work.WorkOrder.Params",
+      "Matara.Work.Events.*",
+      "Matara.Work.Evented",
+      "Matara.Work.Evented.Codec",
+      "Matara.Work.Evented.Partition"
     ],
     cross_context: [
       "Matara.CrossContext",
