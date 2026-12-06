@@ -1,8 +1,7 @@
 defmodule MataraWeb.OrderLive do
   use MataraWeb, :live_view
 
-  alias Matara.{CrossContext, History, Money, Repo, Work}
-  alias Matara.Floors.Floor
+  alias Matara.{CrossContext, Floors, History, Money, Repo, Work}
   alias Matara.Revisions.{Revision, Station, StationGroup}
   alias Matara.Access.Scope
   alias Matara.Accounts.User
@@ -389,12 +388,10 @@ defmodule MataraWeb.OrderLive do
          do: {:ok, %{data: page.data, next_after: page.next_before}}
   end
 
-  # The revision is frozen on submission. Read just the fields the map needs once per mount.
   defp topology(order) do
     floor =
       Repo.one!(
-        # Names the Floor of an existing Work Order, so it reads Floor unfiltered.
-        from f in Floor,
+        from f in Floors.floors_including_deleted(),
           join: r in Revision,
           on: r.floor_id == f.id,
           where: r.id == ^order.revision_id,

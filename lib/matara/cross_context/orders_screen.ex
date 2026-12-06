@@ -1,9 +1,8 @@
 defmodule Matara.CrossContext.OrdersScreen do
   import Ecto.Query
 
-  alias Matara.{Repo, Work}
+  alias Matara.{Floors, Repo, Work}
   alias Matara.Access.Scope
-  alias Matara.Floors.Floor
   alias Matara.History.Event
 
   def list_screen_orders(%Scope{kind: :person} = scope, limit) do
@@ -32,7 +31,7 @@ defmodule Matara.CrossContext.OrdersScreen do
 
     rows =
       from [order, root, revision] in Work.order_roots(Work.visible_orders(scope)),
-        join: floor in Floor,
+        join: floor in ^Floors.floors_including_deleted(),
         on: floor.id == revision.floor_id,
         left_lateral_join: transition in subquery(transition),
         on: root.state in ^(terminal ++ awaiting_customer) and transition.state == root.state,

@@ -7,7 +7,6 @@ defmodule Matara.Work.UseCases.Runs do
   alias Matara.{Extensions, Floors, Inbox, Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.Extensions.Extension
-  alias Matara.Floors.Floor
   alias Matara.Revisions.{Revision, Station}
   alias Matara.Work.{ApprovalSession, Attachments, Item, Order, Queries, Transaction}
 
@@ -40,7 +39,7 @@ defmodule Matara.Work.UseCases.Runs do
           from order in Order,
             join: revision in Revision,
             on: order.revision_id == revision.id,
-            join: floor in Floor,
+            join: floor in ^Floors.floors_including_deleted(),
             on: revision.floor_id == floor.id,
             join: station in Station,
             on: station.revision_id == revision.id and station.id == ^view.station.id,
@@ -142,7 +141,7 @@ defmodule Matara.Work.UseCases.Runs do
           on: revision.id == order.revision_id and revision.frozen,
           join: station in Station,
           on: station.id == item.station_id and station.revision_id == revision.id,
-          join: floor in Floor,
+          join: floor in ^Floors.floors_including_deleted(),
           on: floor.id == revision.floor_id,
           select: %{
             state: item.state,

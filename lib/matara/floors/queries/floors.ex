@@ -18,6 +18,8 @@ defmodule Matara.Floors.Queries.Floors do
 
   def floors, do: from(floor in Floor, where: is_nil(floor.deleted_at))
 
+  def floors_including_deleted, do: from(floor in Floor)
+
   def deleted_floors, do: from(floor in Floor, where: not is_nil(floor.deleted_at))
 
   def floor_projection(floor, default_number),
