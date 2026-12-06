@@ -1,0 +1,21 @@
+defmodule Matara.EventStore.RecordedEvent do
+  @moduledoc """
+  `stream_name` and `stream_version` name the stream the event was first written
+  to. `event_number` is its position in the stream that was read, the version a
+  subscriber acknowledges.
+  """
+
+  defstruct [
+    :event_id,
+    :event_number,
+    :event_type,
+    :event_version,
+    :data,
+    :metadata,
+    :stream_name,
+    :stream_version,
+    :causation_id,
+    :correlation_id,
+    :created_at
+  ]
+end
