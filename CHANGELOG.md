@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Support MCP protocol version 2026-07-28 on the customer MCP (#97)
 - Add Matara.EventStore, an event store on Postgres with optimistic stream versions, one ordered partition per bounded context, and subscriptions (#93)
 - Publish an image for every commit on main (#88)
 - Add an architecture check that covers every module reference (#35)
