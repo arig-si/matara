@@ -128,7 +128,7 @@ defmodule Matara.Floors.UseCases.Files do
     with {:ok, _floor} <- Queries.Floors.fetch_floor(floor_id), do: authorize(scope, action)
   end
 
-  defp authorize(%Scope{kind: :system}, _action), do: :ok
+  defp authorize(%Scope{kind: :system}, :write_file), do: :ok
   defp authorize(%Scope{kind: :person}, :read_file), do: :ok
   defp authorize(%Scope{kind: :runner}, :read_file), do: :ok
   defp authorize(scope, :write_file) when is_member(scope), do: :ok
