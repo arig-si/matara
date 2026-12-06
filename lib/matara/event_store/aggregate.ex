@@ -8,9 +8,18 @@ defmodule Matara.EventStore.Aggregate do
   calls the action with the state and appends the events it returns at the
   version it read, so a concurrent append returns
   `{:error, :wrong_expected_version}`.
+
+  `execute/4` takes `:projections`, a list of functions `(Ecto.Multi.t(), event)
+  -> Ecto.Multi.t()`. Each is called with every new event, in order, and adds
+  its writes to the Multi. The append is added last and everything commits in
+  one transaction, so a refused append rolls the projections' writes back. Step
+  names must be unique in the Multi; the store's own steps start with
+  `:event_store`.
   """
 
+  alias Ecto.Multi
   alias Matara.EventStore.Streams
+  alias Matara.Repo
 
   @enforce_keys [:initial, :apply, :encode, :decode]
   defstruct @enforce_keys
@@ -27,13 +36,25 @@ defmodule Matara.EventStore.Aggregate do
     {state, version} = rebuild(stream_name, aggregate)
 
     with {:ok, events} <- action.(state),
-         {:ok, _version} <- append(stream_name, version, events, aggregate, opts) do
+         :ok <- commit(stream_name, version, events, aggregate, opts) do
       {:ok, Enum.reduce(events, state, &aggregate.apply.(&2, &1))}
     end
   end
 
-  defp append(_stream_name, version, [], _aggregate, _opts), do: {:ok, version}
+  defp commit(_stream_name, _version, [], _aggregate, _opts), do: :ok
 
-  defp append(stream_name, version, events, aggregate, opts),
-    do: Streams.append(stream_name, version, Enum.map(events, aggregate.encode), opts)
+  defp commit(stream_name, version, events, aggregate, opts) do
+    {projections, opts} = Keyword.pop(opts, :projections, [])
+
+    events
+    |> Enum.reduce(Multi.new(), fn event, multi ->
+      Enum.reduce(projections, multi, & &1.(&2, event))
+    end)
+    |> Streams.append_multi(stream_name, version, Enum.map(events, aggregate.encode), opts)
+    |> Repo.transaction()
+    |> case do
+      {:ok, _changes} -> :ok
+      {:error, _step, reason, _changes} -> {:error, reason}
+    end
+  end
 end

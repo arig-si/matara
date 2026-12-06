@@ -1,6 +1,7 @@
 defmodule Matara.EventStore.AggregateTest do
   use Matara.DataCase, async: true
 
+  alias Ecto.Multi
   alias Matara.EventStore
   alias Matara.EventStore.{Aggregate, EventData}
 
@@ -67,6 +68,62 @@ defmodule Matara.EventStore.AggregateTest do
                EventStore.execute("counter-1", @counter, racing, opts)
 
       assert {5, 1} = EventStore.rebuild("counter-1", @counter)
+    end
+  end
+
+  describe "execute/4 with projections" do
+    setup %{opts: opts} do
+      Repo.query!("CREATE TEMPORARY TABLE counter_view (n integer NOT NULL)")
+      %{opts: Keyword.put(opts, :projections, [&project_added/2])}
+    end
+
+    def project_added(multi, {:added, n}) do
+      Multi.run(multi, {:counter_view, n}, fn repo, changes ->
+        if Enum.any?(changes, &match?({{:event_store, _, _}, _}, &1)),
+          do: {:error, :projected_after_append},
+          else: insert_seen(repo, n)
+      end)
+    end
+
+    defp insert_seen(_repo, n) when n < 0, do: {:error, :negative}
+
+    defp insert_seen(repo, n) do
+      repo.query!("INSERT INTO counter_view (n) VALUES ($1)", [n])
+      {:ok, n}
+    end
+
+    defp seen, do: Repo.query!("SELECT n FROM counter_view ORDER BY n").rows |> List.flatten()
+
+    test "writes each event's projection before the append, in the same transaction",
+         %{opts: opts} do
+      assert {:ok, 3} = EventStore.execute("counter-1", @counter, add_events([1, 2]), opts)
+      assert seen() == [1, 2]
+      assert {3, 2} = EventStore.rebuild("counter-1", @counter)
+    end
+
+    test "rolls the projections back when the append is refused", %{opts: opts} do
+      racing = fn total ->
+        {:ok, 1} = EventStore.append("counter-1", :any, [encode({:added, 5})], opts)
+        {:ok, [{:added, total + 1}]}
+      end
+
+      assert {:error, :wrong_expected_version} =
+               EventStore.execute("counter-1", @counter, racing, opts)
+
+      assert seen() == []
+    end
+
+    test "appends nothing when a projection fails", %{opts: opts} do
+      assert {:error, :negative} =
+               EventStore.execute("counter-1", @counter, add_events([1, -1]), opts)
+
+      assert seen() == []
+      assert {0, 0} = EventStore.rebuild("counter-1", @counter)
+    end
+
+    test "projects nothing when the action decides no events", %{opts: opts} do
+      assert {:ok, 0} = EventStore.execute("counter-1", @counter, add_events([]), opts)
+      assert seen() == []
     end
   end
 end
