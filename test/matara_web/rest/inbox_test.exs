@@ -6,7 +6,7 @@ defmodule MataraWeb.Rest.InboxTest do
   alias Matara.Work.Item
 
   import Matara.AcceptanceFixtures, only: [person_token: 1, request: 4, resource: 4, resource: 3]
-  import Matara.Work, only: [read_and_mark_inbox: 2]
+  import Matara.Work, only: [inbox_read_and_mark: 2]
   import Matara.Work.Queries.Inboxes, only: [pending: 1]
   import Phoenix.ConnTest, only: [json_response: 2]
 
@@ -74,7 +74,7 @@ defmodule MataraWeb.Rest.InboxTest do
     assert pending(Repo.get!(Item, id)) == 1
 
     assert {:ok, %{entries: [%{seq: seq, text: text}], pending: 0, text: batch}} =
-             read_and_mark_inbox(runner, id)
+             inbox_read_and_mark(runner, id)
 
     assert text ==
              "Answer to your Ask #{ask.id}, from #{customer.user.email}:\nThe brief."
@@ -82,7 +82,7 @@ defmodule MataraWeb.Rest.InboxTest do
     assert batch == "1 new, oldest first:\n\n1. #{text}"
     assert Repo.get!(Item, id).cursor == seq
     assert pending(Repo.get!(Item, id)) == 0
-    assert {:ok, %{entries: [], text: "Nothing new."}} = read_and_mark_inbox(runner, id)
+    assert {:ok, %{entries: [], text: "Nothing new."}} = inbox_read_and_mark(runner, id)
   end
 
   test "wake streams state, a repeated positive count after zero, and cancellation", ctx do
@@ -101,7 +101,7 @@ defmodule MataraWeb.Rest.InboxTest do
 
     assert {:ok, _} = Work.act(customer, id, "change_budget", %{"delta_nano" => 1})
     await_frames(stream, frame("inbox", %{pending: 1}))
-    assert {:ok, %{pending: 0}} = read_and_mark_inbox(runner, id)
+    assert {:ok, %{pending: 0}} = inbox_read_and_mark(runner, id)
 
     for _ <- 1..2 do
       assert {:ok, _} = Work.act(runner, id, "commit", %{"understanding" => "Ready"})
@@ -113,7 +113,7 @@ defmodule MataraWeb.Rest.InboxTest do
         frame("state", %{state: "in_handoff"}) <> frame("inbox", %{pending: 1})
       )
 
-      assert {:ok, %{pending: 0}} = read_and_mark_inbox(runner, id)
+      assert {:ok, %{pending: 0}} = inbox_read_and_mark(runner, id)
     end
 
     assert {:ok, _} = Work.act(customer, id, "cancel", %{})

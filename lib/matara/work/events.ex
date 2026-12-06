@@ -1,4 +1,4 @@
-defmodule Matara.Work.History do
+defmodule Matara.Work.Events do
   import Ecto.Query
   import Phoenix.PubSub, only: [broadcast: 3]
   alias Matara.Accounts.User

@@ -2,8 +2,7 @@ defmodule Matara.Work.UseCases.Inboxes do
   import Matara.Work.Item, only: [is_supplier: 2]
 
   alias Matara.Access.{Scope, Tokens}
-  alias Matara.Work.{History, Inbox, InboxWording, Queries, Transaction}
-  alias Matara.Work.UseCases.Events
+  alias Matara.Work.{Events, Inbox, InboxWording, Queries, Transaction, UseCases}
 
   def read_and_mark(scope, item_id) do
     Transaction.run_on_item(scope, item_id, "cursor_moved", fn
@@ -54,14 +53,14 @@ defmodule Matara.Work.UseCases.Inboxes do
 
   def subscribe(scope, item_id) do
     with {:ok, item} <- authorize(scope, item_id),
-         :ok <- Events.subscribe(scope, item.order_id),
+         :ok <- UseCases.Events.subscribe(scope, item.order_id),
          :ok <- Tokens.subscribe(scope.token_id) do
       {:ok, item.order_id}
     end
   end
 
   def unsubscribe(scope, order_id) do
-    History.unsubscribe(order_id)
+    Events.unsubscribe(order_id)
     Tokens.unsubscribe(scope.token_id)
   end
 

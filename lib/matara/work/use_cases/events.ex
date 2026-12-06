@@ -2,7 +2,7 @@ defmodule Matara.Work.UseCases.Events do
   import Ecto.Query
   alias Matara.Input
   alias Matara.Page
-  alias Matara.Work.{Event, History, Queries}
+  alias Matara.Work.{Event, Events, Queries}
 
   @approval_revision_kinds Event.approval_revision_kinds()
   @approval_kinds ["approval_request_raised" | @approval_revision_kinds]
@@ -13,7 +13,7 @@ defmodule Matara.Work.UseCases.Events do
 
   def subscribe(scope, order_id) do
     with {:ok, _order} <- Queries.Orders.fetch_visible_order(scope, order_id) do
-      Phoenix.PubSub.subscribe(Matara.PubSub, History.topic(order_id))
+      Phoenix.PubSub.subscribe(Matara.PubSub, Events.topic(order_id))
     end
   end
 

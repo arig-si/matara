@@ -30,7 +30,7 @@ if Mix.env() == :dev do
 
       if created? do
         Floors.notify_change()
-        Work.History.notify(order_id, [])
+        Work.Events.notify(order_id, [])
       end
 
       IO.puts("""

@@ -45,7 +45,7 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   end
 
   def call("inbox", scope, _args) do
-    with {:ok, %{text: text}} <- Work.read_and_mark_inbox(scope, scope.subject_id),
+    with {:ok, %{text: text}} <- Work.inbox_read_and_mark(scope, scope.subject_id),
          do: {:ok, text}
   end
 

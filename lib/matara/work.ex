@@ -6,8 +6,8 @@ defmodule Matara.Work do
     Ask,
     Attachments,
     Event,
+    Events,
     GitStorage,
-    History,
     Item,
     Queries,
     UseCases
@@ -23,7 +23,7 @@ defmodule Matara.Work do
   defdelegate git_storage_backend(), to: GitStorage, as: :backend
   defdelegate runner_command_allowed(scope), to: Access
   defdelegate event_kinds(), to: Event, as: :kinds
-  defdelegate subscribe_orders(), to: History
+  defdelegate subscribe_orders(), to: Events
   defdelegate attached_files(scope), to: Attachments
   defdelegate file_attachable?(scope, floor_id, sha256), to: Attachments
 
@@ -72,9 +72,9 @@ defmodule Matara.Work do
   defdelegate list_events(scope, order_id, page), to: UseCases.Events
   defdelegate list_screen_events(scope, order_id, page), to: UseCases.Events
 
-  defdelegate read_and_mark_inbox(scope, item_id), to: UseCases.Inboxes, as: :read_and_mark
-  defdelegate subscribe_inbox(scope, item_id), to: UseCases.Inboxes, as: :subscribe
-  defdelegate unsubscribe_inbox(scope, order_id), to: UseCases.Inboxes, as: :unsubscribe
+  defdelegate inbox_read_and_mark(scope, item_id), to: UseCases.Inboxes, as: :read_and_mark
+  defdelegate inbox_subscribe(scope, item_id), to: UseCases.Inboxes, as: :subscribe
+  defdelegate inbox_unsubscribe(scope, order_id), to: UseCases.Inboxes, as: :unsubscribe
   defdelegate inbox_wake_snapshot(scope, item_id), to: UseCases.Inboxes, as: :wake_snapshot
   defdelegate inbox_wake_changes(scope, order_id, inbox), to: UseCases.Inboxes, as: :wake_changes
 

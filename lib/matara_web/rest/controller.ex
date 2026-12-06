@@ -175,7 +175,7 @@ defmodule MataraWeb.Rest.Controller do
     %{label: label, url: url, size: nil, sha256: nil, media_type: nil}
   end
 
-  def read_inbox(conn, scope, %{id: id}), do: respond(conn, Work.read_and_mark_inbox(scope, id))
+  def read_inbox(conn, scope, %{id: id}), do: respond(conn, Work.inbox_read_and_mark(scope, id))
 
   def runner_heartbeat(conn, scope, %{id: id}),
     do: respond(conn, Work.report_runner_heartbeat(scope, id, conn.body_params))

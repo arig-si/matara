@@ -17,7 +17,7 @@ defmodule MataraWeb.Rest.WakeController do
   def wake(conn, %{"id" => id}) do
     scope = conn.assigns.current_scope
 
-    case Work.subscribe_inbox(scope, id) do
+    case Work.inbox_subscribe(scope, id) do
       {:ok, order_id} ->
         {:ok, timer} = :timer.send_interval(@scope_refresh_ms, :refresh_scope)
 
@@ -26,7 +26,7 @@ defmodule MataraWeb.Rest.WakeController do
         after
           :timer.cancel(timer)
           flush(:refresh_scope)
-          Work.unsubscribe_inbox(scope, order_id)
+          Work.inbox_unsubscribe(scope, order_id)
         end
 
       {:error, reason} ->

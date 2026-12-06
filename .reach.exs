@@ -67,7 +67,7 @@
       "Matara.Work.GitStorage.*",
       "Matara.Money",
       "Matara.Work.Event",
-      "Matara.Work.History",
+      "Matara.Work.Events",
       "Matara.Work.Inbox",
       "Matara.Work.InboxWording",
       "Matara.Work.HeartbeatClock",
