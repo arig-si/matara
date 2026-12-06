@@ -2,8 +2,8 @@ defmodule Matara.Work.Transaction do
   @moduledoc false
 
   import Ecto.Query
-  alias Matara.{Floors, History, Repo}
-  alias Matara.Work.{ApprovalClosing, Item, Order, Wanted, Queries}
+  alias Matara.{Floors, Repo}
+  alias Matara.Work.{ApprovalClosing, History, Item, Order, Wanted, Queries}
 
   def run(actor, kind, operation) do
     outermost? = not Repo.in_transaction?()

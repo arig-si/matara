@@ -3,7 +3,7 @@ if Mix.env() == :dev do
   defmodule Matara.DevelopmentSeed do
     import Ecto.Query
 
-    alias Matara.{Accounts, Floors, History, Repo, Revisions, Work}
+    alias Matara.{Accounts, Floors, Repo, Revisions, Work}
     alias Matara.Access.Scope
     alias Matara.Accounts.User
     alias Matara.Floors.Floor
@@ -30,7 +30,7 @@ if Mix.env() == :dev do
 
       if created? do
         Floors.notify_change()
-        History.notify(order_id, [])
+        Work.History.notify(order_id, [])
       end
 
       IO.puts("""

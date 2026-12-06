@@ -1,7 +1,7 @@
 defmodule Matara.AskTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, History, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, Work}
 
   test "submitter and other Owners can answer customer Asks while Stations answer their own" do
     submitter = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
@@ -79,7 +79,7 @@ defmodule Matara.AskTest do
                   detail: %{"ask_id" => ^customer_ask}
                 }
               ]
-            }} = History.list_events(submitter, order, %{"kind" => "ask_answered"})
+            }} = Work.list_events(submitter, order, %{"kind" => "ask_answered"})
 
     assert {:ok, %{id: another_ask}} =
              Work.ask(lead_runner, root, %{"text" => "When should it ship?"})

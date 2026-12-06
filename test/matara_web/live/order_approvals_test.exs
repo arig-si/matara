@@ -4,7 +4,7 @@ defmodule MataraWeb.OrderApprovalsTest do
   import Matara.AcceptanceFixtures
   import Phoenix.LiveViewTest
 
-  alias Matara.{CrossContext, History, Work}
+  alias Matara.{CrossContext, Work}
 
   setup do
     {owner, person} = owner_fixture()
@@ -95,7 +95,7 @@ defmodule MataraWeb.OrderApprovalsTest do
     refute has_element?(view, "[aria-label^='Needs you:']")
     assert resource(ctx.person, :get, "/approval-requests?work_order_id=#{ctx.order}") == []
     assert %{"approval_waiting" => false} = resource(ctx.person, :get, ctx.item)
-    assert History.approval_revision(ctx.item_id) == 0
+    assert Work.Queries.Events.approval_revision(ctx.item_id) == 0
 
     assert [%{"work_item_id" => item_id, "detail" => %{"tool_name" => ^tool_name}}] =
              resource(

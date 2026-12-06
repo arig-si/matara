@@ -1,7 +1,7 @@
 defmodule MataraWeb.Rest.WakeController do
   use MataraWeb, :controller
 
-  alias Matara.{CrossContext, Inbox, Work}
+  alias Matara.{CrossContext, Work}
   alias MataraWeb.Rest.Errors
 
   @keep_alive_ms 5_000
@@ -17,7 +17,7 @@ defmodule MataraWeb.Rest.WakeController do
   def wake(conn, %{"id" => id}) do
     scope = conn.assigns.current_scope
 
-    case Inbox.subscribe(scope, id) do
+    case Work.subscribe_inbox(scope, id) do
       {:ok, order_id} ->
         {:ok, timer} = :timer.send_interval(@scope_refresh_ms, :refresh_scope)
 
@@ -26,7 +26,7 @@ defmodule MataraWeb.Rest.WakeController do
         after
           :timer.cancel(timer)
           flush(:refresh_scope)
-          Inbox.unsubscribe(scope, order_id)
+          Work.unsubscribe_inbox(scope, order_id)
         end
 
       {:error, reason} ->
@@ -35,7 +35,7 @@ defmodule MataraWeb.Rest.WakeController do
   end
 
   defp open(conn, %State{scope: scope, item_id: id} = state) do
-    with {:ok, inbox, [first | frames]} <- Inbox.wake_snapshot(scope, id),
+    with {:ok, inbox, [first | frames]} <- Work.inbox_wake_snapshot(scope, id),
          {:ok, revision} <- Work.approval_wake_revision(scope, id) do
       conn = conn |> put_resp_content_type("text/event-stream") |> send_chunked(200)
 
@@ -73,7 +73,7 @@ defmodule MataraWeb.Rest.WakeController do
   end
 
   defp refresh(conn, %State{scope: scope} = state, comment) do
-    with {:ok, inbox, frames} <- Inbox.wake_changes(scope, state.order_id, state.inbox),
+    with {:ok, inbox, frames} <- Work.inbox_wake_changes(scope, state.order_id, state.inbox),
          {:ok, latest} <- Work.approval_wake_revision(scope, state.item_id),
          hints = for(true <- [latest > state.revision], do: approval_frame(latest)),
          {:ok, conn} <- send_frames(conn, hints ++ frames, comment) do

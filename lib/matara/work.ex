@@ -5,7 +5,9 @@ defmodule Matara.Work do
     Access,
     Ask,
     Attachments,
+    Event,
     GitStorage,
+    History,
     Item,
     Queries,
     UseCases
@@ -20,6 +22,8 @@ defmodule Matara.Work do
   defdelegate validate_attachment_input(entries), to: Attachments, as: :validate_input
   defdelegate git_storage_backend(), to: GitStorage, as: :backend
   defdelegate runner_command_allowed(scope), to: Access
+  defdelegate event_kinds(), to: Event, as: :kinds
+  defdelegate subscribe_orders(), to: History
   defdelegate attached_files(scope), to: Attachments
   defdelegate file_attachable?(scope, floor_id, sha256), to: Attachments
 
@@ -42,6 +46,9 @@ defmodule Matara.Work do
   defdelegate approval_waiting_item_ids(item_ids), to: Queries.ApprovalRequests
   defdelegate approvals_waiting_by_order(scope), to: Queries.ApprovalRequests
 
+  defdelegate latest_root_transition(), to: Queries.Events
+  defdelegate root_push_back_detail(order), to: Queries.Events
+
   defdelegate subscribe_order_heartbeats(order_id), to: Queries.Heartbeats
 
   defdelegate authenticate_runner_token(token), to: Queries.RunnerTokens
@@ -60,6 +67,16 @@ defmodule Matara.Work do
   defdelegate act(scope, item_id, action, attrs), to: UseCases.Items
   defdelegate return_result(scope, attrs), to: UseCases.Items
   defdelegate report_spend(scope, item_id, attrs), to: UseCases.Items
+
+  defdelegate subscribe_history(scope, order_id), to: UseCases.Events, as: :subscribe
+  defdelegate list_events(scope, order_id, page), to: UseCases.Events
+  defdelegate list_screen_events(scope, order_id, page), to: UseCases.Events
+
+  defdelegate read_and_mark_inbox(scope, item_id), to: UseCases.Inboxes, as: :read_and_mark
+  defdelegate subscribe_inbox(scope, item_id), to: UseCases.Inboxes, as: :subscribe
+  defdelegate unsubscribe_inbox(scope, order_id), to: UseCases.Inboxes, as: :unsubscribe
+  defdelegate inbox_wake_snapshot(scope, item_id), to: UseCases.Inboxes, as: :wake_snapshot
+  defdelegate inbox_wake_changes(scope, order_id, inbox), to: UseCases.Inboxes, as: :wake_changes
 
   defdelegate list_asks(scope, order_id, page), to: UseCases.Asks
   defdelegate ask(scope, item_id, attrs), to: UseCases.Asks
