@@ -14,8 +14,11 @@ defmodule Matara.Extensions do
   @metadata [:identifier, :address, :registered_at]
   @private_query [log: false, telemetry_event: nil]
 
-  @doc false
-  def salt, do: @salt
+  def encrypted_keys, do: Repo.all(from e in Extension, select: {e, @salt})
+
+  def replace_key_ciphertext(%Extension{} = extension, ciphertext) do
+    extension |> Ecto.Changeset.change(ciphertext: ciphertext) |> Repo.update!()
+  end
 
   def subscribe, do: Phoenix.PubSub.subscribe(Matara.PubSub, @topic)
 
