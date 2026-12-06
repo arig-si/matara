@@ -43,7 +43,8 @@ defmodule Matara.EventStore.Streams do
     |> Multi.run({:event_store, stream_name, :stream}, fn repo, changes ->
       if other_partition?(changes, partition_name),
         do: {:error, :cross_partition},
-        else: bump(repo, stream_name, expected, count, partition_name, opts[:stream_type])
+        else:
+          reserve_versions(repo, stream_name, expected, count, partition_name, opts[:stream_type])
     end)
     |> Multi.run({:event_store, stream_name, :events}, fn repo, changes ->
       %{id: stream_id, version: version} = changes[{:event_store, stream_name, :stream}]
@@ -53,7 +54,7 @@ defmodule Matara.EventStore.Streams do
     end)
     |> Multi.run({:event_store, stream_name, :partition}, fn repo, changes ->
       stream = changes[{:event_store, stream_name, :stream}]
-      bump_partition(repo, stream.partition_id, ids, stream.id, stream.version - count + 1)
+      add_to_partition(repo, stream.partition_id, ids, stream.id, stream.version - count + 1)
     end)
   end
 
@@ -66,7 +67,7 @@ defmodule Matara.EventStore.Streams do
     with_partition(opts, fn ->
       Multi.new()
       |> Multi.run(:stream, fn repo, _changes ->
-        bump(repo, stream_name, expected, count, partition_name, opts[:stream_type])
+        reserve_versions(repo, stream_name, expected, count, partition_name, opts[:stream_type])
       end)
       |> Multi.run(:originals, fn repo, _changes -> originals(repo, event_ids) end)
       |> Multi.run(:link, fn repo, %{stream: stream, originals: originals} ->
@@ -179,18 +180,34 @@ defmodule Matara.EventStore.Streams do
     end)
   end
 
-  defp bump(repo, stream_name, expected, count, partition_name, stream_type) do
+  defp reserve_versions(repo, stream_name, expected, count, partition_name, stream_type) do
     case partition_id(repo, partition_name) do
       nil ->
         {:error, :partition_not_found}
 
       partition_id ->
-        bump(repo, stream_name, expected, count, partition_name, partition_id, stream_type)
+        reserve_versions(
+          repo,
+          stream_name,
+          expected,
+          count,
+          partition_name,
+          partition_id,
+          stream_type
+        )
     end
   end
 
-  defp bump(repo, stream_name, expected, count, partition_name, partition_id, stream_type) do
-    case bumped(repo, expected, stream_name, count, partition_id, stream_type) do
+  defp reserve_versions(
+         repo,
+         stream_name,
+         expected,
+         count,
+         partition_name,
+         partition_id,
+         stream_type
+       ) do
+    case update_versions(repo, expected, stream_name, count, partition_id, stream_type) do
       [%{partition_stream_id: ^partition_id} = stream] ->
         {:ok,
          %{
@@ -208,7 +225,7 @@ defmodule Matara.EventStore.Streams do
     end
   end
 
-  defp bumped(repo, expected, stream_name, count, partition_id, stream_type)
+  defp update_versions(repo, expected, stream_name, count, partition_id, stream_type)
        when expected in [:no_stream, 0, :any] do
     row = %{
       stream_name: stream_name,
@@ -227,7 +244,7 @@ defmodule Matara.EventStore.Streams do
     streams
   end
 
-  defp bumped(repo, expected, stream_name, count, _partition_id, _stream_type) do
+  defp update_versions(repo, expected, stream_name, count, _partition_id, _stream_type) do
     {_count, streams} =
       from(stream in StoredStream,
         where: stream.stream_name == ^stream_name and is_nil(stream.deleted_at),
@@ -254,21 +271,21 @@ defmodule Matara.EventStore.Streams do
     |> repo.one()
   end
 
-  defp bump_partition(repo, partition_id, ids, original_stream_id, first_original_version) do
+  defp add_to_partition(repo, partition_id, ids, original_stream_id, first_original_version) do
     %{rows: [[position, _notified]]} =
       repo.query!(
         """
-        WITH bumped AS (
+        WITH reserved AS (
           UPDATE event_store_streams SET stream_version = stream_version + $1
           WHERE id = $5
           RETURNING stream_version
         ), linked AS (
           INSERT INTO event_store_stream_events
             (event_id, stream_id, stream_version, original_stream_id, original_stream_version)
-          SELECT event.id, $5, bumped.stream_version - $1 + event.n, $3, $4 + event.n - 1
-          FROM bumped, unnest($2::uuid[]) WITH ORDINALITY AS event(id, n)
+          SELECT event.id, $5, reserved.stream_version - $1 + event.n, $3, $4 + event.n - 1
+          FROM reserved, unnest($2::uuid[]) WITH ORDINALITY AS event(id, n)
         )
-        SELECT stream_version, pg_notify('#{@channel}', stream_version::text) FROM bumped
+        SELECT stream_version, pg_notify('#{@channel}', stream_version::text) FROM reserved
         """,
         [
           length(ids),
