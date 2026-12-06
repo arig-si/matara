@@ -303,10 +303,6 @@ defmodule Matara.EventStore.Streams do
       on: event.id == membership.event_id,
       join: original in StoredStream,
       on: original.id == membership.original_stream_id,
-      join: positioned in StreamEvent,
-      on:
-        positioned.event_id == membership.event_id and
-          positioned.stream_id == original.partition_stream_id,
       select: %RecordedEvent{
         event_id: event.id,
         event_number: membership.stream_version,
@@ -316,7 +312,6 @@ defmodule Matara.EventStore.Streams do
         metadata: event.metadata,
         stream_name: original.stream_name,
         stream_version: membership.original_stream_version,
-        partition_position: positioned.stream_version,
         causation_id: event.causation_id,
         correlation_id: event.correlation_id,
         created_at: event.created_at

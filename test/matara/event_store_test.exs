@@ -55,13 +55,12 @@ defmodule Matara.EventStoreTest do
       {:ok, _} = append("order-2", :no_stream, [event(4)])
 
       {:ok, billing} = EventStore.read("$all:billing")
-      assert Enum.map(billing, & &1.partition_position) == [1, 2, 3]
       assert Enum.map(billing, & &1.event_number) == [1, 2, 3]
 
       assert Enum.map(billing, &{&1.stream_name, &1.stream_version}) ==
                [{"order-1", 1}, {"order-1", 2}, {"order-2", 1}]
 
-      assert {:ok, [%{partition_position: 1, data: %{"n" => 3}}]} =
+      assert {:ok, [%{event_number: 1, data: %{"n" => 3}}]} =
                EventStore.read("$all:inventory")
     end
 
@@ -180,7 +179,7 @@ defmodule Matara.EventStoreTest do
       assert {:ok, [a, b]} = EventStore.read("vip")
       assert {a.event_number, a.stream_name, a.stream_version} == {1, "order-1", 2}
       assert {b.event_number, b.stream_name, b.stream_version} == {2, "order-1", 1}
-      assert a.partition_position == second.partition_position
+      assert a.event_id == second.event_id
       assert numbers("$all:billing") == [1, 2]
     end
 
@@ -272,7 +271,7 @@ defmodule Matara.EventStoreTest do
       {:ok, _} = append("stock-1", :no_stream, [event(2)], inventory())
 
       {:ok, _} = EventStore.subscribe("billing", "$all:billing", poll_interval: 10)
-      assert_receive {:events, [%{data: %{"n" => 1}, partition_position: 1}]}
+      assert_receive {:events, [%{data: %{"n" => 1}, event_number: 1}]}
       refute_receive {:events, _}, 50
     end
 

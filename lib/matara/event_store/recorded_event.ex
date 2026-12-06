@@ -14,7 +14,6 @@ defmodule Matara.EventStore.RecordedEvent do
     :metadata,
     :stream_name,
     :stream_version,
-    :partition_position,
     :causation_id,
     :correlation_id,
     :created_at
