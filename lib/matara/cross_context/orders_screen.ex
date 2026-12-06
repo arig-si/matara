@@ -3,7 +3,6 @@ defmodule Matara.CrossContext.OrdersScreen do
 
   alias Matara.{Floors, Repo, Work}
   alias Matara.Access.Scope
-  alias Matara.History.Event
 
   def list_screen_orders(%Scope{kind: :person} = scope, limit) do
     {rows, rest} =
@@ -21,19 +20,11 @@ defmodule Matara.CrossContext.OrdersScreen do
     awaiting_customer = ~w(in_review pushed_back)
     member? = Scope.member?(scope)
 
-    transition =
-      from e in Event,
-        where: e.item_id == parent_as(:root).id and not is_nil(e.to_state),
-        where: is_nil(e.from_state) or e.from_state != e.to_state,
-        order_by: [desc: e.seq],
-        limit: 1,
-        select: %{at: e.at, state: e.to_state}
-
     rows =
       from [order, root, revision] in Work.order_roots(Work.visible_orders(scope)),
         join: floor in ^Floors.floors_including_deleted(),
         on: floor.id == revision.floor_id,
-        left_lateral_join: transition in subquery(transition),
+        left_lateral_join: transition in subquery(Work.latest_root_transition()),
         on: root.state in ^(terminal ++ awaiting_customer) and transition.state == root.state,
         left_join: asks in subquery(Work.addressed_open_asks_by_order(scope)),
         on: asks.order_id == order.id,

@@ -1,5 +1,5 @@
 defmodule MataraWeb.Rest.Operations do
-  alias Matara.History.Event
+  alias Matara.Work
   alias OpenApiSpex.{Header, Operation, Response, Schema}
 
   import MataraWeb.Rest.Schemas
@@ -308,7 +308,7 @@ defmodule MataraWeb.Rest.Operations do
             %{enum(~w(asc desc)) | default: "asc"},
             "Sequence order"
           ),
-          Operation.parameter(:kind, :query, array(enum(Event.kinds())), "History kinds",
+          Operation.parameter(:kind, :query, array(enum(Work.event_kinds())), "History kinds",
             style: :form,
             explode: false
           )

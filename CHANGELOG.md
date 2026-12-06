@@ -18,6 +18,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Move Matara.History and Matara.Inbox under Matara.Work (#92)
 - Make Matara.Revisions the one door to the Revisions context (#91)
 - Join Floors through the Matara.Floors facade outside the Floors context (#90)
 - Give Matara.Floors the layout of Revisions and Work (#89)
@@ -92,6 +93,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Fix two authorization rules in Matara.Floors: setting the default revision has its own action, and the system scope is refused file reads (#94)
 - Fix a race in the removed-person LiveView test (#48)
 
 ## [0.3.0] - 2026-12-01

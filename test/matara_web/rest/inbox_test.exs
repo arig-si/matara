@@ -1,11 +1,13 @@
 defmodule MataraWeb.Rest.InboxTest do
   use Matara.DataCase, async: false
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Inbox, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, Work}
   alias Matara.Access.AccessToken
   alias Matara.Work.Item
 
   import Matara.AcceptanceFixtures, only: [person_token: 1, request: 4, resource: 4, resource: 3]
+  import Matara.Work, only: [inbox_read_and_mark: 2]
+  import Matara.Work.Queries.Inboxes, only: [pending: 1]
   import Phoenix.ConnTest, only: [json_response: 2]
 
   setup do
@@ -67,20 +69,20 @@ defmodule MataraWeb.Rest.InboxTest do
   test "an answer becomes an ordered inbox entry and reading advances History's cursor", ctx do
     %{customer: customer, runner: runner, item_id: id} = ctx
     assert {:ok, ask} = Work.ask(runner, id, %{"text" => "Which input?"})
-    assert Inbox.pending(Repo.get!(Item, id)) == 0
+    assert pending(Repo.get!(Item, id)) == 0
     assert {:ok, _} = Work.answer_ask(customer, ask.id, %{"answer" => "The brief."})
-    assert Inbox.pending(Repo.get!(Item, id)) == 1
+    assert pending(Repo.get!(Item, id)) == 1
 
     assert {:ok, %{entries: [%{seq: seq, text: text}], pending: 0, text: batch}} =
-             Inbox.read_and_mark(runner, id)
+             inbox_read_and_mark(runner, id)
 
     assert text ==
              "Answer to your Ask #{ask.id}, from #{customer.user.email}:\nThe brief."
 
     assert batch == "1 new, oldest first:\n\n1. #{text}"
     assert Repo.get!(Item, id).cursor == seq
-    assert Inbox.pending(Repo.get!(Item, id)) == 0
-    assert {:ok, %{entries: [], text: "Nothing new."}} = Inbox.read_and_mark(runner, id)
+    assert pending(Repo.get!(Item, id)) == 0
+    assert {:ok, %{entries: [], text: "Nothing new."}} = inbox_read_and_mark(runner, id)
   end
 
   test "wake streams state, a repeated positive count after zero, and cancellation", ctx do
@@ -99,7 +101,7 @@ defmodule MataraWeb.Rest.InboxTest do
 
     assert {:ok, _} = Work.act(customer, id, "change_budget", %{"delta_nano" => 1})
     await_frames(stream, frame("inbox", %{pending: 1}))
-    assert {:ok, %{pending: 0}} = Inbox.read_and_mark(runner, id)
+    assert {:ok, %{pending: 0}} = inbox_read_and_mark(runner, id)
 
     for _ <- 1..2 do
       assert {:ok, _} = Work.act(runner, id, "commit", %{"understanding" => "Ready"})
@@ -111,7 +113,7 @@ defmodule MataraWeb.Rest.InboxTest do
         frame("state", %{state: "in_handoff"}) <> frame("inbox", %{pending: 1})
       )
 
-      assert {:ok, %{pending: 0}} = Inbox.read_and_mark(runner, id)
+      assert {:ok, %{pending: 0}} = inbox_read_and_mark(runner, id)
     end
 
     assert {:ok, _} = Work.act(customer, id, "cancel", %{})

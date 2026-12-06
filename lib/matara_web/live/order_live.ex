@@ -1,7 +1,7 @@
 defmodule MataraWeb.OrderLive do
   use MataraWeb, :live_view
 
-  alias Matara.{CrossContext, History, Money, Repo, Revisions, Work}
+  alias Matara.{CrossContext, Money, Repo, Revisions, Work}
   alias Matara.Access.Scope
   alias Matara.Accounts.User
   alias MataraWeb.Components.{Button, Card, Dialog, Dropdown, Table, TextareaField}
@@ -251,7 +251,7 @@ defmodule MataraWeb.OrderLive do
 
   defp subscribe(socket, scope, id) do
     if connected?(socket) do
-      with :ok <- History.subscribe(scope, id), do: Work.subscribe_order_heartbeats(id)
+      with :ok <- Work.subscribe_history(scope, id), do: Work.subscribe_order_heartbeats(id)
     else
       :ok
     end
@@ -382,7 +382,7 @@ defmodule MataraWeb.OrderLive do
   defp read_history(scope, id, params) do
     params = %{"before" => params["after"] && to_string(params["after"])}
 
-    with {:ok, page} <- History.list_screen_events(scope, id, params),
+    with {:ok, page} <- Work.list_screen_events(scope, id, params),
          do: {:ok, %{data: page.data, next_after: page.next_before}}
   end
 

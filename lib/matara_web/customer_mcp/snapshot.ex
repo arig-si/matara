@@ -1,11 +1,8 @@
 defmodule MataraWeb.CustomerMcp.Snapshot do
   @moduledoc false
 
-  import Ecto.Query
-
   alias Matara.{CrossContext, Repo, Work}
   alias Matara.Access.Scope
-  alias Matara.History.Event
   alias MataraWeb.CustomerMcp.Trouble
 
   @root_cues %{"in_review" => "review", "pushed_back" => "push_back", "paused" => "budget"}
@@ -87,16 +84,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   end
 
   defp cue_for("push_back", order) do
-    detail =
-      Repo.one(
-        from event in Event,
-          where:
-            event.order_id == ^order.id and event.item_id == ^order.root_item_id and
-              event.kind == "pushed_back",
-          order_by: [desc: event.seq],
-          limit: 1,
-          select: event.detail
-      ) || %{}
+    detail = Work.root_push_back_detail(order) || %{}
 
     %{
       kind: "push_back",

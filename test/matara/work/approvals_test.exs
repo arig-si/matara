@@ -2,7 +2,7 @@ defmodule Matara.Work.ApprovalsTest do
   use Matara.DataCase, async: true
 
   import Matara.Work, only: [get_approval_request: 2, report_actual: 3]
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, History, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, Work}
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
@@ -89,10 +89,10 @@ defmodule Matara.Work.ApprovalsTest do
 
     kinds = "approval_request_raised,approval_request_answered,approval_request_closed"
 
-    assert {:ok, %{data: events}} = History.list_events(ctx.owner, ctx.order, %{"kind" => kinds})
+    assert {:ok, %{data: events}} = Work.list_events(ctx.owner, ctx.order, %{"kind" => kinds})
     assert Enum.map(events, &{&1.kind, &1.detail}) == expected
 
-    assert {:ok, %{data: screen}} = History.list_screen_events(ctx.owner, ctx.order, %{})
+    assert {:ok, %{data: screen}} = Work.list_screen_events(ctx.owner, ctx.order, %{})
 
     assert screen
            |> Enum.filter(&String.starts_with?(&1.kind, "approval_request_"))
@@ -125,7 +125,7 @@ defmodule Matara.Work.ApprovalsTest do
     assert {:ok, %{approval_waiting: false}} = CrossContext.get_order(ctx.submitter, ctx.order)
 
     assert {:ok, %{data: [%{seq: seq, detail: %{"approval_request_id" => ^id}}]}} =
-             History.list_events(ctx.owner, ctx.order, %{"kind" => "approval_request_answered"})
+             Work.list_events(ctx.owner, ctx.order, %{"kind" => "approval_request_answered"})
 
     assert {:ok, ^seq} = Work.approval_wake_revision(ctx.runner, ctx.item)
   end

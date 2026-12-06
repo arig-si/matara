@@ -37,7 +37,7 @@ defmodule Matara.Floors.UseCases.Floors do
   end
 
   def set_default_revision(scope, floor, revision_id) do
-    with :ok <- authorize(scope, :create_floor) do
+    with :ok <- authorize(scope, :set_default_revision) do
       floor |> change(default_revision_id: revision_id) |> update()
     end
   end
@@ -109,7 +109,7 @@ defmodule Matara.Floors.UseCases.Floors do
     result
   end
 
-  @admin_actions [:create_floor, :rename_floor, :delete_floor]
+  @admin_actions [:create_floor, :set_default_revision, :rename_floor, :delete_floor]
 
   defp authorize(%Scope{kind: :system}, _action), do: :ok
   defp authorize(%Scope{kind: :runtime}, :list_floors), do: :ok

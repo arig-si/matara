@@ -1,7 +1,7 @@
 defmodule MataraWeb.Rest.Controller do
   use MataraWeb, :controller
 
-  alias Matara.{Accounts, CrossContext, Floors, History, Inbox, Revisions, Work}
+  alias Matara.{Accounts, CrossContext, Floors, Revisions, Work}
   alias Matara.Access.Scope
   alias Matara.Extensions
   alias Matara.Input
@@ -175,7 +175,7 @@ defmodule MataraWeb.Rest.Controller do
     %{label: label, url: url, size: nil, sha256: nil, media_type: nil}
   end
 
-  def read_inbox(conn, scope, %{id: id}), do: respond(conn, Inbox.read_and_mark(scope, id))
+  def read_inbox(conn, scope, %{id: id}), do: respond(conn, Work.inbox_read_and_mark(scope, id))
 
   def runner_heartbeat(conn, scope, %{id: id}),
     do: respond(conn, Work.report_runner_heartbeat(scope, id, conn.body_params))
@@ -271,7 +271,7 @@ defmodule MataraWeb.Rest.Controller do
     do:
       respond(
         conn,
-        History.list_events(scope, id, Map.take(params, ~w(after before limit order kind)))
+        Work.list_events(scope, id, Map.take(params, ~w(after before limit order kind)))
       )
 
   defp path_params(%{"item_id" => text} = params) do

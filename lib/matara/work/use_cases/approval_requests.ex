@@ -8,7 +8,7 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
   import Matara.Work.Item, only: [is_supplier: 2]
   import Matara.Work.Queries.ApprovalRequests, only: [answerable_by: 2]
 
-  alias Matara.{History, Input, Page, Repo}
+  alias Matara.{Input, Page, Repo}
   alias Matara.Access.Scope
   alias Matara.Work.{ApprovalRequest, ApprovalSession, Queries, Transaction}
 
@@ -168,7 +168,7 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
           with {:ok, %{tool_name: tool_name} = fields} <-
                  parse_input(attrs, @session_fields ++ [tool_name: :nonempty_string]),
                :ok <- verify(scope, order, item, fields) do
-            case History.approval_diagnostic_tool(item.id, request_id) do
+            case Queries.Events.approval_diagnostic_tool(item.id, request_id) do
               nil -> {:ok, order, nil, [item], %{request_id: request_id, tool_name: tool_name}}
               ^tool_name -> unchanged(order, nil)
               _ -> {:error, {:rule, "Approval diagnostic retry used a different tool name"}}

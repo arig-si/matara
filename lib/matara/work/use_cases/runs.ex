@@ -5,7 +5,7 @@ defmodule Matara.Work.UseCases.Runs do
   import Matara.Work.Item, only: [is_supplier: 2]
   import Matara.Work.Transaction, only: [run_on_item: 4, run_on_item: 5]
 
-  alias Matara.{Extensions, Floors, Inbox, Input, Page, Repo, Revisions}
+  alias Matara.{Extensions, Floors, Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.Extensions.Extension
   alias Matara.Work.{ApprovalSession, Attachments, Item, Order, Queries, Transaction}
@@ -85,7 +85,7 @@ defmodule Matara.Work.UseCases.Runs do
          work_item_id: item.id,
          handoff_rounds: config.handoff_rounds,
          push_back_round: item.push_back_count,
-         pending: Inbox.pending(item),
+         pending: Queries.Inboxes.pending(item),
          attachments: attachments,
          station: config.station,
          profile: config.profile,
