@@ -77,6 +77,7 @@ defmodule Matara.MixProject do
       {:ex_ast, "~> 0.16.0", only: [:dev, :test], runtime: false, override: true},
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.2"},
+      {:typeid_elixir, "~> 1.1"},
       {:dns_cluster, "~> 0.2.0"},
       {:bandit, "~> 1.5"}
     ]
