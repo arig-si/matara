@@ -19,9 +19,12 @@ defmodule Matara.EventStore do
   its own subscriptions. A subscriber receives `{:events, [RecordedEvent.t()]}`
   and calls `ack/3` with the `event_number` of the last event it handled before
   the next batch comes.
+
+  `rebuild/2` and `execute/4` build an aggregate on a stream, as
+  `Matara.EventStore.Aggregate` describes.
   """
 
-  alias Matara.EventStore.{Streams, Subscriptions}
+  alias Matara.EventStore.{Aggregate, Streams, Subscriptions}
 
   defdelegate create_partition(partition), to: Streams
   defdelegate append(stream_name, expected, events, opts), to: Streams
@@ -30,6 +33,8 @@ defmodule Matara.EventStore do
   defdelegate read(stream_name, from_version \\ 0, count \\ 1000), to: Streams
   defdelegate stream(stream_name, from_version \\ 0, batch_size \\ 1000), to: Streams
   defdelegate delete_stream(stream_name, expected), to: Streams
+  defdelegate rebuild(stream_name, aggregate), to: Aggregate
+  defdelegate execute(stream_name, aggregate, action, opts), to: Aggregate
   defdelegate subscribe(subscription_name, partition_id, opts \\ []), to: Subscriptions
   defdelegate ack(subscription_name, partition_id, version), to: Subscriptions
 end

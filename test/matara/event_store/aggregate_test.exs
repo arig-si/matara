@@ -1,0 +1,72 @@
+defmodule Matara.EventStore.AggregateTest do
+  use Matara.DataCase, async: true
+
+  alias Matara.EventStore
+  alias Matara.EventStore.{Aggregate, EventData}
+
+  @counter %Aggregate{
+    initial: 0,
+    apply: &__MODULE__.add/2,
+    encode: &__MODULE__.encode/1,
+    decode: &__MODULE__.decode/1
+  }
+
+  def add(total, {:added, n}), do: total + n
+  def encode({:added, n}), do: %EventData{event_type: "counter.added", data: %{"n" => n}}
+  def decode(%{event_type: "counter.added", data: %{"n" => n}}), do: {:added, n}
+
+  setup do
+    {:ok, partition_id} = EventStore.create_partition("aggregate-test")
+    %{opts: [partition_id: partition_id, stream_type: "counter"]}
+  end
+
+  defp add_events(numbers), do: fn _total -> {:ok, Enum.map(numbers, &{:added, &1})} end
+
+  describe "rebuild/2" do
+    test "starts from the initial state at version 0 for a stream that does not exist" do
+      assert {0, 0} = EventStore.rebuild("counter-1", @counter)
+    end
+
+    test "folds the stream's events and gives the version it read", %{opts: opts} do
+      {:ok, 3} =
+        EventStore.append("counter-1", :no_stream, Enum.map(1..3, &encode({:added, &1})), opts)
+
+      assert {6, 3} = EventStore.rebuild("counter-1", @counter)
+    end
+  end
+
+  describe "execute/4" do
+    test "passes the state to the action, appends its events and returns the new state",
+         %{opts: opts} do
+      assert {:ok, 3} = EventStore.execute("counter-1", @counter, add_events([1, 2]), opts)
+
+      action = fn total -> {:ok, [{:added, total * 10}]} end
+      assert {:ok, 33} = EventStore.execute("counter-1", @counter, action, opts)
+      assert {33, 3} = EventStore.rebuild("counter-1", @counter)
+    end
+
+    test "returns the action's refusal and appends nothing", %{opts: opts} do
+      refuse = fn _total -> {:error, {:conflict, "no"}} end
+
+      assert {:error, {:conflict, "no"}} = EventStore.execute("counter-1", @counter, refuse, opts)
+      assert {0, 0} = EventStore.rebuild("counter-1", @counter)
+    end
+
+    test "appends nothing when the action decides no events", %{opts: opts} do
+      assert {:ok, 0} = EventStore.execute("counter-1", @counter, add_events([]), opts)
+      assert {0, 0} = EventStore.rebuild("counter-1", @counter)
+    end
+
+    test "refuses to append after the stream moved past the version it read", %{opts: opts} do
+      racing = fn total ->
+        {:ok, 1} = EventStore.append("counter-1", :any, [encode({:added, 5})], opts)
+        {:ok, [{:added, total + 1}]}
+      end
+
+      assert {:error, :wrong_expected_version} =
+               EventStore.execute("counter-1", @counter, racing, opts)
+
+      assert {5, 1} = EventStore.rebuild("counter-1", @counter)
+    end
+  end
+end

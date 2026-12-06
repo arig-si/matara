@@ -10,6 +10,7 @@ defmodule Matara.Work.Evented do
   import Matara.Access.Scope, only: [is_member: 1]
 
   alias Matara.{Accounts, EventStore, Input, Repo, Revisions}
+  alias Matara.EventStore.Aggregate
   alias Matara.Work.Evented.Codec
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Params
@@ -68,26 +69,21 @@ defmodule Matara.Work.Evented do
   end
 
   defp execute(id, action) do
-    stream_name = to_string(id)
-    {work_order, version} = load(stream_name)
-
-    with {:ok, events} <- action.(work_order),
-         {:ok, partition_id} <- EventStore.create_partition(@partition),
-         {:ok, _version} <-
-           EventStore.append(stream_name, version, Enum.map(events, &Codec.encode/1),
-             partition_id: partition_id,
-             stream_type: "work_order"
-           ) do
-      {:ok, Enum.reduce(events, work_order, &WorkOrder.apply_event(&2, &1))}
+    with {:ok, partition_id} <- EventStore.create_partition(@partition) do
+      EventStore.execute(to_string(id), work_order(), action,
+        partition_id: partition_id,
+        stream_type: "work_order"
+      )
     end
   end
 
-  defp load(stream_name) do
-    stream_name
-    |> EventStore.stream()
-    |> Enum.reduce({%WorkOrder{}, 0}, fn recorded, {work_order, _version} ->
-      {WorkOrder.apply_event(work_order, Codec.decode(recorded)), recorded.event_number}
-    end)
+  defp work_order do
+    %Aggregate{
+      initial: %WorkOrder{},
+      apply: &WorkOrder.apply_event/2,
+      encode: &Codec.encode/1,
+      decode: &Codec.decode/1
+    }
   end
 
   defp authorize(scope, :submit_work_order) when is_member(scope), do: :ok
