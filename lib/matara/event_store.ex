@@ -14,8 +14,11 @@ defmodule Matara.EventStore do
   `Ecto.Multi`; put inline projection steps before it, so the partition lock is
   taken last and held briefly.
 
-  A subscriber receives `{:events, [RecordedEvent.t()]}` and calls `ack/2` with
-  the `event_number` of the last event it handled before the next batch comes.
+  A subscription follows a partition, or one of its streams when given the
+  `:stream` option. It is known by its partition and name, so each context names
+  its own subscriptions. A subscriber receives `{:events, [RecordedEvent.t()]}`
+  and calls `ack/3` with the `event_number` of the last event it handled before
+  the next batch comes.
   """
 
   alias Matara.EventStore.{Streams, Subscriptions}
@@ -27,6 +30,6 @@ defmodule Matara.EventStore do
   defdelegate read(stream_name, from_version \\ 0, count \\ 1000), to: Streams
   defdelegate stream(stream_name, from_version \\ 0, batch_size \\ 1000), to: Streams
   defdelegate delete_stream(stream_name, expected), to: Streams
-  defdelegate subscribe(name, stream_name, opts \\ []), to: Subscriptions
-  defdelegate ack(name, version), to: Subscriptions
+  defdelegate subscribe(subscription_name, partition_id, opts \\ []), to: Subscriptions
+  defdelegate ack(subscription_name, partition_id, version), to: Subscriptions
 end

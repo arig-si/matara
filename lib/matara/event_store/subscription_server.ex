@@ -8,56 +8,58 @@ defmodule Matara.EventStore.SubscriptionServer do
 
   @notifications Matara.EventStore.Notifications
 
-  def start_link({name, stream_name, opts}) do
-    GenServer.start_link(__MODULE__, {name, stream_name, opts},
-      name: {:via, Registry, {Matara.EventStore.Subscriptions.registry(), name}}
+  def start_link({subscription_name, partition_id, opts}) do
+    GenServer.start_link(__MODULE__, {subscription_name, partition_id, opts},
+      name:
+        {:via, Registry,
+         {Matara.EventStore.Subscriptions.registry(), {partition_id, subscription_name}}}
     )
   end
 
   @impl true
-  def init({name, stream_name, opts}) do
-    subscriber = Keyword.fetch!(opts, :subscriber)
-    Process.monitor(subscriber)
-    Postgrex.Notifications.listen(@notifications, Streams.channel())
+  def init({subscription_name, partition_id, opts}) do
+    stream_name = Keyword.get(opts, :stream)
 
-    Repo.insert_all(Subscription, [%{name: name, stream_name: stream_name}],
+    Repo.insert_all(
+      Subscription,
+      [%{partition_stream_id: partition_id, name: subscription_name, stream_name: stream_name}],
       on_conflict: :nothing,
-      conflict_target: [:stream_name, :name]
+      conflict_target: [:partition_stream_id, :name]
     )
 
-    last_seen =
-      Repo.one!(
-        from(subscription in Subscription,
-          where: subscription.stream_name == ^stream_name and subscription.name == ^name,
-          select: subscription.last_seen
-        )
-      )
+    subscription =
+      Repo.get_by!(Subscription, partition_stream_id: partition_id, name: subscription_name)
 
-    state = %{
-      name: name,
-      stream_name: stream_name,
-      subscriber: subscriber,
-      last_seen: last_seen,
-      in_flight: nil,
-      batch_size: Keyword.get(opts, :batch_size, 100),
-      poll_interval: Keyword.get(opts, :poll_interval, 5_000),
-      timer: nil
-    }
+    if subscription.stream_name == stream_name do
+      subscriber = Keyword.fetch!(opts, :subscriber)
+      Process.monitor(subscriber)
+      Postgrex.Notifications.listen(@notifications, Streams.channel())
 
-    {:ok, state, {:continue, :fetch}}
+      state = %{
+        subscription: subscription,
+        subscriber: subscriber,
+        in_flight: nil,
+        batch_size: Keyword.get(opts, :batch_size, 100),
+        poll_interval: Keyword.get(opts, :poll_interval, 5_000),
+        timer: nil
+      }
+
+      {:ok, state, {:continue, :fetch}}
+    else
+      {:stop, :subscribed_to_another_stream}
+    end
   end
 
   @impl true
   def handle_continue(:fetch, state), do: {:noreply, fetch(state)}
 
   @impl true
-  def handle_call({:ack, version}, _from, state) when version > state.last_seen do
-    from(subscription in Subscription,
-      where: subscription.stream_name == ^state.stream_name and subscription.name == ^state.name
-    )
+  def handle_call({:ack, version}, _from, %{subscription: subscription} = state)
+      when version > subscription.last_seen do
+    from(row in Subscription, where: row.id == ^subscription.id)
     |> Repo.update_all(set: [last_seen: version])
 
-    state = %{state | last_seen: version}
+    state = %{state | subscription: %{subscription | last_seen: version}}
 
     if state.in_flight && version >= state.in_flight,
       do: {:reply, :ok, %{state | in_flight: nil}, {:continue, :fetch}},
@@ -77,8 +79,14 @@ defmodule Matara.EventStore.SubscriptionServer do
 
   defp fetch(%{in_flight: in_flight} = state) when in_flight != nil, do: state
 
-  defp fetch(state) do
-    {:ok, events} = Streams.read(state.stream_name, state.last_seen + 1, state.batch_size)
+  defp fetch(%{subscription: subscription} = state) do
+    events =
+      Streams.read_subscription(
+        subscription.partition_stream_id,
+        subscription.stream_name,
+        subscription.last_seen + 1,
+        state.batch_size
+      )
 
     case events do
       [] ->

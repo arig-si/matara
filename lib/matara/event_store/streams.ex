@@ -82,15 +82,38 @@ defmodule Matara.EventStore.Streams do
   end
 
   def read(stream_name, from_version \\ 0, count \\ 1000) do
-    events =
-      from([membership, stream] in recorded_events(),
-        where: stream.stream_name == ^stream_name and membership.stream_version >= ^from_version,
-        order_by: membership.stream_version,
-        limit: ^count
-      )
-      |> Repo.all()
+    {:ok,
+     read_where(
+       dynamic([_membership, stream], stream.stream_name == ^stream_name),
+       from_version,
+       count
+     )}
+  end
 
-    {:ok, events}
+  def read_subscription(partition_id, nil, from_version, count),
+    do:
+      read_where(
+        dynamic([membership], membership.stream_id == ^partition_id),
+        from_version,
+        count
+      )
+
+  def read_subscription(partition_id, stream_name, from_version, count) do
+    dynamic(
+      [_membership, stream],
+      stream.stream_name == ^stream_name and stream.partition_stream_id == ^partition_id
+    )
+    |> read_where(from_version, count)
+  end
+
+  defp read_where(stream_filter, from_version, count) do
+    from([membership] in recorded_events(),
+      where: ^stream_filter,
+      where: membership.stream_version >= ^from_version,
+      order_by: membership.stream_version,
+      limit: ^count
+    )
+    |> Repo.all()
   end
 
   def stream(stream_name, from_version \\ 0, batch_size \\ 1000) do

@@ -133,7 +133,7 @@ defmodule Matara.EventStoreTest do
       result =
         Multi.new()
         |> Multi.insert_all(:projection, "event_store_subscriptions", [
-          %{name: "projection", stream_name: "x"}
+          %{name: "projection", partition_stream_id: billing()[:partition_id]}
         ])
         |> EventStore.append_multi("order-1", 0, [event(2)], billing())
         |> Repo.transaction()
@@ -244,52 +244,80 @@ defmodule Matara.EventStoreTest do
         for {_, pid, _, _} <- DynamicSupervisor.which_children(supervisor),
             do: DynamicSupervisor.terminate_child(supervisor, pid)
       end)
+
+      [billing_id: billing()[:partition_id], inventory_id: inventory()[:partition_id]]
     end
 
-    test "delivers batches and resumes from the last acknowledged event" do
-      {:ok, _} = append("order-1", :no_stream, events(1..3))
+    test "delivers a partition's events and resumes from the last ack", %{billing_id: billing_id} do
+      {:ok, _} = append("order-1", :no_stream, events(1..2))
+      {:ok, _} = append("stock-1", :no_stream, [event(3)], inventory())
+      {:ok, _} = append("order-2", :no_stream, [event(4)])
 
-      {:ok, pid} = EventStore.subscribe("resumer", "order-1", batch_size: 2, poll_interval: 10)
+      {:ok, pid} = EventStore.subscribe("mailer", billing_id, batch_size: 2, poll_interval: 10)
       assert_receive {:events, [%{event_number: 1}, %{event_number: 2}]}
       refute_receive {:events, _}, 50
 
-      assert :ok = EventStore.ack("resumer", 2)
-      assert_receive {:events, [%{event_number: 3}]}
+      assert :ok = EventStore.ack("mailer", billing_id, 2)
+      assert_receive {:events, [%{event_number: 3, data: %{"n" => 4}}]}
 
-      {:ok, _} = append("order-1", 3, [event(4)])
+      {:ok, _} = append("order-2", 1, [event(5)])
       refute_receive {:events, _}, 50
-      assert :ok = EventStore.ack("resumer", 3)
-      assert_receive {:events, [%{event_number: 4}]}
+      assert :ok = EventStore.ack("mailer", billing_id, 3)
+      assert_receive {:events, [%{event_number: 4, data: %{"n" => 5}}]}
 
       GenServer.stop(pid)
-      {:ok, _} = EventStore.subscribe("resumer", "order-1", poll_interval: 10)
+      {:ok, _} = EventStore.subscribe("mailer", billing_id, poll_interval: 10)
       assert_receive {:events, [%{event_number: 4}]}
     end
 
-    test "delivers only its partition's events" do
+    test "follows one stream of the partition", %{billing_id: billing_id} do
       {:ok, _} = append("order-1", :no_stream, [event(1)])
-      {:ok, _} = append("stock-1", :no_stream, [event(2)], inventory())
+      {:ok, _} = append("order-2", :no_stream, [event(2)])
 
-      {:ok, _} = EventStore.subscribe("billing", "$all:billing", poll_interval: 10)
-      assert_receive {:events, [%{data: %{"n" => 1}, event_number: 1}]}
+      {:ok, _} =
+        EventStore.subscribe("watcher", billing_id, stream: "order-2", poll_interval: 10)
+
+      assert_receive {:events, [%{stream_name: "order-2", event_number: 1}]}
       refute_receive {:events, _}, 50
     end
 
-    test "allows one process per subscription name" do
-      {:ok, _} = EventStore.subscribe("unique", "$all:billing", poll_interval: 10)
+    test "only follows a stream of its own partition", %{inventory_id: inventory_id} do
+      {:ok, _} = append("order-1", :no_stream, [event(1)])
 
-      assert {:error, :subscription_already_exists} =
-               EventStore.subscribe("unique", "$all:billing")
+      {:ok, _} =
+        EventStore.subscribe("watcher", inventory_id, stream: "order-1", poll_interval: 10)
 
-      assert {:error, :subscription_not_found} = EventStore.ack("other", 1)
+      refute_receive {:events, _}, 50
     end
 
-    test "stops when the subscriber exits" do
+    test "keeps a subscription on the stream it was created for", %{billing_id: billing_id} do
+      {:ok, pid} = EventStore.subscribe("watcher", billing_id, stream: "order-1")
+      GenServer.stop(pid)
+
+      assert {:error, :subscribed_to_another_stream} =
+               EventStore.subscribe("watcher", billing_id, stream: "order-2")
+    end
+
+    test "names subscriptions within their partition", %{
+      billing_id: billing_id,
+      inventory_id: inventory_id
+    } do
+      {:ok, _} = EventStore.subscribe("mailer", billing_id, poll_interval: 10)
+      {:ok, _} = EventStore.subscribe("mailer", inventory_id, poll_interval: 10)
+
+      assert {:error, :subscription_already_exists} =
+               EventStore.subscribe("mailer", billing_id)
+
+      assert :ok = EventStore.ack("mailer", inventory_id, 1)
+      assert {:error, :subscription_not_found} = EventStore.ack("other", billing_id, 1)
+    end
+
+    test "stops when the subscriber exits", %{billing_id: billing_id} do
       parent = self()
 
       subscriber =
         spawn(fn ->
-          {:ok, pid} = EventStore.subscribe("mailer", "$all:billing", poll_interval: 10)
+          {:ok, pid} = EventStore.subscribe("mailer", billing_id, poll_interval: 10)
           send(parent, {:subscribed, pid})
           receive do: (:stop -> :ok)
         end)

@@ -7,12 +7,13 @@ defmodule Matara.EventStore.Subscriptions do
   def registry, do: @registry
   def supervisor, do: @supervisor
 
-  def subscribe(name, stream_name, opts \\ []) when is_binary(name) and is_binary(stream_name) do
+  def subscribe(subscription_name, partition_id, opts \\ [])
+      when is_binary(subscription_name) and is_integer(partition_id) do
     opts = Keyword.put_new(opts, :subscriber, self())
 
     case DynamicSupervisor.start_child(
            @supervisor,
-           {SubscriptionServer, {name, stream_name, opts}}
+           {SubscriptionServer, {subscription_name, partition_id, opts}}
          ) do
       {:ok, pid} -> {:ok, pid}
       {:error, {:already_started, _pid}} -> {:error, :subscription_already_exists}
@@ -20,8 +21,8 @@ defmodule Matara.EventStore.Subscriptions do
     end
   end
 
-  def ack(name, version) when is_integer(version) do
-    case Registry.lookup(@registry, name) do
+  def ack(subscription_name, partition_id, version) when is_integer(version) do
+    case Registry.lookup(@registry, {partition_id, subscription_name}) do
       [{pid, _}] -> GenServer.call(pid, {:ack, version})
       [] -> {:error, :subscription_not_found}
     end
