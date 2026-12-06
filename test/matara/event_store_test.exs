@@ -5,12 +5,20 @@ defmodule Matara.EventStoreTest do
   alias Matara.EventStore
   alias Matara.EventStore.EventData
 
-  @billing [partition: "billing"]
+  defp billing do
+    {:ok, partition_id} = EventStore.create_partition("billing")
+    [partition_id: partition_id]
+  end
+
+  defp inventory do
+    {:ok, partition_id} = EventStore.create_partition("inventory")
+    [partition_id: partition_id]
+  end
 
   defp event(n), do: %EventData{event_type: "test.happened", data: %{"n" => n}}
   defp events(range), do: Enum.map(range, &event/1)
 
-  defp append(stream_name, expected, events, opts \\ @billing),
+  defp append(stream_name, expected, events, opts \\ billing()),
     do: EventStore.append(stream_name, expected, events, opts)
 
   defp numbers(stream_name) do
@@ -43,7 +51,7 @@ defmodule Matara.EventStoreTest do
 
     test "gives events dense positions within their partition" do
       {:ok, _} = append("order-1", :no_stream, events(1..2))
-      {:ok, _} = append("stock-1", :no_stream, [event(3)], partition: "inventory")
+      {:ok, _} = append("stock-1", :no_stream, [event(3)], inventory())
       {:ok, _} = append("order-2", :no_stream, [event(4)])
 
       {:ok, billing} = EventStore.read("$all:billing")
@@ -61,7 +69,7 @@ defmodule Matara.EventStoreTest do
       {:ok, 1} = append("order-1", :no_stream, [event(1)])
 
       assert {:error, :wrong_partition} =
-               append("order-1", 1, [event(2)], partition: "inventory")
+               append("order-1", 1, [event(2)], inventory())
 
       assert numbers("order-1") == [1]
 
@@ -96,6 +104,11 @@ defmodule Matara.EventStoreTest do
       assert %DateTime{} = recorded.created_at
     end
 
+    test "returns the partition's id on every create" do
+      assert billing() == billing()
+      assert billing() != inventory()
+    end
+
     test "requires a partition and refuses to append to one" do
       assert_raise KeyError, fn -> append("order-1", :any, [event(1)], []) end
       assert_raise ArgumentError, fn -> append("$all:billing", :any, [event(1)]) end
@@ -103,18 +116,13 @@ defmodule Matara.EventStoreTest do
   end
 
   describe "append_multi/5" do
-    setup do
-      :ok = EventStore.create_partition("billing")
-      :ok = EventStore.create_partition("inventory")
-    end
-
     test "commits inline projections with the append" do
       result =
         Multi.new()
         |> Multi.run(:projection, fn repo, _ ->
           {:ok, repo.query!("SELECT 1")}
         end)
-        |> EventStore.append_multi("order-1", :no_stream, [event(1)], @billing)
+        |> EventStore.append_multi("order-1", :no_stream, [event(1)], billing())
         |> Repo.transaction()
 
       assert {:ok, %{{:event_store, "order-1", :stream} => %{version: 1}}} = result
@@ -128,7 +136,7 @@ defmodule Matara.EventStoreTest do
         |> Multi.insert_all(:projection, "event_store_subscriptions", [
           %{name: "projection", stream_name: "x"}
         ])
-        |> EventStore.append_multi("order-1", 0, [event(2)], @billing)
+        |> EventStore.append_multi("order-1", 0, [event(2)], billing())
         |> Repo.transaction()
 
       assert {:error, {:event_store, "order-1", :stream}, :wrong_expected_version, _} = result
@@ -142,33 +150,18 @@ defmodule Matara.EventStoreTest do
     test "appends to several streams of one partition in one transaction" do
       assert {:ok, _} =
                Multi.new()
-               |> EventStore.append_multi("order-1", :no_stream, [event(1)], @billing)
-               |> EventStore.append_multi("order-2", :no_stream, [event(2)], @billing)
+               |> EventStore.append_multi("order-1", :no_stream, [event(1)], billing())
+               |> EventStore.append_multi("order-2", :no_stream, [event(2)], billing())
                |> Repo.transaction()
 
       assert numbers("$all:billing") == [1, 2]
     end
 
-    test "needs the partition to exist" do
-      multi =
-        EventStore.append_multi(Multi.new(), "parcel-1", :no_stream, [event(1)],
-          partition: "shipping"
-        )
-
-      assert {:error, {:event_store, "parcel-1", :stream}, :partition_not_found, _} =
-               Repo.transaction(multi)
-
-      assert :ok = EventStore.create_partition("shipping")
-      assert :ok = EventStore.create_partition("shipping")
-      assert {:ok, _} = Repo.transaction(multi)
-      assert numbers("$all:shipping") == [1]
-    end
-
     test "refuses to append to two partitions in one transaction" do
       result =
         Multi.new()
-        |> EventStore.append_multi("order-1", :no_stream, [event(1)], @billing)
-        |> EventStore.append_multi("stock-1", :no_stream, [event(2)], partition: "inventory")
+        |> EventStore.append_multi("order-1", :no_stream, [event(1)], billing())
+        |> EventStore.append_multi("stock-1", :no_stream, [event(2)], inventory())
         |> Repo.transaction()
 
       assert {:error, {:event_store, "stock-1", :stream}, :cross_partition, _} = result
@@ -182,7 +175,7 @@ defmodule Matara.EventStoreTest do
       {:ok, [first, second]} = EventStore.read("order-1")
 
       assert {:ok, 2} =
-               EventStore.link("vip", :no_stream, [second.event_id, first.event_id], @billing)
+               EventStore.link("vip", :no_stream, [second.event_id, first.event_id], billing())
 
       assert {:ok, [a, b]} = EventStore.read("vip")
       assert {a.event_number, a.stream_name, a.stream_version} == {1, "order-1", 2}
@@ -196,10 +189,10 @@ defmodule Matara.EventStoreTest do
       {:ok, [recorded]} = EventStore.read("order-1")
 
       assert {:error, :event_not_found} =
-               EventStore.link("vip", :any, [Ecto.UUID.generate()], @billing)
+               EventStore.link("vip", :any, [Ecto.UUID.generate()], billing())
 
       assert {:error, :already_linked} =
-               EventStore.link("order-1", :any, [recorded.event_id], @billing)
+               EventStore.link("order-1", :any, [recorded.event_id], billing())
     end
   end
 
@@ -276,7 +269,7 @@ defmodule Matara.EventStoreTest do
 
     test "delivers only its partition's events" do
       {:ok, _} = append("order-1", :no_stream, [event(1)])
-      {:ok, _} = append("stock-1", :no_stream, [event(2)], partition: "inventory")
+      {:ok, _} = append("stock-1", :no_stream, [event(2)], inventory())
 
       {:ok, _} = EventStore.subscribe("billing", "$all:billing", poll_interval: 10)
       assert_receive {:events, [%{data: %{"n" => 1}, partition_position: 1}]}

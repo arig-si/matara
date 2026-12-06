@@ -11,40 +11,43 @@ defmodule Matara.EventStore.Streams do
   def channel, do: @channel
 
   def create_partition(partition) do
-    Repo.insert_all(StoredStream, [%{stream_name: StoredStream.partition_name(partition)}],
+    stream_name = StoredStream.partition_name(partition)
+
+    Repo.insert_all(StoredStream, [%{stream_name: stream_name}],
       on_conflict: :nothing,
       conflict_target: :stream_name
     )
 
-    :ok
+    {:ok,
+     Repo.one!(
+       from(stream in StoredStream, where: stream.stream_name == ^stream_name, select: stream.id)
+     )}
   end
 
   def append(stream_name, expected, events, opts) do
-    with_partition(opts, fn ->
-      Multi.new()
-      |> append_multi(stream_name, expected, events, opts)
-      |> Repo.transaction()
-      |> case do
-        {:ok, changes} -> {:ok, changes[{:event_store, stream_name, :stream}].version}
-        {:error, _step, reason, _changes} -> {:error, reason}
-      end
-    end)
+    Multi.new()
+    |> append_multi(stream_name, expected, events, opts)
+    |> Repo.transaction()
+    |> case do
+      {:ok, changes} -> {:ok, changes[{:event_store, stream_name, :stream}].version}
+      {:error, _step, reason, _changes} -> {:error, reason}
+    end
   end
 
   def append_multi(multi, stream_name, expected, events, opts)
       when is_binary(stream_name) and is_list(events) and events != [] do
     refuse_partition!(stream_name)
-    partition_name = opts |> Keyword.fetch!(:partition) |> StoredStream.partition_name()
+    partition_id = Keyword.fetch!(opts, :partition_id)
     count = length(events)
     rows = Enum.map(events, &event_row/1)
     ids = Enum.map(rows, & &1.id)
 
     multi
     |> Multi.run({:event_store, stream_name, :stream}, fn repo, changes ->
-      if other_partition?(changes, partition_name),
+      if other_partition?(changes, partition_id),
         do: {:error, :cross_partition},
         else:
-          reserve_versions(repo, stream_name, expected, count, partition_name, opts[:stream_type])
+          reserve_versions(repo, stream_name, expected, count, partition_id, opts[:stream_type])
     end)
     |> Multi.run({:event_store, stream_name, :events}, fn repo, changes ->
       %{id: stream_id, version: version} = changes[{:event_store, stream_name, :stream}]
@@ -61,34 +64,21 @@ defmodule Matara.EventStore.Streams do
   def link(stream_name, expected, event_ids, opts)
       when is_binary(stream_name) and is_list(event_ids) and event_ids != [] do
     refuse_partition!(stream_name)
-    partition_name = opts |> Keyword.fetch!(:partition) |> StoredStream.partition_name()
+    partition_id = Keyword.fetch!(opts, :partition_id)
     count = length(event_ids)
 
-    with_partition(opts, fn ->
-      Multi.new()
-      |> Multi.run(:stream, fn repo, _changes ->
-        reserve_versions(repo, stream_name, expected, count, partition_name, opts[:stream_type])
-      end)
-      |> Multi.run(:originals, fn repo, _changes -> originals(repo, event_ids) end)
-      |> Multi.run(:link, fn repo, %{stream: stream, originals: originals} ->
-        insert_links(repo, event_ids, originals, stream.id, stream.version - count + 1)
-      end)
-      |> Repo.transaction()
-      |> case do
-        {:ok, %{stream: stream}} -> {:ok, stream.version}
-        {:error, _step, reason, _changes} -> {:error, reason}
-      end
+    Multi.new()
+    |> Multi.run(:stream, fn repo, _changes ->
+      reserve_versions(repo, stream_name, expected, count, partition_id, opts[:stream_type])
     end)
-  end
-
-  defp with_partition(opts, transaction) do
-    case transaction.() do
-      {:error, :partition_not_found} ->
-        opts |> Keyword.fetch!(:partition) |> create_partition()
-        transaction.()
-
-      result ->
-        result
+    |> Multi.run(:originals, fn repo, _changes -> originals(repo, event_ids) end)
+    |> Multi.run(:link, fn repo, %{stream: stream, originals: originals} ->
+      insert_links(repo, event_ids, originals, stream.id, stream.version - count + 1)
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{stream: stream}} -> {:ok, stream.version}
+      {:error, _step, reason, _changes} -> {:error, reason}
     end
   end
 
@@ -147,9 +137,9 @@ defmodule Matara.EventStore.Streams do
       do: raise(ArgumentError, "#{stream_name} is a partition, written by the store")
   end
 
-  defp other_partition?(changes, partition_name) do
+  defp other_partition?(changes, partition_id) do
     Enum.any?(changes, fn
-      {{:event_store, _stream_name, :stream}, stream} -> stream.partition_name != partition_name
+      {{:event_store, _stream_name, :stream}, stream} -> stream.partition_id != partition_id
       _change -> false
     end)
   end
@@ -180,42 +170,10 @@ defmodule Matara.EventStore.Streams do
     end)
   end
 
-  defp reserve_versions(repo, stream_name, expected, count, partition_name, stream_type) do
-    case partition_id(repo, partition_name) do
-      nil ->
-        {:error, :partition_not_found}
-
-      partition_id ->
-        reserve_versions(
-          repo,
-          stream_name,
-          expected,
-          count,
-          partition_name,
-          partition_id,
-          stream_type
-        )
-    end
-  end
-
-  defp reserve_versions(
-         repo,
-         stream_name,
-         expected,
-         count,
-         partition_name,
-         partition_id,
-         stream_type
-       ) do
+  defp reserve_versions(repo, stream_name, expected, count, partition_id, stream_type) do
     case update_versions(repo, expected, stream_name, count, partition_id, stream_type) do
       [%{partition_stream_id: ^partition_id} = stream] ->
-        {:ok,
-         %{
-           id: stream.id,
-           version: stream.stream_version,
-           partition_id: partition_id,
-           partition_name: partition_name
-         }}
+        {:ok, %{id: stream.id, version: stream.stream_version, partition_id: partition_id}}
 
       [_stream] ->
         {:error, :wrong_partition}
@@ -264,11 +222,6 @@ defmodule Matara.EventStore.Streams do
       update: [inc: [stream_version: ^count]]
     )
     |> where_version(expected)
-  end
-
-  defp partition_id(repo, partition_name) do
-    from(stream in StoredStream, where: stream.stream_name == ^partition_name, select: stream.id)
-    |> repo.one()
   end
 
   defp add_to_partition(repo, partition_id, ids, original_stream_id, first_original_version) do

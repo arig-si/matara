@@ -1,8 +1,9 @@
 defmodule Matara.EventStore do
   @moduledoc """
-  Every stream belongs to one partition, a bounded context such as `"billing"`,
-  given as the `:partition` option when the stream is created and never changed.
-  Each partition has a stream, `"$all:billing"`, whose version orders that
+  Every stream belongs to one partition, a bounded context such as `"billing"`.
+  A context gets its partition's id once from `create_partition/1` and passes it
+  as `:partition_id` to every append; a stream keeps the partition it was created
+  in. Each partition has a stream, `"$all:billing"`, whose version orders that
   partition's events. Partitions have no order relative to each other. One
   transaction appends to one partition; contexts talk only through explicit
   integration events.
@@ -11,10 +12,7 @@ defmodule Matara.EventStore do
   `:any`, `:no_stream` or `:stream_exists`. A mismatch returns
   `{:error, :wrong_expected_version}`. `append_multi/5` adds an append to an
   `Ecto.Multi`; put inline projection steps before it, so the partition lock is
-  taken last and held briefly. For a partition that does not exist yet it returns
-  `{:error, :partition_not_found}`: call `create_partition/1` outside the
-  transaction and run the command again. `append/4` and `link/4` do this
-  themselves.
+  taken last and held briefly.
 
   A subscriber receives `{:events, [RecordedEvent.t()]}` and calls `ack/2` with
   the `event_number` of the last event it handled before the next batch comes.
