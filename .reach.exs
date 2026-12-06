@@ -10,7 +10,9 @@
       "Matara.Schema",
       "Matara.Text",
       "Matara.Input",
-      "Matara.Page"
+      "Matara.Page",
+      "Matara.EventStore",
+      "Matara.EventStore.*"
     ],
     access: [
       "Matara.Access.*"

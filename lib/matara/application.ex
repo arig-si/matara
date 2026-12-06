@@ -10,6 +10,7 @@ defmodule Matara.Application do
     children = [
       MataraWeb.Telemetry,
       Matara.Repo,
+      Matara.EventStore.Supervisor,
       {MataraWeb.WorkItemMcp.Server, transport: {:streamable_http, start: true}},
       {MataraWeb.CustomerMcp.Server,
        transport: {:streamable_http, start: true}, session_store: false},
