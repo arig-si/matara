@@ -1,7 +1,5 @@
 defmodule Matara.EventStore do
   @moduledoc """
-  An append-only event store in Postgres.
-
   Every stream belongs to one partition, a bounded context such as `"billing"`,
   given as the `:partition` option when the stream is created and never changed.
   Each partition has a stream, `"$all:billing"`, whose version orders that
@@ -17,7 +15,6 @@ defmodule Matara.EventStore do
 
   A subscriber receives `{:events, [RecordedEvent.t()]}` and calls `ack/2` with
   the `event_number` of the last event it handled before the next batch comes.
-  A consumer of several partitions keeps one subscription per partition.
   """
 
   alias Matara.EventStore.{Streams, Subscriptions}
