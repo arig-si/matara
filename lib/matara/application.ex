@@ -11,6 +11,7 @@ defmodule Matara.Application do
       MataraWeb.Telemetry,
       Matara.Repo,
       Matara.EventStore.Supervisor,
+      Matara.Work.Evented.Partition,
       {MataraWeb.WorkItemMcp.Server, transport: {:streamable_http, start: true}},
       {MataraWeb.CustomerMcp.Server,
        transport: {:streamable_http, start: true}, session_store: false},

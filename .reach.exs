@@ -83,7 +83,8 @@
       "Matara.Work.WorkOrder.Params",
       "Matara.Work.Events.*",
       "Matara.Work.Evented",
-      "Matara.Work.Evented.Codec"
+      "Matara.Work.Evented.Codec",
+      "Matara.Work.Evented.Partition"
     ],
     cross_context: [
       "Matara.CrossContext",

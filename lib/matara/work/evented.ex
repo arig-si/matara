@@ -11,11 +11,9 @@ defmodule Matara.Work.Evented do
 
   alias Matara.{Accounts, EventStore, Input, Repo, Revisions}
   alias Matara.EventStore.Aggregate
-  alias Matara.Work.Evented.Codec
+  alias Matara.Work.Evented.{Codec, Partition}
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Params
-
-  @partition "work"
 
   def submit_work_order(scope, attrs) do
     with :ok <- authorize(scope, :submit_work_order),
@@ -69,12 +67,10 @@ defmodule Matara.Work.Evented do
   end
 
   defp execute(id, action) do
-    with {:ok, partition_id} <- EventStore.create_partition(@partition) do
-      EventStore.execute(to_string(id), work_order(), action,
-        partition_id: partition_id,
-        stream_type: "work_order"
-      )
-    end
+    EventStore.execute(to_string(id), work_order(), action,
+      partition_id: Partition.id(),
+      stream_type: "work_order"
+    )
   end
 
   defp work_order do
