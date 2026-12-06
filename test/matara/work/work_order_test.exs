@@ -70,8 +70,11 @@ defmodule Matara.Work.WorkOrderTest do
       submitted = rebuild(events)
       created = rebuild(Enum.take(events, 1))
 
-      assert {:error, :conflict} = WorkOrder.submit_work_order(submitted, params, opts)
-      assert {:error, :conflict} = WorkOrder.submit_work_order(created, params, opts)
+      assert {:error, {:conflict, "the Work Order is not new"}} =
+               WorkOrder.submit_work_order(submitted, params, opts)
+
+      assert {:error, {:conflict, "the Work Order is not new"}} =
+               WorkOrder.submit_work_order(created, params, opts)
     end
   end
 

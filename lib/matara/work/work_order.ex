@@ -2,8 +2,9 @@ defmodule Matara.Work.WorkOrder do
   @moduledoc """
   The event-sourced Work Order. It is rebuilt from its events with
   `apply_event/2`. An action takes params that `Matara.Work.WorkOrder.Params`
-  already validated, plus the ids and actor in `opts`, and returns the events
-  it decided or the rule it broke. It reads no database and no clock.
+  already validated, plus the ids and actor in `opts`, and returns
+  `{:ok, events}` or, when it refuses, `{:error, {kind, message}}`. It reads no
+  database and no clock.
   """
 
   alias Matara.Work.Events.{WorkItemCreated, WorkOrderCreated, WorkOrderSubmitted}
@@ -51,7 +52,8 @@ defmodule Matara.Work.WorkOrder do
      ]}
   end
 
-  def submit_work_order(%__MODULE__{}, _params, _opts), do: {:error, :conflict}
+  def submit_work_order(%__MODULE__{}, _params, _opts),
+    do: {:error, {:conflict, "the Work Order is not new"}}
 
   def apply_event(%__MODULE__{} = work_order, %WorkOrderCreated{} = event) do
     %{
