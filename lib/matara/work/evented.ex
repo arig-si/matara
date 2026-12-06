@@ -15,20 +15,19 @@ defmodule Matara.Work.Evented do
   alias Matara.Work.{Ids, WorkOrder}
   alias Matara.Work.WorkOrder.Params
 
-  def submit_work_order(scope, attrs) do
+  def submit_work_order(scope, attrs, opts \\ []) do
     with :ok <- authorize(scope, :submit_work_order),
          {:ok, params} <- Params.submit_work_order(attrs),
          {:ok, params} <- resolve_customer(scope, params),
          {:ok, params} <- freeze_revision(scope, params) do
-      id = Ids.new_work_order_id()
+      params =
+        Map.merge(params, %{
+          work_order_id: Ids.new_work_order_id(),
+          root_work_item_id: Ids.new_work_item_id(),
+          submitted_by_user_id: scope.subject_id
+        })
 
-      opts = [
-        work_order_id: id,
-        root_work_item_id: Ids.new_work_item_id(),
-        submitted_by_user_id: scope.subject_id
-      ]
-
-      execute(id, &WorkOrder.submit_work_order(&1, params, opts))
+      execute(params.work_order_id, &WorkOrder.submit_work_order(&1, params, opts), opts)
     end
   end
 
@@ -66,10 +65,12 @@ defmodule Matara.Work.Evented do
     end)
   end
 
-  defp execute(id, action) do
-    EventStore.execute(to_string(id), work_order(), action,
-      partition_id: Partition.id(),
-      stream_type: "work_order"
+  defp execute(id, action, opts) do
+    EventStore.execute(
+      to_string(id),
+      work_order(),
+      action,
+      Keyword.merge(opts, partition_id: Partition.id(), stream_type: "work_order")
     )
   end
 

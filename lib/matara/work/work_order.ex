@@ -1,8 +1,8 @@
 defmodule Matara.Work.WorkOrder do
   @moduledoc """
   The event-sourced Work Order. It is rebuilt from its events with
-  `apply_event/2`. An action takes params that `Matara.Work.WorkOrder.Params`
-  already validated, plus the ids and actor in `opts`, and returns
+  `apply_event/2`. An action takes its command's params, already valid, and
+  `opts` for the call, such as correlation metadata, and returns
   `{:ok, events}` or, when it refuses, `{:error, {kind, message}}`. It reads no
   database and no clock.
   """
@@ -21,9 +21,9 @@ defmodule Matara.Work.WorkOrder do
     work_items: %{}
   ]
 
-  def submit_work_order(%__MODULE__{status: :new}, params, opts) do
-    id = Keyword.fetch!(opts, :work_order_id)
-    root_id = Keyword.fetch!(opts, :root_work_item_id)
+  def submit_work_order(%__MODULE__{status: :new}, params, _opts) do
+    id = params.work_order_id
+    root_id = params.root_work_item_id
 
     {:ok,
      [
@@ -37,7 +37,7 @@ defmodule Matara.Work.WorkOrder do
        %WorkOrderSubmitted{
          work_order_id: id,
          root_work_item_id: root_id,
-         submitted_by_user_id: Keyword.fetch!(opts, :submitted_by_user_id)
+         submitted_by_user_id: params.submitted_by_user_id
        },
        %WorkItemCreated{
          work_item_id: root_id,
