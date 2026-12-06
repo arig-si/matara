@@ -1,7 +1,7 @@
 defmodule MataraWeb.CustomerMcp.ToolsTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Floors, History, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Floors, Revisions, Work}
   alias Matara.Files.File
   alias Matara.Floors.FloorFile
   alias MataraWeb.CustomerMcp.Tools
@@ -673,7 +673,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   defp assert_history(person, order, kind, key, value) do
-    assert {:ok, %{data: events}} = History.list_events(person, order.id, %{"kind" => kind})
+    assert {:ok, %{data: events}} = Work.list_events(person, order.id, %{"kind" => kind})
     root_id = order.root_item_id
     assert %{detail: %{^key => ^value}} = Enum.find(events, &(&1.work_item_id == root_id))
   end

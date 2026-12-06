@@ -1,7 +1,5 @@
-defmodule Matara.Inbox.Wording do
-  @moduledoc false
-
-  alias Matara.Inbox.Projection
+defmodule Matara.Work.InboxWording do
+  alias Matara.Work.Inbox
 
   def batch([]), do: "Nothing new."
 
@@ -73,7 +71,7 @@ defmodule Matara.Inbox.Wording do
 
   defp describe("cancelled", actor, %{item_id: id, detail: d} = event, station) do
     head =
-      if Projection.by_supplier?(event, station),
+      if Inbox.by_supplier?(event, station),
         do: "You cancelled Work Item #{id}.",
         else: "Work Item #{id} was cancelled by #{actor}."
 

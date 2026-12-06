@@ -4,7 +4,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   import Matara.CrossContext, only: [authenticate_token: 1]
   import Matara.Work, only: [report_actual: 3]
   alias Matara.{AcceptanceFixtures, CrossContext, Revisions, Work}
-  alias Matara.History.Event
+  alias Matara.Work.Event
   alias Matara.Work.Item
   alias MataraWeb.CustomerMcp.Snapshot
 

@@ -1,7 +1,7 @@
 defmodule MataraWeb.WorkItemMcp.Reads do
   @moduledoc false
 
-  alias Matara.{Inbox, Money, Work}
+  alias Matara.{Money, Work}
   alias MataraWeb.Endpoint
 
   def call("work_item", scope, _args) do
@@ -45,7 +45,8 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   end
 
   def call("inbox", scope, _args) do
-    with {:ok, %{text: text}} <- Inbox.read_and_mark(scope, scope.subject_id), do: {:ok, text}
+    with {:ok, %{text: text}} <- Work.inbox_read_and_mark(scope, scope.subject_id),
+         do: {:ok, text}
   end
 
   defp budget(item),

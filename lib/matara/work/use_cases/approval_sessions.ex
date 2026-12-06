@@ -3,7 +3,6 @@ defmodule Matara.Work.UseCases.ApprovalSessions do
   import Matara.Work.ApprovalClosing, only: [approval_closure_events: 1]
   import Matara.Work.Item, only: [is_supplier: 2]
 
-  alias Matara.History
   alias Matara.Access.Scope
   alias Matara.Work.{ApprovalSession, Queries, Transaction}
 
@@ -60,7 +59,7 @@ defmodule Matara.Work.UseCases.ApprovalSessions do
     with :ok <- authorize(scope, :approval_wake_revision),
          {:ok, item} <- Queries.Items.fetch_visible_item(scope, item_id),
          :ok <- authorize(scope, :approval_wake_revision, item) do
-      {:ok, History.approval_revision(item.id)}
+      {:ok, Queries.Events.approval_revision(item.id)}
     end
   end
 

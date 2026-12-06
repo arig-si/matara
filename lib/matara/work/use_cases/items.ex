@@ -47,7 +47,7 @@ defmodule Matara.Work.UseCases.Items do
   def list_items(scope, order_id, page) do
     with {:ok, order} <- Queries.Orders.fetch_visible_order(scope, order_id) do
       last_state_change =
-        from e in Matara.History.Event,
+        from e in Matara.Work.Event,
           where: e.item_id == parent_as(:item).id and not is_nil(e.to_state),
           where: is_nil(e.from_state) or e.from_state != e.to_state,
           order_by: [desc: e.seq],

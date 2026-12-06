@@ -2,8 +2,8 @@ defmodule Matara.Work.Transaction do
   @moduledoc false
 
   import Ecto.Query
-  alias Matara.{Floors, History, Repo}
-  alias Matara.Work.{ApprovalClosing, Item, Order, Wanted, Queries}
+  alias Matara.{Floors, Repo}
+  alias Matara.Work.{ApprovalClosing, Events, Item, Order, Wanted, Queries}
 
   def run(actor, kind, operation) do
     outermost? = not Repo.in_transaction?()
@@ -14,7 +14,7 @@ defmodule Matara.Work.Transaction do
           {value, events} = refresh_wanted(value, events)
           {value, closures} = ApprovalClosing.close_ended_approval_requests(order, value, events)
           events = events ++ closures
-          History.append(order, actor, events)
+          Events.append(order, actor, events)
           {:ok, {value, order.id, events}}
         end
       end)
@@ -25,7 +25,7 @@ defmodule Matara.Work.Transaction do
           Item.notify_ended(item.id)
         end
 
-        History.notify(order_id, events)
+        Events.notify(order_id, events)
         if kind == "submitted", do: Floors.notify_change()
       end
 

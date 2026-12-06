@@ -1,38 +1,19 @@
-defmodule Matara.Inbox do
-  @moduledoc "Runner inboxes derived from committed Work Order History."
-
+defmodule Matara.Work.UseCases.Inboxes do
   import Matara.Work.Item, only: [is_supplier: 2]
 
-  alias Matara.History
   alias Matara.Access.{Scope, Tokens}
-  alias Matara.Inbox.{Projection, Wording}
-  alias Matara.Work.{Item, Queries, Transaction}
-
-  @doc "Counts unread entries for an already-authorized Work Item."
-  def pending(%Item{} = item) do
-    pending_by_item([item])[item.id]
-  end
-
-  @doc false
-  def pending_by_item([]), do: %{}
-
-  def pending_by_item([%{order_id: order_id} | _] = items) do
-    items
-    |> Enum.uniq_by(& &1.id)
-    |> snapshots(order_id)
-    |> Map.new(fn {id, inbox} -> {id, inbox.pending} end)
-  end
+  alias Matara.Work.{Events, Inbox, InboxWording, Queries, Transaction, UseCases}
 
   def read_and_mark(scope, item_id) do
     Transaction.run_on_item(scope, item_id, "cursor_moved", fn
       scope, order, item when is_supplier(scope, item) ->
-        inbox = snapshot(item)
+        inbox = Queries.Inboxes.snapshot(item)
 
         entries =
           inbox.entries
           |> Stream.unfold(fn queue ->
             case :queue.out(queue) do
-              {{:value, event}, rest} -> {Wording.entry(event, item.station_id), rest}
+              {{:value, event}, rest} -> {InboxWording.entry(event, item.station_id), rest}
               {:empty, _} -> nil
             end
           end)
@@ -41,7 +22,7 @@ defmodule Matara.Inbox do
         result = %{
           entries: entries,
           pending: inbox.pending - length(entries),
-          text: Wording.batch(entries)
+          text: InboxWording.batch(entries)
         }
 
         acknowledge(order, item, List.last(entries), inbox.pending, result)
@@ -70,38 +51,34 @@ defmodule Matara.Inbox do
     {:ok, order, result, changed, detail}
   end
 
-  @doc false
   def subscribe(scope, item_id) do
     with {:ok, item} <- authorize(scope, item_id),
-         :ok <- History.subscribe(scope, item.order_id),
+         :ok <- UseCases.Events.subscribe(scope, item.order_id),
          :ok <- Tokens.subscribe(scope.token_id) do
       {:ok, item.order_id}
     end
   end
 
-  @doc false
   def unsubscribe(scope, order_id) do
-    History.unsubscribe(order_id)
+    Events.unsubscribe(order_id)
     Tokens.unsubscribe(scope.token_id)
   end
 
-  @doc false
   def wake_snapshot(scope, item_id) do
     with {:ok, item} <- authorize(scope, item_id),
-         inbox = snapshot(item),
+         inbox = Queries.Inboxes.snapshot(item),
          {:ok, _item} <- authorize(scope, item_id) do
       {:ok, inbox, wake_frames(nil, 0, inbox)}
     end
   end
 
-  @doc false
   def wake_changes(scope, order_id, inbox) do
     with {:ok, item} <- authorize(scope, inbox.item_id),
-         events = History.inbox_events(order_id, [%{item | cursor: inbox.seq}]),
+         events = Queries.Inboxes.inbox_events(order_id, [%{item | cursor: inbox.seq}]),
          {:ok, _item} <- authorize(scope, inbox.item_id) do
       {frames, inbox} =
         Enum.flat_map_reduce(events, inbox, fn {_id, event}, before ->
-          after_event = Projection.apply_event(before, event)
+          after_event = Inbox.apply_event(before, event)
 
           frames =
             if before.terminal,
@@ -124,35 +101,6 @@ defmodule Matara.Inbox do
   end
 
   defp authorize(_scope, _item_id), do: {:error, :forbidden}
-
-  defp snapshot(item), do: Map.fetch!(snapshots([item], item.order_id), item.id)
-
-  defp snapshots(items, order_id) do
-    held_children =
-      items
-      |> Enum.reject(&(&1.cursor == 0))
-      |> case do
-        [] ->
-          %{}
-
-        with_cursor ->
-          order_id
-          |> History.inbox_held_children(with_cursor)
-          |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-      end
-
-    inboxes =
-      Map.new(items, fn item ->
-        {item.id,
-         Projection.new(item, History.inbox_terminal(item), Map.get(held_children, item.id, []))}
-      end)
-
-    order_id
-    |> History.inbox_events(items)
-    |> Enum.reduce(inboxes, fn {id, event}, inboxes ->
-      Map.update!(inboxes, id, &Projection.apply_event(&1, event))
-    end)
-  end
 
   defp wake_frames(old_state, old_pending, inbox) do
     state = for true <- [old_state != inbox.state], do: {"state", %{state: inbox.state}}
