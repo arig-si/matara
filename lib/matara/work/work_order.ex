@@ -1,11 +1,5 @@
 defmodule Matara.Work.WorkOrder do
-  @moduledoc """
-  The event-sourced Work Order. It is rebuilt from its events with
-  `apply_event/2`. An action takes its command's params, already valid, and
-  `opts` for the call, such as correlation metadata, and returns
-  `{:ok, events}` or, when it refuses, `{:error, {kind, message}}`. It reads no
-  database and no clock.
-  """
+  @moduledoc false
 
   alias Matara.Work.Events.{WorkItemCreated, WorkOrderCreated, WorkOrderSubmitted}
 

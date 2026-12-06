@@ -1,5 +1,5 @@
 defmodule Matara.Work.Ids do
-  @moduledoc "Ids of Work Orders and Work Items: TypeIDs with a UUID v7."
+  @moduledoc false
 
   def work_order_prefix, do: "wo"
   def work_item_prefix, do: "wi"
