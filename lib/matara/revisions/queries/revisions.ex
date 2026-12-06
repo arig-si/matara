@@ -5,6 +5,8 @@ defmodule Matara.Revisions.Queries.Revisions do
   alias Matara.Access.Scope
   alias Matara.Revisions.{Revision, Station, StationGroup}
 
+  def revisions, do: from(rev in Revision)
+
   def visible_revisions(%Scope{kind: kind}) when kind in [:person, :runtime, :system],
     do: Revision
 
@@ -42,6 +44,44 @@ defmodule Matara.Revisions.Queries.Revisions do
         select: {rev.floor_id, rev.id}
     )
     |> Map.new()
+  end
+
+  def revision_topology(revision_id) do
+    floor =
+      Repo.one!(
+        from f in Floors.floors_including_deleted(),
+          join: r in Revision,
+          on: r.floor_id == f.id,
+          where: r.id == ^revision_id,
+          select: %{id: f.id, name: f.name, revision: r.number}
+      )
+
+    groups =
+      Repo.all(
+        from g in StationGroup,
+          where: g.revision_id == ^revision_id,
+          order_by: [g.position, g.name, g.id],
+          select: map(g, [:id, :parent_group_id, :root_station_id, :name])
+      )
+
+    stations =
+      Repo.all(
+        from s in Station,
+          where: s.revision_id == ^revision_id,
+          order_by: [s.position, s.name, s.id],
+          select: %{
+            id: s.id,
+            group_id: s.group_id,
+            name: coalesce(fragment("nullif(?, '')", s.title), s.name)
+          }
+      )
+
+    %{
+      floor: floor,
+      groups: Enum.group_by(groups, & &1.parent_group_id),
+      stations: Enum.group_by(stations, & &1.group_id),
+      names: Map.new(stations, &{&1.id, &1.name})
+    }
   end
 
   def in_revision(schema, revision_id) do

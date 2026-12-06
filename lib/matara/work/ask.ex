@@ -3,7 +3,7 @@ defmodule Matara.Work.Ask do
   use Matara.Schema
   import Ecto.Query
 
-  alias Matara.Revisions.Station
+  alias Matara.Revisions
   alias Matara.Repo
 
   schema "work_asks" do
@@ -82,7 +82,7 @@ defmodule Matara.Work.Ask do
   def recipient(ask), do: %{kind: ask.asked_to_kind, id: ask.asked_to_id}
 
   def named_recipient(%{asked_to_kind: "station", asked_to_id: id} = ask) do
-    case Repo.get(Station, id) do
+    case Repo.get(Revisions.stations(), id) do
       %{name: name} -> Map.put(recipient(ask), :name, name)
       nil -> recipient(ask)
     end

@@ -1,6 +1,7 @@
 defmodule Matara.Work.UseCases.ApprovalRequests do
   import Ecto.Query
   import Matara.Input, only: [parse_input: 2, parse_input: 3]
+  import Matara.Revisions, only: [stations: 0]
   import Matara.Work.ApprovalClosing, only: [approval_event_detail: 1]
   import Matara.Work.ApprovalRequest, only: [project: 3]
   import Matara.Work.ApprovalSession, only: [verify: 4]
@@ -9,7 +10,6 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
 
   alias Matara.{History, Input, Page, Repo}
   alias Matara.Access.Scope
-  alias Matara.Revisions.Station
   alias Matara.Work.{ApprovalRequest, ApprovalSession, Queries, Transaction}
 
   @session_fields [run: :integer, runner_session_id: :id]
@@ -25,7 +25,7 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
   def list_approval_signals(%{kind: :person} = scope, order_id, page) do
     query =
       from [request, item, _order] in waiting_for_person(scope, order_id),
-        join: station in Station,
+        join: station in ^stations(),
         on: station.id == item.station_id,
         select: %{
           id: request.id,
@@ -228,7 +228,7 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
 
   defp with_station(query) do
     from [request, item, _order] in query,
-      join: station in Station,
+      join: station in ^stations(),
       on: station.id == item.station_id,
       select: %{id: request.id, request: request, item: item, station: station.name}
   end
@@ -263,7 +263,7 @@ defmodule Matara.Work.UseCases.ApprovalRequests do
   end
 
   defp project(request, item),
-    do: project(request, item, Repo.get!(Station, item.station_id).name)
+    do: project(request, item, Repo.get!(stations(), item.station_id).name)
 
   defp project_joined(%{request: request, item: item, station: station}),
     do: project(request, item, station)

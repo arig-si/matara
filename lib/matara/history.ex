@@ -3,7 +3,7 @@ defmodule Matara.History do
 
   import Ecto.Query
   alias Matara.Accounts.User
-  alias Matara.Revisions.Station
+  alias Matara.Revisions
   alias Matara.History.Event
   alias Matara.Repo
   alias Matara.Input
@@ -226,7 +226,7 @@ defmodule Matara.History do
     do: %{kind: "person", id: id, name: Repo.get!(User, id).email}
 
   defp actor(%{kind: :runner, station_id: id}),
-    do: %{kind: "runner", id: id, name: Repo.get!(Station, id).name}
+    do: %{kind: "runner", id: id, name: Repo.get!(Revisions.stations(), id).name}
 
   defp actor(%{kind: :runtime}), do: %{kind: "runtime", id: nil, name: "Runtime"}
 

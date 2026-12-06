@@ -3,9 +3,8 @@ defmodule Matara.Work.Attachments do
 
   import Ecto.Changeset
   import Ecto.Query
-  alias Matara.{Files, Floors, Text}
+  alias Matara.{Files, Floors, Revisions, Text}
   alias Matara.Access.Scope
-  alias Matara.Revisions.Revision
   alias Matara.History.Event
   alias Matara.Work.{Order, Queries}
 
@@ -51,7 +50,7 @@ defmodule Matara.Work.Attachments do
       as: :item,
       join: order in Order,
       on: item.order_id == order.id,
-      join: revision in Revision,
+      join: revision in ^Revisions.revisions(),
       on: order.revision_id == revision.id,
       where: revision.floor_id == parent_as(:file).floor_id,
       where:

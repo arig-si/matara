@@ -1,13 +1,13 @@
 defmodule Matara.Work.UseCases.Runs do
   import Ecto.Query
   import Matara.Input, only: [parse_input: 2, parse_input: 3, invalid_input: 2]
+  import Matara.Revisions, only: [revisions: 0, stations: 0]
   import Matara.Work.Item, only: [is_supplier: 2]
   import Matara.Work.Transaction, only: [run_on_item: 4, run_on_item: 5]
 
   alias Matara.{Extensions, Floors, Inbox, Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.Extensions.Extension
-  alias Matara.Revisions.{Revision, Station}
   alias Matara.Work.{ApprovalSession, Attachments, Item, Order, Queries, Transaction}
 
   @actual_values ~w(running waiting suspended stopped crashed image_incompatible)
@@ -37,11 +37,11 @@ defmodule Matara.Work.UseCases.Runs do
       {floor_id, floor_name, revision_id, revision_number, setup} =
         Repo.one!(
           from order in Order,
-            join: revision in Revision,
+            join: revision in ^revisions(),
             on: order.revision_id == revision.id,
             join: floor in ^Floors.floors_including_deleted(),
             on: revision.floor_id == floor.id,
-            join: station in Station,
+            join: station in ^stations(),
             on: station.revision_id == revision.id and station.id == ^view.station.id,
             where: order.id == ^view.order_id,
             select: {floor.id, floor.name, revision.id, revision.number, station.setup}
@@ -109,7 +109,7 @@ defmodule Matara.Work.UseCases.Runs do
   defp agent_customer(item) do
     name =
       if item.customer_station_id do
-        Repo.one(from s in Station, where: s.id == ^item.customer_station_id, select: s.name)
+        Repo.one(from s in stations(), where: s.id == ^item.customer_station_id, select: s.name)
       end
 
     %{kind: "work_item", customer_id: nil, submitted_by: nil, customer_station_name: name}
@@ -137,9 +137,9 @@ defmodule Matara.Work.UseCases.Runs do
           where: item.id == ^item_id and item.station_id == ^station_id,
           join: order in Order,
           on: order.id == item.order_id,
-          join: revision in Revision,
+          join: revision in ^revisions(),
           on: revision.id == order.revision_id and revision.frozen,
-          join: station in Station,
+          join: station in ^stations(),
           on: station.id == item.station_id and station.revision_id == revision.id,
           join: floor in ^Floors.floors_including_deleted(),
           on: floor.id == revision.floor_id,
@@ -237,9 +237,9 @@ defmodule Matara.Work.UseCases.Runs do
         from item in Item,
           join: order in Order,
           on: item.order_id == order.id,
-          join: revision in Revision,
+          join: revision in ^revisions(),
           on: order.revision_id == revision.id,
-          join: station in Station,
+          join: station in ^stations(),
           on: item.station_id == station.id,
           where: revision.floor_id == ^floor_id,
           where:
