@@ -38,5 +38,6 @@ defmodule Matara.Floors do
   defdelegate list_secrets(scope, floor_id, page), to: UseCases.Secrets
   defdelegate set_secret(scope, floor_id, name, value), to: UseCases.Secrets
   defdelegate delete_secret(scope, floor_id, name), to: UseCases.Secrets
-  defdelegate reencrypt_all, to: UseCases.Secrets
+  defdelegate encrypted_secrets, to: Queries.Secrets
+  defdelegate replace_secret_ciphertext(secret, ciphertext), to: UseCases.Secrets
 end

@@ -18,6 +18,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Move the re-encryption of all secrets from Matara.Floors to MataraOps (#96)
 - Make Matara.Accounts the only module that reads the users table (#95)
 - Move Matara.History and Matara.Inbox under Matara.Work (#92)
 - Make Matara.Revisions the one door to the Revisions context (#91)

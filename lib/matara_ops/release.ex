@@ -51,7 +51,7 @@ defmodule MataraOps.Release do
     load_app!()
 
     run_command(fn _repo ->
-      case Matara.Floors.reencrypt_all() do
+      case MataraOps.Secrets.reencrypt_all() do
         {:ok, count} ->
           {:ok,
            "Re-encrypted #{count} Floor secrets and Extension keys with the current MATARA_SECRETS_KEY."}

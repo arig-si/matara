@@ -56,32 +56,8 @@ defmodule Matara.Floors.UseCases.Secrets do
     end)
   end
 
-  def reencrypt_all do
-    Repo.transact(fn ->
-      secrets = Repo.all(from s in Secret, select: {s, ^Queries.Secrets.salt()})
-
-      salt = Matara.Extensions.salt()
-      extensions = Repo.all(from e in Matara.Extensions.Extension, select: {e, ^salt})
-
-      rows = secrets ++ extensions
-
-      decrypted =
-        Enum.map(rows, fn {row, salt} -> {row, salt, Encryption.decrypt(row.ciphertext, salt)} end)
-
-      case Enum.count(decrypted, &(elem(&1, 2) == :error)) do
-        0 ->
-          for {row, salt, {:ok, value}} <- decrypted do
-            row
-            |> Ecto.Changeset.change(ciphertext: Encryption.encrypt(value, salt))
-            |> Repo.update!()
-          end
-
-          {:ok, length(rows)}
-
-        unreadable ->
-          {:error, unreadable}
-      end
-    end)
+  def replace_secret_ciphertext(%Secret{} = secret, ciphertext) do
+    secret |> Ecto.Changeset.change(ciphertext: ciphertext) |> Repo.update!()
   end
 
   defp mutate(scope, floor_id, name, write) do
