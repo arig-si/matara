@@ -17,6 +17,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Move the re-encryption of all secrets from Matara.Floors to MataraOps (#96)
 - Move Matara.History and Matara.Inbox under Matara.Work (#92)
 - Make Matara.Revisions the one door to the Revisions context (#91)
 - Join Floors through the Matara.Floors facade outside the Floors context (#90)
