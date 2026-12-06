@@ -155,75 +155,67 @@ defmodule Matara.EventStore.Streams do
     end)
   end
 
-  @insert_stream """
-  INSERT INTO event_store_streams (stream_name, stream_type, stream_version, partition_stream_id)
-  VALUES ($1, $2, $3, $4)
-  """
-  @returning "RETURNING id, stream_version, partition_stream_id"
-
   defp bump(repo, stream_name, expected, count, partition_name, stream_type) do
     partition_id = partition_id(repo, partition_name)
 
-    case repo.query!(
-           bump_sql(expected),
-           bump_params(expected, stream_name, count, partition_id, stream_type)
-         ) do
-      %{rows: [[id, version, ^partition_id]]} ->
+    case bumped(repo, expected, stream_name, count, partition_id, stream_type) do
+      [%{partition_stream_id: ^partition_id} = stream] ->
         {:ok,
-         %{id: id, version: version, partition_id: partition_id, partition_name: partition_name}}
+         %{
+           id: stream.id,
+           version: stream.stream_version,
+           partition_id: partition_id,
+           partition_name: partition_name
+         }}
 
-      %{rows: [[_id, _version, _other_partition_id]]} ->
+      [_stream] ->
         {:error, :wrong_partition}
 
-      %{rows: []} ->
+      [] ->
         {:error, :wrong_expected_version}
     end
   end
 
-  defp bump_sql(:no_stream),
-    do: @insert_stream <> "ON CONFLICT (stream_name) DO NOTHING " <> @returning
+  defp bumped(repo, expected, stream_name, count, partition_id, stream_type)
+       when expected in [:no_stream, 0, :any] do
+    row = %{
+      stream_name: stream_name,
+      stream_type: stream_type,
+      stream_version: count,
+      partition_stream_id: partition_id
+    }
 
-  defp bump_sql(0) do
-    @insert_stream <>
-      """
-      ON CONFLICT (stream_name) DO UPDATE
-      SET stream_version = event_store_streams.stream_version + EXCLUDED.stream_version
-      WHERE event_store_streams.stream_version = 0 AND event_store_streams.deleted_at IS NULL
-      """ <> @returning
+    {_count, streams} =
+      repo.insert_all(StoredStream, [row],
+        on_conflict: on_conflict(expected, count),
+        conflict_target: :stream_name,
+        returning: [:id, :stream_version, :partition_stream_id]
+      )
+
+    streams
   end
 
-  defp bump_sql(:any) do
-    @insert_stream <>
-      """
-      ON CONFLICT (stream_name) DO UPDATE
-      SET stream_version = event_store_streams.stream_version + EXCLUDED.stream_version
-      WHERE event_store_streams.deleted_at IS NULL
-      """ <> @returning
+  defp bumped(repo, expected, stream_name, count, _partition_id, _stream_type) do
+    {_count, streams} =
+      from(stream in StoredStream,
+        where: stream.stream_name == ^stream_name and is_nil(stream.deleted_at),
+        select: stream
+      )
+      |> where_version(expected)
+      |> repo.update_all(inc: [stream_version: count])
+
+    streams
   end
 
-  defp bump_sql(:stream_exists) do
-    """
-    UPDATE event_store_streams SET stream_version = stream_version + $2
-    WHERE stream_name = $1 AND deleted_at IS NULL
-    """ <> @returning
+  defp on_conflict(:no_stream, _count), do: :nothing
+
+  defp on_conflict(expected, count) do
+    from(stream in StoredStream,
+      where: is_nil(stream.deleted_at),
+      update: [inc: [stream_version: ^count]]
+    )
+    |> where_version(expected)
   end
-
-  defp bump_sql(expected) when is_integer(expected) and expected > 0 do
-    """
-    UPDATE event_store_streams SET stream_version = stream_version + $2
-    WHERE stream_name = $1 AND stream_version = $3 AND deleted_at IS NULL
-    """ <> @returning
-  end
-
-  defp bump_params(:stream_exists, stream_name, count, _partition_id, _stream_type),
-    do: [stream_name, count]
-
-  defp bump_params(expected, stream_name, count, _partition_id, _stream_type)
-       when is_integer(expected) and expected > 0,
-       do: [stream_name, count, expected]
-
-  defp bump_params(_expected, stream_name, count, partition_id, stream_type),
-    do: [stream_name, stream_type, count, partition_id]
 
   defp partition_id(repo, partition_name) do
     %{rows: rows} =
