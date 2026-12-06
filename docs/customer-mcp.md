@@ -6,7 +6,19 @@ Connect a remote MCP client to `https://matara.example/mcp` with an existing Mat
 claude mcp add --transport http matara https://matara.example/mcp --header "Authorization: Bearer <PERSON_TOKEN>"
 ```
 
-Use the deployment's actual URL and keep the token private. The endpoint uses Streamable HTTP and supports protocol revisions `2025-03-26`, `2025-06-18`, and `2025-11-25`. Clients should initialize, send `notifications/initialized`, then send the negotiated protocol version and returned `Mcp-Session-Id` on subsequent calls. POST can return JSON or server-sent events. DELETE closes the session. After expiry, a server restart, or a 404 for an old session, initialize again. A new token for the same Person can reuse a live session.
+Use the deployment's actual URL and keep the token private. The endpoint uses Streamable HTTP and supports protocol revisions `2025-03-26`, `2025-06-18`, `2025-11-25`, and `2026-07-28`. On the 2025 revisions, clients should initialize, send `notifications/initialized`, then send the negotiated protocol version and returned `Mcp-Session-Id` on subsequent calls. POST can return JSON or server-sent events. DELETE closes the session. After expiry, a server restart, or a 404 for an old session, initialize again. A new token for the same Person can reuse a live session. `initialize` never negotiates `2026-07-28`.
+
+## Protocol revision 2026-07-28
+
+A `2026-07-28` client skips `initialize`, `notifications/initialized`, and sessions. Every request stands alone:
+
+- POST each request with `MCP-Protocol-Version: 2026-07-28` and `Mcp-Method` set to the JSON-RPC method. A `tools/call` also sends `Mcp-Name` with the tool name. Headers that disagree with the body fail with `-32020` and HTTP 400.
+- Put `io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities` in `params._meta` of every request. Without them the request fails with `-32602`.
+- Call `server/discover` to learn the supported revisions and capabilities. An unsupported version fails with `-32022` and lists the supported ones.
+- No `Mcp-Session-Id` is returned or read, and there is nothing to DELETE.
+- Each request is authorized by its own bearer token and runs as that token's Person with that Person's current role.
+
+Tools, arguments, results, and errors are the same as on `2025-11-25`. Results also carry `resultType: "complete"` and the server's name and version under `_meta`.
 
 ## Work Order workflow
 
@@ -29,7 +41,7 @@ Pages have `data` and `next_after`. To continue `list_floors`, pass its `next_af
 
 ## Results and errors
 
-Each call runs inline. Parse the full JSON object in the response's text content block. On the June and November 2025 revisions, the same object is also in `structuredContent`. This is an example of a successful submit receipt with `isError: false`:
+Each call runs inline. Parse the full JSON object in the response's text content block. On every revision after `2025-03-26`, the same object is also in `structuredContent`. This is an example of a successful submit receipt with `isError: false`:
 
 ```json
 {

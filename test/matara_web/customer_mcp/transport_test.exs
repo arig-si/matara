@@ -36,10 +36,8 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
       assert %{"tools" => [_ | _]} = rpc_result(session, @path, "tools/list")
     end
 
-    assert %{status: 400} =
-             authenticated
-             |> Req.Request.put_header("mcp-protocol-version", "2026-07-28")
-             |> rpc(@path, "server/discover")
+    assert %{status: 200, body: %{"result" => %{"protocolVersion" => @protocol}}} =
+             initialize(authenticated, @path, "2026-07-28")
   end
 
   test "a Person can list the nine immediate tools and read a Floor", %{client: client} do

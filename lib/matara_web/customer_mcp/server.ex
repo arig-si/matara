@@ -5,7 +5,7 @@ defmodule MataraWeb.CustomerMcp.Server do
     name: "matara-customer",
     version: "0.3.0",
     capabilities: [:tools],
-    protocol_versions: ~w(2025-03-26 2025-06-18 2025-11-25)
+    protocol_versions: ~w(2025-03-26 2025-06-18 2025-11-25 2026-07-28)
 
   alias Anubis.Server.{Component.Tool, Response}
   alias Matara.CrossContext
