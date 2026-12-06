@@ -76,6 +76,19 @@ defmodule Matara.Floors.UseCaseRulesTest do
       assert {:ok, _} = Floors.mark_floor_deleted(ctx.owner, ctx.floor)
     end
 
+    test "admins set the default revision; the system does too", ctx do
+      {:ok, floor} = Matara.Repo.fetch(Matara.Floors.Floor, ctx.floor)
+      revision = floor.default_revision_id
+
+      assert {:ok, _} = Floors.set_default_revision(ctx.admin, floor, revision)
+      assert {:ok, _} = Floors.set_default_revision(ctx.owner, floor, revision)
+      assert {:ok, _} = Floors.set_default_revision(ctx.system, floor, revision)
+      assert {:error, :forbidden} = Floors.set_default_revision(ctx.member, floor, revision)
+      assert {:error, :forbidden} = Floors.set_default_revision(ctx.viewer, floor, revision)
+      assert {:error, :forbidden} = Floors.set_default_revision(ctx.runtime, floor, revision)
+      assert {:error, :forbidden} = Floors.set_default_revision(ctx.runner, floor, revision)
+    end
+
     test "only the system hard-deletes floors", ctx do
       assert {:ok, []} = Floors.floors_due_for_hard_delete(ctx.system)
       assert {:error, :forbidden} = Floors.floors_due_for_hard_delete(ctx.owner)
@@ -97,6 +110,15 @@ defmodule Matara.Floors.UseCaseRulesTest do
       assert {:ok, %{data: _}} = list_files(ctx.viewer, ctx.floor)
       assert {:ok, %{data: _}} = list_files(ctx.runner, ctx.floor)
       assert {:error, :forbidden} = list_files(ctx.runtime, ctx.floor)
+    end
+
+    test "the system does not read files", ctx do
+      assert {:error, :forbidden} = Floors.list_files(ctx.system, ctx.floor, %{}, nil)
+
+      assert {:error, :forbidden} =
+               Floors.get_file(ctx.system, ctx.floor, String.duplicate("0", 64), nil)
+
+      refute Floors.file_readable?(ctx.system, ctx.floor, String.duplicate("0", 64), nil)
     end
 
     test "an unknown floor is not found before the role is checked", ctx do
