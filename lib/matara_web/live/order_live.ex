@@ -1,9 +1,8 @@
 defmodule MataraWeb.OrderLive do
   use MataraWeb, :live_view
 
-  alias Matara.{CrossContext, Money, Repo, Revisions, Work}
+  alias Matara.{Accounts, CrossContext, Money, Revisions, Work}
   alias Matara.Access.Scope
-  alias Matara.Accounts.User
   alias MataraWeb.Components.{Button, Card, Dialog, Dropdown, Table, TextareaField}
   alias MataraWeb.Components.Headless.Meter
   alias MataraWeb.{OrderNotFoundError, PageRange}
@@ -39,7 +38,7 @@ defmodule MataraWeb.OrderLive do
            |> assign(
              order_id: id,
              topology: Revisions.revision_topology(order.revision_id),
-             submitter: Repo.get!(User, order.submitted_by.id).email,
+             submitter: Accounts.get_user_email!(order.submitted_by.id),
              selected_action: nil,
              ranges: %{},
              answer_forms: %{},

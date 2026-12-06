@@ -1,7 +1,7 @@
 defmodule Matara.Work.Events do
   import Ecto.Query
   import Phoenix.PubSub, only: [broadcast: 3]
-  alias Matara.Accounts.User
+  alias Matara.Accounts
   alias Matara.Revisions
   alias Matara.Repo
   alias Matara.Work.Event
@@ -65,7 +65,7 @@ defmodule Matara.Work.Events do
   defp actor(:system), do: %{kind: "system", id: nil, name: "Matara"}
 
   defp actor(%{kind: :person, subject_id: id}),
-    do: %{kind: "person", id: id, name: Repo.get!(User, id).email}
+    do: %{kind: "person", id: id, name: Accounts.get_user_email!(id)}
 
   defp actor(%{kind: :runner, station_id: id}),
     do: %{kind: "runner", id: id, name: Repo.get!(Revisions.stations(), id).name}
