@@ -3,6 +3,7 @@ defmodule Matara.Work.EventedTest do
 
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
   alias Matara.Revisions.Revision
+  alias Matara.Work.Ids
   alias Matara.Work.Evented
   alias Matara.Work.Evented.Codec
   alias Matara.Work.Events.{WorkItemCreated, WorkOrderCreated, WorkOrderSubmitted}
@@ -42,8 +43,8 @@ defmodule Matara.Work.EventedTest do
     assert {:ok, %WorkOrder{status: :submitted} = work_order} =
              Evented.submit_work_order(ctx.owner, attrs)
 
-    assert "wo_" <> _ = to_string(work_order.id)
-    assert "wi_" <> _ = to_string(work_order.root_work_item_id)
+    assert TypeID.prefix(work_order.id) == Ids.work_order_prefix()
+    assert TypeID.prefix(work_order.root_work_item_id) == Ids.work_item_prefix()
     assert work_order.revision_id == ctx.floor.default_revision_id
     assert work_order.customer_id == ctx.member.subject_id
     assert work_order.submitted_by_user_id == ctx.owner.subject_id

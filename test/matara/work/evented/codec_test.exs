@@ -2,6 +2,7 @@ defmodule Matara.Work.Evented.CodecTest do
   use ExUnit.Case, async: true
 
   alias Matara.EventStore.{EventData, RecordedEvent}
+  alias Matara.Work.Ids
   alias Matara.Work.Events.{WorkItemCreated, WorkOrderCreated, WorkOrderSubmitted}
   alias Matara.Work.Evented.Codec
 
@@ -9,8 +10,8 @@ defmodule Matara.Work.Evented.CodecTest do
     do: %RecordedEvent{event_type: type, data: data |> Jason.encode!() |> Jason.decode!()}
 
   test "stores each event under its type and loads it back" do
-    work_order_id = TypeID.new("wo")
-    work_item_id = TypeID.new("wi")
+    work_order_id = Ids.new_work_order_id()
+    work_item_id = Ids.new_work_item_id()
 
     events = [
       {"work_order.created",
@@ -45,10 +46,10 @@ defmodule Matara.Work.Evented.CodecTest do
   end
 
   test "stores ids as TypeID strings" do
-    id = TypeID.new("wo")
+    id = Ids.new_work_order_id()
     data = Codec.encode(%WorkOrderSubmitted{work_order_id: id}) |> stored()
 
     assert data.data["work_order_id"] == to_string(id)
-    assert "wo_" <> _ = data.data["work_order_id"]
+    assert data.data["work_order_id"] =~ ~r/^#{Ids.work_order_prefix()}_/
   end
 end

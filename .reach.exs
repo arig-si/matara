@@ -79,6 +79,7 @@
       "Matara.Work.ApprovalSession",
       "Matara.Work.UseCases.*",
       "Matara.Work.Queries.*",
+      "Matara.Work.Ids",
       "Matara.Work.WorkOrder",
       "Matara.Work.WorkOrder.Params",
       "Matara.Work.Events.*",

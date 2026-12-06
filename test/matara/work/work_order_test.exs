@@ -1,6 +1,7 @@
 defmodule Matara.Work.WorkOrderTest do
   use ExUnit.Case, async: true
 
+  alias Matara.Work.Ids
   alias Matara.Work.Events.{WorkItemCreated, WorkOrderCreated, WorkOrderSubmitted}
   alias Matara.Work.WorkOrder
 
@@ -19,8 +20,8 @@ defmodule Matara.Work.WorkOrderTest do
     }
 
     opts = [
-      work_order_id: TypeID.new("wo"),
-      root_work_item_id: TypeID.new("wi"),
+      work_order_id: Ids.new_work_order_id(),
+      root_work_item_id: Ids.new_work_item_id(),
       submitted_by_user_id: Ecto.UUID.generate()
     ]
 

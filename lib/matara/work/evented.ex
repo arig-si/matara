@@ -12,7 +12,7 @@ defmodule Matara.Work.Evented do
   alias Matara.{Accounts, EventStore, Input, Repo, Revisions}
   alias Matara.EventStore.Aggregate
   alias Matara.Work.Evented.{Codec, Partition}
-  alias Matara.Work.WorkOrder
+  alias Matara.Work.{Ids, WorkOrder}
   alias Matara.Work.WorkOrder.Params
 
   def submit_work_order(scope, attrs) do
@@ -20,11 +20,11 @@ defmodule Matara.Work.Evented do
          {:ok, params} <- Params.submit_work_order(attrs),
          {:ok, params} <- resolve_customer(scope, params),
          {:ok, params} <- freeze_revision(scope, params) do
-      id = TypeID.new("wo")
+      id = Ids.new_work_order_id()
 
       opts = [
         work_order_id: id,
-        root_work_item_id: TypeID.new("wi"),
+        root_work_item_id: Ids.new_work_item_id(),
         submitted_by_user_id: scope.subject_id
       ]
 
