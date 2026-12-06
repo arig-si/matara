@@ -49,11 +49,10 @@ defmodule Matara.EventStore.Streams do
         else:
           reserve_versions(repo, stream_name, expected, count, partition_id, opts[:stream_type])
     end)
-    |> Multi.run({:event_store, stream_name, :events}, fn repo, changes ->
+    |> Multi.insert_all({:event_store, stream_name, :events}, Event, rows)
+    |> Multi.insert_all({:event_store, stream_name, :memberships}, StreamEvent, fn changes ->
       %{id: stream_id, version: version} = changes[{:event_store, stream_name, :stream}]
-      repo.insert_all(Event, rows)
-      repo.insert_all(StreamEvent, memberships(ids, stream_id, version - count + 1, stream_id))
-      {:ok, ids}
+      memberships(ids, stream_id, version - count + 1, stream_id)
     end)
     |> Multi.run({:event_store, stream_name, :partition}, fn repo, changes ->
       stream = changes[{:event_store, stream_name, :stream}]
