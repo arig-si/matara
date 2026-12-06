@@ -159,7 +159,7 @@
   calls: [
     forbidden: [
       {["MataraWeb", "MataraWeb.*", "Matara.CrossContext", "Matara.CrossContext.*"],
-       ["Matara.Floors.*.*", "Matara.Work.*.*"]}
+       ["Matara.Floors.*.*", "Matara.Revisions.*.*", "Matara.Work.*.*"]}
     ]
   ],
   checks: [

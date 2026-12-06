@@ -5,6 +5,8 @@ defmodule Matara.Revisions do
 
   alias Matara.Revisions.{Queries, UseCases}
 
+  defdelegate stations, to: Queries.Stations
+
   defdelegate find_station_id_for_handoff(revision_id, parent_station_id, target),
     to: Queries.Stations
 
@@ -13,6 +15,8 @@ defmodule Matara.Revisions do
   defdelegate check_extension_references(revision_id), to: Queries.Stations
   defdelegate check_secret_references(floor_id, revision_id), to: Queries.Stations
 
+  defdelegate revisions, to: Queries.Revisions
+  defdelegate revision_topology(revision_id), to: Queries.Revisions
   defdelegate fetch_visible_floor(scope, floor_id), to: Queries.Revisions
   defdelegate visible_floor_ids(scope), to: Queries.Revisions
   defdelegate fetch_floor_revision(floor_id, revision_id), to: Queries.Revisions

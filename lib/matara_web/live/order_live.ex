@@ -1,8 +1,7 @@
 defmodule MataraWeb.OrderLive do
   use MataraWeb, :live_view
 
-  alias Matara.{CrossContext, Floors, History, Money, Repo, Work}
-  alias Matara.Revisions.{Revision, Station, StationGroup}
+  alias Matara.{CrossContext, History, Money, Repo, Revisions, Work}
   alias Matara.Access.Scope
   alias Matara.Accounts.User
   alias MataraWeb.Components.{Button, Card, Dialog, Dropdown, Table, TextareaField}
@@ -10,7 +9,6 @@ defmodule MataraWeb.OrderLive do
   alias MataraWeb.{OrderNotFoundError, PageRange}
   alias MDEx.Document
   import Matara.Input, only: [parse_uuid: 1]
-  import Ecto.Query
   import MataraWeb.OrderComponents
 
   import MataraWeb.WorkComponents,
@@ -40,7 +38,7 @@ defmodule MataraWeb.OrderLive do
            socket
            |> assign(
              order_id: id,
-             topology: topology(order),
+             topology: Revisions.revision_topology(order.revision_id),
              submitter: Repo.get!(User, order.submitted_by.id).email,
              selected_action: nil,
              ranges: %{},
@@ -386,44 +384,6 @@ defmodule MataraWeb.OrderLive do
 
     with {:ok, page} <- History.list_screen_events(scope, id, params),
          do: {:ok, %{data: page.data, next_after: page.next_before}}
-  end
-
-  defp topology(order) do
-    floor =
-      Repo.one!(
-        from f in Floors.floors_including_deleted(),
-          join: r in Revision,
-          on: r.floor_id == f.id,
-          where: r.id == ^order.revision_id,
-          select: %{id: f.id, name: f.name, revision: r.number}
-      )
-
-    groups =
-      Repo.all(
-        from g in StationGroup,
-          where: g.revision_id == ^order.revision_id,
-          order_by: [g.position, g.name, g.id],
-          select: map(g, [:id, :parent_group_id, :root_station_id, :name])
-      )
-
-    stations =
-      Repo.all(
-        from s in Station,
-          where: s.revision_id == ^order.revision_id,
-          order_by: [s.position, s.name, s.id],
-          select: %{
-            id: s.id,
-            group_id: s.group_id,
-            name: coalesce(fragment("nullif(?, '')", s.title), s.name)
-          }
-      )
-
-    %{
-      floor: floor,
-      groups: Enum.group_by(groups, & &1.parent_group_id),
-      stations: Enum.group_by(stations, & &1.group_id),
-      names: Map.new(stations, &{&1.id, &1.name})
-    }
   end
 
   # The table is paginated. Counts and beads summarize the entire order.

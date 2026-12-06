@@ -4,7 +4,7 @@ defmodule Matara.Work.Queries.Orders do
 
   alias Matara.Access.Scope
   alias Matara.Repo
-  alias Matara.Revisions.Revision
+  alias Matara.Revisions
   alias Matara.Work.{Item, Order}
   alias Matara.Work.Queries.Items
 
@@ -25,14 +25,14 @@ defmodule Matara.Work.Queries.Orders do
       join: i in Item,
       as: :root,
       on: i.id == o.root_item_id,
-      join: r in Revision,
+      join: r in ^Revisions.revisions(),
       on: r.id == o.revision_id
   end
 
   def floor_has_orders?(floor_id) do
     Repo.exists?(
       from order in Order,
-        join: revision in Revision,
+        join: revision in ^Revisions.revisions(),
         on: order.revision_id == revision.id,
         where: revision.floor_id == ^floor_id
     )

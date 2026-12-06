@@ -3,9 +3,8 @@ defmodule Matara.Work.UseCases.Heartbeats do
   import Matara.Repo, only: [all: 1]
   import Matara.Work.Item, only: [is_supplier: 2]
 
-  alias Matara.{Floors, Input, Repo}
+  alias Matara.{Floors, Input, Repo, Revisions}
   alias Matara.Access.Scope
-  alias Matara.Revisions.Revision
   alias Matara.Work.{Item, Order, Queries, Transaction}
 
   @max_runners 10_000
@@ -108,7 +107,7 @@ defmodule Matara.Work.UseCases.Heartbeats do
       from item in Item,
         join: order in Order,
         on: item.order_id == order.id,
-        join: revision in Revision,
+        join: revision in ^Revisions.revisions(),
         on: order.revision_id == revision.id,
         where: revision.floor_id == ^floor_id,
         where:

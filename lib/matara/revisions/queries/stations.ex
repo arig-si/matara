@@ -8,6 +8,8 @@ defmodule Matara.Revisions.Queries.Stations do
   alias Matara.Repo
   alias Matara.Revisions.{Station, StationGroup}
 
+  def stations, do: from(station in Station)
+
   def find_station_id_for_handoff(revision_id, parent_station_id, target) do
     with {:ok, parent} <- fetch(in_revision(Station, revision_id), parent_station_id),
          {:ok, group} <- fetch(in_revision(StationGroup, revision_id), parent.group_id) do

@@ -9,7 +9,6 @@ defmodule Matara.Work.UseCases.Items do
 
   alias Matara.{Floors, Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
-  alias Matara.Revisions.Station
 
   alias Matara.Work.{
     Access,
@@ -85,7 +84,7 @@ defmodule Matara.Work.UseCases.Items do
          :ok <- authorize(scope, :budget, item) do
       children =
         from(child in Tree.children(item.id),
-          join: station in Station,
+          join: station in ^Revisions.stations(),
           on: station.id == child.station_id,
           order_by: child.id,
           select: %{

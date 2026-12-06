@@ -16,6 +16,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Make Matara.Revisions the one door to the Revisions context (#91)
 - Join Floors through the Matara.Floors facade outside the Floors context (#90)
 - Give Matara.Floors the layout of Revisions and Work (#89)
 - Tidy up after the Work restructuring (#87)
