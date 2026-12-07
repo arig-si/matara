@@ -17,4 +17,6 @@ defmodule Matara.Work.Evented.Partition do
   end
 
   def id, do: Agent.get(__MODULE__, & &1)
+
+  def name, do: @partition
 end

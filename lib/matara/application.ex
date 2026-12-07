@@ -21,7 +21,7 @@ defmodule Matara.Application do
       {Oban, oban_opts()}
     ]
 
-    children = children ++ heartbeat_children() ++ [MataraWeb.Endpoint]
+    children = children ++ heartbeat_children() ++ projections() ++ [MataraWeb.Endpoint]
 
     # See https://elixir.hexdocs.pm/Supervisor.html
     # for other strategies and supported options
@@ -46,6 +46,12 @@ defmodule Matara.Application do
     if Matara.Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox,
       do: [],
       else: [Matara.Work.HeartbeatClock]
+  end
+
+  defp projections do
+    if Matara.Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox,
+      do: [],
+      else: [{Matara.EventStore.Projection, Matara.Work.Evented.InboxProjection.projection()}]
   end
 
   # Tell Phoenix to update the endpoint configuration
