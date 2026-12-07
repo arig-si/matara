@@ -6,7 +6,7 @@ defmodule Matara.Work.Evented do
   alias Matara.{Accounts, EventStore, Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.EventStore.Aggregate
-  alias Matara.Work.Evented.{Codec, InboxProjection, Partition}
+  alias Matara.Work.Evented.{Codec, InboxProjection, Partition, Text}
   alias Matara.Work.{Ids, Policy, Views, WorkOrder}
   alias Matara.Work.WorkOrder.Params
 
@@ -46,6 +46,7 @@ defmodule Matara.Work.Evented do
            scope
            |> listable_asks()
            |> where([ask], ask.work_order_id == ^id)
+           |> preload([:text, :answer_text])
            |> Page.paginate(:id, page, & &1, Ids.ask_id_format()) do
       {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
     end
@@ -109,7 +110,9 @@ defmodule Matara.Work.Evented do
   defp with_root(query) do
     from work_order in query,
       left_join: root in assoc(work_order, :root_work_item),
-      preload: [root_work_item: root]
+      preload: [
+        root_work_item: {root, [:request_text, :acceptance_text, :commitment_text, :result_text]}
+      ]
   end
 
   defp where_floor(query, nil), do: query
@@ -120,55 +123,73 @@ defmodule Matara.Work.Evented do
          {:ok, params} <- Params.submit_work_order(attrs),
          {:ok, params} <- resolve_customer(scope, params),
          {:ok, params} <- freeze_revision(scope, params) do
-      params =
-        Map.merge(params, %{
+      id = Ids.new_work_order_id()
+
+      {params, texts} =
+        params
+        |> Map.merge(%{
           root_work_item_id: Ids.new_work_item_id(),
           submitted_by_user_id: scope.subject_id
         })
+        |> Text.refer(id, [:request, :acceptance])
 
-      execute(Ids.new_work_order_id(), &WorkOrder.submit_work_order(&1, params), opts)
+      execute(id, &WorkOrder.submit_work_order(&1, params), texts, opts)
     end
   end
 
   def commit_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.commit_work_item(attrs),
-         {:ok, params} <- authorize_work_item(scope, :commit, work_item_id, params),
-         do: execute(params.work_order_id, &WorkOrder.commit_work_item(&1, params), opts)
+         {:ok, params} <- authorize_work_item(scope, :commit, work_item_id, params) do
+      {params, texts} = Text.refer(params, params.work_order_id, [:understanding])
+      execute(params.work_order_id, &WorkOrder.commit_work_item(&1, params), texts, opts)
+    end
   end
 
   def push_back_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.push_back_work_item(attrs),
-         {:ok, params} <- authorize_work_item(scope, :push_back, work_item_id, params),
-         do: execute(params.work_order_id, &WorkOrder.push_back_work_item(&1, params), opts)
+         {:ok, params} <- authorize_work_item(scope, :push_back, work_item_id, params) do
+      {params, texts} = Text.refer(params, params.work_order_id, [:reasons])
+      execute(params.work_order_id, &WorkOrder.push_back_work_item(&1, params), texts, opts)
+    end
   end
 
   def amend_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.amend_work_item(attrs),
          {:ok, params} <- authorize_work_item(scope, :amend, work_item_id, params) do
-      params = Map.put(params, :amended_by_user_id, Policy.user_id(scope))
-      execute(params.work_order_id, &WorkOrder.amend_work_item(&1, params), opts)
+      {params, texts} =
+        params
+        |> Map.put(:amended_by_user_id, Policy.user_id(scope))
+        |> Text.refer(params.work_order_id, [:reply, :request, :acceptance])
+
+      execute(params.work_order_id, &WorkOrder.amend_work_item(&1, params), texts, opts)
     end
   end
 
   def return_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.return_work_item(attrs),
-         {:ok, params} <- authorize_work_item(scope, :return, work_item_id, params),
-         do: execute(params.work_order_id, &WorkOrder.return_work_item(&1, params), opts)
+         {:ok, params} <- authorize_work_item(scope, :return, work_item_id, params) do
+      {params, texts} = Text.refer(params, params.work_order_id, [:result])
+      execute(params.work_order_id, &WorkOrder.return_work_item(&1, params), texts, opts)
+    end
   end
 
   def accept_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.accept_work_item(attrs),
          {:ok, params} <- authorize_work_item(scope, :accept, work_item_id, params) do
       params = Map.put(params, :accepted_by_user_id, Policy.user_id(scope))
-      execute(params.work_order_id, &WorkOrder.accept_work_item(&1, params), opts)
+      execute(params.work_order_id, &WorkOrder.accept_work_item(&1, params), %{}, opts)
     end
   end
 
   def reject_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.reject_work_item(attrs),
          {:ok, params} <- authorize_work_item(scope, :reject, work_item_id, params) do
-      params = Map.put(params, :rejected_by_user_id, Policy.user_id(scope))
-      execute(params.work_order_id, &WorkOrder.reject_work_item(&1, params), opts)
+      {params, texts} =
+        params
+        |> Map.put(:rejected_by_user_id, Policy.user_id(scope))
+        |> Text.refer(params.work_order_id, [:reason])
+
+      execute(params.work_order_id, &WorkOrder.reject_work_item(&1, params), texts, opts)
     end
   end
 
@@ -179,7 +200,7 @@ defmodule Matara.Work.Evented do
          {:ok, station_id} <-
            Revisions.find_station_id_for_handoff(revision.id, parent.station_id, target(params)),
          {:ok, profile} <- Revisions.select_profile(revision.id, station_id, params.profile) do
-      params =
+      {params, texts} =
         params
         |> Map.drop([:supplier, :supplying_station_id])
         |> Map.merge(%{
@@ -189,23 +210,28 @@ defmodule Matara.Work.Evented do
           station_id: station_id,
           profile: profile
         })
+        |> Text.refer(parent.work_order_id, [:request, :acceptance])
 
-      execute(params.work_order_id, &WorkOrder.create_child_work_item(&1, params), opts)
+      execute(parent.work_order_id, &WorkOrder.create_child_work_item(&1, params), texts, opts)
     end
   end
 
   def cancel_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.cancel_work_item(attrs),
          {:ok, params} <- authorize_work_item(scope, :cancel, work_item_id, params) do
-      params = Map.put(params, :cancelled_by_user_id, Policy.user_id(scope))
-      execute(params.work_order_id, &WorkOrder.cancel_work_item(&1, params), opts)
+      {params, texts} =
+        params
+        |> Map.put(:cancelled_by_user_id, Policy.user_id(scope))
+        |> Text.refer(params.work_order_id, [:reason])
+
+      execute(params.work_order_id, &WorkOrder.cancel_work_item(&1, params), texts, opts)
     end
   end
 
   def report_spend(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.report_spend(attrs),
          {:ok, params} <- authorize_work_item(scope, :report_spend, work_item_id, params),
-         do: execute(params.work_order_id, &WorkOrder.report_spend(&1, params), opts)
+         do: execute(params.work_order_id, &WorkOrder.report_spend(&1, params), %{}, opts)
   end
 
   def change_budget(scope, work_item_id, attrs, opts \\ []) do
@@ -213,7 +239,7 @@ defmodule Matara.Work.Evented do
          {:ok, params} <- authorize_work_item(scope, :change_budget, work_item_id, params),
          :ok <- Policy.authorize_budget_change(scope, params.delta_nano) do
       params = Map.put(params, :changed_by_user_id, Policy.user_id(scope))
-      execute(params.work_order_id, &WorkOrder.change_budget(&1, params), opts)
+      execute(params.work_order_id, &WorkOrder.change_budget(&1, params), %{}, opts)
     end
   end
 
@@ -221,15 +247,17 @@ defmodule Matara.Work.Evented do
     with {:ok, params} <- Params.ask(attrs),
          {:ok, item, _revision} <- find_work_item(scope, work_item_id),
          {:ok, ask_to} <- Policy.ask_to(scope, item) do
-      params =
-        Map.merge(params, %{
+      {params, texts} =
+        params
+        |> Map.merge(%{
           work_item_id: item.id,
           work_order_id: item.work_order_id,
           ask_id: Ids.new_ask_id(),
           ask_to: ask_to
         })
+        |> Text.refer(item.work_order_id, [:text])
 
-      execute(params.work_order_id, &WorkOrder.ask(&1, params), opts)
+      execute(item.work_order_id, &WorkOrder.ask(&1, params), texts, opts)
     end
   end
 
@@ -237,10 +265,12 @@ defmodule Matara.Work.Evented do
     with {:ok, params} <- Params.answer_ask(attrs),
          {:ok, ask} <- find_ask(ask_id),
          :ok <- Policy.authorize(scope, :answer, ask) do
-      params =
-        Map.merge(params, %{ask_id: ask.id, answered_by_user_id: Policy.user_id(scope)})
+      {params, texts} =
+        params
+        |> Map.merge(%{ask_id: ask.id, answered_by_user_id: Policy.user_id(scope)})
+        |> Text.refer(ask.work_order_id, [:answer])
 
-      execute(ask.work_order_id, &WorkOrder.answer_ask(&1, params), opts)
+      execute(ask.work_order_id, &WorkOrder.answer_ask(&1, params), texts, opts)
     end
   end
 
@@ -400,12 +430,13 @@ defmodule Matara.Work.Evented do
     end)
   end
 
-  defp execute(id, action, opts) do
+  defp execute(id, action, texts, opts) do
     opts =
       Keyword.merge(opts,
         partition_id: Partition.id(),
         stream_type: "work_order",
         projections: [
+          &Text.insert(&1, &2, texts),
           &Views.WorkOrder.project/2,
           &Views.WorkItem.project/2,
           &Views.Ask.project/2

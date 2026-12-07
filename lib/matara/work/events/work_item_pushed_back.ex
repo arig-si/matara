@@ -7,7 +7,7 @@ defmodule Matara.Work.Events.WorkItemPushedBack do
   embedded_schema do
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix()
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix()
-    field :reasons, :string
+    field :reasons_text_id, Ecto.UUID
     field :round, :integer
     field :rounds, :integer
   end

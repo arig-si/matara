@@ -29,14 +29,15 @@ defmodule Matara.Work.Views.WorkItemTest do
 
   test "inserts the Work Item when it is created", %{work_order_id: work_order_id, id: id} do
     station_id = Ecto.UUID.generate()
+    [request, acceptance] = [Ecto.UUID.generate(), Ecto.UUID.generate()]
 
     event = %WorkItemCreated{
       work_item_id: id,
       work_order_id: work_order_id,
       station_id: station_id,
       title: "Delivery",
-      request: "Prepare the delivery",
-      acceptance: "Delivered",
+      request_text_id: request,
+      acceptance_text_id: acceptance,
       profile: "default",
       budget_nano: 100
     }
@@ -49,8 +50,8 @@ defmodule Matara.Work.Views.WorkItemTest do
              work_order_id: ^work_order_id,
              station_id: ^station_id,
              title: "Delivery",
-             request: "Prepare the delivery",
-             acceptance: "Delivered",
+             request_text_id: ^request,
+             acceptance_text_id: ^acceptance,
              profile: "default",
              budget_nano: 100
            } = Ecto.Changeset.apply_changes(changeset)
@@ -80,22 +81,31 @@ defmodule Matara.Work.Views.WorkItemTest do
 
   test "follows the Work Item through handoff, review and cancel", %{work_order_id: wo, id: id} do
     ids = %{work_order_id: wo, work_item_id: id}
+    [text, other] = [Ecto.UUID.generate(), Ecto.UUID.generate()]
 
     for {event, step, changes} <- [
-          {%WorkItemCommitted{understanding: "I will deliver"}, :committed,
-           [state: "in_work", commitment: "I will deliver"]},
-          {%WorkItemPushedBack{reasons: "Which?", round: 2, rounds: 5}, :pushed_back,
+          {%WorkItemCommitted{understanding_text_id: text}, :committed,
+           [state: "in_work", commitment_text_id: text]},
+          {%WorkItemPushedBack{reasons_text_id: text, round: 2, rounds: 5}, :pushed_back,
            [state: "pushed_back", push_back_count: 2]},
-          {%WorkItemAmended{reply: "Home", acceptance: "", rounds_reset: false}, :amended,
-           [state: "in_handoff", acceptance: ""]},
-          {%WorkItemAmended{reply: "Home", title: "Delivery home", rounds_reset: true}, :amended,
-           [state: "in_handoff", title: "Delivery home", push_back_count: 0, commitment: nil]},
-          {%WorkItemReturned{result: "Delivered", attempt: 2}, :returned,
-           [state: "in_review", result: "Delivered", returned_attempt: 2]},
+          {%WorkItemAmended{reply_text_id: text, acceptance_text_id: other, rounds_reset: false},
+           :amended, [state: "in_handoff", acceptance_text_id: other]},
+          {%WorkItemAmended{reply_text_id: text, request_text_id: other, rounds_reset: false},
+           :amended, [state: "in_handoff", request_text_id: other]},
+          {%WorkItemAmended{reply_text_id: text, title: "Delivery home", rounds_reset: true},
+           :amended,
+           [
+             state: "in_handoff",
+             title: "Delivery home",
+             push_back_count: 0,
+             commitment_text_id: nil
+           ]},
+          {%WorkItemReturned{result_text_id: text, attempt: 2}, :returned,
+           [state: "in_review", result_text_id: text, returned_attempt: 2]},
           {%WorkItemAccepted{attempt: 2}, :accepted, [state: "accepted"]},
-          {%WorkItemRejected{reason: "Wrong door", attempt: 1}, :rejected,
+          {%WorkItemRejected{reason_text_id: text, attempt: 1}, :rejected,
            [state: "in_work", attempt: 2]},
-          {%WorkItemCancelled{reason: "Not needed"}, :cancelled, [state: "cancelled"]}
+          {%WorkItemCancelled{reason_text_id: text}, :cancelled, [state: "cancelled"]}
         ] do
       assert update(struct!(event, ids)) == {step, changes}
     end

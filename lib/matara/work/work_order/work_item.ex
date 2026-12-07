@@ -33,14 +33,12 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     field :station_id, Ecto.UUID
     field :customer_station_id, Ecto.UUID
     field :title, :string
-    field :request, :string
-    field :acceptance, :string
+    field :request_text_id, Ecto.UUID
+    field :acceptance_text_id, Ecto.UUID
     field :profile, :string
     field :budget_nano, :integer
     field :own_spend_nano, :integer, default: 0
     field :spent_nano, :integer, default: 0
-    field :commitment, :string
-    field :result, :string
     field :returned_attempt, :integer
 
     field :state, Ecto.Enum,
@@ -53,7 +51,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     field :ask_ids, {:array, TypeID}, prefix: Ids.ask_prefix(), default: []
   end
 
-  @editable [:title, :request, :acceptance]
+  @editable [:title, :request_text_id, :acceptance_text_id]
 
   def apply_event(%__MODULE__{} = item, %WorkItemCreated{} = event) do
     update(item,
@@ -63,15 +61,15 @@ defmodule Matara.Work.WorkOrder.WorkItem do
       station_id: event.station_id,
       customer_station_id: event.customer_station_id,
       title: event.title,
-      request: event.request,
-      acceptance: event.acceptance,
+      request_text_id: event.request_text_id,
+      acceptance_text_id: event.acceptance_text_id,
       profile: event.profile,
       budget_nano: event.budget_nano
     )
   end
 
-  def apply_event(%__MODULE__{} = item, %WorkItemCommitted{} = event),
-    do: update(item, state: :in_work, commitment: event.understanding)
+  def apply_event(%__MODULE__{} = item, %WorkItemCommitted{}),
+    do: update(item, state: :in_work)
 
   def apply_event(%__MODULE__{} = item, %WorkItemPushedBack{} = event),
     do: update(item, state: :pushed_back, push_back_count: event.round)
@@ -85,7 +83,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   end
 
   def apply_event(%__MODULE__{} = item, %WorkItemReturned{} = event),
-    do: update(item, state: :in_review, result: event.result, returned_attempt: event.attempt)
+    do: update(item, state: :in_review, returned_attempt: event.attempt)
 
   def apply_event(%__MODULE__{} = item, %WorkItemAccepted{}),
     do: update(item, state: :accepted)
@@ -120,9 +118,10 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   def add_ask(%__MODULE__{} = item, ask_id),
     do: update(item, ask_ids: item.ask_ids ++ [ask_id])
 
-  def amend(item, %{title: title, request: request, acceptance: acceptance}) do
+  def amend(item, params) do
     given =
-      for {field, value} <- [title: title, request: request, acceptance: acceptance],
+      for field <- @editable,
+          value = Map.get(params, field),
           not is_nil(value),
           into: %{},
           do: {field, value}
@@ -132,7 +131,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
 
   defp update(item, changes), do: item |> change(changes) |> apply_changes()
 
-  defp reset_rounds(changeset, true), do: change(changeset, push_back_count: 0, commitment: nil)
+  defp reset_rounds(changeset, true), do: change(changeset, push_back_count: 0)
   defp reset_rounds(changeset, false), do: changeset
 
   @final_states [:accepted, :cancelled]

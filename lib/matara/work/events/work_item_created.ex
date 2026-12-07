@@ -11,8 +11,8 @@ defmodule Matara.Work.Events.WorkItemCreated do
     field :station_id, Ecto.UUID
     field :customer_station_id, Ecto.UUID
     field :title, :string
-    field :request, :string
-    field :acceptance, :string
+    field :request_text_id, Ecto.UUID
+    field :acceptance_text_id, Ecto.UUID
     field :profile, :string
     field :budget_nano, :integer
   end

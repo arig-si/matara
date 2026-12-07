@@ -13,6 +13,7 @@ defmodule Matara.Work.WorkOrder.BudgetTest do
     WorkItemSpendReported
   }
 
+  alias Matara.WorkTexts
   alias Matara.Work.Ids
   alias Matara.Work.WorkOrder
 
@@ -21,23 +22,28 @@ defmodule Matara.Work.WorkOrder.BudgetTest do
     child = Ids.new_work_item_id()
     grandchild = Ids.new_work_item_id()
 
+    work_order_id = Ids.new_work_order_id()
+
     {:ok, events} =
       WorkOrder.submit_work_order(
-        %WorkOrder{id: Ids.new_work_order_id()},
-        %{
-          floor_id: Ecto.UUID.generate(),
-          revision_id: Ecto.UUID.generate(),
-          station_id: Ecto.UUID.generate(),
-          customer_id: nil,
-          due_on: nil,
-          title: "Delivery",
-          request: "Prepare the delivery",
-          acceptance: "Delivered",
-          profile: "default",
-          budget_nano: 100,
-          root_work_item_id: root,
-          submitted_by_user_id: Ecto.UUID.generate()
-        }
+        %WorkOrder{id: work_order_id},
+        WorkTexts.refer(
+          %{
+            floor_id: Ecto.UUID.generate(),
+            revision_id: Ecto.UUID.generate(),
+            station_id: Ecto.UUID.generate(),
+            customer_id: nil,
+            due_on: nil,
+            title: "Delivery",
+            request: "Prepare the delivery",
+            acceptance: "Delivered",
+            profile: "default",
+            budget_nano: 100,
+            root_work_item_id: root,
+            submitted_by_user_id: Ecto.UUID.generate()
+          },
+          work_order_id
+        )
       )
 
     work_order =
@@ -53,7 +59,8 @@ defmodule Matara.Work.WorkOrder.BudgetTest do
     do: Enum.reduce(events, work_order, &WorkOrder.apply_event(&2, &1))
 
   defp act(work_order, action, params) do
-    with {:ok, events} <- apply(WorkOrder, action, [work_order, params]),
+    with {:ok, events} <-
+           apply(WorkOrder, action, [work_order, WorkTexts.refer(params, work_order.id)]),
          do: {:ok, events, rebuild(work_order, events)}
   end
 

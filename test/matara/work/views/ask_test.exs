@@ -18,6 +18,7 @@ defmodule Matara.Work.Views.AskTest do
     asking_station_id = Ecto.UUID.generate()
     asked_to_id = Ecto.UUID.generate()
     regarding_id = Ids.new_ask_id()
+    text_id = Ecto.UUID.generate()
 
     event = %AskAsked{
       ask_id: ctx.id,
@@ -28,7 +29,7 @@ defmodule Matara.Work.Views.AskTest do
       asked_to_kind: :station,
       asked_to_id: asked_to_id,
       asked_to_work_item_id: ctx.work_item_id,
-      text: "Which door?",
+      text_id: text_id,
       wait: true,
       regarding_id: regarding_id
     }
@@ -49,7 +50,7 @@ defmodule Matara.Work.Views.AskTest do
              asked_to_kind: :station,
              asked_to_id: ^asked_to_id,
              asked_to_work_item_id: ^work_item_id,
-             text: "Which door?",
+             text_id: ^text_id,
              wait: true,
              regarding_id: ^regarding_id,
              state: :open
@@ -60,10 +61,11 @@ defmodule Matara.Work.Views.AskTest do
 
   test "records the answer and the closing", ctx do
     user_id = Ecto.UUID.generate()
+    answer_text_id = Ecto.UUID.generate()
 
     for {event, step, changes} <- [
-          {%AskAnswered{answer: "The back door", answered_by_user_id: user_id}, :answered,
-           [state: :answered, answer: "The back door", answered_by_user_id: user_id]},
+          {%AskAnswered{answer_text_id: answer_text_id, answered_by_user_id: user_id}, :answered,
+           [state: :answered, answer_text_id: answer_text_id, answered_by_user_id: user_id]},
           {%AskClosed{reason: :cancelled}, :closed, [state: :closed, close_reason: :cancelled]}
         ] do
       event = struct!(event, ask_id: ctx.id, work_order_id: ctx.work_order_id)

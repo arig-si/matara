@@ -21,6 +21,7 @@ defmodule Matara.Work.Views.WorkItem do
     WorkItemSpendReported
   }
 
+  alias Matara.Work.Evented.Text
   alias Matara.Work.Ids
 
   @primary_key {:id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid}
@@ -30,8 +31,8 @@ defmodule Matara.Work.Views.WorkItem do
     field :station_id, Ecto.UUID
     field :customer_station_id, Ecto.UUID
     field :title, :string
-    field :request, :string
-    field :acceptance, :string
+    belongs_to :request_text, Text, type: Ecto.UUID
+    belongs_to :acceptance_text, Text, type: Ecto.UUID
     field :profile, :string
     field :budget_nano, :integer
     field :own_spend_nano, :integer, default: 0
@@ -39,8 +40,8 @@ defmodule Matara.Work.Views.WorkItem do
     field :state, :string, default: "in_handoff"
     field :attempt, :integer, default: 1
     field :push_back_count, :integer, default: 0
-    field :commitment, :string
-    field :result, :string
+    belongs_to :commitment_text, Text, type: Ecto.UUID
+    belongs_to :result_text, Text, type: Ecto.UUID
     field :returned_attempt, :integer
   end
 
@@ -55,8 +56,8 @@ defmodule Matara.Work.Views.WorkItem do
         station_id: event.station_id,
         customer_station_id: event.customer_station_id,
         title: event.title,
-        request: event.request,
-        acceptance: event.acceptance,
+        request_text_id: event.request_text_id,
+        acceptance_text_id: event.acceptance_text_id,
         profile: event.profile,
         budget_nano: event.budget_nano
       },
@@ -66,7 +67,11 @@ defmodule Matara.Work.Views.WorkItem do
   end
 
   def project(multi, %WorkItemCommitted{} = event),
-    do: set(multi, event, :committed, state: "in_work", commitment: event.understanding)
+    do:
+      set(multi, event, :committed,
+        state: "in_work",
+        commitment_text_id: event.understanding_text_id
+      )
 
   def project(multi, %WorkItemPushedBack{} = event),
     do: set(multi, event, :pushed_back, state: "pushed_back", push_back_count: event.round)
@@ -74,17 +79,17 @@ defmodule Matara.Work.Views.WorkItem do
   def project(multi, %WorkItemAmended{} = event) do
     edits =
       event
-      |> Map.take([:title, :request, :acceptance])
+      |> Map.take([:title, :request_text_id, :acceptance_text_id])
       |> Enum.reject(fn {_field, value} -> is_nil(value) end)
 
-    reset = if event.rounds_reset, do: [push_back_count: 0, commitment: nil], else: []
+    reset = if event.rounds_reset, do: [push_back_count: 0, commitment_text_id: nil], else: []
     set(multi, event, :amended, [state: "in_handoff"] ++ edits ++ reset)
   end
 
   def project(multi, %WorkItemReturned{} = event) do
     set(multi, event, :returned,
       state: "in_review",
-      result: event.result,
+      result_text_id: event.result_text_id,
       returned_attempt: event.attempt
     )
   end

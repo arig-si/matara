@@ -3,6 +3,7 @@ defmodule Matara.Work.Evented.InboxTest do
 
   alias Matara.Work.Evented.{Inbox, InboxWording}
   alias Matara.Work.Events.WorkItemCreated
+  alias Matara.WorkTexts
   alias Matara.Work.Ids
   alias Matara.Work.WorkOrder
 
@@ -14,7 +15,7 @@ defmodule Matara.Work.Evented.InboxTest do
     member = Ecto.UUID.generate()
 
     story =
-      %{work_order: %WorkOrder{id: Ids.new_work_order_id()}, events: []}
+      %{work_order: %WorkOrder{id: Ids.new_work_order_id()}, events: [], texts: %{}}
       |> act(:submit_work_order, %{
         floor_id: Ecto.UUID.generate(),
         revision_id: Ecto.UUID.generate(),
@@ -51,11 +52,13 @@ defmodule Matara.Work.Evented.InboxTest do
   end
 
   defp act(story, action, params) do
+    {params, texts} = WorkTexts.refer_with_texts(params, story.work_order.id)
     {:ok, events} = apply(WorkOrder, action, [story.work_order, params])
 
     %{
       work_order: Enum.reduce(events, story.work_order, &WorkOrder.apply_event(&2, &1)),
-      events: story.events ++ events
+      events: story.events ++ events,
+      texts: Map.merge(story.texts, texts)
     }
   end
 
@@ -151,7 +154,7 @@ defmodule Matara.Work.Evented.InboxTest do
     |> project()
     |> Map.fetch!(:entries)
     |> Map.get(id, [])
-    |> Enum.map(fn {_position, entry} -> InboxWording.text(entry, names) end)
+    |> Enum.map(fn {_position, entry} -> InboxWording.text(entry, names, story.texts) end)
   end
 
   test "receives its children's push back, commit, result and cancellation", ctx do

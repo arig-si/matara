@@ -1,6 +1,7 @@
 defmodule Matara.Work.WorkOrder.HandoffTest do
   use ExUnit.Case, async: true
 
+  alias Matara.WorkTexts
   alias Matara.Work.Ids
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.WorkItem
@@ -18,23 +19,28 @@ defmodule Matara.Work.WorkOrder.HandoffTest do
     station_id = Ecto.UUID.generate()
     root = Ids.new_work_item_id()
 
+    work_order_id = Ids.new_work_order_id()
+
     {:ok, events} =
       WorkOrder.submit_work_order(
-        %WorkOrder{id: Ids.new_work_order_id()},
-        %{
-          floor_id: Ecto.UUID.generate(),
-          revision_id: Ecto.UUID.generate(),
-          station_id: station_id,
-          customer_id: nil,
-          due_on: nil,
-          title: "Delivery",
-          request: "Prepare the delivery",
-          acceptance: "Delivered",
-          profile: "default",
-          budget_nano: 100,
-          root_work_item_id: root,
-          submitted_by_user_id: Ecto.UUID.generate()
-        }
+        %WorkOrder{id: work_order_id},
+        WorkTexts.refer(
+          %{
+            floor_id: Ecto.UUID.generate(),
+            revision_id: Ecto.UUID.generate(),
+            station_id: station_id,
+            customer_id: nil,
+            due_on: nil,
+            title: "Delivery",
+            request: "Prepare the delivery",
+            acceptance: "Delivered",
+            profile: "default",
+            budget_nano: 100,
+            root_work_item_id: root,
+            submitted_by_user_id: Ecto.UUID.generate()
+          },
+          work_order_id
+        )
       )
 
     %{
@@ -48,7 +54,8 @@ defmodule Matara.Work.WorkOrder.HandoffTest do
     do: Enum.reduce(events, work_order, &WorkOrder.apply_event(&2, &1))
 
   defp act(work_order, action, params) do
-    with {:ok, events} <- apply(WorkOrder, action, [work_order, params]),
+    with {:ok, events} <-
+           apply(WorkOrder, action, [work_order, WorkTexts.refer(params, work_order.id)]),
          do: {:ok, events, rebuild(work_order, events)}
   end
 
@@ -96,6 +103,8 @@ defmodule Matara.Work.WorkOrder.HandoffTest do
 
   defp item(work_order, ctx), do: work_order.work_items[ctx.root]
 
+  defp text_id(ctx, body), do: WorkTexts.text_id(ctx.work_order.id, body)
+
   test "the root Work Item starts in handoff on its first attempt", ctx do
     root = ctx.root
 
@@ -106,12 +115,14 @@ defmodule Matara.Work.WorkOrder.HandoffTest do
   describe "commit_work_item/2" do
     test "commits the Work Item during handoff", ctx do
       root = ctx.root
+      understanding = text_id(ctx, "I will deliver")
 
-      assert {:ok, [%WorkItemCommitted{work_item_id: ^root, understanding: "I will deliver"}],
+      assert {:ok,
+              [%WorkItemCommitted{work_item_id: ^root, understanding_text_id: ^understanding}],
               work_order} =
                act(ctx.work_order, :commit_work_item, commit_params(ctx))
 
-      assert %WorkItem{state: :in_work, commitment: "I will deliver"} = item(work_order, ctx)
+      assert %WorkItem{state: :in_work} = item(work_order, ctx)
     end
 
     test "is refused outside handoff", ctx do
@@ -140,7 +151,9 @@ defmodule Matara.Work.WorkOrder.HandoffTest do
 
   describe "push_back_work_item/2" do
     test "pushes back and counts the round", ctx do
-      assert {:ok, [%WorkItemPushedBack{reasons: "Which address?", round: 1, rounds: 2}],
+      reasons = text_id(ctx, "Which address?")
+
+      assert {:ok, [%WorkItemPushedBack{reasons_text_id: ^reasons, round: 1, rounds: 2}],
               work_order} =
                act(ctx.work_order, :push_back_work_item, push_back_params(ctx, 2))
 
@@ -183,13 +196,16 @@ defmodule Matara.Work.WorkOrder.HandoffTest do
       edits = %{title: "Delivery home", request: "Prepare the delivery", acceptance: ""}
       user_id = ctx.user_id
 
+      [reply, request, acceptance] =
+        Enum.map(["Home", "Prepare the delivery", ""], &text_id(ctx, &1))
+
       assert {:ok,
               [
                 %WorkItemAmended{
-                  reply: "Home",
+                  reply_text_id: ^reply,
                   title: "Delivery home",
-                  request: nil,
-                  acceptance: "",
+                  request_text_id: nil,
+                  acceptance_text_id: ^acceptance,
                   rounds_reset: false,
                   amended_by_user_id: ^user_id
                 }
@@ -199,8 +215,8 @@ defmodule Matara.Work.WorkOrder.HandoffTest do
       assert %WorkItem{
                state: :in_handoff,
                title: "Delivery home",
-               request: "Prepare the delivery",
-               acceptance: "",
+               request_text_id: ^request,
+               acceptance_text_id: ^acceptance,
                push_back_count: 1
              } = item(work_order, ctx)
     end
@@ -216,7 +232,7 @@ defmodule Matara.Work.WorkOrder.HandoffTest do
       assert {:ok, [%WorkItemAmended{rounds_reset: true}], work_order} =
                act(work_order, :amend_work_item, amend_params(ctx))
 
-      assert %WorkItem{state: :in_handoff, push_back_count: 0, commitment: nil} =
+      assert %WorkItem{state: :in_handoff, push_back_count: 0} =
                item(work_order, ctx)
     end
 
@@ -245,10 +261,12 @@ defmodule Matara.Work.WorkOrder.HandoffTest do
 
   describe "return_work_item/2" do
     test "returns the result of the current attempt for review", ctx do
-      assert {:ok, [%WorkItemReturned{result: "Delivered at home", attempt: 1}], work_order} =
+      result = text_id(ctx, "Delivered at home")
+
+      assert {:ok, [%WorkItemReturned{result_text_id: ^result, attempt: 1}], work_order} =
                act(commit(ctx), :return_work_item, return_params(ctx))
 
-      assert %WorkItem{state: :in_review, result: "Delivered at home", returned_attempt: 1} =
+      assert %WorkItem{state: :in_review, returned_attempt: 1} =
                item(work_order, ctx)
     end
 
@@ -286,8 +304,9 @@ defmodule Matara.Work.WorkOrder.HandoffTest do
 
   describe "reject_work_item/2" do
     test "rejects the attempt and starts the next one", ctx do
-      assert {:ok, [%WorkItemRejected{reason: "It is at the neighbour's", attempt: 1}],
-              work_order} =
+      reason = text_id(ctx, "It is at the neighbour's")
+
+      assert {:ok, [%WorkItemRejected{reason_text_id: ^reason, attempt: 1}], work_order} =
                act(return(ctx, commit(ctx)), :reject_work_item, reject_params(ctx))
 
       assert %WorkItem{state: :in_work, attempt: 2} = item(work_order, ctx)

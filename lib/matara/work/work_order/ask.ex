@@ -21,11 +21,9 @@ defmodule Matara.Work.WorkOrder.Ask do
     field :asked_to_kind, Ecto.Enum, values: [:user, :station]
     field :asked_to_id, Ecto.UUID
     field :asked_to_work_item_id, TypeID, prefix: Ids.work_item_prefix()
-    field :text, :string
     field :wait, :boolean, default: false
     field :regarding_id, TypeID, prefix: Ids.ask_prefix()
     field :state, Ecto.Enum, values: [:open, :answered, :closed], default: :open
-    field :answer, :string
     field :answered_by_user_id, Ecto.UUID
     field :close_reason, Ecto.Enum, values: [:accepted, :cancelled]
   end
@@ -39,7 +37,6 @@ defmodule Matara.Work.WorkOrder.Ask do
       asked_to_kind: event.asked_to_kind,
       asked_to_id: event.asked_to_id,
       asked_to_work_item_id: event.asked_to_work_item_id,
-      text: event.text,
       wait: event.wait,
       regarding_id: event.regarding_id
     )
@@ -48,7 +45,6 @@ defmodule Matara.Work.WorkOrder.Ask do
   def apply_event(%__MODULE__{} = ask, %AskAnswered{} = event) do
     update(ask,
       state: :answered,
-      answer: event.answer,
       answered_by_user_id: event.answered_by_user_id
     )
   end
