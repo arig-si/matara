@@ -6,7 +6,7 @@ defmodule Matara.Work.EventedTest do
   alias Matara.Revisions.Revision
   alias Matara.Work.{Ids, Views}
   alias Matara.Work.Evented
-  alias Matara.Work.Evented.Codec
+  alias Matara.Work.Evented.{Codec, Text}
 
   alias Matara.Work.Events.{
     AskAnswered,
@@ -140,8 +140,8 @@ defmodule Matara.Work.EventedTest do
                   work_order_id: ^id,
                   station_id: ^station_id,
                   title: "Delivery",
-                  request: "Prepare the delivery",
-                  acceptance: "Delivered",
+                  request_text: %Text{body: "Prepare the delivery"},
+                  acceptance_text: %Text{body: "Delivered"},
                   budget_nano: 100
                 }
               }} = Evented.get_work_order(ctx.owner, to_string(id))
@@ -197,7 +197,13 @@ defmodule Matara.Work.EventedTest do
                Evented.list_work_orders(ctx.owner, %{"floor_id" => ctx.floor.id})
 
       assert first.id == ctx.first.id
-      assert %Views.WorkItem{title: "Delivery"} = first.root_work_item
+
+      assert %Views.WorkItem{
+               title: "Delivery",
+               request_text: %Text{body: "Prepare the delivery"},
+               acceptance_text: nil
+             } = first.root_work_item
+
       assert second.id == ctx.second.id
 
       assert {:ok, page} =
@@ -255,7 +261,11 @@ defmodule Matara.Work.EventedTest do
       }
     end
 
-    defp view(id), do: Repo.get!(Views.WorkItem, id)
+    defp view(id),
+      do:
+        Views.WorkItem
+        |> Repo.get!(id)
+        |> Repo.preload([:request_text, :acceptance_text, :commitment_text, :result_text])
 
     test "takes the root Work Item from handoff through review to acceptance", ctx do
       root = ctx.root
@@ -286,14 +296,14 @@ defmodule Matara.Work.EventedTest do
 
       assert {:ok, %WorkOrder{} = work_order} = Evented.accept_work_item(ctx.member, root, %{})
 
-      assert %{state: :accepted, attempt: 2, result: "Done again"} = work_order.work_items[root]
+      assert %{state: :accepted, attempt: 2} = work_order.work_items[root]
 
       assert %{
                state: "accepted",
                attempt: 2,
-               result: "Done again",
+               result_text: %Text{body: "Done again"},
                returned_attempt: 2,
-               commitment: "I will deliver"
+               commitment_text: %Text{body: "I will deliver"}
              } = view(root)
 
       assert [
@@ -346,6 +356,123 @@ defmodule Matara.Work.EventedTest do
       for id <- [Ids.new_work_item_id(), ctx.submitted.id, Ecto.UUID.generate(), "x", nil] do
         assert {:error, :not_found} =
                  Evented.commit_work_item(ctx.supplier, id, %{"understanding" => "Me"})
+      end
+    end
+  end
+
+  describe "texts" do
+    setup ctx do
+      {:ok, submitted} = Evented.submit_work_order(ctx.member, ctx.attrs)
+      root = submitted.root_work_item_id
+
+      %{
+        submitted: submitted,
+        root: root,
+        supplier: %{runner(root) | station_id: ctx.station.id}
+      }
+    end
+
+    defp texts(work_order),
+      do:
+        Repo.all(
+          from text in Text, where: text.work_order_id == ^work_order.id, select: text.body
+        )
+
+    defp raw_events(work_order) do
+      {:ok, recorded} = EventStore.read(to_string(work_order.id))
+      Enum.map(recorded, & &1.data)
+    end
+
+    test "keeps every text out of the events and writes it with them", ctx do
+      root = ctx.root
+      {:ok, _} = Evented.push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
+
+      {:ok, _} =
+        Evented.amend_work_item(ctx.member, root, %{
+          "reply" => "Home",
+          "request" => "Prepare the delivery at home",
+          "acceptance" => "At the door"
+        })
+
+      {:ok, _} = Evented.commit_work_item(ctx.supplier, root, %{"understanding" => "I will"})
+      {:ok, _} = Evented.ask(ctx.supplier, root, %{"text" => "Which door?"})
+      {:ok, _} = Evented.return_work_item(ctx.supplier, root, %{"result" => "Done"})
+      {:ok, _} = Evented.reject_work_item(ctx.member, root, %{"reason" => "Wrong door"})
+      {:ok, _} = Evented.cancel_work_item(ctx.member, root, %{"reason" => "Not needed"})
+
+      bodies = [
+        "Prepare the delivery",
+        "Which address?",
+        "Home",
+        "Prepare the delivery at home",
+        "At the door",
+        "I will",
+        "Which door?",
+        "Done",
+        "Wrong door",
+        "Not needed"
+      ]
+
+      assert Enum.sort(texts(ctx.submitted)) == Enum.sort(bodies)
+
+      stored = ctx.submitted |> raw_events() |> Jason.encode!()
+      for body <- bodies, do: refute(stored =~ body)
+    end
+
+    test "points the view at the amended brief's new text and keeps the old one", ctx do
+      root = ctx.root
+      {:ok, _} = Evented.push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
+      before = Repo.get!(Views.WorkItem, root).request_text_id
+
+      {:ok, _} =
+        Evented.amend_work_item(ctx.member, root, %{
+          "reply" => "Home",
+          "request" => "Prepare the delivery at home"
+        })
+
+      assert {:ok, %{root_work_item: item}} = Evented.get_work_order(ctx.member, ctx.submitted.id)
+      assert %{request_text: %Text{body: "Prepare the delivery at home"}} = item
+      assert item.request_text_id != before
+      assert %Text{body: "Prepare the delivery"} = Repo.get!(Text, before)
+    end
+
+    test "leaves an unchanged brief out of the amendment", ctx do
+      root = ctx.root
+      {:ok, _} = Evented.push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
+
+      {:ok, _} =
+        Evented.amend_work_item(ctx.member, root, %{
+          "reply" => "Keep it",
+          "request" => "Prepare the delivery"
+        })
+
+      assert %WorkItemAmended{request_text_id: nil} = List.last(stored_events(ctx.submitted))
+    end
+
+    test "stores a text once in its Work Order", ctx do
+      {:ok, _} = Evented.ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
+      {:ok, _} = Evented.ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
+
+      assert Enum.sort(texts(ctx.submitted)) == ["Prepare the delivery", "Which door?"]
+
+      {:ok, other} = Evented.submit_work_order(ctx.member, ctx.attrs)
+      assert texts(other) == ["Prepare the delivery"]
+    end
+
+    test "writes no text for a refused command", ctx do
+      {:ok, _} = Evented.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
+
+      assert {:error, {:rule, _}} =
+               Evented.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "Again"})
+
+      refute "Again" in texts(ctx.submitted)
+    end
+
+    test "never changes a text", ctx do
+      assert_raise Postgrex.Error, ~r/work_texts is immutable/, fn ->
+        Repo.update_all(from(text in Text, where: text.work_order_id == ^ctx.submitted.id),
+          set: [body: "Changed"]
+        )
       end
     end
   end
@@ -606,7 +733,11 @@ defmodule Matara.Work.EventedTest do
     defp last_ask(work_order, work_item_id),
       do: work_order.work_items[work_item_id].ask_ids |> List.last() |> to_string()
 
-    defp ask_view(id), do: Repo.get!(Views.Ask, Ids.parse_ask_id(id) |> elem(1))
+    defp ask_view(id),
+      do:
+        Views.Ask
+        |> Repo.get!(Ids.parse_ask_id(id) |> elem(1))
+        |> Repo.preload([:text, :answer_text])
 
     test "asks the member, who answers by the Ask's id alone", ctx do
       assert {:ok, work_order} =
@@ -623,8 +754,12 @@ defmodule Matara.Work.EventedTest do
 
       assert {:ok, _} = Evented.answer_ask(ctx.member, ask_id, %{"answer" => "The back door"})
 
-      assert %{state: :answered, answer: "The back door", answered_by_user_id: ^member_id} =
-               ask_view(ask_id)
+      assert %{
+               state: :answered,
+               text: %Text{body: "Which door?"},
+               answer_text: %Text{body: "The back door"},
+               answered_by_user_id: ^member_id
+             } = ask_view(ask_id)
 
       assert {:error, {:rule, "Ask " <> _}} =
                Evented.answer_ask(ctx.member, ask_id, %{"answer" => "Again"})
@@ -717,6 +852,8 @@ defmodule Matara.Work.EventedTest do
                Evented.list_asks(ctx.member, ctx.submitted.id, %{})
 
       assert Enum.map(asks, & &1.id) == ids
+      assert asks |> Enum.map(& &1.text.body) |> Enum.sort() == ["Box?", "Door?", "Size?"]
+      assert Enum.all?(asks, &is_nil(&1.answer_text))
 
       assert {:ok, %{data: [first, second], next_after: cursor}} =
                Evented.list_asks(ctx.owner, to_string(ctx.submitted.id), %{"limit" => "2"})

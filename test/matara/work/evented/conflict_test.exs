@@ -121,7 +121,7 @@ defmodule Matara.Work.Evented.ConflictTest do
 
     assert [{:ok, _}] = competitions()
     refute Enum.any?(events(ctx), &match?(%WorkItemCommitted{}, &1))
-    assert %{state: "pushed_back", commitment: nil} = view(ctx)
+    assert %{state: "pushed_back", commitment_text_id: nil} = view(ctx)
   end
 
   test "succeeds on the third attempt", ctx do

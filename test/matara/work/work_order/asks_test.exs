@@ -9,6 +9,7 @@ defmodule Matara.Work.WorkOrder.AsksTest do
     WorkItemCancelled
   }
 
+  alias Matara.WorkTexts
   alias Matara.Work.Ids
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Ask
@@ -18,23 +19,28 @@ defmodule Matara.Work.WorkOrder.AsksTest do
     root = Ids.new_work_item_id()
     submitted_by = Ecto.UUID.generate()
 
+    work_order_id = Ids.new_work_order_id()
+
     {:ok, events} =
       WorkOrder.submit_work_order(
-        %WorkOrder{id: Ids.new_work_order_id()},
-        %{
-          floor_id: Ecto.UUID.generate(),
-          revision_id: Ecto.UUID.generate(),
-          station_id: station_id,
-          customer_id: nil,
-          due_on: nil,
-          title: "Delivery",
-          request: "Prepare the delivery",
-          acceptance: "Delivered",
-          profile: "default",
-          budget_nano: 100,
-          root_work_item_id: root,
-          submitted_by_user_id: submitted_by
-        }
+        %WorkOrder{id: work_order_id},
+        WorkTexts.refer(
+          %{
+            floor_id: Ecto.UUID.generate(),
+            revision_id: Ecto.UUID.generate(),
+            station_id: station_id,
+            customer_id: nil,
+            due_on: nil,
+            title: "Delivery",
+            request: "Prepare the delivery",
+            acceptance: "Delivered",
+            profile: "default",
+            budget_nano: 100,
+            root_work_item_id: root,
+            submitted_by_user_id: submitted_by
+          },
+          work_order_id
+        )
       )
 
     work_order = rebuild(%WorkOrder{}, events)
@@ -67,7 +73,8 @@ defmodule Matara.Work.WorkOrder.AsksTest do
     do: Enum.reduce(events, work_order, &WorkOrder.apply_event(&2, &1))
 
   defp act(work_order, action, params) do
-    with {:ok, events} <- apply(WorkOrder, action, [work_order, params]),
+    with {:ok, events} <-
+           apply(WorkOrder, action, [work_order, WorkTexts.refer(params, work_order.id)]),
          do: {:ok, events, rebuild(work_order, events)}
   end
 
@@ -106,6 +113,7 @@ defmodule Matara.Work.WorkOrder.AsksTest do
       params = ask_params(ctx.root, :customer, %{wait: true})
       {ask_id, root, station, user} = {params.ask_id, ctx.root, ctx.station_id, ctx.submitted_by}
       wo_id = ctx.work_order.id
+      text = WorkTexts.text_id(wo_id, "Which door?")
 
       assert {:ok,
               [
@@ -118,7 +126,7 @@ defmodule Matara.Work.WorkOrder.AsksTest do
                   asked_to_kind: :user,
                   asked_to_id: ^user,
                   asked_to_work_item_id: nil,
-                  text: "Which door?",
+                  text_id: ^text,
                   wait: true,
                   regarding_id: nil
                 }
@@ -250,6 +258,7 @@ defmodule Matara.Work.WorkOrder.AsksTest do
       {work_order, ask_id} = add_ask(ctx.work_order, ctx.root, :customer)
       user_id = Ecto.UUID.generate()
       {root, wo_id} = {ctx.root, work_order.id}
+      answer = WorkTexts.text_id(wo_id, "The back door")
 
       assert {:ok,
               [
@@ -257,12 +266,12 @@ defmodule Matara.Work.WorkOrder.AsksTest do
                   ask_id: ^ask_id,
                   work_order_id: ^wo_id,
                   work_item_id: ^root,
-                  answer: "The back door",
+                  answer_text_id: ^answer,
                   answered_by_user_id: ^user_id
                 }
               ], work_order} = act(work_order, :answer_ask, answer_params(ask_id, user_id))
 
-      assert %Ask{state: :answered, answer: "The back door", answered_by_user_id: ^user_id} =
+      assert %Ask{state: :answered, answered_by_user_id: ^user_id} =
                work_order.asks[ask_id]
     end
 

@@ -6,6 +6,7 @@ defmodule Matara.Work.Views.Ask do
 
   alias Ecto.Multi
   alias Matara.Work.Events.{AskAnswered, AskAsked, AskClosed}
+  alias Matara.Work.Evented.Text
   alias Matara.Work.Ids
 
   @primary_key {:id, TypeID, prefix: Ids.ask_prefix(), type: :uuid}
@@ -17,11 +18,11 @@ defmodule Matara.Work.Views.Ask do
     field :asked_to_kind, Ecto.Enum, values: [:user, :station]
     field :asked_to_id, Ecto.UUID
     field :asked_to_work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
-    field :text, :string
+    belongs_to :text, Text, type: Ecto.UUID
     field :wait, :boolean
     field :regarding_id, TypeID, prefix: Ids.ask_prefix(), type: :uuid
     field :state, Ecto.Enum, values: [:open, :answered, :closed], default: :open
-    field :answer, :string
+    belongs_to :answer_text, Text, type: Ecto.UUID
     field :answered_by_user_id, Ecto.UUID
     field :close_reason, Ecto.Enum, values: [:accepted, :cancelled]
   end
@@ -39,7 +40,7 @@ defmodule Matara.Work.Views.Ask do
         asked_to_kind: event.asked_to_kind,
         asked_to_id: event.asked_to_id,
         asked_to_work_item_id: event.asked_to_work_item_id,
-        text: event.text,
+        text_id: event.text_id,
         wait: event.wait,
         regarding_id: event.regarding_id
       },
@@ -51,7 +52,7 @@ defmodule Matara.Work.Views.Ask do
   def project(multi, %AskAnswered{} = event) do
     set(multi, event, :answered,
       state: :answered,
-      answer: event.answer,
+      answer_text_id: event.answer_text_id,
       answered_by_user_id: event.answered_by_user_id
     )
   end

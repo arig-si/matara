@@ -8,7 +8,7 @@ defmodule Matara.Work.Events.AskAnswered do
     field :ask_id, TypeID, prefix: Ids.ask_prefix()
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix()
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix()
-    field :answer, :string
+    field :answer_text_id, Ecto.UUID
     field :answered_by_user_id, Ecto.UUID
   end
 end

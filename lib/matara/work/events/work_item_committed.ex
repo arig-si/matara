@@ -7,6 +7,6 @@ defmodule Matara.Work.Events.WorkItemCommitted do
   embedded_schema do
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix()
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix()
-    field :understanding, :string
+    field :understanding_text_id, Ecto.UUID
   end
 end

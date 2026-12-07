@@ -13,8 +13,8 @@ defmodule Matara.Work.WorkOrderTest do
       customer_id: Ecto.UUID.generate(),
       due_on: ~D[2026-12-31],
       title: "Delivery",
-      request: "Prepare the delivery",
-      acceptance: nil,
+      request_text_id: Ecto.UUID.generate(),
+      acceptance_text_id: nil,
       profile: "default",
       budget_nano: 100,
       root_work_item_id: Ids.new_work_item_id(),
@@ -31,6 +31,7 @@ defmodule Matara.Work.WorkOrderTest do
       id = new.id
       root = p.root_work_item_id
       user = p.submitted_by_user_id
+      request = p.request_text_id
 
       assert {:ok,
               [
@@ -51,8 +52,8 @@ defmodule Matara.Work.WorkOrderTest do
                   work_order_id: ^id,
                   station_id: station,
                   title: "Delivery",
-                  request: "Prepare the delivery",
-                  acceptance: nil,
+                  request_text_id: ^request,
+                  acceptance_text_id: nil,
                   profile: "default",
                   budget_nano: 100
                 }

@@ -16,7 +16,7 @@ defmodule Matara.Work.Evented.InboxProjection do
   alias Ecto.Multi
   alias Matara.{Accounts, Revisions}
   alias Matara.EventStore.Projection
-  alias Matara.Work.Evented.{Codec, Inbox, InboxWording, Partition}
+  alias Matara.Work.Evented.{Codec, Inbox, InboxWording, Partition, Text}
   alias Matara.Work.Views.{WorkItemInbox, WorkItemInboxAsk, WorkItemInboxEntry}
 
   def projection do
@@ -34,8 +34,9 @@ defmodule Matara.Work.Evented.InboxProjection do
   defp handle(multi, {position, event}) do
     Multi.run(multi, :inbox, fn repo, _changes ->
       changes = Inbox.receive_event(event, &lookup(repo, &1))
-      names = names(repo, for({:entry, _id, entry} <- changes, do: entry.actor))
-      {:ok, Enum.flat_map(changes, &write(repo, position, names, &1))}
+      entries = for {:entry, _id, entry} <- changes, do: entry
+      words = {names(repo, Enum.map(entries, & &1.actor)), texts(repo, entries)}
+      {:ok, Enum.flat_map(changes, &write(repo, position, words, &1))}
     end)
   end
 
@@ -48,25 +49,32 @@ defmodule Matara.Work.Evented.InboxProjection do
   defp lookup(repo, {:work_item, id}), do: repo.get(WorkItemInbox, id)
   defp lookup(repo, {:ask, id}), do: repo.get(WorkItemInboxAsk, id)
 
-  defp write(repo, _position, _names, {:open, inbox}) do
+  defp write(repo, _position, _words, {:open, inbox}) do
     repo.insert!(struct(WorkItemInbox, inbox), on_conflict: :nothing, conflict_target: :id)
     [{to_string(inbox.id), {:state, inbox.state}}]
   end
 
-  defp write(repo, _position, _names, {:ask, ask}) do
+  defp write(repo, _position, _words, {:ask, ask}) do
     repo.insert!(struct(WorkItemInboxAsk, ask), on_conflict: :nothing, conflict_target: :id)
     []
   end
 
-  defp write(repo, _position, _names, {:state, id, state}) do
+  defp write(repo, _position, _words, {:state, id, state}) do
     repo.update_all(from(inbox in WorkItemInbox, where: inbox.id == ^id), set: [state: state])
     [{to_string(id), {:state, state}}]
   end
 
-  defp write(repo, position, names, {:entry, id, entry}) do
-    text = InboxWording.text(entry, names)
+  defp write(repo, position, {names, texts}, {:entry, id, entry}) do
+    text = InboxWording.text(entry, names, texts)
     repo.insert!(%WorkItemInboxEntry{work_item_id: id, position: position, text: text})
     [{to_string(id), {:entry, %{position: position, text: text}}}]
+  end
+
+  defp texts(repo, entries) do
+    ids = Enum.flat_map(entries, &Text.ids(&1.event))
+
+    repo.all(from text in Text, where: text.id in ^ids, select: {text.id, text.body})
+    |> Map.new()
   end
 
   defp names(repo, actors) do

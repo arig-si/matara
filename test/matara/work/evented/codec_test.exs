@@ -54,7 +54,7 @@ defmodule Matara.Work.Evented.CodecTest do
          work_order_id: work_order_id,
          station_id: Ecto.UUID.generate(),
          title: "Delivery",
-         request: "Prepare the delivery",
+         request_text_id: Ecto.UUID.generate(),
          budget_nano: 100
        }}
     ]
@@ -70,23 +70,24 @@ defmodule Matara.Work.Evented.CodecTest do
     user_id = Ecto.UUID.generate()
 
     events = [
-      {"work_item.committed", %WorkItemCommitted{understanding: "I will deliver"}},
-      {"work_item.pushed_back", %WorkItemPushedBack{reasons: "Which?", round: 1, rounds: 5}},
+      {"work_item.committed", %WorkItemCommitted{understanding_text_id: Ecto.UUID.generate()}},
+      {"work_item.pushed_back",
+       %WorkItemPushedBack{reasons_text_id: Ecto.UUID.generate(), round: 1, rounds: 5}},
       {"work_item.amended",
        %WorkItemAmended{
-         reply: "Home",
+         reply_text_id: Ecto.UUID.generate(),
          title: "Delivery home",
-         acceptance: "",
+         acceptance_text_id: Ecto.UUID.generate(),
          rounds_reset: true,
          amended_by_user_id: user_id
        }},
-      {"work_item.returned", %WorkItemReturned{result: "Delivered", attempt: 2}},
+      {"work_item.returned", %WorkItemReturned{result_text_id: Ecto.UUID.generate(), attempt: 2}},
       {"work_item.accepted", %WorkItemAccepted{attempt: 2, accepted_by_user_id: user_id}},
-      {"work_item.rejected", %WorkItemRejected{reason: "Wrong door", attempt: 1}},
+      {"work_item.rejected", %WorkItemRejected{reason_text_id: Ecto.UUID.generate(), attempt: 1}},
       {"work_item.cancelled",
        %WorkItemCancelled{
          cancelled_with: Ids.new_work_item_id(),
-         reason: "Not needed",
+         reason_text_id: Ecto.UUID.generate(),
          cancelled_by_user_id: user_id
        }},
       {"work_item.created",
@@ -95,7 +96,7 @@ defmodule Matara.Work.Evented.CodecTest do
          station_id: Ecto.UUID.generate(),
          customer_station_id: Ecto.UUID.generate(),
          title: "Packing",
-         request: "Pack the delivery",
+         request_text_id: Ecto.UUID.generate(),
          budget_nano: 40
        }}
     ]
@@ -155,7 +156,7 @@ defmodule Matara.Work.Evented.CodecTest do
          asked_to_kind: :station,
          asked_to_id: Ecto.UUID.generate(),
          asked_to_work_item_id: Ids.new_work_item_id(),
-         text: "Which door?",
+         text_id: Ecto.UUID.generate(),
          wait: true,
          regarding_id: Ids.new_ask_id()
        }},
@@ -165,11 +166,14 @@ defmodule Matara.Work.Evented.CodecTest do
          asking_station_id: Ecto.UUID.generate(),
          asked_to_kind: :user,
          asked_to_id: Ecto.UUID.generate(),
-         text: "Which door?",
+         text_id: Ecto.UUID.generate(),
          wait: false
        }},
       {"ask.answered",
-       %AskAnswered{answer: "The back door", answered_by_user_id: Ecto.UUID.generate()}},
+       %AskAnswered{
+         answer_text_id: Ecto.UUID.generate(),
+         answered_by_user_id: Ecto.UUID.generate()
+       }},
       {"ask.closed", %AskClosed{reason: :accepted}},
       {"ask.closed", %AskClosed{reason: :cancelled}}
     ]
