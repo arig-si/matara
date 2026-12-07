@@ -152,6 +152,7 @@ defmodule Matara.Work.Evented.InboxProjectionTest do
   end
 
   test "tells a subscriber about the new entries and states of its Work Item only", ctx do
+    settle(ctx)
     :ok = Evented.subscribe_inbox(ctx.supplier, ctx.root)
     {root, child} = {to_string(ctx.root), to_string(ctx.child)}
 

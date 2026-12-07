@@ -28,6 +28,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Wait for the inbox projection before a test subscribes to it (#115)
 - Decide a Work command again when its Work Order changed underneath it (#114)
 - Keep the event-sourced Work Order unaware of who called it (#106)
 - Clean up the warnings in CI's mix test step (#105)
