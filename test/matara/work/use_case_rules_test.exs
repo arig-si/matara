@@ -31,7 +31,7 @@ defmodule Matara.Work.UseCaseRulesTest do
       CrossContext.authenticate_token(AcceptanceFixtures.runtime_fixture(owner.user))
 
     {:ok, %{token: token}} = Work.mint_runner_token(runtime, item, %{"run" => 1})
-    {:ok, runner} = CrossContext.authenticate_token(token)
+    {:ok, %Scope{} = runner} = CrossContext.authenticate_token(token)
 
     %{
       owner: owner,

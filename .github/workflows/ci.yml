@@ -75,7 +75,7 @@ jobs:
           mix assets.setup
           mix assets.build
 
-      - run: mix test
+      - run: mix test --warnings-as-errors
 
   # Every commit on main gets an image tagged with its full SHA, once check has
   # passed. Each platform builds on its own architecture and is pushed without a
