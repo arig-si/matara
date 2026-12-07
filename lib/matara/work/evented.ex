@@ -835,8 +835,7 @@ defmodule Matara.Work.Evented do
           &Views.WorkOrder.project/2,
           &Views.WorkItem.project/2,
           &Views.WorkItemAttachment.project/2,
-          &Views.Ask.project/2,
-          &Approvals.close_ended/2
+          &Views.Ask.project/2
         ]
       )
 

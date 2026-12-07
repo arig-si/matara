@@ -23,8 +23,8 @@ defmodule Matara.Work.Evented.Approvals do
   requests a person may read and answer is `Matara.Work.Policy.approvals_for/1`.
 
   A waiting request is closed when it can no longer be answered: by
-  `close_ended/2`, an inline projection of the Work Order's stream, when its
-  Work Item or its Work Order ends; when another session claims the approvals
+  `close_ended/1`, which `Matara.Work.Evented.ApprovalClosingProjection` calls
+  in the background, when its Work Item or its Work Order ends; when another session claims the approvals
   of its Work Item or its own session releases the claim; and by `close_run/2`
   when the runner token of its Run is revoked. A request closed this way is
   `item_ended`, `order_ended` or `session_lost`.
@@ -38,14 +38,13 @@ defmodule Matara.Work.Evented.Approvals do
 
   Raising, answering and closing a request and recording an untranslatable
   permission each write a History entry in the command's transaction and
-  notify the History's subscribers after it commits. `close_ended/2` and
+  notify the History's subscribers after it commits. `close_ended/1` and
   `close_run/2` leave the notifying to their caller.
   """
 
   import Ecto.Query
   import Matara.Input, only: [parse_input: 2, parse_input: 3, parse_uuid: 1, invalid_input: 2]
 
-  alias Ecto.Multi
   alias Matara.{Page, Repo}
   alias Matara.Work.Events.{WorkItemAccepted, WorkItemCancelled}
   alias Matara.Work.Evented.{ApprovalClaim, ApprovalRequest, History}
@@ -235,36 +234,31 @@ defmodule Matara.Work.Evented.Approvals do
     )
   end
 
-  def close_ended(multi, %type{} = event) when type in [WorkItemAccepted, WorkItemCancelled] do
-    Multi.run(multi, {:close_approvals, event.work_item_id}, fn repo, _changes ->
-      root? =
-        repo.exists?(
-          from work_order in WorkOrder,
-            where:
-              work_order.id == ^event.work_order_id and
-                work_order.root_work_item_id == ^event.work_item_id
+  def close_ended(%type{} = event) when type in [WorkItemAccepted, WorkItemCancelled] do
+    root? =
+      Repo.exists?(
+        from work_order in WorkOrder,
+          where:
+            work_order.id == ^event.work_order_id and
+              work_order.root_work_item_id == ^event.work_item_id
+      )
+
+    if root?,
+      do:
+        close_all(
+          where(ApprovalRequest, work_order_id: ^event.work_order_id),
+          "order_ended",
+          :system
+        ),
+      else:
+        close_all(
+          where(ApprovalRequest, work_item_id: ^event.work_item_id),
+          "item_ended",
+          :system
         )
-
-      closed =
-        if root?,
-          do:
-            close_all(
-              where(ApprovalRequest, work_order_id: ^event.work_order_id),
-              "order_ended",
-              :system
-            ),
-          else:
-            close_all(
-              where(ApprovalRequest, work_item_id: ^event.work_item_id),
-              "item_ended",
-              :system
-            )
-
-      {:ok, closed}
-    end)
   end
 
-  def close_ended(multi, _event), do: multi
+  def close_ended(_event), do: []
 
   def close_run(_work_item_id, nil), do: []
 

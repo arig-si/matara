@@ -1,9 +1,11 @@
 defmodule Matara.Work.Evented.ApprovalAnswersTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
   alias Matara.Access.{Scope, Tokens}
+  alias Matara.EventStore.Projection
   alias Matara.Work.Evented
+  alias Matara.Work.Evented.ApprovalClosingProjection
   alias Matara.Work.Views.WorkOrderHistoryEntry
 
   @runtime %Scope{kind: :runtime}
@@ -85,6 +87,11 @@ defmodule Matara.Work.Evented.ApprovalAnswersTest do
   end
 
   defp read(ctx, request), do: Evented.get_approval_request(ctx.owner, request.id)
+
+  defp settle(ctx) do
+    {:ok, events} = EventStore.read(ctx.work_order_id)
+    :ok = EventStore.await_projection(ctx.projection, ctx.work_order_id, length(events))
+  end
 
   defp history(kind),
     do: Repo.all(from entry in WorkOrderHistoryEntry, where: entry.kind == ^kind)
@@ -209,11 +216,23 @@ defmodule Matara.Work.Evented.ApprovalAnswersTest do
     end
   end
 
-  describe "a waiting request is closed when" do
+  describe "a waiting request is closed in the background when" do
+    setup do
+      projection = %{
+        ApprovalClosingProjection.projection()
+        | name: "work_item_approval_closing_#{System.unique_integer([:positive])}"
+      }
+
+      start_supervised!({Projection, {projection, callers: [self()]}})
+      %{projection: projection}
+    end
+
     test "its Work Item ended", ctx do
+      Evented.subscribe_history(ctx.member, ctx.work_order_id)
       request = raise_request(ctx.packer)
       root_request = raise_request(ctx.supplier)
       {:ok, _} = Evented.cancel_work_item(ctx.supplier, ctx.child, %{"reason" => "Late"})
+      settle(ctx)
 
       assert {:ok, %{state: "closed", close_reason: "item_ended"}} = read(ctx, request)
       assert {:ok, %{state: "waiting"}} = read(ctx, root_request)
@@ -221,14 +240,15 @@ defmodule Matara.Work.Evented.ApprovalAnswersTest do
       assert entry.actor["kind"] == "system"
       assert entry.detail["close_reason"] == "item_ended"
 
-      assert {:error, {:rule, "Work Item ended"}} =
-               Evented.answer_approval_request(ctx.member, request.id, %{"action" => "reject"})
+      id = ctx.work_order_id
+      assert_receive {:work_order_history, ^id}
     end
 
     test "its Work Order ended by cancelling", ctx do
       request = raise_request(ctx.packer)
       root_request = raise_request(ctx.supplier)
       {:ok, _} = Evented.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+      settle(ctx)
 
       for closed <- [request, root_request],
           do: assert({:ok, %{state: "closed", close_reason: "order_ended"}} = read(ctx, closed))
@@ -241,10 +261,23 @@ defmodule Matara.Work.Evented.ApprovalAnswersTest do
       {:ok, _} = Evented.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
       {:ok, _} = Evented.return_work_item(ctx.supplier, ctx.root, %{"result" => "Done"})
       {:ok, _} = Evented.accept_work_item(ctx.member, ctx.root, %{})
+      settle(ctx)
 
       assert {:ok, %{state: "closed", close_reason: "order_ended"}} = read(ctx, request)
     end
+  end
 
+  test "a request of an ended Work Item that is still waiting is not answered", ctx do
+    request = raise_request(ctx.packer)
+    {:ok, _} = Evented.cancel_work_item(ctx.supplier, ctx.child, %{"reason" => "Late"})
+
+    assert {:ok, %{state: "waiting"}} = read(ctx, request)
+
+    assert {:error, {:rule, "Work Item ended"}} =
+             Evented.answer_approval_request(ctx.member, request.id, %{"action" => "reject"})
+  end
+
+  describe "a waiting request is closed when" do
     test "another session claimed the approvals of its Work Item", ctx do
       request = raise_request(ctx.supplier)
       Evented.subscribe_history(ctx.member, ctx.work_order_id)
