@@ -4,6 +4,12 @@ defmodule MataraWeb.UserSessionController do
   alias Matara.Accounts
   alias MataraWeb.UserAuth
 
+  @sign_in_window :timer.minutes(15)
+  @attempts_per_ip 50
+  @attempts_per_email 10
+
+  plug :limit_password_sign_in when action == :create
+
   def create(conn, %{"_action" => "confirmed"} = params) do
     create(conn, params, "User confirmed successfully.")
   end
@@ -64,4 +70,28 @@ defmodule MataraWeb.UserSessionController do
     |> put_flash(:info, "Logged out successfully.")
     |> UserAuth.log_out_user()
   end
+
+  defp limit_password_sign_in(%{params: %{"user" => %{"token" => _}}} = conn, _opts), do: conn
+
+  defp limit_password_sign_in(%{params: %{"user" => %{"email" => email}}} = conn, _opts) do
+    email = email |> String.trim() |> String.downcase()
+
+    with {:allow, _} <- hit({:sign_in_ip, conn.remote_ip}, @attempts_per_ip),
+         {:allow, _} <- hit({:sign_in_email, email}, @attempts_per_email) do
+      conn
+    else
+      {:deny, retry_after} ->
+        minutes = ceil(retry_after / :timer.minutes(1))
+
+        conn
+        |> put_flash(:error, "Too many sign-in attempts. Try again in #{minutes} min.")
+        |> put_flash(:email, String.slice(email, 0, 160))
+        |> redirect(to: ~p"/users/log-in")
+        |> halt()
+    end
+  end
+
+  defp limit_password_sign_in(conn, _opts), do: conn
+
+  defp hit(key, limit), do: Matara.RateLimit.hit(key, @sign_in_window, limit)
 end
