@@ -14,6 +14,7 @@ defmodule Matara.Work.Evented do
     RunnerReport,
     Runners,
     RunnerStream,
+    RunnerTokens,
     Text
   }
 
@@ -491,6 +492,22 @@ defmodule Matara.Work.Evented do
       run: session["run"],
       work_item_state: item.state
     }
+  end
+
+  def mint_runner_token(scope, work_item_id, attrs) do
+    with :ok <- Policy.authorize(scope, :mint_runner_token),
+         {:ok, item} <- find_runner_item(work_item_id),
+         {:ok, %{run: run}} <- Input.parse_input(attrs, run: :positive),
+         do: RunnerTokens.mint(item, run)
+  end
+
+  defdelegate authenticate_runner_token(token), to: RunnerTokens, as: :authenticate
+
+  def revoke_runner_token(scope, token) do
+    case Policy.authorize(scope, :revoke_runner_token) do
+      :ok -> RunnerTokens.revoke(token)
+      {:error, :forbidden} -> {:error, :not_found}
+    end
   end
 
   def subscribe_heartbeats(scope, work_order_id) do
