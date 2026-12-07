@@ -15,6 +15,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
+    WorkItemCursorMoved,
     WorkItemPaused,
     WorkItemPushedBack,
     WorkItemRejected,
@@ -42,6 +43,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     field :commitment, :string
     field :result, :string
     field :returned_attempt, :integer
+    field :cursor, :integer, default: 0
 
     field :state, Ecto.Enum,
       values: [:in_handoff, :pushed_back, :in_work, :paused, :in_review, :accepted, :cancelled],
@@ -110,6 +112,9 @@ defmodule Matara.Work.WorkOrder.WorkItem do
 
   def apply_event(%__MODULE__{} = item, %WorkItemResumed{}),
     do: update(item, state: :in_work)
+
+  def apply_event(%__MODULE__{} = item, %WorkItemCursorMoved{} = event),
+    do: update(item, cursor: event.to)
 
   def add_spend(%__MODULE__{} = item, amount),
     do: update(item, spent_nano: item.spent_nano + amount)

@@ -8,8 +8,8 @@ defmodule Matara.Work.Policy do
   customer is the runner of its parent Work Item on the customer Station, or,
   for a root Work Item, a member.
 
-  The supplier of a Work Item reports its spend. Its customer changes its
-  budget, where a runner may only add to it.
+  The supplier of a Work Item reads its inbox and reports its spend. Its
+  customer changes its budget, where a runner may only add to it.
 
   The supplier of a Work Item may ask its customer, and the runner of its parent
   may ask its supplier; a member may not ask. Only the one an Ask is addressed
@@ -21,10 +21,11 @@ defmodule Matara.Work.Policy do
 
   alias Matara.Access.Scope
 
-  @supplier_actions [:commit, :push_back, :return, :create_child, :report_spend]
+  @supplier_actions [:commit, :push_back, :return, :create_child, :report_spend, :read_inbox]
   @customer_actions [:amend, :accept, :reject, :cancel, :change_budget]
   @verbs %{
     report_spend: "report spend on",
+    read_inbox: "read the inbox of",
     change_budget: "change the budget of",
     create_child: "create a child Work Item under",
     cancel: "cancel",

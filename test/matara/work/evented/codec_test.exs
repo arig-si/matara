@@ -14,6 +14,7 @@ defmodule Matara.Work.Evented.CodecTest do
     WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
+    WorkItemCursorMoved,
     WorkItemPaused,
     WorkItemPushedBack,
     WorkItemRejected,
@@ -187,5 +188,17 @@ defmodule Matara.Work.Evented.CodecTest do
 
     assert data.data["work_order_id"] == to_string(id)
     assert data.data["work_order_id"] =~ ~r/^#{Ids.work_order_prefix()}_/
+  end
+
+  test "stores a cursor move under its type and loads it back" do
+    event = %WorkItemCursorMoved{
+      work_order_id: Ids.new_work_order_id(),
+      work_item_id: Ids.new_work_item_id(),
+      from: 3,
+      to: 7
+    }
+
+    assert %EventData{event_type: "work_item.cursor_moved"} = data = Codec.encode(event)
+    assert Codec.decode(stored(data)) == event
   end
 end

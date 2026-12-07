@@ -13,6 +13,7 @@ defmodule Matara.Work.Evented.Codec do
     WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
+    WorkItemCursorMoved,
     WorkItemPaused,
     WorkItemPushedBack,
     WorkItemRejected,
@@ -38,6 +39,7 @@ defmodule Matara.Work.Evented.Codec do
     "work_item.budget_changed" => WorkItemBudgetChanged,
     "work_item.paused" => WorkItemPaused,
     "work_item.resumed" => WorkItemResumed,
+    "work_item.cursor_moved" => WorkItemCursorMoved,
     "ask.asked" => AskAsked,
     "ask.answered" => AskAnswered,
     "ask.closed" => AskClosed

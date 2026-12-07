@@ -18,6 +18,7 @@ defmodule Matara.Work.EventedTest do
     WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
+    WorkItemCursorMoved,
     WorkItemPaused,
     WorkItemPushedBack,
     WorkItemRejected,
@@ -735,6 +736,95 @@ defmodule Matara.Work.EventedTest do
 
       assert {:error, :not_found} = Evented.list_asks(ctx.packer, other.id, %{})
       assert {:error, :not_found} = Evented.list_asks(ctx.member, "nope", %{})
+    end
+  end
+
+  describe "inbox" do
+    setup ctx do
+      {:ok, packer} =
+        Revisions.create_station(ctx.owner, ctx.floor.default_revision_id, %{
+          "group_id" => ctx.station.group_id,
+          "name" => "packer"
+        })
+
+      {:ok, submitted} = Evented.submit_work_order(ctx.member, ctx.attrs)
+      root = submitted.root_work_item_id
+      supplier = %{runner(root) | station_id: ctx.station.id}
+
+      {:ok, work_order} =
+        Evented.create_child_work_item(supplier, root, %{
+          "title" => "Packing",
+          "request" => "Pack it",
+          "budget_nano" => 40,
+          "supplier" => "packer"
+        })
+
+      [child] = work_order.work_items[root].child_ids
+
+      %{
+        submitted: submitted,
+        root: root,
+        child: child,
+        supplier: supplier,
+        packer: %{runner(child) | station_id: packer.id}
+      }
+    end
+
+    test "reads the entries after the cursor and moves it past them", ctx do
+      {:ok, _} = Evented.push_back_work_item(ctx.packer, ctx.child, %{"reasons" => "Which box?"})
+      {:ok, _} = Evented.change_budget(ctx.member, ctx.root, %{"delta_nano" => 10})
+
+      assert {:ok, %{entries: [pushed_back, budget], pending: 0, text: text}} =
+               Evented.read_inbox(ctx.supplier, ctx.root)
+
+      assert pushed_back.text =~ "packer pushed back on Work Item #{ctx.child} (round 1 of 5)"
+
+      assert budget.text ==
+               "Your budget changed from <$0.01 to <$0.01 (by #{ctx.member.user.email})."
+
+      assert text =~ ~r/^2 new, oldest first:\n\n1\. packer pushed back/
+
+      {root, to} = {ctx.root, budget.version}
+
+      assert [%WorkItemCursorMoved{work_item_id: ^root, from: 0, to: ^to}] =
+               ctx.submitted |> stored_events() |> Enum.take(-1)
+
+      assert {:ok, %{entries: [], pending: 0, text: "Nothing new."}} =
+               Evented.read_inbox(ctx.supplier, ctx.root)
+
+      {:ok, _} = Evented.amend_work_item(ctx.supplier, ctx.child, %{"reply" => "The small one"})
+      {:ok, _} = Evented.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+
+      assert {:ok, %{entries: [committed]}} = Evented.read_inbox(ctx.supplier, ctx.root)
+      assert committed.text =~ "packer committed to Work Item #{ctx.child}"
+
+      assert [%WorkItemCursorMoved{from: ^to}] =
+               ctx.submitted |> stored_events() |> Enum.take(-1)
+    end
+
+    test "keeps the cursor of a paused Work Item in place", ctx do
+      {:ok, _} = Evented.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+      {:ok, _} = Evented.ask(ctx.supplier, ctx.child, %{"text" => "How far along?"})
+      {:ok, _} = Evented.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 40})
+      events = stored_events(ctx.submitted)
+
+      assert {:ok, %{entries: [ask], pending: 1, text: text}} =
+               Evented.read_inbox(ctx.packer, ctx.child)
+
+      assert ask.text =~ "from lead about Work Item #{ctx.child}"
+      assert text =~ "The inbox cursor stays in place while your Work Item is paused for budget."
+      assert stored_events(ctx.submitted) == events
+
+      assert {:ok, %{entries: [^ask], pending: 1}} = Evented.read_inbox(ctx.packer, ctx.child)
+    end
+
+    test "lets only the supplier of a Work Item read its inbox", ctx do
+      assert {:error, {:forbidden, _}} = Evented.read_inbox(ctx.packer, ctx.root)
+      assert {:error, {:forbidden, _}} = Evented.read_inbox(ctx.member, ctx.root)
+      assert {:error, {:forbidden, _}} = Evented.read_inbox(ctx.supplier, ctx.child)
+      assert {:error, :not_found} = Evented.read_inbox(ctx.supplier, "nope")
+
+      assert {:error, {:forbidden, _}} = Evented.follow_inbox(ctx.packer, ctx.root)
     end
   end
 

@@ -6,9 +6,12 @@ defmodule Matara.Work.Evented do
   alias Matara.{Accounts, EventStore, Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.EventStore.Aggregate
-  alias Matara.Work.Evented.{Codec, Partition}
+  alias Matara.Work.Evented.{Codec, InboxFollower, Partition}
   alias Matara.Work.{Ids, Policy, Views, WorkOrder}
-  alias Matara.Work.WorkOrder.Params
+  alias Matara.Work.WorkOrder.{Inbox, InboxWording, Params}
+
+  @inbox_batch 100
+  @inbox_read_attempts 3
 
   def get_work_order(scope, id) do
     with {:ok, id} <- Ids.parse_work_order_id(id),
@@ -239,6 +242,82 @@ defmodule Matara.Work.Evented do
 
       execute(ask.work_order_id, &WorkOrder.answer_ask(&1, params), opts)
     end
+  end
+
+  def read_inbox(scope, work_item_id) do
+    with {:ok, params} <- authorize_work_item(scope, :read_inbox, work_item_id, %{}),
+         do: read_inbox_of(params.work_order_id, params.work_item_id, @inbox_read_attempts)
+  end
+
+  defp read_inbox_of(work_order_id, work_item_id, attempts) do
+    stream_name = to_string(work_order_id)
+    {inbox, version} = EventStore.rebuild(stream_name, inbox(work_item_id))
+    {entries, pending, events} = Inbox.read(inbox, @inbox_batch)
+
+    case append(stream_name, version, events) do
+      :ok ->
+        paused? = Inbox.state(inbox) == :paused
+        {:ok, InboxWording.read(entries, pending, paused?, actor_names(entries))}
+
+      {:error, :wrong_expected_version} when attempts > 1 ->
+        read_inbox_of(work_order_id, work_item_id, attempts - 1)
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  defp append(_stream_name, _version, []), do: :ok
+
+  defp append(stream_name, version, events) do
+    with {:ok, _version} <-
+           EventStore.append(stream_name, version, Enum.map(events, &Codec.encode/1),
+             partition_id: Partition.id(),
+             stream_type: "work_order"
+           ),
+         do: :ok
+  end
+
+  defp actor_names(entries) do
+    actors = entries |> Enum.map(& &1.actor) |> Enum.uniq()
+    station_ids = for {:station, id} <- actors, do: id
+
+    stations =
+      Repo.all(
+        from station in Revisions.stations(),
+          where: station.id in ^station_ids,
+          select: {{:station, station.id}, station.name}
+      )
+
+    users = for {:user, id} = actor <- actors, do: {actor, Accounts.get_user_email!(id)}
+    Map.new(stations ++ users)
+  end
+
+  def follow_inbox(scope, work_item_id) do
+    with {:ok, params} <- authorize_work_item(scope, :read_inbox, work_item_id, %{}) do
+      stream_name = to_string(params.work_order_id)
+      item_id = params.work_item_id
+      subscription = "work_item_inbox:#{item_id}"
+
+      InboxFollower.start_link(
+        owner: self(),
+        subscribe: fn ->
+          EventStore.subscribe(subscription, Partition.id(), stream: stream_name)
+        end,
+        rebuild: fn -> EventStore.rebuild(stream_name, inbox(item_id)) end,
+        ack: fn version -> EventStore.ack(subscription, Partition.id(), version) end,
+        decode: &Codec.decode/1
+      )
+    end
+  end
+
+  defp inbox(work_item_id) do
+    %Aggregate{
+      initial: Inbox.new(work_item_id),
+      apply: &Inbox.apply_event/2,
+      encode: &Codec.encode/1,
+      decode: &Codec.decode/1
+    }
   end
 
   defp find_ask(ask_id) do
