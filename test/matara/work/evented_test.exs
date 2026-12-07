@@ -9,6 +9,9 @@ defmodule Matara.Work.EventedTest do
   alias Matara.Work.Evented.Codec
 
   alias Matara.Work.Events.{
+    AskAnswered,
+    AskAsked,
+    AskClosed,
     WorkItemAccepted,
     WorkItemAmended,
     WorkItemCancelled,
@@ -482,6 +485,172 @@ defmodule Matara.Work.EventedTest do
 
       assert {:error, {:rule, "Work Item " <> _}} =
                Evented.cancel_work_item(ctx.member, ctx.root, %{})
+    end
+  end
+
+  describe "asks" do
+    setup ctx do
+      {:ok, packer} =
+        Revisions.create_station(ctx.owner, ctx.floor.default_revision_id, %{
+          "group_id" => ctx.station.group_id,
+          "name" => "packer"
+        })
+
+      {:ok, submitted} = Evented.submit_work_order(ctx.member, ctx.attrs)
+      root = submitted.root_work_item_id
+      supplier = %{runner(root) | station_id: ctx.station.id}
+
+      {:ok, work_order} =
+        Evented.create_child_work_item(supplier, root, %{
+          "title" => "Packing",
+          "request" => "Pack it",
+          "budget_nano" => 40,
+          "supplier" => "packer"
+        })
+
+      [child] = work_order.work_items[root].child_ids
+
+      %{
+        submitted: submitted,
+        root: root,
+        child: child,
+        supplier: supplier,
+        packer: %{runner(child) | station_id: packer.id}
+      }
+    end
+
+    defp last_ask(work_order, work_item_id),
+      do: work_order.work_items[work_item_id].ask_ids |> List.last() |> to_string()
+
+    defp ask_view(id), do: Repo.get!(Views.Ask, Ids.parse_ask_id(id) |> elem(1))
+
+    test "asks the member, who answers by the Ask's id alone", ctx do
+      assert {:ok, work_order} =
+               Evented.ask(ctx.supplier, ctx.root, %{"text" => "Which door?", "wait" => true})
+
+      ask_id = last_ask(work_order, ctx.root)
+      member_id = ctx.member.subject_id
+
+      assert %{state: :open, asked_to_kind: :user, asked_to_id: ^member_id, wait: true} =
+               ask_view(ask_id)
+
+      assert {:error, {:forbidden, _}} =
+               Evented.answer_ask(ctx.viewer, ask_id, %{"answer" => "Back"})
+
+      assert {:ok, _} = Evented.answer_ask(ctx.member, ask_id, %{"answer" => "The back door"})
+
+      assert %{state: :answered, answer: "The back door", answered_by_user_id: ^member_id} =
+               ask_view(ask_id)
+
+      assert {:error, {:rule, "Ask " <> _}} =
+               Evented.answer_ask(ctx.member, ask_id, %{"answer" => "Again"})
+
+      assert [_, _, _, _, %AskAsked{}, %AskAnswered{}] = events = stored_events(ctx.submitted)
+
+      assert Enum.reduce(events, %WorkOrder{}, &WorkOrder.apply_event(&2, &1)).asks |> map_size() ==
+               1
+    end
+
+    test "lets the runners of a parent and a child ask each other and forward", ctx do
+      assert {:ok, work_order} = Evented.ask(ctx.supplier, ctx.child, %{"text" => "Size?"})
+      incoming = last_ask(work_order, ctx.child)
+
+      assert {:error, {:forbidden, _}} =
+               Evented.answer_ask(ctx.supplier, incoming, %{"answer" => "Large"})
+
+      assert {:ok, work_order} =
+               Evented.ask(ctx.packer, ctx.child, %{
+                 "text" => "The customer asks the size",
+                 "regarding_id" => incoming
+               })
+
+      forwarded = last_ask(work_order, ctx.child)
+      assert %{asked_to_kind: :station, regarding_id: regarding_id} = ask_view(forwarded)
+      assert to_string(regarding_id) == incoming
+
+      assert {:ok, _} = Evented.answer_ask(ctx.supplier, forwarded, %{"answer" => "Large"})
+      assert {:ok, _} = Evented.answer_ask(ctx.packer, incoming, %{"answer" => "Large"})
+      assert %{state: :answered} = ask_view(incoming)
+    end
+
+    test "refuses callers who may not ask, and ids that are not Work Items or Asks", ctx do
+      assert {:error, {:forbidden, _}} = Evented.ask(ctx.member, ctx.root, %{"text" => "Hi"})
+      assert {:error, {:forbidden, _}} = Evented.ask(ctx.packer, ctx.root, %{"text" => "Hi"})
+      assert {:error, %Ecto.Changeset{}} = Evented.ask(ctx.supplier, ctx.root, %{})
+      assert {:error, :not_found} = Evented.ask(ctx.supplier, ctx.submitted.id, %{"text" => "Hi"})
+
+      assert {:error, :not_found} =
+               Evented.answer_ask(ctx.member, to_string(Ids.new_ask_id()), %{"answer" => "A"})
+
+      assert {:error, :not_found} = Evented.answer_ask(ctx.member, "nope", %{"answer" => "A"})
+      assert length(stored_events(ctx.submitted)) == 4
+    end
+
+    test "closes the open Asks of the Work Items it accepts or cancels", ctx do
+      {:ok, work_order} = Evented.ask(ctx.packer, ctx.child, %{"text" => "Box?"})
+      on_child = last_ask(work_order, ctx.child)
+      {:ok, work_order} = Evented.ask(ctx.supplier, ctx.root, %{"text" => "Door?"})
+      on_root = last_ask(work_order, ctx.root)
+
+      {:ok, _} = Evented.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+      {:ok, _} = Evented.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+      {:ok, _} = Evented.accept_work_item(ctx.supplier, ctx.child, %{})
+
+      assert %{state: :closed, close_reason: :accepted} = ask_view(on_child)
+      assert %{state: :open} = ask_view(on_root)
+
+      {:ok, _} = Evented.cancel_work_item(ctx.member, ctx.root, %{})
+      assert %{state: :closed, close_reason: :cancelled} = ask_view(on_root)
+
+      assert [
+               _,
+               _,
+               _,
+               %WorkItemCreated{},
+               %AskAsked{},
+               %AskAsked{},
+               %WorkItemCommitted{},
+               %WorkItemReturned{},
+               %WorkItemAccepted{},
+               %AskClosed{reason: :accepted},
+               %WorkItemCancelled{},
+               %AskClosed{reason: :cancelled}
+             ] = stored_events(ctx.submitted)
+    end
+
+    test "lists a Work Order's Asks, and to a runner those about its own Work Item", ctx do
+      {:ok, work_order} = Evented.ask(ctx.supplier, ctx.root, %{"text" => "Door?"})
+      on_root = last_ask(work_order, ctx.root)
+      {:ok, work_order} = Evented.ask(ctx.supplier, ctx.child, %{"text" => "Size?"})
+      on_child = last_ask(work_order, ctx.child)
+      {:ok, work_order} = Evented.ask(ctx.packer, ctx.child, %{"text" => "Box?"})
+      ids = work_order.work_items |> Map.values() |> Enum.flat_map(& &1.ask_ids) |> Enum.sort()
+      {:ok, other} = Evented.submit_work_order(ctx.member, ctx.attrs)
+      other_supplier = %{runner(other.root_work_item_id) | station_id: ctx.station.id}
+      {:ok, _} = Evented.ask(other_supplier, other.root_work_item_id, %{"text" => "Elsewhere"})
+
+      assert {:ok, %{data: asks, next_after: nil}} =
+               Evented.list_asks(ctx.member, ctx.submitted.id, %{})
+
+      assert Enum.map(asks, & &1.id) == ids
+
+      assert {:ok, %{data: [first, second], next_after: cursor}} =
+               Evented.list_asks(ctx.owner, to_string(ctx.submitted.id), %{"limit" => "2"})
+
+      assert {:ok, %{data: [third], next_after: nil}} =
+               Evented.list_asks(ctx.owner, ctx.submitted.id, %{"after" => cursor})
+
+      assert [first.id, second.id, third.id] == ids
+
+      assert {:ok, %{data: [%{id: id}]}} = Evented.list_asks(ctx.supplier, ctx.submitted.id, %{})
+      assert to_string(id) == on_root
+
+      assert {:ok, %{data: on_packer}} = Evented.list_asks(ctx.packer, ctx.submitted.id, %{})
+      assert on_child in Enum.map(on_packer, &to_string(&1.id))
+      assert length(on_packer) == 2
+
+      assert {:error, :not_found} = Evented.list_asks(ctx.packer, other.id, %{})
+      assert {:error, :not_found} = Evented.list_asks(ctx.member, "nope", %{})
     end
   end
 

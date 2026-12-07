@@ -3,14 +3,18 @@ defmodule Matara.Work.Ids do
 
   def work_order_prefix, do: "wo"
   def work_item_prefix, do: "wi"
+  def ask_prefix, do: "ask"
 
   def new_work_order_id, do: TypeID.new(work_order_prefix())
   def new_work_item_id, do: TypeID.new(work_item_prefix())
+  def new_ask_id, do: TypeID.new(ask_prefix())
 
   def parse_work_order_id(value), do: parse(value, work_order_prefix())
   def parse_work_item_id(value), do: parse(value, work_item_prefix())
+  def parse_ask_id(value), do: parse(value, ask_prefix())
 
   def work_order_id_format, do: ~r/\Awo_[0-7][0-9a-hjkmnp-tv-z]{25}\z/
+  def ask_id_format, do: ~r/\Aask_[0-7][0-9a-hjkmnp-tv-z]{25}\z/
 
   defp parse(%TypeID{prefix: prefix} = id, prefix), do: {:ok, id}
 

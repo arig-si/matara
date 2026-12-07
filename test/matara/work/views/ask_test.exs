@@ -1,0 +1,84 @@
+defmodule Matara.Work.Views.AskTest do
+  use ExUnit.Case, async: true
+
+  alias Ecto.Multi
+  alias Matara.Work.Events.{AskAnswered, AskAsked, AskClosed, WorkItemAccepted}
+  alias Matara.Work.Ids
+  alias Matara.Work.Views.Ask
+
+  setup do
+    %{
+      id: Ids.new_ask_id(),
+      work_order_id: Ids.new_work_order_id(),
+      work_item_id: Ids.new_work_item_id()
+    }
+  end
+
+  test "inserts the Ask when it is asked", ctx do
+    asking_station_id = Ecto.UUID.generate()
+    asked_to_id = Ecto.UUID.generate()
+    regarding_id = Ids.new_ask_id()
+
+    event = %AskAsked{
+      ask_id: ctx.id,
+      work_order_id: ctx.work_order_id,
+      work_item_id: ctx.work_item_id,
+      asking_work_item_id: ctx.work_item_id,
+      asking_station_id: asking_station_id,
+      asked_to_kind: :station,
+      asked_to_id: asked_to_id,
+      asked_to_work_item_id: ctx.work_item_id,
+      text: "Which door?",
+      wait: true,
+      regarding_id: regarding_id
+    }
+
+    id = ctx.id
+
+    assert [{{Ask, ^id, :asked}, {:insert, changeset, opts}}] =
+             Multi.new() |> Ask.project(event) |> Multi.to_list()
+
+    {work_order_id, work_item_id} = {ctx.work_order_id, ctx.work_item_id}
+
+    assert %Ask{
+             id: ^id,
+             work_order_id: ^work_order_id,
+             work_item_id: ^work_item_id,
+             asking_work_item_id: ^work_item_id,
+             asking_station_id: ^asking_station_id,
+             asked_to_kind: :station,
+             asked_to_id: ^asked_to_id,
+             asked_to_work_item_id: ^work_item_id,
+             text: "Which door?",
+             wait: true,
+             regarding_id: ^regarding_id,
+             state: :open
+           } = Ecto.Changeset.apply_changes(changeset)
+
+    assert opts[:on_conflict] == :nothing
+  end
+
+  test "records the answer and the closing", ctx do
+    user_id = Ecto.UUID.generate()
+
+    for {event, step, changes} <- [
+          {%AskAnswered{answer: "The back door", answered_by_user_id: user_id}, :answered,
+           [state: :answered, answer: "The back door", answered_by_user_id: user_id]},
+          {%AskClosed{reason: :cancelled}, :closed, [state: :closed, close_reason: :cancelled]}
+        ] do
+      event = struct!(event, ask_id: ctx.id, work_order_id: ctx.work_order_id)
+      id = ctx.id
+
+      assert [{{Ask, ^id, ^step}, {:update_all, query, [set: ^changes], []}}] =
+               Multi.new() |> Ask.project(event) |> Multi.to_list()
+
+      assert inspect(query) =~ "where: a0.id == ^"
+    end
+  end
+
+  test "leaves the Multi unchanged for events it does not use", ctx do
+    multi = Multi.put(Multi.new(), :before, 1)
+    event = %WorkItemAccepted{work_item_id: ctx.work_item_id, work_order_id: ctx.work_order_id}
+    assert Ask.project(multi, event) == multi
+  end
+end

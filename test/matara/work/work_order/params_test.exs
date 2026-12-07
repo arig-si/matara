@@ -220,4 +220,49 @@ defmodule Matara.Work.WorkOrder.ParamsTest do
       assert %{reason: ["must be at most 100000 characters"]} = errors_on(changeset)
     end
   end
+
+  describe "ask/1" do
+    test "gives every field, with wait false when not given" do
+      assert {:ok, %{text: "Which door?", wait: false, regarding_id: nil}} =
+               Params.ask(%{"text" => "Which door?"})
+
+      id = Matara.Work.Ids.new_ask_id()
+
+      assert {:ok, %{wait: true, regarding_id: ^id}} =
+               Params.ask(%{
+                 "text" => "Which door?",
+                 "wait" => true,
+                 "regarding_id" => to_string(id)
+               })
+    end
+
+    test "requires text, limits it and checks wait and regarding_id" do
+      assert {:error, changeset} = Params.ask(%{})
+      assert %{text: ["can't be blank"]} = errors_on(changeset)
+
+      assert {:error, changeset} =
+               Params.ask(%{
+                 "text" => String.duplicate("a", 20_001),
+                 "wait" => "maybe",
+                 "regarding_id" => Ecto.UUID.generate()
+               })
+
+      assert %{
+               text: ["must be at most 20000 characters"],
+               wait: ["is invalid"],
+               regarding_id: ["is invalid"]
+             } = errors_on(changeset)
+    end
+  end
+
+  describe "answer_ask/1" do
+    test "requires an answer and limits it" do
+      assert {:ok, %{answer: "The back door"}} = Params.answer_ask(%{"answer" => "The back door"})
+      assert {:error, changeset} = Params.answer_ask(%{"answer" => ""})
+      assert %{answer: ["can't be blank"]} = errors_on(changeset)
+
+      assert {:error, changeset} = Params.answer_ask(%{"answer" => String.duplicate("a", 20_001)})
+      assert %{answer: ["must be at most 20000 characters"]} = errors_on(changeset)
+    end
+  end
 end

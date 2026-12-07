@@ -7,6 +7,11 @@ defmodule Matara.Work.Policy do
   A Work Item's supplier is the runner of the Work Item itself on its Station. Its
   customer is the runner of its parent Work Item on the customer Station, or,
   for a root Work Item, a member.
+
+  The supplier of a Work Item may ask its customer, and the runner of its parent
+  may ask its supplier; a member may not ask. Only the one an Ask is addressed
+  to may answer it: the runner of that Work Item on that Station, or the person,
+  where an owner answers for every person.
   """
 
   import Matara.Access.Scope, only: [is_member: 1]
@@ -41,6 +46,27 @@ defmodule Matara.Work.Policy do
       else: forbidden("Only the customer of Work Item #{item.id} can #{@verbs[action]} it.")
   end
 
+  def authorize(scope, :answer, ask) do
+    if addressed_to?(ask, scope),
+      do: :ok,
+      else: forbidden("Ask #{ask.id} is not addressed to you.")
+  end
+
+  def ask_to(scope, item) do
+    cond do
+      supplier?(item, scope) ->
+        {:ok, :customer}
+
+      match?(%Scope{kind: :runner}, scope) and customer?(item, scope) ->
+        {:ok, :supplier}
+
+      true ->
+        forbidden(
+          "Only the supplier of Work Item #{item.id} or the runner of its parent can ask about it."
+        )
+    end
+  end
+
   def user_id(%Scope{kind: :person, subject_id: id}), do: id
   def user_id(_scope), do: nil
 
@@ -57,6 +83,18 @@ defmodule Matara.Work.Policy do
          scope.subject_id == to_string(parent_id) and scope.station_id == item.customer_station_id
 
   defp customer?(_item, _scope), do: false
+
+  defp addressed_to?(%{asked_to_kind: :station} = ask, %Scope{kind: :runner} = scope),
+    do:
+      scope.station_id == ask.asked_to_id and
+        scope.subject_id == to_string(ask.asked_to_work_item_id)
+
+  defp addressed_to?(%{asked_to_kind: :user}, %Scope{kind: :person, role: :owner}), do: true
+
+  defp addressed_to?(%{asked_to_kind: :user} = ask, %Scope{kind: :person} = scope),
+    do: scope.subject_id == ask.asked_to_id
+
+  defp addressed_to?(_ask, _scope), do: false
 
   defp forbidden(message), do: {:error, {:forbidden, message}}
 end

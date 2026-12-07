@@ -4,7 +4,7 @@ defmodule Matara.Work.PolicyTest do
   alias Matara.Access.Scope
   alias Matara.Work.Policy
   alias Matara.Work.Ids
-  alias Matara.Work.WorkOrder.WorkItem
+  alias Matara.Work.WorkOrder.{Ask, WorkItem}
 
   @supplier_actions [:commit, :push_back, :return, :create_child]
   @customer_actions [:amend, :accept, :reject, :cancel]
@@ -116,6 +116,81 @@ defmodule Matara.Work.PolicyTest do
       assert Policy.user_id(ctx.member) == ctx.member.subject_id
       assert Policy.user_id(runner(ctx.root)) == nil
       assert Policy.user_id(%Scope{kind: :runtime}) == nil
+    end
+  end
+
+  describe "ask_to/2" do
+    test "lets the supplier ask its customer", ctx do
+      for item <- [ctx.root, ctx.child],
+          do: assert({:ok, :customer} == Policy.ask_to(runner(item), item))
+    end
+
+    test "lets the runner of the parent ask the supplier of a child", ctx do
+      assert {:ok, :supplier} == Policy.ask_to(runner(ctx.root), ctx.child)
+    end
+
+    test "refuses everyone else", ctx do
+      for {scope, item} <- [
+            {ctx.member, ctx.root},
+            {%{ctx.member | role: :owner}, ctx.root},
+            {ctx.member, ctx.child},
+            {runner(ctx.root, Ecto.UUID.generate()), ctx.child},
+            {runner(ctx.child), ctx.root},
+            {%Scope{kind: :runtime}, ctx.root},
+            {nil, ctx.child}
+          ] do
+        assert {:error, {:forbidden, message}} = Policy.ask_to(scope, item)
+
+        assert message ==
+                 "Only the supplier of Work Item #{item.id} or the runner of its parent can ask about it."
+      end
+    end
+  end
+
+  describe "authorize/3 to answer an Ask" do
+    setup ctx do
+      %{
+        to_station: %Ask{
+          id: Ids.new_ask_id(),
+          asked_to_kind: :station,
+          asked_to_id: ctx.child.station_id,
+          asked_to_work_item_id: ctx.child.id
+        },
+        to_user: %Ask{
+          id: Ids.new_ask_id(),
+          asked_to_kind: :user,
+          asked_to_id: ctx.member.subject_id
+        }
+      }
+    end
+
+    test "lets the runner of the Work Item on the Station it is addressed to answer", ctx do
+      assert :ok == Policy.authorize(runner(ctx.child), :answer, ctx.to_station)
+
+      for scope <- [
+            runner(ctx.child, Ecto.UUID.generate()),
+            runner(ctx.root, ctx.child.station_id),
+            %{ctx.member | role: :owner}
+          ] do
+        assert {:error, {:forbidden, message}} = Policy.authorize(scope, :answer, ctx.to_station)
+        assert message == "Ask #{ctx.to_station.id} is not addressed to you."
+      end
+    end
+
+    test "lets the person it is addressed to, or an owner, answer", ctx do
+      owner = %Scope{kind: :person, role: :owner, subject_id: Ecto.UUID.generate()}
+
+      for scope <- [ctx.member, owner],
+          do: assert(:ok == Policy.authorize(scope, :answer, ctx.to_user))
+
+      for scope <- [
+            %{ctx.member | subject_id: Ecto.UUID.generate()},
+            runner(ctx.root),
+            %Scope{kind: :runtime},
+            nil
+          ] do
+        assert {:error, {:forbidden, _}} = Policy.authorize(scope, :answer, ctx.to_user)
+      end
     end
   end
 end
