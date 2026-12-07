@@ -50,6 +50,7 @@ defmodule Matara.Work.Evented.CodecTest do
        }},
       {"work_item.created",
        %WorkItemCreated{
+         state: :in_handoff,
          work_item_id: work_item_id,
          work_order_id: work_order_id,
          station_id: Ecto.UUID.generate(),
@@ -70,28 +71,40 @@ defmodule Matara.Work.Evented.CodecTest do
     user_id = Ecto.UUID.generate()
 
     events = [
-      {"work_item.committed", %WorkItemCommitted{understanding_text_id: Ecto.UUID.generate()}},
+      {"work_item.committed",
+       %WorkItemCommitted{state: :in_work, understanding_text_id: Ecto.UUID.generate()}},
       {"work_item.pushed_back",
-       %WorkItemPushedBack{reasons_text_id: Ecto.UUID.generate(), round: 1, rounds: 5}},
+       %WorkItemPushedBack{
+         state: :pushed_back,
+         reasons_text_id: Ecto.UUID.generate(),
+         round: 1,
+         rounds: 5
+       }},
       {"work_item.amended",
        %WorkItemAmended{
+         state: :in_handoff,
          reply_text_id: Ecto.UUID.generate(),
          title: "Delivery home",
          acceptance_text_id: Ecto.UUID.generate(),
          rounds_reset: true,
          amended_by_user_id: user_id
        }},
-      {"work_item.returned", %WorkItemReturned{result_text_id: Ecto.UUID.generate(), attempt: 2}},
-      {"work_item.accepted", %WorkItemAccepted{attempt: 2, accepted_by_user_id: user_id}},
-      {"work_item.rejected", %WorkItemRejected{reason_text_id: Ecto.UUID.generate(), attempt: 1}},
+      {"work_item.returned",
+       %WorkItemReturned{state: :in_review, result_text_id: Ecto.UUID.generate(), attempt: 2}},
+      {"work_item.accepted",
+       %WorkItemAccepted{state: :accepted, attempt: 2, accepted_by_user_id: user_id}},
+      {"work_item.rejected",
+       %WorkItemRejected{state: :in_work, reason_text_id: Ecto.UUID.generate(), attempt: 1}},
       {"work_item.cancelled",
        %WorkItemCancelled{
+         state: :cancelled,
          cancelled_with: Ids.new_work_item_id(),
          reason_text_id: Ecto.UUID.generate(),
          cancelled_by_user_id: user_id
        }},
       {"work_item.created",
        %WorkItemCreated{
+         state: :in_handoff,
          parent_id: Ids.new_work_item_id(),
          station_id: Ecto.UUID.generate(),
          customer_station_id: Ecto.UUID.generate(),
@@ -130,8 +143,8 @@ defmodule Matara.Work.Evented.CodecTest do
          new_nano: 30,
          changed_by_user_id: Ecto.UUID.generate()
        }},
-      {"work_item.paused", %WorkItemPaused{spent_nano: 40, budget_nano: 40}},
-      {"work_item.resumed", %WorkItemResumed{spent_nano: 40, budget_nano: 50}}
+      {"work_item.paused", %WorkItemPaused{state: :paused, spent_nano: 40, budget_nano: 40}},
+      {"work_item.resumed", %WorkItemResumed{state: :in_work, spent_nano: 40, budget_nano: 50}}
     ]
 
     for {type, event} <- events do

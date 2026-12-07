@@ -1,7 +1,7 @@
 defmodule Matara.Work.Events.WorkItemPushedBack do
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Work.{Ids, WorkItemState}
 
   @primary_key false
   embedded_schema do
@@ -10,5 +10,6 @@ defmodule Matara.Work.Events.WorkItemPushedBack do
     field :reasons_text_id, Ecto.UUID
     field :round, :integer
     field :rounds, :integer
+    field :state, Ecto.Enum, values: WorkItemState.values()
   end
 end

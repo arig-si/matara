@@ -1,7 +1,7 @@
 defmodule Matara.Work.Events.WorkItemCreated do
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Work.{Ids, WorkItemState}
 
   @primary_key false
   embedded_schema do
@@ -15,5 +15,6 @@ defmodule Matara.Work.Events.WorkItemCreated do
     field :acceptance_text_id, Ecto.UUID
     field :profile, :string
     field :budget_nano, :integer
+    field :state, Ecto.Enum, values: WorkItemState.values()
   end
 end

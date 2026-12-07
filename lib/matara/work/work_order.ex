@@ -344,7 +344,8 @@ defmodule Matara.Work.WorkOrder do
       request_text_id: params.request_text_id,
       acceptance_text_id: params.acceptance_text_id,
       profile: params.profile,
-      budget_nano: params.budget_nano
+      budget_nano: params.budget_nano,
+      state: :in_handoff
     }
   end
 
@@ -352,7 +353,8 @@ defmodule Matara.Work.WorkOrder do
     %WorkItemCommitted{
       work_item_id: item.id,
       work_order_id: work_order.id,
-      understanding_text_id: params.understanding_text_id
+      understanding_text_id: params.understanding_text_id,
+      state: :in_work
     }
   end
 
@@ -362,7 +364,8 @@ defmodule Matara.Work.WorkOrder do
       work_order_id: work_order.id,
       reasons_text_id: params.reasons_text_id,
       round: item.push_back_count + 1,
-      rounds: params.handoff_rounds
+      rounds: params.handoff_rounds,
+      state: :pushed_back
     }
   end
 
@@ -377,7 +380,8 @@ defmodule Matara.Work.WorkOrder do
       request_text_id: edits[:request_text_id],
       acceptance_text_id: edits[:acceptance_text_id],
       rounds_reset: item.state != :pushed_back,
-      amended_by_user_id: params.amended_by_user_id
+      amended_by_user_id: params.amended_by_user_id,
+      state: :in_handoff
     }
   end
 
@@ -386,7 +390,8 @@ defmodule Matara.Work.WorkOrder do
       work_item_id: item.id,
       work_order_id: work_order.id,
       result_text_id: params.result_text_id,
-      attempt: item.attempt
+      attempt: item.attempt,
+      state: :in_review
     }
   end
 
@@ -395,7 +400,8 @@ defmodule Matara.Work.WorkOrder do
       work_item_id: item.id,
       work_order_id: work_order.id,
       attempt: item.attempt,
-      accepted_by_user_id: params.accepted_by_user_id
+      accepted_by_user_id: params.accepted_by_user_id,
+      state: :accepted
     }
   end
 
@@ -405,7 +411,8 @@ defmodule Matara.Work.WorkOrder do
       work_order_id: work_order.id,
       reason_text_id: params.reason_text_id,
       attempt: item.attempt,
-      rejected_by_user_id: params.rejected_by_user_id
+      rejected_by_user_id: params.rejected_by_user_id,
+      state: :in_work
     }
   end
 
@@ -415,7 +422,8 @@ defmodule Matara.Work.WorkOrder do
       work_order_id: work_order.id,
       cancelled_with: params.work_item_id,
       reason_text_id: params.reason_text_id,
-      cancelled_by_user_id: params.cancelled_by_user_id
+      cancelled_by_user_id: params.cancelled_by_user_id,
+      state: :cancelled
     }
   end
 
@@ -449,7 +457,8 @@ defmodule Matara.Work.WorkOrder do
       work_item_id: item.id,
       work_order_id: work_order.id,
       spent_nano: item.spent_nano,
-      budget_nano: item.budget_nano
+      budget_nano: item.budget_nano,
+      state: :paused
     }
   end
 
@@ -458,7 +467,8 @@ defmodule Matara.Work.WorkOrder do
       work_item_id: item.id,
       work_order_id: work_order.id,
       spent_nano: item.spent_nano,
-      budget_nano: item.budget_nano
+      budget_nano: item.budget_nano,
+      state: :in_work
     }
   end
 

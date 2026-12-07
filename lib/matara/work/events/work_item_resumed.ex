@@ -1,7 +1,7 @@
 defmodule Matara.Work.Events.WorkItemResumed do
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Work.{Ids, WorkItemState}
 
   @primary_key false
   embedded_schema do
@@ -9,5 +9,6 @@ defmodule Matara.Work.Events.WorkItemResumed do
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix()
     field :spent_nano, :integer
     field :budget_nano, :integer
+    field :state, Ecto.Enum, values: WorkItemState.values()
   end
 end

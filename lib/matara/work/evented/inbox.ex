@@ -26,34 +26,19 @@ defmodule Matara.Work.Evented.Inbox do
   alias Matara.Work.Events.{
     AskAnswered,
     AskAsked,
-    WorkItemAccepted,
     WorkItemAmended,
     WorkItemBudgetChanged,
     WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
-    WorkItemPaused,
     WorkItemPushedBack,
     WorkItemRejected,
-    WorkItemResumed,
     WorkItemReturned
   }
 
   @final_states [:accepted, :cancelled]
-  @states %{
-    WorkItemCommitted => :in_work,
-    WorkItemPushedBack => :pushed_back,
-    WorkItemAmended => :in_handoff,
-    WorkItemReturned => :in_review,
-    WorkItemAccepted => :accepted,
-    WorkItemRejected => :in_work,
-    WorkItemCancelled => :cancelled,
-    WorkItemPaused => :paused,
-    WorkItemResumed => :in_work
-  }
   @own_entries [WorkItemAmended, WorkItemBudgetChanged, WorkItemRejected]
   @child_entries [WorkItemCommitted, WorkItemPushedBack, WorkItemReturned, WorkItemCancelled]
-  @own_changes Map.keys(@states) ++ @own_entries
 
   def receive_event(%WorkItemCreated{} = event, _lookup) do
     [
@@ -64,7 +49,7 @@ defmodule Matara.Work.Evented.Inbox do
          parent_id: event.parent_id,
          station_id: event.station_id,
          customer_station_id: event.customer_station_id,
-         state: :in_handoff
+         state: event.state
        }}
     ]
   end
@@ -98,7 +83,8 @@ defmodule Matara.Work.Evented.Inbox do
     end
   end
 
-  def receive_event(%type{} = event, lookup) when type in @own_changes do
+  def receive_event(%type{} = event, lookup)
+      when is_map_key(event, :state) or type in @own_entries do
     item = lookup(lookup, :work_item, event.work_item_id)
     own(item, event) ++ child(item, event, lookup)
   end
@@ -108,7 +94,7 @@ defmodule Matara.Work.Evented.Inbox do
   defp own(item, _event) when is_nil(item) or item.state in @final_states, do: []
 
   defp own(item, %type{} = event) do
-    state = Map.get(@states, type, item.state)
+    state = Map.get(event, :state, item.state)
     state_change = if state == item.state, do: [], else: [{:state, item.id, state}]
 
     entry =

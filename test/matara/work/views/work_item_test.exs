@@ -39,7 +39,8 @@ defmodule Matara.Work.Views.WorkItemTest do
       request_text_id: request,
       acceptance_text_id: acceptance,
       profile: "default",
-      budget_nano: 100
+      budget_nano: 100,
+      state: :in_handoff
     }
 
     assert [{{WorkItem, ^id, :created}, {:insert, changeset, opts}}] =
@@ -84,28 +85,41 @@ defmodule Matara.Work.Views.WorkItemTest do
     [text, other] = [Ecto.UUID.generate(), Ecto.UUID.generate()]
 
     for {event, step, changes} <- [
-          {%WorkItemCommitted{understanding_text_id: text}, :committed,
+          {%WorkItemCommitted{understanding_text_id: text, state: :in_work}, :committed,
            [state: "in_work", commitment_text_id: text]},
-          {%WorkItemPushedBack{reasons_text_id: text, round: 2, rounds: 5}, :pushed_back,
-           [state: "pushed_back", push_back_count: 2]},
-          {%WorkItemAmended{reply_text_id: text, acceptance_text_id: other, rounds_reset: false},
-           :amended, [state: "in_handoff", acceptance_text_id: other]},
-          {%WorkItemAmended{reply_text_id: text, request_text_id: other, rounds_reset: false},
-           :amended, [state: "in_handoff", request_text_id: other]},
-          {%WorkItemAmended{reply_text_id: text, title: "Delivery home", rounds_reset: true},
-           :amended,
+          {%WorkItemPushedBack{reasons_text_id: text, round: 2, rounds: 5, state: :pushed_back},
+           :pushed_back, [state: "pushed_back", push_back_count: 2]},
+          {%WorkItemAmended{
+             reply_text_id: text,
+             acceptance_text_id: other,
+             rounds_reset: false,
+             state: :in_handoff
+           }, :amended, [state: "in_handoff", acceptance_text_id: other]},
+          {%WorkItemAmended{
+             reply_text_id: text,
+             request_text_id: other,
+             rounds_reset: false,
+             state: :in_handoff
+           }, :amended, [state: "in_handoff", request_text_id: other]},
+          {%WorkItemAmended{
+             reply_text_id: text,
+             title: "Delivery home",
+             rounds_reset: true,
+             state: :in_handoff
+           }, :amended,
            [
              state: "in_handoff",
              title: "Delivery home",
              push_back_count: 0,
              commitment_text_id: nil
            ]},
-          {%WorkItemReturned{result_text_id: text, attempt: 2}, :returned,
+          {%WorkItemReturned{result_text_id: text, attempt: 2, state: :in_review}, :returned,
            [state: "in_review", result_text_id: text, returned_attempt: 2]},
-          {%WorkItemAccepted{attempt: 2}, :accepted, [state: "accepted"]},
-          {%WorkItemRejected{reason_text_id: text, attempt: 1}, :rejected,
+          {%WorkItemAccepted{attempt: 2, state: :accepted}, :accepted, [state: "accepted"]},
+          {%WorkItemRejected{reason_text_id: text, attempt: 1, state: :in_work}, :rejected,
            [state: "in_work", attempt: 2]},
-          {%WorkItemCancelled{reason_text_id: text}, :cancelled, [state: "cancelled"]}
+          {%WorkItemCancelled{reason_text_id: text, state: :cancelled}, :cancelled,
+           [state: "cancelled"]}
         ] do
       assert update(struct!(event, ids)) == {step, changes}
     end
@@ -117,8 +131,10 @@ defmodule Matara.Work.Views.WorkItemTest do
     for {event, step, changes} <- [
           {%WorkItemBudgetChanged{delta_nano: 10, old_nano: 40, new_nano: 50}, :budget_changed,
            [budget_nano: 50]},
-          {%WorkItemPaused{spent_nano: 40, budget_nano: 40}, :paused, [state: "paused"]},
-          {%WorkItemResumed{spent_nano: 40, budget_nano: 50}, :resumed, [state: "in_work"]}
+          {%WorkItemPaused{spent_nano: 40, budget_nano: 40, state: :paused}, :paused,
+           [state: "paused"]},
+          {%WorkItemResumed{spent_nano: 40, budget_nano: 50, state: :in_work}, :resumed,
+           [state: "in_work"]}
         ] do
       assert update(struct!(event, ids)) == {step, changes}
     end
@@ -163,7 +179,11 @@ defmodule Matara.Work.Views.WorkItemTest do
   end
 
   test "starts a created Work Item in handoff on its first attempt", ctx do
-    event = %WorkItemCreated{work_item_id: ctx.id, work_order_id: ctx.work_order_id}
+    event = %WorkItemCreated{
+      work_item_id: ctx.id,
+      work_order_id: ctx.work_order_id,
+      state: :in_handoff
+    }
 
     assert [{_name, {:insert, changeset, _opts}}] =
              Multi.new() |> WorkItem.project(event) |> Multi.to_list()
