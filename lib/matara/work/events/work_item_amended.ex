@@ -1,7 +1,7 @@
 defmodule Matara.Work.Events.WorkItemAmended do
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Work.{Ids, WorkItemState}
 
   @primary_key false
   embedded_schema do
@@ -13,5 +13,6 @@ defmodule Matara.Work.Events.WorkItemAmended do
     field :acceptance_text_id, Ecto.UUID
     field :rounds_reset, :boolean
     field :amended_by_user_id, Ecto.UUID
+    field :state, Ecto.Enum, values: WorkItemState.values()
   end
 end

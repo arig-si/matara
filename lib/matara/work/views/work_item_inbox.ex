@@ -2,7 +2,7 @@ defmodule Matara.Work.Views.WorkItemInbox do
   @moduledoc false
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Work.{Ids, WorkItemState}
 
   @primary_key {:id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid}
   schema "work_item_inboxes" do
@@ -11,8 +11,7 @@ defmodule Matara.Work.Views.WorkItemInbox do
     field :station_id, Ecto.UUID
     field :customer_station_id, Ecto.UUID
 
-    field :state, Ecto.Enum,
-      values: [:in_handoff, :pushed_back, :in_work, :paused, :in_review, :accepted, :cancelled]
+    field :state, Ecto.Enum, values: WorkItemState.values()
 
     field :read_up_to, :integer, default: 0
   end

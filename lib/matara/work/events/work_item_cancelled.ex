@@ -1,7 +1,7 @@
 defmodule Matara.Work.Events.WorkItemCancelled do
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Work.{Ids, WorkItemState}
 
   @primary_key false
   embedded_schema do
@@ -10,5 +10,6 @@ defmodule Matara.Work.Events.WorkItemCancelled do
     field :cancelled_with, TypeID, prefix: Ids.work_item_prefix()
     field :reason_text_id, Ecto.UUID
     field :cancelled_by_user_id, Ecto.UUID
+    field :state, Ecto.Enum, values: WorkItemState.values()
   end
 end

@@ -1,7 +1,7 @@
 defmodule Matara.Work.Events.WorkItemRejected do
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Work.{Ids, WorkItemState}
 
   @primary_key false
   embedded_schema do
@@ -10,5 +10,6 @@ defmodule Matara.Work.Events.WorkItemRejected do
     field :reason_text_id, Ecto.UUID
     field :attempt, :integer
     field :rejected_by_user_id, Ecto.UUID
+    field :state, Ecto.Enum, values: WorkItemState.values()
   end
 end

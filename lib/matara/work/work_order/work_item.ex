@@ -23,7 +23,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     WorkItemSpendReported
   }
 
-  alias Matara.Work.Ids
+  alias Matara.Work.{Ids, WorkItemState}
 
   @primary_key false
   embedded_schema do
@@ -41,9 +41,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     field :spent_nano, :integer, default: 0
     field :returned_attempt, :integer
 
-    field :state, Ecto.Enum,
-      values: [:in_handoff, :pushed_back, :in_work, :paused, :in_review, :accepted, :cancelled],
-      default: :in_handoff
+    field :state, Ecto.Enum, values: WorkItemState.values()
 
     field :attempt, :integer, default: 1
     field :push_back_count, :integer, default: 0
@@ -64,35 +62,36 @@ defmodule Matara.Work.WorkOrder.WorkItem do
       request_text_id: event.request_text_id,
       acceptance_text_id: event.acceptance_text_id,
       profile: event.profile,
-      budget_nano: event.budget_nano
+      budget_nano: event.budget_nano,
+      state: event.state
     )
   end
 
-  def apply_event(%__MODULE__{} = item, %WorkItemCommitted{}),
-    do: update(item, state: :in_work)
+  def apply_event(%__MODULE__{} = item, %WorkItemCommitted{} = event),
+    do: update(item, state: event.state)
 
   def apply_event(%__MODULE__{} = item, %WorkItemPushedBack{} = event),
-    do: update(item, state: :pushed_back, push_back_count: event.round)
+    do: update(item, state: event.state, push_back_count: event.round)
 
   def apply_event(%__MODULE__{} = item, %WorkItemAmended{} = event) do
     item
     |> amend(event)
-    |> change(state: :in_handoff)
+    |> change(state: event.state)
     |> reset_rounds(event.rounds_reset)
     |> apply_changes()
   end
 
   def apply_event(%__MODULE__{} = item, %WorkItemReturned{} = event),
-    do: update(item, state: :in_review, returned_attempt: event.attempt)
+    do: update(item, state: event.state, returned_attempt: event.attempt)
 
-  def apply_event(%__MODULE__{} = item, %WorkItemAccepted{}),
-    do: update(item, state: :accepted)
+  def apply_event(%__MODULE__{} = item, %WorkItemAccepted{} = event),
+    do: update(item, state: event.state)
 
   def apply_event(%__MODULE__{} = item, %WorkItemRejected{} = event),
-    do: update(item, state: :in_work, attempt: event.attempt + 1)
+    do: update(item, state: event.state, attempt: event.attempt + 1)
 
-  def apply_event(%__MODULE__{} = item, %WorkItemCancelled{}),
-    do: update(item, state: :cancelled)
+  def apply_event(%__MODULE__{} = item, %WorkItemCancelled{} = event),
+    do: update(item, state: event.state)
 
   def apply_event(%__MODULE__{} = item, %WorkItemSpendReported{} = event) do
     item
@@ -103,11 +102,11 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   def apply_event(%__MODULE__{} = item, %WorkItemBudgetChanged{} = event),
     do: update(item, budget_nano: event.new_nano)
 
-  def apply_event(%__MODULE__{} = item, %WorkItemPaused{}),
-    do: update(item, state: :paused)
+  def apply_event(%__MODULE__{} = item, %WorkItemPaused{} = event),
+    do: update(item, state: event.state)
 
-  def apply_event(%__MODULE__{} = item, %WorkItemResumed{}),
-    do: update(item, state: :in_work)
+  def apply_event(%__MODULE__{} = item, %WorkItemResumed{} = event),
+    do: update(item, state: event.state)
 
   def add_spend(%__MODULE__{} = item, amount),
     do: update(item, spent_nano: item.spent_nano + amount)

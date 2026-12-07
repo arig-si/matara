@@ -37,7 +37,7 @@ defmodule Matara.Work.Views.WorkItem do
     field :budget_nano, :integer
     field :own_spend_nano, :integer, default: 0
     field :spent_nano, :integer, default: 0
-    field :state, :string, default: "in_handoff"
+    field :state, :string
     field :attempt, :integer, default: 1
     field :push_back_count, :integer, default: 0
     belongs_to :commitment_text, Text, type: Ecto.UUID
@@ -59,7 +59,8 @@ defmodule Matara.Work.Views.WorkItem do
         request_text_id: event.request_text_id,
         acceptance_text_id: event.acceptance_text_id,
         profile: event.profile,
-        budget_nano: event.budget_nano
+        budget_nano: event.budget_nano,
+        state: to_string(event.state)
       },
       on_conflict: :nothing,
       conflict_target: :id
@@ -69,12 +70,13 @@ defmodule Matara.Work.Views.WorkItem do
   def project(multi, %WorkItemCommitted{} = event),
     do:
       set(multi, event, :committed,
-        state: "in_work",
+        state: to_string(event.state),
         commitment_text_id: event.understanding_text_id
       )
 
   def project(multi, %WorkItemPushedBack{} = event),
-    do: set(multi, event, :pushed_back, state: "pushed_back", push_back_count: event.round)
+    do:
+      set(multi, event, :pushed_back, state: to_string(event.state), push_back_count: event.round)
 
   def project(multi, %WorkItemAmended{} = event) do
     edits =
@@ -83,25 +85,25 @@ defmodule Matara.Work.Views.WorkItem do
       |> Enum.reject(fn {_field, value} -> is_nil(value) end)
 
     reset = if event.rounds_reset, do: [push_back_count: 0, commitment_text_id: nil], else: []
-    set(multi, event, :amended, [state: "in_handoff"] ++ edits ++ reset)
+    set(multi, event, :amended, [state: to_string(event.state)] ++ edits ++ reset)
   end
 
   def project(multi, %WorkItemReturned{} = event) do
     set(multi, event, :returned,
-      state: "in_review",
+      state: to_string(event.state),
       result_text_id: event.result_text_id,
       returned_attempt: event.attempt
     )
   end
 
   def project(multi, %WorkItemAccepted{} = event),
-    do: set(multi, event, :accepted, state: "accepted")
+    do: set(multi, event, :accepted, state: to_string(event.state))
 
   def project(multi, %WorkItemRejected{} = event),
-    do: set(multi, event, :rejected, state: "in_work", attempt: event.attempt + 1)
+    do: set(multi, event, :rejected, state: to_string(event.state), attempt: event.attempt + 1)
 
   def project(multi, %WorkItemCancelled{} = event),
-    do: set(multi, event, :cancelled, state: "cancelled")
+    do: set(multi, event, :cancelled, state: to_string(event.state))
 
   def project(multi, %WorkItemSpendReported{} = event) do
     multi
@@ -136,10 +138,10 @@ defmodule Matara.Work.Views.WorkItem do
     do: set(multi, event, :budget_changed, budget_nano: event.new_nano)
 
   def project(multi, %WorkItemPaused{} = event),
-    do: set(multi, event, :paused, state: "paused")
+    do: set(multi, event, :paused, state: to_string(event.state))
 
   def project(multi, %WorkItemResumed{} = event),
-    do: set(multi, event, :resumed, state: "in_work")
+    do: set(multi, event, :resumed, state: to_string(event.state))
 
   def project(multi, _event), do: multi
 
