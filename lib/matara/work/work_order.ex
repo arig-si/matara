@@ -28,34 +28,7 @@ defmodule Matara.Work.WorkOrder do
   ]
 
   def submit_work_order(%__MODULE__{status: :new}, params, _opts) do
-    id = params.work_order_id
-    root_id = params.root_work_item_id
-
-    {:ok,
-     [
-       %WorkOrderCreated{
-         work_order_id: id,
-         floor_id: params.floor_id,
-         revision_id: params.revision_id,
-         customer_id: params.customer_id,
-         due_on: params.due_on
-       },
-       %WorkOrderSubmitted{
-         work_order_id: id,
-         root_work_item_id: root_id,
-         submitted_by_user_id: params.submitted_by_user_id
-       },
-       %WorkItemCreated{
-         work_item_id: root_id,
-         work_order_id: id,
-         station_id: params.station_id,
-         title: params.title,
-         request: params.request,
-         acceptance: params.acceptance,
-         profile: params.profile,
-         budget_nano: params.budget_nano
-       }
-     ]}
+    {:ok, [work_order_created(params), work_order_submitted(params), work_item_created(params)]}
   end
 
   def submit_work_order(%__MODULE__{}, _params, _opts),
@@ -64,14 +37,7 @@ defmodule Matara.Work.WorkOrder do
   def commit_work_item(%__MODULE__{} = work_order, params, opts) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :commit, opts[:actor]) do
-      {:ok,
-       [
-         %WorkItemCommitted{
-           work_item_id: item.id,
-           work_order_id: work_order.id,
-           understanding: params.understanding
-         }
-       ]}
+      {:ok, [work_item_committed(work_order, item, params)]}
     end
   end
 
@@ -79,86 +45,35 @@ defmodule Matara.Work.WorkOrder do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :push_back, opts[:actor]),
          :ok <- check_rounds(item, params.handoff_rounds) do
-      {:ok,
-       [
-         %WorkItemPushedBack{
-           work_item_id: item.id,
-           work_order_id: work_order.id,
-           reasons: params.reasons,
-           round: item.push_back_count + 1,
-           rounds: params.handoff_rounds
-         }
-       ]}
+      {:ok, [work_item_pushed_back(work_order, item, params)]}
     end
   end
 
   def amend_work_item(%__MODULE__{} = work_order, params, opts) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :amend, opts[:actor]) do
-      edits =
-        params
-        |> Map.take([:title, :request, :acceptance])
-        |> Map.reject(fn {field, value} -> is_nil(value) or Map.fetch!(item, field) == value end)
-
-      {:ok,
-       [
-         struct!(
-           %WorkItemAmended{
-             work_item_id: item.id,
-             work_order_id: work_order.id,
-             reply: params.reply,
-             rounds_reset: item.state != :pushed_back,
-             amended_by_user_id: WorkItem.customer_user_id(opts[:actor])
-           },
-           edits
-         )
-       ]}
+      {:ok, [work_item_amended(work_order, item, params, opts[:actor])]}
     end
   end
 
   def return_work_item(%__MODULE__{} = work_order, params, opts) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :return, opts[:actor]) do
-      {:ok,
-       [
-         %WorkItemReturned{
-           work_item_id: item.id,
-           work_order_id: work_order.id,
-           result: params.result,
-           attempt: item.attempt
-         }
-       ]}
+      {:ok, [work_item_returned(work_order, item, params)]}
     end
   end
 
   def accept_work_item(%__MODULE__{} = work_order, params, opts) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :accept, opts[:actor]) do
-      {:ok,
-       [
-         %WorkItemAccepted{
-           work_item_id: item.id,
-           work_order_id: work_order.id,
-           attempt: item.attempt,
-           accepted_by_user_id: WorkItem.customer_user_id(opts[:actor])
-         }
-       ]}
+      {:ok, [work_item_accepted(work_order, item, opts[:actor])]}
     end
   end
 
   def reject_work_item(%__MODULE__{} = work_order, params, opts) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :reject, opts[:actor]) do
-      {:ok,
-       [
-         %WorkItemRejected{
-           work_item_id: item.id,
-           work_order_id: work_order.id,
-           reason: params.reason,
-           attempt: item.attempt,
-           rejected_by_user_id: WorkItem.customer_user_id(opts[:actor])
-         }
-       ]}
+      {:ok, [work_item_rejected(work_order, item, params, opts[:actor])]}
     end
   end
 
@@ -175,6 +90,101 @@ defmodule Matara.Work.WorkOrder do
     {:error,
      {:rule,
       "You have used all #{rounds} rounds of push back on Work Item #{item.id}. Disagree and commit with commit_work_item."}}
+  end
+
+  defp work_order_created(params) do
+    %WorkOrderCreated{
+      work_order_id: params.work_order_id,
+      floor_id: params.floor_id,
+      revision_id: params.revision_id,
+      customer_id: params.customer_id,
+      due_on: params.due_on
+    }
+  end
+
+  defp work_order_submitted(params) do
+    %WorkOrderSubmitted{
+      work_order_id: params.work_order_id,
+      root_work_item_id: params.root_work_item_id,
+      submitted_by_user_id: params.submitted_by_user_id
+    }
+  end
+
+  defp work_item_created(params) do
+    %WorkItemCreated{
+      work_item_id: params.root_work_item_id,
+      work_order_id: params.work_order_id,
+      station_id: params.station_id,
+      title: params.title,
+      request: params.request,
+      acceptance: params.acceptance,
+      profile: params.profile,
+      budget_nano: params.budget_nano
+    }
+  end
+
+  defp work_item_committed(work_order, item, params) do
+    %WorkItemCommitted{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      understanding: params.understanding
+    }
+  end
+
+  defp work_item_pushed_back(work_order, item, params) do
+    %WorkItemPushedBack{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      reasons: params.reasons,
+      round: item.push_back_count + 1,
+      rounds: params.handoff_rounds
+    }
+  end
+
+  defp work_item_amended(work_order, item, params, actor) do
+    edits =
+      params
+      |> Map.take([:title, :request, :acceptance])
+      |> Map.reject(fn {field, value} -> is_nil(value) or Map.fetch!(item, field) == value end)
+
+    struct!(
+      %WorkItemAmended{
+        work_item_id: item.id,
+        work_order_id: work_order.id,
+        reply: params.reply,
+        rounds_reset: item.state != :pushed_back,
+        amended_by_user_id: WorkItem.customer_user_id(actor)
+      },
+      edits
+    )
+  end
+
+  defp work_item_returned(work_order, item, params) do
+    %WorkItemReturned{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      result: params.result,
+      attempt: item.attempt
+    }
+  end
+
+  defp work_item_accepted(work_order, item, actor) do
+    %WorkItemAccepted{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      attempt: item.attempt,
+      accepted_by_user_id: WorkItem.customer_user_id(actor)
+    }
+  end
+
+  defp work_item_rejected(work_order, item, params, actor) do
+    %WorkItemRejected{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      reason: params.reason,
+      attempt: item.attempt,
+      rejected_by_user_id: WorkItem.customer_user_id(actor)
+    }
   end
 
   def apply_event(%__MODULE__{} = work_order, %WorkOrderCreated{} = event) do
