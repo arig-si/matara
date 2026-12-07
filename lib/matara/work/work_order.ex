@@ -12,6 +12,7 @@ defmodule Matara.Work.WorkOrder do
     WorkItemCommitted,
     WorkItemCreated,
     WorkItemPaused,
+    WorkItemProfileChanged,
     WorkItemPushedBack,
     WorkItemRejected,
     WorkItemResumed,
@@ -31,6 +32,7 @@ defmodule Matara.Work.WorkOrder do
     WorkItemCancelled,
     WorkItemCommitted,
     WorkItemPaused,
+    WorkItemProfileChanged,
     WorkItemPushedBack,
     WorkItemRejected,
     WorkItemResumed,
@@ -89,8 +91,16 @@ defmodule Matara.Work.WorkOrder do
 
   def return_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
-         :ok <- WorkItem.check(item, :return) do
+         :ok <- WorkItem.check(item, :return),
+         :ok <- WorkItem.check_attachments(item, attachments(params)) do
       {:ok, [work_item_returned(work_order, item, params)]}
+    end
+  end
+
+  def change_profile(%__MODULE__{} = work_order, params) do
+    with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
+         :ok <- WorkItem.check(item, :change_profile) do
+      {:ok, [work_item_profile_changed(work_order, item, params)]}
     end
   end
 
@@ -114,6 +124,7 @@ defmodule Matara.Work.WorkOrder do
   def create_child_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, parent} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(parent, :create_child),
+         :ok <- WorkItem.check_attachments(parent, attachments(params)),
          :ok <- check_unallocated(work_order, parent, params.budget_nano, "budget") do
       child = %WorkItem{
         id: params.child_work_item_id,
@@ -176,6 +187,8 @@ defmodule Matara.Work.WorkOrder do
       {:ok, [ask_answered(work_order, ask, params)]}
     end
   end
+
+  defp attachments(params), do: Map.get(params, :attachments, [])
 
   defp fetch_work_item(work_order, id) do
     case Map.fetch(work_order.work_items, id) do
@@ -344,7 +357,8 @@ defmodule Matara.Work.WorkOrder do
       acceptance_text_id: params.acceptance_text_id,
       profile: params.profile,
       budget_nano: params.budget_nano,
-      state: :in_handoff
+      state: :in_handoff,
+      attachments: attachments(params)
     }
   end
 
@@ -390,7 +404,8 @@ defmodule Matara.Work.WorkOrder do
       work_order_id: work_order.id,
       result_text_id: params.result_text_id,
       attempt: item.attempt,
-      state: :in_review
+      state: :in_review,
+      attachments: attachments(params)
     }
   end
 
@@ -447,6 +462,16 @@ defmodule Matara.Work.WorkOrder do
       delta_nano: params.delta_nano,
       old_nano: item.budget_nano,
       new_nano: item.budget_nano + params.delta_nano,
+      changed_by_user_id: params.changed_by_user_id
+    }
+  end
+
+  defp work_item_profile_changed(work_order, item, params) do
+    %WorkItemProfileChanged{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      old_profile: item.profile,
+      profile: params.profile,
       changed_by_user_id: params.changed_by_user_id
     }
   end

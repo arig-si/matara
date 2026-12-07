@@ -8,8 +8,9 @@ defmodule Matara.Work.Policy do
   customer is the runner of its parent Work Item on the customer Station, or,
   for a root Work Item, a member.
 
-  The supplier of a Work Item reads its inbox and reports its spend. Its
-  customer changes its budget, where a runner may only add to it.
+  The supplier of a Work Item reads its inbox and its input Files and reports
+  its spend. Its customer changes its budget, where a runner may only add to
+  it, and its profile.
 
   The supplier of a Work Item appends to its transcript. Every person reads it,
   and no runner or runtime does.
@@ -41,9 +42,10 @@ defmodule Matara.Work.Policy do
     :park,
     :clear_parked,
     :report_session,
-    :append_transcript
+    :append_transcript,
+    :read_input
   ]
-  @customer_actions [:amend, :accept, :reject, :cancel, :change_budget]
+  @customer_actions [:amend, :accept, :reject, :cancel, :change_budget, :change_profile]
   @runtime_actions [:report_heartbeats, :report_actual, :list_runs, :mint_runner_token]
   @verbs %{
     report_heartbeat: "report a heartbeat for",
@@ -54,6 +56,8 @@ defmodule Matara.Work.Policy do
     report_spend: "report spend on",
     read_inbox: "read the inbox of",
     change_budget: "change the budget of",
+    change_profile: "change the profile of",
+    read_input: "read the input Files of",
     create_child: "create a child Work Item under",
     cancel: "cancel",
     commit: "commit",

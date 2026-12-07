@@ -2,6 +2,7 @@ defmodule Matara.Work.Events.WorkItemReturned do
   use Ecto.Schema
 
   alias Matara.Work.{Ids, WorkItemState}
+  alias Matara.Work.Events.Attachment
 
   @primary_key false
   embedded_schema do
@@ -10,5 +11,6 @@ defmodule Matara.Work.Events.WorkItemReturned do
     field :result_text_id, Ecto.UUID
     field :attempt, :integer
     field :state, Ecto.Enum, values: WorkItemState.values()
+    embeds_many :attachments, Attachment
   end
 end

@@ -113,6 +113,16 @@ defmodule Matara.Work.WorkOrder.Params do
     |> apply_action(:create_child_work_item)
   end
 
+  def change_profile(attrs) do
+    types = %{profile: :string}
+
+    {blank(types), types}
+    |> cast(attrs, Map.keys(types), empty_values: [])
+    |> validate_required([:profile])
+    |> validate(:profile, 64, :nonempty_string)
+    |> apply_action(:change_profile)
+  end
+
   def cancel_work_item(attrs) do
     types = %{reason: :string}
 

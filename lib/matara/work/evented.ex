@@ -8,6 +8,7 @@ defmodule Matara.Work.Evented do
   alias Matara.EventStore.Aggregate
 
   alias Matara.Work.Evented.{
+    Attachments,
     Codec,
     InboxProjection,
     Partition,
@@ -133,7 +134,7 @@ defmodule Matara.Work.Evented do
     with :ok <- Policy.authorize(scope, :submit_work_order),
          {:ok, params} <- Params.submit_work_order(attrs),
          {:ok, params} <- resolve_customer(scope, params),
-         {:ok, params} <- freeze_revision(scope, params) do
+         {:ok, params} <- freeze_revision(scope, params, attachment_entries(attrs)) do
       id = Ids.new_work_order_id()
 
       {params, texts} =
@@ -178,8 +179,13 @@ defmodule Matara.Work.Evented do
 
   def return_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.return_work_item(attrs),
-         {:ok, params} <- authorize_work_item(scope, :return, work_item_id, params) do
-      {params, texts} = Text.refer(params, params.work_order_id, [:result])
+         {:ok, params} <- authorize_work_item(scope, :return, work_item_id, params),
+         {:ok, attachments} <- Attachments.references(attachment_entries(attrs)) do
+      {params, texts} =
+        params
+        |> Map.put(:attachments, attachments)
+        |> Text.refer(params.work_order_id, [:result])
+
       execute(params.work_order_id, &WorkOrder.return_work_item(&1, params), texts, opts)
     end
   end
@@ -208,6 +214,7 @@ defmodule Matara.Work.Evented do
     with {:ok, params} <- Params.create_child_work_item(attrs),
          {:ok, parent, revision} <- find_work_item(scope, parent_id),
          :ok <- Policy.authorize(scope, :create_child, parent),
+         {:ok, attachments} <- Attachments.references(attachment_entries(attrs)),
          {:ok, station_id} <-
            Revisions.find_station_id_for_handoff(revision.id, parent.station_id, target(params)),
          {:ok, profile} <- Revisions.select_profile(revision.id, station_id, params.profile) do
@@ -219,13 +226,49 @@ defmodule Matara.Work.Evented do
           work_order_id: parent.work_order_id,
           child_work_item_id: Ids.new_work_item_id(),
           station_id: station_id,
-          profile: profile
+          profile: profile,
+          attachments: attachments
         })
         |> Text.refer(parent.work_order_id, [:request, :acceptance])
 
       execute(parent.work_order_id, &WorkOrder.create_child_work_item(&1, params), texts, opts)
     end
   end
+
+  def change_profile(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, %{profile: name}} <- Params.change_profile(attrs),
+         {:ok, item, revision} <- find_work_item(scope, work_item_id),
+         :ok <- Policy.authorize(scope, :change_profile, item),
+         {:ok, profile} <- Revisions.select_profile(revision.id, item.station_id, name) do
+      params = %{
+        work_item_id: item.id,
+        profile: profile,
+        changed_by_user_id: Policy.user_id(scope)
+      }
+
+      execute(item.work_order_id, &WorkOrder.change_profile(&1, params), %{}, opts)
+    end
+  end
+
+  defdelegate attached_files(scope), to: Attachments
+  defdelegate file_attachable?(scope, floor_id, sha256), to: Attachments
+
+  def get_input_file(scope, work_item_id, sha256) when is_binary(sha256) do
+    sha256 = String.downcase(sha256)
+
+    with {:ok, item} <- find_runner_item(work_item_id),
+         :ok <- Policy.authorize(scope, :read_input, item),
+         true <- Attachments.input_attached?(item.id, sha256) || {:error, :not_found} do
+      Floors.get_file(scope, floor_id(item.work_order_id), sha256, attached_files(scope))
+    end
+  end
+
+  def get_input_file(_scope, _work_item_id, _sha256), do: {:error, :not_found}
+
+  defp floor_id(work_order_id),
+    do: Repo.one!(from o in Views.WorkOrder, where: o.id == ^work_order_id, select: o.floor_id)
+
+  defp attachment_entries(attrs), do: Map.get(attrs, "attachments", [])
 
   def cancel_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.cancel_work_item(attrs),
@@ -645,16 +688,22 @@ defmodule Matara.Work.Evented do
 
   defp resolve_customer(_scope, params), do: {:ok, Map.delete(params, :customer_email)}
 
-  defp freeze_revision(scope, params) do
+  defp freeze_revision(scope, params, entries) do
     Repo.transact(fn ->
       with {:ok, %{floor_id: floor_id, revision_id: revision_id, station_id: station_id}} <-
              Revisions.freeze_for_order(scope, params.floor_id, params.revision_id),
            :ok <- Revisions.check_extension_references(revision_id),
            :ok <- Revisions.check_secret_references(floor_id, revision_id),
-           {:ok, profile} <- Revisions.select_profile(revision_id, station_id, params.profile) do
+           {:ok, profile} <- Revisions.select_profile(revision_id, station_id, params.profile),
+           {:ok, attachments} <- Attachments.floor_references(scope, floor_id, entries) do
         {:ok,
          params
-         |> Map.merge(%{floor_id: floor_id, revision_id: revision_id, profile: profile})
+         |> Map.merge(%{
+           floor_id: floor_id,
+           revision_id: revision_id,
+           profile: profile,
+           attachments: attachments
+         })
          |> Map.put(:station_id, station_id)}
       end
     end)
@@ -670,6 +719,7 @@ defmodule Matara.Work.Evented do
           &Text.insert(&1, &2, texts),
           &Views.WorkOrder.project/2,
           &Views.WorkItem.project/2,
+          &Views.WorkItemAttachment.project/2,
           &Views.Ask.project/2
         ]
       )

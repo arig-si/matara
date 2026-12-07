@@ -14,6 +14,7 @@ defmodule Matara.Work.Views.WorkItem do
     WorkItemCommitted,
     WorkItemCreated,
     WorkItemPaused,
+    WorkItemProfileChanged,
     WorkItemPushedBack,
     WorkItemRejected,
     WorkItemResumed,
@@ -23,6 +24,7 @@ defmodule Matara.Work.Views.WorkItem do
 
   alias Matara.Work.Evented.Text
   alias Matara.Work.Ids
+  alias Matara.Work.Views.WorkItemAttachment
 
   @primary_key {:id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid}
   schema "work_item_views" do
@@ -44,6 +46,8 @@ defmodule Matara.Work.Views.WorkItem do
     belongs_to :result_text, Text, type: Ecto.UUID
     field :returned_attempt, :integer
     field :ended_at, :utc_datetime_usec
+
+    has_many :attachments, WorkItemAttachment, foreign_key: :work_item_id
   end
 
   def project(multi, %WorkItemCreated{} = event) do
@@ -143,6 +147,9 @@ defmodule Matara.Work.Views.WorkItem do
 
   def project(multi, %WorkItemResumed{} = event),
     do: set(multi, event, :resumed, state: to_string(event.state))
+
+  def project(multi, %WorkItemProfileChanged{} = event),
+    do: set(multi, event, :profile_changed, profile: event.profile)
 
   def project(multi, _event), do: multi
 
