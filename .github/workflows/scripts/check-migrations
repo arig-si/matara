@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+base=${1:?usage: check-migrations <base-ref> [name]}
+name=${2:-${base#origin/}}
+dir=priv/repo/migrations
+now=$(date -u +%Y%m%d%H%M%S)
+
+here=$(find "$dir" -maxdepth 1 -name '[!.]*.exs' -exec basename {} \; | sort)
+there=$(git ls-tree --name-only "$base" "$dir/" | xargs -n1 basename | grep -v '^\.' | sort)
+latest=$(comm -12 <(echo "$here") <(echo "$there") | tail -n1)
+added=$(comm -23 <(echo "$here") <(echo "$there"))
+
+count=$(echo -n "$added" | grep -c '' || true)
+noun=migrations
+if [ "$count" = 1 ]; then noun=migration; fi
+echo "Detected $count $noun will be added to $name@($(git rev-parse --short "$base"))"
+
+errors=()
+for file in $added; do
+  stamp=${file%%_*}
+  found=${#errors[@]}
+
+  if ! [[ $stamp =~ ^[0-9]{14}$ ]]; then
+    errors+=("$file does not start with a 14-digit timestamp.")
+  else
+    if [[ $stamp > $now ]]; then
+      errors+=("$file is stamped in the future (now is $now UTC).")
+    fi
+    if [[ -n $latest && ! $stamp > ${latest%%_*} ]]; then
+      errors+=("$file is stamped before $latest, which $name already has.")
+    fi
+  fi
+
+  if [ "${#errors[@]}" = "$found" ]; then echo "✅ $file"; else echo "🛑 $file"; fi
+done
+
+if [ "${#errors[@]}" != 0 ]; then
+  echo
+  echo "Errors:"
+  printf -- '- %s\n' "${errors[@]}"
+  exit 1
+fi

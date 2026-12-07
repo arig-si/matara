@@ -39,6 +39,8 @@ jobs:
       PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
 
       - uses: erlef/setup-beam@v1
         with:
@@ -57,6 +59,11 @@ jobs:
 
       - run: mix deps.get
       - run: mix format --check-formatted
+
+      - name: Check the migrations this pull request adds
+        if: github.event_name == 'pull_request'
+        run: .github/workflows/scripts/check-migrations HEAD^1 "$GITHUB_BASE_REF"
+
       - run: mix compile --warnings-as-errors
 
       - run: mix reach.check --arch
