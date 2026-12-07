@@ -19,9 +19,7 @@ defmodule MataraWeb.WorkOrderPage.WorkItemDetails do
     ~H"""
     <div id={@key} class="wop-work-item-details">
       <.state_badge state={@data.state} class="wop-details-state" />
-      <Details.title class={@data.state == "cancelled" && "work-cancelled"}>
-        {@data.title}
-      </Details.title>
+      <Details.title>{@data.title}</Details.title>
       <Details.station :if={@data.station}>{@data.station}</Details.station>
 
       <Facts.facts>
