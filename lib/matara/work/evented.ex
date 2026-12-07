@@ -37,6 +37,40 @@ defmodule Matara.Work.Evented do
     end
   end
 
+  def list_asks(scope, work_order_id, page) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
+         {:ok, page} <-
+           scope
+           |> listable_asks()
+           |> where([ask], ask.work_order_id == ^id)
+           |> Page.paginate(:id, page, & &1, Ids.ask_id_format()) do
+      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
+    end
+  end
+
+  defp listable_asks(%Scope{kind: :runner, subject_id: item_id}) do
+    case Ids.parse_work_item_id(item_id) do
+      {:ok, item_id} -> from ask in Views.Ask, where: ask.work_item_id == ^item_id
+      :error -> from(ask in Views.Ask, where: false)
+    end
+  end
+
+  defp listable_asks(_scope), do: Views.Ask
+
+  defp visible_work_order_id(scope, id) do
+    with {:ok, id} <- Ids.parse_work_order_id(id),
+         id when not is_nil(id) <-
+           Repo.one(
+             from work_order in fetchable_work_orders(scope),
+               where: work_order.id == ^id,
+               select: work_order.id
+           ) do
+      {:ok, id}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
   defp direction(%{order: "desc"}), do: :desc
   defp direction(_filters), do: :asc
 
@@ -165,6 +199,42 @@ defmodule Matara.Work.Evented do
     end
   end
 
+  def ask(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.ask(attrs),
+         {:ok, item, _revision} <- find_work_item(scope, work_item_id),
+         {:ok, ask_to} <- Policy.ask_to(scope, item) do
+      params =
+        Map.merge(params, %{
+          work_item_id: item.id,
+          work_order_id: item.work_order_id,
+          ask_id: Ids.new_ask_id(),
+          ask_to: ask_to
+        })
+
+      execute(params.work_order_id, &WorkOrder.ask(&1, params), opts)
+    end
+  end
+
+  def answer_ask(scope, ask_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.answer_ask(attrs),
+         {:ok, ask} <- find_ask(ask_id),
+         :ok <- Policy.authorize(scope, :answer, ask) do
+      params =
+        Map.merge(params, %{ask_id: ask.id, answered_by_user_id: Policy.user_id(scope)})
+
+      execute(ask.work_order_id, &WorkOrder.answer_ask(&1, params), opts)
+    end
+  end
+
+  defp find_ask(ask_id) do
+    with {:ok, id} <- Ids.parse_ask_id(ask_id),
+         %Views.Ask{} = ask <- Repo.get(Views.Ask, id) do
+      {:ok, ask}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
   defp target(%{supplier: name}) when is_binary(name), do: {:name, name}
   defp target(%{supplying_station_id: id}), do: {:id, id}
 
@@ -247,7 +317,11 @@ defmodule Matara.Work.Evented do
       Keyword.merge(opts,
         partition_id: Partition.id(),
         stream_type: "work_order",
-        projections: [&Views.WorkOrder.project/2, &Views.WorkItem.project/2]
+        projections: [
+          &Views.WorkOrder.project/2,
+          &Views.WorkItem.project/2,
+          &Views.Ask.project/2
+        ]
       )
     )
   end

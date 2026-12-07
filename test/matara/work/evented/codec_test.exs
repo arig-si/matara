@@ -5,6 +5,9 @@ defmodule Matara.Work.Evented.CodecTest do
   alias Matara.Work.Ids
 
   alias Matara.Work.Events.{
+    AskAnswered,
+    AskAsked,
+    AskClosed,
     WorkItemAccepted,
     WorkItemAmended,
     WorkItemCancelled,
@@ -91,6 +94,47 @@ defmodule Matara.Work.Evented.CodecTest do
          request: "Pack the delivery",
          budget_nano: 40
        }}
+    ]
+
+    for {type, event} <- events do
+      event = struct!(event, ids)
+      assert %EventData{event_type: ^type} = data = Codec.encode(event)
+      assert Codec.decode(stored(data)) == event
+    end
+  end
+
+  test "stores the Ask events under their types and loads them back" do
+    ids = %{
+      ask_id: Ids.new_ask_id(),
+      work_order_id: Ids.new_work_order_id(),
+      work_item_id: Ids.new_work_item_id()
+    }
+
+    events = [
+      {"ask.asked",
+       %AskAsked{
+         asking_work_item_id: Ids.new_work_item_id(),
+         asking_station_id: Ecto.UUID.generate(),
+         asked_to_kind: :station,
+         asked_to_id: Ecto.UUID.generate(),
+         asked_to_work_item_id: Ids.new_work_item_id(),
+         text: "Which door?",
+         wait: true,
+         regarding_id: Ids.new_ask_id()
+       }},
+      {"ask.asked",
+       %AskAsked{
+         asking_work_item_id: Ids.new_work_item_id(),
+         asking_station_id: Ecto.UUID.generate(),
+         asked_to_kind: :user,
+         asked_to_id: Ecto.UUID.generate(),
+         text: "Which door?",
+         wait: false
+       }},
+      {"ask.answered",
+       %AskAnswered{answer: "The back door", answered_by_user_id: Ecto.UUID.generate()}},
+      {"ask.closed", %AskClosed{reason: :accepted}},
+      {"ask.closed", %AskClosed{reason: :cancelled}}
     ]
 
     for {type, event} <- events do

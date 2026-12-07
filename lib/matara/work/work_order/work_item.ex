@@ -44,6 +44,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     field :attempt, :integer, default: 1
     field :push_back_count, :integer, default: 0
     field :child_ids, {:array, TypeID}, prefix: Ids.work_item_prefix(), default: []
+    field :ask_ids, {:array, TypeID}, prefix: Ids.ask_prefix(), default: []
   end
 
   @editable [:title, :request, :acceptance]
@@ -91,6 +92,9 @@ defmodule Matara.Work.WorkOrder.WorkItem do
 
   def add_child(%__MODULE__{} = item, child_id),
     do: update(item, child_ids: item.child_ids ++ [child_id])
+
+  def add_ask(%__MODULE__{} = item, ask_id),
+    do: update(item, ask_ids: item.ask_ids ++ [ask_id])
 
   def amend(item, %{title: title, request: request, acceptance: acceptance}) do
     given =
@@ -142,6 +146,12 @@ defmodule Matara.Work.WorkOrder.WorkItem do
 
   def check(%{state: state} = item, :cancel) when state in @final_states,
     do: rule("Work Item #{item.id} can no longer be cancelled because it is #{state}.")
+
+  def check(item, {:ask, :customer}),
+    do: require_state(item, "ask", [:in_handoff, :pushed_back, :in_work, :in_review])
+
+  def check(item, {:ask, :supplier}),
+    do: require_state(item, "ask", [:in_handoff, :pushed_back, :in_work, :paused, :in_review])
 
   def check(item, :create_child),
     do: require_state(item, "create_work_item", [:in_handoff, :pushed_back, :in_work])

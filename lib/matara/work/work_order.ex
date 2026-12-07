@@ -2,6 +2,9 @@ defmodule Matara.Work.WorkOrder do
   @moduledoc false
 
   alias Matara.Work.Events.{
+    AskAnswered,
+    AskAsked,
+    AskClosed,
     WorkItemAccepted,
     WorkItemAmended,
     WorkItemCancelled,
@@ -14,8 +17,8 @@ defmodule Matara.Work.WorkOrder do
     WorkOrderSubmitted
   }
 
-  alias Matara.Money
-  alias Matara.Work.WorkOrder.WorkItem
+  alias Matara.{Input, Money}
+  alias Matara.Work.WorkOrder.{Ask, WorkItem}
 
   @work_item_changes [
     WorkItemAccepted,
@@ -36,7 +39,8 @@ defmodule Matara.Work.WorkOrder do
     :submitted_by_user_id,
     :root_work_item_id,
     status: :new,
-    work_items: %{}
+    work_items: %{},
+    asks: %{}
   ]
 
   def submit_work_order(%__MODULE__{status: :new} = work_order, params) do
@@ -85,7 +89,8 @@ defmodule Matara.Work.WorkOrder do
   def accept_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :accept) do
-      {:ok, [work_item_accepted(work_order, item, params)]}
+      {:ok,
+       [work_item_accepted(work_order, item, params) | close_asks(work_order, item, :accepted)]}
     end
   end
 
@@ -114,9 +119,27 @@ defmodule Matara.Work.WorkOrder do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :cancel) do
       {:ok,
-       for cancelled <- open_subtree(work_order, item) do
-         work_item_cancelled(work_order, cancelled, params)
-       end}
+       Enum.flat_map(open_subtree(work_order, item), fn cancelled ->
+         [
+           work_item_cancelled(work_order, cancelled, params)
+           | close_asks(work_order, cancelled, :cancelled)
+         ]
+       end)}
+    end
+  end
+
+  def ask(%__MODULE__{} = work_order, params) do
+    with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
+         :ok <- WorkItem.check(item, {:ask, params.ask_to}),
+         :ok <- check_forward(work_order, item, params) do
+      {:ok, [ask_asked(work_order, item, params)]}
+    end
+  end
+
+  def answer_ask(%__MODULE__{} = work_order, params) do
+    with {:ok, ask} <- fetch_ask(work_order, params.ask_id),
+         :ok <- Ask.check(ask, :answer) do
+      {:ok, [ask_answered(work_order, ask, params)]}
     end
   end
 
@@ -124,6 +147,44 @@ defmodule Matara.Work.WorkOrder do
     case Map.fetch(work_order.work_items, id) do
       {:ok, item} -> {:ok, item}
       :error -> {:error, {:not_found, "Work Item #{id} is not in this Work Order"}}
+    end
+  end
+
+  defp fetch_ask(work_order, id) do
+    case Map.fetch(work_order.asks, id) do
+      {:ok, ask} -> {:ok, ask}
+      :error -> {:error, {:not_found, "Ask #{id} is not in this Work Order"}}
+    end
+  end
+
+  defp check_forward(_work_order, _item, %{regarding_id: nil}), do: :ok
+
+  defp check_forward(work_order, item, %{ask_to: :customer, regarding_id: id}) do
+    with %Ask{state: :open} = ask <- work_order.asks[id],
+         true <- Ask.addressed_to_work_item?(ask, item) do
+      :ok
+    else
+      _ -> not_forwardable()
+    end
+  end
+
+  defp check_forward(_work_order, _item, _params), do: not_forwardable()
+
+  defp not_forwardable do
+    Input.invalid_input(
+      :regarding_id,
+      "must refer to an open Ask addressed to you when asking your customer"
+    )
+  end
+
+  defp close_asks(work_order, item, reason) do
+    for id <- item.ask_ids, Map.fetch!(work_order.asks, id).state == :open do
+      %AskClosed{
+        ask_id: id,
+        work_order_id: work_order.id,
+        work_item_id: item.id,
+        reason: reason
+      }
     end
   end
 
@@ -267,6 +328,48 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
+  defp ask_asked(work_order, item, params) do
+    {asking_work_item_id, asking_station_id} = asker(item, params.ask_to)
+
+    {asked_to_kind, asked_to_id, asked_to_work_item_id} =
+      recipient(work_order, item, params.ask_to)
+
+    %AskAsked{
+      ask_id: params.ask_id,
+      work_order_id: work_order.id,
+      work_item_id: item.id,
+      asking_work_item_id: asking_work_item_id,
+      asking_station_id: asking_station_id,
+      asked_to_kind: asked_to_kind,
+      asked_to_id: asked_to_id,
+      asked_to_work_item_id: asked_to_work_item_id,
+      text: params.text,
+      wait: params.wait,
+      regarding_id: params.regarding_id
+    }
+  end
+
+  defp asker(item, :customer), do: {item.id, item.station_id}
+  defp asker(item, :supplier), do: {item.parent_id, item.customer_station_id}
+
+  defp recipient(work_order, %{customer_station_id: nil}, :customer),
+    do: {:user, work_order.submitted_by_user_id, nil}
+
+  defp recipient(_work_order, item, :customer),
+    do: {:station, item.customer_station_id, item.parent_id}
+
+  defp recipient(_work_order, item, :supplier), do: {:station, item.station_id, item.id}
+
+  defp ask_answered(work_order, ask, params) do
+    %AskAnswered{
+      ask_id: ask.id,
+      work_order_id: work_order.id,
+      work_item_id: ask.work_item_id,
+      answer: params.answer,
+      answered_by_user_id: params.answered_by_user_id
+    }
+  end
+
   def apply_event(%__MODULE__{} = work_order, %WorkOrderCreated{} = event) do
     %{
       work_order
@@ -297,6 +400,15 @@ defmodule Matara.Work.WorkOrder do
   def apply_event(%__MODULE__{} = work_order, %event_type{} = event)
       when event_type in @work_item_changes,
       do: update_in(work_order.work_items[event.work_item_id], &WorkItem.apply_event(&1, event))
+
+  def apply_event(%__MODULE__{} = work_order, %AskAsked{} = event) do
+    work_order = put_in(work_order.asks[event.ask_id], Ask.apply_event(%Ask{}, event))
+    update_in(work_order.work_items[event.work_item_id], &WorkItem.add_ask(&1, event.ask_id))
+  end
+
+  def apply_event(%__MODULE__{} = work_order, %event_type{} = event)
+      when event_type in [AskAnswered, AskClosed],
+      do: update_in(work_order.asks[event.ask_id], &Ask.apply_event(&1, event))
 
   defp add_child(work_order, nil, _child_id), do: work_order
 

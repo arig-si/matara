@@ -1,0 +1,72 @@
+defmodule Matara.Work.Views.Ask do
+  @moduledoc false
+  use Ecto.Schema
+
+  import Ecto.Query
+
+  alias Ecto.Multi
+  alias Matara.Work.Events.{AskAnswered, AskAsked, AskClosed}
+  alias Matara.Work.Ids
+
+  @primary_key {:id, TypeID, prefix: Ids.ask_prefix(), type: :uuid}
+  schema "ask_views" do
+    field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
+    field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
+    field :asking_work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
+    field :asking_station_id, Ecto.UUID
+    field :asked_to_kind, Ecto.Enum, values: [:user, :station]
+    field :asked_to_id, Ecto.UUID
+    field :asked_to_work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
+    field :text, :string
+    field :wait, :boolean
+    field :regarding_id, TypeID, prefix: Ids.ask_prefix(), type: :uuid
+    field :state, Ecto.Enum, values: [:open, :answered, :closed], default: :open
+    field :answer, :string
+    field :answered_by_user_id, Ecto.UUID
+    field :close_reason, Ecto.Enum, values: [:accepted, :cancelled]
+  end
+
+  def project(multi, %AskAsked{} = event) do
+    Multi.insert(
+      multi,
+      {__MODULE__, event.ask_id, :asked},
+      %__MODULE__{
+        id: event.ask_id,
+        work_order_id: event.work_order_id,
+        work_item_id: event.work_item_id,
+        asking_work_item_id: event.asking_work_item_id,
+        asking_station_id: event.asking_station_id,
+        asked_to_kind: event.asked_to_kind,
+        asked_to_id: event.asked_to_id,
+        asked_to_work_item_id: event.asked_to_work_item_id,
+        text: event.text,
+        wait: event.wait,
+        regarding_id: event.regarding_id
+      },
+      on_conflict: :nothing,
+      conflict_target: :id
+    )
+  end
+
+  def project(multi, %AskAnswered{} = event) do
+    set(multi, event, :answered,
+      state: :answered,
+      answer: event.answer,
+      answered_by_user_id: event.answered_by_user_id
+    )
+  end
+
+  def project(multi, %AskClosed{} = event),
+    do: set(multi, event, :closed, state: :closed, close_reason: event.reason)
+
+  def project(multi, _event), do: multi
+
+  defp set(multi, event, step, changes) do
+    Multi.update_all(
+      multi,
+      {__MODULE__, event.ask_id, step},
+      from(ask in __MODULE__, where: ask.id == ^event.ask_id),
+      set: changes
+    )
+  end
+end
