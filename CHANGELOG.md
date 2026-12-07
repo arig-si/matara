@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Add CI check for migration timestamps (#104)
 - Add a Work Item's handoff and review to the event-sourced Work Order (#101)
 - Add the first Work views, written in the transaction of their events (#100)
 - Start an event-sourced Work Order with submit (#99)
@@ -21,7 +22,6 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Stamp migrations with the generator's time (#104)
 - Cover the Work layer in `.reach.exs` with one pattern, so a new Work module needs no line there (#102)
 - Move the re-encryption of all secrets from Matara.Floors to MataraOps (#96)
 - Make Matara.Accounts the only module that reads the users table (#95)
