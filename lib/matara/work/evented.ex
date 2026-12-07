@@ -97,46 +97,73 @@ defmodule Matara.Work.Evented do
 
   def commit_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.commit_work_item(attrs),
-         {:ok, target} <- locate_work_item(work_item_id),
-         do: act(scope, target, params, &WorkOrder.commit_work_item/3, opts)
+         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
+         do:
+           execute(
+             params.work_order_id,
+             &WorkOrder.commit_work_item(&1, params, actor: scope),
+             opts
+           )
   end
 
   def push_back_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.push_back_work_item(attrs),
-         {:ok, target} <- locate_work_item(work_item_id),
-         {:ok, revision} <- Revisions.get_revision(scope, target.revision_id) do
-      params = Map.put(params, :handoff_rounds, revision.handoff_rounds)
-      act(scope, target, params, &WorkOrder.push_back_work_item/3, opts)
-    end
+         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
+         do:
+           execute(
+             params.work_order_id,
+             &WorkOrder.push_back_work_item(&1, params, actor: scope),
+             opts
+           )
   end
 
   def amend_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.amend_work_item(attrs),
-         {:ok, target} <- locate_work_item(work_item_id),
-         do: act(scope, target, params, &WorkOrder.amend_work_item/3, opts)
+         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
+         do:
+           execute(
+             params.work_order_id,
+             &WorkOrder.amend_work_item(&1, params, actor: scope),
+             opts
+           )
   end
 
   def return_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.return_work_item(attrs),
-         {:ok, target} <- locate_work_item(work_item_id),
-         do: act(scope, target, params, &WorkOrder.return_work_item/3, opts)
+         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
+         do:
+           execute(
+             params.work_order_id,
+             &WorkOrder.return_work_item(&1, params, actor: scope),
+             opts
+           )
   end
 
   def accept_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.accept_work_item(attrs),
-         {:ok, target} <- locate_work_item(work_item_id),
-         do: act(scope, target, params, &WorkOrder.accept_work_item/3, opts)
+         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
+         do:
+           execute(
+             params.work_order_id,
+             &WorkOrder.accept_work_item(&1, params, actor: scope),
+             opts
+           )
   end
 
   def reject_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.reject_work_item(attrs),
-         {:ok, target} <- locate_work_item(work_item_id),
-         do: act(scope, target, params, &WorkOrder.reject_work_item/3, opts)
+         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
+         do:
+           execute(
+             params.work_order_id,
+             &WorkOrder.reject_work_item(&1, params, actor: scope),
+             opts
+           )
   end
 
-  defp locate_work_item(id) do
-    with {:ok, id} <- Ids.parse_work_item_id(id),
-         %{} = target <-
+  defp add_work_item_and_revision(scope, work_item_id, params) do
+    with {:ok, id} <- Ids.parse_work_item_id(work_item_id),
+         %{} = found <-
            Repo.one(
              from item in Views.WorkItem,
                join: work_order in Views.WorkOrder,
@@ -147,17 +174,16 @@ defmodule Matara.Work.Evented do
                  work_order_id: item.work_order_id,
                  revision_id: work_order.revision_id
                }
-           ) do
-      {:ok, target}
+           ),
+         {:ok, revision} <- Revisions.get_revision(scope, found.revision_id) do
+      {:ok,
+       params
+       |> Map.merge(Map.delete(found, :revision_id))
+       |> Map.put(:handoff_rounds, revision.handoff_rounds)}
     else
+      {:error, reason} -> {:error, reason}
       _ -> {:error, :not_found}
     end
-  end
-
-  defp act(scope, target, params, action, opts) do
-    params = Map.put(params, :work_item_id, target.work_item_id)
-    action_opts = Keyword.put(opts, :actor, scope)
-    execute(target.work_order_id, &action.(&1, params, action_opts), opts)
   end
 
   defp resolve_customer(scope, %{customer_email: email} = params) when is_binary(email) do
