@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Checks the timestamps in the names of the migration files against a base ref:
+#
+#   dev/check-migrations origin/main
+#
+# 1. A migration that the base does not have is stamped after every migration
+#    the base has (and that is still here).
+# 2. No migration is stamped in the future (UTC).
+#
+# `mix ecto.gen.migration <name>` gives a stamp that passes both.
+set -euo pipefail
+
+base=${1:?usage: dev/check-migrations <base-ref>}
+dir=priv/repo/migrations
+now=$(date -u +%Y%m%d%H%M%S)
+
+# .formatter.exs lives in the same directory and is not a migration.
+here=$(find "$dir" -maxdepth 1 -name '[!.]*.exs' -exec basename {} \; | sort)
+there=$(git ls-tree --name-only "$base" "$dir/" | xargs -n1 basename | grep -v '^\.' | sort)
+kept=$(comm -12 <(echo "$here") <(echo "$there"))
+added=$(comm -23 <(echo "$here") <(echo "$there"))
+latest=$(echo "$kept" | tail -n1)
+
+bad=0
+fail() {
+  echo "::error::$1"
+  bad=1
+}
+
+for file in $here; do
+  stamp=${file%%_*}
+  if ! [[ $stamp =~ ^[0-9]{14}$ ]]; then
+    fail "$file does not start with a 14-digit timestamp."
+  elif [[ $stamp > $now ]]; then
+    fail "$file is stamped in the future (now is $now UTC)."
+  fi
+done
+
+for file in $added; do
+  if [[ -n $latest && ! ${file%%_*} > ${latest%%_*} ]]; then
+    fail "$file is new but is stamped before $latest, which $base already has."
+  fi
+done
+
+if [ "$bad" = 1 ]; then
+  echo "Generate a migration with 'mix ecto.gen.migration <name>'; do not write the timestamp by hand." >&2
+  exit 1
+fi
+
+echo "Migration timestamps are in order and not in the future."

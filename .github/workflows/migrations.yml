@@ -1,0 +1,25 @@
+name: Migrations
+
+# A pull request's new migrations are stamped after the ones its base branch
+# has, and no migration is stamped in the future. See dev/check-migrations.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrations-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  migrations:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Check the migration timestamps
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: dev/check-migrations "$BASE_SHA"
