@@ -25,6 +25,9 @@ defmodule Matara.Work.Policy do
   claim, raises, reads and closes its ApprovalRequests, records a permission it
   could not translate into one and reads the revision of its approvals.
 
+  The supplier of a Work Item creates a Repository of its Work Order. A person
+  or a runner fetches from a Repository and only a runner pushes to one.
+
   The supplier of a Work Item may ask its customer, and the runner of its parent
   may ask its supplier; a member may not ask. Only the one an Ask is addressed
   to may answer it: the runner of that Work Item on that Station, or the person,
@@ -55,7 +58,8 @@ defmodule Matara.Work.Policy do
     :read_approval_request,
     :close_approval_request,
     :record_untranslatable_permission,
-    :read_approval_revision
+    :read_approval_revision,
+    :create_repository
   ]
   @customer_actions [:amend, :accept, :reject, :cancel, :change_budget, :change_profile]
   @runtime_actions [:report_heartbeats, :report_actual, :list_runs, :mint_runner_token]
@@ -78,6 +82,7 @@ defmodule Matara.Work.Policy do
     close_approval_request: "close an ApprovalRequest of",
     record_untranslatable_permission: "record an untranslatable permission on",
     read_approval_revision: "read the approval revision of",
+    create_repository: "create a Repository on",
     create_child: "create a child Work Item under",
     cancel: "cancel",
     commit: "commit",
@@ -96,6 +101,12 @@ defmodule Matara.Work.Policy do
 
   def authorize(%Scope{kind: :person}, :read_transcript), do: :ok
   def authorize(_scope, :read_transcript), do: {:error, :forbidden}
+
+  def authorize(%Scope{kind: kind}, :fetch_repository) when kind in [:person, :runner], do: :ok
+  def authorize(_scope, :fetch_repository), do: {:error, :forbidden}
+
+  def authorize(%Scope{kind: :runner}, :push_repository), do: :ok
+  def authorize(_scope, :push_repository), do: {:error, :forbidden}
 
   def authorize(%Scope{kind: :runtime}, action) when action in @runtime_actions, do: :ok
   def authorize(_scope, action) when action in @runtime_actions, do: {:error, :forbidden}

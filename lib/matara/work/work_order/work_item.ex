@@ -88,7 +88,8 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     update(item,
       state: event.state,
       returned_attempt: event.attempt,
-      file_sha256s: Enum.uniq(item.file_sha256s ++ file_sha256s(event.attachments))
+      file_sha256s:
+        Enum.uniq(item.file_sha256s ++ file_sha256s(event.attachments ++ event.bundles))
     )
   end
 

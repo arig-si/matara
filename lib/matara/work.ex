@@ -6,6 +6,7 @@ defmodule Matara.Work do
     Ask,
     Attachments,
     Event,
+    Evented,
     Events,
     GitStorage,
     Item,
@@ -105,6 +106,20 @@ defmodule Matara.Work do
   defdelegate list_repositories(scope, order_id, page), to: UseCases.Repositories
   defdelegate access_repository(scope, order_id, name, service), to: UseCases.Repositories
   defdelegate create_repository(scope, item_id, attrs), to: UseCases.Repositories
+
+  defdelegate authorize_repository_creation(scope, work_item_id),
+    to: Evented.RepositoryAccess,
+    as: :authorize_creation
+
+  defdelegate authorize_repository_access(scope, action, work_order_id),
+    to: Evented.RepositoryAccess,
+    as: :authorize
+
+  defdelegate record_repository_created(work_order, repository),
+    to: Evented.RepositoryAccess,
+    as: :record_created
+
+  defdelegate notify_repository_created(work_order), to: Evented.RepositoryAccess, as: :notify
 
   defdelegate get_input_file(scope, item_id, sha256), to: UseCases.Attachments
 

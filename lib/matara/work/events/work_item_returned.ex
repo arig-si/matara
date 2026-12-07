@@ -12,5 +12,6 @@ defmodule Matara.Work.Events.WorkItemReturned do
     field :attempt, :integer
     field :state, Ecto.Enum, values: WorkItemState.values()
     embeds_many :attachments, Attachment
+    embeds_many :bundles, Attachment
   end
 end

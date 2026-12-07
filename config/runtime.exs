@@ -59,6 +59,11 @@ if url = System.get_env("WALGIT_URL") do
 
   config :matara, Matara.Work.GitStorage, Matara.Work.GitStorage.Walgit
   config :matara, Matara.Work.GitStorage.Walgit, url: String.trim_trailing(url, "/"), token: token
+  config :matara, Matara.Repositories.GitStorage, Matara.Repositories.GitStorage.Walgit
+
+  config :matara, Matara.Repositories.GitStorage.Walgit,
+    url: String.trim_trailing(url, "/"),
+    token: token
 end
 
 if config_env() == :dev do
