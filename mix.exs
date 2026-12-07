@@ -43,6 +43,7 @@ defmodule Matara.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
+      {:hammer, "~> 7.0"},
       {:bcrypt_elixir, "~> 3.0"},
       {:exile, "0.15.0"},
       {:mdex, "0.15.0"},

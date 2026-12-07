@@ -11,6 +11,7 @@
       "Matara.Text",
       "Matara.Input",
       "Matara.Page",
+      "Matara.RateLimit",
       "Matara.EventStore",
       "Matara.EventStore.*"
     ],
