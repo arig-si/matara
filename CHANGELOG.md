@@ -28,6 +28,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Decide a Work command again when its Work Order changed underneath it (#114)
 - Keep the event-sourced Work Order unaware of who called it (#106)
 - Clean up the warnings in CI's mix test step (#105)
 - Cover the Work layer in `.reach.exs` with one pattern, so a new Work module needs no line there (#102)
