@@ -1,8 +1,8 @@
 .wop-timeline {
   min-inline-size: 0;
   padding: 16px;
-  --tl-label: 280px;
-  --tl-row: 24px;
+  --tl-label: 340px;
+  --tl-row: 36px;
   --tl-ink: var(--map-line);
 }
 .wop-timeline > .theme-heading { margin: 0 0 8px; }
@@ -46,9 +46,9 @@
   background: inherit;
   border-inline-start: 3px solid transparent;
   border-inline-end: 1px solid var(--hairline);
-  font-size: 12.5px;
+  font-size: inherit;
 }
-.tl-axis-corner { background: var(--panel-fill); color: var(--faint); font-size: 11px; }
+.tl-axis-corner { background: var(--panel-fill); color: var(--faint); font-size: 13px; }
 .tl-row[aria-current="true"] .tl-label-cell { border-inline-start-color: var(--tl-ink); }
 .tl-row[aria-current="true"] .tl-title { font-weight: 700; }
 
@@ -60,16 +60,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--faint);
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .tl-track { position: relative; block-size: 100%; }
 .tl-bar {
   position: absolute;
   top: 50%;
-  block-size: 6px;
-  margin-block-start: -3px;
-  border-radius: 3px;
+  block-size: 8px;
+  margin-block-start: -4px;
+  border-radius: 4px;
   background: color-mix(in srgb, var(--tl-ink) 28%, transparent);
 }
 .tl-bar-work { background: var(--tl-ink); }
@@ -80,7 +80,7 @@
   padding-inline-start: 4px;
   border-inline-start: 1px solid var(--hairline);
   color: var(--faint);
-  font-size: 11px;
+  font-size: 13px;
   line-height: var(--tl-row);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -108,6 +108,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   background: var(--well-fill);
 }
