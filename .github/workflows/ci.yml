@@ -38,8 +38,6 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
     steps:
-      # Two commits deep: on a pull request HEAD is the merge commit, and its
-      # first parent is the base branch, which the migration check compares with.
       - uses: actions/checkout@v5
         with:
           fetch-depth: 2
