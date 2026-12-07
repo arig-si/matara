@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Add the rules about a paused Work Item to the event-sourced Work Order (#110)
 - Add spend and budget to the event-sourced Work Order (#108)
 - Add Asks to the event-sourced Work Order (#107)
 - Add CI check for migration timestamps (#104)
