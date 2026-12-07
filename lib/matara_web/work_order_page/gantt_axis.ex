@@ -10,7 +10,7 @@ defmodule MataraWeb.WorkOrderPage.GanttAxis do
     <div class="gantt-axis">
       <div class="gantt-label-cell gantt-axis-corner">{@day} · UTC</div>
       <div class="gantt-track">
-        <span :for={tick <- @ticks} class="gantt-tick" style={"left:#{Float.round(tick.x, 1)}px"}>
+        <span :for={tick <- @ticks} class="gantt-tick" style={"--l:#{Float.round(tick.x, 1)}"}>
           {label(tick)}
         </span>
       </div>

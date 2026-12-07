@@ -10,7 +10,7 @@
 .gantt-scroll { overflow-x: auto; padding-block-end: 4px; }
 .gantt-body {
   position: relative;
-  inline-size: calc(var(--gantt-label) + var(--gantt-width));
+  inline-size: calc(var(--gantt-label) + var(--gantt-width) * var(--gantt-k, 1));
   min-inline-size: 100%;
 }
 
@@ -62,15 +62,15 @@
   font-size: 13px;
 }
 
-.gantt-track { position: relative; flex: none; inline-size: var(--gantt-width); }
+.gantt-track { position: relative; flex: none; inline-size: calc(var(--gantt-width) * var(--gantt-k, 1)); }
 .gantt-bar {
   position: absolute;
   top: 50%;
   block-size: 8px;
   margin-block-start: -4px;
   border-radius: 4px;
-  left: calc(var(--l) * 1px);
-  width: max(calc(var(--w) * 1px), 2px);
+  left: calc(var(--l) * var(--gantt-k, 1) * 1px);
+  width: max(calc(var(--w) * var(--gantt-k, 1) * 1px), 2px);
   background: color-mix(in srgb, var(--gantt-ink) 28%, transparent);
 }
 .gantt-bar-work { background: var(--gantt-ink); }
@@ -78,6 +78,7 @@
 .gantt-tick {
   position: absolute;
   inset-block: 0;
+  left: calc(var(--l) * var(--gantt-k, 1) * 1px);
   padding-inline-start: 4px;
   border-inline-start: 1px solid var(--hairline);
   color: var(--faint);
@@ -91,8 +92,8 @@
   position: absolute;
   inset-block: 0;
   z-index: 1;
-  left: calc(var(--gantt-label) + var(--l) * 1px);
-  width: calc(var(--w) * 1px);
+  left: calc(var(--gantt-label) + var(--l) * var(--gantt-k, 1) * 1px);
+  width: calc(var(--w) * var(--gantt-k, 1) * 1px);
   display: flex;
   align-items: center;
   justify-content: center;
