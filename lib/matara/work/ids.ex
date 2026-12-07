@@ -14,6 +14,7 @@ defmodule Matara.Work.Ids do
   def parse_ask_id(value), do: parse(value, ask_prefix())
 
   def work_order_id_format, do: ~r/\Awo_[0-7][0-9a-hjkmnp-tv-z]{25}\z/
+  def work_item_id_format, do: ~r/\Awi_[0-7][0-9a-hjkmnp-tv-z]{25}\z/
   def ask_id_format, do: ~r/\Aask_[0-7][0-9a-hjkmnp-tv-z]{25}\z/
 
   defp parse(%TypeID{prefix: prefix} = id, prefix), do: {:ok, id}

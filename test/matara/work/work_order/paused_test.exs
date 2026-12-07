@@ -166,10 +166,11 @@ defmodule Matara.Work.WorkOrder.PausedTest do
       assert act(work_order, :reject_work_item, reject(ctx.child)) == paused_refusal(ctx.parent)
     end
 
-    test "cannot be cancelled", ctx do
+    test "can be cancelled", ctx do
       work_order = pause(ctx.work_order, ctx.parent)
 
-      assert act(work_order, :cancel_work_item, cancel(ctx.child)) == paused_refusal(ctx.parent)
+      assert {:ok, [%WorkItemCancelled{}], _} =
+               act(work_order, :cancel_work_item, cancel(ctx.child))
     end
 
     test "cannot have its budget changed", ctx do

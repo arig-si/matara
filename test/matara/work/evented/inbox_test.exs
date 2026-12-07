@@ -2,7 +2,7 @@ defmodule Matara.Work.Evented.InboxTest do
   use ExUnit.Case, async: true
 
   alias Matara.Work.Evented.{Inbox, InboxWording}
-  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.{RunnerHeld, RunnerRetried, WorkItemCreated}
   alias Matara.WorkTexts
   alias Matara.Work.Ids
   alias Matara.Work.WorkOrder
@@ -112,6 +112,20 @@ defmodule Matara.Work.Evented.InboxTest do
       regarding_id: nil
     })
   end
+
+  defp held(story, id, reason, detail),
+    do: runner(story, %RunnerHeld{work_item_id: id, reason: reason, detail: detail, run: 0})
+
+  defp retried(story, id) do
+    runner(story, %RunnerRetried{
+      work_item_id: id,
+      work_order_id: story.work_order.id,
+      released: :crashes,
+      at: DateTime.utc_now()
+    })
+  end
+
+  defp runner(story, event), do: %{story | events: story.events ++ [event]}
 
   defp last_ask_id(story, id), do: List.last(story.work_order.work_items[id].ask_ids)
 
@@ -332,5 +346,49 @@ defmodule Matara.Work.Evented.InboxTest do
     answered = List.last(story.events)
 
     assert Inbox.receive_event(answered, fn _key -> nil end) == []
+  end
+
+  test "receives a child's Hold, once until a retry, and none for being found not responding",
+       ctx do
+    story =
+      ctx.story
+      |> held(ctx.child, :crashes, "crashed 3 times in a row")
+      |> retried(ctx.child)
+      |> held(ctx.child, :not_responding, "silent")
+      |> retried(ctx.child)
+      |> held(ctx.child, :gave_up, "No tools")
+      |> retried(ctx.child)
+      |> held(ctx.child, :image_incompatible, "Wrong platform")
+
+    c = to_string(ctx.child)
+
+    choices =
+      "retry(item_id: \"#{c}\", reason?) asks for it to be started again as it is; " <>
+        "amend_work_item(item_id: \"#{c}\", reply, title?, request?, acceptance?) changes it first and sends it back to handoff; " <>
+        "cancel(item_id: \"#{c}\", reason?) drops it. (reject is only for a result it returned.)"
+
+    assert texts(story, ctx.root, ctx.names) == [
+             "The Station supplying Work Item #{c} kept crashing on it, and it is on hold until you decide. Why:\n" <>
+               "crashed 3 times in a row\n" <> choices,
+             "The Station supplying Work Item #{c} gave up on it, and it is on hold until you decide. Why:\n" <>
+               "No tools\n" <> choices,
+             "The Runtime rejected the Station image for Work Item #{c}, and it is on hold until you decide. Why:\n" <>
+               "Wrong platform\n" <> choices
+           ]
+
+    assert texts(story, ctx.child, ctx.names) == []
+  end
+
+  test "receives no Hold of its own Work Item, nor once it is accepted", ctx do
+    story = held(ctx.story, ctx.root, :crashes, "crashed 3 times in a row")
+    assert texts(story, ctx.root, ctx.names) == []
+
+    story =
+      ctx.story
+      |> act(:return_work_item, %{work_item_id: ctx.root, result: "Delivered"})
+      |> act(:accept_work_item, %{work_item_id: ctx.root, accepted_by_user_id: nil})
+      |> held(ctx.child, :crashes, "crashed 3 times in a row")
+
+    assert texts(story, ctx.root, ctx.names) == []
   end
 end

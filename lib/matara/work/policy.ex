@@ -13,7 +13,8 @@ defmodule Matara.Work.Policy do
 
   The supplier of a Work Item reports its heartbeat and its session, parks
   itself and clears its parked mark. The runtime reports the heartbeats of
-  every runner of a Floor and the actual state of every Work Item. Only an
+  every runner of a Floor and the actual state of every Work Item, and lists
+  the Runs of a Floor. Only an
   owner retries the held runner of a Work Item.
 
   The supplier of a Work Item may ask its customer, and the runner of its parent
@@ -39,7 +40,7 @@ defmodule Matara.Work.Policy do
     :report_session
   ]
   @customer_actions [:amend, :accept, :reject, :cancel, :change_budget]
-  @runtime_actions [:report_heartbeats, :report_actual]
+  @runtime_actions [:report_heartbeats, :report_actual, :list_runs]
   @verbs %{
     report_heartbeat: "report a heartbeat for",
     park: "park the runner of",

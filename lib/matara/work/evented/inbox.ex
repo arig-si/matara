@@ -8,6 +8,11 @@ defmodule Matara.Work.Evented.Inbox do
   Item, and a child Work Item's commit, push back, result or cancellation. Once
   a Work Item is accepted or cancelled it receives no new entries.
 
+  A Work Item also receives an entry when the Runner of a child is held because
+  its session gave up, it kept crashing or its image is incompatible, as the
+  inbox of `Matara.Work` has one. A Runner is held once until a retry releases
+  it, so a retry is not an entry itself, but the next Hold after it is.
+
   `receive_event/2` takes the event and `lookup`, a function that returns what
   the inboxes knew before the event: `lookup.({:work_item, id})` a Work Item's
   inbox, with its `parent_id`, `station_id`, `customer_station_id` and `state`,
@@ -26,6 +31,7 @@ defmodule Matara.Work.Evented.Inbox do
   alias Matara.Work.Events.{
     AskAnswered,
     AskAsked,
+    RunnerHeld,
     WorkItemAmended,
     WorkItemBudgetChanged,
     WorkItemCancelled,
@@ -37,6 +43,7 @@ defmodule Matara.Work.Evented.Inbox do
   }
 
   @final_states [:accepted, :cancelled]
+  @inbox_holds [:gave_up, :crashes, :image_incompatible]
   @own_entries [WorkItemAmended, WorkItemBudgetChanged, WorkItemRejected]
   @child_entries [WorkItemCommitted, WorkItemPushedBack, WorkItemReturned, WorkItemCancelled]
 
@@ -80,6 +87,13 @@ defmodule Matara.Work.Evented.Inbox do
           event,
           person_or(event.answered_by_user_id, ask.asked_station_id)
         )
+    end
+  end
+
+  def receive_event(%RunnerHeld{reason: reason} = event, lookup) when reason in @inbox_holds do
+    case lookup(lookup, :work_item, event.work_item_id) do
+      nil -> []
+      item -> entry(lookup(lookup, :work_item, item.parent_id), event, nil)
     end
   end
 

@@ -11,6 +11,7 @@ defmodule Matara.Work.Evented.InboxWording do
   alias Matara.Work.Events.{
     AskAnswered,
     AskAsked,
+    RunnerHeld,
     WorkItemAmended,
     WorkItemBudgetChanged,
     WorkItemCancelled,
@@ -99,5 +100,19 @@ defmodule Matara.Work.Evented.InboxWording do
     head <>
       reason <>
       "\nIt and every item below it that was not accepted are gone: expect no result from them, and do not wait for them."
+  end
+
+  defp describe(%RunnerHeld{work_item_id: id} = event, _actor, _text, _entry) do
+    cause =
+      case event.reason do
+        :image_incompatible -> "The Runtime rejected the Station image for Work Item #{id}"
+        :crashes -> "The Station supplying Work Item #{id} kept crashing on it"
+        :gave_up -> "The Station supplying Work Item #{id} gave up on it"
+      end
+
+    "#{cause}, and it is on hold until you decide. Why:\n#{event.detail}\n" <>
+      "retry(item_id: \"#{id}\", reason?) asks for it to be started again as it is; " <>
+      "amend_work_item(item_id: \"#{id}\", reply, title?, request?, acceptance?) changes it first and sends it back to handoff; " <>
+      "cancel(item_id: \"#{id}\", reason?) drops it. (reject is only for a result it returned.)"
   end
 end
