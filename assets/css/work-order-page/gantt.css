@@ -131,6 +131,7 @@
     padding: 8px 16px 10px;
     background: var(--panel-fill);
     border-block-end: 1px solid var(--hairline);
+    box-shadow: 0 -10px 0 var(--panel-fill);
   }
   .gantt-clock {
     display: flex;
