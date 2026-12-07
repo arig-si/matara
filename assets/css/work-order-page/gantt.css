@@ -230,22 +230,13 @@
   .gantt-phone-row:is([data-cut~="left"], [data-cut~="off-left"]) .gantt-arrow-left,
   .gantt-phone-row:is([data-cut~="right"], [data-cut~="off-right"]) .gantt-arrow-right { display: block; }
 
-  .gantt-phone .gantt-band {
-    inset-block: 0;
-    left: calc((var(--l) - var(--gantt-w0, 0)) * 100cqw / 300);
-    width: calc(var(--w) * 100cqw / 300);
-    align-items: flex-start;
-    justify-content: flex-start;
-    overflow: clip;
-    background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--faint) 45%, transparent) 6px 7px);
-    border-inline: 1px dashed var(--well-border);
-  }
-  .gantt-phone .gantt-band-text {
-    position: sticky;
-    top: calc(var(--gantt-pin-top, 72px) + var(--gantt-head-h, 90px) + 12px);
-    max-block-size: 60vh;
+  .gantt-phone-gap {
+    padding: 8px;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+    overflow-wrap: anywhere;
     background: var(--well-fill);
-    border-radius: 9px;
-    padding: 8px 3px;
+    border-block: 1px dashed var(--well-border);
   }
 }

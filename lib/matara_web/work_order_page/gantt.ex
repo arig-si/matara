@@ -7,6 +7,7 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
   alias MataraWeb.WorkOrderPage.{
     GanttAxis,
     GanttBand,
+    GanttPhoneGap,
     GanttPhoneRow,
     GanttRow,
     GanttScale,
@@ -17,12 +18,15 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
 
   def gantt(assigns) do
     scale = GanttScale.build(assigns.data)
+    bands = Enum.filter(scale.segments, &(&1.kind == :band))
+    rows = Enum.map(assigns.data.work_items, &Map.put(&1, :bars, GanttScale.bars(scale, &1)))
 
     assigns =
       assign(assigns,
         scale: scale,
-        bands: Enum.filter(scale.segments, &(&1.kind == :band)),
-        rows: Enum.map(assigns.data.work_items, &Map.put(&1, :bars, GanttScale.bars(scale, &1))),
+        bands: bands,
+        rows: rows,
+        phone_entries: phone_entries(rows, bands),
         segments: Jason.encode!(Enum.map(scale.segments, &[&1.kind, &1.from, &1.to, &1.x, &1.w])),
         day: Calendar.strftime(assigns.data.started_at, "%b %-d")
       )
@@ -70,22 +74,23 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
             <GanttStrip.strip rows={@rows} bands={@bands} />
           </div>
           <div class="gantt-phone-list">
-            <GanttPhoneRow.row
-              :for={item <- @rows}
-              href={"/dev/work-orders/#{@data.order_id}?item=#{item.id}"}
-              selected={item.id == @data.selected_id}
-              title={title(item)}
-              station={unless item.root?, do: item.station}
-              span={item.bars.span}
-              work={item.bars.work}
-            />
-            <GanttBand.band
-              :for={band <- @bands}
-              left={band.x}
-              width={band.w}
-              duration={GanttScale.duration(band.from, band.to)}
-              reason={band.reason}
-            />
+            <%= for entry <- @phone_entries do %>
+              <GanttPhoneGap.gap
+                :if={match?({:gap, _}, entry)}
+                from={elem(entry, 1).from}
+                to={elem(entry, 1).to}
+                reason={elem(entry, 1).reason}
+              />
+              <GanttPhoneRow.row
+                :if={match?({:row, _}, entry)}
+                href={"/dev/work-orders/#{@data.order_id}?item=#{elem(entry, 1).id}"}
+                selected={elem(entry, 1).id == @data.selected_id}
+                title={title(elem(entry, 1))}
+                station={unless elem(entry, 1).root?, do: elem(entry, 1).station}
+                span={elem(entry, 1).bars.span}
+                work={elem(entry, 1).bars.work}
+              />
+            <% end %>
           </div>
         </div>
       </div>
@@ -310,6 +315,16 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
       </script>
     </Card.card>
     """
+  end
+
+  defp phone_entries(rows, bands) do
+    {entries, rest} =
+      Enum.reduce(rows, {[], bands}, fn row, {acc, pending} ->
+        {before, later} = Enum.split_with(pending, &(&1.x <= row.bars.span.left))
+        {acc ++ Enum.map(before, &{:gap, &1}) ++ [{:row, row}], later}
+      end)
+
+    entries ++ Enum.map(rest, &{:gap, &1})
   end
 
   defp title(%{root?: true} = item), do: item.station || item.title
