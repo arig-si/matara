@@ -16,6 +16,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     WorkItemCommitted,
     WorkItemCreated,
     WorkItemPaused,
+    WorkItemProfileChanged,
     WorkItemPushedBack,
     WorkItemRejected,
     WorkItemResumed,
@@ -40,6 +41,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     field :own_spend_nano, :integer, default: 0
     field :spent_nano, :integer, default: 0
     field :returned_attempt, :integer
+    field :file_sha256s, {:array, :string}, default: []
 
     field :state, Ecto.Enum, values: WorkItemState.values()
 
@@ -63,7 +65,8 @@ defmodule Matara.Work.WorkOrder.WorkItem do
       acceptance_text_id: event.acceptance_text_id,
       profile: event.profile,
       budget_nano: event.budget_nano,
-      state: event.state
+      state: event.state,
+      file_sha256s: file_sha256s(event.attachments)
     )
   end
 
@@ -81,8 +84,13 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     |> apply_changes()
   end
 
-  def apply_event(%__MODULE__{} = item, %WorkItemReturned{} = event),
-    do: update(item, state: event.state, returned_attempt: event.attempt)
+  def apply_event(%__MODULE__{} = item, %WorkItemReturned{} = event) do
+    update(item,
+      state: event.state,
+      returned_attempt: event.attempt,
+      file_sha256s: Enum.uniq(item.file_sha256s ++ file_sha256s(event.attachments))
+    )
+  end
 
   def apply_event(%__MODULE__{} = item, %WorkItemAccepted{} = event),
     do: update(item, state: event.state)
@@ -108,6 +116,9 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   def apply_event(%__MODULE__{} = item, %WorkItemResumed{} = event),
     do: update(item, state: event.state)
 
+  def apply_event(%__MODULE__{} = item, %WorkItemProfileChanged{} = event),
+    do: update(item, profile: event.profile)
+
   def add_spend(%__MODULE__{} = item, amount),
     do: update(item, spent_nano: item.spent_nano + amount)
 
@@ -127,6 +138,9 @@ defmodule Matara.Work.WorkOrder.WorkItem do
 
     cast(item, given, @editable, empty_values: [])
   end
+
+  defp file_sha256s(attachments),
+    do: for(%{file_sha256: digest} <- attachments, digest, uniq: true, do: digest)
 
   defp update(item, changes), do: item |> change(changes) |> apply_changes()
 
@@ -203,7 +217,21 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     do: require_state(item, "add_budget", @open_states)
 
   def check(item, :return), do: require_state(item, "return_result", [:in_work])
+  def check(item, :change_profile), do: require_state(item, "change the profile", @open_states)
   def check(_item, _action), do: :ok
+
+  def check_attachments(item, attachments) do
+    attachments
+    |> Enum.with_index()
+    |> Enum.find_value(:ok, fn {attachment, index} ->
+      if attachment.file_sha256 && attachment.file_sha256 not in item.file_sha256s,
+        do:
+          rule(
+            "attachments[#{index}].file_sha256 must be the SHA-256 digest of a File you can attach. " <>
+              "You can attach the Files attached to Work Item #{item.id} and the Files it returned."
+          )
+    end)
+  end
 
   defp require_state(item, action, allowed) do
     if item.state in allowed do
