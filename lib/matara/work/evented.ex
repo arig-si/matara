@@ -3,10 +3,10 @@ defmodule Matara.Work.Evented do
 
   import Ecto.Query
 
-  alias Matara.{Accounts, EventStore, Input, Page, Repo, Revisions}
+  alias Matara.{Accounts, EventStore, Floors, Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.EventStore.Aggregate
-  alias Matara.Work.Evented.{Codec, InboxProjection, Partition, Text}
+  alias Matara.Work.Evented.{Codec, InboxProjection, Partition, RunnerReport, Runners, Text}
   alias Matara.Work.{Ids, Policy, Views, WorkOrder}
   alias Matara.Work.WorkOrder.Params
 
@@ -337,6 +337,89 @@ defmodule Matara.Work.Evented do
 
   def unsubscribe_inbox(work_item_id),
     do: Phoenix.PubSub.unsubscribe(Matara.PubSub, InboxProjection.topic(work_item_id))
+
+  def report_heartbeat(scope, work_item_id, attrs) do
+    with {:ok, item} <- authorize_runner(scope, :report_heartbeat, work_item_id),
+         {:ok, run} <- RunnerReport.heartbeat(attrs),
+         do: Runners.report_heartbeat(item, run)
+  end
+
+  def report_heartbeats(scope, floor_id, attrs) do
+    with :ok <- Policy.authorize(scope, :report_heartbeats),
+         {:ok, floor_id} <- existing_floor(floor_id),
+         {:ok, beats} <- RunnerReport.heartbeats(attrs) do
+      Runners.report_heartbeats(floor_id, beats)
+      {:ok, %{}}
+    end
+  end
+
+  def park_runner(scope, work_item_id) do
+    with {:ok, item} <- authorize_runner(scope, :park, work_item_id),
+         do: Runners.park(item)
+  end
+
+  def clear_parked(scope, work_item_id) do
+    with {:ok, item} <- authorize_runner(scope, :clear_parked, work_item_id),
+         do: Runners.clear_parked(item)
+  end
+
+  def report_actual(scope, work_item_id, attrs) do
+    with :ok <- Policy.authorize(scope, :report_actual),
+         {:ok, item} <- find_runner_item(work_item_id),
+         {:ok, facts} <- RunnerReport.actual(attrs),
+         do: Runners.report_actual(item, facts)
+  end
+
+  def report_session(scope, work_item_id, attrs) do
+    with {:ok, item} <- authorize_runner(scope, :report_session, work_item_id),
+         {:ok, facts, output} <- RunnerReport.session(attrs),
+         do: Runners.report_session(item, facts, output)
+  end
+
+  def subscribe_heartbeats(scope, work_order_id) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
+         do: Phoenix.PubSub.subscribe(Matara.PubSub, Runners.topic(id))
+  end
+
+  def unsubscribe_heartbeats(work_order_id),
+    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, Runners.topic(work_order_id))
+
+  defp authorize_runner(scope, action, work_item_id) do
+    with {:ok, item} <- find_runner_item(work_item_id),
+         :ok <- Policy.authorize(scope, action, item),
+         do: {:ok, item}
+  end
+
+  defp find_runner_item(work_item_id) do
+    with {:ok, id} <- Ids.parse_work_item_id(work_item_id),
+         %{} = item <-
+           Repo.one(
+             from item in Views.WorkItem,
+               where: item.id == ^id,
+               select:
+                 map(item, [
+                   :id,
+                   :work_order_id,
+                   :parent_id,
+                   :station_id,
+                   :customer_station_id,
+                   :state
+                 ])
+           ) do
+      {:ok, item}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  defp existing_floor(floor_id) do
+    with {:ok, id} <- Input.parse_uuid(floor_id),
+         true <- Floors.floor_exists?(id) do
+      {:ok, id}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
 
   defp authorize_inbox(scope, work_item_id) do
     with {:ok, found, _revision} <- find_work_item(scope, work_item_id),
