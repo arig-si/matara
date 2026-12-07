@@ -1,0 +1,29 @@
+.wop-layout {
+  display: grid;
+  gap: var(--panel-gap);
+  padding-block: 16px 40px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "summary"
+    "needs-you"
+    "outcome"
+    "timeline"
+    "work-item";
+}
+
+.wop-cell { min-inline-size: 0; }
+.wop-cell-summary { grid-area: summary; }
+.wop-cell-needs-you { grid-area: needs-you; }
+.wop-cell-outcome { grid-area: outcome; }
+.wop-cell-timeline { grid-area: timeline; }
+.wop-cell-work-item { grid-area: work-item; }
+
+@media (min-width: 900px) {
+  .wop-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-areas:
+      "summary summary"
+      "needs-you outcome"
+      "timeline work-item";
+  }
+}

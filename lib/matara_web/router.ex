@@ -161,7 +161,8 @@ defmodule MataraWeb.Router do
 
       live_dashboard "/dashboard", metrics: MataraWeb.Telemetry
       forward "/mailbox", Plug.Swoosh.MailboxPreview
-      get "/order-timeline", MataraWeb.Dev.OrderTimelineController, :show
+
+      live "/work-orders/:id", MataraWeb.Dev.WorkOrderLive, :show
     end
   end
 

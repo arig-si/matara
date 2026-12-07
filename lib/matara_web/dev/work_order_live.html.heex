@@ -1,0 +1,9 @@
+<Layouts.app flash={@flash} needs_you_count={0} section={:orders}>
+  <Layout.page>
+    <:summary><Summary.summary data={@summary} /></:summary>
+    <:needs_you><NeedsYou.needs_you data={@needs_you} /></:needs_you>
+    <:outcome><Outcome.outcome data={@outcome} /></:outcome>
+    <:timeline><Timeline.timeline data={@timeline} /></:timeline>
+    <:work_item><WorkItemDetails.work_item_details data={@work_item} /></:work_item>
+  </Layout.page>
+</Layouts.app>

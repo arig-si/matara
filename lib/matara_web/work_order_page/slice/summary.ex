@@ -1,0 +1,58 @@
+defmodule MataraWeb.WorkOrderPage.Slice.Summary do
+  @moduledoc false
+
+  def build(source) do
+    %{order: order, floor: floor, events: events, stretches: stretches} = source
+    root_stretches = Map.fetch!(stretches, order.root_item_id)
+    started_at = hd(events).at
+    now = DateTime.utc_now()
+    finish = root_stretches.ended_at || now
+
+    %{
+      title: order.title,
+      state: order.state,
+      started_at: started_at,
+      ended_at: root_stretches.ended_at,
+      elapsed_seconds: seconds(started_at, finish),
+      agents_worked_seconds:
+        stretches
+        |> Map.values()
+        |> Enum.flat_map(& &1.working)
+        |> Enum.map(&seconds(&1.from, &1.to || finish))
+        |> Enum.sum(),
+      waiting_for_customer_seconds: waiting_seconds(source, root_stretches, finish),
+      spent_nano: order.spent_nano,
+      floor_name: floor.name
+    }
+  end
+
+  defp waiting_seconds(source, root_stretches, finish) do
+    review_and_pause =
+      for %{state: state} = stretch <- root_stretches.states, state in ["in_review", "paused"] do
+        {stretch.from, stretch.to || finish}
+      end
+
+    open_asks =
+      for ask <- source.asks,
+          ask.asked_to.kind == "user",
+          %{asked_at: from} = log when not is_nil(from) <- [source.ask_log[ask.id]] do
+        {from, log.closed_at || finish}
+      end
+
+    (review_and_pause ++ open_asks)
+    |> Enum.sort_by(&elem(&1, 0), DateTime)
+    |> Enum.reduce([], fn
+      {from, to}, [{prev_from, prev_to} | rest] ->
+        if DateTime.compare(from, prev_to) == :gt,
+          do: [{from, to}, {prev_from, prev_to} | rest],
+          else: [{prev_from, Enum.max([prev_to, to], DateTime)} | rest]
+
+      interval, [] ->
+        [interval]
+    end)
+    |> Enum.map(fn {from, to} -> seconds(from, to) end)
+    |> Enum.sum()
+  end
+
+  defp seconds(from, to), do: DateTime.diff(to, from, :second)
+end
