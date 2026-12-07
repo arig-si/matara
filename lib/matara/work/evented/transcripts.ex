@@ -8,11 +8,10 @@ defmodule Matara.Work.Evented.Transcripts do
   returns the receipt of the stored part.
 
   A transcript holds 64 MB across the attempts of its Work Item. The part that
-  reaches the limit is kept whole, and a read puts the cut line right after it.
-  Parts appended later are not stored. Nothing keeps a running total: an append
-  sums the stored parts, and a read finds the cut from their order. Appends at
-  the same instant may therefore store parts past the limit, each answered with
-  an ordinary receipt, and a read leaves them out.
+  reaches the limit is kept whole, and parts appended later are not stored.
+  Once the stored parts have reached the limit, every read, of one attempt or
+  of all, ends with the cut line. Nothing keeps a running total: appends at the
+  same instant may store parts past the limit, and a read returns those too.
   """
 
   import Ecto.Query
@@ -52,51 +51,27 @@ defmodule Matara.Work.Evented.Transcripts do
 
   def read(work_item_id, requested_attempt) do
     with {:ok, attempt} <- read_attempt(requested_attempt) do
-      parts = kept_by_attempt(work_item_id)
+      parts =
+        Repo.all(
+          from part in TranscriptPart,
+            where: part.work_item_id == ^work_item_id,
+            order_by: part.seq,
+            select: map(part, [:attempt, :jsonl, :size])
+        )
 
-      if attempt do
-        {:ok,
-         parts |> where([part], part.attempt == ^attempt) |> Repo.all() |> Enum.map(&elem(&1, 1))}
-      else
-        body =
-          Enum.map(Repo.all(parts), fn {number, bytes} ->
-            [~s({"kind":"attempt","attempt":#{number}}\n), bytes]
-          end)
-
-        {:ok, body}
-      end
+      cut = if Enum.sum_by(parts, & &1.size) >= @cap, do: [@cut], else: []
+      {:ok, body(parts, attempt) ++ cut}
     end
   end
 
-  defp kept_by_attempt(work_item_id) do
-    totalled =
-      from part in TranscriptPart,
-        where: part.work_item_id == ^work_item_id,
-        windows: [so_far: [order_by: part.seq]],
-        select: %{
-          attempt: part.attempt,
-          seq: part.seq,
-          jsonl: part.jsonl,
-          size: part.size,
-          total: over(sum(part.size), :so_far)
-        }
-
-    from part in subquery(totalled),
-      where: part.total - part.size < ^@cap,
-      group_by: part.attempt,
-      order_by: part.attempt,
-      select:
-        {part.attempt,
-         fragment(
-           "string_agg(CASE WHEN ? >= ? THEN ? || ? ELSE ? END, ''::bytea ORDER BY ?)",
-           part.total,
-           ^@cap,
-           part.jsonl,
-           type(^@cut, :binary),
-           part.jsonl,
-           part.seq
-         )}
+  defp body(parts, nil) do
+    parts
+    |> Enum.group_by(& &1.attempt, & &1.jsonl)
+    |> Enum.sort()
+    |> Enum.map(fn {number, bytes} -> [~s({"kind":"attempt","attempt":#{number}}\n), bytes] end)
   end
+
+  defp body(parts, attempt), do: for(%{attempt: ^attempt, jsonl: jsonl} <- parts, do: jsonl)
 
   defp read_attempt(nil), do: {:ok, nil}
 

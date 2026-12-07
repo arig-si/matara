@@ -126,7 +126,7 @@ defmodule Matara.Work.Evented.TranscriptsTest do
     assert read(ctx, "1") == "one\ntwo\n"
   end
 
-  test "keeps the part that reaches the limit, cuts after it and drops later ones", ctx do
+  test "keeps the part that reaches the limit, ends with the cut and drops later ones", ctx do
     stored(ctx, "head\n", @cap - 4)
     key = %{"file" => Ecto.UUID.generate(), "from" => 0}
 
@@ -138,17 +138,18 @@ defmodule Matara.Work.Evented.TranscriptsTest do
     assert read(ctx, "1") == "head\nend\n" <> @cut
   end
 
-  test "leaves out parts stored past the limit and cuts in the attempt that reached it", ctx do
+  test "ends every read with the cut, after any parts stored past the limit", ctx do
     stored(ctx, "head\n", @cap - 4)
     start_second_attempt(ctx)
     assert {:ok, _} = append(ctx, "end\n")
     stored(ctx, "raced\n", 6)
 
     assert read(ctx) ==
-             ~s({"kind":"attempt","attempt":1}\nhead\n) <>
+             ~s({"kind":"attempt","attempt":1}\nhead\nraced\n) <>
                ~s({"kind":"attempt","attempt":2}\nend\n) <> @cut
 
-    assert read(ctx, "1") == "head\n"
+    assert read(ctx, "1") == "head\nraced\n" <> @cut
+    assert read(ctx, "2") == "end\n" <> @cut
   end
 
   test "refuses a part that does not hold what a part must", ctx do
