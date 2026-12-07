@@ -53,7 +53,8 @@ defmodule Matara.Application do
       do: [],
       else: [
         {Matara.EventStore.Projection, Matara.Work.Evented.InboxProjection.projection()},
-        {Matara.EventStore.Projection, Matara.Work.Evented.WantedProjection.projection()}
+        {Matara.EventStore.Projection, Matara.Work.Evented.WantedProjection.projection()},
+        {Matara.EventStore.Projection, Matara.Work.Evented.HistoryProjection.projection()}
       ]
   end
 
