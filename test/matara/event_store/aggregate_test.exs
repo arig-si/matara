@@ -69,6 +69,35 @@ defmodule Matara.EventStore.AggregateTest do
 
       assert {5, 1} = EventStore.rebuild("counter-1", @counter)
     end
+
+    test "decides again on the rebuilt state, up to the attempts it is given", %{opts: opts} do
+      racing = fn total ->
+        if total < 10,
+          do: {:ok, _} = EventStore.append("counter-1", :any, [encode({:added, 5})], opts)
+
+        {:ok, [{:added, total + 1}]}
+      end
+
+      assert {:ok, 21} =
+               EventStore.execute("counter-1", @counter, racing, Keyword.put(opts, :attempts, 3))
+
+      assert {21, 3} = EventStore.rebuild("counter-1", @counter)
+
+      always_racing = fn total ->
+        {:ok, _} = EventStore.append("counter-2", :any, [encode({:added, 1})], opts)
+        {:ok, [{:added, total}]}
+      end
+
+      assert {:error, :wrong_expected_version} =
+               EventStore.execute(
+                 "counter-2",
+                 @counter,
+                 always_racing,
+                 Keyword.put(opts, :attempts, 3)
+               )
+
+      assert {3, 3} = EventStore.rebuild("counter-2", @counter)
+    end
   end
 
   describe "execute/4 with projections" do

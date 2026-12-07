@@ -4,12 +4,29 @@ defmodule Matara.Work.Views.WorkItemRunner do
   about it. It is written by the reports themselves, not by the events of the
   Work Order.
 
-  `run` is the Run of the Work Item the runtime last reported in `actual`. A
-  report of an earlier Run is refused.
+  `run` is the Run of the Work Item the runtime last reported in `actual`, or
+  the Run its Runner decided on, whichever is later. A report of an earlier
+  Run is refused.
+
+  `held` and `silences` follow the events of the Work Item's Runner,
+  `Matara.Work.Runner`: the reason it is held for, if it is, and how many
+  times in a row it was found not responding.
   """
   use Ecto.Schema
 
+  import Ecto.Query
+
+  alias Ecto.Multi
   alias Matara.Encryption
+
+  alias Matara.Work.Events.{
+    RunnerHeld,
+    RunnerNotResponding,
+    RunnerRetried,
+    RunnerRunDecided,
+    RunnerSilencesForgotten
+  }
+
   alias Matara.Work.Ids
 
   @setup_output_salt "work item setup output"
@@ -24,6 +41,43 @@ defmodule Matara.Work.Views.WorkItemRunner do
     field :actual, :map
     field :session, :map
     field :setup_output_ciphertext, :string, redact: true
+    field :held, Ecto.Enum, values: [:gave_up, :crashes, :not_responding, :image_incompatible]
+    field :silences, :integer, default: 0
+  end
+
+  def project(multi, %RunnerHeld{} = event),
+    do: update_runner(multi, event, set: [held: event.reason])
+
+  def project(multi, %RunnerRetried{} = event),
+    do: update_runner(multi, event, set: [held: nil, silences: 0])
+
+  def project(multi, %RunnerNotResponding{} = event),
+    do: update_runner(multi, event, set: [silences: event.silences])
+
+  def project(multi, %RunnerSilencesForgotten{} = event),
+    do: update_runner(multi, event, set: [silences: 0])
+
+  def project(multi, %RunnerRunDecided{} = event) do
+    Multi.update_all(
+      multi,
+      {__MODULE__, make_ref()},
+      from(runner in __MODULE__,
+        where: runner.id == ^event.work_item_id,
+        update: [set: [run: fragment("GREATEST(?, ?)", runner.run, ^event.run)]]
+      ),
+      []
+    )
+  end
+
+  def project(multi, _event), do: multi
+
+  defp update_runner(multi, event, changes) do
+    Multi.update_all(
+      multi,
+      {__MODULE__, make_ref()},
+      from(runner in __MODULE__, where: runner.id == ^event.work_item_id),
+      changes
+    )
   end
 
   def parked_since(%__MODULE__{parked: %{"run" => run, "since" => since}, run: run}), do: since

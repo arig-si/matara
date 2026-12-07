@@ -22,7 +22,9 @@ defmodule Matara.EventStore do
 
   `rebuild/2` and `execute/4` build an aggregate on a stream, as
   `Matara.EventStore.Aggregate` describes. `execute/4` writes the projections
-  it is given and the append in one transaction, with the append last.
+  it is given and the append in one transaction, with the append last. On a
+  version conflict it decides again on the rebuilt aggregate, up to the
+  `:attempts` it is given.
 
   A projection that runs in the background is described by a
   `Matara.EventStore.Projection` and started under the application's

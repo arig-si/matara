@@ -6,12 +6,21 @@ defmodule Matara.Work.Evented do
   alias Matara.{Accounts, EventStore, Floors, Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.EventStore.Aggregate
-  alias Matara.Work.Evented.{Codec, InboxProjection, Partition, RunnerReport, Runners, Text}
-  alias Matara.Work.{Ids, Policy, Views, WorkOrder}
+
+  alias Matara.Work.Evented.{
+    Codec,
+    InboxProjection,
+    Partition,
+    RunnerReport,
+    Runners,
+    RunnerStream,
+    Text
+  }
+
+  alias Matara.Work.{Ids, Policy, Runner, Views, WorkOrder}
   alias Matara.Work.WorkOrder.Params
 
   @inbox_batch 100
-  @decide_attempts 3
 
   def get_work_order(scope, id) do
     with {:ok, id} <- Ids.parse_work_order_id(id),
@@ -367,13 +376,58 @@ defmodule Matara.Work.Evented do
     with :ok <- Policy.authorize(scope, :report_actual),
          {:ok, item} <- find_runner_item(work_item_id),
          {:ok, facts} <- RunnerReport.actual(attrs),
-         do: Runners.report_actual(item, facts)
+         {:ok, row} <- Runners.report_actual(item, facts),
+         {:ok, _runner} <-
+           RunnerStream.execute(item.id, &Runner.report_actual(&1, actual_params(item, row))),
+         do: {:ok, Runners.get(item)}
   end
 
   def report_session(scope, work_item_id, attrs) do
     with {:ok, item} <- authorize_runner(scope, :report_session, work_item_id),
          {:ok, facts, output} <- RunnerReport.session(attrs),
-         do: Runners.report_session(item, facts, output)
+         {:ok, row} <- Runners.report_session(item, facts, output),
+         {:ok, _runner} <-
+           RunnerStream.execute(item.id, &Runner.report_session(&1, session_params(item, row))),
+         do: {:ok, Runners.get(item)}
+  end
+
+  def retry_runner(scope, work_item_id, attrs) do
+    with {:ok, params} <- Params.retry_runner(attrs),
+         {:ok, item} <- authorize_runner(scope, :retry_runner, work_item_id) do
+      {params, texts} =
+        params
+        |> Map.merge(%{
+          work_order_id: item.work_order_id,
+          retried_by_user_id: Policy.user_id(scope),
+          work_item_state: item.state,
+          at: DateTime.utc_now()
+        })
+        |> Text.refer(item.work_order_id, [:reason])
+
+      RunnerStream.execute(item.id, &Runner.retry(&1, params), [&Text.insert(&1, &2, texts)])
+    end
+  end
+
+  defp actual_params(item, %{actual: actual}) do
+    %{
+      value: actual["value"],
+      crashes: actual["crashes"],
+      reason: actual["reason"],
+      run: actual["run"],
+      work_item_state: item.state
+    }
+  end
+
+  defp session_params(item, %{session: session}) do
+    {:ok, since, _offset} = DateTime.from_iso8601(session["since"])
+
+    %{
+      status: session["status"],
+      reason: session["reason"],
+      since: since,
+      run: session["run"],
+      work_item_state: item.state
+    }
   end
 
   def subscribe_heartbeats(scope, work_order_id) do
@@ -518,6 +572,7 @@ defmodule Matara.Work.Evented do
       Keyword.merge(opts,
         partition_id: Partition.id(),
         stream_type: "work_order",
+        attempts: 3,
         projections: [
           &Text.insert(&1, &2, texts),
           &Views.WorkOrder.project/2,
@@ -526,17 +581,7 @@ defmodule Matara.Work.Evented do
         ]
       )
 
-    decide(to_string(id), work_order(id), action, opts, @decide_attempts)
-  end
-
-  defp decide(stream_name, aggregate, action, opts, attempts_left) do
-    case EventStore.execute(stream_name, aggregate, action, opts) do
-      {:error, :wrong_expected_version} when attempts_left > 1 ->
-        decide(stream_name, aggregate, action, opts, attempts_left - 1)
-
-      result ->
-        result
-    end
+    EventStore.execute(to_string(id), work_order(id), action, opts)
   end
 
   defp work_order(id) do
