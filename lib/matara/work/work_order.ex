@@ -28,7 +28,8 @@ defmodule Matara.Work.WorkOrder do
   ]
 
   def submit_work_order(%__MODULE__{status: :new}, params, _opts) do
-    {:ok, [work_order_created(params), work_order_submitted(params), work_item_created(params)]}
+    {:ok,
+     [work_order_created(params), work_order_submitted(params), root_work_item_created(params)]}
   end
 
   def submit_work_order(%__MODULE__{}, _params, _opts),
@@ -110,7 +111,7 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
-  defp work_item_created(params) do
+  defp root_work_item_created(params) do
     %WorkItemCreated{
       work_item_id: params.root_work_item_id,
       work_order_id: params.work_order_id,
