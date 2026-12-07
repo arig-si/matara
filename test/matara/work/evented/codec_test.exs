@@ -6,6 +6,7 @@ defmodule Matara.Work.Evented.CodecTest do
 
   alias Matara.Work.Events.{
     AskAnswered,
+    Attachment,
     AskAsked,
     AskClosed,
     WorkItemAccepted,
@@ -15,6 +16,7 @@ defmodule Matara.Work.Evented.CodecTest do
     WorkItemCommitted,
     WorkItemCreated,
     WorkItemPaused,
+    WorkItemProfileChanged,
     WorkItemPushedBack,
     WorkItemRejected,
     WorkItemResumed,
@@ -152,6 +154,53 @@ defmodule Matara.Work.Evented.CodecTest do
       assert %EventData{event_type: ^type} = data = Codec.encode(event)
       assert Codec.decode(stored(data)) == event
     end
+  end
+
+  test "stores references to attachments and the profile change, and loads them back" do
+    ids = %{work_order_id: Ids.new_work_order_id(), work_item_id: Ids.new_work_item_id()}
+
+    attachments = [
+      %Attachment{label: "Address", file_sha256: String.duplicate("a", 64)},
+      %Attachment{label: "Map", url: "https://example.com/map"}
+    ]
+
+    events = [
+      {"work_item.created",
+       %WorkItemCreated{
+         state: :in_handoff,
+         station_id: Ecto.UUID.generate(),
+         title: "Delivery",
+         request_text_id: Ecto.UUID.generate(),
+         budget_nano: 100,
+         attachments: attachments
+       }},
+      {"work_item.returned",
+       %WorkItemReturned{
+         state: :in_review,
+         result_text_id: Ecto.UUID.generate(),
+         attempt: 1,
+         attachments: attachments
+       }},
+      {"work_item.profile_changed",
+       %WorkItemProfileChanged{
+         old_profile: "default",
+         profile: "large",
+         changed_by_user_id: Ecto.UUID.generate()
+       }}
+    ]
+
+    for {type, event} <- events do
+      event = struct!(event, ids)
+      assert %EventData{event_type: ^type} = data = Codec.encode(event)
+      assert Codec.decode(stored(data)) == event
+    end
+  end
+
+  test "loads an event stored without attachments as having none" do
+    data = Codec.encode(%WorkItemReturned{state: :in_review, attempt: 1})
+    data = %{data | data: Map.delete(data.data, :attachments)}
+
+    assert %WorkItemReturned{attachments: []} = Codec.decode(stored(data))
   end
 
   test "stores the Ask events under their types and loads them back" do

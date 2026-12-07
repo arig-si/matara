@@ -2,6 +2,7 @@ defmodule Matara.Work.Events.WorkItemCreated do
   use Ecto.Schema
 
   alias Matara.Work.{Ids, WorkItemState}
+  alias Matara.Work.Events.Attachment
 
   @primary_key false
   embedded_schema do
@@ -16,5 +17,6 @@ defmodule Matara.Work.Events.WorkItemCreated do
     field :profile, :string
     field :budget_nano, :integer
     field :state, Ecto.Enum, values: WorkItemState.values()
+    embeds_many :attachments, Attachment
   end
 end

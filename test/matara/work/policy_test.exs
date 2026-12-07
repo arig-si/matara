@@ -6,8 +6,8 @@ defmodule Matara.Work.PolicyTest do
   alias Matara.Work.Ids
   alias Matara.Work.WorkOrder.{Ask, WorkItem}
 
-  @supplier_actions [:commit, :push_back, :return, :create_child, :report_spend]
-  @customer_actions [:amend, :accept, :reject, :cancel, :change_budget]
+  @supplier_actions [:commit, :push_back, :return, :create_child, :report_spend, :read_input]
+  @customer_actions [:amend, :accept, :reject, :cancel, :change_budget, :change_profile]
 
   setup do
     root = %WorkItem{id: Ids.new_work_item_id(), station_id: Ecto.UUID.generate()}
