@@ -21,7 +21,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Stamp migrations with the time `mix ecto.gen.migration` gives; one migration is renamed, so a database that ran it needs to be created again (#104)
+- Stamp migrations with the generator's time (#104)
 - Cover the Work layer in `.reach.exs` with one pattern, so a new Work module needs no line there (#102)
 - Move the re-encryption of all secrets from Matara.Floors to MataraOps (#96)
 - Make Matara.Accounts the only module that reads the users table (#95)
