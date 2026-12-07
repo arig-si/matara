@@ -18,6 +18,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   alias Matara.Work.Events.{
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
     WorkItemPushedBack,
@@ -49,6 +50,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
 
     field :attempt, :integer, default: 1
     field :push_back_count, :integer, default: 0
+    field :child_ids, {:array, TypeID}, prefix: Ids.work_item_prefix(), default: []
   end
 
   @editable [:title, :request, :acceptance]
@@ -57,7 +59,9 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     update(item,
       id: event.work_item_id,
       work_order_id: event.work_order_id,
+      parent_id: event.parent_id,
       station_id: event.station_id,
+      customer_station_id: event.customer_station_id,
       title: event.title,
       request: event.request,
       acceptance: event.acceptance,
@@ -89,6 +93,12 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   def apply_event(%__MODULE__{} = item, %WorkItemRejected{} = event),
     do: update(item, state: :in_work, attempt: event.attempt + 1)
 
+  def apply_event(%__MODULE__{} = item, %WorkItemCancelled{}),
+    do: update(item, state: :cancelled)
+
+  def add_child(%__MODULE__{} = item, child_id),
+    do: update(item, child_ids: item.child_ids ++ [child_id])
+
   def amend(item, %{title: title, request: request, acceptance: acceptance}) do
     given =
       for {field, value} <- [title: title, request: request, acceptance: acceptance],
@@ -104,10 +114,12 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   defp reset_rounds(changeset, true), do: change(changeset, push_back_count: 0, commitment: nil)
   defp reset_rounds(changeset, false), do: changeset
 
-  @supplier_actions [:commit, :push_back, :return]
-  @customer_actions [:amend, :accept, :reject]
+  @supplier_actions [:commit, :push_back, :return, :create_child]
+  @customer_actions [:amend, :accept, :reject, :cancel]
   @final_states [:accepted, :cancelled]
   @verbs %{
+    create_child: "create a child Work Item under",
+    cancel: "cancel",
     commit: "commit",
     push_back: "push back",
     return: "return",
@@ -119,6 +131,8 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   def check(item, action, actor) do
     with :ok <- authorize(item, action, actor), do: check_state(item, action)
   end
+
+  def final?(item), do: item.state in @final_states
 
   def customer_user_id(%Scope{kind: :person, subject_id: id}), do: id
   def customer_user_id(_actor), do: nil
@@ -176,6 +190,12 @@ defmodule Matara.Work.WorkOrder.WorkItem do
 
   defp check_state(%{state: state} = item, :amend) when state in @final_states,
     do: rule("Work Item #{item.id} can no longer be amended because it is #{state}.")
+
+  defp check_state(%{state: state} = item, :cancel) when state in @final_states,
+    do: rule("Work Item #{item.id} can no longer be cancelled because it is #{state}.")
+
+  defp check_state(item, :create_child),
+    do: require_state(item, "create_work_item", [:in_handoff, :pushed_back, :in_work])
 
   defp check_state(item, action) when action in [:accept, :reject],
     do: require_state(item, action, [:in_review])

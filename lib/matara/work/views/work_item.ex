@@ -9,6 +9,7 @@ defmodule Matara.Work.Views.WorkItem do
   alias Matara.Work.Events.{
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
     WorkItemPushedBack,
@@ -21,7 +22,9 @@ defmodule Matara.Work.Views.WorkItem do
   @primary_key {:id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid}
   schema "work_item_views" do
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
+    field :parent_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
     field :station_id, Ecto.UUID
+    field :customer_station_id, Ecto.UUID
     field :title, :string
     field :request, :string
     field :acceptance, :string
@@ -42,7 +45,9 @@ defmodule Matara.Work.Views.WorkItem do
       %__MODULE__{
         id: event.work_item_id,
         work_order_id: event.work_order_id,
+        parent_id: event.parent_id,
         station_id: event.station_id,
+        customer_station_id: event.customer_station_id,
         title: event.title,
         request: event.request,
         acceptance: event.acceptance,
@@ -83,6 +88,9 @@ defmodule Matara.Work.Views.WorkItem do
 
   def project(multi, %WorkItemRejected{} = event),
     do: set(multi, event, :rejected, state: "in_work", attempt: event.attempt + 1)
+
+  def project(multi, %WorkItemCancelled{} = event),
+    do: set(multi, event, :cancelled, state: "cancelled")
 
   def project(multi, _event), do: multi
 

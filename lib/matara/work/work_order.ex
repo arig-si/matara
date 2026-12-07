@@ -4,6 +4,7 @@ defmodule Matara.Work.WorkOrder do
   alias Matara.Work.Events.{
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
     WorkItemPushedBack,
@@ -13,11 +14,13 @@ defmodule Matara.Work.WorkOrder do
     WorkOrderSubmitted
   }
 
+  alias Matara.Money
   alias Matara.Work.WorkOrder.WorkItem
 
   @work_item_changes [
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemCancelled,
     WorkItemCommitted,
     WorkItemPushedBack,
     WorkItemRejected,
@@ -96,6 +99,24 @@ defmodule Matara.Work.WorkOrder do
     end
   end
 
+  def create_child_work_item(%__MODULE__{} = work_order, params, opts) do
+    with {:ok, parent} <- fetch_work_item(work_order, params.work_item_id),
+         :ok <- WorkItem.check(parent, :create_child, opts[:actor]),
+         :ok <- check_unallocated(work_order, parent, params.budget_nano) do
+      {:ok, [work_item_created(child_params(work_order, parent, params))]}
+    end
+  end
+
+  def cancel_work_item(%__MODULE__{} = work_order, params, opts) do
+    with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
+         :ok <- WorkItem.check(item, :cancel, opts[:actor]) do
+      {:ok,
+       for cancelled <- open_subtree(work_order, item) do
+         work_item_cancelled(work_order, cancelled, item, params, opts[:actor])
+       end}
+    end
+  end
+
   defp fetch_work_item(work_order, id) do
     case Map.fetch(work_order.work_items, id) do
       {:ok, item} -> {:ok, item}
@@ -109,6 +130,45 @@ defmodule Matara.Work.WorkOrder do
     {:error,
      {:rule,
       "You have used all #{rounds} rounds of push back on Work Item #{item.id}. Disagree and commit with commit_work_item."}}
+  end
+
+  defp children(work_order, parent), do: Enum.map(parent.child_ids, &work_order.work_items[&1])
+
+  defp open_subtree(work_order, item) do
+    descendants = Enum.flat_map(children(work_order, item), &open_subtree(work_order, &1))
+    if WorkItem.final?(item), do: descendants, else: [item | descendants]
+  end
+
+  defp check_unallocated(work_order, parent, budget) do
+    held =
+      work_order
+      |> children(parent)
+      |> Enum.reject(&WorkItem.final?/1)
+      |> Enum.map(& &1.budget_nano)
+      |> Enum.sum()
+
+    unallocated = parent.budget_nano - held
+
+    if budget <= unallocated do
+      :ok
+    else
+      {:error,
+       {:rule,
+        "budget of #{Money.format(budget)} is more than your unallocated budget of " <>
+          "#{Money.format(unallocated)} (budget #{Money.format(parent.budget_nano)}, " <>
+          "held by your open items #{Money.format(held)})"}}
+    end
+  end
+
+  defp child_params(work_order, parent, params) do
+    params
+    |> Map.take([:station_id, :title, :request, :acceptance, :profile, :budget_nano])
+    |> Map.merge(%{
+      work_item_id: params.child_work_item_id,
+      work_order_id: work_order.id,
+      parent_id: parent.id,
+      customer_station_id: parent.station_id
+    })
   end
 
   defp work_order_created(params) do
@@ -133,7 +193,9 @@ defmodule Matara.Work.WorkOrder do
     %WorkItemCreated{
       work_item_id: params.work_item_id,
       work_order_id: params.work_order_id,
+      parent_id: params[:parent_id],
       station_id: params.station_id,
+      customer_station_id: params[:customer_station_id],
       title: params.title,
       request: params.request,
       acceptance: params.acceptance,
@@ -203,6 +265,16 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
+  defp work_item_cancelled(work_order, item, cancelled_with, params, actor) do
+    %WorkItemCancelled{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      cancelled_with: cancelled_with.id,
+      reason: params.reason,
+      cancelled_by_user_id: WorkItem.customer_user_id(actor)
+    }
+  end
+
   def apply_event(%__MODULE__{} = work_order, %WorkOrderCreated{} = event) do
     %{
       work_order
@@ -224,11 +296,18 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
-  def apply_event(%__MODULE__{} = work_order, %WorkItemCreated{} = event),
-    do:
-      put_in(work_order.work_items[event.work_item_id], WorkItem.apply_event(%WorkItem{}, event))
+  def apply_event(%__MODULE__{} = work_order, %WorkItemCreated{} = event) do
+    item = WorkItem.apply_event(%WorkItem{}, event)
+    work_order = put_in(work_order.work_items[event.work_item_id], item)
+    add_child(work_order, event.parent_id, event.work_item_id)
+  end
 
   def apply_event(%__MODULE__{} = work_order, %event_type{} = event)
       when event_type in @work_item_changes,
       do: update_in(work_order.work_items[event.work_item_id], &WorkItem.apply_event(&1, event))
+
+  defp add_child(work_order, nil, _child_id), do: work_order
+
+  defp add_child(work_order, parent_id, child_id),
+    do: update_in(work_order.work_items[parent_id], &WorkItem.add_child(&1, child_id))
 end

@@ -161,7 +161,55 @@ defmodule Matara.Work.Evented do
            )
   end
 
+  def create_child_work_item(scope, parent_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.create_child_work_item(attrs),
+         {:ok, parent, revision} <- find_work_item(scope, parent_id),
+         {:ok, station_id} <-
+           Revisions.find_station_id_for_handoff(revision.id, parent.station_id, target(params)),
+         {:ok, profile} <- Revisions.select_profile(revision.id, station_id, params.profile) do
+      params =
+        params
+        |> Map.drop([:supplier, :supplying_station_id])
+        |> Map.merge(%{
+          work_item_id: parent.work_item_id,
+          work_order_id: parent.work_order_id,
+          child_work_item_id: Ids.new_work_item_id(),
+          station_id: station_id,
+          profile: profile
+        })
+
+      execute(
+        params.work_order_id,
+        &WorkOrder.create_child_work_item(&1, params, actor: scope),
+        opts
+      )
+    end
+  end
+
+  def cancel_work_item(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.cancel_work_item(attrs),
+         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
+         do:
+           execute(
+             params.work_order_id,
+             &WorkOrder.cancel_work_item(&1, params, actor: scope),
+             opts
+           )
+  end
+
+  defp target(%{supplier: name}) when is_binary(name), do: {:name, name}
+  defp target(%{supplying_station_id: id}), do: {:id, id}
+
   defp add_work_item_and_revision(scope, work_item_id, params) do
+    with {:ok, found, revision} <- find_work_item(scope, work_item_id) do
+      {:ok,
+       params
+       |> Map.merge(Map.take(found, [:work_item_id, :work_order_id]))
+       |> Map.put(:handoff_rounds, revision.handoff_rounds)}
+    end
+  end
+
+  defp find_work_item(scope, work_item_id) do
     with {:ok, id} <- Ids.parse_work_item_id(work_item_id),
          %{} = found <-
            Repo.one(
@@ -172,14 +220,12 @@ defmodule Matara.Work.Evented do
                select: %{
                  work_item_id: item.id,
                  work_order_id: item.work_order_id,
+                 station_id: item.station_id,
                  revision_id: work_order.revision_id
                }
            ),
          {:ok, revision} <- Revisions.get_revision(scope, found.revision_id) do
-      {:ok,
-       params
-       |> Map.merge(Map.delete(found, :revision_id))
-       |> Map.put(:handoff_rounds, revision.handoff_rounds)}
+      {:ok, found, revision}
     else
       {:error, reason} -> {:error, reason}
       _ -> {:error, :not_found}

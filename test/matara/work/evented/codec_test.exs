@@ -7,6 +7,7 @@ defmodule Matara.Work.Evented.CodecTest do
   alias Matara.Work.Events.{
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
     WorkItemPushedBack,
@@ -57,7 +58,7 @@ defmodule Matara.Work.Evented.CodecTest do
     end
   end
 
-  test "stores the handoff and review events under their types and loads them back" do
+  test "stores the handoff, review, child and cancel events under their types and loads them back" do
     ids = %{work_order_id: Ids.new_work_order_id(), work_item_id: Ids.new_work_item_id()}
     user_id = Ecto.UUID.generate()
 
@@ -74,7 +75,22 @@ defmodule Matara.Work.Evented.CodecTest do
        }},
       {"work_item.returned", %WorkItemReturned{result: "Delivered", attempt: 2}},
       {"work_item.accepted", %WorkItemAccepted{attempt: 2, accepted_by_user_id: user_id}},
-      {"work_item.rejected", %WorkItemRejected{reason: "Wrong door", attempt: 1}}
+      {"work_item.rejected", %WorkItemRejected{reason: "Wrong door", attempt: 1}},
+      {"work_item.cancelled",
+       %WorkItemCancelled{
+         cancelled_with: Ids.new_work_item_id(),
+         reason: "Not needed",
+         cancelled_by_user_id: user_id
+       }},
+      {"work_item.created",
+       %WorkItemCreated{
+         parent_id: Ids.new_work_item_id(),
+         station_id: Ecto.UUID.generate(),
+         customer_station_id: Ecto.UUID.generate(),
+         title: "Packing",
+         request: "Pack the delivery",
+         budget_nano: 40
+       }}
     ]
 
     for {type, event} <- events do

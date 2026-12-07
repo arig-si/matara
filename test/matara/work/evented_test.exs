@@ -11,6 +11,7 @@ defmodule Matara.Work.EventedTest do
   alias Matara.Work.Events.{
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
     WorkItemPushedBack,
@@ -339,6 +340,148 @@ defmodule Matara.Work.EventedTest do
         assert {:error, :not_found} =
                  Evented.commit_work_item(ctx.supplier, id, %{"understanding" => "Me"})
       end
+    end
+  end
+
+  describe "children and cancel" do
+    setup ctx do
+      {:ok, packer} =
+        Revisions.create_station(ctx.owner, ctx.floor.default_revision_id, %{
+          "group_id" => ctx.station.group_id,
+          "name" => "packer"
+        })
+
+      {:ok, submitted} = Evented.submit_work_order(ctx.member, ctx.attrs)
+      root = submitted.root_work_item_id
+
+      %{
+        packer: packer,
+        submitted: submitted,
+        root: root,
+        supplier: %{runner(root) | station_id: ctx.station.id}
+      }
+    end
+
+    defp child_attrs(target),
+      do: Map.merge(%{"title" => "Packing", "request" => "Pack it", "budget_nano" => 40}, target)
+
+    defp only_child(work_order, parent_id) do
+      [child_id] = work_order.work_items[parent_id].child_ids
+      work_order.work_items[child_id]
+    end
+
+    test "creates a child for a Station named or given by id, and shows it", ctx do
+      assert {:ok, work_order} =
+               Evented.create_child_work_item(
+                 ctx.supplier,
+                 to_string(ctx.root),
+                 child_attrs(%{"supplier" => "packer"})
+               )
+
+      child = only_child(work_order, ctx.root)
+      assert child.station_id == ctx.packer.id
+
+      assert %{
+               parent_id: parent_id,
+               station_id: station_id,
+               customer_station_id: customer_station_id,
+               state: "in_handoff",
+               budget_nano: 40
+             } = view(child.id)
+
+      assert {parent_id, station_id, customer_station_id} ==
+               {ctx.root, ctx.packer.id, ctx.station.id}
+
+      assert {:ok, _} =
+               Evented.create_child_work_item(
+                 ctx.supplier,
+                 ctx.root,
+                 child_attrs(%{"supplying_station_id" => ctx.packer.id})
+               )
+
+      assert [_, _, _, %WorkItemCreated{}, %WorkItemCreated{}] = stored_events(ctx.submitted)
+    end
+
+    test "refuses a Station the parent does not send to", ctx do
+      assert {:error, {:rule, "supplier must name a Station you send to" <> _}} =
+               Evented.create_child_work_item(
+                 ctx.supplier,
+                 ctx.root,
+                 child_attrs(%{"supplier" => "lead"})
+               )
+
+      assert {:error, :not_found} =
+               Evented.create_child_work_item(
+                 ctx.supplier,
+                 ctx.root,
+                 child_attrs(%{"supplying_station_id" => Ecto.UUID.generate()})
+               )
+
+      assert length(stored_events(ctx.submitted)) == 3
+    end
+
+    test "refuses a budget over the parent's unallocated budget", ctx do
+      attrs = child_attrs(%{"supplier" => "packer", "budget_nano" => 101})
+
+      assert {:error, {:rule, "budget of" <> _}} =
+               Evented.create_child_work_item(ctx.supplier, ctx.root, attrs)
+    end
+
+    test "takes a child through handoff and review with its parent's runner as customer", ctx do
+      {:ok, work_order} =
+        Evented.create_child_work_item(
+          ctx.supplier,
+          ctx.root,
+          child_attrs(%{"supplier" => "packer"})
+        )
+
+      child = only_child(work_order, ctx.root)
+      child_supplier = %{runner(child.id) | station_id: ctx.packer.id}
+
+      assert {:ok, _} =
+               Evented.commit_work_item(child_supplier, child.id, %{"understanding" => "OK"})
+
+      assert {:ok, _} =
+               Evented.return_work_item(child_supplier, child.id, %{"result" => "Packed"})
+
+      assert {:error, {:forbidden, _}} = Evented.accept_work_item(ctx.member, child.id, %{})
+      assert {:ok, _} = Evented.accept_work_item(ctx.supplier, child.id, %{})
+      assert %{state: "accepted"} = view(child.id)
+    end
+
+    test "cancels a Work Item and the open ones below it, and shows them cancelled", ctx do
+      {:ok, work_order} =
+        Evented.create_child_work_item(
+          ctx.supplier,
+          ctx.root,
+          child_attrs(%{"supplier" => "packer"})
+        )
+
+      child = only_child(work_order, ctx.root)
+
+      assert {:error, {:forbidden, _}} =
+               Evented.cancel_work_item(ctx.supplier, ctx.root, %{"reason" => "Stop"})
+
+      assert {:ok, work_order} =
+               Evented.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Not needed"})
+
+      assert %{state: "cancelled"} = view(ctx.root)
+      assert %{state: "cancelled"} = view(child.id)
+      {root, child_id} = {ctx.root, child.id}
+
+      assert [
+               _,
+               _,
+               _,
+               %WorkItemCreated{},
+               %WorkItemCancelled{work_item_id: ^root, cancelled_with: ^root},
+               %WorkItemCancelled{work_item_id: ^child_id, cancelled_with: ^root}
+             ] = events = stored_events(work_order)
+
+      assert Enum.reduce(events, %WorkOrder{}, &WorkOrder.apply_event(&2, &1)) == work_order
+
+      assert {:error, {:rule, "Work Item " <> _}} =
+               Evented.cancel_work_item(ctx.member, ctx.root, %{})
     end
   end
 
