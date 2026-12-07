@@ -11,6 +11,7 @@ defmodule Matara.Work.Evented do
   alias Matara.Work.WorkOrder.Params
 
   @inbox_batch 100
+  @decide_attempts 3
 
   def get_work_order(scope, id) do
     with {:ok, id} <- Ids.parse_work_order_id(id),
@@ -400,10 +401,7 @@ defmodule Matara.Work.Evented do
   end
 
   defp execute(id, action, opts) do
-    EventStore.execute(
-      to_string(id),
-      work_order(id),
-      action,
+    opts =
       Keyword.merge(opts,
         partition_id: Partition.id(),
         stream_type: "work_order",
@@ -413,7 +411,18 @@ defmodule Matara.Work.Evented do
           &Views.Ask.project/2
         ]
       )
-    )
+
+    decide(to_string(id), work_order(id), action, opts, @decide_attempts)
+  end
+
+  defp decide(stream_name, aggregate, action, opts, attempts_left) do
+    case EventStore.execute(stream_name, aggregate, action, opts) do
+      {:error, :wrong_expected_version} when attempts_left > 1 ->
+        decide(stream_name, aggregate, action, opts, attempts_left - 1)
+
+      result ->
+        result
+    end
   end
 
   defp work_order(id) do
