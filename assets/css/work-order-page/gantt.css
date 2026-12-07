@@ -10,7 +10,7 @@
 .gantt-scroll { overflow-x: auto; padding-block-end: 4px; }
 .gantt-body {
   position: relative;
-  inline-size: calc(var(--gantt-label) + var(--gantt-width));
+  inline-size: calc(var(--gantt-label) + var(--gantt-width) + 24px);
   min-inline-size: 100%;
 }
 
