@@ -22,6 +22,8 @@ defmodule MataraWeb.WorkOrderPage.Slice.Summary do
         |> Enum.sum(),
       waiting_for_customer_seconds: waiting_seconds(source, root_stretches, finish),
       spent_nano: order.spent_nano,
+      budget_nano: order.budget_nano,
+      floor_id: floor.id,
       floor_name: floor.name
     }
   end
