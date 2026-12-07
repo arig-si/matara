@@ -20,12 +20,7 @@ defmodule MataraWeb.WorkOrderPage.Summary do
       aria-labelledby="work-order-summary-title"
     >
       <.state_badge state={@data.state} class="wop-summary-state" />
-      <Element.title
-        id="work-order-summary-title"
-        class={@data.state == "cancelled" && "work-cancelled"}
-      >
-        {@data.title}
-      </Element.title>
+      <Element.title id="work-order-summary-title">{@data.title}</Element.title>
       <Element.facts>
         <Element.fact label="Took">{Format.duration(@data.elapsed_seconds)}</Element.fact>
         <Element.fact label="Waited for you">
