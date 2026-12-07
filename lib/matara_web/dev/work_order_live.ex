@@ -15,7 +15,7 @@ defmodule MataraWeb.Dev.WorkOrderLive do
   @impl true
   def handle_params(%{"id" => id} = params, _uri, socket) do
     case Read.read(socket.assigns.dev_scope, id, params["item"]) do
-      {:ok, slices} -> {:noreply, assign(socket, slices)}
+      {:ok, slices} -> {:noreply, socket |> assign(slices) |> assign(order_id: id)}
       {:error, _reason} -> raise OrderNotFoundError
     end
   end

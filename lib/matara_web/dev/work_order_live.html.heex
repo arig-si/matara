@@ -1,5 +1,9 @@
 <Layouts.app flash={@flash} needs_you_count={0} section={:orders}>
-  <Layout.page>
+  <Layout.page
+    close_href={"/dev/work-orders/#{@order_id}"}
+    work_item_open?={@work_item != nil}
+    needs_you_shown?={@needs_you.asks != [] or @needs_you.delivery != nil}
+  >
     <:summary><Summary.summary data={@summary} /></:summary>
     <:needs_you><NeedsYou.needs_you data={@needs_you} /></:needs_you>
     <:outcome><Outcome.outcome data={@outcome} /></:outcome>
