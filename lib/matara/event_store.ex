@@ -21,7 +21,8 @@ defmodule Matara.EventStore do
   the next batch comes.
 
   `rebuild/2` and `execute/4` build an aggregate on a stream, as
-  `Matara.EventStore.Aggregate` describes.
+  `Matara.EventStore.Aggregate` describes. `execute/4` writes the projections
+  it is given and the append in one transaction, with the append last.
   """
 
   alias Matara.EventStore.{Aggregate, Streams, Subscriptions}

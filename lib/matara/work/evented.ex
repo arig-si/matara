@@ -1,13 +1,83 @@
 defmodule Matara.Work.Evented do
   @moduledoc false
 
+  import Ecto.Query
   import Matara.Access.Scope, only: [is_member: 1]
 
-  alias Matara.{Accounts, EventStore, Input, Repo, Revisions}
+  alias Matara.{Accounts, EventStore, Input, Page, Repo, Revisions}
+  alias Matara.Access.Scope
   alias Matara.EventStore.Aggregate
   alias Matara.Work.Evented.{Codec, Partition}
-  alias Matara.Work.{Ids, WorkOrder}
+  alias Matara.Work.{Ids, Views, WorkOrder}
   alias Matara.Work.WorkOrder.Params
+
+  def get_work_order(scope, id) do
+    with {:ok, id} <- Ids.parse_work_order_id(id),
+         %Views.WorkOrder{} = work_order <-
+           scope
+           |> fetchable_work_orders()
+           |> with_root()
+           |> where([o], o.id == ^id)
+           |> Repo.one() do
+      {:ok, work_order}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  def list_work_orders(scope, page) do
+    with {:ok, filters} <-
+           Input.parse_input(page, [floor_id: :id, order: ~w(asc desc)], [:floor_id, :order]),
+         {:ok, page} <-
+           scope
+           |> listable_work_orders()
+           |> with_root()
+           |> where_floor(filters[:floor_id])
+           |> Page.paginate(:id, page, & &1, Ids.work_order_id_format(), direction(filters)) do
+      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
+    end
+  end
+
+  defp direction(%{order: "desc"}), do: :desc
+  defp direction(_filters), do: :asc
+
+  defp fetchable_work_orders(%Scope{kind: :runner, subject_id: item_id}) do
+    case Ids.parse_work_item_id(item_id) do
+      {:ok, item_id} ->
+        own = from item in Views.WorkItem, where: item.id == ^item_id, select: item.work_order_id
+        from work_order in Views.WorkOrder, where: work_order.id in subquery(own)
+
+      :error ->
+        none()
+    end
+  end
+
+  defp fetchable_work_orders(scope), do: listable_work_orders(scope)
+
+  defp listable_work_orders(%Scope{kind: :person}), do: Views.WorkOrder
+
+  defp listable_work_orders(%Scope{kind: :runner, subject_id: item_id}) do
+    case Ids.parse_work_item_id(item_id) do
+      {:ok, item_id} ->
+        from work_order in Views.WorkOrder, where: work_order.root_work_item_id == ^item_id
+
+      :error ->
+        none()
+    end
+  end
+
+  defp listable_work_orders(_scope), do: none()
+
+  defp none, do: from(work_order in Views.WorkOrder, where: false)
+
+  defp with_root(query) do
+    from work_order in query,
+      left_join: root in assoc(work_order, :root_work_item),
+      preload: [root_work_item: root]
+  end
+
+  defp where_floor(query, nil), do: query
+  defp where_floor(query, floor_id), do: where(query, [o], o.floor_id == ^floor_id)
 
   def submit_work_order(scope, attrs, opts \\ []) do
     with :ok <- authorize(scope, :submit_work_order),
@@ -64,7 +134,11 @@ defmodule Matara.Work.Evented do
       to_string(id),
       work_order(),
       action,
-      Keyword.merge(opts, partition_id: Partition.id(), stream_type: "work_order")
+      Keyword.merge(opts,
+        partition_id: Partition.id(),
+        stream_type: "work_order",
+        projections: [&Views.WorkOrder.project/2, &Views.WorkItem.project/2]
+      )
     )
   end
 
