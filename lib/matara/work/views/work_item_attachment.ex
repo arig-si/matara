@@ -1,8 +1,9 @@
 defmodule Matara.Work.Views.WorkItemAttachment do
   @moduledoc """
   What is attached to a Work Item: the attachments it was created with, of kind
-  `input`, and those it returned in each attempt, of kind `returned`. A row
-  refers to a File of the Floor by its digest, or to a URL.
+  `input`, and those it returned in each attempt, of kind `returned`, where the
+  bundles of a root Work Item's deliverable Repositories follow what its runner
+  attached. A row refers to a File of the Floor by its digest, or to a URL.
   """
 
   use Ecto.Schema
@@ -27,18 +28,19 @@ defmodule Matara.Work.Views.WorkItemAttachment do
     field :file_sha256, :string
   end
 
-  def project(multi, %WorkItemCreated{} = event), do: insert(multi, event, "input", 1)
+  def project(multi, %WorkItemCreated{} = event),
+    do: insert(multi, event, event.attachments, "input", 1)
 
   def project(multi, %WorkItemReturned{} = event),
-    do: insert(multi, event, "returned", event.attempt)
+    do: insert(multi, event, event.attachments ++ event.bundles, "returned", event.attempt)
 
   def project(multi, _event), do: multi
 
-  defp insert(multi, %{attachments: []}, _kind, _attempt), do: multi
+  defp insert(multi, _event, [], _kind, _attempt), do: multi
 
-  defp insert(multi, event, kind, attempt) do
+  defp insert(multi, event, attachments, kind, attempt) do
     rows =
-      event.attachments
+      attachments
       |> Enum.with_index()
       |> Enum.map(fn {attachment, position} ->
         %{

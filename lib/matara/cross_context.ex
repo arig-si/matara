@@ -1,5 +1,5 @@
 defmodule Matara.CrossContext do
-  alias Matara.{Accounts, Floors, Repo, Revisions, Work}
+  alias Matara.{Accounts, Floors, Repo, Repositories, Revisions, Work}
   alias Matara.Access.{AccessToken, Scope, Tokens}
   alias Matara.CrossContext.OrdersScreen
 
@@ -89,6 +89,32 @@ defmodule Matara.CrossContext do
   def get_floor_file(scope, floor_id, sha256) do
     with {:ok, _floor} <- Revisions.fetch_visible_floor(scope, floor_id),
          do: Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope))
+  end
+
+  def create_repository(scope, work_item_id, attrs) do
+    with {:ok, work_order} <- Work.authorize_repository_creation(scope, work_item_id),
+         {:ok, repository} <-
+           Repositories.create_repository(
+             work_order,
+             attrs,
+             &Work.record_repository_created(work_order, &1)
+           ) do
+      Work.notify_repository_created(work_order)
+      {:ok, repository}
+    end
+  end
+
+  def list_repositories(scope, work_order_id, page) do
+    with {:ok, work_order} <-
+           Work.authorize_repository_access(scope, :list_repositories, work_order_id),
+         do: Repositories.list_repositories(work_order.work_order_id, page)
+  end
+
+  def access_repository(scope, work_order_id, name, service) do
+    action = if service == "upload-pack", do: :fetch_repository, else: :push_repository
+
+    with {:ok, work_order} <- Work.authorize_repository_access(scope, action, work_order_id),
+         do: Repositories.fetch_repository(work_order.work_order_id, name)
   end
 
   defdelegate list_screen_orders(scope, limit), to: OrdersScreen

@@ -3,7 +3,7 @@ defmodule Matara.Work.Evented do
 
   import Ecto.Query
 
-  alias Matara.{Accounts, EventStore, Floors, Input, Page, Repo, Revisions}
+  alias Matara.{Accounts, EventStore, Floors, Input, Page, Repo, Repositories, Revisions}
   alias Matara.Access.Scope
   alias Matara.EventStore.Aggregate
 
@@ -24,6 +24,7 @@ defmodule Matara.Work.Evented do
   }
 
   alias Matara.Work.{Ids, Policy, Runner, Views, WorkOrder}
+  alias Matara.Work.Events.Attachment
   alias Matara.Work.WorkOrder.Params
 
   @inbox_batch 100
@@ -226,12 +227,42 @@ defmodule Matara.Work.Evented do
     with {:ok, params} <- Params.return_work_item(attrs),
          {:ok, params} <- authorize_work_item(scope, :return, work_item_id, params),
          {:ok, attachments} <- Attachments.references(attachment_entries(attrs)) do
-      {params, texts} =
-        params
-        |> Map.put(:attachments, attachments)
-        |> Text.refer(params.work_order_id, [:result])
+      with_bundles(params, fn bundles ->
+        {params, texts} =
+          params
+          |> Map.merge(%{attachments: attachments, bundles: bundles})
+          |> Text.refer(params.work_order_id, [:result])
 
-      execute(params.work_order_id, &WorkOrder.return_work_item(&1, params), texts, opts)
+        execute(params.work_order_id, &WorkOrder.return_work_item(&1, params), texts, opts)
+      end)
+    end
+  end
+
+  defp with_bundles(%{work_order_id: id, work_item_id: item_id}, return) do
+    floor_id =
+      Repo.one(
+        from work_order in Views.WorkOrder,
+          join: root in Views.WorkItem,
+          on: root.id == work_order.root_work_item_id,
+          where: work_order.id == ^id and root.id == ^item_id and root.state == "in_work",
+          select: work_order.floor_id
+      )
+
+    if floor_id,
+      do:
+        Repositories.with_deliverable_bundles(
+          to_string(id),
+          &return_bundles(floor_id, &1, return)
+        ),
+      else: return.([])
+  end
+
+  defp return_bundles(floor_id, batch, return) do
+    with {:ok, files} <- Repo.transact(fn -> Floors.record_files(floor_id, batch) end) do
+      return.(
+        for {%{name: name}, file} <- files,
+            do: %Attachment{label: name <> ".bundle", file_sha256: file.sha256}
+      )
     end
   end
 
