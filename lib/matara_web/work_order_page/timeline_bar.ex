@@ -10,7 +10,7 @@ defmodule MataraWeb.WorkOrderPage.TimelineBar do
     ~H"""
     <span
       class={["tl-bar", @kind == :work && "tl-bar-work"]}
-      style={"left:#{Float.round(@left, 1)}px;width:#{Float.round(max(@width, 2.0), 1)}px"}
+      style={"--l:#{Float.round(@left, 1)};--w:#{Float.round(@width, 1)}"}
     ></span>
     """
   end

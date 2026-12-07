@@ -9,10 +9,7 @@ defmodule MataraWeb.WorkOrderPage.TimelineBand do
 
   def band(assigns) do
     ~H"""
-    <div
-      class="tl-band"
-      style={"left:calc(var(--tl-label) + #{Float.round(@left, 1)}px);width:#{@width}px"}
-    >
+    <div class="tl-band" style={"--l:#{Float.round(@left, 1)};--w:#{@width}"}>
       <span class="tl-band-text">{@duration} · {@reason}</span>
     </div>
     """
