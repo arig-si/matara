@@ -92,7 +92,6 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
       <script :type={Phoenix.LiveView.ColocatedHook} name=".GanttWindow">
         const WINDOW = 300
         const PAD = 25
-        const MIN_FIT = 0.35
         const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
         const MS_PER_UNIT = 3000
 
@@ -148,39 +147,11 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
               this.cur = null
               this.el.style.removeProperty("--gantt-w0")
               this.el.querySelectorAll(".gantt-phone-row[data-cut]").forEach(row => row.removeAttribute("data-cut"))
-              this.fit()
               return
             }
 
-            this.el.style.removeProperty("--gantt-k")
-
             this.placeHead()
             this.follow(true)
-          },
-
-          fit() {
-            const scroll = this.el.querySelector(".gantt-scroll")
-            const label = this.el.querySelector(".gantt-label-cell").offsetWidth
-            const room = scroll.clientWidth - label - 2
-            const k = Math.min(1, Math.max(MIN_FIT, room / Math.ceil(this.data.total)))
-            this.el.style.setProperty("--gantt-k", k)
-            this.thinTicks()
-          },
-
-          thinTicks() {
-            const ticks = Array.from(this.el.querySelectorAll(".gantt-tick"))
-            ticks.forEach(tick => tick.removeAttribute("hidden"))
-            const bands = Array.from(this.el.querySelectorAll(".gantt-body .gantt-band")).map(band => {
-              const box = band.getBoundingClientRect()
-              return [box.left, box.right]
-            })
-            let edge = -Infinity
-            for (const tick of ticks) {
-              const box = tick.getBoundingClientRect()
-              const clash = box.left < edge + 6 || bands.some(([from, to]) => box.right > from && box.left < to)
-              if (clash) tick.setAttribute("hidden", "")
-              else edge = box.right
-            }
           },
 
           placeHead() {
