@@ -9,7 +9,8 @@
 .wop-cell-summary { order: 1; }
 .wop-cell-needs-you { order: 2; }
 .wop-cell-outcome { order: 3; }
-.wop-cell-gantt { order: 4; }
+.wop-cell-request { order: 4; }
+.wop-cell-gantt { order: 5; }
 
 .wop-gantt-row { display: flex; gap: var(--panel-gap); align-items: flex-start; }
 .wop-gantt-main { flex: 1 1 0; min-inline-size: 0; }

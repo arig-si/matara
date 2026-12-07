@@ -44,6 +44,65 @@ defmodule MataraWeb.WorkOrderPage.SummaryElements do
     """
   end
 
+  attr :state, :string, required: true
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+
+  def status(assigns) do
+    ~H"""
+    <span class={["work-status", @class]} data-work-state={@state}>
+      <MataraWeb.WorkComponents.state_bead state={@state} />
+      {render_slot(@inner_block)}
+    </span>
+    """
+  end
+
+  attr :class, :any, default: nil
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  def state_line(assigns) do
+    ~H"""
+    <p class={["wop-summary-state-line", @class]} {@rest}>{render_slot(@inner_block)}</p>
+    """
+  end
+
+  attr :class, :any, default: nil
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  def actions(assigns) do
+    ~H"""
+    <div class={["wop-summary-actions", @class]} {@rest}>{render_slot(@inner_block)}</div>
+    """
+  end
+
+  attr :class, :any, default: nil
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  def action(assigns) do
+    ~H"""
+    <button type="button" class={["wop-summary-action", @class]} {@rest}>
+      {render_slot(@inner_block)}
+    </button>
+    """
+  end
+
+  attr :at, DateTime, required: true
+  attr :seconds, :integer, required: true
+
+  def ago(assigns) do
+    ~H"""
+    <time
+      datetime={DateTime.to_iso8601(@at)}
+      title={Calendar.strftime(@at, "%b %-d, %Y at %H:%M UTC")}
+    >
+      {MataraWeb.WorkOrderPage.Format.ago(@seconds)}
+    </time>
+    """
+  end
+
   attr :at, DateTime, required: true
 
   def moment(assigns) do

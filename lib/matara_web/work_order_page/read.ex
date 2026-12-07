@@ -10,6 +10,7 @@ defmodule MataraWeb.WorkOrderPage.Read do
          summary: Slice.Summary.build(source),
          needs_you: Slice.NeedsYou.build(source),
          outcome: Slice.Outcome.build(source),
+         request: Slice.Request.build(source),
          gantt: Slice.Gantt.build(source),
          work_item: Slice.WorkItem.build(source)
        }}

@@ -114,7 +114,7 @@ defmodule MataraWeb.WorkOrderPage.GanttScale do
   defp reason(states, at) do
     case Enum.find(states, &(ms(&1.from) <= at and at <= ((&1.to && ms(&1.to)) || at))) do
       %{state: "paused"} -> "Paused, out of budget"
-      %{state: "in_review"} -> "Delivered, waiting for customer"
+      %{state: "in_review"} -> "Delivered, waiting for you"
       _ -> "Nothing running"
     end
   end

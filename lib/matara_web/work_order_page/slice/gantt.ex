@@ -11,6 +11,7 @@ defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
       |> Enum.sort_by(&{not &1.root?, DateTime.to_unix(&1.started_at, :microsecond), &1.id})
 
     %{
+      work_started?: Enum.any?(stretches, fn {_id, s} -> s.working != [] end),
       order_id: order.id,
       selected_id: source.selected && source.selected.id,
       started_at: hd(source.events).at,
@@ -60,6 +61,6 @@ defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
     |> Enum.sort_by(&(&1.asked_at && DateTime.to_unix(&1.asked_at, :microsecond)))
   end
 
-  defp recipient(%{kind: "user"}, _names), do: "customer"
+  defp recipient(%{kind: "user"}, _names), do: "you"
   defp recipient(%{kind: "station", id: id}, names), do: Map.get(names, id)
 end

@@ -1,8 +1,11 @@
 defmodule MataraWeb.WorkOrderPage.Slice.Summary do
   @moduledoc false
 
+  alias MataraWeb.WorkOrderPage.Slice.Stage
+
   def build(source) do
     %{order: order, floor: floor, events: events, stretches: stretches} = source
+    root = Enum.find(source.items, &(&1.id == order.root_item_id))
     root_stretches = Map.fetch!(stretches, order.root_item_id)
     started_at = hd(events).at
     now = DateTime.utc_now()
@@ -10,7 +13,9 @@ defmodule MataraWeb.WorkOrderPage.Slice.Summary do
 
     %{
       title: order.title,
+      stage: Stage.of(source),
       state: order.state,
+      root_station: Map.get(source.station_names, root.station_id),
       started_at: started_at,
       ended_at: root_stretches.ended_at,
       elapsed_seconds: seconds(started_at, finish),

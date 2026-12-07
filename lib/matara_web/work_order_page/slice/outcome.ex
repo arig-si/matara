@@ -1,13 +1,16 @@
 defmodule MataraWeb.WorkOrderPage.Slice.Outcome do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.Attachment
+  alias MataraWeb.WorkOrderPage.Slice.{Attachment, Stage}
 
-  def build(%{order: order, floor: floor, items: items, events: events}) do
+  def build(%{order: order, floor: floor, items: items, events: events} = source) do
     root = Enum.find(items, &(&1.id == order.root_item_id))
 
-    case root.state do
-      "accepted" ->
+    case {Stage.of(source), root.state} do
+      {:submitted, _} ->
+        %{status: :none, result: nil, attachments: [], cancel_reason: nil}
+
+      {_, "accepted"} ->
         %{
           status: :accepted,
           result: root.result,
@@ -15,7 +18,7 @@ defmodule MataraWeb.WorkOrderPage.Slice.Outcome do
           cancel_reason: nil
         }
 
-      "cancelled" ->
+      {_, "cancelled"} ->
         %{
           status: :cancelled,
           result: nil,

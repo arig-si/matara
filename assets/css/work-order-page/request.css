@@ -1,0 +1,14 @@
+.wop-request {
+  min-inline-size: 0;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+
+.wop-request > * { margin: 0; }
+
+@media (min-width: 900px) {
+  .wop-request { padding: 24px; }
+}

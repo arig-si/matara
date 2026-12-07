@@ -3,7 +3,7 @@ defmodule MataraWeb.Dev.WorkOrderLive do
 
   alias Matara.Access.Scope
   alias MataraWeb.OrderNotFoundError
-  alias MataraWeb.WorkOrderPage.{Layout, NeedsYou, Outcome, Read, Summary, Gantt}
+  alias MataraWeb.WorkOrderPage.{Layout, NeedsYou, Outcome, Read, Request, Summary, Gantt}
   alias MataraWeb.WorkOrderPage.WorkItemDetails
 
   @impl true

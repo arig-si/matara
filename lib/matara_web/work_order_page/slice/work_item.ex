@@ -71,6 +71,6 @@ defmodule MataraWeb.WorkOrderPage.Slice.WorkItem do
     asked ++ closed
   end
 
-  defp recipient(%{kind: "user"}, _names), do: "customer"
+  defp recipient(%{kind: "user"}, _names), do: "you"
   defp recipient(%{kind: "station", id: id}, names), do: Map.get(names, id)
 end

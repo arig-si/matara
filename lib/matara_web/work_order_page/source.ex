@@ -19,6 +19,7 @@ defmodule MataraWeb.WorkOrderPage.Source do
          floor: topology.floor,
          station_names: topology.names,
          items: items,
+         root_request: root_request(scope, order),
          asks: all(&Work.list_asks(scope, id, &1)),
          open_customer_asks: all(&Work.list_addressed_open_asks(scope, id, &1)),
          events: events,
@@ -29,6 +30,13 @@ defmodule MataraWeb.WorkOrderPage.Source do
        }}
     else
       _ -> {:error, :not_found}
+    end
+  end
+
+  defp root_request(scope, order) do
+    case Work.get_item(scope, order.root_item_id) do
+      {:ok, root} -> root.request
+      _ -> nil
     end
   end
 

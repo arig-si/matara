@@ -9,10 +9,13 @@ defmodule MataraWeb.WorkOrderPage.Layout do
   attr :close_href, :string, required: true
   attr :work_item_open?, :boolean, default: false
   attr :needs_you_shown?, :boolean, default: true
+  attr :outcome_shown?, :boolean, default: true
+  attr :gantt_shown?, :boolean, default: true
 
   slot :summary, required: true
   slot :needs_you, required: true
   slot :outcome, required: true
+  slot :request, required: true
   slot :gantt, required: true
   slot :work_item, required: true
 
@@ -23,8 +26,9 @@ defmodule MataraWeb.WorkOrderPage.Layout do
       <div :if={@needs_you_shown?} class="wop-cell wop-cell-needs-you">
         {render_slot(@needs_you)}
       </div>
-      <div class="wop-cell wop-cell-outcome">{render_slot(@outcome)}</div>
-      <div class="wop-cell wop-cell-gantt">
+      <div :if={@outcome_shown?} class="wop-cell wop-cell-outcome">{render_slot(@outcome)}</div>
+      <div class="wop-cell wop-cell-request">{render_slot(@request)}</div>
+      <div :if={@gantt_shown?} class="wop-cell wop-cell-gantt">
         <div class="wop-gantt-row">
           <div class="wop-gantt-main">{render_slot(@gantt)}</div>
           <aside
