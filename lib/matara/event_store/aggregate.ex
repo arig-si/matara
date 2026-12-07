@@ -6,7 +6,9 @@ defmodule Matara.EventStore.Aggregate do
 
   `rebuild/2` folds the stream into `{state, version}`. `execute/4` rebuilds,
   calls the action with the state and appends the events it returns at the
-  version it read, so a concurrent append returns
+  version it read. When a concurrent append moved the stream, it rebuilds the
+  aggregate and calls the action again on the fresh state, up to `:attempts`
+  calls in all (1 by default). After the last one it returns
   `{:error, :wrong_expected_version}`.
 
   `execute/4` takes `:projections`, a list of functions `(Ecto.Multi.t(), event)
@@ -33,6 +35,21 @@ defmodule Matara.EventStore.Aggregate do
   end
 
   def execute(stream_name, %__MODULE__{} = aggregate, action, opts) do
+    {attempts, opts} = Keyword.pop(opts, :attempts, 1)
+    decide(stream_name, aggregate, action, opts, attempts)
+  end
+
+  defp decide(stream_name, aggregate, action, opts, attempts_left) do
+    case decide_once(stream_name, aggregate, action, opts) do
+      {:error, :wrong_expected_version} when attempts_left > 1 ->
+        decide(stream_name, aggregate, action, opts, attempts_left - 1)
+
+      result ->
+        result
+    end
+  end
+
+  defp decide_once(stream_name, aggregate, action, opts) do
     {state, version} = rebuild(stream_name, aggregate)
 
     with {:ok, events} <- action.(state),
