@@ -12,6 +12,7 @@
 @import "./work-order-page/summary.css";
 @import "./work-order-page/needs-you.css";
 @import "./work-order-page/outcome.css";
+@import "./work-order-page/expandable.css";
 @import "./work-order-page/gantt.css";
 @import "./work-order-page/work-item-details.css";
 @source "../css";

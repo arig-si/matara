@@ -5,6 +5,7 @@ defmodule MataraWeb.WorkOrderPage.WorkItemDetails do
   import MataraWeb.WorkComponents, only: [state_badge: 1, usd: 1]
 
   alias MataraWeb.WorkOrderPage.DetailsElements, as: Details
+  alias MataraWeb.WorkOrderPage.Expandable
   alias MataraWeb.WorkOrderPage.Format
   alias MataraWeb.WorkOrderPage.Markdown
   alias MataraWeb.WorkOrderPage.OutcomeElements, as: Element
@@ -36,7 +37,7 @@ defmodule MataraWeb.WorkOrderPage.WorkItemDetails do
       </Facts.facts>
 
       <Details.section id={"#{@key}-request"} label="Request">
-        <Element.expandable_markdown
+        <Expandable.expandable_markdown
           :if={@data.request}
           id={"#{@key}-request-text"}
           text={@data.request}
@@ -47,7 +48,7 @@ defmodule MataraWeb.WorkOrderPage.WorkItemDetails do
       </Details.section>
 
       <Details.section id={"#{@key}-result"} label="Result">
-        <Element.expandable_markdown
+        <Expandable.expandable_markdown
           :if={@data.result}
           id={"#{@key}-result-text"}
           text={@data.result}

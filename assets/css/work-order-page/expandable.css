@@ -1,0 +1,3 @@
+.wop-expandable[data-long] { position: relative; }
+
+.wop-expandable[data-long]:has(> .wop-outcome-toggle[aria-expanded="false"]) >

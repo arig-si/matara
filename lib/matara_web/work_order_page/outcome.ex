@@ -3,6 +3,7 @@ defmodule MataraWeb.WorkOrderPage.Outcome do
   use Phoenix.Component
 
   alias MataraWeb.Components.Card
+  alias MataraWeb.WorkOrderPage.Expandable
   alias MataraWeb.WorkOrderPage.OutcomeElements, as: Element
 
   attr :data, :map, required: true
@@ -27,7 +28,7 @@ defmodule MataraWeb.WorkOrderPage.Outcome do
 
   defp body(assigns) do
     ~H"""
-    <Element.expandable_markdown
+    <Expandable.expandable_markdown
       :if={@data.result}
       id="work-order-result"
       text={@data.result}

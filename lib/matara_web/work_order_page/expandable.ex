@@ -1,0 +1,47 @@
+defmodule MataraWeb.WorkOrderPage.Expandable do
+  @moduledoc false
+  use Phoenix.Component
+
+  alias MataraWeb.WorkOrderPage.Markdown
+  alias Phoenix.LiveView.JS
+
+  @long_text 600
+
+  attr :id, :string, required: true
+  attr :text, :string, required: true
+  attr :more, :string, required: true
+  attr :less, :string, required: true
+
+  def expandable_markdown(assigns) do
+    assigns = assign(assigns, :long?, long?(assigns.text))
+
+    ~H"""
+    <div class="wop-expandable" data-long={@long?}>
+      <Markdown.markdown id={@id} text={@text} />
+      <.toggle :if={@long?} controls={@id} more={@more} less={@less} />
+    </div>
+    """
+  end
+
+  attr :controls, :string, required: true
+  attr :more, :string, required: true
+  attr :less, :string, required: true
+
+  def toggle(assigns) do
+    ~H"""
+    <button
+      type="button"
+      class="wop-outcome-toggle theme-link"
+      aria-expanded="false"
+      aria-controls={@controls}
+      phx-click={JS.toggle_attribute({"aria-expanded", "true", "false"})}
+    >
+      <span class="wop-outcome-toggle-more">{@more}</span>
+      <span class="wop-outcome-toggle-less">{@less}</span>
+    </button>
+    """
+  end
+
+  defp long?(text),
+    do: String.length(text) > @long_text or length(String.split(text, "\n")) > 14
+end

@@ -31,9 +31,7 @@
   padding-block: 6px;
 }
 
-.wop-expandable[data-long] { position: relative; }
-
-.wop-expandable[data-long]:has(> .wop-outcome-toggle[aria-expanded="false"]) > .wop-prose {
+.wop-prose {
   max-block-size: 15rem;
   overflow: hidden;
   -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent);
