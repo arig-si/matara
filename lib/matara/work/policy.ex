@@ -13,7 +13,8 @@ defmodule Matara.Work.Policy do
 
   The supplier of a Work Item reports its heartbeat and its session, parks
   itself and clears its parked mark. The runtime reports the heartbeats of
-  every runner of a Floor and the actual state of every Work Item.
+  every runner of a Floor and the actual state of every Work Item. Only an
+  owner retries the held runner of a Work Item.
 
   The supplier of a Work Item may ask its customer, and the runner of its parent
   may ask its supplier; a member may not ask. Only the one an Ask is addressed
@@ -74,6 +75,11 @@ defmodule Matara.Work.Policy do
       do: :ok,
       else: forbidden("Only the customer of Work Item #{item.id} can #{@verbs[action]} it.")
   end
+
+  def authorize(%Scope{kind: :person, role: :owner}, :retry_runner, _item), do: :ok
+
+  def authorize(_scope, :retry_runner, item),
+    do: forbidden("Only an owner can retry the runner of Work Item #{item.id}.")
 
   def authorize(scope, :answer, ask) do
     if addressed_to?(ask, scope),

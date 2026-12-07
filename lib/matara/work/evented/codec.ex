@@ -7,6 +7,12 @@ defmodule Matara.Work.Evented.Codec do
     AskAnswered,
     AskAsked,
     AskClosed,
+    RunnerCrashesCounted,
+    RunnerHeld,
+    RunnerNotResponding,
+    RunnerRetried,
+    RunnerRunDecided,
+    RunnerSilencesForgotten,
     WorkItemAccepted,
     WorkItemAmended,
     WorkItemBudgetChanged,
@@ -40,7 +46,13 @@ defmodule Matara.Work.Evented.Codec do
     "work_item.resumed" => WorkItemResumed,
     "ask.asked" => AskAsked,
     "ask.answered" => AskAnswered,
-    "ask.closed" => AskClosed
+    "ask.closed" => AskClosed,
+    "runner.held" => RunnerHeld,
+    "runner.retried" => RunnerRetried,
+    "runner.crashes_counted" => RunnerCrashesCounted,
+    "runner.not_responding" => RunnerNotResponding,
+    "runner.silences_forgotten" => RunnerSilencesForgotten,
+    "runner.run_decided" => RunnerRunDecided
   }
   @types Map.new(@modules, fn {type, module} -> {module, type} end)
 

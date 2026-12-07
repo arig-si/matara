@@ -45,7 +45,7 @@ defmodule Matara.Application do
   defp heartbeat_children do
     if Matara.Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox,
       do: [],
-      else: [Matara.Work.HeartbeatClock]
+      else: [Matara.Work.HeartbeatClock, Matara.Work.Evented.RunnerWatch]
   end
 
   defp projections do

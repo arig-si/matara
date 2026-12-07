@@ -123,6 +123,16 @@ defmodule Matara.Work.WorkOrder.Params do
     |> apply_action(:cancel_work_item)
   end
 
+  def retry_runner(attrs) do
+    types = %{reason: :string}
+
+    {blank(types), types}
+    |> cast(attrs, Map.keys(types), empty_values: [])
+    |> validate(:reason, 100_000)
+    |> update_change(:reason, &blank_to_nil/1)
+    |> apply_action(:retry_runner)
+  end
+
   @ask %{text: :string, wait: :boolean, regarding_id: :string}
 
   def ask(attrs) do
