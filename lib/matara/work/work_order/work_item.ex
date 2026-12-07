@@ -150,6 +150,14 @@ defmodule Matara.Work.WorkOrder.WorkItem do
 
   def budget_change(_item, _resume?), do: nil
 
+  def check_not_paused(%{state: :paused} = item) do
+    rule(
+      "Work Item #{item.id} is paused because its budget ran out. Its customer must raise its budget above its current spend before you can make changes."
+    )
+  end
+
+  def check_not_paused(_item), do: :ok
+
   def check(%{state: :pushed_back} = item, action) when action in [:commit, :push_back] do
     rule(
       "Your push back on Work Item #{item.id} is still waiting for your customer's reply. End your turn. The reply arrives in your inbox."

@@ -81,6 +81,7 @@ defmodule Matara.Work.WorkOrder do
 
   def amend_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
+         :ok <- check_parent_not_paused(work_order, item),
          :ok <- WorkItem.check(item, :amend) do
       {:ok, [work_item_amended(work_order, item, params)]}
     end
@@ -95,6 +96,7 @@ defmodule Matara.Work.WorkOrder do
 
   def accept_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
+         :ok <- check_parent_not_paused(work_order, item),
          :ok <- WorkItem.check(item, :accept) do
       {:ok,
        [work_item_accepted(work_order, item, params) | close_asks(work_order, item, :accepted)]}
@@ -103,6 +105,7 @@ defmodule Matara.Work.WorkOrder do
 
   def reject_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
+         :ok <- check_parent_not_paused(work_order, item),
          :ok <- WorkItem.check(item, :reject) do
       {:ok, check_budget(work_order, item, [work_item_rejected(work_order, item, params)])}
     end
@@ -124,6 +127,7 @@ defmodule Matara.Work.WorkOrder do
 
   def cancel_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
+         :ok <- check_parent_not_paused(work_order, item),
          :ok <- WorkItem.check(item, :cancel) do
       {:ok,
        Enum.flat_map(open_subtree(work_order, item), fn cancelled ->
@@ -137,6 +141,7 @@ defmodule Matara.Work.WorkOrder do
 
   def ask(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
+         :ok <- check_supplier_can_be_asked(work_order, item, params.ask_to),
          :ok <- WorkItem.check(item, {:ask, params.ask_to}),
          :ok <- check_forward(work_order, item, params) do
       {:ok, [ask_asked(work_order, item, params)]}
@@ -156,6 +161,7 @@ defmodule Matara.Work.WorkOrder do
 
   def change_budget(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
+         :ok <- check_parent_not_paused(work_order, item),
          :ok <- WorkItem.check(item, :change_budget),
          :ok <- check_budget_increase(work_order, item, params.delta_nano),
          :ok <- check_new_budget(item, params.delta_nano) do
@@ -166,6 +172,7 @@ defmodule Matara.Work.WorkOrder do
 
   def answer_ask(%__MODULE__{} = work_order, params) do
     with {:ok, ask} <- fetch_ask(work_order, params.ask_id),
+         :ok <- check_addressee_not_paused(work_order, ask),
          :ok <- Ask.check(ask, :answer) do
       {:ok, [ask_answered(work_order, ask, params)]}
     end
@@ -184,6 +191,21 @@ defmodule Matara.Work.WorkOrder do
       :error -> {:error, {:not_found, "Ask #{id} is not in this Work Order"}}
     end
   end
+
+  defp check_parent_not_paused(_work_order, %{parent_id: nil}), do: :ok
+
+  defp check_parent_not_paused(work_order, item),
+    do: WorkItem.check_not_paused(work_order.work_items[item.parent_id])
+
+  defp check_supplier_can_be_asked(work_order, item, :supplier),
+    do: check_parent_not_paused(work_order, item)
+
+  defp check_supplier_can_be_asked(_work_order, _item, :customer), do: :ok
+
+  defp check_addressee_not_paused(_work_order, %{asked_to_work_item_id: nil}), do: :ok
+
+  defp check_addressee_not_paused(work_order, ask),
+    do: WorkItem.check_not_paused(work_order.work_items[ask.asked_to_work_item_id])
 
   defp check_forward(_work_order, _item, %{regarding_id: nil}), do: :ok
 
