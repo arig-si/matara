@@ -57,6 +57,13 @@ jobs:
 
       - run: mix deps.get
       - run: mix format --check-formatted
+
+      - name: Check the migrations this pull request adds
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --quiet --no-tags --depth=1 origin "+refs/heads/$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
+          dev/check-migrations "origin/$GITHUB_BASE_REF"
+
       - run: mix compile --warnings-as-errors
 
       - run: mix reach.check --arch
