@@ -23,9 +23,13 @@ defmodule Matara.EventStore do
   `rebuild/2` and `execute/4` build an aggregate on a stream, as
   `Matara.EventStore.Aggregate` describes. `execute/4` writes the projections
   it is given and the append in one transaction, with the append last.
+
+  A projection that runs in the background is described by a
+  `Matara.EventStore.Projection` and started under the application's
+  supervision tree. `await_projection/4` waits until it has handled an event.
   """
 
-  alias Matara.EventStore.{Aggregate, Streams, Subscriptions}
+  alias Matara.EventStore.{Aggregate, Projection, Streams, Subscriptions}
 
   defdelegate create_partition(partition), to: Streams
   defdelegate append(stream_name, expected, events, opts), to: Streams
@@ -38,4 +42,8 @@ defmodule Matara.EventStore do
   defdelegate execute(stream_name, aggregate, action, opts), to: Aggregate
   defdelegate subscribe(subscription_name, partition_id, opts \\ []), to: Subscriptions
   defdelegate ack(subscription_name, partition_id, version), to: Subscriptions
+
+  defdelegate await_projection(projection, stream_name, stream_version, timeout \\ 5_000),
+    to: Projection,
+    as: :await
 end

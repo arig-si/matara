@@ -106,6 +106,18 @@ defmodule Matara.EventStore.Streams do
     |> read_where(from_version, count)
   end
 
+  def partition_position(partition_id, stream_name, stream_version) do
+    from(membership in StreamEvent,
+      join: original in StoredStream,
+      on: original.id == membership.original_stream_id,
+      where:
+        membership.stream_id == ^partition_id and original.stream_name == ^stream_name and
+          membership.original_stream_version == ^stream_version,
+      select: membership.stream_version
+    )
+    |> Repo.one()
+  end
+
   defp read_where(stream_filter, from_version, count) do
     from([membership] in recorded_events(),
       where: ^stream_filter,
