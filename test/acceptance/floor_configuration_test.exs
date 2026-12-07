@@ -4,7 +4,6 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
   import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
 
   alias Matara.Accounts
-  alias Matara.Floors
   alias Matara.Revisions
 
   @tag :tmp_dir

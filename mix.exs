@@ -102,7 +102,12 @@ defmodule Matara.MixProject do
         "esbuild matara --minify",
         "phx.digest"
       ],
-      precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]
+      precommit: [
+        "compile --warnings-as-errors",
+        "deps.unlock --unused",
+        "format",
+        "test --warnings-as-errors"
+      ]
     ]
   end
 end
