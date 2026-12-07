@@ -15,6 +15,15 @@ defmodule Matara.Work.WorkOrder do
 
   alias Matara.Work.WorkOrder.WorkItem
 
+  @work_item_changes [
+    WorkItemAccepted,
+    WorkItemAmended,
+    WorkItemCommitted,
+    WorkItemPushedBack,
+    WorkItemRejected,
+    WorkItemReturned
+  ]
+
   defstruct [
     :id,
     :floor_id,
@@ -152,21 +161,18 @@ defmodule Matara.Work.WorkOrder do
   end
 
   defp work_item_amended(work_order, item, params, actor) do
-    edits =
-      params
-      |> Map.take([:title, :request, :acceptance])
-      |> Map.reject(fn {field, value} -> is_nil(value) or Map.fetch!(item, field) == value end)
+    edits = WorkItem.amend(item, params).changes
 
-    struct!(
-      %WorkItemAmended{
-        work_item_id: item.id,
-        work_order_id: work_order.id,
-        reply: params.reply,
-        rounds_reset: item.state != :pushed_back,
-        amended_by_user_id: WorkItem.customer_user_id(actor)
-      },
-      edits
-    )
+    %WorkItemAmended{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      reply: params.reply,
+      title: edits[:title],
+      request: edits[:request],
+      acceptance: edits[:acceptance],
+      rounds_reset: item.state != :pushed_back,
+      amended_by_user_id: WorkItem.customer_user_id(actor)
+    }
   end
 
   defp work_item_returned(work_order, item, params) do
@@ -218,58 +224,11 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
-  def apply_event(%__MODULE__{} = work_order, %WorkItemCreated{} = event) do
-    item =
-      struct!(
-        WorkItem,
-        event
-        |> Map.take([
-          :work_order_id,
-          :station_id,
-          :title,
-          :request,
-          :acceptance,
-          :profile,
-          :budget_nano
-        ])
-        |> Map.put(:id, event.work_item_id)
-      )
+  def apply_event(%__MODULE__{} = work_order, %WorkItemCreated{} = event),
+    do:
+      put_in(work_order.work_items[event.work_item_id], WorkItem.apply_event(%WorkItem{}, event))
 
-    put_in(work_order.work_items[event.work_item_id], item)
-  end
-
-  def apply_event(%__MODULE__{} = work_order, %WorkItemCommitted{} = event),
-    do: update_item(work_order, event, &%{&1 | state: :in_work, commitment: event.understanding})
-
-  def apply_event(%__MODULE__{} = work_order, %WorkItemPushedBack{} = event),
-    do: update_item(work_order, event, &%{&1 | state: :pushed_back, push_back_count: event.round})
-
-  def apply_event(%__MODULE__{} = work_order, %WorkItemAmended{} = event) do
-    update_item(work_order, event, fn item ->
-      edits =
-        event
-        |> Map.take([:title, :request, :acceptance])
-        |> Map.reject(fn {_field, value} -> is_nil(value) end)
-
-      item = struct!(item, Map.put(edits, :state, :in_handoff))
-      if event.rounds_reset, do: %{item | push_back_count: 0, commitment: nil}, else: item
-    end)
-  end
-
-  def apply_event(%__MODULE__{} = work_order, %WorkItemReturned{} = event) do
-    update_item(
-      work_order,
-      event,
-      &%{&1 | state: :in_review, result: event.result, returned_attempt: event.attempt}
-    )
-  end
-
-  def apply_event(%__MODULE__{} = work_order, %WorkItemAccepted{} = event),
-    do: update_item(work_order, event, &%{&1 | state: :accepted})
-
-  def apply_event(%__MODULE__{} = work_order, %WorkItemRejected{} = event),
-    do: update_item(work_order, event, &%{&1 | state: :in_work, attempt: event.attempt + 1})
-
-  defp update_item(work_order, event, fun),
-    do: update_in(work_order.work_items[event.work_item_id], fun)
+  def apply_event(%__MODULE__{} = work_order, %event_type{} = event)
+      when event_type in @work_item_changes,
+      do: update_in(work_order.work_items[event.work_item_id], &WorkItem.apply_event(&1, event))
 end

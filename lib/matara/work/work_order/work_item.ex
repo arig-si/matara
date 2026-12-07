@@ -8,28 +8,101 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   for a root Work Item, a member.
   """
 
+  use Ecto.Schema
+
+  import Ecto.Changeset
   import Matara.Access.Scope, only: [is_member: 1]
 
   alias Matara.Access.Scope
 
-  defstruct [
-    :id,
-    :work_order_id,
-    :parent_id,
-    :station_id,
-    :customer_station_id,
-    :title,
-    :request,
-    :acceptance,
-    :profile,
-    :budget_nano,
-    :commitment,
-    :result,
-    :returned_attempt,
-    state: :in_handoff,
-    attempt: 1,
-    push_back_count: 0
-  ]
+  alias Matara.Work.Events.{
+    WorkItemAccepted,
+    WorkItemAmended,
+    WorkItemCommitted,
+    WorkItemCreated,
+    WorkItemPushedBack,
+    WorkItemRejected,
+    WorkItemReturned
+  }
+
+  alias Matara.Work.Ids
+
+  @primary_key false
+  embedded_schema do
+    field :id, TypeID, prefix: Ids.work_item_prefix()
+    field :work_order_id, TypeID, prefix: Ids.work_order_prefix()
+    field :parent_id, TypeID, prefix: Ids.work_item_prefix()
+    field :station_id, Ecto.UUID
+    field :customer_station_id, Ecto.UUID
+    field :title, :string
+    field :request, :string
+    field :acceptance, :string
+    field :profile, :string
+    field :budget_nano, :integer
+    field :commitment, :string
+    field :result, :string
+    field :returned_attempt, :integer
+
+    field :state, Ecto.Enum,
+      values: [:in_handoff, :pushed_back, :in_work, :paused, :in_review, :accepted, :cancelled],
+      default: :in_handoff
+
+    field :attempt, :integer, default: 1
+    field :push_back_count, :integer, default: 0
+  end
+
+  @editable [:title, :request, :acceptance]
+
+  def apply_event(%__MODULE__{} = item, %WorkItemCreated{} = event) do
+    update(item,
+      id: event.work_item_id,
+      work_order_id: event.work_order_id,
+      station_id: event.station_id,
+      title: event.title,
+      request: event.request,
+      acceptance: event.acceptance,
+      profile: event.profile,
+      budget_nano: event.budget_nano
+    )
+  end
+
+  def apply_event(%__MODULE__{} = item, %WorkItemCommitted{} = event),
+    do: update(item, state: :in_work, commitment: event.understanding)
+
+  def apply_event(%__MODULE__{} = item, %WorkItemPushedBack{} = event),
+    do: update(item, state: :pushed_back, push_back_count: event.round)
+
+  def apply_event(%__MODULE__{} = item, %WorkItemAmended{} = event) do
+    item
+    |> amend(event)
+    |> change(state: :in_handoff)
+    |> reset_rounds(event.rounds_reset)
+    |> apply_changes()
+  end
+
+  def apply_event(%__MODULE__{} = item, %WorkItemReturned{} = event),
+    do: update(item, state: :in_review, result: event.result, returned_attempt: event.attempt)
+
+  def apply_event(%__MODULE__{} = item, %WorkItemAccepted{}),
+    do: update(item, state: :accepted)
+
+  def apply_event(%__MODULE__{} = item, %WorkItemRejected{} = event),
+    do: update(item, state: :in_work, attempt: event.attempt + 1)
+
+  def amend(item, %{title: title, request: request, acceptance: acceptance}) do
+    given =
+      for {field, value} <- [title: title, request: request, acceptance: acceptance],
+          not is_nil(value),
+          into: %{},
+          do: {field, value}
+
+    cast(item, given, @editable, empty_values: [])
+  end
+
+  defp update(item, changes), do: item |> change(changes) |> apply_changes()
+
+  defp reset_rounds(changeset, true), do: change(changeset, push_back_count: 0, commitment: nil)
+  defp reset_rounds(changeset, false), do: changeset
 
   @supplier_actions [:commit, :push_back, :return]
   @customer_actions [:amend, :accept, :reject]
