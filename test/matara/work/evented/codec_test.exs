@@ -10,12 +10,16 @@ defmodule Matara.Work.Evented.CodecTest do
     AskClosed,
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemBudgetChanged,
     WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
+    WorkItemPaused,
     WorkItemPushedBack,
     WorkItemRejected,
+    WorkItemResumed,
     WorkItemReturned,
+    WorkItemSpendReported,
     WorkOrderCreated,
     WorkOrderSubmitted
   }
@@ -94,6 +98,39 @@ defmodule Matara.Work.Evented.CodecTest do
          request: "Pack the delivery",
          budget_nano: 40
        }}
+    ]
+
+    for {type, event} <- events do
+      event = struct!(event, ids)
+      assert %EventData{event_type: ^type} = data = Codec.encode(event)
+      assert Codec.decode(stored(data)) == event
+    end
+  end
+
+  test "stores the spend and budget events under their types and loads them back" do
+    ids = %{work_order_id: Ids.new_work_order_id(), work_item_id: Ids.new_work_item_id()}
+
+    events = [
+      {"work_item.spend_reported",
+       %WorkItemSpendReported{
+         amount_nano: 25,
+         input_tokens: 10,
+         output_tokens: 20,
+         cache_read_tokens: 30,
+         cache_write_tokens: 40,
+         model: "claude",
+         estimate: false
+       }},
+      {"work_item.spend_reported", %WorkItemSpendReported{amount_nano: 25}},
+      {"work_item.budget_changed",
+       %WorkItemBudgetChanged{
+         delta_nano: -10,
+         old_nano: 40,
+         new_nano: 30,
+         changed_by_user_id: Ecto.UUID.generate()
+       }},
+      {"work_item.paused", %WorkItemPaused{spent_nano: 40, budget_nano: 40}},
+      {"work_item.resumed", %WorkItemResumed{spent_nano: 40, budget_nano: 50}}
     ]
 
     for {type, event} <- events do

@@ -8,6 +8,9 @@ defmodule Matara.Work.Policy do
   customer is the runner of its parent Work Item on the customer Station, or,
   for a root Work Item, a member.
 
+  The supplier of a Work Item reports its spend. Its customer changes its
+  budget, where a runner may only add to it.
+
   The supplier of a Work Item may ask its customer, and the runner of its parent
   may ask its supplier; a member may not ask. Only the one an Ask is addressed
   to may answer it: the runner of that Work Item on that Station, or the person,
@@ -18,9 +21,11 @@ defmodule Matara.Work.Policy do
 
   alias Matara.Access.Scope
 
-  @supplier_actions [:commit, :push_back, :return, :create_child]
-  @customer_actions [:amend, :accept, :reject, :cancel]
+  @supplier_actions [:commit, :push_back, :return, :create_child, :report_spend]
+  @customer_actions [:amend, :accept, :reject, :cancel, :change_budget]
   @verbs %{
+    report_spend: "report spend on",
+    change_budget: "change the budget of",
     create_child: "create a child Work Item under",
     cancel: "cancel",
     commit: "commit",
@@ -51,6 +56,11 @@ defmodule Matara.Work.Policy do
       do: :ok,
       else: forbidden("Ask #{ask.id} is not addressed to you.")
   end
+
+  def authorize_budget_change(%Scope{kind: :runner}, delta) when delta <= 0,
+    do: {:error, {:rule, "A Station can only add budget to a child item."}}
+
+  def authorize_budget_change(_scope, _delta), do: :ok
 
   def ask_to(scope, item) do
     cond do

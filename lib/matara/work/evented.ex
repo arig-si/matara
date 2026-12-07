@@ -199,6 +199,21 @@ defmodule Matara.Work.Evented do
     end
   end
 
+  def report_spend(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.report_spend(attrs),
+         {:ok, params} <- authorize_work_item(scope, :report_spend, work_item_id, params),
+         do: execute(params.work_order_id, &WorkOrder.report_spend(&1, params), opts)
+  end
+
+  def change_budget(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.change_budget(attrs),
+         {:ok, params} <- authorize_work_item(scope, :change_budget, work_item_id, params),
+         :ok <- Policy.authorize_budget_change(scope, params.delta_nano) do
+      params = Map.put(params, :changed_by_user_id, Policy.user_id(scope))
+      execute(params.work_order_id, &WorkOrder.change_budget(&1, params), opts)
+    end
+  end
+
   def ask(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.ask(attrs),
          {:ok, item, _revision} <- find_work_item(scope, work_item_id),

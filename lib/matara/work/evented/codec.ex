@@ -9,12 +9,16 @@ defmodule Matara.Work.Evented.Codec do
     AskClosed,
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemBudgetChanged,
     WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
+    WorkItemPaused,
     WorkItemPushedBack,
     WorkItemRejected,
+    WorkItemResumed,
     WorkItemReturned,
+    WorkItemSpendReported,
     WorkOrderCreated,
     WorkOrderSubmitted
   }
@@ -30,6 +34,10 @@ defmodule Matara.Work.Evented.Codec do
     "work_item.accepted" => WorkItemAccepted,
     "work_item.rejected" => WorkItemRejected,
     "work_item.cancelled" => WorkItemCancelled,
+    "work_item.spend_reported" => WorkItemSpendReported,
+    "work_item.budget_changed" => WorkItemBudgetChanged,
+    "work_item.paused" => WorkItemPaused,
+    "work_item.resumed" => WorkItemResumed,
     "ask.asked" => AskAsked,
     "ask.answered" => AskAnswered,
     "ask.closed" => AskClosed

@@ -9,12 +9,16 @@ defmodule Matara.Work.Views.WorkItem do
   alias Matara.Work.Events.{
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemBudgetChanged,
     WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
+    WorkItemPaused,
     WorkItemPushedBack,
     WorkItemRejected,
-    WorkItemReturned
+    WorkItemResumed,
+    WorkItemReturned,
+    WorkItemSpendReported
   }
 
   alias Matara.Work.Ids
@@ -30,6 +34,8 @@ defmodule Matara.Work.Views.WorkItem do
     field :acceptance, :string
     field :profile, :string
     field :budget_nano, :integer
+    field :own_spend_nano, :integer, default: 0
+    field :spent_nano, :integer, default: 0
     field :state, :string, default: "in_handoff"
     field :attempt, :integer, default: 1
     field :push_back_count, :integer, default: 0
@@ -91,6 +97,44 @@ defmodule Matara.Work.Views.WorkItem do
 
   def project(multi, %WorkItemCancelled{} = event),
     do: set(multi, event, :cancelled, state: "cancelled")
+
+  def project(multi, %WorkItemSpendReported{} = event) do
+    multi
+    |> Multi.update_all(
+      {__MODULE__, event.work_item_id, :spend_reported},
+      from(item in __MODULE__, where: item.id == ^event.work_item_id),
+      inc: [own_spend_nano: event.amount_nano]
+    )
+    |> Multi.update_all(
+      {__MODULE__, event.work_item_id, :spent},
+      from(item in __MODULE__,
+        join:
+          line in fragment(
+            """
+            (WITH RECURSIVE line(id, parent_id) AS (
+              SELECT id, parent_id FROM work_item_views WHERE id = ?
+              UNION ALL
+              SELECT parent.id, parent.parent_id FROM work_item_views parent
+              JOIN line ON parent.id = line.parent_id
+            )
+            SELECT id FROM line)
+            """,
+            type(^event.work_item_id, item.id)
+          ),
+        on: line.id == item.id
+      ),
+      inc: [spent_nano: event.amount_nano]
+    )
+  end
+
+  def project(multi, %WorkItemBudgetChanged{} = event),
+    do: set(multi, event, :budget_changed, budget_nano: event.new_nano)
+
+  def project(multi, %WorkItemPaused{} = event),
+    do: set(multi, event, :paused, state: "paused")
+
+  def project(multi, %WorkItemResumed{} = event),
+    do: set(multi, event, :resumed, state: "in_work")
 
   def project(multi, _event), do: multi
 

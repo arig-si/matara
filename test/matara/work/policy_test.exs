@@ -6,8 +6,8 @@ defmodule Matara.Work.PolicyTest do
   alias Matara.Work.Ids
   alias Matara.Work.WorkOrder.{Ask, WorkItem}
 
-  @supplier_actions [:commit, :push_back, :return, :create_child]
-  @customer_actions [:amend, :accept, :reject, :cancel]
+  @supplier_actions [:commit, :push_back, :return, :create_child, :report_spend]
+  @customer_actions [:amend, :accept, :reject, :cancel, :change_budget]
 
   setup do
     root = %WorkItem{id: Ids.new_work_item_id(), station_id: Ecto.UUID.generate()}
@@ -72,6 +72,11 @@ defmodule Matara.Work.PolicyTest do
 
       assert message ==
                "Only the supplier of Work Item #{ctx.child.id} can create a child Work Item under it."
+
+      assert {:error, {:forbidden, message}} =
+               Policy.authorize(runner(ctx.root), :report_spend, ctx.child)
+
+      assert message == "Only the supplier of Work Item #{ctx.child.id} can report spend on it."
     end
   end
 
@@ -108,6 +113,27 @@ defmodule Matara.Work.PolicyTest do
         assert {:error, {:forbidden, message}} = Policy.authorize(scope, :cancel, ctx.child)
         assert message == "Only the customer of Work Item #{ctx.child.id} can cancel it."
       end
+
+      assert {:error, {:forbidden, message}} =
+               Policy.authorize(runner(ctx.child), :change_budget, ctx.child)
+
+      assert message ==
+               "Only the customer of Work Item #{ctx.child.id} can change the budget of it."
+    end
+  end
+
+  describe "authorize_budget_change/2" do
+    test "lets a runner only add budget", ctx do
+      assert :ok == Policy.authorize_budget_change(runner(ctx.root), 1)
+
+      for delta <- [0, -1] do
+        assert {:error, {:rule, "A Station can only add budget to a child item."}} ==
+                 Policy.authorize_budget_change(runner(ctx.root), delta)
+      end
+    end
+
+    test "lets a person add or take away budget", ctx do
+      for delta <- [1, -1], do: assert(:ok == Policy.authorize_budget_change(ctx.member, delta))
     end
   end
 

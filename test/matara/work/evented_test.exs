@@ -14,12 +14,16 @@ defmodule Matara.Work.EventedTest do
     AskClosed,
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemBudgetChanged,
     WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
+    WorkItemPaused,
     WorkItemPushedBack,
     WorkItemRejected,
+    WorkItemResumed,
     WorkItemReturned,
+    WorkItemSpendReported,
     WorkOrderCreated,
     WorkOrderSubmitted
   }
@@ -485,6 +489,86 @@ defmodule Matara.Work.EventedTest do
 
       assert {:error, {:rule, "Work Item " <> _}} =
                Evented.cancel_work_item(ctx.member, ctx.root, %{})
+    end
+  end
+
+  describe "spend and budget" do
+    setup ctx do
+      {:ok, packer} =
+        Revisions.create_station(ctx.owner, ctx.floor.default_revision_id, %{
+          "group_id" => ctx.station.group_id,
+          "name" => "packer"
+        })
+
+      {:ok, submitted} = Evented.submit_work_order(ctx.member, ctx.attrs)
+      root = submitted.root_work_item_id
+      supplier = %{runner(root) | station_id: ctx.station.id}
+
+      {:ok, work_order} =
+        Evented.create_child_work_item(supplier, root, %{
+          "title" => "Packing",
+          "request" => "Pack it",
+          "budget_nano" => 40,
+          "supplier" => "packer"
+        })
+
+      [child] = work_order.work_items[root].child_ids
+
+      %{
+        submitted: submitted,
+        root: root,
+        child: child,
+        supplier: supplier,
+        packer: %{runner(child) | station_id: packer.id}
+      }
+    end
+
+    test "counts spend up the tree, pauses at the budget and resumes when it is raised", ctx do
+      assert {:ok, _} =
+               Evented.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+
+      assert {:error, {:forbidden, _}} =
+               Evented.report_spend(ctx.supplier, ctx.child, %{"amount_nano" => 5})
+
+      assert {:ok, _} =
+               Evented.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 40, "model" => "m"})
+
+      assert %{state: "paused", spent_nano: 40, own_spend_nano: 40, budget_nano: 40} =
+               view(ctx.child)
+
+      assert %{state: "in_handoff", spent_nano: 40, own_spend_nano: 0} = view(ctx.root)
+
+      assert {:error, {:rule, "A Station can only add budget to a child item."}} =
+               Evented.change_budget(ctx.supplier, ctx.child, %{"delta_nano" => -1})
+
+      assert {:error, {:forbidden, _}} =
+               Evented.change_budget(ctx.packer, ctx.child, %{"delta_nano" => 1})
+
+      assert {:ok, _} = Evented.change_budget(ctx.supplier, ctx.child, %{"delta_nano" => 10})
+
+      assert %{state: "in_work", budget_nano: 50} = view(ctx.child)
+
+      assert {:ok, work_order} =
+               Evented.change_budget(ctx.member, ctx.root, %{"delta_nano" => -10})
+
+      assert %{budget_nano: 90} = view(ctx.root)
+
+      {child, member_id} = {ctx.child, ctx.member.subject_id}
+
+      assert [
+               _,
+               _,
+               _,
+               %WorkItemCreated{},
+               %WorkItemCommitted{},
+               %WorkItemSpendReported{work_item_id: ^child, amount_nano: 40, model: "m"},
+               %WorkItemPaused{work_item_id: ^child, spent_nano: 40, budget_nano: 40},
+               %WorkItemBudgetChanged{delta_nano: 10, changed_by_user_id: nil},
+               %WorkItemResumed{work_item_id: ^child},
+               %WorkItemBudgetChanged{delta_nano: -10, changed_by_user_id: ^member_id}
+             ] = events = stored_events(work_order)
+
+      assert Enum.reduce(events, %WorkOrder{}, &WorkOrder.apply_event(&2, &1)) == work_order
     end
   end
 

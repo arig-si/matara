@@ -7,12 +7,16 @@ defmodule Matara.Work.WorkOrder do
     AskClosed,
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemBudgetChanged,
     WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
+    WorkItemPaused,
     WorkItemPushedBack,
     WorkItemRejected,
+    WorkItemResumed,
     WorkItemReturned,
+    WorkItemSpendReported,
     WorkOrderCreated,
     WorkOrderSubmitted
   }
@@ -23,10 +27,13 @@ defmodule Matara.Work.WorkOrder do
   @work_item_changes [
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemBudgetChanged,
     WorkItemCancelled,
     WorkItemCommitted,
+    WorkItemPaused,
     WorkItemPushedBack,
     WorkItemRejected,
+    WorkItemResumed,
     WorkItemReturned
   ]
 
@@ -60,7 +67,7 @@ defmodule Matara.Work.WorkOrder do
   def commit_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :commit) do
-      {:ok, [work_item_committed(work_order, item, params)]}
+      {:ok, check_budget(work_order, item, [work_item_committed(work_order, item, params)])}
     end
   end
 
@@ -97,14 +104,14 @@ defmodule Matara.Work.WorkOrder do
   def reject_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :reject) do
-      {:ok, [work_item_rejected(work_order, item, params)]}
+      {:ok, check_budget(work_order, item, [work_item_rejected(work_order, item, params)])}
     end
   end
 
   def create_child_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, parent} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(parent, :create_child),
-         :ok <- check_unallocated(work_order, parent, params.budget_nano) do
+         :ok <- check_unallocated(work_order, parent, params.budget_nano, "budget") do
       child = %WorkItem{
         id: params.child_work_item_id,
         parent_id: parent.id,
@@ -133,6 +140,27 @@ defmodule Matara.Work.WorkOrder do
          :ok <- WorkItem.check(item, {:ask, params.ask_to}),
          :ok <- check_forward(work_order, item, params) do
       {:ok, [ask_asked(work_order, item, params)]}
+    end
+  end
+
+  def report_spend(%__MODULE__{} = work_order, %{amount_nano: 0} = params) do
+    with {:ok, _item} <- fetch_work_item(work_order, params.work_item_id), do: {:ok, []}
+  end
+
+  def report_spend(%__MODULE__{} = work_order, params) do
+    with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
+         :ok <- check_spend(work_order, item, params.amount_nano) do
+      {:ok, check_budget(work_order, item, [work_item_spend_reported(work_order, item, params)])}
+    end
+  end
+
+  def change_budget(%__MODULE__{} = work_order, params) do
+    with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
+         :ok <- WorkItem.check(item, :change_budget),
+         :ok <- check_budget_increase(work_order, item, params.delta_nano),
+         :ok <- check_new_budget(item, params.delta_nano) do
+      events = [work_item_budget_changed(work_order, item, params)]
+      {:ok, check_budget(work_order, item, events, resume: true)}
     end
   end
 
@@ -171,21 +199,15 @@ defmodule Matara.Work.WorkOrder do
   defp check_forward(_work_order, _item, _params), do: not_forwardable()
 
   defp not_forwardable do
-    Input.invalid_input(
-      :regarding_id,
-      "must refer to an open Ask addressed to you when asking your customer"
-    )
+    {:error,
+     {:rule, "regarding_id must refer to an open Ask addressed to you when asking your customer"}}
   end
 
   defp close_asks(work_order, item, reason) do
-    for id <- item.ask_ids, Map.fetch!(work_order.asks, id).state == :open do
-      %AskClosed{
-        ask_id: id,
-        work_order_id: work_order.id,
-        work_item_id: item.id,
-        reason: reason
-      }
-    end
+    for id <- item.ask_ids,
+        ask = Map.fetch!(work_order.asks, id),
+        ask.state == :open,
+        do: ask_closed(work_order, ask, reason)
   end
 
   defp check_rounds(item, rounds) when item.push_back_count < rounds, do: :ok
@@ -203,25 +225,72 @@ defmodule Matara.Work.WorkOrder do
     if WorkItem.final?(item), do: descendants, else: [item | descendants]
   end
 
-  defp check_unallocated(work_order, parent, budget) do
+  defp lineage(_work_order, nil), do: []
+
+  defp lineage(work_order, id) do
+    item = Map.fetch!(work_order.work_items, id)
+    [item | lineage(work_order, item.parent_id)]
+  end
+
+  defp check_unallocated(work_order, parent, amount, field) do
     held =
       work_order
       |> children(parent)
       |> Enum.reject(&WorkItem.final?/1)
-      |> Enum.map(& &1.budget_nano)
+      |> Enum.map(&max(0, &1.budget_nano - &1.spent_nano))
       |> Enum.sum()
 
-    unallocated = parent.budget_nano - held
+    unallocated = parent.budget_nano - parent.spent_nano - held
 
-    if budget <= unallocated do
+    if amount <= unallocated do
       :ok
     else
       {:error,
        {:rule,
-        "budget of #{Money.format(budget)} is more than your unallocated budget of " <>
+        "#{field} of #{Money.format(amount)} is more than your unallocated budget of " <>
           "#{Money.format(unallocated)} (budget #{Money.format(parent.budget_nano)}, " <>
+          "spent #{Money.format(parent.spent_nano)}, " <>
           "held by your open items #{Money.format(held)})"}}
     end
+  end
+
+  defp check_budget_increase(work_order, %{parent_id: parent_id}, delta)
+       when not is_nil(parent_id) and delta > 0,
+       do: check_unallocated(work_order, work_order.work_items[parent_id], delta, "amount")
+
+  defp check_budget_increase(_work_order, _item, _delta), do: :ok
+
+  defp check_new_budget(item, delta) do
+    if (item.budget_nano + delta) in 1..Input.max_bigint(),
+      do: :ok,
+      else: {:error, {:rule, "delta_nano must change the budget to a positive 64-bit value"}}
+  end
+
+  defp check_spend(work_order, item, amount) do
+    max = Input.max_bigint()
+
+    if item.own_spend_nano + amount <= max and
+         Enum.all?(lineage(work_order, item.id), &(&1.spent_nano + amount <= max)),
+       do: :ok,
+       else:
+         {:error, {:rule, "amount_nano would exceed 64-bit spend for this item or an ancestor"}}
+  end
+
+  defp check_budget(work_order, item, events, opts \\ []) do
+    after_events = Enum.reduce(events, work_order, &apply_event(&2, &1))
+    [target | ancestors] = lineage(after_events, item.id)
+
+    budget_events =
+      [{target, opts[:resume] == true} | Enum.map(ancestors, &{&1, false})]
+      |> Enum.flat_map(fn {item, resume?} ->
+        case WorkItem.budget_change(item, resume?) do
+          :paused -> [work_item_paused(work_order, item)]
+          :resumed -> [work_item_resumed(work_order, item)]
+          nil -> []
+        end
+      end)
+
+    events ++ budget_events
   end
 
   defp work_order_created(work_order, params) do
@@ -328,6 +397,49 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
+  defp work_item_spend_reported(work_order, item, params) do
+    %WorkItemSpendReported{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      amount_nano: params.amount_nano,
+      input_tokens: params.input_tokens,
+      output_tokens: params.output_tokens,
+      cache_read_tokens: params.cache_read_tokens,
+      cache_write_tokens: params.cache_write_tokens,
+      model: params.model,
+      estimate: params.estimate
+    }
+  end
+
+  defp work_item_budget_changed(work_order, item, params) do
+    %WorkItemBudgetChanged{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      delta_nano: params.delta_nano,
+      old_nano: item.budget_nano,
+      new_nano: item.budget_nano + params.delta_nano,
+      changed_by_user_id: params.changed_by_user_id
+    }
+  end
+
+  defp work_item_paused(work_order, item) do
+    %WorkItemPaused{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      spent_nano: item.spent_nano,
+      budget_nano: item.budget_nano
+    }
+  end
+
+  defp work_item_resumed(work_order, item) do
+    %WorkItemResumed{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      spent_nano: item.spent_nano,
+      budget_nano: item.budget_nano
+    }
+  end
+
   defp ask_asked(work_order, item, params) do
     {asking_work_item_id, asking_station_id} = asker(item, params.ask_to)
 
@@ -370,6 +482,15 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
+  defp ask_closed(work_order, ask, reason) do
+    %AskClosed{
+      ask_id: ask.id,
+      work_order_id: work_order.id,
+      work_item_id: ask.work_item_id,
+      reason: reason
+    }
+  end
+
   def apply_event(%__MODULE__{} = work_order, %WorkOrderCreated{} = event) do
     %{
       work_order
@@ -400,6 +521,17 @@ defmodule Matara.Work.WorkOrder do
   def apply_event(%__MODULE__{} = work_order, %event_type{} = event)
       when event_type in @work_item_changes,
       do: update_in(work_order.work_items[event.work_item_id], &WorkItem.apply_event(&1, event))
+
+  def apply_event(%__MODULE__{} = work_order, %WorkItemSpendReported{} = event) do
+    item = Map.fetch!(work_order.work_items, event.work_item_id)
+    work_order = put_in(work_order.work_items[item.id], WorkItem.apply_event(item, event))
+
+    work_order
+    |> lineage(item.parent_id)
+    |> Enum.reduce(work_order, fn ancestor, work_order ->
+      put_in(work_order.work_items[ancestor.id], WorkItem.add_spend(ancestor, event.amount_nano))
+    end)
+  end
 
   def apply_event(%__MODULE__{} = work_order, %AskAsked{} = event) do
     work_order = put_in(work_order.asks[event.ask_id], Ask.apply_event(%Ask{}, event))
