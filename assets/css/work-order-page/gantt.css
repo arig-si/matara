@@ -241,20 +241,12 @@
     background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--faint) 45%, transparent) 6px 7px);
     border-inline: 1px dashed var(--well-border);
   }
-  .gantt-phone .gantt-band-text { display: none; }
-  .gantt-band-mark {
-    position: absolute;
-    inset-block: 0;
-    left: calc((var(--l) - var(--gantt-w0, 0)) * 100cqw / 300);
-    width: calc(var(--w) * 100cqw / 300);
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    padding-inline: 4px;
-    overflow: hidden;
-    white-space: nowrap;
-    color: var(--muted);
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
+  .gantt-phone .gantt-band-text {
+    position: sticky;
+    top: calc(var(--gantt-pin-top, 72px) + var(--gantt-head-h, 90px) + 12px);
+    max-block-size: 60vh;
+    background: var(--well-fill);
+    border-radius: 9px;
+    padding: 8px 3px;
   }
 }
