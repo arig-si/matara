@@ -117,34 +117,15 @@ defmodule Matara.Work.Evented.WantedTest do
   defp at(index), do: DateTime.add(@start, index, :second)
 
   defp project(story) do
-    story.events
-    |> Enum.with_index()
-    |> Enum.reduce(%{rows: %{}, asks: []}, fn {event, index}, known ->
-      event
-      |> Wanted.receive_event(at(index), &lookup(known, &1))
-      |> Enum.reduce(known, &write(&2, &1))
-    end)
+    rows =
+      story.events
+      |> Enum.with_index()
+      |> Enum.reduce(%{}, fn {event, index}, rows ->
+        Wanted.receive_event(event, at(index), rows)
+      end)
+
+    %{rows: rows}
   end
-
-  defp lookup(known, {:work_item, id}), do: known.rows[id] && with_asks(known, known.rows[id])
-
-  defp lookup(known, {:children, id}),
-    do: for(row <- Map.values(known.rows), row.parent_id == id, do: with_asks(known, row))
-
-  defp lookup(known, {:ask, id}), do: Enum.find(known.asks, &(&1.id == id))
-
-  defp with_asks(known, row),
-    do:
-      Map.put(
-        row,
-        :waited_ask_ids,
-        for(ask <- known.asks, ask.work_item_id == row.id, do: ask.id)
-      )
-
-  defp write(known, {:wait, ask}), do: %{known | asks: known.asks ++ [ask]}
-  defp write(known, {:unwait, id}), do: %{known | asks: Enum.reject(known.asks, &(&1.id == id))}
-  defp write(known, {:open, row}), do: put_in(known.rows[row.id], row)
-  defp write(known, {:set, id, fields}), do: update_in(known.rows[id], &Map.merge(&1, fields))
 
   defp wanted(story, id) do
     row = project(story).rows[id]
@@ -231,7 +212,7 @@ defmodule Matara.Work.Evented.WantedTest do
       })
 
     known = project(story)
-    assert known.asks == []
+    assert known.rows[ctx.child].waited_ask_ids == []
     assert {known.rows[ctx.child].value, known.rows[ctx.child].reason} == {"running", nil}
   end
 
@@ -333,13 +314,12 @@ defmodule Matara.Work.Evented.WantedTest do
     assert known.rows[ctx.grandchild].since == project(ctx.story).rows[ctx.grandchild].since
   end
 
-  test "changes nothing for events about Work Items and Asks it does not know", ctx do
+  test "changes nothing for events about Work Items it does not know", ctx do
     story = ctx.story |> ask(ctx.grandchild, :customer, false) |> held(ctx.child, :crashes, "")
     story = answer(story, last_ask_id(story, ctx.grandchild))
-    lookup = fn _key -> nil end
 
     for %type{} = event <- story.events,
         type != Matara.Work.Events.WorkItemCreated,
-        do: assert(Wanted.receive_event(event, @start, lookup) == [])
+        do: assert(Wanted.receive_event(event, @start, %{}) == %{})
   end
 end
