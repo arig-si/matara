@@ -1,9 +1,10 @@
-defmodule Matara.Work.Evented.Caller do
+defmodule Matara.Work.Policy do
   @moduledoc """
-  Decides whether a caller may act on a Work Item, from the parts of the Work
-  Item that never change after it is created.
+  Decides whether a caller may act on a Work Order. A member may submit one.
+  On a Work Item it decides from the parts that never change after the Work
+  Item is created.
 
-  Its supplier is the runner of the Work Item itself on its Station. Its
+  A Work Item's supplier is the runner of the Work Item itself on its Station. Its
   customer is the runner of its parent Work Item on the customer Station, or,
   for a root Work Item, a member.
   """
@@ -24,6 +25,9 @@ defmodule Matara.Work.Evented.Caller do
     accept: "accept",
     reject: "reject"
   }
+
+  def authorize(scope, :submit_work_order) when is_member(scope), do: :ok
+  def authorize(_scope, :submit_work_order), do: {:error, :forbidden}
 
   def authorize(scope, action, item) when action in @supplier_actions do
     if supplier?(item, scope),

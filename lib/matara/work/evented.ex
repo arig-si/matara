@@ -2,13 +2,12 @@ defmodule Matara.Work.Evented do
   @moduledoc false
 
   import Ecto.Query
-  import Matara.Access.Scope, only: [is_member: 1]
 
   alias Matara.{Accounts, EventStore, Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.EventStore.Aggregate
-  alias Matara.Work.Evented.{Caller, Codec, Partition}
-  alias Matara.Work.{Ids, Views, WorkOrder}
+  alias Matara.Work.Evented.{Codec, Partition}
+  alias Matara.Work.{Ids, Policy, Views, WorkOrder}
   alias Matara.Work.WorkOrder.Params
 
   def get_work_order(scope, id) do
@@ -80,7 +79,7 @@ defmodule Matara.Work.Evented do
   defp where_floor(query, floor_id), do: where(query, [o], o.floor_id == ^floor_id)
 
   def submit_work_order(scope, attrs, opts \\ []) do
-    with :ok <- authorize(scope, :submit_work_order),
+    with :ok <- Policy.authorize(scope, :submit_work_order),
          {:ok, params} <- Params.submit_work_order(attrs),
          {:ok, params} <- resolve_customer(scope, params),
          {:ok, params} <- freeze_revision(scope, params) do
@@ -109,7 +108,7 @@ defmodule Matara.Work.Evented do
   def amend_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.amend_work_item(attrs),
          {:ok, params} <- authorize_work_item(scope, :amend, work_item_id, params) do
-      params = Map.put(params, :amended_by_user_id, Caller.user_id(scope))
+      params = Map.put(params, :amended_by_user_id, Policy.user_id(scope))
       execute(params.work_order_id, &WorkOrder.amend_work_item(&1, params), opts)
     end
   end
@@ -123,7 +122,7 @@ defmodule Matara.Work.Evented do
   def accept_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.accept_work_item(attrs),
          {:ok, params} <- authorize_work_item(scope, :accept, work_item_id, params) do
-      params = Map.put(params, :accepted_by_user_id, Caller.user_id(scope))
+      params = Map.put(params, :accepted_by_user_id, Policy.user_id(scope))
       execute(params.work_order_id, &WorkOrder.accept_work_item(&1, params), opts)
     end
   end
@@ -131,7 +130,7 @@ defmodule Matara.Work.Evented do
   def reject_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.reject_work_item(attrs),
          {:ok, params} <- authorize_work_item(scope, :reject, work_item_id, params) do
-      params = Map.put(params, :rejected_by_user_id, Caller.user_id(scope))
+      params = Map.put(params, :rejected_by_user_id, Policy.user_id(scope))
       execute(params.work_order_id, &WorkOrder.reject_work_item(&1, params), opts)
     end
   end
@@ -139,7 +138,7 @@ defmodule Matara.Work.Evented do
   def create_child_work_item(scope, parent_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.create_child_work_item(attrs),
          {:ok, parent, revision} <- find_work_item(scope, parent_id),
-         :ok <- Caller.authorize(scope, :create_child, parent),
+         :ok <- Policy.authorize(scope, :create_child, parent),
          {:ok, station_id} <-
            Revisions.find_station_id_for_handoff(revision.id, parent.station_id, target(params)),
          {:ok, profile} <- Revisions.select_profile(revision.id, station_id, params.profile) do
@@ -161,7 +160,7 @@ defmodule Matara.Work.Evented do
   def cancel_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.cancel_work_item(attrs),
          {:ok, params} <- authorize_work_item(scope, :cancel, work_item_id, params) do
-      params = Map.put(params, :cancelled_by_user_id, Caller.user_id(scope))
+      params = Map.put(params, :cancelled_by_user_id, Policy.user_id(scope))
       execute(params.work_order_id, &WorkOrder.cancel_work_item(&1, params), opts)
     end
   end
@@ -171,7 +170,7 @@ defmodule Matara.Work.Evented do
 
   defp authorize_work_item(scope, action, work_item_id, params) do
     with {:ok, found, revision} <- find_work_item(scope, work_item_id),
-         :ok <- Caller.authorize(scope, action, found) do
+         :ok <- Policy.authorize(scope, action, found) do
       {:ok,
        Map.merge(params, %{
          work_item_id: found.id,
@@ -261,7 +260,4 @@ defmodule Matara.Work.Evented do
       decode: &Codec.decode/1
     }
   end
-
-  defp authorize(scope, :submit_work_order) when is_member(scope), do: :ok
-  defp authorize(_scope, _action), do: {:error, :forbidden}
 end
