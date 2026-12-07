@@ -8,6 +8,7 @@ defmodule Matara.Application do
   @impl true
   def start(_type, _args) do
     children = [
+      {Matara.RateLimit, [clean_period: :timer.minutes(1)]},
       MataraWeb.Telemetry,
       Matara.Repo,
       Matara.EventStore.Supervisor,
