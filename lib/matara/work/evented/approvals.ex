@@ -1,8 +1,8 @@
 defmodule Matara.Work.Evented.Approvals do
   @moduledoc """
-  The runner's side of the approvals of a Work Item: a runner asking a person
-  to allow a tool call. They are kept in plain tables, have no aggregate and
-  append no event.
+  The approvals of a Work Item: a runner asking a person to allow a tool call,
+  and the person answering. They are kept in plain tables, have no aggregate
+  and append no event.
 
   A runner session claims the approvals of its Work Item in
   `work_item_approval_claims`, one row per Work Item. The row's `epoch` grows
@@ -18,6 +18,17 @@ defmodule Matara.Work.Evented.Approvals do
   `answered` or `closed`, and it leaves `waiting` in one statement that only
   changes a waiting request, so it leaves once.
 
+  A person answers a waiting request with one of its offered actions, by the
+  same kind of statement, so of an answer and a close only one wins. Which
+  requests a person may read and answer is `Matara.Work.Policy.approvals_for/1`.
+
+  A waiting request is closed when it can no longer be answered: by
+  `close_ended/2`, an inline projection of the Work Order's stream, when its
+  Work Item or its Work Order ends; when another session claims the approvals
+  of its Work Item or its own session releases the claim; and by `close_run/2`
+  when the runner token of its Run is revoked. A request closed this way is
+  `item_ended`, `order_ended` or `session_lost`.
+
   The revision of a Work Item's approvals is the number of its requests that
   left `waiting`; it grows whenever one is answered or closed.
 
@@ -25,16 +36,20 @@ defmodule Matara.Work.Evented.Approvals do
   lock is taken: a command that checks the claim or the Work Item at the
   instant either changes acts on what it read.
 
-  Raising a request, closing one and recording an untranslatable permission
-  each write a History entry in the command's transaction and notify the
-  History's subscribers after it commits.
+  Raising, answering and closing a request and recording an untranslatable
+  permission each write a History entry in the command's transaction and
+  notify the History's subscribers after it commits. `close_ended/2` and
+  `close_run/2` leave the notifying to their caller.
   """
 
   import Ecto.Query
   import Matara.Input, only: [parse_input: 2, parse_input: 3, parse_uuid: 1, invalid_input: 2]
 
-  alias Matara.Repo
+  alias Ecto.Multi
+  alias Matara.{Page, Repo}
+  alias Matara.Work.Events.{WorkItemAccepted, WorkItemCancelled}
   alias Matara.Work.Evented.{ApprovalClaim, ApprovalRequest, History}
+  alias Matara.Work.Ids
   alias Matara.Work.Views.{WorkItem, WorkOrder}
 
   @final_states ~w(accepted cancelled)
@@ -48,10 +63,20 @@ defmodule Matara.Work.Evented.Approvals do
     with {:ok, %{runner_session_id: id, expected_epoch: expected}} <-
            parse_input(attrs, @session ++ [expected_epoch: :integer]),
          :ok <- open(item) do
-      case take(item, id, scope.run, expected) do
-        {1, [claim]} -> {:ok, receipt(claim)}
-        {0, _} -> held_by(item, id)
-      end
+      Repo.transact(fn ->
+        case take(item, id, scope.run, expected) do
+          {1, [claim]} ->
+            item
+            |> requests()
+            |> where([request], request.runner_session_id != ^id)
+            |> close_all("session_lost", {:station, item.station_id})
+            |> changed(receipt(claim))
+
+          {0, _} ->
+            with {:ok, receipt} <- held_by(item, id), do: {:ok, {:unchanged, receipt}}
+        end
+      end)
+      |> notify(item)
     end
   end
 
@@ -62,10 +87,20 @@ defmodule Matara.Work.Evented.Approvals do
         from claim in ApprovalClaim,
           where: claim.work_item_id == ^item.id and claim.runner_session_id == ^id
 
-      case Repo.update_all(released, set: [runner_session_id: nil], inc: [epoch: 1]) do
-        {1, _} -> :ok
-        {0, _} -> replaced()
-      end
+      Repo.transact(fn ->
+        case Repo.update_all(released, set: [runner_session_id: nil], inc: [epoch: 1]) do
+          {1, _} ->
+            item
+            |> requests()
+            |> where([request], request.runner_session_id == ^id)
+            |> close_all("session_lost", {:station, item.station_id})
+            |> changed(:ok)
+
+          {0, _} ->
+            replaced()
+        end
+      end)
+      |> notify(item)
     end
   end
 
@@ -140,6 +175,105 @@ defmodule Matara.Work.Evented.Approvals do
     end
   end
 
+  def list_waiting(requests, page) do
+    with {:ok, work_order_id} <- work_order_filter(page["work_order_id"]) do
+      requests
+      |> where([request], request.state == "waiting")
+      |> where_work_order(work_order_id)
+      |> Page.paginate(:id, page, &ApprovalRequest.project/1)
+    end
+  end
+
+  def get(requests, id) do
+    case find(requests, id) do
+      %ApprovalRequest{} = request -> {:ok, ApprovalRequest.project(request)}
+      nil -> {:error, :not_found}
+    end
+  end
+
+  def answer(requests, user_id, id, attrs) do
+    with %ApprovalRequest{} = request <- find(requests, id) || {:error, :not_found},
+         {:ok, action} <- offered_action(request, attrs) do
+      item = %{id: request.work_item_id, work_order_id: request.work_order_id}
+
+      Repo.transact(fn ->
+        with :ok <- open(item) do
+          now = DateTime.utc_now()
+
+          from(waiting in ApprovalRequest,
+            where: waiting.id == ^request.id and waiting.state == "waiting",
+            select: waiting
+          )
+          |> Repo.update_all(
+            set: [
+              state: "answered",
+              action: action,
+              answered_by_user_id: user_id,
+              answered_at: now,
+              closed_at: now
+            ]
+          )
+          |> case do
+            {1, [answered]} ->
+              record(answered, "approval_request_answered", {:user, user_id})
+              {:ok, {:changed, ApprovalRequest.project(answered)}}
+
+            {0, _} ->
+              left_waiting(Repo.reload!(request))
+          end
+        end
+      end)
+      |> notify(item)
+    end
+  end
+
+  def waiting_order_count(requests) do
+    Repo.one(
+      from request in requests,
+        where: request.state == "waiting",
+        select: count(request.work_order_id, :distinct)
+    )
+  end
+
+  def close_ended(multi, %type{} = event) when type in [WorkItemAccepted, WorkItemCancelled] do
+    Multi.run(multi, {:close_approvals, event.work_item_id}, fn repo, _changes ->
+      root? =
+        repo.exists?(
+          from work_order in WorkOrder,
+            where:
+              work_order.id == ^event.work_order_id and
+                work_order.root_work_item_id == ^event.work_item_id
+        )
+
+      closed =
+        if root?,
+          do:
+            close_all(
+              where(ApprovalRequest, work_order_id: ^event.work_order_id),
+              "order_ended",
+              :system
+            ),
+          else:
+            close_all(
+              where(ApprovalRequest, work_item_id: ^event.work_item_id),
+              "item_ended",
+              :system
+            )
+
+      {:ok, closed}
+    end)
+  end
+
+  def close_ended(multi, _event), do: multi
+
+  def close_run(_work_item_id, nil), do: []
+
+  def close_run(work_item_id, run) do
+    ApprovalRequest
+    |> where(work_item_id: ^work_item_id, run: ^run)
+    |> close_all("session_lost", :system)
+  end
+
   def revision(item) do
     with :ok <- open(item) do
       {:ok,
@@ -205,7 +339,7 @@ defmodule Matara.Work.Evented.Approvals do
            returning: true
          ) do
       {1, [stored]} ->
-        write_history(item, "approval_request_raised", history_detail(stored))
+        record(stored, "approval_request_raised", {:station, item.station_id})
         {:ok, {:changed, {:created, ApprovalRequest.project(stored)}}}
 
       {0, []} ->
@@ -226,7 +360,7 @@ defmodule Matara.Work.Evented.Approvals do
            set: [state: "closed", closed_at: DateTime.utc_now(), close_reason: "callback_lost"]
          ) do
       {1, [closed]} ->
-        write_history(item, "approval_request_closed", history_detail(closed))
+        record(closed, "approval_request_closed", {:station, item.station_id})
         {:ok, {:changed, ApprovalRequest.project(closed)}}
 
       {0, _} ->
@@ -242,9 +376,70 @@ defmodule Matara.Work.Evented.Approvals do
     end
   end
 
+  defp requests(item), do: where(ApprovalRequest, work_item_id: ^item.id)
+
+  defp close_all(requests, reason, actor) do
+    {_count, closed} =
+      Repo.update_all(
+        from(request in requests, where: request.state == "waiting", select: request),
+        set: [state: "closed", closed_at: DateTime.utc_now(), close_reason: reason]
+      )
+
+    Enum.each(closed, &record(&1, "approval_request_closed", actor))
+    closed
+  end
+
+  defp changed([], value), do: {:ok, {:unchanged, value}}
+  defp changed(_closed, value), do: {:ok, {:changed, value}}
+
+  defp find(requests, id) do
+    case parse_uuid(id) do
+      {:ok, id} -> Repo.one(where(requests, [request], request.id == ^id))
+      :error -> nil
+    end
+  end
+
+  defp work_order_filter(nil), do: {:ok, nil}
+
+  defp work_order_filter(id) do
+    case Ids.parse_work_order_id(id) do
+      {:ok, id} -> {:ok, id}
+      :error -> invalid_input(:work_order_id, "must be a Work Order id")
+    end
+  end
+
+  defp where_work_order(requests, nil), do: requests
+
+  defp where_work_order(requests, work_order_id),
+    do: where(requests, [request], request.work_order_id == ^work_order_id)
+
+  defp offered_action(request, attrs) do
+    action = if is_map(attrs), do: attrs["action"]
+
+    if action in request.offered_actions,
+      do: {:ok, action},
+      else: invalid_input(:action, "must be one of: #{Enum.join(request.offered_actions, ", ")}")
+  end
+
+  defp left_waiting(%{state: "answered"}),
+    do: {:error, {:rule, "ApprovalRequest was already answered"}}
+
+  defp left_waiting(%{close_reason: reason}),
+    do: {:error, {:rule, "ApprovalRequest closed: #{String.replace(reason, "_", " ")}"}}
+
+  defp record(request, kind, actor) do
+    History.write(%{
+      work_order_id: request.work_order_id,
+      work_item_id: request.work_item_id,
+      kind: kind,
+      actor: actor,
+      detail: history_detail(request)
+    })
+  end
+
   defp history_detail(request) do
     request
-    |> Map.take([:request_id, :tool_name, :title, :close_reason])
+    |> Map.take([:request_id, :tool_name, :title, :action, :close_reason])
     |> Map.put(:approval_request_id, request.id)
     |> Map.reject(fn {_field, value} -> is_nil(value) end)
   end

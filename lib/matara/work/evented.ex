@@ -8,6 +8,7 @@ defmodule Matara.Work.Evented do
   alias Matara.EventStore.Aggregate
 
   alias Matara.Work.Evented.{
+    ApprovalRequest,
     Approvals,
     Attachments,
     Codec,
@@ -650,6 +651,35 @@ defmodule Matara.Work.Evented do
          do: Approvals.revision(item)
   end
 
+  def list_approval_requests(scope, page),
+    do: Approvals.list_waiting(answerable_requests(scope), page)
+
+  def get_approval_request(scope, id), do: Approvals.get(answerable_requests(scope), id)
+
+  def answer_approval_request(scope, id, attrs),
+    do: Approvals.answer(answerable_requests(scope), Policy.user_id(scope), id, attrs)
+
+  def waiting_approval_order_count(scope),
+    do: Approvals.waiting_order_count(answerable_requests(scope))
+
+  defp answerable_requests(scope) do
+    case Policy.approvals_for(scope) do
+      :all ->
+        ApprovalRequest
+
+      {:customer, user_id} ->
+        from request in ApprovalRequest,
+          join: work_order in Views.WorkOrder,
+          on: work_order.id == request.work_order_id,
+          where:
+            coalesce(work_order.customer_id, work_order.submitted_by_user_id) ==
+              type(^user_id, Ecto.UUID)
+
+      :none ->
+        from(request in ApprovalRequest, where: false)
+    end
+  end
+
   def subscribe_heartbeats(scope, work_order_id) do
     with {:ok, id} <- visible_work_order_id(scope, work_order_id),
          do: Phoenix.PubSub.subscribe(Matara.PubSub, Runners.topic(id))
@@ -805,7 +835,8 @@ defmodule Matara.Work.Evented do
           &Views.WorkOrder.project/2,
           &Views.WorkItem.project/2,
           &Views.WorkItemAttachment.project/2,
-          &Views.Ask.project/2
+          &Views.Ask.project/2,
+          &Approvals.close_ended/2
         ]
       )
 
