@@ -7,7 +7,19 @@ defmodule Matara.Work.EventedTest do
   alias Matara.Work.{Ids, Views}
   alias Matara.Work.Evented
   alias Matara.Work.Evented.Codec
-  alias Matara.Work.Events.{WorkItemCreated, WorkOrderCreated, WorkOrderSubmitted}
+
+  alias Matara.Work.Events.{
+    WorkItemAccepted,
+    WorkItemAmended,
+    WorkItemCommitted,
+    WorkItemCreated,
+    WorkItemPushedBack,
+    WorkItemRejected,
+    WorkItemReturned,
+    WorkOrderCreated,
+    WorkOrderSubmitted
+  }
+
   alias Matara.Work.WorkOrder
 
   setup do
@@ -220,6 +232,113 @@ defmodule Matara.Work.EventedTest do
       assert ids(page) == [ctx.first.id]
 
       assert {:ok, %{data: []}} = Evented.list_work_orders(%Scope{kind: :runtime}, %{})
+    end
+  end
+
+  describe "handoff and review" do
+    setup ctx do
+      {:ok, submitted} = Evented.submit_work_order(ctx.member, ctx.attrs)
+      root = submitted.root_work_item_id
+
+      %{
+        submitted: submitted,
+        root: root,
+        supplier: %{runner(root) | station_id: ctx.station.id}
+      }
+    end
+
+    defp view(id), do: Repo.get!(Views.WorkItem, id)
+
+    test "takes the root Work Item from handoff through review to acceptance", ctx do
+      root = ctx.root
+
+      assert {:ok, _} =
+               Evented.push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
+
+      assert %{state: "pushed_back", push_back_count: 1} = view(root)
+
+      assert {:ok, _} =
+               Evented.amend_work_item(ctx.owner, to_string(root), %{
+                 "reply" => "Home",
+                 "title" => "Delivery home"
+               })
+
+      assert %{state: "in_handoff", title: "Delivery home", push_back_count: 1} = view(root)
+
+      assert {:ok, _} =
+               Evented.commit_work_item(ctx.supplier, root, %{"understanding" => "I will deliver"})
+
+      assert {:ok, _} = Evented.return_work_item(ctx.supplier, root, %{"result" => "Done"})
+      assert %{state: "in_review", returned_attempt: 1} = view(root)
+
+      assert {:ok, _} = Evented.reject_work_item(ctx.member, root, %{"reason" => "Wrong door"})
+      assert %{state: "in_work", attempt: 2} = view(root)
+
+      assert {:ok, _} = Evented.return_work_item(ctx.supplier, root, %{"result" => "Done again"})
+
+      assert {:ok, %WorkOrder{} = work_order} = Evented.accept_work_item(ctx.member, root, %{})
+
+      assert %{state: :accepted, attempt: 2, result: "Done again"} = work_order.work_items[root]
+
+      assert %{
+               state: "accepted",
+               attempt: 2,
+               result: "Done again",
+               returned_attempt: 2,
+               commitment: "I will deliver"
+             } = view(root)
+
+      assert [
+               %WorkOrderCreated{},
+               %WorkOrderSubmitted{},
+               %WorkItemCreated{},
+               %WorkItemPushedBack{round: 1, rounds: 5},
+               %WorkItemAmended{amended_by_user_id: amended_by},
+               %WorkItemCommitted{},
+               %WorkItemReturned{attempt: 1},
+               %WorkItemRejected{attempt: 1, rejected_by_user_id: rejected_by},
+               %WorkItemReturned{attempt: 2},
+               %WorkItemAccepted{attempt: 2}
+             ] = events = stored_events(work_order)
+
+      assert {amended_by, rejected_by} == {ctx.owner.subject_id, ctx.member.subject_id}
+      assert Enum.reduce(events, %WorkOrder{}, &WorkOrder.apply_event(&2, &1)) == work_order
+    end
+
+    test "uses the push back rounds of the Work Order's Revision", ctx do
+      Repo.update_all(
+        from(revision in Revision, where: revision.id == ^ctx.floor.default_revision_id),
+        set: [handoff_rounds: 1]
+      )
+
+      assert {:ok, _} = Evented.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "?"})
+      assert {:ok, _} = Evented.amend_work_item(ctx.member, ctx.root, %{"reply" => "Home"})
+
+      assert {:error, {:rule, "You have used all 1 rounds of push back" <> _}} =
+               Evented.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "?"})
+    end
+
+    test "returns refusals without appending", ctx do
+      assert {:error, {:forbidden, _message}} =
+               Evented.commit_work_item(ctx.member, ctx.root, %{"understanding" => "Me"})
+
+      assert {:error, {:rule, _message}} = Evented.accept_work_item(ctx.member, ctx.root, %{})
+      assert length(stored_events(ctx.submitted)) == 3
+      assert %{state: "in_handoff"} = view(ctx.root)
+    end
+
+    test "returns invalid input before reading the Work Order", ctx do
+      assert {:error, %Ecto.Changeset{} = changeset} =
+               Evented.reject_work_item(ctx.member, Ids.new_work_item_id(), %{"reason" => ""})
+
+      assert %{reason: ["must say what the supplier should change"]} = errors_on(changeset)
+    end
+
+    test "is not found for an id that is not a Work Item", ctx do
+      for id <- [Ids.new_work_item_id(), ctx.submitted.id, Ecto.UUID.generate(), "x", nil] do
+        assert {:error, :not_found} =
+                 Evented.commit_work_item(ctx.supplier, id, %{"understanding" => "Me"})
+      end
     end
   end
 

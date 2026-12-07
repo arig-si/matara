@@ -2,12 +2,29 @@ defmodule Matara.Work.Evented.Codec do
   @moduledoc false
 
   alias Matara.EventStore.{EventData, RecordedEvent}
-  alias Matara.Work.Events.{WorkItemCreated, WorkOrderCreated, WorkOrderSubmitted}
+
+  alias Matara.Work.Events.{
+    WorkItemAccepted,
+    WorkItemAmended,
+    WorkItemCommitted,
+    WorkItemCreated,
+    WorkItemPushedBack,
+    WorkItemRejected,
+    WorkItemReturned,
+    WorkOrderCreated,
+    WorkOrderSubmitted
+  }
 
   @modules %{
     "work_order.created" => WorkOrderCreated,
     "work_order.submitted" => WorkOrderSubmitted,
-    "work_item.created" => WorkItemCreated
+    "work_item.created" => WorkItemCreated,
+    "work_item.committed" => WorkItemCommitted,
+    "work_item.pushed_back" => WorkItemPushedBack,
+    "work_item.amended" => WorkItemAmended,
+    "work_item.returned" => WorkItemReturned,
+    "work_item.accepted" => WorkItemAccepted,
+    "work_item.rejected" => WorkItemRejected
   }
   @types Map.new(@modules, fn {type, module} -> {module, type} end)
 

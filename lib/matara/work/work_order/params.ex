@@ -40,6 +40,61 @@ defmodule Matara.Work.WorkOrder.Params do
     |> apply_action(:submit_work_order)
   end
 
+  def commit_work_item(attrs) do
+    %{understanding: :string}
+    |> required_text(attrs, :understanding, "must not be empty")
+    |> apply_action(:commit_work_item)
+  end
+
+  def push_back_work_item(attrs) do
+    %{reasons: :string}
+    |> required_text(attrs, :reasons, "must not be empty")
+    |> apply_action(:push_back_work_item)
+  end
+
+  @amend_work_item %{reply: :string, title: :string, request: :string, acceptance: :string}
+
+  def amend_work_item(attrs) do
+    @amend_work_item
+    |> required_text(attrs, :reply, "must not be empty")
+    |> validate(:title, 1_000, :nonempty_string)
+    |> validate(:request, 100_000, :nonempty_string)
+    |> validate(:acceptance, 100_000)
+    |> apply_action(:amend_work_item)
+  end
+
+  def return_work_item(attrs) do
+    types = %{result: :string}
+
+    {blank(types), types}
+    |> cast(attrs, Map.keys(types), empty_values: [])
+    |> validate_required([:result])
+    |> validate(:result, 100_000, :nonempty_string)
+    |> apply_action(:return_work_item)
+  end
+
+  def accept_work_item(attrs) do
+    {%{}, %{}}
+    |> cast(attrs, [])
+    |> apply_action(:accept_work_item)
+  end
+
+  def reject_work_item(attrs) do
+    %{reason: :string}
+    |> required_text(attrs, :reason, "must say what the supplier should change")
+    |> apply_action(:reject_work_item)
+  end
+
+  defp required_text(types, attrs, field, message) do
+    {blank(types), types}
+    |> cast(attrs, Map.keys(types), empty_values: [])
+    |> validate_required([field], message: message)
+    |> validate_change(field, fn _, text ->
+      if String.trim(text) == "", do: [{field, message}], else: []
+    end)
+    |> validate(field, 100_000)
+  end
+
   defp blank(types), do: Map.new(types, fn {field, _type} -> {field, nil} end)
 
   defp validate_one_customer(changeset) do

@@ -2,7 +2,19 @@ defmodule Matara.Work.Views.WorkItemTest do
   use ExUnit.Case, async: true
 
   alias Ecto.Multi
-  alias Matara.Work.Events.{WorkItemCreated, WorkOrderCreated, WorkOrderSubmitted}
+
+  alias Matara.Work.Events.{
+    WorkItemAccepted,
+    WorkItemAmended,
+    WorkItemCommitted,
+    WorkItemCreated,
+    WorkItemPushedBack,
+    WorkItemRejected,
+    WorkItemReturned,
+    WorkOrderCreated,
+    WorkOrderSubmitted
+  }
+
   alias Matara.Work.Ids
   alias Matara.Work.Views.WorkItem
 
@@ -50,5 +62,46 @@ defmodule Matara.Work.Views.WorkItemTest do
         ] do
       assert WorkItem.project(multi, event) == multi
     end
+  end
+
+  defp update(event) do
+    assert [{{WorkItem, id, step}, {:update_all, query, [set: changes], []}}] =
+             Multi.new() |> WorkItem.project(event) |> Multi.to_list()
+
+    assert id == event.work_item_id
+    assert inspect(query) =~ "where: w0.id == ^"
+    {step, changes}
+  end
+
+  test "follows the Work Item through handoff and review", %{work_order_id: wo, id: id} do
+    ids = %{work_order_id: wo, work_item_id: id}
+
+    for {event, step, changes} <- [
+          {%WorkItemCommitted{understanding: "I will deliver"}, :committed,
+           [state: "in_work", commitment: "I will deliver"]},
+          {%WorkItemPushedBack{reasons: "Which?", round: 2, rounds: 5}, :pushed_back,
+           [state: "pushed_back", push_back_count: 2]},
+          {%WorkItemAmended{reply: "Home", acceptance: "", rounds_reset: false}, :amended,
+           [state: "in_handoff", acceptance: ""]},
+          {%WorkItemAmended{reply: "Home", title: "Delivery home", rounds_reset: true}, :amended,
+           [state: "in_handoff", title: "Delivery home", push_back_count: 0, commitment: nil]},
+          {%WorkItemReturned{result: "Delivered", attempt: 2}, :returned,
+           [state: "in_review", result: "Delivered", returned_attempt: 2]},
+          {%WorkItemAccepted{attempt: 2}, :accepted, [state: "accepted"]},
+          {%WorkItemRejected{reason: "Wrong door", attempt: 1}, :rejected,
+           [state: "in_work", attempt: 2]}
+        ] do
+      assert update(struct!(event, ids)) == {step, changes}
+    end
+  end
+
+  test "starts a created Work Item in handoff on its first attempt", ctx do
+    event = %WorkItemCreated{work_item_id: ctx.id, work_order_id: ctx.work_order_id}
+
+    assert [{_name, {:insert, changeset, _opts}}] =
+             Multi.new() |> WorkItem.project(event) |> Multi.to_list()
+
+    assert %WorkItem{state: "in_handoff", attempt: 1, push_back_count: 0} =
+             Ecto.Changeset.apply_changes(changeset)
   end
 end

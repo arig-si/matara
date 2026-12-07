@@ -82,4 +82,68 @@ defmodule Matara.Work.WorkOrder.ParamsTest do
                errors_on(changeset)
     end
   end
+
+  describe "the handoff and review actions" do
+    test "take their text" do
+      assert {:ok, %{understanding: "I will deliver"}} =
+               Params.commit_work_item(%{"understanding" => "I will deliver"})
+
+      assert {:ok, %{reasons: "Which address?"}} =
+               Params.push_back_work_item(%{"reasons" => "Which address?"})
+
+      assert {:ok, %{result: "Delivered"}} = Params.return_work_item(%{"result" => "Delivered"})
+      assert {:ok, %{reason: "Wrong door"}} = Params.reject_work_item(%{"reason" => "Wrong door"})
+      assert {:ok, %{}} = Params.accept_work_item(%{})
+    end
+
+    test "require text that is not blank" do
+      for {fun, field, message} <- [
+            {:commit_work_item, :understanding, "must not be empty"},
+            {:push_back_work_item, :reasons, "must not be empty"},
+            {:amend_work_item, :reply, "must not be empty"},
+            {:reject_work_item, :reason, "must say what the supplier should change"}
+          ] do
+        for attrs <- [%{}, %{to_string(field) => " "}] do
+          assert {:error, changeset} = apply(Params, fun, [attrs])
+          assert %{^field => [^message]} = errors_on(changeset)
+        end
+      end
+    end
+
+    test "require a result that is not empty" do
+      for attrs <- [%{}, %{"result" => ""}] do
+        assert {:error, changeset} = Params.return_work_item(attrs)
+        assert %{result: ["can't be blank"]} = errors_on(changeset)
+      end
+    end
+
+    test "limit the length of text" do
+      long = String.duplicate("a", 100_001)
+
+      assert {:error, changeset} = Params.commit_work_item(%{"understanding" => long})
+      assert %{understanding: ["must be at most 100000 characters"]} = errors_on(changeset)
+    end
+  end
+
+  describe "amend_work_item/1" do
+    test "gives every field, nil when not given" do
+      assert {:ok, %{reply: "Home", title: nil, request: nil, acceptance: ""}} =
+               Params.amend_work_item(%{"reply" => "Home", "acceptance" => ""})
+    end
+
+    test "refuses an empty title or request and limits the title" do
+      assert {:error, changeset} =
+               Params.amend_work_item(%{"reply" => "Home", "title" => "", "request" => ""})
+
+      assert %{title: ["can't be blank"], request: ["can't be blank"]} = errors_on(changeset)
+
+      assert {:error, changeset} =
+               Params.amend_work_item(%{
+                 "reply" => "Home",
+                 "title" => String.duplicate("a", 1_001)
+               })
+
+      assert %{title: ["must be at most 1000 characters"]} = errors_on(changeset)
+    end
+  end
 end

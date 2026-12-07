@@ -3,7 +3,19 @@ defmodule Matara.Work.Evented.CodecTest do
 
   alias Matara.EventStore.{EventData, RecordedEvent}
   alias Matara.Work.Ids
-  alias Matara.Work.Events.{WorkItemCreated, WorkOrderCreated, WorkOrderSubmitted}
+
+  alias Matara.Work.Events.{
+    WorkItemAccepted,
+    WorkItemAmended,
+    WorkItemCommitted,
+    WorkItemCreated,
+    WorkItemPushedBack,
+    WorkItemRejected,
+    WorkItemReturned,
+    WorkOrderCreated,
+    WorkOrderSubmitted
+  }
+
   alias Matara.Work.Evented.Codec
 
   defp stored(%EventData{event_type: type, data: data}),
@@ -40,6 +52,33 @@ defmodule Matara.Work.Evented.CodecTest do
     ]
 
     for {type, event} <- events do
+      assert %EventData{event_type: ^type} = data = Codec.encode(event)
+      assert Codec.decode(stored(data)) == event
+    end
+  end
+
+  test "stores the handoff and review events under their types and loads them back" do
+    ids = %{work_order_id: Ids.new_work_order_id(), work_item_id: Ids.new_work_item_id()}
+    user_id = Ecto.UUID.generate()
+
+    events = [
+      {"work_item.committed", %WorkItemCommitted{understanding: "I will deliver"}},
+      {"work_item.pushed_back", %WorkItemPushedBack{reasons: "Which?", round: 1, rounds: 5}},
+      {"work_item.amended",
+       %WorkItemAmended{
+         reply: "Home",
+         title: "Delivery home",
+         acceptance: "",
+         rounds_reset: true,
+         amended_by_user_id: user_id
+       }},
+      {"work_item.returned", %WorkItemReturned{result: "Delivered", attempt: 2}},
+      {"work_item.accepted", %WorkItemAccepted{attempt: 2, accepted_by_user_id: user_id}},
+      {"work_item.rejected", %WorkItemRejected{reason: "Wrong door", attempt: 1}}
+    ]
+
+    for {type, event} <- events do
+      event = struct!(event, ids)
       assert %EventData{event_type: ^type} = data = Codec.encode(event)
       assert Codec.decode(stored(data)) == event
     end

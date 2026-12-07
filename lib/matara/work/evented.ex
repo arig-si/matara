@@ -95,6 +95,71 @@ defmodule Matara.Work.Evented do
     end
   end
 
+  def commit_work_item(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.commit_work_item(attrs),
+         {:ok, target} <- locate_work_item(work_item_id),
+         do: act(scope, target, params, &WorkOrder.commit_work_item/3, opts)
+  end
+
+  def push_back_work_item(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.push_back_work_item(attrs),
+         {:ok, target} <- locate_work_item(work_item_id),
+         {:ok, revision} <- Revisions.get_revision(scope, target.revision_id) do
+      params = Map.put(params, :handoff_rounds, revision.handoff_rounds)
+      act(scope, target, params, &WorkOrder.push_back_work_item/3, opts)
+    end
+  end
+
+  def amend_work_item(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.amend_work_item(attrs),
+         {:ok, target} <- locate_work_item(work_item_id),
+         do: act(scope, target, params, &WorkOrder.amend_work_item/3, opts)
+  end
+
+  def return_work_item(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.return_work_item(attrs),
+         {:ok, target} <- locate_work_item(work_item_id),
+         do: act(scope, target, params, &WorkOrder.return_work_item/3, opts)
+  end
+
+  def accept_work_item(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.accept_work_item(attrs),
+         {:ok, target} <- locate_work_item(work_item_id),
+         do: act(scope, target, params, &WorkOrder.accept_work_item/3, opts)
+  end
+
+  def reject_work_item(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.reject_work_item(attrs),
+         {:ok, target} <- locate_work_item(work_item_id),
+         do: act(scope, target, params, &WorkOrder.reject_work_item/3, opts)
+  end
+
+  defp locate_work_item(id) do
+    with {:ok, id} <- Ids.parse_work_item_id(id),
+         %{} = target <-
+           Repo.one(
+             from item in Views.WorkItem,
+               join: work_order in Views.WorkOrder,
+               on: work_order.id == item.work_order_id,
+               where: item.id == ^id,
+               select: %{
+                 work_item_id: item.id,
+                 work_order_id: item.work_order_id,
+                 revision_id: work_order.revision_id
+               }
+           ) do
+      {:ok, target}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  defp act(scope, target, params, action, opts) do
+    params = Map.put(params, :work_item_id, target.work_item_id)
+    action_opts = Keyword.put(opts, :actor, scope)
+    execute(target.work_order_id, &action.(&1, params, action_opts), opts)
+  end
+
   defp resolve_customer(scope, %{customer_email: email} = params) when is_binary(email) do
     case Accounts.get_person_by_email(scope, email) do
       {:ok, person} ->
