@@ -39,80 +39,83 @@ defmodule Matara.Work.WorkOrder do
     work_items: %{}
   ]
 
-  def submit_work_order(%__MODULE__{status: :new}, params, _opts) do
-    work_item_params =
-      params
-      |> Map.drop([:root_work_item_id])
-      |> Map.put(:work_item_id, params.root_work_item_id)
+  def submit_work_order(%__MODULE__{status: :new} = work_order, params) do
+    root = %WorkItem{id: params.root_work_item_id}
 
     {:ok,
      [
-       work_order_created(params),
-       work_order_submitted(params),
-       work_item_created(work_item_params)
+       work_order_created(work_order, params),
+       work_order_submitted(work_order, params),
+       work_item_created(work_order, root, params)
      ]}
   end
 
-  def submit_work_order(%__MODULE__{}, _params, _opts),
+  def submit_work_order(%__MODULE__{}, _params),
     do: {:error, {:conflict, "the Work Order is not new"}}
 
-  def commit_work_item(%__MODULE__{} = work_order, params, opts) do
+  def commit_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
-         :ok <- WorkItem.check(item, :commit, opts[:actor]) do
+         :ok <- WorkItem.check(item, :commit) do
       {:ok, [work_item_committed(work_order, item, params)]}
     end
   end
 
-  def push_back_work_item(%__MODULE__{} = work_order, params, opts) do
+  def push_back_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
-         :ok <- WorkItem.check(item, :push_back, opts[:actor]),
+         :ok <- WorkItem.check(item, :push_back),
          :ok <- check_rounds(item, params.handoff_rounds) do
       {:ok, [work_item_pushed_back(work_order, item, params)]}
     end
   end
 
-  def amend_work_item(%__MODULE__{} = work_order, params, opts) do
+  def amend_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
-         :ok <- WorkItem.check(item, :amend, opts[:actor]) do
-      {:ok, [work_item_amended(work_order, item, params, opts[:actor])]}
+         :ok <- WorkItem.check(item, :amend) do
+      {:ok, [work_item_amended(work_order, item, params)]}
     end
   end
 
-  def return_work_item(%__MODULE__{} = work_order, params, opts) do
+  def return_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
-         :ok <- WorkItem.check(item, :return, opts[:actor]) do
+         :ok <- WorkItem.check(item, :return) do
       {:ok, [work_item_returned(work_order, item, params)]}
     end
   end
 
-  def accept_work_item(%__MODULE__{} = work_order, params, opts) do
+  def accept_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
-         :ok <- WorkItem.check(item, :accept, opts[:actor]) do
-      {:ok, [work_item_accepted(work_order, item, opts[:actor])]}
+         :ok <- WorkItem.check(item, :accept) do
+      {:ok, [work_item_accepted(work_order, item, params)]}
     end
   end
 
-  def reject_work_item(%__MODULE__{} = work_order, params, opts) do
+  def reject_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
-         :ok <- WorkItem.check(item, :reject, opts[:actor]) do
-      {:ok, [work_item_rejected(work_order, item, params, opts[:actor])]}
+         :ok <- WorkItem.check(item, :reject) do
+      {:ok, [work_item_rejected(work_order, item, params)]}
     end
   end
 
-  def create_child_work_item(%__MODULE__{} = work_order, params, opts) do
+  def create_child_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, parent} <- fetch_work_item(work_order, params.work_item_id),
-         :ok <- WorkItem.check(parent, :create_child, opts[:actor]),
+         :ok <- WorkItem.check(parent, :create_child),
          :ok <- check_unallocated(work_order, parent, params.budget_nano) do
-      {:ok, [work_item_created(child_params(work_order, parent, params))]}
+      child = %WorkItem{
+        id: params.child_work_item_id,
+        parent_id: parent.id,
+        customer_station_id: parent.station_id
+      }
+
+      {:ok, [work_item_created(work_order, child, params)]}
     end
   end
 
-  def cancel_work_item(%__MODULE__{} = work_order, params, opts) do
+  def cancel_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
-         :ok <- WorkItem.check(item, :cancel, opts[:actor]) do
+         :ok <- WorkItem.check(item, :cancel) do
       {:ok,
        for cancelled <- open_subtree(work_order, item) do
-         work_item_cancelled(work_order, cancelled, item, params, opts[:actor])
+         work_item_cancelled(work_order, cancelled, params)
        end}
     end
   end
@@ -160,20 +163,9 @@ defmodule Matara.Work.WorkOrder do
     end
   end
 
-  defp child_params(work_order, parent, params) do
-    params
-    |> Map.take([:station_id, :title, :request, :acceptance, :profile, :budget_nano])
-    |> Map.merge(%{
-      work_item_id: params.child_work_item_id,
-      work_order_id: work_order.id,
-      parent_id: parent.id,
-      customer_station_id: parent.station_id
-    })
-  end
-
-  defp work_order_created(params) do
+  defp work_order_created(work_order, params) do
     %WorkOrderCreated{
-      work_order_id: params.work_order_id,
+      work_order_id: work_order.id,
       floor_id: params.floor_id,
       revision_id: params.revision_id,
       customer_id: params.customer_id,
@@ -181,21 +173,21 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
-  defp work_order_submitted(params) do
+  defp work_order_submitted(work_order, params) do
     %WorkOrderSubmitted{
-      work_order_id: params.work_order_id,
+      work_order_id: work_order.id,
       root_work_item_id: params.root_work_item_id,
       submitted_by_user_id: params.submitted_by_user_id
     }
   end
 
-  defp work_item_created(params) do
+  defp work_item_created(work_order, item, params) do
     %WorkItemCreated{
-      work_item_id: params.work_item_id,
-      work_order_id: params.work_order_id,
-      parent_id: params[:parent_id],
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      parent_id: item.parent_id,
       station_id: params.station_id,
-      customer_station_id: params[:customer_station_id],
+      customer_station_id: item.customer_station_id,
       title: params.title,
       request: params.request,
       acceptance: params.acceptance,
@@ -222,7 +214,7 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
-  defp work_item_amended(work_order, item, params, actor) do
+  defp work_item_amended(work_order, item, params) do
     edits = WorkItem.amend(item, params).changes
 
     %WorkItemAmended{
@@ -233,7 +225,7 @@ defmodule Matara.Work.WorkOrder do
       request: edits[:request],
       acceptance: edits[:acceptance],
       rounds_reset: item.state != :pushed_back,
-      amended_by_user_id: WorkItem.customer_user_id(actor)
+      amended_by_user_id: params.amended_by_user_id
     }
   end
 
@@ -246,32 +238,32 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
-  defp work_item_accepted(work_order, item, actor) do
+  defp work_item_accepted(work_order, item, params) do
     %WorkItemAccepted{
       work_item_id: item.id,
       work_order_id: work_order.id,
       attempt: item.attempt,
-      accepted_by_user_id: WorkItem.customer_user_id(actor)
+      accepted_by_user_id: params.accepted_by_user_id
     }
   end
 
-  defp work_item_rejected(work_order, item, params, actor) do
+  defp work_item_rejected(work_order, item, params) do
     %WorkItemRejected{
       work_item_id: item.id,
       work_order_id: work_order.id,
       reason: params.reason,
       attempt: item.attempt,
-      rejected_by_user_id: WorkItem.customer_user_id(actor)
+      rejected_by_user_id: params.rejected_by_user_id
     }
   end
 
-  defp work_item_cancelled(work_order, item, cancelled_with, params, actor) do
+  defp work_item_cancelled(work_order, item, params) do
     %WorkItemCancelled{
       work_item_id: item.id,
       work_order_id: work_order.id,
-      cancelled_with: cancelled_with.id,
+      cancelled_with: params.work_item_id,
       reason: params.reason,
-      cancelled_by_user_id: WorkItem.customer_user_id(actor)
+      cancelled_by_user_id: params.cancelled_by_user_id
     }
   end
 
