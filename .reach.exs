@@ -82,6 +82,7 @@
       "Matara.Work.Ids",
       "Matara.Work.WorkOrder",
       "Matara.Work.WorkOrder.Params",
+      "Matara.Work.WorkOrder.WorkItem",
       "Matara.Work.Events.*",
       "Matara.Work.Evented",
       "Matara.Work.Evented.Codec",

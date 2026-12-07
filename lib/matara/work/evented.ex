@@ -95,6 +95,97 @@ defmodule Matara.Work.Evented do
     end
   end
 
+  def commit_work_item(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.commit_work_item(attrs),
+         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
+         do:
+           execute(
+             params.work_order_id,
+             &WorkOrder.commit_work_item(&1, params, actor: scope),
+             opts
+           )
+  end
+
+  def push_back_work_item(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.push_back_work_item(attrs),
+         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
+         do:
+           execute(
+             params.work_order_id,
+             &WorkOrder.push_back_work_item(&1, params, actor: scope),
+             opts
+           )
+  end
+
+  def amend_work_item(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.amend_work_item(attrs),
+         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
+         do:
+           execute(
+             params.work_order_id,
+             &WorkOrder.amend_work_item(&1, params, actor: scope),
+             opts
+           )
+  end
+
+  def return_work_item(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.return_work_item(attrs),
+         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
+         do:
+           execute(
+             params.work_order_id,
+             &WorkOrder.return_work_item(&1, params, actor: scope),
+             opts
+           )
+  end
+
+  def accept_work_item(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.accept_work_item(attrs),
+         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
+         do:
+           execute(
+             params.work_order_id,
+             &WorkOrder.accept_work_item(&1, params, actor: scope),
+             opts
+           )
+  end
+
+  def reject_work_item(scope, work_item_id, attrs, opts \\ []) do
+    with {:ok, params} <- Params.reject_work_item(attrs),
+         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
+         do:
+           execute(
+             params.work_order_id,
+             &WorkOrder.reject_work_item(&1, params, actor: scope),
+             opts
+           )
+  end
+
+  defp add_work_item_and_revision(scope, work_item_id, params) do
+    with {:ok, id} <- Ids.parse_work_item_id(work_item_id),
+         %{} = found <-
+           Repo.one(
+             from item in Views.WorkItem,
+               join: work_order in Views.WorkOrder,
+               on: work_order.id == item.work_order_id,
+               where: item.id == ^id,
+               select: %{
+                 work_item_id: item.id,
+                 work_order_id: item.work_order_id,
+                 revision_id: work_order.revision_id
+               }
+           ),
+         {:ok, revision} <- Revisions.get_revision(scope, found.revision_id) do
+      {:ok,
+       params
+       |> Map.merge(Map.delete(found, :revision_id))
+       |> Map.put(:handoff_rounds, revision.handoff_rounds)}
+    else
+      {:error, reason} -> {:error, reason}
+      _ -> {:error, :not_found}
+    end
+  end
+
   defp resolve_customer(scope, %{customer_email: email} = params) when is_binary(email) do
     case Accounts.get_person_by_email(scope, email) do
       {:ok, person} ->
