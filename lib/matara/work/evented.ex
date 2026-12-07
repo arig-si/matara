@@ -8,6 +8,7 @@ defmodule Matara.Work.Evented do
   alias Matara.EventStore.Aggregate
 
   alias Matara.Work.Evented.{
+    Approvals,
     Attachments,
     Codec,
     History,
@@ -606,6 +607,47 @@ defmodule Matara.Work.Evented do
     with {:ok, item} <- find_runner_item(work_item_id),
          :ok <- Policy.authorize(scope, :read_transcript),
          do: Transcripts.read(item.id, requested_attempt)
+  end
+
+  def get_approval_claim(scope, work_item_id) do
+    with {:ok, item} <- authorize_runner(scope, :read_approval_claim, work_item_id),
+         do: Approvals.get_claim(item)
+  end
+
+  def claim_approvals(scope, work_item_id, attrs) do
+    with {:ok, item} <- authorize_runner(scope, :claim_approvals, work_item_id),
+         do: Approvals.claim(scope, item, attrs)
+  end
+
+  def release_approvals(scope, work_item_id, attrs) do
+    with {:ok, item} <- authorize_runner(scope, :release_approvals, work_item_id),
+         do: Approvals.release(item, attrs)
+  end
+
+  def raise_approval_request(scope, work_item_id, attrs) do
+    with {:ok, item} <- authorize_runner(scope, :raise_approval_request, work_item_id),
+         do: Approvals.raise_request(scope, item, attrs)
+  end
+
+  def get_runner_approval_request(scope, work_item_id, id, params) do
+    with {:ok, item} <- authorize_runner(scope, :read_approval_request, work_item_id),
+         do: Approvals.get_request(item, id, params)
+  end
+
+  def close_approval_request(scope, work_item_id, id, attrs) do
+    with {:ok, item} <- authorize_runner(scope, :close_approval_request, work_item_id),
+         do: Approvals.close_request(item, id, attrs)
+  end
+
+  def record_untranslatable_permission(scope, work_item_id, attrs) do
+    with {:ok, item} <-
+           authorize_runner(scope, :record_untranslatable_permission, work_item_id),
+         do: Approvals.record_untranslatable(item, attrs)
+  end
+
+  def approval_revision(scope, work_item_id) do
+    with {:ok, item} <- authorize_runner(scope, :read_approval_revision, work_item_id),
+         do: Approvals.revision(item)
   end
 
   def subscribe_heartbeats(scope, work_order_id) do

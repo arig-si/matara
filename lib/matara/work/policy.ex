@@ -21,6 +21,10 @@ defmodule Matara.Work.Policy do
   Runs of a Floor and mints runner tokens. An admin revokes a runner token.
   Only an owner retries the held runner of a Work Item.
 
+  The supplier of a Work Item claims its approvals, reads and releases its
+  claim, raises, reads and closes its ApprovalRequests, records a permission it
+  could not translate into one and reads the revision of its approvals.
+
   The supplier of a Work Item may ask its customer, and the runner of its parent
   may ask its supplier; a member may not ask. Only the one an Ask is addressed
   to may answer it: the runner of that Work Item on that Station, or the person,
@@ -43,7 +47,15 @@ defmodule Matara.Work.Policy do
     :clear_parked,
     :report_session,
     :append_transcript,
-    :read_input
+    :read_input,
+    :read_approval_claim,
+    :claim_approvals,
+    :release_approvals,
+    :raise_approval_request,
+    :read_approval_request,
+    :close_approval_request,
+    :record_untranslatable_permission,
+    :read_approval_revision
   ]
   @customer_actions [:amend, :accept, :reject, :cancel, :change_budget, :change_profile]
   @runtime_actions [:report_heartbeats, :report_actual, :list_runs, :mint_runner_token]
@@ -58,6 +70,14 @@ defmodule Matara.Work.Policy do
     change_budget: "change the budget of",
     change_profile: "change the profile of",
     read_input: "read the input Files of",
+    read_approval_claim: "read the approval claim of",
+    claim_approvals: "claim the approvals of",
+    release_approvals: "release the approvals of",
+    raise_approval_request: "raise an ApprovalRequest on",
+    read_approval_request: "read the ApprovalRequests of",
+    close_approval_request: "close an ApprovalRequest of",
+    record_untranslatable_permission: "record an untranslatable permission on",
+    read_approval_revision: "read the approval revision of",
     create_child: "create a child Work Item under",
     cancel: "cancel",
     commit: "commit",
