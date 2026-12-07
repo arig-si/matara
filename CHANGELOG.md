@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Add a Work Item's handoff and review to the event-sourced Work Order (#101)
 - Add the first Work views, written in the transaction of their events (#100)
 - Start an event-sourced Work Order with submit (#99)
 - Support MCP protocol version 2026-07-28 on the customer MCP (#97)
