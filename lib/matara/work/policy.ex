@@ -11,6 +11,10 @@ defmodule Matara.Work.Policy do
   The supplier of a Work Item reads its inbox and reports its spend. Its
   customer changes its budget, where a runner may only add to it.
 
+  The supplier of a Work Item reports its heartbeat and its session, parks
+  itself and clears its parked mark. The runtime reports the heartbeats of
+  every runner of a Floor and the actual state of every Work Item.
+
   The supplier of a Work Item may ask its customer, and the runner of its parent
   may ask its supplier; a member may not ask. Only the one an Ask is addressed
   to may answer it: the runner of that Work Item on that Station, or the person,
@@ -21,9 +25,25 @@ defmodule Matara.Work.Policy do
 
   alias Matara.Access.Scope
 
-  @supplier_actions [:commit, :push_back, :return, :create_child, :report_spend, :read_inbox]
+  @supplier_actions [
+    :commit,
+    :push_back,
+    :return,
+    :create_child,
+    :report_spend,
+    :read_inbox,
+    :report_heartbeat,
+    :park,
+    :clear_parked,
+    :report_session
+  ]
   @customer_actions [:amend, :accept, :reject, :cancel, :change_budget]
+  @runtime_actions [:report_heartbeats, :report_actual]
   @verbs %{
+    report_heartbeat: "report a heartbeat for",
+    park: "park the runner of",
+    clear_parked: "clear the parked mark of",
+    report_session: "report the session of",
     report_spend: "report spend on",
     read_inbox: "read the inbox of",
     change_budget: "change the budget of",
@@ -39,6 +59,9 @@ defmodule Matara.Work.Policy do
 
   def authorize(scope, :submit_work_order) when is_member(scope), do: :ok
   def authorize(_scope, :submit_work_order), do: {:error, :forbidden}
+
+  def authorize(%Scope{kind: :runtime}, action) when action in @runtime_actions, do: :ok
+  def authorize(_scope, action) when action in @runtime_actions, do: {:error, :forbidden}
 
   def authorize(scope, action, item) when action in @supplier_actions do
     if supplier?(item, scope),
