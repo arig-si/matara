@@ -1,9 +1,11 @@
 defmodule Matara.Work.Evented.Runners do
   @moduledoc """
   Keeps what runners report about their Work Items in `work_item_runners`, one
-  row per Work Item. Each report is one statement that inserts the row or
-  updates it, and refuses a report of a Run earlier than the row's `run`. It
-  appends no event.
+  row per Work Item. A report reads the row, computes what to store from it,
+  and writes it in one statement that inserts the row or updates it. That
+  statement refuses a report of a Run earlier than the row's `run`. No lock is
+  taken: two reports at the same instant may both compute from the same row,
+  and the later write wins. It appends no event.
 
   After a heartbeat changes, it tells the subscribers of the Work Order's topic
   `{:work_order_heartbeats, work_order_id}`.
@@ -27,14 +29,7 @@ defmodule Matara.Work.Evented.Runners do
     do: {:ok, get(item)}
 
   def report_heartbeat(item, run) do
-    heard = heard(run, now())
-
-    update =
-      from runner in WorkItemRunner,
-        where: runner.run <= ^run,
-        update: [set: [heard: ^heard, direct_heartbeat: true]]
-
-    with {:ok, runner} <- upsert(item, %{heard: heard, direct_heartbeat: true}, update) do
+    with {:ok, runner} <- write(item, [heard: heard(run, now()), direct_heartbeat: true], run) do
       notify(item.work_order_id)
       {:ok, runner}
     end
@@ -64,25 +59,8 @@ defmodule Matara.Work.Evented.Runners do
   def park(%{state: state} = item) when state in @final_states, do: {:ok, get(item)}
 
   def park(item) do
-    since = now()
-
-    update =
-      from runner in WorkItemRunner,
-        update: [
-          set: [
-            parked:
-              fragment(
-                "CASE WHEN ?->'run' = to_jsonb(?) THEN ? ELSE jsonb_build_object('run', ?, 'since', ?::text) END",
-                runner.parked,
-                runner.run,
-                runner.parked,
-                runner.run,
-                ^since
-              )
-          ]
-        ]
-
-    upsert(item, %{parked: %{"run" => 0, "since" => since}}, update)
+    runner = get(item)
+    write(item, [parked: parked(runner.parked, runner.run, now())], nil)
   end
 
   def clear_parked(%{state: "paused"} = item), do: {:ok, get(item)}
@@ -97,74 +75,59 @@ defmodule Matara.Work.Evented.Runners do
   end
 
   def report_actual(item, facts) do
-    since = now()
-    run = facts["run"]
-
-    report =
-      %{"crashes" => 0, "run" => 0}
-      |> Map.merge(facts)
-      |> Map.put("since", since)
-
-    update =
-      from runner in WorkItemRunner,
-        where: is_nil(type(^run, :integer)) or runner.run <= type(^run, :integer),
-        update: [
-          set: [
-            actual:
-              fragment(
-                """
-                (SELECT report || jsonb_build_object('since',
-                   CASE WHEN ? - 'since' = report
-                          OR (?->>'value' = 'running' AND report->>'value' = 'running'
-                              AND ?->'run' = report->'run')
-                        THEN ?->'since'
-                        ELSE to_jsonb(?::text) END)
-                 FROM (SELECT jsonb_build_object('crashes', coalesce(?->'crashes', '0'::jsonb),
-                                                 'run', coalesce(?->'run', '0'::jsonb)) || ? AS report) AS reported)
-                """,
-                runner.actual,
-                runner.actual,
-                runner.actual,
-                runner.actual,
-                ^since,
-                runner.actual,
-                runner.actual,
-                type(^facts, :map)
-              ),
-            run: fragment("coalesce(?, ?)", type(^run, :integer), runner.run)
-          ]
-        ]
-
-    upsert(item, %{actual: report, run: report["run"]}, update)
+    report = actual(get(item).actual, facts, now())
+    write(item, [actual: report, run: report["run"]], facts["run"])
   end
 
   def report_session(item, facts, output) do
-    since = now()
-    ciphertext = WorkItemRunner.encrypt_setup_output(output)
+    fields = [
+      session: session(get(item).session, facts, now()),
+      setup_output_ciphertext: WorkItemRunner.encrypt_setup_output(output)
+    ]
 
-    update =
-      from runner in WorkItemRunner,
-        where: runner.run <= ^facts["run"],
-        update: [
-          set: [
-            session:
-              fragment(
-                "CASE WHEN ? - 'since' = ? THEN ? ELSE ? || jsonb_build_object('since', ?::text) END",
-                runner.session,
-                type(^facts, :map),
-                runner.session,
-                type(^facts, :map),
-                ^since
-              ),
-            setup_output_ciphertext: ^ciphertext
-          ]
-        ]
+    write(item, fields, facts["run"])
+  end
 
-    upsert(
-      item,
-      %{session: Map.put(facts, "since", since), setup_output_ciphertext: ciphertext},
-      update
-    )
+  defp parked(%{"run" => run} = parked, run, _now), do: parked
+  defp parked(_parked, run, now), do: %{"run" => run, "since" => now}
+
+  defp actual(previous, facts, now) do
+    previous = previous || %{}
+
+    report =
+      Map.merge(
+        %{"crashes" => Map.get(previous, "crashes", 0), "run" => Map.get(previous, "run", 0)},
+        facts
+      )
+
+    Map.put(report, "since", actual_since(previous, report, now))
+  end
+
+  defp actual_since(%{"since" => since} = previous, report, now) do
+    if Map.delete(previous, "since") == report or still_running?(previous, report),
+      do: since,
+      else: now
+  end
+
+  defp actual_since(_previous, _report, now), do: now
+
+  defp still_running?(%{"value" => "running", "run" => run}, %{"value" => "running", "run" => run}),
+       do: true
+
+  defp still_running?(_previous, _report), do: false
+
+  defp session(%{"since" => _since} = previous, facts, now) do
+    if Map.delete(previous, "since") == facts,
+      do: previous,
+      else: Map.put(facts, "since", now)
+  end
+
+  defp session(_previous, facts, now), do: Map.put(facts, "since", now)
+
+  defp write(item, fields, run) do
+    update = from(runner in WorkItemRunner, update: [set: ^fields])
+    update = if is_nil(run), do: update, else: where(update, [runner], runner.run <= ^run)
+    upsert(item, Map.new(fields), update)
   end
 
   defp upsert(item, fields, update) do
