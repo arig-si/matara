@@ -25,30 +25,39 @@ defmodule Matara.EventStore.ProjectionTest do
     %Projection{
       name: "totals",
       partition: "projection-test",
-      handle: fn multi, event ->
+      decode: &decode/1,
+      handle: fn multi, {:added, counter, n} ->
         multi
-        |> Multi.run({:fail, event.event_id}, fn _repo, _changes -> fail(fail_on, event) end)
+        |> Multi.run({:fail, counter}, fn _repo, _changes -> fail(fail_on, n) end)
         |> Multi.insert_all(
-          {:totals, event.event_id},
+          {:totals, counter},
           "projection_test_totals",
-          [%{stream_name: event.stream_name, total: event.data["n"], events: 1}],
-          on_conflict: [inc: [total: event.data["n"], events: 1]],
+          [%{stream_name: counter, total: n, events: 1}],
+          on_conflict: [inc: [total: n, events: 1]],
           conflict_target: :stream_name
         )
       end
     }
   end
 
-  defp fail(nil, _event), do: {:ok, nil}
+  defp decode(%{event_type: "test.added", data: %{"counter" => counter, "n" => n}}),
+    do: {:added, counter, n}
 
-  defp fail(failures, event) do
-    if event.data["n"] == 3 and Agent.get_and_update(failures, &{&1 > 0, max(&1 - 1, 0)}),
+  defp fail(nil, _n), do: {:ok, nil}
+
+  defp fail(failures, n) do
+    if n == 3 and Agent.get_and_update(failures, &{&1 > 0, max(&1 - 1, 0)}),
       do: raise("cannot add 3"),
       else: {:ok, nil}
   end
 
   defp append(stream_name, numbers, opts) do
-    events = Enum.map(numbers, &%EventData{event_type: "test.added", data: %{"n" => &1}})
+    events =
+      Enum.map(
+        numbers,
+        &%EventData{event_type: "test.added", data: %{"counter" => stream_name, "n" => &1}}
+      )
+
     EventStore.append(stream_name, :any, events, opts)
   end
 
@@ -66,8 +75,9 @@ defmodule Matara.EventStore.ProjectionTest do
     projection = %Projection{
       name: "order",
       partition: "projection-test",
-      handle: fn multi, event ->
-        send(seen, {:handled, event.event_number})
+      decode: &decode/1,
+      handle: fn multi, {:added, _counter, n} ->
+        send(seen, {:handled, n})
         multi
       end
     }
@@ -77,9 +87,10 @@ defmodule Matara.EventStore.ProjectionTest do
     start_supervised!({Projection, {projection, batch_size: 2}})
 
     assert :ok = EventStore.await_projection(projection, "counter-2", 1)
-    assert_received {:handled, 1}
-    assert_received {:handled, 2}
-    assert_received {:handled, 3}
+
+    assert {:messages, [{:handled, 1}, {:handled, 2}, {:handled, 3}]} =
+             Process.info(self(), :messages)
+
     assert last_seen("order") == 3
   end
 
@@ -147,6 +158,31 @@ defmodule Matara.EventStore.ProjectionTest do
 
     assert :ok = EventStore.await_projection(projection, "counter-1", 3)
     assert rows() == [["counter-1", 4, 2]]
+  end
+
+  test "rolls a batch back when a handler's step fails", %{opts: opts} do
+    projection = %Projection{
+      totals()
+      | name: "refusing",
+        handle: fn multi, {:added, counter, n} ->
+          totals().handle.(multi, {:added, counter, n})
+          |> Multi.run(:refuse, fn _repo, _changes ->
+            if n == 2, do: {:error, :refused}, else: {:ok, nil}
+          end)
+        end
+    }
+
+    {:ok, 2} = append("counter-1", [1, 2], opts)
+
+    log =
+      capture_log(fn ->
+        start_supervised!({Projection, projection})
+        assert {:error, :timeout} = EventStore.await_projection(projection, "counter-1", 1, 300)
+      end)
+
+    assert log =~ "step {:event_store, :projection, 2}: {:refuse, :refused}"
+    assert rows() == []
+    assert last_seen("refusing") == 0
   end
 
   test "reports a projection that is not running" do

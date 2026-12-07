@@ -117,25 +117,55 @@ defmodule Matara.EventStore.ProjectionServer do
   defp commit(state, events) do
     %{projection: projection, position_id: position_id, last_seen: last_seen} = state
     last = List.last(events).event_number
-    position = from(position in ProjectionPosition, where: position.id == ^position_id)
 
-    Multi.new()
-    |> Multi.run({:event_store, :projection, :position}, fn repo, _changes ->
-      case repo.one!(position |> lock("FOR UPDATE") |> select([p], p.last_seen)) do
-        ^last_seen -> {:ok, last_seen}
-        moved -> {:error, {:moved, moved}}
-      end
+    events
+    |> Enum.reduce(move_position(position_id, last_seen, last), fn event, multi ->
+      Multi.run(multi, {:event_store, :projection, event.event_number}, fn repo, _changes ->
+        handle(repo, projection, event)
+      end)
     end)
-    |> then(&Enum.reduce(events, &1, fn event, multi -> projection.handle.(multi, event) end))
-    |> Multi.update_all({:event_store, :projection, :handled}, position, set: [last_seen: last])
     |> Repo.transaction()
     |> case do
-      {:ok, _changes} -> {:ok, last}
-      {:error, {:event_store, :projection, :position}, {:moved, moved}, _} -> {:moved, moved}
-      {:error, step, reason, _changes} -> {:error, "step #{inspect(step)}: #{inspect(reason)}"}
+      {:ok, _changes} ->
+        {:ok, last}
+
+      {:error, {:event_store, :projection, :position}, :moved, _changes} ->
+        {:moved, last_seen(state)}
+
+      {:error, step, reason, _changes} ->
+        {:error, "step #{inspect(step)}: #{inspect(reason)}"}
     end
   catch
     kind, reason -> {:error, Exception.format(kind, reason, __STACKTRACE__)}
+  end
+
+  defp move_position(position_id, from, to) do
+    Multi.run(Multi.new(), {:event_store, :projection, :position}, fn repo, _changes ->
+      from(position in ProjectionPosition,
+        where: position.id == ^position_id and position.last_seen == ^from
+      )
+      |> repo.update_all(set: [last_seen: to])
+      |> case do
+        {1, _} -> {:ok, to}
+        {0, _} -> {:error, :moved}
+      end
+    end)
+  end
+
+  defp handle(repo, projection, event) do
+    case Multi.new() |> projection.handle.(projection.decode.(event)) |> repo.transaction() do
+      {:ok, changes} -> {:ok, changes}
+      {:error, step, reason, _changes} -> {:error, {step, reason}}
+    end
+  end
+
+  defp last_seen(state) do
+    Repo.one!(
+      from(position in ProjectionPosition,
+        where: position.id == ^state.position_id,
+        select: position.last_seen
+      )
+    )
   end
 
   defp fail(state, events, reason) do
