@@ -21,6 +21,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Cover the Work layer in `.reach.exs` with one pattern, so a new Work module needs no line there (#102)
 - Move the re-encryption of all secrets from Matara.Floors to MataraOps (#96)
 - Make Matara.Accounts the only module that reads the users table (#95)
 - Move Matara.History and Matara.Inbox under Matara.Work (#92)
