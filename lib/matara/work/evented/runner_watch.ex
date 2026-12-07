@@ -11,11 +11,9 @@ defmodule Matara.Work.Evented.RunnerWatch do
   silence, or found not responding before, it runs `Matara.Work.Runner.watch/2`
   with what the row says.
 
-  A row may change between the read and the Runner's decision. The decision
-  that a runner is not responding commits only if the row still has the
-  heartbeat and the running report it was decided from, so a heartbeat heard
-  in between cancels it. That update and a heartbeat's update of the row are
-  ordered by Postgres, and no lock is taken.
+  The Runner decides from the row as it was read, and no lock is taken. A
+  runner whose heartbeat comes in the same instant as a finding may get one
+  extra Run.
 
   A Runner's runner is wanted running while its Work Item is in handoff or in
   work and waits on no open Ask, as in `Matara.Work.Wanted`.
@@ -25,10 +23,8 @@ defmodule Matara.Work.Evented.RunnerWatch do
 
   import Ecto.Query
 
-  alias Ecto.Multi
   alias Matara.Repo
   alias Matara.Work.Evented.RunnerStream
-  alias Matara.Work.Events.RunnerNotResponding
   alias Matara.Work.Queries.Heartbeats
   alias Matara.Work.Runner
   alias Matara.Work.Views.{Ask, WorkItem, WorkItemRunner}
@@ -115,34 +111,13 @@ defmodule Matara.Work.Evented.RunnerWatch do
       at: now
     }
 
-    RunnerStream.execute(row.id, &Runner.watch(&1, params), [&still_silent(&1, &2, row)])
+    RunnerStream.execute(row.id, &Runner.watch(&1, params))
   end
-
-  defp still_silent(multi, %RunnerNotResponding{} = event, row) do
-    Multi.run(multi, {__MODULE__, :still_silent}, fn repo, _changes ->
-      unchanged =
-        from runner in WorkItemRunner,
-          where: runner.id == ^row.id,
-          where: fragment("?->>'since' = ?", runner.actual, ^row.actual["since"]),
-          where: fragment("(?->>'run')::bigint = ?", runner.actual, ^row.actual["run"]),
-          where: fragment("?->>'at' IS NOT DISTINCT FROM ?", runner.heard, ^heard_text(row.heard))
-
-      case repo.update_all(unchanged, set: [silences: event.silences]) do
-        {1, _} -> {:ok, row.id}
-        {0, _} -> {:error, :heard}
-      end
-    end)
-  end
-
-  defp still_silent(multi, _event, _row), do: multi
 
   defp heard_at(%{"at" => at, "run" => run}, actual_run) when run in [nil, actual_run],
     do: timestamp(at)
 
   defp heard_at(_heard, _actual_run), do: nil
-
-  defp heard_text(%{"at" => at}), do: at
-  defp heard_text(_heard), do: nil
 
   defp timestamp(iso) do
     {:ok, value, _offset} = DateTime.from_iso8601(iso)
