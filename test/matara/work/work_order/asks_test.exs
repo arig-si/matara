@@ -1,8 +1,6 @@
 defmodule Matara.Work.WorkOrder.AsksTest do
   use ExUnit.Case, async: true
 
-  import Matara.DataCase, only: [errors_on: 1]
-
   alias Matara.Work.Events.{
     AskAnswered,
     AskAsked,
@@ -234,20 +232,16 @@ defmodule Matara.Work.WorkOrder.AsksTest do
             {ctx.work_order, ctx.child, Ids.new_ask_id()}
           ] do
         params = ask_params(work_item_id, :customer, %{regarding_id: regarding_id})
-        assert {:error, changeset} = act(work_order, :ask, params)
+        assert {:error, {:rule, message}} = act(work_order, :ask, params)
 
-        assert %{
-                 regarding_id: [
-                   "must refer to an open Ask addressed to you when asking your customer"
-                 ]
-               } = errors_on(changeset)
+        assert message ==
+                 "regarding_id must refer to an open Ask addressed to you when asking your customer"
       end
     end
 
     test "refuses forwarding when asking the supplier", ctx do
       params = ask_params(ctx.child, :supplier, %{regarding_id: ctx.incoming})
-      assert {:error, changeset} = act(ctx.work_order, :ask, params)
-      assert %{regarding_id: [_]} = errors_on(changeset)
+      assert {:error, {:rule, "regarding_id must refer" <> _}} = act(ctx.work_order, :ask, params)
     end
   end
 

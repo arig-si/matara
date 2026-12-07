@@ -148,6 +148,71 @@ defmodule Matara.Work.WorkOrder.Params do
     |> apply_action(:answer_ask)
   end
 
+  @spend_details [:input_tokens, :output_tokens, :cache_read_tokens, :cache_write_tokens]
+
+  def report_spend(attrs) do
+    types = %{amount_nano: :integer}
+
+    {blank(types), types}
+    |> cast(attrs, Map.keys(types), empty_values: [])
+    |> validate_required([:amount_nano])
+    |> validate_number(:amount_nano,
+      greater_than_or_equal_to: 0,
+      less_than_or_equal_to: Input.max_bigint()
+    )
+    |> apply_action(:report_spend)
+    |> case do
+      {:ok, params} -> {:ok, Map.merge(params, spend_details(attrs))}
+      error -> error
+    end
+  end
+
+  def change_budget(attrs) do
+    types = %{delta_nano: :integer}
+    max = Input.max_bigint()
+
+    {blank(types), types}
+    |> cast(attrs, Map.keys(types), empty_values: [])
+    |> validate_required([:delta_nano])
+    |> validate_number(:delta_nano,
+      greater_than_or_equal_to: -max - 1,
+      less_than_or_equal_to: max
+    )
+    |> validate_change(:delta_nano, fn _, delta ->
+      if delta == 0,
+        do: [delta_nano: "must change the budget to a positive 64-bit value"],
+        else: []
+    end)
+    |> apply_action(:change_budget)
+  end
+
+  defp spend_details(attrs) do
+    counts = Map.new(@spend_details, &{&1, token_count(given(attrs, &1))})
+
+    Map.merge(counts, %{
+      model: model(given(attrs, :model)),
+      estimate: estimate(given(attrs, :estimate))
+    })
+  end
+
+  defp given(attrs, field), do: Map.get(attrs, Atom.to_string(field), Map.get(attrs, field))
+
+  defp token_count(count) when is_integer(count) and count >= 0,
+    do: min(count, Input.max_bigint())
+
+  defp token_count(_count), do: nil
+
+  defp model(value) when is_binary(value) and byte_size(value) > 0 do
+    if String.valid?(value) and not String.contains?(value, <<0>>) do
+      String.slice(value, 0, 200)
+    end
+  end
+
+  defp model(_value), do: nil
+
+  defp estimate(value) when is_boolean(value), do: value
+  defp estimate(_value), do: nil
+
   defp parse_ask_id(value) do
     case Ids.parse_ask_id(value) do
       {:ok, id} -> id

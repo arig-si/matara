@@ -255,6 +255,92 @@ defmodule Matara.Work.WorkOrder.ParamsTest do
     end
   end
 
+  describe "report_spend/1" do
+    test "takes the amount and the details of the spend" do
+      attrs = %{
+        "amount_nano" => 25,
+        "input_tokens" => 10,
+        "output_tokens" => 20,
+        "cache_read_tokens" => 30,
+        "cache_write_tokens" => 40,
+        "model" => "claude",
+        "estimate" => true
+      }
+
+      assert {:ok,
+              %{
+                amount_nano: 25,
+                input_tokens: 10,
+                output_tokens: 20,
+                cache_read_tokens: 30,
+                cache_write_tokens: 40,
+                model: "claude",
+                estimate: true
+              }} == Params.report_spend(attrs)
+    end
+
+    test "drops details it cannot use, as before" do
+      attrs = %{
+        "amount_nano" => 0,
+        "input_tokens" => -1,
+        "output_tokens" => "20",
+        "cache_read_tokens" => Matara.Input.max_bigint() + 1,
+        "model" => "",
+        "estimate" => "yes"
+      }
+
+      assert {:ok,
+              %{
+                amount_nano: 0,
+                input_tokens: nil,
+                output_tokens: nil,
+                cache_read_tokens: Matara.Input.max_bigint(),
+                cache_write_tokens: nil,
+                model: nil,
+                estimate: nil
+              }} == Params.report_spend(attrs)
+
+      assert {:ok, %{model: model}} =
+               Params.report_spend(%{"amount_nano" => 1, "model" => String.duplicate("m", 300)})
+
+      assert String.length(model) == 200
+    end
+
+    test "requires an amount from zero to 64 bits" do
+      assert {:error, changeset} = Params.report_spend(%{})
+      assert %{amount_nano: ["can't be blank"]} = errors_on(changeset)
+
+      for amount <- [-1, Matara.Input.max_bigint() + 1, "many"] do
+        assert {:error, changeset} = Params.report_spend(%{"amount_nano" => amount})
+        assert %{amount_nano: [_]} = errors_on(changeset)
+      end
+    end
+  end
+
+  describe "change_budget/1" do
+    test "takes a change up or down" do
+      assert {:ok, %{delta_nano: 5}} == Params.change_budget(%{"delta_nano" => 5})
+      assert {:ok, %{delta_nano: -5}} == Params.change_budget(%{"delta_nano" => -5})
+    end
+
+    test "requires a change that is not zero and fits 64 bits" do
+      assert {:error, changeset} = Params.change_budget(%{})
+      assert %{delta_nano: ["can't be blank"]} = errors_on(changeset)
+
+      assert {:error, changeset} = Params.change_budget(%{"delta_nano" => 0})
+
+      assert %{delta_nano: ["must change the budget to a positive 64-bit value"]} =
+               errors_on(changeset)
+
+      max = Matara.Input.max_bigint()
+
+      for delta <- [max + 1, -max - 2] do
+        assert {:error, changeset} = Params.change_budget(%{"delta_nano" => delta})
+        assert %{delta_nano: [_]} = errors_on(changeset)
+      end
+    end
+  end
+
   describe "answer_ask/1" do
     test "requires an answer and limits it" do
       assert {:ok, %{answer: "The back door"}} = Params.answer_ask(%{"answer" => "The back door"})

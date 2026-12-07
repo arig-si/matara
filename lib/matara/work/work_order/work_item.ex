@@ -11,12 +11,16 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   alias Matara.Work.Events.{
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemBudgetChanged,
     WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
+    WorkItemPaused,
     WorkItemPushedBack,
     WorkItemRejected,
-    WorkItemReturned
+    WorkItemResumed,
+    WorkItemReturned,
+    WorkItemSpendReported
   }
 
   alias Matara.Work.Ids
@@ -33,6 +37,8 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     field :acceptance, :string
     field :profile, :string
     field :budget_nano, :integer
+    field :own_spend_nano, :integer, default: 0
+    field :spent_nano, :integer, default: 0
     field :commitment, :string
     field :result, :string
     field :returned_attempt, :integer
@@ -90,6 +96,24 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   def apply_event(%__MODULE__{} = item, %WorkItemCancelled{}),
     do: update(item, state: :cancelled)
 
+  def apply_event(%__MODULE__{} = item, %WorkItemSpendReported{} = event) do
+    item
+    |> add_spend(event.amount_nano)
+    |> update(own_spend_nano: item.own_spend_nano + event.amount_nano)
+  end
+
+  def apply_event(%__MODULE__{} = item, %WorkItemBudgetChanged{} = event),
+    do: update(item, budget_nano: event.new_nano)
+
+  def apply_event(%__MODULE__{} = item, %WorkItemPaused{}),
+    do: update(item, state: :paused)
+
+  def apply_event(%__MODULE__{} = item, %WorkItemResumed{}),
+    do: update(item, state: :in_work)
+
+  def add_spend(%__MODULE__{} = item, amount),
+    do: update(item, spent_nano: item.spent_nano + amount)
+
   def add_child(%__MODULE__{} = item, child_id),
     do: update(item, child_ids: item.child_ids ++ [child_id])
 
@@ -112,9 +136,19 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   defp reset_rounds(changeset, false), do: changeset
 
   @final_states [:accepted, :cancelled]
+  @open_states [:in_handoff, :pushed_back, :in_work, :paused, :in_review]
   @verbs %{commit: "commit", push_back: "push back", accept: "accept", reject: "reject"}
 
   def final?(item), do: item.state in @final_states
+
+  def budget_change(%{state: :in_work} = item, _resume?)
+      when item.spent_nano >= item.budget_nano,
+      do: :paused
+
+  def budget_change(%{state: :paused} = item, true) when item.spent_nano < item.budget_nano,
+    do: :resumed
+
+  def budget_change(_item, _resume?), do: nil
 
   def check(%{state: :pushed_back} = item, action) when action in [:commit, :push_back] do
     rule(
@@ -158,6 +192,9 @@ defmodule Matara.Work.WorkOrder.WorkItem do
 
   def check(item, action) when action in [:accept, :reject],
     do: require_state(item, action, [:in_review])
+
+  def check(%{state: state} = item, :change_budget) when state in @final_states,
+    do: require_state(item, "add_budget", @open_states)
 
   def check(item, :return), do: require_state(item, "return_result", [:in_work])
   def check(_item, _action), do: :ok

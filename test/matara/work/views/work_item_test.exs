@@ -6,12 +6,16 @@ defmodule Matara.Work.Views.WorkItemTest do
   alias Matara.Work.Events.{
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemBudgetChanged,
     WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
+    WorkItemPaused,
     WorkItemPushedBack,
     WorkItemRejected,
+    WorkItemResumed,
     WorkItemReturned,
+    WorkItemSpendReported,
     WorkOrderCreated,
     WorkOrderSubmitted
   }
@@ -95,6 +99,38 @@ defmodule Matara.Work.Views.WorkItemTest do
         ] do
       assert update(struct!(event, ids)) == {step, changes}
     end
+  end
+
+  test "follows the budget and the paused state", %{work_order_id: wo, id: id} do
+    ids = %{work_order_id: wo, work_item_id: id}
+
+    for {event, step, changes} <- [
+          {%WorkItemBudgetChanged{delta_nano: 10, old_nano: 40, new_nano: 50}, :budget_changed,
+           [budget_nano: 50]},
+          {%WorkItemPaused{spent_nano: 40, budget_nano: 40}, :paused, [state: "paused"]},
+          {%WorkItemResumed{spent_nano: 40, budget_nano: 50}, :resumed, [state: "in_work"]}
+        ] do
+      assert update(struct!(event, ids)) == {step, changes}
+    end
+  end
+
+  test "adds spend to the Work Item and to every Work Item above it", ctx do
+    event = %WorkItemSpendReported{
+      work_item_id: ctx.id,
+      work_order_id: ctx.work_order_id,
+      amount_nano: 25
+    }
+
+    id = ctx.id
+
+    assert [
+             {{WorkItem, ^id, :spend_reported},
+              {:update_all, own, [inc: [own_spend_nano: 25]], []}},
+             {{WorkItem, ^id, :spent}, {:update_all, line, [inc: [spent_nano: 25]], []}}
+           ] = Multi.new() |> WorkItem.project(event) |> Multi.to_list()
+
+    assert inspect(own) =~ "where: w0.id == ^"
+    assert inspect(line) =~ "WITH RECURSIVE"
   end
 
   test "inserts a child Work Item with its parent and customer Station", ctx do
