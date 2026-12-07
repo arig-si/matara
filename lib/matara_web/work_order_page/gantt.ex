@@ -72,6 +72,7 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
           <div class="gantt-phone-list">
             <GanttPhoneRow.row
               :for={item <- @rows}
+              bands={@bands}
               href={"/dev/work-orders/#{@data.order_id}?item=#{item.id}"}
               selected={item.id == @data.selected_id}
               title={title(item)}
