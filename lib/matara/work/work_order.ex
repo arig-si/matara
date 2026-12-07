@@ -127,7 +127,6 @@ defmodule Matara.Work.WorkOrder do
 
   def cancel_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
-         :ok <- check_parent_not_paused(work_order, item),
          :ok <- WorkItem.check(item, :cancel) do
       {:ok,
        Enum.flat_map(open_subtree(work_order, item), fn cancelled ->

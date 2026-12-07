@@ -51,7 +51,10 @@ defmodule Matara.Application do
   defp projections do
     if Matara.Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox,
       do: [],
-      else: [{Matara.EventStore.Projection, Matara.Work.Evented.InboxProjection.projection()}]
+      else: [
+        {Matara.EventStore.Projection, Matara.Work.Evented.InboxProjection.projection()},
+        {Matara.EventStore.Projection, Matara.Work.Evented.WantedProjection.projection()}
+      ]
   end
 
   # Tell Phoenix to update the endpoint configuration

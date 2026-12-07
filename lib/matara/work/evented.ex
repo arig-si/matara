@@ -362,6 +362,69 @@ defmodule Matara.Work.Evented do
     end
   end
 
+  def list_runs(scope, floor_id, page) do
+    with :ok <- Policy.authorize(scope, :list_runs),
+         {:ok, floor_id} <- existing_floor(floor_id),
+         {:ok, page} <-
+           floor_id
+           |> runs()
+           |> Page.paginate(:id, page, & &1, Ids.work_item_id_format())
+           |> Page.map_page(&run/1) do
+      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
+    end
+  end
+
+  defp runs(floor_id) do
+    from wanted in Views.WorkItemWanted,
+      join: item in Views.WorkItem,
+      on: item.id == wanted.id,
+      join: work_order in Views.WorkOrder,
+      on: work_order.id == wanted.work_order_id,
+      join: revision in ^Revisions.revisions(),
+      on: revision.id == work_order.revision_id,
+      join: station in ^Revisions.stations(),
+      on: station.id == item.station_id,
+      left_join: runner in Views.WorkItemRunner,
+      on: runner.id == wanted.id,
+      where: work_order.floor_id == ^floor_id,
+      where:
+        fragment(
+          "(?, ?->>'value') IS DISTINCT FROM ('stopped', 'stopped')",
+          wanted.value,
+          runner.actual
+        ),
+      select: %{
+        id: wanted.id,
+        wanted: wanted,
+        actual: runner.actual,
+        supplying_station_id: station.id,
+        station_name: station.name,
+        profiles: station.profiles,
+        profile_name: item.profile,
+        image:
+          fragment(
+            "CASE WHEN json_typeof(? #> '{docker,image}') = 'string' THEN ? #>> '{docker,image}' END",
+            revision.runtime,
+            revision.runtime
+          )
+      }
+  end
+
+  defp run(row) do
+    with {:ok, profile} <- Revisions.selected_profile(row.profiles, row.profile_name) do
+      {:ok,
+       %{
+         work_item_id: to_string(row.id),
+         supplying_station_id: row.supplying_station_id,
+         station_name: row.station_name,
+         profile: profile,
+         wanted: Views.WorkItemWanted.wanted(row.wanted),
+         actual: row.actual,
+         image: row.image
+       }}
+    end
+  end
+
   def park_runner(scope, work_item_id) do
     with {:ok, item} <- authorize_runner(scope, :park, work_item_id),
          do: Runners.park(item)
