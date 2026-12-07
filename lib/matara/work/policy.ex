@@ -25,6 +25,10 @@ defmodule Matara.Work.Policy do
   claim, raises, reads and closes its ApprovalRequests, records a permission it
   could not translate into one and reads the revision of its approvals.
 
+  A person reads, lists, answers and counts the ApprovalRequests of the Work
+  Orders they are the customer of, or submitted when they have no customer; an
+  owner does so for every Work Order. No runner or runtime does.
+
   The supplier of a Work Item may ask its customer, and the runner of its parent
   may ask its supplier; a member may not ask. Only the one an Ask is addressed
   to may answer it: the runner of that Work Item on that Station, or the person,
@@ -142,6 +146,10 @@ defmodule Matara.Work.Policy do
         )
     end
   end
+
+  def approvals_for(%Scope{kind: :person, role: :owner}), do: :all
+  def approvals_for(%Scope{kind: :person, subject_id: id}), do: {:customer, id}
+  def approvals_for(_scope), do: :none
 
   def user_id(%Scope{kind: :person, subject_id: id}), do: id
   def user_id(_scope), do: nil

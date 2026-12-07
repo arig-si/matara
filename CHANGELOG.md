@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Bring the person's side of approvals to the event-sourced Work side (#126)
 - Bring the runner's side of approvals to the event-sourced Work Item (#125)
 - Give the event-sourced Work Order its History, built by a background projection (#124)
 - Keep a Work Item's transcript on the event-sourced side (#122)

@@ -2,7 +2,8 @@ defmodule Matara.Work.Evented.RunnerTokens do
   @moduledoc """
   The tokens of the runners of Work Items, kept in `access_tokens`. A token
   names one Work Item and one Run, and stays valid until it is revoked, or
-  until one hour after its Work Item ended. No lock is taken and no event is
+  until one hour after its Work Item ended. Revoking a token closes the waiting
+  ApprovalRequests its Run raised. No lock is taken and no event is
   appended: a token minted at the instant its Work Item ends expires with the
   others, because the lifetime is checked each time it is used.
   """
@@ -11,6 +12,7 @@ defmodule Matara.Work.Evented.RunnerTokens do
 
   alias Matara.Repo
   alias Matara.Access.{AccessToken, Scope, Tokens}
+  alias Matara.Work.Evented.{Approvals, History}
   alias Matara.Work.Ids
   alias Matara.Work.Views.WorkItem
 
@@ -48,9 +50,17 @@ defmodule Matara.Work.Evented.RunnerTokens do
     item_id = work_item_id(token)
 
     with true <- Repo.exists?(from item in WorkItem, where: item.id == ^item_id),
-         {:ok, token} <- Tokens.delete(token.id) do
-      Tokens.notify_revoked(token.id)
-      {:ok, token}
+         {:ok, {deleted, closed}} <-
+           Repo.transact(fn ->
+             with {:ok, deleted} <- Tokens.delete(token.id),
+                  do: {:ok, {deleted, Approvals.close_run(item_id, token.run)}}
+           end) do
+      Tokens.notify_revoked(deleted.id)
+
+      for work_order_id <- Enum.uniq(Enum.map(closed, & &1.work_order_id)),
+          do: History.notify(work_order_id)
+
+      {:ok, deleted}
     else
       _ -> {:error, :not_found}
     end
