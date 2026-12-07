@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Checks the migrations that this checkout adds to a base ref. The optional
-# second argument is the name to print for the base.
-#
-#   .github/workflows/scripts/check-migrations origin/main
-#   .github/workflows/scripts/check-migrations HEAD^1 main
-#
-# `mix ecto.gen.migration <name>` makes a file name that passes.
 set -euo pipefail
 
 base=${1:?usage: check-migrations <base-ref> [name]}
@@ -13,10 +6,8 @@ name=${2:-${base#origin/}}
 dir=priv/repo/migrations
 now=$(date -u +%Y%m%d%H%M%S)
 
-# .formatter.exs lives in the same directory and is not a migration.
 here=$(find "$dir" -maxdepth 1 -name '[!.]*.exs' -exec basename {} \; | sort)
 there=$(git ls-tree --name-only "$base" "$dir/" | xargs -n1 basename | grep -v '^\.' | sort)
-# A migration the base has and this checkout removed or renamed does not count.
 latest=$(comm -12 <(echo "$here") <(echo "$there") | tail -n1)
 added=$(comm -23 <(echo "$here") <(echo "$there"))
 
