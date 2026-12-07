@@ -108,6 +108,10 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Fix two authorization rules in Matara.Floors: setting the default revision has its own action, and the system scope is refused file reads (#94)
 - Fix a race in the removed-person LiveView test (#48)
 
+### Security
+
+- Limit password sign-in attempts per client address and per email (#109)
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
