@@ -7,7 +7,9 @@ defmodule Matara.Work.Events.WorkItemCreated do
   embedded_schema do
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix()
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix()
+    field :parent_id, TypeID, prefix: Ids.work_item_prefix()
     field :station_id, Ecto.UUID
+    field :customer_station_id, Ecto.UUID
     field :title, :string
     field :request, :string
     field :acceptance, :string

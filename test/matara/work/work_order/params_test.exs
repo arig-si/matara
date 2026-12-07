@@ -146,4 +146,78 @@ defmodule Matara.Work.WorkOrder.ParamsTest do
       assert %{title: ["must be at most 1000 characters"]} = errors_on(changeset)
     end
   end
+
+  describe "create_child_work_item/1" do
+    @child %{"title" => "Packing", "request" => "Pack the delivery", "budget_nano" => 40}
+
+    test "gives every field and takes the target by name or by id" do
+      station_id = Ecto.UUID.generate()
+
+      assert {:ok,
+              %{
+                title: "Packing",
+                request: "Pack the delivery",
+                acceptance: nil,
+                profile: nil,
+                budget_nano: 40,
+                supplier: "packer",
+                supplying_station_id: nil
+              }} = Params.create_child_work_item(Map.put(@child, "supplier", "packer"))
+
+      assert {:ok, %{supplier: nil, supplying_station_id: ^station_id}} =
+               Params.create_child_work_item(Map.put(@child, "supplying_station_id", station_id))
+    end
+
+    test "requires one target" do
+      assert {:error, changeset} = Params.create_child_work_item(@child)
+      assert %{supplying_station_id: ["can't be blank"]} = errors_on(changeset)
+
+      both =
+        Map.merge(@child, %{
+          "supplier" => "packer",
+          "supplying_station_id" => Ecto.UUID.generate()
+        })
+
+      assert {:error, changeset} = Params.create_child_work_item(both)
+      assert %{supplier: ["give either supplier or supplying_station_id"]} = errors_on(changeset)
+
+      for attrs <- [%{"supplier" => ""}, %{"supplier" => String.duplicate("a", 65)}] do
+        assert {:error, changeset} = Params.create_child_work_item(Map.merge(@child, attrs))
+        assert %{supplier: [_message]} = errors_on(changeset)
+      end
+
+      assert {:error, changeset} =
+               Params.create_child_work_item(Map.put(@child, "supplying_station_id", "x"))
+
+      assert %{supplying_station_id: ["is invalid"]} = errors_on(changeset)
+    end
+
+    test "requires the title, request and a positive budget" do
+      attrs = %{"supplier" => "packer", "title" => "", "budget_nano" => 0}
+      assert {:error, changeset} = Params.create_child_work_item(attrs)
+
+      assert %{
+               title: ["can't be blank"],
+               request: ["can't be blank"],
+               budget_nano: ["must be greater than 0"]
+             } = errors_on(changeset)
+    end
+  end
+
+  describe "cancel_work_item/1" do
+    test "takes an optional reason, trimmed and nil when blank" do
+      assert {:ok, %{reason: nil}} = Params.cancel_work_item(%{})
+      assert {:ok, %{reason: nil}} = Params.cancel_work_item(%{"reason" => "  "})
+
+      assert {:ok, %{reason: "Not needed"}} =
+               Params.cancel_work_item(%{"reason" => " Not needed "})
+    end
+
+    test "limits the length of the reason" do
+      assert {:error, changeset} =
+               Params.cancel_work_item(%{"reason" => String.duplicate("a", 100_001)})
+
+      assert %{reason: ["must be at most 100000 characters"]} = errors_on(changeset)
+    end
+  end
 end

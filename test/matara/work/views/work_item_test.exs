@@ -6,6 +6,7 @@ defmodule Matara.Work.Views.WorkItemTest do
   alias Matara.Work.Events.{
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
     WorkItemPushedBack,
@@ -73,7 +74,7 @@ defmodule Matara.Work.Views.WorkItemTest do
     {step, changes}
   end
 
-  test "follows the Work Item through handoff and review", %{work_order_id: wo, id: id} do
+  test "follows the Work Item through handoff, review and cancel", %{work_order_id: wo, id: id} do
     ids = %{work_order_id: wo, work_item_id: id}
 
     for {event, step, changes} <- [
@@ -89,10 +90,30 @@ defmodule Matara.Work.Views.WorkItemTest do
            [state: "in_review", result: "Delivered", returned_attempt: 2]},
           {%WorkItemAccepted{attempt: 2}, :accepted, [state: "accepted"]},
           {%WorkItemRejected{reason: "Wrong door", attempt: 1}, :rejected,
-           [state: "in_work", attempt: 2]}
+           [state: "in_work", attempt: 2]},
+          {%WorkItemCancelled{reason: "Not needed"}, :cancelled, [state: "cancelled"]}
         ] do
       assert update(struct!(event, ids)) == {step, changes}
     end
+  end
+
+  test "inserts a child Work Item with its parent and customer Station", ctx do
+    parent_id = Ids.new_work_item_id()
+    customer_station_id = Ecto.UUID.generate()
+
+    event = %WorkItemCreated{
+      work_item_id: ctx.id,
+      work_order_id: ctx.work_order_id,
+      parent_id: parent_id,
+      station_id: Ecto.UUID.generate(),
+      customer_station_id: customer_station_id
+    }
+
+    assert [{_name, {:insert, changeset, _opts}}] =
+             Multi.new() |> WorkItem.project(event) |> Multi.to_list()
+
+    assert %WorkItem{parent_id: ^parent_id, customer_station_id: ^customer_station_id} =
+             Ecto.Changeset.apply_changes(changeset)
   end
 
   test "starts a created Work Item in handoff on its first attempt", ctx do

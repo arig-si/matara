@@ -85,6 +85,58 @@ defmodule Matara.Work.WorkOrder.Params do
     |> apply_action(:reject_work_item)
   end
 
+  @create_child_work_item %{
+    title: :string,
+    request: :string,
+    acceptance: :string,
+    profile: :string,
+    budget_nano: :integer,
+    supplier: :string,
+    supplying_station_id: Ecto.UUID
+  }
+
+  def create_child_work_item(attrs) do
+    {blank(@create_child_work_item), @create_child_work_item}
+    |> cast(attrs, Map.keys(@create_child_work_item), empty_values: [])
+    |> validate_required([:title, :request, :budget_nano])
+    |> validate(:title, 1_000, :nonempty_string)
+    |> validate(:request, 100_000, :nonempty_string)
+    |> validate(:acceptance, 100_000)
+    |> validate(:profile, nil)
+    |> validate_number(:budget_nano,
+      greater_than: 0,
+      less_than_or_equal_to: Input.max_bigint()
+    )
+    |> validate(:supplier, 64, :nonempty_string)
+    |> validate_one_target()
+    |> apply_action(:create_child_work_item)
+  end
+
+  def cancel_work_item(attrs) do
+    types = %{reason: :string}
+
+    {blank(types), types}
+    |> cast(attrs, Map.keys(types), empty_values: [])
+    |> validate(:reason, 100_000)
+    |> update_change(:reason, &blank_to_nil/1)
+    |> apply_action(:cancel_work_item)
+  end
+
+  defp blank_to_nil(text) do
+    case String.trim(text) do
+      "" -> nil
+      trimmed -> trimmed
+    end
+  end
+
+  defp validate_one_target(changeset) do
+    case {get_field(changeset, :supplier), get_field(changeset, :supplying_station_id)} do
+      {nil, nil} -> validate_required(changeset, [:supplying_station_id])
+      {supplier, id} when is_nil(supplier) or is_nil(id) -> changeset
+      _both -> add_error(changeset, :supplier, "give either supplier or supplying_station_id")
+    end
+  end
+
   defp required_text(types, attrs, field, message) do
     {blank(types), types}
     |> cast(attrs, Map.keys(types), empty_values: [])
