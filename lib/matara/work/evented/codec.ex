@@ -6,6 +6,7 @@ defmodule Matara.Work.Evented.Codec do
   alias Matara.Work.Events.{
     WorkItemAccepted,
     WorkItemAmended,
+    WorkItemCancelled,
     WorkItemCommitted,
     WorkItemCreated,
     WorkItemPushedBack,
@@ -24,7 +25,8 @@ defmodule Matara.Work.Evented.Codec do
     "work_item.amended" => WorkItemAmended,
     "work_item.returned" => WorkItemReturned,
     "work_item.accepted" => WorkItemAccepted,
-    "work_item.rejected" => WorkItemRejected
+    "work_item.rejected" => WorkItemRejected,
+    "work_item.cancelled" => WorkItemCancelled
   }
   @types Map.new(@modules, fn {type, module} -> {module, type} end)
 
