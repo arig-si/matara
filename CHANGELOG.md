@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Add the Runner of a Work Item to the event-sourced side (#119)
 - Keep what a runner reports about its Work Item on the event-sourced side (#118)
 - Keep the large texts of Work out of its events (#116)
 - Give a Work Item its inbox on the event-sourced side, built by a background projection (#113)
