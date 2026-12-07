@@ -7,6 +7,7 @@
 @import "./themes.css";
 @import "./other-screens.css";
 @import "./work-order.css";
+@import "./order-timeline.css";
 @source "../css";
 @source "../js";
 @source "../../lib/matara_web";

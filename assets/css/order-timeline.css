@@ -1,0 +1,29 @@
+.prose-stack { display: grid; gap: var(--panel-gap); padding-block: 16px 40px; }
+.prose-stack > p { margin: 0; }
+
+.order-timeline { display: block; overflow: visible; }
+.order-timeline text { font-size: 12px; fill: var(--text); }
+.order-timeline .tl-muted { fill: var(--muted); }
+.order-timeline .tl-tick { font-size: 11px; }
+.order-timeline .tl-root { font-weight: 700; }
+.order-timeline .tl-grid { stroke: var(--hairline); }
+.order-timeline .tl-row-line { stroke: var(--hairline); opacity: .6; }
+.order-timeline .tl-gap { fill: color-mix(in srgb, var(--faint) 16%, var(--panel-fill)); }
+
+.order-timeline .tl-state-in_handoff {
+  fill: none;
+  stroke: var(--state-color);
+  stroke-dasharray: 2 2;
+}
+.order-timeline .tl-state-in_work { fill: color-mix(in srgb, var(--state-color) 32%, var(--panel-fill)); }
+.order-timeline .tl-state-in_review { fill: var(--state-color); }
+.order-timeline .tl-state-paused { fill: var(--state-color); }
+.order-timeline .tl-working { fill: var(--state-work); }
+
+.order-timeline .tl-ended-accepted { fill: var(--state-accepted); }
+.order-timeline .tl-ended-cancelled { fill: var(--state-cancelled); }
+
+.order-timeline .tl-ask-customer { fill: var(--needs-you-border); stroke: var(--panel-fill); }
+.order-timeline .tl-ask-stations { fill: var(--panel-fill); stroke: var(--text); stroke-width: 1.5; }
+.order-timeline .tl-send-back { fill: none; stroke: var(--error); stroke-width: 2; }
+.order-timeline .tl-gap-length { font-weight: 700; }
