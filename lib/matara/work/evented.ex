@@ -10,6 +10,7 @@ defmodule Matara.Work.Evented do
   alias Matara.Work.Evented.{
     Attachments,
     Codec,
+    History,
     InboxProjection,
     Partition,
     RunnerReport,
@@ -72,6 +73,46 @@ defmodule Matara.Work.Evented do
   end
 
   defp listable_asks(_scope), do: Views.Ask
+
+  def list_history(scope, work_order_id, page) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
+         {:ok, filters} <- Input.parse_input(page, [order: ~w(asc desc)], [:order]),
+         {:ok, query} <- history_kinds(readable_history(scope), page["kind"]) do
+      query
+      |> where([entry], entry.work_order_id == ^id)
+      |> Page.paginate_by_seq(page, direction(filters), & &1)
+    end
+  end
+
+  defp readable_history(%Scope{kind: :runner, subject_id: item_id}) do
+    case Ids.parse_work_item_id(item_id) do
+      {:ok, item_id} ->
+        from entry in Views.WorkOrderHistoryEntry, where: entry.work_item_id == ^item_id
+
+      :error ->
+        from(entry in Views.WorkOrderHistoryEntry, where: false)
+    end
+  end
+
+  defp readable_history(_scope), do: Views.WorkOrderHistoryEntry
+
+  defp history_kinds(query, nil), do: {:ok, query}
+
+  defp history_kinds(query, kinds) do
+    kinds = if is_binary(kinds), do: String.split(kinds, ","), else: List.wrap(kinds)
+
+    if kinds != [] and Enum.all?(kinds, &(&1 in History.kinds())),
+      do: {:ok, where(query, [entry], entry.kind in ^kinds)},
+      else: Input.invalid_input(:kind, "must contain History kinds")
+  end
+
+  def subscribe_history(scope, work_order_id) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
+         do: Phoenix.PubSub.subscribe(Matara.PubSub, History.topic(id))
+  end
+
+  def unsubscribe_history(work_order_id),
+    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, History.topic(work_order_id))
 
   defp visible_work_order_id(scope, id) do
     with {:ok, id} <- Ids.parse_work_order_id(id),
