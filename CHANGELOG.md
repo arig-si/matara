@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Add Asks to the event-sourced Work Order (#107)
 - Add CI check for migration timestamps (#104)
 - Add a child Work Item and cancel to the event-sourced Work Order (#103)
 - Add a Work Item's handoff and review to the event-sourced Work Order (#101)
