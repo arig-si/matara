@@ -23,10 +23,14 @@ defmodule Matara.Work.Evented.ApprovalRequest do
     field :raised_at, :utc_datetime_usec
     field :closed_at, :utc_datetime_usec
     field :close_reason, :string
+    field :action, :string
+    field :answered_by_user_id, Ecto.UUID
+    field :answered_at, :utc_datetime_usec
   end
 
   @fields ~w(id work_item_id work_order_id request_id attempt run tool_name title reason
-             offered_actions state raised_at closed_at close_reason)a
+             offered_actions state raised_at closed_at close_reason action answered_by_user_id
+             answered_at)a
 
   def normalize_actions(actions) when is_list(actions) do
     normalized = Enum.filter(@actions, &(&1 in actions))
