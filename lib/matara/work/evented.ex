@@ -7,7 +7,7 @@ defmodule Matara.Work.Evented do
   alias Matara.{Accounts, EventStore, Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.EventStore.Aggregate
-  alias Matara.Work.Evented.{Codec, Partition}
+  alias Matara.Work.Evented.{Caller, Codec, Partition}
   alias Matara.Work.{Ids, Views, WorkOrder}
   alias Matara.Work.WorkOrder.Params
 
@@ -86,84 +86,60 @@ defmodule Matara.Work.Evented do
          {:ok, params} <- freeze_revision(scope, params) do
       params =
         Map.merge(params, %{
-          work_order_id: Ids.new_work_order_id(),
           root_work_item_id: Ids.new_work_item_id(),
           submitted_by_user_id: scope.subject_id
         })
 
-      execute(params.work_order_id, &WorkOrder.submit_work_order(&1, params, opts), opts)
+      execute(Ids.new_work_order_id(), &WorkOrder.submit_work_order(&1, params), opts)
     end
   end
 
   def commit_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.commit_work_item(attrs),
-         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
-         do:
-           execute(
-             params.work_order_id,
-             &WorkOrder.commit_work_item(&1, params, actor: scope),
-             opts
-           )
+         {:ok, params} <- authorize_work_item(scope, :commit, work_item_id, params),
+         do: execute(params.work_order_id, &WorkOrder.commit_work_item(&1, params), opts)
   end
 
   def push_back_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.push_back_work_item(attrs),
-         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
-         do:
-           execute(
-             params.work_order_id,
-             &WorkOrder.push_back_work_item(&1, params, actor: scope),
-             opts
-           )
+         {:ok, params} <- authorize_work_item(scope, :push_back, work_item_id, params),
+         do: execute(params.work_order_id, &WorkOrder.push_back_work_item(&1, params), opts)
   end
 
   def amend_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.amend_work_item(attrs),
-         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
-         do:
-           execute(
-             params.work_order_id,
-             &WorkOrder.amend_work_item(&1, params, actor: scope),
-             opts
-           )
+         {:ok, params} <- authorize_work_item(scope, :amend, work_item_id, params) do
+      params = Map.put(params, :amended_by_user_id, Caller.user_id(scope))
+      execute(params.work_order_id, &WorkOrder.amend_work_item(&1, params), opts)
+    end
   end
 
   def return_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.return_work_item(attrs),
-         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
-         do:
-           execute(
-             params.work_order_id,
-             &WorkOrder.return_work_item(&1, params, actor: scope),
-             opts
-           )
+         {:ok, params} <- authorize_work_item(scope, :return, work_item_id, params),
+         do: execute(params.work_order_id, &WorkOrder.return_work_item(&1, params), opts)
   end
 
   def accept_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.accept_work_item(attrs),
-         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
-         do:
-           execute(
-             params.work_order_id,
-             &WorkOrder.accept_work_item(&1, params, actor: scope),
-             opts
-           )
+         {:ok, params} <- authorize_work_item(scope, :accept, work_item_id, params) do
+      params = Map.put(params, :accepted_by_user_id, Caller.user_id(scope))
+      execute(params.work_order_id, &WorkOrder.accept_work_item(&1, params), opts)
+    end
   end
 
   def reject_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.reject_work_item(attrs),
-         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
-         do:
-           execute(
-             params.work_order_id,
-             &WorkOrder.reject_work_item(&1, params, actor: scope),
-             opts
-           )
+         {:ok, params} <- authorize_work_item(scope, :reject, work_item_id, params) do
+      params = Map.put(params, :rejected_by_user_id, Caller.user_id(scope))
+      execute(params.work_order_id, &WorkOrder.reject_work_item(&1, params), opts)
+    end
   end
 
   def create_child_work_item(scope, parent_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.create_child_work_item(attrs),
          {:ok, parent, revision} <- find_work_item(scope, parent_id),
+         :ok <- Caller.authorize(scope, :create_child, parent),
          {:ok, station_id} <-
            Revisions.find_station_id_for_handoff(revision.id, parent.station_id, target(params)),
          {:ok, profile} <- Revisions.select_profile(revision.id, station_id, params.profile) do
@@ -171,41 +147,37 @@ defmodule Matara.Work.Evented do
         params
         |> Map.drop([:supplier, :supplying_station_id])
         |> Map.merge(%{
-          work_item_id: parent.work_item_id,
+          work_item_id: parent.id,
           work_order_id: parent.work_order_id,
           child_work_item_id: Ids.new_work_item_id(),
           station_id: station_id,
           profile: profile
         })
 
-      execute(
-        params.work_order_id,
-        &WorkOrder.create_child_work_item(&1, params, actor: scope),
-        opts
-      )
+      execute(params.work_order_id, &WorkOrder.create_child_work_item(&1, params), opts)
     end
   end
 
   def cancel_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.cancel_work_item(attrs),
-         {:ok, params} <- add_work_item_and_revision(scope, work_item_id, params),
-         do:
-           execute(
-             params.work_order_id,
-             &WorkOrder.cancel_work_item(&1, params, actor: scope),
-             opts
-           )
+         {:ok, params} <- authorize_work_item(scope, :cancel, work_item_id, params) do
+      params = Map.put(params, :cancelled_by_user_id, Caller.user_id(scope))
+      execute(params.work_order_id, &WorkOrder.cancel_work_item(&1, params), opts)
+    end
   end
 
   defp target(%{supplier: name}) when is_binary(name), do: {:name, name}
   defp target(%{supplying_station_id: id}), do: {:id, id}
 
-  defp add_work_item_and_revision(scope, work_item_id, params) do
-    with {:ok, found, revision} <- find_work_item(scope, work_item_id) do
+  defp authorize_work_item(scope, action, work_item_id, params) do
+    with {:ok, found, revision} <- find_work_item(scope, work_item_id),
+         :ok <- Caller.authorize(scope, action, found) do
       {:ok,
-       params
-       |> Map.merge(Map.take(found, [:work_item_id, :work_order_id]))
-       |> Map.put(:handoff_rounds, revision.handoff_rounds)}
+       Map.merge(params, %{
+         work_item_id: found.id,
+         work_order_id: found.work_order_id,
+         handoff_rounds: revision.handoff_rounds
+       })}
     end
   end
 
@@ -218,9 +190,11 @@ defmodule Matara.Work.Evented do
                on: work_order.id == item.work_order_id,
                where: item.id == ^id,
                select: %{
-                 work_item_id: item.id,
+                 id: item.id,
                  work_order_id: item.work_order_id,
+                 parent_id: item.parent_id,
                  station_id: item.station_id,
+                 customer_station_id: item.customer_station_id,
                  revision_id: work_order.revision_id
                }
            ),
@@ -269,7 +243,7 @@ defmodule Matara.Work.Evented do
   defp execute(id, action, opts) do
     EventStore.execute(
       to_string(id),
-      work_order(),
+      work_order(id),
       action,
       Keyword.merge(opts,
         partition_id: Partition.id(),
@@ -279,9 +253,9 @@ defmodule Matara.Work.Evented do
     )
   end
 
-  defp work_order do
+  defp work_order(id) do
     %Aggregate{
-      initial: %WorkOrder{},
+      initial: %WorkOrder{id: id},
       apply: &WorkOrder.apply_event/2,
       encode: &Codec.encode/1,
       decode: &Codec.decode/1

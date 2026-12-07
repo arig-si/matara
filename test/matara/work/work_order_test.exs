@@ -17,19 +17,18 @@ defmodule Matara.Work.WorkOrderTest do
       acceptance: nil,
       profile: "default",
       budget_nano: 100,
-      work_order_id: Ids.new_work_order_id(),
       root_work_item_id: Ids.new_work_item_id(),
       submitted_by_user_id: Ecto.UUID.generate()
     }
 
-    %{params: params}
+    %{params: params, new: %WorkOrder{id: Ids.new_work_order_id()}}
   end
 
   defp rebuild(events), do: Enum.reduce(events, %WorkOrder{}, &WorkOrder.apply_event(&2, &1))
 
-  describe "submit_work_order/3" do
-    test "creates and submits the Work Order with its root Work Item", %{params: p} do
-      id = p.work_order_id
+  describe "submit_work_order/2" do
+    test "creates and submits the Work Order with its root Work Item", %{params: p, new: new} do
+      id = new.id
       root = p.root_work_item_id
       user = p.submitted_by_user_id
 
@@ -57,28 +56,28 @@ defmodule Matara.Work.WorkOrderTest do
                   profile: "default",
                   budget_nano: 100
                 }
-              ]} = WorkOrder.submit_work_order(%WorkOrder{}, p, [])
+              ]} = WorkOrder.submit_work_order(new, p)
 
       assert {floor, revision, customer, station} ==
                {p.floor_id, p.revision_id, p.customer_id, p.station_id}
     end
 
-    test "refuses a Work Order that already exists", %{params: params} do
-      {:ok, events} = WorkOrder.submit_work_order(%WorkOrder{}, params, [])
+    test "refuses a Work Order that already exists", %{params: params, new: new} do
+      {:ok, events} = WorkOrder.submit_work_order(new, params)
       submitted = rebuild(events)
       created = rebuild(Enum.take(events, 1))
 
       assert {:error, {:conflict, "the Work Order is not new"}} =
-               WorkOrder.submit_work_order(submitted, params, [])
+               WorkOrder.submit_work_order(submitted, params)
 
       assert {:error, {:conflict, "the Work Order is not new"}} =
-               WorkOrder.submit_work_order(created, params, [])
+               WorkOrder.submit_work_order(created, params)
     end
   end
 
   describe "apply_event/2" do
-    test "rebuilds the submitted Work Order from its events", %{params: params} do
-      {:ok, events} = WorkOrder.submit_work_order(%WorkOrder{}, params, [])
+    test "rebuilds the submitted Work Order from its events", %{params: params, new: new} do
+      {:ok, events} = WorkOrder.submit_work_order(new, params)
       root = params.root_work_item_id
 
       assert %WorkOrder{
@@ -88,7 +87,7 @@ defmodule Matara.Work.WorkOrderTest do
                work_items: %{^root => %{id: ^root, title: "Delivery", budget_nano: 100}}
              } = work_order = rebuild(events)
 
-      assert work_order.id == params.work_order_id
+      assert work_order.id == new.id
       assert work_order.floor_id == params.floor_id
       assert work_order.submitted_by_user_id == params.submitted_by_user_id
     end
