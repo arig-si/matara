@@ -80,6 +80,14 @@ defmodule Matara.Work.Views.WorkItemTest do
     {step, changes}
   end
 
+  defp without_time({step, changes}) do
+    {step,
+     Enum.map(changes, fn
+       {:ended_at, %DateTime{}} -> {:ended_at, :now}
+       change -> change
+     end)}
+  end
+
   test "follows the Work Item through handoff, review and cancel", %{work_order_id: wo, id: id} do
     ids = %{work_order_id: wo, work_item_id: id}
     [text, other] = [Ecto.UUID.generate(), Ecto.UUID.generate()]
@@ -115,13 +123,14 @@ defmodule Matara.Work.Views.WorkItemTest do
            ]},
           {%WorkItemReturned{result_text_id: text, attempt: 2, state: :in_review}, :returned,
            [state: "in_review", result_text_id: text, returned_attempt: 2]},
-          {%WorkItemAccepted{attempt: 2, state: :accepted}, :accepted, [state: "accepted"]},
+          {%WorkItemAccepted{attempt: 2, state: :accepted}, :accepted,
+           [state: "accepted", ended_at: :now]},
           {%WorkItemRejected{reason_text_id: text, attempt: 1, state: :in_work}, :rejected,
            [state: "in_work", attempt: 2]},
           {%WorkItemCancelled{reason_text_id: text, state: :cancelled}, :cancelled,
-           [state: "cancelled"]}
+           [state: "cancelled", ended_at: :now]}
         ] do
-      assert update(struct!(event, ids)) == {step, changes}
+      assert event |> struct!(ids) |> update() |> without_time() == {step, changes}
     end
   end
 

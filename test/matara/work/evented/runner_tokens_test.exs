@@ -1,0 +1,217 @@
+defmodule Matara.Work.Evented.RunnerTokensTest do
+  use Matara.DataCase, async: true
+
+  import Ecto.Query
+
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
+  alias Matara.Access.{AccessToken, Scope, Tokens}
+  alias Matara.Work.Evented
+  alias Matara.Work.Views.WorkItem
+
+  @runtime %Scope{kind: :runtime}
+
+  setup do
+    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
+    admin = Accounts.scope_for_user(AcceptanceFixtures.person(:admin))
+    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Tokens"})
+    {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
+
+    {:ok, _station} =
+      Revisions.create_station(owner, floor.default_revision_id, %{
+        "group_id" => group.id,
+        "name" => "lead"
+      })
+
+    {:ok, work_order} =
+      Evented.submit_work_order(member, %{
+        "floor_id" => floor.id,
+        "title" => "Delivery",
+        "request" => "Deliver",
+        "budget_nano" => 100
+      })
+
+    root = to_string(work_order.root_work_item_id)
+
+    %{
+      owner: owner,
+      admin: admin,
+      member: member,
+      work_order: work_order,
+      root: root,
+      station_id: Repo.get!(WorkItem, root).station_id
+    }
+  end
+
+  defp mint(ctx, run \\ 1) do
+    {:ok, %{id: id, token: raw}} =
+      Evented.mint_runner_token(@runtime, ctx.root, %{"run" => run})
+
+    token = Tokens.get_by_raw(raw)
+    assert token.id == id
+    token
+  end
+
+  defp cancel(ctx) do
+    {:ok, _} = Evented.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+  end
+
+  defp accept(ctx) do
+    supplier = %Scope{kind: :runner, subject_id: ctx.root, station_id: ctx.station_id}
+    {:ok, _} = Evented.commit_work_item(supplier, ctx.root, %{"understanding" => "I will"})
+    {:ok, _} = Evented.return_work_item(supplier, ctx.root, %{"result" => "Delivered"})
+    {:ok, _} = Evented.accept_work_item(ctx.member, ctx.root, %{})
+  end
+
+  defp ended_ago(ctx, seconds) do
+    ended_at = DateTime.add(DateTime.utc_now(), -seconds, :second)
+
+    {1, _} =
+      Repo.update_all(from(item in WorkItem, where: item.id == ^ctx.root),
+        set: [ended_at: ended_at]
+      )
+  end
+
+  defp version(work_order) do
+    {:ok, recorded} = EventStore.read(to_string(work_order.id))
+    length(recorded)
+  end
+
+  describe "mint_runner_token/3" do
+    test "mints a token for the Work Item and the Run, and appends no event", ctx do
+      before = version(ctx.work_order)
+
+      assert %AccessToken{kind: :runner, run: 3, subject_id: subject_id} = mint(ctx, 3)
+      assert {:ok, subject_id} == Ecto.UUID.cast(TypeID.uuid(ctx.work_order.root_work_item_id))
+      assert version(ctx.work_order) == before
+    end
+
+    test "is only for a runtime", ctx do
+      for scope <- [ctx.owner, ctx.admin, ctx.member] do
+        assert {:error, :forbidden} =
+                 Evented.mint_runner_token(scope, ctx.root, %{"run" => 1})
+      end
+    end
+
+    test "needs a Work Item and a positive Run", ctx do
+      for id <- ["nope", to_string(Matara.Work.Ids.new_work_item_id())] do
+        assert {:error, :not_found} = Evented.mint_runner_token(@runtime, id, %{"run" => 1})
+      end
+
+      for attrs <- [%{}, %{"run" => 0}] do
+        assert {:error, %Ecto.Changeset{}} =
+                 Evented.mint_runner_token(@runtime, ctx.root, attrs)
+      end
+    end
+
+    test "refuses a cancelled Work Item", ctx do
+      cancel(ctx)
+
+      assert {:error, {:rule, message}} =
+               Evented.mint_runner_token(@runtime, ctx.root, %{"run" => 1})
+
+      assert message =~ "#{ctx.root} is cancelled."
+    end
+
+    test "refuses an accepted Work Item", ctx do
+      accept(ctx)
+
+      assert {:error, {:rule, message}} =
+               Evented.mint_runner_token(@runtime, ctx.root, %{"run" => 1})
+
+      assert message =~ "#{ctx.root} is accepted."
+    end
+  end
+
+  describe "authenticate_runner_token/1" do
+    test "gives the runner's scope for its Work Item and appends no event", ctx do
+      token = mint(ctx, 2)
+      before = version(ctx.work_order)
+
+      assert Evented.authenticate_runner_token(token) ==
+               {:ok,
+                %Scope{
+                  kind: :runner,
+                  subject_id: ctx.root,
+                  station_id: ctx.station_id,
+                  token_id: token.id,
+                  run: 2
+                }}
+
+      assert version(ctx.work_order) == before
+    end
+
+    test "gives a scope that acts as the Work Item's supplier", ctx do
+      {:ok, scope} = Evented.authenticate_runner_token(mint(ctx))
+
+      assert {:ok, _} =
+               Evented.commit_work_item(scope, ctx.root, %{"understanding" => "I will"})
+    end
+
+    test "accepts the token for one hour after the Work Item was cancelled", ctx do
+      token = mint(ctx)
+      cancel(ctx)
+
+      assert {:ok, %Scope{}} = Evented.authenticate_runner_token(token)
+      ended_ago(ctx, 3590)
+      assert {:ok, %Scope{}} = Evented.authenticate_runner_token(token)
+      ended_ago(ctx, 3600)
+      assert {:error, :unauthenticated} = Evented.authenticate_runner_token(token)
+    end
+
+    test "accepts the token for one hour after the Work Item was accepted", ctx do
+      token = mint(ctx)
+      accept(ctx)
+
+      assert {:ok, %Scope{}} = Evented.authenticate_runner_token(token)
+      assert %{ended_at: %DateTime{}} = Repo.get!(WorkItem, ctx.root)
+      ended_ago(ctx, 3600)
+      assert {:error, :unauthenticated} = Evented.authenticate_runner_token(token)
+    end
+
+    test "refuses a token of no Work Item of this side" do
+      {:ok, %{token: raw}} =
+        Tokens.insert(%AccessToken{kind: :runner, subject_id: Ecto.UUID.generate(), run: 1})
+
+      assert {:error, :unauthenticated} =
+               Evented.authenticate_runner_token(Tokens.get_by_raw(raw))
+    end
+  end
+
+  describe "revoke_runner_token/2" do
+    test "lets an admin revoke the token, tells its subscribers and appends no event", ctx do
+      token = mint(ctx)
+      before = version(ctx.work_order)
+      :ok = Tokens.subscribe(token.id)
+
+      assert {:ok, %{id: id}} = Evented.revoke_runner_token(ctx.admin, token)
+      assert id == token.id
+      assert Tokens.get(token.id) == nil
+      assert_receive :token_revoked
+      assert version(ctx.work_order) == before
+      assert {:error, :not_found} = Evented.revoke_runner_token(ctx.admin, token)
+    end
+
+    test "lets an owner revoke the token", ctx do
+      assert {:ok, _} = Evented.revoke_runner_token(ctx.owner, mint(ctx))
+    end
+
+    test "is only for an admin", ctx do
+      token = mint(ctx)
+
+      for scope <- [ctx.member, @runtime] do
+        assert {:error, :not_found} = Evented.revoke_runner_token(scope, token)
+      end
+
+      assert Tokens.get(token.id)
+    end
+
+    test "leaves a token of no Work Item of this side", ctx do
+      {:ok, %{id: id}} =
+        Tokens.insert(%AccessToken{kind: :runner, subject_id: Ecto.UUID.generate(), run: 1})
+
+      assert {:error, :not_found} = Evented.revoke_runner_token(ctx.admin, Tokens.get(id))
+      assert Tokens.get(id)
+    end
+  end
+end

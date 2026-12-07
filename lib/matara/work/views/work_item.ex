@@ -43,6 +43,7 @@ defmodule Matara.Work.Views.WorkItem do
     belongs_to :commitment_text, Text, type: Ecto.UUID
     belongs_to :result_text, Text, type: Ecto.UUID
     field :returned_attempt, :integer
+    field :ended_at, :utc_datetime_usec
   end
 
   def project(multi, %WorkItemCreated{} = event) do
@@ -97,13 +98,13 @@ defmodule Matara.Work.Views.WorkItem do
   end
 
   def project(multi, %WorkItemAccepted{} = event),
-    do: set(multi, event, :accepted, state: to_string(event.state))
+    do: set(multi, event, :accepted, state: to_string(event.state), ended_at: DateTime.utc_now())
 
   def project(multi, %WorkItemRejected{} = event),
     do: set(multi, event, :rejected, state: to_string(event.state), attempt: event.attempt + 1)
 
   def project(multi, %WorkItemCancelled{} = event),
-    do: set(multi, event, :cancelled, state: to_string(event.state))
+    do: set(multi, event, :cancelled, state: to_string(event.state), ended_at: DateTime.utc_now())
 
   def project(multi, %WorkItemSpendReported{} = event) do
     multi

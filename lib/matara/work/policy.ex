@@ -13,9 +13,9 @@ defmodule Matara.Work.Policy do
 
   The supplier of a Work Item reports its heartbeat and its session, parks
   itself and clears its parked mark. The runtime reports the heartbeats of
-  every runner of a Floor and the actual state of every Work Item, and lists
-  the Runs of a Floor. Only an
-  owner retries the held runner of a Work Item.
+  every runner of a Floor and the actual state of every Work Item, lists the
+  Runs of a Floor and mints runner tokens. An admin revokes a runner token.
+  Only an owner retries the held runner of a Work Item.
 
   The supplier of a Work Item may ask its customer, and the runner of its parent
   may ask its supplier; a member may not ask. Only the one an Ask is addressed
@@ -23,7 +23,7 @@ defmodule Matara.Work.Policy do
   where an owner answers for every person.
   """
 
-  import Matara.Access.Scope, only: [is_member: 1]
+  import Matara.Access.Scope, only: [is_admin: 1, is_member: 1]
 
   alias Matara.Access.Scope
 
@@ -40,7 +40,7 @@ defmodule Matara.Work.Policy do
     :report_session
   ]
   @customer_actions [:amend, :accept, :reject, :cancel, :change_budget]
-  @runtime_actions [:report_heartbeats, :report_actual, :list_runs]
+  @runtime_actions [:report_heartbeats, :report_actual, :list_runs, :mint_runner_token]
   @verbs %{
     report_heartbeat: "report a heartbeat for",
     park: "park the runner of",
@@ -61,6 +61,9 @@ defmodule Matara.Work.Policy do
 
   def authorize(scope, :submit_work_order) when is_member(scope), do: :ok
   def authorize(_scope, :submit_work_order), do: {:error, :forbidden}
+
+  def authorize(scope, :revoke_runner_token) when is_admin(scope), do: :ok
+  def authorize(_scope, :revoke_runner_token), do: {:error, :forbidden}
 
   def authorize(%Scope{kind: :runtime}, action) when action in @runtime_actions, do: :ok
   def authorize(_scope, action) when action in @runtime_actions, do: {:error, :forbidden}
