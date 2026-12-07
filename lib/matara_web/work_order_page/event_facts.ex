@@ -16,7 +16,7 @@ defmodule MataraWeb.WorkOrderPage.EventFacts do
         Map.update(
           log,
           id,
-          %{asked_at: event.at, asked_by: event.actor["name"], closed_at: nil},
+          %{asked_at: event.at, asked_by: event.actor["name"], closed_at: nil, closed_by: nil},
           &%{&1 | asked_at: event.at, asked_by: event.actor["name"]}
         )
 
@@ -25,8 +25,11 @@ defmodule MataraWeb.WorkOrderPage.EventFacts do
         Map.update(
           log,
           id,
-          %{asked_at: nil, asked_by: nil, closed_at: event.at},
-          &%{&1 | closed_at: &1.closed_at || event.at}
+          %{asked_at: nil, asked_by: nil, closed_at: event.at, closed_by: event.actor["name"]},
+          &if(&1.closed_at,
+            do: &1,
+            else: %{&1 | closed_at: event.at, closed_by: event.actor["name"]}
+          )
         )
 
       _event, log ->

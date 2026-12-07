@@ -2,18 +2,24 @@ defmodule MataraWeb.WorkOrderPage.OutcomeElements do
   @moduledoc false
   use Phoenix.Component
 
-  alias MDEx.Document
+  alias MataraWeb.WorkOrderPage.Markdown
   alias Phoenix.LiveView.JS
 
-  attr :text, :string, required: true
-  attr :id, :string, required: true
-  attr :class, :any, default: nil
+  @long_text 600
 
-  def markdown(assigns) do
-    assigns = assign(assigns, :html, render(assigns.text))
+  attr :id, :string, required: true
+  attr :text, :string, required: true
+  attr :more, :string, required: true
+  attr :less, :string, required: true
+
+  def expandable_markdown(assigns) do
+    assigns = assign(assigns, :long?, long?(assigns.text))
 
     ~H"""
-    <div id={@id} class={["wop-prose", @class]}>{@html}</div>
+    <div class="wop-expandable" data-long={@long?}>
+      <Markdown.markdown id={@id} text={@text} />
+      <.toggle :if={@long?} controls={@id} more={@more} less={@less} />
+    </div>
     """
   end
 
@@ -70,23 +76,6 @@ defmodule MataraWeb.WorkOrderPage.OutcomeElements do
     """
   end
 
-  defp render(text) do
-    MDEx.new(
-      markdown: text,
-      extension: [table: true],
-      render: [unsafe: false, escape: true, hardbreaks: true],
-      syntax_highlight: nil,
-      sanitize: Document.default_sanitize_options()
-    )
-    |> Document.append_steps(
-      demote_headings: fn doc ->
-        Document.update_nodes(doc, MDEx.Heading, &%{&1 | level: min(&1.level + 2, 6)})
-      end
-    )
-    |> MDEx.to_html()
-    |> case do
-      {:ok, html} -> Phoenix.HTML.raw(html)
-      {:error, _reason} -> text
-    end
-  end
+  defp long?(text),
+    do: String.length(text) > @long_text or length(String.split(text, "\n")) > 14
 end

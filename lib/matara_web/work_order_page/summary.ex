@@ -3,6 +3,7 @@ defmodule MataraWeb.WorkOrderPage.Summary do
   use Phoenix.Component
 
   alias MataraWeb.Components.Card
+  alias MataraWeb.WorkOrderPage.Format
   alias MataraWeb.WorkOrderPage.SummaryElements, as: Element
 
   import MataraWeb.OrderComponents, only: [floor_link: 1]
@@ -26,9 +27,9 @@ defmodule MataraWeb.WorkOrderPage.Summary do
         {@data.title}
       </Element.title>
       <Element.facts>
-        <Element.fact label="Took">{duration(@data.elapsed_seconds)}</Element.fact>
+        <Element.fact label="Took">{Format.duration(@data.elapsed_seconds)}</Element.fact>
         <Element.fact label="Waited for you">
-          {duration(@data.waiting_for_customer_seconds)}
+          {Format.duration(@data.waiting_for_customer_seconds)}
         </Element.fact>
         <Element.fact label="Spent">
           {usd(@data.spent_nano)}<span class="wop-summary-budget"> of {usd(@data.budget_nano)}</span>
@@ -40,19 +41,5 @@ defmodule MataraWeb.WorkOrderPage.Summary do
       </Element.details>
     </Card.card>
     """
-  end
-
-  defp duration(seconds) when seconds < 60, do: "under a minute"
-
-  defp duration(seconds) do
-    minutes = div(seconds, 60)
-
-    case {div(minutes, 1440), div(rem(minutes, 1440), 60), rem(minutes, 60)} do
-      {0, 0, m} -> "#{m} min"
-      {0, h, 0} -> "#{h} h"
-      {0, h, m} -> "#{h} h #{m} min"
-      {d, 0, _} -> "#{d} d"
-      {d, h, _} -> "#{d} d #{h} h"
-    end
   end
 end

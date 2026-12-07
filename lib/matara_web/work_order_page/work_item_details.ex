@@ -2,18 +2,100 @@ defmodule MataraWeb.WorkOrderPage.WorkItemDetails do
   @moduledoc false
   use Phoenix.Component
 
-  alias MataraWeb.WorkOrderPage.Placeholder
+  import MataraWeb.WorkComponents, only: [state_badge: 1, usd: 1]
 
-  attr :data, :any, required: true
+  alias MataraWeb.WorkOrderPage.DetailsElements, as: Details
+  alias MataraWeb.WorkOrderPage.Format
+  alias MataraWeb.WorkOrderPage.Markdown
+  alias MataraWeb.WorkOrderPage.OutcomeElements, as: Element
+  alias MataraWeb.WorkOrderPage.SummaryElements, as: Facts
+
+  attr :data, :map, required: true
 
   def work_item_details(assigns) do
+    assigns = assign(assigns, :key, "work-item-#{assigns.data.id}")
+
     ~H"""
-    <Placeholder.box
-      id="work-order-work-item-details"
-      label="Work Item details"
-      class="wop-work-item-details"
-      data={@data}
-    />
+    <div id={@key} class="wop-work-item-details">
+      <.state_badge state={@data.state} class="wop-details-state" />
+      <Details.title class={@data.state == "cancelled" && "work-cancelled"}>
+        {@data.title}
+      </Details.title>
+      <Details.station :if={@data.station}>{@data.station}</Details.station>
+
+      <Facts.facts>
+        <Facts.fact label="Took">{Format.duration(@data.took_seconds)}</Facts.fact>
+        <Facts.fact label="Agent worked">{Format.duration(@data.worked_seconds)}</Facts.fact>
+        <Facts.fact label="Waited to start">
+          {Format.duration(@data.waited_to_start_seconds)}
+        </Facts.fact>
+        <Facts.fact label="Waited for review">
+          {Format.duration(@data.waited_for_review_seconds)}
+        </Facts.fact>
+        <Facts.fact label="Spent">{usd(@data.own_spend_nano)}</Facts.fact>
+      </Facts.facts>
+
+      <Details.section id={"#{@key}-request"} label="Request">
+        <Element.expandable_markdown
+          :if={@data.request}
+          id={"#{@key}-request-text"}
+          text={@data.request}
+          more="Show the full request"
+          less="Show less"
+        />
+        <Element.note :if={is_nil(@data.request)}>No request was written.</Element.note>
+      </Details.section>
+
+      <Details.section id={"#{@key}-result"} label="Result">
+        <Element.expandable_markdown
+          :if={@data.result}
+          id={"#{@key}-result-text"}
+          text={@data.result}
+          more="Show the full result"
+          less="Show less"
+        />
+        <Element.note :if={is_nil(@data.result)}>No result yet.</Element.note>
+      </Details.section>
+
+      <Details.section :if={@data.attachments != []} id={"#{@key}-attachments"} label="Attachments">
+        <Element.link_list links={@data.attachments} />
+      </Details.section>
+
+      <Details.section
+        :if={@data.returned_attachments != []}
+        id={"#{@key}-returned"}
+        label="Returned attachments"
+      >
+        <Element.link_list links={@data.returned_attachments} />
+      </Details.section>
+
+      <Details.section :if={@data.happenings != []} id={"#{@key}-happenings"} label="Along the way">
+        <Details.happenings>
+          <Details.happening
+            :for={{entry, index} <- Enum.with_index(@data.happenings)}
+            kind={entry.kind}
+            at={entry.at}
+            heading={heading(entry)}
+          >
+            <Markdown.markdown
+              :if={entry.text}
+              id={"#{@key}-happening-#{index}"}
+              text={entry.text}
+              class="wop-happening-text"
+            />
+          </Details.happening>
+        </Details.happenings>
+      </Details.section>
+
+      <Details.transcript_link href={"/items/#{@data.id}/transcript"} />
+    </div>
     """
   end
+
+  defp heading(%{kind: :asked, by: by, to: to}),
+    do: "#{by || "Someone"} asked #{to || "someone"}"
+
+  defp heading(%{kind: :answered, by: by}), do: "#{by || "Someone"} answered"
+  defp heading(%{kind: :closed, by: by}), do: "#{by || "Someone"} closed the Ask unanswered"
+  defp heading(%{kind: :send_back, by: by}), do: "#{by || "Someone"} sent it back"
 end

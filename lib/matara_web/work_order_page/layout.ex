@@ -2,6 +2,10 @@ defmodule MataraWeb.WorkOrderPage.Layout do
   @moduledoc false
   use Phoenix.Component
 
+  import MataraWeb.Components.Icon, only: [icon: 1]
+
+  alias Phoenix.LiveView.JS
+
   attr :close_href, :string, required: true
   attr :work_item_open?, :boolean, default: false
   attr :needs_you_shown?, :boolean, default: true
@@ -28,9 +32,15 @@ defmodule MataraWeb.WorkOrderPage.Layout do
             id="work-order-work-item-panel"
             class="wop-work-item-panel"
             aria-label="Work Item details"
+            phx-window-keydown={JS.patch(@close_href)}
+            phx-key="escape"
           >
-            <.link patch={@close_href} class="wop-work-item-close theme-link">Close</.link>
-            {render_slot(@work_item)}
+            <div class="wop-work-item-bar">
+              <.link patch={@close_href} class="wop-work-item-close">
+                <.icon name="hero-x-mark" class="size-5" /> Close
+              </.link>
+            </div>
+            <div class="wop-work-item-body">{render_slot(@work_item)}</div>
           </aside>
         </div>
       </div>
