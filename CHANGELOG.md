@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Give the runner of an event-sourced Work Item its token (#121)
 - Tell a runtime what is wanted of each runner on the event-sourced side (#120)
 - Add the Runner of a Work Item to the event-sourced side (#119)
 - Keep what a runner reports about its Work Item on the event-sourced side (#118)
