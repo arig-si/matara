@@ -1,0 +1,156 @@
+defmodule Matara.EventStore.ProjectionTest do
+  use Matara.DataCase, async: false
+
+  import ExUnit.CaptureLog
+
+  alias Ecto.Multi
+  alias Matara.EventStore
+  alias Matara.EventStore.{EventData, Projection}
+
+  setup do
+    Repo.query!("""
+    CREATE TABLE projection_test_totals (
+      stream_name text PRIMARY KEY,
+      total bigint NOT NULL,
+      events bigint NOT NULL
+    )
+    """)
+
+    {:ok, partition_id} = EventStore.create_partition("projection-test")
+    {:ok, other_id} = EventStore.create_partition("projection-test-other")
+    %{opts: [partition_id: partition_id], other_opts: [partition_id: other_id]}
+  end
+
+  defp totals(fail_on \\ nil) do
+    %Projection{
+      name: "totals",
+      partition: "projection-test",
+      handle: fn multi, event ->
+        multi
+        |> Multi.run({:fail, event.event_id}, fn _repo, _changes -> fail(fail_on, event) end)
+        |> Multi.insert_all(
+          {:totals, event.event_id},
+          "projection_test_totals",
+          [%{stream_name: event.stream_name, total: event.data["n"], events: 1}],
+          on_conflict: [inc: [total: event.data["n"], events: 1]],
+          conflict_target: :stream_name
+        )
+      end
+    }
+  end
+
+  defp fail(nil, _event), do: {:ok, nil}
+
+  defp fail(failures, event) do
+    if event.data["n"] == 3 and Agent.get_and_update(failures, &{&1 > 0, max(&1 - 1, 0)}),
+      do: raise("cannot add 3"),
+      else: {:ok, nil}
+  end
+
+  defp append(stream_name, numbers, opts) do
+    events = Enum.map(numbers, &%EventData{event_type: "test.added", data: %{"n" => &1}})
+    EventStore.append(stream_name, :any, events, opts)
+  end
+
+  defp rows do
+    Repo.query!("SELECT stream_name, total, events FROM projection_test_totals ORDER BY 1").rows
+  end
+
+  defp last_seen(name) do
+    Repo.one!(from(p in "event_store_projections", where: p.name == ^name, select: p.last_seen))
+  end
+
+  test "handles the partition's events in order and waits for an event", %{opts: opts} do
+    seen = self()
+
+    projection = %Projection{
+      name: "order",
+      partition: "projection-test",
+      handle: fn multi, event ->
+        send(seen, {:handled, event.event_number})
+        multi
+      end
+    }
+
+    {:ok, 2} = append("counter-1", [1, 2], opts)
+    {:ok, 1} = append("counter-2", [3], opts)
+    start_supervised!({Projection, {projection, batch_size: 2}})
+
+    assert :ok = EventStore.await_projection(projection, "counter-2", 1)
+    assert_received {:handled, 1}
+    assert_received {:handled, 2}
+    assert_received {:handled, 3}
+    assert last_seen("order") == 3
+  end
+
+  test "waits for an event appended after it started", %{opts: opts} do
+    projection = totals()
+    start_supervised!({Projection, projection})
+
+    {:ok, 2} = append("counter-1", [1, 2], opts)
+    assert :ok = EventStore.await_projection(projection, "counter-1", 2)
+    assert rows() == [["counter-1", 3, 2]]
+  end
+
+  test "follows only its own partition", %{opts: opts, other_opts: other_opts} do
+    projection = totals()
+    start_supervised!({Projection, projection})
+
+    {:ok, 1} = append("counter-1", [1], other_opts)
+    {:ok, 1} = append("counter-2", [2], opts)
+
+    assert {:error, :event_not_found} = EventStore.await_projection(projection, "counter-1", 1)
+    assert :ok = EventStore.await_projection(projection, "counter-2", 1)
+    assert rows() == [["counter-2", 2, 1]]
+  end
+
+  test "continues after a restart from where it stopped", %{opts: opts} do
+    projection = totals()
+    start_supervised!({Projection, projection})
+    {:ok, 2} = append("counter-1", [1, 2], opts)
+    :ok = EventStore.await_projection(projection, "counter-1", 2)
+    stop_supervised!({Projection, "projection-test", "totals"})
+
+    {:ok, 3} = append("counter-1", [3], opts)
+    start_supervised!({Projection, projection})
+
+    assert :ok = EventStore.await_projection(projection, "counter-1", 3)
+    assert rows() == [["counter-1", 6, 3]]
+    assert last_seen("totals") == 3
+  end
+
+  test "rolls a failed batch back and retries it, applying each event once", %{opts: opts} do
+    failures = start_supervised!({Agent, fn -> 2 end})
+    projection = totals(failures)
+    {:ok, 4} = append("counter-1", [1, 2, 3, 4], opts)
+
+    log =
+      capture_log(fn ->
+        start_supervised!({Projection, {projection, batch_size: 4}})
+        assert :ok = EventStore.await_projection(projection, "counter-1", 4)
+      end)
+
+    assert log =~ "Projection totals of partition projection-test failed on events 1..4"
+    assert log =~ "cannot add 3"
+    assert Agent.get(failures, & &1) == 0
+    assert rows() == [["counter-1", 10, 4]]
+  end
+
+  test "skips events another runner already applied", %{opts: opts} do
+    projection = totals()
+    start_supervised!({Projection, projection})
+    {:ok, 1} = append("counter-1", [1], opts)
+    :ok = EventStore.await_projection(projection, "counter-1", 1)
+
+    {:ok, 3} = append("counter-1", [2, 3], opts)
+    Repo.query!("UPDATE event_store_projections SET last_seen = 2 WHERE name = 'totals'")
+
+    assert :ok = EventStore.await_projection(projection, "counter-1", 3)
+    assert rows() == [["counter-1", 4, 2]]
+  end
+
+  test "reports a projection that is not running" do
+    assert {:error, :projection_not_running} =
+             EventStore.await_projection(totals(), "counter-1", 1)
+  end
+end

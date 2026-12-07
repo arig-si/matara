@@ -1,0 +1,45 @@
+defmodule Matara.EventStore.Projection do
+  @moduledoc """
+  Describes a projection that runs in the background and follows one partition.
+  `name` names it within its partition, `partition` is the partition's name,
+  such as `"billing"`, and `handle` is a function `(Ecto.Multi.t(),
+  RecordedEvent.t()) -> Ecto.Multi.t()` that adds the writes for one event to
+  the Multi. Step names must be unique in the Multi, so name them after the
+  event, such as `{:totals, event.event_id}`; the store's own steps start with
+  `:event_store`.
+
+  Start one under the application's supervision tree with
+  `{Matara.EventStore.Projection, projection}`, or
+  `{Matara.EventStore.Projection, {projection, opts}}`. The options are
+  `:batch_size`, the most events handled in one transaction (100), and
+  `:poll_interval`, how often it looks for events in milliseconds when it hears
+  no notification (5000).
+
+  It handles the partition's events in order. Each batch's writes and the
+  projection's position commit in one transaction, which first locks the
+  position and checks it has not moved, so an event is written once even when
+  the projection crashes or restarts in the middle of a batch, or a second copy
+  runs on another node. After a restart it continues after the last batch it
+  committed. A batch that fails is rolled back, logged and retried with backoff.
+
+  `await/4` returns once the projection has handled the event at
+  `stream_version` of `stream_name`, the stream it was appended to.
+  """
+
+  alias Matara.EventStore.ProjectionServer
+
+  @enforce_keys [:name, :partition, :handle]
+  defstruct @enforce_keys
+
+  def child_spec(%__MODULE__{} = projection), do: child_spec({projection, []})
+
+  def child_spec({%__MODULE__{} = projection, opts}) do
+    %{
+      id: {__MODULE__, projection.partition, projection.name},
+      start: {ProjectionServer, :start_link, [{projection, opts}]}
+    }
+  end
+
+  defdelegate await(projection, stream_name, stream_version, timeout \\ 5_000),
+    to: ProjectionServer
+end
