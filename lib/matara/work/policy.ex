@@ -12,6 +12,9 @@ defmodule Matara.Work.Policy do
   its spend. Its customer changes its budget, where a runner may only add to
   it, and its profile.
 
+  The supplier of a Work Item appends to its transcript. Every person reads it,
+  and no runner or runtime does.
+
   The supplier of a Work Item reports its heartbeat and its session, parks
   itself and clears its parked mark. The runtime reports the heartbeats of
   every runner of a Floor and the actual state of every Work Item, lists the
@@ -39,6 +42,7 @@ defmodule Matara.Work.Policy do
     :park,
     :clear_parked,
     :report_session,
+    :append_transcript,
     :read_input
   ]
   @customer_actions [:amend, :accept, :reject, :cancel, :change_budget, :change_profile]
@@ -48,6 +52,7 @@ defmodule Matara.Work.Policy do
     park: "park the runner of",
     clear_parked: "clear the parked mark of",
     report_session: "report the session of",
+    append_transcript: "append to the transcript of",
     report_spend: "report spend on",
     read_inbox: "read the inbox of",
     change_budget: "change the budget of",
@@ -68,6 +73,9 @@ defmodule Matara.Work.Policy do
 
   def authorize(scope, :revoke_runner_token) when is_admin(scope), do: :ok
   def authorize(_scope, :revoke_runner_token), do: {:error, :forbidden}
+
+  def authorize(%Scope{kind: :person}, :read_transcript), do: :ok
+  def authorize(_scope, :read_transcript), do: {:error, :forbidden}
 
   def authorize(%Scope{kind: :runtime}, action) when action in @runtime_actions, do: :ok
   def authorize(_scope, action) when action in @runtime_actions, do: {:error, :forbidden}

@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Keep a Work Item's transcript on the event-sourced side (#122)
 - Bring attachments and the profile change to the event-sourced Work Item (#123)
 - Give the runner of an event-sourced Work Item its token (#121)
 - Tell a runtime what is wanted of each runner on the event-sourced side (#120)

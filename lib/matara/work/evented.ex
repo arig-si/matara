@@ -16,7 +16,8 @@ defmodule Matara.Work.Evented do
     Runners,
     RunnerStream,
     RunnerTokens,
-    Text
+    Text,
+    Transcripts
   }
 
   alias Matara.Work.{Ids, Policy, Runner, Views, WorkOrder}
@@ -553,6 +554,17 @@ defmodule Matara.Work.Evented do
     end
   end
 
+  def append_transcript(scope, work_item_id, attrs) do
+    with {:ok, item} <- authorize_runner(scope, :append_transcript, work_item_id),
+         do: Transcripts.append(item, scope.station_id, attrs)
+  end
+
+  def read_transcript(scope, work_item_id, requested_attempt) do
+    with {:ok, item} <- find_runner_item(work_item_id),
+         :ok <- Policy.authorize(scope, :read_transcript),
+         do: Transcripts.read(item.id, requested_attempt)
+  end
+
   def subscribe_heartbeats(scope, work_order_id) do
     with {:ok, id} <- visible_work_order_id(scope, work_order_id),
          do: Phoenix.PubSub.subscribe(Matara.PubSub, Runners.topic(id))
@@ -580,7 +592,8 @@ defmodule Matara.Work.Evented do
                    :parent_id,
                    :station_id,
                    :customer_station_id,
-                   :state
+                   :state,
+                   :attempt
                  ])
            ) do
       {:ok, item}
