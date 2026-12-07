@@ -1,49 +1,48 @@
-defmodule MataraWeb.WorkOrderPage.Timeline do
+defmodule MataraWeb.WorkOrderPage.Gantt do
   @moduledoc false
   use Phoenix.Component
 
   alias MataraWeb.Components.Card
 
   alias MataraWeb.WorkOrderPage.{
-    TimelineAxis,
-    TimelineBand,
-    TimelinePhoneRow,
-    TimelineRow,
-    TimelineScale,
-    TimelineStrip
+    GanttAxis,
+    GanttBand,
+    GanttPhoneRow,
+    GanttRow,
+    GanttScale,
+    GanttStrip
   }
 
   attr :data, :any, required: true
 
-  def timeline(assigns) do
-    scale = TimelineScale.build(assigns.data)
+  def gantt(assigns) do
+    scale = GanttScale.build(assigns.data)
 
     assigns =
       assign(assigns,
         scale: scale,
         bands: Enum.filter(scale.segments, &(&1.kind == :band)),
-        rows:
-          Enum.map(assigns.data.work_items, &Map.put(&1, :bars, TimelineScale.bars(scale, &1))),
+        rows: Enum.map(assigns.data.work_items, &Map.put(&1, :bars, GanttScale.bars(scale, &1))),
         segments: Jason.encode!(Enum.map(scale.segments, &[&1.kind, &1.from, &1.to, &1.x, &1.w])),
         day: Calendar.strftime(assigns.data.started_at, "%b %-d")
       )
 
     ~H"""
-    <Card.card variant="theme-panel" class="wop-timeline" aria-labelledby="work-order-timeline-label">
-      <h2 id="work-order-timeline-label" class="theme-heading">Timeline</h2>
+    <Card.card variant="theme-panel" class="wop-gantt" aria-labelledby="work-order-gantt-label">
+      <h2 id="work-order-gantt-label" class="theme-heading">Gantt</h2>
       <div
-        id="work-order-timeline"
-        class="tl-root"
-        phx-hook=".TimelineWindow"
+        id="work-order-gantt"
+        class="gantt-root"
+        phx-hook=".GanttWindow"
         data-total={@scale.width}
         data-segments={@segments}
         data-origin={DateTime.to_iso8601(@data.started_at)}
-        style={"--tl-total:#{@scale.width}"}
+        style={"--gantt-total:#{@scale.width}"}
       >
-        <div class="tl-scroll">
-          <div class="tl-body" style={"--tl-width:#{ceil(@scale.width)}px"}>
-            <TimelineAxis.axis ticks={@scale.ticks} day={@day} />
-            <TimelineRow.row
+        <div class="gantt-scroll">
+          <div class="gantt-body" style={"--gantt-width:#{ceil(@scale.width)}px"}>
+            <GanttAxis.axis ticks={@scale.ticks} day={@day} />
+            <GanttRow.row
               :for={item <- @rows}
               href={"/dev/work-orders/#{@data.order_id}?item=#{item.id}"}
               selected={item.id == @data.selected_id}
@@ -52,26 +51,26 @@ defmodule MataraWeb.WorkOrderPage.Timeline do
               span={item.bars.span}
               work={item.bars.work}
             />
-            <TimelineBand.band
+            <GanttBand.band
               :for={band <- @bands}
               left={band.x}
               width={band.w}
-              duration={TimelineScale.duration(band.from, band.to)}
+              duration={GanttScale.duration(band.from, band.to)}
               reason={band.reason}
             />
           </div>
         </div>
-        <div class="tl-phone">
-          <div class="tl-phone-head">
-            <div class="tl-clock">
-              <b data-tl-clock-start></b>
+        <div class="gantt-phone">
+          <div class="gantt-phone-head">
+            <div class="gantt-clock">
+              <b data-gantt-clock-start></b>
               <span>15 min window</span>
-              <b data-tl-clock-end></b>
+              <b data-gantt-clock-end></b>
             </div>
-            <TimelineStrip.strip rows={@rows} bands={@bands} />
+            <GanttStrip.strip rows={@rows} bands={@bands} />
           </div>
-          <div class="tl-phone-list">
-            <TimelinePhoneRow.row
+          <div class="gantt-phone-list">
+            <GanttPhoneRow.row
               :for={item <- @rows}
               href={"/dev/work-orders/#{@data.order_id}?item=#{item.id}"}
               selected={item.id == @data.selected_id}
@@ -80,17 +79,17 @@ defmodule MataraWeb.WorkOrderPage.Timeline do
               span={item.bars.span}
               work={item.bars.work}
             />
-            <TimelineBand.band
+            <GanttBand.band
               :for={band <- @bands}
               left={band.x}
               width={band.w}
-              duration={TimelineScale.duration(band.from, band.to)}
+              duration={GanttScale.duration(band.from, band.to)}
               reason={band.reason}
             />
           </div>
         </div>
       </div>
-      <script :type={Phoenix.LiveView.ColocatedHook} name=".TimelineWindow">
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".GanttWindow">
         const WINDOW = 300
         const PAD = 25
         const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -112,7 +111,7 @@ defmodule MataraWeb.WorkOrderPage.Timeline do
             window.addEventListener("resize", () => this.reset(), options)
             this.media.addEventListener("change", () => this.reset(), options)
 
-            const strip = this.el.querySelector("[data-tl-strip]")
+            const strip = this.el.querySelector("[data-gantt-strip]")
             strip.addEventListener("pointerdown", event => this.pointerDown(event, strip), options)
             strip.addEventListener("pointermove", event => this.pointerMove(event, strip), options)
             const end = () => this.pointerEnd()
@@ -146,8 +145,8 @@ defmodule MataraWeb.WorkOrderPage.Timeline do
               cancelAnimationFrame(this.frame)
               this.frame = null
               this.cur = null
-              this.el.style.removeProperty("--tl-w0")
-              this.el.querySelectorAll(".tl-phone-row[data-cut]").forEach(row => row.removeAttribute("data-cut"))
+              this.el.style.removeProperty("--gantt-w0")
+              this.el.querySelectorAll(".gantt-phone-row[data-cut]").forEach(row => row.removeAttribute("data-cut"))
               return
             }
 
@@ -158,19 +157,19 @@ defmodule MataraWeb.WorkOrderPage.Timeline do
           placeHead() {
             const header = document.querySelector(".site-header")
             const top = header ? header.getBoundingClientRect().bottom + 8 : 8
-            const head = this.el.querySelector(".tl-phone-head")
-            this.el.style.setProperty("--tl-pin-top", `${Math.max(top, 8)}px`)
-            this.el.style.setProperty("--tl-head-h", `${head.offsetHeight}px`)
+            const head = this.el.querySelector(".gantt-phone-head")
+            this.el.style.setProperty("--gantt-pin-top", `${Math.max(top, 8)}px`)
+            this.el.style.setProperty("--gantt-head-h", `${head.offsetHeight}px`)
           },
 
           geometry() {
-            const rows = Array.from(this.el.querySelectorAll(".tl-phone-row"))
-            const head = this.el.querySelector(".tl-phone-head")
+            const rows = Array.from(this.el.querySelectorAll(".gantt-phone-row"))
+            const head = this.el.querySelector(".gantt-phone-head")
             const scrollY = window.scrollY
             const tops = rows.map(row => row.getBoundingClientRect().top + scrollY)
             let running = 0
             const starts = rows.map(row => (running = Math.max(running, Number(row.dataset.from))))
-            const pin = parseFloat(this.el.style.getPropertyValue("--tl-pin-top")) + head.offsetHeight
+            const pin = parseFloat(this.el.style.getPropertyValue("--gantt-pin-top")) + head.offsetHeight
             const first = tops[0]
             const last = tops[tops.length - 1]
             const maxScroll = document.documentElement.scrollHeight - window.innerHeight
@@ -238,11 +237,11 @@ defmodule MataraWeb.WorkOrderPage.Timeline do
           paint() {
             const w0 = this.cur
             const w1 = w0 + WINDOW
-            this.el.style.setProperty("--tl-w0", w0.toFixed(2))
-            this.el.querySelector("[data-tl-clock-start]").textContent = this.clock(w0, "start")
-            this.el.querySelector("[data-tl-clock-end]").textContent = this.clock(Math.min(w1, this.data.total), "end")
+            this.el.style.setProperty("--gantt-w0", w0.toFixed(2))
+            this.el.querySelector("[data-gantt-clock-start]").textContent = this.clock(w0, "start")
+            this.el.querySelector("[data-gantt-clock-end]").textContent = this.clock(Math.min(w1, this.data.total), "end")
 
-            this.el.querySelectorAll(".tl-phone-row").forEach(row => {
+            this.el.querySelectorAll(".gantt-phone-row").forEach(row => {
               const from = Number(row.dataset.from)
               const to = Number(row.dataset.to)
               const cut = []
@@ -285,7 +284,7 @@ defmodule MataraWeb.WorkOrderPage.Timeline do
             if (!this.phone()) return
             event.preventDefault()
             strip.setPointerCapture(event.pointerId)
-            const onBox = event.target.closest("[data-tl-window]") !== null
+            const onBox = event.target.closest("[data-gantt-window]") !== null
             const u = this.unitsAt(event, strip)
             this.dragging = {grab: onBox ? u - this.cur : WINDOW / 2, moved: false}
             if (!onBox) {

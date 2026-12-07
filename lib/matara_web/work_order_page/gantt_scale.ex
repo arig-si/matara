@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.TimelineScale do
+defmodule MataraWeb.WorkOrderPage.GanttScale do
   @moduledoc false
 
   @px_per_ms 20 / 60_000

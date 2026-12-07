@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.TimelineAxis do
+defmodule MataraWeb.WorkOrderPage.GanttAxis do
   @moduledoc false
   use Phoenix.Component
 
@@ -7,10 +7,10 @@ defmodule MataraWeb.WorkOrderPage.TimelineAxis do
 
   def axis(assigns) do
     ~H"""
-    <div class="tl-axis">
-      <div class="tl-label-cell tl-axis-corner">{@day} · UTC</div>
-      <div class="tl-track">
-        <span :for={tick <- @ticks} class="tl-tick" style={"left:#{Float.round(tick.x, 1)}px"}>
+    <div class="gantt-axis">
+      <div class="gantt-label-cell gantt-axis-corner">{@day} · UTC</div>
+      <div class="gantt-track">
+        <span :for={tick <- @ticks} class="gantt-tick" style={"left:#{Float.round(tick.x, 1)}px"}>
           {label(tick)}
         </span>
       </div>

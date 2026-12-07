@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.TimelineBand do
+defmodule MataraWeb.WorkOrderPage.GanttBand do
   @moduledoc false
   use Phoenix.Component
 
@@ -9,8 +9,8 @@ defmodule MataraWeb.WorkOrderPage.TimelineBand do
 
   def band(assigns) do
     ~H"""
-    <div class="tl-band" style={"--l:#{Float.round(@left, 1)};--w:#{@width}"}>
-      <span class="tl-band-text">{@duration} · {@reason}</span>
+    <div class="gantt-band" style={"--l:#{Float.round(@left, 1)};--w:#{@width}"}>
+      <span class="gantt-band-text">{@duration} · {@reason}</span>
     </div>
     """
   end

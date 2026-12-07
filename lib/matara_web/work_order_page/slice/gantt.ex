@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.Slice.Timeline do
+defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
   @moduledoc false
 
   def build(source) do

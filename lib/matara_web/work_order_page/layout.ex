@@ -13,7 +13,7 @@ defmodule MataraWeb.WorkOrderPage.Layout do
   slot :summary, required: true
   slot :needs_you, required: true
   slot :outcome, required: true
-  slot :timeline, required: true
+  slot :gantt, required: true
   slot :work_item, required: true
 
   def page(assigns) do
@@ -24,9 +24,9 @@ defmodule MataraWeb.WorkOrderPage.Layout do
         {render_slot(@needs_you)}
       </div>
       <div class="wop-cell wop-cell-outcome">{render_slot(@outcome)}</div>
-      <div class="wop-cell wop-cell-timeline">
-        <div class="wop-timeline-row">
-          <div class="wop-timeline-main">{render_slot(@timeline)}</div>
+      <div class="wop-cell wop-cell-gantt">
+        <div class="wop-gantt-row">
+          <div class="wop-gantt-main">{render_slot(@gantt)}</div>
           <aside
             :if={@work_item_open?}
             id="work-order-work-item-panel"

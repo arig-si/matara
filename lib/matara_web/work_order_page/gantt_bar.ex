@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.TimelineBar do
+defmodule MataraWeb.WorkOrderPage.GanttBar do
   @moduledoc false
   use Phoenix.Component
 
@@ -9,7 +9,7 @@ defmodule MataraWeb.WorkOrderPage.TimelineBar do
   def bar(assigns) do
     ~H"""
     <span
-      class={["tl-bar", @kind == :work && "tl-bar-work"]}
+      class={["gantt-bar", @kind == :work && "gantt-bar-work"]}
       style={"--l:#{Float.round(@left, 1)};--w:#{Float.round(@width, 1)}"}
     ></span>
     """
