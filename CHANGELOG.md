@@ -29,6 +29,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Say in each Work event which state the Work Item ended in (#117)
 - Wait for the inbox projection before a test subscribes to it (#115)
 - Decide a Work command again when its Work Order changed underneath it (#114)
 - Keep the event-sourced Work Order unaware of who called it (#106)
