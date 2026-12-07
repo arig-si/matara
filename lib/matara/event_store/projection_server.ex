@@ -29,6 +29,7 @@ defmodule Matara.EventStore.ProjectionServer do
 
   @impl true
   def init({projection, opts}) do
+    if callers = opts[:callers], do: Process.put(:"$callers", callers)
     {:ok, partition_id} = Streams.create_partition(projection.partition)
 
     Repo.insert_all(
@@ -95,7 +96,9 @@ defmodule Matara.EventStore.ProjectionServer do
 
       events ->
         case commit(state, events) do
-          {:ok, last_seen} ->
+          {:ok, last_seen, handled} ->
+            after_commit(state.projection, handled)
+
             %{state | last_seen: last_seen, failures: 0}
             |> reply_waiters()
             |> read_more(length(events))
@@ -126,8 +129,8 @@ defmodule Matara.EventStore.ProjectionServer do
     end)
     |> Repo.transaction()
     |> case do
-      {:ok, _changes} ->
-        {:ok, last}
+      {:ok, changes} ->
+        {:ok, last, Enum.map(events, &changes[{:event_store, :projection, &1.event_number}])}
 
       {:error, {:event_store, :projection, :position}, :moved, _changes} ->
         {:moved, last_seen(state)}
@@ -138,6 +141,9 @@ defmodule Matara.EventStore.ProjectionServer do
   catch
     kind, reason -> {:error, Exception.format(kind, reason, __STACKTRACE__)}
   end
+
+  defp after_commit(%Projection{after_commit: nil}, _handled), do: :ok
+  defp after_commit(%Projection{after_commit: fun}, handled), do: Enum.each(handled, fun)
 
   defp move_position(position_id, from, to) do
     Multi.run(Multi.new(), {:event_store, :projection, :position}, fn repo, _changes ->

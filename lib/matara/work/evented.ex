@@ -6,9 +6,11 @@ defmodule Matara.Work.Evented do
   alias Matara.{Accounts, EventStore, Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.EventStore.Aggregate
-  alias Matara.Work.Evented.{Codec, Partition}
+  alias Matara.Work.Evented.{Codec, InboxProjection, Partition}
   alias Matara.Work.{Ids, Policy, Views, WorkOrder}
   alias Matara.Work.WorkOrder.Params
+
+  @inbox_batch 100
 
   def get_work_order(scope, id) do
     with {:ok, id} <- Ids.parse_work_order_id(id),
@@ -240,6 +242,79 @@ defmodule Matara.Work.Evented do
       execute(ask.work_order_id, &WorkOrder.answer_ask(&1, params), opts)
     end
   end
+
+  def list_unread_entries(scope, work_item_id) do
+    with {:ok, id} <- authorize_inbox(scope, work_item_id) do
+      unread =
+        from entry in Views.WorkItemInboxEntry,
+          join: inbox in Views.WorkItemInbox,
+          on: inbox.id == entry.work_item_id,
+          where: entry.work_item_id == ^id and entry.position > inbox.read_up_to
+
+      entries =
+        Repo.all(
+          from entry in unread,
+            order_by: entry.position,
+            limit: @inbox_batch,
+            select: %{position: entry.position, text: entry.text}
+        )
+
+      pending = Repo.aggregate(unread, :count) - length(entries)
+      {:ok, %{entries: entries, pending: pending}}
+    end
+  end
+
+  def mark_entries_read(scope, work_item_id, position) do
+    with {:ok, position} <- parse_position(position),
+         {:ok, id} <- authorize_inbox(scope, work_item_id) do
+      newest =
+        Repo.one(
+          from entry in Views.WorkItemInboxEntry,
+            where: entry.work_item_id == ^id,
+            select: coalesce(max(entry.position), 0)
+        )
+
+      read_up_to =
+        from(inbox in Views.WorkItemInbox,
+          where: inbox.id == ^id,
+          select: inbox.read_up_to,
+          update: [
+            set: [
+              read_up_to:
+                fragment(
+                  "GREATEST(?, ?)",
+                  inbox.read_up_to,
+                  type(^min(position, newest), :integer)
+                )
+            ]
+          ]
+        )
+        |> Repo.update_all([])
+        |> case do
+          {1, [read_up_to]} -> read_up_to
+          {0, []} -> 0
+        end
+
+      {:ok, read_up_to}
+    end
+  end
+
+  def subscribe_inbox(scope, work_item_id) do
+    with {:ok, id} <- authorize_inbox(scope, work_item_id),
+         do: Phoenix.PubSub.subscribe(Matara.PubSub, InboxProjection.topic(id))
+  end
+
+  def unsubscribe_inbox(work_item_id),
+    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, InboxProjection.topic(work_item_id))
+
+  defp authorize_inbox(scope, work_item_id) do
+    with {:ok, found, _revision} <- find_work_item(scope, work_item_id),
+         :ok <- Policy.authorize(scope, :read_inbox, found),
+         do: {:ok, found.id}
+  end
+
+  defp parse_position(position) when is_integer(position) and position >= 0, do: {:ok, position}
+  defp parse_position(_position), do: Input.invalid_input(:position, "must be a position")
 
   defp find_ask(ask_id) do
     with {:ok, id} <- Ids.parse_ask_id(ask_id),

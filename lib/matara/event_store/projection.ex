@@ -7,13 +7,20 @@ defmodule Matara.EventStore.Projection do
   event) -> Ecto.Multi.t()` that adds the writes for one decoded event to the
   Multi, the same shape as `execute/4`'s `:projections`. Each event gets a
   Multi of its own, so step names need only be unique within one event.
+  `after_commit`, which may be left out, is a function `(changes) -> any`. Once
+  a batch has committed, it is called with the changes of each event's Multi,
+  in order. It is how a projection tells others what it wrote. It is not called
+  for a batch that was rolled back, nor when the process stops between the
+  commit and the call.
 
   Start one under the application's supervision tree with
   `{Matara.EventStore.Projection, projection}`, or
   `{Matara.EventStore.Projection, {projection, opts}}`. The options are
-  `:batch_size`, the most events handled in one transaction (100), and
+  `:batch_size`, the most events handled in one transaction (100),
   `:poll_interval`, how often it looks for events in milliseconds when it hears
-  no notification (5000).
+  no notification (5000), and `:callers`, the processes the projection runs on
+  behalf of, put in its `$callers` as a `Task` has them, so that a test's SQL
+  sandbox reaches it.
 
   It handles the partition's events in order. Each batch's writes and the
   projection's position commit in one transaction, which first moves the
@@ -30,7 +37,7 @@ defmodule Matara.EventStore.Projection do
   alias Matara.EventStore.ProjectionServer
 
   @enforce_keys [:name, :partition, :decode, :handle]
-  defstruct @enforce_keys
+  defstruct @enforce_keys ++ [after_commit: nil]
 
   def child_spec(%__MODULE__{} = projection), do: child_spec({projection, []})
 
