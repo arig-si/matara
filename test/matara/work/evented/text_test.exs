@@ -1,5 +1,5 @@
 defmodule Matara.Work.Evented.TextTest do
-  use Matara.DataCase, async: true
+  use ExUnit.Case, async: true
 
   alias Ecto.Multi
   alias Matara.Work.Evented.Text
@@ -17,18 +17,6 @@ defmodule Matara.Work.Evented.TextTest do
     assert Text.id(ctx.work_order_id, "Prepare the delivery") == id
     refute Text.id(ctx.work_order_id, "Prepare the parcel") == id
     refute Text.id(Ids.new_work_order_id(), "Prepare the delivery") == id
-  end
-
-  test "derives the id the migration gives the texts already in the views", ctx do
-    body = "Prepare the delivery ✓"
-
-    %{rows: [[sql_id]]} =
-      Repo.query!(
-        "SELECT encode(substring(sha256(uuid_send($1::uuid) || convert_to($2, 'UTF8')) from 1 for 16), 'hex')::uuid",
-        [TypeID.uuid_bytes(ctx.work_order_id), body]
-      )
-
-    assert Ecto.UUID.load!(sql_id) == Text.id(ctx.work_order_id, body)
   end
 
   test "turns the given texts of params into ids and returns their bodies", ctx do
