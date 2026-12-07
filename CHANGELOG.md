@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Give a Work Item its inbox on the event-sourced side, built by a background projection (#113)
 - Run a background projection of a partition with Matara.EventStore.Projection (#112)
 - Add the rules about a paused Work Item to the event-sourced Work Order (#110)
 - Add spend and budget to the event-sourced Work Order (#108)
