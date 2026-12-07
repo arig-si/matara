@@ -6,9 +6,8 @@ defmodule Matara.Work.Evented.HistoryProjection do
   person should see. An entry happened when its event was recorded.
 
   The entry's `detail` is the event's fields, without the ids the entry already
-  has, its state and the person who acted, and with the body of each text the
-  event refers to under the text's name, such as `understanding` for
-  `understanding_text_id`.
+  has, its state and the person who acted. It refers to a text by its id, as the
+  event does, such as `understanding_text_id`.
 
   An event names the person who acted, when one did. Otherwise the actor is the
   Station that acts on the Work Item: its supplier when it commits, pushes back
@@ -22,7 +21,7 @@ defmodule Matara.Work.Evented.HistoryProjection do
 
   alias Ecto.Multi
   alias Matara.EventStore.Projection
-  alias Matara.Work.Evented.{Codec, History, Partition, Text}
+  alias Matara.Work.Evented.{Codec, History, Partition}
 
   alias Matara.Work.Events.{
     AskAnswered,
@@ -89,7 +88,7 @@ defmodule Matara.Work.Evented.HistoryProjection do
           kind: kind(event),
           actor: actor(repo, item, event),
           to_state: Map.get(event, :state),
-          detail: detail(repo, event),
+          detail: detail(event),
           at: at
         })
 
@@ -155,30 +154,11 @@ defmodule Matara.Work.Evented.HistoryProjection do
   defp person_or(nil, station_id), do: {:station, station_id}
   defp person_or(user_id, _station_id), do: {:user, user_id}
 
-  defp detail(repo, %module{} = event) do
-    bodies =
-      repo.all(
-        from text in Text, where: text.id in ^Text.ids(event), select: {text.id, text.body}
-      )
-      |> Map.new()
-
+  defp detail(%module{} = event) do
     event
     |> Ecto.embedded_dump(:json)
     |> Map.drop(@omitted ++ by_user_fields(module))
-    |> Enum.flat_map(fn
-      {_field, nil} -> []
-      {field, value} -> [detail_field(Atom.to_string(field), value, bodies)]
-    end)
-    |> Map.new()
-  end
-
-  defp detail_field("text_id", id, bodies), do: {"text", Map.fetch!(bodies, id)}
-
-  defp detail_field(field, value, bodies) do
-    case String.split(field, "_text_id") do
-      [name, ""] -> {name, Map.fetch!(bodies, value)}
-      _ -> {field, value}
-    end
+    |> Map.reject(fn {_field, value} -> is_nil(value) end)
   end
 
   defp by_user_fields(module) do

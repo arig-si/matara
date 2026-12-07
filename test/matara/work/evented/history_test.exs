@@ -5,7 +5,7 @@ defmodule Matara.Work.Evented.HistoryTest do
   alias Matara.Access.Scope
   alias Matara.EventStore.Projection
   alias Matara.Work.Evented
-  alias Matara.Work.Evented.{History, HistoryProjection}
+  alias Matara.Work.Evented.{History, HistoryProjection, Text}
   alias Matara.Work.Views.WorkOrderHistoryEntry
 
   @runtime %Scope{kind: :runtime}
@@ -104,7 +104,8 @@ defmodule Matara.Work.Evented.HistoryTest do
              actor: %{"kind" => "person", "name" => email},
              from_state: nil,
              to_state: "in_handoff",
-             detail: %{"title" => "Delivery", "request" => "Prepare the delivery"}
+             detail: %{"title" => "Delivery"},
+             texts: %{"request" => "Prepare the delivery"}
            } = submitted
 
     assert email == ctx.member_email
@@ -113,7 +114,8 @@ defmodule Matara.Work.Evented.HistoryTest do
              kind: "created",
              actor: %{"kind" => "station", "name" => "lead"},
              to_state: "in_handoff",
-             detail: %{"title" => "Packing", "request" => "Pack it", "budget_nano" => 40}
+             detail: %{"title" => "Packing", "budget_nano" => 40},
+             texts: %{"request" => "Pack it"}
            } = created
 
     assert to_string(created.work_item_id) == ctx.child
@@ -123,10 +125,11 @@ defmodule Matara.Work.Evented.HistoryTest do
              actor: %{"kind" => "station", "name" => "packer"},
              from_state: "in_handoff",
              to_state: "in_work",
-             detail: %{"understanding" => "OK"}
+             detail: %{"understanding_text_id" => understanding_id},
+             texts: %{"understanding" => "OK"}
            } = committed
 
-    assert %{from_state: "in_work", to_state: "in_review", detail: %{"result" => "Packed"}} =
+    assert %{from_state: "in_work", to_state: "in_review", texts: %{"result" => "Packed"}} =
              returned
 
     assert %{
@@ -134,10 +137,13 @@ defmodule Matara.Work.Evented.HistoryTest do
              actor: %{"name" => "lead"},
              from_state: "in_review",
              to_state: "in_work",
-             detail: %{"reason" => "Wrong box", "attempt" => 1}
+             detail: %{"attempt" => 1},
+             texts: %{"reason" => "Wrong box"}
            } = rejected
 
     assert submitted.seq < created.seq and created.seq < committed.seq
+    assert understanding_id == Text.id(committed.work_order_id, "OK")
+    refute Enum.any?(Map.values(committed.detail), &(&1 == "OK"))
   end
 
   test "lists newest first, in pages, and only the kinds asked for", ctx do
@@ -197,7 +203,8 @@ defmodule Matara.Work.Evented.HistoryTest do
 
     assert %{
              actor: %{"kind" => "person"},
-             detail: %{"released" => "image_incompatible", "reason" => "Rebuilt the image"}
+             detail: %{"released" => "image_incompatible"},
+             texts: %{"reason" => "Rebuilt the image"}
            } = retried
   end
 

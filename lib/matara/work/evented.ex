@@ -77,10 +77,12 @@ defmodule Matara.Work.Evented do
   def list_history(scope, work_order_id, page) do
     with {:ok, id} <- visible_work_order_id(scope, work_order_id),
          {:ok, filters} <- Input.parse_input(page, [order: ~w(asc desc)], [:order]),
-         {:ok, query} <- history_kinds(readable_history(scope), page["kind"]) do
-      query
-      |> where([entry], entry.work_order_id == ^id)
-      |> Page.paginate_by_seq(page, direction(filters), & &1)
+         {:ok, query} <- history_kinds(readable_history(scope), page["kind"]),
+         {:ok, page} <-
+           query
+           |> where([entry], entry.work_order_id == ^id)
+           |> Page.paginate_by_seq(page, direction(filters), & &1) do
+      {:ok, %{page | data: History.put_texts(page.data)}}
     end
   end
 

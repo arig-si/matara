@@ -12,6 +12,12 @@ defmodule Matara.Work.Evented.History do
   with its name, and `from_state` is the `to_state` of the Work Item's latest
   entry that has one.
 
+  An entry refers to a text of its Work Order by an id in its `detail`, under a
+  field that ends in `_text_id`, or `text_id`, as an event does. `put_texts/1`
+  reads the bodies of the texts of a list of entries at once and puts them in
+  each entry's `texts`, under the text's name: `understanding` for
+  `understanding_text_id`, `text` for `text_id`.
+
   An entry is written in a transaction, so the writer calls `notify/1` once it
   has committed; subscribers of `topic/1` are then told
   `{:work_order_history, work_order_id}`.
@@ -20,6 +26,7 @@ defmodule Matara.Work.Evented.History do
   import Ecto.Query
 
   alias Matara.{Accounts, Repo, Revisions}
+  alias Matara.Work.Evented.Text
   alias Matara.Work.Views.WorkOrderHistoryEntry
 
   @kinds ~w(submitted created committed pushed_back amended returned accepted rejected
@@ -42,6 +49,31 @@ defmodule Matara.Work.Evented.History do
       to_state: to_state,
       detail: attrs[:detail] || %{}
     })
+  end
+
+  def put_texts(entries) do
+    ids = for entry <- entries, {_name, id} <- text_ids(entry), uniq: true, do: id
+    bodies = Repo.all(from text in Text, where: text.id in ^ids, select: {text.id, text.body})
+    bodies = Map.new(bodies)
+
+    Enum.map(entries, fn entry ->
+      %{entry | texts: Map.new(text_ids(entry), fn {name, id} -> {name, bodies[id]} end)}
+    end)
+  end
+
+  defp text_ids(entry) do
+    for {field, id} <- entry.detail,
+        name = text_name(to_string(field)),
+        do: {name, id}
+  end
+
+  defp text_name("text_id"), do: "text"
+
+  defp text_name(field) do
+    case String.split(field, "_text_id") do
+      [name, ""] -> name
+      _ -> nil
+    end
   end
 
   def topic(work_order_id), do: "work_order_history:#{work_order_id}"

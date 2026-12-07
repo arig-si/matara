@@ -14,5 +14,6 @@ defmodule Matara.Work.Views.WorkOrderHistoryEntry do
     field :from_state, :string
     field :to_state, :string
     field :detail, :map, default: %{}
+    field :texts, :map, virtual: true
   end
 end
