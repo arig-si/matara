@@ -11,6 +11,8 @@ defmodule MataraWeb.WorkOrderPage.Slice.Timeline do
       |> Enum.sort_by(&{not &1.root?, DateTime.to_unix(&1.started_at, :microsecond), &1.id})
 
     %{
+      order_id: order.id,
+      selected_id: source.selected && source.selected.id,
       started_at: hd(source.events).at,
       ended_at: root_stretches.ended_at,
       work_items: work_items
