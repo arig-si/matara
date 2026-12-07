@@ -38,7 +38,11 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
     steps:
+      # Two commits deep: on a pull request HEAD is the merge commit, and its
+      # first parent is the base branch, which the migration check compares with.
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
 
       - uses: erlef/setup-beam@v1
         with:
@@ -60,9 +64,7 @@ jobs:
 
       - name: Check the migrations this pull request adds
         if: github.event_name == 'pull_request'
-        run: |
-          git fetch --quiet --no-tags --depth=1 origin "+refs/heads/$GITHUB_BASE_REF:refs/remotes/origin/$GITHUB_BASE_REF"
-          dev/check-migrations "origin/$GITHUB_BASE_REF"
+        run: .github/workflows/scripts/check-migrations HEAD^1 "$GITHUB_BASE_REF"
 
       - run: mix compile --warnings-as-errors
 

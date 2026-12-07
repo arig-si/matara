@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Checks the migrations that this checkout adds to a base ref:
+# Checks the migrations that this checkout adds to a base ref. The optional
+# second argument is the name to print for the base.
 #
-#   dev/check-migrations origin/main
+#   .github/workflows/scripts/check-migrations origin/main
+#   .github/workflows/scripts/check-migrations HEAD^1 main
 #
 # `mix ecto.gen.migration <name>` makes a file name that passes.
 set -euo pipefail
 
-base=${1:?usage: dev/check-migrations <base-ref>}
+base=${1:?usage: check-migrations <base-ref> [name]}
+name=${2:-${base#origin/}}
 dir=priv/repo/migrations
 now=$(date -u +%Y%m%d%H%M%S)
 
@@ -20,7 +23,7 @@ added=$(comm -23 <(echo "$here") <(echo "$there"))
 count=$(echo -n "$added" | grep -c '' || true)
 noun=migrations
 if [ "$count" = 1 ]; then noun=migration; fi
-echo "Detected $count $noun will be added to ${base#origin/}@($(git rev-parse --short "$base"))"
+echo "Detected $count $noun will be added to $name@($(git rev-parse --short "$base"))"
 
 errors=()
 for file in $added; do
@@ -34,7 +37,7 @@ for file in $added; do
       errors+=("$file is stamped in the future (now is $now UTC).")
     fi
     if [[ -n $latest && ! $stamp > ${latest%%_*} ]]; then
-      errors+=("$file is stamped before $latest, which ${base#origin/} already has.")
+      errors+=("$file is stamped before $latest, which $name already has.")
     fi
   fi
 
