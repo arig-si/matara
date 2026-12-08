@@ -1,7 +1,7 @@
 defmodule MataraWeb.WorkOrderPage.Slice.Summary do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.Stage
+  alias MataraWeb.WorkOrderPage.Slice.{Progress, Stage}
 
   def build(source) do
     %{order: order, floor: floor, events: events, stretches: stretches} = source
@@ -14,6 +14,7 @@ defmodule MataraWeb.WorkOrderPage.Slice.Summary do
     %{
       title: order.title,
       stage: Stage.of(source),
+      progress: Progress.build(source),
       state: order.state,
       root_station: Map.get(source.station_names, root.station_id),
       started_at: started_at,

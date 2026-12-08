@@ -49,12 +49,6 @@
   .wop-summary-fact strong { font-size: 22px; }
 }
 
-.wop-summary-state-line {
-  margin: 0;
-  color: var(--muted);
-  font-size: 15px;
-}
-
 .wop-summary-actions {
   display: flex;
   flex-wrap: wrap;

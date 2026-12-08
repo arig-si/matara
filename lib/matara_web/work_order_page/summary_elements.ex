@@ -61,16 +61,6 @@ defmodule MataraWeb.WorkOrderPage.SummaryElements do
   attr :rest, :global
   slot :inner_block, required: true
 
-  def state_line(assigns) do
-    ~H"""
-    <p class={["wop-summary-state-line", @class]} {@rest}>{render_slot(@inner_block)}</p>
-    """
-  end
-
-  attr :class, :any, default: nil
-  attr :rest, :global
-  slot :inner_block, required: true
-
   def actions(assigns) do
     ~H"""
     <div class={["wop-summary-actions", @class]} {@rest}>{render_slot(@inner_block)}</div>

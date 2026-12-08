@@ -4,6 +4,7 @@ defmodule MataraWeb.WorkOrderPage.Summary do
 
   alias MataraWeb.Components.Card
   alias MataraWeb.WorkOrderPage.Format
+  alias MataraWeb.WorkOrderPage.Progress
   alias MataraWeb.WorkOrderPage.SummaryElements, as: Element
 
   import MataraWeb.OrderComponents, only: [floor_link: 1]
@@ -31,7 +32,7 @@ defmodule MataraWeb.WorkOrderPage.Summary do
     ~H"""
     <Element.status state="in_handoff" class="wop-summary-state">Submitted</Element.status>
     <Element.title id="work-order-summary-title">{@data.title}</Element.title>
-    <Element.state_line>Waiting for the {@data.root_station} to commit.</Element.state_line>
+    <Progress.progress data={@data.progress} />
     <Element.facts>
       <Element.fact label="Submitted">
         <Element.ago at={@data.started_at} seconds={@data.elapsed_seconds} />
@@ -54,6 +55,7 @@ defmodule MataraWeb.WorkOrderPage.Summary do
     ~H"""
     <.state_badge state={@data.state} class="wop-summary-state" />
     <Element.title id="work-order-summary-title">{@data.title}</Element.title>
+    <Progress.progress data={@data.progress} />
     <Element.facts>
       <Element.fact label="Took">{Format.duration(@data.elapsed_seconds)}</Element.fact>
       <Element.fact label="Waited for you">
