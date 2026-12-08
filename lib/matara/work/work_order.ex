@@ -405,7 +405,8 @@ defmodule Matara.Work.WorkOrder do
       result_text_id: params.result_text_id,
       attempt: item.attempt,
       state: :in_review,
-      attachments: attachments(params)
+      attachments: attachments(params),
+      bundles: Map.get(params, :bundles, [])
     }
   end
 

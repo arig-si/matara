@@ -8,7 +8,9 @@ defmodule Matara.Work.Evented.InboxProjection do
   After a batch commits, it tells the subscribers of a Work Item's topic
   `{:work_item_inbox, work_item_id, {:entry, %{position: position, text: text}}}`
   for a new entry and `{:work_item_inbox, work_item_id, {:state, state}}` when
-  the Work Item's state changes.
+  the Work Item's state changes. When the Work Item is accepted or cancelled it
+  also tells the subscribers of its ended topic `{:work_item_ended,
+  work_item_id}`.
   """
 
   import Ecto.Query
@@ -29,7 +31,10 @@ defmodule Matara.Work.Evented.InboxProjection do
     }
   end
 
+  @final_states [:accepted, :cancelled]
+
   def topic(work_item_id), do: "work_item_inbox:#{work_item_id}"
+  def ended_topic(work_item_id), do: "work_item_ended:#{work_item_id}"
 
   defp handle(multi, {position, event}) do
     Multi.run(multi, :inbox, fn repo, _changes ->
@@ -43,6 +48,9 @@ defmodule Matara.Work.Evented.InboxProjection do
   defp after_commit(%{inbox: told}) do
     Enum.each(told, fn {id, message} ->
       Phoenix.PubSub.broadcast(Matara.PubSub, topic(id), {:work_item_inbox, id, message})
+
+      with {:state, state} when state in @final_states <- message,
+           do: Phoenix.PubSub.broadcast(Matara.PubSub, ended_topic(id), {:work_item_ended, id})
     end)
   end
 

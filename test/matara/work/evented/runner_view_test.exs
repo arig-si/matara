@@ -1,0 +1,322 @@
+defmodule Matara.Work.Evented.RunnerViewTest do
+  use Matara.DataCase, async: true
+
+  import Ecto.Query
+
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Extensions, Revisions}
+  alias Matara.Access.{Scope, Tokens}
+  alias Matara.EventStore.Projection
+  alias Matara.Work.Evented
+  alias Matara.Work.Evented.InboxProjection
+  alias Matara.Work.Views.WorkItem
+
+  @runtime %Scope{kind: :runtime}
+  @identifier "com.example.tickets"
+  @station_data %{"queues" => ["billing"]}
+
+  setup do
+    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
+    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Runner view"})
+    {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
+
+    station = fn attrs ->
+      {:ok, station} =
+        Revisions.create_station(
+          owner,
+          floor.default_revision_id,
+          Map.put(attrs, "group_id", group.id)
+        )
+
+      station
+    end
+
+    {:ok, _} = Extensions.register(owner, @identifier, %{"address" => "http://localhost:8000"})
+    lead = station.(%{"name" => "lead", "extensions" => %{@identifier => @station_data}})
+    packer = station.(%{"name" => "packer"})
+
+    {:ok, submitted} =
+      Evented.submit_work_order(member, %{
+        "floor_id" => floor.id,
+        "title" => "Delivery",
+        "request" => "Prepare the delivery",
+        "acceptance" => "It is delivered",
+        "budget_nano" => 100
+      })
+
+    root = to_string(submitted.root_work_item_id)
+    supplier = %Scope{kind: :runner, subject_id: root, station_id: lead.id, run: 1}
+
+    {:ok, work_order} =
+      Evented.create_child_work_item(supplier, root, %{
+        "title" => "Packing",
+        "request" => "Pack it",
+        "budget_nano" => 40,
+        "supplier" => "packer"
+      })
+
+    [child] = work_order.work_items[submitted.root_work_item_id].child_ids
+    child = to_string(child)
+
+    projection = %{
+      InboxProjection.projection()
+      | name: "work_item_inbox_#{System.unique_integer([:positive])}"
+    }
+
+    start_supervised!({Projection, {projection, callers: [self()]}})
+
+    %{
+      owner: owner,
+      member: member,
+      floor: floor,
+      lead: lead,
+      packer: packer,
+      projection: projection,
+      stream: to_string(submitted.id),
+      work_order_id: submitted.id,
+      root: root,
+      child: child,
+      supplier: supplier,
+      packer_runner: %Scope{kind: :runner, subject_id: child, station_id: packer.id, run: 1}
+    }
+  end
+
+  defp settle(ctx) do
+    {:ok, events} = EventStore.read(ctx.stream)
+    :ok = EventStore.await_projection(ctx.projection, ctx.stream, length(events))
+  end
+
+  defp ended_ago(id, seconds) do
+    ended_at = DateTime.add(DateTime.utc_now(), -seconds, :second)
+    {1, _} = Repo.update_all(from(i in WorkItem, where: i.id == ^id), set: [ended_at: ended_at])
+  end
+
+  describe "get_runner_view/2" do
+    test "gives a root Work Item's runner its view, naming the Work Order's customer", ctx do
+      {:ok, _} =
+        Evented.commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
+
+      {:ok, _} = Evented.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 7})
+
+      {:ok, _} =
+        Evented.report_session(ctx.supplier, ctx.root, %{"status" => "working", "run" => 0})
+
+      settle(ctx)
+
+      assert {:ok, view} = Evented.get_runner_view(ctx.supplier, ctx.root)
+
+      assert %{
+               title: "Delivery",
+               request: "Prepare the delivery",
+               acceptance: "It is delivered",
+               commitment: nil,
+               result: nil,
+               state: "in_handoff",
+               attempt: 1,
+               push_back_round: 0,
+               budget_nano: 100,
+               spent_nano: 7,
+               attachments: [],
+               unread: 1,
+               actual: nil,
+               session: %{"status" => "working"},
+               kind: "work_order",
+               customer_id: nil,
+               customer_station_name: nil
+             } = view
+
+      assert to_string(view.work_item_id) == ctx.root
+      assert view.work_order_id == ctx.work_order_id
+      assert view.submitted_by == %{kind: "person", id: ctx.member.subject_id}
+      assert view.station.name == "lead"
+      assert is_integer(view.handoff_rounds)
+      assert [%{name: "packer", load: 1}] = view.stations
+    end
+
+    test "names the customer Station of a child Work Item", ctx do
+      assert {:ok, view} = Evented.get_runner_view(ctx.packer_runner, ctx.child)
+
+      assert %{
+               title: "Packing",
+               kind: "work_item",
+               customer_id: nil,
+               submitted_by: nil,
+               customer_station_name: "lead",
+               budget_nano: 40
+             } = view
+
+      assert view.station.name == "packer"
+    end
+
+    test "is only for the runner of the Work Item", ctx do
+      assert {:error, {:forbidden, _}} = Evented.get_runner_view(ctx.member, ctx.root)
+      assert {:error, :not_found} = Evented.get_runner_view(ctx.packer_runner, ctx.root)
+      assert {:error, :not_found} = Evented.get_runner_view(@runtime, ctx.root)
+
+      assert {:error, {:forbidden, _}} =
+               Evented.get_runner_view(%{ctx.supplier | station_id: ctx.packer.id}, ctx.root)
+    end
+  end
+
+  describe "get_runner_bootstrap/2" do
+    test "adds the Floor, the Revision and the Station's setup", ctx do
+      assert {:ok, bootstrap} = Evented.get_runner_bootstrap(ctx.supplier, ctx.root)
+
+      assert %{floor_id: floor_id, floor_name: "Runner view", revision_number: number} =
+               bootstrap
+
+      assert floor_id == ctx.floor.id
+      assert is_integer(number)
+      assert Map.has_key?(bootstrap.station, :setup)
+      assert bootstrap.title == "Delivery"
+    end
+  end
+
+  describe "extension_for_runner/3" do
+    test "gives the extension with its context", ctx do
+      assert {:ok, %{context: context, station_data: @station_data}} =
+               Evented.extension_for_runner(ctx.supplier, ctx.root, @identifier)
+
+      assert %{
+               "floor_name" => "Runner view",
+               "station_name" => "lead",
+               "work_item_id" => root,
+               "work_order_id" => work_order_id,
+               "run" => 1
+             } = context
+
+      assert root == ctx.root
+      assert work_order_id == to_string(ctx.work_order_id)
+    end
+
+    test "refuses an undeclared extension, a token with no Run and an ended Work Item", ctx do
+      assert {:error, :undeclared_extension} =
+               Evented.extension_for_runner(ctx.packer_runner, ctx.child, @identifier)
+
+      assert {:error, {:rule, _}} =
+               Evented.extension_for_runner(%{ctx.supplier | run: nil}, ctx.root, @identifier)
+
+      {:ok, _} = Evented.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+
+      assert {:error, :item_ended} =
+               Evented.extension_for_runner(ctx.supplier, ctx.root, @identifier)
+    end
+
+    test "is only for the runner of the Work Item", ctx do
+      assert {:error, :forbidden} =
+               Evented.extension_for_runner(ctx.member, ctx.root, @identifier)
+
+      assert {:error, :not_found} =
+               Evented.extension_for_runner(ctx.packer_runner, ctx.root, @identifier)
+
+      assert {:error, :not_found} = Evented.extension_for_runner(ctx.supplier, ctx.root, "nope")
+    end
+  end
+
+  describe "refresh_runner_scope/1" do
+    setup ctx do
+      {:ok, %{token: raw}} = Evented.mint_runner_token(@runtime, ctx.root, %{"run" => 2})
+      {:ok, scope} = Evented.authenticate_runner_token(Tokens.get_by_raw(raw))
+      %{scope: scope}
+    end
+
+    test "gives the scope again while the Work Item has not ended", ctx do
+      assert Evented.refresh_runner_scope(ctx.scope) == {:ok, ctx.scope}
+    end
+
+    test "keeps the scope valid for one hour after the Work Item ended", ctx do
+      {:ok, _} = Evented.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+      ended_ago(ctx.root, 3590)
+      assert {:ok, _} = Evented.refresh_runner_scope(ctx.scope)
+      ended_ago(ctx.root, 3600)
+      assert {:error, :not_found} = Evented.refresh_runner_scope(ctx.scope)
+    end
+
+    test "refuses another Work Item's scope and other scopes", ctx do
+      assert {:error, :not_found} =
+               Evented.refresh_runner_scope(%{ctx.scope | subject_id: ctx.child})
+
+      assert {:error, :not_found} = Evented.refresh_runner_scope(ctx.member)
+    end
+
+    test "refuses a revoked token", ctx do
+      {:ok, _} = Evented.revoke_runner_token(ctx.owner, Tokens.get(ctx.scope.token_id))
+      assert {:error, :not_found} = Evented.refresh_runner_scope(ctx.scope)
+    end
+  end
+
+  describe "runner_command_allowed/1" do
+    test "refuses a runner whose own Work Item is paused, and says why", ctx do
+      {:ok, _} =
+        Evented.commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
+
+      assert :ok = Evented.runner_command_allowed(ctx.packer_runner)
+      {:ok, _} = Evented.report_spend(ctx.packer_runner, ctx.child, %{"amount_nano" => 40})
+
+      assert {:error, {:rule, message}} = Evented.runner_command_allowed(ctx.packer_runner)
+      assert message =~ "Work Item #{ctx.child} is paused because its budget ran out."
+      assert :ok = Evented.runner_command_allowed(ctx.supplier)
+      assert :ok = Evented.runner_command_allowed(ctx.member)
+    end
+  end
+
+  describe "work_item_ended?/1 and subscribe_work_item_ended/1" do
+    test "tells the subscriber when the Work Item ends", ctx do
+      :ok = Evented.subscribe_work_item_ended(ctx.child)
+      {:ok, item} = Evented.get_work_item(ctx.packer_runner, ctx.child)
+      refute Evented.work_item_ended?(item)
+
+      {:ok, _} = Evented.cancel_work_item(ctx.supplier, ctx.child, %{"reason" => "Late"})
+      settle(ctx)
+
+      child = ctx.child
+      assert_receive {:work_item_ended, ^child}
+      {:ok, item} = Evented.get_work_item(ctx.packer_runner, ctx.child)
+      assert Evented.work_item_ended?(item)
+    end
+
+    test "tells nothing while the Work Item has not ended", ctx do
+      :ok = Evented.subscribe_work_item_ended(ctx.child)
+
+      {:ok, _} =
+        Evented.commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
+
+      settle(ctx)
+      refute_received {:work_item_ended, _}
+    end
+  end
+
+  describe "get_runner_wake/2" do
+    test "gives the state, the unread count and whether it ended, and tells of changes", ctx do
+      settle(ctx)
+      :ok = Evented.subscribe_inbox(ctx.supplier, ctx.root)
+
+      assert {:ok, %{state: "in_handoff", unread: 0, ended: false}} =
+               Evented.get_runner_wake(ctx.supplier, ctx.root)
+
+      {:ok, _} =
+        Evented.commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
+
+      settle(ctx)
+      assert_receive {:work_item_inbox, _, {:entry, _}}
+      assert {:ok, %{unread: 1}} = Evented.get_runner_wake(ctx.supplier, ctx.root)
+
+      {:ok, _} = Evented.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "Ok"})
+      settle(ctx)
+      assert_receive {:work_item_inbox, _, {:state, :in_work}}
+      assert {:ok, %{state: "in_work"}} = Evented.get_runner_wake(ctx.supplier, ctx.root)
+
+      {:ok, _} = Evented.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+      settle(ctx)
+      assert_receive {:work_item_inbox, _, {:state, :cancelled}}
+
+      assert {:ok, %{state: "cancelled", ended: true}} =
+               Evented.get_runner_wake(ctx.supplier, ctx.root)
+    end
+
+    test "is only for the runner of the Work Item", ctx do
+      assert {:error, {:forbidden, _}} = Evented.get_runner_wake(ctx.member, ctx.root)
+      assert {:error, :not_found} = Evented.get_runner_wake(ctx.packer_runner, ctx.root)
+    end
+  end
+end

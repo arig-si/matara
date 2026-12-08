@@ -8,8 +8,8 @@ defmodule Matara.Work.Policy do
   customer is the runner of its parent Work Item on the customer Station, or,
   for a root Work Item, a member.
 
-  The supplier of a Work Item reads its inbox and its input Files and reports
-  its spend. Its customer changes its budget, where a runner may only add to
+  The supplier of a Work Item reads its inbox, its input Files and the
+  runner's view of it, and reports its spend. Its customer changes its budget, where a runner may only add to
   it, and its profile.
 
   The supplier of a Work Item appends to its transcript. Every person reads it,
@@ -21,6 +21,17 @@ defmodule Matara.Work.Policy do
   Runs of a Floor and mints runner tokens. An admin revokes a runner token.
   Only an owner retries the held runner of a Work Item.
 
+  The supplier of a Work Item claims its approvals, reads and releases its
+  claim, raises, reads and closes its ApprovalRequests, records a permission it
+  could not translate into one and reads the revision of its approvals.
+
+  A person reads, lists, answers and counts the ApprovalRequests of the Work
+  Orders they are the customer of, or submitted when they have no customer; an
+  owner does so for every Work Order. No runner or runtime does.
+
+  The supplier of a Work Item creates a Repository of its Work Order. A person
+  or a runner fetches from a Repository and only a runner pushes to one.
+
   The supplier of a Work Item may ask its customer, and the runner of its parent
   may ask its supplier; a member may not ask. Only the one an Ask is addressed
   to may answer it: the runner of that Work Item on that Station, or the person,
@@ -30,6 +41,7 @@ defmodule Matara.Work.Policy do
   import Matara.Access.Scope, only: [is_admin: 1, is_member: 1]
 
   alias Matara.Access.Scope
+  alias Matara.Work.Evented.Asks
 
   @supplier_actions [
     :commit,
@@ -43,7 +55,17 @@ defmodule Matara.Work.Policy do
     :clear_parked,
     :report_session,
     :append_transcript,
-    :read_input
+    :read_input,
+    :read_approval_claim,
+    :claim_approvals,
+    :release_approvals,
+    :raise_approval_request,
+    :read_approval_request,
+    :close_approval_request,
+    :record_untranslatable_permission,
+    :read_approval_revision,
+    :create_repository,
+    :read_runner_view
   ]
   @customer_actions [:amend, :accept, :reject, :cancel, :change_budget, :change_profile]
   @runtime_actions [:report_heartbeats, :report_actual, :list_runs, :mint_runner_token]
@@ -58,6 +80,16 @@ defmodule Matara.Work.Policy do
     change_budget: "change the budget of",
     change_profile: "change the profile of",
     read_input: "read the input Files of",
+    read_approval_claim: "read the approval claim of",
+    claim_approvals: "claim the approvals of",
+    release_approvals: "release the approvals of",
+    raise_approval_request: "raise an ApprovalRequest on",
+    read_approval_request: "read the ApprovalRequests of",
+    close_approval_request: "close an ApprovalRequest of",
+    record_untranslatable_permission: "record an untranslatable permission on",
+    read_approval_revision: "read the approval revision of",
+    create_repository: "create a Repository on",
+    read_runner_view: "read the runner's view of",
     create_child: "create a child Work Item under",
     cancel: "cancel",
     commit: "commit",
@@ -76,6 +108,12 @@ defmodule Matara.Work.Policy do
 
   def authorize(%Scope{kind: :person}, :read_transcript), do: :ok
   def authorize(_scope, :read_transcript), do: {:error, :forbidden}
+
+  def authorize(%Scope{kind: kind}, :fetch_repository) when kind in [:person, :runner], do: :ok
+  def authorize(_scope, :fetch_repository), do: {:error, :forbidden}
+
+  def authorize(%Scope{kind: :runner}, :push_repository), do: :ok
+  def authorize(_scope, :push_repository), do: {:error, :forbidden}
 
   def authorize(%Scope{kind: :runtime}, action) when action in @runtime_actions, do: :ok
   def authorize(_scope, action) when action in @runtime_actions, do: {:error, :forbidden}
@@ -98,7 +136,7 @@ defmodule Matara.Work.Policy do
     do: forbidden("Only an owner can retry the runner of Work Item #{item.id}.")
 
   def authorize(scope, :answer, ask) do
-    if addressed_to?(ask, scope),
+    if Asks.addressed_to?(ask, scope),
       do: :ok,
       else: forbidden("Ask #{ask.id} is not addressed to you.")
   end
@@ -123,6 +161,10 @@ defmodule Matara.Work.Policy do
     end
   end
 
+  def approvals_for(%Scope{kind: :person, role: :owner}), do: :all
+  def approvals_for(%Scope{kind: :person, subject_id: id}), do: {:customer, id}
+  def approvals_for(_scope), do: :none
+
   def user_id(%Scope{kind: :person, subject_id: id}), do: id
   def user_id(_scope), do: nil
 
@@ -139,18 +181,6 @@ defmodule Matara.Work.Policy do
          scope.subject_id == to_string(parent_id) and scope.station_id == item.customer_station_id
 
   defp customer?(_item, _scope), do: false
-
-  defp addressed_to?(%{asked_to_kind: :station} = ask, %Scope{kind: :runner} = scope),
-    do:
-      scope.station_id == ask.asked_to_id and
-        scope.subject_id == to_string(ask.asked_to_work_item_id)
-
-  defp addressed_to?(%{asked_to_kind: :user}, %Scope{kind: :person, role: :owner}), do: true
-
-  defp addressed_to?(%{asked_to_kind: :user} = ask, %Scope{kind: :person} = scope),
-    do: scope.subject_id == ask.asked_to_id
-
-  defp addressed_to?(_ask, _scope), do: false
 
   defp forbidden(message), do: {:error, {:forbidden, message}}
 end

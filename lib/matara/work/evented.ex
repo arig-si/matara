@@ -3,11 +3,14 @@ defmodule Matara.Work.Evented do
 
   import Ecto.Query
 
-  alias Matara.{Accounts, EventStore, Floors, Input, Page, Repo, Revisions}
+  alias Matara.{Accounts, EventStore, Floors, Input, Page, Repo, Repositories, Revisions}
   alias Matara.Access.Scope
   alias Matara.EventStore.Aggregate
 
   alias Matara.Work.Evented.{
+    ApprovalRequest,
+    Approvals,
+    Asks,
     Attachments,
     Codec,
     History,
@@ -15,13 +18,17 @@ defmodule Matara.Work.Evented do
     Partition,
     RunnerReport,
     Runners,
+    RunnerView,
     RunnerStream,
     RunnerTokens,
     Text,
-    Transcripts
+    Transcripts,
+    WorkItems,
+    WorkOrdersScreen
   }
 
   alias Matara.Work.{Ids, Policy, Runner, Views, WorkOrder}
+  alias Matara.Work.Events.Attachment
   alias Matara.Work.WorkOrder.Params
 
   @inbox_batch 100
@@ -61,6 +68,146 @@ defmodule Matara.Work.Evented do
            |> where([ask], ask.work_order_id == ^id)
            |> preload([:text, :answer_text])
            |> Page.paginate(:id, page, & &1, Ids.ask_id_format()) do
+      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
+    end
+  end
+
+  defdelegate get_ask(scope, id), to: Asks, as: :get
+  defdelegate ask_recipient(ask), to: Asks, as: :recipient
+  defdelegate ask_addressed_to?(ask, scope), to: Asks, as: :addressed_to?
+  defdelegate open_asks_by_work_order(scope), to: Asks, as: :open_addressed_by_work_order
+
+  def list_addressed_open_asks(scope, work_order_id, page) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
+         do: Asks.list_open_addressed(scope, id, page)
+  end
+
+  def addressed_open_ask_counts(scope, work_order_id) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
+         do: {:ok, Asks.open_addressed_counts(scope, id)}
+  end
+
+  defdelegate waiting_approvals_by_work_order(scope), to: Approvals, as: :waiting_by_work_order
+
+  def list_waiting_approval_requests(scope, work_order_id, page) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id) do
+      from(request in waiting_requests(answerable_requests(scope)),
+        join: item in Views.WorkItem,
+        on: item.id == request.work_item_id,
+        join: station in ^Revisions.stations(),
+        on: station.id == item.station_id,
+        where: request.work_order_id == ^id,
+        select: {request, station.id, station.name}
+      )
+      |> Page.paginate(:id, page, fn {request, station_id, station_name} ->
+        request
+        |> ApprovalRequest.project()
+        |> Map.merge(%{station_id: station_id, station_name: station_name})
+      end)
+    end
+  end
+
+  def work_order_approval_waiting?(work_order_id),
+    do: Repo.exists?(where(waiting_requests(), [r], r.work_order_id == ^work_order_id))
+
+  def approval_waiting_work_item_ids(work_item_ids) do
+    from(request in waiting_requests(),
+      where: request.work_item_id in ^work_item_ids,
+      distinct: true,
+      select: request.work_item_id
+    )
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
+  def needs_you_work_order_count(%Scope{kind: :person} = scope) do
+    asks = select(Asks.open_addressed(scope), [ask], %{work_order_id: ask.work_order_id})
+
+    approvals =
+      scope
+      |> answerable_requests()
+      |> waiting_requests()
+      |> select([request], %{work_order_id: request.work_order_id})
+
+    Repo.one(from work_order in subquery(union(asks, ^approvals)), select: count())
+  end
+
+  def needs_you_work_order_count(_scope), do: 0
+
+  defdelegate list_screen_work_orders(scope, limit), to: WorkOrdersScreen, as: :list
+
+  defp waiting_requests(query \\ ApprovalRequest),
+    do: where(query, [request], request.state == "waiting")
+
+  def root_push_back(work_order_id) do
+    from(entry in Views.WorkOrderHistoryEntry,
+      join: work_order in Views.WorkOrder,
+      on:
+        work_order.id == entry.work_order_id and
+          work_order.root_work_item_id == entry.work_item_id,
+      where: work_order.id == ^work_order_id and entry.kind == "pushed_back",
+      order_by: [desc: entry.seq],
+      limit: 1
+    )
+    |> Repo.all()
+    |> History.put_texts()
+    |> case do
+      [entry] ->
+        %{
+          reasons: entry.texts["reasons"],
+          round: entry.detail["round"],
+          rounds: entry.detail["rounds"]
+        }
+
+      [] ->
+        nil
+    end
+  end
+
+  def floor_has_work_orders?(floor_id),
+    do: Repo.exists?(from work_order in Views.WorkOrder, where: work_order.floor_id == ^floor_id)
+
+  def subscribe_work_orders,
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, History.work_orders_topic())
+
+  defdelegate get_work_item(scope, id), to: WorkItems, as: :get
+
+  def list_work_items(scope, work_order_id, page) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id) do
+      scope
+      |> WorkItems.readable()
+      |> where([item], item.work_order_id == ^id)
+      |> paginate_work_items(page)
+    end
+  end
+
+  def list_children(scope, parent_id, page) do
+    with {:ok, parent} <- WorkItems.fetch(scope, parent_id),
+         do: parent.id |> WorkItems.children() |> paginate_work_items(page)
+  end
+
+  def get_budget(scope, work_item_id) do
+    with {:ok, item} <- WorkItems.fetch(scope, work_item_id), do: {:ok, WorkItems.budget(item)}
+  end
+
+  def work_item_titles(scope, work_order_id, ids) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
+         do: {:ok, WorkItems.titles(scope, id, ids)}
+  end
+
+  def count_work_items(scope, work_order_id) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
+         do: {:ok, WorkItems.counts(scope, id)}
+  end
+
+  def list_troubled_work_items(scope, work_order_id, page) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id) do
+      scope |> WorkItems.troubled(id) |> paginate_work_items(page)
+    end
+  end
+
+  defp paginate_work_items(query, page) do
+    with {:ok, page} <- Page.paginate(query, :id, page, & &1, Ids.work_item_id_format()) do
       {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
     end
   end
@@ -224,12 +371,42 @@ defmodule Matara.Work.Evented do
     with {:ok, params} <- Params.return_work_item(attrs),
          {:ok, params} <- authorize_work_item(scope, :return, work_item_id, params),
          {:ok, attachments} <- Attachments.references(attachment_entries(attrs)) do
-      {params, texts} =
-        params
-        |> Map.put(:attachments, attachments)
-        |> Text.refer(params.work_order_id, [:result])
+      with_bundles(params, fn bundles ->
+        {params, texts} =
+          params
+          |> Map.merge(%{attachments: attachments, bundles: bundles})
+          |> Text.refer(params.work_order_id, [:result])
 
-      execute(params.work_order_id, &WorkOrder.return_work_item(&1, params), texts, opts)
+        execute(params.work_order_id, &WorkOrder.return_work_item(&1, params), texts, opts)
+      end)
+    end
+  end
+
+  defp with_bundles(%{work_order_id: id, work_item_id: item_id}, return) do
+    floor_id =
+      Repo.one(
+        from work_order in Views.WorkOrder,
+          join: root in Views.WorkItem,
+          on: root.id == work_order.root_work_item_id,
+          where: work_order.id == ^id and root.id == ^item_id and root.state == "in_work",
+          select: work_order.floor_id
+      )
+
+    if floor_id,
+      do:
+        Repositories.with_deliverable_bundles(
+          to_string(id),
+          &return_bundles(floor_id, &1, return)
+        ),
+      else: return.([])
+  end
+
+  defp return_bundles(floor_id, batch, return) do
+    with {:ok, files} <- Repo.transact(fn -> Floors.record_files(floor_id, batch) end) do
+      return.(
+        for {%{name: name}, file} <- files,
+            do: %Attachment{label: name <> ".bundle", file_sha256: file.sha256}
+      )
     end
   end
 
@@ -435,6 +612,41 @@ defmodule Matara.Work.Evented do
   def unsubscribe_inbox(work_item_id),
     do: Phoenix.PubSub.unsubscribe(Matara.PubSub, InboxProjection.topic(work_item_id))
 
+  def get_runner_view(scope, work_item_id) do
+    with {:ok, item} <- authorize_own_work_item(scope, :read_runner_view, work_item_id),
+         do: RunnerView.get(scope, item)
+  end
+
+  def get_runner_bootstrap(scope, work_item_id) do
+    with {:ok, item} <- authorize_own_work_item(scope, :read_runner_view, work_item_id),
+         do: RunnerView.bootstrap(scope, item)
+  end
+
+  defdelegate extension_for_runner(scope, work_item_id, identifier),
+    to: RunnerView,
+    as: :extension
+
+  defdelegate refresh_runner_scope(scope), to: RunnerTokens, as: :refresh
+  defdelegate runner_command_allowed(scope), to: RunnerView, as: :command_allowed
+  defdelegate work_item_ended?(item), to: RunnerView, as: :ended?
+
+  def subscribe_work_item_ended(work_item_id),
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, InboxProjection.ended_topic(work_item_id))
+
+  def unsubscribe_work_item_ended(work_item_id),
+    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, InboxProjection.ended_topic(work_item_id))
+
+  def get_runner_wake(scope, work_item_id) do
+    with {:ok, item} <- authorize_own_work_item(scope, :read_inbox, work_item_id),
+         do: {:ok, RunnerView.wake(item)}
+  end
+
+  defp authorize_own_work_item(scope, action, work_item_id) do
+    with {:ok, item} <- WorkItems.fetch(scope, work_item_id),
+         :ok <- Policy.authorize(scope, action, item),
+         do: {:ok, item}
+  end
+
   def report_heartbeat(scope, work_item_id, attrs) do
     with {:ok, item} <- authorize_runner(scope, :report_heartbeat, work_item_id),
          {:ok, run} <- RunnerReport.heartbeat(attrs),
@@ -607,6 +819,60 @@ defmodule Matara.Work.Evented do
          :ok <- Policy.authorize(scope, :read_transcript),
          do: Transcripts.read(item.id, requested_attempt)
   end
+
+  def get_approval_claim(scope, work_item_id) do
+    with {:ok, item} <- authorize_runner(scope, :read_approval_claim, work_item_id),
+         do: Approvals.get_claim(item)
+  end
+
+  def claim_approvals(scope, work_item_id, attrs) do
+    with {:ok, item} <- authorize_runner(scope, :claim_approvals, work_item_id),
+         do: Approvals.claim(scope, item, attrs)
+  end
+
+  def release_approvals(scope, work_item_id, attrs) do
+    with {:ok, item} <- authorize_runner(scope, :release_approvals, work_item_id),
+         do: Approvals.release(item, attrs)
+  end
+
+  def raise_approval_request(scope, work_item_id, attrs) do
+    with {:ok, item} <- authorize_runner(scope, :raise_approval_request, work_item_id),
+         do: Approvals.raise_request(scope, item, attrs)
+  end
+
+  def get_runner_approval_request(scope, work_item_id, id, params) do
+    with {:ok, item} <- authorize_runner(scope, :read_approval_request, work_item_id),
+         do: Approvals.get_request(item, id, params)
+  end
+
+  def close_approval_request(scope, work_item_id, id, attrs) do
+    with {:ok, item} <- authorize_runner(scope, :close_approval_request, work_item_id),
+         do: Approvals.close_request(item, id, attrs)
+  end
+
+  def record_untranslatable_permission(scope, work_item_id, attrs) do
+    with {:ok, item} <-
+           authorize_runner(scope, :record_untranslatable_permission, work_item_id),
+         do: Approvals.record_untranslatable(item, attrs)
+  end
+
+  def approval_revision(scope, work_item_id) do
+    with {:ok, item} <- authorize_runner(scope, :read_approval_revision, work_item_id),
+         do: Approvals.revision(item)
+  end
+
+  def list_approval_requests(scope, page),
+    do: Approvals.list_waiting(answerable_requests(scope), page)
+
+  def get_approval_request(scope, id), do: Approvals.get(answerable_requests(scope), id)
+
+  def answer_approval_request(scope, id, attrs),
+    do: Approvals.answer(answerable_requests(scope), Policy.user_id(scope), id, attrs)
+
+  def waiting_approval_order_count(scope),
+    do: Approvals.waiting_order_count(answerable_requests(scope))
+
+  defp answerable_requests(scope), do: Approvals.answerable(scope)
 
   def subscribe_heartbeats(scope, work_order_id) do
     with {:ok, id} <- visible_work_order_id(scope, work_order_id),

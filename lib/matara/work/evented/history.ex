@@ -20,7 +20,8 @@ defmodule Matara.Work.Evented.History do
 
   An entry is written in a transaction, so the writer calls `notify/1` once it
   has committed; subscribers of `topic/1` are then told
-  `{:work_order_history, work_order_id}`.
+  `{:work_order_history, work_order_id}`, and subscribers of
+  `work_orders_topic/0` are told `:work_orders_changed`.
   """
 
   import Ecto.Query
@@ -31,7 +32,9 @@ defmodule Matara.Work.Evented.History do
 
   @kinds ~w(submitted created committed pushed_back amended returned accepted rejected
             cancelled paused resumed budget_changed profile_changed ask_asked ask_answered
-            ask_closed held retried)
+            ask_closed held retried approval_request_raised approval_request_answered
+            approval_request_closed approval_untranslatable
+            repository_created)
 
   def kinds, do: @kinds
 
@@ -78,9 +81,12 @@ defmodule Matara.Work.Evented.History do
 
   def topic(work_order_id), do: "work_order_history:#{work_order_id}"
 
+  def work_orders_topic, do: "work_orders"
+
   def notify(work_order_id) do
     id = to_string(work_order_id)
     Phoenix.PubSub.broadcast(Matara.PubSub, topic(id), {:work_order_history, id})
+    Phoenix.PubSub.broadcast(Matara.PubSub, work_orders_topic(), :work_orders_changed)
   end
 
   defp from_state(repo, work_item_id) do

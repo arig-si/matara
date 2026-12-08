@@ -28,6 +28,10 @@
       "Matara.Files",
       "Matara.Files.*"
     ],
+    repositories: [
+      "Matara.Repositories",
+      "Matara.Repositories.*"
+    ],
     extensions: [
       "Matara.Extensions.Extension",
       "Matara.Extensions"
@@ -79,6 +83,7 @@
       {:platform, :access},
       {:platform, :accounts},
       {:platform, :storage},
+      {:platform, :repositories},
       {:platform, :extensions},
       {:platform, :floors},
       {:platform, :revisions},
@@ -88,6 +93,7 @@
       {:platform, :ops},
       {:access, :accounts},
       {:access, :storage},
+      {:access, :repositories},
       {:access, :extensions},
       {:access, :floors},
       {:access, :revisions},
@@ -96,6 +102,7 @@
       {:access, :web},
       {:access, :ops},
       {:accounts, :storage},
+      {:accounts, :repositories},
       {:accounts, :extensions},
       {:accounts, :floors},
       {:accounts, :revisions},
@@ -104,6 +111,7 @@
       {:accounts, :web},
       {:accounts, :ops},
       {:storage, :accounts},
+      {:storage, :repositories},
       {:storage, :extensions},
       {:storage, :floors},
       {:storage, :revisions},
@@ -111,8 +119,17 @@
       {:storage, :cross_context},
       {:storage, :web},
       {:storage, :ops},
+      {:repositories, :accounts},
+      {:repositories, :extensions},
+      {:repositories, :floors},
+      {:repositories, :revisions},
+      {:repositories, :work},
+      {:repositories, :cross_context},
+      {:repositories, :web},
+      {:repositories, :ops},
       {:extensions, :accounts},
       {:extensions, :storage},
+      {:extensions, :repositories},
       {:extensions, :floors},
       {:extensions, :revisions},
       {:extensions, :work},
@@ -120,10 +137,12 @@
       {:extensions, :web},
       {:extensions, :ops},
       {:floors, :revisions},
+      {:floors, :repositories},
       {:floors, :work},
       {:floors, :cross_context},
       {:floors, :web},
       {:floors, :ops},
+      {:revisions, :repositories},
       {:revisions, :work},
       {:revisions, :cross_context},
       {:revisions, :web},
@@ -139,7 +158,12 @@
   calls: [
     forbidden: [
       {["MataraWeb", "MataraWeb.*", "Matara.CrossContext", "Matara.CrossContext.*"],
-       ["Matara.Floors.*.*", "Matara.Revisions.*.*", "Matara.Work.*.*"]}
+       [
+         "Matara.Floors.*.*",
+         "Matara.Revisions.*.*",
+         "Matara.Repositories.*.*",
+         "Matara.Work.*.*"
+       ]}
     ]
   ],
   checks: [
