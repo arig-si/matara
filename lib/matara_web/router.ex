@@ -161,6 +161,12 @@ defmodule MataraWeb.Router do
 
       live_dashboard "/dashboard", metrics: MataraWeb.Telemetry
       forward "/mailbox", Plug.Swoosh.MailboxPreview
+    end
+  end
+
+  if Application.compile_env(:matara, :dev_routes) || Application.compile_env(:matara, :dev_pages) do
+    scope "/dev" do
+      pipe_through :browser
 
       live "/work-orders/:id", MataraWeb.Dev.WorkOrderLive, :show
     end
