@@ -14,12 +14,12 @@ defmodule Matara.Work.RunnerTokens do
   alias Matara.Repo
   alias Matara.Access.{AccessToken, Scope, Tokens}
   alias Matara.Work.{Approvals, History}
-  alias Matara.Work.Ids
+  alias Matara.Work.{Ids, WorkItemState}
   alias Matara.Work.Views.WorkItem
 
-  @final_states ~w(accepted cancelled)
+  @ended_states WorkItemState.ended_strings()
 
-  def mint(%{state: state} = item, _run) when state in @final_states do
+  def mint(%{state: state} = item, _run) when state in @ended_states do
     {:error,
      {:rule,
       "Work Item #{item.id} is #{state}. You can only mint a runner token while it is " <>
@@ -82,7 +82,7 @@ defmodule Matara.Work.RunnerTokens do
 
   defp work_item_id(token), do: TypeID.from_uuid!(Ids.work_item_prefix(), token.subject_id)
 
-  defp within_lifetime?(%{state: state, ended_at: ended_at}) when state in @final_states,
+  defp within_lifetime?(%{state: state, ended_at: ended_at}) when state in @ended_states,
     do:
       not is_nil(ended_at) and
         DateTime.before?(DateTime.utc_now(), DateTime.add(ended_at, 1, :hour))

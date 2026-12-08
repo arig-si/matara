@@ -148,11 +148,11 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   defp reset_rounds(changeset, true), do: change(changeset, push_back_count: 0)
   defp reset_rounds(changeset, false), do: changeset
 
-  @final_states [:accepted, :cancelled]
+  @ended_states WorkItemState.ended()
   @open_states [:in_handoff, :pushed_back, :in_work, :paused, :in_review]
   @verbs %{commit: "commit", push_back: "push back", accept: "accept", reject: "reject"}
 
-  def final?(item), do: item.state in @final_states
+  def ended?(item), do: item.state in @ended_states
 
   def budget_change(%{state: :in_work} = item, _resume?)
       when item.spent_nano >= item.budget_nano,
@@ -196,10 +196,10 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     )
   end
 
-  def check(%{state: state} = item, :amend) when state in @final_states,
+  def check(%{state: state} = item, :amend) when state in @ended_states,
     do: rule("Work Item #{item.id} can no longer be amended because it is #{state}.")
 
-  def check(%{state: state} = item, :cancel) when state in @final_states,
+  def check(%{state: state} = item, :cancel) when state in @ended_states,
     do: rule("Work Item #{item.id} can no longer be cancelled because it is #{state}.")
 
   def check(item, {:ask, :customer}),
@@ -214,7 +214,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   def check(item, action) when action in [:accept, :reject],
     do: require_state(item, action, [:in_review])
 
-  def check(%{state: state} = item, :change_budget) when state in @final_states,
+  def check(%{state: state} = item, :change_budget) when state in @ended_states,
     do: require_state(item, "add_budget", @open_states)
 
   def check(item, :return), do: require_state(item, "return_result", [:in_work])

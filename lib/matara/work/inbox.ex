@@ -27,6 +27,8 @@ defmodule Matara.Work.Inbox do
       state of the Work Item before the event
   """
 
+  alias Matara.Work.WorkItemState
+
   alias Matara.Work.Events.{
     AskAnswered,
     AskAsked,
@@ -41,7 +43,7 @@ defmodule Matara.Work.Inbox do
     WorkItemReturned
   }
 
-  @final_states [:accepted, :cancelled]
+  @ended_states WorkItemState.ended()
   @inbox_holds [:gave_up, :crashes, :image_incompatible]
   @own_entries [WorkItemAmended, WorkItemBudgetChanged, WorkItemRejected]
   @child_entries [WorkItemCommitted, WorkItemPushedBack, WorkItemReturned, WorkItemCancelled]
@@ -104,7 +106,7 @@ defmodule Matara.Work.Inbox do
 
   def receive_event(_event, _lookup), do: []
 
-  defp own(item, _event) when is_nil(item) or item.state in @final_states, do: []
+  defp own(item, _event) when is_nil(item) or item.state in @ended_states, do: []
 
   defp own(item, %type{} = event) do
     state = Map.get(event, :state, item.state)
@@ -124,7 +126,7 @@ defmodule Matara.Work.Inbox do
 
   defp child(_item, _event, _lookup), do: []
 
-  defp entry(item, _event, _actor) when is_nil(item) or item.state in @final_states, do: []
+  defp entry(item, _event, _actor) when is_nil(item) or item.state in @ended_states, do: []
 
   defp entry(item, event, actor),
     do: [{:entry, item.id, %{event: event, actor: actor, from_state: item.state}}]
