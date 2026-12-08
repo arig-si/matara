@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Give the event-sourced side of Work the reads of Work Items (#129)
 - Tell agents to prefer the simple solution over the exact one (#128)
 - Give the Git repositories of a Work Order their own context, Matara.Repositories (#127)
 - Bring the person's side of approvals to the event-sourced Work side (#126)

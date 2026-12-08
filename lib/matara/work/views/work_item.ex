@@ -46,11 +46,16 @@ defmodule Matara.Work.Views.WorkItem do
     belongs_to :result_text, Text, type: Ecto.UUID
     field :returned_attempt, :integer
     field :ended_at, :utc_datetime_usec
+    field :created_at, :utc_datetime_usec
+    field :state_changed_at, :utc_datetime_usec
+    field :allocation, :map, virtual: true
 
     has_many :attachments, WorkItemAttachment, foreign_key: :work_item_id
   end
 
   def project(multi, %WorkItemCreated{} = event) do
+    now = DateTime.utc_now()
+
     Multi.insert(
       multi,
       {__MODULE__, event.work_item_id, :created},
@@ -65,7 +70,9 @@ defmodule Matara.Work.Views.WorkItem do
         acceptance_text_id: event.acceptance_text_id,
         profile: event.profile,
         budget_nano: event.budget_nano,
-        state: to_string(event.state)
+        state: to_string(event.state),
+        created_at: now,
+        state_changed_at: now
       },
       on_conflict: :nothing,
       conflict_target: :id
@@ -154,6 +161,11 @@ defmodule Matara.Work.Views.WorkItem do
   def project(multi, _event), do: multi
 
   defp set(multi, event, step, changes) do
+    changes =
+      if Keyword.has_key?(changes, :state),
+        do: changes ++ [state_changed_at: DateTime.utc_now()],
+        else: changes
+
     Multi.update_all(
       multi,
       {__MODULE__, event.work_item_id, step},

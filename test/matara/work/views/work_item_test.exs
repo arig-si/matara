@@ -54,7 +54,9 @@ defmodule Matara.Work.Views.WorkItemTest do
              request_text_id: ^request,
              acceptance_text_id: ^acceptance,
              profile: "default",
-             budget_nano: 100
+             budget_nano: 100,
+             created_at: %DateTime{} = created_at,
+             state_changed_at: created_at
            } = Ecto.Changeset.apply_changes(changeset)
 
     assert opts[:on_conflict] == :nothing
@@ -84,6 +86,7 @@ defmodule Matara.Work.Views.WorkItemTest do
     {step,
      Enum.map(changes, fn
        {:ended_at, %DateTime{}} -> {:ended_at, :now}
+       {:state_changed_at, %DateTime{}} -> {:state_changed_at, :now}
        change -> change
      end)}
   end
@@ -94,21 +97,21 @@ defmodule Matara.Work.Views.WorkItemTest do
 
     for {event, step, changes} <- [
           {%WorkItemCommitted{understanding_text_id: text, state: :in_work}, :committed,
-           [state: "in_work", commitment_text_id: text]},
+           [state: "in_work", commitment_text_id: text, state_changed_at: :now]},
           {%WorkItemPushedBack{reasons_text_id: text, round: 2, rounds: 5, state: :pushed_back},
-           :pushed_back, [state: "pushed_back", push_back_count: 2]},
+           :pushed_back, [state: "pushed_back", push_back_count: 2, state_changed_at: :now]},
           {%WorkItemAmended{
              reply_text_id: text,
              acceptance_text_id: other,
              rounds_reset: false,
              state: :in_handoff
-           }, :amended, [state: "in_handoff", acceptance_text_id: other]},
+           }, :amended, [state: "in_handoff", acceptance_text_id: other, state_changed_at: :now]},
           {%WorkItemAmended{
              reply_text_id: text,
              request_text_id: other,
              rounds_reset: false,
              state: :in_handoff
-           }, :amended, [state: "in_handoff", request_text_id: other]},
+           }, :amended, [state: "in_handoff", request_text_id: other, state_changed_at: :now]},
           {%WorkItemAmended{
              reply_text_id: text,
              title: "Delivery home",
@@ -119,16 +122,17 @@ defmodule Matara.Work.Views.WorkItemTest do
              state: "in_handoff",
              title: "Delivery home",
              push_back_count: 0,
-             commitment_text_id: nil
+             commitment_text_id: nil,
+             state_changed_at: :now
            ]},
           {%WorkItemReturned{result_text_id: text, attempt: 2, state: :in_review}, :returned,
-           [state: "in_review", result_text_id: text, returned_attempt: 2]},
+           [state: "in_review", result_text_id: text, returned_attempt: 2, state_changed_at: :now]},
           {%WorkItemAccepted{attempt: 2, state: :accepted}, :accepted,
-           [state: "accepted", ended_at: :now]},
+           [state: "accepted", ended_at: :now, state_changed_at: :now]},
           {%WorkItemRejected{reason_text_id: text, attempt: 1, state: :in_work}, :rejected,
-           [state: "in_work", attempt: 2]},
+           [state: "in_work", attempt: 2, state_changed_at: :now]},
           {%WorkItemCancelled{reason_text_id: text, state: :cancelled}, :cancelled,
-           [state: "cancelled", ended_at: :now]}
+           [state: "cancelled", ended_at: :now, state_changed_at: :now]}
         ] do
       assert event |> struct!(ids) |> update() |> without_time() == {step, changes}
     end
@@ -141,11 +145,11 @@ defmodule Matara.Work.Views.WorkItemTest do
           {%WorkItemBudgetChanged{delta_nano: 10, old_nano: 40, new_nano: 50}, :budget_changed,
            [budget_nano: 50]},
           {%WorkItemPaused{spent_nano: 40, budget_nano: 40, state: :paused}, :paused,
-           [state: "paused"]},
+           [state: "paused", state_changed_at: :now]},
           {%WorkItemResumed{spent_nano: 40, budget_nano: 50, state: :in_work}, :resumed,
-           [state: "in_work"]}
+           [state: "in_work", state_changed_at: :now]}
         ] do
-      assert update(struct!(event, ids)) == {step, changes}
+      assert event |> struct!(ids) |> update() |> without_time() == {step, changes}
     end
   end
 
