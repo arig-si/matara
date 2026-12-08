@@ -55,6 +55,7 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
               selected={item.id == @data.selected_id}
               title={title(item)}
               station={unless item.root?, do: item.station}
+              mark={if(item.on_hold?, do: "On hold")}
               bars={item.bars}
             />
             <GanttBand.band
@@ -90,6 +91,7 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
                 selected={elem(entry, 1).id == @data.selected_id}
                 title={title(elem(entry, 1))}
                 station={unless elem(entry, 1).root?, do: elem(entry, 1).station}
+                mark={if(elem(entry, 1).on_hold?, do: "On hold")}
                 bars={elem(entry, 1).bars}
               />
             <% end %>

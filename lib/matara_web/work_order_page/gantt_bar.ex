@@ -2,7 +2,7 @@ defmodule MataraWeb.WorkOrderPage.GanttBar do
   @moduledoc false
   use Phoenix.Component
 
-  attr :kind, :atom, values: [:span, :work, :needs], required: true
+  attr :kind, :atom, values: [:span, :work, :needs, :held], required: true
   attr :left, :float, required: true
   attr :width, :float, required: true
 
@@ -12,7 +12,8 @@ defmodule MataraWeb.WorkOrderPage.GanttBar do
       class={[
         "gantt-bar",
         @kind == :work && "gantt-bar-work",
-        @kind == :needs && "gantt-bar-needs"
+        @kind == :needs && "gantt-bar-needs",
+        @kind == :held && "gantt-bar-held"
       ]}
       style={"--l:#{Float.round(@left, 1)};--w:#{Float.round(@width, 1)}"}
     ></span>

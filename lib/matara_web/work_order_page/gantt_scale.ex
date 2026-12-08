@@ -13,7 +13,10 @@ defmodule MataraWeb.WorkOrderPage.GanttScale do
     t1 = end_time(data[:now], last_time(work_items, t0))
     root_states = work_items |> List.first(%{}) |> Map.get(:states, [])
 
-    active = work_items |> Enum.flat_map(&(active(&1, t1) ++ needs_you(&1, t1))) |> merge()
+    active =
+      work_items
+      |> Enum.flat_map(&(active(&1, t1) ++ needs_you(&1, t1) ++ held(&1, t1)))
+      |> merge()
 
     gaps =
       active
@@ -46,12 +49,15 @@ defmodule MataraWeb.WorkOrderPage.GanttScale do
       shown?: work != [] or not is_nil(item.ended_at),
       span: range(scale, from, to),
       work: Enum.map(work, fn {f, t} -> range(scale, f, t) end),
-      needs: Enum.map(needs, fn {f, t} -> range(scale, f, t) end)
+      needs: Enum.map(needs, fn {f, t} -> range(scale, f, t) end),
+      held: Enum.map(held(item, scale.t1), fn {f, t} -> range(scale, f, t) end)
     }
   end
 
   defp span_end(%{ended_at: %DateTime{} = ended_at}, _scale), do: ms(ended_at)
+
   defp span_end(%{paused_at: %DateTime{} = paused_at}, _scale), do: ms(paused_at)
+  defp span_end(%{held_at: %DateTime{} = held_at}, _scale), do: ms(held_at)
   defp span_end(_item, scale), do: scale.t1
 
   defp range(scale, from, to) do
@@ -93,6 +99,12 @@ defmodule MataraWeb.WorkOrderPage.GanttScale do
 
   defp needs_you(item, t1),
     do: Enum.map(item.needs_you, fn {from, to} -> {ms(from), if(to, do: ms(to), else: t1)} end)
+
+  defp held(item, t1),
+    do:
+      Enum.map(item.holds, fn %{from: from, to: to} ->
+        {ms(from), if(to, do: ms(to), else: t1)}
+      end)
 
   defp overlap(wf, wt, state, t1) do
     from = max(wf, ms(state.from))
