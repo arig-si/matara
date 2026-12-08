@@ -1,9 +1,9 @@
-defmodule MataraWeb.Components.StepStripTest do
+defmodule MataraWeb.Components.Molecules.StepStripTest do
   use ExUnit.Case, async: true
 
   import Phoenix.LiveViewTest
 
-  alias MataraWeb.Components.StepStrip
+  alias MataraWeb.Components.Molecules.StepStrip
 
   defp strip(steps),
     do: render_component(&StepStrip.step_strip/1, label: "Progress", steps: steps)

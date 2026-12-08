@@ -1,8 +1,8 @@
-defmodule MataraWeb.WorkOrderPage.Expandable do
+defmodule MataraWeb.Components.Molecules.ExpandableMarkdown do
   @moduledoc false
   use Phoenix.Component
 
-  alias MataraWeb.WorkOrderPage.Markdown
+  alias MataraWeb.Components.Atoms.Markdown
 
   attr :id, :string, required: true
   attr :text, :string, required: true

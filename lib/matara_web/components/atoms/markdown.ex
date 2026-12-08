@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.Markdown do
+defmodule MataraWeb.Components.Atoms.Markdown do
   @moduledoc false
   use Phoenix.Component
 

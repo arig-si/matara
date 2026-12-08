@@ -1,4 +1,4 @@
-defmodule MataraWeb.Components.StepStripElements do
+defmodule MataraWeb.Components.Molecules.StepStrip.StepStripElements do
   @moduledoc false
   use Phoenix.Component
 

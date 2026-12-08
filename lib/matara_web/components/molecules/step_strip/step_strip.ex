@@ -1,4 +1,4 @@
-defmodule MataraWeb.Components.StepStrip do
+defmodule MataraWeb.Components.Molecules.StepStrip do
   @moduledoc """
   A horizontal strip of steps with done, current, still-to-come and stopped states.
 
@@ -8,7 +8,7 @@ defmodule MataraWeb.Components.StepStrip do
   """
   use Phoenix.Component
 
-  alias MataraWeb.Components.StepStripElements, as: Element
+  alias MataraWeb.Components.Molecules.StepStrip.StepStripElements, as: Element
 
   attr :label, :string, required: true
   attr :steps, :list, required: true
