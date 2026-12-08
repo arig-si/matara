@@ -1,16 +1,17 @@
 defmodule MataraWeb.Rest.InboxTest do
   use Matara.DataCase, async: false
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
   alias Matara.Access.AccessToken
-  alias Matara.Work.Item
+  alias Matara.Work.Evented
+  alias Matara.Work.Views.WorkItemInbox
 
   import Matara.AcceptanceFixtures, only: [person_token: 1, request: 4, resource: 4, resource: 3]
-  import Matara.Work, only: [inbox_read_and_mark: 2]
-  import Matara.Work.Queries.Inboxes, only: [pending: 1]
+  import Matara.Work.Evented, only: [read_inbox: 2, list_unread_entries: 2]
   import Phoenix.ConnTest, only: [json_response: 2]
 
   setup do
+    projections = WorkProjections.start()
     customer = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
     {:ok, floor} = CrossContext.create_floor(customer, %{"name" => "Inbox fixtures"})
     {:ok, %{data: [group]}} = Revisions.list_groups(customer, floor.default_revision_id, %{})
@@ -21,21 +22,31 @@ defmodule MataraWeb.Rest.InboxTest do
         "name" => "supplier"
       })
 
-    {:ok, %{root_item_id: item_id}} =
-      Work.submit_order(customer, %{
+    {:ok, work_order} =
+      Evented.submit_work_order(customer, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
         "request" => "Read the input",
         "budget_nano" => 1_000_000_000
       })
 
+    item_id = to_string(work_order.root_work_item_id)
+
     {:ok, %{token: runtime_token}} =
       Accounts.issue_runtime_token(customer.user.email)
 
     {:ok, runtime} = CrossContext.authenticate_token(runtime_token)
-    {:ok, %{token: token}} = Work.mint_runner_token(runtime, item_id, %{"run" => 1})
+    {:ok, %{token: token}} = Evented.mint_runner_token(runtime, item_id, %{"run" => 1})
     {:ok, runner} = CrossContext.authenticate_token(token)
-    %{customer: customer, runner: runner, item_id: item_id, token: token, runtime: runtime_token}
+
+    %{
+      projections: projections,
+      customer: customer,
+      runner: runner,
+      item_id: item_id,
+      token: token,
+      runtime: runtime_token
+    }
   end
 
   test "approval routes require a bearer and preserve runtime exclusion", %{
@@ -67,26 +78,29 @@ defmodule MataraWeb.Rest.InboxTest do
   end
 
   test "an answer becomes an ordered inbox entry and reading advances History's cursor", ctx do
-    %{customer: customer, runner: runner, item_id: id} = ctx
-    assert {:ok, ask} = Work.ask(runner, id, %{"text" => "Which input?"})
-    assert pending(Repo.get!(Item, id)) == 0
-    assert {:ok, _} = Work.answer_ask(customer, ask.id, %{"answer" => "The brief."})
-    assert pending(Repo.get!(Item, id)) == 1
+    %{customer: customer, runner: runner, item_id: id, projections: projections} = ctx
+    assert {:ok, ask} = Evented.post_ask(runner, id, %{"text" => "Which input?"})
+    WorkProjections.settle(projections)
+    assert {:ok, %{entries: [], pending: 0}} = list_unread_entries(runner, id)
+    assert {:ok, _} = Evented.answer_ask(customer, to_string(ask.id), %{"answer" => "The brief."})
+    WorkProjections.settle(projections)
+    assert {:ok, %{entries: [_]}} = list_unread_entries(runner, id)
 
-    assert {:ok, %{entries: [%{seq: seq, text: text}], pending: 0, text: batch}} =
-             inbox_read_and_mark(runner, id)
+    assert {:ok, %{entries: [%{position: position, text: text}], pending: 0, text: batch}} =
+             read_inbox(runner, id)
 
     assert text ==
              "Answer to your Ask #{ask.id}, from #{customer.user.email}:\nThe brief."
 
     assert batch == "1 new, oldest first:\n\n1. #{text}"
-    assert Repo.get!(Item, id).cursor == seq
-    assert pending(Repo.get!(Item, id)) == 0
-    assert {:ok, %{entries: [], text: "Nothing new."}} = inbox_read_and_mark(runner, id)
+    assert Repo.get!(WorkItemInbox, id).read_up_to == position
+    assert {:ok, %{entries: [], pending: 0}} = list_unread_entries(runner, id)
+    assert {:ok, %{entries: [], text: "Nothing new."}} = read_inbox(runner, id)
   end
 
   test "wake streams state, a repeated positive count after zero, and cancellation", ctx do
     %{customer: customer, runner: runner, item_id: id, token: token} = ctx
+    act = fn scope, action, attrs -> act(ctx, scope, action, attrs) end
     server = start_supervised!({Bandit, plug: MataraWeb.Endpoint, port: 0, startup_log: false})
     {:ok, {_address, port}} = ThousandIsland.listener_info(server)
     url = "http://127.0.0.1:#{port}/rest/v1/items"
@@ -99,24 +113,24 @@ defmodule MataraWeb.Rest.InboxTest do
     baseline = frame("approval_changed", %{revision: 0})
     await_frames(stream, frame("state", %{state: "in_handoff"}) <> baseline)
 
-    assert {:ok, _} = Work.act(customer, id, "change_budget", %{"delta_nano" => 1})
+    act.(customer, "change_budget", %{"delta_nano" => 1})
     await_frames(stream, frame("inbox", %{pending: 1}))
-    assert {:ok, %{pending: 0}} = inbox_read_and_mark(runner, id)
+    assert {:ok, %{pending: 0}} = read_inbox(runner, id)
 
     for _ <- 1..2 do
-      assert {:ok, _} = Work.act(runner, id, "commit", %{"understanding" => "Ready"})
+      act.(runner, "commit", %{"understanding" => "Ready"})
       await_frames(stream, frame("state", %{state: "in_work"}))
-      assert {:ok, _} = Work.act(customer, id, "amend", %{"reply" => "Clarified"})
+      act.(customer, "amend", %{"reply" => "Clarified"})
 
       await_frames(
         stream,
         frame("state", %{state: "in_handoff"}) <> frame("inbox", %{pending: 1})
       )
 
-      assert {:ok, %{pending: 0}} = inbox_read_and_mark(runner, id)
+      assert {:ok, %{pending: 0}} = read_inbox(runner, id)
     end
 
-    assert {:ok, _} = Work.act(customer, id, "cancel", %{})
+    act.(customer, "cancel", %{})
 
     terminal = frame("state", %{state: "cancelled"}) <> frame("cancelled", %{state: "cancelled"})
     await_frames(stream, terminal)
@@ -158,10 +172,10 @@ defmodule MataraWeb.Rest.InboxTest do
     requests_path = item_path <> "/approval-requests"
     human_path = "/approval-requests"
     session_id = Ecto.UUID.generate()
-    session = %{"run" => 0, "runner_session_id" => session_id}
-    query = "?run=0&runner_session_id=#{session_id}"
+    session = %{"run" => 1, "runner_session_id" => session_id}
+    query = "?run=1&runner_session_id=#{session_id}"
 
-    assert %{"epoch" => epoch} = resource(runner, :get, session_path <> "?run=0")
+    assert %{"epoch" => epoch} = resource(runner, :get, session_path <> "?run=1")
     claim = Map.put(session, "expected_epoch", epoch)
     receipt = Map.put(session, "epoch", epoch + 1)
     assert resource(runner, :put, session_path, claim) == receipt
@@ -189,18 +203,19 @@ defmodule MataraWeb.Rest.InboxTest do
              waiting = resource(runner, :post, requests_path, raise_body)
 
     refute Map.has_key?(waiting, "runner_session_id")
-    refute Map.has_key?(waiting, "request_id")
 
     assert %{"data" => ^waiting} =
              request(runner, :post, requests_path, raise_body) |> json_response(200)
 
-    assert request(runner, :get, human_path, %{}) |> json_response(403)
-    assert request(owner, :get, session_path <> "?run=0", %{}) |> json_response(403)
+    assert %{"data" => []} = request(runner, :get, human_path, %{}) |> json_response(200)
+    assert request(owner, :get, session_path <> "?run=1", %{}) |> json_response(403)
 
-    assert %{"data" => [^waiting], "next_after" => nil} =
+    assert %{"data" => [listed], "next_after" => nil} =
              request(owner, :get, human_path <> "?limit=1", %{}) |> json_response(200)
 
-    assert resource(owner, :get, "#{human_path}/#{id}") == waiting
+    assert %{"station_name" => _} = listed
+    assert Map.drop(listed, ["station_id", "station_name"]) == waiting
+    assert resource(owner, :get, "#{human_path}/#{id}") == listed
     assert resource(runner, :get, "#{requests_path}/#{id}#{query}") == waiting
 
     report =
@@ -249,6 +264,11 @@ defmodule MataraWeb.Rest.InboxTest do
 
     Req.cancel_async_response(stream)
     Req.cancel_async_response(reconnect)
+  end
+
+  defp act(ctx, scope, action, attrs) do
+    assert {:ok, _} = Evented.act(scope, ctx.item_id, action, attrs)
+    WorkProjections.settle(ctx.projections)
   end
 
   defp frame(name, data), do: "event: #{name}\ndata: #{JSON.encode!(data)}\n\n"

@@ -2,13 +2,14 @@ defmodule MataraWeb.WorkItemMcp.Allocation do
   @moduledoc false
 
   import Matara.Money, only: [format: 1]
-  alias Matara.{Money, Work}
+  alias Matara.Money
+  alias Matara.Work.Evented
 
   def call("create_work_item", scope, args) do
     with {:ok, amount} <- Money.parse(args["budget"], "budget"),
          attrs = args |> Map.take(~w(supplier title request acceptance profile attachments)),
          attrs = attrs |> Map.put("budget_nano", amount) |> omit_nil_attachments(),
-         {:ok, child} <- Work.create_child(scope, scope.subject_id, attrs) do
+         {:ok, child} <- Evented.create_child(scope, scope.subject_id, attrs) do
       {:ok,
        "Created Work Item #{child.id} for #{args["supplier"]} with budget #{format(amount)} " <>
          "and profile #{child.profile || "none"}. Its state is #{child.state}. " <>
@@ -17,18 +18,19 @@ defmodule MataraWeb.WorkItemMcp.Allocation do
   end
 
   def call("budget", scope, _args) do
-    with {:ok, budget} <- Work.budget(scope, scope.subject_id) do
+    with {:ok, %{allocation: allocation, children: children}} <-
+           Evented.get_budget(scope, scope.subject_id) do
       {:ok,
-       "Your Work Item #{budget.id}: budget #{format(budget.budget_nano)}, spent #{format(budget.spent_nano)} " <>
-         "(including what your items spent), unallocated #{format(budget.unallocated_nano)}." <>
-         children_text(budget.children)}
+       "Your Work Item #{scope.subject_id}: budget #{format(allocation.budget_nano)}, spent #{format(allocation.spent_nano)} " <>
+         "(including what your items spent), unallocated #{format(allocation.unallocated_nano)}." <>
+         children_text(children)}
     end
   end
 
   def call("add_budget", scope, args) do
     with {:ok, amount} <- Money.parse(args["amount"], "amount"),
          {:ok, child} <-
-           Work.act(scope, args["item_id"], "change_budget", %{"delta_nano" => amount}) do
+           Evented.act(scope, args["item_id"], "change_budget", %{"delta_nano" => amount}) do
       {:ok,
        "Added #{format(amount)} to Work Item #{child.id}. Its budget is now #{format(child.budget_nano)} " <>
          "(spent #{format(child.spent_nano)}), state #{child.state}."}

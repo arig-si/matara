@@ -3,9 +3,10 @@ defmodule MataraWeb.OrderRequestTest do
 
   import Phoenix.LiveViewTest
 
-  alias Matara.{AcceptanceFixtures, CrossContext, Repo, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, CrossContext, Repo, Revisions, WorkProjections}
   alias Matara.Accounts
-  alias Matara.Work.Item
+  alias Matara.Work.{Evented, Views}
+  alias Matara.Work.Evented.Text
 
   @request """
   # Release plan
@@ -19,6 +20,7 @@ defmodule MataraWeb.OrderRequestTest do
   setup %{conn: conn} do
     owner = AcceptanceFixtures.person(:owner)
     scope = Accounts.scope_for_user(owner)
+    projections = WorkProjections.start()
     {:ok, floor} = CrossContext.create_floor(scope, %{"name" => "Release Floor"})
     revision = floor.default_revision_id
     {:ok, %{data: [group]}} = Revisions.list_groups(scope, revision, %{})
@@ -27,12 +29,14 @@ defmodule MataraWeb.OrderRequestTest do
       Revisions.create_station(scope, revision, %{"group_id" => group.id, "name" => "build"})
 
     {:ok, order} =
-      Work.submit_order(scope, %{
+      Evented.submit_work_order(scope, %{
         "floor_id" => floor.id,
         "title" => "Publish the release",
         "request" => @request,
         "budget_nano" => 100
       })
+
+    WorkProjections.settle(projections)
 
     %{conn: log_in_user(conn, owner), order: order, path: ~p"/orders/#{order.id}"}
   end
@@ -153,13 +157,13 @@ defmodule MataraWeb.OrderRequestTest do
     report_geometry(view, old_revision, true)
     assert has_element?(view, "#order-request-more")
 
-    send(view.pid, {:heartbeat_changed, order.id})
+    send(view.pid, {:work_order_heartbeats, order.id})
     assert has_element?(view, "dialog#order-request-dialog[data-open=true]")
     assert request_revision(view) == old_revision
     assert has_element?(view, "#order-request-more")
 
     store_root(order, request: "Publish the **updated release notes**.")
-    send(view.pid, {:history_changed, order.id})
+    send(view.pid, {:work_order_history, order.id})
 
     assert has_element?(
              view,
@@ -253,11 +257,20 @@ defmodule MataraWeb.OrderRequestTest do
   end
 
   defp store_root(order, attrs) do
-    # Keep the write silent so the test can deliver the specific reload notification.
-    Item
-    |> Repo.get!(order.root_item_id)
-    |> Ecto.Changeset.change(attrs)
-    |> Repo.update!()
+    for {field, body} <- attrs, do: store_text(order, field, body)
+  end
+
+  defp store_text(order, field, body) do
+    root = Repo.get!(Views.WorkItem, order.root_work_item_id)
+    text_id = body && Text.id(root.work_order_id, body)
+
+    if body,
+      do:
+        Repo.insert!(%Text{id: text_id, work_order_id: root.work_order_id, body: body},
+          on_conflict: :nothing
+        )
+
+    root |> Ecto.Changeset.change([{:"#{field}_text_id", text_id}]) |> Repo.update!()
   end
 
   defp request_revision(view) do

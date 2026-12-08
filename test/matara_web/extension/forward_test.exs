@@ -63,8 +63,8 @@ defmodule MataraWeb.Extension.ForwardTest do
       "revision_number" => 2,
       "station_id" => station,
       "station_name" => "clerk",
-      "work_order_id" => order,
-      "work_item_id" => item,
+      "work_order_id" => uuid(order),
+      "work_item_id" => uuid(item),
       "run" => 1
     }
 
@@ -310,6 +310,8 @@ defmodule MataraWeb.Extension.ForwardTest do
   end
 
   defp digest(value), do: :crypto.hash(:sha256, value)
+
+  defp uuid(id), do: id |> TypeID.from_string!() |> TypeID.uuid()
 
   defp decoded(headers, name) do
     with [encoded] <- header(headers, name),

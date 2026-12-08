@@ -3,9 +3,10 @@ defmodule MataraWeb.OrderCommitmentTest do
 
   import Phoenix.LiveViewTest
 
-  alias Matara.{AcceptanceFixtures, CrossContext, Repo, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, CrossContext, Repo, Revisions, WorkProjections}
   alias Matara.Accounts
-  alias Matara.Work.Item
+  alias Matara.Work.{Evented, Views}
+  alias Matara.Work.Evented.Text
 
   @long_commitment """
   Prepare the release notes.
@@ -17,6 +18,7 @@ defmodule MataraWeb.OrderCommitmentTest do
   setup %{conn: conn} do
     owner = AcceptanceFixtures.person(:owner)
     scope = Accounts.scope_for_user(owner)
+    projections = WorkProjections.start()
     {:ok, floor} = CrossContext.create_floor(scope, %{"name" => "Release Floor"})
     revision = floor.default_revision_id
     {:ok, %{data: [group]}} = Revisions.list_groups(scope, revision, %{})
@@ -25,12 +27,14 @@ defmodule MataraWeb.OrderCommitmentTest do
       Revisions.create_station(scope, revision, %{"group_id" => group.id, "name" => "build"})
 
     {:ok, order} =
-      Work.submit_order(scope, %{
+      Evented.submit_work_order(scope, %{
         "floor_id" => floor.id,
         "title" => "Publish the release",
         "request" => "Ship the release package",
         "budget_nano" => 100
       })
+
+    WorkProjections.settle(projections)
 
     %{conn: log_in_user(conn, owner), order: order, order_path: ~p"/orders/#{order.id}"}
   end
@@ -296,7 +300,7 @@ defmodule MataraWeb.OrderCommitmentTest do
     assert_open_dialog(view, "Prepare the release notes.")
 
     store_commitment(ctx.order, "Publish the **updated release notes**.")
-    send(view.pid, {:history_changed, ctx.order.id})
+    send(view.pid, {:work_order_history, ctx.order.id})
 
     assert has_element?(view, "dialog#order-commitment-dialog[data-open=true]")
     assert has_element?(view, "#order-commitment-dialog-text strong", "updated release notes")
@@ -311,7 +315,7 @@ defmodule MataraWeb.OrderCommitmentTest do
     report_geometry(view, revision, true)
     assert has_element?(view, "#order-commitment-more")
 
-    for kind <- [:history_changed, :heartbeat_changed] do
+    for kind <- [:work_order_history, :work_order_heartbeats] do
       send(view.pid, {kind, ctx.order.id})
       assert revision(view) == revision
       assert has_element?(view, "#order-commitment-more")
@@ -326,8 +330,8 @@ defmodule MataraWeb.OrderCommitmentTest do
     report_geometry(view, revision(view), true)
 
     for {kind, commitment} <- [
-          {:history_changed, "Review the migration.\n  Publish a draft."},
-          {:heartbeat_changed, "Review the draft.\n  Publish the package."}
+          {:work_order_history, "Review the migration.\n  Publish a draft."},
+          {:work_order_heartbeats, "Review the draft.\n  Publish the package."}
         ] do
       old_revision = revision(view)
       assert has_element?(view, "#order-commitment-more")
@@ -349,12 +353,19 @@ defmodule MataraWeb.OrderCommitmentTest do
     end
   end
 
-  defp store_commitment(order, commitment) do
-    # Keep the write silent so the test can deliver the specific reload notification.
-    Item
-    |> Repo.get!(order.root_item_id)
-    |> Ecto.Changeset.change(commitment: commitment)
-    |> Repo.update!()
+  defp store_commitment(order, commitment), do: store_text(order, :commitment, commitment)
+
+  defp store_text(order, field, body) do
+    root = Repo.get!(Views.WorkItem, order.root_work_item_id)
+    text_id = body && Text.id(root.work_order_id, body)
+
+    if body,
+      do:
+        Repo.insert!(%Text{id: text_id, work_order_id: root.work_order_id, body: body},
+          on_conflict: :nothing
+        )
+
+    root |> Ecto.Changeset.change([{:"#{field}_text_id", text_id}]) |> Repo.update!()
   end
 
   defp report_geometry(view, revision, overflow) do

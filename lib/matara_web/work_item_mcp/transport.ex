@@ -6,7 +6,7 @@ defmodule MataraWeb.WorkItemMcp.Transport do
   alias Anubis.MCP.Error
   alias Anubis.Server.Transport.StreamableHTTP.Plug, as: StreamableHTTP
   alias Matara.Access.Scope
-  alias Matara.Work
+  alias Matara.Work.Evented
   alias MataraWeb.{Endpoint, Rest.Errors}
 
   @session_header "mcp-session-id"
@@ -21,7 +21,7 @@ defmodule MataraWeb.WorkItemMcp.Transport do
          :ok <- allow_method(conn),
          {:ok, conn} <- bind_session(conn, id, get_req_header(conn, @session_header)),
          {:ok, conn} <- decode_request(conn),
-         {:ok, _item} <- Work.clear_parked(scope, id) do
+         {:ok, _runner} <- Evented.clear_parked(scope, id) do
       conn
       |> register_before_send(&empty_accepted_response/1)
       |> StreamableHTTP.call(@transport)

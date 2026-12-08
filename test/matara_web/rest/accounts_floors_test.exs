@@ -228,6 +228,7 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
   end
 
   test "an install-wide runtime discovers Floors and launches a Work Item" do
+    projections = Matara.WorkProjections.start()
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Runtime walkthrough"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
@@ -270,6 +271,7 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
 
     assert [%{"id" => ^floor}, %{"id" => ^other}] = resource(runtime, :get, "/floors")
 
+    Matara.WorkProjections.settle(projections)
     response = request(runtime, :get, "/floors/#{floor}/runs")
     assert %{"data" => [row], "next_after" => nil} = json_response(response, 200)
 

@@ -42,7 +42,8 @@ defmodule Matara.EventStore.ProjectionServer do
     position =
       Repo.get_by!(ProjectionPosition, partition_stream_id: partition_id, name: projection.name)
 
-    Postgrex.Notifications.listen(@notifications, Streams.channel())
+    if Keyword.get(opts, :listen, true),
+      do: Postgrex.Notifications.listen(@notifications, Streams.channel())
 
     state = %{
       projection: projection,
@@ -192,6 +193,8 @@ defmodule Matara.EventStore.ProjectionServer do
     Enum.each(handled, fn {_position, from} -> GenServer.reply(from, :ok) end)
     %{state | waiters: waiting}
   end
+
+  defp schedule(state, :infinity), do: state
 
   defp schedule(%{timer: nil} = state, interval),
     do: %{state | timer: Process.send_after(self(), :tick, interval)}

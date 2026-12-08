@@ -2,10 +2,16 @@ defmodule Matara.HandoffJourneyTest do
   use Matara.DataCase, async: true
 
   import Matara.CrossContext, only: [authenticate_token: 1]
-  alias Matara.{Accounts, AccountsFixtures, CrossContext, Repo, Revisions, Work}
-  alias Matara.Work.{Rejection, SpendReport}
+  alias Matara.{Accounts, AccountsFixtures, CrossContext, EventStore, Repo, Revisions}
+  alias Matara.WorkProjections
+  alias Matara.Work.Evented
+  alias Matara.Work.Evented.Codec
+  alias Matara.Work.Events.WorkItemSpendReported
+  alias MataraWeb.WorkJson
 
   test "a customer and supplier hand off, pause, reject and finish with open descendants" do
+    projections = WorkProjections.start()
+
     customer =
       AccountsFixtures.user_fixture() |> Ecto.Changeset.change(role: :owner) |> Repo.update!()
 
@@ -16,7 +22,7 @@ defmodule Matara.HandoffJourneyTest do
     helper = station(customer, floor.default_revision_id, group.id, "helper")
 
     assert {:ok, order} =
-             Work.submit_order(customer, %{
+             Evented.submit_work_order(customer, %{
                "floor_id" => floor.id,
                "title" => "Delivery",
                "request" => " ",
@@ -24,23 +30,24 @@ defmodule Matara.HandoffJourneyTest do
                "attachments" => [%{"label" => "Scope", "url" => "https://example.com/scope"}]
              })
 
-    root = order.root_item_id
+    root = to_string(order.root_work_item_id)
+    order_id = to_string(order.id)
 
     assert {:ok, %{token: runtime_token}} =
              Accounts.issue_runtime_token(customer.user.email)
 
     assert {:ok, runtime} = authenticate_token(runtime_token)
-    assert {:ok, %{token: token}} = Work.mint_runner_token(runtime, root, %{"run" => 1})
+    assert {:ok, %{token: token}} = Evented.mint_runner_token(runtime, root, %{"run" => 1})
     assert {:ok, runner} = authenticate_token(token)
 
-    assert {:error, :forbidden} =
-             Work.act(customer, root, "commit", %{"understanding" => "Ready"})
+    assert {:error, {:forbidden, _}} =
+             Evented.act(customer, root, "commit", %{"understanding" => "Ready"})
 
-    assert {:ok, %{state: "pushed_back", push_back_count: 1, current_station_id: nil}} =
-             Work.act(runner, root, "push_back", %{"reasons" => "Please clarify"})
+    assert {:ok, %{state: "pushed_back", push_back_count: 1}} =
+             Evented.act(runner, root, "push_back", %{"reasons" => "Please clarify"})
 
     assert {:ok, child} =
-             Work.create_child(runner, root, %{
+             Evented.create_child(runner, root, %{
                "supplying_station_id" => helper.id,
                "title" => "Investigate",
                "request" => "Check the inputs",
@@ -48,60 +55,79 @@ defmodule Matara.HandoffJourneyTest do
              })
 
     assert {:ok, %{state: "in_handoff", push_back_count: 1}} =
-             Work.act(customer, root, "amend", %{"reply" => "Updated", "request" => "Deliver"})
+             Evented.act(customer, root, "amend", %{"reply" => "Updated", "request" => "Deliver"})
 
-    assert {:ok, _} = Work.act(runner, root, "commit", %{"understanding" => "Ready"})
+    assert {:ok, _} = Evented.act(runner, root, "commit", %{"understanding" => "Ready"})
 
-    assert {:ok, %{state: "paused", spent_nano: 100, own_spend_nano: 100}} =
-             Work.report_spend(runner, root, %{
+    assert {:ok, _} =
+             Evented.report_spend(runner, root, %{
                "amount_nano" => 100,
                "input_tokens" => 3,
                "model" => "example-model"
              })
 
-    assert [%{amount_nano: 100, input_tokens: 3, output_tokens: nil, model: "example-model"}] =
-             Repo.all(from report in SpendReport, where: report.item_id == ^root)
+    assert %{state: "paused", spent_nano: 100, own_spend_nano: 100} = item(customer, root)
 
-    assert {:ok, %{state: "in_handoff"}} = Work.get_item(customer, child.id)
+    assert [%{amount_nano: 100, input_tokens: 3, output_tokens: nil, model: "example-model"}] =
+             for(%WorkItemSpendReported{} = event <- events(order_id), do: event)
+
+    assert %{state: "in_handoff"} = item(customer, child.id)
 
     assert {:ok, %{state: "in_work"}} =
-             Work.act(customer, root, "change_budget", %{"delta_nano" => 1})
+             Evented.act(customer, root, "change_budget", %{"delta_nano" => 1})
 
-    assert {:ok, %{wanted: %{"reason" => "held_gave_up"}, session: %{"status" => "gave_up"}}} =
-             Work.report_session(runner, root, %{
+    assert {:ok, %{session: %{"status" => "gave_up"}}} =
+             Evented.report_session(runner, root, %{
                "status" => "gave_up",
                "reason" => "Stuck",
                "run" => 0
              })
 
-    assert {:ok, %{held_kind: nil, wanted: %{"value" => "running"}}} =
-             Work.act(customer, root, "retry", %{})
+    WorkProjections.settle(projections)
+    assert %{wanted: %{"reason" => "held_gave_up"}} = item(customer, root)
+
+    assert {:ok, _} = Evented.act(customer, root, "retry", %{})
+    WorkProjections.settle(projections)
+    assert %{held_kind: nil, wanted: %{"value" => "running"}} = item(customer, root)
 
     attachment = %{"label" => "Result", "url" => "https://example.com/result"}
 
-    assert {:ok, %{state: "in_review", returned_attempt: 1, returned_attachments: [^attachment]}} =
-             Work.act(runner, root, "return", %{
+    assert {:ok, _} =
+             Evented.act(runner, root, "return", %{
                "result" => "Delivered",
                "attachments" => [attachment]
              })
 
-    assert {:ok, %{state: "in_work", attempt: 2, returned_attempt: 1} = rejected} =
-             Work.act(customer, root, "reject", %{"reason" => "One more pass"})
+    assert %{state: "in_review", returned_attempt: 1, returned_attachments: [returned]} =
+             item(customer, root)
 
-    assert %{result: "Delivered", commitment: "Ready"} = rejected
+    assert %{label: "Result", url: "https://example.com/result"} = returned
 
-    assert [%{attempt: 1, reason: "One more pass"}] =
-             Repo.all(from rejection in Rejection, where: rejection.item_id == ^root)
+    assert {:ok, _} = Evented.act(customer, root, "reject", %{"reason" => "One more pass"})
 
-    assert {:ok, _} = Work.act(runner, root, "return", %{"result" => "Delivered again"})
-    assert {:ok, %{state: "accepted"}} = Work.act(customer, root, "accept", %{})
-    assert {:ok, %{state: "in_handoff"}} = Work.get_item(customer, child.id)
+    assert %{
+             state: "in_work",
+             attempt: 2,
+             returned_attempt: 1,
+             result: "Delivered",
+             commitment: "Ready"
+           } = item(customer, root)
 
-    assert {:ok, %{state: "accepted", cancelled_children_count: 0}} =
-             Work.get_item(customer, root)
+    WorkProjections.settle(projections)
+
+    assert {:ok, %{data: [rejection]}} =
+             Evented.list_history(customer, order_id, %{"kind" => "rejected"})
+
+    assert %{detail: %{"attempt" => 1}, texts: %{"reason" => "One more pass"}} = rejection
+
+    assert {:ok, _} = Evented.act(runner, root, "return", %{"result" => "Delivered again"})
+    assert {:ok, %{state: "accepted"}} = Evented.act(customer, root, "accept", %{})
+    assert %{state: "in_handoff"} = item(customer, child.id)
+    assert %{state: "accepted"} = item(customer, root)
   end
 
   test "an Owner can retry a held child" do
+    projections = WorkProjections.start()
     owner = Accounts.scope_for_user(Matara.AcceptanceFixtures.person(:owner))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Retry held child"})
     revision = floor.default_revision_id
@@ -110,20 +136,35 @@ defmodule Matara.HandoffJourneyTest do
     build = station(owner, revision, group.id, "build")
 
     attrs = %{"title" => "Build", "request" => "Build", "budget_nano" => 100}
-    {:ok, %{root_item_id: root}} = Work.submit_order(owner, Map.put(attrs, "floor_id", floor.id))
+
+    {:ok, %{root_work_item_id: root}} =
+      Evented.submit_work_order(owner, Map.put(attrs, "floor_id", floor.id))
+
+    root = to_string(root)
     {:ok, %{token: runtime_token}} = Accounts.issue_runtime_token(owner.user.email)
     {:ok, runtime} = authenticate_token(runtime_token)
-    {:ok, %{token: parent_token}} = Work.mint_runner_token(runtime, root, %{"run" => 1})
+    {:ok, %{token: parent_token}} = Evented.mint_runner_token(runtime, root, %{"run" => 1})
     {:ok, parent} = authenticate_token(parent_token)
 
     {:ok, child} =
-      Work.create_child(parent, root, Map.put(attrs, "supplying_station_id", build.id))
+      Evented.create_child(parent, root, Map.put(attrs, "supplying_station_id", build.id))
 
-    assert {:ok, %{held_kind: "crashes"}} =
-             Work.report_actual(runtime, child.id, %{"value" => "crashed", "crashes" => 3})
+    assert {:ok, %{held: :crashes}} =
+             Evented.report_actual(runtime, child.id, %{"value" => "crashed", "crashes" => 3})
 
-    assert {:ok, %{held_kind: nil, wanted: %{"value" => "running"}}} =
-             Work.act(owner, child.id, "retry", %{})
+    assert {:ok, _} = Evented.act(owner, to_string(child.id), "retry", %{})
+    WorkProjections.settle(projections)
+    assert %{held_kind: nil, wanted: %{"value" => "running"}} = item(owner, child.id)
+  end
+
+  defp item(scope, id) do
+    assert {:ok, item} = Evented.get_work_item(scope, id)
+    WorkJson.work_item(item)
+  end
+
+  defp events(stream) do
+    {:ok, recorded} = EventStore.read(stream)
+    Enum.map(recorded, &Codec.decode/1)
   end
 
   defp station(owner, revision_id, group_id, name) do

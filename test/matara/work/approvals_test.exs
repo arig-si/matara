@@ -29,7 +29,7 @@ defmodule Matara.Work.ApprovalsTest do
       CrossContext.authenticate_token(AcceptanceFixtures.runtime_fixture(owner.user))
 
     {:ok, %{token: token}} = Work.mint_runner_token(runtime, item, %{"run" => 1})
-    {:ok, runner} = CrossContext.authenticate_token(token)
+    {:ok, runner} = authenticate_runner(token)
     session = claim(runner, item, 0)
 
     %{
@@ -107,11 +107,11 @@ defmodule Matara.Work.ApprovalsTest do
     assert {:error, %Ecto.Changeset{errors: [action: {"must be one of: allow_once, reject", []}]}} =
              Work.answer_approval_request(ctx.owner, id, %{"action" => "allow_for_work_item"})
 
-    assert {:ok, %{approval_waiting: true}} = CrossContext.get_item(ctx.submitter, ctx.item)
-    assert {:ok, %{approval_waiting: true}} = CrossContext.get_order(ctx.submitter, ctx.order)
+    assert {:ok, %{approval_waiting: true}} = get_item(ctx.submitter, ctx.item)
+    assert {:ok, %{approval_waiting: true}} = get_order(ctx.submitter, ctx.order)
 
     assert {:ok, %{data: [%{approval_waiting: true}]}} =
-             CrossContext.list_items(ctx.submitter, ctx.order, %{})
+             list_items(ctx.submitter, ctx.order, %{})
 
     results =
       [ctx.owner, ctx.submitter]
@@ -122,7 +122,7 @@ defmodule Matara.Work.ApprovalsTest do
              Enum.filter(results, &match?({:ok, _}, &1))
 
     assert {:error, {:rule, "ApprovalRequest was already answered"}} in results
-    assert {:ok, %{approval_waiting: false}} = CrossContext.get_order(ctx.submitter, ctx.order)
+    assert {:ok, %{approval_waiting: false}} = get_order(ctx.submitter, ctx.order)
 
     assert {:ok, %{data: [%{seq: seq, detail: %{"approval_request_id" => ^id}}]}} =
              Work.list_events(ctx.owner, ctx.order, %{"kind" => "approval_request_answered"})
@@ -149,7 +149,7 @@ defmodule Matara.Work.ApprovalsTest do
     next = claim(ctx.runner, ctx.item, 0)
 
     assert {:ok, %{session: nil, approval_waiting: false}} =
-             CrossContext.get_item(ctx.owner, ctx.item)
+             get_item(ctx.owner, ctx.item)
 
     assert {:ok, %{state: "closed", close_reason: "session_lost"}} =
              get_approval_request(ctx.owner, waiting.id)
@@ -172,17 +172,17 @@ defmodule Matara.Work.ApprovalsTest do
 
     assert {:error, :not_found} = Accounts.revoke_token(ctx.owner, token_id)
     assert {:error, :not_found} = Accounts.refresh_scope(ctx.runner)
-    assert {:ok, _scope} = CrossContext.refresh_scope(ctx.runner)
+    assert {:ok, _scope} = Work.refresh_runner_scope(ctx.runner)
     refute_received :token_revoked
 
-    assert {:ok, %{id: ^token_id, kind: :runner}} = CrossContext.revoke_token(ctx.owner, token_id)
+    assert {:ok, %{id: ^token_id, kind: :runner}} = revoke_runner_token(ctx.owner, token_id)
     assert_received :token_revoked
     refute_received :token_revoked
 
     assert {:ok, %{state: "closed", close_reason: "session_lost"}} =
              get_approval_request(ctx.owner, waiting.id)
 
-    assert {:error, :not_found} = CrossContext.revoke_token(ctx.owner, token_id)
+    assert {:error, :not_found} = revoke_runner_token(ctx.owner, token_id)
   end
 
   test "a waited Ask preserves the callback until Actual ends the run", ctx do
@@ -254,4 +254,33 @@ defmodule Matara.Work.ApprovalsTest do
 
   defp answer(scope, request),
     do: Work.answer_approval_request(scope, request.id, %{"action" => "reject"})
+
+  defp authenticate_runner(raw),
+    do: raw |> Matara.Access.Tokens.get_by_raw() |> Work.authenticate_runner_token()
+
+  defp get_item(scope, id) do
+    with {:ok, item} <- Work.get_item(scope, id),
+         do: {:ok, Map.put(item, :approval_waiting, waiting?(item.id))}
+  end
+
+  defp get_order(scope, id) do
+    with {:ok, order} <- Work.get_order(scope, id),
+         do: {:ok, Map.put(order, :approval_waiting, Work.order_approval_waiting?(order.id))}
+  end
+
+  defp list_items(scope, id, page) do
+    with {:ok, page} <- Work.list_items(scope, id, page),
+         do:
+           {:ok,
+            %{page | data: Enum.map(page.data, &Map.put(&1, :approval_waiting, waiting?(&1.id)))}}
+  end
+
+  defp waiting?(item_id), do: MapSet.member?(Work.approval_waiting_item_ids([item_id]), item_id)
+
+  defp revoke_runner_token(scope, id) do
+    case Matara.Access.Tokens.get(id) do
+      %Matara.Access.AccessToken{kind: :runner} = token -> Work.revoke_runner_token(scope, token)
+      _ -> {:error, :not_found}
+    end
+  end
 end

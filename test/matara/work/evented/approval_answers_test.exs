@@ -133,7 +133,9 @@ defmodule Matara.Work.Evented.ApprovalAnswersTest do
 
     test "reads one", ctx do
       request = raise_request(ctx.supplier)
-      assert {:ok, ^request} = Evented.get_approval_request(ctx.member, request.id)
+      assert {:ok, read} = Evented.get_approval_request(ctx.member, request.id)
+      assert Map.drop(read, [:station_id, :station_name]) == request
+      assert read.station_name == "lead"
       assert {:error, :not_found} = Evented.get_approval_request(ctx.member, "nope")
     end
 

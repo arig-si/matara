@@ -1,13 +1,14 @@
 defmodule MataraWeb.GitController do
   use MataraWeb, :controller
 
-  alias Matara.Work
+  alias Matara.{CrossContext, Repositories}
+  alias Matara.Work.Evented
   alias MataraWeb.Endpoint
   alias MataraWeb.Rest.Errors
 
   plug MataraWeb.Rest.BearerAuth, :text when action != :not_found
 
-  def clone_url(%{order_id: order_id, name: name}, base_url \\ Endpoint.url()),
+  def clone_url(%{work_order_id: order_id, name: name}, base_url \\ Endpoint.url()),
     do: base_url <> Endpoint.path("/work_orders/#{order_id}/git/#{name}.git")
 
   def refs(conn, %{"id" => id, "repo" => repo}) do
@@ -30,9 +31,10 @@ defmodule MataraWeb.GitController do
 
   defp serve(%{assigns: %{current_scope: scope}} = conn, id, repo, service, mode) do
     with [name, ""] when name != "" <- String.split(repo, ".git"),
-         {:ok, repository} <- Work.access_repository(scope, id, name, service),
-         :ok <- if(service == "receive-pack", do: Work.runner_command_allowed(scope), else: :ok) do
-      Work.git_storage_backend().serve(conn, repository, service, mode)
+         {:ok, repository} <- CrossContext.access_repository(scope, id, name, service),
+         :ok <-
+           if(service == "receive-pack", do: Evented.runner_command_allowed(scope), else: :ok) do
+      Repositories.serve(conn, repository, service, mode)
     else
       {:error, reason} -> error(conn, reason)
       _ -> not_found(conn, %{})

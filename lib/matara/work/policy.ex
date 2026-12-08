@@ -132,8 +132,12 @@ defmodule Matara.Work.Policy do
 
   def authorize(%Scope{kind: :person, role: :owner}, :retry_runner, _item), do: :ok
 
-  def authorize(_scope, :retry_runner, item),
-    do: forbidden("Only an owner can retry the runner of Work Item #{item.id}.")
+  def authorize(scope, :retry_runner, item) do
+    if customer?(item, scope),
+      do: :ok,
+      else:
+        forbidden("Only an owner or the customer can retry the runner of Work Item #{item.id}.")
+  end
 
   def authorize(scope, :answer, ask) do
     if Asks.addressed_to?(ask, scope),

@@ -8,14 +8,15 @@ defmodule Matara.Work.Evented.WorkOrdersScreen do
   earliest of those.
 
   The list comes in three sections, each read by its own query: the open Work
-  Orders that need the person, the longest wait first; the other open ones,
-  the newest first; and the ended ones, the most recently ended first.
+  Orders that need the person (`section` 0), the longest wait first; the other
+  open ones (1), the newest first; and the ended ones (2), the most recently
+  ended first.
   """
 
   import Ecto.Query
 
   alias Matara.Access.Scope
-  alias Matara.Repo
+  alias Matara.{Floors, Repo}
   alias Matara.Work.Evented.{Approvals, Asks}
   alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkOrder}
 
@@ -41,25 +42,30 @@ defmodule Matara.Work.Evented.WorkOrdersScreen do
   defp needing(base) do
     from [work_order, root, wait: wait] in base,
       where: not is_nil(wait.work_order_id) and root.state not in @ended,
-      order_by: [asc: wait.since, asc: work_order.id]
+      order_by: [asc: wait.since, asc: work_order.id],
+      select_merge: %{section: 0}
   end
 
   defp other_open(base) do
     from [work_order, root, wait: wait] in base,
       where: is_nil(wait.work_order_id) and root.state not in @ended,
-      order_by: [desc: root.created_at, asc: work_order.id]
+      order_by: [desc: root.created_at, asc: work_order.id],
+      select_merge: %{section: 1}
   end
 
   defp ended(base) do
     from [work_order, root] in base,
       where: root.state in @ended,
-      order_by: [desc: root.ended_at, asc: work_order.id]
+      order_by: [desc: root.ended_at, asc: work_order.id],
+      select_merge: %{section: 2}
   end
 
   defp base(scope) do
     from work_order in WorkOrder,
       join: root in WorkItem,
       on: root.id == work_order.root_work_item_id,
+      join: floor in ^Floors.floors_including_deleted(),
+      on: floor.id == work_order.floor_id,
       left_join: runner in WorkItemRunner,
       on: runner.id == root.id,
       left_join: asks in subquery(Asks.open_addressed_by_work_order(scope)),
@@ -72,11 +78,13 @@ defmodule Matara.Work.Evented.WorkOrdersScreen do
       select: %{
         id: work_order.id,
         floor_id: work_order.floor_id,
+        floor_name: floor.name,
         title: root.title,
         state: root.state,
         budget_nano: root.budget_nano,
         spent_nano: root.spent_nano,
         held: not is_nil(runner.held),
+        held_kind: runner.held,
         created_at: root.created_at,
         ended_at: root.ended_at,
         ask_count: coalesce(asks.count, 0),

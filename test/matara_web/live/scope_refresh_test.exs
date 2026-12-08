@@ -3,7 +3,8 @@ defmodule MataraWeb.ScopeRefreshTest do
 
   import Phoenix.LiveViewTest
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Repo, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Repo, Revisions, WorkProjections}
+  alias Matara.Work.Evented
 
   test "an open LiveView sends a removed person to log in on the next event", %{conn: conn} do
     person = AcceptanceFixtures.person(:member)
@@ -19,7 +20,7 @@ defmodule MataraWeb.ScopeRefreshTest do
     {:ok, view, _html} = live(log_in_user(conn, person), ~p"/orders")
 
     Repo.delete!(person)
-    send(view.pid, :orders_changed)
+    send(view.pid, :work_orders_changed)
 
     assert_redirect(view, "/users/log-in")
   end
@@ -27,6 +28,7 @@ defmodule MataraWeb.ScopeRefreshTest do
   test "an open LiveView handles the next event with a lowered role", %{conn: conn} do
     owner = AcceptanceFixtures.person(:owner)
     scope = Accounts.scope_for_user(owner)
+    projections = WorkProjections.start()
     {:ok, floor} = CrossContext.create_floor(scope, %{"name" => "Release Floor"})
     {:ok, %{data: [group]}} = Revisions.list_groups(scope, floor.default_revision_id, %{})
 
@@ -37,13 +39,14 @@ defmodule MataraWeb.ScopeRefreshTest do
       })
 
     {:ok, order} =
-      Work.submit_order(scope, %{
+      Evented.submit_work_order(scope, %{
         "floor_id" => floor.id,
         "title" => "Publish the release",
         "request" => "Ship the release package",
         "budget_nano" => 100
       })
 
+    WorkProjections.settle(projections)
     {:ok, view, _html} = live(log_in_user(conn, owner), ~p"/orders/#{order.id}")
     assert has_element?(view, "#root-work-actions")
 

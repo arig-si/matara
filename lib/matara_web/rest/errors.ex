@@ -15,6 +15,7 @@ defmodule MataraWeb.Rest.Errors do
   end
 
   def context(conn, :forbidden), do: detail(conn, 403, message(:forbidden))
+  def context(conn, {:forbidden, _}), do: detail(conn, 403, message(:forbidden))
   def context(conn, :not_found), do: detail(conn, 404, message(:not_found))
   def context(conn, :conflict), do: detail(conn, 409, message(:conflict))
   def context(conn, {:rule, _} = reason), do: detail(conn, 409, message(reason))

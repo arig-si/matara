@@ -67,7 +67,10 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
     for params <- [
           %{"name" => "list_floors", "arguments" => %{}},
           %{"name" => "list_floors", "arguments" => %{"limit" => nil}},
-          %{"name" => "get_work_order", "arguments" => %{"work_order_id" => Ecto.UUID.generate()}}
+          %{
+            "name" => "get_work_order",
+            "arguments" => %{"work_order_id" => to_string(Matara.Work.Ids.new_work_order_id())}
+          }
         ],
         accept <- ["application/json", "application/json, text/event-stream"] do
       expected = legacy_result(session, "tools/call", params)
@@ -178,7 +181,7 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
   test "oversized integer amounts give the same tool input errors", %{client: client} do
     {_, token} = owner_fixture()
     authenticated = bearer(client, token)
-    order = Ecto.UUID.generate()
+    order = to_string(Matara.Work.Ids.new_work_order_id())
     oversized = String.duplicate("9", 60)
 
     for {delta, code} <- [

@@ -438,7 +438,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
   test "oversized integer amounts give correlated tool input errors", %{client: client} do
     {_, token} = owner_fixture()
     session = client |> bearer(token) |> open_session(@path)
-    order = Ecto.UUID.generate()
+    order = to_string(Matara.Work.Ids.new_work_order_id())
     oversized = String.duplicate("9", 1_024)
 
     for {delta, code} <- [

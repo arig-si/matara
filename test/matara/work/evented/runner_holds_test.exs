@@ -87,7 +87,7 @@ defmodule Matara.Work.Evented.RunnerHoldsTest do
     assert {:ok, %WorkItemRunner{held: :image_incompatible}} =
              actual(ctx, %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"})
 
-    assert {:error, {:forbidden, _}} = Evented.retry_runner(ctx.member, ctx.root, %{})
+    assert {:error, {:forbidden, _}} = Evented.retry_runner(ctx.supplier, ctx.root, %{})
 
     assert {:ok, %Runner{hold: nil, run: 2}} =
              Evented.retry_runner(ctx.owner, ctx.root, %{"reason" => "Rebuilt the image"})

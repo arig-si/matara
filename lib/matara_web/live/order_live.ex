@@ -3,13 +3,13 @@ defmodule MataraWeb.OrderLive do
 
   alias MataraWeb.Components.Layouts.PageContainer
 
-  alias Matara.{Accounts, CrossContext, Money, Revisions, Work}
+  alias Matara.{Accounts, CrossContext, Money, Revisions}
   alias Matara.Access.Scope
+  alias Matara.Work.Evented
   alias MataraWeb.Components.{Button, Card, Dialog, Dropdown, Table, TextareaField}
   alias MataraWeb.Components.Headless.Meter
-  alias MataraWeb.{OrderNotFoundError, PageRange}
+  alias MataraWeb.{OrderNotFoundError, PageRange, WorkJson}
   alias MDEx.Document
-  import Matara.Input, only: [parse_uuid: 1]
   import MataraWeb.OrderComponents
 
   import MataraWeb.WorkComponents,
@@ -32,15 +32,14 @@ defmodule MataraWeb.OrderLive do
   def mount(%{"id" => id}, _session, socket) do
     scope = socket.assigns.current_scope
 
-    with {:ok, id} <- parse_uuid(id),
-         {:ok, order} <- Work.get_order(scope, id),
+    with {:ok, order} <- Evented.get_work_order(scope, id),
          :ok <- subscribe(socket, scope, id),
          {:ok, socket} <-
            socket
            |> assign(
-             order_id: id,
+             order_id: to_string(order.id),
              topology: Revisions.revision_topology(order.revision_id),
-             submitter: Accounts.get_user_email!(order.submitted_by.id),
+             submitter: Accounts.get_user_email!(order.submitted_by_user_id),
              selected_action: nil,
              ranges: %{},
              answer_forms: %{},
@@ -82,13 +81,12 @@ defmodule MataraWeb.OrderLive do
   end
 
   @impl true
-  def handle_info({kind, id}, %{assigns: %{order_id: id}} = socket)
-      when kind in [:history_changed, :heartbeat_changed] do
-    {:noreply, reload(socket)}
+  def handle_info({kind, id}, socket)
+      when kind in [:work_order_history, :work_order_heartbeats] do
+    if to_string(id) == socket.assigns.order_id,
+      do: {:noreply, reload(socket)},
+      else: {:noreply, socket}
   end
-
-  def handle_info({kind, _other_id}, socket) when kind in [:history_changed, :heartbeat_changed],
-    do: {:noreply, socket}
 
   @impl true
   def handle_event(
@@ -115,25 +113,18 @@ defmodule MataraWeb.OrderLive do
 
   def handle_event("draft_answer", %{"ask_id" => id, "answer" => answer}, socket)
       when is_binary(answer) do
-    with {:ok, id} <- parse_uuid(id),
-         true <- Map.has_key?(socket.assigns.answer_forms, id) do
-      {:noreply, put_answer_form(socket, id, answer)}
-    else
-      _ -> {:noreply, socket}
-    end
+    if Map.has_key?(socket.assigns.answer_forms, id),
+      do: {:noreply, put_answer_form(socket, id, answer)},
+      else: {:noreply, socket}
   end
 
   def handle_event("answer_ask", %{"ask_id" => id, "answer" => answer}, socket)
       when is_binary(answer) do
     socket = assign(socket, :ask_status, nil)
 
-    with {:ok, id} <- parse_uuid(id),
-         true <- addressed_ask?(socket, id) do
-      {:noreply, send_answer(socket, id, answer)}
-    else
-      _ ->
-        {:noreply, announce(socket, :error, "This Ask is unavailable for an answer")}
-    end
+    if addressed_ask?(socket, id),
+      do: {:noreply, send_answer(socket, id, answer)},
+      else: {:noreply, announce(socket, :error, "This Ask is unavailable for an answer")}
   end
 
   def handle_event(
@@ -146,7 +137,7 @@ defmodule MataraWeb.OrderLive do
 
     result =
       if Enum.any?(ranges.approval_requests.data, &(&1.id == id)) do
-        Work.answer_approval_request(scope, id, %{"action" => action})
+        Evented.answer_approval_request(scope, id, %{"action" => action})
       else
         {:error, :not_found}
       end
@@ -184,7 +175,7 @@ defmodule MataraWeb.OrderLive do
     %{current_scope: scope, order: order} = socket.assigns
 
     with {:ok, attrs} <- params |> Map.delete("action") |> action_attrs(action),
-         {:ok, _item} <- Work.act(scope, order.root_item_id, action, attrs) do
+         {:ok, _item} <- Evented.act(scope, order.root_item_id, action, attrs) do
       {:noreply,
        socket
        |> assign(:selected_action, nil)
@@ -223,7 +214,7 @@ defmodule MataraWeb.OrderLive do
   defp action_attrs(attrs, _action), do: {:ok, attrs}
 
   defp customer_actions(item, scope) do
-    if Scope.member?(scope) and not Work.item_final?(item) do
+    if Scope.member?(scope) and not Evented.work_item_ended?(item) do
       primary =
         cond do
           item.state == "in_review" -> {"accept", "Accept"}
@@ -252,7 +243,8 @@ defmodule MataraWeb.OrderLive do
 
   defp subscribe(socket, scope, id) do
     if connected?(socket) do
-      with :ok <- Work.subscribe_history(scope, id), do: Work.subscribe_order_heartbeats(id)
+      with :ok <- Evented.subscribe_history(scope, id),
+           do: Evented.subscribe_heartbeats(scope, id)
     else
       :ok
     end
@@ -274,14 +266,16 @@ defmodule MataraWeb.OrderLive do
     %{current_scope: scope, order_id: id, ranges: previous, answer_forms: forms} = socket.assigns
     read = fn key, fetch -> PageRange.load(previous[key], key == more, fetch) end
 
-    with {:ok, order} <- CrossContext.get_order(scope, id),
-         {:ok, root} <- Work.get_item(scope, order.root_item_id),
-         {:ok, items} <- read.(:items, &CrossContext.list_items(scope, id, &1)),
-         {:ok, ask_counts} <- Work.addressed_open_ask_counts(scope, id),
-         {:ok, asks} <- read.(:asks, &Work.list_addressed_open_asks(scope, id, &1)),
+    with {:ok, {work_order, _approval_waiting} = found} <- CrossContext.get_order(scope, id),
+         order = WorkJson.work_order_detail(found),
+         {:ok, root} <- Evented.get_work_item(scope, order.root_item_id),
+         root = WorkJson.work_item_detail({root, order.approval_waiting}, scope),
+         {:ok, items} <- read.(:items, &list_items(scope, id, &1)),
+         {:ok, ask_counts} <- Evented.addressed_open_ask_counts(scope, id),
+         {:ok, asks} <- read.(:asks, &list_asks(scope, id, &1)),
          {:ok, approval_requests} <-
            read.(:approval_requests, fn params ->
-             Work.list_approval_requests(scope, Map.put(params, "work_order_id", id))
+             Evented.list_approval_requests(scope, Map.put(params, "work_order_id", id))
            end),
          {:ok, history} <- read.(:history, &read_history(scope, id, &1)) do
       forms =
@@ -298,7 +292,7 @@ defmodule MataraWeb.OrderLive do
       history = describe_history(scope, history, order, socket.assigns.topology)
       {primary, secondary} = actions = customer_actions(root, scope)
       selected = Enum.find([primary | secondary], &(&1 == socket.assigns.selected_action))
-      station_states = station_states(scope, id)
+      station_states = station_states(scope, work_order.id)
 
       socket =
         socket
@@ -380,19 +374,32 @@ defmodule MataraWeb.OrderLive do
     end
   end
 
-  defp read_history(scope, id, params) do
-    params = %{"before" => params["after"] && to_string(params["after"])}
+  defp list_items(scope, id, params) do
+    with {:ok, page} <- CrossContext.list_items(scope, id, params),
+         do: {:ok, %{page | data: Enum.map(page.data, &WorkJson.work_item_list_entry(&1, scope))}}
+  end
 
-    with {:ok, page} <- Work.list_screen_events(scope, id, params),
-         do: {:ok, %{data: page.data, next_after: page.next_before}}
+  defp list_asks(scope, id, params) do
+    with {:ok, page} <- Evented.list_addressed_open_asks(scope, id, params) do
+      asks = Enum.map(page.data, &Map.put(WorkJson.ask(&1), :asked_at, &1.asked_at))
+      {:ok, %{page | data: asks}}
+    end
+  end
+
+  defp read_history(scope, id, params) do
+    params = %{"order" => "desc", "before" => params["after"] && to_string(params["after"])}
+
+    with {:ok, page} <- Evented.list_history(scope, id, params) do
+      {:ok, %{data: Enum.map(page.data, &WorkJson.history_entry/1), next_after: page.next_before}}
+    end
   end
 
   # The table is paginated. Counts and beads summarize the entire order.
   defp station_states(scope, id) do
-    scope
-    |> Work.item_state_counts(id)
-    |> Enum.group_by(fn {item, _count} -> item.station_id end, fn {item, count} ->
-      {display_state(%{item | held_kind: if(item.held_kind, do: "held")}), count}
+    {:ok, counts} = Evented.count_work_items(scope, id)
+
+    Enum.group_by(counts, & &1.station_id, fn count ->
+      {display_state(%{state: count.state, held_kind: if(count.held, do: "held")}), count.count}
     end)
   end
 
@@ -419,7 +426,7 @@ defmodule MataraWeb.OrderLive do
   defp describe_history(scope, history, order, topology) do
     ids = Enum.map(history.data, & &1.work_item_id)
 
-    names = Work.item_titles(scope, order.id, ids)
+    {:ok, names} = Evented.work_item_titles(scope, order.id, ids)
 
     events =
       Enum.map(history.data, fn event ->
@@ -444,14 +451,17 @@ defmodule MataraWeb.OrderLive do
   defp addressed_ask?(socket, id) do
     %{current_scope: scope, order_id: order_id} = socket.assigns
 
-    case Work.fetch_visible_ask(scope, id) do
-      {:ok, {ask, %{order_id: ^order_id}}} -> Work.ask_addressed_to?(ask, scope)
-      _ -> false
+    case Evented.get_ask(scope, id) do
+      {:ok, ask} ->
+        to_string(ask.work_order_id) == order_id and Evented.ask_addressed_to?(ask, scope)
+
+      _ ->
+        false
     end
   end
 
   defp send_answer(socket, id, answer) do
-    case Work.answer_ask(socket.assigns.current_scope, id, %{"answer" => answer}) do
+    case Evented.answer_ask(socket.assigns.current_scope, id, %{"answer" => answer}) do
       {:ok, _ask} ->
         socket |> reload() |> announce(:success, "Answer sent")
 

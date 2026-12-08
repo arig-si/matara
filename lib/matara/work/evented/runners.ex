@@ -76,7 +76,10 @@ defmodule Matara.Work.Evented.Runners do
 
   def report_actual(item, facts) do
     report = actual(get(item).actual, facts, now())
-    write(item, [actual: report, run: report["run"]], facts["run"])
+
+    item
+    |> write([actual: report, run: report["run"]], facts["run"])
+    |> tap(fn _ -> notify(item.work_order_id) end)
   end
 
   def report_session(item, facts, output) do
@@ -85,7 +88,9 @@ defmodule Matara.Work.Evented.Runners do
       setup_output_ciphertext: WorkItemRunner.encrypt_setup_output(output)
     ]
 
-    write(item, fields, facts["run"])
+    item
+    |> write(fields, facts["run"])
+    |> tap(fn _ -> notify(item.work_order_id) end)
   end
 
   defp parked(%{"run" => run} = parked, run, _now), do: parked

@@ -2,12 +2,11 @@ defmodule MataraWeb.Rest.ExtensionsTest do
   use MataraWeb.ConnCase, async: true
 
   import Matara.AcceptanceFixtures
-  import Matara.Work, only: [extension_for_runner: 3]
+  import Matara.Work.Evented, only: [extension_for_runner: 3]
   import OpenApiSpex.TestAssertions
   import Phoenix.LiveViewTest
 
   alias Matara.{Accounts, CrossContext, Repo, Revisions}
-  alias Matara.Work.Item
 
   @registry "/extensions"
   @identifier "com.example.tickets"
@@ -264,11 +263,8 @@ defmodule MataraWeb.Rest.ExtensionsTest do
       "default_revision_id" => fork
     })
 
-    loaded_item = Repo.get!(Item, item)
-
-    loaded_item
-    |> Ecto.Changeset.change(actual: %{"run" => 5}, wanted: Map.put(loaded_item.wanted, "run", 9))
-    |> Repo.update!()
+    resource(runtime, :put, "/items/#{item}/actual", %{"value" => "running", "run" => 1})
+    resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 2})
 
     assert {:ok,
             %{address: ^updated_address, station_data: station_data, context: context} = dispatch} =
@@ -285,8 +281,8 @@ defmodule MataraWeb.Rest.ExtensionsTest do
              "revision_number" => 1,
              "station_id" => station_id,
              "station_name" => "clerk",
-             "work_order_id" => order,
-             "work_item_id" => item,
+             "work_order_id" => uuid(order),
+             "work_item_id" => uuid(item),
              "run" => 1
            }
 
@@ -300,15 +296,12 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     assert {:error, :unregistered_extension} =
              extension_for_runner(scope, item, @identifier)
 
-    Repo.get!(Item, item)
-    |> Ecto.Changeset.change(
-      state: "cancelled",
-      wanted: %{"value" => "stopped", "since" => DateTime.to_iso8601(DateTime.utc_now())}
-    )
-    |> Repo.update!()
+    resource(ctx.owner, :post, "/items/#{item}/actions/cancel")
 
     assert {:error, :item_ended} = extension_for_runner(scope, item, @identifier)
   end
+
+  defp uuid(id), do: id |> TypeID.from_string!() |> TypeID.uuid()
 
   defp register(owner, path, address), do: resource(owner, :put, path, %{"address" => address})
 

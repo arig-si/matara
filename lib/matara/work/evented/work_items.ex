@@ -21,6 +21,9 @@ defmodule Matara.Work.Evented.WorkItems do
   alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkItemWanted}
 
   @texts [:request_text, :acceptance_text, :commitment_text, :result_text]
+  @preloads [:attachments, :runner, :wanted | @texts]
+
+  def preloads, do: @preloads
 
   def readable(%Scope{kind: :person}), do: WorkItem
 
@@ -44,7 +47,7 @@ defmodule Matara.Work.Evented.WorkItems do
 
   def get(scope, id) do
     with {:ok, item} <- fetch(scope, id) do
-      item = Repo.preload(item, [:attachments | @texts])
+      item = Repo.preload(item, @preloads)
       if scope.kind == :runner, do: {:ok, with_allocation(item)}, else: {:ok, item}
     end
   end
