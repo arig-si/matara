@@ -89,7 +89,7 @@ defmodule Matara.Work.Evented.ApprovalsTest do
     test "of two claims on the same epoch only the first wins", ctx do
       {:ok, _} = claim(ctx)
 
-      assert {:error, {:rule, "Approval claim was replaced"}} =
+      assert {:error, {:rule, "Approval session was replaced"}} =
                claim(ctx, Ecto.UUID.generate(), 0)
     end
 
@@ -98,9 +98,9 @@ defmodule Matara.Work.Evented.ApprovalsTest do
       newer = Ecto.UUID.generate()
       assert {:ok, %{epoch: 2, runner_session_id: ^newer}} = claim(ctx, newer, epoch)
 
-      assert {:error, {:rule, "Approval claim was replaced"}} = raise_request(ctx)
+      assert {:error, {:rule, "Approval session was replaced"}} = raise_request(ctx)
 
-      assert {:error, {:rule, "Approval claim was replaced"}} =
+      assert {:error, {:rule, "Approval session was replaced"}} =
                Evented.release_approvals(ctx.supplier, ctx.root, %{
                  "runner_session_id" => ctx.session
                })
@@ -115,7 +115,7 @@ defmodule Matara.Work.Evented.ApprovalsTest do
       assert {:ok, %{epoch: 2, runner_session_id: nil}} =
                Evented.get_approval_claim(ctx.supplier, ctx.root)
 
-      assert {:error, {:rule, "Approval claim was replaced"}} =
+      assert {:error, {:rule, "Approval session was replaced"}} =
                Evented.release_approvals(ctx.supplier, ctx.root, attrs)
 
       assert {:ok, %{epoch: 3}} = claim(ctx, Ecto.UUID.generate(), 2)

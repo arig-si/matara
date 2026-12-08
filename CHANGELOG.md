@@ -44,6 +44,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Move every caller of the old Work facade to Matara.Work.Evented (#134). REST, the Work Item MCP and the customer MCP now send and accept prefixed Work ids (`wo_`, `wi_`, `ask_`) under the same field names; Work Orders in the old tables no longer show, so upgrade onto an empty database.
 - Say in each Work event which state the Work Item ended in (#117)
 - Wait for the inbox projection before a test subscribes to it (#115)
 - Decide a Work command again when its Work Order changed underneath it (#114)

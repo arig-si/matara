@@ -70,6 +70,13 @@ defmodule Matara.Accounts do
     end
   end
 
+  def person_exists?(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, id} -> Repo.exists?(from user in User, where: user.id == ^id)
+      :error -> false
+    end
+  end
+
   def get_person_by_email(scope, email) do
     with {:ok, user} <- found(get_user_by_email(email)),
          true <- person_visible?(scope, user.id) do

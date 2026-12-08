@@ -1,0 +1,67 @@
+defmodule Matara.WorkProjections do
+  @moduledoc """
+  Runs the Work background projections for one test, which the application
+  does not start under the SQL sandbox. `start/0` starts each under the test,
+  and `settle/1` returns once they have handled every event appended so far.
+  They neither poll nor wake on the appends of other tests: they read only
+  when `settle/1` asks, so they do not queue on the test's connection.
+  """
+
+  import Ecto.Query
+  import ExUnit.Callbacks, only: [start_supervised!: 2]
+
+  alias Matara.{EventStore, Repo}
+  alias Matara.EventStore.{Projection, Stream}
+
+  alias Matara.Work.Evented.{
+    ApprovalClosingProjection,
+    HistoryProjection,
+    InboxProjection,
+    WantedProjection
+  }
+
+  @modules [InboxProjection, WantedProjection, HistoryProjection, ApprovalClosingProjection]
+
+  def start do
+    for module <- @modules do
+      projection = module.projection()
+
+      projection = %{
+        projection
+        | name: "#{projection.name}_#{System.unique_integer([:positive])}"
+      }
+
+      start_supervised!(
+        {Projection, {projection, callers: [self()], listen: false, poll_interval: :infinity}},
+        id: projection.name
+      )
+
+      projection
+    end
+  end
+
+  def settle(projections) do
+    await(projections)
+    await(projections)
+  end
+
+  defp await(projections) do
+    streams =
+      Repo.all(
+        from stream in Stream,
+          where: not like(stream.stream_name, "$all:%") and stream.stream_version > 0,
+          select: {stream.stream_name, stream.stream_version}
+      )
+
+    for projection <- projections,
+        {name, version} <- streams,
+        do:
+          true =
+            EventStore.await_projection(projection, name, version) in [
+              :ok,
+              {:error, :event_not_found}
+            ]
+
+    :ok
+  end
+end

@@ -3,7 +3,7 @@ defmodule MataraWeb.HttpRelay do
 
   import Plug.Conn
 
-  alias Matara.Work
+  alias Matara.Work.Evented
   alias MataraWeb.HttpRelay.Upstream
   alias MataraWeb.Rest.Errors
 
@@ -14,12 +14,12 @@ defmodule MataraWeb.HttpRelay do
   def with_body(conn, item_id, dispatch) do
     case read_raw_body(conn) do
       {:ok, body, conn} when byte_size(body) <= @body_limit ->
-        :ok = Work.subscribe_item_ended(item_id)
+        :ok = Evented.subscribe_work_item_ended(item_id)
 
         try do
           dispatch.(conn, body)
         after
-          Work.unsubscribe_item_ended(item_id)
+          Evented.unsubscribe_work_item_ended(item_id)
         end
 
       {result, _body, conn} when result in [:ok, :more] ->

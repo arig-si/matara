@@ -1,5 +1,5 @@
 defmodule MataraWeb.Rest.Operations do
-  alias Matara.Work
+  alias Matara.Work.Evented
   alias OpenApiSpex.{Header, Operation, Response, Schema}
 
   import MataraWeb.Rest.Schemas
@@ -229,7 +229,7 @@ defmodule MataraWeb.Rest.Operations do
   end
 
   def operation(:runner_heartbeat),
-    do: write(:runner_heartbeat, "Item", [:id], object(%{run: counter(0)}))
+    do: write(:runner_heartbeat, "Runner", [:id], object(%{run: counter(0)}))
 
   def operation(:park_runner) do
     response = %Response{description: "No Content"}
@@ -308,7 +308,11 @@ defmodule MataraWeb.Rest.Operations do
             %{enum(~w(asc desc)) | default: "asc"},
             "Sequence order"
           ),
-          Operation.parameter(:kind, :query, array(enum(Work.event_kinds())), "History kinds",
+          Operation.parameter(
+            :kind,
+            :query,
+            array(enum(Evented.history_kinds())),
+            "History kinds",
             style: :form,
             explode: false
           )
@@ -416,7 +420,7 @@ defmodule MataraWeb.Rest.Operations do
       ]
     }
 
-    write(:report_actual, "Item", [:id], schema,
+    write(:report_actual, "Runner", [:id], schema,
       description:
         "Runtime only. An image rejection below the stored Actual or Wanted generation conflicts. " <>
           "A new rejection requires Wanted running and immediately holds the Work Item."
@@ -468,7 +472,7 @@ defmodule MataraWeb.Rest.Operations do
       ]
     }
 
-    write(:report_session, "Item", [:id], schema)
+    write(:report_session, "Runner", [:id], schema)
   end
 
   def operation(:list_approval_requests) do
@@ -502,7 +506,13 @@ defmodule MataraWeb.Rest.Operations do
 
   def operation(:get_approval_session) do
     params = path_parameters([:item_id]) ++ approval_query([:run])
-    response = data_schema(object(%{epoch: counter(0)}))
+
+    response =
+      approval_owner()
+      |> Map.new(fn {field, schema} -> {field, nullable(schema)} end)
+      |> Map.put(:epoch, counter(0))
+      |> object()
+      |> data_schema()
 
     %{
       build(:get_approval_session, params, response, 200, nil)
@@ -742,7 +752,13 @@ defmodule MataraWeb.Rest.Operations do
   end
 
   defp path_parameters(path),
-    do: Enum.map(path, &path_parameter(&1, id(), "Resource identifier"))
+    do: Enum.map(path, &path_parameter(&1, resource_id(), "Resource identifier"))
+
+  defp resource_id,
+    do: %Schema{
+      anyOf: [id(), work_id("wo"), work_id("wi"), work_id("ask")],
+      description: "A UUID, or the prefixed id of a Work Order, Work Item or Ask."
+    }
 
   def path_parameter(name, schema, description),
     do: Operation.parameter(name, :path, schema, description, required: true)

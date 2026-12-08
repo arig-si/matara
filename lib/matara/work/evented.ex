@@ -15,7 +15,9 @@ defmodule Matara.Work.Evented do
     Codec,
     History,
     InboxProjection,
+    InboxWording,
     Partition,
+    RepositoryAccess,
     RunnerReport,
     Runners,
     RunnerView,
@@ -62,18 +64,33 @@ defmodule Matara.Work.Evented do
 
   def list_asks(scope, work_order_id, page) do
     with {:ok, id} <- visible_work_order_id(scope, work_order_id),
+         {:ok, filters} <-
+           Input.parse_input(
+             page,
+             [state: ~w(open answered closed), addressed_to: ["me"]],
+             [:state, :addressed_to]
+           ),
          {:ok, page} <-
            scope
            |> listable_asks()
            |> where([ask], ask.work_order_id == ^id)
+           |> where_ask_state(filters[:state])
+           |> where_addressed(filters[:addressed_to], scope)
            |> preload([:text, :answer_text])
            |> Page.paginate(:id, page, & &1, Ids.ask_id_format()) do
       {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
     end
   end
 
+  defp where_ask_state(query, nil), do: query
+  defp where_ask_state(query, state), do: where(query, [ask], ask.state == ^state)
+
+  defp where_addressed(query, nil, _scope), do: query
+  defp where_addressed(query, "me", scope), do: Asks.addressed(query, scope)
+
   defdelegate get_ask(scope, id), to: Asks, as: :get
   defdelegate ask_recipient(ask), to: Asks, as: :recipient
+  defdelegate ask_recipient_name(ask), to: Asks, as: :recipient_name
   defdelegate ask_addressed_to?(ask, scope), to: Asks, as: :addressed_to?
   defdelegate open_asks_by_work_order(scope), to: Asks, as: :open_addressed_by_work_order
 
@@ -97,13 +114,18 @@ defmodule Matara.Work.Evented do
         join: station in ^Revisions.stations(),
         on: station.id == item.station_id,
         where: request.work_order_id == ^id,
-        select: {request, station.id, station.name}
+        select: %{
+          id: request.id,
+          work_item_id: request.work_item_id,
+          station_id: station.id,
+          station_name: station.name,
+          tool_name: request.tool_name,
+          title: request.title,
+          state: request.state,
+          raised_at: request.raised_at
+        }
       )
-      |> Page.paginate(:id, page, fn {request, station_id, station_name} ->
-        request
-        |> ApprovalRequest.project()
-        |> Map.merge(%{station_id: station_id, station_name: station_name})
-      end)
+      |> Page.paginate(:id, page, & &1)
     end
   end
 
@@ -202,20 +224,34 @@ defmodule Matara.Work.Evented do
 
   def list_troubled_work_items(scope, work_order_id, page) do
     with {:ok, id} <- visible_work_order_id(scope, work_order_id) do
-      scope |> WorkItems.troubled(id) |> paginate_work_items(page)
+      with {:ok, page} <-
+             scope
+             |> WorkItems.troubled(id)
+             |> Page.paginate(:id, page, & &1, Ids.work_item_id_format()) do
+        {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
+      end
     end
   end
 
   defp paginate_work_items(query, page) do
     with {:ok, page} <- Page.paginate(query, :id, page, & &1, Ids.work_item_id_format()) do
-      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
+      {:ok,
+       %{
+         page
+         | data: Repo.preload(page.data, WorkItems.preloads()),
+           next_after: page.next_after && to_string(page.next_after)
+       }}
     end
   end
 
   defp listable_asks(%Scope{kind: :runner, subject_id: item_id}) do
     case Ids.parse_work_item_id(item_id) do
-      {:ok, item_id} -> from ask in Views.Ask, where: ask.work_item_id == ^item_id
-      :error -> from(ask in Views.Ask, where: false)
+      {:ok, item_id} ->
+        from ask in Views.Ask,
+          where: ask.work_item_id == ^item_id or ask.asked_to_work_item_id == ^item_id
+
+      :error ->
+        from(ask in Views.Ask, where: false)
     end
   end
 
@@ -313,7 +349,8 @@ defmodule Matara.Work.Evented do
     from work_order in query,
       left_join: root in assoc(work_order, :root_work_item),
       preload: [
-        root_work_item: {root, [:request_text, :acceptance_text, :commitment_text, :result_text]}
+        root_work_item:
+          {root, [:request_text, :acceptance_text, :commitment_text, :result_text, :runner]}
       ]
   end
 
@@ -430,6 +467,14 @@ defmodule Matara.Work.Evented do
     end
   end
 
+  def create_child(scope, parent_id, attrs) do
+    with {:ok, work_order} <- create_child_work_item(scope, parent_id, attrs),
+         {:ok, parent_id} <- Ids.parse_work_item_id(parent_id) do
+      child_id = List.last(work_order.work_items[parent_id].child_ids)
+      {:ok, Views.WorkItem |> Repo.get!(child_id) |> Repo.preload(WorkItems.preloads())}
+    end
+  end
+
   def create_child_work_item(scope, parent_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.create_child_work_item(attrs),
          {:ok, parent, revision} <- find_work_item(scope, parent_id),
@@ -470,7 +515,29 @@ defmodule Matara.Work.Evented do
     end
   end
 
+  @actions %{
+    "commit" => :commit_work_item,
+    "push_back" => :push_back_work_item,
+    "amend" => :amend_work_item,
+    "return" => :return_work_item,
+    "accept" => :accept_work_item,
+    "reject" => :reject_work_item,
+    "cancel" => :cancel_work_item,
+    "change_budget" => :change_budget,
+    "change_profile" => :change_profile,
+    "retry" => :retry_runner
+  }
+
+  def act(scope, work_item_id, action, attrs) when is_map_key(@actions, action) do
+    with {:ok, _state} <- apply(__MODULE__, @actions[action], [scope, work_item_id, attrs]),
+         {:ok, id} <- Ids.parse_work_item_id(work_item_id),
+         do: {:ok, Views.WorkItem |> Repo.get!(id) |> Repo.preload(WorkItems.preloads())}
+  end
+
+  def act(_scope, _work_item_id, _action, _attrs), do: {:error, :conflict}
+
   defdelegate attached_files(scope), to: Attachments
+  defdelegate validate_attachment_input(entries), to: Matara.Work.Attachments, as: :validate_input
   defdelegate file_attachable?(scope, floor_id, sha256), to: Attachments
 
   def get_input_file(scope, work_item_id, sha256) when is_binary(sha256) do
@@ -517,7 +584,15 @@ defmodule Matara.Work.Evented do
     end
   end
 
-  def ask(scope, work_item_id, attrs, opts \\ []) do
+  def ask(scope, work_item_id, attrs, opts \\ []),
+    do: ask(scope, work_item_id, attrs, Ids.new_ask_id(), opts)
+
+  def post_ask(scope, work_item_id, attrs) do
+    id = Ids.new_ask_id()
+    with {:ok, _work_order} <- ask(scope, work_item_id, attrs, id, []), do: {:ok, read_ask(id)}
+  end
+
+  defp ask(scope, work_item_id, attrs, ask_id, opts) do
     with {:ok, params} <- Params.ask(attrs),
          {:ok, item, _revision} <- find_work_item(scope, work_item_id),
          {:ok, ask_to} <- Policy.ask_to(scope, item) do
@@ -526,7 +601,7 @@ defmodule Matara.Work.Evented do
         |> Map.merge(%{
           work_item_id: item.id,
           work_order_id: item.work_order_id,
-          ask_id: Ids.new_ask_id(),
+          ask_id: ask_id,
           ask_to: ask_to
         })
         |> Text.refer(item.work_order_id, [:text])
@@ -534,6 +609,14 @@ defmodule Matara.Work.Evented do
       execute(item.work_order_id, &WorkOrder.ask(&1, params), texts, opts)
     end
   end
+
+  def post_answer(scope, ask_id, attrs) do
+    with {:ok, _work_order} <- answer_ask(scope, ask_id, attrs),
+         {:ok, id} <- Ids.parse_ask_id(ask_id),
+         do: {:ok, read_ask(id)}
+  end
+
+  defp read_ask(id), do: Views.Ask |> Repo.get!(id) |> Repo.preload([:text, :answer_text])
 
   def answer_ask(scope, ask_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.answer_ask(attrs),
@@ -604,6 +687,17 @@ defmodule Matara.Work.Evented do
     end
   end
 
+  def read_inbox(scope, work_item_id) do
+    with {:ok, %{entries: entries, pending: pending}} <- list_unread_entries(scope, work_item_id),
+         {:ok, _read_up_to} <- mark_read(scope, work_item_id, List.last(entries)),
+         do: {:ok, %{entries: entries, pending: pending, text: InboxWording.batch(entries)}}
+  end
+
+  defp mark_read(_scope, _work_item_id, nil), do: {:ok, nil}
+
+  defp mark_read(scope, work_item_id, last),
+    do: mark_entries_read(scope, work_item_id, last.position)
+
   def subscribe_inbox(scope, work_item_id) do
     with {:ok, id} <- authorize_inbox(scope, work_item_id),
          do: Phoenix.PubSub.subscribe(Matara.PubSub, InboxProjection.topic(id))
@@ -625,6 +719,26 @@ defmodule Matara.Work.Evented do
   defdelegate extension_for_runner(scope, work_item_id, identifier),
     to: RunnerView,
     as: :extension
+
+  defdelegate authorize_repository_creation(scope, work_item_id),
+    to: RepositoryAccess,
+    as: :authorize_creation
+
+  defdelegate authorize_repository_access(scope, action, work_order_id),
+    to: RepositoryAccess,
+    as: :authorize
+
+  defdelegate record_repository_created(work_order, repository),
+    to: RepositoryAccess,
+    as: :record_created
+
+  defdelegate notify_repository_created(work_order), to: RepositoryAccess, as: :notify
+
+  defdelegate history_kinds, to: History, as: :kinds
+  defdelegate parse_work_item_id(id), to: Ids
+  defdelegate parse_ask_id(id), to: Ids
+  defdelegate work_item_wanted(row), to: Views.WorkItemWanted, as: :wanted
+  defdelegate setup_output(runner), to: Views.WorkItemRunner
 
   defdelegate refresh_runner_scope(scope), to: RunnerTokens, as: :refresh
   defdelegate runner_command_allowed(scope), to: RunnerView, as: :command_allowed
@@ -988,11 +1102,10 @@ defmodule Matara.Work.Evented do
     end
   end
 
-  defp resolve_customer(scope, %{customer_id: id} = params) when is_binary(id) do
-    case Accounts.get_person(scope, id) do
-      {:ok, _person} -> {:ok, Map.delete(params, :customer_email)}
-      {:error, :not_found} -> Input.invalid_input(:customer_id, "must identify a visible person")
-    end
+  defp resolve_customer(_scope, %{customer_id: id} = params) when is_binary(id) do
+    if Accounts.person_exists?(id),
+      do: {:ok, Map.delete(params, :customer_email)},
+      else: Input.invalid_input(:customer_id, "must identify a person")
   end
 
   defp resolve_customer(_scope, params), do: {:ok, Map.delete(params, :customer_email)}

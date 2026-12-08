@@ -177,7 +177,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
       assert {:error, :forbidden} =
                CrossContext.access_repository(ctx.member, id, "app", "receive-pack")
 
-      assert {:error, :not_found} =
+      assert {:error, {:unknown_repository, _, "absent"}} =
                CrossContext.access_repository(ctx.member, id, "absent", "upload-pack")
     end
   end

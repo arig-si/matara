@@ -1,7 +1,8 @@
 defmodule MataraWeb.OrdersLive do
   use MataraWeb, :live_view
 
-  alias Matara.{CrossContext, Work}
+  alias Matara.CrossContext
+  alias Matara.Work.Evented
   alias MataraWeb.Components.{Card, Table}
   import MataraWeb.OrderComponents, only: [display_state: 1, state_label: 1]
   import MataraWeb.WorkComponents, only: [load_more: 1, state_bead: 1, usd: 1]
@@ -15,13 +16,13 @@ defmodule MataraWeb.OrdersLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    if connected?(socket), do: Work.subscribe_orders()
+    if connected?(socket), do: Evented.subscribe_work_orders()
 
     {:ok, socket |> assign(page_title: "Work Orders", limit: @page_size) |> load()}
   end
 
   @impl true
-  def handle_info(:orders_changed, socket), do: {:noreply, load(socket)}
+  def handle_info(:work_orders_changed, socket), do: {:noreply, load(socket)}
 
   @impl true
   def handle_event("more", _params, socket) do

@@ -520,6 +520,8 @@ defmodule MataraWeb.OrderComponents do
   defp session_title(nil), do: "Runner report"
   defp session_title(%{"status" => status}), do: "Runner report · #{label(status)}"
 
+  defp label(nil), do: ""
+
   defp label(value) do
     case value |> String.replace("_", " ") |> String.next_grapheme() do
       {first, rest} -> String.upcase(first) <> rest

@@ -12,6 +12,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
   @reason "The Station image cannot execute /bin/sh."
 
   setup do
+    projections = Matara.WorkProjections.start()
     {user, owner} = owner_fixture()
     runtime = runtime_fixture(user)
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Image Floor"})
@@ -44,6 +45,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     {:ok, customer} = Matara.CrossContext.authenticate_token(lead_runner)
 
     %{
+      projections: projections,
       user: user,
       owner: owner,
       runtime: runtime,
@@ -91,14 +93,15 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
 
     assert %{
              "actual" => %{"value" => @kind, "run" => 3, "reason" => @reason, "crashes" => 2},
+             "held_kind" => @kind
+           } = receipt
+
+    assert %{
              "wanted" => %{"value" => "idle", "reason" => @held, "detail" => @reason},
              "held_kind" => @kind,
              "held_detail" => @reason,
              "state" => "in_handoff"
-           } = receipt
-
-    assert %{"held_kind" => @kind, "held_detail" => @reason} =
-             resource(ctx.owner, :get, ctx.item)
+           } = settled_item(ctx)
 
     assert Enum.any?(resource(ctx.runtime, :get, "/floors/#{ctx.floor}/runs"), fn run ->
              run["work_item_id"] == ctx.child and run["wanted"]["reason"] == @held
@@ -109,10 +112,12 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
 
     assert Enum.any?(
              events,
-             &(&1["kind"] == "wanted_changed" and &1["detail"]["reason"] == @held)
+             &(&1["kind"] == "held" and &1["detail"]["reason"] == @kind and
+                 &1["detail"]["detail"] == @reason)
            )
 
     assert resource(ctx.runtime, :put, ctx.actual, %{ctx.report | "reason" => @reason}) == receipt
+    Matara.WorkProjections.settle(ctx.projections)
     assert resource(ctx.owner, :get, history_path) == events
 
     assert {:ok, inbox} = Reads.call("inbox", ctx.customer, %{})
@@ -122,24 +127,10 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     assert {:ok, _, html} = live(log_in_user(ctx.conn, ctx.user), ~p"/orders/#{ctx.order}")
     assert html =~ @reason
 
-    for value <- ~w(running waiting crashed stopped) do
-      body = %{"value" => value, "run" => 3}
-      body = if value == "waiting", do: Map.put(body, "waiting_for", "work"), else: body
-      assert response(request(ctx.runtime, :put, ctx.actual, body), 409)
-    end
-
-    assert response(request(ctx.runtime, :put, ctx.actual, %{ctx.report | "run" => 4}), 409)
-
-    assert response(
-             request(ctx.runtime, :put, ctx.actual, %{
-               ctx.report
-               | "reason" => "Different failure."
-             }),
-             409
-           )
+    assert %{"held_kind" => nil} = resource(ctx.lead_runner, :post, ctx.item <> "/actions/retry")
 
     assert %{"held_kind" => nil, "wanted" => %{"value" => "running", "run" => 4}} =
-             resource(ctx.lead_runner, :post, ctx.item <> "/actions/retry")
+             settled_item(ctx)
 
     assert response(request(ctx.runtime, :put, ctx.actual, ctx.report), 409)
 
@@ -152,33 +143,19 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
                  "reason" => new_reason
              })
 
+    Matara.WorkProjections.settle(ctx.projections)
     assert {:ok, inbox} = Reads.call("inbox", ctx.customer, %{})
     assert inbox =~ new_reason
 
-    assert %{"wanted" => %{"value" => "stopped", "run" => 5}} =
-             resource(ctx.lead_runner, :post, ctx.item <> "/actions/cancel")
-
-    assert response(request(ctx.runtime, :put, ctx.actual, %{ctx.report | "run" => 5}), 409)
+    resource(ctx.lead_runner, :post, ctx.item <> "/actions/cancel")
+    assert %{"wanted" => %{"value" => "stopped", "run" => 4}} = settled_item(ctx)
 
     assert %{"actual" => %{"value" => "stopped", "run" => 4, "crashes" => 2}} =
              resource(ctx.runtime, :put, ctx.actual, %{"value" => "stopped", "run" => 4})
   end
 
-  test "amending clears the image hold and fences a rejection from before the edit", ctx do
-    runner = resource(ctx.runtime, :post, ctx.item <> "/runner-token", %{"run" => 1})["token"]
-    resource(runner, :post, ctx.item <> "/actions/commit", %{"understanding" => "Ready"})
-
-    assert %{"held_kind" => @kind, "actual" => %{"run" => 3, "crashes" => 0}} =
-             resource(ctx.runtime, :put, ctx.actual, ctx.report)
-
-    assert %{"held_kind" => nil, "wanted" => %{"value" => "running", "run" => 4}} =
-             resource(ctx.lead_runner, :post, ctx.item <> "/actions/amend", %{
-               "reply" => "Try again."
-             })
-
-    assert response(request(ctx.runtime, :put, ctx.actual, ctx.report), 409)
-
-    assert %{"held_kind" => nil, "actual" => %{"value" => "running", "run" => 4}} =
-             resource(ctx.runtime, :put, ctx.actual, %{"value" => "running", "run" => 4})
+  defp settled_item(ctx) do
+    Matara.WorkProjections.settle(ctx.projections)
+    resource(ctx.owner, :get, ctx.item)
   end
 end

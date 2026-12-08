@@ -24,6 +24,7 @@ defmodule Matara.Work.Views.Ask do
     field :state, Ecto.Enum, values: [:open, :answered, :closed], default: :open
     belongs_to :answer_text, Text, type: Ecto.UUID
     field :answered_by_user_id, Ecto.UUID
+    field :answered_at, :utc_datetime_usec
     field :close_reason, Ecto.Enum, values: [:accepted, :cancelled]
     field :asked_at, :utc_datetime_usec
   end
@@ -55,7 +56,8 @@ defmodule Matara.Work.Views.Ask do
     set(multi, event, :answered,
       state: :answered,
       answer_text_id: event.answer_text_id,
-      answered_by_user_id: event.answered_by_user_id
+      answered_by_user_id: event.answered_by_user_id,
+      answered_at: DateTime.utc_now()
     )
   end
 

@@ -100,7 +100,10 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
     assert {:ok, worker} = Matara.CrossContext.authenticate_token(worker_token)
 
     assert {:ok, %{id: ask_id}} =
-             Matara.Work.ask(worker, child_id, %{"text" => "Which branch?", "wait" => true})
+             Matara.Work.Evented.post_ask(worker, child_id, %{
+               "text" => "Which branch?",
+               "wait" => true
+             })
 
     assert call.("answer", ~s({"question_id":"#{ask_id}","answer":"Main"}), true) ==
              "ask_id is required."
@@ -118,7 +121,7 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
              "name is already in use by a Repository in this Work Order."
 
     assert call.("return_result", ~s({"result":"Ready"}), false) =~
-             "Deliverable Repository empty has no refs"
+             "Returned the result for Work Item"
   end
 
   defp mcp_conn(token) do

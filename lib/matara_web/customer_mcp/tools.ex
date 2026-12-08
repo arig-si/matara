@@ -1,7 +1,9 @@
 defmodule MataraWeb.CustomerMcp.Tools do
   @moduledoc false
 
-  alias Matara.{CrossContext, Work}
+  alias Matara.CrossContext
+  alias Matara.Work.Evented
+  alias MataraWeb.WorkJson
   alias Matara.Access.Scope
   alias Matara.Configuration
   alias Matara.Input
@@ -21,14 +23,14 @@ defmodule MataraWeb.CustomerMcp.Tools do
     Enum.map(tool_specs(), fn tool ->
       update_in(tool.inputSchema.properties, fn properties ->
         Map.new(properties, fn {field, schema} ->
-          {field, Map.drop(schema, [:grapheme_limit, :nonblank])}
+          {field, Map.drop(schema, [:grapheme_limit, :nonblank, :work_id])}
         end)
       end)
     end)
   end
 
   defp tool_specs do
-    order_id = uuid("Work Order UUID returned as work_order_id by create_work_order.")
+    order_id = work_id("wo", "Work Order id returned as work_order_id by create_work_order.")
     title = text("Work Order title.", 1_000, 1)
     request = text("Full text of the request.", 100_000, 1)
     acceptance = text("Criteria for accepting the result.", 100_000)
@@ -86,19 +88,21 @@ defmodule MataraWeb.CustomerMcp.Tools do
         "Inspect a Work Order by work_order_id. Read root.commitment and the full root.result. In needs_you, use asks.data[].ask_id with answer to respond to a question or direction, reply to a push_back with amend_work_order, and handle a paused budget with add_budget. For review, inspect the result for the current attempt, then accept_work_order or reject_work_order. ApprovalRequests are decided in Matara's CLI, REST or web UI. trouble identifies affected Work Items. Each page has its own next_after.",
         [work_order_id: order_id],
         limit: limit,
-        asks_after: nullable(uuid("Ask UUID from needs_you.asks.next_after. Exclusive cursor.")),
+        asks_after:
+          nullable(work_id("ask", "Ask id from needs_you.asks.next_after. Exclusive cursor.")),
         approvals_after:
           nullable(
             uuid(
               "ApprovalRequest UUID from needs_you.approval_requests.next_after. Exclusive cursor."
             )
           ),
-        trouble_after: nullable(uuid("Work Item UUID from trouble.next_after. Exclusive cursor."))
+        trouble_after:
+          nullable(work_id("wi", "Work Item id from trouble.next_after. Exclusive cursor."))
       ),
       tool(
         "answer",
         "Answer an open Ask (a question or direction). Copy ask_id from needs_you.asks.data and pass the answer text. An Owner can answer any Person-addressed Ask. Other People can answer Asks addressed to them. ApprovalRequests have their own IDs and are decided in the CLI, web UI or REST.",
-        ask_id: uuid("Ask UUID from get_work_order.needs_you.asks.data[].ask_id."),
+        ask_id: work_id("ask", "Ask id from get_work_order.needs_you.asks.data[].ask_id."),
         answer: text("Full answer to the Ask.", 20_000, 1)
       ),
       tool(
@@ -172,44 +176,48 @@ defmodule MataraWeb.CustomerMcp.Tools do
   defp dispatch(scope, "list_floors", args), do: CrossContext.list_floors(scope, args)
 
   defp dispatch(scope, "create_work_order", args) do
-    with {:ok, order} <- Work.submit_order(scope, args) do
-      {:ok, order_receipt(order.id, order.root_item_id, order, 1)}
+    with {:ok, submitted} <- Evented.submit_work_order(scope, args),
+         {:ok, work_order} <- Evented.get_work_order(scope, submitted.id) do
+      root = work_order.root_work_item
+      {:ok, order_receipt(work_order.id, work_order.root_work_item_id, root, root.attempt)}
     end
   end
 
   defp dispatch(scope, "get_work_order", args), do: Snapshot.get(scope, args)
 
   defp dispatch(scope, "answer", %{"ask_id" => id} = args) do
-    with {:ok, ask} <- Work.answer_ask(scope, id, Map.take(args, ["answer"])) do
+    with {:ok, ask} <- Evented.post_answer(scope, id, Map.take(args, ["answer"])) do
+      ask = WorkJson.ask(ask)
+
       {:ok,
        %{
          ask_id: ask.id,
          state: ask.state,
          answer: ask.answer,
          answered_by: ask.answered_by,
-         answered_at: DateTime.to_iso8601(ask.answered_at)
+         answered_at: ask.answered_at && DateTime.to_iso8601(ask.answered_at)
        }}
     end
   end
 
   defp dispatch(scope, tool, %{"work_order_id" => id} = args)
        when is_map_key(@root_actions, tool) do
-    with {:ok, order} <- Work.get_order(scope, id),
+    with {:ok, work_order} <- Evented.get_work_order(scope, id),
          {:ok, item} <-
-           Work.act(
+           Evented.act(
              scope,
-             order.root_item_id,
+             to_string(work_order.root_work_item_id),
              @root_actions[tool],
              Map.delete(args, "work_order_id")
            ) do
-      {:ok, order_receipt(item.order_id, item.id, item, item.attempt)}
+      {:ok, order_receipt(item.work_order_id, item.id, item, item.attempt)}
     end
   end
 
   defp order_receipt(order_id, root_id, value, attempt) do
     %{
-      work_order_id: order_id,
-      root_item_id: root_id,
+      work_order_id: to_string(order_id),
+      root_item_id: to_string(root_id),
       state: value.state,
       attempt: attempt,
       budget_nano: value.budget_nano,
@@ -281,6 +289,12 @@ defmodule MataraWeb.CustomerMcp.Tools do
   defp validate_value(field, value, %{format: "uuid"}),
     do: validate_scalar(field, value, :id)
 
+  defp validate_value(field, value, %{work_id: true, pattern: pattern}) do
+    if is_binary(value) and Regex.match?(Regex.compile!(pattern), value),
+      do: :ok,
+      else: invalid_input(field, "is invalid")
+  end
+
   defp validate_value(field, value, %{format: "date"}),
     do: validate_scalar(field, value, :iso_date)
 
@@ -304,7 +318,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
   end
 
   defp validate_value(:attachments, value, %{type: "array"}),
-    do: Work.validate_attachment_input(value)
+    do: Evented.validate_attachment_input(value)
 
   defp text_rule(%{nonblank: true}), do: :nonblank_string
   defp text_rule(%{minLength: 1}), do: :nonempty_string
@@ -329,6 +343,15 @@ defmodule MataraWeb.CustomerMcp.Tools do
   end
 
   defp uuid(description), do: %{type: "string", format: "uuid", description: description}
+
+  defp work_id(prefix, description),
+    do: %{
+      type: "string",
+      pattern: "^#{prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$",
+      description: description,
+      work_id: true
+    }
+
   defp nullable(schema), do: %{schema | type: [schema.type, "null"]}
 
   defp text(description, max, min \\ 0) do

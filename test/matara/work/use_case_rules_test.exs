@@ -31,7 +31,7 @@ defmodule Matara.Work.UseCaseRulesTest do
       CrossContext.authenticate_token(AcceptanceFixtures.runtime_fixture(owner.user))
 
     {:ok, %{token: token}} = Work.mint_runner_token(runtime, item, %{"run" => 1})
-    {:ok, %Scope{} = runner} = CrossContext.authenticate_token(token)
+    {:ok, %Scope{} = runner} = authenticate_runner(token)
 
     %{
       owner: owner,
@@ -93,7 +93,7 @@ defmodule Matara.Work.UseCaseRulesTest do
         Work.create_child(ctx.runner, ctx.item, %{child | "budget_nano" => 1})
 
       {:ok, %{token: token}} = Work.mint_runner_token(ctx.runtime, child, %{"run" => 1})
-      {:ok, child_runner} = CrossContext.authenticate_token(token)
+      {:ok, child_runner} = authenticate_runner(token)
 
       %{child: child, child_runner: child_runner}
     end
@@ -270,4 +270,7 @@ defmodule Matara.Work.UseCaseRulesTest do
       assert {:ok, _} = Work.revoke_runner_token(ctx.owner, token)
     end
   end
+
+  defp authenticate_runner(raw),
+    do: raw |> Matara.Access.Tokens.get_by_raw() |> Work.authenticate_runner_token()
 end

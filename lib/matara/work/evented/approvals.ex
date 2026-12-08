@@ -46,7 +46,7 @@ defmodule Matara.Work.Evented.Approvals do
   import Ecto.Query
   import Matara.Input, only: [parse_input: 2, parse_input: 3, parse_uuid: 1, invalid_input: 2]
 
-  alias Matara.{Page, Repo}
+  alias Matara.{Page, Repo, Revisions}
   alias Matara.Work.Events.{WorkItemAccepted, WorkItemCancelled}
   alias Matara.Work.Evented.{ApprovalClaim, ApprovalRequest, History}
   alias Matara.Work.{Ids, Policy}
@@ -180,15 +180,50 @@ defmodule Matara.Work.Evented.Approvals do
       requests
       |> where([request], request.state == "waiting")
       |> where_work_order(work_order_id)
-      |> Page.paginate(:id, page, &ApprovalRequest.project/1)
+      |> with_station()
+      |> Page.paginate(:id, page, &project_with_station/1)
     end
   end
 
   def get(requests, id) do
-    case find(requests, id) do
-      %ApprovalRequest{} = request -> {:ok, ApprovalRequest.project(request)}
-      nil -> {:error, :not_found}
+    case parse_uuid(id) do
+      {:ok, id} ->
+        requests
+        |> where([request], request.id == ^id)
+        |> with_station()
+        |> Repo.one()
+        |> case do
+          nil -> {:error, :not_found}
+          found -> {:ok, project_with_station(found)}
+        end
+
+      :error ->
+        {:error, :not_found}
     end
+  end
+
+  defp with_station(requests) do
+    from request in requests,
+      join: item in WorkItem,
+      on: item.id == request.work_item_id,
+      join: station in ^Revisions.stations(),
+      on: station.id == item.station_id,
+      select: %{
+        id: request.id,
+        request: request,
+        station_id: station.id,
+        station_name: station.name
+      }
+  end
+
+  defp project_with_station(%{
+         request: request,
+         station_id: station_id,
+         station_name: station_name
+       }) do
+    request
+    |> ApprovalRequest.project()
+    |> Map.merge(%{station_id: station_id, station_name: station_name})
   end
 
   def answer(requests, user_id, id, attrs) do
@@ -353,8 +388,8 @@ defmodule Matara.Work.Evented.Approvals do
 
   defp current(item), do: Repo.get(ApprovalClaim, item.id)
 
-  defp receipt(nil), do: %{epoch: 0, runner_session_id: nil}
-  defp receipt(claim), do: Map.take(claim, [:epoch, :runner_session_id])
+  defp receipt(nil), do: %{epoch: 0, runner_session_id: nil, run: nil}
+  defp receipt(claim), do: Map.take(claim, [:epoch, :runner_session_id, :run])
 
   defp insert_request(item, request) do
     case Repo.insert_all(ApprovalRequest, [request],
@@ -516,5 +551,5 @@ defmodule Matara.Work.Evented.Approvals do
     end
   end
 
-  defp replaced, do: {:error, {:rule, "Approval claim was replaced"}}
+  defp replaced, do: {:error, {:rule, "Approval session was replaced"}}
 end

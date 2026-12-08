@@ -1,7 +1,7 @@
 defmodule Matara.CrossContext do
-  alias Matara.{Accounts, Floors, Repo, Repositories, Revisions, Work}
+  alias Matara.{Accounts, Floors, Repo, Repositories, Revisions}
   alias Matara.Access.{AccessToken, Scope, Tokens}
-  alias Matara.CrossContext.OrdersScreen
+  alias Matara.Work.Evented
 
   import Matara.Floors, only: [floor_projection: 2]
 
@@ -67,7 +67,7 @@ defmodule Matara.CrossContext do
     transact_change(fn ->
       with {:ok, floor} <- Floors.mark_floor_deleted(scope, id),
            {:ok, revision} <- Revisions.fetch_floor_revision(floor.id, floor.default_revision_id) do
-        if Work.floor_has_orders?(floor.id),
+        if Evented.floor_has_work_orders?(floor.id),
           do: {:error, :conflict},
           else: {:ok, floor_projection(floor, revision.number)}
       end
@@ -83,75 +83,74 @@ defmodule Matara.CrossContext do
 
   def list_floor_files(scope, floor_id, page) do
     with {:ok, _floor} <- Revisions.fetch_visible_floor(scope, floor_id),
-         do: Floors.list_files(scope, floor_id, page, Work.attached_files(scope))
+         do: Floors.list_files(scope, floor_id, page, Evented.attached_files(scope))
   end
 
   def get_floor_file(scope, floor_id, sha256) do
     with {:ok, _floor} <- Revisions.fetch_visible_floor(scope, floor_id),
-         do: Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope))
+         do: Floors.get_file(scope, floor_id, sha256, Evented.attached_files(scope))
   end
 
   def create_repository(scope, work_item_id, attrs) do
-    with {:ok, work_order} <- Work.authorize_repository_creation(scope, work_item_id),
+    with {:ok, work_order} <- Evented.authorize_repository_creation(scope, work_item_id),
          {:ok, repository} <-
            Repositories.create_repository(
              work_order,
              attrs,
-             &Work.record_repository_created(work_order, &1)
+             &Evented.record_repository_created(work_order, &1)
            ) do
-      Work.notify_repository_created(work_order)
+      Evented.notify_repository_created(work_order)
       {:ok, repository}
     end
   end
 
   def list_repositories(scope, work_order_id, page) do
     with {:ok, work_order} <-
-           Work.authorize_repository_access(scope, :list_repositories, work_order_id),
+           Evented.authorize_repository_access(scope, :list_repositories, work_order_id),
          do: Repositories.list_repositories(work_order.work_order_id, page)
   end
 
   def access_repository(scope, work_order_id, name, service) do
     action = if service == "upload-pack", do: :fetch_repository, else: :push_repository
 
-    with {:ok, work_order} <- Work.authorize_repository_access(scope, action, work_order_id),
+    with {:ok, work_order} <- Evented.authorize_repository_access(scope, action, work_order_id),
          do: Repositories.fetch_repository(work_order.work_order_id, name)
   end
 
-  defdelegate list_screen_orders(scope, limit), to: OrdersScreen
+  defdelegate list_screen_orders(scope, limit), to: Evented, as: :list_screen_work_orders
 
   def get_order(scope, order_id) do
-    with {:ok, order} <- Work.get_order(scope, order_id),
-         do: {:ok, Map.merge(order, %{approval_waiting: Work.order_approval_waiting?(order.id)})}
+    with {:ok, order} <- Evented.get_work_order(scope, order_id),
+         do: {:ok, {order, Evented.work_order_approval_waiting?(order.id)}}
   end
 
   def list_items(scope, order_id, page) do
-    with {:ok, page} <- Work.list_items(scope, order_id, page) do
-      waiting = page.data |> Enum.map(& &1.id) |> Work.approval_waiting_item_ids()
-      {:ok, %{page | data: Enum.map(page.data, &add_approval_waiting(&1, waiting))}}
+    with {:ok, page} <- Evented.list_work_items(scope, order_id, page) do
+      waiting = page.data |> Enum.map(& &1.id) |> Evented.approval_waiting_work_item_ids()
+      {:ok, %{page | data: Enum.map(page.data, &{&1, MapSet.member?(waiting, &1.id)})}}
     end
   end
 
   def get_item(scope, item_id) do
-    with {:ok, item} <- Work.get_item(scope, item_id),
-         do: {:ok, add_approval_waiting(item, Work.approval_waiting_item_ids([item.id]))}
+    with {:ok, item} <- Evented.get_work_item(scope, item_id),
+         do:
+           {:ok,
+            {item, MapSet.member?(Evented.approval_waiting_work_item_ids([item.id]), item.id)}}
   end
-
-  defp add_approval_waiting(item, waiting),
-    do: Map.merge(item, %{approval_waiting: MapSet.member?(waiting, item.id)})
 
   def authenticate_token(raw) do
     case Tokens.get_by_raw(raw) do
-      %AccessToken{kind: :runner} = token -> Work.authenticate_runner_token(token)
+      %AccessToken{kind: :runner} = token -> Evented.authenticate_runner_token(token)
       token -> Accounts.authenticate_token(token)
     end
   end
 
-  def refresh_scope(%Scope{kind: :runner} = scope), do: Work.refresh_runner_scope(scope)
+  def refresh_scope(%Scope{kind: :runner} = scope), do: Evented.refresh_runner_scope(scope)
   def refresh_scope(scope), do: Accounts.refresh_scope(scope)
 
   def revoke_token(scope, id) do
     case Tokens.get(id) do
-      %AccessToken{kind: :runner} = token -> Work.revoke_runner_token(scope, token)
+      %AccessToken{kind: :runner} = token -> Evented.revoke_runner_token(scope, token)
       _ -> Accounts.revoke_token(scope, id)
     end
   end
