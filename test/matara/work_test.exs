@@ -395,7 +395,7 @@ defmodule Matara.Work.WorkTest do
         })
 
       {:ok, _} = Work.commit_work_item(ctx.supplier, root, %{"understanding" => "I will"})
-      {:ok, _} = Work.ask(ctx.supplier, root, %{"text" => "Which door?"})
+      {:ok, _} = Work.post_ask(ctx.supplier, root, %{"text" => "Which door?"})
       {:ok, _} = Work.return_work_item(ctx.supplier, root, %{"result" => "Done"})
       {:ok, _} = Work.reject_work_item(ctx.member, root, %{"reason" => "Wrong door"})
       {:ok, _} = Work.cancel_work_item(ctx.member, root, %{"reason" => "Not needed"})
@@ -450,8 +450,8 @@ defmodule Matara.Work.WorkTest do
     end
 
     test "stores a text once in its Work Order", ctx do
-      {:ok, _} = Work.ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
-      {:ok, _} = Work.ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
+      {:ok, _} = Work.post_ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
+      {:ok, _} = Work.post_ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
 
       assert Enum.sort(texts(ctx.submitted)) == ["Prepare the delivery", "Which door?"]
 
@@ -730,8 +730,10 @@ defmodule Matara.Work.WorkTest do
       }
     end
 
-    defp last_ask(work_order, work_item_id),
-      do: work_order.work_items[work_item_id].ask_ids |> List.last() |> to_string()
+    defp ask(runner, work_item_id, text, attrs \\ %{}) do
+      {:ok, ask} = Work.post_ask(runner, work_item_id, Map.put(attrs, "text", text))
+      to_string(ask.id)
+    end
 
     defp ask_view(id),
       do:
@@ -740,10 +742,7 @@ defmodule Matara.Work.WorkTest do
         |> Repo.preload([:text, :answer_text])
 
     test "asks the member, who answers by the Ask's id alone", ctx do
-      assert {:ok, work_order} =
-               Work.ask(ctx.supplier, ctx.root, %{"text" => "Which door?", "wait" => true})
-
-      ask_id = last_ask(work_order, ctx.root)
+      ask_id = ask(ctx.supplier, ctx.root, "Which door?", %{"wait" => true})
       member_id = ctx.member.subject_id
 
       assert %{state: :open, asked_to_kind: :user, asked_to_id: ^member_id, wait: true} =
@@ -771,19 +770,14 @@ defmodule Matara.Work.WorkTest do
     end
 
     test "lets the runners of a parent and a child ask each other and forward", ctx do
-      assert {:ok, work_order} = Work.ask(ctx.supplier, ctx.child, %{"text" => "Size?"})
-      incoming = last_ask(work_order, ctx.child)
+      incoming = ask(ctx.supplier, ctx.child, "Size?")
 
       assert {:error, {:forbidden, _}} =
                Work.answer_ask(ctx.supplier, incoming, %{"answer" => "Large"})
 
-      assert {:ok, work_order} =
-               Work.ask(ctx.packer, ctx.child, %{
-                 "text" => "The customer asks the size",
-                 "regarding_id" => incoming
-               })
+      forwarded =
+        ask(ctx.packer, ctx.child, "The customer asks the size", %{"regarding_id" => incoming})
 
-      forwarded = last_ask(work_order, ctx.child)
       assert %{asked_to_kind: :station, regarding_id: regarding_id} = ask_view(forwarded)
       assert to_string(regarding_id) == incoming
 
@@ -793,10 +787,12 @@ defmodule Matara.Work.WorkTest do
     end
 
     test "refuses callers who may not ask, and ids that are not Work Items or Asks", ctx do
-      assert {:error, {:forbidden, _}} = Work.ask(ctx.member, ctx.root, %{"text" => "Hi"})
-      assert {:error, {:forbidden, _}} = Work.ask(ctx.packer, ctx.root, %{"text" => "Hi"})
-      assert {:error, %Ecto.Changeset{}} = Work.ask(ctx.supplier, ctx.root, %{})
-      assert {:error, :not_found} = Work.ask(ctx.supplier, ctx.submitted.id, %{"text" => "Hi"})
+      assert {:error, {:forbidden, _}} = Work.post_ask(ctx.member, ctx.root, %{"text" => "Hi"})
+      assert {:error, {:forbidden, _}} = Work.post_ask(ctx.packer, ctx.root, %{"text" => "Hi"})
+      assert {:error, %Ecto.Changeset{}} = Work.post_ask(ctx.supplier, ctx.root, %{})
+
+      assert {:error, :not_found} =
+               Work.post_ask(ctx.supplier, ctx.submitted.id, %{"text" => "Hi"})
 
       assert {:error, :not_found} =
                Work.answer_ask(ctx.member, to_string(Ids.new_ask_id()), %{"answer" => "A"})
@@ -806,10 +802,8 @@ defmodule Matara.Work.WorkTest do
     end
 
     test "closes the open Asks of the Work Items it accepts or cancels", ctx do
-      {:ok, work_order} = Work.ask(ctx.packer, ctx.child, %{"text" => "Box?"})
-      on_child = last_ask(work_order, ctx.child)
-      {:ok, work_order} = Work.ask(ctx.supplier, ctx.root, %{"text" => "Door?"})
-      on_root = last_ask(work_order, ctx.root)
+      on_child = ask(ctx.packer, ctx.child, "Box?")
+      on_root = ask(ctx.supplier, ctx.root, "Door?")
 
       {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
       {:ok, _} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
@@ -839,20 +833,18 @@ defmodule Matara.Work.WorkTest do
 
     test "lists a Work Order's Asks, and to a runner those about or addressed to its own Work Item",
          ctx do
-      {:ok, work_order} = Work.ask(ctx.supplier, ctx.root, %{"text" => "Door?"})
-      on_root = last_ask(work_order, ctx.root)
-      {:ok, work_order} = Work.ask(ctx.supplier, ctx.child, %{"text" => "Size?"})
-      on_child = last_ask(work_order, ctx.child)
-      {:ok, work_order} = Work.ask(ctx.packer, ctx.child, %{"text" => "Box?"})
-      ids = work_order.work_items |> Map.values() |> Enum.flat_map(& &1.ask_ids) |> Enum.sort()
+      on_root = ask(ctx.supplier, ctx.root, "Door?")
+      on_child = ask(ctx.supplier, ctx.child, "Size?")
+      box = ask(ctx.packer, ctx.child, "Box?")
+      ids = [on_root, on_child, box]
       {:ok, other} = Work.submit_work_order(ctx.member, ctx.attrs)
       other_supplier = %{runner(other.root_work_item_id) | station_id: ctx.station.id}
-      {:ok, _} = Work.ask(other_supplier, other.root_work_item_id, %{"text" => "Elsewhere"})
+      {:ok, _} = Work.post_ask(other_supplier, other.root_work_item_id, %{"text" => "Elsewhere"})
 
       assert {:ok, %{data: asks, next_after: nil}} =
                Work.list_asks(ctx.member, ctx.submitted.id, %{})
 
-      assert Enum.map(asks, & &1.id) == ids
+      assert Enum.map(asks, &to_string(&1.id)) == ids
       assert asks |> Enum.map(& &1.text.body) |> Enum.sort() == ["Box?", "Door?", "Size?"]
       assert Enum.all?(asks, &is_nil(&1.answer_text))
 
@@ -862,7 +854,7 @@ defmodule Matara.Work.WorkTest do
       assert {:ok, %{data: [third], next_after: nil}} =
                Work.list_asks(ctx.owner, ctx.submitted.id, %{"after" => cursor})
 
-      assert [first.id, second.id, third.id] == ids
+      assert Enum.map([first, second, third], &to_string(&1.id)) == ids
 
       assert {:ok, %{data: [%{id: id}, %{text: %{body: "Box?"}}]}} =
                Work.list_asks(ctx.supplier, ctx.submitted.id, %{})

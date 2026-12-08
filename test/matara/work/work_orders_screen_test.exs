@@ -55,7 +55,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
         })
     end
 
-    {:ok, _} = Work.ask(orders.asked.supplier, orders.asked.root, %{"text" => "Which door?"})
+    {:ok, _} = Work.post_ask(orders.asked.supplier, orders.asked.root, %{"text" => "Which door?"})
     return(orders.reviewed)
 
     {:ok, _} =

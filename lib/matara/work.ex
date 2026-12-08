@@ -88,23 +88,13 @@ defmodule Matara.Work do
   defp where_addressed(query, nil, _scope), do: query
   defp where_addressed(query, "me", scope), do: Asks.addressed(query, scope)
 
-  defdelegate get_ask(scope, id), to: Asks, as: :get
-  defdelegate ask_recipient(ask), to: Asks, as: :recipient
   defdelegate ask_recipient_name(ask), to: Asks, as: :recipient_name
   defdelegate ask_addressed_to?(ask, scope), to: Asks, as: :addressed_to?
-  defdelegate open_asks_by_work_order(scope), to: Asks, as: :open_addressed_by_work_order
 
   def list_addressed_open_asks(scope, work_order_id, page) do
     with {:ok, id} <- visible_work_order_id(scope, work_order_id),
          do: Asks.list_open_addressed(scope, id, page)
   end
-
-  def addressed_open_ask_counts(scope, work_order_id) do
-    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
-         do: {:ok, Asks.open_addressed_counts(scope, id)}
-  end
-
-  defdelegate waiting_approvals_by_work_order(scope), to: Approvals, as: :waiting_by_work_order
 
   def list_waiting_approval_requests(scope, work_order_id, page) do
     with {:ok, id} <- visible_work_order_id(scope, work_order_id) do
@@ -210,16 +200,6 @@ defmodule Matara.Work do
 
   def get_budget(scope, work_item_id) do
     with {:ok, item} <- WorkItems.fetch(scope, work_item_id), do: {:ok, WorkItems.budget(item)}
-  end
-
-  def work_item_titles(scope, work_order_id, ids) do
-    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
-         do: {:ok, WorkItems.titles(scope, id, ids)}
-  end
-
-  def count_work_items(scope, work_order_id) do
-    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
-         do: {:ok, WorkItems.counts(scope, id)}
   end
 
   def list_troubled_work_items(scope, work_order_id, page) do
@@ -542,8 +522,6 @@ defmodule Matara.Work do
     to: Matara.Work.AttachmentInput,
     as: :validate_input
 
-  defdelegate file_attachable?(scope, floor_id, sha256), to: Attachments
-
   def get_input_file(scope, work_item_id, sha256) when is_binary(sha256) do
     sha256 = String.downcase(sha256)
 
@@ -588,15 +566,12 @@ defmodule Matara.Work do
     end
   end
 
-  def ask(scope, work_item_id, attrs, opts \\ []),
-    do: ask(scope, work_item_id, attrs, Ids.new_ask_id(), opts)
-
   def post_ask(scope, work_item_id, attrs) do
     id = Ids.new_ask_id()
-    with {:ok, _work_order} <- ask(scope, work_item_id, attrs, id, []), do: {:ok, read_ask(id)}
+    with {:ok, _work_order} <- ask(scope, work_item_id, attrs, id), do: {:ok, read_ask(id)}
   end
 
-  defp ask(scope, work_item_id, attrs, ask_id, opts) do
+  defp ask(scope, work_item_id, attrs, ask_id) do
     with {:ok, params} <- Params.ask(attrs),
          {:ok, item, _revision} <- find_work_item(scope, work_item_id),
          {:ok, ask_to} <- Policy.ask_to(scope, item) do
@@ -610,7 +585,7 @@ defmodule Matara.Work do
         })
         |> Text.refer(item.work_order_id, [:text])
 
-      execute(item.work_order_id, &WorkOrder.ask(&1, params), texts, opts)
+      execute(item.work_order_id, &WorkOrder.ask(&1, params), texts, [])
     end
   end
 
@@ -987,18 +962,7 @@ defmodule Matara.Work do
   def answer_approval_request(scope, id, attrs),
     do: Approvals.answer(answerable_requests(scope), Policy.user_id(scope), id, attrs)
 
-  def waiting_approval_order_count(scope),
-    do: Approvals.waiting_order_count(answerable_requests(scope))
-
   defp answerable_requests(scope), do: Approvals.answerable(scope)
-
-  def subscribe_heartbeats(scope, work_order_id) do
-    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
-         do: Phoenix.PubSub.subscribe(Matara.PubSub, Runners.topic(id))
-  end
-
-  def unsubscribe_heartbeats(work_order_id),
-    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, Runners.topic(work_order_id))
 
   defp authorize_runner(scope, action, work_item_id) do
     with {:ok, item} <- find_runner_item(work_item_id),
@@ -1121,7 +1085,7 @@ defmodule Matara.Work do
            :ok <- Revisions.check_extension_references(revision_id),
            :ok <- Revisions.check_secret_references(floor_id, revision_id),
            {:ok, profile} <- Revisions.select_profile(revision_id, station_id, params.profile),
-           {:ok, attachments} <- Attachments.floor_references(scope, floor_id, entries) do
+           {:ok, attachments} <- Attachments.floor_references(floor_id, entries) do
         {:ok,
          params
          |> Map.merge(%{

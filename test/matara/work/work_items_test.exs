@@ -214,43 +214,6 @@ defmodule Matara.Work.WorkItemsTest do
     end
   end
 
-  describe "work_item_titles/3 and count_work_items/2" do
-    test "give the titles of the Work Items asked for", ctx do
-      assert {:ok, titles} =
-               Work.work_item_titles(ctx.member, ctx.work_order_id, [
-                 ctx.root,
-                 ctx.wrapping,
-                 "nope"
-               ])
-
-      assert titles == %{ctx.root => "Delivery", ctx.wrapping => "Wrapping"}
-
-      assert {:ok, %{}} =
-               Work.work_item_titles(ctx.packing_supplier, ctx.work_order_id, [ctx.root])
-    end
-
-    test "count the Work Items per Station, state and whether held", ctx do
-      for crashes <- 1..3 do
-        {:ok, _} =
-          Work.report_actual(@runtime, ctx.packing, %{
-            "value" => "crashed",
-            "crashes" => crashes,
-            "run" => 0
-          })
-      end
-
-      assert {:ok, counts} = Work.count_work_items(ctx.member, ctx.work_order_id)
-
-      assert Enum.sort_by(counts, &{&1.station_id == ctx.packer.id, &1.held}) == [
-               %{station_id: ctx.supplier.station_id, state: "in_handoff", held: false, count: 1},
-               %{station_id: ctx.packer.id, state: "in_handoff", held: false, count: 1},
-               %{station_id: ctx.packer.id, state: "in_handoff", held: true, count: 1}
-             ]
-
-      assert {:error, :not_found} = Work.count_work_items(@runtime, ctx.work_order_id)
-    end
-  end
-
   describe "list_troubled_work_items/3" do
     test "lists open Work Items whose runner is held, crashed, waiting or not responding",
          ctx do
