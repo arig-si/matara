@@ -98,3 +98,33 @@
 .wop-budget-stopped:first-of-type { margin-inline-start: .3em; }
 
 .wop-ask-field { display: grid; gap: 6px; }
+
+.wop-ask-input {
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--button-radius);
+  background: var(--panel-fill);
+  color: var(--text);
+  font: inherit;
+}
+.wop-ask-input:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 1px; }
+
+.wop-ask-disclosure { display: grid; gap: 10px; }
+.wop-ask-disclosure > summary {
+  min-block-size: 32px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+.wop-ask-disclosure-body {
+  display: grid;
+  gap: 10px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--hairline);
+}
+
+.wop-ask-danger { border-color: var(--error); background: var(--error); }
+.wop-ask-danger:focus-visible { outline-color: var(--focus-color); }

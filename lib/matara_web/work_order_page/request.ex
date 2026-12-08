@@ -34,7 +34,37 @@ defmodule MataraWeb.WorkOrderPage.Request do
       >
         <Markdown.markdown id="work-order-understanding-text" text={@data.understanding} />
       </Element.section>
+      <Element.history
+        :if={@data.rounds != []}
+        id="work-order-request-history"
+        label={history_label(@data.rounds)}
+      >
+        <.earlier :for={round <- @data.rounds} round={round} />
+      </Element.history>
     </Card.card>
     """
   end
+
+  attr :round, :map, required: true
+
+  defp earlier(assigns) do
+    assigns = assign(assigns, :key, "work-order-round-#{assigns.round.round}")
+
+    ~H"""
+    <Element.exchange
+      id={"#{@key}-floor"}
+      label={"Round #{@round.round} of #{@round.rounds}, the Floor · #{stamp(@round.at)}"}
+    >
+      <Markdown.markdown id={"#{@key}-floor-text"} text={@round.text || ""} />
+    </Element.exchange>
+    <Element.exchange id={"#{@key}-reply"} label={"Your reply · #{stamp(@round.reply.at)}"}>
+      <Markdown.markdown id={"#{@key}-reply-text"} text={@round.reply.text || ""} />
+    </Element.exchange>
+    """
+  end
+
+  defp history_label([_]), do: "Earlier round with the Floor"
+  defp history_label(rounds), do: "#{length(rounds)} earlier rounds with the Floor"
+
+  defp stamp(at), do: Calendar.strftime(at, "%b %-d, %H:%M UTC")
 end

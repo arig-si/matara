@@ -38,7 +38,7 @@ defmodule MataraWeb.WorkOrderPage.Summary do
     <Element.title id="work-order-summary-title">{@data.title}</Element.title>
     <.steps data={@data} />
     <Element.actions>
-      <Element.action id="work-order-cancel">Cancel</Element.action>
+      <Element.action id="work-order-cancel" phx-click="start_cancel">Cancel</Element.action>
       <Element.action id="work-order-change-budget">Change budget</Element.action>
     </Element.actions>
     """
@@ -59,7 +59,12 @@ defmodule MataraWeb.WorkOrderPage.Summary do
       <.spent data={@data} />
     </Element.facts>
     <Element.facts :if={is_nil(@data.ended_at)}>
-      <Element.fact label="In work for">{Format.duration(@data.in_work_seconds)}</Element.fact>
+      <Element.fact :if={is_nil(@data.pushed_back_waiting_seconds)} label="In work for">
+        {Format.duration(@data.in_work_seconds)}
+      </Element.fact>
+      <Element.fact :if={@data.pushed_back_waiting_seconds} label="Waiting for your amendment">
+        {Format.duration(@data.pushed_back_waiting_seconds)}
+      </Element.fact>
       <Element.fact :if={@data.review_waiting_seconds} label="Waiting for your review">
         {Format.duration(@data.review_waiting_seconds)}
       </Element.fact>
@@ -75,7 +80,7 @@ defmodule MataraWeb.WorkOrderPage.Summary do
       <.spent data={@data} />
     </Element.facts>
     <Element.actions :if={is_nil(@data.ended_at)}>
-      <Element.action id="work-order-cancel">Cancel</Element.action>
+      <Element.action id="work-order-cancel" phx-click="start_cancel">Cancel</Element.action>
       <Element.action id="work-order-change-budget">Change budget</Element.action>
     </Element.actions>
     """

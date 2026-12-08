@@ -2,6 +2,8 @@ defmodule MataraWeb.WorkOrderPage.NeedsYouElements do
   @moduledoc false
   use Phoenix.Component
 
+  alias Phoenix.LiveView.JS
+
   attr :id, :string, required: true
   attr :class, :any, default: nil
   attr :rest, :global
@@ -189,11 +191,14 @@ defmodule MataraWeb.WorkOrderPage.NeedsYouElements do
   end
 
   attr :id, :string, required: true
+  attr :rest, :global
   slot :inner_block, required: true
 
   def secondary(assigns) do
     ~H"""
-    <button type="button" id={@id} class="wop-budget-secondary">{render_slot(@inner_block)}</button>
+    <button type="button" id={@id} class="wop-budget-secondary" {@rest}>
+      {render_slot(@inner_block)}
+    </button>
     """
   end
 
@@ -252,6 +257,100 @@ defmodule MataraWeb.WorkOrderPage.NeedsYouElements do
   def secondary_submit(assigns) do
     ~H"""
     <button type="submit" class="wop-budget-secondary" phx-disable-with="Sending…">
+      {render_slot(@inner_block)}
+    </button>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :change, :string, required: true
+  attr :submit, :string, required: true
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+
+  def text_form(assigns) do
+    ~H"""
+    <form
+      id={@id}
+      class={["wop-ask-form", @class]}
+      phx-change={@change}
+      phx-submit={@submit}
+      autocomplete="off"
+    >
+      {render_slot(@inner_block)}
+    </form>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :name, :string, required: true
+  attr :label, :string, required: true
+  attr :value, :string, default: ""
+  attr :rows, :integer, default: 3
+  attr :invalid?, :boolean, default: false
+  attr :described_by, :string, default: nil
+
+  def text_area(assigns) do
+    ~H"""
+    <label class="wop-ask-field" for={@id}>
+      <span class="theme-label">{@label}</span>
+      <textarea
+        id={@id}
+        name={@name}
+        class="wop-ask-textarea"
+        rows={@rows}
+        aria-invalid={@invalid? && "true"}
+        aria-describedby={@described_by}
+        phx-debounce="300"
+      >{@value}</textarea>
+    </label>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :name, :string, required: true
+  attr :label, :string, required: true
+  attr :value, :string, default: ""
+
+  def text_input(assigns) do
+    ~H"""
+    <label class="wop-ask-field" for={@id}>
+      <span class="theme-label">{@label}</span>
+      <input
+        id={@id}
+        type="text"
+        name={@name}
+        value={@value}
+        class="wop-ask-input"
+        phx-debounce="300"
+      />
+    </label>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :label, :string, required: true
+  slot :inner_block, required: true
+
+  def disclosure(assigns) do
+    ~H"""
+    <details id={@id} class="wop-ask-disclosure" phx-mounted={JS.ignore_attributes("open")}>
+      <summary class="theme-link">{@label}</summary>
+      <div class="wop-ask-disclosure-body">{render_slot(@inner_block)}</div>
+    </details>
+    """
+  end
+
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+
+  def danger_submit(assigns) do
+    ~H"""
+    <button
+      type="submit"
+      class={["wop-ask-submit", "wop-ask-danger", @class]}
+      phx-disable-with="Cancelling…"
+    >
       {render_slot(@inner_block)}
     </button>
     """

@@ -12,10 +12,18 @@ defmodule MataraWeb.WorkOrderPage.NeedsYou do
   attr :data, :map, required: true
   attr :drafts, :map, default: %{}
   attr :errors, :map, default: %{}
+  attr :cancelling?, :boolean, default: false
 
   def needs_you(assigns) do
     ~H"""
     <Element.region id="work-order-needs-you">
+      <.cancel_confirm :if={@cancelling?} draft={@drafts["cancel"]} error={@errors["cancel"]} />
+      <.pushed_back
+        :if={@data.pushed_back}
+        data={@data.pushed_back}
+        drafts={@drafts}
+        error={@errors["amend"]}
+      />
       <.review
         :if={@data.delivery}
         data={@data.delivery}
@@ -31,6 +39,105 @@ defmodule MataraWeb.WorkOrderPage.NeedsYou do
       />
       <.ask :for={ask <- @data.asks} ask={ask} draft={@drafts[ask.id]} error={@errors[ask.id]} />
     </Element.region>
+    """
+  end
+
+  attr :draft, :string, default: nil
+  attr :error, :string, default: nil
+
+  defp cancel_confirm(assigns) do
+    ~H"""
+    <Card.card
+      variant="theme-needs-you"
+      class="wop-ask wop-cancel"
+      id="work-order-cancel-confirm"
+      aria-labelledby="work-order-cancel-confirm-title"
+    >
+      <Element.headline id="work-order-cancel-confirm-title">
+        Cancel this Work Order?
+      </Element.headline>
+      <Element.byline>
+        Work stops and the Work Order ends as cancelled. This cannot be undone.
+      </Element.byline>
+      <Element.text_form
+        id="work-order-cancel-form"
+        change="draft_cancel"
+        submit="cancel_work_order"
+      >
+        <Element.text_area
+          id="work-order-cancel-reason"
+          name="reason"
+          label="Reason (optional)"
+          value={@draft || ""}
+          invalid?={!!@error}
+          described_by={@error && "work-order-cancel-error"}
+        />
+        <Element.row>
+          <Element.danger_submit>Cancel the Work Order</Element.danger_submit>
+          <Element.secondary id="work-order-cancel-keep" phx-click="keep_work_order">
+            Keep it
+          </Element.secondary>
+          <Element.message :if={@error} id="work-order-cancel-error">{@error}</Element.message>
+        </Element.row>
+      </Element.text_form>
+    </Card.card>
+    """
+  end
+
+  attr :data, :map, required: true
+  attr :drafts, :map, required: true
+  attr :error, :string, default: nil
+
+  defp pushed_back(assigns) do
+    ~H"""
+    <Card.card
+      variant="theme-needs-you"
+      class="wop-ask wop-pushed-back"
+      id="work-order-pushed-back"
+      aria-labelledby="work-order-pushed-back-title"
+    >
+      <Element.headline id="work-order-pushed-back-title">
+        Pushed back. The Floor needs more from you.
+      </Element.headline>
+      <Element.byline>
+        <strong>{@data.station}</strong>
+        pushed this back{" · "}<Element.moment at={@data.at} />{" · "}round {@data.round} of {@data.rounds}
+      </Element.byline>
+      <Markdown.markdown id="work-order-pushed-back-text" text={@data.text || ""} />
+      <Element.text_form
+        id="work-order-amend-form"
+        change="draft_amend"
+        submit="amend_request"
+      >
+        <Element.text_area
+          id="work-order-amend-reply"
+          name="reply"
+          label="Your reply"
+          value={@drafts["amend_reply"] || ""}
+          invalid?={!!@error}
+          described_by={@error && "work-order-amend-error"}
+        />
+        <Element.disclosure id="work-order-amend-edit" label="Edit the request">
+          <Element.text_input
+            id="work-order-amend-title"
+            name="title"
+            label="Title"
+            value={@drafts["amend_title"] || @data.title}
+          />
+          <Element.text_area
+            id="work-order-amend-request"
+            name="request"
+            label="Request"
+            rows={8}
+            value={@drafts["amend_request"] || @data.request || ""}
+          />
+        </Element.disclosure>
+        <Element.row>
+          <Element.submit>Send back to the Floor</Element.submit>
+          <Element.message :if={@error} id="work-order-amend-error">{@error}</Element.message>
+        </Element.row>
+      </Element.text_form>
+    </Card.card>
     """
   end
 
@@ -114,7 +221,9 @@ defmodule MataraWeb.WorkOrderPage.NeedsYou do
         />
         <Element.row>
           <Element.submit>Raise budget</Element.submit>
-          <Element.secondary id="work-order-budget-cancel">Cancel</Element.secondary>
+          <Element.secondary id="work-order-budget-cancel" phx-click="start_cancel">
+            Cancel
+          </Element.secondary>
           <Element.message :if={@error} id="work-order-budget-error">{@error}</Element.message>
         </Element.row>
       </Element.budget_form>

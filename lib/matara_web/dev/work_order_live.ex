@@ -21,6 +21,7 @@ defmodule MataraWeb.Dev.WorkOrderLive do
        order_id: nil,
        drafts: %{},
        errors: %{},
+       cancelling?: false,
        answered: %{}
      )}
   end
@@ -92,6 +93,50 @@ defmodule MataraWeb.Dev.WorkOrderLive do
     {:noreply, raise_budget(socket, text)}
   end
 
+  def handle_event("draft_amend", params, socket) do
+    {:noreply,
+     socket
+     |> put_amend_drafts(params)
+     |> assign(errors: Map.delete(socket.assigns.errors, "amend"))}
+  end
+
+  def handle_event("amend_request", %{"reply" => reply} = params, socket) do
+    socket = put_amend_drafts(socket, params)
+
+    if String.trim(reply) == "" do
+      {:noreply, put_error(socket, "amend", "Write a reply before sending it back.")}
+    else
+      {:noreply, amend(socket, reply, params)}
+    end
+  end
+
+  def handle_event("start_cancel", _params, socket) do
+    if socket.assigns.summary.ended_at,
+      do: {:noreply, socket},
+      else: {:noreply, assign(socket, cancelling?: true)}
+  end
+
+  def handle_event("keep_work_order", _params, socket) do
+    {:noreply,
+     assign(socket,
+       cancelling?: false,
+       drafts: Map.delete(socket.assigns.drafts, "cancel"),
+       errors: Map.delete(socket.assigns.errors, "cancel")
+     )}
+  end
+
+  def handle_event("draft_cancel", %{"reason" => text}, socket) do
+    {:noreply,
+     assign(socket,
+       drafts: Map.put(socket.assigns.drafts, "cancel", text),
+       errors: Map.delete(socket.assigns.errors, "cancel")
+     )}
+  end
+
+  def handle_event("cancel_work_order", %{"reason" => text}, socket) do
+    {:noreply, cancel(socket, text)}
+  end
+
   @impl true
   def handle_info({:history_changed, _order_id}, socket), do: {:noreply, refresh(socket)}
 
@@ -137,6 +182,77 @@ defmodule MataraWeb.Dev.WorkOrderLive do
       |> refresh()
     else
       _ -> put_error(socket, key, "That could not be sent. Please try again.")
+    end
+  end
+
+  defp put_amend_drafts(socket, params) do
+    drafts =
+      for {field, key} <- [
+            {"reply", "amend_reply"},
+            {"title", "amend_title"},
+            {"request", "amend_request"}
+          ],
+          Map.has_key?(params, field),
+          reduce: socket.assigns.drafts do
+        drafts -> Map.put(drafts, key, params[field])
+      end
+
+    assign(socket, drafts: drafts)
+  end
+
+  defp amend(socket, reply, params) do
+    pushed_back = socket.assigns.needs_you.pushed_back
+
+    attrs =
+      %{"reply" => reply}
+      |> put_edit("title", params["title"], pushed_back && pushed_back.title)
+      |> put_edit("request", params["request"], pushed_back && pushed_back.request)
+
+    with %{} <- pushed_back,
+         {:ok, _item} <-
+           Work.act(
+             socket.assigns.dev_scope,
+             socket.assigns.summary.root_item_id,
+             "amend",
+             attrs
+           ) do
+      socket
+      |> assign(
+        drafts: Map.drop(socket.assigns.drafts, ["amend_reply", "amend_title", "amend_request"]),
+        errors: Map.delete(socket.assigns.errors, "amend")
+      )
+      |> refresh()
+    else
+      _ -> put_error(socket, "amend", "That could not be sent. Please try again.")
+    end
+  end
+
+  defp put_edit(attrs, field, value, current) do
+    if is_binary(value) and String.trim(value) != "" and value != current,
+      do: Map.put(attrs, field, value),
+      else: attrs
+  end
+
+  defp cancel(socket, text) do
+    attrs = if String.trim(text) == "", do: %{}, else: %{"reason" => text}
+
+    case Work.act(
+           socket.assigns.dev_scope,
+           socket.assigns.summary.root_item_id,
+           "cancel",
+           attrs
+         ) do
+      {:ok, _item} ->
+        socket
+        |> assign(
+          cancelling?: false,
+          drafts: Map.delete(socket.assigns.drafts, "cancel"),
+          errors: Map.delete(socket.assigns.errors, "cancel")
+        )
+        |> refresh()
+
+      _ ->
+        put_error(socket, "cancel", "The Work Order could not be cancelled. Please try again.")
     end
   end
 
