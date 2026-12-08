@@ -779,6 +779,9 @@ defmodule Matara.Work.Evented do
 
   defdelegate history_kinds, to: History, as: :kinds
   defdelegate parse_work_item_id(id), to: Ids
+  defdelegate parse_ask_id(id), to: Ids
+  defdelegate work_item_wanted(row), to: Views.WorkItemWanted, as: :wanted
+  defdelegate setup_output(runner), to: Views.WorkItemRunner
 
   defdelegate refresh_runner_scope(scope), to: RunnerTokens, as: :refresh
   defdelegate runner_command_allowed(scope), to: RunnerView, as: :command_allowed

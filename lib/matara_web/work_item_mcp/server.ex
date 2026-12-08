@@ -9,7 +9,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
 
   alias Anubis.Server.{Component.Tool, Response}
   alias Matara.CrossContext
-  alias Matara.Work.{Evented, Ids}
+  alias Matara.Work.Evented
   alias MataraWeb.WorkItemMcp.{Allocation, Lifecycle, Reads, Repositories}
   alias MataraWeb.Rest.Errors
 
@@ -102,9 +102,9 @@ defmodule MataraWeb.WorkItemMcp.Server do
   @dispatch dispatch
   @reads ~w(work_item work_order stations repositories budget inbox)
   @id_fields [
-    {"item_id", "Work Item", &Ids.parse_work_item_id/1},
-    {"ask_id", "Ask", &Ids.parse_ask_id/1},
-    {"regarding", "Ask", &Ids.parse_ask_id/1}
+    {"item_id", "Work Item", &Evented.parse_work_item_id/1},
+    {"ask_id", "Ask", &Evented.parse_ask_id/1},
+    {"regarding", "Ask", &Evented.parse_ask_id/1}
   ]
 
   @impl Anubis.Server

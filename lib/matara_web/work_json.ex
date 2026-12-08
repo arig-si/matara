@@ -8,8 +8,7 @@ defmodule MataraWeb.WorkJson do
   views: `order_id`, `item_id`, `root_item_id`.
   """
 
-  alias Matara.Work.Evented.Text
-  alias Matara.Work.Views.{WorkItemRunner, WorkItemWanted}
+  alias Matara.Work.Evented
 
   def work_order(work_order) do
     root = work_order.root_work_item
@@ -69,7 +68,7 @@ defmodule MataraWeb.WorkJson do
       returned_attachments: attachments(item, "returned", item.returned_attempt),
       held_kind: held_kind(runner),
       held_detail: if(held_kind(runner), do: wanted && wanted.hold_detail),
-      wanted: wanted && WorkItemWanted.wanted(wanted),
+      wanted: wanted && Evented.work_item_wanted(wanted),
       actual: runner && runner.actual,
       session: runner && runner.session,
       heard: runner && runner.heard,
@@ -120,7 +119,7 @@ defmodule MataraWeb.WorkJson do
     }
   end
 
-  def runner(%WorkItemRunner{} = runner) do
+  def runner(%{} = runner) do
     %{
       work_item_id: id(runner.id),
       run: runner.run,
@@ -224,26 +223,26 @@ defmodule MataraWeb.WorkJson do
     end
   end
 
-  defp not_responding(%WorkItemRunner{silences: silences} = runner, item) when silences > 0 do
+  defp not_responding(%{silences: silences} = runner, item) when silences > 0 do
     heard_at = runner.heard && runner.heard["at"]
     %{since: heard_at || item.state_changed_at, run: runner.run, heard_at: heard_at}
   end
 
   defp not_responding(_runner, _item), do: nil
 
-  defp setup_output(%{state: state}, %WorkItemRunner{held: :gave_up} = runner)
+  defp setup_output(%{state: state}, %{held: :gave_up} = runner)
        when state in ["in_handoff", "in_work"],
-       do: WorkItemRunner.setup_output(runner)
+       do: Evented.setup_output(runner)
 
   defp setup_output(_item, _runner), do: nil
 
-  defp held_kind(%WorkItemRunner{held: held}) when not is_nil(held), do: to_string(held)
+  defp held_kind(%{held: held}) when not is_nil(held), do: to_string(held)
   defp held_kind(_runner), do: nil
 
   defp loaded(%Ecto.Association.NotLoaded{}), do: nil
   defp loaded(value), do: value
 
-  def body(%Text{body: body}), do: body
+  def body(%{body: body}), do: body
   def body(_text), do: nil
 
   def id(nil), do: nil
