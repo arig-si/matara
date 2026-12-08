@@ -1,7 +1,7 @@
 defmodule MataraWeb.WorkOrderPage.Slice.WorkItem do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.Attachment
+  alias MataraWeb.WorkOrderPage.Slice.{Attachment, Pause}
 
   def build(%{selected: nil}), do: nil
 
@@ -19,7 +19,9 @@ defmodule MataraWeb.WorkOrderPage.Slice.WorkItem do
       result: item.result,
       attachments: for(a <- item.attachments, do: Attachment.link(a, floor)),
       returned_attachments: for(a <- item.returned_attachments, do: Attachment.link(a, floor)),
-      own_spend_nano: item.own_spend_nano,
+      spent_nano: item.spent_nano,
+      budget_nano: item.budget_nano,
+      paused_at: item.state == "paused" && Pause.paused_at(source, item.id),
       took_seconds: took(stretches, finish),
       worked_seconds: sum(stretches.working, finish),
       waited_to_start_seconds:

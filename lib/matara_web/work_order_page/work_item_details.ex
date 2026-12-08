@@ -31,7 +31,9 @@ defmodule MataraWeb.WorkOrderPage.WorkItemDetails do
         <Facts.fact label="Waited for review">
           {Format.duration(@data.waited_for_review_seconds)}
         </Facts.fact>
-        <Facts.fact label="Spent">{usd(@data.own_spend_nano)}</Facts.fact>
+        <Facts.fact label="Spent" flag={@data.state == "paused" && "Paused, out of budget"}>
+          {usd(@data.spent_nano)}<span class="wop-summary-budget"> of {usd(@data.budget_nano)}</span>
+        </Facts.fact>
       </Facts.facts>
 
       <Details.section id={"#{@key}-request"} label="Request">
