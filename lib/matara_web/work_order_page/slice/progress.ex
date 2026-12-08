@@ -41,9 +41,20 @@ defmodule MataraWeb.WorkOrderPage.Slice.Progress do
     step
     |> Map.put(:text, waiting(root, source))
     |> Map.put(:mark, mark(root, source))
+    |> put_mark_href(root, source)
   end
 
   defp current(step, _root, _source), do: step
+
+  defp put_mark_href(step, %{state: state}, %{open_customer_asks: [_ | _]})
+       when state in ["in_handoff", "in_work"],
+       do: Map.put(step, :mark_href, "#work-order-needs-you")
+
+  defp put_mark_href(step, _root, _source), do: step
+
+  defp asks_mark([]), do: false
+  defp asks_mark([_]), do: "1 Ask waiting for your answer"
+  defp asks_mark(asks), do: "#{length(asks)} Asks waiting for your answer"
 
   defp submitted_text(at, budget_nano),
     do: Calendar.strftime(at, "%b %-d, %H:%M UTC") <> "\n" <> Matara.Money.format(budget_nano)
@@ -83,7 +94,7 @@ defmodule MataraWeb.WorkOrderPage.Slice.Progress do
   defp mark(%{state: state} = root, source) when state in ["in_handoff", "in_work"] do
     [
       is_binary(root.held_kind) && "On hold",
-      source.open_customer_asks != [] && "Waiting for your answer"
+      asks_mark(source.open_customer_asks)
     ]
     |> Enum.filter(& &1)
     |> case do

@@ -4,7 +4,7 @@ defmodule MataraWeb.Components.StepStrip do
 
   Each step is a map with `:label` and `:status` (`:done`, `:current`, `:todo` or `:stopped`),
   and optionally `:text` (shown under the label, `\\n` breaks a line), `:mark` (a short
-  note on the step) and `:edge` (a label on the line leading into the step).
+  note on the step, a link when `:mark_href` is given) and `:edge` (a label on the line leading into the step).
   """
   use Phoenix.Component
 
@@ -29,14 +29,14 @@ defmodule MataraWeb.Components.StepStrip do
           <Element.edge :if={step[:edge]}>{step.edge}</Element.edge>
           <Element.label status_text={status_text(step.status)}>{step.label}</Element.label>
           <Element.text :if={step[:text]}>{step.text}</Element.text>
-          <Element.mark :if={step[:mark]}>{step.mark}</Element.mark>
+          <Element.mark :if={step[:mark]} href={step[:mark_href]}>{step.mark}</Element.mark>
         </Element.step>
       </Element.strip>
       <Element.notes :if={@noted != []}>
         <Element.note :for={step <- @noted} current?={step.status == :current}>
           <span :if={step.status != :current} class="step-strip-note-label">{step.label}</span>
           {line(step[:text])}
-          <Element.mark :if={step[:mark]}>{step.mark}</Element.mark>
+          <Element.mark :if={step[:mark]} href={step[:mark_href]}>{step.mark}</Element.mark>
         </Element.note>
       </Element.notes>
     </Element.wrap>

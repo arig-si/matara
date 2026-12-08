@@ -37,6 +37,14 @@ defmodule MataraWeb.WorkOrderPage.EventFacts do
     end)
   end
 
+  def ask_stops(events) do
+    for %{kind: "wanted_changed", detail: %{"ask_id" => ask_id, "new" => "idle"}} = event <-
+          events,
+        is_binary(ask_id),
+        into: %{},
+        do: {ask_id, event.work_item_id}
+  end
+
   def send_backs(events) do
     events
     |> Enum.filter(&(&1.kind == "rejected"))

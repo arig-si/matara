@@ -62,11 +62,18 @@ defmodule MataraWeb.Components.StepStripElements do
     """
   end
 
+  attr :href, :string, default: nil
   slot :inner_block, required: true
+
+  def mark(%{href: nil} = assigns) do
+    ~H"""
+    <span class="step-strip-mark">{render_slot(@inner_block)}</span>
+    """
+  end
 
   def mark(assigns) do
     ~H"""
-    <span class="step-strip-mark">{render_slot(@inner_block)}</span>
+    <a class="step-strip-mark" href={@href}>{render_slot(@inner_block)}</a>
     """
   end
 

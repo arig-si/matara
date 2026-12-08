@@ -20,6 +20,7 @@ defmodule MataraWeb.WorkOrderPage.GanttRow do
       <span class="gantt-track">
         <GanttBar.bar :if={@bars.shown?} kind={:span} left={@bars.span.left} width={@bars.span.width} />
         <GanttBar.bar :for={w <- @bars.work} kind={:work} left={w.left} width={w.width} />
+        <GanttBar.bar :for={n <- @bars.needs} kind={:needs} left={n.left} width={n.width} />
       </span>
     </.link>
     """

@@ -74,6 +74,7 @@
   background: color-mix(in srgb, var(--gantt-ink) 28%, transparent);
 }
 .gantt-bar-work { background: var(--gantt-ink); }
+.gantt-bar-needs { background: var(--needs-you-border); }
 
 .gantt-tick {
   position: absolute;

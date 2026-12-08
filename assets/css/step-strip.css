@@ -96,6 +96,9 @@
 }
 
 .step-strip-mark::before { content: "! "; }
+a.step-strip-mark { text-decoration: none; }
+a.step-strip-mark:hover { background: var(--well-fill); }
+a.step-strip-mark:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
 
 .step-strip-edge {
   position: absolute;
@@ -129,7 +132,7 @@
 
 .step-strip-note[data-current="true"] { color: var(--text); }
 .step-strip-note-label { margin-inline-end: .4em; font-weight: 700; }
-.step-strip-note .step-strip-mark { display: inline-block; margin-inline-start: .4em; }
+.step-strip-note .step-strip-mark { display: block; inline-size: fit-content; margin-block-start: 4px; }
 
 .step-strip-step > :is(.step-strip-text, .step-strip-mark) { display: none; }
 

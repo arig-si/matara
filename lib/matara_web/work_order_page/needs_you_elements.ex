@@ -1,0 +1,122 @@
+defmodule MataraWeb.WorkOrderPage.NeedsYouElements do
+  @moduledoc false
+  use Phoenix.Component
+
+  attr :id, :string, required: true
+  attr :class, :any, default: nil
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  def region(assigns) do
+    ~H"""
+    <section id={@id} class={["wop-needs-you", @class]} aria-labelledby={"#{@id}-label"} {@rest}>
+      <h2 id={"#{@id}-label"} class="theme-heading wop-needs-you-heading">Needs you</h2>
+      {render_slot(@inner_block)}
+    </section>
+    """
+  end
+
+  attr :class, :any, default: nil
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  def byline(assigns) do
+    ~H"""
+    <p class={["wop-ask-byline", @class]} {@rest}>{render_slot(@inner_block)}</p>
+    """
+  end
+
+  attr :stops?, :boolean, required: true
+  attr :class, :any, default: nil
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  def effect(assigns) do
+    ~H"""
+    <p class={["wop-ask-effect", @class]} data-stops={@stops?} {@rest}>
+      {render_slot(@inner_block)}
+    </p>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :label, :string, required: true
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+
+  def section(assigns) do
+    ~H"""
+    <section class={["wop-ask-section", @class]} aria-labelledby={"#{@id}-label"}>
+      <h3 id={"#{@id}-label"} class="theme-label">{@label}</h3>
+      {render_slot(@inner_block)}
+    </section>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :ask_id, :string, required: true
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+
+  def form(assigns) do
+    ~H"""
+    <form
+      id={@id}
+      class={["wop-ask-form", @class]}
+      phx-change="draft_answer"
+      phx-submit="answer_ask"
+      autocomplete="off"
+    >
+      <input type="hidden" name="ask_id" value={@ask_id} />
+      {render_slot(@inner_block)}
+    </form>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :value, :string, default: ""
+  attr :invalid?, :boolean, default: false
+  attr :described_by, :string, default: nil
+
+  def textarea(assigns) do
+    ~H"""
+    <textarea
+      id={@id}
+      name="answer"
+      class="wop-ask-textarea"
+      rows="3"
+      aria-label="Your answer"
+      aria-invalid={@invalid? && "true"}
+      aria-describedby={@described_by}
+      phx-debounce="300"
+    >{@value}</textarea>
+    """
+  end
+
+  attr :id, :string, required: true
+  slot :inner_block, required: true
+
+  def message(assigns) do
+    ~H"""
+    <p id={@id} class="wop-ask-message" role="alert">{render_slot(@inner_block)}</p>
+    """
+  end
+
+  slot :inner_block, required: true
+
+  def submit(assigns) do
+    ~H"""
+    <button type="submit" class="wop-ask-submit" phx-disable-with="Sending…">
+      {render_slot(@inner_block)}
+    </button>
+    """
+  end
+
+  slot :inner_block, required: true
+
+  def row(assigns) do
+    ~H"""
+    <div class="wop-ask-row">{render_slot(@inner_block)}</div>
+    """
+  end
+end

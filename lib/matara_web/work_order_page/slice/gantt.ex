@@ -1,13 +1,16 @@
 defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
   @moduledoc false
 
+  alias MataraWeb.WorkOrderPage.Slice.Stops
+
   def build(source) do
     %{order: order, stretches: stretches} = source
     root_stretches = Map.fetch!(stretches, order.root_item_id)
+    needs_you = needs_you(source)
 
     work_items =
       source.items
-      |> Enum.map(&work_item(&1, source))
+      |> Enum.map(&work_item(&1, source, needs_you))
       |> Enum.sort_by(&{not &1.root?, DateTime.to_unix(&1.started_at, :microsecond), &1.id})
 
     %{
@@ -21,7 +24,18 @@ defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
     }
   end
 
-  defp work_item(item, source) do
+  defp needs_you(source) do
+    stops = Stops.of_customer_asks(source)
+
+    for ask <- source.asks,
+        %{item_id: item_id} <- [stops[ask.id]],
+        %{asked_at: from} = log when not is_nil(from) <- [source.ask_log[ask.id]],
+        reduce: %{} do
+      acc -> Map.update(acc, item_id, [{from, log.closed_at}], &(&1 ++ [{from, log.closed_at}]))
+    end
+  end
+
+  defp work_item(item, source, needs_you) do
     stretches = Map.get(source.stretches, item.id, %{states: [], working: [], ended_at: nil})
 
     %{
@@ -35,6 +49,7 @@ defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
       ended_at: stretches.ended_at,
       states: stretches.states,
       working: stretches.working,
+      needs_you: Map.get(needs_you, item.id, []),
       asks: asks(item, source),
       send_backs: Map.get(source.send_backs, item.id, []),
       own_spend_nano: item.own_spend_nano

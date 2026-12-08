@@ -4,10 +4,12 @@
     work_item_open?={@work_item != nil}
     outcome_shown?={@outcome.status != :none}
     gantt_shown?={@gantt.work_started?}
-    needs_you_shown?={@needs_you.asks != [] or @needs_you.delivery != nil}
+    needs_you_shown?={@needs_you.asks != []}
   >
     <:summary><Summary.summary data={@summary} /></:summary>
-    <:needs_you><NeedsYou.needs_you data={@needs_you} /></:needs_you>
+    <:needs_you>
+      <NeedsYou.needs_you data={@needs_you} drafts={@drafts} errors={@errors} />
+    </:needs_you>
     <:outcome><Outcome.outcome data={@outcome} /></:outcome>
     <:request><Request.request data={@request} last?={not @gantt.work_started?} /></:request>
     <:gantt><Gantt.gantt data={@gantt} /></:gantt>

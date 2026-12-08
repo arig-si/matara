@@ -27,6 +27,12 @@ defmodule MataraWeb.WorkOrderPage.GanttStrip do
           width={item.bars.span.width}
         />
         <GanttBar.bar :for={w <- item.bars.work} kind={:work} left={w.left} width={w.width} />
+        <GanttBar.bar
+          :for={n <- item.bars.needs}
+          kind={:needs}
+          left={n.left}
+          width={n.width}
+        />
       </div>
       <GanttNow.strip_line :if={@now_x} x={@now_x} />
       <GanttWindowBox.window_box />

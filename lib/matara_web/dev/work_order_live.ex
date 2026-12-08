@@ -2,9 +2,10 @@ defmodule MataraWeb.Dev.WorkOrderLive do
   use MataraWeb, :live_view
 
   alias Matara.Access.Scope
-  alias Matara.Work
+  alias Matara.{Input, Work}
   alias MataraWeb.OrderNotFoundError
   alias MataraWeb.WorkOrderPage.{Layout, NeedsYou, Outcome, Read, Request, Summary, Gantt}
+  alias MataraWeb.WorkOrderPage.Slice
   alias MataraWeb.WorkOrderPage.WorkItemDetails
 
   @tick :timer.seconds(30)
@@ -12,16 +13,49 @@ defmodule MataraWeb.Dev.WorkOrderLive do
   @impl true
   def mount(_params, _session, socket) do
     scope = %Scope{kind: :person, role: :owner, subject_id: Ecto.UUID.generate()}
-    {:ok, assign(socket, page_title: "Work Order", dev_scope: scope, order_id: nil)}
+
+    {:ok,
+     assign(socket,
+       page_title: "Work Order",
+       dev_scope: scope,
+       order_id: nil,
+       drafts: %{},
+       errors: %{},
+       answered: %{}
+     )}
   end
 
   @impl true
   def handle_params(%{"id" => id} = params, _uri, socket) do
-    socket = assign(socket, order_id: id, selected_id: params["item"])
+    socket =
+      socket
+      |> assign(order_id: id, selected_id: params["item"])
+      |> as_customer()
 
     case read(socket) do
-      {:ok, slices} -> {:noreply, socket |> assign(slices) |> follow()}
+      {:ok, slices} -> {:noreply, socket |> assign_slices(slices) |> follow()}
       {:error, _reason} -> raise OrderNotFoundError
+    end
+  end
+
+  @impl true
+  def handle_event("draft_answer", %{"ask_id" => id, "answer" => text}, socket) do
+    {:noreply,
+     assign(socket,
+       drafts: Map.put(socket.assigns.drafts, id, text),
+       errors: Map.delete(socket.assigns.errors, id)
+     )}
+  end
+
+  def handle_event("answer_ask", %{"ask_id" => id, "answer" => text}, socket) do
+    socket = assign(socket, drafts: Map.put(socket.assigns.drafts, id, text))
+
+    cond do
+      String.trim(text) == "" ->
+        {:noreply, put_error(socket, id, "Write an answer before sending it.")}
+
+      true ->
+        {:noreply, answer(socket, id, text)}
     end
   end
 
@@ -31,6 +65,61 @@ defmodule MataraWeb.Dev.WorkOrderLive do
   def handle_info(:tick, socket) do
     socket = refresh(socket)
     {:noreply, schedule_tick(socket)}
+  end
+
+  defp answer(socket, id, text) do
+    scope = socket.assigns.dev_scope
+    card = Enum.find(socket.assigns.needs_you.asks, &(&1.id == id and is_nil(&1.answer)))
+
+    with %{} <- card,
+         {:ok, _ask} <- Work.answer_ask(scope, id, %{"answer" => text}) do
+      answered = Map.put(socket.assigns.answered, id, %{card: card, answer: text, seq: nil})
+
+      socket
+      |> assign(
+        answered: answered,
+        drafts: Map.delete(socket.assigns.drafts, id),
+        errors: Map.delete(socket.assigns.errors, id)
+      )
+      |> refresh()
+    else
+      _ -> put_error(socket, id, "The answer could not be sent. Please try again.")
+    end
+  end
+
+  defp put_error(socket, id, message),
+    do: assign(socket, errors: Map.put(socket.assigns.errors, id, message))
+
+  defp as_customer(%{assigns: %{customer?: true}} = socket), do: socket
+
+  defp as_customer(socket) do
+    with {:ok, id} <- Input.parse_uuid(socket.assigns.order_id),
+         {:ok, %{submitted_by: %{id: user_id}}} <- Work.get_order(socket.assigns.dev_scope, id) do
+      scope = %Scope{kind: :person, role: :owner, subject_id: user_id}
+      assign(socket, dev_scope: scope, customer?: true)
+    else
+      _ -> socket
+    end
+  end
+
+  defp assign_slices(socket, slices) do
+    answered = settle(socket.assigns.answered, slices.needs_you.last_seq)
+    open_ids = MapSet.new(slices.needs_you.asks, & &1.id)
+
+    kept =
+      for {id, %{card: card, answer: text}} <- answered, not MapSet.member?(open_ids, id) do
+        %{card | answer: text}
+      end
+
+    needs_you = %{slices.needs_you | asks: Slice.NeedsYou.sort(slices.needs_you.asks ++ kept)}
+    socket |> assign(slices) |> assign(needs_you: needs_you, answered: answered)
+  end
+
+  defp settle(answered, last_seq) do
+    for {id, entry} <- answered,
+        is_nil(entry.seq) or entry.seq >= last_seq,
+        into: %{},
+        do: {id, %{entry | seq: entry.seq || last_seq}}
   end
 
   defp follow(%{assigns: %{following?: true}} = socket), do: socket
@@ -55,7 +144,7 @@ defmodule MataraWeb.Dev.WorkOrderLive do
 
   defp refresh(socket) do
     case read(socket) do
-      {:ok, slices} -> assign(socket, slices)
+      {:ok, slices} -> assign_slices(socket, slices)
       {:error, _reason} -> socket
     end
   end

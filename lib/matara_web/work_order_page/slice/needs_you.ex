@@ -1,27 +1,45 @@
 defmodule MataraWeb.WorkOrderPage.Slice.NeedsYou do
   @moduledoc false
 
+  alias MataraWeb.WorkOrderPage.Slice.Stops
+
   def build(source) do
     %{order: order, items: items, ask_log: ask_log, events: events} = source
     root = Enum.find(items, &(&1.id == order.root_item_id))
     titles = Map.new(items, &{&1.id, &1.title})
+    stops = Stops.of_customer_asks(source)
 
     %{
       asks:
         for ask <- source.open_customer_asks do
           log = Map.get(ask_log, ask.id, %{})
+          stop = Map.get(stops, ask.id)
+          asked_at = log[:asked_at] || ask.asked_at
 
           %{
             id: ask.id,
-            work_item_id: ask.item_id,
-            work_item_title: titles[ask.item_id],
-            asked_by: log[:asked_by],
-            asked_at: log[:asked_at],
-            text: ask.text
+            text: ask.text,
+            station: Map.get(source.station_names, ask.asking_station_id),
+            asked_at: asked_at,
+            age_seconds: DateTime.diff(DateTime.utc_now(), asked_at, :second),
+            stopped_title: stopped_title(stop, titles),
+            answer: nil
           }
-        end,
-      delivery: delivery(root, events)
+        end
+        |> sort(),
+      delivery: delivery(root, events),
+      last_seq: events |> List.last() |> Map.fetch!(:seq)
     }
+  end
+
+  defp stopped_title(%{open?: true, item_id: id}, titles), do: Map.get(titles, id)
+  defp stopped_title(_stop, _titles), do: nil
+
+  def sort(cards) do
+    Enum.sort_by(
+      cards,
+      &{if(&1.stopped_title, do: 0, else: 1), DateTime.to_unix(&1.asked_at, :microsecond)}
+    )
   end
 
   defp delivery(%{state: "in_review"} = root, events) do

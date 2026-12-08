@@ -1,7 +1,7 @@
 defmodule MataraWeb.WorkOrderPage.Slice.Summary do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.{Progress, Stage}
+  alias MataraWeb.WorkOrderPage.Slice.{Progress, Stage, Stops}
 
   def build(source) do
     %{order: order, floor: floor, events: events, stretches: stretches} = source
@@ -50,9 +50,11 @@ defmodule MataraWeb.WorkOrderPage.Slice.Summary do
         {stretch.from, stretch.to || finish}
       end
 
+    stops = Stops.of_customer_asks(source)
+
     open_asks =
       for ask <- source.asks,
-          ask.asked_to.kind == "user",
+          stops[ask.id],
           %{asked_at: from} = log when not is_nil(from) <- [source.ask_log[ask.id]] do
         {from, log.closed_at || finish}
       end
