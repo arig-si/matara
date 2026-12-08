@@ -57,6 +57,36 @@
   --error: #b91c1c;
   --ground-texture-image: url("/images/carpet-mask.png");
   --ground-texture: .22;
+  --base-border-light: var(--panel-border);
+  --base-border-dark: var(--panel-border);
+  --base-text-light: var(--text);
+  --base-text-dark: var(--text);
+  --base-bg-dark: var(--panel-fill);
+  --base-hover-light: var(--ground);
+  --base-hover-dark: var(--ground);
+  --base-disabled-bg-light: var(--ground);
+  --base-disabled-bg-dark: var(--ground);
+  --base-disabled-text-light: var(--faint);
+  --base-disabled-text-dark: var(--faint);
+  --base-disabled-border-light: var(--panel-border);
+  --base-disabled-border-dark: var(--panel-border);
+  --disabled-bg-light: var(--ground);
+  --disabled-bg-dark: var(--ground);
+  --disabled-text-light: var(--faint);
+  --disabled-text-dark: var(--faint);
+  --natural-disabled-light: var(--faint);
+  --natural-disabled-dark: var(--faint);
+  --primary-light: var(--accent);
+  --primary-dark: var(--accent);
+  --primary-hover-light: var(--accent-hover);
+  --primary-hover-dark: var(--accent-hover);
+  --primary-bordered-text-light: var(--link);
+  --primary-bordered-text-dark: var(--link);
+  --primary-bordered-bg-light: var(--panel-fill);
+  --primary-bordered-bg-dark: var(--panel-fill);
+  --primary-indicator-light: var(--accent);
+  --primary-indicator-dark: var(--accent);
+  --default-dark-bg: var(--accent);
 
   @variant night-root {
     color-scheme: dark;
@@ -102,6 +132,7 @@
     --error: #fca5a5;
     --ground-texture-image: url("/images/concrete-mask.png");
     --ground-texture: .10;
+    --default-dark-bg: var(--current-fill);
   }
 }
 
