@@ -38,7 +38,7 @@ defmodule MataraWeb.WorkOrderPage.GanttScale do
 
   def bars(scale, item) do
     from = ms(item.started_at)
-    to = if item.ended_at, do: ms(item.ended_at), else: scale.t1
+    to = span_end(item, scale)
     work = active(item, scale.t1)
     needs = needs_you(item, scale.t1)
 
@@ -49,6 +49,10 @@ defmodule MataraWeb.WorkOrderPage.GanttScale do
       needs: Enum.map(needs, fn {f, t} -> range(scale, f, t) end)
     }
   end
+
+  defp span_end(%{ended_at: %DateTime{} = ended_at}, _scale), do: ms(ended_at)
+  defp span_end(%{paused_at: %DateTime{} = paused_at}, _scale), do: ms(paused_at)
+  defp span_end(_item, scale), do: scale.t1
 
   defp range(scale, from, to) do
     left = x(scale, from)

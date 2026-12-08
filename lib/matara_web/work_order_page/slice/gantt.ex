@@ -1,7 +1,7 @@
 defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.Stops
+  alias MataraWeb.WorkOrderPage.Slice.{Pause, Stops}
 
   def build(source) do
     %{order: order, stretches: stretches} = source
@@ -37,6 +37,7 @@ defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
 
   defp work_item(item, source, needs_you) do
     stretches = Map.get(source.stretches, item.id, %{states: [], working: [], ended_at: nil})
+    paused_at = item.state == "paused" && Pause.paused_at(source, item.id)
 
     %{
       id: item.id,
@@ -49,12 +50,16 @@ defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
       ended_at: stretches.ended_at,
       states: stretches.states,
       working: stretches.working,
-      needs_you: Map.get(needs_you, item.id, []),
+      paused_at: paused_at,
+      needs_you: Map.get(needs_you, item.id, []) ++ paused_stretch(paused_at, stretches),
       asks: asks(item, source),
       send_backs: Map.get(source.send_backs, item.id, []),
       own_spend_nano: item.own_spend_nano
     }
   end
+
+  defp paused_stretch(%DateTime{} = at, %{working: [_ | _]}), do: [{at, nil}]
+  defp paused_stretch(_at, _stretches), do: []
 
   defp started_at(%{states: [%{from: from} | _]}, _source), do: from
   defp started_at(_stretches, source), do: hd(source.events).at
