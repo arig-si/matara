@@ -81,9 +81,6 @@ defmodule Matara.Repositories do
     end
   end
 
-  def deliverable_names(work_order_id),
-    do: work_order_id |> deliverables() |> Enum.map(& &1.name)
-
   defp deliverables(work_order_id) do
     work_order_id
     |> in_work_order()

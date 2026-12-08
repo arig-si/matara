@@ -105,7 +105,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
     ask = WorkJson.ask(ask)
 
     ask
-    |> Map.drop([:id, :item_id, :answer, :answered_by, :answered_at])
+    |> Map.drop([:id, :item_id])
     |> Map.merge(%{ask_id: ask.id, work_item_id: ask.item_id})
   end
 

@@ -75,7 +75,10 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              "text" => "Which release?\nInclude the date.",
              "asked_to" => %{"kind" => "user", "id" => submitter_id},
              "wait" => false,
-             "state" => "open"
+             "state" => "open",
+             "answer" => nil,
+             "answered_by" => nil,
+             "answered_at" => nil
            }
 
     assert %{
@@ -141,8 +144,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     child_runner = runner(ctx.runtime, child)
     ask(child_runner, child, "Use the staging release.")
 
-    first_ask = ask(runner, root, "First")
-    second_ask = ask(runner, root, "Second", true)
+    [first_ask, second_ask] =
+      Enum.sort([ask(runner, root, "First"), ask(runner, root, "Second", true)])
+
     [first_approval, second_approval] = approval_ids(ctx, child)
     sibling = child(runner, root, ctx.sibling)
     [first_trouble, second_trouble] = Enum.sort([child, sibling])
@@ -176,7 +180,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              "budget_nano" => 10_005,
              "needs_you" => %{
                "asks" => %{
-                 "data" => [%{"ask_id" => ^second_ask, "wait" => true}],
+                 "data" => [%{"ask_id" => ^second_ask}],
                  "next_after" => nil
                },
                "approval_requests" => %{

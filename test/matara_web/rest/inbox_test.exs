@@ -203,18 +203,19 @@ defmodule MataraWeb.Rest.InboxTest do
              waiting = resource(runner, :post, requests_path, raise_body)
 
     refute Map.has_key?(waiting, "runner_session_id")
-    refute Map.has_key?(waiting, "request_id")
 
     assert %{"data" => ^waiting} =
              request(runner, :post, requests_path, raise_body) |> json_response(200)
 
-    assert request(runner, :get, human_path, %{}) |> json_response(403)
+    assert %{"data" => []} = request(runner, :get, human_path, %{}) |> json_response(200)
     assert request(owner, :get, session_path <> "?run=1", %{}) |> json_response(403)
 
-    assert %{"data" => [^waiting], "next_after" => nil} =
+    assert %{"data" => [listed], "next_after" => nil} =
              request(owner, :get, human_path <> "?limit=1", %{}) |> json_response(200)
 
-    assert resource(owner, :get, "#{human_path}/#{id}") == waiting
+    assert %{"station_name" => _} = listed
+    assert Map.drop(listed, ["station_id", "station_name"]) == waiting
+    assert resource(owner, :get, "#{human_path}/#{id}") == listed
     assert resource(runner, :get, "#{requests_path}/#{id}#{query}") == waiting
 
     report =

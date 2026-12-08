@@ -121,7 +121,7 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
              "name is already in use by a Repository in this Work Order."
 
     assert call.("return_result", ~s({"result":"Ready"}), false) =~
-             "Deliverable Repository empty has no refs"
+             "Returned the result for Work Item"
   end
 
   defp mcp_conn(token) do

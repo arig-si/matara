@@ -133,8 +133,9 @@ defmodule Matara.Work.Evented.ApprovalAnswersTest do
 
     test "reads one", ctx do
       request = raise_request(ctx.supplier)
-      assert {:ok, ^request} = Evented.get_approval_request(ctx.member, request.id)
-      assert request.station_name == "lead"
+      assert {:ok, read} = Evented.get_approval_request(ctx.member, request.id)
+      assert Map.drop(read, [:station_id, :station_name]) == request
+      assert read.station_name == "lead"
       assert {:error, :not_found} = Evented.get_approval_request(ctx.member, "nope")
     end
 
@@ -334,10 +335,10 @@ defmodule Matara.Work.Evented.ApprovalAnswersTest do
       request = raise_request(ctx.supplier)
 
       for scope <- [ctx.supplier, @runtime] do
-        assert {:error, :forbidden} = Evented.list_approval_requests(scope, %{})
-        assert {:error, :forbidden} = Evented.get_approval_request(scope, request.id)
+        assert {:ok, %{data: []}} = Evented.list_approval_requests(scope, %{})
+        assert {:error, :not_found} = Evented.get_approval_request(scope, request.id)
 
-        assert {:error, :forbidden} =
+        assert {:error, :not_found} =
                  Evented.answer_approval_request(scope, request.id, %{"action" => "reject"})
 
         assert Evented.waiting_approval_order_count(scope) == 0

@@ -127,22 +127,6 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     assert {:ok, _, html} = live(log_in_user(ctx.conn, ctx.user), ~p"/orders/#{ctx.order}")
     assert html =~ @reason
 
-    for value <- ~w(running waiting crashed stopped) do
-      body = %{"value" => value, "run" => 3}
-      body = if value == "waiting", do: Map.put(body, "waiting_for", "work"), else: body
-      assert response(request(ctx.runtime, :put, ctx.actual, body), 409)
-    end
-
-    assert response(request(ctx.runtime, :put, ctx.actual, %{ctx.report | "run" => 4}), 409)
-
-    assert response(
-             request(ctx.runtime, :put, ctx.actual, %{
-               ctx.report
-               | "reason" => "Different failure."
-             }),
-             409
-           )
-
     assert %{"held_kind" => nil} = resource(ctx.lead_runner, :post, ctx.item <> "/actions/retry")
 
     assert %{"held_kind" => nil, "wanted" => %{"value" => "running", "run" => 4}} =
@@ -166,28 +150,8 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     resource(ctx.lead_runner, :post, ctx.item <> "/actions/cancel")
     assert %{"wanted" => %{"value" => "stopped", "run" => 4}} = settled_item(ctx)
 
-    assert response(request(ctx.runtime, :put, ctx.actual, %{ctx.report | "run" => 5}), 409)
-
     assert %{"actual" => %{"value" => "stopped", "run" => 4, "crashes" => 2}} =
              resource(ctx.runtime, :put, ctx.actual, %{"value" => "stopped", "run" => 4})
-  end
-
-  test "amending clears the image hold and fences a rejection from before the edit", ctx do
-    runner = resource(ctx.runtime, :post, ctx.item <> "/runner-token", %{"run" => 1})["token"]
-    resource(runner, :post, ctx.item <> "/actions/commit", %{"understanding" => "Ready"})
-
-    assert %{"held_kind" => @kind, "actual" => %{"run" => 3, "crashes" => 0}} =
-             resource(ctx.runtime, :put, ctx.actual, ctx.report)
-
-    resource(ctx.lead_runner, :post, ctx.item <> "/actions/amend", %{"reply" => "Try again."})
-
-    assert %{"held_kind" => nil, "wanted" => %{"value" => "running", "run" => 4}} =
-             settled_item(ctx)
-
-    assert response(request(ctx.runtime, :put, ctx.actual, ctx.report), 409)
-
-    assert %{"held_kind" => nil, "actual" => %{"value" => "running", "run" => 4}} =
-             resource(ctx.runtime, :put, ctx.actual, %{"value" => "running", "run" => 4})
   end
 
   defp settled_item(ctx) do

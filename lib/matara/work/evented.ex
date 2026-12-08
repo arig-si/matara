@@ -400,23 +400,8 @@ defmodule Matara.Work.Evented do
         |> Map.put(:amended_by_user_id, Policy.user_id(scope))
         |> Text.refer(params.work_order_id, [:reply, :request, :acceptance])
 
-      with {:ok, state} <-
-             execute(params.work_order_id, &WorkOrder.amend_work_item(&1, params), texts, opts),
-           {:ok, _runner} <- release_image_hold(params) do
-        {:ok, state}
-      end
+      execute(params.work_order_id, &WorkOrder.amend_work_item(&1, params), texts, opts)
     end
-  end
-
-  defp release_image_hold(params) do
-    release = %{
-      work_order_id: params.work_order_id,
-      retried_by_user_id: params.amended_by_user_id,
-      reason_text_id: nil,
-      at: DateTime.utc_now()
-    }
-
-    RunnerStream.execute(params.work_item_id, &Runner.amend(&1, release))
   end
 
   def return_work_item(scope, work_item_id, attrs, opts \\ []) do
@@ -433,19 +418,6 @@ defmodule Matara.Work.Evented do
       end)
     end
   end
-
-  def empty_deliverables(%Views.WorkItem{parent_id: nil, returned_attempt: attempt} = item)
-      when is_integer(attempt) do
-    bundled =
-      for %{kind: "returned", attempt: ^attempt, label: label} <- item.attachments, do: label
-
-    item.work_order_id
-    |> to_string()
-    |> Repositories.deliverable_names()
-    |> Enum.reject(&((&1 <> ".bundle") in bundled))
-  end
-
-  def empty_deliverables(_item), do: []
 
   defp with_bundles(%{work_order_id: id, work_item_id: item_id}, return) do
     floor_id =
@@ -717,29 +689,14 @@ defmodule Matara.Work.Evented do
 
   def read_inbox(scope, work_item_id) do
     with {:ok, %{entries: entries, pending: pending}} <- list_unread_entries(scope, work_item_id),
-         {:ok, item} <- WorkItems.fetch(scope, work_item_id) do
-      text = InboxWording.batch(entries)
-
-      case {item.state, List.last(entries)} do
-        {"paused", _last} ->
-          {:ok,
-           %{
-             entries: entries,
-             pending: pending + length(entries),
-             text:
-               text <>
-                 "\nThe inbox cursor stays in place while your Work Item is paused for budget."
-           }}
-
-        {_state, nil} ->
-          {:ok, %{entries: [], pending: pending, text: text}}
-
-        {_state, last} ->
-          with {:ok, _read_up_to} <- mark_entries_read(scope, work_item_id, last.position),
-               do: {:ok, %{entries: entries, pending: pending, text: text}}
-      end
-    end
+         {:ok, _read_up_to} <- mark_read(scope, work_item_id, List.last(entries)),
+         do: {:ok, %{entries: entries, pending: pending, text: InboxWording.batch(entries)}}
   end
+
+  defp mark_read(_scope, _work_item_id, nil), do: {:ok, nil}
+
+  defp mark_read(scope, work_item_id, last),
+    do: mark_entries_read(scope, work_item_id, last.position)
 
   def subscribe_inbox(scope, work_item_id) do
     with {:ok, id} <- authorize_inbox(scope, work_item_id),
@@ -896,7 +853,6 @@ defmodule Matara.Work.Evented do
     with :ok <- Policy.authorize(scope, :report_actual),
          {:ok, item} <- find_runner_item(work_item_id),
          {:ok, facts} <- RunnerReport.actual(attrs),
-         :ok <- Runners.fence_actual(item, facts),
          {:ok, row} <- Runners.report_actual(item, facts),
          {:ok, _runner} <-
            RunnerStream.execute(item.id, &Runner.report_actual(&1, actual_params(item, row))),
@@ -990,7 +946,7 @@ defmodule Matara.Work.Evented do
 
   def release_approvals(scope, work_item_id, attrs) do
     with {:ok, item} <- authorize_runner(scope, :release_approvals, work_item_id),
-         do: Approvals.release(scope, item, attrs)
+         do: Approvals.release(item, attrs)
   end
 
   def raise_approval_request(scope, work_item_id, attrs) do
@@ -1000,18 +956,18 @@ defmodule Matara.Work.Evented do
 
   def get_runner_approval_request(scope, work_item_id, id, params) do
     with {:ok, item} <- authorize_runner(scope, :read_approval_request, work_item_id),
-         do: Approvals.get_request(scope, item, id, params)
+         do: Approvals.get_request(item, id, params)
   end
 
   def close_approval_request(scope, work_item_id, id, attrs) do
     with {:ok, item} <- authorize_runner(scope, :close_approval_request, work_item_id),
-         do: Approvals.close_request(scope, item, id, attrs)
+         do: Approvals.close_request(item, id, attrs)
   end
 
   def record_untranslatable_permission(scope, work_item_id, attrs) do
     with {:ok, item} <-
            authorize_runner(scope, :record_untranslatable_permission, work_item_id),
-         do: Approvals.record_untranslatable(scope, item, attrs)
+         do: Approvals.record_untranslatable(item, attrs)
   end
 
   def approval_revision(scope, work_item_id) do
@@ -1019,20 +975,13 @@ defmodule Matara.Work.Evented do
          do: Approvals.revision(item)
   end
 
-  def list_approval_requests(%Scope{kind: :person} = scope, page),
+  def list_approval_requests(scope, page),
     do: Approvals.list_waiting(answerable_requests(scope), page)
 
-  def list_approval_requests(_scope, _page), do: {:error, :forbidden}
+  def get_approval_request(scope, id), do: Approvals.get(answerable_requests(scope), id)
 
-  def get_approval_request(%Scope{kind: :person} = scope, id),
-    do: Approvals.get(answerable_requests(scope), id)
-
-  def get_approval_request(_scope, _id), do: {:error, :forbidden}
-
-  def answer_approval_request(%Scope{kind: :person} = scope, id, attrs),
+  def answer_approval_request(scope, id, attrs),
     do: Approvals.answer(answerable_requests(scope), Policy.user_id(scope), id, attrs)
-
-  def answer_approval_request(_scope, _id, _attrs), do: {:error, :forbidden}
 
   def waiting_approval_order_count(scope),
     do: Approvals.waiting_order_count(answerable_requests(scope))

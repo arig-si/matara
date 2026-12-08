@@ -36,14 +36,8 @@ defmodule MataraWeb.WorkItemMcp.Lifecycle do
   def call("return_result", scope, args) do
     with {:ok, item} <-
            Evented.act(scope, scope.subject_id, "return", Map.take(args, ["result"])) do
-      empty =
-        item
-        |> Evented.empty_deliverables()
-        |> Enum.map_join("", &"\nDeliverable Repository #{&1} has no refs and was not attached.")
-
       {:ok,
-       "Returned the result for Work Item #{item.id} to your customer. It is now #{item.state}." <>
-         empty}
+       "Returned the result for Work Item #{item.id} to your customer. It is now #{item.state}."}
     end
   end
 

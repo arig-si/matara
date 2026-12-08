@@ -156,7 +156,6 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     assert is_binary(ciphertext)
     refute ciphertext =~ "setup-output-marker"
     assert resource(runner, :put, report_path, report) == receipt
-    assert Repo.get!(WorkItemRunner, child).setup_output_ciphertext == ciphertext
 
     viewer = person(:viewer) |> person_token() |> Map.fetch!(:token)
     assert %{"setup_output" => @tail} = resource(viewer, :get, item)
@@ -188,7 +187,6 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     resource(lead_runner, :post, item <> "/actions/retry")
     resource(runner, :put, report_path, %{report | "setup_output" => ""})
     assert %{"setup_output" => nil} = resource(owner, :get, item)
-    assert Repo.get!(WorkItemRunner, child).setup_output_ciphertext == nil
   end
 
   test "a setup output that cannot be decrypted reads as nil",

@@ -76,9 +76,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
     {"answer", Lifecycle,
      "Use the Ask ID to respond to an open question or direction addressed to you about your Work Item or one you created. This marks the Ask as answered.",
      [:ask_id, :answer], []},
-    {"inbox", Reads,
-     "Read unread entries, oldest first. Entries are marked read unless your Work Item is paused for budget.",
-     [], []}
+    {"inbox", Reads, "Read unread entries, oldest first, and mark them read.", [], []}
   ]
 
   field = fn

@@ -18,7 +18,8 @@ defmodule Matara.EventStore.Projection do
   `{Matara.EventStore.Projection, {projection, opts}}`. The options are
   `:batch_size`, the most events handled in one transaction (100),
   `:poll_interval`, how often it looks for events in milliseconds when it hears
-  no notification (5000), and `:callers`, the processes the projection runs on
+  no notification (5000) or `:infinity`, `:listen`, whether it wakes on the
+  notification of an append (true), and `:callers`, the processes the projection runs on
   behalf of, put in its `$callers` as a `Task` has them, so that a test's SQL
   sandbox reaches it.
 

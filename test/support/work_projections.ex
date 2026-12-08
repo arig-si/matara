@@ -3,6 +3,8 @@ defmodule Matara.WorkProjections do
   Runs the Work background projections for one test, which the application
   does not start under the SQL sandbox. `start/0` starts each under the test,
   and `settle/1` returns once they have handled every event appended so far.
+  They neither poll nor wake on the appends of other tests: they read only
+  when `settle/1` asks, so they do not queue on the test's connection.
   """
 
   import Ecto.Query
@@ -29,7 +31,11 @@ defmodule Matara.WorkProjections do
         | name: "#{projection.name}_#{System.unique_integer([:positive])}"
       }
 
-      start_supervised!({Projection, {projection, callers: [self()]}}, id: projection.name)
+      start_supervised!(
+        {Projection, {projection, callers: [self()], listen: false, poll_interval: :infinity}},
+        id: projection.name
+      )
+
       projection
     end
   end

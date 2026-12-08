@@ -8,7 +8,6 @@ defmodule Matara.Work.Evented.ApprovalClaim do
   schema "work_item_approval_claims" do
     field :runner_session_id, Ecto.UUID
     field :run, :integer
-    field :token_id, Ecto.UUID
     field :epoch, :integer
     field :claimed_at, :utc_datetime_usec
   end

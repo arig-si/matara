@@ -74,26 +74,6 @@ defmodule Matara.Work.Evented.Runners do
     {:ok, get(item)}
   end
 
-  def fence_actual(%{state: state}, %{"value" => "image_incompatible"})
-      when state in @final_states,
-      do: {:error, :conflict}
-
-  def fence_actual(%{state: state}, _facts) when state in @final_states, do: :ok
-
-  def fence_actual(item, facts) do
-    case get(item) do
-      %{held: :image_incompatible, actual: %{"value" => "image_incompatible"} = held} ->
-        if Map.take(held, ~w(value run reason)) == Map.take(facts, ~w(value run reason)),
-          do: :ok,
-          else: {:error, :conflict}
-
-      %{run: run} ->
-        if facts["value"] == "image_incompatible" and facts["run"] < run,
-          do: {:error, :conflict},
-          else: :ok
-    end
-  end
-
   def report_actual(item, facts) do
     report = actual(get(item).actual, facts, now())
 
@@ -103,25 +83,14 @@ defmodule Matara.Work.Evented.Runners do
   end
 
   def report_session(item, facts, output) do
-    runner = get(item)
-
     fields = [
-      session: session(runner.session, facts, now()),
-      setup_output_ciphertext: setup_output_ciphertext(runner, facts, output)
+      session: session(get(item).session, facts, now()),
+      setup_output_ciphertext: WorkItemRunner.encrypt_setup_output(output)
     ]
 
     item
     |> write(fields, facts["run"])
     |> tap(fn _ -> notify(item.work_order_id) end)
-  end
-
-  defp setup_output_ciphertext(runner, facts, output) do
-    same_report? = Map.delete(runner.session || %{}, "since") == facts
-
-    if WorkItemRunner.setup_output(runner) == output or
-         (same_report? and runner.held != :gave_up),
-       do: runner.setup_output_ciphertext,
-       else: WorkItemRunner.encrypt_setup_output(output)
   end
 
   defp parked(%{"run" => run} = parked, run, _now), do: parked
