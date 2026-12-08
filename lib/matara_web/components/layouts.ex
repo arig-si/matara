@@ -142,7 +142,7 @@ defmodule MataraWeb.Layouts do
       phx-update="ignore"
     >
       <Button.button
-        :for={{theme, label} <- [{"light", "Light"}, {"dark", "Dark"}]}
+        :for={{theme, label} <- [{"light", "Office"}, {"dark", "Factory"}]}
         type="button"
         variant="site-theme-choice"
         rounded="none"

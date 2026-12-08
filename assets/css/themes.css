@@ -19,9 +19,10 @@
   --muted: #4c5770;
   --faint: #66708a;
   --link: #1d4ed8;
-  --ground: #f1f4f9;
-  --panel-fill: #ffffff;
-  --panel-border: #d3daea;
+  --ground: #cfd6e2;
+  --panel-fill: #f1f3f5;
+  --panel-surface: rgb(255 255 255 / .8);
+  --panel-border: #b9c3d6;
   --panel-radius: 6px;
   --nav-fill: #0f1b3d;
   --nav-text: #dfe5f5;
@@ -32,12 +33,12 @@
   --current-text: #0f1b3d;
   --nav-focus: var(--current-fill);
   --nav-count-text: var(--panel-fill);
-  --well-fill: #f1f4f9;
-  --well-border: #d3daea;
+  --well-fill: #e4e9f1;
+  --well-border: #b9c3d6;
   --station-fill: #ffffff;
   --station-border: #b9c3da;
   --station-radius: 6px;
-  --hairline: #dde3ef;
+  --hairline: #d5dbe7;
   --map-line: #2f5bea;
   --accent: #0f1b3d;
   --accent-text: #ffffff;
@@ -54,25 +55,28 @@
   --state-accepted: #15803d;
   --state-cancelled: var(--faint);
   --error: #b91c1c;
+  --ground-texture-image: url("/images/carpet-mask.png");
+  --ground-texture: .22;
 
   @variant night-root {
     color-scheme: dark;
     --page-font: Archivo, system-ui;
-    --text: #e7efe9;
-    --muted: #a3b8ad;
-    --faint: #8fa69b;
-    --link: #9ad9b4;
+    --text: #eceef0;
+    --muted: #a6abb3;
+    --faint: #8d929a;
+    --link: #f0d27a;
     --ground: #15171a;
     --panel-fill: #1c1f23;
+    --panel-surface: var(--panel-fill);
     --panel-border: #31353b;
     --panel-radius: 8px;
     --nav-fill: #101214;
-    --nav-text: #a3b8ad;
+    --nav-text: #a6abb3;
     --nav-radius: 10px;
     --nav-border: #31353b;
     --nav-shadow: 0 10px 24px -10px rgba(0,0,0,.7);
     --current-fill: #2b3036;
-    --current-text: #f2f7f3;
+    --current-text: #f4f5f6;
     --nav-focus: var(--accent);
     --nav-count-text: var(--accent-text);
     --well-fill: #15171a;
@@ -81,22 +85,23 @@
     --station-border: #3b4047;
     --station-radius: 8px;
     --hairline: #2b2f35;
-    --map-line: #e0b341;
-    --accent: #e0b341;
-    --accent-text: #1a1400;
+    --map-line: #f2c230;
+    --accent: #f2c230;
+    --accent-text: #191400;
     --meter-track: #31353b;
     --button-radius: 6px;
-    --needs-you-fill: #2a2410;
-    --needs-you-border: #e0a23a;
+    --needs-you-fill: #2b1d10;
+    --needs-you-border: #f0883e;
     --title-weight: 700;
     --title-tracking: -.01em;
-    --state-handoff: #8fa69b;
-    --state-work: #8ab4ff;
+    --state-handoff: #8d929a;
+    --state-work: #f2c230;
     --state-review: #b59ce6;
-    --state-held: #e0a23a;
-    --state-accepted: #5faf7e;
+    --state-held: #f0883e;
+    --state-accepted: #6cbf8b;
     --error: #fca5a5;
-    --ground-texture: .08;
+    --ground-texture-image: url("/images/concrete-mask.png");
+    --ground-texture: .10;
   }
 }
 
@@ -143,7 +148,7 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background: url("/images/concrete-mask.png");
+    background: var(--ground-texture-image, none);
     opacity: var(--ground-texture, 0);
   }
 }
@@ -289,7 +294,7 @@
   min-width: 0;
   border: var(--control-border);
   border-radius: var(--panel-radius);
-  background: var(--panel-fill);
+  background: var(--panel-surface);
   padding: var(--panel-padding);
 }
 

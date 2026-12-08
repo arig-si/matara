@@ -2,7 +2,7 @@
 
 `assets/css/themes.css` defines the root tokens. Signal is the light default and Night is the dark palette. The root's `data-theme` selects the palette. The browser switch in `assets/js/theme.js` stores an explicit choice under `phx:theme` and follows `prefers-color-scheme` until then. The fonts are variable WOFF2 files in `priv/static/fonts` with their SIL Open Font Licenses.
 
-Add a theme in a root selector such as `:root[data-theme="name"]`, after the current palettes. Set its `color-scheme` and the same semantic values for text, surfaces, borders, radii, navigation, accents and states. The same Tailwind utilities and Mishka variants read those values for every palette. Set the root's `data-theme` to the new name to use it. The browser switch stays Light / Dark.
+Add a theme in a root selector such as `:root[data-theme="name"]`, after the current palettes. Set its `color-scheme` and the same semantic values for text, surfaces, borders, radii, navigation, accents and states. The same Tailwind utilities and Mishka variants read those values for every palette. Set the root's `data-theme` to the new name to use it. The browser switch stays Office / Factory: Office selects the light palette and Factory the dark one.
 
 - Use `Layouts.app` with `flash`, `current_scope` and `section={:orders}` or `section={:floors}` where applicable. It provides the floating navigation and 1180px content shell.
 - Use `MataraWeb.Components.Card.card` with `variant="theme-panel"` or `variant="theme-needs-you"`. Use `Table.table variant="theme-table"` with its usual columns or row slots. The generated table wrapper scrolls horizontally.
