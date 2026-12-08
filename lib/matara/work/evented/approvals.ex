@@ -20,7 +20,8 @@ defmodule Matara.Work.Evented.Approvals do
 
   A person answers a waiting request with one of its offered actions, by the
   same kind of statement, so of an answer and a close only one wins. Which
-  requests a person may read and answer is `Matara.Work.Policy.approvals_for/1`.
+  requests a person may read and answer is `Matara.Work.Policy.approvals_for/1`,
+  and `answerable/1` reads them.
 
   A waiting request is closed when it can no longer be answered: by
   `close_ended/1`, which `Matara.Work.Evented.ApprovalClosingProjection` calls
@@ -48,7 +49,7 @@ defmodule Matara.Work.Evented.Approvals do
   alias Matara.{Page, Repo}
   alias Matara.Work.Events.{WorkItemAccepted, WorkItemCancelled}
   alias Matara.Work.Evented.{ApprovalClaim, ApprovalRequest, History}
-  alias Matara.Work.Ids
+  alias Matara.Work.{Ids, Policy}
   alias Matara.Work.Views.{WorkItem, WorkOrder}
 
   @final_states ~w(accepted cancelled)
@@ -224,6 +225,35 @@ defmodule Matara.Work.Evented.Approvals do
       end)
       |> notify(item)
     end
+  end
+
+  def answerable(scope) do
+    case Policy.approvals_for(scope) do
+      :all ->
+        ApprovalRequest
+
+      {:customer, user_id} ->
+        from request in ApprovalRequest,
+          join: work_order in WorkOrder,
+          on: work_order.id == request.work_order_id,
+          where:
+            coalesce(work_order.customer_id, work_order.submitted_by_user_id) ==
+              type(^user_id, Ecto.UUID)
+
+      :none ->
+        from(request in ApprovalRequest, where: false)
+    end
+  end
+
+  def waiting_by_work_order(scope) do
+    from request in answerable(scope),
+      where: request.state == "waiting",
+      group_by: request.work_order_id,
+      select: %{
+        work_order_id: request.work_order_id,
+        count: count(),
+        oldest_at: min(request.raised_at)
+      }
   end
 
   def waiting_order_count(requests) do
