@@ -1,7 +1,7 @@
-defmodule MataraWeb.WorkOrderPage.FormatTest do
+defmodule MataraWeb.Work.WorkOrderLive.FormatTest do
   use ExUnit.Case, async: true
 
-  alias MataraWeb.WorkOrderPage.Format
+  alias MataraWeb.Work.WorkOrderLive.Format
 
   test "duration rounds down to the two largest units" do
     assert Format.duration(0) == "under a minute"

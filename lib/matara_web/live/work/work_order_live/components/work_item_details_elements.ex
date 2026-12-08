@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.DetailsElements do
+defmodule MataraWeb.Work.WorkOrderLive.Components.WorkItemDetailsElements do
   @moduledoc false
   use Phoenix.Component
 

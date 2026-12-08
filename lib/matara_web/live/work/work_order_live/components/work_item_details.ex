@@ -1,15 +1,15 @@
-defmodule MataraWeb.WorkOrderPage.WorkItemDetails do
+defmodule MataraWeb.Work.WorkOrderLive.Components.WorkItemDetails do
   @moduledoc false
   use Phoenix.Component
 
   import MataraWeb.WorkComponents, only: [state_badge: 1, usd: 1]
 
-  alias MataraWeb.WorkOrderPage.DetailsElements, as: Details
-  alias MataraWeb.WorkOrderPage.Expandable
-  alias MataraWeb.WorkOrderPage.Format
-  alias MataraWeb.WorkOrderPage.Markdown
-  alias MataraWeb.WorkOrderPage.OutcomeElements, as: Element
-  alias MataraWeb.WorkOrderPage.SummaryElements, as: Facts
+  alias MataraWeb.Work.WorkOrderLive.Components.WorkItemDetailsElements, as: Details
+  alias MataraWeb.Components.Molecules.ExpandableMarkdown
+  alias MataraWeb.Work.WorkOrderLive.Format
+  alias MataraWeb.Components.Atoms.Markdown
+  alias MataraWeb.Work.WorkOrderLive.Components.OutcomeElements, as: Element
+  alias MataraWeb.Components.Molecules.Fact
 
   attr :data, :map, required: true
 
@@ -29,22 +29,22 @@ defmodule MataraWeb.WorkOrderPage.WorkItemDetails do
         <p class="wop-hold-retry">The Station above it, or an Owner, can retry it.</p>
       </Details.hold>
 
-      <Facts.facts>
-        <Facts.fact label="Took">{Format.duration(@data.took_seconds)}</Facts.fact>
-        <Facts.fact label="Agent worked">{Format.duration(@data.worked_seconds)}</Facts.fact>
-        <Facts.fact label="Waited to start">
+      <Fact.facts>
+        <Fact.fact label="Took">{Format.duration(@data.took_seconds)}</Fact.fact>
+        <Fact.fact label="Agent worked">{Format.duration(@data.worked_seconds)}</Fact.fact>
+        <Fact.fact label="Waited to start">
           {Format.duration(@data.waited_to_start_seconds)}
-        </Facts.fact>
-        <Facts.fact label="Waited for review">
+        </Fact.fact>
+        <Fact.fact label="Waited for review">
           {Format.duration(@data.waited_for_review_seconds)}
-        </Facts.fact>
-        <Facts.fact label="Spent" flag={@data.state == "paused" && "Paused, out of budget"}>
+        </Fact.fact>
+        <Fact.fact label="Spent" flag={@data.state == "paused" && "Paused, out of budget"}>
           {usd(@data.spent_nano)}<span class="wop-summary-budget"> of {usd(@data.budget_nano)}</span>
-        </Facts.fact>
-      </Facts.facts>
+        </Fact.fact>
+      </Fact.facts>
 
       <Details.section id={"#{@key}-request"} label="Request">
-        <Expandable.expandable_markdown
+        <ExpandableMarkdown.expandable_markdown
           :if={@data.request}
           id={"#{@key}-request-text"}
           text={@data.request}
@@ -55,7 +55,7 @@ defmodule MataraWeb.WorkOrderPage.WorkItemDetails do
       </Details.section>
 
       <Details.section id={"#{@key}-result"} label="Result">
-        <Expandable.expandable_markdown
+        <ExpandableMarkdown.expandable_markdown
           :if={@data.result}
           id={"#{@key}-result-text"}
           text={@data.result}

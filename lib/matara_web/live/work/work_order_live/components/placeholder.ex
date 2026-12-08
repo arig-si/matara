@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.Placeholder do
+defmodule MataraWeb.Work.WorkOrderLive.Components.Placeholder do
   @moduledoc false
   use Phoenix.Component
 

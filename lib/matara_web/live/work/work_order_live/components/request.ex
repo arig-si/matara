@@ -1,11 +1,11 @@
-defmodule MataraWeb.WorkOrderPage.Request do
+defmodule MataraWeb.Work.WorkOrderLive.Components.Request do
   @moduledoc false
   use Phoenix.Component
 
   alias MataraWeb.Components.Card
-  alias MataraWeb.WorkOrderPage.Expandable
-  alias MataraWeb.WorkOrderPage.Markdown
-  alias MataraWeb.WorkOrderPage.RequestElements, as: Element
+  alias MataraWeb.Components.Molecules.ExpandableMarkdown
+  alias MataraWeb.Components.Atoms.Markdown
+  alias MataraWeb.Work.WorkOrderLive.Components.RequestElements, as: Element
 
   attr :data, :map, required: true
   attr :last?, :boolean, default: false
@@ -19,7 +19,7 @@ defmodule MataraWeb.WorkOrderPage.Request do
       aria-labelledby="work-order-request-label"
     >
       <h2 id="work-order-request-label" class="theme-heading">Request</h2>
-      <Expandable.expandable_markdown
+      <ExpandableMarkdown.expandable_markdown
         :if={@data.text}
         id="work-order-request-text"
         text={@data.text}

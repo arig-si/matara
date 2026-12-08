@@ -1,11 +1,12 @@
-defmodule MataraWeb.WorkOrderPage.Summary do
+defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
   @moduledoc false
   use Phoenix.Component
 
   alias MataraWeb.Components.Card
-  alias MataraWeb.Components.StepStrip
-  alias MataraWeb.WorkOrderPage.Format
-  alias MataraWeb.WorkOrderPage.SummaryElements, as: Element
+  alias MataraWeb.Components.Molecules.Fact
+  alias MataraWeb.Components.Molecules.StepStrip
+  alias MataraWeb.Work.WorkOrderLive.Format
+  alias MataraWeb.Work.WorkOrderLive.Components.SummaryElements, as: Element
   alias Phoenix.LiveView.JS
 
   import MataraWeb.OrderComponents, only: [floor_link: 1]
@@ -49,34 +50,34 @@ defmodule MataraWeb.WorkOrderPage.Summary do
     <.floor_line data={@data} />
     <Element.title id="work-order-summary-title">{@data.title}</Element.title>
     <.steps data={@data} />
-    <Element.facts :if={@data.ended_at}>
-      <Element.fact label="Took">{Format.duration(@data.elapsed_seconds)}</Element.fact>
-      <Element.fact label="Waited for you">
+    <Fact.facts :if={@data.ended_at}>
+      <Fact.fact label="Took">{Format.duration(@data.elapsed_seconds)}</Fact.fact>
+      <Fact.fact label="Waited for you">
         {Format.duration(@data.waiting_for_customer_seconds)}
-      </Element.fact>
+      </Fact.fact>
       <.spent data={@data} />
-    </Element.facts>
-    <Element.facts :if={is_nil(@data.ended_at)}>
-      <Element.fact :if={is_nil(@data.pushed_back_waiting_seconds)} label="In work for">
+    </Fact.facts>
+    <Fact.facts :if={is_nil(@data.ended_at)}>
+      <Fact.fact :if={is_nil(@data.pushed_back_waiting_seconds)} label="In work for">
         {Format.duration(@data.in_work_seconds)}
-      </Element.fact>
-      <Element.fact :if={@data.pushed_back_waiting_seconds} label="Waiting for your amendment">
+      </Fact.fact>
+      <Fact.fact :if={@data.pushed_back_waiting_seconds} label="Waiting for your amendment">
         {Format.duration(@data.pushed_back_waiting_seconds)}
-      </Element.fact>
-      <Element.fact :if={@data.review_waiting_seconds} label="Waiting for your review">
+      </Fact.fact>
+      <Fact.fact :if={@data.review_waiting_seconds} label="Waiting for your review">
         {Format.duration(@data.review_waiting_seconds)}
-      </Element.fact>
-      <Element.fact :if={@data.paused_seconds > 0} label="Paused for">
+      </Fact.fact>
+      <Fact.fact :if={@data.paused_seconds > 0} label="Paused for">
         {Format.duration(@data.paused_seconds)}
-      </Element.fact>
-      <Element.fact :if={@data.held_count > 0} label="On hold">
+      </Fact.fact>
+      <Fact.fact :if={@data.held_count > 0} label="On hold">
         {@data.held_count} Work {if @data.held_count == 1, do: "Item", else: "Items"}
-      </Element.fact>
-      <Element.fact :if={@data.waiting_for_customer_seconds >= 60} label="Waited for you">
+      </Fact.fact>
+      <Fact.fact :if={@data.waiting_for_customer_seconds >= 60} label="Waited for you">
         {Format.duration(@data.waiting_for_customer_seconds)}
-      </Element.fact>
+      </Fact.fact>
       <.spent data={@data} />
-    </Element.facts>
+    </Fact.facts>
     <.actions :if={is_nil(@data.ended_at)} data={@data} />
     """
   end
@@ -105,9 +106,9 @@ defmodule MataraWeb.WorkOrderPage.Summary do
 
   defp spent(assigns) do
     ~H"""
-    <Element.fact label="Spent" flag={@data.paused_at && "Over budget"}>
+    <Fact.fact label="Spent" flag={@data.paused_at && "Over budget"}>
       {usd(@data.spent_nano)}<span class="wop-summary-budget"> of {usd(@data.budget_nano)}</span>
-    </Element.fact>
+    </Fact.fact>
     """
   end
 

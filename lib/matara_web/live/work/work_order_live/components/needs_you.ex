@@ -1,11 +1,12 @@
-defmodule MataraWeb.WorkOrderPage.NeedsYou do
+defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
   @moduledoc false
   use Phoenix.Component
 
   alias MataraWeb.Components.Card
-  alias MataraWeb.WorkOrderPage.Format
-  alias MataraWeb.WorkOrderPage.Markdown
-  alias MataraWeb.WorkOrderPage.NeedsYouElements, as: Element
+  alias MataraWeb.Work.WorkOrderLive.Format
+  alias MataraWeb.Components.Atoms
+  alias MataraWeb.Components.Atoms.Markdown
+  alias MataraWeb.Work.WorkOrderLive.Components.NeedsYouElements, as: Element
 
   import MataraWeb.WorkComponents, only: [usd: 1]
 
@@ -109,7 +110,7 @@ defmodule MataraWeb.WorkOrderPage.NeedsYou do
       </Element.headline>
       <Element.byline>
         <strong>{@data.station}</strong>
-        pushed this back{" · "}<Element.moment at={@data.at} />{" · "}round {@data.round} of {@data.rounds}
+        pushed this back{" · "}<Atoms.moment at={@data.at} />{" · "}round {@data.round} of {@data.rounds}
       </Element.byline>
       <Markdown.markdown id="work-order-pushed-back-text" text={@data.text || ""} />
       <Element.text_form
@@ -211,7 +212,7 @@ defmodule MataraWeb.WorkOrderPage.NeedsYou do
       <Element.byline>
         <strong>{usd(@data.spent_nano)}</strong>
         spent of a {usd(@data.budget_nano)} budget<%= if @data.paused_at do %>
-          · since <Element.moment at={@data.paused_at} />
+          · since <Atoms.moment at={@data.paused_at} />
         <% end %>
       </Element.byline>
       <Element.effect :if={@data.stopped != []} stops?={true}>

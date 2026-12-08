@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.NeedsYouElements do
+defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYouElements do
   @moduledoc false
   use Phoenix.Component
 
@@ -131,14 +131,6 @@ defmodule MataraWeb.WorkOrderPage.NeedsYouElements do
     <h3 id={@id} class={["theme-heading wop-budget-headline", @class]}>
       {render_slot(@inner_block)}
     </h3>
-    """
-  end
-
-  attr :at, DateTime, required: true
-
-  def moment(assigns) do
-    ~H"""
-    <time datetime={DateTime.to_iso8601(@at)}>{Calendar.strftime(@at, "%b %-d, %H:%M UTC")}</time>
     """
   end
 

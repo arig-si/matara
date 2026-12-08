@@ -1,11 +1,11 @@
-defmodule MataraWeb.WorkOrderPage.Outcome do
+defmodule MataraWeb.Work.WorkOrderLive.Components.Outcome do
   @moduledoc false
   use Phoenix.Component
 
   alias MataraWeb.Components.Card
-  alias MataraWeb.WorkOrderPage.DetailsElements, as: Details
-  alias MataraWeb.WorkOrderPage.Expandable
-  alias MataraWeb.WorkOrderPage.OutcomeElements, as: Element
+  alias MataraWeb.Work.WorkOrderLive.Components.WorkItemDetailsElements, as: Details
+  alias MataraWeb.Components.Molecules.ExpandableMarkdown
+  alias MataraWeb.Work.WorkOrderLive.Components.OutcomeElements, as: Element
 
   attr :data, :map, required: true
 
@@ -59,7 +59,7 @@ defmodule MataraWeb.WorkOrderPage.Outcome do
           Rejected <Details.clock at={@delivery.decision.at} />
         </Element.badge>
       </Element.meta>
-      <Expandable.expandable_markdown
+      <ExpandableMarkdown.expandable_markdown
         :if={@delivery.result}
         id={"work-order-rejected-#{@delivery.attempt}-result"}
         text={@delivery.result}
@@ -76,7 +76,7 @@ defmodule MataraWeb.WorkOrderPage.Outcome do
 
   defp body(assigns) do
     ~H"""
-    <Expandable.expandable_markdown
+    <ExpandableMarkdown.expandable_markdown
       :if={@data.result}
       id="work-order-result"
       text={@data.result}

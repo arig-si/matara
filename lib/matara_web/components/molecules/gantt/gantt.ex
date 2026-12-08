@@ -3,7 +3,7 @@ defmodule MataraWeb.Components.Molecules.Gantt do
   use Phoenix.Component
 
   alias MataraWeb.Components.Card
-  alias MataraWeb.WorkOrderPage.Format
+  alias MataraWeb.Work.WorkOrderLive.Format
 
   alias MataraWeb.Components.Molecules.Gantt.{
     Axis,

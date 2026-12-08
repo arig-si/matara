@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.Layout do
+defmodule MataraWeb.Work.WorkOrderLive.Components.Layout do
   @moduledoc false
   use Phoenix.Component
 

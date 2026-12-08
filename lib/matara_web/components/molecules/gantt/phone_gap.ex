@@ -2,7 +2,7 @@ defmodule MataraWeb.Components.Molecules.Gantt.PhoneGap do
   @moduledoc false
   use Phoenix.Component
 
-  alias MataraWeb.WorkOrderPage.Format
+  alias MataraWeb.Work.WorkOrderLive.Format
 
   attr :from, :integer, required: true
   attr :to, :integer, required: true

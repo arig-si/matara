@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.Format do
+defmodule MataraWeb.Work.WorkOrderLive.Format do
   @moduledoc false
 
   def ago(seconds) when seconds < 60, do: "just now"
