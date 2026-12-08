@@ -8,10 +8,10 @@ import Config
 
 config :mishka_chelekom,
   # Prefix for component function names (e.g., "mishka_" makes <.chat> become <.mishka_chat>)
-  component_prefix: nil,
+  component_prefix: "mishka_",
 
   # Prefix for module names (e.g., "mishka_" makes Chat become MishkaChat and chat.ex become mishka_chat.ex)
-  module_prefix: nil,
+  module_prefix: "mishka_",
 
   # List of components to exclude from generation when using mix mishka.ui.gen.components
   # Example: ["alert", "badge", "button"]
