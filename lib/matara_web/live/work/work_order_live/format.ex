@@ -4,6 +4,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Format do
   def ago(seconds) when seconds < 60, do: "just now"
   def ago(seconds), do: duration(seconds) <> " ago"
 
+  def stamp(at), do: Calendar.strftime(at, "%b %-d, %H:%M UTC")
+
   def duration(seconds) when seconds < 60, do: "under a minute"
 
   def duration(seconds) do

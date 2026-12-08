@@ -15,6 +15,9 @@
 @import "./live/work/work_order_live/components/placeholder.css";
 @import "./live/work/work_order_live/components/summary.css";
 @import "./components/molecules/fact.css";
+@import "./components/molecules/state_line.css";
+@import "./components/molecules/budget_card.css";
+@import "./components/molecules/work_items_card.css";
 @import "./live/work/work_order_live/components/needs_you.css";
 @import "./components/atoms/markdown.css";
 @import "./live/work/work_order_live/components/outcome.css";

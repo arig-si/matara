@@ -20,23 +20,28 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     refute has_element?(view, "#work-order-needs-you")
     refute has_element?(view, "#work-order-cancel")
     refute has_element?(view, "#work-order-change-budget")
-    refute has_element?(view, "#work-order-summary .wop-summary-actions")
     refute has_element?(view, ".gantt-now")
     refute has_element?(view, ".gantt-now-label")
     refute has_element?(view, ".gantt-strip-now")
     refute has_element?(view, ".gantt-phone-now")
     refute has_element?(view, "#work-order-gantt[data-running]")
-    refute has_element?(view, "#work-order-summary", "In work for")
-    refute has_element?(view, "#work-order-summary", "Waiting for")
-    refute has_element?(view, "#work-order-summary", "Paused for")
+    refute has_element?(view, "#work-order-state-line", "next:")
+    refute has_element?(view, "#work-order-summary", "Over budget")
   end
 
   test "submitted", ctx do
     order = submit(ctx)
     {:ok, view, _html} = open(ctx, order)
 
-    assert has_element?(view, "#work-order-summary.wop-summary-submitted", "Ship the page")
-    assert has_element?(view, "#work-order-summary", "Waiting for the builder to commit")
+    assert has_element?(view, "#work-order-summary", "Ship the page")
+    assert has_element?(view, "#work-order-summary", "Build the page. Revision 1")
+    assert has_element?(view, "#work-order-summary", "submitted by")
+    assert has_element?(view, "#work-order-summary", "Page Floor")
+    assert has_element?(view, "#work-order-state-line", "Waiting for the builder to commit")
+    assert has_element?(view, "#work-order-state-line", "next: In work")
+    assert has_element?(view, "#work-order-budget", "$0.00")
+    assert has_element?(view, "#work-order-budget", "of $1.00")
+    assert has_element?(view, "#work-order-work-items", "0 of 1")
     assert has_element?(view, "#work-order-cancel")
     assert has_element?(view, "#work-order-change-budget")
     assert has_element?(view, "#work-order-request-text", "Build the page.")
@@ -62,7 +67,10 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
 
     assert has_element?(view, "#work-order-pushed-back", "round 1 of")
     assert has_element?(view, "#work-order-pushed-back-text strong", "one")
-    assert has_element?(view, "#work-order-summary", "Waiting for your amendment")
+    assert has_element?(view, "#work-order-state-line", "round 1 of")
+    assert has_element?(view, "#work-order-state-line", "waiting for your amendment")
+    assert has_element?(view, "#work-order-state-line", "next: Committed")
+    assert has_element?(view, "#work-order-work-items", "1 waiting for you")
     assert has_element?(view, "#work-order-amend-title[value='Ship the page']")
     assert has_element?(view, "#work-order-gantt .gantt-bar-needs")
   end
@@ -81,8 +89,9 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
 
     {:ok, view, _html} = open(ctx, order)
 
-    assert has_element?(view, "#work-order-summary", "In work for")
-    assert has_element?(view, "#work-order-summary", "1 Ask waiting for your answer")
+    assert has_element?(view, "#work-order-state-line", "In work for")
+    assert has_element?(view, "#work-order-state-line", "next: Delivered")
+    assert has_element?(view, "#work-order-work-items", "1 waiting for you")
     assert has_element?(view, "#work-order-needs-you [id^='ask-']", "builder asks")
     assert has_element?(view, "#work-order-needs-you strong", "release")
     assert has_element?(view, "#work-order-needs-you", "Stopped until you answer")
@@ -100,8 +109,10 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
 
     assert has_element?(view, "#work-order-out-of-budget", "Out of budget, work has stopped.")
     assert has_element?(view, "#work-order-out-of-budget", "$1.01")
-    assert has_element?(view, "#work-order-summary", "Paused, out of budget")
-    assert has_element?(view, "#work-order-summary", "Over budget")
+    assert has_element?(view, "#work-order-state-line", "out of budget")
+    assert has_element?(view, "#work-order-state-line", "next: In work")
+    assert has_element?(view, "#work-order-budget", "Over budget")
+    assert has_element?(view, "#work-order-work-items", "1 paused")
     assert has_element?(view, "#work-order-budget-form")
   end
 
@@ -124,7 +135,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
 
     {:ok, view, _html} = open(ctx, order, "?item=#{child.id}")
 
-    assert has_element?(view, "#work-order-summary", "On hold")
+    assert has_element?(view, "#work-order-work-items", "1 on hold")
     assert has_element?(view, "#work-order-gantt", "On hold")
     assert has_element?(view, "#work-order-work-item-panel", "Check it")
     assert has_element?(view, "#work-order-work-item-panel", "Station setup failed")
@@ -140,7 +151,8 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     assert has_element?(view, "#work-order-review", "Delivered. Review the result.")
     assert has_element?(view, "#work-order-outcome", "Waiting for your review")
     assert has_element?(view, "#work-order-outcome", "It works.")
-    assert has_element?(view, "#work-order-summary", "Waiting for your review")
+    assert has_element?(view, "#work-order-state-line", "waiting for your review")
+    assert has_element?(view, "#work-order-state-line", "next: Accepted")
     assert has_element?(view, "#work-order-accept-form")
     assert has_element?(view, "#work-order-reject-form")
   end
@@ -159,7 +171,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     refute has_element?(view, "#work-order-review")
     assert has_element?(view, "#work-order-rejected-1", "Shorter please")
     assert has_element?(view, "#work-order-rejected-1", "First try.")
-    assert has_element?(view, "#work-order-summary", "Second attempt")
+    assert has_element?(view, "#work-order-state-line", "second attempt")
 
     deliver(runner, order.root_item_id, "Second try.")
     {:ok, view, _html} = open(ctx, order)
@@ -180,8 +192,9 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
 
     ended_page(view)
     assert has_element?(view, "#work-order-delivery", "Accepted")
-    assert has_element?(view, "#work-order-summary", "Took")
-    assert has_element?(view, "#work-order-summary", "Spent")
+    assert has_element?(view, "#work-order-state-line", "Accepted")
+    assert has_element?(view, "#work-order-budget", "of $1.00")
+    assert has_element?(view, "#work-order-work-items", "1 of 1")
     assert has_element?(view, "#work-order-gantt")
   end
 
@@ -195,7 +208,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
 
     ended_page(view)
     assert has_element?(view, "#work-order-outcome", "Not needed")
-    assert has_element?(view, "#work-order-summary", "Cancelled")
+    assert has_element?(view, "#work-order-state-line", "Cancelled")
     refute has_element?(view, "#work-order-gantt")
   end
 
@@ -265,7 +278,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     {:ok, view, _html} = open(ctx, order, "?item=#{child.id}")
 
     ended_page(view)
-    refute has_element?(view, "#work-order-summary", "On hold")
+    refute has_element?(view, "#work-order-work-items", "on hold")
     refute has_element?(view, "#work-order-gantt", "On hold")
   end
 end

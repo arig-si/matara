@@ -2,18 +2,18 @@
   min-inline-size: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "floor" "title" "steps" "facts";
+  grid-template-areas: "floor" "title" "submission" "state" "budget" "items" "actions";
   gap: 10px;
-  padding: 16px;
   overflow-wrap: anywhere;
+  overflow: visible;
 }
 
-.wop-summary-details { grid-area: floor; }
+.wop-summary-floor { grid-area: floor; }
 .wop-summary-title { grid-area: title; }
-.wop-summary-steps { grid-area: steps; }
-.wop-summary-facts { grid-area: facts; }
-.wop-summary-submitted { grid-template-areas: "floor" "title" "steps" "actions"; }
-.wop-summary-running { grid-template-areas: "floor" "title" "steps" "facts" "actions"; }
+.wop-summary-submission { grid-area: submission; }
+.wop-summary-state { grid-area: state; }
+.wop-summary-budget-card { grid-area: budget; }
+.wop-summary-items-card { grid-area: items; }
 .wop-summary-actions { grid-area: actions; }
 
 .wop-summary-title {
@@ -30,49 +30,22 @@
   font-size: 13px;
 }
 
-@media (min-width: 900px) {
-  .wop-summary {
-    padding: 24px;
-    gap: 14px;
-  }
-  .wop-summary-submitted {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "floor floor" "title actions" "steps steps";
-  }
-  .wop-summary-running {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "floor floor" "title actions" "steps steps" "facts facts";
-  }
-  .wop-summary-steps { margin-block-start: 6px; }
-  .wop-summary-title { font-size: 34px; }
-}
-
 .wop-summary-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-block-start: 4px;
+  justify-content: flex-end;
 }
-
-.wop-summary-action {
-  min-block-size: 44px;
-  padding-inline: 14px;
-  border: 1px solid var(--panel-border);
-  border-radius: var(--button-radius);
-  background: transparent;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.wop-summary-action:hover { background: var(--well-fill); color: var(--text); }
-.wop-summary-action:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
 
 @media (min-width: 900px) {
-  .wop-summary-actions { margin-block-start: 0; align-self: start; }
-  .wop-summary-action { min-block-size: 36px; }
-}
-
-@media (max-width: 899px) {
-  .wop-summary-action { flex: 1 1 0; }
+  .wop-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "floor floor"
+      "title title"
+      "submission submission"
+      "state state"
+      "budget items"
+      "actions actions";
+    gap: 12px;
+  }
+  .wop-summary-title { font-size: 34px; }
 }

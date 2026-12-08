@@ -9,10 +9,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.PushedBack do
     |> Enum.map(&{&1.from, &1.to})
   end
 
-  def since(source, item_id) do
-    source |> stretches(item_id) |> Enum.find_value(fn {from, to} -> is_nil(to) && from end)
-  end
-
   def open(%{push_backs: rounds}), do: rounds |> List.last() |> open_round()
 
   defp open_round(%{reply: nil} = round), do: round

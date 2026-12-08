@@ -8,8 +8,4 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Review do
     |> Enum.filter(&(&1.state == "in_review"))
     |> Enum.map(&{&1.from, &1.to})
   end
-
-  def since(source, item_id) do
-    source |> stretches(item_id) |> Enum.find_value(fn {from, to} -> is_nil(to) && from end)
-  end
 end

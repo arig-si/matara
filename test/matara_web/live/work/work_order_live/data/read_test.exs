@@ -16,8 +16,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
     slices
   end
 
-  defp labels(progress), do: Enum.map(progress, &{&1.label, &1.status})
-
   defp started(ctx) do
     order = submit(ctx)
     runner = runner(ctx, order.root_item_id)
@@ -33,18 +31,13 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       assert slices.summary.stage == :submitted
       assert slices.summary.ended_at == nil
 
-      assert labels(slices.summary.progress) == [
-               {"Submitted", :done},
-               {"Committed", :current},
-               {"In work", :todo},
-               {"Delivered", :todo},
-               {"Accepted", :todo}
-             ]
+      assert %{state: "in_handoff", label: "Waiting for the builder to commit", next: "In work"} =
+               slices.summary.state_line
 
-      assert [%{text: submitted}, %{text: "Waiting for the builder to commit"} | _] =
-               slices.summary.progress
+      assert %{first_sentence: "Build the page.", revision: 1, budget_nano: 1_000_000_000} =
+               slices.summary
 
-      assert submitted =~ "$1.00"
+      assert slices.summary.submitted_by =~ "@"
       assert slices.needs_you.asks == []
       assert slices.outcome.status == :none
       refute slices.gantt.shown?
@@ -58,31 +51,27 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
       assert slices.summary.stage == :started
 
-      assert labels(slices.summary.progress) == [
-               {"Submitted", :done},
-               {"Committed", :done},
-               {"In work", :current},
-               {"Delivered", :todo},
-               {"Accepted", :todo}
-             ]
+      assert %{state: "in_work", label: "In work", next: "Delivered", note: nil} =
+               slices.summary.state_line
+
+      assert %{total: 1, done: 0, now: [{"working", 1}]} = slices.summary.items
 
       assert slices.gantt.shown?
       assert %DateTime{} = slices.gantt.now
       assert slices.gantt.ended_at == nil
     end
 
-    test "counts Work Items in work and done in the current step", ctx do
+    test "counts the Work Items done and what is happening to the rest", ctx do
       {order, runner} = started(ctx)
       child = child(runner, order.root_item_id)
       child_runner = runner(ctx, child.id)
       commit(child_runner, child.id)
       work(ctx, child_runner, child.id)
 
-      assert [_, _, %{text: "0 of 1 Work Item done, 1 in work"} | _] =
-               read(ctx, order).summary.progress
+      assert %{total: 2, done: 0, now: [{"working", 2}]} = read(ctx, order).summary.items
     end
 
-    test "an open Ask is a card that stops the Work Item it blocks and marks the step", ctx do
+    test "an open Ask is a card that stops the Work Item it blocks", ctx do
       {order, runner} = started(ctx)
 
       {:ok, _} =
@@ -99,22 +88,20 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
              ] =
                slices.needs_you.asks
 
-      assert [
-               _,
-               _,
-               %{mark: "2 Asks waiting for your answer", mark_href: "#work-order-needs-you"} | _
-             ] =
-               slices.summary.progress
+      assert {"waiting for you", 1} in slices.summary.items.now
     end
   end
 
   describe "a paused Work Order" do
-    test "stops the step and asks for budget", ctx do
+    test "says it is paused and asks for budget", ctx do
       {order, runner} = started(ctx)
       spend(runner, order.root_item_id, 1_010_000_000)
       slices = read(ctx, order)
 
-      assert {"In work", :stopped} in labels(slices.summary.progress)
+      assert %{state: "paused", note: "out of budget", next: "In work"} =
+               slices.summary.state_line
+
+      assert %{now: [{"paused", 1}]} = slices.summary.items
 
       assert %{
                spent_nano: 1_010_000_000,
@@ -128,7 +115,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
   end
 
   describe "a pushed back Work Order" do
-    test "adds a stopped step and offers the amendment", ctx do
+    test "says it is pushed back and offers the amendment", ctx do
       order = submit(ctx)
       runner = runner(ctx, order.root_item_id)
 
@@ -137,19 +124,17 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
       slices = read(ctx, order)
 
-      assert labels(slices.summary.progress) == [
-               {"Submitted", :done},
-               {"Pushed back", :stopped},
-               {"Committed", :todo},
-               {"In work", :todo},
-               {"Delivered", :todo},
-               {"Accepted", :todo}
-             ]
+      assert %{
+               state: "pushed_back",
+               label: "Pushed back",
+               note: "round 1 of" <> _,
+               next: "Committed"
+             } = slices.summary.state_line
 
       assert %{text: "Which one?", round: 1, title: "Ship the page", request: "Build the page."} =
                slices.needs_you.pushed_back
 
-      assert slices.summary.pushed_back_waiting_seconds >= 0
+      assert %{now: [{"waiting for you", 1}]} = slices.summary.items
     end
 
     test "has nothing to answer once the amendment is sent", ctx do
@@ -171,8 +156,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       deliver(runner, order.root_item_id, "All done.")
       slices = read(ctx, order)
 
-      assert {"Delivered", :current} in labels(slices.summary.progress)
-      assert slices.summary.review_waiting_seconds >= 0
+      assert %{state: "in_review", label: "Delivered", next: "Accepted"} =
+               slices.summary.state_line
+
+      assert %{now: [{"waiting for you", 1}]} = slices.summary.items
       assert %{result: "All done.", attempt: 1} = slices.needs_you.delivery
       assert %{status: :delivered, result: "All done.", decided_at: nil} = slices.outcome
     end
@@ -185,15 +172,14 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
       assert slices.needs_you.delivery == nil
       assert [%{attempt: 1, decision: %{kind: :rejected}}] = slices.outcome.rejected
-      assert [_, _, %{text: "Second attempt"} | _] = slices.summary.progress
+      assert %{state: "in_work", note: "second attempt"} = slices.summary.state_line
 
       deliver(runner, order.root_item_id, "Second try.")
       slices = read(ctx, order)
 
       assert %{attempt: 2} = slices.needs_you.delivery
 
-      assert %{label: "Delivered", status: :current, edge: "round 2"} =
-               Enum.at(slices.summary.progress, 3)
+      assert %{label: "Delivered", next: "Accepted"} = slices.summary.state_line
 
       assert length(slices.outcome.rejected) == 1
     end
@@ -206,10 +192,12 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       {:ok, _} = Evented.act(ctx.customer, order.root_item_id, "accept", %{})
       slices = read(ctx, order)
 
-      assert Enum.all?(slices.summary.progress, &(&1.status == :done))
+      assert %{state: "accepted", label: "Accepted", next: nil, duration: nil, at: at} =
+               slices.summary.state_line
+
+      assert is_binary(at)
       assert %DateTime{} = slices.summary.ended_at
-      assert slices.summary.review_waiting_seconds == nil
-      assert slices.summary.pushed_back_waiting_seconds == nil
+      assert %{now: []} = slices.summary.items
       assert %{status: :accepted, result: "All done.", attempt: 1} = slices.outcome
       assert %DateTime{} = slices.outcome.decided_at
       assert slices.needs_you.delivery == nil
@@ -231,11 +219,11 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
       slices = read(ctx, order)
 
-      assert labels(slices.summary.progress) == [{"Submitted", :done}, {"Cancelled", :stopped}]
+      assert %{state: "cancelled", label: "Cancelled", next: nil} = slices.summary.state_line
       assert %{status: :cancelled, cancel_reason: "Not needed"} = slices.outcome
       assert slices.needs_you.asks == []
       assert slices.gantt.now == nil
-      assert slices.summary.held_count == 0
+      assert %{now: []} = slices.summary.items
     end
   end
 
@@ -257,7 +245,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       settle(ctx)
       {:ok, slices} = Read.read(ctx.customer, order.id, child.id)
 
-      assert slices.summary.held_count == 1
+      assert %{now: now} = slices.summary.items
+      assert {"on hold", 1} in now
 
       assert %{on_hold?: true, holds: [%{from: %DateTime{}, to: nil}]} =
                Enum.find(slices.gantt.work_items, &(&1.id == child.id))

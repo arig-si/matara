@@ -253,7 +253,7 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
 
       refute has_element?(view, "#work-order-review")
       assert has_element?(view, "#work-order-rejected-1", "Shorter please")
-      assert has_element?(view, "#work-order-summary", "Second attempt")
+      assert has_element?(view, "#work-order-state-line", "second attempt")
       assert state(ctx) == "in_work"
     end
   end

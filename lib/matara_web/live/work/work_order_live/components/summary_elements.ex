@@ -31,16 +31,4 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.SummaryElements do
     <div class={["wop-summary-actions", @class]} {@rest}>{render_slot(@inner_block)}</div>
     """
   end
-
-  attr :class, :any, default: nil
-  attr :rest, :global
-  slot :inner_block, required: true
-
-  def action(assigns) do
-    ~H"""
-    <button type="button" class={["wop-summary-action", @class]} {@rest}>
-      {render_slot(@inner_block)}
-    </button>
-    """
-  end
 end
