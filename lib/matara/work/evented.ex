@@ -10,6 +10,7 @@ defmodule Matara.Work.Evented do
   alias Matara.Work.Evented.{
     ApprovalRequest,
     Approvals,
+    Asks,
     Attachments,
     Codec,
     History,
@@ -68,6 +69,110 @@ defmodule Matara.Work.Evented do
       {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
     end
   end
+
+  defdelegate get_ask(scope, id), to: Asks, as: :get
+  defdelegate ask_recipient(ask), to: Asks, as: :recipient
+  defdelegate ask_addressed_to?(ask, scope), to: Asks, as: :addressed_to?
+  defdelegate open_asks_by_work_order(scope), to: Asks, as: :open_addressed_by_work_order
+
+  def list_addressed_open_asks(scope, work_order_id, page) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
+         do: Asks.list_open_addressed(scope, id, page)
+  end
+
+  def addressed_open_ask_counts(scope, work_order_id) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
+         do: {:ok, Asks.open_addressed_counts(scope, id)}
+  end
+
+  def waiting_approvals_by_work_order(scope) do
+    from request in waiting_requests(answerable_requests(scope)),
+      group_by: request.work_order_id,
+      select: %{
+        work_order_id: request.work_order_id,
+        count: count(),
+        oldest_at: min(request.raised_at)
+      }
+  end
+
+  def list_waiting_approval_requests(scope, work_order_id, page) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id) do
+      from(request in waiting_requests(answerable_requests(scope)),
+        join: item in Views.WorkItem,
+        on: item.id == request.work_item_id,
+        join: station in ^Revisions.stations(),
+        on: station.id == item.station_id,
+        where: request.work_order_id == ^id,
+        select: {request, station.id, station.name}
+      )
+      |> Page.paginate(:id, page, fn {request, station_id, station_name} ->
+        request
+        |> ApprovalRequest.project()
+        |> Map.merge(%{station_id: station_id, station_name: station_name})
+      end)
+    end
+  end
+
+  def work_order_approval_waiting?(work_order_id),
+    do: Repo.exists?(where(waiting_requests(), [r], r.work_order_id == ^work_order_id))
+
+  def approval_waiting_work_item_ids(work_item_ids) do
+    from(request in waiting_requests(),
+      where: request.work_item_id in ^work_item_ids,
+      distinct: true,
+      select: request.work_item_id
+    )
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
+  def needs_you_work_order_count(%Scope{kind: :person} = scope) do
+    asks = select(Asks.open_addressed(scope), [ask], %{work_order_id: ask.work_order_id})
+
+    approvals =
+      scope
+      |> answerable_requests()
+      |> waiting_requests()
+      |> select([request], %{work_order_id: request.work_order_id})
+
+    Repo.one(from work_order in subquery(union(asks, ^approvals)), select: count())
+  end
+
+  def needs_you_work_order_count(_scope), do: 0
+
+  defp waiting_requests(query \\ ApprovalRequest),
+    do: where(query, [request], request.state == "waiting")
+
+  def root_push_back(work_order_id) do
+    from(entry in Views.WorkOrderHistoryEntry,
+      join: work_order in Views.WorkOrder,
+      on:
+        work_order.id == entry.work_order_id and
+          work_order.root_work_item_id == entry.work_item_id,
+      where: work_order.id == ^work_order_id and entry.kind == "pushed_back",
+      order_by: [desc: entry.seq],
+      limit: 1
+    )
+    |> Repo.all()
+    |> History.put_texts()
+    |> case do
+      [entry] ->
+        %{
+          reasons: entry.texts["reasons"],
+          round: entry.detail["round"],
+          rounds: entry.detail["rounds"]
+        }
+
+      [] ->
+        nil
+    end
+  end
+
+  def floor_has_work_orders?(floor_id),
+    do: Repo.exists?(from work_order in Views.WorkOrder, where: work_order.floor_id == ^floor_id)
+
+  def subscribe_work_orders,
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, History.work_orders_topic())
 
   defdelegate get_work_item(scope, id), to: WorkItems, as: :get
 
