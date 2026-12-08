@@ -5,6 +5,7 @@
 @import "phoenix-colocated/matara/colocated.css";
 @import "../vendor/mishka_chelekom.css";
 @import "./themes.css";
+@import "./components/layouts.css";
 @import "./components/layouts/top_nav.css";
 @import "./components/layouts/page_container.css";
 @import "./other-screens.css";
