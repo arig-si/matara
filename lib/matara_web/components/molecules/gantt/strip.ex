@@ -1,8 +1,8 @@
-defmodule MataraWeb.WorkOrderPage.GanttStrip do
+defmodule MataraWeb.Components.Molecules.Gantt.Strip do
   @moduledoc false
   use Phoenix.Component
 
-  alias MataraWeb.WorkOrderPage.{GanttBar, GanttNow, GanttWindowBox}
+  alias MataraWeb.Components.Molecules.Gantt.{Bar, Now, WindowBox}
 
   attr :rows, :list, required: true
   attr :bands, :list, required: true
@@ -20,23 +20,23 @@ defmodule MataraWeb.WorkOrderPage.GanttStrip do
       >
       </div>
       <div :for={item <- @rows} class="gantt-strip-row">
-        <GanttBar.bar
+        <Bar.bar
           :if={item.bars.shown?}
           kind={:span}
           left={item.bars.span.left}
           width={item.bars.span.width}
         />
-        <GanttBar.bar :for={w <- item.bars.work} kind={:work} left={w.left} width={w.width} />
-        <GanttBar.bar
+        <Bar.bar :for={w <- item.bars.work} kind={:work} left={w.left} width={w.width} />
+        <Bar.bar
           :for={n <- item.bars.needs}
           kind={:needs}
           left={n.left}
           width={n.width}
         />
-        <GanttBar.bar :for={h <- item.bars.held} kind={:held} left={h.left} width={h.width} />
+        <Bar.bar :for={h <- item.bars.held} kind={:held} left={h.left} width={h.width} />
       </div>
-      <GanttNow.strip_line :if={@now_x} x={@now_x} />
-      <GanttWindowBox.window_box />
+      <Now.strip_line :if={@now_x} x={@now_x} />
+      <WindowBox.window_box />
     </div>
     """
   end

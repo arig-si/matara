@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.GanttPhoneGap do
+defmodule MataraWeb.Components.Molecules.Gantt.PhoneGap do
   @moduledoc false
   use Phoenix.Component
 

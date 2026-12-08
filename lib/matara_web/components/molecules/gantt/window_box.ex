@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.GanttWindowBox do
+defmodule MataraWeb.Components.Molecules.Gantt.WindowBox do
   @moduledoc false
   use Phoenix.Component
 

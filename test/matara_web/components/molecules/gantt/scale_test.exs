@@ -1,7 +1,7 @@
-defmodule MataraWeb.WorkOrderPage.GanttScaleTest do
+defmodule MataraWeb.Components.Molecules.Gantt.ScaleTest do
   use ExUnit.Case, async: true
 
-  alias MataraWeb.WorkOrderPage.GanttScale
+  alias MataraWeb.Components.Molecules.Gantt.Scale
 
   @start ~U[2026-12-02 10:00:00Z]
 
@@ -27,7 +27,7 @@ defmodule MataraWeb.WorkOrderPage.GanttScaleTest do
     do: %{started_at: @start, work_items: items, now: now}
 
   test "a running Work Order has a now line at the end of the scale" do
-    scale = GanttScale.build(data([item(%{working: [%{from: at(0), to: nil}]})], at(30)))
+    scale = Scale.build(data([item(%{working: [%{from: at(0), to: nil}]})], at(30)))
 
     assert scale.now_x == scale.width
     assert scale.now_x > 0
@@ -35,10 +35,10 @@ defmodule MataraWeb.WorkOrderPage.GanttScaleTest do
 
   test "an ended Work Order has no now line" do
     ended = item(%{ended_at: at(30), working: [%{from: at(0), to: at(30)}]})
-    scale = GanttScale.build(data([ended], nil))
+    scale = Scale.build(data([ended], nil))
 
     assert scale.now_x == nil
-    assert scale.t1 == GanttScale.ms(at(30))
+    assert scale.t1 == Scale.ms(at(30))
   end
 
   test "a long quiet stretch is folded into a band" do
@@ -49,7 +49,7 @@ defmodule MataraWeb.WorkOrderPage.GanttScaleTest do
       })
     ]
 
-    scale = GanttScale.build(data(items, nil))
+    scale = Scale.build(data(items, nil))
 
     assert [:span, :band, :span] = Enum.map(scale.segments, & &1.kind)
     assert [%{reason: "nothing running"}] = Enum.filter(scale.segments, &(&1.kind == :band))
@@ -73,7 +73,7 @@ defmodule MataraWeb.WorkOrderPage.GanttScaleTest do
 
     assert [%{reason: "delivered, waiting for you"}] =
              data(items, nil)
-             |> GanttScale.build()
+             |> Scale.build()
              |> Map.fetch!(:segments)
              |> Enum.filter(&(&1.kind == :band))
   end
@@ -86,8 +86,8 @@ defmodule MataraWeb.WorkOrderPage.GanttScaleTest do
         needs_you: [{at(10), nil}]
       })
 
-    scale = GanttScale.build(data([paused], at(20)))
-    bars = GanttScale.bars(scale, paused)
+    scale = Scale.build(data([paused], at(20)))
+    bars = Scale.bars(scale, paused)
 
     assert bars.shown?
     assert [%{left: left, width: work}] = bars.work
@@ -98,9 +98,9 @@ defmodule MataraWeb.WorkOrderPage.GanttScaleTest do
   end
 
   test "a Work Item that never worked is not shown unless it ended" do
-    scale = GanttScale.build(data([item(%{})], at(5)))
+    scale = Scale.build(data([item(%{})], at(5)))
 
-    refute GanttScale.bars(scale, item(%{})).shown?
-    assert GanttScale.bars(scale, item(%{ended_at: at(1)})).shown?
+    refute Scale.bars(scale, item(%{})).shown?
+    assert Scale.bars(scale, item(%{ended_at: at(1)})).shown?
   end
 end

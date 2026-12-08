@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.GanttBand do
+defmodule MataraWeb.Components.Molecules.Gantt.Band do
   @moduledoc false
   use Phoenix.Component
 

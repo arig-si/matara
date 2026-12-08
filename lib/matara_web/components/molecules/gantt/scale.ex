@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.GanttScale do
+defmodule MataraWeb.Components.Molecules.Gantt.Scale do
   @moduledoc false
 
   @px_per_ms 20 / 60_000

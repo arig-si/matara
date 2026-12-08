@@ -1,8 +1,8 @@
-defmodule MataraWeb.WorkOrderPage.GanttPhoneRow do
+defmodule MataraWeb.Components.Molecules.Gantt.PhoneRow do
   @moduledoc false
   use Phoenix.Component
 
-  alias MataraWeb.WorkOrderPage.GanttBar
+  alias MataraWeb.Components.Molecules.Gantt.Bar
 
   attr :href, :string, required: true
   attr :selected, :boolean, default: false
@@ -27,10 +27,10 @@ defmodule MataraWeb.WorkOrderPage.GanttPhoneRow do
         <span :if={@mark} class="gantt-mark">{@mark}</span>
       </span>
       <span class="gantt-track">
-        <GanttBar.bar :if={@bars.shown?} kind={:span} left={@bars.span.left} width={@bars.span.width} />
-        <GanttBar.bar :for={w <- @bars.work} kind={:work} left={w.left} width={w.width} />
-        <GanttBar.bar :for={n <- @bars.needs} kind={:needs} left={n.left} width={n.width} />
-        <GanttBar.bar :for={h <- @bars.held} kind={:held} left={h.left} width={h.width} />
+        <Bar.bar :if={@bars.shown?} kind={:span} left={@bars.span.left} width={@bars.span.width} />
+        <Bar.bar :for={w <- @bars.work} kind={:work} left={w.left} width={w.width} />
+        <Bar.bar :for={n <- @bars.needs} kind={:needs} left={n.left} width={n.width} />
+        <Bar.bar :for={h <- @bars.held} kind={:held} left={h.left} width={h.width} />
         <i class="gantt-arrow gantt-arrow-left"></i>
         <i class="gantt-arrow gantt-arrow-right"></i>
       </span>

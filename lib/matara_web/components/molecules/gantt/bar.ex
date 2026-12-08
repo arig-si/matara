@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.GanttBar do
+defmodule MataraWeb.Components.Molecules.Gantt.Bar do
   @moduledoc false
   use Phoenix.Component
 
