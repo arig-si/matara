@@ -1,7 +1,7 @@
 defmodule MataraWeb.WorkOrderPage.Slice.NeedsYou do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.{Pause, Stops}
+  alias MataraWeb.WorkOrderPage.Slice.{Pause, PushedBack, Stops}
 
   def build(source) do
     %{order: order, items: items, ask_log: ask_log, events: events} = source
@@ -27,11 +27,33 @@ defmodule MataraWeb.WorkOrderPage.Slice.NeedsYou do
           }
         end
         |> sort(),
+      pushed_back: pushed_back(root, source),
       delivery: delivery(root, events, source),
       out_of_budget: out_of_budget(source, root),
       last_seq: events |> List.last() |> Map.fetch!(:seq)
     }
   end
+
+  defp pushed_back(%{state: "pushed_back"} = root, source) do
+    case PushedBack.open(source) do
+      nil ->
+        nil
+
+      round ->
+        %{
+          work_item_id: root.id,
+          title: root.title,
+          request: source.root && source.root.request,
+          station: Map.get(source.station_names, root.station_id) || round.by,
+          round: round.round,
+          rounds: round.rounds,
+          at: round.at,
+          text: round.text
+        }
+    end
+  end
+
+  defp pushed_back(_root, _source), do: nil
 
   defp out_of_budget(%{order: order} = source, %{state: "paused"} = root) do
     %{

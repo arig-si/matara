@@ -1,7 +1,7 @@
 defmodule MataraWeb.WorkOrderPage.Slice.Summary do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.{Hold, Pause, Progress, Review, Stage, Stops}
+  alias MataraWeb.WorkOrderPage.Slice.{Hold, Pause, Progress, PushedBack, Review, Stage, Stops}
 
   def build(source) do
     %{order: order, floor: floor, events: events, stretches: stretches} = source
@@ -14,6 +14,7 @@ defmodule MataraWeb.WorkOrderPage.Slice.Summary do
     finish = root_stretches.ended_at || now
 
     review_at = Review.since(source, order.root_item_id)
+    pushed_back_at = PushedBack.since(source, order.root_item_id)
 
     review_seconds =
       source
@@ -41,6 +42,7 @@ defmodule MataraWeb.WorkOrderPage.Slice.Summary do
       paused_at: paused_at,
       paused_seconds: paused_seconds,
       review_waiting_seconds: review_at && seconds(review_at, now),
+      pushed_back_waiting_seconds: pushed_back_at && seconds(pushed_back_at, now),
       in_work_seconds: max(seconds(committed_at, finish) - paused_seconds - review_seconds, 0),
       elapsed_seconds: seconds(started_at, finish),
       agents_worked_seconds:
@@ -66,7 +68,8 @@ defmodule MataraWeb.WorkOrderPage.Slice.Summary do
 
   defp waiting_seconds(source, root_stretches, finish) do
     review_and_pause =
-      for %{state: state} = stretch <- root_stretches.states, state in ["in_review", "paused"] do
+      for %{state: state} = stretch <- root_stretches.states,
+          state in ["in_review", "paused", "pushed_back"] do
         {stretch.from, stretch.to || finish}
       end
 

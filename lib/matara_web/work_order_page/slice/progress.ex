@@ -1,7 +1,7 @@
 defmodule MataraWeb.WorkOrderPage.Slice.Progress do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.{Pause, Review}
+  alias MataraWeb.WorkOrderPage.Slice.{Pause, PushedBack, Review}
 
   @path ["Submitted", "Committed", "In work", "Delivered", "Accepted"]
 
@@ -24,7 +24,31 @@ defmodule MataraWeb.WorkOrderPage.Slice.Progress do
       |> List.update_at(position, &current(&1, root, source))
       |> List.update_at(position, &stopped(&1, root, source))
       |> add_send_back_round(Map.get(source.send_backs, root.id, []))
+      |> add_push_back(root, source)
     end
+  end
+
+  defp add_push_back(steps, %{state: "pushed_back"}, source) do
+    round = PushedBack.open(source)
+
+    steps
+    |> List.update_at(1, &%{label: &1.label, status: :todo})
+    |> List.insert_at(1, %{
+      label: "Pushed back",
+      status: :stopped,
+      text: pushed_back_text(round, PushedBack.since(source, source.order.root_item_id)),
+      mark: "Waiting for your amendment",
+      mark_href: "#work-order-needs-you"
+    })
+  end
+
+  defp add_push_back(steps, _root, _source), do: steps
+
+  defp pushed_back_text(nil, _at), do: nil
+
+  defp pushed_back_text(round, at) do
+    "Round #{round.round} of #{round.rounds}" <>
+      if(at, do: "\n" <> Calendar.strftime(at, "%b %-d, %H:%M UTC"), else: "")
   end
 
   defp position("accepted"), do: 5
@@ -122,8 +146,6 @@ defmodule MataraWeb.WorkOrderPage.Slice.Progress do
 
   defp in_work_text(0), do: ""
   defp in_work_text(count), do: ", #{count} in work"
-
-  defp mark(%{state: "pushed_back"}, _source), do: "Waiting for your amendment"
 
   defp mark(%{state: state} = root, source) when state in ["in_handoff", "in_work"] do
     [

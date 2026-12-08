@@ -104,6 +104,35 @@ defmodule MataraWeb.WorkOrderPage.EventFacts do
 
   defp delivery_step(_event, acc), do: acc
 
+  def push_backs(events, root_id) do
+    events
+    |> Enum.filter(&(&1.work_item_id == root_id and &1.kind in ~w(pushed_back amended)))
+    |> Enum.sort_by(& &1.seq)
+    |> Enum.reduce([], &push_back_step/2)
+    |> Enum.reverse()
+  end
+
+  defp push_back_step(%{kind: "pushed_back"} = event, acc) do
+    [
+      %{
+        round: event.detail["round"],
+        rounds: event.detail["rounds"],
+        at: event.at,
+        by: event.actor["name"],
+        text: event.detail["reasons"],
+        reply: nil
+      }
+      | acc
+    ]
+  end
+
+  defp push_back_step(%{kind: "amended"} = event, [%{reply: nil} = round | rest]) do
+    reply = %{at: event.at, by: event.actor["name"], text: event.detail["reply"]}
+    [%{round | reply: reply} | rest]
+  end
+
+  defp push_back_step(_event, acc), do: acc
+
   def send_backs(events) do
     events
     |> Enum.filter(&(&1.kind == "rejected"))

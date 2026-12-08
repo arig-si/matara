@@ -1,7 +1,7 @@
 defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.{Hold, Pause, Review, Stops}
+  alias MataraWeb.WorkOrderPage.Slice.{Hold, Pause, PushedBack, Review, Stops}
 
   def build(source) do
     %{order: order, stretches: stretches} = source
@@ -13,8 +13,12 @@ defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
       |> Enum.map(&work_item(&1, source, needs_you))
       |> Enum.sort_by(&{not &1.root?, DateTime.to_unix(&1.started_at, :microsecond), &1.id})
 
+    root_row = Enum.find(work_items, & &1.root?)
+
     %{
-      work_started?: Enum.any?(stretches, fn {_id, s} -> s.working != [] end),
+      shown?:
+        Enum.any?(stretches, fn {_id, s} -> s.working != [] end) or
+          (root_row != nil and root_row.needs_you != []),
       order_id: order.id,
       selected_id: source.selected && source.selected.id,
       started_at: hd(source.events).at,
@@ -57,11 +61,17 @@ defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
       holds: if(worked?, do: Hold.stretches(source, item.id), else: []),
       needs_you:
         Map.get(needs_you, item.id, []) ++
-          paused_stretches(source, item.id, stretches) ++ review_stretches(source, item),
+          paused_stretches(source, item.id, stretches) ++
+          review_stretches(source, item) ++
+          pushed_back_stretches(source, item),
       asks: asks(item, source),
       send_backs: Map.get(source.send_backs, item.id, []),
       own_spend_nano: item.own_spend_nano
     }
+  end
+
+  defp pushed_back_stretches(source, item) do
+    if item.id == source.order.root_item_id, do: PushedBack.stretches(source, item.id), else: []
   end
 
   defp review_stretches(source, item) do
