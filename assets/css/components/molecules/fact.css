@@ -30,3 +30,6 @@
   font-weight: 700;
 }
 .wop-summary-fact[data-flagged="true"] strong { color: var(--needs-you-border); }
+
+.wop-summary-fact-below { color: var(--muted); font-size: 12.5px; }
+.wop-summary-fact-below [role="meter"] { min-inline-size: 120px; margin-block-start: 4px; }

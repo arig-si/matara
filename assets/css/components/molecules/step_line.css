@@ -1,0 +1,14 @@
+.step-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  margin: 0;
+}
+
+.step-line-steps { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.step-line .work-bead { display: inline-block; align-self: center; margin-inline-end: 6px; }
+.step-line-current { color: var(--state-color); font-size: 17px; font-weight: 700; }
+.step-line-next { color: var(--faint); font-size: 14px; font-weight: 600; }
+.step-line-count { color: var(--muted); font-size: 12.5px; white-space: nowrap; }

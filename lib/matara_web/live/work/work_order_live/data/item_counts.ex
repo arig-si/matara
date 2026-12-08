@@ -1,7 +1,7 @@
 defmodule MataraWeb.Work.WorkOrderLive.Data.ItemCounts do
   @moduledoc false
 
-  alias MataraWeb.Work.WorkOrderLive.Data.{Hold, Pause, Stops}
+  alias MataraWeb.Work.WorkOrderLive.Data.Hold
 
   def build(%{items: items} = source) do
     %{
@@ -15,29 +15,18 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ItemCounts do
     if Map.fetch!(stretches, order.root_item_id).ended_at do
       []
     else
-      [
-        {"working", Enum.count(source.items, &working?(&1, source))},
-        {"waiting for you", waiting_for_you(source)},
-        {"on hold", length(Hold.held_items(source))},
-        {"paused", length(Pause.paused_items(source))}
-      ]
-      |> Enum.reject(fn {_label, count} -> count == 0 end)
+      working = Enum.filter(source.items, &working?(&1, source))
+
+      case Enum.reject(working, &(&1.id == order.root_item_id)) do
+        [] -> working
+        children -> children
+      end
+      |> Enum.map(& &1.title)
     end
   end
 
   defp working?(item, source) do
     item.state == "in_work" and not Hold.held?(item) and
       match?([_ | _], get_in(source.stretches, [item.id, :working]) || [])
-  end
-
-  defp waiting_for_you(source) do
-    stops = Stops.of_customer_asks(source)
-
-    asking =
-      for ask <- source.open_customer_asks, %{item_id: id} <- [stops[ask.id]], do: id
-
-    root = source.order.root_item_id
-    root_waiting = if source.root.state in ["in_review", "pushed_back"], do: [root], else: []
-    (asking ++ root_waiting) |> Enum.uniq() |> length()
   end
 end

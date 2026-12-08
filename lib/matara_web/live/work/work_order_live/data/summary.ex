@@ -1,7 +1,7 @@
 defmodule MataraWeb.Work.WorkOrderLive.Data.Summary do
   @moduledoc false
 
-  alias MataraWeb.Work.WorkOrderLive.Data.{ItemCounts, Pause, Stage, StateLine}
+  alias MataraWeb.Work.WorkOrderLive.Data.{ItemCounts, Pause, Phase, Stage}
   alias MataraWeb.Work.WorkOrderLive.Format
 
   def build(source) do
@@ -13,7 +13,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Summary do
       actionable?: source.actionable?,
       title: order.title,
       stage: Stage.of(source),
-      state_line: StateLine.build(source, DateTime.utc_now()),
+      phase: Phase.build(source, DateTime.utc_now()),
       first_sentence: first_sentence(source.root && source.root.request),
       revision: floor.revision,
       submitted_by: submitted.actor["name"],
