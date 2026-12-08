@@ -49,10 +49,10 @@ defmodule Matara.Work.Approvals do
   alias Matara.{Page, Repo, Revisions}
   alias Matara.Work.Events.{WorkItemAccepted, WorkItemCancelled}
   alias Matara.Work.{ApprovalClaim, ApprovalRequest, History}
-  alias Matara.Work.{Ids, Policy}
+  alias Matara.Work.{Ids, Policy, WorkItemState}
   alias Matara.Work.Views.{WorkItem, WorkOrder}
 
-  @final_states ~w(accepted cancelled)
+  @ended_states WorkItemState.ended_strings()
   @session [runner_session_id: :id]
 
   def get_claim(item) do
@@ -530,8 +530,8 @@ defmodule Matara.Work.Approvals do
       )
 
     case states do
-      {state, _root} when state in @final_states -> {:error, {:rule, "Work Item ended"}}
-      {_state, root} when root in @final_states -> {:error, {:rule, "Work Order ended"}}
+      {state, _root} when state in @ended_states -> {:error, {:rule, "Work Item ended"}}
+      {_state, root} when root in @ended_states -> {:error, {:rule, "Work Order ended"}}
       _ -> :ok
     end
   end

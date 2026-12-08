@@ -1,12 +1,13 @@
 defmodule MataraWeb.Work.WorkOrderLive.Data.ItemCounts do
   @moduledoc false
 
+  alias Matara.Work
   alias MataraWeb.Work.WorkOrderLive.Data.Hold
 
   def build(%{items: items} = source) do
     %{
       total: length(items),
-      done: Enum.count(items, &(&1.state in ["accepted", "cancelled"])),
+      done: Enum.count(items, &Work.work_item_ended?/1),
       now: now(source)
     }
   end

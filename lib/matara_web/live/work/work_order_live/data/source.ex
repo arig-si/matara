@@ -7,7 +7,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
   alias MataraWeb.Work.WorkOrderLive.Data.EventFacts
 
   @page %{"limit" => 100}
-  @ended ~w(accepted cancelled)
 
   def load(scope, work_order_id, selected_work_item_id) do
     with {:ok, view} <- Work.get_work_order(scope, work_order_id),
@@ -148,8 +147,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
         id = to_string(view.id)
 
         case {Map.get(acc, id), working_since(view)} do
-          {%{ended_at: nil} = item, %DateTime{} = since} when view.state not in @ended ->
-            Map.put(acc, id, %{item | working: item.working ++ [%{from: since, to: nil}]})
+          {%{ended_at: nil} = item, %DateTime{} = since} ->
+            if Work.work_item_ended?(view),
+              do: acc,
+              else: Map.put(acc, id, %{item | working: item.working ++ [%{from: since, to: nil}]})
 
           _ ->
             acc
