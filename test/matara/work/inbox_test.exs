@@ -1,0 +1,394 @@
+defmodule Matara.Work.InboxTest do
+  use ExUnit.Case, async: true
+
+  alias Matara.Work.{Inbox, InboxWording}
+  alias Matara.Work.Events.{RunnerHeld, RunnerRetried, WorkItemCreated}
+  alias Matara.WorkTexts
+  alias Matara.Work.Ids
+  alias Matara.Work.WorkOrder
+
+  setup do
+    root = Ids.new_work_item_id()
+    child = Ids.new_work_item_id()
+    lead = Ecto.UUID.generate()
+    packer = Ecto.UUID.generate()
+    member = Ecto.UUID.generate()
+
+    story =
+      %{work_order: %WorkOrder{id: Ids.new_work_order_id()}, events: [], texts: %{}}
+      |> act(:submit_work_order, %{
+        floor_id: Ecto.UUID.generate(),
+        revision_id: Ecto.UUID.generate(),
+        station_id: lead,
+        customer_id: nil,
+        due_on: nil,
+        title: "Delivery",
+        request: "Prepare the delivery",
+        acceptance: "Delivered",
+        profile: "default",
+        budget_nano: 100,
+        root_work_item_id: root,
+        submitted_by_user_id: member
+      })
+      |> commit(root)
+      |> act(:create_child_work_item, %{
+        work_item_id: root,
+        child_work_item_id: child,
+        station_id: packer,
+        title: "Packing",
+        request: "Pack the delivery",
+        acceptance: nil,
+        profile: "default",
+        budget_nano: 40
+      })
+
+    names = %{
+      {:station, lead} => "lead",
+      {:station, packer} => "packer",
+      {:user, member} => "member@example.com"
+    }
+
+    %{story: story, root: root, child: child, member: member, names: names}
+  end
+
+  defp act(story, action, params) do
+    {params, texts} = WorkTexts.refer_with_texts(params, story.work_order.id)
+    {:ok, events} = apply(WorkOrder, action, [story.work_order, params])
+
+    %{
+      work_order: Enum.reduce(events, story.work_order, &WorkOrder.apply_event(&2, &1)),
+      events: story.events ++ events,
+      texts: Map.merge(story.texts, texts)
+    }
+  end
+
+  defp commit(story, id),
+    do: act(story, :commit_work_item, %{work_item_id: id, understanding: "I will"})
+
+  defp push_back(story, id),
+    do:
+      act(story, :push_back_work_item, %{
+        work_item_id: id,
+        reasons: "Which box?",
+        handoff_rounds: 3
+      })
+
+  defp return(story, id),
+    do: story |> commit(id) |> act(:return_work_item, %{work_item_id: id, result: "Done"})
+
+  defp amend(story, id, changes \\ %{}) do
+    params = %{
+      work_item_id: id,
+      reply: "The small box",
+      title: nil,
+      request: nil,
+      acceptance: nil,
+      amended_by_user_id: nil
+    }
+
+    act(story, :amend_work_item, Map.merge(params, changes))
+  end
+
+  defp spend(story, id, amount) do
+    act(story, :report_spend, %{
+      work_item_id: id,
+      amount_nano: amount,
+      input_tokens: nil,
+      output_tokens: nil,
+      cache_read_tokens: nil,
+      cache_write_tokens: nil,
+      model: nil,
+      estimate: nil
+    })
+  end
+
+  defp ask(story, id, ask_to, text) do
+    act(story, :ask, %{
+      work_item_id: id,
+      ask_id: Ids.new_ask_id(),
+      ask_to: ask_to,
+      text: text,
+      wait: true,
+      regarding_id: nil
+    })
+  end
+
+  defp held(story, id, reason, detail),
+    do: runner(story, %RunnerHeld{work_item_id: id, reason: reason, detail: detail, run: 0})
+
+  defp retried(story, id) do
+    runner(story, %RunnerRetried{
+      work_item_id: id,
+      work_order_id: story.work_order.id,
+      released: :crashes,
+      at: DateTime.utc_now()
+    })
+  end
+
+  defp runner(story, event), do: %{story | events: story.events ++ [event]}
+
+  defp last_ask_id(story, id), do: List.last(story.work_order.work_items[id].ask_ids)
+
+  defp project(story) do
+    known = %{work_items: %{}, asks: %{}, entries: %{}, states: %{}}
+
+    story.events
+    |> Enum.with_index(1)
+    |> Enum.reduce(known, fn {event, position}, known ->
+      event
+      |> Inbox.receive_event(&lookup(known, &1))
+      |> Enum.reduce(known, &write(&2, position, &1))
+    end)
+  end
+
+  defp lookup(known, {:work_item, id}), do: known.work_items[id]
+  defp lookup(known, {:ask, id}), do: known.asks[id]
+
+  defp write(known, _position, {:open, inbox}),
+    do: %{put_in(known.work_items[inbox.id], inbox) | states: told(known, inbox.id, inbox.state)}
+
+  defp write(known, _position, {:ask, ask}), do: put_in(known.asks[ask.id], ask)
+
+  defp write(known, _position, {:state, id, state}) do
+    known = put_in(known.work_items[id].state, state)
+    %{known | states: told(known, id, state)}
+  end
+
+  defp write(known, position, {:entry, id, entry}),
+    do:
+      update_in(
+        known.entries,
+        &Map.update(&1, id, [{position, entry}], fn e -> e ++ [{position, entry}] end)
+      )
+
+  defp told(known, id, state), do: Map.update(known.states, id, [state], &(&1 ++ [state]))
+
+  defp texts(story, id, names) do
+    story
+    |> project()
+    |> Map.fetch!(:entries)
+    |> Map.get(id, [])
+    |> Enum.map(fn {_position, entry} -> InboxWording.text(entry, names, story.texts) end)
+  end
+
+  test "receives its children's push back, commit, result and cancellation", ctx do
+    story =
+      ctx.story
+      |> push_back(ctx.child)
+      |> amend(ctx.child)
+      |> return(ctx.child)
+      |> act(:cancel_work_item, %{work_item_id: ctx.child, reason: nil, cancelled_by_user_id: nil})
+
+    c = to_string(ctx.child)
+
+    assert texts(story, ctx.root, ctx.names) == [
+             "packer pushed back on Work Item #{c} (round 1 of 3). Its reasons:\nWhich box?\n" <>
+               "Reply with amend_work_item(item_id: \"#{c}\", reply, title?, request?, acceptance?), changing the item or keeping it as it is.",
+             "packer committed to Work Item #{c}. Its understanding:\nI will\nNothing needs acknowledging.",
+             "Result returned by packer for Work Item #{c}. Use accept(item_id) or reject(item_id, reason).\nDone",
+             "You cancelled Work Item #{c}. No reason was given.\n" <>
+               "It and every item below it that was not accepted are gone: expect no result from them, and do not wait for them."
+           ]
+  end
+
+  test "names the person who cancelled a child", ctx do
+    story =
+      act(ctx.story, :cancel_work_item, %{
+        work_item_id: ctx.child,
+        reason: "Not needed",
+        cancelled_by_user_id: ctx.member
+      })
+
+    assert texts(story, ctx.root, ctx.names) == [
+             "Work Item #{ctx.child} was cancelled by member@example.com. Reason:\nNot needed\n" <>
+               "It and every item below it that was not accepted are gone: expect no result from them, and do not wait for them."
+           ]
+  end
+
+  test "receives the amendment, rejection and budget change of its own Work Item", ctx do
+    story =
+      ctx.story
+      |> push_back(ctx.child)
+      |> amend(ctx.child, %{title: "Small packing"})
+      |> return(ctx.child)
+      |> act(:reject_work_item, %{
+        work_item_id: ctx.child,
+        reason: "Wrong box",
+        rejected_by_user_id: nil
+      })
+      |> act(:change_budget, %{work_item_id: ctx.child, delta_nano: 10, changed_by_user_id: nil})
+
+    assert texts(story, ctx.child, ctx.names) == [
+             "Your item was amended by lead, a reply to your push back:\nThe small box\n" <>
+               "New title:\nSmall packing\nReview it again, then commit_work_item or push_back.",
+             "Your result was rejected by lead. Reason:\nWrong box",
+             "Your budget changed from <$0.01 to <$0.01 (by lead)."
+           ]
+  end
+
+  test "names the person who changed the budget of a root Work Item", ctx do
+    story =
+      act(ctx.story, :change_budget, %{
+        work_item_id: ctx.root,
+        delta_nano: -10,
+        changed_by_user_id: ctx.member
+      })
+
+    assert [text] = texts(story, ctx.root, ctx.names)
+    assert text =~ "(by member@example.com)."
+  end
+
+  test "says an amendment after a commit starts the handoff again", ctx do
+    story = ctx.story |> commit(ctx.child) |> amend(ctx.child)
+
+    assert texts(story, ctx.child, ctx.names) == [
+             "Your item was amended by lead, amended after you committed: it is back in handoff with fresh rounds of push back:\n" <>
+               "The small box\nThe item is unchanged.\nReview it again, then commit_work_item or push_back."
+           ]
+  end
+
+  test "receives the Asks to it and the answers to its own Asks", ctx do
+    story = ask(ctx.story, ctx.child, :customer, "Which size?")
+    incoming = last_ask_id(story, ctx.child)
+
+    story =
+      story
+      |> act(:answer_ask, %{ask_id: incoming, answer: "Large", answered_by_user_id: nil})
+      |> ask(ctx.root, :customer, "Which door?")
+
+    outgoing = last_ask_id(story, ctx.root)
+
+    story =
+      act(story, :answer_ask, %{
+        ask_id: outgoing,
+        answer: "The back door",
+        answered_by_user_id: ctx.member
+      })
+
+    assert texts(story, ctx.root, ctx.names) == [
+             "Ask #{incoming} from packer about Work Item #{ctx.child} (they are waiting for your answer):\n" <>
+               "Which size?\nAnswer it with answer(ask_id: \"#{incoming}\", answer).",
+             "Answer to your Ask #{outgoing}, from member@example.com:\nThe back door"
+           ]
+
+    assert texts(story, ctx.child, ctx.names) == [
+             "Answer to your Ask #{incoming}, from lead:\nLarge"
+           ]
+  end
+
+  test "keeps what belongs to other Work Items out", ctx do
+    story =
+      ctx.story
+      |> act(:change_budget, %{
+        work_item_id: ctx.root,
+        delta_nano: 10,
+        changed_by_user_id: ctx.member
+      })
+      |> push_back(ctx.child)
+
+    assert texts(story, ctx.child, ctx.names) == []
+    assert [_budget, _push_back] = texts(story, ctx.root, ctx.names)
+  end
+
+  test "follows the state of every Work Item and tells each change once", ctx do
+    known =
+      ctx.story
+      |> push_back(ctx.child)
+      |> amend(ctx.child)
+      |> commit(ctx.child)
+      |> spend(ctx.child, 40)
+      |> act(:change_budget, %{work_item_id: ctx.child, delta_nano: 10, changed_by_user_id: nil})
+      |> project()
+
+    assert known.states[ctx.root] == [:in_handoff, :in_work]
+
+    assert known.states[ctx.child] == [
+             :in_handoff,
+             :pushed_back,
+             :in_handoff,
+             :in_work,
+             :paused,
+             :in_work
+           ]
+
+    assert known.work_items[ctx.child].state == :in_work
+  end
+
+  test "gives each entry the position of its event", ctx do
+    story = push_back(ctx.story, ctx.child)
+    known = project(story)
+
+    assert [{position, _entry}] = known.entries[ctx.root]
+    assert position == length(story.events)
+  end
+
+  test "receives nothing once its Work Item is accepted", ctx do
+    story =
+      ctx.story
+      |> act(:return_work_item, %{work_item_id: ctx.root, result: "Delivered"})
+      |> act(:accept_work_item, %{work_item_id: ctx.root, accepted_by_user_id: nil})
+
+    known = project(story)
+    assert known.work_items[ctx.root].state == :accepted
+    assert texts(story, ctx.root, ctx.names) == []
+  end
+
+  test "ignores events about Work Items and Asks it does not know", ctx do
+    story = ctx.story |> push_back(ctx.child) |> amend(ctx.child)
+
+    for %type{} = event <- story.events,
+        type != WorkItemCreated,
+        do: assert(Inbox.receive_event(event, fn _key -> nil end) == [])
+
+    story = ask(ctx.story, ctx.child, :customer, "Which size?")
+    ask_id = last_ask_id(story, ctx.child)
+    story = act(story, :answer_ask, %{ask_id: ask_id, answer: "Large", answered_by_user_id: nil})
+    answered = List.last(story.events)
+
+    assert Inbox.receive_event(answered, fn _key -> nil end) == []
+  end
+
+  test "receives a child's Hold, once until a retry, and none for being found not responding",
+       ctx do
+    story =
+      ctx.story
+      |> held(ctx.child, :crashes, "crashed 3 times in a row")
+      |> retried(ctx.child)
+      |> held(ctx.child, :not_responding, "silent")
+      |> retried(ctx.child)
+      |> held(ctx.child, :gave_up, "No tools")
+      |> retried(ctx.child)
+      |> held(ctx.child, :image_incompatible, "Wrong platform")
+
+    c = to_string(ctx.child)
+
+    choices =
+      "retry(item_id: \"#{c}\", reason?) asks for it to be started again as it is; " <>
+        "amend_work_item(item_id: \"#{c}\", reply, title?, request?, acceptance?) changes it first and sends it back to handoff; " <>
+        "cancel(item_id: \"#{c}\", reason?) drops it. (reject is only for a result it returned.)"
+
+    assert texts(story, ctx.root, ctx.names) == [
+             "The Station supplying Work Item #{c} kept crashing on it, and it is on hold until you decide. Why:\n" <>
+               "crashed 3 times in a row\n" <> choices,
+             "The Station supplying Work Item #{c} gave up on it, and it is on hold until you decide. Why:\n" <>
+               "No tools\n" <> choices,
+             "The Runtime rejected the Station image for Work Item #{c}, and it is on hold until you decide. Why:\n" <>
+               "Wrong platform\n" <> choices
+           ]
+
+    assert texts(story, ctx.child, ctx.names) == []
+  end
+
+  test "receives no Hold of its own Work Item, nor once it is accepted", ctx do
+    story = held(ctx.story, ctx.root, :crashes, "crashed 3 times in a row")
+    assert texts(story, ctx.root, ctx.names) == []
+
+    story =
+      ctx.story
+      |> act(:return_work_item, %{work_item_id: ctx.root, result: "Delivered"})
+      |> act(:accept_work_item, %{work_item_id: ctx.root, accepted_by_user_id: nil})
+      |> held(ctx.child, :crashes, "crashed 3 times in a row")
+
+    assert texts(story, ctx.root, ctx.names) == []
+  end
+end

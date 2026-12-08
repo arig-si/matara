@@ -2,12 +2,12 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   @moduledoc false
 
   alias Matara.Money
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias MataraWeb.WorkJson
   alias MataraWeb.Endpoint
 
   def call("work_item", scope, _args) do
-    with {:ok, item} <- Evented.get_runner_view(scope, scope.subject_id) do
+    with {:ok, item} <- Work.get_runner_view(scope, scope.subject_id) do
       profile = if item.profile, do: item.profile.name, else: "none"
       kind = String.replace(item.kind, "_", " ")
 
@@ -27,8 +27,8 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   end
 
   def call("work_order", scope, _args) do
-    with {:ok, item} <- Evented.get_work_item(scope, scope.subject_id),
-         {:ok, work_order} <- Evented.get_work_order(scope, item.work_order_id) do
+    with {:ok, item} <- Work.get_work_item(scope, scope.subject_id),
+         {:ok, work_order} <- Work.get_work_order(scope, item.work_order_id) do
       order = WorkJson.work_order_detail({work_order, false})
 
       {:ok,
@@ -38,7 +38,7 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   end
 
   def call("stations", scope, _args) do
-    with {:ok, view} <- Evented.get_runner_view(scope, scope.subject_id) do
+    with {:ok, view} <- Work.get_runner_view(scope, scope.subject_id) do
       prefix = "You (#{view.station.name}) send to"
 
       case view.stations do
@@ -49,7 +49,7 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   end
 
   def call("inbox", scope, _args) do
-    with {:ok, %{text: text}} <- Evented.read_inbox(scope, scope.subject_id),
+    with {:ok, %{text: text}} <- Work.read_inbox(scope, scope.subject_id),
          do: {:ok, text}
   end
 

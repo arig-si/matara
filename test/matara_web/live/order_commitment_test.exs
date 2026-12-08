@@ -5,8 +5,9 @@ defmodule MataraWeb.OrderCommitmentTest do
 
   alias Matara.{AcceptanceFixtures, CrossContext, Repo, Revisions, WorkProjections}
   alias Matara.Accounts
-  alias Matara.Work.{Evented, Views}
-  alias Matara.Work.Evented.Text
+  alias Matara.Work
+  alias Matara.Work.Views
+  alias Matara.Work.Text
 
   @long_commitment """
   Prepare the release notes.
@@ -27,7 +28,7 @@ defmodule MataraWeb.OrderCommitmentTest do
       Revisions.create_station(scope, revision, %{"group_id" => group.id, "name" => "build"})
 
     {:ok, order} =
-      Evented.submit_work_order(scope, %{
+      Work.submit_work_order(scope, %{
         "floor_id" => floor.id,
         "title" => "Publish the release",
         "request" => "Ship the release package",

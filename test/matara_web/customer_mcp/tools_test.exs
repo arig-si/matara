@@ -2,7 +2,8 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   use Matara.DataCase, async: true
 
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
-  alias Matara.Work.{Evented, Ids}
+  alias Matara.Work
+  alias Matara.Work.Ids
   alias Matara.Files.File
   alias Matara.Floors.FloorFile
   alias MataraWeb.CustomerMcp.Tools
@@ -594,31 +595,31 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
   defp submit(person, floor, extra \\ %{}) do
     assert {:ok, work_order} =
-             Evented.submit_work_order(person, Map.merge(order_attrs(floor), extra))
+             Work.submit_work_order(person, Map.merge(order_attrs(floor), extra))
 
     %{id: to_string(work_order.id), root_item_id: to_string(work_order.root_work_item_id)}
   end
 
   defp get_order(scope, id) do
-    with {:ok, work_order} <- Evented.get_work_order(scope, id),
+    with {:ok, work_order} <- Work.get_work_order(scope, id),
          do: {:ok, WorkJson.work_order_detail({work_order, false})}
   end
 
   defp get_item(scope, id) do
-    with {:ok, item} <- Evented.get_work_item(scope, id),
+    with {:ok, item} <- Work.get_work_item(scope, id),
          do: {:ok, WorkJson.work_item_detail({item, false}, scope)}
   end
 
   defp act(scope, id, action, attrs) do
-    with {:ok, _item} <- Evented.act(scope, id, action, attrs), do: get_item(scope, id)
+    with {:ok, _item} <- Work.act(scope, id, action, attrs), do: get_item(scope, id)
   end
 
   defp report_spend(runner, id, attrs) do
-    with {:ok, _state} <- Evented.report_spend(runner, id, attrs), do: get_item(runner, id)
+    with {:ok, _state} <- Work.report_spend(runner, id, attrs), do: get_item(runner, id)
   end
 
   defp list_asks(scope, order_id, page) do
-    with {:ok, page} <- Evented.list_asks(scope, order_id, page),
+    with {:ok, page} <- Work.list_asks(scope, order_id, page),
          do: {:ok, %{page | data: Enum.map(page.data, &WorkJson.ask/1)}}
   end
 
@@ -628,14 +629,14 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
              |> AcceptanceFixtures.runtime_fixture()
              |> CrossContext.authenticate_token()
 
-    assert {:ok, %{token: token}} = Evented.mint_runner_token(runtime, item_id, %{"run" => 1})
+    assert {:ok, %{token: token}} = Work.mint_runner_token(runtime, item_id, %{"run" => 1})
     assert {:ok, runner} = CrossContext.authenticate_token(token)
     runner
   end
 
   defp child(lead, root, station) do
     assert {:ok, child} =
-             Evented.create_child(lead, root, %{
+             Work.create_child(lead, root, %{
                "supplying_station_id" => station.id,
                "title" => "Check the notes",
                "request" => "Verify the release notes.",
@@ -656,7 +657,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
   defp ask(runner, item_id) do
     assert {:ok, ask} =
-             Evented.post_ask(runner, item_id, %{"text" => "Which release?", "wait" => false})
+             Work.post_ask(runner, item_id, %{"text" => "Which release?", "wait" => false})
 
     assert %{state: "open"} = ask = WorkJson.ask(ask)
     ask
@@ -727,7 +728,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
   defp assert_history(projections, person, order, kind, key, value) do
     WorkProjections.settle(projections)
-    assert {:ok, %{data: events}} = Evented.list_history(person, order.id, %{"kind" => kind})
+    assert {:ok, %{data: events}} = Work.list_history(person, order.id, %{"kind" => kind})
     events = Enum.map(events, &WorkJson.history_entry/1)
     root_id = order.root_item_id
     assert %{detail: %{^key => ^value}} = Enum.find(events, &(&1.work_item_id == root_id))

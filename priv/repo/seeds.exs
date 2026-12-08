@@ -6,7 +6,7 @@ if Mix.env() == :dev do
     alias Matara.{Accounts, CrossContext, Floors, Repo, Revisions}
     alias Matara.Accounts.User
     alias Matara.Floors.Floor
-    alias Matara.Work.Evented
+    alias Matara.Work
     alias Matara.Work.Views.{WorkItem, WorkOrder}
 
     @email "owner@example.com"
@@ -96,7 +96,7 @@ if Mix.env() == :dev do
       end
 
       {:ok, order} =
-        Evented.submit_work_order(owner, %{
+        Work.submit_work_order(owner, %{
           "floor_id" => floor.id,
           "title" => @title,
           "request" =>
@@ -131,7 +131,7 @@ if Mix.env() == :dev do
       Enum.each(children, &create_child(root, runtime, owner, &1))
 
       {:ok, _} =
-        Evented.ask(root, root.subject_id, %{
+        Work.ask(root, root.subject_id, %{
           "text" => "Which hostname should the documentation website use?",
           "wait" => false
         })
@@ -143,7 +143,7 @@ if Mix.env() == :dev do
 
     defp create_child(root, runtime, owner, {supplier, title, budget, spent, outcome}) do
       {:ok, child} =
-        Evented.create_child(root, root.subject_id, %{
+        Work.create_child(root, root.subject_id, %{
           "supplier" => supplier,
           "title" => title,
           "request" => title <> ".",
@@ -180,7 +180,7 @@ if Mix.env() == :dev do
 
     defp finish_child(:hold, _root, supplier, runtime) do
       {:ok, _} =
-        Evented.report_actual(runtime, supplier.subject_id, %{
+        Work.report_actual(runtime, supplier.subject_id, %{
           "value" => "crashed",
           "crashes" => 3
         })
@@ -200,17 +200,17 @@ if Mix.env() == :dev do
     end
 
     defp runner(runtime, id) do
-      {:ok, %{token: token}} = Evented.mint_runner_token(runtime, id, %{"run" => 1})
+      {:ok, %{token: token}} = Work.mint_runner_token(runtime, id, %{"run" => 1})
       {:ok, scope} = CrossContext.authenticate_token(token)
       scope
     end
 
     defp act(scope, id, action, attrs) do
-      {:ok, _} = Evented.act(scope, id, action, attrs)
+      {:ok, _} = Work.act(scope, id, action, attrs)
     end
 
     defp spend(scope, cents) do
-      {:ok, _} = Evented.report_spend(scope, scope.subject_id, %{"amount_nano" => nano(cents)})
+      {:ok, _} = Work.report_spend(scope, scope.subject_id, %{"amount_nano" => nano(cents)})
     end
 
     defp nano(cents), do: cents * 10_000_000

@@ -13,7 +13,8 @@ defmodule MataraWeb.OrdersLiveTest do
     WorkProjections
   }
 
-  alias Matara.Work.{Evented, Views}
+  alias Matara.Work
+  alias Matara.Work.Views
 
   setup %{conn: conn} do
     owner = AcceptanceFixtures.person(:owner)
@@ -50,10 +51,10 @@ defmodule MataraWeb.OrdersLiveTest do
 
     review = submit(ctx, ctx.viewer, "Your returned delivery")
 
-    assert {:ok, _} = Evented.act(ctx.viewer, cancelled.root_item_id, "cancel", %{})
+    assert {:ok, _} = Work.act(ctx.viewer, cancelled.root_item_id, "cancel", %{})
 
     assert {:ok, _} =
-             Evented.post_ask(runner(ctx, ask), ask.root_item_id, %{
+             Work.post_ask(runner(ctx, ask), ask.root_item_id, %{
                "text" => "Which release?"
              })
 
@@ -75,7 +76,7 @@ defmodule MataraWeb.OrdersLiveTest do
              [ask.title, review.title] ++
                open_titles ++ [other_customer.title, cancelled.title]
 
-    assert {:ok, _} = Evented.act(ctx.viewer, review.root_item_id, "accept", %{})
+    assert {:ok, _} = Work.act(ctx.viewer, review.root_item_id, "accept", %{})
     WorkProjections.settle(ctx.projections)
 
     assert titles(render(view)) ==
@@ -129,7 +130,7 @@ defmodule MataraWeb.OrdersLiveTest do
 
   defp submit(ctx, scope, title, attrs \\ %{}) do
     assert {:ok, work_order} =
-             Evented.submit_work_order(
+             Work.submit_work_order(
                scope,
                Map.merge(
                  %{
@@ -154,7 +155,7 @@ defmodule MataraWeb.OrdersLiveTest do
 
   defp runner(ctx, %{root_item_id: root}) do
     assert {:ok, %{token: token}} =
-             Evented.mint_runner_token(ctx.runtime, root, %{"run" => 1})
+             Work.mint_runner_token(ctx.runtime, root, %{"run" => 1})
 
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
@@ -162,16 +163,16 @@ defmodule MataraWeb.OrdersLiveTest do
 
   defp raise_approval(runner, %{root_item_id: item}) do
     session = Ecto.UUID.generate()
-    assert {:ok, %{epoch: epoch}} = Evented.get_approval_claim(runner, item)
+    assert {:ok, %{epoch: epoch}} = Work.get_approval_claim(runner, item)
 
     assert {:ok, _} =
-             Evented.claim_approvals(runner, item, %{
+             Work.claim_approvals(runner, item, %{
                "runner_session_id" => session,
                "expected_epoch" => epoch
              })
 
     assert {:ok, :created, _} =
-             Evented.raise_approval_request(runner, item, %{
+             Work.raise_approval_request(runner, item, %{
                "runner_session_id" => session,
                "request_id" => Ecto.UUID.generate(),
                "tool_name" => "record",
@@ -182,7 +183,7 @@ defmodule MataraWeb.OrdersLiveTest do
   end
 
   defp return_order(%{root_item_id: root}, runner) do
-    assert {:ok, _} = Evented.act(runner, root, "commit", %{"understanding" => "Ready"})
-    assert {:ok, _} = Evented.act(runner, root, "return", %{"result" => "Delivered"})
+    assert {:ok, _} = Work.act(runner, root, "commit", %{"understanding" => "Ready"})
+    assert {:ok, _} = Work.act(runner, root, "return", %{"result" => "Delivered"})
   end
 end

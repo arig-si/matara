@@ -4,8 +4,8 @@ defmodule Matara.CrossContext.RepositoriesTest do
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Floors, Revisions}
   alias Matara.Access.Scope
   alias Matara.Files.Storage
-  alias Matara.Work.Evented
-  alias Matara.Work.Evented.Codec
+  alias Matara.Work
+  alias Matara.Work.Codec
   alias Matara.Work.Events.{Attachment, WorkItemReturned}
   alias Matara.Work.Views
 
@@ -38,7 +38,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
       end
 
     {:ok, work_order} =
-      Evented.submit_work_order(member, %{
+      Work.submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
         "request" => "Prepare the delivery",
@@ -128,7 +128,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
       assert {:error, :not_found} =
                CrossContext.create_repository(ctx.supplier, "nope", %{"name" => "app"})
 
-      {:ok, _} = Evented.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Stop"})
+      {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Stop"})
 
       assert {:error, {:rule, "Work Item " <> _}} = create(ctx, %{"name" => "app"})
       assert git_dirs(ctx) == []
@@ -190,10 +190,10 @@ defmodule Matara.CrossContext.RepositoriesTest do
       commit(ctx, app.id, "app")
       commit(ctx, notes.id, "notes")
 
-      {:ok, _} = Evented.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
+      {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
 
       assert {:ok, _} =
-               Evented.return_work_item(ctx.supplier, ctx.root, %{
+               Work.return_work_item(ctx.supplier, ctx.root, %{
                  "result" => "Done",
                  "attachments" => [%{"label" => "Photo", "url" => "https://example.com/photo"}]
                })
@@ -208,7 +208,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
                  ctx.member,
                  ctx.floor.id,
                  sha256,
-                 Evented.attached_files(ctx.member)
+                 Work.attached_files(ctx.member)
                )
 
       assert ["Photo", "app.bundle"] =
@@ -225,7 +225,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
       commit(ctx, app.id, "app")
 
       {:ok, work_order} =
-        Evented.create_child_work_item(ctx.supplier, ctx.root, %{
+        Work.create_child_work_item(ctx.supplier, ctx.root, %{
           "title" => "Packing",
           "request" => "Pack it",
           "budget_nano" => 40,
@@ -234,8 +234,8 @@ defmodule Matara.CrossContext.RepositoriesTest do
 
       [child] = work_order.work_items[ctx.root].child_ids
       child_supplier = runner(child, ctx.packer)
-      {:ok, _} = Evented.commit_work_item(child_supplier, child, %{"understanding" => "I will"})
-      {:ok, _} = Evented.return_work_item(child_supplier, child, %{"result" => "Packed"})
+      {:ok, _} = Work.commit_work_item(child_supplier, child, %{"understanding" => "I will"})
+      {:ok, _} = Work.return_work_item(child_supplier, child, %{"result" => "Packed"})
 
       assert %WorkItemReturned{bundles: []} = List.last(stored_events(ctx.work_order))
     end

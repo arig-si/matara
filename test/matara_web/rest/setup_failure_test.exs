@@ -6,7 +6,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
   import Phoenix.LiveViewTest
 
   alias Matara.{CrossContext, Repo, WorkProjections}
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias Matara.Work.Views.WorkItemRunner
   alias MataraWeb.WorkItemMcp.Reads
 
@@ -86,7 +86,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
              resource(runner, :get, item <> "/agent")
 
     {:ok, supplier_scope} = CrossContext.authenticate_token(runner)
-    assert {:ok, view} = Evented.get_runner_view(supplier_scope, child)
+    assert {:ok, view} = Work.get_runner_view(supplier_scope, child)
     refute Map.has_key?(view.station, :setup)
 
     for tool <- ["work_item", "stations"] do

@@ -8,7 +8,7 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
     only: [delete_floor: 2, get_floor_file: 3, list_floor_files: 3, rename_floor: 3]
 
   alias Matara.{Accounts, CrossContext, Floors, Revisions}
-  alias Matara.Work.Evented
+  alias Matara.Work
 
   @moduletag :tmp_dir
 
@@ -34,7 +34,7 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
   end
 
   test "a runner cannot attach a File of another Floor", %{runner: runner} = ctx do
-    refute Evented.file_attachable?(runner, ctx.other.floor, ctx.other.file)
+    refute Work.file_attachable?(runner, ctx.other.floor, ctx.other.file)
   end
 
   test "a runner may not change another Floor", %{runner: runner, other: other} = ctx do

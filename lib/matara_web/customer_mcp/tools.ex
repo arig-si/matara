@@ -2,7 +2,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
   @moduledoc false
 
   alias Matara.CrossContext
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias MataraWeb.WorkJson
   alias Matara.Access.Scope
   alias Matara.Configuration
@@ -176,8 +176,8 @@ defmodule MataraWeb.CustomerMcp.Tools do
   defp dispatch(scope, "list_floors", args), do: CrossContext.list_floors(scope, args)
 
   defp dispatch(scope, "create_work_order", args) do
-    with {:ok, submitted} <- Evented.submit_work_order(scope, args),
-         {:ok, work_order} <- Evented.get_work_order(scope, submitted.id) do
+    with {:ok, submitted} <- Work.submit_work_order(scope, args),
+         {:ok, work_order} <- Work.get_work_order(scope, submitted.id) do
       root = work_order.root_work_item
       {:ok, order_receipt(work_order.id, work_order.root_work_item_id, root, root.attempt)}
     end
@@ -186,7 +186,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
   defp dispatch(scope, "get_work_order", args), do: Snapshot.get(scope, args)
 
   defp dispatch(scope, "answer", %{"ask_id" => id} = args) do
-    with {:ok, ask} <- Evented.post_answer(scope, id, Map.take(args, ["answer"])) do
+    with {:ok, ask} <- Work.post_answer(scope, id, Map.take(args, ["answer"])) do
       ask = WorkJson.ask(ask)
 
       {:ok,
@@ -202,9 +202,9 @@ defmodule MataraWeb.CustomerMcp.Tools do
 
   defp dispatch(scope, tool, %{"work_order_id" => id} = args)
        when is_map_key(@root_actions, tool) do
-    with {:ok, work_order} <- Evented.get_work_order(scope, id),
+    with {:ok, work_order} <- Work.get_work_order(scope, id),
          {:ok, item} <-
-           Evented.act(
+           Work.act(
              scope,
              to_string(work_order.root_work_item_id),
              @root_actions[tool],
@@ -318,7 +318,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
   end
 
   defp validate_value(:attachments, value, %{type: "array"}),
-    do: Evented.validate_attachment_input(value)
+    do: Work.validate_attachment_input(value)
 
   defp text_rule(%{nonblank: true}), do: :nonblank_string
   defp text_rule(%{minLength: 1}), do: :nonempty_string

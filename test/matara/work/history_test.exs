@@ -1,0 +1,266 @@
+defmodule Matara.Work.HistoryTest do
+  use Matara.DataCase, async: true
+
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
+  alias Matara.Access.Scope
+  alias Matara.EventStore.Projection
+  alias Matara.Work
+  alias Matara.Work.{History, HistoryProjection, Text}
+  alias Matara.Work.Views.WorkOrderHistoryEntry
+
+  @runtime %Scope{kind: :runtime}
+
+  setup do
+    owner_user = AcceptanceFixtures.person(:owner)
+    member_user = AcceptanceFixtures.person(:member)
+    owner = Accounts.scope_for_user(owner_user)
+    member = Accounts.scope_for_user(member_user)
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "History"})
+    {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
+
+    station = fn name ->
+      {:ok, station} =
+        Revisions.create_station(owner, floor.default_revision_id, %{
+          "group_id" => group.id,
+          "name" => name
+        })
+
+      station
+    end
+
+    {lead, packer} = {station.("lead"), station.("packer")}
+
+    {:ok, submitted} =
+      Work.submit_work_order(member, %{
+        "floor_id" => floor.id,
+        "title" => "Delivery",
+        "request" => "Prepare the delivery",
+        "budget_nano" => 100
+      })
+
+    root = to_string(submitted.root_work_item_id)
+    supplier = runner(root, lead.id)
+
+    {:ok, work_order} =
+      Work.create_child_work_item(supplier, root, %{
+        "title" => "Packing",
+        "request" => "Pack it",
+        "budget_nano" => 40,
+        "supplier" => "packer"
+      })
+
+    child = to_string(hd(work_order.work_items[submitted.root_work_item_id].child_ids))
+
+    projection = %{
+      HistoryProjection.projection()
+      | name: "work_order_history_#{System.unique_integer([:positive])}"
+    }
+
+    start_supervised!({Projection, {projection, callers: [self()]}})
+
+    %{
+      owner: owner,
+      member: member,
+      member_email: member_user.email,
+      projection: projection,
+      work_order_id: to_string(submitted.id),
+      root: root,
+      child: child,
+      supplier: supplier,
+      packer: runner(child, packer.id)
+    }
+  end
+
+  defp runner(work_item_id, station_id),
+    do: %Scope{kind: :runner, subject_id: work_item_id, station_id: station_id}
+
+  defp settle(ctx) do
+    for stream <- [ctx.work_order_id, ctx.root, ctx.child],
+        {:ok, [_ | _] = events} <- [EventStore.read(stream)],
+        do: :ok = EventStore.await_projection(ctx.projection, stream, length(events))
+
+    :ok
+  end
+
+  defp history(scope, ctx, page \\ %{}) do
+    settle(ctx)
+    {:ok, page} = Work.list_history(scope, ctx.work_order_id, page)
+    page
+  end
+
+  defp kinds(page), do: Enum.map(page.data, &{to_string(&1.work_item_id), &1.kind})
+
+  test "writes an entry for each event a person should see, oldest first", ctx do
+    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 5})
+    {:ok, _} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+    {:ok, _} = Work.reject_work_item(ctx.supplier, ctx.child, %{"reason" => "Wrong box"})
+
+    %{data: [submitted, created, committed, returned, rejected], next_after: nil} =
+      history(ctx.member, ctx)
+
+    assert %{
+             kind: "submitted",
+             actor: %{"kind" => "person", "name" => email},
+             from_state: nil,
+             to_state: "in_handoff",
+             detail: %{"title" => "Delivery"},
+             texts: %{"request" => "Prepare the delivery"}
+           } = submitted
+
+    assert email == ctx.member_email
+
+    assert %{
+             kind: "created",
+             actor: %{"kind" => "station", "name" => "lead"},
+             to_state: "in_handoff",
+             detail: %{"title" => "Packing", "budget_nano" => 40},
+             texts: %{"request" => "Pack it"}
+           } = created
+
+    assert to_string(created.work_item_id) == ctx.child
+
+    assert %{
+             kind: "committed",
+             actor: %{"kind" => "station", "name" => "packer"},
+             from_state: "in_handoff",
+             to_state: "in_work",
+             detail: %{"understanding_text_id" => understanding_id},
+             texts: %{"understanding" => "OK"}
+           } = committed
+
+    assert %{from_state: "in_work", to_state: "in_review", texts: %{"result" => "Packed"}} =
+             returned
+
+    assert %{
+             kind: "rejected",
+             actor: %{"name" => "lead"},
+             from_state: "in_review",
+             to_state: "in_work",
+             detail: %{"attempt" => 1},
+             texts: %{"reason" => "Wrong box"}
+           } = rejected
+
+    assert submitted.seq < created.seq and created.seq < committed.seq
+    assert understanding_id == Text.id(committed.work_order_id, "OK")
+    refute Enum.any?(Map.values(committed.detail), &(&1 == "OK"))
+  end
+
+  test "lists newest first, in pages, and only the kinds asked for", ctx do
+    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+
+    page = history(ctx.member, ctx, %{"order" => "desc", "limit" => "2"})
+    assert [{_, "returned"}, {_, "committed"}] = kinds(page)
+
+    {:ok, rest} =
+      Work.list_history(ctx.member, ctx.work_order_id, %{
+        "order" => "desc",
+        "before" => to_string(page.next_before)
+      })
+
+    assert [{_, "created"}, {_, "submitted"}] = kinds(rest)
+
+    assert [{_, "submitted"}, {_, "returned"}] =
+             kinds(history(ctx.member, ctx, %{"kind" => "submitted,returned"}))
+
+    assert {:error, %Ecto.Changeset{errors: [kind: _]}} =
+             Work.list_history(ctx.member, ctx.work_order_id, %{"kind" => "nope"})
+  end
+
+  test "a runner sees the entries of its own Work Item only", ctx do
+    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+
+    assert [{child, "created"}, {child, "committed"}] = kinds(history(ctx.packer, ctx))
+    assert child == ctx.child
+    assert [{root, "submitted"}] = kinds(history(ctx.supplier, ctx))
+    assert root == ctx.root
+
+    assert {:error, :not_found} = Work.list_history(@runtime, ctx.work_order_id, %{})
+    assert {:error, :not_found} = Work.subscribe_history(@runtime, ctx.work_order_id)
+  end
+
+  test "writes the Holds and retries of a Work Item's runner stream", ctx do
+    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+
+    {:ok, _} =
+      Work.report_actual(@runtime, ctx.child, %{
+        "value" => "image_incompatible",
+        "run" => 1,
+        "reason" => "no arm64"
+      })
+
+    {:ok, _} = Work.retry_runner(ctx.owner, ctx.child, %{"reason" => "Rebuilt the image"})
+
+    assert [held, retried] =
+             history(ctx.member, ctx, %{"kind" => "held,retried"}).data
+
+    assert %{
+             actor: %{"kind" => "system"},
+             to_state: nil,
+             detail: %{"reason" => "image_incompatible", "detail" => "no arm64"}
+           } = held
+
+    assert %{
+             actor: %{"kind" => "person"},
+             detail: %{"released" => "image_incompatible"},
+             texts: %{"reason" => "Rebuilt the image"}
+           } = retried
+  end
+
+  test "tells subscribers when the History changes", ctx do
+    :ok = Work.subscribe_history(ctx.member, ctx.work_order_id)
+    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    settle(ctx)
+
+    work_order_id = ctx.work_order_id
+    assert_receive {:work_order_history, ^work_order_id}
+  end
+
+  test "tells subscribers of the Work Orders when one changes", ctx do
+    :ok = Work.subscribe_work_orders()
+    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    settle(ctx)
+
+    assert_receive :work_orders_changed
+  end
+
+  test "gives the last push back of the root Work Item with its reasons and round", ctx do
+    assert Work.root_push_back(ctx.work_order_id) == nil
+
+    {:ok, _} = Work.push_back_work_item(ctx.packer, ctx.child, %{"reasons" => "Which box?"})
+    {:ok, _} = Work.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "Which door?"})
+    {:ok, _} = Work.amend_work_item(ctx.member, ctx.root, %{"reply" => "Front"})
+    {:ok, _} = Work.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "Which floor?"})
+    settle(ctx)
+
+    assert %{reasons: "Which floor?", round: 2} = Work.root_push_back(ctx.work_order_id)
+  end
+
+  test "another writer writes an entry in its own transaction", ctx do
+    settle(ctx)
+    {:ok, work_item_id} = Matara.Work.Ids.parse_work_item_id(ctx.child)
+    {:ok, work_order_id} = Matara.Work.Ids.parse_work_order_id(ctx.work_order_id)
+
+    attrs = %{
+      work_order_id: work_order_id,
+      work_item_id: work_item_id,
+      kind: "paused",
+      actor: :system,
+      to_state: :paused,
+      detail: %{note: "by hand"}
+    }
+
+    assert {:error, :rolled_back} =
+             Repo.transact(fn ->
+               History.write(attrs)
+               {:error, :rolled_back}
+             end)
+
+    {:ok, entry} = Repo.transact(fn -> {:ok, History.write(attrs)} end)
+
+    assert %WorkOrderHistoryEntry{from_state: "in_handoff", to_state: "paused"} = entry
+
+    assert [{_, "submitted"}, {_, "created"}, {_, "paused"}] = kinds(history(ctx.member, ctx))
+  end
+end

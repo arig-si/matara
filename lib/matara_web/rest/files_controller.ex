@@ -2,7 +2,7 @@ defmodule MataraWeb.Rest.FilesController do
   use MataraWeb, :controller
 
   alias Matara.{CrossContext, Floors, Revisions}
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias Matara.Input
   alias MataraWeb.Rest.{Errors, FileOperations}
 
@@ -26,7 +26,7 @@ defmodule MataraWeb.Rest.FilesController do
   end
 
   defp path_id(:download_input, id) do
-    case Evented.parse_work_item_id(id) do
+    case Work.parse_work_item_id(id) do
       {:ok, _id} -> {:ok, id}
       :error -> :error
     end
@@ -67,7 +67,7 @@ defmodule MataraWeb.Rest.FilesController do
 
   def download_input(conn, scope, id) do
     sha256 = conn.path_params["sha256"]
-    attachment(conn, Evented.get_input_file(scope, id, sha256), sha256)
+    attachment(conn, Work.get_input_file(scope, id, sha256), sha256)
   end
 
   def browser_download(conn, scope, id), do: download_file(conn, scope, id)

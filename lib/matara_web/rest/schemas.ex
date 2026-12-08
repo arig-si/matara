@@ -1,6 +1,6 @@
 defmodule MataraWeb.Rest.Schemas do
   alias Matara.Extensions.Extension
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias OpenApiSpex.{Reference, Schema}
 
   @actions ~w(commit push_back amend return accept reject cancel change_budget change_profile retry)
@@ -164,7 +164,7 @@ defmodule MataraWeb.Rest.Schemas do
           id: integer(1),
           seq: integer(1),
           at: timestamp(),
-          kind: enum(Evented.history_kinds()),
+          kind: enum(Work.history_kinds()),
           actor:
             object(%{
               kind: enum(~w(person runner runtime system)),

@@ -1,14 +1,14 @@
 defmodule MataraWeb.WorkJson do
   @moduledoc """
   The wire shapes of Work, as REST, the MCP servers and the screens show them,
-  built from the views of `Matara.Work.Evented`.
+  built from the views of `Matara.Work`.
 
   Ids are the prefixed ids of Work: `wo_` for a Work Order, `wi_` for a Work
   Item and `ask_` for an Ask. The fields keep the names they had before the
   views: `order_id`, `item_id`, `root_item_id`.
   """
 
-  alias Matara.Work.Evented
+  alias Matara.Work
 
   def work_order(work_order) do
     root = work_order.root_work_item
@@ -68,7 +68,7 @@ defmodule MataraWeb.WorkJson do
       returned_attachments: attachments(item, "returned", item.returned_attempt),
       held_kind: held_kind(runner),
       held_detail: if(held_kind(runner), do: wanted && wanted.hold_detail),
-      wanted: wanted && Evented.work_item_wanted(wanted),
+      wanted: wanted && Work.work_item_wanted(wanted),
       actual: runner && runner.actual,
       session: runner && runner.session,
       heard: runner && runner.heard,
@@ -232,7 +232,7 @@ defmodule MataraWeb.WorkJson do
 
   defp setup_output(%{state: state}, %{held: :gave_up} = runner)
        when state in ["in_handoff", "in_work"],
-       do: Evented.setup_output(runner)
+       do: Work.setup_output(runner)
 
   defp setup_output(_item, _runner), do: nil
 

@@ -3,7 +3,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
   import Matara.CrossContext, only: [authenticate_token: 1]
   alias Matara.{AcceptanceFixtures, CrossContext, Revisions, WorkProjections}
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkItemWanted, WorkOrderHistoryEntry}
   alias MataraWeb.CustomerMcp.Snapshot
   alias MataraWeb.WorkJson
@@ -122,13 +122,13 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
            } = snapshot(ctx.owner, order, %{"limit" => 1})
 
     assert {:error, {:forbidden, _}} =
-             Evented.answer_ask(member, ask_id, %{"answer" => "May?"})
+             Work.answer_ask(member, ask_id, %{"answer" => "May?"})
 
     assert {:error, {:forbidden, _}} =
-             Evented.answer_ask(ctx.owner, station_ask, %{"answer" => "Internal"})
+             Work.answer_ask(ctx.owner, station_ask, %{"answer" => "Internal"})
 
     assert {:ok, %{state: :answered}} =
-             Evented.post_answer(ctx.owner, ask_id, %{"answer" => "June 1."})
+             Work.post_answer(ctx.owner, ask_id, %{"answer" => "June 1."})
 
     assert %{"needs_you" => %{"asks" => @empty_page}} = snapshot(ctx.submitter, order)
   end
@@ -171,7 +171,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
            } = snapshot(ctx.submitter, order, %{"limit" => 1})
 
     assert {:ok, _} =
-             Evented.answer_ask(ctx.submitter, first_ask, %{"answer" => "First answered"})
+             Work.answer_ask(ctx.submitter, first_ask, %{"answer" => "First answered"})
 
     act(ctx.submitter, root, "change_budget", %{"delta_nano" => 5})
 
@@ -416,7 +416,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     assert %{"needs_you" => %{"root" => %{"kind" => "review", "work_item_id" => ^root}}} =
              snapshot(member, order)
 
-    assert {:error, {:forbidden, _}} = Evented.act(viewer, root, "accept", %{})
+    assert {:error, {:forbidden, _}} = Work.act(viewer, root, "accept", %{})
 
     act(member, root, "reject", %{"reason" => "One more pass"})
 
@@ -516,9 +516,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     assert {:ok, %{spent_nano: 7}} =
              report_spend(child_runner, child, %{"amount_nano" => 7, "model" => "qa"})
 
-    assert {:ok, work_order} = Evented.get_work_order(ctx.submitter, order)
+    assert {:ok, work_order} = Work.get_work_order(ctx.submitter, order)
     stored = WorkJson.work_order(work_order)
-    assert {:ok, %{profile: profile}} = Evented.get_work_item(ctx.submitter, root)
+    assert {:ok, %{profile: profile}} = Work.get_work_item(ctx.submitter, root)
 
     assert snapshot(ctx.submitter, order) == %{
              "work_order_id" => order,
@@ -597,20 +597,20 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     }
 
     attrs = if customer, do: Map.put(attrs, "customer_id", customer.subject_id), else: attrs
-    assert {:ok, work_order} = Evented.submit_work_order(ctx.submitter, attrs)
+    assert {:ok, work_order} = Work.submit_work_order(ctx.submitter, attrs)
     root = to_string(work_order.root_work_item_id)
     %{order: to_string(work_order.id), root: root, runner: runner(ctx.runtime, root)}
   end
 
   defp runner(runtime, item) do
-    assert {:ok, %{token: token}} = Evented.mint_runner_token(runtime, item, %{"run" => 1})
+    assert {:ok, %{token: token}} = Work.mint_runner_token(runtime, item, %{"run" => 1})
     assert {:ok, scope} = authenticate_token(token)
     scope
   end
 
   defp child(runner, parent, station) do
     assert {:ok, %{id: item}} =
-             Evented.create_child(runner, parent, %{
+             Work.create_child(runner, parent, %{
                "supplying_station_id" => station,
                "title" => "Dependency",
                "request" => "Check the inputs",
@@ -621,28 +621,28 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   end
 
   defp act(scope, item, action, args) do
-    assert {:ok, result} = Evented.act(scope, item, action, args)
+    assert {:ok, result} = Work.act(scope, item, action, args)
     WorkJson.work_item(result)
   end
 
   defp report_spend(runner, item, attrs) do
-    with {:ok, _state} <- Evented.report_spend(runner, item, attrs),
-         {:ok, item} <- Evented.get_work_item(runner, item),
+    with {:ok, _state} <- Work.report_spend(runner, item, attrs),
+         {:ok, item} <- Work.get_work_item(runner, item),
          do: {:ok, WorkJson.work_item(item)}
   end
 
   defp report_actual(runtime, item, attrs) do
-    with {:ok, runner} <- Evented.report_actual(runtime, item, attrs),
+    with {:ok, runner} <- Work.report_actual(runtime, item, attrs),
          do: {:ok, WorkJson.runner(runner)}
   end
 
   defp report_session(runner, item, attrs) do
-    with {:ok, runner} <- Evented.report_session(runner, item, attrs),
+    with {:ok, runner} <- Work.report_session(runner, item, attrs),
          do: {:ok, WorkJson.runner(runner)}
   end
 
   defp ask(runner, item, text, wait \\ false) do
-    assert {:ok, %{id: id}} = Evented.post_ask(runner, item, %{"text" => text, "wait" => wait})
+    assert {:ok, %{id: id}} = Work.post_ask(runner, item, %{"text" => text, "wait" => wait})
     to_string(id)
   end
 
@@ -656,11 +656,11 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
   defp raise_approvals(ctx, item, count) do
     runner = runner(ctx.runtime, item)
-    assert {:ok, %{epoch: epoch}} = Evented.get_approval_claim(runner, item)
+    assert {:ok, %{epoch: epoch}} = Work.get_approval_claim(runner, item)
     session = %{"runner_session_id" => Ecto.UUID.generate()}
 
     assert {:ok, _} =
-             Evented.claim_approvals(runner, item, Map.put(session, "expected_epoch", epoch))
+             Work.claim_approvals(runner, item, Map.put(session, "expected_epoch", epoch))
 
     for _ <- 1..count do
       attrs =
@@ -672,7 +672,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
           "arguments" => %{"private" => "Do not expose"}
         })
 
-      assert {:ok, :created, approval} = Evented.raise_approval_request(runner, item, attrs)
+      assert {:ok, :created, approval} = Work.raise_approval_request(runner, item, attrs)
       approval
     end
   end

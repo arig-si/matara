@@ -1,106 +1,74 @@
 defmodule Matara.Work.Attachments do
-  @moduledoc false
+  @moduledoc """
+  The attachments of Work Items, with the rules of `Matara.Work.AttachmentInput`
+  for what may be attached.
 
-  import Ecto.Changeset
-  alias Matara.{Files, Text}
+  A member attaches any File of the Floor when submitting a Work Order. A
+  runner attaches what it can read through its Work Item: the Files attached to
+  it and the Files it returned. The Work Order aggregate decides that rule, so
+  `references/1` only checks the shape of a runner's entries.
+  """
 
-  @limit 100
-  @url_limit 2_048
+  import Ecto.Query
 
-  def validate(entries, attachable?), do: validate_entries(entries, attachable?)
+  alias Matara.Access.Scope
+  alias Matara.{Floors, Repo}
+  alias Matara.Work.{AttachmentInput, Ids, Views}
+  alias Matara.Work.Events.Attachment
 
-  def validate_input(entries) do
-    with {:ok, _attachments} <- validate_entries(entries, &Files.digest?/1), do: :ok
+  def references(entries) do
+    with :ok <- AttachmentInput.validate_input(entries),
+         do: {:ok, Enum.map(entries, &reference/1)}
   end
 
-  defp validate_entries(entries, attachable?)
-       when is_list(entries) and length(entries) <= @limit do
-    result =
-      entries
-      |> Enum.with_index()
-      |> Enum.reduce_while({:ok, []}, fn {entry, index}, {:ok, attachments} ->
-        case normalize(entry, attachable?) do
-          {:ok, attachment} ->
-            {:cont, {:ok, [attachment | attachments]}}
-
-          {:error, field, message} ->
-            {:halt, invalid(message, path: "attachments[#{index}]#{field}")}
-        end
-      end)
-
-    with {:ok, attachments} <- result, do: {:ok, Enum.reverse(attachments)}
+  def floor_references(scope, floor_id, entries) do
+    with {:ok, attachments} <-
+           AttachmentInput.validate(entries, &file_attachable?(scope, floor_id, &1)),
+         do: {:ok, Enum.map(attachments, &reference/1)}
   end
 
-  defp validate_entries(_entries, _attachable?),
-    do: invalid("must be an array of at most #{@limit} entries")
+  def file_attachable?(%Scope{kind: :runner} = scope, floor_id, sha256),
+    do: Floors.file_readable?(scope, floor_id, sha256, attached_files(scope))
 
-  defp normalize(%{"label" => label} = entry, attachable?) when is_binary(label) do
-    with :ok <- validate_keys(entry),
-         :ok <- validate_label(label),
-         {:ok, target} <- normalize_target(entry["url"], entry["file_sha256"], attachable?) do
-      {:ok, Map.put(target, "label", label)}
+  def file_attachable?(_scope, floor_id, sha256), do: Floors.file_exists?(floor_id, sha256)
+
+  @doc """
+  Selects `1` for the File named `:file` when it is attached to a Work Item of
+  its Floor that the scope can read through: any Work Item for a person, its
+  own Work Item for a runner.
+  """
+  def attached_files(scope) do
+    from attachment in visible(scope),
+      join: work_order in Views.WorkOrder,
+      on: work_order.id == attachment.work_order_id,
+      where: attachment.file_sha256 == parent_as(:file).sha256,
+      where: work_order.floor_id == parent_as(:file).floor_id,
+      select: 1
+  end
+
+  def input_attached?(work_item_id, sha256) do
+    Views.WorkItemAttachment
+    |> where([a], a.work_item_id == ^work_item_id and a.kind == "input")
+    |> where([a], a.file_sha256 == ^sha256)
+    |> Repo.exists?()
+  end
+
+  defp visible(%Scope{kind: :person}), do: Views.WorkItemAttachment
+
+  defp visible(%Scope{kind: :runner, subject_id: item_id}) do
+    case Ids.parse_work_item_id(item_id) do
+      {:ok, id} ->
+        from attachment in Views.WorkItemAttachment, where: attachment.work_item_id == ^id
+
+      :error ->
+        none()
     end
   end
 
-  defp normalize(%{"label" => nil}, _attachable?), do: {:error, ".label", "is required"}
-  defp normalize(%{"label" => _}, _attachable?), do: {:error, ".label", "must be a string"}
+  defp visible(_scope), do: none()
 
-  defp normalize(entry, _attachable?) when is_map(entry),
-    do: {:error, ".label", "is required"}
+  defp none, do: from(attachment in Views.WorkItemAttachment, where: false)
 
-  defp normalize(_entry, _attachable?), do: {:error, "", "must be an object"}
-
-  defp validate_keys(entry) do
-    case Enum.sort(Map.keys(entry) -- ~w(label url file_sha256)) do
-      [] -> :ok
-      _ -> {:error, "", "may contain only label, url and file_sha256"}
-    end
-  end
-
-  defp validate_label(label) do
-    case Text.errors(:label, label, :nonempty_string, 200) do
-      [] ->
-        :ok
-
-      [{:label, {message, max: max}} | _] ->
-        {:error, ".label", String.replace(message, "%{max}", to_string(max))}
-
-      [{:label, message} | _] ->
-        {:error, ".label", message}
-    end
-  end
-
-  defp normalize_target(url, nil, _attachable?) when is_binary(url) do
-    with [] <- Text.errors(:url, url, :string, @url_limit),
-         false <- Regex.match?(~r/\s/u, url),
-         {:ok, %URI{scheme: scheme, host: host}} <- URI.new(url),
-         true <- scheme in ["http", "https"] and is_binary(host) and host != "" do
-      {:ok, %{"url" => url}}
-    else
-      _ ->
-        {:error, ".url", "must be a valid HTTP or HTTPS URL of at most #{@url_limit} characters"}
-    end
-  end
-
-  defp normalize_target(nil, digest, attachable?) when is_binary(digest) do
-    if attachable?.(digest),
-      do: {:ok, %{"file_sha256" => digest}},
-      else: {:error, ".file_sha256", "must be the SHA-256 digest of a File you can attach"}
-  end
-
-  defp normalize_target(nil, nil, _attachable?),
-    do: {:error, "", "must specify either url or file_sha256"}
-
-  defp normalize_target(_url, nil, _attachable?),
-    do: {:error, ".url", "must be a string"}
-
-  defp normalize_target(nil, _digest, _attachable?),
-    do: {:error, ".file_sha256", "must be a string"}
-
-  defp normalize_target(_url, _digest, _attachable?),
-    do: {:error, "", "must specify only one of url and file_sha256"}
-
-  defp invalid(message, opts \\ []) do
-    {:error, add_error(change({%{}, %{}}), :attachments, message, opts)}
-  end
+  defp reference(entry),
+    do: %Attachment{label: entry["label"], url: entry["url"], file_sha256: entry["file_sha256"]}
 end
