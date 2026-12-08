@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.Slice.Review do
+defmodule MataraWeb.Work.WorkOrderLive.Data.Review do
   @moduledoc false
 
   def stretches(source, item_id) do

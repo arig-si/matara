@@ -1,7 +1,7 @@
-defmodule MataraWeb.WorkOrderPage.Slice.WorkItem do
+defmodule MataraWeb.Work.WorkOrderLive.Data.WorkItem do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.{Attachment, Hold, Pause}
+  alias MataraWeb.Work.WorkOrderLive.Data.{Attachment, Hold, Pause}
 
   def build(%{selected: nil}), do: nil
 

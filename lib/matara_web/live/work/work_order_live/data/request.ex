@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.Slice.Request do
+defmodule MataraWeb.Work.WorkOrderLive.Data.Request do
   @moduledoc false
 
   def build(%{root: root} = source) do

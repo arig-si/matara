@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.Slice.Pause do
+defmodule MataraWeb.Work.WorkOrderLive.Data.Pause do
   @moduledoc false
 
   def paused_at(source, item_id) do

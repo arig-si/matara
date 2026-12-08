@@ -1,7 +1,7 @@
-defmodule MataraWeb.WorkOrderPage.Slice.Stops do
+defmodule MataraWeb.Work.WorkOrderLive.Data.Stops do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.EventFacts
+  alias MataraWeb.Work.WorkOrderLive.Data.EventFacts
 
   def of_customer_asks(source) do
     asks = Map.new(source.asks, &{&1.id, &1})

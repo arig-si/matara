@@ -1,7 +1,7 @@
-defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
+defmodule MataraWeb.Work.WorkOrderLive.Data.Gantt do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.{Hold, Pause, PushedBack, Review, Stops}
+  alias MataraWeb.Work.WorkOrderLive.Data.{Hold, Pause, PushedBack, Review, Stops}
 
   def build(source) do
     %{order: order, stretches: stretches} = source

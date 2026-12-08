@@ -1,7 +1,7 @@
-defmodule MataraWeb.WorkOrderPage.Slice.Progress do
+defmodule MataraWeb.Work.WorkOrderLive.Data.Progress do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.{Pause, PushedBack, Review}
+  alias MataraWeb.Work.WorkOrderLive.Data.{Pause, PushedBack, Review}
 
   @path ["Submitted", "Committed", "In work", "Delivered", "Accepted"]
 

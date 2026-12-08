@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.Slice.PushedBack do
+defmodule MataraWeb.Work.WorkOrderLive.Data.PushedBack do
   @moduledoc false
 
   def stretches(source, item_id) do

@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.Slice.Attachment do
+defmodule MataraWeb.Work.WorkOrderLive.Data.Attachment do
   @moduledoc false
 
   def link(%{"url" => url} = attachment, _floor) when is_binary(url),

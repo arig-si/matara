@@ -1,7 +1,7 @@
-defmodule MataraWeb.WorkOrderPage.Slice.NeedsYou do
+defmodule MataraWeb.Work.WorkOrderLive.Data.NeedsYou do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.{Pause, PushedBack, Stops}
+  alias MataraWeb.Work.WorkOrderLive.Data.{Pause, PushedBack, Stops}
 
   def build(source) do
     %{order: order, items: items, ask_log: ask_log, events: events} = source

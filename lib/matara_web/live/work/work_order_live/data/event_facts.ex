@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.EventFacts do
+defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
   @moduledoc false
 
   @final ~w(accepted cancelled)

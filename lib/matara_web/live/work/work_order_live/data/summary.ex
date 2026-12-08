@@ -1,7 +1,15 @@
-defmodule MataraWeb.WorkOrderPage.Slice.Summary do
+defmodule MataraWeb.Work.WorkOrderLive.Data.Summary do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.{Hold, Pause, Progress, PushedBack, Review, Stage, Stops}
+  alias MataraWeb.Work.WorkOrderLive.Data.{
+    Hold,
+    Pause,
+    Progress,
+    PushedBack,
+    Review,
+    Stage,
+    Stops
+  }
 
   def build(source) do
     %{order: order, floor: floor, events: events, stretches: stretches} = source

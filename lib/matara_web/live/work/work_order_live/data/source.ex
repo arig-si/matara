@@ -1,8 +1,8 @@
-defmodule MataraWeb.WorkOrderPage.Source do
+defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
   @moduledoc false
 
   alias Matara.{Input, Revisions, Work}
-  alias MataraWeb.WorkOrderPage.EventFacts
+  alias MataraWeb.Work.WorkOrderLive.Data.EventFacts
 
   @page %{"limit" => 100}
 

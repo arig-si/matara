@@ -1,7 +1,7 @@
-defmodule MataraWeb.WorkOrderPage.Slice.Outcome do
+defmodule MataraWeb.Work.WorkOrderLive.Data.Outcome do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.{Attachment, Stage}
+  alias MataraWeb.Work.WorkOrderLive.Data.{Attachment, Stage}
 
   def build(%{order: order, floor: floor, items: items, events: events} = source) do
     root = Enum.find(items, &(&1.id == order.root_item_id))

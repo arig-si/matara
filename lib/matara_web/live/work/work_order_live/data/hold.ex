@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.Slice.Hold do
+defmodule MataraWeb.Work.WorkOrderLive.Data.Hold do
   @moduledoc false
 
   def stretches(source, item_id), do: Map.get(source.holds, item_id, [])

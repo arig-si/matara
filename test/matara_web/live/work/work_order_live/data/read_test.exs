@@ -1,10 +1,10 @@
-defmodule MataraWeb.WorkOrderPage.SlicesTest do
+defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
   use Matara.DataCase, async: false
 
   import Matara.WorkOrderPageFixtures
 
   alias Matara.Work
-  alias MataraWeb.WorkOrderPage.Read
+  alias MataraWeb.Work.WorkOrderLive.Data.Read
 
   setup do
     floor_with_stations()

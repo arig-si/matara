@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkOrderPage.Slice.Stage do
+defmodule MataraWeb.Work.WorkOrderLive.Data.Stage do
   @moduledoc false
 
   def of(%{order: order, items: items, events: events}) do

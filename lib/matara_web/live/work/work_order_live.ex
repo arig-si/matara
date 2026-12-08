@@ -4,8 +4,8 @@ defmodule MataraWeb.Work.WorkOrderLive do
   alias Matara.Access.Scope
   alias Matara.{Input, Work}
   alias MataraWeb.OrderNotFoundError
-  alias MataraWeb.WorkOrderPage.{Layout, NeedsYou, Outcome, Read, Request, Summary, Gantt}
-  alias MataraWeb.WorkOrderPage.Slice
+  alias MataraWeb.Work.WorkOrderLive.Data
+  alias MataraWeb.WorkOrderPage.{Layout, NeedsYou, Outcome, Request, Summary, Gantt}
   alias MataraWeb.WorkOrderPage.WorkItemDetails
 
   @tick :timer.seconds(30)
@@ -334,7 +334,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
         %{card | answer: text}
       end
 
-    needs_you = %{slices.needs_you | asks: Slice.NeedsYou.sort(slices.needs_you.asks ++ kept)}
+    needs_you = %{slices.needs_you | asks: Data.NeedsYou.sort(slices.needs_you.asks ++ kept)}
     socket |> assign(slices) |> assign(needs_you: needs_you, answered: answered)
   end
 
@@ -373,5 +373,5 @@ defmodule MataraWeb.Work.WorkOrderLive do
   end
 
   defp read(%{assigns: assigns}),
-    do: Read.read(assigns.dev_scope, assigns.order_id, assigns.selected_id)
+    do: Data.Read.read(assigns.dev_scope, assigns.order_id, assigns.selected_id)
 end
