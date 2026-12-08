@@ -1,7 +1,7 @@
 defmodule MataraWeb.WorkOrderPage.Slice.Summary do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.{Progress, Stage, Stops}
+  alias MataraWeb.WorkOrderPage.Slice.{Pause, Progress, Stage, Stops}
 
   def build(source) do
     %{order: order, floor: floor, events: events, stretches: stretches} = source
@@ -10,9 +10,11 @@ defmodule MataraWeb.WorkOrderPage.Slice.Summary do
     started_at = hd(events).at
     committed_at = committed_at(events, order.root_item_id) || started_at
     now = DateTime.utc_now()
+    paused_at = Pause.paused_at(source, order.root_item_id)
     finish = root_stretches.ended_at || now
 
     %{
+      root_item_id: order.root_item_id,
       title: order.title,
       stage: Stage.of(source),
       progress: Progress.build(source),
@@ -21,7 +23,9 @@ defmodule MataraWeb.WorkOrderPage.Slice.Summary do
       started_at: started_at,
       committed_at: committed_at,
       ended_at: root_stretches.ended_at,
-      in_work_seconds: seconds(committed_at, finish),
+      paused_at: paused_at,
+      paused_seconds: paused_at && seconds(paused_at, now),
+      in_work_seconds: seconds(committed_at, paused_at || finish),
       elapsed_seconds: seconds(started_at, finish),
       agents_worked_seconds:
         stretches

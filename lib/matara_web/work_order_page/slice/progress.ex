@@ -1,6 +1,8 @@
 defmodule MataraWeb.WorkOrderPage.Slice.Progress do
   @moduledoc false
 
+  alias MataraWeb.WorkOrderPage.Slice.Pause
+
   @path ["Submitted", "Committed", "In work", "Delivered", "Accepted"]
 
   def build(%{order: order, items: items} = source) do
@@ -20,6 +22,7 @@ defmodule MataraWeb.WorkOrderPage.Slice.Progress do
       |> Enum.map(fn {label, index} -> step(label, index, position) end)
       |> List.update_at(0, &Map.put(&1, :text, submitted))
       |> List.update_at(position, &current(&1, root, source))
+      |> List.update_at(position, &stopped(&1, root, source))
       |> add_send_back_round(Map.get(source.send_backs, root.id, []))
     end
   end
@@ -45,6 +48,19 @@ defmodule MataraWeb.WorkOrderPage.Slice.Progress do
   end
 
   defp current(step, _root, _source), do: step
+
+  defp stopped(step, %{state: "paused"} = root, source) do
+    step
+    |> Map.put(:status, :stopped)
+    |> Map.put(:text, paused_text(Pause.paused_at(source, root.id)))
+  end
+
+  defp stopped(step, _root, _source), do: step
+
+  defp paused_text(nil), do: "Paused, out of budget"
+
+  defp paused_text(at),
+    do: "Paused, out of budget\n" <> Calendar.strftime(at, "%b %-d, %H:%M UTC")
 
   defp put_mark_href(step, %{state: state}, %{open_customer_asks: [_ | _]})
        when state in ["in_handoff", "in_work"],
@@ -88,7 +104,6 @@ defmodule MataraWeb.WorkOrderPage.Slice.Progress do
   defp in_work_text(0), do: ""
   defp in_work_text(count), do: ", #{count} in work"
 
-  defp mark(%{state: "paused"}, _source), do: "Paused: out of budget"
   defp mark(%{state: "pushed_back"}, _source), do: "Waiting for your amendment"
 
   defp mark(%{state: state} = root, source) when state in ["in_handoff", "in_work"] do

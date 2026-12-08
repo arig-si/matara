@@ -23,13 +23,15 @@ defmodule MataraWeb.WorkOrderPage.SummaryElements do
   end
 
   attr :label, :string, required: true
+  attr :flag, :string, default: nil
   slot :inner_block, required: true
 
   def fact(assigns) do
     ~H"""
-    <span class="wop-summary-fact">
+    <span class="wop-summary-fact" data-flagged={!!@flag}>
       <span class="wop-summary-fact-label">{@label}</span>
       <strong>{render_slot(@inner_block)}</strong>
+      <span :if={@flag} class="wop-summary-fact-flag">{@flag}</span>
     </span>
     """
   end

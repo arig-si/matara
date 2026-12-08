@@ -98,3 +98,10 @@
 @media (max-width: 899px) {
   .wop-summary-action { flex: 1 1 0; }
 }
+
+.wop-summary-fact-flag {
+  color: var(--needs-you-border);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.wop-summary-fact[data-flagged="true"] strong { color: var(--needs-you-border); }

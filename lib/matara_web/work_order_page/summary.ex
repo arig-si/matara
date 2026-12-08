@@ -60,6 +60,9 @@ defmodule MataraWeb.WorkOrderPage.Summary do
     </Element.facts>
     <Element.facts :if={is_nil(@data.ended_at)}>
       <Element.fact label="In work for">{Format.duration(@data.in_work_seconds)}</Element.fact>
+      <Element.fact :if={@data.paused_seconds} label="Paused for">
+        {Format.duration(@data.paused_seconds)}
+      </Element.fact>
       <Element.fact :if={@data.waiting_for_customer_seconds >= 60} label="Waited for you">
         {Format.duration(@data.waiting_for_customer_seconds)}
       </Element.fact>
@@ -76,7 +79,7 @@ defmodule MataraWeb.WorkOrderPage.Summary do
 
   defp spent(assigns) do
     ~H"""
-    <Element.fact label="Spent">
+    <Element.fact label="Spent" flag={@data.paused_at && "Over budget"}>
       {usd(@data.spent_nano)}<span class="wop-summary-budget"> of {usd(@data.budget_nano)}</span>
     </Element.fact>
     """
