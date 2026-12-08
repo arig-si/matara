@@ -9,7 +9,6 @@
 @import "./components/layouts/top_nav.css";
 @import "./components/layouts/page_container.css";
 @import "./other-screens.css";
-@import "./work-order.css";
 @import "./components/molecules/step_strip.css";
 @import "./live/work/work_order_live/components/layout.css";
 @import "./live/work/work_order_live/components/placeholder.css";

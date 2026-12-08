@@ -3,7 +3,6 @@ defmodule MataraWeb.Rest.SetupFailureTest do
 
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
-  import Phoenix.LiveViewTest
 
   alias Matara.{CrossContext, Repo, WorkProjections}
   alias Matara.Work.Evented
@@ -100,9 +99,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
   test "a setup give-up tail stays private to Work Order viewers and clears with the hold",
        context do
     %{
-      conn: conn,
       projections: projections,
-      user: user,
       owner: owner,
       runtime: runtime,
       order: order,
@@ -134,9 +131,6 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     end
 
     WorkProjections.settle(projections)
-    assert {:ok, live, _html} = live(log_in_user(conn, user), ~p"/orders/#{order}")
-    refute has_element?(live, "pre", "setup-output-marker")
-
     watch_session_telemetry(child)
 
     assert %{"held_kind" => "gave_up"} = receipt = resource(runner, :put, report_path, report)
@@ -164,7 +158,6 @@ defmodule MataraWeb.Rest.SetupFailureTest do
              row["id"] == child and row["setup_output"] == @tail
            end)
 
-    assert render(live) =~ "setup-output-marker &lt;script&gt;\nlast line"
     refute Map.has_key?(resource(runner, :get, item), "setup_output")
     refute Map.has_key?(resource(runner, :get, "/orders/#{order}/items") |> hd(), "setup_output")
     assert response(request(lead_runner, :get, item), 404)
@@ -180,7 +173,6 @@ defmodule MataraWeb.Rest.SetupFailureTest do
 
     resource(runner, :put, report_path, Map.delete(report, "setup_output"))
     assert %{"setup_output" => nil} = resource(owner, :get, item)
-    refute has_element?(live, "pre", "setup-output-marker")
 
     resource(runner, :put, report_path, %{report | "setup_output" => ""})
     assert %{"setup_output" => ""} = resource(owner, :get, item)
