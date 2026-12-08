@@ -76,6 +76,34 @@ defmodule MataraWeb.WorkOrderPage.EventFacts do
   defp hold_kind("held_" <> kind), do: kind
   defp hold_kind(_reason), do: nil
 
+  def deliveries(events, root_id) do
+    events
+    |> Enum.filter(&(&1.work_item_id == root_id and &1.kind in ~w(returned rejected accepted)))
+    |> Enum.sort_by(& &1.seq)
+    |> Enum.reduce([], &delivery_step/2)
+    |> Enum.reverse()
+  end
+
+  defp delivery_step(%{kind: "returned"} = event, acc) do
+    [
+      %{attempt: length(acc) + 1, at: event.at, result: event.detail["result"], decision: nil}
+      | acc
+    ]
+  end
+
+  defp delivery_step(%{kind: kind} = event, [delivery | rest]) do
+    decision = %{
+      kind: if(kind == "rejected", do: :rejected, else: :accepted),
+      at: event.at,
+      by: event.actor["name"],
+      reason: event.detail["reason"]
+    }
+
+    [%{delivery | decision: decision} | rest]
+  end
+
+  defp delivery_step(_event, acc), do: acc
+
   def send_backs(events) do
     events
     |> Enum.filter(&(&1.kind == "rejected"))
