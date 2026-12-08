@@ -41,7 +41,7 @@ defmodule MataraWeb.UserLive.Login do
             phx-trigger-action={@trigger_submit}
           >
             <MishkaEmailField.mishka_email_field
-              rounded="[&_.email-field-wrapper]:rounded-control"
+              rounded="small"
               readonly={!!@current_scope}
               field={@form[:email]}
               label="Email"
@@ -51,7 +51,7 @@ defmodule MataraWeb.UserLive.Login do
               phx-mounted={JS.focus()}
             />
             <MishkaPasswordField.mishka_password_field
-              rounded="[&_.password-field-wrapper]:rounded-control"
+              rounded="small"
               field={@form[:password]}
               value=""
               label="Password"
@@ -91,7 +91,7 @@ defmodule MataraWeb.UserLive.Login do
             phx-submit="submit_magic"
           >
             <MishkaEmailField.mishka_email_field
-              rounded="[&_.email-field-wrapper]:rounded-control"
+              rounded="small"
               readonly={!!@current_scope}
               id="magic_link_email"
               field={@form[:email]}

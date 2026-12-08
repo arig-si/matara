@@ -86,7 +86,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYouElements do
     <MishkaTextareaField.mishka_textarea_field
       id={@id}
       name="answer"
-      rounded="[&_.textarea-field-wrapper]:rounded-control"
+      rounded="small"
       rows="3"
       value={@value}
       aria-label="Your answer"
@@ -167,7 +167,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYouElements do
       id={@id}
       name="budget"
       class="max-w-[280px]"
-      rounded="[&_.text-field-wrapper]:rounded-control"
+      rounded="small"
       label={@label}
       value={@value}
       placeholder={"More than #{@min}"}
@@ -231,7 +231,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYouElements do
     <MishkaTextareaField.mishka_textarea_field
       id={@id}
       name="reason"
-      rounded="[&_.textarea-field-wrapper]:rounded-control"
+      rounded="small"
       label="What should change?"
       rows="3"
       value={@value}
@@ -285,7 +285,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYouElements do
     <MishkaTextareaField.mishka_textarea_field
       id={@id}
       name={@name}
-      rounded="[&_.textarea-field-wrapper]:rounded-control"
+      rounded="small"
       label={@label}
       rows={@rows}
       value={@value}
@@ -306,7 +306,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYouElements do
     <MishkaTextField.mishka_text_field
       id={@id}
       name={@name}
-      rounded="[&_.text-field-wrapper]:rounded-control"
+      rounded="small"
       label={@label}
       value={@value}
       phx-debounce="300"

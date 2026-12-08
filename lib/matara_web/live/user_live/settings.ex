@@ -34,7 +34,7 @@ defmodule MataraWeb.UserLive.Settings do
             phx-change="validate_email"
           >
             <MishkaEmailField.mishka_email_field
-              rounded="[&_.email-field-wrapper]:rounded-control"
+              rounded="small"
               field={@email_form[:email]}
               label="Email"
               autocomplete="username"
@@ -70,7 +70,7 @@ defmodule MataraWeb.UserLive.Settings do
               value={@current_email}
             />
             <MishkaPasswordField.mishka_password_field
-              rounded="[&_.password-field-wrapper]:rounded-control"
+              rounded="small"
               field={@password_form[:password]}
               value=""
               label="New password"
@@ -79,7 +79,7 @@ defmodule MataraWeb.UserLive.Settings do
               required
             />
             <MishkaPasswordField.mishka_password_field
-              rounded="[&_.password-field-wrapper]:rounded-control"
+              rounded="small"
               field={@password_form[:password_confirmation]}
               value=""
               label="Confirm new password"
