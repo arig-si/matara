@@ -25,20 +25,6 @@
 .wop-ask-section > * { margin: 0; }
 
 .wop-ask-form { display: grid; gap: 8px; }
-.wop-ask-textarea {
-  inline-size: 100%;
-  min-block-size: 76px;
-  padding: 8px 10px;
-  border: 1px solid var(--panel-border);
-  border-radius: var(--button-radius);
-  background: var(--panel-fill);
-  color: var(--text);
-  font: inherit;
-  resize: vertical;
-}
-.wop-ask-textarea:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 1px; }
-.wop-ask-textarea[aria-invalid="true"] { border-color: var(--needs-you-border); }
-
 .wop-ask-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .wop-ask-submit {
   min-block-size: 44px;
@@ -56,31 +42,6 @@
 
 .wop-budget-headline { font-size: 20px; }
 
-.wop-budget-field { display: grid; gap: 6px; max-inline-size: 280px; }
-.wop-budget-input-wrap { position: relative; display: block; }
-.wop-budget-prefix {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 12px;
-  display: flex;
-  align-items: center;
-  color: var(--muted);
-  pointer-events: none;
-}
-.wop-budget-input {
-  inline-size: 100%;
-  min-block-size: 44px;
-  padding: 8px 10px 8px 26px;
-  border: 1px solid var(--panel-border);
-  border-radius: var(--button-radius);
-  background: var(--panel-fill);
-  color: var(--text);
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-}
-.wop-budget-input:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 1px; }
-.wop-budget-input[aria-invalid="true"] { border-color: var(--needs-you-border); }
-
 .wop-budget-secondary {
   min-block-size: 44px;
   padding-inline: 16px;
@@ -96,20 +57,6 @@
 .wop-budget-stopped:not(:last-of-type)::after { content: ","; font-weight: 400; }
 .wop-budget-stopped { margin-inline-start: .3em; }
 .wop-budget-stopped:first-of-type { margin-inline-start: .3em; }
-
-.wop-ask-field { display: grid; gap: 6px; }
-
-.wop-ask-input {
-  inline-size: 100%;
-  min-block-size: 44px;
-  padding: 8px 10px;
-  border: 1px solid var(--panel-border);
-  border-radius: var(--button-radius);
-  background: var(--panel-fill);
-  color: var(--text);
-  font: inherit;
-}
-.wop-ask-input:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 1px; }
 
 .wop-ask-disclosure { display: grid; gap: 10px; }
 .wop-ask-disclosure > summary {

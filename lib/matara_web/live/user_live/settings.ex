@@ -7,7 +7,7 @@ defmodule MataraWeb.UserLive.Settings do
 
   alias Matara.Accounts
 
-  alias MataraWeb.Components.{MishkaButton, MishkaCard, EmailField, PasswordField}
+  alias MataraWeb.Components.{MishkaButton, MishkaCard, MishkaEmailField, MishkaPasswordField}
 
   @impl true
   def render(assigns) do
@@ -33,7 +33,8 @@ defmodule MataraWeb.UserLive.Settings do
             phx-submit="update_email"
             phx-change="validate_email"
           >
-            <EmailField.email_field
+            <MishkaEmailField.mishka_email_field
+              rounded="[&_.email-field-wrapper]:rounded-control"
               field={@email_form[:email]}
               label="Email"
               autocomplete="username"
@@ -68,7 +69,8 @@ defmodule MataraWeb.UserLive.Settings do
               spellcheck="false"
               value={@current_email}
             />
-            <PasswordField.password_field
+            <MishkaPasswordField.mishka_password_field
+              rounded="[&_.password-field-wrapper]:rounded-control"
               field={@password_form[:password]}
               value=""
               label="New password"
@@ -76,7 +78,8 @@ defmodule MataraWeb.UserLive.Settings do
               spellcheck="false"
               required
             />
-            <PasswordField.password_field
+            <MishkaPasswordField.mishka_password_field
+              rounded="[&_.password-field-wrapper]:rounded-control"
               field={@password_form[:password_confirmation]}
               value=""
               label="Confirm new password"

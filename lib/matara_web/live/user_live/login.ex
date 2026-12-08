@@ -5,7 +5,13 @@ defmodule MataraWeb.UserLive.Login do
 
   alias Matara.Accounts
 
-  alias MataraWeb.Components.{MishkaAlert, MishkaButton, MishkaCard, EmailField, PasswordField}
+  alias MataraWeb.Components.{
+    MishkaAlert,
+    MishkaButton,
+    MishkaCard,
+    MishkaEmailField,
+    MishkaPasswordField
+  }
 
   @dev_routes Application.compile_env(:matara, :dev_routes)
 
@@ -34,7 +40,8 @@ defmodule MataraWeb.UserLive.Login do
             phx-submit="submit_password"
             phx-trigger-action={@trigger_submit}
           >
-            <EmailField.email_field
+            <MishkaEmailField.mishka_email_field
+              rounded="[&_.email-field-wrapper]:rounded-control"
               readonly={!!@current_scope}
               field={@form[:email]}
               label="Email"
@@ -43,7 +50,8 @@ defmodule MataraWeb.UserLive.Login do
               required
               phx-mounted={JS.focus()}
             />
-            <PasswordField.password_field
+            <MishkaPasswordField.mishka_password_field
+              rounded="[&_.password-field-wrapper]:rounded-control"
               field={@form[:password]}
               value=""
               label="Password"
@@ -82,7 +90,8 @@ defmodule MataraWeb.UserLive.Login do
             class="space-y-3"
             phx-submit="submit_magic"
           >
-            <EmailField.email_field
+            <MishkaEmailField.mishka_email_field
+              rounded="[&_.email-field-wrapper]:rounded-control"
               readonly={!!@current_scope}
               id="magic_link_email"
               field={@form[:email]}
