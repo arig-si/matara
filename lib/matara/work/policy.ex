@@ -41,6 +41,7 @@ defmodule Matara.Work.Policy do
   import Matara.Access.Scope, only: [is_admin: 1, is_member: 1]
 
   alias Matara.Access.Scope
+  alias Matara.Work.Evented.Asks
 
   @supplier_actions [
     :commit,
@@ -133,7 +134,7 @@ defmodule Matara.Work.Policy do
     do: forbidden("Only an owner can retry the runner of Work Item #{item.id}.")
 
   def authorize(scope, :answer, ask) do
-    if addressed_to?(ask, scope),
+    if Asks.addressed_to?(ask, scope),
       do: :ok,
       else: forbidden("Ask #{ask.id} is not addressed to you.")
   end
@@ -178,18 +179,6 @@ defmodule Matara.Work.Policy do
          scope.subject_id == to_string(parent_id) and scope.station_id == item.customer_station_id
 
   defp customer?(_item, _scope), do: false
-
-  defp addressed_to?(%{asked_to_kind: :station} = ask, %Scope{kind: :runner} = scope),
-    do:
-      scope.station_id == ask.asked_to_id and
-        scope.subject_id == to_string(ask.asked_to_work_item_id)
-
-  defp addressed_to?(%{asked_to_kind: :user}, %Scope{kind: :person, role: :owner}), do: true
-
-  defp addressed_to?(%{asked_to_kind: :user} = ask, %Scope{kind: :person} = scope),
-    do: scope.subject_id == ask.asked_to_id
-
-  defp addressed_to?(_ask, _scope), do: false
 
   defp forbidden(message), do: {:error, {:forbidden, message}}
 end

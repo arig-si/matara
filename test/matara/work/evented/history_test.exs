@@ -217,6 +217,26 @@ defmodule Matara.Work.Evented.HistoryTest do
     assert_receive {:work_order_history, ^work_order_id}
   end
 
+  test "tells subscribers of the Work Orders when one changes", ctx do
+    :ok = Evented.subscribe_work_orders()
+    {:ok, _} = Evented.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    settle(ctx)
+
+    assert_receive :work_orders_changed
+  end
+
+  test "gives the last push back of the root Work Item with its reasons and round", ctx do
+    assert Evented.root_push_back(ctx.work_order_id) == nil
+
+    {:ok, _} = Evented.push_back_work_item(ctx.packer, ctx.child, %{"reasons" => "Which box?"})
+    {:ok, _} = Evented.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "Which door?"})
+    {:ok, _} = Evented.amend_work_item(ctx.member, ctx.root, %{"reply" => "Front"})
+    {:ok, _} = Evented.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "Which floor?"})
+    settle(ctx)
+
+    assert %{reasons: "Which floor?", round: 2} = Evented.root_push_back(ctx.work_order_id)
+  end
+
   test "another writer writes an entry in its own transaction", ctx do
     settle(ctx)
     {:ok, work_item_id} = Matara.Work.Ids.parse_work_item_id(ctx.child)

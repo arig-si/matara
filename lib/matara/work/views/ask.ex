@@ -25,6 +25,7 @@ defmodule Matara.Work.Views.Ask do
     belongs_to :answer_text, Text, type: Ecto.UUID
     field :answered_by_user_id, Ecto.UUID
     field :close_reason, Ecto.Enum, values: [:accepted, :cancelled]
+    field :asked_at, :utc_datetime_usec
   end
 
   def project(multi, %AskAsked{} = event) do
@@ -42,7 +43,8 @@ defmodule Matara.Work.Views.Ask do
         asked_to_work_item_id: event.asked_to_work_item_id,
         text_id: event.text_id,
         wait: event.wait,
-        regarding_id: event.regarding_id
+        regarding_id: event.regarding_id,
+        asked_at: DateTime.utc_now()
       },
       on_conflict: :nothing,
       conflict_target: :id
