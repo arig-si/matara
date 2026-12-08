@@ -1,7 +1,12 @@
-<Layouts.app flash={@flash} needs_you_count={0} section={:orders}>
+<Layouts.app
+  flash={@flash}
+  current_scope={@current_scope}
+  needs_you_count={@needs_you_count}
+  section={:orders}
+>
   <PageContainer.page_container>
     <Layout.page
-      close_href={"/dev/work-orders/#{@order_id}"}
+      close_href={~p"/orders/#{@order_id}"}
       work_item_open?={@work_item != nil}
       outcome_shown?={@outcome.status != :none or @outcome.rejected != []}
       gantt_shown?={@gantt.shown?}

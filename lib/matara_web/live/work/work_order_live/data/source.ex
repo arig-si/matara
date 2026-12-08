@@ -1,6 +1,7 @@
 defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
   @moduledoc false
 
+  alias Matara.Access.Scope
   alias Matara.Revisions
   alias Matara.Work.Evented
   alias MataraWeb.Work.WorkOrderLive.Data.EventFacts
@@ -18,7 +19,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
       events = Enum.map(entries, &event/1)
       holds = EventFacts.holds(events)
       items = Enum.map(item_views, &item(&1, holds))
-      asks = Enum.map(ask_views, &ask/1)
+      asks = Enum.map(ask_views, &ask(&1, scope))
       order = order(view, items)
       stretches = events |> EventFacts.stretches() |> put_working(item_views)
 
@@ -30,8 +31,13 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
          items: items,
          root: Enum.find(items, &(&1.id == order.root_item_id)),
          asks: asks,
+         actionable?: Scope.member?(scope),
          open_customer_asks:
-           for(ask <- asks, ask.state == "open", ask.asked_to.kind == "user", do: ask),
+           for(
+             ask <- asks,
+             ask.state == "open" and ask.addressed?,
+             do: ask
+           ),
          events: events,
          stretches: stretches,
          ask_log: EventFacts.ask_log(events),
@@ -106,8 +112,9 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
         }
   end
 
-  defp ask(view) do
+  defp ask(view, scope) do
     %{
+      addressed?: Evented.ask_addressed_to?(view, scope),
       id: to_string(view.id),
       item_id: to_string(view.work_item_id),
       asking_item_id: to_string(view.asking_work_item_id),

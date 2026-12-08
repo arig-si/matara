@@ -10,6 +10,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Summary do
 
     %{
       root_item_id: order.root_item_id,
+      actionable?: source.actionable?,
       title: order.title,
       stage: Stage.of(source),
       state_line: StateLine.build(source, DateTime.utc_now()),

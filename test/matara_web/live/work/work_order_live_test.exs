@@ -13,7 +13,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
 
   defp open(ctx, order, query \\ "") do
     settle(ctx)
-    live(ctx.conn, "/dev/work-orders/#{order.id}" <> query)
+    live(ctx.conn, ~p"/orders/#{order.id}" <> query)
   end
 
   defp ended_page(view) do

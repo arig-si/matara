@@ -3,6 +3,16 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.NeedsYou do
 
   alias MataraWeb.Work.WorkOrderLive.Data.{Pause, PushedBack, Stops}
 
+  def build(%{actionable?: false} = source) do
+    %{
+      asks: [],
+      pushed_back: nil,
+      delivery: nil,
+      out_of_budget: nil,
+      last_seq: source.events |> List.last() |> Map.fetch!(:seq)
+    }
+  end
+
   def build(source) do
     %{order: order, items: items, ask_log: ask_log, events: events} = source
     root = Enum.find(items, &(&1.id == order.root_item_id))

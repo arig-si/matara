@@ -1,6 +1,7 @@
 defmodule MataraWeb.Work.WorkOrderLive.Components.Gantt do
   @moduledoc false
   use Phoenix.Component
+  use MataraWeb, :verified_routes
 
   alias MataraWeb.Components.Card
   alias MataraWeb.Components.Molecules.Gantt, as: GanttMolecule
@@ -14,7 +15,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Gantt do
       <GanttMolecule.gantt
         id="work-order-gantt"
         data={@data}
-        item_href={&"/dev/work-orders/#{@data.order_id}?item=#{&1}"}
+        item_href={&~p"/orders/#{@data.order_id}?item=#{&1}"}
       />
     </Card.card>
     """

@@ -44,7 +44,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
         budget_nano={@data.budget_nano}
         over?={not is_nil(@data.paused_at)}
       >
-        <:action :if={is_nil(@data.ended_at)}>
+        <:action :if={@data.actionable? and is_nil(@data.ended_at)}>
           <Button.button
             id="work-order-change-budget"
             type="button"
@@ -68,7 +68,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
         total={@data.items.total}
         now={@data.items.now}
       />
-      <Element.actions :if={is_nil(@data.ended_at)}>
+      <Element.actions :if={@data.actionable? and is_nil(@data.ended_at)}>
         <Button.button
           id="work-order-cancel"
           type="button"

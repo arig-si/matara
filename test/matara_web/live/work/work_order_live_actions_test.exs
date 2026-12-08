@@ -15,7 +15,7 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
 
   defp open(ctx) do
     settle(ctx)
-    {:ok, view, _html} = live(ctx.conn, "/dev/work-orders/#{ctx.order.id}")
+    {:ok, view, _html} = live(ctx.conn, ~p"/orders/#{ctx.order.id}")
     view
   end
 

@@ -164,14 +164,6 @@ defmodule MataraWeb.Router do
     end
   end
 
-  if Application.compile_env(:matara, :dev_routes) || Application.compile_env(:matara, :dev_pages) do
-    scope "/dev" do
-      pipe_through :browser
-
-      live "/work-orders/:id", MataraWeb.Work.WorkOrderLive, :show
-    end
-  end
-
   ## Authentication routes
 
   scope "/", MataraWeb do
@@ -181,7 +173,7 @@ defmodule MataraWeb.Router do
       on_mount: [{MataraWeb.UserAuth, :require_authenticated}, MataraWeb.NeedsYouCount] do
       live "/floors", FloorsLive, :index
       live "/orders", OrdersLive, :index
-      live "/orders/:id", OrderLive, :show
+      live "/orders/:id", Work.WorkOrderLive, :show
       live "/users/settings", UserLive.Settings, :edit
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
     end
