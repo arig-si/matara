@@ -1,7 +1,7 @@
 defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
   @moduledoc false
 
-  @final ~w(accepted cancelled)
+  alias Matara.Work
 
   def stretches(events) do
     events
@@ -57,8 +57,11 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
   defp hold_step([%{to: nil} = open | rest], %{kind: "retried", at: at}),
     do: [%{open | to: at} | rest]
 
-  defp hold_step([%{to: nil} = open | rest], %{to_state: to, at: at}) when to in @final,
-    do: [%{open | to: at} | rest]
+  defp hold_step([%{to: nil} = open | rest] = stretches, %{to_state: to, at: at}) do
+    if Work.work_item_ended?(%{state: to}),
+      do: [%{open | to: at} | rest],
+      else: stretches
+  end
 
   defp hold_step(stretches, _event), do: stretches
 
@@ -137,7 +140,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
           since: nil,
           states: [],
           ended_at: nil,
-          final: nil
+          ended_as: nil
         },
         &step/2
       )
@@ -148,7 +151,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
       states: Enum.reverse(acc.states),
       working: [],
       ended_at: acc.ended_at,
-      final: acc.final
+      ended_as: acc.ended_as
     }
   end
 
@@ -157,12 +160,14 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
   defp state_change(acc, %{to_state: nil}), do: acc
   defp state_change(%{state: state} = acc, %{to_state: state}), do: acc
 
-  defp state_change(acc, %{to_state: to, at: at}) when to in @final do
-    acc |> close_state(at) |> Map.merge(%{ended_at: at, final: to})
-  end
+  defp state_change(acc, %{to_state: to, at: at}) do
+    changes =
+      if Work.work_item_ended?(%{state: to}),
+        do: %{ended_at: at, ended_as: to},
+        else: %{state: to, since: at}
 
-  defp state_change(acc, %{to_state: to, at: at}),
-    do: acc |> close_state(at) |> Map.merge(%{state: to, since: at})
+    acc |> close_state(at) |> Map.merge(changes)
+  end
 
   defp close_state(%{state: nil} = acc, _at), do: acc
 

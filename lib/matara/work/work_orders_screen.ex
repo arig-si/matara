@@ -17,10 +17,10 @@ defmodule Matara.Work.WorkOrdersScreen do
 
   alias Matara.Access.Scope
   alias Matara.{Floors, Repo}
-  alias Matara.Work.{Approvals, Asks}
+  alias Matara.Work.{Approvals, Asks, WorkItemState}
   alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkOrder}
 
-  @ended ~w(accepted cancelled)
+  @ended_states WorkItemState.ended_strings()
   @awaiting_customer ~w(in_review pushed_back)
 
   def list(%Scope{kind: :person} = scope, limit) do
@@ -41,21 +41,21 @@ defmodule Matara.Work.WorkOrdersScreen do
 
   defp needing(base) do
     from [work_order, root, wait: wait] in base,
-      where: not is_nil(wait.work_order_id) and root.state not in @ended,
+      where: not is_nil(wait.work_order_id) and root.state not in @ended_states,
       order_by: [asc: wait.since, asc: work_order.id],
       select_merge: %{section: 0}
   end
 
   defp other_open(base) do
     from [work_order, root, wait: wait] in base,
-      where: is_nil(wait.work_order_id) and root.state not in @ended,
+      where: is_nil(wait.work_order_id) and root.state not in @ended_states,
       order_by: [desc: root.created_at, asc: work_order.id],
       select_merge: %{section: 1}
   end
 
   defp ended(base) do
     from [work_order, root] in base,
-      where: root.state in @ended,
+      where: root.state in @ended_states,
       order_by: [desc: root.ended_at, asc: work_order.id],
       select_merge: %{section: 2}
   end
