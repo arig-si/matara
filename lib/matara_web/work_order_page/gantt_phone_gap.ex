@@ -11,7 +11,7 @@ defmodule MataraWeb.WorkOrderPage.GanttPhoneGap do
   def gap(assigns) do
     ~H"""
     <div class="gantt-phone-gap">
-      {Format.duration(div(@to - @from, 1000))} · {String.downcase(@reason)}
+      {Format.duration(div(@to - @from, 1000))} · {@reason}
     </div>
     """
   end

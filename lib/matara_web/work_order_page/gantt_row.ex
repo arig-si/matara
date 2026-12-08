@@ -8,8 +8,7 @@ defmodule MataraWeb.WorkOrderPage.GanttRow do
   attr :selected, :boolean, default: false
   attr :title, :string, required: true
   attr :station, :string, default: nil
-  attr :span, :map, required: true
-  attr :work, :list, required: true
+  attr :bars, :map, required: true
 
   def row(assigns) do
     ~H"""
@@ -19,8 +18,8 @@ defmodule MataraWeb.WorkOrderPage.GanttRow do
         <span :if={@station} class="gantt-station">{@station}</span>
       </span>
       <span class="gantt-track">
-        <GanttBar.bar kind={:span} left={@span.left} width={@span.width} />
-        <GanttBar.bar :for={w <- @work} kind={:work} left={w.left} width={w.width} />
+        <GanttBar.bar :if={@bars.shown?} kind={:span} left={@bars.span.left} width={@bars.span.width} />
+        <GanttBar.bar :for={w <- @bars.work} kind={:work} left={w.left} width={w.width} />
       </span>
     </.link>
     """

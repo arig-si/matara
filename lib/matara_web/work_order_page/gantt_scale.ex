@@ -6,10 +6,11 @@ defmodule MataraWeb.WorkOrderPage.GanttScale do
   @min_gap :timer.minutes(10)
   @tick_every :timer.minutes(5)
   @tick_spacing 60
+  @now_clearance round(90 / @px_per_ms)
 
-  def build(%{started_at: started_at, work_items: work_items}) do
+  def build(%{started_at: started_at, work_items: work_items} = data) do
     t0 = ms(started_at)
-    t1 = last_time(work_items, t0)
+    t1 = end_time(data[:now], last_time(work_items, t0))
     root_states = work_items |> List.first(%{}) |> Map.get(:states, [])
 
     active = work_items |> Enum.flat_map(&active(&1, t1)) |> merge()
@@ -25,10 +26,15 @@ defmodule MataraWeb.WorkOrderPage.GanttScale do
     %{
       segments: segments,
       width: segments |> List.last() |> then(&(&1.x + &1.w)),
-      ticks: ticks(segments),
-      t1: t1
+      ticks: ticks(segments, data[:now] && t1),
+      t0: t0,
+      t1: t1,
+      now_x: data[:now] && segments |> List.last() |> then(&(&1.x + &1.w))
     }
   end
+
+  defp end_time(nil, last), do: last
+  defp end_time(now, last), do: max(ms(now), last)
 
   def bars(scale, item) do
     from = ms(item.started_at)
@@ -36,19 +42,10 @@ defmodule MataraWeb.WorkOrderPage.GanttScale do
     work = active(item, scale.t1)
 
     %{
+      shown?: work != [] or not is_nil(item.ended_at),
       span: range(scale, from, to),
       work: Enum.map(work, fn {f, t} -> range(scale, f, t) end)
     }
-  end
-
-  def duration(from, to) do
-    minutes = div(to - from, 60_000)
-
-    case {div(minutes, 60), rem(minutes, 60)} do
-      {0, m} -> "#{m}m"
-      {h, 0} -> "#{h}h"
-      {h, m} -> "#{h}h #{m}m"
-    end
   end
 
   defp range(scale, from, to) do
@@ -113,9 +110,10 @@ defmodule MataraWeb.WorkOrderPage.GanttScale do
 
   defp reason(states, at) do
     case Enum.find(states, &(ms(&1.from) <= at and at <= ((&1.to && ms(&1.to)) || at))) do
-      %{state: "paused"} -> "Paused, out of budget"
-      %{state: "in_review"} -> "Delivered, waiting for you"
-      _ -> "Nothing running"
+      %{state: "in_handoff"} -> "waiting for the Floor to commit"
+      %{state: "paused"} -> "paused, out of budget"
+      %{state: "in_review"} -> "delivered, waiting for you"
+      _ -> "nothing running"
     end
   end
 
@@ -142,10 +140,11 @@ defmodule MataraWeb.WorkOrderPage.GanttScale do
 
   defp add_span(acc, _from, _to, x), do: {acc, x}
 
-  defp ticks(segments) do
+  defp ticks(segments, now) do
     segments
     |> Enum.filter(&(&1.kind == :span))
     |> Enum.flat_map(&span_ticks/1)
+    |> Enum.reject(&(now && now - &1.at < @now_clearance))
     |> Enum.map_reduce(nil, fn tick, previous ->
       day = tick.at |> DateTime.from_unix!(:millisecond) |> DateTime.to_date()
       {Map.put(tick, :new_day?, previous != nil and day != previous), day}

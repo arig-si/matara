@@ -4,6 +4,8 @@ defmodule MataraWeb.WorkOrderPage.Request do
 
   alias MataraWeb.Components.Card
   alias MataraWeb.WorkOrderPage.Expandable
+  alias MataraWeb.WorkOrderPage.Markdown
+  alias MataraWeb.WorkOrderPage.RequestElements, as: Element
 
   attr :data, :map, required: true
   attr :last?, :boolean, default: false
@@ -25,6 +27,13 @@ defmodule MataraWeb.WorkOrderPage.Request do
         less="Show less"
         cut={if @last?, do: "generous", else: "short"}
       />
+      <Element.section
+        :if={@data.understanding}
+        id="work-order-understanding"
+        label="The Floor's understanding"
+      >
+        <Markdown.markdown id="work-order-understanding-text" text={@data.understanding} />
+      </Element.section>
     </Card.card>
     """
   end

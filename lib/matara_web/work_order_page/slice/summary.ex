@@ -8,6 +8,7 @@ defmodule MataraWeb.WorkOrderPage.Slice.Summary do
     root = Enum.find(source.items, &(&1.id == order.root_item_id))
     root_stretches = Map.fetch!(stretches, order.root_item_id)
     started_at = hd(events).at
+    committed_at = committed_at(events, order.root_item_id) || started_at
     now = DateTime.utc_now()
     finish = root_stretches.ended_at || now
 
@@ -18,7 +19,9 @@ defmodule MataraWeb.WorkOrderPage.Slice.Summary do
       state: order.state,
       root_station: Map.get(source.station_names, root.station_id),
       started_at: started_at,
+      committed_at: committed_at,
       ended_at: root_stretches.ended_at,
+      in_work_seconds: seconds(committed_at, finish),
       elapsed_seconds: seconds(started_at, finish),
       agents_worked_seconds:
         stretches
@@ -32,6 +35,13 @@ defmodule MataraWeb.WorkOrderPage.Slice.Summary do
       floor_id: floor.id,
       floor_name: floor.name
     }
+  end
+
+  defp committed_at(events, root_id) do
+    case Enum.find(events, &(&1.kind == "committed" and &1.work_item_id == root_id)) do
+      nil -> nil
+      event -> event.at
+    end
   end
 
   defp waiting_seconds(source, root_stretches, finish) do

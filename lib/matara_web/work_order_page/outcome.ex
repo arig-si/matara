@@ -19,7 +19,6 @@ defmodule MataraWeb.WorkOrderPage.Outcome do
       <h2 id="work-order-outcome-label" class="theme-heading">Outcome</h2>
       <.body :if={@data.status == :accepted} data={@data} />
       <.reason :if={@data.status == :cancelled} reason={@data.cancel_reason} />
-      <Element.note :if={@data.status == :open}>The Work Order has not ended yet.</Element.note>
     </Card.card>
     """
   end

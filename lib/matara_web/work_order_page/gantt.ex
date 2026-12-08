@@ -3,10 +3,12 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
   use Phoenix.Component
 
   alias MataraWeb.Components.Card
+  alias MataraWeb.WorkOrderPage.Format
 
   alias MataraWeb.WorkOrderPage.{
     GanttAxis,
     GanttBand,
+    GanttNow,
     GanttPhoneGap,
     GanttPhoneRow,
     GanttRow,
@@ -28,7 +30,7 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
         rows: rows,
         phone_entries: phone_entries(rows, bands),
         segments: Jason.encode!(Enum.map(scale.segments, &[&1.kind, &1.from, &1.to, &1.x, &1.w])),
-        day: Calendar.strftime(assigns.data.started_at, "%b %-d")
+        day: day_label(scale.t0, scale.t1)
       )
 
     ~H"""
@@ -45,23 +47,23 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
       >
         <div class="gantt-scroll">
           <div class="gantt-body" style={"--gantt-width:#{ceil(@scale.width)}px"}>
-            <GanttAxis.axis ticks={@scale.ticks} day={@day} />
+            <GanttAxis.axis ticks={@scale.ticks} day={@day} now_x={@scale.now_x} />
             <GanttRow.row
               :for={item <- @rows}
               href={"/dev/work-orders/#{@data.order_id}?item=#{item.id}"}
               selected={item.id == @data.selected_id}
               title={title(item)}
               station={unless item.root?, do: item.station}
-              span={item.bars.span}
-              work={item.bars.work}
+              bars={item.bars}
             />
             <GanttBand.band
               :for={band <- @bands}
               left={band.x}
               width={band.w}
-              duration={GanttScale.duration(band.from, band.to)}
+              duration={Format.duration(div(band.to - band.from, 1000))}
               reason={band.reason}
             />
+            <GanttNow.line :if={@scale.now_x} x={@scale.now_x} />
           </div>
         </div>
         <div class="gantt-phone">
@@ -71,7 +73,7 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
               <span>15 min window</span>
               <b data-gantt-clock-end></b>
             </div>
-            <GanttStrip.strip rows={@rows} bands={@bands} />
+            <GanttStrip.strip rows={@rows} bands={@bands} now_x={@scale.now_x} />
           </div>
           <div class="gantt-phone-list">
             <%= for entry <- @phone_entries do %>
@@ -87,10 +89,10 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
                 selected={elem(entry, 1).id == @data.selected_id}
                 title={title(elem(entry, 1))}
                 station={unless elem(entry, 1).root?, do: elem(entry, 1).station}
-                span={elem(entry, 1).bars.span}
-                work={elem(entry, 1).bars.work}
+                bars={elem(entry, 1).bars}
               />
             <% end %>
+            <GanttNow.phone_line :if={@scale.now_x} x={@scale.now_x} />
           </div>
         </div>
       </div>
@@ -325,6 +327,12 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
       end)
 
     entries ++ Enum.map(rest, &{:gap, &1})
+  end
+
+  defp day_label(t0, t1) do
+    first = t0 |> DateTime.from_unix!(:millisecond) |> Calendar.strftime("%b %-d")
+    last = t1 |> DateTime.from_unix!(:millisecond) |> Calendar.strftime("%b %-d")
+    if first == last, do: first, else: "#{first} – #{last}"
   end
 
   defp title(%{root?: true} = item), do: item.station || item.title

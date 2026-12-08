@@ -47,15 +47,30 @@ defmodule MataraWeb.WorkOrderPage.Summary do
     <.floor_line data={@data} />
     <Element.title id="work-order-summary-title">{@data.title}</Element.title>
     <.steps data={@data} />
-    <Element.facts>
+    <Element.facts :if={@data.ended_at}>
       <Element.fact label="Took">{Format.duration(@data.elapsed_seconds)}</Element.fact>
       <Element.fact label="Waited for you">
         {Format.duration(@data.waiting_for_customer_seconds)}
       </Element.fact>
-      <Element.fact label="Spent">
-        {usd(@data.spent_nano)}<span class="wop-summary-budget"> of {usd(@data.budget_nano)}</span>
-      </Element.fact>
+      <.spent data={@data} />
     </Element.facts>
+    <Element.facts :if={is_nil(@data.ended_at)}>
+      <Element.fact label="In work for">{Format.duration(@data.in_work_seconds)}</Element.fact>
+      <Element.fact :if={@data.waiting_for_customer_seconds >= 60} label="Waited for you">
+        {Format.duration(@data.waiting_for_customer_seconds)}
+      </Element.fact>
+      <.spent data={@data} />
+    </Element.facts>
+    """
+  end
+
+  attr :data, :map, required: true
+
+  defp spent(assigns) do
+    ~H"""
+    <Element.fact label="Spent">
+      {usd(@data.spent_nano)}<span class="wop-summary-budget"> of {usd(@data.budget_nano)}</span>
+    </Element.fact>
     """
   end
 

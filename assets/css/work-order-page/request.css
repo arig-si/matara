@@ -12,3 +12,11 @@
 @media (min-width: 900px) {
   .wop-request { padding: 24px; }
 }
+
+.wop-request-section {
+  display: grid;
+  gap: 6px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--hairline);
+}
+.wop-request-section > * { margin: 0; }

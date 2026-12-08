@@ -27,7 +27,7 @@ defmodule MataraWeb.WorkOrderPage.Slice.Outcome do
         }
 
       _ ->
-        %{status: :open, result: nil, attachments: [], cancel_reason: nil}
+        %{status: :none, result: nil, attachments: [], cancel_reason: nil}
     end
   end
 

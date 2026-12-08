@@ -52,7 +52,30 @@ defmodule MataraWeb.WorkOrderPage.Slice.Progress do
     do: "Waiting for the #{Map.get(source.station_names, root.station_id)} to commit"
 
   defp waiting(%{state: "in_review"}, _source), do: "Waiting for you to accept or send back"
+  defp waiting(%{state: "in_work"} = root, source), do: work_items_line(root, source)
   defp waiting(_root, _source), do: nil
+
+  defp work_items_line(root, source) do
+    children = Enum.filter(source.items, &(&1.parent_id == root.id))
+    done = Enum.count(children, &(&1.state == "accepted"))
+    in_work = Enum.count(children, &in_work?(&1, source))
+
+    case children do
+      [] -> nil
+      _ -> done_text(done, length(children)) <> in_work_text(in_work)
+    end
+  end
+
+  defp in_work?(item, source) do
+    item.state == "in_work" and
+      match?([_ | _], get_in(source.stretches, [item.id, :working]) || [])
+  end
+
+  defp done_text(done, total),
+    do: "#{done} of #{total} Work #{if total == 1, do: "Item", else: "Items"} done"
+
+  defp in_work_text(0), do: ""
+  defp in_work_text(count), do: ", #{count} in work"
 
   defp mark(%{state: "paused"}, _source), do: "Paused: out of budget"
   defp mark(%{state: "pushed_back"}, _source), do: "Waiting for your amendment"

@@ -16,6 +16,7 @@ defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
       selected_id: source.selected && source.selected.id,
       started_at: hd(source.events).at,
       ended_at: root_stretches.ended_at,
+      now: if(root_stretches.ended_at, do: nil, else: DateTime.utc_now()),
       work_items: work_items
     }
   end

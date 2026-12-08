@@ -2,8 +2,11 @@ defmodule MataraWeb.WorkOrderPage.GanttAxis do
   @moduledoc false
   use Phoenix.Component
 
+  alias MataraWeb.WorkOrderPage.GanttNow
+
   attr :ticks, :list, required: true
   attr :day, :string, required: true
+  attr :now_x, :any, default: nil
 
   def axis(assigns) do
     ~H"""
@@ -13,6 +16,7 @@ defmodule MataraWeb.WorkOrderPage.GanttAxis do
         <span :for={tick <- @ticks} class="gantt-tick" style={"left:#{Float.round(tick.x, 1)}px"}>
           {label(tick)}
         </span>
+        <GanttNow.label :if={@now_x} x={@now_x} />
       </div>
     </div>
     """

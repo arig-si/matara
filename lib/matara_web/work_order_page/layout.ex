@@ -22,13 +22,15 @@ defmodule MataraWeb.WorkOrderPage.Layout do
   def page(assigns) do
     ~H"""
     <div class="wop-layout">
-      <div class="wop-cell wop-cell-summary">{render_slot(@summary)}</div>
-      <div :if={@needs_you_shown?} class="wop-cell wop-cell-needs-you">
+      <div id="wop-cell-summary" class="wop-cell wop-cell-summary">{render_slot(@summary)}</div>
+      <div :if={@needs_you_shown?} id="wop-cell-needs-you" class="wop-cell wop-cell-needs-you">
         {render_slot(@needs_you)}
       </div>
-      <div :if={@outcome_shown?} class="wop-cell wop-cell-outcome">{render_slot(@outcome)}</div>
-      <div class="wop-cell wop-cell-request">{render_slot(@request)}</div>
-      <div :if={@gantt_shown?} class="wop-cell wop-cell-gantt">
+      <div :if={@outcome_shown?} id="wop-cell-outcome" class="wop-cell wop-cell-outcome">
+        {render_slot(@outcome)}
+      </div>
+      <div id="wop-cell-request" class="wop-cell wop-cell-request">{render_slot(@request)}</div>
+      <div :if={@gantt_shown?} id="wop-cell-gantt" class="wop-cell wop-cell-gantt">
         <div class="wop-gantt-row">
           <div class="wop-gantt-main">{render_slot(@gantt)}</div>
           <aside
