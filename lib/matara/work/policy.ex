@@ -8,8 +8,8 @@ defmodule Matara.Work.Policy do
   customer is the runner of its parent Work Item on the customer Station, or,
   for a root Work Item, a member.
 
-  The supplier of a Work Item reads its inbox and its input Files and reports
-  its spend. Its customer changes its budget, where a runner may only add to
+  The supplier of a Work Item reads its inbox, its input Files and the
+  runner's view of it, and reports its spend. Its customer changes its budget, where a runner may only add to
   it, and its profile.
 
   The supplier of a Work Item appends to its transcript. Every person reads it,
@@ -64,7 +64,8 @@ defmodule Matara.Work.Policy do
     :close_approval_request,
     :record_untranslatable_permission,
     :read_approval_revision,
-    :create_repository
+    :create_repository,
+    :read_runner_view
   ]
   @customer_actions [:amend, :accept, :reject, :cancel, :change_budget, :change_profile]
   @runtime_actions [:report_heartbeats, :report_actual, :list_runs, :mint_runner_token]
@@ -88,6 +89,7 @@ defmodule Matara.Work.Policy do
     record_untranslatable_permission: "record an untranslatable permission on",
     read_approval_revision: "read the approval revision of",
     create_repository: "create a Repository on",
+    read_runner_view: "read the runner's view of",
     create_child: "create a child Work Item under",
     cancel: "cancel",
     commit: "commit",
