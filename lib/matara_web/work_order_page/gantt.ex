@@ -41,6 +41,7 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
         class="gantt-root"
         phx-hook=".GanttWindow"
         data-total={@scale.width}
+        data-running={@scale.now_x != nil}
         data-segments={@segments}
         data-origin={DateTime.to_iso8601(@data.started_at)}
         style={"--gantt-total:#{@scale.width}"}
@@ -126,6 +127,13 @@ defmodule MataraWeb.WorkOrderPage.Gantt do
             strip.addEventListener("pointercancel", end, options)
 
             this.reset()
+            this.showNow()
+          },
+
+          showNow() {
+            if (!("running" in this.el.dataset)) return
+            const scroller = this.el.querySelector(".gantt-scroll")
+            scroller.scrollLeft = scroller.scrollWidth - scroller.clientWidth
           },
 
           updated() {
