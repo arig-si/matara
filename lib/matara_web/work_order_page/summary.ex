@@ -6,6 +6,7 @@ defmodule MataraWeb.WorkOrderPage.Summary do
   alias MataraWeb.Components.StepStrip
   alias MataraWeb.WorkOrderPage.Format
   alias MataraWeb.WorkOrderPage.SummaryElements, as: Element
+  alias Phoenix.LiveView.JS
 
   import MataraWeb.OrderComponents, only: [floor_link: 1]
   import MataraWeb.WorkComponents, only: [usd: 1]
@@ -37,10 +38,7 @@ defmodule MataraWeb.WorkOrderPage.Summary do
     <.floor_line data={@data} />
     <Element.title id="work-order-summary-title">{@data.title}</Element.title>
     <.steps data={@data} />
-    <Element.actions>
-      <Element.action id="work-order-cancel" phx-click="start_cancel">Cancel</Element.action>
-      <Element.action id="work-order-change-budget">Change budget</Element.action>
-    </Element.actions>
+    <.actions data={@data} />
     """
   end
 
@@ -79,9 +77,26 @@ defmodule MataraWeb.WorkOrderPage.Summary do
       </Element.fact>
       <.spent data={@data} />
     </Element.facts>
-    <Element.actions :if={is_nil(@data.ended_at)}>
+    <.actions :if={is_nil(@data.ended_at)} data={@data} />
+    """
+  end
+
+  attr :data, :map, required: true
+
+  defp actions(assigns) do
+    ~H"""
+    <Element.actions>
       <Element.action id="work-order-cancel" phx-click="start_cancel">Cancel</Element.action>
-      <Element.action id="work-order-change-budget">Change budget</Element.action>
+      <Element.action
+        id="work-order-change-budget"
+        phx-click={
+          if @data.paused_at,
+            do: JS.focus(to: "#work-order-new-budget"),
+            else: "start_change_budget"
+        }
+      >
+        Change budget
+      </Element.action>
     </Element.actions>
     """
   end

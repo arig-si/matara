@@ -13,11 +13,19 @@ defmodule MataraWeb.WorkOrderPage.NeedsYou do
   attr :drafts, :map, default: %{}
   attr :errors, :map, default: %{}
   attr :cancelling?, :boolean, default: false
+  attr :changing_budget?, :boolean, default: false
+  attr :budget, :map, default: nil
 
   def needs_you(assigns) do
     ~H"""
     <Element.region id="work-order-needs-you">
       <.cancel_confirm :if={@cancelling?} draft={@drafts["cancel"]} error={@errors["cancel"]} />
+      <.change_budget
+        :if={(@changing_budget? and @budget) && is_nil(@data.out_of_budget)}
+        data={@budget}
+        draft={@drafts["budget"]}
+        error={@errors["budget"]}
+      />
       <.pushed_back
         :if={@data.pushed_back}
         data={@data.pushed_back}
@@ -210,24 +218,73 @@ defmodule MataraWeb.WorkOrderPage.NeedsYou do
         <span>Stopped unfinished:</span>
         <strong :for={title <- @data.stopped} class="wop-budget-stopped">{title}</strong>
       </Element.effect>
-      <Element.budget_form id="work-order-budget-form">
-        <Element.money_input
-          id="work-order-new-budget"
-          value={@draft || ""}
-          label="New budget"
-          min={String.trim_leading(usd(@data.spent_nano), "$")}
-          invalid?={!!@error}
-          described_by={@error && "work-order-budget-error"}
-        />
-        <Element.row>
-          <Element.submit>Raise budget</Element.submit>
-          <Element.secondary id="work-order-budget-cancel" phx-click="start_cancel">
-            Cancel
-          </Element.secondary>
-          <Element.message :if={@error} id="work-order-budget-error">{@error}</Element.message>
-        </Element.row>
-      </Element.budget_form>
+      <.budget_form
+        spent_nano={@data.spent_nano}
+        draft={@draft}
+        error={@error}
+        submit_label="Raise budget"
+      >
+        <Element.secondary id="work-order-budget-cancel" phx-click="start_cancel">
+          Cancel
+        </Element.secondary>
+      </.budget_form>
     </Card.card>
+    """
+  end
+
+  attr :data, :map, required: true
+  attr :draft, :string, default: nil
+  attr :error, :string, default: nil
+
+  defp change_budget(assigns) do
+    ~H"""
+    <Card.card
+      variant="theme-needs-you"
+      class="wop-ask wop-budget"
+      id="work-order-change-budget-card"
+      aria-labelledby="work-order-change-budget-title"
+    >
+      <Element.headline id="work-order-change-budget-title">Change the budget</Element.headline>
+      <Element.byline>
+        <strong>{usd(@data.spent_nano)}</strong> spent of a {usd(@data.budget_nano)} budget
+      </Element.byline>
+      <.budget_form
+        spent_nano={@data.spent_nano}
+        draft={@draft}
+        error={@error}
+        submit_label="Change budget"
+      >
+        <Element.secondary id="work-order-change-budget-keep" phx-click="keep_budget">
+          Keep it
+        </Element.secondary>
+      </.budget_form>
+    </Card.card>
+    """
+  end
+
+  attr :spent_nano, :integer, required: true
+  attr :draft, :string, default: nil
+  attr :error, :string, default: nil
+  attr :submit_label, :string, required: true
+  slot :inner_block, required: true
+
+  defp budget_form(assigns) do
+    ~H"""
+    <Element.budget_form id="work-order-budget-form">
+      <Element.money_input
+        id="work-order-new-budget"
+        value={@draft || ""}
+        label="New budget"
+        min={String.trim_leading(usd(@spent_nano), "$")}
+        invalid?={!!@error}
+        described_by={@error && "work-order-budget-error"}
+      />
+      <Element.row>
+        <Element.submit>{@submit_label}</Element.submit>
+        {render_slot(@inner_block)}
+        <Element.message :if={@error} id="work-order-budget-error">{@error}</Element.message>
+      </Element.row>
+    </Element.budget_form>
     """
   end
 

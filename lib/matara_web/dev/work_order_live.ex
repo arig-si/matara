@@ -22,6 +22,7 @@ defmodule MataraWeb.Dev.WorkOrderLive do
        drafts: %{},
        errors: %{},
        cancelling?: false,
+       changing_budget?: false,
        answered: %{}
      )}
   end
@@ -108,6 +109,21 @@ defmodule MataraWeb.Dev.WorkOrderLive do
     else
       {:noreply, amend(socket, reply, params)}
     end
+  end
+
+  def handle_event("start_change_budget", _params, socket) do
+    if socket.assigns.summary.ended_at,
+      do: {:noreply, socket},
+      else: {:noreply, assign(socket, changing_budget?: true)}
+  end
+
+  def handle_event("keep_budget", _params, socket) do
+    {:noreply,
+     assign(socket,
+       changing_budget?: false,
+       drafts: Map.delete(socket.assigns.drafts, "budget"),
+       errors: Map.delete(socket.assigns.errors, "budget")
+     )}
   end
 
   def handle_event("start_cancel", _params, socket) do
@@ -258,26 +274,25 @@ defmodule MataraWeb.Dev.WorkOrderLive do
 
   defp raise_budget(socket, text) do
     socket = assign(socket, drafts: Map.put(socket.assigns.drafts, "budget", text))
-    out = socket.assigns.needs_you.out_of_budget
+    summary = socket.assigns.summary
 
-    with %{} <- out,
-         {:ok, nano} <- parse_budget(text, out.spent_nano),
+    with nil <- summary.ended_at,
+         {:ok, nano} <- parse_budget(text, summary.spent_nano),
          {:ok, _item} <-
            Work.act(
              socket.assigns.dev_scope,
-             socket.assigns.summary.root_item_id,
+             summary.root_item_id,
              "change_budget",
-             %{
-               "delta_nano" => nano - out.budget_nano
-             }
+             %{"delta_nano" => nano - summary.budget_nano}
            ) do
       socket
+      |> assign(changing_budget?: false)
       |> assign(drafts: Map.delete(socket.assigns.drafts, "budget"))
       |> assign(errors: Map.delete(socket.assigns.errors, "budget"))
       |> refresh()
     else
       {:invalid, message} -> put_error(socket, "budget", message)
-      _ -> put_error(socket, "budget", "The budget could not be raised. Please try again.")
+      _ -> put_error(socket, "budget", "The budget could not be changed. Please try again.")
     end
   end
 

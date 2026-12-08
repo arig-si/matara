@@ -6,7 +6,7 @@
     gantt_shown?={@gantt.shown?}
     needs_you_shown?={
       @needs_you.asks != [] or @needs_you.out_of_budget != nil or @needs_you.delivery != nil or
-        @needs_you.pushed_back != nil or @cancelling?
+        @needs_you.pushed_back != nil or @cancelling? or @changing_budget?
     }
   >
     <:summary><Summary.summary data={@summary} /></:summary>
@@ -16,6 +16,8 @@
         drafts={@drafts}
         errors={@errors}
         cancelling?={@cancelling?}
+        changing_budget?={@changing_budget?}
+        budget={@summary}
       />
     </:needs_you>
     <:outcome><Outcome.outcome data={@outcome} /></:outcome>
