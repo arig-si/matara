@@ -5,15 +5,17 @@ defmodule MataraWeb.Rest.SetupFailureTest do
   import OpenApiSpex.TestAssertions
   import Phoenix.LiveViewTest
 
-  alias Matara.{CrossContext, Repo, Work}
+  alias Matara.{CrossContext, Repo, WorkProjections}
+  alias Matara.Work.Evented
+  alias Matara.Work.Views.WorkItemRunner
   alias MataraWeb.WorkItemMcp.Reads
-  alias Matara.Work.Item
 
   @script "printf setup-script-marker"
   @tail "setup-output-marker <script>\nlast line"
   @reason "Station setup failed (exit status 7)."
 
   setup do
+    projections = WorkProjections.start()
     {user, owner} = owner_fixture()
     runtime = runtime_fixture(user)
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Setup Floor"})
@@ -53,6 +55,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     runner = resource(runtime, :post, item <> "/runner-token", %{"run" => 1})["token"]
 
     %{
+      projections: projections,
       user: user,
       owner: owner,
       runtime: runtime,
@@ -83,7 +86,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
              resource(runner, :get, item <> "/agent")
 
     {:ok, supplier_scope} = CrossContext.authenticate_token(runner)
-    assert {:ok, view} = Work.agent_view(supplier_scope, child)
+    assert {:ok, view} = Evented.get_runner_view(supplier_scope, child)
     refute Map.has_key?(view.station, :setup)
 
     for tool <- ["work_item", "stations"] do
@@ -98,6 +101,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
        context do
     %{
       conn: conn,
+      projections: projections,
       user: user,
       owner: owner,
       runtime: runtime,
@@ -129,14 +133,15 @@ defmodule MataraWeb.Rest.SetupFailureTest do
                runner |> request(:put, report_path, body) |> json_response(422)
     end
 
+    WorkProjections.settle(projections)
     assert {:ok, live, _html} = live(log_in_user(conn, user), ~p"/orders/#{order}")
     refute has_element?(live, "pre", "setup-output-marker")
 
     watch_session_telemetry(child)
 
-    assert %{"held_kind" => "gave_up", "held_detail" => @reason} =
-             receipt =
-             resource(runner, :put, report_path, report)
+    assert %{"held_kind" => "gave_up"} = receipt = resource(runner, :put, report_path, report)
+    WorkProjections.settle(projections)
+    assert %{"held_kind" => "gave_up", "held_detail" => @reason} = resource(owner, :get, item)
 
     refute Map.has_key?(receipt, "setup_output")
     refute JSON.encode!(receipt) =~ "setup-output-marker"
@@ -147,11 +152,11 @@ defmodule MataraWeb.Rest.SetupFailureTest do
       refute Map.has_key?(params, "setup_output")
     end
 
-    ciphertext = Repo.get!(Item, child).setup_output_ciphertext
+    ciphertext = Repo.get!(WorkItemRunner, child).setup_output_ciphertext
     assert is_binary(ciphertext)
     refute ciphertext =~ "setup-output-marker"
     assert resource(runner, :put, report_path, report) == receipt
-    assert Repo.get!(Item, child).setup_output_ciphertext == ciphertext
+    assert Repo.get!(WorkItemRunner, child).setup_output_ciphertext == ciphertext
 
     viewer = person(:viewer) |> person_token() |> Map.fetch!(:token)
     assert %{"setup_output" => @tail} = resource(viewer, :get, item)
@@ -165,6 +170,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     refute Map.has_key?(resource(runner, :get, "/orders/#{order}/items") |> hd(), "setup_output")
     assert response(request(lead_runner, :get, item), 404)
 
+    WorkProjections.settle(projections)
     events = resource(owner, :get, "/orders/#{order}/history")
     refute JSON.encode!(events) =~ "setup-output-marker"
     assert response(request(viewer, :get, item <> "/transcript"), 200) == ""
@@ -182,7 +188,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     resource(lead_runner, :post, item <> "/actions/retry")
     resource(runner, :put, report_path, %{report | "setup_output" => ""})
     assert %{"setup_output" => nil} = resource(owner, :get, item)
-    assert Repo.get!(Item, child).setup_output_ciphertext == nil
+    assert Repo.get!(WorkItemRunner, child).setup_output_ciphertext == nil
   end
 
   test "a setup output that cannot be decrypted reads as nil",
@@ -194,7 +200,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
 
     ciphertext = Phoenix.Token.encrypt(MataraWeb.Endpoint, "work item setup output", @tail)
 
-    Item
+    WorkItemRunner
     |> Repo.get!(child)
     |> Ecto.Changeset.change(setup_output_ciphertext: ciphertext)
     |> Repo.update!()

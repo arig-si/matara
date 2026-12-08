@@ -1,9 +1,11 @@
 defmodule Matara.AskTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
+  alias Matara.Work.Evented
 
   test "submitter and other Owners can answer customer Asks while Stations answer their own" do
+    projections = WorkProjections.start()
     submitter = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
     owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
     other_member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
@@ -18,77 +20,91 @@ defmodule Matara.AskTest do
     lead_id = lead.id
     attrs = %{"title" => "Delivery", "request" => "Prepare the delivery", "budget_nano" => 100}
 
-    assert {:ok, %{id: order, root_item_id: root}} =
-             Work.submit_order(submitter, Map.put(attrs, "floor_id", floor.id))
+    assert {:ok, %{id: order, root_work_item_id: root}} =
+             Evented.submit_work_order(submitter, Map.put(attrs, "floor_id", floor.id))
+
+    order = to_string(order)
+    root = to_string(root)
 
     assert {:ok, %{token: token}} = Accounts.issue_runtime_token(owner.user.email)
     assert {:ok, runtime} = CrossContext.authenticate_token(token)
     lead_runner = runner(runtime, root)
 
-    assert {:ok, _} = Work.act(lead_runner, root, "commit", %{"understanding" => "Ready"})
+    assert {:ok, _} = Evented.act(lead_runner, root, "commit", %{"understanding" => "Ready"})
 
     assert {:ok, %{id: child}} =
-             Work.create_child(
+             Evented.create_child(
                lead_runner,
                root,
                Map.put(attrs, "supplying_station_id", build.id)
              )
 
+    child = to_string(child)
     build_runner = runner(runtime, child)
 
     assert {:ok, %{id: customer_ask}} =
-             Work.ask(lead_runner, root, %{"text" => "Which release?"})
+             Evented.post_ask(lead_runner, root, %{"text" => "Which release?"})
 
     assert {:ok, %{id: internal_ask}} =
-             Work.ask(build_runner, child, %{"text" => "Which branch?", "wait" => true})
+             Evented.post_ask(build_runner, child, %{"text" => "Which branch?", "wait" => true})
 
     open_for_me = %{"state" => "open", "addressed_to" => "me"}
     reply = %{"answer" => "Use the latest."}
 
     for person <- [submitter, owner] do
       assert {:ok, %{data: [%{id: ^customer_ask}]}} =
-               Work.list_asks(person, order, open_for_me)
+               Evented.list_asks(person, order, open_for_me)
 
-      assert {:error, :forbidden} = Work.answer_ask(person, internal_ask, reply)
+      assert {:error, {:forbidden, _}} = Evented.answer_ask(person, internal_ask, reply)
     end
 
-    assert {:ok, %{data: []}} = Work.list_asks(other_member, order, open_for_me)
-    assert {:ok, %{data: [_, _]}} = Work.list_asks(other_member, order, %{})
-    assert {:error, :forbidden} = Work.answer_ask(other_member, customer_ask, reply)
+    assert {:ok, %{data: []}} = Evented.list_asks(other_member, order, open_for_me)
+    assert {:ok, %{data: [_, _]}} = Evented.list_asks(other_member, order, %{})
+    assert {:error, {:forbidden, _}} = Evented.answer_ask(other_member, customer_ask, reply)
 
     assert {:ok, %{data: [%{id: ^internal_ask}]}} =
-             Work.list_asks(lead_runner, order, open_for_me)
+             Evented.list_asks(lead_runner, order, open_for_me)
 
-    assert {:error, {:rule, _}} = Work.answer_ask(build_runner, internal_ask, reply)
-    assert {:error, {:rule, _}} = Work.answer_ask(lead_runner, customer_ask, reply)
+    assert {:error, {:forbidden, _}} = Evented.answer_ask(build_runner, internal_ask, reply)
+    assert {:error, {:forbidden, _}} = Evented.answer_ask(lead_runner, customer_ask, reply)
 
     assert {:ok,
             %{
-              asked_to: %{kind: "user", id: ^submitter_id},
-              answered_by: %{kind: "user", id: ^owner_id}
-            }} = Work.answer_ask(owner, customer_ask, reply)
+              asked_to_kind: :user,
+              asked_to_id: ^submitter_id,
+              state: :answered,
+              answered_by_user_id: ^owner_id
+            }} = Evented.post_answer(owner, customer_ask, reply)
 
-    assert {:ok, %{data: [%{id: ^customer_ask, answered_by: %{id: ^owner_id}}]}} =
-             Work.list_asks(owner, order, %{"state" => "answered", "addressed_to" => "me"})
+    assert {:ok, %{data: [%{id: ^customer_ask, answered_by_user_id: ^owner_id}]}} =
+             Evented.list_asks(owner, order, %{"state" => "answered", "addressed_to" => "me"})
+
+    WorkProjections.settle(projections)
+    customer_ask_id = to_string(customer_ask)
 
     assert {:ok,
             %{
               data: [
                 %{
                   actor: %{"kind" => "person", "id" => ^owner_id},
-                  detail: %{"ask_id" => ^customer_ask}
+                  detail: %{"ask_id" => ^customer_ask_id}
                 }
               ]
-            }} = Work.list_events(submitter, order, %{"kind" => "ask_answered"})
+            }} = Evented.list_history(submitter, order, %{"kind" => "ask_answered"})
 
     assert {:ok, %{id: another_ask}} =
-             Work.ask(lead_runner, root, %{"text" => "When should it ship?"})
+             Evented.post_ask(lead_runner, root, %{"text" => "When should it ship?"})
 
-    assert {:ok, %{answered_by: %{kind: "user", id: ^submitter_id}}} =
-             Work.answer_ask(submitter, another_ask, reply)
+    assert {:ok, %{state: :answered, answered_by_user_id: ^submitter_id}} =
+             Evented.post_answer(submitter, another_ask, reply)
 
-    assert {:ok, %{answered_by: %{kind: "station", id: ^lead_id}}} =
-             Work.answer_ask(lead_runner, internal_ask, reply)
+    assert {:ok,
+            %{
+              state: :answered,
+              asked_to_kind: :station,
+              asked_to_id: ^lead_id,
+              answered_by_user_id: nil
+            }} = Evented.post_answer(lead_runner, internal_ask, reply)
   end
 
   defp station(owner, revision, group, name) do
@@ -96,7 +112,7 @@ defmodule Matara.AskTest do
   end
 
   defp runner(runtime, item) do
-    assert {:ok, %{token: token}} = Work.mint_runner_token(runtime, item, %{"run" => 1})
+    assert {:ok, %{token: token}} = Evented.mint_runner_token(runtime, item, %{"run" => 1})
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
   end

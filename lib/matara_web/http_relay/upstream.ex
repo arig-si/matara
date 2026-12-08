@@ -1,7 +1,7 @@
 defmodule MataraWeb.HttpRelay.Upstream do
   @moduledoc false
 
-  alias Matara.Work
+  alias Matara.Work.Evented
   alias Mint.HTTP
 
   @pipeline_buffer_limit 64 * 1024
@@ -15,7 +15,7 @@ defmodule MataraWeb.HttpRelay.Upstream do
       {worker, monitor} =
         :erlang.spawn_opt(
           fn ->
-            :ok = Work.subscribe_item_ended(item_id)
+            :ok = Evented.subscribe_work_item_ended(item_id)
             request(relay, item_id, uri, conn.method, target, headers, body)
           end,
           [:link, :monitor]

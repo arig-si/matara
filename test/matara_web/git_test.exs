@@ -3,7 +3,7 @@ defmodule MataraWeb.GitTest do
 
   import Matara.AcceptanceFixtures
 
-  alias Matara.{CrossContext, Work}
+  alias Matara.CrossContext
   @moduletag :tmp_dir
   setup %{tmp_dir: dir} do
     previous = System.get_env("MATARA_FILES_DIR")
@@ -214,8 +214,9 @@ defmodule MataraWeb.GitTest do
     {:ok, {_, port}} = ThousandIsland.listener_info(server)
 
     for {key, value} <- [
-          {Matara.Work.GitStorage, Matara.Work.GitStorage.Walgit},
-          {Matara.Work.GitStorage.Walgit, [url: "http://127.0.0.1:#{port}", token: "matara"]}
+          {Matara.Repositories.GitStorage, Matara.Repositories.GitStorage.Walgit},
+          {Matara.Repositories.GitStorage.Walgit,
+           [url: "http://127.0.0.1:#{port}", token: "matara"]}
         ] do
       old = Application.fetch_env(:matara, key)
       Application.put_env(:matara, key, value)
@@ -255,7 +256,7 @@ defmodule MataraWeb.GitTest do
 
   defp create_repository(ctx, attrs) do
     assert {:ok, scope} = CrossContext.authenticate_token(ctx.runner)
-    Work.create_repository(scope, ctx.item, attrs)
+    CrossContext.create_repository(scope, ctx.item, attrs)
   end
 
   defp submit(owner, runtime, floor) do

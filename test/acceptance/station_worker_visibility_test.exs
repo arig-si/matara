@@ -13,10 +13,13 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
       runtime_fixture: 1
     ]
 
-  alias Matara.{Accounts, CrossContext, Floors, Revisions, Work}
+  alias Matara.{Accounts, CrossContext, Floors, Revisions, WorkProjections}
+  alias Matara.Work.Evented
+
   @tag :tmp_dir
   test "a child runner sees its own work across REST, storage and History",
        %{tmp_dir: tmp_dir} do
+    projections = WorkProjections.start()
     {owner_user, owner} = owner_fixture()
     scope = Accounts.scope_for_user(owner_user)
     %{"id" => floor_id} = resource(owner, :post, "/floors", %{"name" => "Worker visibility"})
@@ -117,16 +120,19 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
 
     assert {:ok, first_scope} = CrossContext.authenticate_token(first_worker)
     assert {:ok, worker_scope} = CrossContext.authenticate_token(worker)
-    assert {:ok, _} = Work.ask(first_scope, root, %{"text" => "Private root Ask"})
+    assert {:ok, _} = Evented.post_ask(first_scope, root, %{"text" => "Private root Ask"})
+    WorkProjections.settle(projections)
 
     assert [%{"seq" => child_seq, "work_item_id" => ^child_id}] =
              resource(worker, :get, "/orders/#{order_id}/history?limit=1")
 
     assert {:ok, _} =
-             Work.ask(first_scope, root, %{"text" => "Another private root Ask"})
+             Evented.post_ask(first_scope, root, %{"text" => "Another private root Ask"})
 
     ask_attrs = %{"text" => "Child Ask", "wait" => true}
-    assert {:ok, %{id: ask}} = Work.ask(worker_scope, child_id, ask_attrs)
+    assert {:ok, %{id: ask}} = Evented.post_ask(worker_scope, child_id, ask_attrs)
+    ask = to_string(ask)
+    WorkProjections.settle(projections)
 
     assert [%{"id" => ^ask, "item_id" => ^child_id, "text" => "Child Ask"}] =
              resource(worker, :get, "/orders/#{order_id}/asks?limit=1")
@@ -134,10 +140,8 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     assert %{"wanted" => %{"reason" => "ask", "ask_id" => ^ask}} =
              resource(worker, :get, "/items/#{child_id}")
 
-    assert [
-             %{"work_item_id" => ^child_id, "kind" => "ask_asked"},
-             %{"work_item_id" => ^child_id, "kind" => "wanted_changed"}
-           ] = resource(worker, :get, "/orders/#{order_id}/history?after=#{child_seq}")
+    assert [%{"work_item_id" => ^child_id, "kind" => "ask_asked"}] =
+             resource(worker, :get, "/orders/#{order_id}/history?after=#{child_seq}")
 
     assert %{"data" => [%{"id" => ^ask, "regarding_id" => nil}], "next_after" => nil} =
              first_worker

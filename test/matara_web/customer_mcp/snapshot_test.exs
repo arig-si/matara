@@ -2,16 +2,17 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   use Matara.DataCase, async: true
 
   import Matara.CrossContext, only: [authenticate_token: 1]
-  import Matara.Work, only: [report_actual: 3]
-  alias Matara.{AcceptanceFixtures, CrossContext, Revisions, Work}
-  alias Matara.Work.Event
-  alias Matara.Work.Item
+  alias Matara.{AcceptanceFixtures, CrossContext, Revisions, WorkProjections}
+  alias Matara.Work.Evented
+  alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkItemWanted, WorkOrderHistoryEntry}
   alias MataraWeb.CustomerMcp.Snapshot
+  alias MataraWeb.WorkJson
 
   @early ~U[2026-01-01 00:00:00.000000Z]
   @empty_page %{"data" => [], "next_after" => nil}
 
   setup do
+    Process.put(:projections, WorkProjections.start())
     owner = person(:owner)
     submitter = person(:member)
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Customer snapshot"})
@@ -95,9 +96,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              "title" => "Record delivery"
            }
 
-    assert {:ok, %{approval_waiting: true}} = CrossContext.get_order(admin, order)
+    assert {:ok, {_order, true}} = CrossContext.get_order(admin, order)
     assert {:ok, %{data: items}} = CrossContext.list_items(admin, order, %{})
-    assert for(%{approval_waiting: true, id: id} <- items, do: id) == [grandchild]
+    assert for({item, true} <- items, do: to_string(item.id)) == [grandchild]
     assert length(items) > 1
 
     for reader <- [member, admin] do
@@ -117,13 +118,14 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              }
            } = snapshot(ctx.owner, order, %{"limit" => 1})
 
-    assert {:error, :forbidden} = Work.answer_ask(member, ask_id, %{"answer" => "May?"})
+    assert {:error, {:forbidden, _}} =
+             Evented.answer_ask(member, ask_id, %{"answer" => "May?"})
 
-    assert {:error, :forbidden} =
-             Work.answer_ask(ctx.owner, station_ask, %{"answer" => "Internal"})
+    assert {:error, {:forbidden, _}} =
+             Evented.answer_ask(ctx.owner, station_ask, %{"answer" => "Internal"})
 
-    assert {:ok, %{state: "answered"}} =
-             Work.answer_ask(ctx.owner, ask_id, %{"answer" => "June 1."})
+    assert {:ok, %{state: :answered}} =
+             Evented.post_answer(ctx.owner, ask_id, %{"answer" => "June 1."})
 
     assert %{"needs_you" => %{"asks" => @empty_page}} = snapshot(ctx.submitter, order)
   end
@@ -165,7 +167,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
            } = snapshot(ctx.submitter, order, %{"limit" => 1})
 
     assert {:ok, _} =
-             Work.answer_ask(ctx.submitter, first_ask, %{"answer" => "First answered"})
+             Evented.answer_ask(ctx.submitter, first_ask, %{"answer" => "First answered"})
 
     act(ctx.submitter, root, "change_budget", %{"delta_nano" => 5})
 
@@ -218,9 +220,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              }
            } =
              snapshot(ctx.submitter, order, %{
-               "asks_after" => "ffffffff-ffff-4fff-bfff-ffffffffffff",
+               "asks_after" => "ask_7zzzzzzzzzzzzzzzzzzzzzzzzz",
                "approvals_after" => "ffffffff-ffff-4fff-bfff-ffffffffffff",
-               "trouble_after" => "ffffffff-ffff-4fff-bfff-ffffffffffff"
+               "trouble_after" => "wi_7zzzzzzzzzzzzzzzzzzzzzzzzz"
              })
   end
 
@@ -230,26 +232,25 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     child = child(runner, root, ctx.build)
     grandchild = child(runner(ctx.runtime, child), child, ctx.verify)
     verify = ctx.verify
+    %{request_text_id: request_text_id} = Repo.get!(WorkItem, grandchild)
 
-    healthy =
-      for n <- 1..101 do
-        %{
-          id: ordered_id(n),
-          order_id: order,
-          parent_id: root,
-          station_id: ctx.build,
-          customer_station_id: runner.station_id,
-          title: "Healthy",
-          state: "in_handoff",
-          attempt: 1,
-          budget_nano: 1,
-          own_spend_nano: 0,
-          spent_nano: 0,
-          wanted: %{"value" => "running", "run" => 0}
-        }
-      end
+    for n <- 1..101 do
+      id = TypeID.from_uuid!("wi", ordered_id(n))
 
-    assert {101, nil} = Repo.insert_all(Item, healthy)
+      Repo.insert!(%WorkItem{
+        id: id,
+        work_order_id: TypeID.from_string!(order),
+        parent_id: TypeID.from_string!(root),
+        station_id: ctx.build,
+        customer_station_id: runner.station_id,
+        title: "Healthy",
+        request_text_id: request_text_id,
+        state: "in_handoff",
+        budget_nano: 1
+      })
+
+      Repo.insert!(%WorkItemRunner{id: id, work_order_id: TypeID.from_string!(order)})
+    end
 
     actual = report_waiting(ctx, grandchild)
 
@@ -277,19 +278,22 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
            } = snapshot(ctx.submitter, order, %{"limit" => 1})
 
     since = DateTime.to_iso8601(@early)
-    silence = %{"since" => since, "run" => 0, "heard_at" => nil}
+    silence = %{"since" => since, "run" => 0, "heard_at" => since}
 
-    update_item(grandchild,
-      held_kind: "not_responding",
-      held_detail: nil,
-      wanted: %{
-        "value" => "idle",
-        "reason" => "held_not_responding",
-        "detail" => "No response",
-        "since" => since,
-        "run" => 0
-      },
-      not_responding: silence
+    update_runner(grandchild,
+      held: :not_responding,
+      silences: 1,
+      heard: %{"at" => since, "run" => 0}
+    )
+
+    update_wanted(grandchild,
+      value: "idle",
+      hold: :not_responding,
+      hold_detail: nil,
+      reason: "held_not_responding",
+      detail: "No response",
+      since: @early,
+      run: 0
     )
 
     hold = %{
@@ -313,8 +317,8 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              snapshot(ctx.submitter, order, %{"limit" => 1, "trouble_after" => grandchild})
 
     # Terminal items can retain old projections. A Session alone is not Runtime Actual.
-    update_item(grandchild, state: "accepted")
-    update_item(child, session: %{"status" => "waiting", "waiting_for" => "approval"})
+    update_item(grandchild, state: "accepted", ended_at: DateTime.utc_now())
+    update_runner(child, session: %{"status" => "waiting", "waiting_for" => "approval"})
 
     assert %{"trouble" => @empty_page} =
              snapshot(ctx.submitter, order)
@@ -408,7 +412,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     assert %{"needs_you" => %{"root" => %{"kind" => "review", "work_item_id" => ^root}}} =
              snapshot(member, order)
 
-    assert {:error, :forbidden} = Work.act(viewer, root, "accept", %{})
+    assert {:error, {:forbidden, _}} = Evented.act(viewer, root, "accept", %{})
 
     act(member, root, "reject", %{"reason" => "One more pass"})
 
@@ -430,7 +434,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     act(runner, root, "push_back", %{"reasons" => "Clarify the\nroot request"})
     act(child_runner, child, "push_back", %{"reasons" => "A later child push-back"})
 
-    assert %Event{seq: pushed_back_seq, detail: %{"rounds" => rounds}} =
+    assert %WorkOrderHistoryEntry{seq: pushed_back_seq, detail: %{"rounds" => rounds}} =
              event(root, "pushed_back")
 
     assert %{
@@ -448,7 +452,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     assert %{"needs_you" => %{"root" => nil}} = snapshot(viewer, order)
 
     assert {1, _} =
-             Repo.update_all(from(e in Event, where: e.seq == ^pushed_back_seq),
+             Repo.update_all(from(e in WorkOrderHistoryEntry, where: e.seq == ^pushed_back_seq),
                set: [detail: %{}]
              )
 
@@ -464,14 +468,14 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     act(runner, root, "commit", %{"understanding" => "Ready"})
 
     assert {:ok, %{held_kind: "gave_up"}} =
-             Work.report_session(runner, root, %{
+             report_session(runner, root, %{
                "status" => "gave_up",
                "reason" => "Stuck",
                "run" => 0
              })
 
     assert {:ok, %{state: "paused", spent_nano: 10_000}} =
-             Work.report_spend(runner, root, %{"amount_nano" => 10_000, "model" => "qa"})
+             report_spend(runner, root, %{"amount_nano" => 10_000, "model" => "qa"})
 
     assert %{
              "state" => "paused",
@@ -506,10 +510,11 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     child_runner = runner(ctx.runtime, child)
 
     assert {:ok, %{spent_nano: 7}} =
-             Work.report_spend(child_runner, child, %{"amount_nano" => 7, "model" => "qa"})
+             report_spend(child_runner, child, %{"amount_nano" => 7, "model" => "qa"})
 
-    assert {:ok, stored} = Work.get_order(ctx.submitter, order)
-    assert {:ok, %{profile: profile}} = Work.get_item(ctx.submitter, root)
+    assert {:ok, work_order} = Evented.get_work_order(ctx.submitter, order)
+    stored = WorkJson.work_order(work_order)
+    assert {:ok, %{profile: profile}} = Evented.get_work_item(ctx.submitter, root)
 
     assert snapshot(ctx.submitter, order) == %{
              "work_order_id" => order,
@@ -561,6 +566,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   end
 
   defp snapshot(scope, order, args \\ %{}) do
+    WorkProjections.settle(Process.get(:projections))
     assert {:ok, payload} = Snapshot.get(scope, Map.put(args, "work_order_id", order))
     payload |> JSON.encode!() |> JSON.decode!()
   end
@@ -587,36 +593,53 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     }
 
     attrs = if customer, do: Map.put(attrs, "customer_id", customer.subject_id), else: attrs
-    assert {:ok, %{id: order, root_item_id: root}} = Work.submit_order(ctx.submitter, attrs)
-    %{order: order, root: root, runner: runner(ctx.runtime, root)}
+    assert {:ok, work_order} = Evented.submit_work_order(ctx.submitter, attrs)
+    root = to_string(work_order.root_work_item_id)
+    %{order: to_string(work_order.id), root: root, runner: runner(ctx.runtime, root)}
   end
 
   defp runner(runtime, item) do
-    assert {:ok, %{token: token}} = Work.mint_runner_token(runtime, item, %{"run" => 1})
+    assert {:ok, %{token: token}} = Evented.mint_runner_token(runtime, item, %{"run" => 1})
     assert {:ok, scope} = authenticate_token(token)
     scope
   end
 
   defp child(runner, parent, station) do
     assert {:ok, %{id: item}} =
-             Work.create_child(runner, parent, %{
+             Evented.create_child(runner, parent, %{
                "supplying_station_id" => station,
                "title" => "Dependency",
                "request" => "Check the inputs",
                "budget_nano" => 10
              })
 
-    item
+    to_string(item)
   end
 
   defp act(scope, item, action, args) do
-    assert {:ok, result} = Work.act(scope, item, action, args)
-    result
+    assert {:ok, result} = Evented.act(scope, item, action, args)
+    WorkJson.work_item(result)
+  end
+
+  defp report_spend(runner, item, attrs) do
+    with {:ok, _state} <- Evented.report_spend(runner, item, attrs),
+         {:ok, item} <- Evented.get_work_item(runner, item),
+         do: {:ok, WorkJson.work_item(item)}
+  end
+
+  defp report_actual(runtime, item, attrs) do
+    with {:ok, runner} <- Evented.report_actual(runtime, item, attrs),
+         do: {:ok, WorkJson.runner(runner)}
+  end
+
+  defp report_session(runner, item, attrs) do
+    with {:ok, runner} <- Evented.report_session(runner, item, attrs),
+         do: {:ok, WorkJson.runner(runner)}
   end
 
   defp ask(runner, item, text, wait \\ false) do
-    assert {:ok, %{id: id}} = Work.ask(runner, item, %{"text" => text, "wait" => wait})
-    id
+    assert {:ok, %{id: id}} = Evented.post_ask(runner, item, %{"text" => text, "wait" => wait})
+    to_string(id)
   end
 
   defp raise_approval(ctx, item) do
@@ -629,11 +652,11 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
   defp raise_approvals(ctx, item, count) do
     runner = runner(ctx.runtime, item)
-    assert {:ok, %{epoch: epoch}} = Work.get_approval_session(runner, item, %{"run" => "0"})
-    session = %{"run" => 0, "runner_session_id" => Ecto.UUID.generate()}
+    assert {:ok, %{epoch: epoch}} = Evented.get_approval_claim(runner, item)
+    session = %{"runner_session_id" => Ecto.UUID.generate()}
 
     assert {:ok, _} =
-             Work.claim_approval_session(runner, item, Map.put(session, "expected_epoch", epoch))
+             Evented.claim_approvals(runner, item, Map.put(session, "expected_epoch", epoch))
 
     for _ <- 1..count do
       attrs =
@@ -645,7 +668,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
           "arguments" => %{"private" => "Do not expose"}
         })
 
-      assert {:ok, :created, approval} = Work.raise_approval_request(runner, item, attrs)
+      assert {:ok, :created, approval} = Evented.raise_approval_request(runner, item, attrs)
       approval
     end
   end
@@ -662,12 +685,28 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     actual
   end
 
-  defp update_item(id, fields), do: Item |> Repo.get!(id) |> change(fields) |> Repo.update!()
+  defp update_item(id, fields),
+    do: WorkItem |> Repo.get!(TypeID.from_string!(id)) |> change(fields) |> Repo.update!()
+
+  defp update_runner(id, fields) do
+    %{work_order_id: work_order_id} = item = Repo.get!(WorkItem, TypeID.from_string!(id))
+
+    Repo.insert!(struct(WorkItemRunner, [id: item.id, work_order_id: work_order_id] ++ fields),
+      on_conflict: {:replace, Keyword.keys(fields)},
+      conflict_target: :id
+    )
+  end
+
+  defp update_wanted(id, fields),
+    do: WorkItemWanted |> Repo.get!(TypeID.from_string!(id)) |> change(fields) |> Repo.update!()
 
   defp event(item, kind) do
+    WorkProjections.settle(Process.get(:projections))
+    item = TypeID.from_string!(item)
+
     Repo.one!(
-      from e in Event,
-        where: e.item_id == ^item and e.kind == ^kind,
+      from e in WorkOrderHistoryEntry,
+        where: e.work_item_id == ^item and e.kind == ^kind,
         order_by: [desc: e.seq],
         limit: 1
     )

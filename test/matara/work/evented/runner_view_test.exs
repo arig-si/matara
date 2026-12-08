@@ -185,8 +185,8 @@ defmodule Matara.Work.Evented.RunnerViewTest do
                "run" => 1
              } = context
 
-      assert root == ctx.root
-      assert work_order_id == to_string(ctx.work_order_id)
+      assert root == ctx.root |> TypeID.from_string!() |> TypeID.uuid()
+      assert work_order_id == TypeID.uuid(ctx.work_order_id)
     end
 
     test "refuses an undeclared extension, a token with no Run and an ended Work Item", ctx do

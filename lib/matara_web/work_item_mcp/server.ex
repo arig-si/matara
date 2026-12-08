@@ -8,8 +8,8 @@ defmodule MataraWeb.WorkItemMcp.Server do
     protocol_versions: ~w(2025-03-26 2025-06-18 2025-11-25)
 
   alias Anubis.Server.{Component.Tool, Response}
-  alias Matara.{CrossContext, Work}
-  alias Matara.Input
+  alias Matara.CrossContext
+  alias Matara.Work.{Evented, Ids}
   alias MataraWeb.WorkItemMcp.{Allocation, Lifecycle, Reads, Repositories}
   alias MataraWeb.Rest.Errors
 
@@ -101,7 +101,11 @@ defmodule MataraWeb.WorkItemMcp.Server do
   @schemas schemas
   @dispatch dispatch
   @reads ~w(work_item work_order stations repositories budget inbox)
-  @id_fields [{"item_id", "Work Item"}, {"ask_id", "Ask"}, {"regarding", "Ask"}]
+  @id_fields [
+    {"item_id", "Work Item", &Ids.parse_work_item_id/1},
+    {"ask_id", "Ask", &Ids.parse_ask_id/1},
+    {"regarding", "Ask", &Ids.parse_ask_id/1}
+  ]
 
   @impl Anubis.Server
   def server_instructions(%{assigns: %{current_scope: %{subject_id: id}}}) do
@@ -145,7 +149,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
   end
 
   defp allow_tool(name, _scope) when name in @reads, do: :ok
-  defp allow_tool(_name, scope), do: Work.runner_command_allowed(scope)
+  defp allow_tool(_name, scope), do: Evented.runner_command_allowed(scope)
 
   # Work validates field values. Keep the tool's required fields and check IDs
   # before Work uses them to look up an item or Ask.
@@ -157,11 +161,11 @@ defmodule MataraWeb.WorkItemMcp.Server do
   end
 
   defp validate_ids(args) do
-    Enum.find_value(@id_fields, :ok, fn {field, type} ->
+    Enum.find_value(@id_fields, :ok, fn {field, type, parse} ->
       value = args[field]
 
-      if not is_nil(value) and Input.parse_uuid(value) == :error do
-        {:error, "#{field} must be a #{type} id in UUID format."}
+      if not is_nil(value) and parse.(value) == :error do
+        {:error, "#{field} must be a #{type} id."}
       end
     end)
   end

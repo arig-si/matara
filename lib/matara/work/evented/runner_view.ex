@@ -12,9 +12,10 @@ defmodule Matara.Work.Evented.RunnerView do
   it may supply to, how many Work Items that Station has in work. The
   bootstrap adds the Floor, the Revision and the setup of the Station.
 
-  The extension a runner's Station declares comes with its context, and is
-  refused once the Work Item ended, when the Station does not declare it, and
-  when the runner's token has no Run.
+  The extension a runner's Station declares comes with its context, which
+  names the Work Order and the Work Item by their UUIDs, as extensions read
+  them. It is refused once the Work Item ended, when the Station does not
+  declare it, and when the runner's token has no Run.
 
   What wakes a runner is the state of its Work Item, the count of its unread
   inbox entries and whether it ended.
@@ -110,7 +111,14 @@ defmodule Matara.Work.Evented.RunnerView do
     )
   end
 
-  def wake(item), do: %{state: item.state, unread: unread(item.id), ended: ended?(item)}
+  def wake(item) do
+    %{
+      work_order_id: item.work_order_id,
+      state: item.state,
+      unread: unread(item.id),
+      ended: ended?(item)
+    }
+  end
 
   def command_allowed(%Scope{kind: :runner, subject_id: subject_id}) do
     with {:ok, id} <- Ids.parse_work_item_id(subject_id),
@@ -193,8 +201,8 @@ defmodule Matara.Work.Evented.RunnerView do
   defp extension_context(assignment, run) when is_integer(run) do
     context =
       assignment.context
-      |> Map.update!("work_order_id", &to_string/1)
-      |> Map.update!("work_item_id", &to_string/1)
+      |> Map.update!("work_order_id", &TypeID.uuid/1)
+      |> Map.update!("work_item_id", &TypeID.uuid/1)
       |> Map.put("run", run)
 
     {:ok, context}

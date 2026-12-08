@@ -65,6 +65,11 @@ defmodule Matara.Work.Runner do
     end
   end
 
+  def amend(%__MODULE__{hold: %{reason: :image_incompatible}} = runner, params),
+    do: decide(runner, params, [&release_hold/2, &new_run_after_image_incompatible/2])
+
+  def amend(%__MODULE__{}, _params), do: {:ok, []}
+
   def watch(%__MODULE__{} = runner, params) do
     decide(runner, params, [
       &find_not_responding/2,

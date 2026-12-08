@@ -1,6 +1,6 @@
 defmodule MataraWeb.Rest.Schemas do
   alias Matara.Extensions.Extension
-  alias Matara.Work
+  alias Matara.Work.Evented
   alias OpenApiSpex.{Reference, Schema}
 
   @actions ~w(commit push_back amend return accept reject cancel change_budget change_profile retry)
@@ -51,7 +51,7 @@ defmodule MataraWeb.Rest.Schemas do
             id: id(),
             kind: token_kind(),
             subject_id: %{
-              nullable(id())
+              nullable(text())
               | description: "Person or Work Item identifier. Null for Runtime."
             }
           },
@@ -75,6 +75,17 @@ defmodule MataraWeb.Rest.Schemas do
           [:id, :name, :top_group_name]
         ),
       "Run" => run(item),
+      "Runner" =>
+        object(%{
+          work_item_id: work_item_id(),
+          run: counter(0),
+          heard: item.heard,
+          parked_since: item.parked_since,
+          actual: item.actual,
+          session: item.session,
+          held_kind: item.held_kind,
+          silences: item.silences
+        }),
       "Revision" =>
         object(
           Map.merge(revision_fields(), %{
@@ -136,13 +147,13 @@ defmodule MataraWeb.Rest.Schemas do
       "ApprovalRequest" => approval_request(),
       "Ask" =>
         object(%{
-          id: id(),
-          item_id: id(),
+          id: work_id("ask"),
+          item_id: work_item_id(),
           asking_station_id: id(),
           asked_to: ask_recipient(),
           text: required_text(20_000),
           wait: boolean(),
-          regarding_id: nullable(id()),
+          regarding_id: nullable(work_id("ask")),
           state: ask_state(),
           answer: nullable(required_text(20_000)),
           answered_by: nullable(ask_party()),
@@ -150,18 +161,18 @@ defmodule MataraWeb.Rest.Schemas do
         }),
       "Event" =>
         object(%{
-          id: id(),
+          id: integer(1),
           seq: integer(1),
           at: timestamp(),
-          kind: enum(Work.event_kinds()),
+          kind: enum(Evented.history_kinds()),
           actor:
             object(%{
               kind: enum(~w(person runner runtime system)),
               id: nullable(id()),
               name: text()
             }),
-          work_order_id: id(),
-          work_item_id: id(),
+          work_order_id: work_order_id(),
+          work_item_id: work_item_id(),
           target_station_id: nullable(id()),
           from_state: nullable(item_state()),
           to_state: nullable(item_state()),
@@ -197,6 +208,12 @@ defmodule MataraWeb.Rest.Schemas do
   def text(max), do: %{text() | maxLength: max}
   def id, do: %Schema{type: :string, format: :uuid}
 
+  def work_id(prefix),
+    do: %Schema{type: :string, pattern: "^#{prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$"}
+
+  def work_order_id, do: work_id("wo")
+  def work_item_id, do: work_id("wi")
+
   def integer(minimum),
     do: %Schema{
       type: :integer,
@@ -208,6 +225,7 @@ defmodule MataraWeb.Rest.Schemas do
   def counter(minimum), do: %Schema{type: :integer, minimum: minimum}
 
   def nullable(schema), do: %{schema | nullable: true}
+  defp nullable_object(properties), do: properties |> object() |> nullable()
   def enum(values), do: %Schema{type: :string, enum: values}
 
   def actions, do: @actions
@@ -248,8 +266,8 @@ defmodule MataraWeb.Rest.Schemas do
     object(
       Map.merge(approval_payload(), %{
         id: id(),
-        work_item_id: id(),
-        work_order_id: id(),
+        work_item_id: work_item_id(),
+        work_order_id: work_order_id(),
         station_id: id(),
         station_name: key(),
         attempt: integer(1),
@@ -284,10 +302,10 @@ defmodule MataraWeb.Rest.Schemas do
 
   defp order_fields do
     Map.merge(order_owner_fields(), %{
-      id: id(),
+      id: work_order_id(),
       revision_id: id(),
       floor_id: id(),
-      root_item_id: id(),
+      root_item_id: work_item_id(),
       title: required_text(1_000),
       created_at: timestamp(),
       submitted_by: order_submitter(),
@@ -336,7 +354,7 @@ defmodule MataraWeb.Rest.Schemas do
 
   defp run(item) do
     object(%{
-      work_item_id: id(),
+      work_item_id: work_item_id(),
       supplying_station_id: id(),
       station_name: key(),
       wanted: item.wanted,
@@ -365,7 +383,7 @@ defmodule MataraWeb.Rest.Schemas do
     item
     |> Map.take(shared_fields)
     |> Map.merge(%{
-      work_item_id: id(),
+      work_item_id: work_item_id(),
       floor_id: id(),
       floor_name: text(),
       revision_id: id(),
@@ -424,17 +442,15 @@ defmodule MataraWeb.Rest.Schemas do
     work_item_input()
     |> Map.delete(:request)
     |> Map.merge(%{
-      id: id(),
-      order_id: id(),
-      parent_id: nullable(id()),
+      id: work_item_id(),
+      order_id: work_order_id(),
+      parent_id: nullable(work_item_id()),
       station_id: id(),
       customer_station_id: nullable(id()),
-      current_station_id: nullable(id()),
       returned_attempt: nullable(integer(1)),
       returned_attachments: attachments(),
       state: item_state(),
       attempt: integer(1),
-      cursor: integer(0),
       own_spend_nano: integer(0),
       spent_nano: integer(0),
       heard: nullable(object(%{at: timestamp(), run: nullable(counter(0))})),
@@ -445,12 +461,11 @@ defmodule MataraWeb.Rest.Schemas do
       held_kind: nullable(held_kind()),
       held_detail: nullable(text(2_000)),
       push_back_count: integer(0),
-      cancelled_children_count: integer(0),
       commitment: nullable(text(100_000)),
       wanted:
-        object(%{
+        nullable_object(%{
           value: wanted_value(),
-          ask_id: nullable(id()),
+          ask_id: nullable(work_id("ask")),
           reason: nullable(wanted_reason()),
           detail: nullable(text(2_000)),
           since: timestamp(),

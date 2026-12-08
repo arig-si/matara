@@ -3,7 +3,8 @@ defmodule Matara.Acceptance.AllocationTest do
 
   import Matara.AcceptanceFixtures
 
-  alias Matara.{CrossContext, Work}
+  alias Matara.CrossContext
+  alias Matara.Work.Evented
   alias MataraWeb.WorkItemMcp.Allocation
 
   test "creation and increases share the parent's remaining budget, and cancellation releases it" do
@@ -40,7 +41,7 @@ defmodule Matara.Acceptance.AllocationTest do
     assert [%{"id" => ^child, "station_id" => ^build}] =
              resource(token, :get, "/items/#{root}/children?limit=1")
 
-    assert {:ok, _} = Work.report_spend(scope, root, %{"amount_nano" => 1_000_000_000})
+    assert {:ok, _} = Evented.report_spend(scope, root, %{"amount_nano" => 1_000_000_000})
 
     assert %{
              "budget_nano" => 10_000_000_000,
@@ -59,7 +60,7 @@ defmodule Matara.Acceptance.AllocationTest do
              Allocation.call("create_work_item", scope, Map.put(args, "budget", Decimal.new("4")))
 
     assert {:error, {:rule, "amount " <> ^refusal}} =
-             Work.act(scope, child, "change_budget", %{"delta_nano" => 4_000_000_000})
+             Evented.act(scope, child, "change_budget", %{"delta_nano" => 4_000_000_000})
 
     assert %{"state" => "cancelled"} =
              resource(token, :post, "/items/#{child}/actions/cancel", %{})

@@ -28,7 +28,7 @@ defmodule Matara.Work.Evented.ApprovalRequest do
     field :answered_at, :utc_datetime_usec
   end
 
-  @fields ~w(id work_item_id work_order_id request_id attempt run tool_name title reason
+  @fields ~w(id work_item_id work_order_id attempt run tool_name title reason
              offered_actions state raised_at closed_at close_reason action answered_by_user_id
              answered_at)a
 

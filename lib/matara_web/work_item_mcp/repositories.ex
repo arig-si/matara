@@ -1,7 +1,8 @@
 defmodule MataraWeb.WorkItemMcp.Repositories do
   @moduledoc false
 
-  alias Matara.Work
+  alias Matara.CrossContext
+  alias Matara.Work.Evented
   alias MataraWeb.{Endpoint, GitController}
 
   @clone_guidance "\n\nUse the clone address only for your own Git operations. " <>
@@ -9,7 +10,7 @@ defmodule MataraWeb.WorkItemMcp.Repositories do
                     "Customers download deliverable repositories from the Work Order result."
 
   def call("create_repository", scope, %{"name" => name} = args) do
-    case Work.create_repository(scope, scope.subject_id, args) do
+    case CrossContext.create_repository(scope, scope.subject_id, args) do
       {:ok, repository} ->
         note =
           if repository.deliverable,
@@ -18,7 +19,7 @@ defmodule MataraWeb.WorkItemMcp.Repositories do
             else: ""
 
         {:ok,
-         "Created Repository #{name} in Work Order #{repository.order_id}, empty, with main as its default branch.\n" <>
+         "Created Repository #{name} in Work Order #{repository.work_order_id}, empty, with main as its default branch.\n" <>
            clone_line(repository) <>
            note <>
            @clone_guidance}
@@ -42,16 +43,17 @@ defmodule MataraWeb.WorkItemMcp.Repositories do
   end
 
   def call("repositories", scope, _args) do
-    with {:ok, item} <- Work.get_item(scope, scope.subject_id),
-         {:ok, lines} <- repository_lines(scope, item.order_id, %{}) do
+    with {:ok, item} <- Evented.get_work_item(scope, scope.subject_id),
+         order_id = to_string(item.work_order_id),
+         {:ok, lines} <- repository_lines(scope, order_id, %{}) do
       case lines do
         [] ->
-          {:ok, "Work Order #{item.order_id} has no Repositories."}
+          {:ok, "Work Order #{order_id} has no Repositories."}
 
         lines ->
           {:ok,
            IO.iodata_to_binary([
-             "Repositories of Work Order #{item.order_id}:",
+             "Repositories of Work Order #{order_id}:",
              lines,
              @clone_guidance
            ])}
@@ -61,7 +63,7 @@ defmodule MataraWeb.WorkItemMcp.Repositories do
 
   defp repository_lines(scope, id, params) do
     with {:ok, %{data: repositories, next_after: next}} <-
-           Work.list_repositories(scope, id, params) do
+           CrossContext.list_repositories(scope, id, params) do
       lines =
         Enum.map(repositories, fn repository ->
           mark = if repository.deliverable, do: " (deliverable)", else: ""

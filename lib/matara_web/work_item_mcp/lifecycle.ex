@@ -1,7 +1,7 @@
 defmodule MataraWeb.WorkItemMcp.Lifecycle do
   @moduledoc false
 
-  alias Matara.Work
+  alias Matara.Work.Evented
 
   @own_actions %{"commit_work_item" => "commit", "push_back" => "push_back"}
   @child_actions %{
@@ -21,27 +21,25 @@ defmodule MataraWeb.WorkItemMcp.Lifecycle do
       "regarding_id" => args["regarding"]
     }
 
-    with {:ok, ask} <- Work.ask(scope, id, params) do
-      recipient = ask.asked_to
-      name = recipient[:name] || "#{String.capitalize(recipient.kind)} #{recipient.id}"
-      {:ok, "Sent Ask #{ask.id} to #{name}. The answer will arrive in your inbox."}
+    with {:ok, ask} <- Evented.post_ask(scope, id, params) do
+      {:ok,
+       "Sent Ask #{ask.id} to #{Evented.ask_recipient_name(ask)}. The answer will arrive in your inbox."}
     end
   end
 
   def call("answer", scope, args) do
-    with {:ok, ask} <- Work.answer_ask(scope, args["ask_id"], args) do
+    with {:ok, ask} <- Evented.post_answer(scope, args["ask_id"], Map.take(args, ["answer"])) do
       {:ok, "Answered Ask #{ask.id}. It is now #{ask.state}."}
     end
   end
 
   def call("return_result", scope, args) do
-    with {:ok, {item, empty}} <- Work.return_result(scope, Map.take(args, ["result"])) do
+    with {:ok, item} <-
+           Evented.act(scope, scope.subject_id, "return", Map.take(args, ["result"])) do
       empty =
-        Enum.map_join(
-          empty,
-          "",
-          &"\nDeliverable Repository #{&1} has no refs and was not attached."
-        )
+        item
+        |> Evented.empty_deliverables()
+        |> Enum.map_join("", &"\nDeliverable Repository #{&1} has no refs and was not attached.")
 
       {:ok,
        "Returned the result for Work Item #{item.id} to your customer. It is now #{item.state}." <>
@@ -50,16 +48,24 @@ defmodule MataraWeb.WorkItemMcp.Lifecycle do
   end
 
   def call(name, scope, args) when is_map_key(@own_actions, name) do
-    with {:ok, item} <- Work.act(scope, scope.subject_id, @own_actions[name], args) do
+    with {:ok, item} <- Evented.act(scope, scope.subject_id, @own_actions[name], args),
+         {:ok, item} <- with_handoff_rounds(scope, name, item) do
       {:ok, action_text(name, item)}
     end
   end
 
   def call(name, scope, args) when is_map_key(@child_actions, name) do
-    with {:ok, item} <- Work.act(scope, args["item_id"], @child_actions[name], args) do
+    with {:ok, item} <- Evented.act(scope, args["item_id"], @child_actions[name], args) do
       {:ok, action_text(name, item)}
     end
   end
+
+  defp with_handoff_rounds(scope, "push_back", item) do
+    with {:ok, view} <- Evented.get_runner_view(scope, item.id),
+         do: {:ok, Map.put(item, :handoff_rounds, view.handoff_rounds)}
+  end
+
+  defp with_handoff_rounds(_scope, _name, item), do: {:ok, item}
 
   defp action_text("commit_work_item", %{state: "in_work", id: id}),
     do: "Committed to Work Item #{id}. It is in work. Do the work, then call return_result."

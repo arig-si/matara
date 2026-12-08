@@ -49,7 +49,7 @@ defmodule Matara.Work.Views.WorkItemRunner do
     do: update_runner(multi, event, set: [held: event.reason])
 
   def project(multi, %RunnerRetried{} = event),
-    do: update_runner(multi, event, set: [held: nil, silences: 0])
+    do: update_runner(multi, event, set: [held: nil, silences: 0, setup_output_ciphertext: nil])
 
   def project(multi, %RunnerNotResponding{} = event),
     do: update_runner(multi, event, set: [silences: event.silences])

@@ -57,11 +57,12 @@ defmodule Matara.Repositories do
   end
 
   def fetch_repository(work_order_id, name) do
-    with true <- is_binary(name) and Regex.match?(Repository.name_format(), name),
+    with true <- (is_binary(name) and Regex.match?(Repository.name_format(), name)) || :invalid,
          %Repository{} = repository <- Repo.get_by(in_work_order(work_order_id), name: name) do
       {:ok, repository}
     else
-      _ -> {:error, :not_found}
+      :invalid -> {:error, :not_found}
+      nil -> {:error, {:unknown_repository, work_order_id, name}}
     end
   end
 
@@ -79,6 +80,9 @@ defmodule Matara.Repositories do
       repositories -> bundle(repositories, record)
     end
   end
+
+  def deliverable_names(work_order_id),
+    do: work_order_id |> deliverables() |> Enum.map(& &1.name)
 
   defp deliverables(work_order_id) do
     work_order_id

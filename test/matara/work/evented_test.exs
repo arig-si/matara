@@ -92,11 +92,11 @@ defmodule Matara.Work.EventedTest do
     refute Repo.get!(Revision, ctx.floor.default_revision_id).frozen
   end
 
-  test "refuses a customer who is not a visible person", ctx do
+  test "refuses a customer who is not a person", ctx do
     attrs = Map.put(ctx.attrs, "customer_id", Ecto.UUID.generate())
 
     assert {:error, changeset} = Evented.submit_work_order(ctx.member, attrs)
-    assert %{customer_id: ["must identify a visible person"]} = errors_on(changeset)
+    assert %{customer_id: ["must identify a person"]} = errors_on(changeset)
   end
 
   test "keeps the Revision unfrozen when a Profile is not available", ctx do
@@ -837,7 +837,8 @@ defmodule Matara.Work.EventedTest do
              ] = stored_events(ctx.submitted)
     end
 
-    test "lists a Work Order's Asks, and to a runner those about its own Work Item", ctx do
+    test "lists a Work Order's Asks, and to a runner those about or addressed to its own Work Item",
+         ctx do
       {:ok, work_order} = Evented.ask(ctx.supplier, ctx.root, %{"text" => "Door?"})
       on_root = last_ask(work_order, ctx.root)
       {:ok, work_order} = Evented.ask(ctx.supplier, ctx.child, %{"text" => "Size?"})
@@ -863,7 +864,9 @@ defmodule Matara.Work.EventedTest do
 
       assert [first.id, second.id, third.id] == ids
 
-      assert {:ok, %{data: [%{id: id}]}} = Evented.list_asks(ctx.supplier, ctx.submitted.id, %{})
+      assert {:ok, %{data: [%{id: id}, %{text: %{body: "Box?"}}]}} =
+               Evented.list_asks(ctx.supplier, ctx.submitted.id, %{})
+
       assert to_string(id) == on_root
 
       assert {:ok, %{data: on_packer}} = Evented.list_asks(ctx.packer, ctx.submitted.id, %{})

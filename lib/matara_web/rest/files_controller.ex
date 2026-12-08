@@ -1,7 +1,8 @@
 defmodule MataraWeb.Rest.FilesController do
   use MataraWeb, :controller
 
-  alias Matara.{CrossContext, Floors, Revisions, Work}
+  alias Matara.{CrossContext, Floors, Revisions}
+  alias Matara.Work.Evented
   alias Matara.Input
   alias MataraWeb.Rest.{Errors, FileOperations}
 
@@ -17,12 +18,21 @@ defmodule MataraWeb.Rest.FilesController do
   defdelegate open_api_operation(action), to: FileOperations, as: :operation
 
   def action(conn, _opts) do
-    with {:ok, id} <- Input.parse_uuid(conn.path_params["id"]) do
+    with {:ok, id} <- path_id(action_name(conn), conn.path_params["id"]) do
       apply(__MODULE__, action_name(conn), [conn, conn.assigns.current_scope, id])
     else
       _ -> Errors.invalid(conn, %{id: ["is invalid"]})
     end
   end
+
+  defp path_id(:download_input, id) do
+    case Evented.parse_work_item_id(id) do
+      {:ok, _id} -> {:ok, id}
+      :error -> :error
+    end
+  end
+
+  defp path_id(_action, id), do: Input.parse_uuid(id)
 
   def list_files(conn, scope, id),
     do: list(conn, CrossContext.list_floor_files(scope, id, page(conn)))
@@ -57,7 +67,7 @@ defmodule MataraWeb.Rest.FilesController do
 
   def download_input(conn, scope, id) do
     sha256 = conn.path_params["sha256"]
-    attachment(conn, Work.get_input_file(scope, id, sha256), sha256)
+    attachment(conn, Evented.get_input_file(scope, id, sha256), sha256)
   end
 
   def browser_download(conn, scope, id), do: download_file(conn, scope, id)

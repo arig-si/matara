@@ -1,8 +1,9 @@
 defmodule Matara.Floors.UseCaseRulesTest do
   use Matara.DataCase, async: false
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Floors, Revisions, Work}
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Floors, Revisions}
   alias Matara.Access.Scope
+  alias Matara.Work.Evented
 
   @moduletag :tmp_dir
 
@@ -33,12 +34,12 @@ defmodule Matara.Floors.UseCaseRulesTest do
       "budget_nano" => 100
     }
 
-    {:ok, %{root_item_id: item}} = Work.submit_order(member, order)
+    {:ok, %{root_work_item_id: item}} = Evented.submit_work_order(member, order)
 
     {:ok, runtime} =
       CrossContext.authenticate_token(AcceptanceFixtures.runtime_fixture(owner.user))
 
-    {:ok, %{token: token}} = Work.mint_runner_token(runtime, item, %{"run" => 1})
+    {:ok, %{token: token}} = Evented.mint_runner_token(runtime, to_string(item), %{"run" => 1})
     {:ok, runner} = CrossContext.authenticate_token(token)
 
     %{
@@ -146,7 +147,7 @@ defmodule Matara.Floors.UseCaseRulesTest do
   end
 
   defp list_files(scope, floor),
-    do: Floors.list_files(scope, floor, %{}, Work.attached_files(scope))
+    do: Floors.list_files(scope, floor, %{}, Evented.attached_files(scope))
 
   defp upload(dir, name) do
     path = Path.join(dir, "#{name}.txt")

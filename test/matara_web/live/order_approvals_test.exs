@@ -4,9 +4,11 @@ defmodule MataraWeb.OrderApprovalsTest do
   import Matara.AcceptanceFixtures
   import Phoenix.LiveViewTest
 
-  alias Matara.{CrossContext, Work}
+  alias Matara.{CrossContext, WorkProjections}
+  alias Matara.Work.Evented
 
   setup do
+    projections = WorkProjections.start()
     {owner, person} = owner_fixture()
     runtime = runtime_fixture(owner)
     %{"id" => floor} = resource(person, :post, "/floors", %{"name" => "Approval Floor"})
@@ -43,7 +45,10 @@ defmodule MataraWeb.OrderApprovalsTest do
       "expected_epoch" => epoch
     })
 
+    WorkProjections.settle(projections)
+
     %{
+      projections: projections,
       owner: owner,
       person: person,
       runtime: runtime,
@@ -95,7 +100,8 @@ defmodule MataraWeb.OrderApprovalsTest do
     refute has_element?(view, "[aria-label^='Needs you:']")
     assert resource(ctx.person, :get, "/approval-requests?work_order_id=#{ctx.order}") == []
     assert %{"approval_waiting" => false} = resource(ctx.person, :get, ctx.item)
-    assert Work.Queries.Events.approval_revision(ctx.item_id) == 0
+    {:ok, runner_scope} = CrossContext.authenticate_token(ctx.runner)
+    assert Evented.approval_revision(runner_scope, ctx.item_id) == {:ok, 0}
 
     assert [%{"work_item_id" => item_id, "detail" => %{"tool_name" => ^tool_name}}] =
              resource(
@@ -205,7 +211,9 @@ defmodule MataraWeb.OrderApprovalsTest do
     {:ok, runner_scope} = CrossContext.authenticate_token(runner)
 
     {:ok, %{id: ask}} =
-      Work.ask(runner_scope, item_id, %{"text" => "Which release?"})
+      Evented.post_ask(runner_scope, item_id, %{"text" => "Which release?"})
+
+    WorkProjections.settle(ctx.projections)
 
     ask_form = "#answer-ask-#{ask}"
     render_change(form(view, ask_form, %{"answer" => "The latest"}))
@@ -226,6 +234,7 @@ defmodule MataraWeb.OrderApprovalsTest do
     assert has_element?(view, ask_form <> " textarea", "The latest")
 
     view |> form(ask_form, %{"answer" => "The latest"}) |> render_submit()
+    WorkProjections.settle(ctx.projections)
 
     refute has_element?(view, "[aria-label^='Needs you:']")
     assert has_element?(view, "#history", "answered an Ask about")

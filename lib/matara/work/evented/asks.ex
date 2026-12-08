@@ -11,13 +11,22 @@ defmodule Matara.Work.Evented.Asks do
   import Ecto.Query
 
   alias Matara.Access.Scope
-  alias Matara.{Page, Repo}
+  alias Matara.{Page, Repo, Revisions}
   alias Matara.Work.{Ids, Views}
 
   def recipient(%Views.Ask{asked_to_kind: :station} = ask),
     do: %{kind: :station, id: ask.asked_to_id, work_item_id: ask.asked_to_work_item_id}
 
   def recipient(%Views.Ask{} = ask), do: %{kind: ask.asked_to_kind, id: ask.asked_to_id}
+
+  def recipient_name(%Views.Ask{asked_to_kind: :station, asked_to_id: id}) do
+    case Repo.get(Revisions.stations(), id) do
+      %{name: name} -> name
+      nil -> "Station #{id}"
+    end
+  end
+
+  def recipient_name(%Views.Ask{asked_to_id: id}), do: "User #{id}"
 
   def addressed_to?(%{asked_to_kind: :station} = ask, %Scope{kind: :runner} = scope),
     do:

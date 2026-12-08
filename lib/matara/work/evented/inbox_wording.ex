@@ -3,7 +3,8 @@ defmodule Matara.Work.Evented.InboxWording do
   Words an entry of `Matara.Work.Evented.Inbox` for the Work Item's runner, as
   the inbox of `Matara.Work` words it. `names` maps an entry's actor,
   `{:user, id}` or `{:station, id}`, to the name shown, and `texts` maps the id
-  of each text the entry's event refers to to its body.
+  of each text the entry's event refers to to its body. `batch/1` words the
+  entries a runner reads at once.
   """
 
   alias Matara.Money
@@ -20,6 +21,15 @@ defmodule Matara.Work.Evented.InboxWording do
     WorkItemRejected,
     WorkItemReturned
   }
+
+  def batch([]), do: "Nothing new."
+
+  def batch(entries) do
+    entries
+    |> Enum.with_index(1)
+    |> Enum.map_join("", fn {%{text: text}, index} -> "\n\n#{index}. #{text}" end)
+    |> then(&"#{length(entries)} new, oldest first:#{&1}")
+  end
 
   def text(%{event: event, actor: actor} = entry, names, texts),
     do: describe(event, actor_name(actor, names), &Map.get(texts, &1), entry)

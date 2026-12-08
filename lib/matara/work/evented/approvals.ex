@@ -46,11 +46,12 @@ defmodule Matara.Work.Evented.Approvals do
   import Ecto.Query
   import Matara.Input, only: [parse_input: 2, parse_input: 3, parse_uuid: 1, invalid_input: 2]
 
-  alias Matara.{Page, Repo}
+  alias Matara.{Page, Repo, Revisions}
   alias Matara.Work.Events.{WorkItemAccepted, WorkItemCancelled}
   alias Matara.Work.Evented.{ApprovalClaim, ApprovalRequest, History}
   alias Matara.Work.{Ids, Policy}
-  alias Matara.Work.Views.{WorkItem, WorkOrder}
+  alias Matara.Access.Scope
+  alias Matara.Work.Views.{WorkItem, WorkOrder, WorkOrderHistoryEntry}
 
   @final_states ~w(accepted cancelled)
   @session [runner_session_id: :id]
@@ -64,7 +65,7 @@ defmodule Matara.Work.Evented.Approvals do
            parse_input(attrs, @session ++ [expected_epoch: :integer]),
          :ok <- open(item) do
       Repo.transact(fn ->
-        case take(item, id, scope.run, expected) do
+        case take(item, id, scope, expected) do
           {1, [claim]} ->
             item
             |> requests()
@@ -73,19 +74,25 @@ defmodule Matara.Work.Evented.Approvals do
             |> changed(receipt(claim))
 
           {0, _} ->
-            with {:ok, receipt} <- held_by(item, id), do: {:ok, {:unchanged, receipt}}
+            with {:ok, receipt} <- held_by(item, scope, id), do: {:ok, {:unchanged, receipt}}
         end
       end)
       |> notify(item)
     end
   end
 
-  def release(item, attrs) do
+  def release(scope, item, attrs) do
     with {:ok, %{runner_session_id: id}} <- parse_input(attrs, @session),
          :ok <- open(item) do
       released =
         from claim in ApprovalClaim,
-          where: claim.work_item_id == ^item.id and claim.runner_session_id == ^id
+          where:
+            claim.work_item_id == ^item.id and claim.runner_session_id == ^id and
+              fragment(
+                "? IS NOT DISTINCT FROM ?",
+                claim.token_id,
+                type(^scope.token_id, Ecto.UUID)
+              )
 
       Repo.transact(fn ->
         case Repo.update_all(released, set: [runner_session_id: nil], inc: [epoch: 1]) do
@@ -126,7 +133,7 @@ defmodule Matara.Work.Evented.Approvals do
         })
 
       Repo.transact(fn ->
-        with :ok <- open(item), :ok <- holds(item, fields.runner_session_id) do
+        with :ok <- open(item), :ok <- holds(item, scope, fields.runner_session_id) do
           insert_request(item, request)
         end
       end)
@@ -134,23 +141,23 @@ defmodule Matara.Work.Evented.Approvals do
     end
   end
 
-  def get_request(item, id, params) do
+  def get_request(scope, item, id, params) do
     with {:ok, %{runner_session_id: session}} <- parse_input(params, @session),
          :ok <- open(item),
-         :ok <- holds(item, session),
+         :ok <- holds(item, scope, session),
          %ApprovalRequest{} = request <- find_request(item, id, session) do
-      {:ok, ApprovalRequest.project(request)}
+      {:ok, project(request)}
     else
       nil -> {:error, :not_found}
       error -> error
     end
   end
 
-  def close_request(item, id, attrs) do
+  def close_request(scope, item, id, attrs) do
     with {:ok, %{runner_session_id: session}} <- parse_input(attrs, @session) do
       Repo.transact(fn ->
         with :ok <- open(item),
-             :ok <- holds(item, session),
+             :ok <- holds(item, scope, session),
              %ApprovalRequest{} = request <- find_request(item, id, session) do
           close_waiting(item, request)
         else
@@ -162,13 +169,27 @@ defmodule Matara.Work.Evented.Approvals do
     end
   end
 
-  def record_untranslatable(item, attrs) do
+  def record_untranslatable(scope, item, attrs) do
     with {:ok, fields} <-
            parse_input(attrs, @session ++ [request_id: :id, tool_name: :nonempty_string]) do
       Repo.transact(fn ->
-        with :ok <- open(item), :ok <- holds(item, fields.runner_session_id) do
-          write_history(item, "approval_untranslatable", Map.delete(fields, :runner_session_id))
-          {:ok, {:changed, :ok}}
+        with :ok <- open(item), :ok <- holds(item, scope, fields.runner_session_id) do
+          case untranslatable_tool(item, fields.request_id) do
+            nil ->
+              write_history(
+                item,
+                "approval_untranslatable",
+                Map.delete(fields, :runner_session_id)
+              )
+
+              {:ok, {:changed, :ok}}
+
+            tool when tool == fields.tool_name ->
+              {:ok, {:unchanged, :ok}}
+
+            _ ->
+              {:error, {:rule, "Approval diagnostic retry used a different tool name"}}
+          end
         end
       end)
       |> notify(item)
@@ -180,15 +201,63 @@ defmodule Matara.Work.Evented.Approvals do
       requests
       |> where([request], request.state == "waiting")
       |> where_work_order(work_order_id)
-      |> Page.paginate(:id, page, &ApprovalRequest.project/1)
+      |> with_station()
+      |> Page.paginate(:id, page, &project_with_station/1)
     end
   end
 
   def get(requests, id) do
-    case find(requests, id) do
-      %ApprovalRequest{} = request -> {:ok, ApprovalRequest.project(request)}
-      nil -> {:error, :not_found}
+    case parse_uuid(id) do
+      {:ok, id} ->
+        requests
+        |> where([request], request.id == ^id)
+        |> with_station()
+        |> Repo.one()
+        |> case do
+          nil -> {:error, :not_found}
+          found -> {:ok, project_with_station(found)}
+        end
+
+      :error ->
+        {:error, :not_found}
     end
+  end
+
+  defp with_station(requests) do
+    from request in requests,
+      join: item in WorkItem,
+      on: item.id == request.work_item_id,
+      join: station in ^Revisions.stations(),
+      on: station.id == item.station_id,
+      select: %{
+        id: request.id,
+        request: request,
+        station_id: station.id,
+        station_name: station.name
+      }
+  end
+
+  defp project(request) do
+    station =
+      Repo.one!(
+        from item in WorkItem,
+          join: station in ^Revisions.stations(),
+          on: station.id == item.station_id,
+          where: item.id == ^request.work_item_id,
+          select: %{station_id: station.id, station_name: station.name}
+      )
+
+    request |> ApprovalRequest.project() |> Map.merge(station)
+  end
+
+  defp project_with_station(%{
+         request: request,
+         station_id: station_id,
+         station_name: station_name
+       }) do
+    request
+    |> ApprovalRequest.project()
+    |> Map.merge(%{station_id: station_id, station_name: station_name})
   end
 
   def answer(requests, user_id, id, attrs) do
@@ -216,7 +285,7 @@ defmodule Matara.Work.Evented.Approvals do
           |> case do
             {1, [answered]} ->
               record(answered, "approval_request_answered", {:user, user_id})
-              {:ok, {:changed, ApprovalRequest.project(answered)}}
+              {:ok, {:changed, project(answered)}}
 
             {0, _} ->
               left_waiting(Repo.reload!(request))
@@ -310,11 +379,23 @@ defmodule Matara.Work.Evented.Approvals do
     end
   end
 
-  defp take(item, id, run, 0) do
+  defp untranslatable_tool(item, request_id) do
+    Repo.one(
+      from entry in WorkOrderHistoryEntry,
+        where:
+          entry.work_item_id == ^item.id and entry.kind == "approval_untranslatable" and
+            fragment("?->>'request_id'", entry.detail) == ^request_id,
+        select: fragment("?->>'tool_name'", entry.detail),
+        limit: 1
+    )
+  end
+
+  defp take(item, id, scope, 0) do
     row = %{
       work_item_id: item.id,
       runner_session_id: id,
-      run: run,
+      run: scope.run,
+      token_id: scope.token_id,
       epoch: 1,
       claimed_at: DateTime.utc_now()
     }
@@ -326,35 +407,40 @@ defmodule Matara.Work.Evented.Approvals do
     )
   end
 
-  defp take(item, id, run, expected) do
+  defp take(item, id, scope, expected) do
     Repo.update_all(
       from(claim in ApprovalClaim,
         where: claim.work_item_id == ^item.id and claim.epoch == ^expected,
         select: claim
       ),
-      set: [runner_session_id: id, run: run, claimed_at: DateTime.utc_now()],
+      set: [
+        runner_session_id: id,
+        run: scope.run,
+        token_id: scope.token_id,
+        claimed_at: DateTime.utc_now()
+      ],
       inc: [epoch: 1]
     )
   end
 
-  defp held_by(item, id) do
+  defp held_by(item, %Scope{token_id: token_id}, id) do
     case current(item) do
-      %ApprovalClaim{runner_session_id: ^id} = claim -> {:ok, receipt(claim)}
+      %ApprovalClaim{runner_session_id: ^id, token_id: ^token_id} = claim -> {:ok, receipt(claim)}
       _ -> replaced()
     end
   end
 
-  defp holds(item, id) do
+  defp holds(item, %Scope{token_id: token_id}, id) do
     case current(item) do
-      %ApprovalClaim{runner_session_id: ^id} -> :ok
+      %ApprovalClaim{runner_session_id: ^id, token_id: ^token_id} -> :ok
       _ -> replaced()
     end
   end
 
   defp current(item), do: Repo.get(ApprovalClaim, item.id)
 
-  defp receipt(nil), do: %{epoch: 0, runner_session_id: nil}
-  defp receipt(claim), do: Map.take(claim, [:epoch, :runner_session_id])
+  defp receipt(nil), do: %{epoch: 0, runner_session_id: nil, run: nil}
+  defp receipt(claim), do: Map.take(claim, [:epoch, :runner_session_id, :run])
 
   defp insert_request(item, request) do
     case Repo.insert_all(ApprovalRequest, [request],
@@ -364,13 +450,13 @@ defmodule Matara.Work.Evented.Approvals do
          ) do
       {1, [stored]} ->
         record(stored, "approval_request_raised", {:station, item.station_id})
-        {:ok, {:changed, {:created, ApprovalRequest.project(stored)}}}
+        {:ok, {:changed, {:created, project(stored)}}}
 
       {0, []} ->
         stored =
           Repo.get_by!(ApprovalRequest, work_item_id: item.id, request_id: request.request_id)
 
-        {:ok, {:unchanged, {:existing, ApprovalRequest.project(stored)}}}
+        {:ok, {:unchanged, {:existing, project(stored)}}}
     end
   end
 
@@ -385,10 +471,10 @@ defmodule Matara.Work.Evented.Approvals do
          ) do
       {1, [closed]} ->
         record(closed, "approval_request_closed", {:station, item.station_id})
-        {:ok, {:changed, ApprovalRequest.project(closed)}}
+        {:ok, {:changed, project(closed)}}
 
       {0, _} ->
-        {:ok, {:unchanged, ApprovalRequest.project(Repo.reload!(request))}}
+        {:ok, {:unchanged, project(Repo.reload!(request))}}
     end
   end
 

@@ -71,8 +71,10 @@ defmodule Matara.Work.Views.AskTest do
       event = struct!(event, ask_id: ctx.id, work_order_id: ctx.work_order_id)
       id = ctx.id
 
-      assert [{{Ask, ^id, ^step}, {:update_all, query, [set: ^changes], []}}] =
+      assert [{{Ask, ^id, ^step}, {:update_all, query, [set: set], []}}] =
                Multi.new() |> Ask.project(event) |> Multi.to_list()
+
+      assert Keyword.delete(set, :answered_at) == changes
 
       assert inspect(query) =~ "where: a0.id == ^"
     end
