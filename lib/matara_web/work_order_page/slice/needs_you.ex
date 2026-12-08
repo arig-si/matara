@@ -27,7 +27,7 @@ defmodule MataraWeb.WorkOrderPage.Slice.NeedsYou do
           }
         end
         |> sort(),
-      delivery: delivery(root, events),
+      delivery: delivery(root, events, source),
       out_of_budget: out_of_budget(source, root),
       last_seq: events |> List.last() |> Map.fetch!(:seq)
     }
@@ -59,7 +59,7 @@ defmodule MataraWeb.WorkOrderPage.Slice.NeedsYou do
     )
   end
 
-  defp delivery(%{state: "in_review"} = root, events) do
+  defp delivery(%{state: "in_review"} = root, events, source) do
     returned_at =
       events
       |> Enum.filter(&(&1.kind == "returned" and &1.work_item_id == root.id))
@@ -69,13 +69,15 @@ defmodule MataraWeb.WorkOrderPage.Slice.NeedsYou do
     %{
       work_item_id: root.id,
       title: root.title,
+      station: Map.get(source.station_names, root.station_id),
+      attempt: root.attempt,
       returned_at: returned_at,
       result: root.result,
       attachments: attachments(root)
     }
   end
 
-  defp delivery(_root, _events), do: nil
+  defp delivery(_root, _events, _source), do: nil
 
   defp attachments(item),
     do: for(a <- item.returned_attachments, do: %{label: a["label"], sha256: a["file_sha256"]})

@@ -2,9 +2,11 @@
   <Layout.page
     close_href={"/dev/work-orders/#{@order_id}"}
     work_item_open?={@work_item != nil}
-    outcome_shown?={@outcome.status != :none}
+    outcome_shown?={@outcome.status != :none or @outcome.rejected != []}
     gantt_shown?={@gantt.work_started?}
-    needs_you_shown?={@needs_you.asks != [] or @needs_you.out_of_budget != nil}
+    needs_you_shown?={
+      @needs_you.asks != [] or @needs_you.out_of_budget != nil or @needs_you.delivery != nil
+    }
   >
     <:summary><Summary.summary data={@summary} /></:summary>
     <:needs_you>

@@ -96,3 +96,5 @@
 .wop-budget-stopped:not(:last-of-type)::after { content: ","; font-weight: 400; }
 .wop-budget-stopped { margin-inline-start: .3em; }
 .wop-budget-stopped:first-of-type { margin-inline-start: .3em; }
+
+.wop-ask-field { display: grid; gap: 6px; }

@@ -196,4 +196,64 @@ defmodule MataraWeb.WorkOrderPage.NeedsYouElements do
     <button type="button" id={@id} class="wop-budget-secondary">{render_slot(@inner_block)}</button>
     """
   end
+
+  attr :id, :string, required: true
+  slot :inner_block, required: true
+
+  def accept_form(assigns) do
+    ~H"""
+    <form id={@id} class="wop-ask-form" phx-submit="accept_delivery">
+      {render_slot(@inner_block)}
+    </form>
+    """
+  end
+
+  attr :id, :string, required: true
+  slot :inner_block, required: true
+
+  def reject_form(assigns) do
+    ~H"""
+    <form
+      id={@id}
+      class="wop-ask-form"
+      phx-change="draft_reject"
+      phx-submit="reject_delivery"
+      autocomplete="off"
+    >
+      {render_slot(@inner_block)}
+    </form>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :value, :string, default: ""
+  attr :invalid?, :boolean, default: false
+  attr :described_by, :string, default: nil
+
+  def reason_field(assigns) do
+    ~H"""
+    <label class="wop-ask-field" for={@id}>
+      <span class="theme-label">What should change?</span>
+      <textarea
+        id={@id}
+        name="reason"
+        class="wop-ask-textarea"
+        rows="3"
+        aria-invalid={@invalid? && "true"}
+        aria-describedby={@described_by}
+        phx-debounce="300"
+      >{@value}</textarea>
+    </label>
+    """
+  end
+
+  slot :inner_block, required: true
+
+  def secondary_submit(assigns) do
+    ~H"""
+    <button type="submit" class="wop-budget-secondary" phx-disable-with="Sending…">
+      {render_slot(@inner_block)}
+    </button>
+    """
+  end
 end

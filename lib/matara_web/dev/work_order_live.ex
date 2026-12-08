@@ -67,6 +67,27 @@ defmodule MataraWeb.Dev.WorkOrderLive do
      )}
   end
 
+  def handle_event("draft_reject", %{"reason" => text}, socket) do
+    {:noreply,
+     assign(socket,
+       drafts: Map.put(socket.assigns.drafts, "reject", text),
+       errors: Map.delete(socket.assigns.errors, "reject")
+     )}
+  end
+
+  def handle_event("reject_delivery", %{"reason" => text}, socket) do
+    socket = assign(socket, drafts: Map.put(socket.assigns.drafts, "reject", text))
+
+    if String.trim(text) == "" do
+      {:noreply, put_error(socket, "reject", "Say what should change before rejecting it.")}
+    else
+      {:noreply, decide(socket, "reject", %{"reason" => text}, "reject")}
+    end
+  end
+
+  def handle_event("accept_delivery", _params, socket),
+    do: {:noreply, decide(socket, "accept", %{}, "accept")}
+
   def handle_event("raise_budget", %{"budget" => text}, socket) do
     {:noreply, raise_budget(socket, text)}
   end
@@ -96,6 +117,26 @@ defmodule MataraWeb.Dev.WorkOrderLive do
       |> refresh()
     else
       _ -> put_error(socket, id, "The answer could not be sent. Please try again.")
+    end
+  end
+
+  defp decide(socket, action, attrs, key) do
+    with %{} <- socket.assigns.needs_you.delivery,
+         {:ok, _item} <-
+           Work.act(
+             socket.assigns.dev_scope,
+             socket.assigns.summary.root_item_id,
+             action,
+             attrs
+           ) do
+      socket
+      |> assign(
+        drafts: Map.delete(socket.assigns.drafts, "reject"),
+        errors: Map.drop(socket.assigns.errors, ["accept", "reject"])
+      )
+      |> refresh()
+    else
+      _ -> put_error(socket, key, "That could not be sent. Please try again.")
     end
   end
 

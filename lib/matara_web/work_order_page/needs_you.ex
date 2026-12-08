@@ -16,6 +16,13 @@ defmodule MataraWeb.WorkOrderPage.NeedsYou do
   def needs_you(assigns) do
     ~H"""
     <Element.region id="work-order-needs-you">
+      <.review
+        :if={@data.delivery}
+        data={@data.delivery}
+        draft={@drafts["reject"]}
+        error={@errors["reject"]}
+        accept_error={@errors["accept"]}
+      />
       <.out_of_budget
         :if={@data.out_of_budget}
         data={@data.out_of_budget}
@@ -24,6 +31,50 @@ defmodule MataraWeb.WorkOrderPage.NeedsYou do
       />
       <.ask :for={ask <- @data.asks} ask={ask} draft={@drafts[ask.id]} error={@errors[ask.id]} />
     </Element.region>
+    """
+  end
+
+  attr :data, :map, required: true
+  attr :draft, :string, default: nil
+  attr :error, :string, default: nil
+  attr :accept_error, :string, default: nil
+
+  defp review(assigns) do
+    ~H"""
+    <Card.card
+      variant="theme-needs-you"
+      class="wop-ask wop-review"
+      id="work-order-review"
+      aria-labelledby="work-order-review-title"
+    >
+      <Element.headline id="work-order-review-title">Delivered. Review the result.</Element.headline>
+      <Element.byline>
+        <strong>{@data.station || "The Floor"}</strong>
+        delivered attempt {@data.attempt} · {Format.ago(
+          DateTime.diff(DateTime.utc_now(), @data.returned_at, :second)
+        )}. The result is below.
+      </Element.byline>
+      <Element.accept_form id="work-order-accept-form">
+        <Element.row>
+          <Element.submit>Accept</Element.submit>
+          <Element.message :if={@accept_error} id="work-order-accept-error">
+            {@accept_error}
+          </Element.message>
+        </Element.row>
+      </Element.accept_form>
+      <Element.reject_form id="work-order-reject-form">
+        <Element.reason_field
+          id="work-order-reject-reason"
+          value={@draft || ""}
+          invalid?={!!@error}
+          described_by={@error && "work-order-reject-error"}
+        />
+        <Element.row>
+          <Element.secondary_submit>Reject</Element.secondary_submit>
+          <Element.message :if={@error} id="work-order-reject-error">{@error}</Element.message>
+        </Element.row>
+      </Element.reject_form>
+    </Card.card>
     """
   end
 
