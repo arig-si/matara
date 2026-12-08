@@ -6,6 +6,7 @@ defmodule MataraWeb.WorkOrderPage.Request do
   alias MataraWeb.WorkOrderPage.Expandable
 
   attr :data, :map, required: true
+  attr :last?, :boolean, default: false
 
   def request(assigns) do
     ~H"""
@@ -22,6 +23,7 @@ defmodule MataraWeb.WorkOrderPage.Request do
         text={@data.text}
         more="Show the full request"
         less="Show less"
+        cut={if @last?, do: "generous", else: "short"}
       />
     </Card.card>
     """

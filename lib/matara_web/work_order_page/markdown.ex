@@ -7,12 +7,13 @@ defmodule MataraWeb.WorkOrderPage.Markdown do
   attr :text, :string, required: true
   attr :id, :string, required: true
   attr :class, :any, default: nil
+  attr :rest, :global
 
   def markdown(assigns) do
     assigns = assign(assigns, :html, render(assigns.text))
 
     ~H"""
-    <div id={@id} class={["wop-prose", @class]}>{@html}</div>
+    <div id={@id} class={["wop-prose", @class]} {@rest}>{@html}</div>
     """
   end
 

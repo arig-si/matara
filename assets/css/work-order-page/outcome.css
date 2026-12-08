@@ -31,13 +31,6 @@
   padding-block: 6px;
 }
 
-.wop-prose {
-  max-block-size: 15rem;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent);
-  mask-image: linear-gradient(to bottom, #000 65%, transparent);
-}
-
 .wop-outcome-toggle {
   display: inline-block;
   margin-block-start: 6px;
@@ -117,3 +110,4 @@
 @media (min-width: 900px) {
   .wop-outcome { padding: 24px; }
 }
+.wop-outcome-toggle[hidden] { display: none; }
