@@ -5,7 +5,7 @@ defmodule MataraWeb.OrdersLive do
 
   alias Matara.CrossContext
   alias Matara.Work
-  alias MataraWeb.Components.{Card, Table}
+  alias MataraWeb.Components.{MishkaCard, MishkaTable}
   import MataraWeb.OrderComponents, only: [display_state: 1, state_label: 1]
   import MataraWeb.WorkComponents, only: [load_more: 1, state_bead: 1, usd: 1]
 

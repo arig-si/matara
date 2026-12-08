@@ -2,7 +2,7 @@ defmodule MataraWeb.Components.Layouts.TopNav do
   @moduledoc false
   use MataraWeb, :html
 
-  alias MataraWeb.Components.{MishkaBadge, MishkaButton, Navbar}
+  alias MataraWeb.Components.{MishkaBadge, MishkaButton, MishkaNavbar}
 
   attr :current_scope, :map, default: nil
   attr :section, :atom, default: nil
@@ -11,7 +11,7 @@ defmodule MataraWeb.Components.Layouts.TopNav do
   def top_nav(assigns) do
     ~H"""
     <header class="site-header">
-      <Navbar.navbar
+      <MishkaNavbar.mishka_navbar
         id="site-navigation"
         aria-label="Main navigation"
         variant="site-navbar"
@@ -50,7 +50,7 @@ defmodule MataraWeb.Components.Layouts.TopNav do
         <.link :if={!@current_scope} navigate={~p"/users/log-in"} class="site-sign-in">
           Log in
         </.link>
-      </Navbar.navbar>
+      </MishkaNavbar.mishka_navbar>
     </header>
     """
   end

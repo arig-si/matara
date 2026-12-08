@@ -7,7 +7,7 @@ defmodule MataraWeb.UserLive.Settings do
 
   alias Matara.Accounts
 
-  alias MataraWeb.Components.{MishkaButton, Card, EmailField, PasswordField}
+  alias MataraWeb.Components.{MishkaButton, MishkaCard, EmailField, PasswordField}
 
   @impl true
   def render(assigns) do
@@ -21,7 +21,11 @@ defmodule MataraWeb.UserLive.Settings do
           </p>
         </header>
 
-        <Card.card variant="theme-panel" class="space-y-(--panel-gap)" aria-labelledby="account-title">
+        <MishkaCard.mishka_card
+          variant="theme-panel"
+          class="space-y-(--panel-gap)"
+          aria-labelledby="account-title"
+        >
           <.form
             class="space-y-3"
             for={@email_form}
@@ -89,7 +93,7 @@ defmodule MataraWeb.UserLive.Settings do
               Save Password
             </MishkaButton.mishka_button>
           </.form>
-        </Card.card>
+        </MishkaCard.mishka_card>
       </PageContainer.page_container>
     </Layouts.app>
     """

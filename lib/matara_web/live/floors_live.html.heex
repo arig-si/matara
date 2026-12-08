@@ -13,14 +13,14 @@
     </header>
 
     <div id="floors" class="space-y-(--panel-gap)">
-      <Card.card
+      <MishkaCard.mishka_card
         :if={@floors && @branches == []}
         variant="theme-panel"
         aria-labelledby="floors-title"
       >
         <p>No Floors yet</p>
-      </Card.card>
-      <Card.card
+      </MishkaCard.mishka_card>
+      <MishkaCard.mishka_card
         :for={floor <- @branches}
         id={"floor-#{floor.id}"}
         aria-labelledby={"floor-#{floor.id}-title"}
@@ -32,7 +32,7 @@
           Default Revision {floor.default_revision_number}
         </p>
         <p :if={floor.branches == []}>No Revisions yet</p>
-        <Accordion.accordion
+        <MishkaAccordion.mishka_accordion
           :if={floor.branches != []}
           id={"floor-#{floor.id}-revisions"}
           initial_open={["revision-#{hd(floor.branches).id}"]}
@@ -119,14 +119,14 @@
               </div>
             </div>
           </:item>
-        </Accordion.accordion>
+        </MishkaAccordion.mishka_accordion>
         <.load_more
           :if={floor.revisions.next_after}
           label="Load more Revisions"
           phx-value-collection="revisions"
           phx-value-id={floor.id}
         />
-      </Card.card>
+      </MishkaCard.mishka_card>
       <.load_more
         :if={@floors && @floors.next_after}
         label="Load more Floors"

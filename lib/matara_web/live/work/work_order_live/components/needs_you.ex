@@ -2,7 +2,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
   @moduledoc false
   use Phoenix.Component
 
-  alias MataraWeb.Components.Card
+  alias MataraWeb.Components.MishkaCard
   alias MataraWeb.Work.WorkOrderLive.Format
   alias MataraWeb.Components.Atoms
   alias MataraWeb.Components.Atoms.Markdown
@@ -56,7 +56,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
 
   defp cancel_confirm(assigns) do
     ~H"""
-    <Card.card
+    <MishkaCard.mishka_card
       variant="theme-needs-you"
       class="wop-ask wop-cancel"
       id="work-order-cancel-confirm"
@@ -89,7 +89,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
           <Element.message :if={@error} id="work-order-cancel-error">{@error}</Element.message>
         </Element.row>
       </Element.text_form>
-    </Card.card>
+    </MishkaCard.mishka_card>
     """
   end
 
@@ -99,7 +99,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
 
   defp pushed_back(assigns) do
     ~H"""
-    <Card.card
+    <MishkaCard.mishka_card
       variant="theme-needs-you"
       class="wop-ask wop-pushed-back"
       id="work-order-pushed-back"
@@ -146,7 +146,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
           <Element.message :if={@error} id="work-order-amend-error">{@error}</Element.message>
         </Element.row>
       </Element.text_form>
-    </Card.card>
+    </MishkaCard.mishka_card>
     """
   end
 
@@ -157,7 +157,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
 
   defp review(assigns) do
     ~H"""
-    <Card.card
+    <MishkaCard.mishka_card
       variant="theme-needs-you"
       class="wop-ask wop-review"
       id="work-order-review"
@@ -190,7 +190,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
           <Element.message :if={@error} id="work-order-reject-error">{@error}</Element.message>
         </Element.row>
       </Element.reject_form>
-    </Card.card>
+    </MishkaCard.mishka_card>
     """
   end
 
@@ -200,7 +200,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
 
   defp out_of_budget(assigns) do
     ~H"""
-    <Card.card
+    <MishkaCard.mishka_card
       variant="theme-needs-you"
       class="wop-ask wop-budget"
       id="work-order-out-of-budget"
@@ -229,7 +229,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
           Cancel
         </Element.secondary>
       </.budget_form>
-    </Card.card>
+    </MishkaCard.mishka_card>
     """
   end
 
@@ -239,7 +239,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
 
   defp change_budget(assigns) do
     ~H"""
-    <Card.card
+    <MishkaCard.mishka_card
       variant="theme-needs-you"
       class="wop-ask wop-budget"
       id="work-order-change-budget-card"
@@ -259,7 +259,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
           Keep it
         </Element.secondary>
       </.budget_form>
-    </Card.card>
+    </MishkaCard.mishka_card>
     """
   end
 
@@ -297,14 +297,19 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
     assigns = assign(assigns, :key, "ask-#{assigns.ask.id}")
 
     ~H"""
-    <Card.card variant="theme-needs-you" class="wop-ask" id={@key} aria-labelledby={"#{@key}-by"}>
+    <MishkaCard.mishka_card
+      variant="theme-needs-you"
+      class="wop-ask"
+      id={@key}
+      aria-labelledby={"#{@key}-by"}
+    >
       <Element.byline id={"#{@key}-by"}>
         <strong>{@ask.station || "Someone"}</strong> asks · {Format.ago(@ask.age_seconds)}
       </Element.byline>
       <Markdown.markdown id={"#{@key}-text"} text={@ask.text} />
       <.answered :if={@ask.answer} key={@key} answer={@ask.answer} />
       <.pending :if={is_nil(@ask.answer)} key={@key} ask={@ask} draft={@draft} error={@error} />
-    </Card.card>
+    </MishkaCard.mishka_card>
     """
   end
 

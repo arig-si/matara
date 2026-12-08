@@ -5,14 +5,14 @@ defmodule MataraWeb.UserLive.Confirmation do
 
   alias Matara.Accounts
 
-  alias MataraWeb.Components.{Alert, MishkaButton, Card}
+  alias MataraWeb.Components.{MishkaAlert, MishkaButton, MishkaCard}
 
   @impl true
   def render(assigns) do
     ~H"""
     <Layouts.app flash={@flash} current_scope={@current_scope} needs_you_count={@needs_you_count}>
       <PageContainer.page_container>
-        <Card.card
+        <MishkaCard.mishka_card
           variant="theme-panel"
           class="mx-auto max-w-sm space-y-(--panel-gap)"
           aria-labelledby="confirmation-title"
@@ -61,10 +61,14 @@ defmodule MataraWeb.UserLive.Confirmation do
             </MishkaButton.mishka_button>
           </.form>
 
-          <Alert.alert :if={!@user.confirmed_at} variant="base" rounded="rounded-(--panel-radius)">
+          <MishkaAlert.mishka_alert
+            :if={!@user.confirmed_at}
+            variant="base"
+            rounded="rounded-(--panel-radius)"
+          >
             You can set a password in your account settings.
-          </Alert.alert>
-        </Card.card>
+          </MishkaAlert.mishka_alert>
+        </MishkaCard.mishka_card>
       </PageContainer.page_container>
     </Layouts.app>
     """

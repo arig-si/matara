@@ -9,7 +9,7 @@
       <h1 id="orders-title" class="theme-title">Work Orders</h1>
     </header>
 
-    <Card.card
+    <MishkaCard.mishka_card
       :if={@rows}
       id="orders-panel"
       variant="theme-panel"
@@ -28,10 +28,11 @@
           Create a Work Order in the Matara quickstart
         </a>
       </div>
-      <Table.table
+      <MishkaTable.mishka_table
         :if={@rows != []}
         id="orders"
         variant="theme-table"
+        border="none"
         aria-label="Work Orders"
         tabindex="0"
         class="orders-table"
@@ -56,9 +57,9 @@
         >
           <.cells row={row} now={@now} />
         </tr>
-      </Table.table>
+      </MishkaTable.mishka_table>
       <.load_more :if={@more?} label="Load more Work Orders" class="mt-4" />
-    </Card.card>
+    </MishkaCard.mishka_card>
   </PageContainer.page_container>
 </Layouts.app>
 
