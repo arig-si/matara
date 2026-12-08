@@ -22,7 +22,8 @@ defmodule Matara.Work.Evented do
     RunnerTokens,
     Text,
     Transcripts,
-    WorkItems
+    WorkItems,
+    WorkOrdersScreen
   }
 
   alias Matara.Work.{Ids, Policy, Runner, Views, WorkOrder}
@@ -139,6 +140,8 @@ defmodule Matara.Work.Evented do
   end
 
   def needs_you_work_order_count(_scope), do: 0
+
+  defdelegate list_screen_work_orders(scope, limit), to: WorkOrdersScreen, as: :list
 
   defp waiting_requests(query \\ ApprovalRequest),
     do: where(query, [request], request.state == "waiting")
