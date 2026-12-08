@@ -1,4 +1,4 @@
-defmodule MataraWeb.Dev.WorkOrderLive do
+defmodule MataraWeb.Work.WorkOrderLive do
   use MataraWeb, :live_view
 
   alias Matara.Access.Scope

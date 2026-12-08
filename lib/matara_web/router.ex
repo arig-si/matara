@@ -168,7 +168,7 @@ defmodule MataraWeb.Router do
     scope "/dev" do
       pipe_through :browser
 
-      live "/work-orders/:id", MataraWeb.Dev.WorkOrderLive, :show
+      live "/work-orders/:id", MataraWeb.Work.WorkOrderLive, :show
     end
   end
 
