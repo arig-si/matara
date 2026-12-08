@@ -124,6 +124,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Removed
 
+- Remove the old Work (#135). Its tables are dropped, so upgrade onto an empty database.
 - Remove two unused Floor query functions (#61)
 
 ### Fixed
