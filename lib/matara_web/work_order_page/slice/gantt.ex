@@ -51,15 +51,17 @@ defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
       states: stretches.states,
       working: stretches.working,
       paused_at: paused_at,
-      needs_you: Map.get(needs_you, item.id, []) ++ paused_stretch(paused_at, stretches),
+      needs_you: Map.get(needs_you, item.id, []) ++ paused_stretches(source, item.id, stretches),
       asks: asks(item, source),
       send_backs: Map.get(source.send_backs, item.id, []),
       own_spend_nano: item.own_spend_nano
     }
   end
 
-  defp paused_stretch(%DateTime{} = at, %{working: [_ | _]}), do: [{at, nil}]
-  defp paused_stretch(_at, _stretches), do: []
+  defp paused_stretches(source, item_id, %{working: [_ | _]}),
+    do: Pause.stretches(source, item_id)
+
+  defp paused_stretches(_source, _item_id, _stretches), do: []
 
   defp started_at(%{states: [%{from: from} | _]}, _source), do: from
   defp started_at(_stretches, source), do: hd(source.events).at

@@ -13,6 +13,12 @@ defmodule MataraWeb.WorkOrderPage.Slice.Summary do
     paused_at = Pause.paused_at(source, order.root_item_id)
     finish = root_stretches.ended_at || now
 
+    paused_seconds =
+      source
+      |> Pause.stretches(order.root_item_id)
+      |> Enum.map(fn {from, to} -> seconds(from, to || now) end)
+      |> Enum.sum()
+
     %{
       root_item_id: order.root_item_id,
       title: order.title,
@@ -24,8 +30,8 @@ defmodule MataraWeb.WorkOrderPage.Slice.Summary do
       committed_at: committed_at,
       ended_at: root_stretches.ended_at,
       paused_at: paused_at,
-      paused_seconds: paused_at && seconds(paused_at, now),
-      in_work_seconds: seconds(committed_at, paused_at || finish),
+      paused_seconds: paused_seconds,
+      in_work_seconds: max(seconds(committed_at, finish) - paused_seconds, 0),
       elapsed_seconds: seconds(started_at, finish),
       agents_worked_seconds:
         stretches
