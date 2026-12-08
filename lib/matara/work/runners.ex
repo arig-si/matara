@@ -11,16 +11,17 @@ defmodule Matara.Work.Runners do
   import Ecto.Query
 
   alias Matara.Repo
+  alias Matara.Work.WorkItemState
   alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkOrder}
 
-  @final_states ~w(accepted cancelled)
+  @ended_states WorkItemState.ended_strings()
 
   def get(item),
     do:
       Repo.get(WorkItemRunner, item.id) ||
         %WorkItemRunner{id: item.id, work_order_id: item.work_order_id}
 
-  def report_heartbeat(%{state: state} = item, _run) when state in @final_states,
+  def report_heartbeat(%{state: state} = item, _run) when state in @ended_states,
     do: {:ok, get(item)}
 
   def report_heartbeat(item, run),
@@ -47,7 +48,7 @@ defmodule Matara.Work.Runners do
     store_heartbeats(floor_id, rows)
   end
 
-  def park(%{state: state} = item) when state in @final_states, do: {:ok, get(item)}
+  def park(%{state: state} = item) when state in @ended_states, do: {:ok, get(item)}
 
   def park(item) do
     runner = get(item)
@@ -144,7 +145,7 @@ defmodule Matara.Work.Runners do
         on: type(item.id, Ecto.UUID) == beat.id,
         join: work_order in WorkOrder,
         on: work_order.id == item.work_order_id,
-        where: work_order.floor_id == ^floor_id and item.state not in ^@final_states,
+        where: work_order.floor_id == ^floor_id and item.state not in ^@ended_states,
         select: %{id: item.id, work_order_id: item.work_order_id, heard: beat.heard}
 
     Repo.insert_all(WorkItemRunner, beats,

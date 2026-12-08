@@ -26,10 +26,11 @@ defmodule Matara.Work.RunnerWatch do
   alias Matara.Repo
   alias Matara.Work.RunnerStream
   alias Matara.Work.Runner
+  alias Matara.Work.WorkItemState
   alias Matara.Work.Views.{Ask, WorkItem, WorkItemRunner}
 
   @batch_size 500
-  @final_states ~w(accepted cancelled)
+  @ended_states WorkItemState.ended_strings()
   @running_states ~w(in_handoff in_work)
 
   def start_link(_opts), do: GenServer.start_link(__MODULE__, nil)
@@ -74,7 +75,7 @@ defmodule Matara.Work.RunnerWatch do
       join: item in WorkItem,
       on: item.id == runner.id,
       where: is_nil(runner.held) and fragment("?->>'value' = 'running'", runner.actual),
-      where: item.state not in @final_states,
+      where: item.state not in @ended_states,
       where:
         runner.silences > 0 or
           fragment(

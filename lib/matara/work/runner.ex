@@ -18,6 +18,8 @@ defmodule Matara.Work.Runner do
   because the image of its Run is incompatible.
   """
 
+  alias Matara.Work.WorkItemState
+
   alias Matara.Work.Events.{
     RunnerCrashesCounted,
     RunnerHeld,
@@ -27,7 +29,7 @@ defmodule Matara.Work.Runner do
     RunnerSilencesForgotten
   }
 
-  @final_states ~w(accepted cancelled)
+  @ended_states WorkItemState.ended_strings()
   @retry_states ~w(in_handoff in_work)
   @in_a_row 3
   @forget_after 10
@@ -220,7 +222,7 @@ defmodule Matara.Work.Runner do
     do: {:error, {:rule, "You can only retry a Work Item that is in handoff or in work."}}
 
   defp holdable?(runner, params),
-    do: is_nil(runner.hold) and params.work_item_state not in @final_states
+    do: is_nil(runner.hold) and params.work_item_state not in @ended_states
 
   defp after_retry?(%{retried_at: nil}, _since), do: true
   defp after_retry?(%{retried_at: retried_at}, since), do: DateTime.after?(since, retried_at)

@@ -19,6 +19,8 @@ defmodule Matara.Work.Wanted do
   rows as they are after the event.
   """
 
+  alias Matara.Work.WorkItemState
+
   alias Matara.Work.Events.{
     AskAnswered,
     AskAsked,
@@ -29,7 +31,7 @@ defmodule Matara.Work.Wanted do
     WorkItemCreated
   }
 
-  @final_states [:accepted, :cancelled]
+  @ended_states WorkItemState.ended()
   @customer_states [:pushed_back, :in_review]
 
   def receive_event(event, at, rows) do
@@ -37,7 +39,7 @@ defmodule Matara.Work.Wanted do
     Map.new(after_event, fn {id, row} -> {id, want(row, rows[id], at)} end)
   end
 
-  def decide(%{state: state}) when state in @final_states, do: {"stopped", nil, nil, nil}
+  def decide(%{state: state}) when state in @ended_states, do: {"stopped", nil, nil, nil}
   def decide(%{state: state}) when state in @customer_states, do: {"idle", nil, "customer", nil}
   def decide(%{state: :paused}), do: {"idle", nil, "budget", nil}
   def decide(%{paused_above: true}), do: {"idle", nil, "budget", nil}

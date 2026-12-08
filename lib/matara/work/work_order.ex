@@ -256,7 +256,7 @@ defmodule Matara.Work.WorkOrder do
 
   defp open_subtree(work_order, item) do
     descendants = Enum.flat_map(children(work_order, item), &open_subtree(work_order, &1))
-    if WorkItem.final?(item), do: descendants, else: [item | descendants]
+    if WorkItem.ended?(item), do: descendants, else: [item | descendants]
   end
 
   defp lineage(_work_order, nil), do: []
@@ -270,7 +270,7 @@ defmodule Matara.Work.WorkOrder do
     held =
       work_order
       |> children(parent)
-      |> Enum.reject(&WorkItem.final?/1)
+      |> Enum.reject(&WorkItem.ended?/1)
       |> Enum.map(&max(0, &1.budget_nano - &1.spent_nano))
       |> Enum.sum()
 

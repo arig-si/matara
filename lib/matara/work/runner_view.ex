@@ -26,7 +26,7 @@ defmodule Matara.Work.RunnerView do
   alias Matara.{Extensions, Floors, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.Extensions.Extension
-  alias Matara.Work.Ids
+  alias Matara.Work.{Ids, WorkItemState}
 
   alias Matara.Work.Views.{
     WorkItem,
@@ -37,9 +37,9 @@ defmodule Matara.Work.RunnerView do
     WorkOrder
   }
 
-  @final_states ~w(accepted cancelled)
+  @ended_states WorkItemState.ended_strings()
 
-  def ended?(%{state: state}), do: to_string(state) in @final_states
+  def ended?(%{state: state}), do: to_string(state) in @ended_states
 
   def get(scope, item) do
     item = Repo.preload(item, [:request_text, :acceptance_text, :commitment_text, :result_text])

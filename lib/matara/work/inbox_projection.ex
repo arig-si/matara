@@ -18,7 +18,7 @@ defmodule Matara.Work.InboxProjection do
   alias Ecto.Multi
   alias Matara.{Accounts, Revisions}
   alias Matara.EventStore.Projection
-  alias Matara.Work.{Codec, Inbox, InboxWording, Partition, Text}
+  alias Matara.Work.{Codec, Inbox, InboxWording, Partition, Text, WorkItemState}
   alias Matara.Work.Views.{WorkItemInbox, WorkItemInboxAsk, WorkItemInboxEntry}
 
   def projection do
@@ -31,7 +31,7 @@ defmodule Matara.Work.InboxProjection do
     }
   end
 
-  @final_states [:accepted, :cancelled]
+  @ended_states WorkItemState.ended()
 
   def topic(work_item_id), do: "work_item_inbox:#{work_item_id}"
   def ended_topic(work_item_id), do: "work_item_ended:#{work_item_id}"
@@ -49,7 +49,7 @@ defmodule Matara.Work.InboxProjection do
     Enum.each(told, fn {id, message} ->
       Phoenix.PubSub.broadcast(Matara.PubSub, topic(id), {:work_item_inbox, id, message})
 
-      with {:state, state} when state in @final_states <- message,
+      with {:state, state} when state in @ended_states <- message,
            do: Phoenix.PubSub.broadcast(Matara.PubSub, ended_topic(id), {:work_item_ended, id})
     end)
   end
