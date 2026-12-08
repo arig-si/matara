@@ -82,4 +82,25 @@ defmodule MataraWeb.WorkOrderPage.DetailsElements do
     <a href={@href} class="wop-details-transcript theme-link">Transcript</a>
     """
   end
+
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+
+  def hold(assigns) do
+    ~H"""
+    <section class={["wop-hold", @class]} aria-labelledby="wop-hold-label">
+      {render_slot(@inner_block)}
+    </section>
+    """
+  end
+
+  attr :since, :any, default: nil
+
+  def hold_heading(assigns) do
+    ~H"""
+    <h3 id="wop-hold-label" class="theme-label wop-hold-heading">
+      On hold<span :if={@since}> since <.clock at={@since} /></span>
+    </h3>
+    """
+  end
 end

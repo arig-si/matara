@@ -34,3 +34,17 @@
 .wop-happening-text { font-size: 14px; }
 
 .wop-details-transcript { justify-self: start; font-size: 12.5px; padding-block: 8px; }
+
+.wop-hold {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--faint);
+  background: var(--well-fill);
+}
+.wop-hold > * { margin: 0; }
+.wop-hold-heading time { font-variant-numeric: tabular-nums; }
+.wop-hold-line { font-weight: 600; }
+.wop-hold-detail { color: var(--muted); font-size: 14px; }
+.wop-hold-retry { color: var(--muted); font-size: 13.5px; }

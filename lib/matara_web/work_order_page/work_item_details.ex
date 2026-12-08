@@ -22,6 +22,13 @@ defmodule MataraWeb.WorkOrderPage.WorkItemDetails do
       <Details.title>{@data.title}</Details.title>
       <Details.station :if={@data.station}>{@data.station}</Details.station>
 
+      <Details.hold :if={@data.hold}>
+        <Details.hold_heading since={@data.hold.since} />
+        <p class="wop-hold-line">The agent {@data.hold.kind}.</p>
+        <p :if={@data.hold.detail} class="wop-hold-detail">{@data.hold.detail}</p>
+        <p class="wop-hold-retry">The Station above it, or an Owner, can retry it.</p>
+      </Details.hold>
+
       <Facts.facts>
         <Facts.fact label="Took">{Format.duration(@data.took_seconds)}</Facts.fact>
         <Facts.fact label="Agent worked">{Format.duration(@data.worked_seconds)}</Facts.fact>
