@@ -3,7 +3,6 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
 
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
-  import Phoenix.LiveViewTest
 
   alias MataraWeb.WorkItemMcp.Reads
 
@@ -123,9 +122,6 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     assert {:ok, inbox} = Reads.call("inbox", ctx.customer, %{})
     assert inbox =~ @reason
     assert inbox =~ "rejected the Station image"
-
-    assert {:ok, _, html} = live(log_in_user(ctx.conn, ctx.user), ~p"/orders/#{ctx.order}")
-    assert html =~ @reason
 
     assert %{"held_kind" => nil} = resource(ctx.lead_runner, :post, ctx.item <> "/actions/retry")
 

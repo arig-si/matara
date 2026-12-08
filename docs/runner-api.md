@@ -318,7 +318,7 @@ string. A successful script's output is discarded.
 Use `Station setup failed (signal N).` for a signal and
 `Station setup could not run.` with an empty tail for a spawn or pipe failure.
 The reason travels through the existing hold and History. The tail is visible
-to authorized people on the Work Order page and in item detail and list. It
+to authorized people in item detail and list. It
 stays out of report responses, runner item projections, History, the transcript,
 model input and runner logs. Matara clears it when another report omits it or
 when the hold is released.

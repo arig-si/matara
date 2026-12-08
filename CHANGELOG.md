@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Replace the Work Order page at /orders/:id with one that shows every state of a Work Order and lets a signed-in member answer, change the budget, amend, accept, reject and cancel (#133)
 - Give the event-sourced side of Work the list of the Work Orders screen (#131)
 - Give the event-sourced side of Work the reads a runner makes about its own Work Item (#132)
 - Give the event-sourced side of Work the reads of what waits on a reader (#130)

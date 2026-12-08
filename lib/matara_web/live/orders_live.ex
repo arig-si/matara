@@ -1,6 +1,8 @@
 defmodule MataraWeb.OrdersLive do
   use MataraWeb, :live_view
 
+  alias MataraWeb.Components.Layouts.PageContainer
+
   alias Matara.CrossContext
   alias Matara.Work
   alias MataraWeb.Components.{Card, Table}

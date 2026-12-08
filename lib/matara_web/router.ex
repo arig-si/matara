@@ -173,7 +173,7 @@ defmodule MataraWeb.Router do
       on_mount: [{MataraWeb.UserAuth, :require_authenticated}, MataraWeb.NeedsYouCount] do
       live "/floors", FloorsLive, :index
       live "/orders", OrdersLive, :index
-      live "/orders/:id", OrderLive, :show
+      live "/orders/:id", Work.WorkOrderLive, :show
       live "/users/settings", UserLive.Settings, :edit
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
     end

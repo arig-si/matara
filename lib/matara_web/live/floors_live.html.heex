@@ -4,130 +4,134 @@
   needs_you_count={@needs_you_count}
   section={:floors}
 >
-  <header class="mb-(--panel-gap) space-y-2">
-    <h1 id="floors-title" class="theme-title">Floors</h1>
-    <p class="text-(--muted)">Browse Revisions, Station Groups and the Stations on each Floor.</p>
-  </header>
-
-  <div id="floors" class="space-y-(--panel-gap)">
-    <Card.card
-      :if={@floors && @branches == []}
-      variant="theme-panel"
-      aria-labelledby="floors-title"
-    >
-      <p>No Floors yet</p>
-    </Card.card>
-    <Card.card
-      :for={floor <- @branches}
-      id={"floor-#{floor.id}"}
-      aria-labelledby={"floor-#{floor.id}-title"}
-      variant="theme-panel"
-      class="space-y-(--panel-gap)"
-    >
-      <h2 id={"floor-#{floor.id}-title"} class="theme-heading wrap-anywhere">{floor.name}</h2>
-      <p :if={floor.default_revision_number} class="theme-label">
-        Default Revision {floor.default_revision_number}
+  <PageContainer.page_container>
+    <header class="mb-(--panel-gap) space-y-2">
+      <h1 id="floors-title" class="theme-title">Floors</h1>
+      <p class="text-(--muted)">
+        Browse Revisions, Station Groups and the Stations on each Floor.
       </p>
-      <p :if={floor.branches == []}>No Revisions yet</p>
-      <Accordion.accordion
-        :if={floor.branches != []}
-        id={"floor-#{floor.id}-revisions"}
-        initial_open={["revision-#{hd(floor.branches).id}"]}
-        rounded="rounded-(--panel-radius)"
-        class="floor-revisions"
-        multiple
-      >
-        <:item
-          :for={revision <- floor.branches}
-          id={"revision-#{revision.id}"}
-          title={"Revision #{revision.number}"}
-          description={if revision.frozen, do: "Frozen", else: "Editable"}
-          icon={if revision.frozen, do: "hero-lock-closed", else: "hero-document"}
-        >
-          <div class="space-y-3">
-            <p :if={revision.stations.data == []} class="text-sm">
-              No Stations in this Revision
-            </p>
-            <p :if={revision.load_on_start != []} class="text-sm">
-              <span class="theme-label">Skills loaded on start</span>
-              · {Enum.join(
-                revision.load_on_start,
-                ", "
-              )}
-            </p>
-            <div :if={revision.secret_references.data != []} class="space-y-1 text-sm">
-              <p class="theme-label">MCP secret references</p>
-              <ul class="space-y-1">
-                <li
-                  :for={secret <- revision.secret_references.data}
-                  id={"revision-#{revision.id}-secret-#{secret.name}"}
-                >
-                  <span class="font-mono">{secret.name}</span>
-                  · {if secret.set, do: "set", else: "missing"}
-                </li>
-              </ul>
-              <.load_more
-                :if={revision.secret_references.next_after}
-                label="Load more secret references"
-                phx-value-collection="secret-references"
-                phx-value-id={revision.id}
-              />
-            </div>
+    </header>
 
-            <div :if={revision.extension_references.data != []} class="space-y-1 text-sm">
-              <p class="theme-label">Extension references</p>
-              <ul class="space-y-1">
-                <li
-                  :for={extension <- revision.extension_references.data}
-                  id={"revision-#{revision.id}-extension-#{extension.identifier}"}
-                >
-                  <span class="font-mono">{extension.identifier}</span>
-                  · {if extension.registered, do: "registered", else: "missing"}
-                </li>
-              </ul>
-              <.load_more
-                :if={revision.extension_references.next_after}
-                label="Load more Extension references"
-                phx-value-collection="extension-references"
-                phx-value-id={revision.id}
-              />
+    <div id="floors" class="space-y-(--panel-gap)">
+      <Card.card
+        :if={@floors && @branches == []}
+        variant="theme-panel"
+        aria-labelledby="floors-title"
+      >
+        <p>No Floors yet</p>
+      </Card.card>
+      <Card.card
+        :for={floor <- @branches}
+        id={"floor-#{floor.id}"}
+        aria-labelledby={"floor-#{floor.id}-title"}
+        variant="theme-panel"
+        class="space-y-(--panel-gap)"
+      >
+        <h2 id={"floor-#{floor.id}-title"} class="theme-heading wrap-anywhere">{floor.name}</h2>
+        <p :if={floor.default_revision_number} class="theme-label">
+          Default Revision {floor.default_revision_number}
+        </p>
+        <p :if={floor.branches == []}>No Revisions yet</p>
+        <Accordion.accordion
+          :if={floor.branches != []}
+          id={"floor-#{floor.id}-revisions"}
+          initial_open={["revision-#{hd(floor.branches).id}"]}
+          rounded="rounded-(--panel-radius)"
+          class="floor-revisions"
+          multiple
+        >
+          <:item
+            :for={revision <- floor.branches}
+            id={"revision-#{revision.id}"}
+            title={"Revision #{revision.number}"}
+            description={if revision.frozen, do: "Frozen", else: "Editable"}
+            icon={if revision.frozen, do: "hero-lock-closed", else: "hero-document"}
+          >
+            <div class="space-y-3">
+              <p :if={revision.stations.data == []} class="text-sm">
+                No Stations in this Revision
+              </p>
+              <p :if={revision.load_on_start != []} class="text-sm">
+                <span class="theme-label">Skills loaded on start</span>
+                · {Enum.join(
+                  revision.load_on_start,
+                  ", "
+                )}
+              </p>
+              <div :if={revision.secret_references.data != []} class="space-y-1 text-sm">
+                <p class="theme-label">MCP secret references</p>
+                <ul class="space-y-1">
+                  <li
+                    :for={secret <- revision.secret_references.data}
+                    id={"revision-#{revision.id}-secret-#{secret.name}"}
+                  >
+                    <span class="font-mono">{secret.name}</span>
+                    · {if secret.set, do: "set", else: "missing"}
+                  </li>
+                </ul>
+                <.load_more
+                  :if={revision.secret_references.next_after}
+                  label="Load more secret references"
+                  phx-value-collection="secret-references"
+                  phx-value-id={revision.id}
+                />
+              </div>
+
+              <div :if={revision.extension_references.data != []} class="space-y-1 text-sm">
+                <p class="theme-label">Extension references</p>
+                <ul class="space-y-1">
+                  <li
+                    :for={extension <- revision.extension_references.data}
+                    id={"revision-#{revision.id}-extension-#{extension.identifier}"}
+                  >
+                    <span class="font-mono">{extension.identifier}</span>
+                    · {if extension.registered, do: "registered", else: "missing"}
+                  </li>
+                </ul>
+                <.load_more
+                  :if={revision.extension_references.next_after}
+                  label="Load more Extension references"
+                  phx-value-collection="extension-references"
+                  phx-value-id={revision.id}
+                />
+              </div>
+              <.group_tree groups={revision.root_groups} revision={revision} />
+              <div :if={revision.unmatched_stations != []} class="space-y-2">
+                <p class="text-sm">Stations whose Groups are on another page</p>
+                <.station_list stations={revision.unmatched_stations} />
+              </div>
+              <div
+                :if={revision.groups.next_after || revision.stations.next_after}
+                class="flex flex-wrap gap-2"
+              >
+                <.load_more
+                  :if={revision.groups.next_after}
+                  label="Load more Station Groups"
+                  phx-value-collection="groups"
+                  phx-value-id={revision.id}
+                />
+                <.load_more
+                  :if={revision.stations.next_after}
+                  label="Load more Stations"
+                  phx-value-collection="stations"
+                  phx-value-id={revision.id}
+                />
+              </div>
             </div>
-            <.group_tree groups={revision.root_groups} revision={revision} />
-            <div :if={revision.unmatched_stations != []} class="space-y-2">
-              <p class="text-sm">Stations whose Groups are on another page</p>
-              <.station_list stations={revision.unmatched_stations} />
-            </div>
-            <div
-              :if={revision.groups.next_after || revision.stations.next_after}
-              class="flex flex-wrap gap-2"
-            >
-              <.load_more
-                :if={revision.groups.next_after}
-                label="Load more Station Groups"
-                phx-value-collection="groups"
-                phx-value-id={revision.id}
-              />
-              <.load_more
-                :if={revision.stations.next_after}
-                label="Load more Stations"
-                phx-value-collection="stations"
-                phx-value-id={revision.id}
-              />
-            </div>
-          </div>
-        </:item>
-      </Accordion.accordion>
+          </:item>
+        </Accordion.accordion>
+        <.load_more
+          :if={floor.revisions.next_after}
+          label="Load more Revisions"
+          phx-value-collection="revisions"
+          phx-value-id={floor.id}
+        />
+      </Card.card>
       <.load_more
-        :if={floor.revisions.next_after}
-        label="Load more Revisions"
-        phx-value-collection="revisions"
-        phx-value-id={floor.id}
+        :if={@floors && @floors.next_after}
+        label="Load more Floors"
+        phx-value-collection="floors"
       />
-    </Card.card>
-    <.load_more
-      :if={@floors && @floors.next_after}
-      label="Load more Floors"
-      phx-value-collection="floors"
-    />
-  </div>
+    </div>
+  </PageContainer.page_container>
 </Layouts.app>

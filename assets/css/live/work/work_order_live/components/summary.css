@@ -1,0 +1,58 @@
+.wop-summary {
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "floor" "title" "submission" "steps" "facts" "actions";
+  gap: 10px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+
+.wop-summary-floor { grid-area: floor; }
+.wop-summary-title { grid-area: title; }
+.wop-summary-submission { grid-area: submission; }
+.wop-summary-steps { grid-area: steps; }
+.facts { grid-area: facts; }
+.wop-summary-actions { grid-area: actions; }
+
+.wop-summary-title {
+  margin: 0;
+  font-size: 26px;
+  text-wrap: balance;
+}
+
+.wop-summary-budget { color: var(--muted); font-weight: 600; }
+
+.wop-summary-details {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.wop-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-block-start: 4px;
+}
+
+@media (min-width: 900px) {
+  .wop-summary {
+    padding: 24px;
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "floor floor"
+      "title actions"
+      "submission submission"
+      "steps steps"
+      "facts facts";
+  }
+  .wop-summary-steps { margin-block-start: 6px; }
+  .wop-summary-title { font-size: 34px; }
+  .wop-summary-actions { margin-block-start: 0; align-self: start; }
+}
+
+@media (max-width: 899px) {
+  .wop-summary-actions > * { flex: 1 1 0; min-block-size: 44px; }
+}

@@ -44,8 +44,6 @@ defmodule MataraWeb.WorkComponents do
     """
   end
 
-  def station_name(names, id), do: Map.get(names, id, "Station ##{id}")
-
   def visible_hold?(%{state: state} = item),
     do: state in ["in_handoff", "in_work"] and is_binary(item[:held_kind])
 

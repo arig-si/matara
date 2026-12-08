@@ -1,8 +1,6 @@
 defmodule MataraWeb.PageRange do
   @moduledoc false
 
-  import Phoenix.LiveView, only: [stream: 3, stream_delete: 3, stream_insert: 4]
-
   def load(%{} = range, true, read), do: more(range, read)
   def load(range, _more?, read), do: refresh(range, read)
 
@@ -36,28 +34,6 @@ defmodule MataraWeb.PageRange do
         refresh_pages(read, remaining - 1, %{"after" => page.next_after}, chunks)
       end
     end
-  end
-
-  def stream_rows(socket, name, nil, current, _key), do: stream(socket, name, current.data)
-
-  def stream_rows(socket, name, previous, current, key) do
-    old = Map.new(previous.data, &{key.(&1), &1})
-    visible_ids = MapSet.new(current.data, key)
-
-    socket =
-      Enum.reduce(old, socket, fn {id, row}, acc ->
-        if MapSet.member?(visible_ids, id), do: acc, else: stream_delete(acc, name, row)
-      end)
-
-    current.data
-    |> Enum.with_index()
-    |> Enum.reduce(socket, fn {row, index}, socket ->
-      case Map.fetch(old, key.(row)) do
-        {:ok, ^row} -> socket
-        {:ok, _previous_row} -> stream_insert(socket, name, row, update_only: true)
-        :error -> stream_insert(socket, name, row, at: index)
-      end
-    end)
   end
 
   def map(records, read) do

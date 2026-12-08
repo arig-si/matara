@@ -1,6 +1,8 @@
 defmodule MataraWeb.UserLive.Settings do
   use MataraWeb, :live_view
 
+  alias MataraWeb.Components.Layouts.PageContainer
+
   on_mount {MataraWeb.UserAuth, :require_sudo_mode}
 
   alias Matara.Accounts
@@ -11,75 +13,82 @@ defmodule MataraWeb.UserLive.Settings do
   def render(assigns) do
     ~H"""
     <Layouts.app flash={@flash} current_scope={@current_scope} needs_you_count={@needs_you_count}>
-      <header class="mb-(--panel-gap) space-y-2 text-center">
-        <h1 id="account-title" class="theme-title">Account Settings</h1>
-        <p class="text-(--muted)">
-          Manage your account email address and password settings
-        </p>
-      </header>
+      <PageContainer.page_container>
+        <header class="mb-(--panel-gap) space-y-2 text-center">
+          <h1 id="account-title" class="theme-title">Account Settings</h1>
+          <p class="text-(--muted)">
+            Manage your account email address and password settings
+          </p>
+        </header>
 
-      <Card.card variant="theme-panel" class="space-y-(--panel-gap)" aria-labelledby="account-title">
-        <.form
-          class="space-y-3"
-          for={@email_form}
-          id="email_form"
-          phx-submit="update_email"
-          phx-change="validate_email"
-        >
-          <EmailField.email_field
-            field={@email_form[:email]}
-            label="Email"
-            autocomplete="username"
-            spellcheck="false"
-            required
-          />
-          <Button.button
-            type="submit"
-            variant="default"
-            color="primary"
-            phx-disable-with="Changing..."
-          >Change Email</Button.button>
-        </.form>
+        <Card.card variant="theme-panel" class="space-y-(--panel-gap)" aria-labelledby="account-title">
+          <.form
+            class="space-y-3"
+            for={@email_form}
+            id="email_form"
+            phx-submit="update_email"
+            phx-change="validate_email"
+          >
+            <EmailField.email_field
+              field={@email_form[:email]}
+              label="Email"
+              autocomplete="username"
+              spellcheck="false"
+              required
+            />
+            <Button.button
+              type="submit"
+              variant="default"
+              color="primary"
+              phx-disable-with="Changing..."
+            >Change Email</Button.button>
+          </.form>
 
-        <hr class="border-(--hairline)" />
+          <hr class="border-(--hairline)" />
 
-        <.form
-          for={@password_form}
-          class="space-y-3"
-          id="password_form"
-          action={~p"/users/update-password"}
-          method="post"
-          phx-change="validate_password"
-          phx-submit="update_password"
-          phx-trigger-action={@trigger_submit}
-        >
-          <input
-            name={@password_form[:email].name}
-            type="hidden"
-            id="hidden_user_email"
-            spellcheck="false"
-            value={@current_email}
-          />
-          <PasswordField.password_field
-            field={@password_form[:password]}
-            value=""
-            label="New password"
-            autocomplete="new-password"
-            spellcheck="false"
-            required
-          />
-          <PasswordField.password_field
-            field={@password_form[:password_confirmation]}
-            value=""
-            label="Confirm new password"
-            autocomplete="new-password"
-            spellcheck="false"
-          />
-          <Button.button type="submit" variant="default" color="primary" phx-disable-with="Saving...">
-            Save Password
-          </Button.button>
-        </.form>
-      </Card.card>
+          <.form
+            for={@password_form}
+            class="space-y-3"
+            id="password_form"
+            action={~p"/users/update-password"}
+            method="post"
+            phx-change="validate_password"
+            phx-submit="update_password"
+            phx-trigger-action={@trigger_submit}
+          >
+            <input
+              name={@password_form[:email].name}
+              type="hidden"
+              id="hidden_user_email"
+              spellcheck="false"
+              value={@current_email}
+            />
+            <PasswordField.password_field
+              field={@password_form[:password]}
+              value=""
+              label="New password"
+              autocomplete="new-password"
+              spellcheck="false"
+              required
+            />
+            <PasswordField.password_field
+              field={@password_form[:password_confirmation]}
+              value=""
+              label="Confirm new password"
+              autocomplete="new-password"
+              spellcheck="false"
+            />
+            <Button.button
+              type="submit"
+              variant="default"
+              color="primary"
+              phx-disable-with="Saving..."
+            >
+              Save Password
+            </Button.button>
+          </.form>
+        </Card.card>
+      </PageContainer.page_container>
     </Layouts.app>
     """
   end

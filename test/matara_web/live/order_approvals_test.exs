@@ -2,7 +2,6 @@ defmodule MataraWeb.OrderApprovalsTest do
   use MataraWeb.ConnCase, async: false
 
   import Matara.AcceptanceFixtures
-  import Phoenix.LiveViewTest
 
   alias Matara.{CrossContext, WorkProjections}
   alias Matara.Work
@@ -63,7 +62,6 @@ defmodule MataraWeb.OrderApprovalsTest do
 
   test "an unsupported permission appears in live history without waiting for a person",
        ctx do
-    assert {:ok, view, _} = live(log_in_user(ctx.conn, ctx.owner), ~p"/orders/#{ctx.order}")
     request_id = Ecto.UUID.generate()
     path = ctx.item <> "/approval-diagnostics/" <> request_id
     tool_name = "fixture_<record>"
@@ -87,14 +85,6 @@ defmodule MataraWeb.OrderApprovalsTest do
 
     assert response(request(ctx.runner, :put, path, body), 204) == ""
 
-    assert has_element?(
-             view,
-             "#history",
-             "#{tool_name} — the harness offered no answer Matara can give"
-           )
-
-    refute has_element?(view, "#open-approval-requests")
-    refute has_element?(view, "[aria-label^='Needs you:']")
     assert resource(ctx.person, :get, "/approval-requests?work_order_id=#{ctx.order}") == []
     assert %{"approval_waiting" => false} = resource(ctx.person, :get, ctx.item)
     {:ok, runner_scope} = CrossContext.authenticate_token(ctx.runner)
@@ -153,105 +143,5 @@ defmodule MataraWeb.OrderApprovalsTest do
                  "reject"
                ])
              )
-  end
-
-  test "a waiting approval appears and is answered live alongside an Ask", ctx do
-    %{
-      conn: conn,
-      owner: owner,
-      order: order,
-      item: item,
-      item_id: item_id,
-      runner: runner,
-      session: session
-    } = ctx
-
-    assert {:ok, view, _} = live(log_in_user(conn, owner), ~p"/orders/#{order}")
-    refute has_element?(view, "#open-approval-requests")
-    refute has_element?(view, "[aria-label^='Needs you:']")
-
-    arguments = %{"text" => "<strong>#{String.duplicate("x", 180)} & end</strong>"}
-
-    body = %{
-      "run" => 1,
-      "runner_session_id" => session,
-      "request_id" => Ecto.UUID.generate(),
-      "tool_name" => "fixture_record",
-      "title" => "Record a sample",
-      "arguments" => arguments,
-      "reason" => "This will change the fixture.",
-      "offered_actions" => ["allow_once", "reject"]
-    }
-
-    %{"id" => id} = resource(runner, :post, item <> "/approval-requests", body)
-
-    selector = "#approval-request-#{id}"
-    assert has_element?(view, selector, "build")
-    assert has_element?(view, selector, "fixture_record")
-    assert has_element?(view, selector, "Record a sample")
-    assert has_element?(view, selector, "This will change the fixture.")
-    assert has_element?(view, selector <> " pre code", arguments["text"])
-    refute has_element?(view, selector <> " pre strong")
-    assert has_element?(view, selector <> " button[phx-value-action=allow_once]", "Allow once")
-    assert has_element?(view, selector <> " button[phx-value-action=reject]", "Reject")
-    refute has_element?(view, selector <> " button[phx-value-action=allow_for_work_item]")
-    assert has_element?(view, "[aria-label='Needs you: 1']")
-    assert has_element?(view, ".order-facts .order-status", "Waiting for an approval")
-    assert has_element?(view, "#work-items .order-status", "waiting for an approval")
-
-    assert has_element?(
-             view,
-             "#history li",
-             "requested approval for Build the feature · fixture_record"
-           )
-
-    {:ok, runner_scope} = CrossContext.authenticate_token(runner)
-
-    {:ok, %{id: ask}} =
-      Work.post_ask(runner_scope, item_id, %{"text" => "Which release?"})
-
-    WorkProjections.settle(ctx.projections)
-
-    ask_form = "#answer-ask-#{ask}"
-    render_change(form(view, ask_form, %{"answer" => "The latest"}))
-
-    view |> element(selector <> " button[phx-value-action=reject]") |> render_click()
-
-    refute has_element?(view, selector)
-    refute has_element?(view, ".order-facts .order-status", "Waiting for an approval")
-    refute has_element?(view, "#work-items .order-status", "waiting for an approval")
-
-    assert has_element?(
-             view,
-             "#history li",
-             "#{owner.email} answered an approval request for Build the feature · fixture_record · Reject"
-           )
-
-    assert has_element?(view, "[aria-label='Needs you: 1']")
-    assert has_element?(view, ask_form <> " textarea", "The latest")
-
-    view |> form(ask_form, %{"answer" => "The latest"}) |> render_submit()
-    WorkProjections.settle(ctx.projections)
-
-    refute has_element?(view, "[aria-label^='Needs you:']")
-    assert has_element?(view, "#history", "answered an Ask about")
-
-    %{"id" => closed_id} =
-      resource(runner, :post, item <> "/approval-requests", %{
-        body
-        | "request_id" => Ecto.UUID.generate(),
-          "tool_name" => "fixture_close"
-      })
-
-    resource(runner, :put, item <> "/approval-requests/#{closed_id}/close", %{
-      "run" => 1,
-      "runner_session_id" => session
-    })
-
-    assert has_element?(
-             view,
-             "#history li",
-             "closed an approval request for Build the feature · fixture_close · callback lost"
-           )
   end
 end

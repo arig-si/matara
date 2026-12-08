@@ -1,0 +1,6 @@
+.page-container {
+  width: min(var(--content-width), calc(100% - 2 * var(--content-gutter)));
+  margin-inline: auto;
+  min-width: 0;
+  padding-block: 26px 56px;
+}

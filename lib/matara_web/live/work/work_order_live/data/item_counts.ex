@@ -1,0 +1,32 @@
+defmodule MataraWeb.Work.WorkOrderLive.Data.ItemCounts do
+  @moduledoc false
+
+  alias MataraWeb.Work.WorkOrderLive.Data.Hold
+
+  def build(%{items: items} = source) do
+    %{
+      total: length(items),
+      done: Enum.count(items, &(&1.state in ["accepted", "cancelled"])),
+      now: now(source)
+    }
+  end
+
+  defp now(%{stretches: stretches, order: order} = source) do
+    if Map.fetch!(stretches, order.root_item_id).ended_at do
+      []
+    else
+      working = Enum.filter(source.items, &working?(&1, source))
+
+      case Enum.reject(working, &(&1.id == order.root_item_id)) do
+        [] -> working
+        children -> children
+      end
+      |> Enum.map(& &1.title)
+    end
+  end
+
+  defp working?(item, source) do
+    item.state == "in_work" and not Hold.held?(item) and
+      match?([_ | _], get_in(source.stretches, [item.id, :working]) || [])
+  end
+end

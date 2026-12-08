@@ -1,0 +1,35 @@
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 0;
+}
+
+.fact {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.fact-label {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.fact strong { font-size: 17px; font-weight: 700; }
+
+@media (min-width: 900px) {
+  .facts { gap: 8px 40px; }
+  .fact strong { font-size: 22px; }
+}
+
+.fact-flag {
+  color: var(--needs-you-border);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.fact[data-flagged="true"] strong { color: var(--needs-you-border); }
+
+.fact-below { color: var(--muted); font-size: 12.5px; }
+.fact-below [role="meter"] { min-inline-size: 120px; margin-block-start: 4px; }

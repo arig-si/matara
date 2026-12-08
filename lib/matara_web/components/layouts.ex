@@ -9,7 +9,7 @@ defmodule MataraWeb.Layouts do
   # The default root.html.heex file contains the HTML
   # skeleton of your application, namely HTML headers
   # and other static content.
-  alias MataraWeb.Components.{Badge, Button, Navbar}
+  alias MataraWeb.Components.Layouts.TopNav
 
   embed_templates "layouts/*"
 
@@ -34,56 +34,21 @@ defmodule MataraWeb.Layouts do
     doc: "the current [scope](https://phoenix.hexdocs.pm/scopes.html)"
 
   attr :section, :atom, default: nil
-  attr :needs_you_count, :integer, required: true
+  attr :needs_you_count, :integer, default: 0
+  attr :top_nav, :boolean, default: true
 
   slot :inner_block, required: true
 
   def app(assigns) do
     ~H"""
-    <header class="site-header">
-      <Navbar.navbar
-        id="site-navigation"
-        aria-label="Main navigation"
-        variant="site-navbar"
-        padding="none"
-        border="none"
-        nav_wrapper_class="site-nav"
-      >
-        <.link href={~p"/"} class="site-brand">Matara</.link>
-        <div :if={@current_scope} class="site-nav-pages">
-          <.link navigate={~p"/orders"} aria-current={@section == :orders && "page"}>
-            Work Orders
-            <Badge.badge
-              :if={@needs_you_count > 0}
-              variant="site-nav-count"
-              content_class="site-nav-count-label"
-              aria-label={"Needs you: #{@needs_you_count}"}
-            >
-              {@needs_you_count}
-            </Badge.badge>
-          </.link>
-          <.link navigate={~p"/floors"} aria-current={@section == :floors && "page"}>
-            Floors
-          </.link>
-        </div>
-        <.theme_toggle />
-        <details :if={@current_scope} class="site-account">
-          <summary aria-label="Account">
-            {String.first(@current_scope.user.email) |> String.upcase()}
-          </summary>
-          <div class="site-account-menu">
-            <span class="theme-label">{@current_scope.user.email}</span>
-            <.link navigate={~p"/users/settings"}>Settings</.link>
-            <.link href={~p"/users/log-out"} method="delete">Log out</.link>
-          </div>
-        </details>
-        <.link :if={!@current_scope} navigate={~p"/users/log-in"} class="site-sign-in">
-          Log in
-        </.link>
-      </Navbar.navbar>
-    </header>
+    <TopNav.top_nav
+      :if={@top_nav}
+      current_scope={@current_scope}
+      section={@section}
+      needs_you_count={@needs_you_count}
+    />
 
-    <main id="main-content" class="site-content">
+    <main id="main-content">
       <.flash_group flash={@flash} />
       {render_slot(@inner_block)}
     </main>
@@ -102,7 +67,7 @@ defmodule MataraWeb.Layouts do
 
   def flash_group(assigns) do
     ~H"""
-    <div id={@id} aria-live="polite">
+    <div id={@id} class="flash-group" aria-live="polite">
       <.flash kind={:info} flash={@flash} />
       <.flash kind={:error} flash={@flash} />
 
@@ -126,33 +91,6 @@ defmodule MataraWeb.Layouts do
         {gettext("Attempting to reconnect")}
         <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
       </.flash>
-    </div>
-    """
-  end
-
-  @doc "Renders the browser-local theme controls."
-  def theme_toggle(assigns) do
-    ~H"""
-    <div
-      id="site-theme"
-      class="site-theme"
-      role="group"
-      aria-label="Theme"
-      phx-mounted={JS.dispatch("matara:sync-theme")}
-      phx-update="ignore"
-    >
-      <Button.button
-        :for={{theme, label} <- [{"light", "Light"}, {"dark", "Dark"}]}
-        type="button"
-        variant="site-theme-choice"
-        rounded="none"
-        border="none"
-        size=""
-        aria-pressed="false"
-        data-theme-choice={theme}
-      >
-        {label}
-      </Button.button>
     </div>
     """
   end

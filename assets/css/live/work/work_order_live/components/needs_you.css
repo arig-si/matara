@@ -1,0 +1,130 @@
+.wop-needs-you { min-inline-size: 0; display: grid; gap: var(--panel-gap); scroll-margin-block-start: 80px; }
+.wop-needs-you-heading { margin: 0; }
+#wop-cell-needs-you { scroll-margin-block-start: 80px; }
+
+.wop-ask {
+  display: grid;
+  gap: 10px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.wop-ask > * { margin: 0; }
+.wop-ask-byline { color: var(--muted); font-size: 13px; }
+.wop-ask-byline strong { color: var(--text); font-size: 15px; }
+
+.wop-ask-effect {
+  padding: 6px 10px;
+  border-inline-start: 3px solid var(--faint);
+  background: color-mix(in srgb, var(--needs-you-border) 8%, transparent);
+  color: var(--muted);
+  font-size: 14px;
+}
+.wop-ask-effect[data-stops="true"] { border-inline-start-color: var(--needs-you-border); color: var(--text); }
+
+.wop-ask-section { display: grid; gap: 6px; }
+.wop-ask-section > * { margin: 0; }
+
+.wop-ask-form { display: grid; gap: 8px; }
+.wop-ask-textarea {
+  inline-size: 100%;
+  min-block-size: 76px;
+  padding: 8px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--button-radius);
+  background: var(--panel-fill);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.wop-ask-textarea:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 1px; }
+.wop-ask-textarea[aria-invalid="true"] { border-color: var(--needs-you-border); }
+
+.wop-ask-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.wop-ask-submit {
+  min-block-size: 44px;
+  padding-inline: 20px;
+  border: 1px solid var(--needs-you-border);
+  border-radius: var(--button-radius);
+  background: var(--needs-you-border);
+  color: var(--panel-fill);
+  font-weight: 700;
+  cursor: pointer;
+}
+.wop-ask-submit:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+.wop-ask-submit[disabled] { opacity: .6; cursor: progress; }
+.wop-ask-message { margin: 0; color: var(--text); font-weight: 600; }
+
+.wop-budget-headline { font-size: 20px; }
+
+.wop-budget-field { display: grid; gap: 6px; max-inline-size: 280px; }
+.wop-budget-input-wrap { position: relative; display: block; }
+.wop-budget-prefix {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 12px;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  pointer-events: none;
+}
+.wop-budget-input {
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 8px 10px 8px 26px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--button-radius);
+  background: var(--panel-fill);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.wop-budget-input:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 1px; }
+.wop-budget-input[aria-invalid="true"] { border-color: var(--needs-you-border); }
+
+.wop-budget-secondary {
+  min-block-size: 44px;
+  padding-inline: 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--button-radius);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+.wop-budget-secondary:hover { background: var(--well-fill); color: var(--text); }
+.wop-budget-secondary:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+.wop-budget-stopped:not(:last-of-type)::after { content: ","; font-weight: 400; }
+.wop-budget-stopped { margin-inline-start: .3em; }
+.wop-budget-stopped:first-of-type { margin-inline-start: .3em; }
+
+.wop-ask-field { display: grid; gap: 6px; }
+
+.wop-ask-input {
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--button-radius);
+  background: var(--panel-fill);
+  color: var(--text);
+  font: inherit;
+}
+.wop-ask-input:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 1px; }
+
+.wop-ask-disclosure { display: grid; gap: 10px; }
+.wop-ask-disclosure > summary {
+  min-block-size: 32px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+.wop-ask-disclosure-body {
+  display: grid;
+  gap: 10px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--hairline);
+}
+
+.wop-ask-danger { border-color: var(--error); background: var(--error); }
+.wop-ask-danger:focus-visible { outline-color: var(--focus-color); }

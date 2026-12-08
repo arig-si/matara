@@ -32,7 +32,7 @@ if Mix.env() == :dev do
       IO.puts("""
       #{if created?, do: "Created", else: "Reused"} development Work Order: #{@title}
       Sign in at /users/log-in with #{@email} and password #{@password}
-      Open /orders/#{order_id}
+      Open the Work Order page at /orders/#{order_id}
       """)
     end
 
