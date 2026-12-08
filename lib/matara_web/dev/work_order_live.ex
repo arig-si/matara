@@ -59,6 +59,18 @@ defmodule MataraWeb.Dev.WorkOrderLive do
     end
   end
 
+  def handle_event("draft_budget", %{"budget" => text}, socket) do
+    {:noreply,
+     assign(socket,
+       drafts: Map.put(socket.assigns.drafts, "budget", text),
+       errors: Map.delete(socket.assigns.errors, "budget")
+     )}
+  end
+
+  def handle_event("raise_budget", %{"budget" => text}, socket) do
+    {:noreply, raise_budget(socket, text)}
+  end
+
   @impl true
   def handle_info({:history_changed, _order_id}, socket), do: {:noreply, refresh(socket)}
 
@@ -84,6 +96,45 @@ defmodule MataraWeb.Dev.WorkOrderLive do
       |> refresh()
     else
       _ -> put_error(socket, id, "The answer could not be sent. Please try again.")
+    end
+  end
+
+  defp raise_budget(socket, text) do
+    socket = assign(socket, drafts: Map.put(socket.assigns.drafts, "budget", text))
+    out = socket.assigns.needs_you.out_of_budget
+
+    with %{} <- out,
+         {:ok, nano} <- parse_budget(text, out.spent_nano),
+         {:ok, _item} <-
+           Work.act(
+             socket.assigns.dev_scope,
+             socket.assigns.summary.root_item_id,
+             "change_budget",
+             %{
+               "delta_nano" => nano - out.budget_nano
+             }
+           ) do
+      socket
+      |> assign(drafts: Map.delete(socket.assigns.drafts, "budget"))
+      |> assign(errors: Map.delete(socket.assigns.errors, "budget"))
+      |> refresh()
+    else
+      {:invalid, message} -> put_error(socket, "budget", message)
+      _ -> put_error(socket, "budget", "The budget could not be raised. Please try again.")
+    end
+  end
+
+  defp parse_budget(text, spent_nano) do
+    case Matara.Money.parse(text, "The new budget") do
+      {:ok, nano} when nano > spent_nano ->
+        {:ok, nano}
+
+      {:ok, _nano} ->
+        {:invalid,
+         "The new budget must be above #{Matara.Money.format(spent_nano)}, what is spent."}
+
+      {:error, message} ->
+        {:invalid, message}
     end
   end
 

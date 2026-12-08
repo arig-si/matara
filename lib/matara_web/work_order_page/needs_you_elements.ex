@@ -119,4 +119,81 @@ defmodule MataraWeb.WorkOrderPage.NeedsYouElements do
     <div class="wop-ask-row">{render_slot(@inner_block)}</div>
     """
   end
+
+  attr :id, :string, required: true
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+
+  def headline(assigns) do
+    ~H"""
+    <h3 id={@id} class={["theme-heading wop-budget-headline", @class]}>
+      {render_slot(@inner_block)}
+    </h3>
+    """
+  end
+
+  attr :at, DateTime, required: true
+
+  def moment(assigns) do
+    ~H"""
+    <time datetime={DateTime.to_iso8601(@at)}>{Calendar.strftime(@at, "%b %-d, %H:%M UTC")}</time>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :class, :any, default: nil
+  slot :inner_block, required: true
+
+  def budget_form(assigns) do
+    ~H"""
+    <form
+      id={@id}
+      class={["wop-ask-form", @class]}
+      phx-change="draft_budget"
+      phx-submit="raise_budget"
+      autocomplete="off"
+    >
+      {render_slot(@inner_block)}
+    </form>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :label, :string, required: true
+  attr :value, :string, default: ""
+  attr :min, :string, required: true
+  attr :invalid?, :boolean, default: false
+  attr :described_by, :string, default: nil
+
+  def money_input(assigns) do
+    ~H"""
+    <label class="wop-budget-field" for={@id}>
+      <span class="theme-label">{@label}</span>
+      <span class="wop-budget-input-wrap">
+        <span class="wop-budget-prefix" aria-hidden="true">$</span>
+        <input
+          id={@id}
+          type="text"
+          name="budget"
+          value={@value}
+          inputmode="decimal"
+          class="wop-budget-input"
+          placeholder={"More than #{@min}"}
+          aria-invalid={@invalid? && "true"}
+          aria-describedby={@described_by}
+          phx-debounce="300"
+        />
+      </span>
+    </label>
+    """
+  end
+
+  attr :id, :string, required: true
+  slot :inner_block, required: true
+
+  def secondary(assigns) do
+    ~H"""
+    <button type="button" id={@id} class="wop-budget-secondary">{render_slot(@inner_block)}</button>
+    """
+  end
 end
