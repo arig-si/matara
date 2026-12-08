@@ -18,6 +18,7 @@ defmodule Matara.Work.Evented do
     Partition,
     RunnerReport,
     Runners,
+    RunnerView,
     RunnerStream,
     RunnerTokens,
     Text,
@@ -610,6 +611,41 @@ defmodule Matara.Work.Evented do
 
   def unsubscribe_inbox(work_item_id),
     do: Phoenix.PubSub.unsubscribe(Matara.PubSub, InboxProjection.topic(work_item_id))
+
+  def get_runner_view(scope, work_item_id) do
+    with {:ok, item} <- authorize_own_work_item(scope, :read_runner_view, work_item_id),
+         do: RunnerView.get(scope, item)
+  end
+
+  def get_runner_bootstrap(scope, work_item_id) do
+    with {:ok, item} <- authorize_own_work_item(scope, :read_runner_view, work_item_id),
+         do: RunnerView.bootstrap(scope, item)
+  end
+
+  defdelegate extension_for_runner(scope, work_item_id, identifier),
+    to: RunnerView,
+    as: :extension
+
+  defdelegate refresh_runner_scope(scope), to: RunnerTokens, as: :refresh
+  defdelegate runner_command_allowed(scope), to: RunnerView, as: :command_allowed
+  defdelegate work_item_ended?(item), to: RunnerView, as: :ended?
+
+  def subscribe_work_item_ended(work_item_id),
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, InboxProjection.ended_topic(work_item_id))
+
+  def unsubscribe_work_item_ended(work_item_id),
+    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, InboxProjection.ended_topic(work_item_id))
+
+  def get_runner_wake(scope, work_item_id) do
+    with {:ok, item} <- authorize_own_work_item(scope, :read_inbox, work_item_id),
+         do: {:ok, RunnerView.wake(item)}
+  end
+
+  defp authorize_own_work_item(scope, action, work_item_id) do
+    with {:ok, item} <- WorkItems.fetch(scope, work_item_id),
+         :ok <- Policy.authorize(scope, action, item),
+         do: {:ok, item}
+  end
 
   def report_heartbeat(scope, work_item_id, attrs) do
     with {:ok, item} <- authorize_runner(scope, :report_heartbeat, work_item_id),

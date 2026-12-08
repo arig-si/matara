@@ -7,6 +7,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 ### Added
 
 - Give the event-sourced side of Work the list of the Work Orders screen (#131)
+- Give the event-sourced side of Work the reads a runner makes about its own Work Item (#132)
 - Give the event-sourced side of Work the reads of what waits on a reader (#130)
 - Give the event-sourced side of Work the reads of Work Items (#129)
 - Tell agents to prefer the simple solution over the exact one (#128)
