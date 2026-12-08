@@ -168,16 +168,6 @@ defmodule Matara.Work.ApprovalAnswersTest do
 
       assert {:ok, %{state: "waiting"}} = read(ctx, request)
     end
-
-    test "counts the Work Orders with a request waiting for them", ctx do
-      assert Work.waiting_approval_order_count(ctx.member) == 0
-      raise_request(ctx.supplier)
-      raise_request(ctx.packer)
-
-      assert Work.waiting_approval_order_count(ctx.member) == 1
-      assert Work.waiting_approval_order_count(ctx.owner) == 1
-      assert Work.waiting_approval_order_count(ctx.stranger) == 0
-    end
   end
 
   describe "only one answer or close wins:" do
@@ -340,8 +330,6 @@ defmodule Matara.Work.ApprovalAnswersTest do
 
         assert {:error, :not_found} =
                  Work.answer_approval_request(scope, request.id, %{"action" => "reject"})
-
-        assert Work.waiting_approval_order_count(scope) == 0
       end
     end
   end

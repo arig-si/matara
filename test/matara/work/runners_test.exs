@@ -59,15 +59,12 @@ defmodule Matara.Work.RunnersTest do
   describe "report_heartbeat/3" do
     test "keeps the heartbeat in the Work Item's row and appends no event", ctx do
       before = version(ctx.work_order)
-      :ok = Work.subscribe_heartbeats(ctx.member, ctx.work_order.id)
 
       assert {:ok, %WorkItemRunner{heard: %{"run" => 0, "at" => at}, direct_heartbeat: true}} =
                Work.report_heartbeat(ctx.supplier, ctx.root, %{"run" => 0})
 
       assert {:ok, _at, 0} = DateTime.from_iso8601(at)
       assert version(ctx.work_order) == before
-      work_order_id = to_string(ctx.work_order.id)
-      assert_receive {:work_order_heartbeats, ^work_order_id}
     end
 
     test "refuses a heartbeat of an earlier Run", ctx do
@@ -106,8 +103,6 @@ defmodule Matara.Work.RunnersTest do
 
   describe "report_heartbeats/3" do
     test "keeps the heartbeats of the Floor's runners", ctx do
-      :ok = Work.subscribe_heartbeats(ctx.member, ctx.work_order.id)
-
       {:ok, elsewhere} = CrossContext.create_floor(ctx.owner, %{"name" => "Elsewhere"})
 
       runners = [
@@ -121,8 +116,6 @@ defmodule Matara.Work.RunnersTest do
 
       assert %{heard: %{"run" => 0}, direct_heartbeat: false} = row(ctx.root)
       assert %{heard: %{"run" => nil}} = row(ctx.other_root)
-      work_order_id = to_string(ctx.work_order.id)
-      assert_receive {:work_order_heartbeats, ^work_order_id}
 
       assert {:ok, %{}} =
                Work.report_heartbeats(@runtime, elsewhere.id, %{
@@ -322,26 +315,6 @@ defmodule Matara.Work.RunnersTest do
 
       assert %{setup_output: [_]} = errors_on(changeset)
       assert row(ctx.root) == nil
-    end
-  end
-
-  describe "subscribe_heartbeats/2" do
-    test "is for those who see the Work Order", ctx do
-      assert :ok = Work.subscribe_heartbeats(ctx.supplier, ctx.work_order.id)
-
-      assert {:error, :not_found} =
-               Work.subscribe_heartbeats(ctx.other_supplier, ctx.work_order.id)
-
-      assert :ok = Work.unsubscribe_heartbeats(ctx.work_order.id)
-    end
-
-    test "is told nothing about another Work Order", ctx do
-      :ok = Work.subscribe_heartbeats(ctx.member, ctx.work_order.id)
-
-      assert {:ok, _} =
-               Work.report_heartbeat(ctx.other_supplier, ctx.other_root, %{"run" => 0})
-
-      refute_receive {:work_order_heartbeats, _}
     end
   end
 end

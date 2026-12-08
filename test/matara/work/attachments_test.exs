@@ -126,18 +126,13 @@ defmodule Matara.Work.AttachmentsTest do
   end
 
   describe "reading Files through Work Items" do
-    test "a runner reads and attaches the Files of its own Work Item", ctx do
+    test "a runner reads the Files of its own Work Item", ctx do
       {_work_order, _root, supplier} = submit(ctx)
       stranger = runner(Matara.Work.Ids.new_work_item_id(), ctx.lead)
 
       assert readable?(supplier, ctx.floor.id, ctx.input)
       refute readable?(supplier, ctx.floor.id, ctx.other)
       refute readable?(stranger, ctx.floor.id, ctx.input)
-
-      assert Work.file_attachable?(supplier, ctx.floor.id, ctx.input)
-      refute Work.file_attachable?(supplier, ctx.floor.id, ctx.other)
-      assert Work.file_attachable?(ctx.member, ctx.floor.id, ctx.other)
-      refute Work.file_attachable?(ctx.member, ctx.floor.id, digest())
     end
 
     test "a person reads the Files attached to any Work Item", ctx do

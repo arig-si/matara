@@ -6,9 +6,6 @@ defmodule Matara.Work.Runners do
   statement refuses a report of a Run earlier than the row's `run`. No lock is
   taken: two reports at the same instant may both compute from the same row,
   and the later write wins. It appends no event.
-
-  After a heartbeat changes, it tells the subscribers of the Work Order's topic
-  `{:work_order_heartbeats, work_order_id}`.
   """
 
   import Ecto.Query
@@ -19,8 +16,6 @@ defmodule Matara.Work.Runners do
 
   @ended_states WorkItemState.ended_strings()
 
-  def topic(work_order_id), do: "work_order_heartbeats:#{work_order_id}"
-
   def get(item),
     do:
       Repo.get(WorkItemRunner, item.id) ||
@@ -29,12 +24,8 @@ defmodule Matara.Work.Runners do
   def report_heartbeat(%{state: state} = item, _run) when state in @ended_states,
     do: {:ok, get(item)}
 
-  def report_heartbeat(item, run) do
-    with {:ok, runner} <- write(item, [heard: heard(run, now()), direct_heartbeat: true], run) do
-      notify(item.work_order_id)
-      {:ok, runner}
-    end
-  end
+  def report_heartbeat(item, run),
+    do: write(item, [heard: heard(run, now()), direct_heartbeat: true], run)
 
   def report_heartbeats(floor_id, beats) do
     ids = Map.keys(beats)
@@ -78,9 +69,7 @@ defmodule Matara.Work.Runners do
   def report_actual(item, facts) do
     report = actual(get(item).actual, facts, now())
 
-    item
-    |> write([actual: report, run: report["run"]], facts["run"])
-    |> tap(fn _ -> notify(item.work_order_id) end)
+    write(item, [actual: report, run: report["run"]], facts["run"])
   end
 
   def report_session(item, facts, output) do
@@ -89,9 +78,7 @@ defmodule Matara.Work.Runners do
       setup_output_ciphertext: WorkItemRunner.encrypt_setup_output(output)
     ]
 
-    item
-    |> write(fields, facts["run"])
-    |> tap(fn _ -> notify(item.work_order_id) end)
+    write(item, fields, facts["run"])
   end
 
   defp parked(%{"run" => run} = parked, run, _now), do: parked
@@ -161,26 +148,19 @@ defmodule Matara.Work.Runners do
         where: work_order.floor_id == ^floor_id and item.state not in ^@ended_states,
         select: %{id: item.id, work_order_id: item.work_order_id, heard: beat.heard}
 
-    {_count, changed} =
-      Repo.insert_all(WorkItemRunner, beats,
-        on_conflict:
-          from(runner in WorkItemRunner,
-            where: not runner.direct_heartbeat,
-            where:
-              fragment(
-                "(EXCLUDED.heard->>'run') IS NULL OR ? <= (EXCLUDED.heard->>'run')::bigint",
-                runner.run
-              ),
-            update: [set: [heard: fragment("EXCLUDED.heard")]]
-          ),
-        conflict_target: :id,
-        returning: [:work_order_id]
-      )
-
-    changed
-    |> Enum.map(& &1.work_order_id)
-    |> Enum.uniq()
-    |> Enum.each(&notify/1)
+    Repo.insert_all(WorkItemRunner, beats,
+      on_conflict:
+        from(runner in WorkItemRunner,
+          where: not runner.direct_heartbeat,
+          where:
+            fragment(
+              "(EXCLUDED.heard->>'run') IS NULL OR ? <= (EXCLUDED.heard->>'run')::bigint",
+              runner.run
+            ),
+          update: [set: [heard: fragment("EXCLUDED.heard")]]
+        ),
+      conflict_target: :id
+    )
   end
 
   defp accepted_run(reported, current) do
@@ -194,12 +174,4 @@ defmodule Matara.Work.Runners do
   defp heard(run, at), do: %{"at" => at, "run" => run}
 
   defp now, do: DateTime.utc_now() |> DateTime.to_iso8601()
-
-  defp notify(work_order_id) do
-    Phoenix.PubSub.broadcast(
-      Matara.PubSub,
-      topic(work_order_id),
-      {:work_order_heartbeats, to_string(work_order_id)}
-    )
-  end
 end
