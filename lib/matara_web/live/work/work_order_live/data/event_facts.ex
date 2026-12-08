@@ -37,44 +37,30 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
     end)
   end
 
-  def ask_stops(events) do
-    for %{kind: "wanted_changed", detail: %{"ask_id" => ask_id, "new" => "idle"}} = event <-
-          events,
-        is_binary(ask_id),
-        into: %{},
-        do: {ask_id, event.work_item_id}
-  end
-
   def holds(events) do
     events
     |> Enum.sort_by(& &1.seq)
-    |> Enum.filter(&(&1.kind == "wanted_changed"))
     |> Enum.reduce(%{}, fn event, acc ->
       Map.update(acc, event.work_item_id, hold_step([], event), &hold_step(&1, event))
     end)
     |> Map.new(fn {id, stretches} -> {id, Enum.reverse(stretches)} end)
   end
 
-  defp hold_step(stretches, %{at: at, detail: detail}) do
-    kind = hold_kind(detail["reason"])
+  defp hold_step([%{to: nil} | _] = stretches, %{kind: "held"}), do: stretches
 
-    case {stretches, kind} do
-      {[%{kind: open, to: nil} | _], new} when open == new ->
-        stretches
+  defp hold_step(stretches, %{kind: "held", at: at, detail: detail}),
+    do: [
+      %{kind: detail["reason"], from: at, to: nil, detail: detail["detail"]}
+      | stretches
+    ]
 
-      {[%{to: nil} = open | rest], _} ->
-        hold_step([%{open | to: at} | rest], %{at: at, detail: detail})
+  defp hold_step([%{to: nil} = open | rest], %{kind: "retried", at: at}),
+    do: [%{open | to: at} | rest]
 
-      {_, nil} ->
-        stretches
+  defp hold_step([%{to: nil} = open | rest], %{to_state: to, at: at}) when to in @final,
+    do: [%{open | to: at} | rest]
 
-      {_, kind} ->
-        [%{kind: kind, from: at, to: nil, detail: detail["reason_text"]} | stretches]
-    end
-  end
-
-  defp hold_kind("held_" <> kind), do: kind
-  defp hold_kind(_reason), do: nil
+  defp hold_step(stretches, _event), do: stretches
 
   def deliveries(events, root_id) do
     events
@@ -150,8 +136,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
           state: nil,
           since: nil,
           states: [],
-          working_since: nil,
-          working: [],
           ended_at: nil,
           final: nil
         },
@@ -159,49 +143,31 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
       )
 
     acc = close_state(acc, nil)
-    acc = close_working(acc, nil)
 
     %{
       states: Enum.reverse(acc.states),
-      working: Enum.reverse(acc.working),
+      working: [],
       ended_at: acc.ended_at,
       final: acc.final
     }
   end
 
-  defp step(event, acc), do: acc |> state_change(event) |> session_change(event)
+  defp step(event, acc), do: state_change(acc, event)
 
   defp state_change(acc, %{to_state: nil}), do: acc
   defp state_change(%{state: state} = acc, %{to_state: state}), do: acc
 
   defp state_change(acc, %{to_state: to, at: at}) when to in @final do
-    acc |> close_state(at) |> close_working(at) |> Map.merge(%{ended_at: at, final: to})
+    acc |> close_state(at) |> Map.merge(%{ended_at: at, final: to})
   end
 
   defp state_change(acc, %{to_state: to, at: at}),
     do: acc |> close_state(at) |> Map.merge(%{state: to, since: at})
-
-  defp session_change(
-         %{working_since: nil} = acc,
-         %{kind: "session_changed", detail: %{"new" => "working"}, at: at}
-       ),
-       do: %{acc | working_since: at}
-
-  defp session_change(acc, %{kind: "session_changed", detail: %{"new" => "working"}}), do: acc
-  defp session_change(acc, %{kind: "session_changed", at: at}), do: close_working(acc, at)
-  defp session_change(acc, _event), do: acc
 
   defp close_state(%{state: nil} = acc, _at), do: acc
 
   defp close_state(acc, at) do
     stretch = %{state: acc.state, from: acc.since, to: at}
     %{acc | states: [stretch | acc.states], state: nil, since: nil}
-  end
-
-  defp close_working(%{working_since: nil} = acc, _at), do: acc
-
-  defp close_working(acc, at) do
-    stretch = %{from: acc.working_since, to: at}
-    %{acc | working: [stretch | acc.working], working_since: nil}
   end
 end

@@ -4,15 +4,17 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
   import Matara.WorkOrderPageFixtures
   import Phoenix.LiveViewTest
 
-  alias Matara.Work
+  alias Matara.Work.Evented
 
   setup %{conn: conn} do
     ctx = floor_with_stations()
     Map.merge(ctx, %{conn: log_in_user(conn, ctx.owner)})
   end
 
-  defp open(ctx, order, query \\ ""),
-    do: live(ctx.conn, "/dev/work-orders/#{order.id}" <> query)
+  defp open(ctx, order, query \\ "") do
+    settle(ctx)
+    live(ctx.conn, "/dev/work-orders/#{order.id}" <> query)
+  end
 
   defp ended_page(view) do
     refute has_element?(view, "#work-order-needs-you")
@@ -46,7 +48,10 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
   test "pushed back", ctx do
     order = submit(ctx)
     runner = runner(ctx, order.root_item_id)
-    {:ok, _} = Work.act(runner, order.root_item_id, "push_back", %{"reasons" => "Which **one**?"})
+
+    {:ok, _} =
+      Evented.act(runner, order.root_item_id, "push_back", %{"reasons" => "Which **one**?"})
+
     {:ok, view, _html} = open(ctx, order)
 
     assert has_element?(
@@ -69,7 +74,10 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     work(ctx, runner, order.root_item_id)
 
     {:ok, _ask} =
-      Work.ask(runner, order.root_item_id, %{"text" => "Which **release**?", "wait" => true})
+      Evented.post_ask(runner, order.root_item_id, %{
+        "text" => "Which **release**?",
+        "wait" => true
+      })
 
     {:ok, view, _html} = open(ctx, order)
 
@@ -108,7 +116,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     work(ctx, child_runner, child.id)
 
     {:ok, _} =
-      Work.report_session(child_runner, child.id, %{
+      Evented.report_session(child_runner, child.id, %{
         "status" => "gave_up",
         "run" => 1,
         "reason" => "Station setup failed (exit status 7)."
@@ -144,7 +152,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     deliver(runner, order.root_item_id, "First try.")
 
     {:ok, _} =
-      Work.act(ctx.customer, order.root_item_id, "reject", %{"reason" => "Shorter please"})
+      Evented.act(ctx.customer, order.root_item_id, "reject", %{"reason" => "Shorter please"})
 
     {:ok, view, _html} = open(ctx, order)
 
@@ -167,7 +175,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     commit(runner, order.root_item_id)
     work(ctx, runner, order.root_item_id)
     deliver(runner, order.root_item_id)
-    {:ok, _} = Work.act(ctx.customer, order.root_item_id, "accept", %{})
+    {:ok, _} = Evented.act(ctx.customer, order.root_item_id, "accept", %{})
     {:ok, view, _html} = open(ctx, order)
 
     ended_page(view)
@@ -179,7 +187,10 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
 
   test "cancelled before any work", ctx do
     order = submit(ctx)
-    {:ok, _} = Work.act(ctx.customer, order.root_item_id, "cancel", %{"reason" => "Not needed"})
+
+    {:ok, _} =
+      Evented.act(ctx.customer, order.root_item_id, "cancel", %{"reason" => "Not needed"})
+
     {:ok, view, _html} = open(ctx, order)
 
     ended_page(view)
@@ -199,9 +210,9 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     work(ctx, child_runner, child.id)
 
     {:ok, _ask} =
-      Work.ask(runner, order.root_item_id, %{"text" => "Which release?", "wait" => true})
+      Evented.post_ask(runner, order.root_item_id, %{"text" => "Which release?", "wait" => true})
 
-    {:ok, _} = Work.act(ctx.customer, order.root_item_id, "cancel", %{})
+    {:ok, _} = Evented.act(ctx.customer, order.root_item_id, "cancel", %{})
     {:ok, view, _html} = open(ctx, order)
 
     ended_page(view)
@@ -214,18 +225,18 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     runner = runner(ctx, paused.root_item_id)
     commit(runner, paused.root_item_id)
     spend(runner, paused.root_item_id, 1_010_000_000)
-    {:ok, _} = Work.act(ctx.customer, paused.root_item_id, "cancel", %{})
+    {:ok, _} = Evented.act(ctx.customer, paused.root_item_id, "cancel", %{})
 
     review = submit(ctx)
     runner = runner(ctx, review.root_item_id)
     commit(runner, review.root_item_id)
     deliver(runner, review.root_item_id)
-    {:ok, _} = Work.act(ctx.customer, review.root_item_id, "cancel", %{})
+    {:ok, _} = Evented.act(ctx.customer, review.root_item_id, "cancel", %{})
 
     pushed = submit(ctx)
     runner = runner(ctx, pushed.root_item_id)
-    {:ok, _} = Work.act(runner, pushed.root_item_id, "push_back", %{"reasons" => "Why?"})
-    {:ok, _} = Work.act(ctx.customer, pushed.root_item_id, "cancel", %{})
+    {:ok, _} = Evented.act(runner, pushed.root_item_id, "push_back", %{"reasons" => "Why?"})
+    {:ok, _} = Evented.act(ctx.customer, pushed.root_item_id, "cancel", %{})
 
     for order <- [paused, review, pushed] do
       {:ok, view, _html} = open(ctx, order)
@@ -244,13 +255,13 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     work(ctx, child_runner, child.id)
 
     {:ok, _} =
-      Work.report_session(child_runner, child.id, %{
+      Evented.report_session(child_runner, child.id, %{
         "status" => "gave_up",
         "run" => 1,
         "reason" => "Station setup failed (exit status 7)."
       })
 
-    {:ok, _} = Work.act(ctx.customer, order.root_item_id, "cancel", %{})
+    {:ok, _} = Evented.act(ctx.customer, order.root_item_id, "cancel", %{})
     {:ok, view, _html} = open(ctx, order, "?item=#{child.id}")
 
     ended_page(view)

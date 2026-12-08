@@ -4,7 +4,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
   alias MataraWeb.Components.Layouts.PageContainer
 
   alias Matara.Access.Scope
-  alias Matara.{Input, Work}
+  alias Matara.Work.Evented
   alias MataraWeb.OrderNotFoundError
   alias MataraWeb.Work.WorkOrderLive.Data
 
@@ -165,7 +165,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
   end
 
   @impl true
-  def handle_info({:history_changed, _order_id}, socket), do: {:noreply, refresh(socket)}
+  def handle_info({:work_order_history, _order_id}, socket), do: {:noreply, refresh(socket)}
 
   def handle_info(:tick, socket) do
     socket = refresh(socket)
@@ -177,7 +177,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
     card = Enum.find(socket.assigns.needs_you.asks, &(&1.id == id and is_nil(&1.answer)))
 
     with %{} <- card,
-         {:ok, _ask} <- Work.answer_ask(scope, id, %{"answer" => text}) do
+         {:ok, _ask} <- Evented.answer_ask(scope, id, %{"answer" => text}) do
       answered = Map.put(socket.assigns.answered, id, %{card: card, answer: text, seq: nil})
 
       socket
@@ -195,7 +195,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
   defp decide(socket, action, attrs, key) do
     with %{} <- socket.assigns.needs_you.delivery,
          {:ok, _item} <-
-           Work.act(
+           Evented.act(
              socket.assigns.dev_scope,
              socket.assigns.summary.root_item_id,
              action,
@@ -237,7 +237,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
 
     with %{} <- pushed_back,
          {:ok, _item} <-
-           Work.act(
+           Evented.act(
              socket.assigns.dev_scope,
              socket.assigns.summary.root_item_id,
              "amend",
@@ -263,7 +263,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
   defp cancel(socket, text) do
     attrs = if String.trim(text) == "", do: %{}, else: %{"reason" => text}
 
-    case Work.act(
+    case Evented.act(
            socket.assigns.dev_scope,
            socket.assigns.summary.root_item_id,
            "cancel",
@@ -290,7 +290,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
     with nil <- summary.ended_at,
          {:ok, nano} <- parse_budget(text, summary.spent_nano),
          {:ok, _item} <-
-           Work.act(
+           Evented.act(
              socket.assigns.dev_scope,
              summary.root_item_id,
              "change_budget",
@@ -327,12 +327,13 @@ defmodule MataraWeb.Work.WorkOrderLive do
   defp as_customer(%{assigns: %{customer?: true}} = socket), do: socket
 
   defp as_customer(socket) do
-    with {:ok, id} <- Input.parse_uuid(socket.assigns.order_id),
-         {:ok, %{submitted_by: %{id: user_id}}} <- Work.get_order(socket.assigns.dev_scope, id) do
-      scope = %Scope{kind: :person, role: :owner, subject_id: user_id}
-      assign(socket, dev_scope: scope, customer?: true)
-    else
-      _ -> socket
+    case Evented.get_work_order(socket.assigns.dev_scope, socket.assigns.order_id) do
+      {:ok, %{submitted_by_user_id: user_id}} when is_binary(user_id) ->
+        scope = %Scope{kind: :person, role: :owner, subject_id: user_id}
+        assign(socket, dev_scope: scope, customer?: true)
+
+      _ ->
+        socket
     end
   end
 
@@ -360,7 +361,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
 
   defp follow(socket) do
     if connected?(socket) do
-      Work.subscribe_history(socket.assigns.dev_scope, socket.assigns.order_id)
+      Evented.subscribe_history(socket.assigns.dev_scope, socket.assigns.order_id)
       socket |> assign(following?: true) |> schedule_tick()
     else
       assign(socket, following?: false)

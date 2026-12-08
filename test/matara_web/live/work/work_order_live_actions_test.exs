@@ -4,7 +4,7 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
   import Matara.WorkOrderPageFixtures
   import Phoenix.LiveViewTest
 
-  alias Matara.Work
+  alias Matara.Work.Evented
 
   setup %{conn: conn} do
     ctx = floor_with_stations()
@@ -14,19 +14,24 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
   end
 
   defp open(ctx) do
+    settle(ctx)
     {:ok, view, _html} = live(ctx.conn, "/dev/work-orders/#{ctx.order.id}")
     view
   end
 
-  defp budget(ctx) do
-    {:ok, order} = Work.get_order(ctx.customer, ctx.order.id)
-    order.budget_nano
+  defp synced(view, ctx) do
+    settle(ctx)
+    render(view)
+    view
   end
 
-  defp state(ctx) do
-    {:ok, order} = Work.get_order(ctx.customer, ctx.order.id)
-    order.state
+  defp root(ctx) do
+    {:ok, order} = Evented.get_work_order(ctx.customer, ctx.order.id)
+    order.root_work_item
   end
+
+  defp budget(ctx), do: root(ctx).budget_nano
+  defp state(ctx), do: root(ctx).state
 
   describe "answer an Ask" do
     setup ctx do
@@ -34,7 +39,10 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
       work(ctx, ctx.runner, ctx.order.root_item_id)
 
       {:ok, ask} =
-        Work.ask(ctx.runner, ctx.order.root_item_id, %{"text" => "Which release?", "wait" => true})
+        Evented.post_ask(ctx.runner, ctx.order.root_item_id, %{
+          "text" => "Which release?",
+          "wait" => true
+        })
 
       %{ask: ask}
     end
@@ -59,9 +67,11 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
       assert has_element?(view, "#ask-#{ctx.ask.id}-answer-text", "June 1.")
       refute has_element?(view, "#ask-#{ctx.ask.id}-form")
 
-      assert {:ok, %{data: asks}} = Work.list_asks(ctx.customer, ctx.order.id, %{})
-      assert [%{answer: "June 1."}] = Enum.filter(asks, &(&1.id == ctx.ask.id))
-      assert {:ok, %{data: []}} = Work.list_addressed_open_asks(ctx.customer, ctx.order.id, %{})
+      assert {:ok, %{data: asks}} = Evented.list_asks(ctx.customer, ctx.order.id, %{})
+      assert [%{answer_text: %{body: "June 1."}}] = Enum.filter(asks, &(&1.id == ctx.ask.id))
+
+      assert {:ok, %{data: []}} =
+               Evented.list_addressed_open_asks(ctx.customer, ctx.order.id, %{})
     end
   end
 
@@ -118,7 +128,7 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
     end
 
     test "an ended Work Order has no button and ignores the event", ctx do
-      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
+      {:ok, _} = Evented.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
       view = open(ctx)
 
       refute has_element?(view, "#work-order-change-budget")
@@ -166,7 +176,9 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
   describe "amend a pushed back request" do
     setup ctx do
       {:ok, _} =
-        Work.act(ctx.runner, ctx.order.root_item_id, "push_back", %{"reasons" => "Which one?"})
+        Evented.act(ctx.runner, ctx.order.root_item_id, "push_back", %{"reasons" => "Which one?"})
+
+      :ok
     end
 
     test "a reply is required and drafts are kept", ctx do
@@ -191,11 +203,12 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
       })
       |> render_submit()
 
+      synced(view, ctx)
       refute has_element?(view, "#work-order-pushed-back")
       assert has_element?(view, "#work-order-summary", "Ship the page v2")
       assert has_element?(view, "#work-order-request-text", "new page")
       assert has_element?(view, "#work-order-round-1-reply-text", "The new one.")
-      assert {:ok, %{title: "Ship the page v2"}} = Work.get_order(ctx.customer, ctx.order.id)
+      assert root(ctx).title == "Ship the page v2"
     end
 
     test "a reply alone keeps the title and the request", ctx do
@@ -236,6 +249,7 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
       assert has_element?(view, "#work-order-reject-reason", "Shorter")
 
       view |> form("#work-order-reject-form", %{"reason" => "Shorter please"}) |> render_submit()
+      synced(view, ctx)
 
       refute has_element?(view, "#work-order-review")
       assert has_element?(view, "#work-order-rejected-1", "Shorter please")
@@ -264,6 +278,7 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
 
       view |> element("#work-order-cancel") |> render_click()
       view |> form("#work-order-cancel-form", %{"reason" => "Not needed"}) |> render_submit()
+      synced(view, ctx)
 
       refute has_element?(view, "#work-order-cancel-confirm")
       refute has_element?(view, "#work-order-cancel")
@@ -294,7 +309,7 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
     end
 
     test "an ended Work Order ignores the event", ctx do
-      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
+      {:ok, _} = Evented.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
       view = open(ctx)
 
       render_click(view, "start_cancel", %{})

@@ -1,17 +1,26 @@
 defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
   @moduledoc false
 
-  alias Matara.{Input, Revisions, Work}
+  alias Matara.Revisions
+  alias Matara.Work.Evented
   alias MataraWeb.Work.WorkOrderLive.Data.EventFacts
 
   @page %{"limit" => 100}
+  @ended ~w(accepted cancelled)
 
   def load(scope, work_order_id, selected_work_item_id) do
-    with {:ok, id} <- Input.parse_uuid(work_order_id),
-         {:ok, order} <- Work.get_order(scope, id) do
-      topology = Revisions.revision_topology(order.revision_id)
-      items = all(&Work.list_items(scope, id, &1))
-      events = all(&Work.list_events(scope, id, &1))
+    with {:ok, view} <- Evented.get_work_order(scope, work_order_id),
+         id = to_string(view.id),
+         {:ok, item_views} <- all(&Evented.list_work_items(scope, id, &1)),
+         {:ok, ask_views} <- all(&Evented.list_asks(scope, id, &1)),
+         {:ok, entries} <- history(scope, id) do
+      topology = Revisions.revision_topology(view.revision_id)
+      events = Enum.map(entries, &event/1)
+      holds = EventFacts.holds(events)
+      items = Enum.map(item_views, &item(&1, holds))
+      asks = Enum.map(ask_views, &ask/1)
+      order = order(view, items)
+      stretches = events |> EventFacts.stretches() |> put_working(item_views)
 
       {:ok,
        %{
@@ -19,50 +28,160 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
          floor: topology.floor,
          station_names: topology.names,
          items: items,
-         root: root_item(scope, order),
-         asks: all(&Work.list_asks(scope, id, &1)),
-         open_customer_asks: all(&Work.list_addressed_open_asks(scope, id, &1)),
+         root: Enum.find(items, &(&1.id == order.root_item_id)),
+         asks: asks,
+         open_customer_asks:
+           for(ask <- asks, ask.state == "open", ask.asked_to.kind == "user", do: ask),
          events: events,
-         stretches: EventFacts.stretches(events),
+         stretches: stretches,
          ask_log: EventFacts.ask_log(events),
          send_backs: EventFacts.send_backs(events),
          push_backs: EventFacts.push_backs(events, order.root_item_id),
-         holds: EventFacts.holds(events),
+         holds: holds,
          deliveries: EventFacts.deliveries(events, order.root_item_id),
-         selected: selected(scope, items, selected_work_item_id)
+         selected: selected(items, selected_work_item_id)
        }}
     else
       _ -> {:error, :not_found}
     end
   end
 
-  defp root_item(scope, order) do
-    case Work.get_item(scope, order.root_item_id) do
-      {:ok, root} -> root
+  defp order(view, items) do
+    root = Enum.find(items, &(&1.id == to_string(view.root_work_item_id)))
+
+    %{
+      id: to_string(view.id),
+      revision_id: view.revision_id,
+      root_item_id: root.id,
+      submitted_by_user_id: view.submitted_by_user_id,
+      title: root.title,
+      state: root.state,
+      spent_nano: root.spent_nano,
+      budget_nano: root.budget_nano
+    }
+  end
+
+  defp item(view, holds) do
+    held_kind = view.runner && view.runner.held && to_string(view.runner.held)
+
+    %{
+      id: to_string(view.id),
+      parent_id: view.parent_id && to_string(view.parent_id),
+      station_id: view.station_id,
+      title: view.title,
+      state: view.state,
+      attempt: view.attempt,
+      request: body(view.request_text),
+      commitment: body(view.commitment_text),
+      result: body(view.result_text),
+      attachments: attachments(view, "input", 1),
+      returned_attachments: attachments(view, "returned", view.returned_attempt),
+      budget_nano: view.budget_nano,
+      spent_nano: view.spent_nano,
+      own_spend_nano: view.own_spend_nano,
+      held_kind: held_kind,
+      held_detail: held_detail(view, held_kind, holds)
+    }
+  end
+
+  defp held_detail(_view, nil, _holds), do: nil
+
+  defp held_detail(view, _kind, holds) do
+    current =
+      holds |> Map.get(to_string(view.id), []) |> Enum.find(&is_nil(&1.to))
+
+    (view.wanted && view.wanted.hold_detail) || (current && current.detail)
+  end
+
+  defp body(nil), do: nil
+  defp body(text), do: text.body
+
+  defp attachments(view, kind, attempt) do
+    for attachment <- view.attachments,
+        attachment.kind == kind and attachment.attempt == attempt,
+        do: %{
+          "label" => attachment.label,
+          "url" => attachment.url,
+          "file_sha256" => attachment.file_sha256
+        }
+  end
+
+  defp ask(view) do
+    %{
+      id: to_string(view.id),
+      item_id: to_string(view.work_item_id),
+      asking_item_id: to_string(view.asking_work_item_id),
+      asking_station_id: view.asking_station_id,
+      asked_to: %{kind: to_string(view.asked_to_kind), id: view.asked_to_id},
+      regarding_id: view.regarding_id && to_string(view.regarding_id),
+      state: to_string(view.state),
+      wait: view.wait,
+      text: body(view.text),
+      answer: body(view.answer_text),
+      asked_at: view.asked_at,
+      answered_at: view.answered_at
+    }
+  end
+
+  defp event(entry) do
+    %{
+      seq: entry.seq,
+      at: entry.at,
+      kind: entry.kind,
+      work_item_id: to_string(entry.work_item_id),
+      actor: entry.actor,
+      to_state: entry.to_state,
+      detail: Map.merge(entry.detail, entry.texts)
+    }
+  end
+
+  defp put_working(stretches, item_views) do
+    for view <- item_views, reduce: stretches do
+      acc ->
+        id = to_string(view.id)
+
+        case {Map.get(acc, id), working_since(view)} do
+          {%{ended_at: nil} = item, %DateTime{} = since} when view.state not in @ended ->
+            Map.put(acc, id, %{item | working: item.working ++ [%{from: since, to: nil}]})
+
+          _ ->
+            acc
+        end
+    end
+  end
+
+  defp working_since(%{runner: %{session: %{"status" => "working", "since" => since}}}) do
+    case DateTime.from_iso8601(since) do
+      {:ok, at, _offset} -> at
       _ -> nil
     end
   end
 
-  defp selected(scope, items, id) do
-    with id when is_binary(id) <- id,
-         %{id: id} <- Enum.find(items, &(&1.id == id)),
-         {:ok, detail} <- Work.get_item(scope, id) do
-      detail
-    else
-      _ -> nil
-    end
-  end
+  defp working_since(_view), do: nil
+
+  defp selected(items, id) when is_binary(id), do: Enum.find(items, &(&1.id == id))
+  defp selected(_items, _id), do: nil
+
+  defp history(scope, id),
+    do: all(&Evented.list_history(scope, id, Map.put(&1, "order", "asc")))
 
   defp all(list) do
-    @page
-    |> Stream.unfold(fn
-      nil ->
-        nil
+    result =
+      Enum.reduce_while(Stream.cycle([nil]), {@page, []}, fn _, {params, acc} ->
+        case list.(params) do
+          {:ok, page} ->
+            acc = [page.data | acc]
 
-      params ->
-        {:ok, page} = list.(params)
-        {page.data, page.next_after && Map.put(@page, "after", page.next_after)}
-    end)
-    |> Enum.flat_map(& &1)
+            case page.next_after do
+              nil -> {:halt, {:ok, acc}}
+              after_ -> {:cont, {Map.put(@page, "after", after_), acc}}
+            end
+
+          {:error, _} = error ->
+            {:halt, error}
+        end
+      end)
+
+    with {:ok, pages} <- result, do: {:ok, pages |> Enum.reverse() |> Enum.concat()}
   end
 end

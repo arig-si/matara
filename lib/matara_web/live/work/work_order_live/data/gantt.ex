@@ -18,6 +18,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Gantt do
     %{
       shown?:
         Enum.any?(stretches, fn {_id, s} -> s.working != [] end) or
+          Enum.any?(work_items, &(&1.holds != [])) or
           (root_row != nil and root_row.needs_you != []),
       order_id: order.id,
       selected_id: source.selected && source.selected.id,
@@ -42,7 +43,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Gantt do
   defp work_item(item, source, needs_you) do
     stretches = Map.get(source.stretches, item.id, %{states: [], working: [], ended_at: nil})
     paused_at = item.state == "paused" && Pause.paused_at(source, item.id)
-    worked? = stretches.working != []
+    worked? = stretches.working != [] or Hold.stretches(source, item.id) != []
 
     %{
       id: item.id,
