@@ -9,8 +9,7 @@ defmodule Matara.Work.Evented.Inbox do
   a Work Item is accepted or cancelled it receives no new entries.
 
   A Work Item also receives an entry when the Runner of a child is held because
-  its session gave up, it kept crashing or its image is incompatible, as the
-  inbox of `Matara.Work` has one. A Runner is held once until a retry releases
+  its session gave up, it kept crashing or its image is incompatible. A Runner is held once until a retry releases
   it, so a retry is not an entry itself, but the next Hold after it is.
 
   `receive_event/2` takes the event and `lookup`, a function that returns what

@@ -3,12 +3,11 @@ if Mix.env() == :dev do
   defmodule Matara.DevelopmentSeed do
     import Ecto.Query
 
-    alias Matara.{Accounts, Floors, Repo, Revisions, Work}
-    alias Matara.Access.Scope
+    alias Matara.{Accounts, CrossContext, Floors, Repo, Revisions}
     alias Matara.Accounts.User
     alias Matara.Floors.Floor
-    alias Matara.Revisions.Revision
-    alias Matara.Work.{Item, Order}
+    alias Matara.Work.Evented
+    alias Matara.Work.Views.{WorkItem, WorkOrder}
 
     @email "owner@example.com"
     @password "matara-screen-preview"
@@ -28,10 +27,7 @@ if Mix.env() == :dev do
           end
         end)
 
-      if created? do
-        Floors.notify_change()
-        Work.Events.notify(order_id, [])
-      end
+      if created?, do: Floors.notify_change()
 
       IO.puts("""
       #{if created?, do: "Created", else: "Reused"} development Work Order: #{@title}
@@ -62,13 +58,11 @@ if Mix.env() == :dev do
 
     defp existing_order(owner_id) do
       Repo.one(
-        from order in Order,
-          join: root in Item,
-          on: root.id == order.root_item_id,
-          join: revision in Revision,
-          on: revision.id == order.revision_id,
+        from order in WorkOrder,
+          join: root in WorkItem,
+          on: root.id == order.root_work_item_id,
           join: floor in Floor,
-          on: floor.id == revision.floor_id,
+          on: floor.id == order.floor_id,
           where:
             order.submitted_by_user_id == ^owner_id and root.title == @title and
               floor.name == @floor,
@@ -77,7 +71,7 @@ if Mix.env() == :dev do
     end
 
     defp create_order(owner) do
-      {:ok, floor} = Floors.create_floor(owner, %{"name" => @floor})
+      {:ok, floor} = CrossContext.create_floor(owner, %{"name" => @floor})
       revision = floor.default_revision_id
       {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})
 
@@ -93,7 +87,7 @@ if Mix.env() == :dev do
               {"research", "Research"}
             ]) do
         {:ok, _} =
-          Floors.create_station(owner, revision, %{
+          Revisions.create_station(owner, revision, %{
             "group_id" => group.id,
             "name" => name,
             "title" => title,
@@ -102,7 +96,7 @@ if Mix.env() == :dev do
       end
 
       {:ok, order} =
-        Work.submit_order(owner, %{
+        Evented.submit_work_order(owner, %{
           "floor_id" => floor.id,
           "title" => @title,
           "request" =>
@@ -111,8 +105,8 @@ if Mix.env() == :dev do
         })
 
       {:ok, %{token: token}} = Accounts.issue_runtime_token(@email)
-      {:ok, runtime} = Accounts.authenticate_token(token)
-      root = runner(runtime, order.root_item_id)
+      {:ok, runtime} = CrossContext.authenticate_token(token)
+      root = runner(runtime, order.root_work_item_id)
 
       act(root, root.subject_id, "commit", %{
         "understanding" =>
@@ -137,19 +131,19 @@ if Mix.env() == :dev do
       Enum.each(children, &create_child(root, runtime, owner, &1))
 
       {:ok, _} =
-        Work.ask(root, root.subject_id, %{
+        Evented.ask(root, root.subject_id, %{
           "text" => "Which hostname should the documentation website use?",
           "wait" => false
         })
 
-      {:ok, _} = Accounts.revoke_token(owner, root.token_id)
-      {:ok, _} = Accounts.revoke_token(owner, runtime.token_id)
+      {:ok, _} = CrossContext.revoke_token(owner, root.token_id)
+      {:ok, _} = CrossContext.revoke_token(owner, runtime.token_id)
       order.id
     end
 
     defp create_child(root, runtime, owner, {supplier, title, budget, spent, outcome}) do
       {:ok, child} =
-        Work.create_child(root, root.subject_id, %{
+        Evented.create_child(root, root.subject_id, %{
           "supplier" => supplier,
           "title" => title,
           "request" => title <> ".",
@@ -179,14 +173,17 @@ if Mix.env() == :dev do
         finish_child(outcome, root, supplier, runtime)
       end
 
-      {:ok, _} = Accounts.revoke_token(owner, supplier.token_id)
+      {:ok, _} = CrossContext.revoke_token(owner, supplier.token_id)
     end
 
     defp finish_child(:work, _root, _supplier, _runtime), do: :ok
 
     defp finish_child(:hold, _root, supplier, runtime) do
       {:ok, _} =
-        Work.report_actual(runtime, supplier.subject_id, %{"value" => "crashed", "crashes" => 3})
+        Evented.report_actual(runtime, supplier.subject_id, %{
+          "value" => "crashed",
+          "crashes" => 3
+        })
     end
 
     defp finish_child(outcome, root, supplier, _runtime)
@@ -203,17 +200,17 @@ if Mix.env() == :dev do
     end
 
     defp runner(runtime, id) do
-      {:ok, %{token: token}} = Accounts.mint_runner_token(runtime, id, %{"run" => 1})
-      {:ok, scope} = Accounts.authenticate_token(token)
+      {:ok, %{token: token}} = Evented.mint_runner_token(runtime, id, %{"run" => 1})
+      {:ok, scope} = CrossContext.authenticate_token(token)
       scope
     end
 
     defp act(scope, id, action, attrs) do
-      {:ok, _} = Work.act(scope, id, action, attrs)
+      {:ok, _} = Evented.act(scope, id, action, attrs)
     end
 
     defp spend(scope, cents) do
-      {:ok, _} = Work.report_spend(scope, scope.subject_id, %{"amount_nano" => nano(cents)})
+      {:ok, _} = Evented.report_spend(scope, scope.subject_id, %{"amount_nano" => nano(cents)})
     end
 
     defp nano(cents), do: cents * 10_000_000

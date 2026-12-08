@@ -9,7 +9,7 @@ defmodule Matara.Repositories do
   index refuses the second row, and the storage of the refused one is removed.
 
   This context decides nothing about who may use a Repository; its caller has
-  decided that. `Matara.CrossContext` asks `Matara.Work` first.
+  decided that. `Matara.CrossContext` asks `Matara.Work.Evented` first.
 
   `with_deliverable_bundles/2` bundles the deliverable Repositories of a Work
   Order that have commits and stages the bundles with `Matara.Files`, for the

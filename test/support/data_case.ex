@@ -15,7 +15,6 @@ defmodule Matara.DataCase do
   """
 
   use ExUnit.CaseTemplate
-  alias Matara.Repo
 
   using do
     quote do
@@ -40,25 +39,7 @@ defmodule Matara.DataCase do
     pid = Ecto.Adapters.SQL.Sandbox.start_owner!(Matara.Repo, shared: not tags[:async])
     on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
 
-    if tags[:async], do: isolate_history_counter()
     :ok
-  end
-
-  defp isolate_history_counter do
-    # The production counter holds a row lock through commit. In an async sandbox
-    # that would block other owners until the entire test rolls back.
-    Repo.query!("SET LOCAL search_path TO pg_temp, \"$user\", public")
-
-    Repo.query!("""
-    CREATE TEMP TABLE history_counter (LIKE public.history_counter INCLUDING INDEXES)
-    ON COMMIT DROP
-    """)
-
-    # History events still share a unique index, so give each backend its own range.
-    Repo.query!("""
-    INSERT INTO history_counter (id, seq)
-    SELECT id, pg_backend_pid()::bigint * 1000000 FROM public.history_counter
-    """)
   end
 
   @doc """

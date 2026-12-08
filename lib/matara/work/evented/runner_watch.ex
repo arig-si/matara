@@ -16,7 +16,7 @@ defmodule Matara.Work.Evented.RunnerWatch do
   extra Run.
 
   A Runner's runner is wanted running while its Work Item is in handoff or in
-  work and waits on no open Ask, as in `Matara.Work.Wanted`.
+  work and waits on no open Ask.
   """
 
   use GenServer
@@ -25,7 +25,6 @@ defmodule Matara.Work.Evented.RunnerWatch do
 
   alias Matara.Repo
   alias Matara.Work.Evented.RunnerStream
-  alias Matara.Work.Queries.Heartbeats
   alias Matara.Work.Runner
   alias Matara.Work.Views.{Ask, WorkItem, WorkItemRunner}
 
@@ -37,7 +36,7 @@ defmodule Matara.Work.Evented.RunnerWatch do
 
   @impl true
   def init(nil) do
-    silence = Heartbeats.runner_silent_after()
+    silence = silent_after()
     Process.send_after(self(), :sweep, div(silence, 3))
     {:ok, div(silence, 12)}
   end
@@ -49,10 +48,12 @@ defmodule Matara.Work.Evented.RunnerWatch do
     {:noreply, interval}
   end
 
-  def sweep(now, silence \\ Heartbeats.runner_silent_after()) do
+  def sweep(now, silence \\ silent_after()) do
     query = candidates(DateTime.add(now, -silence, :millisecond))
     sweep_batch(query, nil, now, silence)
   end
+
+  defp silent_after, do: Application.fetch_env!(:matara, :runner_silent_after_ms)
 
   defp sweep_batch(query, after_id, now, silence) do
     batch = if after_id, do: where(query, [runner], runner.id > ^after_id), else: query
