@@ -9,7 +9,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
 
   alias Anubis.Server.{Component.Tool, Response}
   alias Matara.CrossContext
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias MataraWeb.WorkItemMcp.{Allocation, Lifecycle, Reads, Repositories}
   alias MataraWeb.Rest.Errors
 
@@ -100,9 +100,9 @@ defmodule MataraWeb.WorkItemMcp.Server do
   @dispatch dispatch
   @reads ~w(work_item work_order stations repositories budget inbox)
   @id_fields [
-    {"item_id", "Work Item", &Evented.parse_work_item_id/1},
-    {"ask_id", "Ask", &Evented.parse_ask_id/1},
-    {"regarding", "Ask", &Evented.parse_ask_id/1}
+    {"item_id", "Work Item", &Work.parse_work_item_id/1},
+    {"ask_id", "Ask", &Work.parse_ask_id/1},
+    {"regarding", "Ask", &Work.parse_ask_id/1}
   ]
 
   @impl Anubis.Server
@@ -147,7 +147,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
   end
 
   defp allow_tool(name, _scope) when name in @reads, do: :ok
-  defp allow_tool(_name, scope), do: Evented.runner_command_allowed(scope)
+  defp allow_tool(_name, scope), do: Work.runner_command_allowed(scope)
 
   # Work validates field values. Keep the tool's required fields and check IDs
   # before Work uses them to look up an item or Ask.

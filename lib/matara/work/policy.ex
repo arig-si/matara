@@ -41,7 +41,7 @@ defmodule Matara.Work.Policy do
   import Matara.Access.Scope, only: [is_admin: 1, is_member: 1]
 
   alias Matara.Access.Scope
-  alias Matara.Work.Evented.Asks
+  alias Matara.Work.Asks
 
   @supplier_actions [
     :commit,

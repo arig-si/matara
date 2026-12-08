@@ -13,7 +13,7 @@ defmodule Matara.WorkProjections do
   alias Matara.{EventStore, Repo}
   alias Matara.EventStore.{Projection, Stream}
 
-  alias Matara.Work.Evented.{
+  alias Matara.Work.{
     ApprovalClosingProjection,
     HistoryProjection,
     InboxProjection,

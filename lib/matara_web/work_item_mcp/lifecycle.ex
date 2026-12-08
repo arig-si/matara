@@ -1,7 +1,7 @@
 defmodule MataraWeb.WorkItemMcp.Lifecycle do
   @moduledoc false
 
-  alias Matara.Work.Evented
+  alias Matara.Work
 
   @own_actions %{"commit_work_item" => "commit", "push_back" => "push_back"}
   @child_actions %{
@@ -21,41 +21,41 @@ defmodule MataraWeb.WorkItemMcp.Lifecycle do
       "regarding_id" => args["regarding"]
     }
 
-    with {:ok, ask} <- Evented.post_ask(scope, id, params) do
+    with {:ok, ask} <- Work.post_ask(scope, id, params) do
       {:ok,
-       "Sent Ask #{ask.id} to #{Evented.ask_recipient_name(ask)}. The answer will arrive in your inbox."}
+       "Sent Ask #{ask.id} to #{Work.ask_recipient_name(ask)}. The answer will arrive in your inbox."}
     end
   end
 
   def call("answer", scope, args) do
-    with {:ok, ask} <- Evented.post_answer(scope, args["ask_id"], Map.take(args, ["answer"])) do
+    with {:ok, ask} <- Work.post_answer(scope, args["ask_id"], Map.take(args, ["answer"])) do
       {:ok, "Answered Ask #{ask.id}. It is now #{ask.state}."}
     end
   end
 
   def call("return_result", scope, args) do
     with {:ok, item} <-
-           Evented.act(scope, scope.subject_id, "return", Map.take(args, ["result"])) do
+           Work.act(scope, scope.subject_id, "return", Map.take(args, ["result"])) do
       {:ok,
        "Returned the result for Work Item #{item.id} to your customer. It is now #{item.state}."}
     end
   end
 
   def call(name, scope, args) when is_map_key(@own_actions, name) do
-    with {:ok, item} <- Evented.act(scope, scope.subject_id, @own_actions[name], args),
+    with {:ok, item} <- Work.act(scope, scope.subject_id, @own_actions[name], args),
          {:ok, item} <- with_handoff_rounds(scope, name, item) do
       {:ok, action_text(name, item)}
     end
   end
 
   def call(name, scope, args) when is_map_key(@child_actions, name) do
-    with {:ok, item} <- Evented.act(scope, args["item_id"], @child_actions[name], args) do
+    with {:ok, item} <- Work.act(scope, args["item_id"], @child_actions[name], args) do
       {:ok, action_text(name, item)}
     end
   end
 
   defp with_handoff_rounds(scope, "push_back", item) do
-    with {:ok, view} <- Evented.get_runner_view(scope, item.id),
+    with {:ok, view} <- Work.get_runner_view(scope, item.id),
          do: {:ok, Map.put(item, :handoff_rounds, view.handoff_rounds)}
   end
 

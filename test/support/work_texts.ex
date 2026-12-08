@@ -1,10 +1,10 @@
 defmodule Matara.WorkTexts do
   @moduledoc """
   Turns the texts in the params of a `Matara.Work.WorkOrder` action into text
-  ids, as `Matara.Work.Evented` does before it calls the aggregate.
+  ids, as `Matara.Work` does before it calls the aggregate.
   """
 
-  alias Matara.Work.Evented.Text
+  alias Matara.Work.Text
 
   @fields [
     :request,

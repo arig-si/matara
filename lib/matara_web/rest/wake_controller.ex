@@ -3,7 +3,7 @@ defmodule MataraWeb.Rest.WakeController do
 
   alias Matara.CrossContext
   alias Matara.Access.Tokens
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias MataraWeb.Rest.Errors
 
   @keep_alive_ms 5_000
@@ -19,9 +19,9 @@ defmodule MataraWeb.Rest.WakeController do
   def wake(conn, %{"id" => id}) do
     scope = conn.assigns.current_scope
 
-    with :ok <- Evented.subscribe_inbox(scope, id),
-         {:ok, %{work_order_id: work_order_id}} <- Evented.get_runner_wake(scope, id),
-         :ok <- Evented.subscribe_history(scope, work_order_id),
+    with :ok <- Work.subscribe_inbox(scope, id),
+         {:ok, %{work_order_id: work_order_id}} <- Work.get_runner_wake(scope, id),
+         :ok <- Work.subscribe_history(scope, work_order_id),
          :ok <- Tokens.subscribe(scope.token_id) do
       {:ok, timer} = :timer.send_interval(@scope_refresh_ms, :refresh_scope)
 
@@ -30,8 +30,8 @@ defmodule MataraWeb.Rest.WakeController do
       after
         :timer.cancel(timer)
         flush(:refresh_scope)
-        Evented.unsubscribe_inbox(id)
-        Evented.unsubscribe_history(work_order_id)
+        Work.unsubscribe_inbox(id)
+        Work.unsubscribe_history(work_order_id)
         Tokens.unsubscribe(scope.token_id)
       end
     else
@@ -40,7 +40,7 @@ defmodule MataraWeb.Rest.WakeController do
   end
 
   defp open(conn, %State{scope: scope, item_id: id} = state) do
-    with {:ok, wake} <- Evented.get_runner_wake(scope, id) do
+    with {:ok, wake} <- Work.get_runner_wake(scope, id) do
       revision = approval_revision(scope, id)
       conn = conn |> put_resp_content_type("text/event-stream") |> send_chunked(200)
       [first | frames] = frames(nil, wake)
@@ -81,7 +81,7 @@ defmodule MataraWeb.Rest.WakeController do
   end
 
   defp refresh(conn, %State{scope: scope} = state, comment) do
-    with {:ok, wake} <- Evented.get_runner_wake(scope, state.item_id),
+    with {:ok, wake} <- Work.get_runner_wake(scope, state.item_id),
          latest = approval_revision(scope, state.item_id),
          hints = for(true <- [latest > state.revision], do: approval_frame(latest)),
          {:ok, conn} <- send_frames(conn, hints ++ frames(state.wake, wake), comment) do
@@ -92,7 +92,7 @@ defmodule MataraWeb.Rest.WakeController do
   end
 
   defp approval_revision(scope, id) do
-    case Evented.approval_revision(scope, id) do
+    case Work.approval_revision(scope, id) do
       {:ok, revision} -> revision
       {:error, _reason} -> 0
     end

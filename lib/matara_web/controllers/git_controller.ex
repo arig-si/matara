@@ -2,7 +2,7 @@ defmodule MataraWeb.GitController do
   use MataraWeb, :controller
 
   alias Matara.{CrossContext, Repositories}
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias MataraWeb.Endpoint
   alias MataraWeb.Rest.Errors
 
@@ -33,7 +33,7 @@ defmodule MataraWeb.GitController do
     with [name, ""] when name != "" <- String.split(repo, ".git"),
          {:ok, repository} <- CrossContext.access_repository(scope, id, name, service),
          :ok <-
-           if(service == "receive-pack", do: Evented.runner_command_allowed(scope), else: :ok) do
+           if(service == "receive-pack", do: Work.runner_command_allowed(scope), else: :ok) do
       Repositories.serve(conn, repository, service, mode)
     else
       {:error, reason} -> error(conn, reason)

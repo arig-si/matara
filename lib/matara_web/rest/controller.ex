@@ -5,7 +5,7 @@ defmodule MataraWeb.Rest.Controller do
   alias Matara.Access.Scope
   alias Matara.Extensions
   alias Matara.Input
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias MataraWeb.Rest.{Errors, Operations}
   alias MataraWeb.WorkJson
 
@@ -48,7 +48,7 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, CrossContext.revoke_token(scope, id))
 
   def mint_runner_token(conn, scope, %{id: id}),
-    do: respond(conn, Evented.mint_runner_token(scope, id, conn.body_params), :created)
+    do: respond(conn, Work.mint_runner_token(scope, id, conn.body_params), :created)
 
   def list_floors(conn, scope, page),
     do: respond(conn, CrossContext.list_floors(scope, page_params(page)))
@@ -100,10 +100,10 @@ defmodule MataraWeb.Rest.Controller do
     do: respond(conn, Revisions.list_secret_references(scope, id, page_params(params)))
 
   def list_runs(conn, scope, %{id: id} = params),
-    do: respond(conn, Evented.list_runs(scope, id, page_params(params)))
+    do: respond(conn, Work.list_runs(scope, id, page_params(params)))
 
   def report_heartbeat(conn, scope, %{id: id}),
-    do: respond(conn, Evented.report_heartbeats(scope, id, conn.body_params))
+    do: respond(conn, Work.report_heartbeats(scope, id, conn.body_params))
 
   def list_revisions(conn, scope, %{id: id} = params),
     do: respond(conn, Revisions.list_revisions(scope, id, page_params(params)))
@@ -146,12 +146,12 @@ defmodule MataraWeb.Rest.Controller do
 
   def list_orders(conn, scope, page) do
     page = Map.take(page, ~w(after limit floor_id order))
-    respond(conn, map_page(Evented.list_work_orders(scope, page), &WorkJson.work_order/1))
+    respond(conn, map_page(Work.list_work_orders(scope, page), &WorkJson.work_order/1))
   end
 
   def submit_order(conn, scope, _params) do
-    with {:ok, submitted} <- Evented.submit_work_order(scope, conn.body_params),
-         {:ok, work_order} <- Evented.get_work_order(scope, submitted.id),
+    with {:ok, submitted} <- Work.submit_work_order(scope, conn.body_params),
+         {:ok, work_order} <- Work.get_work_order(scope, submitted.id),
          do: respond(conn, {:ok, WorkJson.work_order(work_order)}, :created)
   end
 
@@ -178,7 +178,7 @@ defmodule MataraWeb.Rest.Controller do
   def station_setup(conn, scope, %{id: id}), do: respond(conn, Revisions.station_setup(scope, id))
 
   def agent_view(conn, scope, %{id: id}) do
-    with {:ok, view} <- Evented.get_runner_bootstrap(scope, id) do
+    with {:ok, view} <- Work.get_runner_bootstrap(scope, id) do
       attachments = Enum.map(view.attachments, &agent_attachment(&1, id))
 
       conn
@@ -198,56 +198,56 @@ defmodule MataraWeb.Rest.Controller do
   end
 
   def read_inbox(conn, scope, %{id: id}) do
-    with {:ok, inbox} <- Evented.read_inbox(scope, id) do
+    with {:ok, inbox} <- Work.read_inbox(scope, id) do
       entries = Enum.map(inbox.entries, &%{seq: &1.position, text: &1.text})
       respond(conn, {:ok, %{inbox | entries: entries}})
     end
   end
 
   def runner_heartbeat(conn, scope, %{id: id}),
-    do: respond_runner(conn, Evented.report_heartbeat(scope, id, conn.body_params))
+    do: respond_runner(conn, Work.report_heartbeat(scope, id, conn.body_params))
 
   def park_runner(conn, scope, %{id: id}) do
-    with {:ok, _runner} <- Evented.park_runner(scope, id), do: send_resp(conn, 204, "")
+    with {:ok, _runner} <- Work.park_runner(scope, id), do: send_resp(conn, 204, "")
   end
 
   def list_children(conn, scope, %{id: id} = params),
     do:
       respond(
         conn,
-        map_page(Evented.list_children(scope, id, page_params(params)), &WorkJson.child/1)
+        map_page(Work.list_children(scope, id, page_params(params)), &WorkJson.child/1)
       )
 
   def create_child(conn, scope, %{id: id}) do
-    with {:ok, child} <- Evented.create_child(scope, id, conn.body_params),
+    with {:ok, child} <- Work.create_child(scope, id, conn.body_params),
          do: respond(conn, {:ok, WorkJson.work_item(child)}, :created)
   end
 
   def act(conn, scope, %{id: id, action: action}) do
-    with {:ok, item} <- Evented.act(scope, id, action, conn.body_params),
+    with {:ok, item} <- Work.act(scope, id, action, conn.body_params),
          {:ok, extra} <- act_extra(scope, id, action),
          do: respond(conn, {:ok, Map.merge(WorkJson.work_item(item), extra)})
   end
 
   defp act_extra(scope, id, "push_back") do
-    with {:ok, view} <- Evented.get_runner_view(scope, id),
+    with {:ok, view} <- Work.get_runner_view(scope, id),
          do: {:ok, %{handoff_rounds: view.handoff_rounds}}
   end
 
   defp act_extra(_scope, _id, _action), do: {:ok, %{}}
 
   def report_actual(conn, scope, %{id: id}),
-    do: respond_runner(conn, Evented.report_actual(scope, id, conn.body_params))
+    do: respond_runner(conn, Work.report_actual(scope, id, conn.body_params))
 
   def report_session(conn, scope, %{id: id}) do
     with_private_body(conn, fn conn, attrs ->
-      respond_runner(conn, Evented.report_session(scope, id, attrs))
+      respond_runner(conn, Work.report_session(scope, id, attrs))
     end)
   end
 
   def report_spend(conn, scope, %{id: id}) do
-    with {:ok, _work_order} <- Evented.report_spend(scope, id, conn.body_params),
-         {:ok, item} <- Evented.get_work_item(scope, id) do
+    with {:ok, _work_order} <- Work.report_spend(scope, id, conn.body_params),
+         {:ok, item} <- Work.get_work_item(scope, id) do
       amount = conn.body_params["amount_nano"]
 
       receipt =
@@ -260,10 +260,10 @@ defmodule MataraWeb.Rest.Controller do
   end
 
   def append_transcript(conn, scope, %{id: id}),
-    do: respond(conn, Evented.append_transcript(scope, id, conn.body_params))
+    do: respond(conn, Work.append_transcript(scope, id, conn.body_params))
 
   def read_transcript(conn, scope, %{id: id} = params) do
-    with {:ok, body} <- Evented.read_transcript(scope, id, params["attempt"]) do
+    with {:ok, body} <- Work.read_transcript(scope, id, params["attempt"]) do
       conn
       |> put_resp_header("cache-control", "no-store")
       |> put_resp_header("x-content-type-options", "nosniff")
@@ -275,36 +275,36 @@ defmodule MataraWeb.Rest.Controller do
   def browser_transcript(conn, scope, params), do: read_transcript(conn, scope, params)
 
   def list_asks(conn, scope, %{id: id}),
-    do: respond(conn, map_page(Evented.list_asks(scope, id, conn.query_params), &WorkJson.ask/1))
+    do: respond(conn, map_page(Work.list_asks(scope, id, conn.query_params), &WorkJson.ask/1))
 
   def answer_ask(conn, scope, %{id: id}) do
-    with {:ok, ask} <- Evented.post_answer(scope, id, conn.body_params),
+    with {:ok, ask} <- Work.post_answer(scope, id, conn.body_params),
          do: respond(conn, {:ok, WorkJson.ask(ask)})
   end
 
   def list_approval_requests(conn, scope, _params),
-    do: respond(conn, Evented.list_approval_requests(scope, conn.query_params))
+    do: respond(conn, Work.list_approval_requests(scope, conn.query_params))
 
   def get_approval_request(conn, scope, %{id: id}),
-    do: respond(conn, Evented.get_approval_request(scope, id))
+    do: respond(conn, Work.get_approval_request(scope, id))
 
   def answer_approval_request(conn, scope, %{id: id}),
-    do: respond(conn, Evented.answer_approval_request(scope, id, conn.body_params))
+    do: respond(conn, Work.answer_approval_request(scope, id, conn.body_params))
 
   def get_approval_session(conn, scope, %{item_id: item_id}),
-    do: respond(conn, Evented.get_approval_claim(scope, item_id))
+    do: respond(conn, Work.get_approval_claim(scope, item_id))
 
   def claim_approval_session(conn, scope, %{item_id: item_id}),
-    do: respond(conn, Evented.claim_approvals(scope, item_id, conn.body_params))
+    do: respond(conn, Work.claim_approvals(scope, item_id, conn.body_params))
 
   def release_approval_session(conn, scope, %{item_id: item_id}) do
-    with :ok <- Evented.release_approvals(scope, item_id, conn.query_params) do
+    with :ok <- Work.release_approvals(scope, item_id, conn.query_params) do
       send_resp(conn, :no_content, "")
     end
   end
 
   def raise_approval_request(conn, scope, %{item_id: item_id}) do
-    case Evented.raise_approval_request(scope, item_id, conn.body_params) do
+    case Work.raise_approval_request(scope, item_id, conn.body_params) do
       {:ok, :created, record} -> respond(conn, {:ok, record}, :created)
       {:ok, :existing, record} -> respond(conn, {:ok, record})
       {:error, _} = error -> error
@@ -314,20 +314,20 @@ defmodule MataraWeb.Rest.Controller do
   def record_approval_diagnostic(conn, scope, %{item_id: item_id, request_id: request_id}) do
     attrs = Map.put(conn.body_params, "request_id", request_id)
 
-    with :ok <- Evented.record_untranslatable_permission(scope, item_id, attrs) do
+    with :ok <- Work.record_untranslatable_permission(scope, item_id, attrs) do
       send_resp(conn, :no_content, "")
     end
   end
 
   def get_runner_approval_request(conn, scope, %{item_id: item_id, id: id}),
-    do: respond(conn, Evented.get_runner_approval_request(scope, item_id, id, conn.query_params))
+    do: respond(conn, Work.get_runner_approval_request(scope, item_id, id, conn.query_params))
 
   def close_approval_request(conn, scope, %{item_id: item_id, id: id}),
-    do: respond(conn, Evented.close_approval_request(scope, item_id, id, conn.body_params))
+    do: respond(conn, Work.close_approval_request(scope, item_id, id, conn.body_params))
 
   def list_events(conn, scope, %{id: id} = params) do
     page = Map.take(params, ~w(after before limit order kind))
-    respond(conn, map_page(Evented.list_history(scope, id, page), &WorkJson.history_entry/1))
+    respond(conn, map_page(Work.list_history(scope, id, page), &WorkJson.history_entry/1))
   end
 
   defp map_page({:ok, page}, fun), do: {:ok, %{page | data: Enum.map(page.data, fun)}}

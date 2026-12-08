@@ -14,7 +14,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     ]
 
   alias Matara.{Accounts, CrossContext, Floors, Revisions, WorkProjections}
-  alias Matara.Work.Evented
+  alias Matara.Work
 
   @tag :tmp_dir
   test "a child runner sees its own work across REST, storage and History",
@@ -120,17 +120,17 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
 
     assert {:ok, first_scope} = CrossContext.authenticate_token(first_worker)
     assert {:ok, worker_scope} = CrossContext.authenticate_token(worker)
-    assert {:ok, _} = Evented.post_ask(first_scope, root, %{"text" => "Private root Ask"})
+    assert {:ok, _} = Work.post_ask(first_scope, root, %{"text" => "Private root Ask"})
     WorkProjections.settle(projections)
 
     assert [%{"seq" => child_seq, "work_item_id" => ^child_id}] =
              resource(worker, :get, "/orders/#{order_id}/history?limit=1")
 
     assert {:ok, _} =
-             Evented.post_ask(first_scope, root, %{"text" => "Another private root Ask"})
+             Work.post_ask(first_scope, root, %{"text" => "Another private root Ask"})
 
     ask_attrs = %{"text" => "Child Ask", "wait" => true}
-    assert {:ok, %{id: ask}} = Evented.post_ask(worker_scope, child_id, ask_attrs)
+    assert {:ok, %{id: ask}} = Work.post_ask(worker_scope, child_id, ask_attrs)
     ask = to_string(ask)
     WorkProjections.settle(projections)
 

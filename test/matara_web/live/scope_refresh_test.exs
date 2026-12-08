@@ -4,7 +4,7 @@ defmodule MataraWeb.ScopeRefreshTest do
   import Phoenix.LiveViewTest
 
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Repo, Revisions, WorkProjections}
-  alias Matara.Work.Evented
+  alias Matara.Work
 
   test "an open LiveView sends a removed person to log in on the next event", %{conn: conn} do
     person = AcceptanceFixtures.person(:member)
@@ -39,7 +39,7 @@ defmodule MataraWeb.ScopeRefreshTest do
       })
 
     {:ok, order} =
-      Evented.submit_work_order(scope, %{
+      Work.submit_work_order(scope, %{
         "floor_id" => floor.id,
         "title" => "Publish the release",
         "request" => "Ship the release package",
