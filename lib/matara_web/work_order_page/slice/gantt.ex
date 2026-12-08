@@ -1,7 +1,7 @@
 defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.{Hold, Pause, Stops}
+  alias MataraWeb.WorkOrderPage.Slice.{Hold, Pause, Review, Stops}
 
   def build(source) do
     %{order: order, stretches: stretches} = source
@@ -55,11 +55,17 @@ defmodule MataraWeb.WorkOrderPage.Slice.Gantt do
       on_hold?: Hold.held?(item),
       held_at: worked? && Hold.held_at(source, item),
       holds: if(worked?, do: Hold.stretches(source, item.id), else: []),
-      needs_you: Map.get(needs_you, item.id, []) ++ paused_stretches(source, item.id, stretches),
+      needs_you:
+        Map.get(needs_you, item.id, []) ++
+          paused_stretches(source, item.id, stretches) ++ review_stretches(source, item),
       asks: asks(item, source),
       send_backs: Map.get(source.send_backs, item.id, []),
       own_spend_nano: item.own_spend_nano
     }
+  end
+
+  defp review_stretches(source, item) do
+    if item.id == source.order.root_item_id, do: Review.stretches(source, item.id), else: []
   end
 
   defp paused_stretches(source, item_id, %{working: [_ | _]}),

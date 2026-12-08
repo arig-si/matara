@@ -3,6 +3,7 @@ defmodule MataraWeb.WorkOrderPage.Outcome do
   use Phoenix.Component
 
   alias MataraWeb.Components.Card
+  alias MataraWeb.WorkOrderPage.DetailsElements, as: Details
   alias MataraWeb.WorkOrderPage.Expandable
   alias MataraWeb.WorkOrderPage.OutcomeElements, as: Element
 
@@ -17,9 +18,57 @@ defmodule MataraWeb.WorkOrderPage.Outcome do
       aria-labelledby="work-order-outcome-label"
     >
       <h2 id="work-order-outcome-label" class="theme-heading">Outcome</h2>
-      <.body :if={@data.status == :accepted} data={@data} />
+      <.delivery :if={@data.status in [:delivered, :accepted]} data={@data} />
       <.reason :if={@data.status == :cancelled} reason={@data.cancel_reason} />
+      <.rejected :for={delivery <- @data.rejected} delivery={delivery} />
     </Card.card>
+    """
+  end
+
+  attr :data, :map, required: true
+
+  defp delivery(assigns) do
+    ~H"""
+    <Element.entry id="work-order-delivery">
+      <Element.meta>
+        <strong :if={@data.attempt}>Attempt {@data.attempt}</strong>
+        <span :if={@data.delivered_at}>
+          Delivered <Details.clock at={@data.delivered_at} />
+        </span>
+        <Element.badge :if={@data.status == :delivered} tone={:waiting}>
+          Waiting for your review
+        </Element.badge>
+        <Element.badge :if={@data.status == :accepted} tone={:accepted}>
+          Accepted<span :if={@data.decided_at}><Details.clock at={@data.decided_at} /></span>
+        </Element.badge>
+      </Element.meta>
+      <.body data={@data} />
+    </Element.entry>
+    """
+  end
+
+  attr :delivery, :map, required: true
+
+  defp rejected(assigns) do
+    ~H"""
+    <Element.entry id={"work-order-rejected-#{@delivery.attempt}"} class="wop-outcome-rejected">
+      <Element.meta>
+        <strong>Attempt {@delivery.attempt}</strong>
+        <span>Delivered <Details.clock at={@delivery.at} /></span>
+        <Element.badge tone={:rejected}>
+          Rejected <Details.clock at={@delivery.decision.at} />
+        </Element.badge>
+      </Element.meta>
+      <Expandable.expandable_markdown
+        :if={@delivery.result}
+        id={"work-order-rejected-#{@delivery.attempt}-result"}
+        text={@delivery.result}
+        more="Show the full result"
+        less="Show less"
+      />
+      <p :if={@delivery.decision.reason} class="theme-label">Why you rejected it</p>
+      <Element.quote :if={@delivery.decision.reason}>{@delivery.decision.reason}</Element.quote>
+    </Element.entry>
     """
   end
 

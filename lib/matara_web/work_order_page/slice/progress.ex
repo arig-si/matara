@@ -1,7 +1,7 @@
 defmodule MataraWeb.WorkOrderPage.Slice.Progress do
   @moduledoc false
 
-  alias MataraWeb.WorkOrderPage.Slice.Pause
+  alias MataraWeb.WorkOrderPage.Slice.{Pause, Review}
 
   @path ["Submitted", "Committed", "In work", "Delivered", "Accepted"]
 
@@ -28,7 +28,7 @@ defmodule MataraWeb.WorkOrderPage.Slice.Progress do
   end
 
   defp position("accepted"), do: 5
-  defp position("in_review"), do: 4
+  defp position("in_review"), do: 3
   defp position(state) when state in ["in_work", "paused"], do: 2
   defp position(_state), do: 1
 
@@ -78,9 +78,28 @@ defmodule MataraWeb.WorkOrderPage.Slice.Progress do
   defp waiting(%{state: "in_handoff"} = root, source),
     do: "Waiting for the #{Map.get(source.station_names, root.station_id)} to commit"
 
-  defp waiting(%{state: "in_review"}, _source), do: "Waiting for you to accept or send back"
-  defp waiting(%{state: "in_work"} = root, source), do: work_items_line(root, source)
+  defp waiting(%{state: "in_review"} = root, source) do
+    case Review.since(source, root.id) do
+      nil -> "Waiting for your review"
+      at -> Calendar.strftime(at, "%b %-d, %H:%M UTC") <> "\nWaiting for your review"
+    end
+  end
+
+  defp waiting(%{state: "in_work"} = root, source),
+    do:
+      [attempt_line(root), work_items_line(root, source)]
+      |> Enum.reject(&is_nil/1)
+      |> join_lines()
+
   defp waiting(_root, _source), do: nil
+
+  defp join_lines([]), do: nil
+  defp join_lines(lines), do: Enum.join(lines, " · ")
+
+  defp attempt_line(%{attempt: 2}), do: "Second attempt"
+  defp attempt_line(%{attempt: 3}), do: "Third attempt"
+  defp attempt_line(%{attempt: attempt}) when attempt > 3, do: "Attempt #{attempt}"
+  defp attempt_line(_root), do: nil
 
   defp work_items_line(root, source) do
     children = Enum.filter(source.items, &(&1.parent_id == root.id))

@@ -5,30 +5,45 @@ defmodule MataraWeb.WorkOrderPage.Slice.Outcome do
 
   def build(%{order: order, floor: floor, items: items, events: events} = source) do
     root = Enum.find(items, &(&1.id == order.root_item_id))
+    deliveries = source.deliveries
+
+    base = %{
+      status: :none,
+      result: nil,
+      attachments: [],
+      cancel_reason: nil,
+      attempt: nil,
+      delivered_at: nil,
+      decided_at: nil,
+      rejected: rejected(deliveries)
+    }
 
     case {Stage.of(source), root.state} do
       {:submitted, _} ->
-        %{status: :none, result: nil, attachments: [], cancel_reason: nil}
+        base
 
-      {_, "accepted"} ->
-        %{
-          status: :accepted,
+      {_, state} when state in ["accepted", "in_review"] ->
+        current = List.last(deliveries)
+
+        Map.merge(base, %{
+          status: if(state == "accepted", do: :accepted, else: :delivered),
           result: root.result,
           attachments: for(a <- root.returned_attachments, do: Attachment.link(a, floor)),
-          cancel_reason: nil
-        }
+          attempt: current && current.attempt,
+          delivered_at: current && current.at,
+          decided_at: current && current.decision && current.decision.at
+        })
 
       {_, "cancelled"} ->
-        %{
-          status: :cancelled,
-          result: nil,
-          attachments: [],
-          cancel_reason: cancel_reason(events, root.id)
-        }
+        %{base | status: :cancelled, cancel_reason: cancel_reason(events, root.id)}
 
       _ ->
-        %{status: :none, result: nil, attachments: [], cancel_reason: nil}
+        base
     end
+  end
+
+  defp rejected(deliveries) do
+    for %{decision: %{kind: :rejected}} = delivery <- deliveries, do: delivery
   end
 
   defp cancel_reason(events, root_id) do

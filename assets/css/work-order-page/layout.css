@@ -62,9 +62,6 @@
 }
 
 @media (min-width: 900px) {
-  .wop-cell-outcome { order: 2; }
-  .wop-cell-needs-you { order: 3; }
-
   .wop-work-item-panel {
     inset: 0 0 0 auto;
     inline-size: min(480px, 92vw);

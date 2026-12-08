@@ -60,6 +60,9 @@ defmodule MataraWeb.WorkOrderPage.Summary do
     </Element.facts>
     <Element.facts :if={is_nil(@data.ended_at)}>
       <Element.fact label="In work for">{Format.duration(@data.in_work_seconds)}</Element.fact>
+      <Element.fact :if={@data.review_waiting_seconds} label="Waiting for your review">
+        {Format.duration(@data.review_waiting_seconds)}
+      </Element.fact>
       <Element.fact :if={@data.paused_seconds > 0} label="Paused for">
         {Format.duration(@data.paused_seconds)}
       </Element.fact>
