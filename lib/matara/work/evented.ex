@@ -20,7 +20,8 @@ defmodule Matara.Work.Evented do
     RunnerStream,
     RunnerTokens,
     Text,
-    Transcripts
+    Transcripts,
+    WorkItems
   }
 
   alias Matara.Work.{Ids, Policy, Runner, Views, WorkOrder}
@@ -64,6 +65,48 @@ defmodule Matara.Work.Evented do
            |> where([ask], ask.work_order_id == ^id)
            |> preload([:text, :answer_text])
            |> Page.paginate(:id, page, & &1, Ids.ask_id_format()) do
+      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
+    end
+  end
+
+  defdelegate get_work_item(scope, id), to: WorkItems, as: :get
+
+  def list_work_items(scope, work_order_id, page) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id) do
+      scope
+      |> WorkItems.readable()
+      |> where([item], item.work_order_id == ^id)
+      |> paginate_work_items(page)
+    end
+  end
+
+  def list_children(scope, parent_id, page) do
+    with {:ok, parent} <- WorkItems.fetch(scope, parent_id),
+         do: parent.id |> WorkItems.children() |> paginate_work_items(page)
+  end
+
+  def get_budget(scope, work_item_id) do
+    with {:ok, item} <- WorkItems.fetch(scope, work_item_id), do: {:ok, WorkItems.budget(item)}
+  end
+
+  def work_item_titles(scope, work_order_id, ids) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
+         do: {:ok, WorkItems.titles(scope, id, ids)}
+  end
+
+  def count_work_items(scope, work_order_id) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
+         do: {:ok, WorkItems.counts(scope, id)}
+  end
+
+  def list_troubled_work_items(scope, work_order_id, page) do
+    with {:ok, id} <- visible_work_order_id(scope, work_order_id) do
+      scope |> WorkItems.troubled(id) |> paginate_work_items(page)
+    end
+  end
+
+  defp paginate_work_items(query, page) do
+    with {:ok, page} <- Page.paginate(query, :id, page, & &1, Ids.work_item_id_format()) do
       {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
     end
   end
