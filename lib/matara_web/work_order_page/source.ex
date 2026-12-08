@@ -26,6 +26,7 @@ defmodule MataraWeb.WorkOrderPage.Source do
          stretches: EventFacts.stretches(events),
          ask_log: EventFacts.ask_log(events),
          send_backs: EventFacts.send_backs(events),
+         holds: EventFacts.holds(events),
          selected: selected(scope, items, selected_work_item_id)
        }}
     else

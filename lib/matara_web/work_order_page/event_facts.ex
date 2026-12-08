@@ -45,6 +45,37 @@ defmodule MataraWeb.WorkOrderPage.EventFacts do
         do: {ask_id, event.work_item_id}
   end
 
+  def holds(events) do
+    events
+    |> Enum.sort_by(& &1.seq)
+    |> Enum.filter(&(&1.kind == "wanted_changed"))
+    |> Enum.reduce(%{}, fn event, acc ->
+      Map.update(acc, event.work_item_id, hold_step([], event), &hold_step(&1, event))
+    end)
+    |> Map.new(fn {id, stretches} -> {id, Enum.reverse(stretches)} end)
+  end
+
+  defp hold_step(stretches, %{at: at, detail: detail}) do
+    kind = hold_kind(detail["reason"])
+
+    case {stretches, kind} do
+      {[%{kind: open, to: nil} | _], new} when open == new ->
+        stretches
+
+      {[%{to: nil} = open | rest], _} ->
+        hold_step([%{open | to: at} | rest], %{at: at, detail: detail})
+
+      {_, nil} ->
+        stretches
+
+      {_, kind} ->
+        [%{kind: kind, from: at, to: nil, detail: detail["reason_text"]} | stretches]
+    end
+  end
+
+  defp hold_kind("held_" <> kind), do: kind
+  defp hold_kind(_reason), do: nil
+
   def send_backs(events) do
     events
     |> Enum.filter(&(&1.kind == "rejected"))
