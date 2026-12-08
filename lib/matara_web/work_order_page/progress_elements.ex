@@ -81,8 +81,16 @@ defmodule MataraWeb.WorkOrderPage.ProgressElements do
       datetime={DateTime.to_iso8601(@at)}
       title={Calendar.strftime(@at, "%b %-d, %Y at %H:%M UTC")}
     >
-      {Calendar.strftime(@at, "%b %-d, %H:%M")}
+      {Calendar.strftime(@at, "%b %-d, %H:%M")} UTC
     </time>
+    """
+  end
+
+  slot :inner_block, required: true
+
+  def waiting(assigns) do
+    ~H"""
+    <span class="wop-progress-waiting">{render_slot(@inner_block)}</span>
     """
   end
 

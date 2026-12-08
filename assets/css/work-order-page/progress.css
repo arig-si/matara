@@ -95,6 +95,18 @@
   line-height: 1.3;
 }
 
+.wop-progress-step > :not(.wop-progress-bead, .wop-progress-edge, .wop-progress-name) {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.wop-progress-waiting {
+  color: var(--text);
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
 .wop-progress-mark {
   margin-block-start: 4px;
   padding: 2px 6px;
@@ -144,6 +156,7 @@
   .wop-progress-name { font-size: 15px; }
   .wop-progress-fact { font-size: 13px; grid-auto-flow: column; gap: 0 12px; }
   .wop-progress-fact-part + .wop-progress-fact-part::before { content: "·"; margin-inline-end: 6px; }
+  .wop-progress-waiting { font-size: 12.5px; }
   .wop-progress-mark { font-size: 12.5px; padding: 3px 10px; }
 }
 

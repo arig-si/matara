@@ -33,12 +33,6 @@ defmodule MataraWeb.WorkOrderPage.Summary do
     <Element.status state="in_handoff" class="wop-summary-state">Submitted</Element.status>
     <Element.title id="work-order-summary-title">{@data.title}</Element.title>
     <Progress.progress data={@data.progress} />
-    <Element.facts>
-      <Element.fact label="Submitted">
-        <Element.ago at={@data.started_at} seconds={@data.elapsed_seconds} />
-      </Element.fact>
-      <Element.fact label="Budget">{usd(@data.budget_nano)}</Element.fact>
-    </Element.facts>
     <Element.details>
       <.floor_link floor={%{id: @data.floor_id, name: @data.floor_name}} />
     </Element.details>
@@ -67,7 +61,6 @@ defmodule MataraWeb.WorkOrderPage.Summary do
     </Element.facts>
     <Element.details>
       <.floor_link floor={%{id: @data.floor_id, name: @data.floor_name}} />
-      {" · submitted "}<Element.moment at={@data.started_at} />
     </Element.details>
     """
   end

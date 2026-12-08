@@ -78,26 +78,4 @@ defmodule MataraWeb.WorkOrderPage.SummaryElements do
     </button>
     """
   end
-
-  attr :at, DateTime, required: true
-  attr :seconds, :integer, required: true
-
-  def ago(assigns) do
-    ~H"""
-    <time
-      datetime={DateTime.to_iso8601(@at)}
-      title={Calendar.strftime(@at, "%b %-d, %Y at %H:%M UTC")}
-    >
-      {MataraWeb.WorkOrderPage.Format.ago(@seconds)}
-    </time>
-    """
-  end
-
-  attr :at, DateTime, required: true
-
-  def moment(assigns) do
-    ~H"""
-    <time datetime={DateTime.to_iso8601(@at)}>{Calendar.strftime(@at, "%b %-d, %Y at %H:%M UTC")}</time>
-    """
-  end
 end

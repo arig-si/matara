@@ -24,6 +24,7 @@ defmodule MataraWeb.WorkOrderPage.Progress do
         <Element.edge :if={step.edge}>{step.edge}</Element.edge>
         <Element.name status_text={status_text(step.status)}>{step.name}</Element.name>
         <.fact key={step.key} fact={step.fact} />
+        <Element.waiting :if={step.waiting}>{step.waiting}</Element.waiting>
         <Element.mark :for={mark <- step.marks}>{mark}</Element.mark>
       </Element.step>
     </Element.strip>
