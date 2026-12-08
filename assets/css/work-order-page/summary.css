@@ -13,6 +13,7 @@
 .wop-summary-steps { grid-area: steps; }
 .wop-summary-facts { grid-area: facts; }
 .wop-summary-submitted { grid-template-areas: "floor" "title" "steps" "actions"; }
+.wop-summary-running { grid-template-areas: "floor" "title" "steps" "facts" "actions"; }
 .wop-summary-actions { grid-area: actions; }
 
 .wop-summary-title {
@@ -57,6 +58,10 @@
   .wop-summary-submitted {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "floor floor" "title actions" "steps steps";
+  }
+  .wop-summary-running {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "floor floor" "title actions" "steps steps" "facts facts";
   }
   .wop-summary-steps { margin-block-start: 6px; }
   .wop-summary-title { font-size: 34px; }

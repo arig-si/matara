@@ -16,7 +16,11 @@ defmodule MataraWeb.WorkOrderPage.Summary do
     ~H"""
     <Card.card
       variant="theme-panel"
-      class={["wop-summary", @data.stage == :submitted && "wop-summary-submitted"]}
+      class={[
+        "wop-summary",
+        @data.stage == :submitted && "wop-summary-submitted",
+        (@data.stage != :submitted and is_nil(@data.ended_at)) && "wop-summary-running"
+      ]}
       id="work-order-summary"
       aria-labelledby="work-order-summary-title"
     >
@@ -61,6 +65,10 @@ defmodule MataraWeb.WorkOrderPage.Summary do
       </Element.fact>
       <.spent data={@data} />
     </Element.facts>
+    <Element.actions :if={is_nil(@data.ended_at)}>
+      <Element.action id="work-order-cancel">Cancel</Element.action>
+      <Element.action id="work-order-change-budget">Change budget</Element.action>
+    </Element.actions>
     """
   end
 
