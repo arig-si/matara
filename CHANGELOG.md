@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Add a dev Work Order page at /dev/work-orders/:id that shows every state of a Work Order and lets the customer answer, change the budget, amend, accept, reject and cancel (#133)
 - Give the event-sourced Work Order its History, built by a background projection (#124)
 - Keep a Work Item's transcript on the event-sourced side (#122)
 - Bring attachments and the profile change to the event-sourced Work Item (#123)
