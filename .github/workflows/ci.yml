@@ -75,6 +75,12 @@ jobs:
           mix assets.setup
           mix assets.build
 
+      - name: Check the generated Chelekom components
+        env:
+          MIX_ENV: dev
+          HEX_OFFLINE: "1"
+        run: mix matara.chelekom.regen --check
+
       - run: mix test --warnings-as-errors
 
   # Every commit on main gets an image tagged with its full SHA, once check has

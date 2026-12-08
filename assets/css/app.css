@@ -276,6 +276,77 @@
   --color-silver-border-dark: var(--silver-border-dark);
   --color-form-white-text: var(--form-white-text);
   --color-form-white-focus: var(--form-white-focus);
+  --color-base-text-hover-light: var(--base-text-hover-light);
+  --color-base-text-hover-dark: var(--base-text-hover-dark);
+  --color-base-disabled-bg-dark: var(--base-disabled-bg-dark);
+  --color-base-disabled-text-light: var(--base-disabled-text-light);
+  --color-base-disabled-text-dark: var(--base-disabled-text-dark);
+  --color-base-disabled-border-light: var(--base-disabled-border-light);
+  --color-base-disabled-border-dark: var(--base-disabled-border-dark);
+  --color-base-tab-bg-light: var(--base-tab-bg-light);
+  --color-ring-dark: var(--ring-dark);
+  --color-default-light-gray: var(--default-light-gray);
+  --color-default-device-dark: var(--default-device-dark);
+  --color-default-gray: var(--default-gray);
+  --color-range-light-gray: var(--range-light-gray);
+  --color-silver-hover-bordered-light: var(--silver-hover-bordered-light);
+  --color-silver-hover-bordered-dark: var(--silver-hover-bordered-dark);
+  --color-base-form-border-light: var(--base-form-border-light);
+  --color-base-form-border-dark: var(--base-form-border-dark);
+  --color-base-form-focus-dark: var(--base-form-focus-dark);
+  --color-checkbox-white-checked: var(--checkbox-white-checked);
+  --color-checkbox-dark-checked: var(--checkbox-dark-checked);
+  --color-checkbox-unchecked-dark: var(--checkbox-unchecked-dark);
+  --color-checkbox-primary-checked: var(--checkbox-primary-checked);
+  --color-checkbox-secondary-checked: var(--checkbox-secondary-checked);
+  --color-checkbox-success-checked: var(--checkbox-success-checked);
+  --color-checkbox-warning-checked: var(--checkbox-warning-checked);
+  --color-checkbox-danger-checked: var(--checkbox-danger-checked);
+  --color-checkbox-info-checked: var(--checkbox-info-checked);
+  --color-checkbox-misc-checked: var(--checkbox-misc-checked);
+  --color-checkbox-dawn-checked: var(--checkbox-dawn-checked);
+  --color-checkbox-silver-checked: var(--checkbox-silver-checked);
+  --color-stepper-loading-icon-fill: var(--stepper-loading-icon-fill);
+  --color-stepper-current-step-text-light: var(
+      --stepper-current-step-text-light
+  );
+  --color-stepper-current-step-text-dark: var(
+      --stepper-current-step-text-dark
+  );
+  --color-stepper-current-step-border-light: var(
+      --stepper-current-step-border-light
+  );
+  --color-stepper-current-step-border-dark: var(
+      --stepper-current-step-border-dark
+  );
+  --color-stepper-completed-step-bg-light: var(
+      --stepper-completed-step-bg-light
+  );
+  --color-stepper-completed-step-bg-dark: var(
+      --stepper-completed-step-bg-dark
+  );
+  --color-stepper-completed-step-border-light: var(
+      --stepper-completed-step-border-light
+  );
+  --color-stepper-completed-step-border-dark: var(
+      --stepper-completed-step-border-dark
+  );
+  --color-stepper-canceled-step-bg-light: var(
+      --stepper-canceled-step-bg-light
+  );
+  --color-stepper-canceled-step-bg-dark: var(--stepper-canceled-step-bg-dark);
+  --color-stepper-canceled-step-border-light: var(
+      --stepper-canceled-step-border-light
+  );
+  --color-stepper-canceled-step-border-dark: var(
+      --stepper-canceled-step-border-dark
+  );
+  --color-stepper-separator-completed-border-light: var(
+      --stepper-separator-completed-border-light
+  );
+  --color-stepper-separator-completed-border-dark: var(
+      --stepper-separator-completed-border-dark
+  );
 }
 
 /* Make LiveView wrapper divs transparent for layout */
