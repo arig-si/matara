@@ -52,4 +52,4 @@
 .wop-outcome-badge[data-tone="waiting"] { border-color: var(--needs-you-border); color: var(--needs-you-border); }
 .wop-outcome-badge[data-tone="accepted"] { border-color: var(--state-accepted); color: var(--state-accepted); }
 .wop-outcome-badge[data-tone="rejected"] { border-color: var(--faint); color: var(--muted); }
-.wop-outcome-rejected .wop-prose { color: var(--muted); }
+.wop-outcome-rejected .markdown-prose { color: var(--muted); }

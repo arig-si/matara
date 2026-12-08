@@ -1,4 +1,4 @@
-.wop-outcome-toggle {
+.expandable-markdown-toggle {
   display: inline-block;
   margin-block-start: 6px;
   padding: 8px 0;
@@ -6,12 +6,12 @@
   cursor: pointer;
 }
 
-.wop-outcome-toggle[aria-expanded="false"] .wop-outcome-toggle-less,
-.wop-outcome-toggle[aria-expanded="true"] .wop-outcome-toggle-more { display: none; }
+.expandable-markdown-toggle[aria-expanded="false"] .expandable-markdown-toggle-less,
+.expandable-markdown-toggle[aria-expanded="true"] .expandable-markdown-toggle-more { display: none; }
 
-.wop-outcome-toggle[hidden] { display: none; }
+.expandable-markdown-toggle[hidden] { display: none; }
 
-.wop-expandable[data-cut]:not([data-open]) .wop-prose {
+.expandable-markdown[data-cut]:not([data-open]) .markdown-prose {
   max-block-size: var(--cut-limit, 15em);
   overflow: hidden;
   -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent);

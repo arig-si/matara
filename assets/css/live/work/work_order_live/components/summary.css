@@ -12,7 +12,7 @@
 .wop-summary-title { grid-area: title; }
 .wop-summary-submission { grid-area: submission; }
 .wop-summary-steps { grid-area: steps; }
-.wop-summary-facts { grid-area: facts; }
+.facts { grid-area: facts; }
 .wop-summary-actions { grid-area: actions; }
 
 .wop-summary-title {

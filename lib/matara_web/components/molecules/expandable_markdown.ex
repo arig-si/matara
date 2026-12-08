@@ -12,7 +12,12 @@ defmodule MataraWeb.Components.Molecules.ExpandableMarkdown do
 
   def expandable_markdown(assigns) do
     ~H"""
-    <div id={"#{@id}-expandable"} class="wop-expandable" data-cut-size={@cut} phx-hook=".Expandable">
+    <div
+      id={"#{@id}-expandable"}
+      class="expandable-markdown"
+      data-cut-size={@cut}
+      phx-hook=".Expandable"
+    >
       <script :type={Phoenix.LiveView.ColocatedHook} name=".Expandable">
         export default {
           mounted() {
@@ -58,14 +63,14 @@ defmodule MataraWeb.Components.Molecules.ExpandableMarkdown do
       <Markdown.markdown id={@id} text={@text} data-expandable-body />
       <button
         type="button"
-        class="wop-outcome-toggle theme-link"
+        class="expandable-markdown-toggle theme-link"
         aria-expanded="false"
         aria-controls={@id}
         data-expandable-toggle
         hidden
       >
-        <span class="wop-outcome-toggle-more">{@more}</span>
-        <span class="wop-outcome-toggle-less">{@less}</span>
+        <span class="expandable-markdown-toggle-more">{@more}</span>
+        <span class="expandable-markdown-toggle-less">{@less}</span>
       </button>
     </div>
     """

@@ -13,7 +13,7 @@ defmodule MataraWeb.Components.Atoms.Markdown do
     assigns = assign(assigns, :html, render(assigns.text))
 
     ~H"""
-    <div id={@id} class={["wop-prose", @class]} {@rest}>{@html}</div>
+    <div id={@id} class={["markdown-prose", @class]} {@rest}>{@html}</div>
     """
   end
 

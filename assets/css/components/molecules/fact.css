@@ -1,35 +1,35 @@
-.wop-summary-facts {
+.facts {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 22px;
   margin: 0;
 }
 
-.wop-summary-fact {
+.fact {
   display: inline-flex;
   flex-direction: column;
   gap: 1px;
 }
 
-.wop-summary-fact-label {
+.fact-label {
   color: var(--muted);
   font-size: 12.5px;
   font-weight: 600;
 }
 
-.wop-summary-fact strong { font-size: 17px; font-weight: 700; }
+.fact strong { font-size: 17px; font-weight: 700; }
 
 @media (min-width: 900px) {
-  .wop-summary-facts { gap: 8px 40px; }
-  .wop-summary-fact strong { font-size: 22px; }
+  .facts { gap: 8px 40px; }
+  .fact strong { font-size: 22px; }
 }
 
-.wop-summary-fact-flag {
+.fact-flag {
   color: var(--needs-you-border);
   font-size: 12.5px;
   font-weight: 700;
 }
-.wop-summary-fact[data-flagged="true"] strong { color: var(--needs-you-border); }
+.fact[data-flagged="true"] strong { color: var(--needs-you-border); }
 
-.wop-summary-fact-below { color: var(--muted); font-size: 12.5px; }
-.wop-summary-fact-below [role="meter"] { min-inline-size: 120px; margin-block-start: 4px; }
+.fact-below { color: var(--muted); font-size: 12.5px; }
+.fact-below [role="meter"] { min-inline-size: 120px; margin-block-start: 4px; }

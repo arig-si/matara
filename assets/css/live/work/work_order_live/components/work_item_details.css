@@ -12,8 +12,8 @@
 .wop-details-title { font-size: 20px; line-height: 1.25; text-wrap: balance; }
 .wop-details-station { margin-block-start: -8px; color: var(--muted); font-size: 13.5px; font-weight: 600; }
 
-.wop-work-item-details .wop-summary-facts { gap: 8px 20px; padding-block: 10px; border-block: 1px solid var(--hairline); }
-.wop-work-item-details .wop-summary-fact strong { font-size: 15px; }
+.wop-work-item-details .facts { gap: 8px 20px; padding-block: 10px; border-block: 1px solid var(--hairline); }
+.wop-work-item-details .fact strong { font-size: 15px; }
 
 .wop-details-section { display: grid; gap: 6px; align-content: start; min-inline-size: 0; }
 .wop-details-section > * { margin: 0; }

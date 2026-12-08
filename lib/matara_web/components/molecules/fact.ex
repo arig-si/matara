@@ -8,7 +8,7 @@ defmodule MataraWeb.Components.Molecules.Fact do
 
   def facts(assigns) do
     ~H"""
-    <div class={["wop-summary-facts", @class]} {@rest}>{render_slot(@inner_block)}</div>
+    <div class={["facts", @class]} {@rest}>{render_slot(@inner_block)}</div>
     """
   end
 
@@ -20,11 +20,11 @@ defmodule MataraWeb.Components.Molecules.Fact do
 
   def fact(assigns) do
     ~H"""
-    <div class="wop-summary-fact" data-flagged={!!@flag} {@rest}>
-      <span class="wop-summary-fact-label">{@label}</span>
+    <div class="fact" data-flagged={!!@flag} {@rest}>
+      <span class="fact-label">{@label}</span>
       <strong>{render_slot(@inner_block)}</strong>
-      <span :if={@flag} class="wop-summary-fact-flag">{@flag}</span>
-      <span :if={@below != []} class="wop-summary-fact-below">{render_slot(@below)}</span>
+      <span :if={@flag} class="fact-flag">{@flag}</span>
+      <span :if={@below != []} class="fact-below">{render_slot(@below)}</span>
     </div>
     """
   end
