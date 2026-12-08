@@ -5,7 +5,7 @@ defmodule MataraWeb.Extension.Forward do
   import Plug.Conn
 
   alias Matara.Extensions.Extension
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias MataraWeb.HttpRelay
   alias MataraWeb.Rest.Errors
 
@@ -38,7 +38,7 @@ defmodule MataraWeb.Extension.Forward do
 
   defp dispatch(conn, item_id, identifier, body) do
     with {:ok, extension} <-
-           Evented.extension_for_runner(conn.assigns.current_scope, item_id, identifier),
+           Work.extension_for_runner(conn.assigns.current_scope, item_id, identifier),
          uri = URI.parse(extension.address),
          {:ok, target} <- target(conn, uri),
          {:ok, headers} <- trusted_headers(extension) do

@@ -3,17 +3,17 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
 
   alias Matara.Access.Scope
   alias Matara.Revisions
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias MataraWeb.Work.WorkOrderLive.Data.EventFacts
 
   @page %{"limit" => 100}
   @ended ~w(accepted cancelled)
 
   def load(scope, work_order_id, selected_work_item_id) do
-    with {:ok, view} <- Evented.get_work_order(scope, work_order_id),
+    with {:ok, view} <- Work.get_work_order(scope, work_order_id),
          id = to_string(view.id),
-         {:ok, item_views} <- all(&Evented.list_work_items(scope, id, &1)),
-         {:ok, ask_views} <- all(&Evented.list_asks(scope, id, &1)),
+         {:ok, item_views} <- all(&Work.list_work_items(scope, id, &1)),
+         {:ok, ask_views} <- all(&Work.list_asks(scope, id, &1)),
          {:ok, entries} <- history(scope, id) do
       topology = Revisions.revision_topology(view.revision_id)
       events = Enum.map(entries, &event/1)
@@ -114,7 +114,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
 
   defp ask(view, scope) do
     %{
-      addressed?: Evented.ask_addressed_to?(view, scope),
+      addressed?: Work.ask_addressed_to?(view, scope),
       id: to_string(view.id),
       item_id: to_string(view.work_item_id),
       asking_item_id: to_string(view.asking_work_item_id),
@@ -170,7 +170,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
   defp selected(_items, _id), do: nil
 
   defp history(scope, id),
-    do: all(&Evented.list_history(scope, id, Map.put(&1, "order", "asc")))
+    do: all(&Work.list_history(scope, id, Map.put(&1, "order", "asc")))
 
   defp all(list) do
     result =

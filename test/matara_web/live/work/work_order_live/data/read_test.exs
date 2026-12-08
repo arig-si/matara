@@ -3,7 +3,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
   import Matara.WorkOrderPageFixtures
 
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias MataraWeb.Work.WorkOrderLive.Data.Read
 
   setup do
@@ -81,10 +81,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       {order, runner} = started(ctx)
 
       {:ok, _} =
-        Evented.post_ask(runner, order.root_item_id, %{"text" => "Which release?", "wait" => true})
+        Work.post_ask(runner, order.root_item_id, %{"text" => "Which release?", "wait" => true})
 
       {:ok, _} =
-        Evented.post_ask(runner, order.root_item_id, %{"text" => "Any colors?", "wait" => false})
+        Work.post_ask(runner, order.root_item_id, %{"text" => "Any colors?", "wait" => false})
 
       slices = read(ctx, order)
 
@@ -126,7 +126,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       runner = runner(ctx, order.root_item_id)
 
       {:ok, _} =
-        Evented.act(runner, order.root_item_id, "push_back", %{"reasons" => "Which one?"})
+        Work.act(runner, order.root_item_id, "push_back", %{"reasons" => "Which one?"})
 
       slices = read(ctx, order)
 
@@ -148,9 +148,9 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       runner = runner(ctx, order.root_item_id)
 
       {:ok, _} =
-        Evented.act(runner, order.root_item_id, "push_back", %{"reasons" => "Which one?"})
+        Work.act(runner, order.root_item_id, "push_back", %{"reasons" => "Which one?"})
 
-      {:ok, _} = Evented.act(ctx.customer, order.root_item_id, "amend", %{"reply" => "This one."})
+      {:ok, _} = Work.act(ctx.customer, order.root_item_id, "amend", %{"reply" => "This one."})
 
       assert read(ctx, order).needs_you.pushed_back == nil
     end
@@ -177,7 +177,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
     test "rejected, it starts a second attempt and keeps the first", ctx do
       {order, runner} = started(ctx)
       deliver(runner, order.root_item_id, "First try.")
-      {:ok, _} = Evented.act(ctx.customer, order.root_item_id, "reject", %{"reason" => "Shorter"})
+      {:ok, _} = Work.act(ctx.customer, order.root_item_id, "reject", %{"reason" => "Shorter"})
       slices = read(ctx, order)
 
       assert slices.needs_you.delivery == nil
@@ -199,7 +199,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
     test "accepted: all steps done, totals, no counters, nothing needs the customer", ctx do
       {order, runner} = started(ctx)
       deliver(runner, order.root_item_id, "All done.")
-      {:ok, _} = Evented.act(ctx.customer, order.root_item_id, "accept", %{})
+      {:ok, _} = Work.act(ctx.customer, order.root_item_id, "accept", %{})
       slices = read(ctx, order)
 
       assert %{state: "accepted", label: "Accepted", step: 5, next: nil, duration: nil, at: at} =
@@ -222,10 +222,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       {order, runner} = started(ctx)
 
       {:ok, _} =
-        Evented.post_ask(runner, order.root_item_id, %{"text" => "Which release?", "wait" => true})
+        Work.post_ask(runner, order.root_item_id, %{"text" => "Which release?", "wait" => true})
 
       {:ok, _} =
-        Evented.act(ctx.customer, order.root_item_id, "cancel", %{"reason" => "Not needed"})
+        Work.act(ctx.customer, order.root_item_id, "cancel", %{"reason" => "Not needed"})
 
       slices = read(ctx, order)
 
@@ -248,7 +248,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       work(ctx, child_runner, child.id)
 
       {:ok, _} =
-        Evented.report_session(child_runner, child.id, %{
+        Work.report_session(child_runner, child.id, %{
           "status" => "gave_up",
           "run" => 1,
           "reason" => "Station setup failed (exit status 7)."

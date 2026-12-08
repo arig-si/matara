@@ -2,7 +2,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   @moduledoc false
 
   alias Matara.{CrossContext, Repo}
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias Matara.Access.Scope
   alias MataraWeb.CustomerMcp.Trouble
   alias MataraWeb.WorkJson
@@ -13,11 +13,11 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
     read_snapshot(fn ->
       with {:ok, scope} <- refresh_scope(scope),
            :ok <- require_person(scope),
-           {:ok, work_order} <- Evented.get_work_order(scope, id),
+           {:ok, work_order} <- Work.get_work_order(scope, id),
            order = order(work_order),
            {:ok, asks} <- ask_page(scope, order.work_order_id, page(args, "asks_after")),
            {:ok, approvals} <-
-             Evented.list_waiting_approval_requests(
+             Work.list_waiting_approval_requests(
                scope,
                order.work_order_id,
                page(args, "approvals_after")
@@ -86,7 +86,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   defp page(args, cursor), do: %{"limit" => Map.get(args, "limit", 50), "after" => args[cursor]}
 
   defp ask_page(scope, order_id, page) do
-    with {:ok, page} <- Evented.list_addressed_open_asks(scope, order_id, page) do
+    with {:ok, page} <- Work.list_addressed_open_asks(scope, order_id, page) do
       {:ok, %{page | data: Enum.map(page.data, &ask_entry/1)}}
     end
   end
@@ -119,7 +119,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   end
 
   defp cue_for("push_back", order) do
-    detail = Evented.root_push_back(order.work_order_id) || %{}
+    detail = Work.root_push_back(order.work_order_id) || %{}
 
     %{
       kind: "push_back",

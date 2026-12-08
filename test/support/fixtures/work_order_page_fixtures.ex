@@ -1,6 +1,6 @@
 defmodule Matara.WorkOrderPageFixtures do
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
-  alias Matara.Work.Evented
+  alias Matara.Work
 
   def floor_with_stations do
     projections = WorkProjections.start()
@@ -31,7 +31,7 @@ defmodule Matara.WorkOrderPageFixtures do
 
   def submit(%{customer: customer, floor: floor}, attrs \\ %{}) do
     {:ok, order} =
-      Evented.submit_work_order(
+      Work.submit_work_order(
         customer,
         Map.merge(
           %{
@@ -50,24 +50,24 @@ defmodule Matara.WorkOrderPageFixtures do
   def settle(%{projections: projections}), do: WorkProjections.settle(projections)
 
   def runner(%{runtime: runtime}, item_id) do
-    {:ok, %{token: token}} = Evented.mint_runner_token(runtime, item_id, %{"run" => 1})
+    {:ok, %{token: token}} = Work.mint_runner_token(runtime, item_id, %{"run" => 1})
     {:ok, runner} = CrossContext.authenticate_token(token)
     runner
   end
 
   def commit(runner, item_id) do
-    {:ok, _item} = Evented.act(runner, item_id, "commit", %{"understanding" => "Ready"})
+    {:ok, _item} = Work.act(runner, item_id, "commit", %{"understanding" => "Ready"})
     :ok
   end
 
   def work(%{runtime: runtime}, runner, item_id) do
-    {:ok, _} = Evented.report_actual(runtime, item_id, %{"value" => "running", "run" => 1})
-    {:ok, _} = Evented.report_session(runner, item_id, %{"status" => "working", "run" => 1})
+    {:ok, _} = Work.report_actual(runtime, item_id, %{"value" => "running", "run" => 1})
+    {:ok, _} = Work.report_session(runner, item_id, %{"status" => "working", "run" => 1})
   end
 
   def child(runner, parent_id, attrs \\ %{}) do
     {:ok, child} =
-      Evented.create_child(
+      Work.create_child(
         runner,
         parent_id,
         Map.merge(
@@ -85,12 +85,12 @@ defmodule Matara.WorkOrderPageFixtures do
   end
 
   def spend(runner, item_id, nano) do
-    {:ok, _} = Evented.report_spend(runner, item_id, %{"amount_nano" => nano, "model" => "qa"})
+    {:ok, _} = Work.report_spend(runner, item_id, %{"amount_nano" => nano, "model" => "qa"})
     :ok
   end
 
   def deliver(runner, item_id, result \\ "# Done\n\nIt works.") do
-    {:ok, _item} = Evented.act(runner, item_id, "return", %{"result" => result})
+    {:ok, _item} = Work.act(runner, item_id, "return", %{"result" => result})
     :ok
   end
 end

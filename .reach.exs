@@ -1,14 +1,4 @@
 # See deps/reach/guides/overview.md and deps/reach/guides/configuration.md
-work_facade = "evented"
-
-work_internals =
-  "lib/matara/work/*"
-  |> Path.wildcard()
-  |> Enum.map(&(&1 |> Path.basename() |> Path.rootname()))
-  |> Enum.uniq()
-  |> Enum.reject(&(&1 == work_facade))
-  |> Enum.map(&"Matara.Work.#{Macro.camelize(&1)}.*")
-
 [
   layers: [
     platform: [
@@ -171,8 +161,7 @@ work_internals =
          "Matara.Floors.*.*",
          "Matara.Revisions.*.*",
          "Matara.Repositories.*.*",
-         "Matara.Work.#{Macro.camelize(work_facade)}.*.*"
-         | work_internals
+         "Matara.Work.*.*"
        ]}
     ]
   ],

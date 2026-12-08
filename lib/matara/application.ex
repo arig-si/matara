@@ -12,7 +12,7 @@ defmodule Matara.Application do
       MataraWeb.Telemetry,
       Matara.Repo,
       Matara.EventStore.Supervisor,
-      Matara.Work.Evented.Partition,
+      Matara.Work.Partition,
       {MataraWeb.WorkItemMcp.Server, transport: {:streamable_http, start: true}},
       {MataraWeb.CustomerMcp.Server,
        transport: {:streamable_http, start: true}, session_store: false},
@@ -45,17 +45,17 @@ defmodule Matara.Application do
   defp heartbeat_children do
     if Matara.Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox,
       do: [],
-      else: [Matara.Work.HeartbeatClock, Matara.Work.Evented.RunnerWatch]
+      else: [Matara.Work.RunnerWatch]
   end
 
   defp projections do
     if Matara.Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox,
       do: [],
       else: [
-        {Matara.EventStore.Projection, Matara.Work.Evented.InboxProjection.projection()},
-        {Matara.EventStore.Projection, Matara.Work.Evented.WantedProjection.projection()},
-        {Matara.EventStore.Projection, Matara.Work.Evented.HistoryProjection.projection()},
-        {Matara.EventStore.Projection, Matara.Work.Evented.ApprovalClosingProjection.projection()}
+        {Matara.EventStore.Projection, Matara.Work.InboxProjection.projection()},
+        {Matara.EventStore.Projection, Matara.Work.WantedProjection.projection()},
+        {Matara.EventStore.Projection, Matara.Work.HistoryProjection.projection()},
+        {Matara.EventStore.Projection, Matara.Work.ApprovalClosingProjection.projection()}
       ]
   end
 

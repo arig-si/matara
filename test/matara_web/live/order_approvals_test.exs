@@ -4,7 +4,7 @@ defmodule MataraWeb.OrderApprovalsTest do
   import Matara.AcceptanceFixtures
 
   alias Matara.{CrossContext, WorkProjections}
-  alias Matara.Work.Evented
+  alias Matara.Work
 
   setup do
     projections = WorkProjections.start()
@@ -88,7 +88,7 @@ defmodule MataraWeb.OrderApprovalsTest do
     assert resource(ctx.person, :get, "/approval-requests?work_order_id=#{ctx.order}") == []
     assert %{"approval_waiting" => false} = resource(ctx.person, :get, ctx.item)
     {:ok, runner_scope} = CrossContext.authenticate_token(ctx.runner)
-    assert Evented.approval_revision(runner_scope, ctx.item_id) == {:ok, 0}
+    assert Work.approval_revision(runner_scope, ctx.item_id) == {:ok, 0}
 
     assert [%{"work_item_id" => item_id, "detail" => %{"tool_name" => ^tool_name}}] =
              resource(

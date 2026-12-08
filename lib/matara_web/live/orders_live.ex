@@ -4,7 +4,7 @@ defmodule MataraWeb.OrdersLive do
   alias MataraWeb.Components.Layouts.PageContainer
 
   alias Matara.CrossContext
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias MataraWeb.Components.{Card, Table}
   import MataraWeb.OrderComponents, only: [display_state: 1, state_label: 1]
   import MataraWeb.WorkComponents, only: [load_more: 1, state_bead: 1, usd: 1]
@@ -18,7 +18,7 @@ defmodule MataraWeb.OrdersLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    if connected?(socket), do: Evented.subscribe_work_orders()
+    if connected?(socket), do: Work.subscribe_work_orders()
 
     {:ok, socket |> assign(page_title: "Work Orders", limit: @page_size) |> load()}
   end

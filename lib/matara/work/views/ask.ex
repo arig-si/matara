@@ -6,7 +6,7 @@ defmodule Matara.Work.Views.Ask do
 
   alias Ecto.Multi
   alias Matara.Work.Events.{AskAnswered, AskAsked, AskClosed}
-  alias Matara.Work.Evented.Text
+  alias Matara.Work.Text
   alias Matara.Work.Ids
 
   @primary_key {:id, TypeID, prefix: Ids.ask_prefix(), type: :uuid}

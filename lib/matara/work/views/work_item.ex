@@ -22,7 +22,7 @@ defmodule Matara.Work.Views.WorkItem do
     WorkItemSpendReported
   }
 
-  alias Matara.Work.Evented.Text
+  alias Matara.Work.Text
   alias Matara.Work.Ids
   alias Matara.Work.Views.{WorkItemAttachment, WorkItemRunner, WorkItemWanted}
 

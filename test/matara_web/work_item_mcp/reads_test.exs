@@ -2,7 +2,7 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
   use Matara.DataCase, async: true
 
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias Matara.Work.Views.WorkItemInbox
   alias MataraWeb.WorkItemMcp.Reads
 
@@ -19,7 +19,7 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
       })
 
     {:ok, %{root_work_item_id: id}} =
-      Evented.submit_work_order(customer, %{
+      Work.submit_work_order(customer, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
         "request" => "Read the input",
@@ -32,10 +32,10 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
       Accounts.issue_runtime_token(customer.user.email)
 
     {:ok, runtime} = CrossContext.authenticate_token(runtime_token)
-    {:ok, %{token: token}} = Evented.mint_runner_token(runtime, id, %{"run" => 1})
+    {:ok, %{token: token}} = Work.mint_runner_token(runtime, id, %{"run" => 1})
     {:ok, runner} = CrossContext.authenticate_token(token)
-    {:ok, ask} = Evented.post_ask(runner, id, %{"text" => "Which input?"})
-    {:ok, _ask} = Evented.post_answer(customer, to_string(ask.id), %{"answer" => "The brief."})
+    {:ok, ask} = Work.post_ask(runner, id, %{"text" => "Which input?"})
+    {:ok, _ask} = Work.post_answer(customer, to_string(ask.id), %{"answer" => "The brief."})
     WorkProjections.settle(projections)
 
     assert read_up_to(id) == 0

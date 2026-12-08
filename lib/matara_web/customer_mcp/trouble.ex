@@ -1,10 +1,10 @@
 defmodule MataraWeb.CustomerMcp.Trouble do
   @moduledoc false
 
-  alias Matara.Work.Evented
+  alias Matara.Work
 
   def page(scope, order_id, page) do
-    with {:ok, page} <- Evented.list_troubled_work_items(scope, order_id, page) do
+    with {:ok, page} <- Work.list_troubled_work_items(scope, order_id, page) do
       {:ok, %{page | data: Enum.map(page.data, &finding/1)}}
     end
   end

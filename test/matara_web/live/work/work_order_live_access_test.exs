@@ -6,7 +6,7 @@ defmodule MataraWeb.Work.WorkOrderLiveAccessTest do
 
   alias Matara.AcceptanceFixtures
   alias Matara.Repo
-  alias Matara.Work.Evented
+  alias Matara.Work
 
   setup do
     ctx = floor_with_stations()
@@ -16,14 +16,14 @@ defmodule MataraWeb.Work.WorkOrderLiveAccessTest do
     work(ctx, runner, order.root_item_id)
 
     {:ok, ask} =
-      Evented.post_ask(runner, order.root_item_id, %{"text" => "Which release?", "wait" => true})
+      Work.post_ask(runner, order.root_item_id, %{"text" => "Which release?", "wait" => true})
 
     settle(ctx)
     Map.merge(ctx, %{order: order, ask: ask})
   end
 
   defp root_state(ctx) do
-    {:ok, order} = Evented.get_work_order(ctx.customer, ctx.order.id)
+    {:ok, order} = Work.get_work_order(ctx.customer, ctx.order.id)
     order.root_work_item.state
   end
 

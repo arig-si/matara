@@ -1,15 +1,17 @@
 defmodule Matara.Work.ApprovalRequest do
   @moduledoc false
-  use Matara.Schema
+  use Ecto.Schema
 
-  import Ecto.Query
+  alias Matara.Work.Ids
 
   @actions ~w(allow_once reject allow_for_work_item)
 
-  schema "approval_requests" do
-    field :item_id, :binary_id
-    field :runner_session_id, :binary_id
-    field :request_id, :binary_id
+  @primary_key {:id, Ecto.UUID, autogenerate: false, read_after_writes: true}
+  schema "work_item_approval_requests" do
+    field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
+    field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
+    field :runner_session_id, Ecto.UUID
+    field :request_id, Ecto.UUID
     field :attempt, :integer
     field :run, :integer
     field :tool_name, :string
@@ -17,30 +19,18 @@ defmodule Matara.Work.ApprovalRequest do
     field :arguments_json, :string
     field :reason, :string
     field :offered_actions, {:array, :string}
-    field :state, :string, default: "waiting"
+    field :state, :string
     field :raised_at, :utc_datetime_usec
-    field :action, :string
-    field :answered_by_id, :binary_id
-    field :answered_at, :utc_datetime_usec
     field :closed_at, :utc_datetime_usec
     field :close_reason, :string
+    field :action, :string
+    field :answered_by_user_id, Ecto.UUID
+    field :answered_at, :utc_datetime_usec
   end
 
-  @payload_fields [:tool_name, :title, :reason, :offered_actions]
-  @fields [
-            :id,
-            :attempt,
-            :run,
-            :state,
-            :raised_at,
-            :action,
-            :answered_by_id,
-            :answered_at,
-            :closed_at,
-            :close_reason
-          ] ++ @payload_fields
-
-  def waiting, do: from(request in __MODULE__, where: request.state == "waiting")
+  @fields ~w(id work_item_id work_order_id request_id attempt run tool_name title reason
+             offered_actions state raised_at closed_at close_reason action answered_by_user_id
+             answered_at)a
 
   def normalize_actions(actions) when is_list(actions) do
     normalized = Enum.filter(@actions, &(&1 in actions))
@@ -60,20 +50,9 @@ defmodule Matara.Work.ApprovalRequest do
     )
   end
 
-  def same_payload?(request, fields, arguments) do
-    Map.take(request, @payload_fields) == Map.take(fields, @payload_fields) and
-      JSON.decode!(request.arguments_json) == arguments
-  end
-
-  def project(request, item, station_name) do
+  def project(request) do
     request
     |> Map.take(@fields)
-    |> Map.merge(%{
-      work_item_id: request.item_id,
-      work_order_id: item.order_id,
-      station_id: item.station_id,
-      station_name: station_name,
-      arguments: JSON.decode!(request.arguments_json)
-    })
+    |> Map.put(:arguments, JSON.decode!(request.arguments_json))
   end
 end

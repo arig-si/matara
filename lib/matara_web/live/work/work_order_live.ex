@@ -5,7 +5,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
 
   alias MataraWeb.Components.Layouts.PageContainer
 
-  alias Matara.Work.Evented
+  alias Matara.Work
   alias MataraWeb.OrderNotFoundError
   alias MataraWeb.Work.WorkOrderLive.Data
 
@@ -179,7 +179,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
     card = Enum.find(socket.assigns.needs_you.asks, &(&1.id == id and is_nil(&1.answer)))
 
     with %{} <- card,
-         {:ok, _ask} <- Evented.answer_ask(scope, id, %{"answer" => text}) do
+         {:ok, _ask} <- Work.answer_ask(scope, id, %{"answer" => text}) do
       answered = Map.put(socket.assigns.answered, id, %{card: card, answer: text, seq: nil})
 
       socket
@@ -197,7 +197,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
   defp decide(socket, action, attrs, key) do
     with %{} <- socket.assigns.needs_you.delivery,
          {:ok, _item} <-
-           Evented.act(
+           Work.act(
              socket.assigns.current_scope,
              socket.assigns.summary.root_item_id,
              action,
@@ -239,7 +239,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
 
     with %{} <- pushed_back,
          {:ok, _item} <-
-           Evented.act(
+           Work.act(
              socket.assigns.current_scope,
              socket.assigns.summary.root_item_id,
              "amend",
@@ -265,7 +265,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
   defp cancel(socket, text) do
     attrs = if String.trim(text) == "", do: %{}, else: %{"reason" => text}
 
-    case Evented.act(
+    case Work.act(
            socket.assigns.current_scope,
            socket.assigns.summary.root_item_id,
            "cancel",
@@ -292,7 +292,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
     with nil <- summary.ended_at,
          {:ok, nano} <- parse_budget(text, summary.spent_nano),
          {:ok, _item} <-
-           Evented.act(
+           Work.act(
              socket.assigns.current_scope,
              summary.root_item_id,
              "change_budget",
@@ -353,7 +353,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
 
   defp follow(socket) do
     if connected?(socket) do
-      Evented.subscribe_history(socket.assigns.current_scope, socket.assigns.order_id)
+      Work.subscribe_history(socket.assigns.current_scope, socket.assigns.order_id)
       socket |> assign(following?: true) |> schedule_tick()
     else
       assign(socket, following?: false)

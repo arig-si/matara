@@ -1,11 +1,14 @@
 defmodule Matara.Work.TranscriptPart do
   @moduledoc false
-  use Matara.Schema
+  use Ecto.Schema
 
-  schema "work_transcript_parts" do
+  alias Matara.Work.Ids
+
+  @primary_key {:id, Ecto.UUID, autogenerate: false, read_after_writes: true}
+  schema "work_item_transcript_parts" do
     field :seq, :integer, read_after_writes: true
-    field :work_item_id, :binary_id
-    field :station_id, :binary_id
+    field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
+    field :station_id, Ecto.UUID
     field :attempt, :integer
     field :turn, :integer
     field :jsonl, :binary

@@ -4,7 +4,7 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
   import Matara.WorkOrderPageFixtures
   import Phoenix.LiveViewTest
 
-  alias Matara.Work.Evented
+  alias Matara.Work
 
   setup %{conn: conn} do
     ctx = floor_with_stations()
@@ -26,7 +26,7 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
   end
 
   defp root(ctx) do
-    {:ok, order} = Evented.get_work_order(ctx.customer, ctx.order.id)
+    {:ok, order} = Work.get_work_order(ctx.customer, ctx.order.id)
     order.root_work_item
   end
 
@@ -39,7 +39,7 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
       work(ctx, ctx.runner, ctx.order.root_item_id)
 
       {:ok, ask} =
-        Evented.post_ask(ctx.runner, ctx.order.root_item_id, %{
+        Work.post_ask(ctx.runner, ctx.order.root_item_id, %{
           "text" => "Which release?",
           "wait" => true
         })
@@ -67,11 +67,11 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
       assert has_element?(view, "#ask-#{ctx.ask.id}-answer-text", "June 1.")
       refute has_element?(view, "#ask-#{ctx.ask.id}-form")
 
-      assert {:ok, %{data: asks}} = Evented.list_asks(ctx.customer, ctx.order.id, %{})
+      assert {:ok, %{data: asks}} = Work.list_asks(ctx.customer, ctx.order.id, %{})
       assert [%{answer_text: %{body: "June 1."}}] = Enum.filter(asks, &(&1.id == ctx.ask.id))
 
       assert {:ok, %{data: []}} =
-               Evented.list_addressed_open_asks(ctx.customer, ctx.order.id, %{})
+               Work.list_addressed_open_asks(ctx.customer, ctx.order.id, %{})
     end
   end
 
@@ -128,7 +128,7 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
     end
 
     test "an ended Work Order has no button and ignores the event", ctx do
-      {:ok, _} = Evented.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
+      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
       view = open(ctx)
 
       refute has_element?(view, "#work-order-change-budget")
@@ -176,7 +176,7 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
   describe "amend a pushed back request" do
     setup ctx do
       {:ok, _} =
-        Evented.act(ctx.runner, ctx.order.root_item_id, "push_back", %{"reasons" => "Which one?"})
+        Work.act(ctx.runner, ctx.order.root_item_id, "push_back", %{"reasons" => "Which one?"})
 
       :ok
     end
@@ -309,7 +309,7 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
     end
 
     test "an ended Work Order ignores the event", ctx do
-      {:ok, _} = Evented.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
+      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
       view = open(ctx)
 
       render_click(view, "start_cancel", %{})
