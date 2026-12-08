@@ -25,7 +25,7 @@ defmodule MataraWeb.Components.TextareaField do
   """
 
   use Phoenix.Component
-  import MataraWeb.Components.Icon, only: [icon: 1]
+  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
 
   @doc """
   The `textarea_field` component provides a customizable text area input with various styling options,
@@ -254,7 +254,7 @@ defmodule MataraWeb.Components.TextareaField do
   defp error(assigns) do
     ~H"""
     <p class="mt-3 flex items-center gap-3 text-sm text-(--error)">
-      <.icon :if={!is_nil(@icon)} name={@icon} class="shrink-0" />
+      <.mishka_icon :if={!is_nil(@icon)} name={@icon} class="shrink-0" />
       {render_slot(@inner_block)}
     </p>
     """

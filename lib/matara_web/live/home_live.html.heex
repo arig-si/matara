@@ -6,16 +6,31 @@
 
       <div class="mt-6 flex flex-wrap gap-3">
         <%= if @current_scope do %>
-          <Button.button_link href={~p"/floors"} variant="default" color="dark">
+          <MishkaButton.mishka_button_link
+            rounded="rounded-control"
+            href={~p"/floors"}
+            variant="default"
+            color="dark"
+          >
             Browse Floors
-          </Button.button_link>
-          <Button.button_link href={~p"/orders"} variant="outline" color="dark">
+          </MishkaButton.mishka_button_link>
+          <MishkaButton.mishka_button_link
+            rounded="rounded-control"
+            href={~p"/orders"}
+            variant="outline"
+            color="primary"
+          >
             View Work Orders
-          </Button.button_link>
+          </MishkaButton.mishka_button_link>
         <% else %>
-          <Button.button_link href={~p"/users/log-in"} variant="default" color="dark">
+          <MishkaButton.mishka_button_link
+            rounded="rounded-control"
+            href={~p"/users/log-in"}
+            variant="default"
+            color="dark"
+          >
             Log in
-          </Button.button_link>
+          </MishkaButton.mishka_button_link>
         <% end %>
       </div>
     </section>

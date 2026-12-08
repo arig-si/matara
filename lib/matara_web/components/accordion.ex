@@ -11,7 +11,7 @@ defmodule MataraWeb.Components.Accordion do
   use Phoenix.Component
   alias Phoenix.LiveView.JS
   import Phoenix.LiveView.Utils, only: [random_id: 0]
-  import MataraWeb.Components.Icon, only: [icon: 1]
+  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
 
   @doc type: :component
   attr :id, :string, doc: "A unique identifier for the accordion"
@@ -117,14 +117,14 @@ defmodule MataraWeb.Components.Accordion do
             item[:trigger_class]
           ]}
         >
-          <.icon
+          <.mishka_icon
             :if={chevron_visible?(assigns) && chevron_position(assigns) == "left"}
             name={@chevron_icon}
             class={chevron_classes(assigns)}
           />
           <div class="flex items-center space-x-3">
             <div :if={item[:icon]} class={["shrink-0", item[:icon_wrapper_class]]}>
-              <.icon name={item[:icon]} class={item[:icon_class] || "accordion-icon"} />
+              <.mishka_icon name={item[:icon]} class={item[:icon_class] || "accordion-icon"} />
             </div>
 
             <img
@@ -142,7 +142,7 @@ defmodule MataraWeb.Components.Accordion do
             </div>
           </div>
 
-          <.icon
+          <.mishka_icon
             :if={chevron_visible?(assigns) && chevron_position(assigns) == "right"}
             name={@chevron_icon}
             class={chevron_classes(assigns)}

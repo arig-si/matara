@@ -24,7 +24,7 @@ defmodule MataraWeb.Components.TextField do
   """
 
   use Phoenix.Component
-  import MataraWeb.Components.Icon, only: [icon: 1]
+  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
 
   @doc """
   The `text_field` component is a customizable text input field with support for various styles,
@@ -55,10 +55,10 @@ defmodule MataraWeb.Components.TextField do
     floating="outer"
   >
     <:start_section>
-      <.icon name="hero-home" class="size-4" />
+      <.mishka_icon name="hero-home" class="size-4" />
     </:start_section>
     <:end_section>
-      <.icon name="hero-home" class="size-4" />
+      <.mishka_icon name="hero-home" class="size-4" />
     </:end_section>
   </.text_field>
   ```
@@ -287,7 +287,7 @@ defmodule MataraWeb.Components.TextField do
   defp error(assigns) do
     ~H"""
     <p class="mt-3 flex items-center gap-3 text-sm text-(--error)">
-      <.icon :if={!is_nil(@icon)} name={@icon} class="shrink-0" />
+      <.mishka_icon :if={!is_nil(@icon)} name={@icon} class="shrink-0" />
       {render_slot(@inner_block)}
     </p>
     """

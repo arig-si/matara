@@ -5,7 +5,7 @@ defmodule MataraWeb.Components.Alert do
   **Documentation:** https://mishka.tools/chelekom/docs/alert
   """
   use Phoenix.Component
-  import MataraWeb.Components.Icon, only: [icon: 1]
+  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
   import Phoenix.LiveView.Utils, only: [random_id: 0]
 
   @doc """
@@ -101,7 +101,7 @@ defmodule MataraWeb.Components.Alert do
       {@rest}
     >
       <div :if={@title} class={@title_class} id={@id && "#{@id}-title"}>
-        <.icon
+        <.mishka_icon
           :if={!is_nil(@icon)}
           name={@icon}
           class={["alert-icon", @icon_class]}

@@ -3,5 +3,5 @@ defmodule MataraWeb.HomeLive do
 
   alias MataraWeb.Components.Layouts.PageContainer
 
-  alias MataraWeb.Components.Button
+  alias MataraWeb.Components.MishkaButton
 end

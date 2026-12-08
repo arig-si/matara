@@ -5,7 +5,7 @@ defmodule MataraWeb.UserLive.Login do
 
   alias Matara.Accounts
 
-  alias MataraWeb.Components.{Alert, Button, Card, EmailField, PasswordField}
+  alias MataraWeb.Components.{Alert, MishkaButton, Card, EmailField, PasswordField}
 
   @dev_routes Application.compile_env(:matara, :dev_routes)
 
@@ -51,7 +51,8 @@ defmodule MataraWeb.UserLive.Login do
               spellcheck="false"
               required
             />
-            <Button.button
+            <MishkaButton.mishka_button
+              rounded="rounded-control"
               type="submit"
               variant="default"
               color="primary"
@@ -60,10 +61,16 @@ defmodule MataraWeb.UserLive.Login do
               value="true"
             >
               Log in and stay logged in <span aria-hidden="true">→</span>
-            </Button.button>
-            <Button.button type="submit" variant="outline" color="primary" full_width>
+            </MishkaButton.mishka_button>
+            <MishkaButton.mishka_button
+              rounded="rounded-control"
+              type="submit"
+              variant="outline"
+              color="primary"
+              full_width
+            >
               Log in only this time
-            </Button.button>
+            </MishkaButton.mishka_button>
           </.form>
 
           <p class="login-divider">or</p>
@@ -84,9 +91,15 @@ defmodule MataraWeb.UserLive.Login do
               spellcheck="false"
               required
             />
-            <Button.button type="submit" variant="default" color="primary" full_width>
+            <MishkaButton.mishka_button
+              rounded="rounded-control"
+              type="submit"
+              variant="default"
+              color="primary"
+              full_width
+            >
               Log in with email <span aria-hidden="true">→</span>
-            </Button.button>
+            </MishkaButton.mishka_button>
           </.form>
 
           <Alert.alert
