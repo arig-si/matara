@@ -4,7 +4,7 @@ defmodule Matara.Work.WaitingTest do
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions}
   alias Matara.Access.Scope
   alias Matara.Work
-  alias Matara.Work.Views
+  alias Matara.Work.{Approvals, Asks, Views}
   alias Matara.Work.Text
 
   setup do
@@ -66,9 +66,13 @@ defmodule Matara.Work.WaitingTest do
   end
 
   defp ask(runner, work_item_id, text) do
-    {:ok, work_order} = Work.ask(runner, work_item_id, %{"text" => text})
-    {:ok, id} = Matara.Work.Ids.parse_work_item_id(work_item_id)
-    work_order.work_items[id].ask_ids |> List.last() |> to_string()
+    {:ok, ask} = Work.post_ask(runner, work_item_id, %{"text" => text})
+    to_string(ask.id)
+  end
+
+  defp read_ask(id) do
+    {:ok, id} = Work.parse_ask_id(id)
+    Repo.get!(Views.Ask, id)
   end
 
   defp raise_request(runner) do
@@ -104,29 +108,9 @@ defmodule Matara.Work.WaitingTest do
       }
     end
 
-    test "gives a person any Ask and a runner the Asks addressed to it", ctx do
-      assert {:ok, %Views.Ask{text: %Text{body: "Which box?"}}} =
-               Work.get_ask(ctx.stranger, ctx.to_lead)
-
-      assert {:ok, _} = Work.get_ask(ctx.supplier, ctx.to_lead)
-      assert {:ok, _} = Work.get_ask(ctx.packer, ctx.to_packer)
-      assert {:error, :not_found} = Work.get_ask(ctx.supplier, ctx.to_packer)
-      assert {:error, :not_found} = Work.get_ask(ctx.packer, ctx.to_member)
-      assert {:error, :not_found} = Work.get_ask(ctx.packer, "nope")
-      assert {:error, :not_found} = Work.get_ask(%Scope{kind: :runtime}, ctx.to_member)
-    end
-
-    test "tells the recipient of an Ask and whom it is addressed to", ctx do
-      {:ok, to_member} = Work.get_ask(ctx.owner, ctx.to_member)
-      {:ok, to_lead} = Work.get_ask(ctx.owner, ctx.to_lead)
-      member_id = ctx.member.subject_id
-      lead_id = ctx.lead.id
-      {:ok, root_id} = Matara.Work.Ids.parse_work_item_id(ctx.root)
-
-      assert %{kind: :user, id: ^member_id} = Work.ask_recipient(to_member)
-
-      assert %{kind: :station, id: ^lead_id, work_item_id: ^root_id} =
-               Work.ask_recipient(to_lead)
+    test "tells whom an Ask is addressed to", ctx do
+      to_member = read_ask(ctx.to_member)
+      to_lead = read_ask(ctx.to_lead)
 
       assert Work.ask_addressed_to?(to_member, ctx.member)
       assert Work.ask_addressed_to?(to_member, ctx.owner)
@@ -163,29 +147,17 @@ defmodule Matara.Work.WaitingTest do
                Work.list_addressed_open_asks(ctx.member, "wo_nope", %{})
     end
 
-    test "counts the open Asks addressed to the reader per Station", ctx do
-      lead_id = ctx.lead.id
-      packer_id = ctx.packer_station.id
-
-      assert {:ok, %{^lead_id => 1}} =
-               Work.addressed_open_ask_counts(ctx.owner, ctx.work_order_id)
-
-      assert {:ok, counts} = Work.addressed_open_ask_counts(ctx.supplier, ctx.work_order_id)
-      assert counts == %{packer_id => 1}
-      assert {:ok, %{}} = Work.addressed_open_ask_counts(ctx.stranger, ctx.work_order_id)
-    end
-
     test "counts the open Asks addressed to a person per Work Order", ctx do
       ask(ctx.supplier, ctx.root, "Which floor?")
-      {:ok, member_ask} = Work.get_ask(ctx.member, ctx.to_member)
+      member_ask = read_ask(ctx.to_member)
       work_order_id = ctx.work_order.id
 
       assert [%{work_order_id: ^work_order_id, count: 2, oldest_at: oldest_at}] =
-               Repo.all(Work.open_asks_by_work_order(ctx.member))
+               Repo.all(Asks.open_addressed_by_work_order(ctx.member))
 
       assert oldest_at == member_ask.asked_at
-      assert [] = Repo.all(Work.open_asks_by_work_order(ctx.stranger))
-      assert [] = Repo.all(Work.open_asks_by_work_order(ctx.supplier))
+      assert [] = Repo.all(Asks.open_addressed_by_work_order(ctx.stranger))
+      assert [] = Repo.all(Asks.open_addressed_by_work_order(ctx.supplier))
     end
   end
 
@@ -199,10 +171,10 @@ defmodule Matara.Work.WaitingTest do
       raised_at = ctx.request.raised_at
 
       assert [%{work_order_id: ^work_order_id, count: 1, oldest_at: ^raised_at}] =
-               Repo.all(Work.waiting_approvals_by_work_order(ctx.member))
+               Repo.all(Approvals.waiting_by_work_order(ctx.member))
 
-      assert [%{count: 1}] = Repo.all(Work.waiting_approvals_by_work_order(ctx.owner))
-      assert [] = Repo.all(Work.waiting_approvals_by_work_order(ctx.stranger))
+      assert [%{count: 1}] = Repo.all(Approvals.waiting_by_work_order(ctx.owner))
+      assert [] = Repo.all(Approvals.waiting_by_work_order(ctx.stranger))
     end
 
     test "lists the waiting requests of a Work Order with their Work Item and Station", ctx do

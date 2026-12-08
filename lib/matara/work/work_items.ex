@@ -94,34 +94,6 @@ defmodule Matara.Work.WorkItems do
     %{allocation: allocation(item), children: children}
   end
 
-  def titles(scope, work_order_id, ids) do
-    ids = for id <- ids, {:ok, id} <- [Ids.parse_work_item_id(id)], do: id
-
-    from(item in readable(scope),
-      where: item.work_order_id == ^work_order_id and item.id in ^ids,
-      select: {item.id, item.title}
-    )
-    |> Repo.all()
-    |> Map.new(fn {id, title} -> {to_string(id), title} end)
-  end
-
-  def counts(scope, work_order_id) do
-    from(item in readable(scope),
-      left_join: runner in WorkItemRunner,
-      on: runner.id == item.id,
-      where: item.work_order_id == ^work_order_id,
-      group_by: [item.station_id, item.state, not is_nil(runner.held)],
-      order_by: [item.station_id, item.state, not is_nil(runner.held)],
-      select: %{
-        station_id: item.station_id,
-        state: item.state,
-        held: not is_nil(runner.held),
-        count: count()
-      }
-    )
-    |> Repo.all()
-  end
-
   def troubled(scope, work_order_id) do
     from item in readable(scope),
       join: runner in WorkItemRunner,
