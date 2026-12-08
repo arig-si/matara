@@ -83,7 +83,7 @@ defmodule MataraWeb.Layouts do
       </Navbar.navbar>
     </header>
 
-    <main id="main-content" class="site-content">
+    <main id="main-content">
       <.flash_group flash={@flash} />
       {render_slot(@inner_block)}
     </main>

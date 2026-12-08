@@ -1,6 +1,8 @@
 defmodule MataraWeb.Work.WorkOrderLive do
   use MataraWeb, :live_view
 
+  alias MataraWeb.Components.Layouts.PageContainer
+
   alias Matara.Access.Scope
   alias Matara.{Input, Work}
   alias MataraWeb.OrderNotFoundError

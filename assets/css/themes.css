@@ -158,21 +158,13 @@
   outline-offset: 2px;
 }
 
-.site-header, .site-content {
+.site-header {
   width: min(var(--content-width), calc(100% - 2 * var(--content-gutter)));
   margin-inline: auto;
-}
-
-.site-header {
   position: sticky;
   top: 12px;
   z-index: 20;
   margin-block-start: 12px;
-}
-
-.site-content {
-  min-width: 0;
-  padding-block: 26px 56px;
 }
 
 .site-navbar {

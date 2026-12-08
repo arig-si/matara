@@ -1,6 +1,8 @@
 defmodule MataraWeb.FloorsLive do
   use MataraWeb, :live_view
 
+  alias MataraWeb.Components.Layouts.PageContainer
+
   alias Matara.{CrossContext, Extensions, Floors, Revisions}
   alias MataraWeb.Components.{Accordion, Badge, Card, List}
   alias MataraWeb.PageRange

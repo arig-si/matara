@@ -1,21 +1,23 @@
 <Layouts.app flash={@flash} current_scope={@current_scope} needs_you_count={@needs_you_count}>
-  <section class="page-banner">
-    <h1>Matara</h1>
-    <p>Browse Floors and watch Work Orders progress through their Stations.</p>
+  <PageContainer.page_container>
+    <section class="page-banner">
+      <h1>Matara</h1>
+      <p>Browse Floors and watch Work Orders progress through their Stations.</p>
 
-    <div class="mt-6 flex flex-wrap gap-3">
-      <%= if @current_scope do %>
-        <Button.button_link href={~p"/floors"} variant="default" color="dark">
-          Browse Floors
-        </Button.button_link>
-        <Button.button_link href={~p"/orders"} variant="outline" color="dark">
-          View Work Orders
-        </Button.button_link>
-      <% else %>
-        <Button.button_link href={~p"/users/log-in"} variant="default" color="dark">
-          Log in
-        </Button.button_link>
-      <% end %>
-    </div>
-  </section>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <%= if @current_scope do %>
+          <Button.button_link href={~p"/floors"} variant="default" color="dark">
+            Browse Floors
+          </Button.button_link>
+          <Button.button_link href={~p"/orders"} variant="outline" color="dark">
+            View Work Orders
+          </Button.button_link>
+        <% else %>
+          <Button.button_link href={~p"/users/log-in"} variant="default" color="dark">
+            Log in
+          </Button.button_link>
+        <% end %>
+      </div>
+    </section>
+  </PageContainer.page_container>
 </Layouts.app>

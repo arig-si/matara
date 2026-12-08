@@ -4,331 +4,333 @@
   needs_you_count={@needs_you_count}
   section={:orders}
 >
-  <% floor = @topology.floor %>
-  <% {primary, secondary} = @actions %>
-  <% ask_count = @ask_counts |> Map.values() |> Enum.sum() %>
-  <% has_approval_requests = @ranges.approval_requests.data != [] %>
-  <% needs_you_anchor =
-    cond do
-      ask_count > 0 -> "#open-asks"
-      has_approval_requests -> "#open-approval-requests"
-      true -> nil
-    end %>
-  <% accepted = Map.get(@item_counts, "accepted", 0) %>
-  <% cancelled = Map.get(@item_counts, "cancelled", 0) %>
-  <% total = @item_counts |> Map.values() |> Enum.sum() %>
-  <% state = display_state(@root_item) %>
-  <% state_changed_at = if !@order.approval_waiting, do: @state_changed_at %>
-  <article class="work-order">
-    <header class="order-head">
-      <nav aria-label="Breadcrumb" class="order-meta">
-        <.link navigate={~p"/orders"} class="theme-link">Work Orders</.link> / {@order.title}
-      </nav>
-      <div class="order-head-line">
-        <h1 id="order-title" class="theme-title" tabindex="-1">{@order.title}</h1>
-        <div :if={primary || secondary != []} id="root-work-actions" class="order-actions">
-          <.form
-            :if={match?({"accept", _}, primary)}
-            for={%{}}
-            id="root-accept"
-            phx-submit="work_action"
-          >
-            <input type="hidden" name="action" value="accept" />
-            <Button.button type="submit" variant="default" color="primary">Accept</Button.button>
-          </.form>
-          <Button.button
-            :if={primary && elem(primary, 0) != "accept"}
-            type="button"
-            variant="default"
-            color="primary"
-            phx-click="choose_action"
-            phx-value-action={elem(primary, 0)}
-          >
-            {elem(primary, 1)}
-          </Button.button>
-          <Dropdown.dropdown
-            :if={secondary != []}
-            id="root-more-actions"
-            variant="order-actions-surface"
-            smart_position
-          >
-            <:trigger class="order-more-trigger">
-              More <.icon name="hero-chevron-down" class="size-4" />
-            </:trigger>
-            <:content class="order-actions-menu">
-              <button
-                :for={{action, label} <- secondary}
-                type="button"
-                role="menuitem"
-                phx-click={
-                  JS.push("choose_action", value: %{action: action})
-                  |> JS.dispatch("chelekom:close", to: "#root-more-actions")
-                }
-              >
-                {label}
-              </button>
-            </:content>
-          </Dropdown.dropdown>
+  <PageContainer.page_container>
+    <% floor = @topology.floor %>
+    <% {primary, secondary} = @actions %>
+    <% ask_count = @ask_counts |> Map.values() |> Enum.sum() %>
+    <% has_approval_requests = @ranges.approval_requests.data != [] %>
+    <% needs_you_anchor =
+      cond do
+        ask_count > 0 -> "#open-asks"
+        has_approval_requests -> "#open-approval-requests"
+        true -> nil
+      end %>
+    <% accepted = Map.get(@item_counts, "accepted", 0) %>
+    <% cancelled = Map.get(@item_counts, "cancelled", 0) %>
+    <% total = @item_counts |> Map.values() |> Enum.sum() %>
+    <% state = display_state(@root_item) %>
+    <% state_changed_at = if !@order.approval_waiting, do: @state_changed_at %>
+    <article class="work-order">
+      <header class="order-head">
+        <nav aria-label="Breadcrumb" class="order-meta">
+          <.link navigate={~p"/orders"} class="theme-link">Work Orders</.link> / {@order.title}
+        </nav>
+        <div class="order-head-line">
+          <h1 id="order-title" class="theme-title" tabindex="-1">{@order.title}</h1>
+          <div :if={primary || secondary != []} id="root-work-actions" class="order-actions">
+            <.form
+              :if={match?({"accept", _}, primary)}
+              for={%{}}
+              id="root-accept"
+              phx-submit="work_action"
+            >
+              <input type="hidden" name="action" value="accept" />
+              <Button.button type="submit" variant="default" color="primary">Accept</Button.button>
+            </.form>
+            <Button.button
+              :if={primary && elem(primary, 0) != "accept"}
+              type="button"
+              variant="default"
+              color="primary"
+              phx-click="choose_action"
+              phx-value-action={elem(primary, 0)}
+            >
+              {elem(primary, 1)}
+            </Button.button>
+            <Dropdown.dropdown
+              :if={secondary != []}
+              id="root-more-actions"
+              variant="order-actions-surface"
+              smart_position
+            >
+              <:trigger class="order-more-trigger">
+                More <.icon name="hero-chevron-down" class="size-4" />
+              </:trigger>
+              <:content class="order-actions-menu">
+                <button
+                  :for={{action, label} <- secondary}
+                  type="button"
+                  role="menuitem"
+                  phx-click={
+                    JS.push("choose_action", value: %{action: action})
+                    |> JS.dispatch("chelekom:close", to: "#root-more-actions")
+                  }
+                >
+                  {label}
+                </button>
+              </:content>
+            </Dropdown.dropdown>
+          </div>
         </div>
-      </div>
-      <p class="order-submission">
-        Work Order on <.floor_link floor={floor} />, Revision {floor.revision} · submitted
-        <time :if={@order.created_at} datetime={DateTime.to_iso8601(@order.created_at)}>{order_date(
-          @order.created_at
-        )}</time>
-        by {@submitter}
-      </p>
-      <p
-        :if={@request_preview.source not in [nil, ""]}
-        id="order-request-preview"
-        class="order-request"
-        data-preview="request"
-        data-request-revision={@request_preview.revision}
-        phx-hook=".OverflowPreview"
-        phx-no-format
-      >{@request_preview.source}</p>
-      <.link
-        :if={@request_preview.overflow?}
-        id="order-request-more"
-        class="theme-link order-preview-more"
-        aria-haspopup="dialog"
-        aria-controls="order-request-dialog"
-        patch={@request_open_path}
-      >
-        Read full request
-      </.link>
-      <.action_editor :if={@selected_action} choice={@selected_action} item={@root_item} />
-    </header>
-
-    <section aria-label="Work Order facts" class="order-facts">
-      <Card.card variant="theme-panel" aria-label="State">
-        <p class="theme-label">State</p>
-        <p class="theme-fact order-status" data-work-state={state}>
-          <.state_bead state={state} /> {String.capitalize(
-            work_status_label(state, @order.approval_waiting)
-          )}
+        <p class="order-submission">
+          Work Order on <.floor_link floor={floor} />, Revision {floor.revision} · submitted
+          <time :if={@order.created_at} datetime={DateTime.to_iso8601(@order.created_at)}>{order_date(
+            @order.created_at
+          )}</time>
+          by {@submitter}
         </p>
-        <p :if={state_changed_at || needs_you_anchor} class="order-meta">
-          <span :if={state_changed_at}>for {elapsed(state_changed_at)}</span>
-          <span :if={state_changed_at && needs_you_anchor}> · </span>
-          <a :if={needs_you_anchor} href={needs_you_anchor} class="theme-link">needs you</a>
-        </p>
-      </Card.card>
-      <Card.card variant="theme-panel" aria-label="Budget">
-        <p class="theme-label">Budget</p>
-        <p class="theme-fact">{usd(@order.spent_nano)}</p>
-        <p class="order-meta">
-          of {usd(@order.budget_nano)}<span :if={@order.budget_nano > 0}> · {round(
-            100 * @order.spent_nano / @order.budget_nano
-          )}%</span>
-        </p>
-        <Meter.meter
-          id="order-budget-meter"
-          value={@order.spent_nano}
-          max={max(1, @order.budget_nano)}
-          value_text={"#{usd(@order.spent_nano)} of #{usd(@order.budget_nano)}"}
-          aria-label="Budget spent"
-        />
-      </Card.card>
-      <Card.card variant="theme-panel" aria-label="Work items">
-        <p class="theme-label">Work items</p>
-        <p class="theme-fact">{accepted + cancelled} of {total}</p>
-        <p class="order-meta">
-          {accepted} accepted<span :if={cancelled > 0}> · {cancelled} cancelled</span><span :if={
-            @item_counts["held"]
-          }> · {@item_counts["held"]} held</span>
-        </p>
-      </Card.card>
-      <Card.card variant="theme-panel" aria-label="The Floor committed to">
-        <p id="order-commitment-label" class="theme-label" tabindex="-1">
-          The Floor committed to
-        </p>
-        <div
-          id="order-commitment-preview"
-          class={[
-            "order-commitment-preview",
-            @commitment_preview.overflow? && "order-commitment-overflow"
-          ]}
-          data-preview="commitment"
-          data-commitment-revision={@commitment_preview.revision}
+        <p
+          :if={@request_preview.source not in [nil, ""]}
+          id="order-request-preview"
+          class="order-request"
+          data-preview="request"
+          data-request-revision={@request_preview.revision}
           phx-hook=".OverflowPreview"
-        >
-          <p id="order-commitment-text" class="order-commitment" phx-no-format>{@commitment_preview.text || "No commitment"}</p>
-        </div>
+          phx-no-format
+        >{@request_preview.source}</p>
         <.link
-          :if={@commitment_preview.overflow?}
-          id="order-commitment-more"
+          :if={@request_preview.overflow?}
+          id="order-request-more"
           class="theme-link order-preview-more"
           aria-haspopup="dialog"
-          aria-controls="order-commitment-dialog"
-          patch={@commitment_open_path}
+          aria-controls="order-request-dialog"
+          patch={@request_open_path}
         >
-          See more
+          Read full request
         </.link>
-      </Card.card>
-    </section>
+        <.action_editor :if={@selected_action} choice={@selected_action} item={@root_item} />
+      </header>
 
-    <Dialog.dialog
-      id="order-request-dialog"
-      title="Work Order request"
-      open={@open_dialog == :request}
-      close_path={@dialog_close_path}
-      return_focus="#order-request-more"
-      fallback_focus="#order-title"
-    >
-      <div :if={@open_dialog == :request} class="order-dialog-markdown">
-        {render_markdown(@request_preview.text) || "No request"}
-      </div>
-    </Dialog.dialog>
-
-    <Dialog.dialog
-      id="order-commitment-dialog"
-      title="The Floor committed to"
-      open={@open_dialog == :commitment}
-      close_path={@dialog_close_path}
-      return_focus="#order-commitment-more"
-      fallback_focus="#order-commitment-label"
-    >
-      <div
-        :if={@open_dialog == :commitment}
-        id="order-commitment-dialog-text"
-        class="order-dialog-markdown"
-      >
-        {render_markdown(@commitment_preview.text) || "No commitment"}
-      </div>
-    </Dialog.dialog>
-
-    <div id="ask-status" aria-live="polite">
-      <p
-        :if={@ask_status}
-        id={@ask_status.id}
-        tabindex="-1"
-        phx-mounted={JS.focus()}
-        class="order-answer-status"
-        data-work-state={if(@ask_status.kind == :success, do: "accepted", else: "held")}
-      >
-        {@ask_status.text}
-      </p>
-    </div>
-    <Card.card
-      :if={ask_count > 0}
-      id="open-asks"
-      variant="theme-needs-you"
-      aria-labelledby="asks-heading"
-    >
-      <div class="order-section-head">
-        <h2 id="asks-heading" class="theme-heading">
-          Needs you · {ask_count} {if(ask_count == 1, do: "Ask", else: "Asks")}
-        </h2>
-        <p class="order-meta">The Floor keeps working on what does not depend on your answer</p>
-      </div>
-      <div :for={ask <- @ranges.asks.data} class="order-response">
-        <p class="order-meta">
-          <strong>{station_name(@topology.names, ask.asking_station_id)}</strong>
-          asks<span :if={ask.asked_at}>, {elapsed(ask.asked_at)} ago</span>
-        </p>
-        <p class="order-response-text">{ask.text}</p>
-        <.form
-          for={@answer_forms[ask.id]}
-          id={"answer-ask-#{ask.id}"}
-          phx-change="draft_answer"
-          phx-submit="answer_ask"
-        >
-          <input type="hidden" name="ask_id" value={ask.id} />
-          <TextareaField.textarea_field
-            field={@answer_forms[ask.id][:answer]}
-            aria-invalid={@answer_forms[ask.id][:answer].errors != [] && "true"}
-            aria-required="true"
-            aria-label="Your answer"
-            placeholder="Your answer"
-            rows="2"
+      <section aria-label="Work Order facts" class="order-facts">
+        <Card.card variant="theme-panel" aria-label="State">
+          <p class="theme-label">State</p>
+          <p class="theme-fact order-status" data-work-state={state}>
+            <.state_bead state={state} /> {String.capitalize(
+              work_status_label(state, @order.approval_waiting)
+            )}
+          </p>
+          <p :if={state_changed_at || needs_you_anchor} class="order-meta">
+            <span :if={state_changed_at}>for {elapsed(state_changed_at)}</span>
+            <span :if={state_changed_at && needs_you_anchor}> · </span>
+            <a :if={needs_you_anchor} href={needs_you_anchor} class="theme-link">needs you</a>
+          </p>
+        </Card.card>
+        <Card.card variant="theme-panel" aria-label="Budget">
+          <p class="theme-label">Budget</p>
+          <p class="theme-fact">{usd(@order.spent_nano)}</p>
+          <p class="order-meta">
+            of {usd(@order.budget_nano)}<span :if={@order.budget_nano > 0}> · {round(
+              100 * @order.spent_nano / @order.budget_nano
+            )}%</span>
+          </p>
+          <Meter.meter
+            id="order-budget-meter"
+            value={@order.spent_nano}
+            max={max(1, @order.budget_nano)}
+            value_text={"#{usd(@order.spent_nano)} of #{usd(@order.budget_nano)}"}
+            aria-label="Budget spent"
           />
-          <Button.button
-            type="submit"
-            variant="default"
-            color="primary"
-            font_weight="font-semibold"
-            phx-disable-with="Sending…"
+        </Card.card>
+        <Card.card variant="theme-panel" aria-label="Work items">
+          <p class="theme-label">Work items</p>
+          <p class="theme-fact">{accepted + cancelled} of {total}</p>
+          <p class="order-meta">
+            {accepted} accepted<span :if={cancelled > 0}> · {cancelled} cancelled</span><span :if={
+              @item_counts["held"]
+            }> · {@item_counts["held"]} held</span>
+          </p>
+        </Card.card>
+        <Card.card variant="theme-panel" aria-label="The Floor committed to">
+          <p id="order-commitment-label" class="theme-label" tabindex="-1">
+            The Floor committed to
+          </p>
+          <div
+            id="order-commitment-preview"
+            class={[
+              "order-commitment-preview",
+              @commitment_preview.overflow? && "order-commitment-overflow"
+            ]}
+            data-preview="commitment"
+            data-commitment-revision={@commitment_preview.revision}
+            phx-hook=".OverflowPreview"
           >
-            Answer
-          </Button.button>
-        </.form>
-      </div>
-      <.load_more
-        :if={@ranges.asks.next_after}
-        label="Load more Asks"
-        phx-value-collection="asks"
-      />
-    </Card.card>
+            <p id="order-commitment-text" class="order-commitment" phx-no-format>{@commitment_preview.text || "No commitment"}</p>
+          </div>
+          <.link
+            :if={@commitment_preview.overflow?}
+            id="order-commitment-more"
+            class="theme-link order-preview-more"
+            aria-haspopup="dialog"
+            aria-controls="order-commitment-dialog"
+            patch={@commitment_open_path}
+          >
+            See more
+          </.link>
+        </Card.card>
+      </section>
 
-    <Card.card
-      :if={has_approval_requests}
-      id="open-approval-requests"
-      variant="theme-needs-you"
-      aria-labelledby="approval-requests-heading"
-    >
-      <div class="order-section-head">
-        <h2 id="approval-requests-heading" class="theme-heading">
-          Needs you · Approval requests
-        </h2>
-      </div>
-      <.approval_request :for={request <- @ranges.approval_requests.data} request={request} />
-      <.load_more
-        :if={@ranges.approval_requests.next_after}
-        label="Load more approval requests"
-        phx-value-collection="approval_requests"
-      />
-    </Card.card>
+      <Dialog.dialog
+        id="order-request-dialog"
+        title="Work Order request"
+        open={@open_dialog == :request}
+        close_path={@dialog_close_path}
+        return_focus="#order-request-more"
+        fallback_focus="#order-title"
+      >
+        <div :if={@open_dialog == :request} class="order-dialog-markdown">
+          {render_markdown(@request_preview.text) || "No request"}
+        </div>
+      </Dialog.dialog>
 
-    <.floor_map topology={@topology} states={@station_states} asks={@ask_counts} />
+      <Dialog.dialog
+        id="order-commitment-dialog"
+        title="The Floor committed to"
+        open={@open_dialog == :commitment}
+        close_path={@dialog_close_path}
+        return_focus="#order-commitment-more"
+        fallback_focus="#order-commitment-label"
+      >
+        <div
+          :if={@open_dialog == :commitment}
+          id="order-commitment-dialog-text"
+          class="order-dialog-markdown"
+        >
+          {render_markdown(@commitment_preview.text) || "No commitment"}
+        </div>
+      </Dialog.dialog>
 
-    <Card.card variant="theme-panel" aria-labelledby="work-items-heading">
-      <div class="order-section-head">
-        <h2 id="work-items-heading" class="theme-heading">Work items</h2>
-        <p class="order-meta">
-          {total} created so far · indented items are grouped under their parent
+      <div id="ask-status" aria-live="polite">
+        <p
+          :if={@ask_status}
+          id={@ask_status.id}
+          tabindex="-1"
+          phx-mounted={JS.focus()}
+          class="order-answer-status"
+          data-work-state={if(@ask_status.kind == :success, do: "accepted", else: "held")}
+        >
+          {@ask_status.text}
         </p>
       </div>
-      <Table.table
-        id="work-items"
-        variant="theme-table"
-        class="order-table"
-        tabindex="0"
-        aria-labelledby="work-items-heading"
-        rows={@streams.items}
-        row_item={fn {_id, row} -> row end}
+      <Card.card
+        :if={ask_count > 0}
+        id="open-asks"
+        variant="theme-needs-you"
+        aria-labelledby="asks-heading"
       >
-        <:col :let={item} label="Work item">
-          <.item_title item={item} floor_id={floor.id} />
-        </:col>
-        <:col :let={item} label="From → to">
-          <span class="order-route">{item.from} → {item.to}</span>
-        </:col>
-        <:col :let={item} label="Status"><.item_status item={item} /></:col>
-        <:col :let={item} label="Spent">{usd(item.own_spend_nano)}</:col>
-      </Table.table>
-      <.load_more
-        :if={@ranges.items.next_after}
-        label="Load more Work Items"
-        phx-value-collection="items"
-      />
-    </Card.card>
+        <div class="order-section-head">
+          <h2 id="asks-heading" class="theme-heading">
+            Needs you · {ask_count} {if(ask_count == 1, do: "Ask", else: "Asks")}
+          </h2>
+          <p class="order-meta">The Floor keeps working on what does not depend on your answer</p>
+        </div>
+        <div :for={ask <- @ranges.asks.data} class="order-response">
+          <p class="order-meta">
+            <strong>{station_name(@topology.names, ask.asking_station_id)}</strong>
+            asks<span :if={ask.asked_at}>, {elapsed(ask.asked_at)} ago</span>
+          </p>
+          <p class="order-response-text">{ask.text}</p>
+          <.form
+            for={@answer_forms[ask.id]}
+            id={"answer-ask-#{ask.id}"}
+            phx-change="draft_answer"
+            phx-submit="answer_ask"
+          >
+            <input type="hidden" name="ask_id" value={ask.id} />
+            <TextareaField.textarea_field
+              field={@answer_forms[ask.id][:answer]}
+              aria-invalid={@answer_forms[ask.id][:answer].errors != [] && "true"}
+              aria-required="true"
+              aria-label="Your answer"
+              placeholder="Your answer"
+              rows="2"
+            />
+            <Button.button
+              type="submit"
+              variant="default"
+              color="primary"
+              font_weight="font-semibold"
+              phx-disable-with="Sending…"
+            >
+              Answer
+            </Button.button>
+          </.form>
+        </div>
+        <.load_more
+          :if={@ranges.asks.next_after}
+          label="Load more Asks"
+          phx-value-collection="asks"
+        />
+      </Card.card>
 
-    <Card.card variant="theme-panel" aria-labelledby="history-heading">
-      <h2 id="history-heading" class="theme-heading">History</h2>
-      <p :if={@ranges.history.data == []}>No History yet</p>
-      <ol id="history" phx-update="stream" class="order-history">
-        <li :for={{id, event} <- @streams.history} id={id}>
-          <.history_line event={event} />
-        </li>
-      </ol>
-      <.load_more
-        :if={@ranges.history.next_after}
-        label="Load more History"
-        phx-value-collection="history"
-      />
-    </Card.card>
-  </article>
+      <Card.card
+        :if={has_approval_requests}
+        id="open-approval-requests"
+        variant="theme-needs-you"
+        aria-labelledby="approval-requests-heading"
+      >
+        <div class="order-section-head">
+          <h2 id="approval-requests-heading" class="theme-heading">
+            Needs you · Approval requests
+          </h2>
+        </div>
+        <.approval_request :for={request <- @ranges.approval_requests.data} request={request} />
+        <.load_more
+          :if={@ranges.approval_requests.next_after}
+          label="Load more approval requests"
+          phx-value-collection="approval_requests"
+        />
+      </Card.card>
+
+      <.floor_map topology={@topology} states={@station_states} asks={@ask_counts} />
+
+      <Card.card variant="theme-panel" aria-labelledby="work-items-heading">
+        <div class="order-section-head">
+          <h2 id="work-items-heading" class="theme-heading">Work items</h2>
+          <p class="order-meta">
+            {total} created so far · indented items are grouped under their parent
+          </p>
+        </div>
+        <Table.table
+          id="work-items"
+          variant="theme-table"
+          class="order-table"
+          tabindex="0"
+          aria-labelledby="work-items-heading"
+          rows={@streams.items}
+          row_item={fn {_id, row} -> row end}
+        >
+          <:col :let={item} label="Work item">
+            <.item_title item={item} floor_id={floor.id} />
+          </:col>
+          <:col :let={item} label="From → to">
+            <span class="order-route">{item.from} → {item.to}</span>
+          </:col>
+          <:col :let={item} label="Status"><.item_status item={item} /></:col>
+          <:col :let={item} label="Spent">{usd(item.own_spend_nano)}</:col>
+        </Table.table>
+        <.load_more
+          :if={@ranges.items.next_after}
+          label="Load more Work Items"
+          phx-value-collection="items"
+        />
+      </Card.card>
+
+      <Card.card variant="theme-panel" aria-labelledby="history-heading">
+        <h2 id="history-heading" class="theme-heading">History</h2>
+        <p :if={@ranges.history.data == []}>No History yet</p>
+        <ol id="history" phx-update="stream" class="order-history">
+          <li :for={{id, event} <- @streams.history} id={id}>
+            <.history_line event={event} />
+          </li>
+        </ol>
+        <.load_more
+          :if={@ranges.history.next_after}
+          label="Load more History"
+          phx-value-collection="history"
+        />
+      </Card.card>
+    </article>
+  </PageContainer.page_container>
 </Layouts.app>
 
 <script :type={Phoenix.LiveView.ColocatedHook} name=".OverflowPreview">

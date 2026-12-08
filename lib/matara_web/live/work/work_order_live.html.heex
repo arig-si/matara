@@ -1,28 +1,30 @@
 <Layouts.app flash={@flash} needs_you_count={0} section={:orders}>
-  <Layout.page
-    close_href={"/dev/work-orders/#{@order_id}"}
-    work_item_open?={@work_item != nil}
-    outcome_shown?={@outcome.status != :none or @outcome.rejected != []}
-    gantt_shown?={@gantt.shown?}
-    needs_you_shown?={
-      @needs_you.asks != [] or @needs_you.out_of_budget != nil or @needs_you.delivery != nil or
-        @needs_you.pushed_back != nil or @cancelling? or @changing_budget?
-    }
-  >
-    <:summary><Summary.summary data={@summary} /></:summary>
-    <:needs_you>
-      <NeedsYou.needs_you
-        data={@needs_you}
-        drafts={@drafts}
-        errors={@errors}
-        cancelling?={@cancelling?}
-        changing_budget?={@changing_budget?}
-        budget={@summary}
-      />
-    </:needs_you>
-    <:outcome><Outcome.outcome data={@outcome} /></:outcome>
-    <:request><Request.request data={@request} last?={not @gantt.shown?} /></:request>
-    <:gantt><Gantt.gantt data={@gantt} /></:gantt>
-    <:work_item><WorkItemDetails.work_item_details data={@work_item} /></:work_item>
-  </Layout.page>
+  <PageContainer.page_container>
+    <Layout.page
+      close_href={"/dev/work-orders/#{@order_id}"}
+      work_item_open?={@work_item != nil}
+      outcome_shown?={@outcome.status != :none or @outcome.rejected != []}
+      gantt_shown?={@gantt.shown?}
+      needs_you_shown?={
+        @needs_you.asks != [] or @needs_you.out_of_budget != nil or @needs_you.delivery != nil or
+          @needs_you.pushed_back != nil or @cancelling? or @changing_budget?
+      }
+    >
+      <:summary><Summary.summary data={@summary} /></:summary>
+      <:needs_you>
+        <NeedsYou.needs_you
+          data={@needs_you}
+          drafts={@drafts}
+          errors={@errors}
+          cancelling?={@cancelling?}
+          changing_budget?={@changing_budget?}
+          budget={@summary}
+        />
+      </:needs_you>
+      <:outcome><Outcome.outcome data={@outcome} /></:outcome>
+      <:request><Request.request data={@request} last?={not @gantt.shown?} /></:request>
+      <:gantt><Gantt.gantt data={@gantt} /></:gantt>
+      <:work_item><WorkItemDetails.work_item_details data={@work_item} /></:work_item>
+    </Layout.page>
+  </PageContainer.page_container>
 </Layouts.app>
