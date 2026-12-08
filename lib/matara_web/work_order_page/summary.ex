@@ -63,6 +63,9 @@ defmodule MataraWeb.WorkOrderPage.Summary do
       <Element.fact :if={@data.paused_seconds > 0} label="Paused for">
         {Format.duration(@data.paused_seconds)}
       </Element.fact>
+      <Element.fact :if={@data.held_count > 0} label="On hold">
+        {@data.held_count} Work {if @data.held_count == 1, do: "Item", else: "Items"}
+      </Element.fact>
       <Element.fact :if={@data.waiting_for_customer_seconds >= 60} label="Waited for you">
         {Format.duration(@data.waiting_for_customer_seconds)}
       </Element.fact>
