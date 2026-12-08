@@ -18,6 +18,7 @@
 @import "./live/work/work_order_live/components/request.css";
 @import "./components/molecules/expandable_markdown.css";
 @import "./components/molecules/gantt.css";
+@import "./live/work/work_order_live/components/gantt.css";
 @import "./live/work/work_order_live/components/work_item_details.css";
 @source "../css";
 @source "../js";

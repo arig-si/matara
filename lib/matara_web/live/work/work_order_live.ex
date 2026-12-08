@@ -5,8 +5,16 @@ defmodule MataraWeb.Work.WorkOrderLive do
   alias Matara.{Input, Work}
   alias MataraWeb.OrderNotFoundError
   alias MataraWeb.Work.WorkOrderLive.Data
-  alias MataraWeb.Components.Molecules.Gantt
-  alias MataraWeb.Work.WorkOrderLive.Components.{Layout, NeedsYou, Outcome, Request, Summary}
+
+  alias MataraWeb.Work.WorkOrderLive.Components.{
+    Gantt,
+    Layout,
+    NeedsYou,
+    Outcome,
+    Request,
+    Summary
+  }
+
   alias MataraWeb.Work.WorkOrderLive.Components.WorkItemDetails
 
   @tick :timer.seconds(30)

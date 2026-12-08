@@ -1,11 +1,9 @@
-.wop-gantt {
+.gantt-root {
   min-inline-size: 0;
-  padding: 16px;
   --gantt-label: 340px;
   --gantt-row: 36px;
   --gantt-ink: var(--map-line);
 }
-.wop-gantt > .theme-heading { margin: 0 0 8px; }
 
 .gantt-scroll { overflow-x: auto; padding-block-end: 4px; }
 .gantt-body {
@@ -140,7 +138,6 @@
 .gantt-phone { display: none; }
 
 @media (max-width: 639px) {
-  .wop-gantt.wop-gantt { overflow: clip; }
   .gantt-scroll { display: none; }
   .gantt-phone { display: block; }
 
@@ -148,8 +145,8 @@
     position: sticky;
     top: var(--gantt-pin-top, 72px);
     z-index: 10;
-    margin-inline: -16px;
-    padding: 8px 16px 10px;
+    margin-inline: calc(var(--gantt-bleed, 0px) * -1);
+    padding: 8px var(--gantt-bleed, 0px) 10px;
     background: var(--panel-fill);
     border-block-end: 1px solid var(--hairline);
     box-shadow: 0 -10px 0 var(--panel-fill);
