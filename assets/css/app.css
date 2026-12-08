@@ -7,10 +7,10 @@
 @import "./themes.css";
 @import "./other-screens.css";
 @import "./work-order.css";
+@import "./step-strip.css";
 @import "./work-order-page/layout.css";
 @import "./work-order-page/placeholder.css";
 @import "./work-order-page/summary.css";
-@import "./work-order-page/progress.css";
 @import "./work-order-page/needs-you.css";
 @import "./work-order-page/outcome.css";
 @import "./work-order-page/request.css";

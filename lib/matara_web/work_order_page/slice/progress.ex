@@ -1,25 +1,27 @@
 defmodule MataraWeb.WorkOrderPage.Slice.Progress do
   @moduledoc false
 
-  @path [
-    {:submitted, "Submitted"},
-    {:committed, "Committed"},
-    {:in_work, "In work"},
-    {:delivered, "Delivered"},
-    {:accepted, "Accepted"}
-  ]
+  @path ["Submitted", "Committed", "In work", "Delivered", "Accepted"]
 
   def build(%{order: order, items: items} = source) do
     root = Enum.find(items, &(&1.id == order.root_item_id))
-    submitted = %{at: hd(source.events).at, budget_nano: order.budget_nano}
-    sent_back = length(Map.get(source.send_backs, root.id, []))
+    submitted = submitted_text(hd(source.events).at, order.budget_nano)
 
-    steps =
-      if root.state == "cancelled",
-        do: cancelled_steps(submitted),
-        else: open_steps(position(root.state), submitted)
+    if root.state == "cancelled" do
+      [
+        %{label: "Submitted", status: :done, text: submitted},
+        %{label: "Cancelled", status: :stopped}
+      ]
+    else
+      position = position(root.state)
 
-    %{steps: steps |> mark(root, source) |> link_edges(sent_back)}
+      @path
+      |> Enum.with_index()
+      |> Enum.map(fn {label, index} -> step(label, index, position) end)
+      |> List.update_at(0, &Map.put(&1, :text, submitted))
+      |> List.update_at(position, &current(&1, root, source))
+      |> add_send_back_round(Map.get(source.send_backs, root.id, []))
+    end
   end
 
   defp position("accepted"), do: 5
@@ -27,49 +29,24 @@ defmodule MataraWeb.WorkOrderPage.Slice.Progress do
   defp position(state) when state in ["in_work", "paused"], do: 2
   defp position(_state), do: 1
 
-  defp open_steps(position, submitted) do
-    @path
-    |> Enum.with_index()
-    |> Enum.map(fn {{key, name}, index} ->
-      step(key, name, status(index, position), fact(key, submitted))
-    end)
+  defp step(label, index, position) do
+    %{label: label, status: status(index, position)}
   end
-
-  defp cancelled_steps(submitted) do
-    [
-      step(:submitted, "Submitted", :done, fact(:submitted, submitted)),
-      step(:cancelled, "Cancelled", :cancelled, nil)
-    ]
-  end
-
-  defp step(key, name, status, fact),
-    do: %{
-      key: key,
-      name: name,
-      status: status,
-      fact: fact,
-      marks: [],
-      waiting: nil,
-      edge: nil,
-      edge_status: nil
-    }
 
   defp status(index, position) when index < position, do: :done
   defp status(index, position) when index == position, do: :current
   defp status(_index, _position), do: :todo
 
-  defp fact(:submitted, submitted), do: submitted
-  defp fact(_key, _submitted), do: nil
-
-  defp mark(steps, root, source) do
-    marks = marks(root, source)
-    waiting = waiting(root, source)
-
-    Enum.map(
-      steps,
-      &if(&1.status == :current, do: %{&1 | marks: marks, waiting: waiting}, else: &1)
-    )
+  defp current(%{status: :current} = step, root, source) do
+    step
+    |> Map.put(:text, waiting(root, source))
+    |> Map.put(:mark, mark(root, source))
   end
+
+  defp current(step, _root, _source), do: step
+
+  defp submitted_text(at, budget_nano),
+    do: Calendar.strftime(at, "%b %-d, %H:%M UTC") <> "\n" <> Matara.Money.format(budget_nano)
 
   defp waiting(%{state: "in_handoff"} = root, source),
     do: "Waiting for the #{Map.get(source.station_names, root.station_id)} to commit"
@@ -77,31 +54,26 @@ defmodule MataraWeb.WorkOrderPage.Slice.Progress do
   defp waiting(%{state: "in_review"}, _source), do: "Waiting for you to accept or send back"
   defp waiting(_root, _source), do: nil
 
-  defp marks(%{state: "paused"}, _source), do: ["Paused: out of budget"]
-  defp marks(%{state: "pushed_back"}, _source), do: ["Waiting for your amendment"]
+  defp mark(%{state: "paused"}, _source), do: "Paused: out of budget"
+  defp mark(%{state: "pushed_back"}, _source), do: "Waiting for your amendment"
 
-  defp marks(%{state: state} = root, source) when state in ["in_handoff", "in_work"] do
-    hold = if is_binary(root.held_kind), do: ["On hold"], else: []
-    asks = if source.open_customer_asks == [], do: [], else: ["Waiting for your answer"]
-    hold ++ asks
+  defp mark(%{state: state} = root, source) when state in ["in_handoff", "in_work"] do
+    [
+      is_binary(root.held_kind) && "On hold",
+      source.open_customer_asks != [] && "Waiting for your answer"
+    ]
+    |> Enum.filter(& &1)
+    |> case do
+      [] -> nil
+      marks -> Enum.join(marks, " · ")
+    end
   end
 
-  defp marks(_root, _source), do: []
+  defp mark(_root, _source), do: nil
 
-  defp link_edges(steps, sent_back) do
-    steps
-    |> Enum.with_index()
-    |> Enum.map(fn {step, index} ->
-      case Enum.at(steps, index + 1) do
-        nil -> step
-        next -> %{step | edge: edge(step.key, sent_back), edge_status: edge_status(next.status)}
-      end
-    end)
+  defp add_send_back_round(steps, []), do: steps
+
+  defp add_send_back_round(steps, sent_back) do
+    List.update_at(steps, 3, &Map.put(&1, :edge, "round #{length(sent_back) + 1}"))
   end
-
-  defp edge_status(:todo), do: :todo
-  defp edge_status(_status), do: :done
-
-  defp edge(:in_work, sent_back) when sent_back > 0, do: "round #{sent_back + 1}"
-  defp edge(_key, _sent_back), do: nil
 end

@@ -44,19 +44,6 @@ defmodule MataraWeb.WorkOrderPage.SummaryElements do
     """
   end
 
-  attr :state, :string, required: true
-  attr :class, :any, default: nil
-  slot :inner_block, required: true
-
-  def status(assigns) do
-    ~H"""
-    <span class={["work-status", @class]} data-work-state={@state}>
-      <MataraWeb.WorkComponents.state_bead state={@state} />
-      {render_slot(@inner_block)}
-    </span>
-    """
-  end
-
   attr :class, :any, default: nil
   attr :rest, :global
   slot :inner_block, required: true

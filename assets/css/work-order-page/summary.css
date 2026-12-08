@@ -1,12 +1,19 @@
 .wop-summary {
   min-inline-size: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "floor" "title" "steps" "facts";
   gap: 10px;
   padding: 16px;
   overflow-wrap: anywhere;
 }
 
-.wop-summary-state { font-size: 14px; }
+.wop-summary-details { grid-area: floor; }
+.wop-summary-title { grid-area: title; }
+.wop-summary-steps { grid-area: steps; }
+.wop-summary-facts { grid-area: facts; }
+.wop-summary-submitted { grid-template-areas: "floor" "title" "steps" "actions"; }
+.wop-summary-actions { grid-area: actions; }
 
 .wop-summary-title {
   margin: 0;
@@ -43,7 +50,15 @@
 }
 
 @media (min-width: 900px) {
-  .wop-summary { padding: 24px; gap: 14px; }
+  .wop-summary {
+    padding: 24px;
+    gap: 14px;
+  }
+  .wop-summary-submitted {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "floor floor" "title actions" "steps steps";
+  }
+  .wop-summary-steps { margin-block-start: 6px; }
   .wop-summary-title { font-size: 34px; }
   .wop-summary-facts { gap: 8px 40px; }
   .wop-summary-fact strong { font-size: 22px; }
@@ -58,16 +73,22 @@
 
 .wop-summary-action {
   min-block-size: 44px;
-  padding-inline: 18px;
+  padding-inline: 14px;
   border: 1px solid var(--panel-border);
   border-radius: var(--button-radius);
-  background: var(--panel-fill);
-  color: var(--text);
-  font-weight: 700;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
 }
-.wop-summary-action:hover { background: var(--well-fill); }
+.wop-summary-action:hover { background: var(--well-fill); color: var(--text); }
 .wop-summary-action:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+
+@media (min-width: 900px) {
+  .wop-summary-actions { margin-block-start: 0; align-self: start; }
+  .wop-summary-action { min-block-size: 36px; }
+}
 
 @media (max-width: 899px) {
   .wop-summary-action { flex: 1 1 0; }
