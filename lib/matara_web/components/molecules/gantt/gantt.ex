@@ -17,6 +17,7 @@ defmodule MataraWeb.Components.Molecules.Gantt do
 
   attr :id, :string, default: "gantt"
   attr :data, :any, required: true
+  attr :item_href, :any, required: true, doc: "function from a Work Item id to its link"
 
   def gantt(assigns) do
     scale = Scale.build(assigns.data)
@@ -49,7 +50,7 @@ defmodule MataraWeb.Components.Molecules.Gantt do
           <Axis.axis ticks={@scale.ticks} day={@day} now_x={@scale.now_x} />
           <Row.row
             :for={item <- @rows}
-            href={"/dev/work-orders/#{@data.order_id}?item=#{item.id}"}
+            href={@item_href.(item.id)}
             selected={item.id == @data.selected_id}
             title={title(item)}
             station={unless item.root?, do: item.station}
@@ -85,7 +86,7 @@ defmodule MataraWeb.Components.Molecules.Gantt do
             />
             <PhoneRow.row
               :if={match?({:row, _}, entry)}
-              href={"/dev/work-orders/#{@data.order_id}?item=#{elem(entry, 1).id}"}
+              href={@item_href.(elem(entry, 1).id)}
               selected={elem(entry, 1).id == @data.selected_id}
               title={title(elem(entry, 1))}
               station={unless elem(entry, 1).root?, do: elem(entry, 1).station}

@@ -11,7 +11,11 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Gantt do
     ~H"""
     <Card.card variant="theme-panel" class="wop-gantt" aria-labelledby="work-order-gantt-label">
       <h2 id="work-order-gantt-label" class="theme-heading">Gantt</h2>
-      <GanttMolecule.gantt id="work-order-gantt" data={@data} />
+      <GanttMolecule.gantt
+        id="work-order-gantt"
+        data={@data}
+        item_href={&"/dev/work-orders/#{@data.order_id}?item=#{&1}"}
+      />
     </Card.card>
     """
   end
