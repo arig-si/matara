@@ -86,15 +86,7 @@ defmodule Matara.Work.Evented do
          do: {:ok, Asks.open_addressed_counts(scope, id)}
   end
 
-  def waiting_approvals_by_work_order(scope) do
-    from request in waiting_requests(answerable_requests(scope)),
-      group_by: request.work_order_id,
-      select: %{
-        work_order_id: request.work_order_id,
-        count: count(),
-        oldest_at: min(request.raised_at)
-      }
-  end
+  defdelegate waiting_approvals_by_work_order(scope), to: Approvals, as: :waiting_by_work_order
 
   def list_waiting_approval_requests(scope, work_order_id, page) do
     with {:ok, id} <- visible_work_order_id(scope, work_order_id) do
@@ -844,23 +836,7 @@ defmodule Matara.Work.Evented do
   def waiting_approval_order_count(scope),
     do: Approvals.waiting_order_count(answerable_requests(scope))
 
-  defp answerable_requests(scope) do
-    case Policy.approvals_for(scope) do
-      :all ->
-        ApprovalRequest
-
-      {:customer, user_id} ->
-        from request in ApprovalRequest,
-          join: work_order in Views.WorkOrder,
-          on: work_order.id == request.work_order_id,
-          where:
-            coalesce(work_order.customer_id, work_order.submitted_by_user_id) ==
-              type(^user_id, Ecto.UUID)
-
-      :none ->
-        from(request in ApprovalRequest, where: false)
-    end
-  end
+  defp answerable_requests(scope), do: Approvals.answerable(scope)
 
   def subscribe_heartbeats(scope, work_order_id) do
     with {:ok, id} <- visible_work_order_id(scope, work_order_id),

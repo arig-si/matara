@@ -16,8 +16,7 @@ defmodule Matara.Work.Evented.WorkOrdersScreen do
 
   alias Matara.Access.Scope
   alias Matara.Repo
-  alias Matara.Work.Evented
-  alias Matara.Work.Evented.Asks
+  alias Matara.Work.Evented.{Approvals, Asks}
   alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkOrder}
 
   @ended ~w(accepted cancelled)
@@ -65,7 +64,7 @@ defmodule Matara.Work.Evented.WorkOrdersScreen do
       on: runner.id == root.id,
       left_join: asks in subquery(Asks.open_addressed_by_work_order(scope)),
       on: asks.work_order_id == work_order.id,
-      left_join: approvals in subquery(Evented.waiting_approvals_by_work_order(scope)),
+      left_join: approvals in subquery(Approvals.waiting_by_work_order(scope)),
       on: approvals.work_order_id == work_order.id,
       left_join: wait in subquery(waits(scope)),
       as: :wait,
@@ -87,7 +86,7 @@ defmodule Matara.Work.Evented.WorkOrdersScreen do
 
   defp waits(scope) do
     asks = since(Asks.open_addressed_by_work_order(scope))
-    approvals = since(Evented.waiting_approvals_by_work_order(scope))
+    approvals = since(Approvals.waiting_by_work_order(scope))
 
     customer =
       from work_order in WorkOrder,
