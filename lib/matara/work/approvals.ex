@@ -291,14 +291,6 @@ defmodule Matara.Work.Approvals do
       }
   end
 
-  def waiting_order_count(requests) do
-    Repo.one(
-      from request in requests,
-        where: request.state == "waiting",
-        select: count(request.work_order_id, :distinct)
-    )
-  end
-
   def close_ended(%type{} = event) when type in [WorkItemAccepted, WorkItemCancelled] do
     root? =
       Repo.exists?(

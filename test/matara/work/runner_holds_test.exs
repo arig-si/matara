@@ -120,7 +120,7 @@ defmodule Matara.Work.RunnerHoldsTest do
     assert {:ok, _} = running(ctx, 0)
 
     assert {:ok, _} =
-             Work.ask(ctx.supplier, ctx.root, %{"text" => "Which address?", "wait" => true})
+             Work.post_ask(ctx.supplier, ctx.root, %{"text" => "Which address?", "wait" => true})
 
     assert :ok = RunnerWatch.sweep(since(ctx, 3_600), @silence)
     assert %WorkItemRunner{silences: 0, run: 0} = row(ctx)

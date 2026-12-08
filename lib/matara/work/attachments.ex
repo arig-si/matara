@@ -21,16 +21,11 @@ defmodule Matara.Work.Attachments do
          do: {:ok, Enum.map(entries, &reference/1)}
   end
 
-  def floor_references(scope, floor_id, entries) do
+  def floor_references(floor_id, entries) do
     with {:ok, attachments} <-
-           AttachmentInput.validate(entries, &file_attachable?(scope, floor_id, &1)),
+           AttachmentInput.validate(entries, &Floors.file_exists?(floor_id, &1)),
          do: {:ok, Enum.map(attachments, &reference/1)}
   end
-
-  def file_attachable?(%Scope{kind: :runner} = scope, floor_id, sha256),
-    do: Floors.file_readable?(scope, floor_id, sha256, attached_files(scope))
-
-  def file_attachable?(_scope, floor_id, sha256), do: Floors.file_exists?(floor_id, sha256)
 
   @doc """
   Selects `1` for the File named `:file` when it is attached to a Work Item of
