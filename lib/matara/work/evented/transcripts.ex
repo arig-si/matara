@@ -1,8 +1,7 @@
 defmodule Matara.Work.Evented.Transcripts do
   @moduledoc """
   Keeps the transcripts of Work Items in `work_item_transcript_parts`, one row
-  per appended part. It holds the same rules as
-  `Matara.Work.UseCases.Transcripts`. It appends no event and takes no lock.
+  per appended part. It appends no event and takes no lock.
 
   A part that names a `file` and a `from` is stored once: appending it again
   returns the receipt of the stored part.

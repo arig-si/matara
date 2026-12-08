@@ -9,8 +9,8 @@ defmodule Matara.Work.Evented.Wanted do
   in review, `budget` while its Work Item or a Work Item above it is paused,
   `held_<reason>` while its Runner is held, with the Hold's detail, and `ask`
   while it waits on an open Ask, with the Ask's id, the oldest one it waits on.
-  Otherwise it is wanted running. These are tried in that order, as
-  `Matara.Work.Wanted` tries them. `since` moves to the time of the event when
+  Otherwise it is wanted running. These are tried in that order.
+  `since` moves to the time of the event when
   what is wanted, or the Hold, changes. `run` is the Run the Runner decided on.
 
   `receive_event/3` takes the event, `at`, the time it was recorded, and the

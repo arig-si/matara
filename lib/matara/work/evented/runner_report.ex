@@ -1,8 +1,7 @@
 defmodule Matara.Work.Evented.RunnerReport do
   @moduledoc """
   Reads what a runner, or the runtime that runs it, reports about a Work Item:
-  a heartbeat, its actual state and its session status. It holds the same
-  rules as `Matara.Work.UseCases.Heartbeats` and `Matara.Work.UseCases.Runs`.
+  a heartbeat, its actual state and its session status.
   """
 
   import Matara.Input, only: [parse_input: 2, parse_input: 3, invalid_input: 2]

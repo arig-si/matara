@@ -21,7 +21,8 @@ defmodule Matara.Work.Evented.Attachments do
   end
 
   def floor_references(scope, floor_id, entries) do
-    with {:ok, attachments} <- Attachments.validate(scope, floor_id, entries),
+    with {:ok, attachments} <-
+           Attachments.validate(entries, &file_attachable?(scope, floor_id, &1)),
          do: {:ok, Enum.map(attachments, &reference/1)}
   end
 
