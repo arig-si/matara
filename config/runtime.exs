@@ -57,8 +57,6 @@ if url = System.get_env("WALGIT_URL") do
     raise "WALGIT_TOKEN or WALGIT_TOKEN_FILE must provide a bearer token"
   end
 
-  config :matara, Matara.Work.GitStorage, Matara.Work.GitStorage.Walgit
-  config :matara, Matara.Work.GitStorage.Walgit, url: String.trim_trailing(url, "/"), token: token
   config :matara, Matara.Repositories.GitStorage, Matara.Repositories.GitStorage.Walgit
 
   config :matara, Matara.Repositories.GitStorage.Walgit,

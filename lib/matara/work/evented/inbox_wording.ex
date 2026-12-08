@@ -1,7 +1,7 @@
 defmodule Matara.Work.Evented.InboxWording do
   @moduledoc """
-  Words an entry of `Matara.Work.Evented.Inbox` for the Work Item's runner, as
-  the inbox of `Matara.Work` words it. `names` maps an entry's actor,
+  Words an entry of `Matara.Work.Evented.Inbox` for the Work Item's runner.
+  `names` maps an entry's actor,
   `{:user, id}` or `{:station, id}`, to the name shown, and `texts` maps the id
   of each text the entry's event refers to to its body. `batch/1` words the
   entries a runner reads at once.
