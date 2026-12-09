@@ -156,7 +156,12 @@ defmodule Matara.Work.WorkTest do
       runner = runner(submitted.root_work_item_id)
 
       assert {:ok, %Views.WorkOrder{}} = Work.get_work_order(runner, submitted.id)
-      assert {:error, :not_found} = Work.get_work_order(runner, other.id)
+      assert {:error, {:forbidden, message}} = Work.get_work_order(runner, other.id)
+
+      assert message ==
+               "Only a person or the runner of a Work Item of Work Order #{other.id} can read it."
+
+      assert {:error, :not_found} = Work.get_work_order(runner, missing_work_order_id())
     end
 
     test "refuses the runtime", ctx do
@@ -875,12 +880,22 @@ defmodule Matara.Work.WorkTest do
       assert on_child in Enum.map(on_packer, &to_string(&1.id))
       assert length(on_packer) == 2
 
-      assert {:error, :not_found} = Work.list_asks(ctx.packer, other.id, %{})
+      assert {:error, {:forbidden, message}} = Work.list_asks(ctx.packer, other.id, %{})
+      assert message =~ "Work Order #{other.id} can list the Asks of it."
+      assert {:error, :not_found} = Work.list_asks(ctx.packer, missing_work_order_id(), %{})
       assert {:error, :not_found} = Work.list_asks(ctx.member, "nope", %{})
 
       runtime = %Scope{kind: :runtime}
       assert {:error, :forbidden} = Work.list_asks(runtime, ctx.submitted.id, %{})
       assert {:error, :forbidden} = Work.list_addressed_open_asks(runtime, ctx.submitted.id, %{})
+
+      assert {:error, {:forbidden, message}} =
+               Work.list_addressed_open_asks(ctx.packer, other.id, %{})
+
+      assert message =~ "Work Order #{other.id} can list the open Asks of it."
+
+      assert {:error, :not_found} =
+               Work.list_addressed_open_asks(ctx.packer, missing_work_order_id(), %{})
     end
   end
 

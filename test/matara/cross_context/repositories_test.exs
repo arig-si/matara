@@ -159,7 +159,10 @@ defmodule Matara.CrossContext.RepositoriesTest do
                CrossContext.list_repositories(ctx.supplier, id, %{"deliverable" => "true"})
 
       stranger = runner(Matara.Work.Ids.new_work_item_id(), ctx.packer)
-      assert {:error, :not_found} = CrossContext.list_repositories(stranger, id, %{})
+      assert {:error, {:forbidden, _}} = CrossContext.list_repositories(stranger, id, %{})
+
+      assert {:error, :not_found} =
+               CrossContext.list_repositories(stranger, missing_work_order_id(), %{})
     end
 
     test "people and runners fetch, and only runners push", ctx do
@@ -179,6 +182,28 @@ defmodule Matara.CrossContext.RepositoriesTest do
 
       assert {:error, {:unknown_repository, _, "absent"}} =
                CrossContext.access_repository(ctx.member, id, "absent", "upload-pack")
+    end
+
+    test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
+      id = to_string(ctx.work_order.id)
+      stranger = runner(Matara.Work.Ids.new_work_item_id(), ctx.packer)
+
+      assert {:error, {:forbidden, message}} =
+               CrossContext.access_repository(stranger, id, "app", "receive-pack")
+
+      assert message ==
+               "Only the runner of a Work Item of Work Order #{id} can push to its Repositories."
+
+      assert {:error, {:forbidden, _}} =
+               CrossContext.access_repository(stranger, id, "app", "upload-pack")
+
+      assert {:error, :not_found} =
+               CrossContext.access_repository(
+                 ctx.supplier,
+                 missing_work_order_id(),
+                 "app",
+                 "receive-pack"
+               )
     end
   end
 

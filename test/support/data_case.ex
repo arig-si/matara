@@ -50,6 +50,12 @@ defmodule Matara.DataCase do
       assert %{password: ["password is too short"]} = errors_on(changeset)
 
   """
+  def missing_work_order_id, do: to_string(Matara.Work.Ids.new_work_order_id())
+
+  def missing_work_item_id, do: to_string(Matara.Work.Ids.new_work_item_id())
+
+  def missing_ask_id, do: to_string(Matara.Work.Ids.new_ask_id())
+
   def errors_on(changeset) do
     Ecto.Changeset.traverse_errors(changeset, fn {message, opts} ->
       Regex.replace(~r"%{(\w+)}", message, fn _, key ->

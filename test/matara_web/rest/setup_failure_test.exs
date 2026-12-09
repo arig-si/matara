@@ -79,7 +79,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     } =
       context
 
-    assert response(request(lead_runner, :get, item <> "/agent"), 404)
+    assert response(request(lead_runner, :get, item <> "/agent"), 403)
 
     assert %{"station" => %{"id" => ^station, "setup" => @script}} =
              resource(runner, :get, item <> "/agent")
@@ -160,7 +160,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
 
     refute Map.has_key?(resource(runner, :get, item), "setup_output")
     refute Map.has_key?(resource(runner, :get, "/orders/#{order}/items") |> hd(), "setup_output")
-    assert response(request(lead_runner, :get, item), 404)
+    assert response(request(lead_runner, :get, item), 403)
 
     WorkProjections.settle(projections)
     events = resource(owner, :get, "/orders/#{order}/history")

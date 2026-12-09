@@ -4,9 +4,17 @@ defmodule Matara.Work.UseCases.WorkOrders do
   the commands of every slice to the stream of its `Matara.Work.WorkOrder`
   aggregate.
 
-  A member may submit a Work Order. A person or a runner reads Work Orders and
-  their History, and `Matara.Work.Queries.WorkOrders` decides which; a runtime
-  reads none. Only a person lists the Work Orders screen, counts the Work
+  A member may submit a Work Order. A person reads every Work Order and its
+  History; a runner reads the Work Order of its own Work Item, and of its
+  History the entries of its own Work Item; a runtime reads none. A caller who
+  asks for one Work Order it may not read is refused, and its lists hold only
+  what it may read.
+
+  `authorize_work_order/3` finds a Work Order by id and checks that the caller
+  may read it, for this slice and for the others that read something of one
+  Work Order: its Work Items, Asks, waiting ApprovalRequests and
+  Repositories. Only a runner of one of its Work Items pushes to its
+  Repositories. Only a person lists the Work Orders screen, counts the Work
   Orders that need them and counts the Work Orders of each Floor.
   """
 
@@ -21,17 +29,24 @@ defmodule Matara.Work.UseCases.WorkOrders do
   alias Matara.Work.WorkOrder.Params
 
   @reads [:get_work_order, :list_work_orders, :list_history, :subscribe_history]
+  @root_preloads [:request_text, :acceptance_text, :commitment_text, :result_text, :runner]
+  @verbs %{
+    get_work_order: "read",
+    list_history: "read the History of",
+    subscribe_history: "follow the History of",
+    list_work_items: "list the Work Items of",
+    list_troubled_work_items: "list the troubled Work Items of",
+    list_asks: "list the Asks of",
+    list_addressed_open_asks: "list the open Asks of",
+    list_waiting_approval_requests: "list the waiting ApprovalRequests of",
+    list_repositories: "list the Repositories of",
+    fetch_repository: "fetch from the Repositories of"
+  }
 
   def get_work_order(scope, id) do
     with :ok <- authorize(scope, :get_work_order),
-         {:ok, id} <- parse_id(id),
-         %Views.WorkOrder{} = work_order <-
-           scope
-           |> Queries.WorkOrders.fetchable()
-           |> Queries.WorkOrders.with_root()
-           |> where([o], o.id == ^id)
-           |> Repo.one() || {:error, :not_found} do
-      {:ok, work_order}
+         {:ok, work_order} <- authorize_work_order(scope, :get_work_order, id) do
+      {:ok, Repo.preload(work_order, root_work_item: @root_preloads)}
     end
   end
 
@@ -85,7 +100,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
 
   def list_history(scope, work_order_id, page) do
     with :ok <- authorize(scope, :list_history),
-         {:ok, id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id),
+         {:ok, %{id: id}} <- authorize_work_order(scope, :list_history, work_order_id),
          {:ok, filters} <- Input.parse_input(page, [order: ~w(asc desc)], [:order]),
          {:ok, query} <-
            Queries.WorkOrders.where_kinds(
@@ -102,9 +117,22 @@ defmodule Matara.Work.UseCases.WorkOrders do
 
   def subscribe_history(scope, work_order_id) do
     with :ok <- authorize(scope, :subscribe_history),
-         {:ok, id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id),
+         {:ok, %{id: id}} <- authorize_work_order(scope, :subscribe_history, work_order_id),
          do: Phoenix.PubSub.subscribe(Matara.PubSub, History.topic(id))
   end
+
+  def authorize_work_order(scope, action, work_order_id) do
+    with {:ok, work_order} <- Queries.WorkOrders.fetch(work_order_id),
+         :ok <- authorize(scope, action, work_order),
+         do: {:ok, work_order}
+  end
+
+  def reader?(_work_order, %Scope{kind: :person}), do: true
+
+  def reader?(work_order, %Scope{kind: :runner, subject_id: item_id}),
+    do: Queries.WorkItems.in_work_order?(item_id, work_order.id)
+
+  def reader?(_work_order, _scope), do: false
 
   def submit_work_order(scope, attrs, opts \\ []) do
     with :ok <- authorize(scope, :submit_work_order),
@@ -191,10 +219,6 @@ defmodule Matara.Work.UseCases.WorkOrders do
     end)
   end
 
-  defp parse_id(id) do
-    with :error <- Ids.parse_work_order_id(id), do: {:error, :not_found}
-  end
-
   defp where_floor(query, nil), do: query
   defp where_floor(query, floor_id), do: where(query, [o], o.floor_id == ^floor_id)
 
@@ -215,4 +239,26 @@ defmodule Matara.Work.UseCases.WorkOrders do
        do: :ok
 
   defp authorize(_scope, _action), do: {:error, :forbidden}
+
+  defp authorize(scope, :push_repository, work_order) do
+    if match?(%Scope{kind: :runner}, scope) and reader?(work_order, scope),
+      do: :ok,
+      else:
+        forbidden(
+          "Only the runner of a Work Item of Work Order #{work_order.id} can push to its " <>
+            "Repositories."
+        )
+  end
+
+  defp authorize(scope, action, work_order) when is_map_key(@verbs, action) do
+    if reader?(work_order, scope),
+      do: :ok,
+      else:
+        forbidden(
+          "Only a person or the runner of a Work Item of Work Order #{work_order.id} can " <>
+            "#{@verbs[action]} it."
+        )
+  end
+
+  defp forbidden(message), do: {:error, {:forbidden, message}}
 end

@@ -183,8 +183,10 @@ defmodule Matara.Work.TranscriptsTest do
     for scope <- [ctx.owner, ctx.member, ctx.viewer],
         do: assert({:ok, []} = Work.read_transcript(scope, ctx.root, nil))
 
-    for scope <- [ctx.supplier, runtime],
-        do: assert({:error, :forbidden} = Work.read_transcript(scope, ctx.root, nil))
+    for scope <- [ctx.supplier, runtime] do
+      assert {:error, {:forbidden, message}} = Work.read_transcript(scope, ctx.root, nil)
+      assert message == "Only a person can read the transcript of Work Item #{ctx.root}."
+    end
 
     assert {:error, :not_found} = Work.append_transcript(ctx.supplier, "nope", part)
     assert {:error, :not_found} = Work.read_transcript(ctx.owner, "nope", nil)

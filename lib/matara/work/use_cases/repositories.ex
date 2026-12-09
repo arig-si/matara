@@ -7,9 +7,10 @@ defmodule Matara.Work.UseCases.Repositories do
   The supplier of an open Work Item, one in handoff, pushed back, in work or in
   review, creates a Repository of its Work Order. The state is read from the
   Work Item's view, so a creation at the instant the Work Item leaves those
-  states acts on what it read. A caller who can see a Work Order lists its
-  Repositories. A person or a runner fetches from a Repository and only a
-  runner pushes to one.
+  states acts on what it read. A caller who may read a Work Order, as
+  `Matara.Work.UseCases.WorkOrders` decides, lists its Repositories, and a
+  person or a runner among them fetches from one. Only the runner of a Work
+  Item of the Work Order pushes to one.
 
   Each of these returns the Work Order as `Matara.Repositories` takes it: its
   `work_order_id` as text and its `floor_id`.
@@ -39,7 +40,8 @@ defmodule Matara.Work.UseCases.Repositories do
   def authorize_repository_access(scope, action, work_order_id)
       when action in [:list_repositories, :fetch_repository, :push_repository] do
     with :ok <- authorize(scope, action),
-         {:ok, work_order} <- UseCases.WorkOrders.get_work_order(scope, work_order_id) do
+         {:ok, work_order} <-
+           UseCases.WorkOrders.authorize_work_order(scope, action, work_order_id) do
       {:ok, %{work_order_id: to_string(work_order.id), floor_id: work_order.floor_id}}
     end
   end

@@ -2,8 +2,9 @@ defmodule Matara.Work.UseCases.Asks do
   @moduledoc """
   Asking about a Work Item, answering an Ask, and listing Asks.
 
-  A person or a runner lists the Asks of a Work Order, and
-  `Matara.Work.Queries.Asks` decides which; a runtime lists none.
+  A person or a runner lists the Asks of a Work Order it may read, as
+  `Matara.Work.UseCases.WorkOrders` decides, and `Matara.Work.Queries.Asks`
+  decides which of them; a runtime lists none.
 
   The supplier of a Work Item may ask its customer, and the runner of its
   parent may ask its supplier; a member may not ask. Only the one an Ask is
@@ -21,7 +22,8 @@ defmodule Matara.Work.UseCases.Asks do
 
   def list_asks(scope, work_order_id, page) do
     with :ok <- authorize(scope, :list_asks),
-         {:ok, id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id),
+         {:ok, %{id: id}} <-
+           UseCases.WorkOrders.authorize_work_order(scope, :list_asks, work_order_id),
          {:ok, filters} <-
            Input.parse_input(
              page,
@@ -42,7 +44,12 @@ defmodule Matara.Work.UseCases.Asks do
 
   def list_addressed_open_asks(scope, work_order_id, page) do
     with :ok <- authorize(scope, :list_addressed_open_asks),
-         {:ok, work_order_id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id),
+         {:ok, %{id: work_order_id}} <-
+           UseCases.WorkOrders.authorize_work_order(
+             scope,
+             :list_addressed_open_asks,
+             work_order_id
+           ),
          {:ok, page} <-
            scope
            |> Queries.Asks.open_addressed()
@@ -84,7 +91,7 @@ defmodule Matara.Work.UseCases.Asks do
 
   defp ask(scope, work_item_id, attrs, ask_id) do
     with {:ok, params} <- Params.ask(attrs),
-         {:ok, item, _revision} <- Queries.WorkItems.find_with_revision(scope, work_item_id),
+         {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
          {:ok, ask_to} <- ask_to(scope, item) do
       {params, texts} =
         params

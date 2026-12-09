@@ -48,5 +48,6 @@ defmodule MataraWeb.GitController do
     do: MataraWeb.Rest.BearerAuth.unauthenticated(conn, :text)
 
   defp error(conn, {:rule, message}), do: text(put_status(conn, :conflict), message)
+  defp error(conn, {:forbidden, message}), do: text(put_status(conn, :forbidden), message)
   defp error(conn, status), do: text(put_status(conn, status), Errors.message(status))
 end

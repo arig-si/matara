@@ -20,7 +20,7 @@ defmodule Matara.Work.UseCases.Attachments do
   def get_input_file(scope, work_item_id, sha256) when is_binary(sha256) do
     sha256 = String.downcase(sha256)
 
-    with {:ok, item} <- Queries.WorkItems.find_runner_item(work_item_id),
+    with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
          :ok <- authorize(scope, :read_input, item),
          true <- Queries.Attachments.input_attached?(item.id, sha256) || {:error, :not_found} do
       Floors.get_file(
