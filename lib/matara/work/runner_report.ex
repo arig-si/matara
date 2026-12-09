@@ -95,8 +95,7 @@ defmodule Matara.Work.RunnerReport do
     rules = [
       waiting_for: ["approval"],
       run: :integer,
-      turn: {:at_least, 1},
-      runner_session_id: :id
+      turn: {:at_least, 1}
     ]
 
     parse_fields(attrs, rules, Keyword.keys(rules), [:until, :reason, :retry, :retries])

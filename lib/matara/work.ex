@@ -90,15 +90,11 @@ defmodule Matara.Work do
   defdelegate record_repository_created(work_order, repository), to: UseCases.Repositories
   defdelegate notify_repository_created(work_order), to: UseCases.Repositories
 
-  defdelegate get_approval_claim(scope, work_item_id), to: UseCases.Approvals
-  defdelegate claim_approvals(scope, work_item_id, attrs), to: UseCases.Approvals
-  defdelegate release_approvals(scope, work_item_id, attrs), to: UseCases.Approvals
   defdelegate raise_approval_request(scope, work_item_id, attrs), to: UseCases.Approvals
 
-  defdelegate get_runner_approval_request(scope, work_item_id, id, params),
-    to: UseCases.Approvals
+  defdelegate get_runner_approval_request(scope, work_item_id, id), to: UseCases.Approvals
 
-  defdelegate close_approval_request(scope, work_item_id, id, attrs), to: UseCases.Approvals
+  defdelegate close_approval_request(scope, work_item_id, id), to: UseCases.Approvals
   defdelegate record_untranslatable_permission(scope, work_item_id, attrs), to: UseCases.Approvals
   defdelegate approval_revision(scope, work_item_id), to: UseCases.Approvals
   defdelegate list_approval_requests(scope, page), to: UseCases.Approvals

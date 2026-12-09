@@ -120,9 +120,6 @@ defmodule MataraWeb.Router do
           get "/approval-requests", Controller, :list_approval_requests
           get "/approval-requests/:id", Controller, :get_approval_request
           put "/approval-requests/:id/answer", Controller, :answer_approval_request
-          get "/items/:item_id/approval-session", Controller, :get_approval_session
-          put "/items/:item_id/approval-session", Controller, :claim_approval_session
-          delete "/items/:item_id/approval-session", Controller, :release_approval_session
 
           put "/items/:item_id/approval-diagnostics/:request_id",
               Controller,

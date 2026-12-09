@@ -206,8 +206,18 @@ defmodule Matara.Work.UseCases.Runners do
         "in_handoff or pushed_back or in_work or paused or in_review."}}
   end
 
-  defp mint(item, run),
-    do: Tokens.insert(%AccessToken{kind: :runner, subject_id: TypeID.uuid(item.id), run: run})
+  defp mint(item, run) do
+    token = %AccessToken{kind: :runner, subject_id: TypeID.uuid(item.id), run: run}
+
+    with {:ok, {issued, closed}} <-
+           Repo.transact(fn ->
+             with {:ok, issued} <- Tokens.insert(token),
+                  do: {:ok, {issued, UseCases.Approvals.close_older_runs(item.id, run)}}
+           end) do
+      if closed != [], do: History.notify(item.work_order_id)
+      {:ok, issued}
+    end
+  end
 
   defp revoke(%AccessToken{kind: :runner} = token) do
     item_id = Queries.Runners.token_work_item_id(token)

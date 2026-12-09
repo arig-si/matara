@@ -291,18 +291,6 @@ defmodule MataraWeb.Rest.Controller do
   def answer_approval_request(conn, scope, %{id: id}),
     do: respond(conn, Work.answer_approval_request(scope, id, conn.body_params))
 
-  def get_approval_session(conn, scope, %{item_id: item_id}),
-    do: respond(conn, Work.get_approval_claim(scope, item_id))
-
-  def claim_approval_session(conn, scope, %{item_id: item_id}),
-    do: respond(conn, Work.claim_approvals(scope, item_id, conn.body_params))
-
-  def release_approval_session(conn, scope, %{item_id: item_id}) do
-    with :ok <- Work.release_approvals(scope, item_id, conn.query_params) do
-      send_resp(conn, :no_content, "")
-    end
-  end
-
   def raise_approval_request(conn, scope, %{item_id: item_id}) do
     case Work.raise_approval_request(scope, item_id, conn.body_params) do
       {:ok, :created, record} -> respond(conn, {:ok, record}, :created)
@@ -320,10 +308,10 @@ defmodule MataraWeb.Rest.Controller do
   end
 
   def get_runner_approval_request(conn, scope, %{item_id: item_id, id: id}),
-    do: respond(conn, Work.get_runner_approval_request(scope, item_id, id, conn.query_params))
+    do: respond(conn, Work.get_runner_approval_request(scope, item_id, id))
 
   def close_approval_request(conn, scope, %{item_id: item_id, id: id}),
-    do: respond(conn, Work.close_approval_request(scope, item_id, id, conn.body_params))
+    do: respond(conn, Work.close_approval_request(scope, item_id, id))
 
   def list_events(conn, scope, %{id: id} = params) do
     page = Map.take(params, ~w(after before limit order kind))

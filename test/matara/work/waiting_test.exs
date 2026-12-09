@@ -77,17 +77,8 @@ defmodule Matara.Work.WaitingTest do
   end
 
   defp raise_request(runner) do
-    session = Ecto.UUID.generate()
-
-    {:ok, _} =
-      Work.claim_approvals(runner, runner.subject_id, %{
-        "runner_session_id" => session,
-        "expected_epoch" => 0
-      })
-
     {:ok, :created, request} =
       Work.raise_approval_request(runner, runner.subject_id, %{
-        "runner_session_id" => session,
         "request_id" => Ecto.UUID.generate(),
         "tool_name" => "Bash",
         "title" => "Run the tests",
