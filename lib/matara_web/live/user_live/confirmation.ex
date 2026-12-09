@@ -5,14 +5,14 @@ defmodule MataraWeb.UserLive.Confirmation do
 
   alias Matara.Accounts
 
-  alias MataraWeb.Components.{Alert, Button, Card}
+  alias MataraWeb.Components.{MishkaAlert, MishkaButton, MishkaCard}
 
   @impl true
   def render(assigns) do
     ~H"""
     <Layouts.app flash={@flash} current_scope={@current_scope} needs_you_count={@needs_you_count}>
       <PageContainer.page_container>
-        <Card.card
+        <MishkaCard.mishka_card
           variant="theme-panel"
           class="mx-auto max-w-sm space-y-(--panel-gap)"
           aria-labelledby="confirmation-title"
@@ -32,7 +32,8 @@ defmodule MataraWeb.UserLive.Confirmation do
             phx-trigger-action={@trigger_submit}
           >
             <input type="hidden" name={@form[:token].name} value={@form[:token].value} />
-            <Button.button
+            <MishkaButton.mishka_button
+              rounded="rounded-control"
               type="submit"
               name={if(offer_remember_me?(@user, @current_scope), do: @form[:remember_me].name)}
               value={if(offer_remember_me?(@user, @current_scope), do: "true")}
@@ -42,9 +43,10 @@ defmodule MataraWeb.UserLive.Confirmation do
               full_width
             >
               {primary_label(@user, @current_scope)}
-            </Button.button>
-            <Button.button
+            </MishkaButton.mishka_button>
+            <MishkaButton.mishka_button
               :if={offer_remember_me?(@user, @current_scope)}
+              rounded="rounded-control"
               type="submit"
               phx-disable-with={submitting_label(@user)}
               variant="outline"
@@ -56,13 +58,17 @@ defmodule MataraWeb.UserLive.Confirmation do
                 do: "Log me in only this time",
                 else: "Confirm and log in only this time"
               )}
-            </Button.button>
+            </MishkaButton.mishka_button>
           </.form>
 
-          <Alert.alert :if={!@user.confirmed_at} variant="base" rounded="rounded-(--panel-radius)">
+          <MishkaAlert.mishka_alert
+            :if={!@user.confirmed_at}
+            variant="base"
+            rounded="rounded-(--panel-radius)"
+          >
             You can set a password in your account settings.
-          </Alert.alert>
-        </Card.card>
+          </MishkaAlert.mishka_alert>
+        </MishkaCard.mishka_card>
       </PageContainer.page_container>
     </Layouts.app>
     """

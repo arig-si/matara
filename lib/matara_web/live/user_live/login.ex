@@ -5,7 +5,7 @@ defmodule MataraWeb.UserLive.Login do
 
   alias Matara.Accounts
 
-  alias MataraWeb.Components.{Alert, Button, Card, EmailField, PasswordField}
+  alias MataraWeb.Components.{MishkaAlert, MishkaButton, MishkaCard, EmailField, PasswordField}
 
   @dev_routes Application.compile_env(:matara, :dev_routes)
 
@@ -14,7 +14,7 @@ defmodule MataraWeb.UserLive.Login do
     ~H"""
     <Layouts.app flash={@flash} current_scope={@current_scope} needs_you_count={@needs_you_count}>
       <PageContainer.page_container>
-        <Card.card
+        <MishkaCard.mishka_card
           variant="theme-panel"
           class="mx-auto max-w-sm space-y-(--panel-gap)"
           aria-labelledby="login-title"
@@ -51,7 +51,8 @@ defmodule MataraWeb.UserLive.Login do
               spellcheck="false"
               required
             />
-            <Button.button
+            <MishkaButton.mishka_button
+              rounded="rounded-control"
               type="submit"
               variant="default"
               color="primary"
@@ -60,10 +61,16 @@ defmodule MataraWeb.UserLive.Login do
               value="true"
             >
               Log in and stay logged in <span aria-hidden="true">→</span>
-            </Button.button>
-            <Button.button type="submit" variant="outline" color="primary" full_width>
+            </MishkaButton.mishka_button>
+            <MishkaButton.mishka_button
+              rounded="rounded-control"
+              type="submit"
+              variant="outline"
+              color="primary"
+              full_width
+            >
               Log in only this time
-            </Button.button>
+            </MishkaButton.mishka_button>
           </.form>
 
           <p class="login-divider">or</p>
@@ -84,20 +91,26 @@ defmodule MataraWeb.UserLive.Login do
               spellcheck="false"
               required
             />
-            <Button.button type="submit" variant="default" color="primary" full_width>
+            <MishkaButton.mishka_button
+              rounded="rounded-control"
+              type="submit"
+              variant="default"
+              color="primary"
+              full_width
+            >
               Log in with email <span aria-hidden="true">→</span>
-            </Button.button>
+            </MishkaButton.mishka_button>
           </.form>
 
-          <Alert.alert
+          <MishkaAlert.mishka_alert
             :if={mailbox_available?()}
             variant="base"
             rounded="rounded-(--panel-radius)"
             title="Development mailbox"
           >
             <.link href="/dev/mailbox" class="theme-link">View sign-in emails</.link>
-          </Alert.alert>
-        </Card.card>
+          </MishkaAlert.mishka_alert>
+        </MishkaCard.mishka_card>
       </PageContainer.page_container>
     </Layouts.app>
     """

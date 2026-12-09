@@ -4,7 +4,7 @@ defmodule MataraWeb.FloorsLive do
   alias MataraWeb.Components.Layouts.PageContainer
 
   alias Matara.{CrossContext, Extensions, Floors, Revisions}
-  alias MataraWeb.Components.{Accordion, Badge, Card, List}
+  alias MataraWeb.Components.{MishkaAccordion, MishkaBadge, MishkaCard, MishkaList}
   alias MataraWeb.PageRange
   import MataraWeb.WorkComponents, only: [load_more: 1]
 
@@ -128,8 +128,8 @@ defmodule MataraWeb.FloorsLive do
 
   defp group_tree(assigns) do
     ~H"""
-    <List.ul :if={@groups != []} class="space-y-3">
-      <List.li
+    <MishkaList.mishka_ul :if={@groups != []} variant="base" border="none" class="space-y-3">
+      <MishkaList.mishka_li
         :for={group <- @groups}
         id={"group-#{group.id}"}
         class="floor-group"
@@ -151,8 +151,8 @@ defmodule MataraWeb.FloorsLive do
           groups={Map.get(@revision.groups_by_parent, group.id, [])}
           revision={@revision}
         />
-      </List.li>
-    </List.ul>
+      </MishkaList.mishka_li>
+    </MishkaList.mishka_ul>
     """
   end
 
@@ -161,8 +161,8 @@ defmodule MataraWeb.FloorsLive do
 
   defp station_list(assigns) do
     ~H"""
-    <List.ul :if={@stations != []} class="space-y-2">
-      <List.li
+    <MishkaList.mishka_ul :if={@stations != []} variant="base" border="none" class="space-y-2">
+      <MishkaList.mishka_li
         :for={station <- @stations}
         id={"station-#{station.id}"}
         icon="hero-cube"
@@ -173,14 +173,14 @@ defmodule MataraWeb.FloorsLive do
         <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span class="font-medium">{station.title || station.name}</span>
           <span :if={station.title} class="font-mono text-xs">{station.name}</span>
-          <Badge.badge
+          <MishkaBadge.mishka_badge
             :if={station.id == @root_id}
             variant="bordered"
             color="primary"
             rounded="rounded-(--button-radius)"
           >
             Root Station
-          </Badge.badge>
+          </MishkaBadge.mishka_badge>
         </div>
         <p :if={station.job} class="text-sm whitespace-pre-wrap">{station.job}</p>
         <div :if={station.profiles != []} class="text-sm">
@@ -199,8 +199,8 @@ defmodule MataraWeb.FloorsLive do
         <p :if={station.skills != []} class="text-sm">
           <span class="theme-label">Skills</span> · {Enum.join(station.skills, ", ")}
         </p>
-      </List.li>
-    </List.ul>
+      </MishkaList.mishka_li>
+    </MishkaList.mishka_ul>
     """
   end
 

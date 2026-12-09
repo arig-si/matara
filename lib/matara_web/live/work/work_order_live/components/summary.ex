@@ -2,8 +2,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
   @moduledoc false
   use Phoenix.Component
 
-  alias MataraWeb.Components.Button
-  alias MataraWeb.Components.Card
+  alias MataraWeb.Components.MishkaButton
+  alias MataraWeb.Components.MishkaCard
   alias MataraWeb.Components.Headless.Meter
   alias MataraWeb.Components.Molecules.Fact
   alias MataraWeb.Components.Molecules.StepLine
@@ -17,7 +17,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
 
   def summary(assigns) do
     ~H"""
-    <Card.card
+    <MishkaCard.mishka_card
       variant="theme-panel"
       class={["wop-summary", is_nil(@data.ended_at) && "wop-summary-running"]}
       id="work-order-summary"
@@ -65,7 +65,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
         </Fact.fact>
       </Fact.facts>
       <Element.actions :if={@data.actionable? and is_nil(@data.ended_at)}>
-        <Button.button
+        <MishkaButton.mishka_button
+          rounded="rounded-control"
           id="work-order-cancel"
           type="button"
           variant="outline"
@@ -74,8 +75,9 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
           phx-click="start_cancel"
         >
           Cancel
-        </Button.button>
-        <Button.button
+        </MishkaButton.mishka_button>
+        <MishkaButton.mishka_button
+          rounded="rounded-control"
           id="work-order-change-budget"
           type="button"
           variant="outline"
@@ -88,9 +90,9 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
           }
         >
           Change budget
-        </Button.button>
+        </MishkaButton.mishka_button>
       </Element.actions>
-    </Card.card>
+    </MishkaCard.mishka_card>
     """
   end
 

@@ -2,7 +2,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Outcome do
   @moduledoc false
   use Phoenix.Component
 
-  alias MataraWeb.Components.Card
+  alias MataraWeb.Components.MishkaCard
   alias MataraWeb.Work.WorkOrderLive.Components.WorkItemDetailsElements, as: Details
   alias MataraWeb.Components.Molecules.ExpandableMarkdown
   alias MataraWeb.Work.WorkOrderLive.Components.OutcomeElements, as: Element
@@ -11,7 +11,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Outcome do
 
   def outcome(assigns) do
     ~H"""
-    <Card.card
+    <MishkaCard.mishka_card
       variant="theme-panel"
       class="wop-outcome"
       id="work-order-outcome"
@@ -21,7 +21,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Outcome do
       <.delivery :if={@data.status in [:delivered, :accepted]} data={@data} />
       <.reason :if={@data.status == :cancelled} reason={@data.cancel_reason} />
       <.rejected :for={delivery <- @data.rejected} delivery={delivery} />
-    </Card.card>
+    </MishkaCard.mishka_card>
     """
   end
 

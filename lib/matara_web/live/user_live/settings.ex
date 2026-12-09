@@ -7,7 +7,7 @@ defmodule MataraWeb.UserLive.Settings do
 
   alias Matara.Accounts
 
-  alias MataraWeb.Components.{Button, Card, EmailField, PasswordField}
+  alias MataraWeb.Components.{MishkaButton, MishkaCard, EmailField, PasswordField}
 
   @impl true
   def render(assigns) do
@@ -21,7 +21,11 @@ defmodule MataraWeb.UserLive.Settings do
           </p>
         </header>
 
-        <Card.card variant="theme-panel" class="space-y-(--panel-gap)" aria-labelledby="account-title">
+        <MishkaCard.mishka_card
+          variant="theme-panel"
+          class="space-y-(--panel-gap)"
+          aria-labelledby="account-title"
+        >
           <.form
             class="space-y-3"
             for={@email_form}
@@ -36,12 +40,13 @@ defmodule MataraWeb.UserLive.Settings do
               spellcheck="false"
               required
             />
-            <Button.button
+            <MishkaButton.mishka_button
+              rounded="rounded-control"
               type="submit"
               variant="default"
               color="primary"
               phx-disable-with="Changing..."
-            >Change Email</Button.button>
+            >Change Email</MishkaButton.mishka_button>
           </.form>
 
           <hr class="border-(--hairline)" />
@@ -78,16 +83,17 @@ defmodule MataraWeb.UserLive.Settings do
               autocomplete="new-password"
               spellcheck="false"
             />
-            <Button.button
+            <MishkaButton.mishka_button
+              rounded="rounded-control"
               type="submit"
               variant="default"
               color="primary"
               phx-disable-with="Saving..."
             >
               Save Password
-            </Button.button>
+            </MishkaButton.mishka_button>
           </.form>
-        </Card.card>
+        </MishkaCard.mishka_card>
       </PageContainer.page_container>
     </Layouts.app>
     """

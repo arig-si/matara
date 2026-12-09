@@ -2,7 +2,7 @@ defmodule MataraWeb.WorkComponents do
   @moduledoc false
   use MataraWeb, :html
 
-  alias MataraWeb.Components.Button
+  alias MataraWeb.Components.MishkaButton
 
   attr :label, :string, required: true
   attr :class, :any, default: nil
@@ -10,9 +10,16 @@ defmodule MataraWeb.WorkComponents do
 
   def load_more(assigns) do
     ~H"""
-    <Button.button type="button" size="small" class={@class} phx-click="more" {@rest}>
+    <MishkaButton.mishka_button
+      rounded="rounded-control"
+      type="button"
+      size="small"
+      class={@class}
+      phx-click="more"
+      {@rest}
+    >
       {@label}
-    </Button.button>
+    </MishkaButton.mishka_button>
     """
   end
 
