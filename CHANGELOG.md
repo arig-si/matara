@@ -4,6 +4,10 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- Move the Work Order, Work Item and Ask commands into Matara.Work.UseCases (#144)
+
 ### Added
 
 - Drive the generated Mishka Chelekom components from the Office and Factory themes through Mishka's CSS variables in `assets/css/themes.css`
