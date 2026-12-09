@@ -4,6 +4,10 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- Move the Work Order, Work Item and Ask commands into Matara.Work.UseCases (#144)
+
 ### Added
 
 - Move the Work Order page to Mishka Chelekom stat, progress, typography, timeline, chat, blockquote, collapse, divider, drawer, layout, alert, badge and button components, and delete its custom components and `wop-` CSS; the page looks different as a result

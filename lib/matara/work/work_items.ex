@@ -18,7 +18,7 @@ defmodule Matara.Work.WorkItems do
   alias Matara.Access.Scope
   alias Matara.{Repo, Revisions}
   alias Matara.Work.Ids
-  alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkItemWanted}
+  alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkItemWanted, WorkOrder}
 
   @texts [:request_text, :acceptance_text, :commitment_text, :result_text]
   @preloads [:attachments, :runner, :wanted | @texts]
@@ -41,6 +41,31 @@ defmodule Matara.Work.WorkItems do
          %WorkItem{} = item <- Repo.get(readable(scope), id) do
       {:ok, item}
     else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  def find_with_revision(scope, work_item_id) do
+    with {:ok, id} <- Ids.parse_work_item_id(work_item_id),
+         %{} = found <-
+           Repo.one(
+             from item in WorkItem,
+               join: work_order in WorkOrder,
+               on: work_order.id == item.work_order_id,
+               where: item.id == ^id,
+               select: %{
+                 id: item.id,
+                 work_order_id: item.work_order_id,
+                 parent_id: item.parent_id,
+                 station_id: item.station_id,
+                 customer_station_id: item.customer_station_id,
+                 revision_id: work_order.revision_id
+               }
+           ),
+         {:ok, revision} <- Revisions.get_revision(scope, found.revision_id) do
+      {:ok, found, revision}
+    else
+      {:error, reason} -> {:error, reason}
       _ -> {:error, :not_found}
     end
   end
