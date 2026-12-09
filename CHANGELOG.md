@@ -6,7 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Removed
 
-- Remove forwarding an Ask: an Ask no longer carries `regarding_id` (events, REST and MCP shapes, the runner's `ask` tool and the Ask table) and the Work Order page shows the Work Item that asked the person
+- Remove forwarding an Ask: an Ask no longer carries `regarding_id` (events, REST and MCP shapes, the runner's `ask` tool and the Ask table) and the Work Order page shows the Work Item that asked the person (#157)
 
 ### Changed
 
