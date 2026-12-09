@@ -25,7 +25,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.WorkItemDetails do
 
     ~H"""
     <div id={@key} class="space-y-4 wrap-anywhere">
-      <.state_badge state={@data.state} class="text-[13px]" />
+      <.state_badge state={@data.state} />
       <.mishka_h2 size="text-xl" font_weight="font-bold" class="leading-tight text-balance">
         {@data.title}
       </.mishka_h2>

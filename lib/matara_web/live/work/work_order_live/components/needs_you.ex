@@ -63,7 +63,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
   defp cancel_confirm(assigns) do
     ~H"""
     <MishkaCard.mishka_card
-      variant="theme-needs-you"
+      variant="bordered"
+      color="warning"
+      padding="extra_large"
+      rounded="medium"
       class="space-y-3"
       id="work-order-cancel-confirm"
       aria-labelledby="work-order-cancel-confirm-title"
@@ -106,7 +109,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
   defp pushed_back(assigns) do
     ~H"""
     <MishkaCard.mishka_card
-      variant="theme-needs-you"
+      variant="bordered"
+      color="warning"
+      padding="extra_large"
+      rounded="medium"
       class="space-y-3"
       id="work-order-pushed-back"
       aria-labelledby="work-order-pushed-back-title"
@@ -164,7 +170,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
   defp review(assigns) do
     ~H"""
     <MishkaCard.mishka_card
-      variant="theme-needs-you"
+      variant="bordered"
+      color="warning"
+      padding="extra_large"
+      rounded="medium"
       class="space-y-3"
       id="work-order-review"
       aria-labelledby="work-order-review-title"
@@ -207,7 +216,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
   defp out_of_budget(assigns) do
     ~H"""
     <MishkaCard.mishka_card
-      variant="theme-needs-you"
+      variant="bordered"
+      color="warning"
+      padding="extra_large"
+      rounded="medium"
       class="space-y-3"
       id="work-order-out-of-budget"
       aria-labelledby="work-order-out-of-budget-title"
@@ -246,7 +258,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
   defp change_budget(assigns) do
     ~H"""
     <MishkaCard.mishka_card
-      variant="theme-needs-you"
+      variant="bordered"
+      color="warning"
+      padding="extra_large"
+      rounded="medium"
       class="space-y-3"
       id="work-order-change-budget-card"
       aria-labelledby="work-order-change-budget-title"
@@ -304,7 +319,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
 
     ~H"""
     <MishkaCard.mishka_card
-      variant="theme-needs-you"
+      variant="bordered"
+      color="warning"
+      padding="extra_large"
+      rounded="medium"
       class="space-y-3"
       id={@key}
       aria-labelledby={"#{@key}-by"}

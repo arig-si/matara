@@ -1,23 +1,32 @@
 <Layouts.app
   flash={@flash}
-  current_scope={@current_scope}
-  needs_you_count={@needs_you_count}
+  socket={@socket}
   section={:orders}
 >
   <PageContainer.page_container>
     <header class="mb-(--panel-gap)">
-      <h1 id="orders-title" class="theme-title">Work Orders</h1>
+      <MishkaTypography.mishka_h1
+        id="orders-title"
+        size="text-3xl md:text-4xl"
+        font_weight="font-extrabold"
+        class="leading-tight"
+      >
+        Work Orders
+      </MishkaTypography.mishka_h1>
     </header>
 
     <MishkaCard.mishka_card
       :if={@rows}
       id="orders-panel"
-      variant="theme-panel"
+      padding="extra_large"
+      rounded="medium"
       aria-labelledby="orders-title"
       phx-hook=".PreserveFocus"
     >
       <div :if={@rows == []} class="space-y-2">
-        <h2 class="theme-heading">No Work Orders yet</h2>
+        <MishkaTypography.mishka_h2 size="text-lg" font_weight="font-bold">
+          No Work Orders yet
+        </MishkaTypography.mishka_h2>
         <p>
           Submit your first Work Order with the Matara CLI using <code>matara wo create &lt;file&gt;</code>.
         </p>
@@ -31,32 +40,27 @@
       <MishkaTable.mishka_table
         :if={@rows != []}
         id="orders"
-        variant="theme-table"
         border="none"
+        header_border="extra_small"
+        rows_border="extra_small"
         aria-label="Work Orders"
         tabindex="0"
-        class="orders-table"
+        class="min-w-3xl"
       >
-        <:header class="orders-title-column">Work Order</:header>
-        <:header class="orders-floor-column">Floor</:header>
+        <:header class="w-[40%]">Work Order</:header>
+        <:header class="w-[16%]">Floor</:header>
         <:header>State</:header>
         <:header>Submitted</:header>
         <:header>Ended</:header>
         <:header class="whitespace-nowrap text-right">Spend / Budget</:header>
-        <tr
+        <MishkaTable.mishka_tr
           :for={{key, row} <- @rows}
           :key={key}
           id={"orders-#{key}"}
-          class={
-            cond do
-              is_binary(row) -> "orders-section"
-              row.section == 2 -> "orders-ended"
-              true -> nil
-            end
-          }
+          class={is_map(row) && row.section == 2 && "text-(--muted)"}
         >
-          <.cells row={row} now={@now} />
-        </tr>
+          <.cells key={key} row={row} now={@now} />
+        </MishkaTable.mishka_tr>
       </MishkaTable.mishka_table>
       <.load_more :if={@more?} label="Load more Work Orders" class="mt-4" />
     </MishkaCard.mishka_card>

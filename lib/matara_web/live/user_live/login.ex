@@ -8,9 +8,11 @@ defmodule MataraWeb.UserLive.Login do
   alias MataraWeb.Components.{
     MishkaAlert,
     MishkaButton,
+    MishkaDivider,
     MishkaCard,
     MishkaEmailField,
-    MishkaPasswordField
+    MishkaPasswordField,
+    MishkaTypography
   }
 
   @dev_routes Application.compile_env(:matara, :dev_routes)
@@ -18,15 +20,23 @@ defmodule MataraWeb.UserLive.Login do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope} needs_you_count={@needs_you_count}>
+    <Layouts.app flash={@flash} socket={@socket}>
       <PageContainer.page_container>
         <MishkaCard.mishka_card
-          variant="theme-panel"
+          padding="extra_large"
+          rounded="medium"
           class="mx-auto max-w-sm space-y-(--panel-gap)"
           aria-labelledby="login-title"
         >
           <header class="space-y-2 text-center">
-            <h1 id="login-title" class="theme-title">Log in</h1>
+            <MishkaTypography.mishka_h1
+              id="login-title"
+              size="text-3xl md:text-4xl"
+              font_weight="font-extrabold"
+              class="leading-tight"
+            >
+              Log in
+            </MishkaTypography.mishka_h1>
             <p :if={@current_scope} class="text-(--muted)">
               You need to reauthenticate to perform sensitive actions on your account.
             </p>
@@ -81,7 +91,9 @@ defmodule MataraWeb.UserLive.Login do
             </MishkaButton.mishka_button>
           </.form>
 
-          <p class="login-divider">or</p>
+          <MishkaDivider.mishka_divider>
+            <:text>or</:text>
+          </MishkaDivider.mishka_divider>
 
           <.form
             for={@form}

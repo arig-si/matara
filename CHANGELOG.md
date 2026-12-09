@@ -7,6 +7,8 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 ### Changed
 
 - Read Work Orders, Work Items and Asks through Matara.Work.UseCases, with queries in Matara.Work.Queries (#146)
+- Make the top bar its own LiveView, `MataraWeb.AppTopBarLive`, rendered by `Layouts.app`; it finds the signed-in person and keeps the "needs you" count fresh itself, so pages no longer pass the count and the `NeedsYouCount` router hook is gone
+- Move the Work Orders list, account menu, flash messages, state badge, login divider, titles, labels and panels to Mishka Chelekom table, dropdown, alert, badge, divider, typography and card components, and delete the custom CSS and helpers they replace; the screens look different as a result
 - Move the Work Order, Work Item and Ask commands into Matara.Work.UseCases (#144)
 
 ### Added

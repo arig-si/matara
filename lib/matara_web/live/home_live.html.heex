@@ -1,8 +1,16 @@
-<Layouts.app flash={@flash} current_scope={@current_scope} needs_you_count={@needs_you_count}>
+<Layouts.app flash={@flash} socket={@socket}>
   <PageContainer.page_container>
-    <section class="page-banner">
-      <h1>Matara</h1>
-      <p>Browse Floors and watch Work Orders progress through their Stations.</p>
+    <section>
+      <MishkaTypography.mishka_h1
+        size="text-3xl md:text-4xl"
+        font_weight="font-extrabold"
+        class="leading-tight"
+      >
+        Matara
+      </MishkaTypography.mishka_h1>
+      <MishkaTypography.mishka_p class="mt-2 text-(--muted)">
+        Browse Floors and watch Work Orders progress through their Stations.
+      </MishkaTypography.mishka_p>
 
       <div class="mt-6 flex flex-wrap gap-3">
         <%= if @current_scope do %>
