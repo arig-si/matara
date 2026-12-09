@@ -4,7 +4,8 @@ defmodule Matara.Work.WaitingTest do
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions}
   alias Matara.Access.Scope
   alias Matara.Work
-  alias Matara.Work.{Approvals, Asks, Views}
+  alias Matara.Work.{Approvals, Views}
+  alias Matara.Work.Queries.Asks
   alias Matara.Work.Text
 
   setup do
@@ -210,21 +211,21 @@ defmodule Matara.Work.WaitingTest do
     end
   end
 
-  test "counts the Work Orders that need a person", ctx do
-    assert Work.needs_you_work_order_count(ctx.member) == 0
+  test "counts the Work Orders that need a person, and refuses a runner", ctx do
+    assert Work.needs_you_work_order_count(ctx.member) == {:ok, 0}
 
     to_member = ask(ctx.supplier, ctx.root, "Which door?")
     request = raise_request(ctx.packer)
-    assert Work.needs_you_work_order_count(ctx.member) == 1
-    assert Work.needs_you_work_order_count(ctx.owner) == 1
-    assert Work.needs_you_work_order_count(ctx.stranger) == 0
-    assert Work.needs_you_work_order_count(ctx.supplier) == 0
+    assert Work.needs_you_work_order_count(ctx.member) == {:ok, 1}
+    assert Work.needs_you_work_order_count(ctx.owner) == {:ok, 1}
+    assert Work.needs_you_work_order_count(ctx.stranger) == {:ok, 0}
+    assert Work.needs_you_work_order_count(ctx.supplier) == {:error, :forbidden}
 
     {:ok, _} = Work.answer_ask(ctx.member, to_member, %{"answer" => "Back"})
-    assert Work.needs_you_work_order_count(ctx.member) == 1
+    assert Work.needs_you_work_order_count(ctx.member) == {:ok, 1}
 
     {:ok, _} = Work.answer_approval_request(ctx.owner, request.id, %{"action" => "reject"})
-    assert Work.needs_you_work_order_count(ctx.member) == 0
+    assert Work.needs_you_work_order_count(ctx.member) == {:ok, 0}
   end
 
   test "tells whether a Floor has Work Orders", ctx do

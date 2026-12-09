@@ -8,6 +8,9 @@ defmodule Matara.Work.UseCases.WorkItems do
   Its customer is the runner of its parent Work Item on the customer Station,
   or, for a root Work Item, a member.
 
+  A person or a runner reads Work Items, and `Matara.Work.Queries.WorkItems`
+  decides which; a runtime reads none.
+
   The supplier commits, pushes back, returns, creates a child, reports spend
   and reads its inbox. The customer amends, accepts, rejects, cancels, changes
   the budget, where a runner may only add to it, and changes the profile.
@@ -16,10 +19,10 @@ defmodule Matara.Work.UseCases.WorkItems do
   import Ecto.Query
   import Matara.Access.Scope, only: [is_member: 1]
 
-  alias Matara.{Floors, Input, Repo, Repositories, Revisions}
+  alias Matara.{Floors, Input, Page, Repo, Repositories, Revisions}
   alias Matara.Access.Scope
-  alias Matara.Work.{Attachments, Ids, InboxProjection, InboxWording, Text, Views, WorkItems}
-  alias Matara.Work.{WorkOrder, UseCases}
+  alias Matara.Work.{Attachments, Ids, InboxProjection, InboxWording, Text, Views}
+  alias Matara.Work.{Queries, UseCases, WorkOrder}
   alias Matara.Work.Events.Attachment
   alias Matara.Work.WorkOrder.Params
 
@@ -42,6 +45,14 @@ defmodule Matara.Work.UseCases.WorkItems do
     change_profile: "change the profile of"
   }
 
+  @reads [
+    :get_work_item,
+    :list_work_items,
+    :list_children,
+    :get_budget,
+    :list_troubled_work_items
+  ]
+
   @actions %{
     "commit" => {__MODULE__, :commit_work_item},
     "push_back" => {__MODULE__, :push_back_work_item},
@@ -54,6 +65,50 @@ defmodule Matara.Work.UseCases.WorkItems do
     "change_profile" => {__MODULE__, :change_profile},
     "retry" => {Matara.Work, :retry_runner}
   }
+
+  def get_work_item(scope, id) do
+    with :ok <- authorize(scope, :get_work_item),
+         {:ok, item} <- Queries.WorkItems.fetch(scope, id) do
+      item = Repo.preload(item, Queries.WorkItems.preloads())
+
+      if scope.kind == :runner,
+        do: {:ok, Queries.WorkItems.with_allocation(item)},
+        else: {:ok, item}
+    end
+  end
+
+  def list_work_items(scope, work_order_id, page) do
+    with :ok <- authorize(scope, :list_work_items),
+         {:ok, id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id) do
+      scope
+      |> Queries.WorkItems.readable()
+      |> where([item], item.work_order_id == ^id)
+      |> paginate_work_items(page)
+    end
+  end
+
+  def list_children(scope, parent_id, page) do
+    with :ok <- authorize(scope, :list_children),
+         {:ok, parent} <- Queries.WorkItems.fetch(scope, parent_id),
+         do: parent.id |> Queries.WorkItems.children() |> paginate_work_items(page)
+  end
+
+  def get_budget(scope, work_item_id) do
+    with :ok <- authorize(scope, :get_budget),
+         {:ok, item} <- Queries.WorkItems.fetch(scope, work_item_id),
+         do: {:ok, Queries.WorkItems.budget(item)}
+  end
+
+  def list_troubled_work_items(scope, work_order_id, page) do
+    with :ok <- authorize(scope, :list_troubled_work_items),
+         {:ok, id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id),
+         {:ok, page} <-
+           scope
+           |> Queries.WorkItems.troubled(id)
+           |> Page.paginate(:id, page, & &1, Ids.work_item_id_format()) do
+      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
+    end
+  end
 
   def commit_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.commit_work_item(attrs),
@@ -134,13 +189,13 @@ defmodule Matara.Work.UseCases.WorkItems do
     with {:ok, work_order} <- create_child_work_item(scope, parent_id, attrs),
          {:ok, parent_id} <- Ids.parse_work_item_id(parent_id) do
       child_id = List.last(work_order.work_items[parent_id].child_ids)
-      {:ok, Views.WorkItem |> Repo.get!(child_id) |> Repo.preload(WorkItems.preloads())}
+      {:ok, Views.WorkItem |> Repo.get!(child_id) |> Repo.preload(Queries.WorkItems.preloads())}
     end
   end
 
   def create_child_work_item(scope, parent_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.create_child_work_item(attrs),
-         {:ok, parent, revision} <- WorkItems.find_with_revision(scope, parent_id),
+         {:ok, parent, revision} <- Queries.WorkItems.find_with_revision(scope, parent_id),
          :ok <- authorize(scope, :create_child, parent),
          {:ok, attachments} <- Attachments.references(attachment_entries(attrs)),
          {:ok, station_id} <-
@@ -165,7 +220,7 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   def change_profile(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, %{profile: name}} <- Params.change_profile(attrs),
-         {:ok, item, revision} <- WorkItems.find_with_revision(scope, work_item_id),
+         {:ok, item, revision} <- Queries.WorkItems.find_with_revision(scope, work_item_id),
          :ok <- authorize(scope, :change_profile, item),
          {:ok, profile} <- Revisions.select_profile(revision.id, item.station_id, name) do
       params = %{work_item_id: item.id, profile: profile, changed_by_user_id: user_id(scope)}
@@ -193,7 +248,7 @@ defmodule Matara.Work.UseCases.WorkItems do
 
     with {:ok, _state} <- apply(module, function, [scope, work_item_id, attrs]),
          {:ok, id} <- Ids.parse_work_item_id(work_item_id),
-         do: {:ok, Views.WorkItem |> Repo.get!(id) |> Repo.preload(WorkItems.preloads())}
+         do: {:ok, Views.WorkItem |> Repo.get!(id) |> Repo.preload(Queries.WorkItems.preloads())}
   end
 
   def act(_scope, _work_item_id, _action, _attrs), do: {:error, :conflict}
@@ -287,13 +342,24 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   defp append(id, action, texts, opts), do: UseCases.WorkOrders.append(id, action, texts, opts)
 
+  defp paginate_work_items(query, page) do
+    with {:ok, page} <- Page.paginate(query, :id, page, & &1, Ids.work_item_id_format()) do
+      {:ok,
+       %{
+         page
+         | data: Repo.preload(page.data, Queries.WorkItems.preloads()),
+           next_after: page.next_after && to_string(page.next_after)
+       }}
+    end
+  end
+
   defp mark_read(_scope, _work_item_id, nil), do: {:ok, nil}
 
   defp mark_read(scope, work_item_id, last),
     do: mark_entries_read(scope, work_item_id, last.position)
 
   defp authorize_inbox(scope, work_item_id) do
-    with {:ok, found, _revision} <- WorkItems.find_with_revision(scope, work_item_id),
+    with {:ok, found, _revision} <- Queries.WorkItems.find_with_revision(scope, work_item_id),
          :ok <- authorize(scope, :read_inbox, found),
          do: {:ok, found.id}
   end
@@ -302,7 +368,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   defp parse_position(_position), do: Input.invalid_input(:position, "must be a position")
 
   defp authorize_work_item(scope, action, work_item_id, params) do
-    with {:ok, found, revision} <- WorkItems.find_with_revision(scope, work_item_id),
+    with {:ok, found, revision} <- Queries.WorkItems.find_with_revision(scope, work_item_id),
          :ok <- authorize(scope, action, found) do
       {:ok,
        Map.merge(params, %{
@@ -350,6 +416,11 @@ defmodule Matara.Work.UseCases.WorkItems do
     do: {:error, {:rule, "A Station can only add budget to a child item."}}
 
   defp check_budget_change(_scope, _delta), do: :ok
+
+  defp authorize(%Scope{kind: kind}, action) when kind in [:person, :runner] and action in @reads,
+    do: :ok
+
+  defp authorize(_scope, action) when action in @reads, do: {:error, :forbidden}
 
   defp authorize(scope, action, item) when action in @supplier_actions do
     if supplier?(item, scope),

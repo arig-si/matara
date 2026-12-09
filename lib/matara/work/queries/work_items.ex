@@ -1,9 +1,9 @@
-defmodule Matara.Work.WorkItems do
+defmodule Matara.Work.Queries.WorkItems do
   @moduledoc """
-  The reads of Work Items, all from the views.
+  Queries of Work Items, all from the views.
 
   A person reads every Work Item. A runner reads its own Work Item, and the
-  children and budget view of it. A runtime reads none.
+  children and budget view of it.
 
   The allocation of a Work Item's budget is what it has not spent, less what
   its open children hold: each open child holds what it has not spent of its
@@ -67,13 +67,6 @@ defmodule Matara.Work.WorkItems do
     else
       {:error, reason} -> {:error, reason}
       _ -> {:error, :not_found}
-    end
-  end
-
-  def get(scope, id) do
-    with {:ok, item} <- fetch(scope, id) do
-      item = Repo.preload(item, @preloads)
-      if scope.kind == :runner, do: {:ok, with_allocation(item)}, else: {:ok, item}
     end
   end
 

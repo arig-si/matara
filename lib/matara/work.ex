@@ -4,14 +4,11 @@ defmodule Matara.Work do
   import Ecto.Query
 
   alias Matara.{Floors, Input, Page, Repo, Revisions}
-  alias Matara.Access.Scope
 
   alias Matara.Work.{
     ApprovalRequest,
     Approvals,
-    Asks,
     Attachments,
-    History,
     InboxProjection,
     RepositoryAccess,
     RunnerReport,
@@ -20,77 +17,37 @@ defmodule Matara.Work do
     RunnerStream,
     RunnerTokens,
     Text,
-    Transcripts,
-    WorkItems,
-    WorkOrdersScreen
+    Transcripts
   }
 
-  alias Matara.Work.{Ids, Policy, Runner, UseCases, Views}
+  alias Matara.Work.{Ids, Policy, Queries, Runner, UseCases, Views}
   alias Matara.Work.WorkOrder.Params
 
-  def get_work_order(scope, id) do
-    with {:ok, id} <- Ids.parse_work_order_id(id),
-         %Views.WorkOrder{} = work_order <-
-           scope
-           |> fetchable_work_orders()
-           |> with_root()
-           |> where([o], o.id == ^id)
-           |> Repo.one() do
-      {:ok, work_order}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
+  defdelegate get_work_order(scope, id), to: UseCases.WorkOrders
+  defdelegate list_work_orders(scope, page), to: UseCases.WorkOrders
+  defdelegate list_screen_work_orders(scope, limit), to: UseCases.WorkOrders
+  defdelegate needs_you_work_order_count(scope), to: UseCases.WorkOrders
+  defdelegate floor_has_work_orders?(floor_id), to: Queries.WorkOrders
+  defdelegate subscribe_work_orders, to: Queries.WorkOrders
+  defdelegate root_push_back(work_order_id), to: Queries.WorkOrders
+  defdelegate list_history(scope, work_order_id, page), to: UseCases.WorkOrders
+  defdelegate history_kinds, to: Queries.WorkOrders
+  defdelegate subscribe_history(scope, work_order_id), to: UseCases.WorkOrders
+  defdelegate unsubscribe_history(work_order_id), to: Queries.WorkOrders
 
-  def list_work_orders(scope, page) do
-    with {:ok, filters} <-
-           Input.parse_input(page, [floor_id: :id, order: ~w(asc desc)], [:floor_id, :order]),
-         {:ok, page} <-
-           scope
-           |> listable_work_orders()
-           |> with_root()
-           |> where_floor(filters[:floor_id])
-           |> Page.paginate(:id, page, & &1, Ids.work_order_id_format(), direction(filters)) do
-      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
-    end
-  end
+  defdelegate get_work_item(scope, id), to: UseCases.WorkItems
+  defdelegate list_work_items(scope, work_order_id, page), to: UseCases.WorkItems
+  defdelegate list_children(scope, parent_id, page), to: UseCases.WorkItems
+  defdelegate get_budget(scope, work_item_id), to: UseCases.WorkItems
+  defdelegate list_troubled_work_items(scope, work_order_id, page), to: UseCases.WorkItems
 
-  def list_asks(scope, work_order_id, page) do
-    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
-         {:ok, filters} <-
-           Input.parse_input(
-             page,
-             [state: ~w(open answered closed), addressed_to: ["me"]],
-             [:state, :addressed_to]
-           ),
-         {:ok, page} <-
-           scope
-           |> listable_asks()
-           |> where([ask], ask.work_order_id == ^id)
-           |> where_ask_state(filters[:state])
-           |> where_addressed(filters[:addressed_to], scope)
-           |> preload([:text, :answer_text])
-           |> Page.paginate(:id, page, & &1, Ids.ask_id_format()) do
-      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
-    end
-  end
-
-  defp where_ask_state(query, nil), do: query
-  defp where_ask_state(query, state), do: where(query, [ask], ask.state == ^state)
-
-  defp where_addressed(query, nil, _scope), do: query
-  defp where_addressed(query, "me", scope), do: Asks.addressed(query, scope)
-
-  defdelegate ask_recipient_name(ask), to: Asks, as: :recipient_name
-  defdelegate ask_addressed_to?(ask, scope), to: Asks, as: :addressed_to?
-
-  def list_addressed_open_asks(scope, work_order_id, page) do
-    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
-         do: Asks.list_open_addressed(scope, id, page)
-  end
+  defdelegate list_asks(scope, work_order_id, page), to: UseCases.Asks
+  defdelegate list_addressed_open_asks(scope, work_order_id, page), to: UseCases.Asks
+  defdelegate ask_recipient_name(ask), to: Queries.Asks
+  defdelegate ask_addressed_to?(ask, scope), to: Queries.Asks
 
   def list_waiting_approval_requests(scope, work_order_id, page) do
-    with {:ok, id} <- visible_work_order_id(scope, work_order_id) do
+    with {:ok, id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id) do
       from(request in waiting_requests(answerable_requests(scope)),
         join: item in Views.WorkItem,
         on: item.id == request.work_item_id,
@@ -125,210 +82,8 @@ defmodule Matara.Work do
     |> MapSet.new()
   end
 
-  def needs_you_work_order_count(%Scope{kind: :person} = scope) do
-    asks = select(Asks.open_addressed(scope), [ask], %{work_order_id: ask.work_order_id})
-
-    approvals =
-      scope
-      |> answerable_requests()
-      |> waiting_requests()
-      |> select([request], %{work_order_id: request.work_order_id})
-
-    Repo.one(from work_order in subquery(union(asks, ^approvals)), select: count())
-  end
-
-  def needs_you_work_order_count(_scope), do: 0
-
-  defdelegate list_screen_work_orders(scope, limit), to: WorkOrdersScreen, as: :list
-
   defp waiting_requests(query \\ ApprovalRequest),
     do: where(query, [request], request.state == "waiting")
-
-  def root_push_back(work_order_id) do
-    from(entry in Views.WorkOrderHistoryEntry,
-      join: work_order in Views.WorkOrder,
-      on:
-        work_order.id == entry.work_order_id and
-          work_order.root_work_item_id == entry.work_item_id,
-      where: work_order.id == ^work_order_id and entry.kind == "pushed_back",
-      order_by: [desc: entry.seq],
-      limit: 1
-    )
-    |> Repo.all()
-    |> History.put_texts()
-    |> case do
-      [entry] ->
-        %{
-          reasons: entry.texts["reasons"],
-          round: entry.detail["round"],
-          rounds: entry.detail["rounds"]
-        }
-
-      [] ->
-        nil
-    end
-  end
-
-  def floor_has_work_orders?(floor_id),
-    do: Repo.exists?(from work_order in Views.WorkOrder, where: work_order.floor_id == ^floor_id)
-
-  def subscribe_work_orders,
-    do: Phoenix.PubSub.subscribe(Matara.PubSub, History.work_orders_topic())
-
-  defdelegate get_work_item(scope, id), to: WorkItems, as: :get
-
-  def list_work_items(scope, work_order_id, page) do
-    with {:ok, id} <- visible_work_order_id(scope, work_order_id) do
-      scope
-      |> WorkItems.readable()
-      |> where([item], item.work_order_id == ^id)
-      |> paginate_work_items(page)
-    end
-  end
-
-  def list_children(scope, parent_id, page) do
-    with {:ok, parent} <- WorkItems.fetch(scope, parent_id),
-         do: parent.id |> WorkItems.children() |> paginate_work_items(page)
-  end
-
-  def get_budget(scope, work_item_id) do
-    with {:ok, item} <- WorkItems.fetch(scope, work_item_id), do: {:ok, WorkItems.budget(item)}
-  end
-
-  def list_troubled_work_items(scope, work_order_id, page) do
-    with {:ok, id} <- visible_work_order_id(scope, work_order_id) do
-      with {:ok, page} <-
-             scope
-             |> WorkItems.troubled(id)
-             |> Page.paginate(:id, page, & &1, Ids.work_item_id_format()) do
-        {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
-      end
-    end
-  end
-
-  defp paginate_work_items(query, page) do
-    with {:ok, page} <- Page.paginate(query, :id, page, & &1, Ids.work_item_id_format()) do
-      {:ok,
-       %{
-         page
-         | data: Repo.preload(page.data, WorkItems.preloads()),
-           next_after: page.next_after && to_string(page.next_after)
-       }}
-    end
-  end
-
-  defp listable_asks(%Scope{kind: :runner, subject_id: item_id}) do
-    case Ids.parse_work_item_id(item_id) do
-      {:ok, item_id} ->
-        from ask in Views.Ask,
-          where: ask.work_item_id == ^item_id or ask.asked_to_work_item_id == ^item_id
-
-      :error ->
-        from(ask in Views.Ask, where: false)
-    end
-  end
-
-  defp listable_asks(_scope), do: Views.Ask
-
-  def list_history(scope, work_order_id, page) do
-    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
-         {:ok, filters} <- Input.parse_input(page, [order: ~w(asc desc)], [:order]),
-         {:ok, query} <- history_kinds(readable_history(scope), page["kind"]),
-         {:ok, page} <-
-           query
-           |> where([entry], entry.work_order_id == ^id)
-           |> Page.paginate_by_seq(page, direction(filters), & &1) do
-      {:ok, %{page | data: History.put_texts(page.data)}}
-    end
-  end
-
-  defp readable_history(%Scope{kind: :runner, subject_id: item_id}) do
-    case Ids.parse_work_item_id(item_id) do
-      {:ok, item_id} ->
-        from entry in Views.WorkOrderHistoryEntry, where: entry.work_item_id == ^item_id
-
-      :error ->
-        from(entry in Views.WorkOrderHistoryEntry, where: false)
-    end
-  end
-
-  defp readable_history(_scope), do: Views.WorkOrderHistoryEntry
-
-  defp history_kinds(query, nil), do: {:ok, query}
-
-  defp history_kinds(query, kinds) do
-    kinds = if is_binary(kinds), do: String.split(kinds, ","), else: List.wrap(kinds)
-
-    if kinds != [] and Enum.all?(kinds, &(&1 in History.kinds())),
-      do: {:ok, where(query, [entry], entry.kind in ^kinds)},
-      else: Input.invalid_input(:kind, "must contain History kinds")
-  end
-
-  def subscribe_history(scope, work_order_id) do
-    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
-         do: Phoenix.PubSub.subscribe(Matara.PubSub, History.topic(id))
-  end
-
-  def unsubscribe_history(work_order_id),
-    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, History.topic(work_order_id))
-
-  defp visible_work_order_id(scope, id) do
-    with {:ok, id} <- Ids.parse_work_order_id(id),
-         id when not is_nil(id) <-
-           Repo.one(
-             from work_order in fetchable_work_orders(scope),
-               where: work_order.id == ^id,
-               select: work_order.id
-           ) do
-      {:ok, id}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
-
-  defp direction(%{order: "desc"}), do: :desc
-  defp direction(_filters), do: :asc
-
-  defp fetchable_work_orders(%Scope{kind: :runner, subject_id: item_id}) do
-    case Ids.parse_work_item_id(item_id) do
-      {:ok, item_id} ->
-        own = from item in Views.WorkItem, where: item.id == ^item_id, select: item.work_order_id
-        from work_order in Views.WorkOrder, where: work_order.id in subquery(own)
-
-      :error ->
-        none()
-    end
-  end
-
-  defp fetchable_work_orders(scope), do: listable_work_orders(scope)
-
-  defp listable_work_orders(%Scope{kind: :person}), do: Views.WorkOrder
-
-  defp listable_work_orders(%Scope{kind: :runner, subject_id: item_id}) do
-    case Ids.parse_work_item_id(item_id) do
-      {:ok, item_id} ->
-        from work_order in Views.WorkOrder, where: work_order.root_work_item_id == ^item_id
-
-      :error ->
-        none()
-    end
-  end
-
-  defp listable_work_orders(_scope), do: none()
-
-  defp none, do: from(work_order in Views.WorkOrder, where: false)
-
-  defp with_root(query) do
-    from work_order in query,
-      left_join: root in assoc(work_order, :root_work_item),
-      preload: [
-        root_work_item:
-          {root, [:request_text, :acceptance_text, :commitment_text, :result_text, :runner]}
-      ]
-  end
-
-  defp where_floor(query, nil), do: query
-  defp where_floor(query, floor_id), do: where(query, [o], o.floor_id == ^floor_id)
 
   defdelegate submit_work_order(scope, attrs, opts \\ []), to: UseCases.WorkOrders
 
@@ -404,7 +159,6 @@ defmodule Matara.Work do
 
   defdelegate notify_repository_created(work_order), to: RepositoryAccess, as: :notify
 
-  defdelegate history_kinds, to: History, as: :kinds
   defdelegate parse_work_item_id(id), to: Ids
   defdelegate parse_ask_id(id), to: Ids
   defdelegate work_item_wanted(row), to: Views.WorkItemWanted, as: :wanted
@@ -426,7 +180,7 @@ defmodule Matara.Work do
   end
 
   defp authorize_own_work_item(scope, action, work_item_id) do
-    with {:ok, item} <- WorkItems.fetch(scope, work_item_id),
+    with {:ok, item} <- Queries.WorkItems.fetch(scope, work_item_id),
          :ok <- Policy.authorize(scope, action, item),
          do: {:ok, item}
   end

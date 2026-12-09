@@ -176,8 +176,8 @@ defmodule Matara.Work.HistoryTest do
     assert [{root, "submitted"}] = kinds(history(ctx.supplier, ctx))
     assert root == ctx.root
 
-    assert {:error, :not_found} = Work.list_history(@runtime, ctx.work_order_id, %{})
-    assert {:error, :not_found} = Work.subscribe_history(@runtime, ctx.work_order_id)
+    assert {:error, :forbidden} = Work.list_history(@runtime, ctx.work_order_id, %{})
+    assert {:error, :forbidden} = Work.subscribe_history(@runtime, ctx.work_order_id)
   end
 
   test "writes the Holds and retries of a Work Item's runner stream", ctx do
