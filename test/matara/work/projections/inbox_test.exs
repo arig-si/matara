@@ -1,11 +1,11 @@
-defmodule Matara.Work.InboxProjectionTest do
+defmodule Matara.Work.Projections.InboxTest do
   use Matara.DataCase, async: true
 
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
   alias Matara.Access.Scope
   alias Matara.EventStore.Projection
   alias Matara.Work
-  alias Matara.Work.InboxProjection
+  alias Matara.Work.Projections
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
@@ -47,7 +47,7 @@ defmodule Matara.Work.InboxProjectionTest do
     [child] = work_order.work_items[root].child_ids
 
     projection = %{
-      InboxProjection.projection()
+      Projections.Inbox.projection()
       | name: "work_item_inbox_#{System.unique_integer([:positive])}"
     }
 

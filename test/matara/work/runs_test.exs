@@ -5,7 +5,7 @@ defmodule Matara.Work.RunsTest do
   alias Matara.Access.Scope
   alias Matara.EventStore.Projection
   alias Matara.Work
-  alias Matara.Work.{InboxProjection, WantedProjection}
+  alias Matara.Work.Projections
 
   @runtime %Scope{kind: :runtime}
 
@@ -75,7 +75,7 @@ defmodule Matara.Work.RunsTest do
     grandchild = to_string(hd(work_order.work_items[child_id].child_ids))
 
     projections =
-      for projection <- [WantedProjection.projection(), InboxProjection.projection()] do
+      for projection <- [Projections.Wanted.projection(), Projections.Inbox.projection()] do
         projection = %{
           projection
           | name: "#{projection.name}_#{System.unique_integer([:positive])}"

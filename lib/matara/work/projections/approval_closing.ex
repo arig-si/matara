@@ -1,4 +1,4 @@
-defmodule Matara.Work.ApprovalClosingProjection do
+defmodule Matara.Work.Projections.ApprovalClosing do
   @moduledoc """
   The background projection of the `work` partition that closes the waiting
   ApprovalRequests of a Work Item when it ends, and of every Work Item of a
