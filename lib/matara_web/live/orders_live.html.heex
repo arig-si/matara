@@ -1,84 +1,36 @@
-<Layouts.app
+<ListPage.list_page
   flash={@flash}
   socket={@socket}
   section={:orders}
+  id="orders"
+  title="Work Orders"
 >
-  <PageContainer.page_container>
-    <header class="mb-(--panel-gap)">
-      <MishkaTypography.mishka_h1
-        id="orders-title"
-        size="text-3xl md:text-4xl"
-        font_weight="font-extrabold"
-        class="leading-tight"
-      >
-        Work Orders
-      </MishkaTypography.mishka_h1>
-    </header>
-
-    <MishkaCard.mishka_card
-      :if={@rows}
-      id="orders-panel"
-      padding="extra_large"
-      rounded="medium"
-      aria-labelledby="orders-title"
-      phx-hook=".PreserveFocus"
+  <ListTable.empty_state :if={@rows == []} title="No Work Orders yet">
+    <p>
+      Submit your first Work Order with the Matara CLI using <code>matara wo create &lt;file&gt;</code>.
+    </p>
+    <a
+      class="theme-link"
+      href="https://arig-si.github.io/getting-started/quickstart/#5-create-a-work-order"
     >
-      <div :if={@rows == []} class="space-y-2">
-        <MishkaTypography.mishka_h2 size="text-lg" font_weight="font-bold">
-          No Work Orders yet
-        </MishkaTypography.mishka_h2>
-        <p>
-          Submit your first Work Order with the Matara CLI using <code>matara wo create &lt;file&gt;</code>.
-        </p>
-        <a
-          class="theme-link"
-          href="https://arig-si.github.io/getting-started/quickstart/#5-create-a-work-order"
-        >
-          Create a Work Order in the Matara quickstart
-        </a>
-      </div>
-      <MishkaTable.mishka_table
-        :if={@rows != []}
-        id="orders"
-        border="none"
-        header_border="extra_small"
-        rows_border="extra_small"
-        aria-label="Work Orders"
-        tabindex="0"
-        class="min-w-3xl"
-      >
-        <:header class="w-[40%]">Work Order</:header>
-        <:header class="w-[16%]">Floor</:header>
-        <:header>State</:header>
-        <:header>Submitted</:header>
-        <:header>Ended</:header>
-        <:header class="whitespace-nowrap text-right">Spend / Budget</:header>
-        <MishkaTable.mishka_tr
-          :for={{key, row} <- @rows}
-          :key={key}
-          id={"orders-#{key}"}
-          class={is_map(row) && row.section == 2 && "text-(--muted)"}
-        >
-          <.cells key={key} row={row} now={@now} />
-        </MishkaTable.mishka_tr>
-      </MishkaTable.mishka_table>
-      <.load_more :if={@more?} label="Load more Work Orders" class="mt-4" />
-    </MishkaCard.mishka_card>
-  </PageContainer.page_container>
-</Layouts.app>
-
-<script :type={Phoenix.LiveView.ColocatedHook} name=".PreserveFocus">
-  export default {
-    beforeUpdate() {
-      const active = document.activeElement
-      this.active = this.el.contains(active) ? active : null
-    },
-    updated() {
-      // Moving an existing row can blur its focused link or timestamp.
-      if (this.active?.isConnected && document.activeElement === document.body) {
-        this.active.focus({preventScroll: true})
-      }
-      this.active = null
-    }
-  }
-</script>
+      Create a Work Order in the Matara quickstart
+    </a>
+  </ListTable.empty_state>
+  <ListTable.list_table :if={@rows != []} id="orders" label="Work Orders">
+    <:header class="w-[40%]">Work Order</:header>
+    <:header class="w-[16%]">Floor</:header>
+    <:header>State</:header>
+    <:header>Submitted</:header>
+    <:header>Ended</:header>
+    <:header class="whitespace-nowrap text-right">Spend / Budget</:header>
+    <MishkaTable.mishka_tr
+      :for={{key, row} <- @rows}
+      :key={key}
+      id={"orders-#{key}"}
+      class={is_map(row) && row.section == 2 && "text-(--muted)"}
+    >
+      <.cells key={key} row={row} now={@now} />
+    </MishkaTable.mishka_tr>
+  </ListTable.list_table>
+  <.load_more :if={@more?} label="Load more Work Orders" class="mt-4" />
+</ListPage.list_page>

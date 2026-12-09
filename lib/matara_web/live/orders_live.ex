@@ -1,11 +1,12 @@
 defmodule MataraWeb.OrdersLive do
   use MataraWeb, :live_view
 
-  alias MataraWeb.Components.Layouts.PageContainer
-
   alias Matara.CrossContext
   alias Matara.Work
-  alias MataraWeb.Components.{MishkaCard, MishkaTable, MishkaTypography}
+  alias MataraWeb.Components.Layouts.ListPage
+  alias MataraWeb.Components.MishkaTable
+  alias MataraWeb.Components.Molecules.ListTable
+  import MataraWeb.Components.Molecules.Timestamp, only: [timestamp: 1]
   import MataraWeb.OrderComponents, only: [display_state: 1, state_label: 1]
   import MataraWeb.WorkComponents, only: [load_more: 1, state_badge: 1, usd: 1]
 
@@ -122,30 +123,4 @@ defmodule MataraWeb.OrdersLive do
 
   defp title_class(%{section: 2}), do: "theme-link font-normal wrap-anywhere"
   defp title_class(_), do: "theme-link font-semibold wrap-anywhere"
-
-  attr :at, :any, required: true
-  attr :now, :any, required: true
-
-  defp timestamp(assigns) do
-    assigns = assign(assigns, :exact, Calendar.strftime(assigns.at, "%Y-%m-%d %H:%M:%S UTC"))
-
-    ~H"""
-    <time class="orders-time" tabindex="0" datetime={DateTime.to_iso8601(@at)} aria-label={@exact}>
-      {relative_time(@at, @now)}<span aria-hidden="true">{@exact}</span>
-    </time>
-    """
-  end
-
-  defp relative_time(at, now) do
-    seconds = DateTime.diff(now, at)
-    days = Date.diff(DateTime.to_date(now), DateTime.to_date(at))
-
-    cond do
-      seconds < 60 -> "Just now"
-      days == 1 -> "Yesterday"
-      days != 0 -> Calendar.strftime(at, "%b %-d, %Y")
-      seconds < 3600 -> "#{div(seconds, 60)} min ago"
-      true -> "#{div(seconds, 3600)} h ago"
-    end
-  end
 end

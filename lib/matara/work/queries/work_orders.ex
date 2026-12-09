@@ -91,6 +91,22 @@ defmodule Matara.Work.Queries.WorkOrders do
     from work_order in subquery(union(asks, ^approvals)), select: count()
   end
 
+  def floor_stats(scope, floor_ids) do
+    from [work_order, root, wait: wait] in exclude(base(scope), :select),
+      where: work_order.floor_id in ^floor_ids,
+      group_by: work_order.floor_id,
+      select: %{
+        floor_id: work_order.floor_id,
+        open: filter(count(work_order.id), root.state not in @ended_states),
+        needs_you:
+          filter(
+            count(work_order.id),
+            not is_nil(wait.work_order_id) and root.state not in @ended_states
+          ),
+        last_submitted_at: max(root.created_at)
+      }
+  end
+
   def screen_sections(scope) do
     base = base(scope)
     [needing(base), other_open(base), ended(base)]

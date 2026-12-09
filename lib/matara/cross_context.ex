@@ -35,6 +35,41 @@ defmodule Matara.CrossContext do
 
   defp drop_hidden_default(floor), do: floor
 
+  def list_floor_rows(scope, limit) do
+    with {:ok, %{data: floors, more?: more?}} <- Floors.list_floors_by_name(scope, limit),
+         floor_ids = Enum.map(floors, & &1.id),
+         {:ok, stats} <- Work.floor_work_order_stats(scope, floor_ids) do
+      default_ids = default_revision_ids(floors)
+      revision_counts = Revisions.revision_counts(floor_ids)
+      numbers = Revisions.revision_numbers(default_ids)
+      stations = Revisions.station_counts(default_ids)
+      no_stats = %{open: 0, needs_you: 0, last_submitted_at: nil}
+
+      rows =
+        for floor <- floors do
+          floor
+          |> Map.merge(Map.get(stats, floor.id, no_stats))
+          |> Map.merge(%{
+            default_revision_number: numbers[floor.default_revision_id],
+            revision_count: Map.get(revision_counts, floor.id, 0),
+            station_count: Map.get(stations, floor.default_revision_id, 0)
+          })
+        end
+
+      {:ok, %{data: rows, more?: more?}}
+    end
+  end
+
+  def get_floor(scope, id) do
+    with {:ok, floor} <- Floors.get_floor(scope, id) do
+      numbers = Revisions.revision_numbers(default_revision_ids([floor]))
+      {:ok, Map.put(floor, :default_revision_number, numbers[floor.default_revision_id])}
+    end
+  end
+
+  defp default_revision_ids(floors),
+    do: for(%{default_revision_id: id} when not is_nil(id) <- floors, do: id)
+
   def create_floor(scope, attrs) do
     transact_change(fn ->
       with {:ok, floor} <- Floors.create_floor(scope, attrs),
