@@ -2,10 +2,6 @@ defmodule Matara.Work.UseCases.Asks do
   @moduledoc """
   Asking about a Work Item, answering an Ask, and listing Asks.
 
-  A person or a runner lists the Asks of a Work Order it may read, as
-  `Matara.Work.UseCases.WorkOrders` decides, and `Matara.Work.Queries.Asks`
-  decides which of them; a runtime lists none.
-
   The supplier of a Work Item may ask its customer, and the runner of its
   parent may ask its supplier; a member may not ask. Only the one an Ask is
   addressed to may answer it: the runner of that Work Item on that Station, or

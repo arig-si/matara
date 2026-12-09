@@ -7,10 +7,7 @@ defmodule Matara.Work.UseCases.Repositories do
   The supplier of an open Work Item, one in handoff, pushed back, in work or in
   review, creates a Repository of its Work Order. The state is read from the
   Work Item's view, so a creation at the instant the Work Item leaves those
-  states acts on what it read. A caller who may read a Work Order, as
-  `Matara.Work.UseCases.WorkOrders` decides, lists its Repositories, and a
-  person or a runner among them fetches from one. Only the runner of a Work
-  Item of the Work Order pushes to one.
+  states acts on what it read.
 
   Each of these returns the Work Order as `Matara.Repositories` takes it: its
   `work_order_id` as text and its `floor_id`.

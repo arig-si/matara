@@ -8,13 +8,6 @@ defmodule Matara.Work.UseCases.WorkItems do
   Its customer is the runner of its parent Work Item on the customer Station,
   or, for a root Work Item, a member.
 
-  A person reads every Work Item, a runner its own, and a runtime none. A
-  caller who asks for one Work Item it may not read is refused, and its lists
-  hold only what it may read. The Work Items of a Work Order are listed by who
-  may read the Work Order, as `Matara.Work.UseCases.WorkOrders` decides.
-
-  Who may give a command is checked before the Work Item's Revision is read.
-
   The supplier commits, pushes back, returns, creates a child, reports spend
   and reads its inbox. The customer amends, accepts, rejects, cancels, changes
   the budget, where a runner may only add to it, and changes the profile.

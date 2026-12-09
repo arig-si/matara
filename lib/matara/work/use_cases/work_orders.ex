@@ -4,18 +4,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
   the commands of every slice to the stream of its `Matara.Work.WorkOrder`
   aggregate.
 
-  A member may submit a Work Order. A person reads every Work Order and its
-  History; a runner reads the Work Order of its own Work Item, and of its
-  History the entries of its own Work Item; a runtime reads none. A caller who
-  asks for one Work Order it may not read is refused, and its lists hold only
-  what it may read.
-
-  `authorize_work_order/3` finds a Work Order by id and checks that the caller
-  may read it, for this slice and for the others that read something of one
-  Work Order: its Work Items, Asks, waiting ApprovalRequests and
-  Repositories. Only a runner of one of its Work Items pushes to its
-  Repositories. Only a person lists the Work Orders screen, counts the Work
-  Orders that need them and counts the Work Orders of each Floor.
+  A member may submit a Work Order.
   """
 
   import Ecto.Query

@@ -2,11 +2,6 @@ defmodule Matara.Work.Queries.WorkOrders do
   @moduledoc """
   Queries of Work Orders and of their History, from the views.
 
-  `listable/1` holds the Work Orders a reader lists: every Work Order for a
-  person, the Work Order it is the root Work Item of for a runner.
-  `readable_history/1` holds the History entries a reader lists: every entry
-  for a person, the entries of its own Work Item for a runner.
-
   The Work Orders screen lists the Work Orders a person sees.
 
   A Work Order needs the person when it has an open Ask addressed to them, a

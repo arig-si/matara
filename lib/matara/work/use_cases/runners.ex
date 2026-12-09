@@ -8,8 +8,7 @@ defmodule Matara.Work.UseCases.Runners do
   bootstrap and its wake. The runtime reports the heartbeats of every runner
   of a Floor and the actual state of every Work Item, lists the Runs of a
   Floor and mints runner tokens. An admin revokes a runner token. An owner or
-  the customer retries the held runner of a Work Item. The supplier of a Work
-  Item reads the extensions its Station declares.
+  the customer retries the held runner of a Work Item.
 
   What runners report is kept in `work_item_runners`, one row per Work Item. A
   report reads the row, computes what to store from it, and writes it in one
