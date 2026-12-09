@@ -98,6 +98,39 @@ defmodule Matara.Revisions.Queries.Stations do
     end
   end
 
+  def extension_reference_status(revision_id) do
+    Repo.all(
+      from [_station, reference, extension] in extension_references(revision_id),
+        group_by: [reference.identifier, extension.identifier],
+        order_by: fragment("? COLLATE \"C\"", reference.identifier),
+        select: %{identifier: reference.identifier, registered: not is_nil(extension.identifier)}
+    )
+  end
+
+  def revision_stations(revision_id) do
+    Repo.all(
+      from station in in_revision(Station, revision_id),
+        order_by: [station.position, station.name, station.id],
+        select: %{
+          id: station.id,
+          group_id: station.group_id,
+          name: station.name,
+          title: station.title,
+          job: station.job,
+          skills: station.skills,
+          profiles: station.profiles
+        }
+    )
+  end
+
+  def revision_groups(revision_id) do
+    Repo.all(
+      from group in in_revision(StationGroup, revision_id),
+        order_by: [group.position, group.name, group.id],
+        select: map(group, [:id, :name, :parent_group_id, :root_station_id])
+    )
+  end
+
   def extension_references(revision_id) do
     from station in Station,
       where: station.revision_id == ^revision_id,

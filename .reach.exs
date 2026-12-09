@@ -74,6 +74,7 @@
     ops: [
       "MataraOps.*",
       "Mix.Tasks.Matara.Bootstrap",
+      "Mix.Tasks.Matara.Arch.Check",
       "Mix.Tasks.Matara.Chelekom.Regen",
       "Matara.Application"
     ]

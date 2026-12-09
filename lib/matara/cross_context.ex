@@ -67,6 +67,22 @@ defmodule Matara.CrossContext do
     end
   end
 
+  def get_floor_overview(scope, id) do
+    with {:ok, floor} <- get_floor(scope, id),
+         {:ok, stats} <- Work.floor_work_order_stats(scope, [floor.id]) do
+      default_ids = default_revision_ids([floor])
+
+      {:ok,
+       Map.merge(floor, %{
+         open: get_in(stats, [floor.id, :open]) || 0,
+         needs_you: get_in(stats, [floor.id, :needs_you]) || 0,
+         revision_count: Map.get(Revisions.revision_counts([floor.id]), floor.id, 0),
+         station_count:
+           Map.get(Revisions.station_counts(default_ids), floor.default_revision_id, 0)
+       })}
+    end
+  end
+
   defp default_revision_ids(floors),
     do: for(%{default_revision_id: id} when not is_nil(id) <- floors, do: id)
 

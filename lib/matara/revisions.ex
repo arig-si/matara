@@ -33,6 +33,9 @@ defmodule Matara.Revisions do
   defdelegate list_revisions(scope, floor_id, page), to: UseCases.Revisions
   defdelegate update_revision(scope, id, attrs), to: UseCases.Revisions
 
+  defdelegate list_floor_revisions(scope, floor_id, selected_number, limit), to: UseCases.Contents
+  defdelegate read_revision_contents(scope, floor_id, number), to: UseCases.Contents
+
   defdelegate fork_revision(scope, id), to: UseCases.Fork
 
   defdelegate freeze_for_order(scope, floor_id, revision_id), to: UseCases.Freeze
