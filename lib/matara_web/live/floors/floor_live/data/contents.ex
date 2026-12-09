@@ -6,6 +6,7 @@ defmodule MataraWeb.Floors.FloorLive.Data.Contents do
     by_group = Enum.group_by(stations, & &1.group_id)
     by_parent = Enum.group_by(groups, & &1.parent_group_id)
     names = Map.new(stations, &{&1.id, &1.name})
+    tree = tree(nil, by_parent, by_group, names)
 
     %{
       settings: %{
@@ -15,7 +16,8 @@ defmodule MataraWeb.Floors.FloorLive.Data.Contents do
         runtime: flatten(revision.runtime),
         load_on_start: revision.load_on_start
       },
-      groups: tree(nil, by_parent, by_group, names),
+      groups: tree,
+      shape: if(stations != [], do: sketch(hd(tree))),
       station_count: length(stations),
       skills: contents.skills,
       secrets: contents.secret_references,
@@ -34,6 +36,21 @@ defmodule MataraWeb.Floors.FloorLive.Data.Contents do
       }
     end
   end
+
+  defp sketch(group) do
+    root = Enum.find(group.stations, & &1.root?)
+    stations = for station <- group.stations, not station.root?, do: {:station, station}
+    {rooted, rootless} = group.children |> Enum.map(&sketch/1) |> Enum.split_with(& &1.root)
+
+    {sends, loose} =
+      if root,
+        do: {stations ++ boxes(rooted), boxes(rootless)},
+        else: {[], stations ++ boxes(rooted ++ rootless)}
+
+    %{id: group.id, name: group.name, root: root, sends: sends, loose: loose}
+  end
+
+  defp boxes(sketches), do: Enum.map(sketches, &{:group, &1})
 
   defp station(station, group) do
     %{

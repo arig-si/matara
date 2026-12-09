@@ -21,6 +21,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Show a sketch of a Revision's shape on the Floor page at /floors/:id, above its Station Groups: each root Station with a line to what it sends to, and a box for each group below the top one; the lines run sideways on a wide screen and down on a phone
 - Let an Owner or admin edit a Floor from the Floor page at /floors/:id: an Edit button opens a Mishka Chelekom modal that changes its name and default Revision, and deletes the Floor after asking for confirmation
 - Let a person switch between a Floor's Revisions on the Floor page at /floors/:id, with the chosen Revision in the address, and read its settings, Station Group tree, Stations, Skills and secret and Extension references; the page opens with a summary of the Floor
 - Move the Work Order page to Mishka Chelekom stat, progress, typography, timeline, chat, blockquote, collapse, divider, drawer, layout, alert, badge and button components, and delete its custom components and `wop-` CSS; the page looks different as a result

@@ -11,6 +11,7 @@ defmodule MataraWeb.Floors.FloorLive.Components.RevisionCard do
     References,
     RevisionPicker,
     Settings,
+    ShapeSketch,
     Skills,
     StationGroups
   }
@@ -44,6 +45,7 @@ defmodule MataraWeb.Floors.FloorLive.Components.RevisionCard do
         <RevisionPicker.revision_picker data={@switch} />
       </header>
       <Settings.settings data={@contents.settings} />
+      <ShapeSketch.shape_sketch shape={@contents.shape} />
       <StationGroups.station_groups groups={@contents.groups} station_count={@contents.station_count} />
       <Skills.skills skills={@contents.skills} />
       <References.references secrets={@contents.secrets} extensions={@contents.extensions} />
