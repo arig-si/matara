@@ -1,9 +1,0 @@
-.wop-box { padding: 16px; block-size: 100%; }
-.wop-box > .theme-heading { margin: 0 0 8px; }
-.wop-data {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}

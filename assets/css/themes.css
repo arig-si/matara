@@ -87,6 +87,8 @@
   --primary-indicator-light: var(--accent);
   --primary-indicator-dark: var(--accent);
   --default-dark-bg: var(--accent);
+  --default-light-gray: var(--meter-track);
+  --default-gray: var(--meter-track);
 
   @variant night-root {
     color-scheme: dark;
@@ -271,18 +273,6 @@
 .theme-table :is(th, td):last-child { padding-inline-end: 0; }
 .theme-table th { color: var(--muted); font-size: 12.5px; font-weight: 600; }
 .theme-table tbody tr { border-block-start: 1px solid var(--hairline); }
-
-.chelekom-meter__track {
-  height: 8px;
-  border-radius: var(--pill-radius);
-  background: var(--meter-track);
-  overflow: hidden;
-}
-
-.chelekom-meter__indicator {
-  border-radius: inherit;
-  background: var(--accent);
-}
 
 [data-work-state] { --state-color: var(--faint); }
 [data-work-state="in_handoff"] { --state-color: var(--state-handoff); }

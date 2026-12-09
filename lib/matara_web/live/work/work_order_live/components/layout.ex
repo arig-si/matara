@@ -2,7 +2,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Layout do
   @moduledoc false
   use Phoenix.Component
 
-  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
+  import MataraWeb.Components.MishkaDrawer, only: [mishka_drawer: 1]
+  import MataraWeb.Components.MishkaLayout, only: [mishka_grid: 1]
 
   alias Phoenix.LiveView.JS
 
@@ -21,36 +22,32 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Layout do
 
   def page(assigns) do
     ~H"""
-    <div class="wop-layout">
-      <div id="wop-cell-summary" class="wop-cell wop-cell-summary">{render_slot(@summary)}</div>
-      <div :if={@needs_you_shown?} id="wop-cell-needs-you" class="wop-cell wop-cell-needs-you">
+    <.mishka_grid cols="grid-cols-[minmax(0,1fr)]" gap="gap-(--panel-gap)" class="pb-10">
+      <div id="wop-cell-summary" class="min-w-0">{render_slot(@summary)}</div>
+      <div :if={@needs_you_shown?} id="wop-cell-needs-you" class="min-w-0 scroll-mt-20">
         {render_slot(@needs_you)}
       </div>
-      <div :if={@outcome_shown?} id="wop-cell-outcome" class="wop-cell wop-cell-outcome">
+      <div :if={@outcome_shown?} id="wop-cell-outcome" class="min-w-0">
         {render_slot(@outcome)}
       </div>
-      <div id="wop-cell-request" class="wop-cell wop-cell-request">{render_slot(@request)}</div>
-      <div :if={@gantt_shown?} id="wop-cell-gantt" class="wop-cell wop-cell-gantt">
-        <div class="wop-gantt-row">
-          <div class="wop-gantt-main">{render_slot(@gantt)}</div>
-          <aside
-            :if={@work_item_open?}
-            id="work-order-work-item-panel"
-            class="wop-work-item-panel"
-            aria-label="Work Item details"
-            phx-window-keydown={JS.patch(@close_href)}
-            phx-key="escape"
-          >
-            <div class="wop-work-item-bar">
-              <.link patch={@close_href} class="wop-work-item-close">
-                <.mishka_icon name="hero-x-mark" class="size-5" /> Close
-              </.link>
-            </div>
-            <div class="wop-work-item-body">{render_slot(@work_item)}</div>
-          </aside>
-        </div>
+      <div id="wop-cell-request" class="min-w-0">{render_slot(@request)}</div>
+      <div :if={@gantt_shown?} id="wop-cell-gantt" class="min-w-0">
+        {render_slot(@gantt)}
       </div>
-    </div>
+    </.mishka_grid>
+    <.mishka_drawer
+      :if={@work_item_open?}
+      id="work-order-work-item-panel"
+      position="right"
+      size="extra_large"
+      wrapper_class="max-w-screen"
+      title="Work Item"
+      show
+      on_hide={JS.patch(@close_href)}
+      on_hide_away={JS.patch(@close_href)}
+    >
+      {render_slot(@work_item)}
+    </.mishka_drawer>
     """
   end
 end

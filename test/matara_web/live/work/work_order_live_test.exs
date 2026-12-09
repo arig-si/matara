@@ -42,7 +42,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     assert has_element?(view, "#work-order-steps", "step 1 of 5")
     assert has_element?(view, "#work-order-state", "Submitted for")
     assert has_element?(view, "#work-order-state", "Waiting for the builder to commit")
-    assert has_element?(view, "#work-order-budget-meter")
+    assert has_element?(view, "[id^=work-order-budget-meter]")
     assert has_element?(view, "#work-order-budget", "$0.00")
     assert has_element?(view, "#work-order-budget", "of $1.00")
     assert has_element?(view, "#work-order-work-items", "0 of 1 done")
