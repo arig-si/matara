@@ -1,7 +1,10 @@
-defmodule Matara.Work.Transcripts do
+defmodule Matara.Work.UseCases.Transcripts do
   @moduledoc """
   Keeps the transcripts of Work Items in `work_item_transcript_parts`, one row
   per appended part. It appends no event and takes no lock.
+
+  The supplier of a Work Item appends to its transcript. Every person reads
+  it, and no runner or runtime does.
 
   A part that names a `file` and a `from` is stored once: appending it again
   returns the receipt of the stored part.
@@ -17,7 +20,8 @@ defmodule Matara.Work.Transcripts do
   import Matara.Input, only: [parse_input: 3, parse_counter: 2, invalid_input: 2]
 
   alias Matara.Repo
-  alias Matara.Work.TranscriptPart
+  alias Matara.Access.Scope
+  alias Matara.Work.{Queries, TranscriptPart, UseCases}
 
   @cap 64 * 1024 * 1024
   @max_part 1024 * 1024
@@ -25,7 +29,19 @@ defmodule Matara.Work.Transcripts do
   @cut ~s({"kind":"cut","reason":"transcript over 64 MB"}\n)
   @receipt ~w(id seq work_item_id attempt turn size created_at)a
 
-  def append(item, station_id, attrs) do
+  def append_transcript(scope, work_item_id, attrs) do
+    with {:ok, item} <- Queries.WorkItems.find_runner_item(work_item_id),
+         :ok <- authorize(scope, :append_transcript, item),
+         do: append(item, scope.station_id, attrs)
+  end
+
+  def read_transcript(scope, work_item_id, requested_attempt) do
+    with {:ok, item} <- Queries.WorkItems.find_runner_item(work_item_id),
+         :ok <- authorize(scope, :read_transcript),
+         do: read(item.id, requested_attempt)
+  end
+
+  defp append(item, station_id, attrs) do
     with {:ok, fields} <- parse_input(attrs, [turn: 0..@max_turn, from: :integer], [:from]),
          {:ok, jsonl} <- part_bytes(attrs["jsonl"]),
          {:ok, file} <- dedupe_key(attrs["file"], fields[:from]) do
@@ -48,7 +64,7 @@ defmodule Matara.Work.Transcripts do
     end
   end
 
-  def read(work_item_id, requested_attempt) do
+  defp read(work_item_id, requested_attempt) do
     with {:ok, attempt} <- read_attempt(requested_attempt) do
       parts =
         Repo.all(
@@ -135,5 +151,17 @@ defmodule Matara.Work.Transcripts do
       {1, [stored]} -> {:ok, Map.take(stored, @receipt)}
       {0, []} -> {:ok, duplicate(part)}
     end
+  end
+
+  defp authorize(%Scope{kind: :person}, :read_transcript), do: :ok
+  defp authorize(_scope, :read_transcript), do: {:error, :forbidden}
+
+  defp authorize(scope, :append_transcript, item) do
+    if UseCases.WorkItems.supplier?(item, scope),
+      do: :ok,
+      else:
+        {:error,
+         {:forbidden,
+          "Only the supplier of Work Item #{item.id} can append to the transcript of it."}}
   end
 end
