@@ -32,6 +32,38 @@ defmodule Matara.Revisions.Queries.Revisions do
     Repo.fetch(from(rev in Revision, where: rev.floor_id == ^floor_id), revision_id)
   end
 
+  def fetch_floor_revision_by_number(scope, floor_id, number) do
+    query = from rev in visible_revisions(scope), where: rev.floor_id == ^floor_id
+
+    case Repo.one(from rev in query, where: rev.number == ^number) do
+      nil -> {:error, :not_found}
+      revision -> {:ok, revision}
+    end
+  end
+
+  def floor_revision_tabs(scope, floor_id, selected_number, limit) do
+    query =
+      from rev in visible_revisions(scope),
+        where: rev.floor_id == ^floor_id,
+        select: %{id: rev.id, number: rev.number, frozen: rev.frozen}
+
+    {newest, rest} =
+      query
+      |> order_by([rev], desc: rev.number)
+      |> limit(^(limit + 1))
+      |> Repo.all()
+      |> Enum.split(limit)
+
+    selected = Enum.find(newest, &(&1.number == selected_number))
+
+    older =
+      if selected || is_nil(selected_number),
+        do: [],
+        else: Repo.all(from rev in query, where: rev.number == ^selected_number)
+
+    %{data: newest ++ older, more?: rest != []}
+  end
+
   def revision_numbers(revision_ids) do
     Repo.all(from rev in Revision, where: rev.id in ^revision_ids, select: {rev.id, rev.number})
     |> Map.new()

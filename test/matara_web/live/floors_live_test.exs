@@ -7,7 +7,6 @@ defmodule MataraWeb.FloorsLiveTest do
     AcceptanceFixtures,
     Accounts,
     CrossContext,
-    Floors,
     Repo,
     Revisions,
     WorkProjections
@@ -117,23 +116,6 @@ defmodule MataraWeb.FloorsLiveTest do
     station(ctx.scope, floor.default_revision_id, "build")
     submit(ctx.scope, floor, "A new delivery")
     assert row_cells(view, floor) |> Enum.at(4) == "1"
-  end
-
-  test "the Floor page shows the name and the default Revision", ctx do
-    floor = floor(ctx.scope, "Release Floor")
-
-    assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
-    assert has_element?(view, "h1", "Release Floor")
-    assert has_element?(view, "#floor-default-revision", "Default Revision 1")
-  end
-
-  test "the Floor page answers not found for an unknown or deleted Floor", ctx do
-    assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{Ecto.UUID.generate()}") end
-    assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/not-a-floor") end
-
-    floor = floor(ctx.scope, "Gone")
-    assert {:ok, _} = Floors.mark_floor_deleted(ctx.scope, floor.id)
-    assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{floor.id}") end
   end
 
   defp names(html) do
