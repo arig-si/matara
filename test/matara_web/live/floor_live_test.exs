@@ -1,0 +1,418 @@
+defmodule MataraWeb.FloorLiveTest do
+  use MataraWeb.ConnCase, async: false
+
+  import Phoenix.LiveViewTest
+
+  alias Matara.{
+    AcceptanceFixtures,
+    Accounts,
+    CrossContext,
+    Extensions,
+    Floors,
+    Repo,
+    Revisions,
+    Work,
+    WorkProjections
+  }
+
+  alias Matara.Work.Views
+
+  @moduletag :tmp_dir
+
+  setup %{conn: conn, tmp_dir: dir} do
+    previous = System.get_env("MATARA_FILES_DIR")
+    System.put_env("MATARA_FILES_DIR", Path.join(dir, "data"))
+
+    on_exit(fn ->
+      if previous,
+        do: System.put_env("MATARA_FILES_DIR", previous),
+        else: System.delete_env("MATARA_FILES_DIR")
+    end)
+
+    owner = AcceptanceFixtures.person(:owner)
+    scope = Accounts.scope_for_user(owner)
+    projections = WorkProjections.start()
+
+    %{conn: log_in_user(conn, owner), scope: scope, dir: dir, projections: projections}
+  end
+
+  describe "the summary" do
+    test "shows the name, the default Revision and the counts", ctx do
+      floor = floor_with_two_revisions(ctx)
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
+      assert has_element?(view, "#floor-summary h1", "Product")
+      assert has_element?(view, "#floor-default-revision", "Default Revision 2")
+      assert has_element?(view, "#floor-revisions-count", "2")
+      assert has_element?(view, "#floor-stations-count", "3")
+      assert has_element?(view, "#floor-open-work-orders", "1")
+    end
+
+    test "updates when a Work Order ends", ctx do
+      floor = floor_with_two_revisions(ctx)
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
+      assert has_element?(view, "#floor-open-work-orders", "1")
+
+      assert {:ok, _} = Work.act(ctx.scope, floor.root_item_id, "cancel", %{})
+      WorkProjections.settle(ctx.projections)
+      assert has_element?(view, "#floor-open-work-orders", "0")
+    end
+  end
+
+  describe "the Revision switch" do
+    test "lists the Revisions and marks the default and the frozen ones", ctx do
+      floor = floor_with_two_revisions(ctx)
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
+      assert tab_labels(view) == ["Revision 2 Default", "Revision 1 Frozen"]
+      assert selected_tab(view) =~ "Revision 2"
+    end
+
+    test "shows the default Revision when the address names none", ctx do
+      floor = floor_with_two_revisions(ctx)
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
+      assert has_element?(view, "#floor-settings-title", "Revision 2")
+      assert has_element?(view, "#floor-revision-state", "Editable")
+    end
+
+    test "shows the Revision named in the address and follows a click on a tab", ctx do
+      floor = floor_with_two_revisions(ctx)
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
+      assert has_element?(view, "#floor-settings-title", "Revision 1")
+      assert has_element?(view, "#floor-revision-state", "Frozen")
+      assert selected_tab(view) =~ "Revision 1"
+
+      view |> element("#floor-revision-switch a", "Revision 2") |> render_click()
+      assert_patch(view, ~p"/floors/#{floor.id}?revision=2")
+      assert has_element?(view, "#floor-settings-title", "Revision 2")
+      assert selected_tab(view) =~ "Revision 2"
+    end
+
+    test "loads only the chosen Revision", ctx do
+      floor = floor_with_two_revisions(ctx)
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
+      assert has_element?(view, "#floor-station-groups", "lead")
+      refute has_element?(view, "#floor-station-groups", "extra")
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=2")
+      assert has_element?(view, "#floor-station-groups", "extra")
+    end
+
+    test "answers not found for an unknown Revision", ctx do
+      floor = floor_with_two_revisions(ctx)
+      other = floor(ctx.scope, "Other")
+
+      for revision <- ["3", "0", "-1", "abc", "1.5", ""] do
+        assert_error_sent 404, fn ->
+          get(ctx.conn, ~p"/floors/#{floor.id}?revision=#{revision}")
+        end
+      end
+
+      assert {:ok, _} = Revisions.fork_revision(ctx.scope, other.default_revision_id)
+
+      assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{floor.id}?revision=3") end
+    end
+
+    test "keeps the chosen Revision in the list beyond the newest ones, and loads older ones",
+         ctx do
+      floor = floor(ctx.scope, "Many")
+
+      Enum.reduce(1..24, floor.default_revision_id, fn _n, revision_id ->
+        assert {:ok, fork} = Revisions.fork_revision(ctx.scope, revision_id)
+        fork.id
+      end)
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=2")
+      labels = tab_labels(view)
+      assert length(labels) == 21
+      assert List.last(labels) == "Revision 2"
+      assert has_element?(view, "#floor-more-revisions", "Show older Revisions")
+
+      view |> element("#floor-more-revisions") |> render_click()
+      assert length(tab_labels(view)) == 25
+      refute has_element?(view, "#floor-more-revisions")
+    end
+  end
+
+  describe "the contents of a Revision" do
+    test "shows the settings", ctx do
+      floor = floor_with_two_revisions(ctx)
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
+      assert has_element?(view, "#floor-handoff-rounds", "7")
+      assert has_element?(view, "#floor-runtime", "docker.image")
+      assert has_element?(view, "#floor-runtime", "example/station:1")
+      assert has_element?(view, "#floor-load-on-start", "playbook")
+    end
+
+    test "shows the Station Group tree with its Stations and the root of each group", ctx do
+      floor = floor_with_two_revisions(ctx)
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
+      assert has_element?(view, "#floor-station-groups h3", "product")
+      assert has_element?(view, "#floor-station-groups h3", "review")
+
+      lead = station_id(floor, 1, "lead")
+      reviewer = station_id(floor, 1, "reviewer")
+
+      assert has_element?(view, "#floor-station-#{lead}-name", "Team Lead")
+      assert has_element?(view, "#floor-station-#{lead}-name", "lead")
+      assert has_element?(view, "#floor-station-#{lead}-name", "Root of its group")
+      assert has_element?(view, "#floor-station-#{lead}", "Plan the delivery.")
+      assert has_element?(view, "#floor-station-#{lead}", "default · codex · gpt-6.2-sol")
+      assert has_element?(view, "#floor-station-#{lead}", "playbook")
+      assert has_element?(view, "#floor-station-#{reviewer}-name", "reviewer")
+
+      assert has_element?(
+               view,
+               ~s(#floor-station-groups section section #floor-station-#{reviewer})
+             )
+    end
+
+    test "shows the Skills", ctx do
+      floor = floor_with_two_revisions(ctx)
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
+      assert has_element?(view, "#floor-skills", "playbook")
+    end
+
+    test "shows the secret and Extension references and whether they are set", ctx do
+      floor = floor_with_two_revisions(ctx)
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
+      assert has_element?(view, "#floor-secret-references", "crm-token")
+      assert has_element?(view, "#floor-secret-references", "used by lead")
+      assert has_element?(view, "#floor-secret-references", "Set")
+      assert has_element?(view, "#floor-extension-references", "com.example.tickets")
+      assert has_element?(view, "#floor-extension-references", "Registered")
+      refute has_element?(view, "#floor-extension-references", "com.example.absent")
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=2")
+      assert has_element?(view, "#floor-secret-references", "missing-token")
+      assert has_element?(view, "#floor-secret-references", "used by extra")
+      assert has_element?(view, "#floor-secret-references", "Not set")
+      assert has_element?(view, "#floor-extension-references", "com.example.absent")
+      assert has_element?(view, "#floor-extension-references", "Not registered")
+    end
+
+    test "does not show prompts, setup scripts, MCP server details or secret values", ctx do
+      floor = floor_with_two_revisions(ctx)
+
+      assert {:ok, _view, html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
+
+      for hidden <- ["Never show this prompt", "echo never-show-setup", "crm.example", "s3cr3t"] do
+        refute html =~ hidden
+      end
+    end
+
+    test "says so when a Revision holds nothing", ctx do
+      floor = floor(ctx.scope, "Bare")
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
+      assert has_element?(view, "#floor-stations-none")
+      assert has_element?(view, "#floor-skills", "no Skills")
+      assert has_element?(view, "#floor-references", "no secrets and no Extensions")
+      assert has_element?(view, "#floor-runtime-none")
+      assert has_element?(view, "#floor-load-on-start-none")
+    end
+
+    test "updates when the Floor or its Revisions change", ctx do
+      floor = floor_with_two_revisions(ctx)
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
+      refute has_element?(view, "#floor-station-groups", "late")
+
+      station(ctx.scope, floor.default_revision_id, "late")
+      assert has_element?(view, "#floor-station-groups", "late")
+      assert has_element?(view, "#floor-stations-count", "4")
+
+      assert {:ok, fork} = Revisions.fork_revision(ctx.scope, floor.default_revision_id)
+      assert has_element?(view, "#floor-revisions-count", "3")
+      assert tab_labels(view) |> hd() == "Revision 3"
+      assert fork.number == 3
+
+      assert {:ok, _} = CrossContext.rename_floor(ctx.scope, floor.id, %{"name" => "Renamed"})
+      assert has_element?(view, "#floor-summary h1", "Renamed")
+    end
+  end
+
+  test "the Floor page answers not found for an unknown or deleted Floor", ctx do
+    assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{Ecto.UUID.generate()}") end
+    assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/not-a-floor") end
+
+    floor = floor(ctx.scope, "Gone")
+    assert {:ok, _} = Floors.mark_floor_deleted(ctx.scope, floor.id)
+    assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{floor.id}") end
+  end
+
+  defp tab_labels(view) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("#floor-revision-switch a")
+    |> Enum.map(&(&1 |> LazyHTML.text() |> String.split() |> Enum.join(" ")))
+  end
+
+  defp selected_tab(view) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query(~s(#floor-revision-switch a[aria-current="page"]))
+    |> LazyHTML.text()
+    |> String.split()
+    |> Enum.join(" ")
+  end
+
+  defp floor(scope, name) do
+    assert {:ok, floor} = CrossContext.create_floor(scope, %{"name" => name})
+    floor
+  end
+
+  defp floor_with_two_revisions(ctx) do
+    scope = ctx.scope
+    floor = floor(scope, "Product")
+    revision_id = floor.default_revision_id
+
+    assert {:ok, %{data: [top | _]}} = Revisions.list_groups(scope, revision_id, %{})
+
+    assert {:ok, review} =
+             Revisions.create_group(scope, revision_id, %{
+               "name" => "review",
+               "parent_group_id" => top.id
+             })
+
+    assert {:ok, revision} =
+             Revisions.update_revision(scope, revision_id, %{
+               "handoff_rounds" => 7,
+               "runtime" => %{"docker" => %{"image" => "example/station:1"}},
+               "load_on_start" => ["playbook"]
+             })
+
+    assert revision.handoff_rounds == 7
+
+    assert {:ok, _} = Revisions.put_skill(scope, revision_id, "playbook", skill_upload(ctx.dir))
+
+    assert {:ok, lead} =
+             Revisions.create_station(
+               scope,
+               revision_id,
+               station_attrs(top.id, "lead", %{
+                 "title" => "Team Lead",
+                 "job" => "Plan the delivery.",
+                 "prompt" => "Never show this prompt",
+                 "setup" => "echo never-show-setup",
+                 "skills" => ["playbook"],
+                 "extensions" => %{"com.example.tickets" => %{}},
+                 "mcp_servers" => [
+                   %{
+                     "name" => "crm",
+                     "url" => "http://crm.example/mcp",
+                     "headers" => %{
+                       "Authorization" => %{"secret" => "crm-token"}
+                     }
+                   }
+                 ]
+               })
+             )
+
+    assert {:ok, reviewer} =
+             Revisions.create_station(scope, revision_id, station_attrs(review.id, "reviewer"))
+
+    assert {:ok, _} = Revisions.update_group(scope, top.id, %{"root_station_id" => lead.id})
+
+    assert {:ok, _} =
+             Revisions.update_group(scope, review.id, %{"root_station_id" => reviewer.id})
+
+    assert {:ok, _} = Floors.set_secret(scope, floor.id, "crm-token", "s3cr3t")
+
+    assert {:ok, _} =
+             Extensions.register(scope, "com.example.tickets", %{
+               "address" => "https://tickets.example/api"
+             })
+
+    root_item_id = submit(scope, floor, "Freeze the first Revision")
+    assert {:ok, fork} = Revisions.fork_revision(scope, revision_id)
+    assert {:ok, %{data: [group | _]}} = Revisions.list_groups(scope, fork.id, %{})
+
+    assert {:ok, _} =
+             Revisions.create_station(
+               scope,
+               fork.id,
+               station_attrs(group.id, "extra", %{
+                 "extensions" => %{"com.example.absent" => %{}},
+                 "mcp_servers" => [
+                   %{
+                     "name" => "other",
+                     "url" => "http://other.example/mcp",
+                     "headers" => %{"Authorization" => %{"secret" => "missing-token"}}
+                   }
+                 ]
+               })
+             )
+
+    assert {:ok, _} =
+             CrossContext.rename_floor(scope, floor.id, %{"default_revision_id" => fork.id})
+
+    floor |> Map.put(:default_revision_id, fork.id) |> Map.put(:root_item_id, root_item_id)
+  end
+
+  defp station_id(floor, number, name) do
+    assert {:ok, %{data: revisions}} = Revisions.list_revisions(system(), floor.id, %{})
+    revision = Enum.find(revisions, &(&1.number == number))
+    assert {:ok, %{data: stations}} = Revisions.list_stations(system(), revision.id, %{})
+    Enum.find(stations, &(&1.name == name)).id
+  end
+
+  defp system, do: Matara.Access.Scope.system()
+
+  defp station(scope, revision_id, name) do
+    assert {:ok, %{data: [group | _]}} = Revisions.list_groups(scope, revision_id, %{})
+
+    assert {:ok, station} =
+             Revisions.create_station(scope, revision_id, station_attrs(group.id, name))
+
+    station
+  end
+
+  defp station_attrs(group_id, name, extra \\ %{}) do
+    Map.merge(
+      %{
+        "group_id" => group_id,
+        "name" => name,
+        "profiles" => [
+          %{
+            "name" => "default",
+            "harness" => "codex",
+            "model" => "gpt-6.2-sol",
+            "when" => "Default",
+            "recommended" => true
+          }
+        ]
+      },
+      extra
+    )
+  end
+
+  defp skill_upload(dir) do
+    path = Path.join(dir, "playbook.tar.gz")
+
+    :ok =
+      :erl_tar.create(String.to_charlist(path), [{~c"SKILL.md", "# playbook\n"}], [:compressed])
+
+    %Plug.Upload{path: path, filename: "playbook.tar.gz", content_type: "application/gzip"}
+  end
+
+  defp submit(scope, floor, title) do
+    assert {:ok, work_order} =
+             Work.submit_work_order(scope, %{
+               "floor_id" => floor.id,
+               "title" => title,
+               "request" => "Deliver it",
+               "budget_nano" => 40_000_000_000
+             })
+
+    to_string(Repo.get!(Views.WorkItem, work_order.root_work_item_id).id)
+  end
+end

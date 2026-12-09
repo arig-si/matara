@@ -1,0 +1,30 @@
+defmodule MataraWeb.Floors.FloorLive.Data.Read do
+  @moduledoc false
+
+  alias Matara.{CrossContext, Revisions}
+  alias MataraWeb.Floors.FloorLive.Data.{Contents, Summary, Switch}
+
+  def read(scope, floor_id, number, limit) do
+    with {:ok, overview} <- floor(scope, floor_id),
+         selected = number || overview.default_revision_number,
+         {:ok, contents} <- contents(scope, floor_id, selected),
+         {:ok, tabs} <- Revisions.list_floor_revisions(scope, floor_id, selected, limit) do
+      {:ok,
+       %{
+         summary: Summary.build(overview),
+         switch: Switch.build(floor_id, overview.default_revision_number, selected, tabs),
+         contents: Contents.build(contents)
+       }}
+    end
+  end
+
+  defp floor(scope, floor_id) do
+    with {:error, _reason} <- CrossContext.get_floor_overview(scope, floor_id),
+         do: {:error, :floor_not_found}
+  end
+
+  defp contents(scope, floor_id, number) do
+    with {:error, _reason} <- Revisions.read_revision_contents(scope, floor_id, number),
+         do: {:error, :revision_not_found}
+  end
+end
