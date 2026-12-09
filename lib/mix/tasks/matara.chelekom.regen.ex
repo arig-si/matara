@@ -17,8 +17,9 @@ defmodule Mix.Tasks.Matara.Chelekom.Regen do
   so the task puts them back as they were.
   """
 
-  @components ~w(accordion alert badge button card dropdown email_field icon list navbar
-                 password_field table text_field textarea_field)
+  @components ~w(accordion alert badge blockquote button card chat collapse divider drawer
+                 dropdown email_field icon layout list navbar password_field progress
+                 stat table text_field textarea_field timeline typography)
 
   @target "lib/matara_web/components/mishka"
   @staging "lib/matara_web/components"
