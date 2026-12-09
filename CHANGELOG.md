@@ -7,6 +7,8 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 ### Changed
 
 - Show flash messages as a toast at the bottom right of the window, using Mishka's own placement, instead of a narrow box in the page flow
+- Move the background projections of Matara.Work under Matara.Work.Projections (#154)
+- Move approvals, attachments and repository access into Matara.Work.UseCases, refuse the approval reads to who may not make them, and delete Matara.Work.Policy (#151)
 - Turn the Floors screen at /floors into a table like the Work Orders list, with each Floor's Default Revision, Revisions, Stations, open Work Orders and last Work Order, add a Floor page at /floors/:id, and delete the cards, Revisions accordion, Station Group tree and Station list; the Work Orders and Floors lists share the page frame, table, empty state and time display
 - Move the runner's and the transcript's commands and reads into Matara.Work.UseCases (#149)
 - Read Work Orders, Work Items and Asks through Matara.Work.UseCases, with queries in Matara.Work.Queries (#146)

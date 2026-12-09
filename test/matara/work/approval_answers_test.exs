@@ -5,7 +5,7 @@ defmodule Matara.Work.ApprovalAnswersTest do
   alias Matara.Access.{Scope, Tokens}
   alias Matara.EventStore.Projection
   alias Matara.Work
-  alias Matara.Work.ApprovalClosingProjection
+  alias Matara.Work.Projections
   alias Matara.Work.Views.WorkOrderHistoryEntry
 
   @runtime %Scope{kind: :runtime}
@@ -211,7 +211,7 @@ defmodule Matara.Work.ApprovalAnswersTest do
   describe "a waiting request is closed in the background when" do
     setup do
       projection = %{
-        ApprovalClosingProjection.projection()
+        Projections.ApprovalClosing.projection()
         | name: "work_item_approval_closing_#{System.unique_integer([:positive])}"
       }
 
@@ -310,10 +310,25 @@ defmodule Matara.Work.ApprovalAnswersTest do
       request = raise_request(ctx.supplier)
 
       assert {:ok, %{data: []}} = Work.list_approval_requests(ctx.stranger, %{})
-      assert {:error, :not_found} = Work.get_approval_request(ctx.stranger, request.id)
+      assert {:error, {:forbidden, message}} = Work.get_approval_request(ctx.stranger, request.id)
+
+      assert message ==
+               "Only the customer of Work Order #{request.work_order_id} or an owner can " <>
+                 "read ApprovalRequest #{request.id}."
+
+      assert {:error, {:forbidden, message}} =
+               Work.answer_approval_request(ctx.stranger, request.id, %{"action" => "reject"})
+
+      assert message ==
+               "Only the customer of Work Order #{request.work_order_id} or an owner can " <>
+                 "answer ApprovalRequest #{request.id}."
+
+      missing = Ecto.UUID.generate()
+      assert {:error, :not_found} = Work.get_approval_request(ctx.stranger, missing)
+      assert {:error, :not_found} = Work.get_approval_request(ctx.stranger, "nope")
 
       assert {:error, :not_found} =
-               Work.answer_approval_request(ctx.stranger, request.id, %{"action" => "reject"})
+               Work.answer_approval_request(ctx.owner, missing, %{"action" => "reject"})
 
       assert {:ok, %{data: [_]}} = Work.list_approval_requests(ctx.owner, %{})
 
@@ -325,11 +340,14 @@ defmodule Matara.Work.ApprovalAnswersTest do
       request = raise_request(ctx.supplier)
 
       for scope <- [ctx.supplier, @runtime] do
-        assert {:ok, %{data: []}} = Work.list_approval_requests(scope, %{})
-        assert {:error, :not_found} = Work.get_approval_request(scope, request.id)
+        assert {:error, :forbidden} = Work.list_approval_requests(scope, %{})
+        assert {:error, :forbidden} = Work.get_approval_request(scope, request.id)
 
-        assert {:error, :not_found} =
+        assert {:error, :forbidden} =
                  Work.answer_approval_request(scope, request.id, %{"action" => "reject"})
+
+        assert {:error, :forbidden} =
+                 Work.list_waiting_approval_requests(scope, request.work_order_id, %{})
       end
     end
   end

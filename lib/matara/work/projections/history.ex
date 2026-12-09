@@ -1,4 +1,4 @@
-defmodule Matara.Work.HistoryProjection do
+defmodule Matara.Work.Projections.History do
   @moduledoc """
   The background projection of the `work` partition that writes the History of
   every Work Order with `Matara.Work.History.write/2`: one entry for

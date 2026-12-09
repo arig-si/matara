@@ -164,7 +164,8 @@ defmodule Matara.Work.AttachmentsTest do
                Floors.stream_file(file, "", fn chunk, acc -> {:cont, acc <> chunk} end)
 
       assert {:error, :not_found} = Work.get_input_file(supplier, root, ctx.other)
-      assert {:error, {:forbidden, _}} = Work.get_input_file(ctx.member, root, ctx.input)
+      assert {:error, {:forbidden, message}} = Work.get_input_file(ctx.member, root, ctx.input)
+      assert message == "Only the supplier of Work Item #{root} can read the input Files of it."
       assert {:error, :not_found} = Work.get_input_file(supplier, "nope", ctx.input)
     end
   end
