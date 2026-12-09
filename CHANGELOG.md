@@ -6,7 +6,8 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Move the reads of Work Orders, Work Items and Asks into Matara.Work.Queries (#146)
+- Read Work Orders, Work Items and Asks through Matara.Work.UseCases, with queries in Matara.Work.Queries (#146)
+- A runtime is refused the reads of Work Orders, Work Items, Asks and History, where it found nothing before (#146)
 - Move the Work Order, Work Item and Ask commands into Matara.Work.UseCases (#144)
 
 ### Added
