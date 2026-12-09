@@ -6,7 +6,8 @@ defmodule Matara.Work.UseCases.WorkOrders do
 
   A member may submit a Work Order. A person or a runner reads Work Orders and
   their History, and `Matara.Work.Queries.WorkOrders` decides which; a runtime
-  reads none. Only a person lists the Work Orders screen.
+  reads none. Only a person lists the Work Orders screen and counts the Work
+  Orders that need them.
   """
 
   import Ecto.Query
@@ -63,6 +64,11 @@ defmodule Matara.Work.UseCases.WorkOrders do
 
       {:ok, %{data: rows, more?: rest != []}}
     end
+  end
+
+  def needs_you_work_order_count(scope) do
+    with :ok <- authorize(scope, :needs_you_work_order_count),
+         do: {:ok, Repo.one(Queries.WorkOrders.needs_you(scope))}
   end
 
   def list_history(scope, work_order_id, page) do
@@ -188,6 +194,9 @@ defmodule Matara.Work.UseCases.WorkOrders do
   defp authorize(%Scope{kind: kind}, action) when kind in [:person, :runner] and action in @reads,
     do: :ok
 
-  defp authorize(%Scope{kind: :person}, :list_screen_work_orders), do: :ok
+  defp authorize(%Scope{kind: :person}, action)
+       when action in [:list_screen_work_orders, :needs_you_work_order_count],
+       do: :ok
+
   defp authorize(_scope, _action), do: {:error, :forbidden}
 end

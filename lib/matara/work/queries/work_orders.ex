@@ -79,7 +79,7 @@ defmodule Matara.Work.Queries.WorkOrders do
     end
   end
 
-  def needs_you_work_order_count(%Scope{kind: :person} = scope) do
+  def needs_you(scope) do
     asks = select(Queries.Asks.open_addressed(scope), [ask], %{work_order_id: ask.work_order_id})
 
     approvals =
@@ -87,10 +87,8 @@ defmodule Matara.Work.Queries.WorkOrders do
         where: request.state == "waiting",
         select: %{work_order_id: request.work_order_id}
 
-    Repo.one(from work_order in subquery(union(asks, ^approvals)), select: count())
+    from work_order in subquery(union(asks, ^approvals)), select: count()
   end
-
-  def needs_you_work_order_count(_scope), do: 0
 
   def screen_sections(scope) do
     base = base(scope)

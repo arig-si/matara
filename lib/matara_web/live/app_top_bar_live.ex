@@ -39,11 +39,8 @@ defmodule MataraWeb.AppTopBarLive do
   end
 
   defp refresh_count(socket) do
-    assign(
-      socket,
-      :needs_you_count,
-      Work.needs_you_work_order_count(socket.assigns.current_scope)
-    )
+    {:ok, count} = Work.needs_you_work_order_count(socket.assigns.current_scope)
+    assign(socket, :needs_you_count, count)
   end
 
   @impl true
