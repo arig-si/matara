@@ -1,12 +1,13 @@
 defmodule MataraWeb.Floors.FloorLive do
   use MataraWeb, :live_view
 
-  alias Matara.{Floors, Work}
+  alias Matara.{CrossContext, Floors, Work}
+  alias Matara.Access.Scope
   alias MataraWeb.Components.Layouts.PageContainer
   alias MataraWeb.Floors.{FloorNotFoundError, RevisionNotFoundError}
   alias MataraWeb.Floors.FloorLive.Data
 
-  alias MataraWeb.Floors.FloorLive.Components.{Layout, RevisionCard, Summary}
+  alias MataraWeb.Floors.FloorLive.Components.{EditModal, Layout, RevisionCard, Summary}
 
   @page_size 20
 
@@ -17,7 +18,7 @@ defmodule MataraWeb.Floors.FloorLive do
       Work.subscribe_work_orders()
     end
 
-    {:ok, assign(socket, floor_id: nil, number: nil, limit: @page_size)}
+    {:ok, assign(socket, floor_id: nil, number: nil, limit: @page_size, edit: nil)}
   end
 
   @impl true
@@ -34,6 +35,46 @@ defmodule MataraWeb.Floors.FloorLive do
   @impl true
   def handle_event("more_revisions", _params, socket) do
     {:noreply, socket |> update(:limit, &(&1 + @page_size)) |> refresh()}
+  end
+
+  def handle_event("open_edit", _params, socket) do
+    case Data.Edit.open(socket.assigns.current_scope, socket.assigns.floor_id) do
+      {:ok, edit} -> {:noreply, assign(socket, edit: edit)}
+      {:error, _reason} -> {:noreply, socket}
+    end
+  end
+
+  def handle_event("close_edit", _params, socket), do: {:noreply, assign(socket, edit: nil)}
+
+  def handle_event(_event, _params, %{assigns: %{edit: nil}} = socket), do: {:noreply, socket}
+
+  def handle_event("change_floor", %{"floor" => params}, socket),
+    do: {:noreply, update(socket, :edit, &Data.Edit.draft(&1, params))}
+
+  def handle_event("save_floor", %{"floor" => params}, socket) do
+    %{current_scope: scope, floor_id: id} = socket.assigns
+    edit = Data.Edit.draft(socket.assigns.edit, params)
+
+    case CrossContext.rename_floor(scope, id, Data.Edit.attrs(edit)) do
+      {:ok, _floor} -> {:noreply, assign(socket, edit: nil)}
+      {:error, reason} -> {:noreply, assign(socket, edit: Data.Edit.not_saved(edit, reason))}
+    end
+  end
+
+  def handle_event("ask_delete", _params, socket),
+    do: {:noreply, update(socket, :edit, &%{&1 | confirming?: true, error: nil})}
+
+  def handle_event("keep_floor", _params, socket),
+    do: {:noreply, update(socket, :edit, &%{&1 | confirming?: false})}
+
+  def handle_event("delete_floor", _params, socket) do
+    case CrossContext.delete_floor(socket.assigns.current_scope, socket.assigns.floor_id) do
+      {:ok, _floor} ->
+        {:noreply, push_navigate(socket, to: ~p"/floors")}
+
+      {:error, reason} ->
+        {:noreply, update(socket, :edit, &Data.Edit.not_deleted(&1, reason))}
+    end
   end
 
   @impl true
@@ -70,9 +111,12 @@ defmodule MataraWeb.Floors.FloorLive do
     <Layouts.app flash={@flash} socket={@socket} section={:floors}>
       <PageContainer.page_container>
         <Layout.page>
-          <:summary><Summary.summary data={@summary} /></:summary>
+          <:summary>
+            <Summary.summary data={@summary} editable?={Scope.admin?(@current_scope)} />
+          </:summary>
           <:revision><RevisionCard.revision_card switch={@switch} contents={@contents} /></:revision>
         </Layout.page>
+        <EditModal.edit_modal :if={@edit} data={@edit} />
       </PageContainer.page_container>
     </Layouts.app>
     """

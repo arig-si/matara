@@ -18,8 +18,8 @@ defmodule Mix.Tasks.Matara.Chelekom.Regen do
   """
 
   @components ~w(accordion alert badge blockquote button card chat collapse divider drawer
-                 dropdown email_field icon layout list navbar password_field progress
-                 stat table text_field textarea_field timeline typography)
+                 dropdown email_field icon layout list modal native_select navbar password_field
+                 progress stat table text_field textarea_field timeline typography)
 
   @target "lib/matara_web/components/mishka"
   @staging "lib/matara_web/components"
