@@ -6,8 +6,6 @@ defmodule MataraWeb.Floors.FloorLive.Components.ShapeSketch do
 
   alias MataraWeb.Floors.FloorLive.Components.Section
 
-  # Narrow: a trunk down the left with a branch to each destination.
-  # Wide: the first branch leaves the root's side and the trunk drops between the columns.
   @branch [
     "relative pt-2 pl-3 md:pl-6 md:first:pt-0",
     "before:absolute before:top-0 before:bottom-0 before:left-1 before:border-l before:border-(--map-line)",
