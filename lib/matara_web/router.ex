@@ -170,7 +170,7 @@ defmodule MataraWeb.Router do
     pipe_through [:browser, :require_authenticated_user]
 
     live_session :require_authenticated_user,
-      on_mount: [{MataraWeb.UserAuth, :require_authenticated}, MataraWeb.NeedsYouCount] do
+      on_mount: [{MataraWeb.UserAuth, :require_authenticated}] do
       live "/floors", FloorsLive, :index
       live "/orders", OrdersLive, :index
       live "/orders/:id", Work.WorkOrderLive, :show
@@ -187,7 +187,7 @@ defmodule MataraWeb.Router do
     pipe_through :browser
 
     live_session :current_user,
-      on_mount: [{MataraWeb.UserAuth, :mount_current_scope}, MataraWeb.NeedsYouCount] do
+      on_mount: [{MataraWeb.UserAuth, :mount_current_scope}] do
       live "/", HomeLive, :home
       live "/users/log-in", UserLive.Login, :new
       live "/users/log-in/:token", UserLive.Confirmation, :new

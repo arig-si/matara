@@ -20,7 +20,7 @@ defmodule MataraWeb.UserLive.Login do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope} needs_you_count={@needs_you_count}>
+    <Layouts.app flash={@flash} socket={@socket}>
       <PageContainer.page_container>
         <MishkaCard.mishka_card
           padding="extra_large"

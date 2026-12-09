@@ -9,7 +9,7 @@ defmodule MataraWeb.Layouts do
   # The default root.html.heex file contains the HTML
   # skeleton of your application, namely HTML headers
   # and other static content.
-  alias MataraWeb.Components.Layouts.TopNav
+  alias MataraWeb.AppTopBarLive
   alias MataraWeb.Components.MishkaAlert
 
   embed_templates "layouts/*"
@@ -23,31 +23,28 @@ defmodule MataraWeb.Layouts do
 
   ## Examples
 
-      <Layouts.app flash={@flash} needs_you_count={@needs_you_count}>
+      <Layouts.app flash={@flash} socket={@socket} section={:orders}>
         <h1>Content</h1>
       </Layouts.app>
 
   """
   attr :flash, :map, required: true, doc: "the map of flash messages"
 
-  attr :current_scope, :map,
-    default: nil,
-    doc: "the current [scope](https://phoenix.hexdocs.pm/scopes.html)"
-
+  attr :socket, :any, required: true, doc: "the page's socket, which the top bar nests under"
   attr :section, :atom, default: nil
-  attr :needs_you_count, :integer, default: 0
   attr :top_nav, :boolean, default: true
 
   slot :inner_block, required: true
 
   def app(assigns) do
     ~H"""
-    <TopNav.top_nav
-      :if={@top_nav}
-      current_scope={@current_scope}
-      section={@section}
-      needs_you_count={@needs_you_count}
-    />
+    <%= if @top_nav do %>
+      {live_render(@socket, AppTopBarLive,
+        id: "app-top-bar",
+        container: {:div, class: "contents"},
+        session: %{"section" => to_string(@section)}
+      )}
+    <% end %>
 
     <main id="main-content">
       <MishkaAlert.mishka_flash_group flash={@flash} position="" class="flash-group" />

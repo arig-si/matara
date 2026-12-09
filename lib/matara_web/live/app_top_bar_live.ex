@@ -1,6 +1,8 @@
-defmodule MataraWeb.Components.Layouts.TopNav do
+defmodule MataraWeb.AppTopBarLive do
   @moduledoc false
-  use MataraWeb, :html
+  use MataraWeb, :live_view
+
+  alias Matara.Work
 
   alias MataraWeb.Components.{
     MishkaBadge,
@@ -10,11 +12,42 @@ defmodule MataraWeb.Components.Layouts.TopNav do
     MishkaTypography
   }
 
-  attr :current_scope, :map, default: nil
-  attr :section, :atom, default: nil
-  attr :needs_you_count, :integer, default: 0
+  on_mount {MataraWeb.UserAuth, :mount_current_scope}
 
-  def top_nav(assigns) do
+  @sections %{"orders" => :orders, "floors" => :floors}
+
+  @impl true
+  def mount(_params, session, socket) do
+    socket =
+      assign(socket,
+        section: Map.get(@sections, session["section"]),
+        needs_you_count: 0
+      )
+
+    {:ok, if(person?(socket), do: track_needs_you(socket), else: socket), layout: false}
+  end
+
+  @impl true
+  def handle_info(:work_orders_changed, socket), do: {:noreply, refresh_count(socket)}
+  def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp person?(socket), do: match?(%{kind: :person}, socket.assigns.current_scope)
+
+  defp track_needs_you(socket) do
+    if connected?(socket), do: Work.subscribe_work_orders()
+    refresh_count(socket)
+  end
+
+  defp refresh_count(socket) do
+    assign(
+      socket,
+      :needs_you_count,
+      Work.needs_you_work_order_count(socket.assigns.current_scope)
+    )
+  end
+
+  @impl true
+  def render(assigns) do
     ~H"""
     <header class="site-header">
       <MishkaNavbar.mishka_navbar
