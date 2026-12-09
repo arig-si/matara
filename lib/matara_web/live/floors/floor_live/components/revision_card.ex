@@ -12,12 +12,13 @@ defmodule MataraWeb.Floors.FloorLive.Components.RevisionCard do
     RevisionPicker,
     Settings,
     ShapeSketch,
-    Skills,
-    StationGroups
+    Skills
   }
 
   attr :switch, :map, required: true
   attr :contents, :map, required: true
+  attr :station_href, :any, required: true
+  attr :open_station_id, :string, default: nil
 
   def revision_card(assigns) do
     assigns =
@@ -45,8 +46,11 @@ defmodule MataraWeb.Floors.FloorLive.Components.RevisionCard do
         <RevisionPicker.revision_picker data={@switch} />
       </header>
       <Settings.settings data={@contents.settings} />
-      <ShapeSketch.shape_sketch shape={@contents.shape} />
-      <StationGroups.station_groups groups={@contents.groups} station_count={@contents.station_count} />
+      <ShapeSketch.shape_sketch
+        shape={@contents.shape}
+        station_href={@station_href}
+        open_station_id={@open_station_id}
+      />
       <Skills.skills skills={@contents.skills} />
       <References.references secrets={@contents.secrets} extensions={@contents.extensions} />
     </MishkaCard.mishka_card>

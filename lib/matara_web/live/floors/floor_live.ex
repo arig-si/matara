@@ -4,10 +4,16 @@ defmodule MataraWeb.Floors.FloorLive do
   alias Matara.{CrossContext, Floors, Work}
   alias Matara.Access.Scope
   alias MataraWeb.Components.Layouts.PageContainer
-  alias MataraWeb.Floors.{FloorNotFoundError, RevisionNotFoundError}
+  alias MataraWeb.Floors.{FloorNotFoundError, RevisionNotFoundError, StationNotFoundError}
   alias MataraWeb.Floors.FloorLive.Data
 
-  alias MataraWeb.Floors.FloorLive.Components.{EditModal, Layout, RevisionCard, Summary}
+  alias MataraWeb.Floors.FloorLive.Components.{
+    EditModal,
+    Layout,
+    RevisionCard,
+    StationDetailsDrawer,
+    Summary
+  }
 
   @page_size 20
 
@@ -18,14 +24,17 @@ defmodule MataraWeb.Floors.FloorLive do
       Work.subscribe_work_orders()
     end
 
-    {:ok, assign(socket, floor_id: nil, number: nil, limit: @page_size, edit: nil)}
+    {:ok,
+     assign(socket, floor_id: nil, number: nil, station_id: nil, limit: @page_size, edit: nil)}
   end
 
   @impl true
   def handle_params(%{"id" => id} = params, _uri, socket) do
-    socket = assign(socket, floor_id: id, number: revision_number(params))
+    socket =
+      assign(socket, floor_id: id, number: revision_number(params), station_id: params["station"])
 
     case read(socket) do
+      {:ok, %{station: nil}} when is_map_key(params, "station") -> raise StationNotFoundError
       {:ok, slices} -> {:noreply, assign_slices(socket, slices)}
       {:error, :floor_not_found} -> raise FloorNotFoundError
       {:error, :revision_not_found} -> raise RevisionNotFoundError
@@ -100,7 +109,21 @@ defmodule MataraWeb.Floors.FloorLive do
   defp read(%{assigns: %{number: :invalid}}), do: {:error, :revision_not_found}
 
   defp read(%{assigns: assigns}),
-    do: Data.Read.read(assigns.current_scope, assigns.floor_id, assigns.number, assigns.limit)
+    do:
+      Data.Read.read(
+        assigns.current_scope,
+        assigns.floor_id,
+        assigns.number,
+        assigns.limit,
+        assigns.station_id
+      )
+
+  defp floor_path(floor_id, number, station_id \\ nil) do
+    query =
+      Enum.reject([revision: number, station: station_id], fn {_key, value} -> is_nil(value) end)
+
+    ~p"/floors/#{floor_id}?#{query}"
+  end
 
   defp assign_slices(socket, slices),
     do: socket |> assign(slices) |> assign(page_title: slices.summary.name)
@@ -114,9 +137,21 @@ defmodule MataraWeb.Floors.FloorLive do
           <:summary>
             <Summary.summary data={@summary} editable?={Scope.admin?(@current_scope)} />
           </:summary>
-          <:revision><RevisionCard.revision_card switch={@switch} contents={@contents} /></:revision>
+          <:revision>
+            <RevisionCard.revision_card
+              switch={@switch}
+              contents={@contents}
+              station_href={&floor_path(@floor_id, @number, &1)}
+              open_station_id={@station && @station.id}
+            />
+          </:revision>
         </Layout.page>
         <EditModal.edit_modal :if={@edit} data={@edit} />
+        <StationDetailsDrawer.station_details_drawer
+          :if={@station}
+          station={@station}
+          close_href={floor_path(@floor_id, @number)}
+        />
       </PageContainer.page_container>
     </Layouts.app>
     """

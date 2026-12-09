@@ -4,7 +4,7 @@ defmodule MataraWeb.Floors.FloorLive.Data.Read do
   alias Matara.{CrossContext, Revisions}
   alias MataraWeb.Floors.FloorLive.Data.{Contents, Summary, Switch}
 
-  def read(scope, floor_id, number, limit) do
+  def read(scope, floor_id, number, limit, station_id) do
     with {:ok, overview} <- floor(scope, floor_id),
          selected = number || overview.default_revision_number,
          {:ok, contents} <- contents(scope, floor_id, selected),
@@ -13,7 +13,8 @@ defmodule MataraWeb.Floors.FloorLive.Data.Read do
        %{
          summary: Summary.build(overview),
          switch: Switch.build(floor_id, overview.default_revision_number, selected, tabs),
-         contents: Contents.build(contents)
+         contents: Contents.build(contents),
+         station: Contents.selected_station(contents, station_id)
        }}
     end
   end
