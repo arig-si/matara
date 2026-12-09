@@ -2,7 +2,13 @@ defmodule MataraWeb.Components.Layouts.TopNav do
   @moduledoc false
   use MataraWeb, :html
 
-  alias MataraWeb.Components.{MishkaBadge, MishkaButton, MishkaNavbar}
+  alias MataraWeb.Components.{
+    MishkaBadge,
+    MishkaButton,
+    MishkaDropdown,
+    MishkaNavbar,
+    MishkaTypography
+  }
 
   attr :current_scope, :map, default: nil
   attr :section, :atom, default: nil
@@ -37,16 +43,40 @@ defmodule MataraWeb.Components.Layouts.TopNav do
           </.link>
         </div>
         <.theme_toggle />
-        <details :if={@current_scope} class="site-account">
-          <summary aria-label="Account">
-            {String.first(@current_scope.user.email) |> String.upcase()}
-          </summary>
-          <div class="site-account-menu">
-            <span class="theme-label">{@current_scope.user.email}</span>
-            <.link navigate={~p"/users/settings"}>Settings</.link>
-            <.link href={~p"/users/log-out"} method="delete">Log out</.link>
-          </div>
-        </details>
+        <MishkaDropdown.mishka_dropdown
+          :if={@current_scope}
+          id="site-account"
+          position="bottom"
+          rounded="medium"
+          padding="small"
+          space="extra_small"
+          width="w-fit"
+        >
+          <:trigger>
+            <MishkaButton.mishka_button
+              type="button"
+              aria-label="Account"
+              variant="default"
+              color="white"
+              rounded="full"
+              size="small"
+              class="size-8 justify-center p-0!"
+            >
+              {String.first(@current_scope.user.email) |> String.upcase()}
+            </MishkaButton.mishka_button>
+          </:trigger>
+          <:content class="max-w-70 wrap-anywhere">
+            <MishkaTypography.mishka_small
+              size="text-[12.5px]"
+              font_weight="font-semibold"
+              class="block text-(--muted)"
+            >
+              {@current_scope.user.email}
+            </MishkaTypography.mishka_small>
+            <.link navigate={~p"/users/settings"} class="theme-link block">Settings</.link>
+            <.link href={~p"/users/log-out"} method="delete" class="theme-link block">Log out</.link>
+          </:content>
+        </MishkaDropdown.mishka_dropdown>
         <.link :if={!@current_scope} navigate={~p"/users/log-in"} class="site-sign-in">
           Log in
         </.link>

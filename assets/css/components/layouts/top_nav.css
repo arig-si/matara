@@ -75,38 +75,3 @@
   color: var(--current-text);
   background: var(--current-fill);
 }
-
-.site-account { position: relative; }
-
-.site-account summary {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--pill-radius);
-  background: var(--current-fill);
-  color: var(--current-text);
-  cursor: pointer;
-}
-
-.site-account summary::-webkit-details-marker { display: none; }
-
-.site-account-menu {
-  --focus-color: var(--accent);
-  position: absolute;
-  inset: calc(100% + 10px) 0 auto auto;
-  display: grid;
-  gap: 7px;
-  width: max-content;
-  max-width: min(280px, 75vw);
-  padding: 12px;
-  border: var(--control-border);
-  border-radius: var(--panel-radius);
-  color: var(--text);
-  background: var(--panel-fill);
-  box-shadow: var(--nav-shadow);
-  overflow-wrap: anywhere;
-}
-
-.site-account-menu a { color: var(--link); }
-.site-account-menu a:hover { text-decoration: underline; }

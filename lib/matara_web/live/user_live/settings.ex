@@ -7,7 +7,13 @@ defmodule MataraWeb.UserLive.Settings do
 
   alias Matara.Accounts
 
-  alias MataraWeb.Components.{MishkaButton, MishkaCard, MishkaEmailField, MishkaPasswordField}
+  alias MataraWeb.Components.{
+    MishkaButton,
+    MishkaCard,
+    MishkaEmailField,
+    MishkaPasswordField,
+    MishkaTypography
+  }
 
   @impl true
   def render(assigns) do
@@ -15,14 +21,22 @@ defmodule MataraWeb.UserLive.Settings do
     <Layouts.app flash={@flash} current_scope={@current_scope} needs_you_count={@needs_you_count}>
       <PageContainer.page_container>
         <header class="mb-(--panel-gap) space-y-2 text-center">
-          <h1 id="account-title" class="theme-title">Account Settings</h1>
+          <MishkaTypography.mishka_h1
+            id="account-title"
+            size="text-3xl md:text-4xl"
+            font_weight="font-extrabold"
+            class="leading-tight"
+          >
+            Account Settings
+          </MishkaTypography.mishka_h1>
           <p class="text-(--muted)">
             Manage your account email address and password settings
           </p>
         </header>
 
         <MishkaCard.mishka_card
-          variant="theme-panel"
+          padding="extra_large"
+          rounded="medium"
           class="space-y-(--panel-gap)"
           aria-labelledby="account-title"
         >

@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Move the Work Orders list, account menu, flash messages, state badge, login divider, titles, labels and panels to Mishka Chelekom table, dropdown, alert, badge, divider, typography and card components, and delete the custom CSS and helpers they replace; the screens look different as a result
 - Move the Work Order, Work Item and Ask commands into Matara.Work.UseCases (#144)
 
 ### Added

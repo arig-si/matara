@@ -115,7 +115,7 @@ defmodule MataraWeb.OrdersLiveTest do
     WorkProjections.settle(ctx.projections)
 
     assert {:ok, view, _html} = live(ctx.conn, ~p"/orders")
-    assert has_element?(view, "#orders td.orders-floor", ctx.floor.name)
+    assert has_element?(view, "#orders td", ctx.floor.name)
 
     assert {:ok, view, _html} = live(ctx.conn, ~p"/orders/#{order.id}")
     assert has_element?(view, "#work-order-summary a", ctx.floor.name)

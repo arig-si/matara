@@ -4,7 +4,15 @@ defmodule MataraWeb.FloorsLive do
   alias MataraWeb.Components.Layouts.PageContainer
 
   alias Matara.{CrossContext, Extensions, Floors, Revisions}
-  alias MataraWeb.Components.{MishkaAccordion, MishkaBadge, MishkaCard, MishkaList}
+
+  alias MataraWeb.Components.{
+    MishkaAccordion,
+    MishkaBadge,
+    MishkaCard,
+    MishkaList,
+    MishkaTypography
+  }
+
   alias MataraWeb.PageRange
   import MataraWeb.WorkComponents, only: [load_more: 1]
 
@@ -184,7 +192,13 @@ defmodule MataraWeb.FloorsLive do
         </div>
         <p :if={station.job} class="text-sm whitespace-pre-wrap">{station.job}</p>
         <div :if={station.profiles != []} class="text-sm">
-          <p class="theme-label">Profiles</p>
+          <MishkaTypography.mishka_p
+            size="text-[12.5px]"
+            font_weight="font-semibold"
+            class="text-(--muted)"
+          >
+            Profiles
+          </MishkaTypography.mishka_p>
           <ul class="space-y-1">
             <li :for={profile <- station.profiles}>
               <span class="font-mono">{profile.name}</span>
@@ -197,7 +211,14 @@ defmodule MataraWeb.FloorsLive do
           </ul>
         </div>
         <p :if={station.skills != []} class="text-sm">
-          <span class="theme-label">Skills</span> · {Enum.join(station.skills, ", ")}
+          <MishkaTypography.mishka_small
+            size="text-[12.5px]"
+            font_weight="font-semibold"
+            class="text-(--muted)"
+          >
+            Skills
+          </MishkaTypography.mishka_small>
+          · {Enum.join(station.skills, ", ")}
         </p>
       </MishkaList.mishka_li>
     </MishkaList.mishka_ul>
