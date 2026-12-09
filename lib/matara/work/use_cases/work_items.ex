@@ -63,7 +63,7 @@ defmodule Matara.Work.UseCases.WorkItems do
     "cancel" => {__MODULE__, :cancel_work_item},
     "change_budget" => {__MODULE__, :change_budget},
     "change_profile" => {__MODULE__, :change_profile},
-    "retry" => {Matara.Work, :retry_runner}
+    "retry" => {UseCases.Runners, :retry_runner}
   }
 
   def get_work_item(scope, id) do

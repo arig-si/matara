@@ -6,7 +6,7 @@ defmodule Matara.Work.PolicyTest do
   alias Matara.Work.Ids
   alias Matara.Work.WorkOrder.WorkItem
 
-  @supplier_actions [:read_input, :report_heartbeat, :append_transcript, :create_repository]
+  @supplier_actions [:read_input, :claim_approvals, :raise_approval_request, :create_repository]
 
   setup do
     root = %WorkItem{id: Ids.new_work_item_id(), station_id: Ecto.UUID.generate()}
@@ -57,10 +57,10 @@ defmodule Matara.Work.PolicyTest do
       end
 
       assert {:error, {:forbidden, message}} =
-               Policy.authorize(runner(ctx.root), :append_transcript, ctx.child)
+               Policy.authorize(runner(ctx.root), :claim_approvals, ctx.child)
 
       assert message ==
-               "Only the supplier of Work Item #{ctx.child.id} can append to the transcript of it."
+               "Only the supplier of Work Item #{ctx.child.id} can claim the approvals of it."
     end
   end
 end
