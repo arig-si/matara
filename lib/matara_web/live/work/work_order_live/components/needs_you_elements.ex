@@ -2,6 +2,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYouElements do
   @moduledoc false
   use Phoenix.Component
 
+  alias MataraWeb.Components.{MishkaTextareaField, MishkaTextField}
   alias Phoenix.LiveView.JS
 
   attr :id, :string, required: true
@@ -82,16 +83,17 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYouElements do
 
   def textarea(assigns) do
     ~H"""
-    <textarea
+    <MishkaTextareaField.mishka_textarea_field
       id={@id}
       name="answer"
-      class="wop-ask-textarea"
+      rounded="small"
       rows="3"
+      value={@value}
       aria-label="Your answer"
       aria-invalid={@invalid? && "true"}
       aria-describedby={@described_by}
       phx-debounce="300"
-    >{@value}</textarea>
+    />
     """
   end
 
@@ -161,24 +163,21 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYouElements do
 
   def money_input(assigns) do
     ~H"""
-    <label class="wop-budget-field" for={@id}>
-      <span class="theme-label">{@label}</span>
-      <span class="wop-budget-input-wrap">
-        <span class="wop-budget-prefix" aria-hidden="true">$</span>
-        <input
-          id={@id}
-          type="text"
-          name="budget"
-          value={@value}
-          inputmode="decimal"
-          class="wop-budget-input"
-          placeholder={"More than #{@min}"}
-          aria-invalid={@invalid? && "true"}
-          aria-describedby={@described_by}
-          phx-debounce="300"
-        />
-      </span>
-    </label>
+    <MishkaTextField.mishka_text_field
+      id={@id}
+      name="budget"
+      class="max-w-[280px]"
+      rounded="small"
+      label={@label}
+      value={@value}
+      placeholder={"More than #{@min}"}
+      inputmode="decimal"
+      aria-invalid={@invalid? && "true"}
+      aria-describedby={@described_by}
+      phx-debounce="300"
+    >
+      <:start_section><span aria-hidden="true">$</span></:start_section>
+    </MishkaTextField.mishka_text_field>
     """
   end
 
@@ -229,18 +228,17 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYouElements do
 
   def reason_field(assigns) do
     ~H"""
-    <label class="wop-ask-field" for={@id}>
-      <span class="theme-label">What should change?</span>
-      <textarea
-        id={@id}
-        name="reason"
-        class="wop-ask-textarea"
-        rows="3"
-        aria-invalid={@invalid? && "true"}
-        aria-describedby={@described_by}
-        phx-debounce="300"
-      >{@value}</textarea>
-    </label>
+    <MishkaTextareaField.mishka_textarea_field
+      id={@id}
+      name="reason"
+      rounded="small"
+      label="What should change?"
+      rows="3"
+      value={@value}
+      aria-invalid={@invalid? && "true"}
+      aria-describedby={@described_by}
+      phx-debounce="300"
+    />
     """
   end
 
@@ -284,18 +282,17 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYouElements do
 
   def text_area(assigns) do
     ~H"""
-    <label class="wop-ask-field" for={@id}>
-      <span class="theme-label">{@label}</span>
-      <textarea
-        id={@id}
-        name={@name}
-        class="wop-ask-textarea"
-        rows={@rows}
-        aria-invalid={@invalid? && "true"}
-        aria-describedby={@described_by}
-        phx-debounce="300"
-      >{@value}</textarea>
-    </label>
+    <MishkaTextareaField.mishka_textarea_field
+      id={@id}
+      name={@name}
+      rounded="small"
+      label={@label}
+      rows={@rows}
+      value={@value}
+      aria-invalid={@invalid? && "true"}
+      aria-describedby={@described_by}
+      phx-debounce="300"
+    />
     """
   end
 
@@ -306,17 +303,14 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYouElements do
 
   def text_input(assigns) do
     ~H"""
-    <label class="wop-ask-field" for={@id}>
-      <span class="theme-label">{@label}</span>
-      <input
-        id={@id}
-        type="text"
-        name={@name}
-        value={@value}
-        class="wop-ask-input"
-        phx-debounce="300"
-      />
-    </label>
+    <MishkaTextField.mishka_text_field
+      id={@id}
+      name={@name}
+      rounded="small"
+      label={@label}
+      value={@value}
+      phx-debounce="300"
+    />
     """
   end
 
