@@ -2,12 +2,14 @@ defmodule MataraWeb.Floors.FloorLive.Components.Summary do
   @moduledoc false
   use MataraWeb, :html
 
+  import MataraWeb.Components.MishkaButton, only: [mishka_button: 1]
   import MataraWeb.Components.MishkaTypography, only: [mishka_h1: 1, mishka_p: 1]
 
   alias MataraWeb.Components.MishkaCard
   alias MataraWeb.Components.Molecules.Fact
 
   attr :data, :map, required: true
+  attr :editable?, :boolean, required: true
 
   def summary(assigns) do
     ~H"""
@@ -21,14 +23,29 @@ defmodule MataraWeb.Floors.FloorLive.Components.Summary do
       <.mishka_p size="text-[13px]" class="text-(--muted)">
         <.link navigate={~p"/floors"} class="theme-link">Floors</.link>
       </.mishka_p>
-      <.mishka_h1
-        id="floor-summary-title"
-        size="text-[26px] md:text-4xl"
-        font_weight="font-extrabold"
-        class="leading-tight text-balance min-w-0"
-      >
-        {@data.name}
-      </.mishka_h1>
+      <div class="flex items-start justify-between gap-3">
+        <.mishka_h1
+          id="floor-summary-title"
+          size="text-[26px] md:text-4xl"
+          font_weight="font-extrabold"
+          class="leading-tight text-balance min-w-0"
+        >
+          {@data.name}
+        </.mishka_h1>
+        <.mishka_button
+          :if={@editable?}
+          id="floor-edit-button"
+          type="button"
+          variant="outline"
+          color="natural"
+          size="small"
+          rounded="rounded-control"
+          class="shrink-0"
+          phx-click={JS.push_focus() |> JS.push("open_edit")}
+        >
+          Edit
+        </.mishka_button>
+      </div>
       <.mishka_p id="floor-default-revision" size="text-[13px]" class="text-(--muted)">
         Default Revision {@data.default_revision_number}
       </.mishka_p>
