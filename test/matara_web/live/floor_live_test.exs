@@ -265,6 +265,121 @@ defmodule MataraWeb.FloorLiveTest do
     end
   end
 
+  describe "editing" do
+    test "opens with the name and the default Revision, and closes", ctx do
+      floor = floor_with_two_revisions(ctx)
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
+      refute has_element?(view, "#floor-edit")
+
+      view |> element("#floor-edit-button") |> render_click()
+      assert has_element?(view, ~s(#floor-edit-name[value="Product"]))
+      assert has_element?(view, "#floor-edit-revision option[selected]", "Revision 2")
+      assert has_element?(view, "#floor-edit-revision option", "Revision 1 (frozen)")
+      refute has_element?(view, "#floor-edit-revision option", "false")
+
+      render_click(view, "close_edit")
+      refute has_element?(view, "#floor-edit")
+    end
+
+    test "saves the name and the default Revision", ctx do
+      floor = floor_with_two_revisions(ctx)
+      view = open_edit(ctx, floor)
+
+      assert {:ok, %{data: revisions}} = Revisions.list_revisions(system(), floor.id, %{})
+      first = Enum.find(revisions, &(&1.number == 1))
+
+      save(view, %{"name" => "Renamed", "default_revision_id" => first.id})
+
+      refute has_element?(view, "#floor-edit")
+      assert has_element?(view, "#floor-summary h1", "Renamed")
+      assert has_element?(view, "#floor-default-revision", "Default Revision 1")
+    end
+
+    test "renames a Floor whose default Revision has no Stations", ctx do
+      floor = floor(ctx.scope, "Bare")
+      view = open_edit(ctx, floor)
+
+      save(view, %{"name" => "Still bare"})
+
+      refute has_element?(view, "#floor-edit")
+      assert has_element?(view, "#floor-summary h1", "Still bare")
+    end
+
+    test "shows what is wrong with the name", ctx do
+      floor(ctx.scope, "Taken")
+      floor = floor(ctx.scope, "Mine")
+      view = open_edit(ctx, floor)
+
+      save(view, %{"name" => ""})
+      assert has_element?(view, "#floor-edit", "can't be blank")
+
+      save(view, %{"name" => "Taken"})
+      assert has_element?(view, "#floor-edit", "has already been taken")
+
+      save(view, %{"name" => String.duplicate("a", 201)})
+      assert has_element?(view, "#floor-edit", "must be at most 200 characters")
+      assert has_element?(view, "#floor-summary h1", "Mine")
+    end
+
+    test "says why a Revision cannot be the default", ctx do
+      floor = floor(ctx.scope, "Bare")
+      assert {:ok, _} = Revisions.fork_revision(ctx.scope, floor.default_revision_id)
+      view = open_edit(ctx, floor)
+
+      assert {:ok, %{data: revisions}} = Revisions.list_revisions(system(), floor.id, %{})
+      second = Enum.find(revisions, &(&1.number == 2))
+
+      save(view, %{"name" => "Bare", "default_revision_id" => second.id})
+
+      assert has_element?(view, "#floor-edit", "Revision 2 cannot be the default")
+      assert has_element?(view, "#floor-default-revision", "Default Revision 1")
+    end
+
+    test "is not offered to a member, and is refused if they ask anyway", ctx do
+      floor = floor(ctx.scope, "Guarded")
+      conn = log_in_user(build_conn(), AcceptanceFixtures.person(:member))
+      assert {:ok, view, _html} = live(conn, ~p"/floors/#{floor.id}")
+      refute has_element?(view, "#floor-edit-button")
+
+      render_click(view, "open_edit")
+      save(view, %{"name" => "Mine now"})
+
+      assert has_element?(view, "#floor-edit-error", "Only an Owner or an admin")
+      assert has_element?(view, "#floor-summary h1", "Guarded")
+    end
+  end
+
+  describe "deleting" do
+    test "asks first, then deletes and goes to the Floors list", ctx do
+      floor = floor(ctx.scope, "Doomed")
+      view = open_edit(ctx, floor)
+
+      view |> element("#floor-delete") |> render_click()
+      assert has_element?(view, "#floor-delete-confirm", "Doomed")
+
+      view |> element("#floor-delete-no") |> render_click()
+      refute has_element?(view, "#floor-delete-confirm")
+      assert has_element?(view, "#floor-edit-form")
+
+      view |> element("#floor-delete") |> render_click()
+      view |> element("#floor-delete-yes") |> render_click()
+
+      assert_redirect(view, ~p"/floors")
+      assert {:error, :not_found} = Floors.get_floor(ctx.scope, floor.id)
+    end
+
+    test "says that a Floor with Work Orders cannot be deleted", ctx do
+      floor = floor_with_two_revisions(ctx)
+      view = open_edit(ctx, floor)
+
+      view |> element("#floor-delete") |> render_click()
+      view |> element("#floor-delete-yes") |> render_click()
+
+      assert has_element?(view, "#floor-edit-error", "This Floor has Work Orders")
+      assert {:ok, _} = Floors.get_floor(ctx.scope, floor.id)
+    end
+  end
+
   test "the Floor page answers not found for an unknown or deleted Floor", ctx do
     assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{Ecto.UUID.generate()}") end
     assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/not-a-floor") end
@@ -273,6 +388,15 @@ defmodule MataraWeb.FloorLiveTest do
     assert {:ok, _} = Floors.mark_floor_deleted(ctx.scope, floor.id)
     assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{floor.id}") end
   end
+
+  defp open_edit(ctx, floor) do
+    assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
+    view |> element("#floor-edit-button") |> render_click()
+    view
+  end
+
+  defp save(view, params),
+    do: view |> element("#floor-edit-form") |> render_submit(%{"floor" => params})
 
   defp tab_labels(view) do
     view
