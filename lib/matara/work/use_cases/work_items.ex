@@ -21,7 +21,7 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   alias Matara.{Floors, Input, Page, Repo, Repositories, Revisions}
   alias Matara.Access.Scope
-  alias Matara.Work.{Attachments, Ids, InboxProjection, InboxWording, Text, Views}
+  alias Matara.Work.{Ids, InboxProjection, InboxWording, Text, Views}
   alias Matara.Work.{Queries, UseCases, WorkOrder}
   alias Matara.Work.Events.Attachment
   alias Matara.Work.WorkOrder.Params
@@ -141,7 +141,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   def return_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.return_work_item(attrs),
          {:ok, params} <- authorize_work_item(scope, :return, work_item_id, params),
-         {:ok, attachments} <- Attachments.references(attachment_entries(attrs)) do
+         {:ok, attachments} <- UseCases.Attachments.references(attachment_entries(attrs)) do
       with_bundles(params, fn bundles ->
         {params, texts} =
           params
@@ -197,7 +197,7 @@ defmodule Matara.Work.UseCases.WorkItems do
     with {:ok, params} <- Params.create_child_work_item(attrs),
          {:ok, parent, revision} <- Queries.WorkItems.find_with_revision(scope, parent_id),
          :ok <- authorize(scope, :create_child, parent),
-         {:ok, attachments} <- Attachments.references(attachment_entries(attrs)),
+         {:ok, attachments} <- UseCases.Attachments.references(attachment_entries(attrs)),
          {:ok, station_id} <-
            Revisions.find_station_id_for_handoff(revision.id, parent.station_id, target(params)),
          {:ok, profile} <- Revisions.select_profile(revision.id, station_id, params.profile) do
