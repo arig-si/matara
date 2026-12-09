@@ -20,7 +20,7 @@ defmodule MataraWeb.Components.PasswordField do
   alias Phoenix.LiveView.JS
   import Phoenix.LiveView.Utils, only: [random_id: 0]
   use Gettext, backend: MataraWeb.Gettext
-  import MataraWeb.Components.Icon, only: [icon: 1]
+  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
 
   @doc """
   Renders a customizable `password_field` with options for size, color, label, and validation errors.
@@ -44,10 +44,10 @@ defmodule MataraWeb.Components.PasswordField do
     show_password={true}
   >
     <:start_section>
-      <.icon name="hero-lock-closed" class="size-4" />
+      <.mishka_icon name="hero-lock-closed" class="size-4" />
     </:start_section>
     <:end_section>
-      <.icon name="hero-eye-slash" class="size-4" />
+      <.mishka_icon name="hero-eye-slash" class="size-4" />
     </:end_section>
   </.password_field>
 
@@ -212,7 +212,7 @@ defmodule MataraWeb.Components.PasswordField do
               |> JS.toggle_attribute({"aria-pressed", "true", "false"})
             }
           >
-            <.icon name="hero-eye" class="password-field-icon" />
+            <.mishka_icon name="hero-eye" class="password-field-icon" />
           </button>
         </div>
       </div>
@@ -292,7 +292,7 @@ defmodule MataraWeb.Components.PasswordField do
               |> JS.toggle_attribute({"aria-pressed", "true", "false"})
             }
           >
-            <.icon name="hero-eye" class="password-field-icon" />
+            <.mishka_icon name="hero-eye" class="password-field-icon" />
           </button>
         </div>
       </div>
@@ -320,7 +320,7 @@ defmodule MataraWeb.Components.PasswordField do
   defp error(assigns) do
     ~H"""
     <p class="mt-3 flex items-center gap-3 text-sm text-(--error)">
-      <.icon :if={!is_nil(@icon)} name={@icon} class="shrink-0" />
+      <.mishka_icon :if={!is_nil(@icon)} name={@icon} class="shrink-0" />
       {render_slot(@inner_block)}
     </p>
     """

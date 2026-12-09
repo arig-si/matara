@@ -2,7 +2,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
   @moduledoc false
   use Phoenix.Component
 
-  alias MataraWeb.Components.Button
+  alias MataraWeb.Components.MishkaButton
   alias MataraWeb.Components.Card
   alias MataraWeb.Components.Headless.Meter
   alias MataraWeb.Components.Molecules.Fact
@@ -65,7 +65,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
         </Fact.fact>
       </Fact.facts>
       <Element.actions :if={@data.actionable? and is_nil(@data.ended_at)}>
-        <Button.button
+        <MishkaButton.mishka_button
+          rounded="rounded-control"
           id="work-order-cancel"
           type="button"
           variant="outline"
@@ -74,8 +75,9 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
           phx-click="start_cancel"
         >
           Cancel
-        </Button.button>
-        <Button.button
+        </MishkaButton.mishka_button>
+        <MishkaButton.mishka_button
+          rounded="rounded-control"
           id="work-order-change-budget"
           type="button"
           variant="outline"
@@ -88,7 +90,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
           }
         >
           Change budget
-        </Button.button>
+        </MishkaButton.mishka_button>
       </Element.actions>
     </Card.card>
     """

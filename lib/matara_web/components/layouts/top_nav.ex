@@ -2,7 +2,7 @@ defmodule MataraWeb.Components.Layouts.TopNav do
   @moduledoc false
   use MataraWeb, :html
 
-  alias MataraWeb.Components.{Badge, Button, Navbar}
+  alias MataraWeb.Components.{MishkaBadge, MishkaButton, Navbar}
 
   attr :current_scope, :map, default: nil
   attr :section, :atom, default: nil
@@ -23,14 +23,14 @@ defmodule MataraWeb.Components.Layouts.TopNav do
         <div :if={@current_scope} class="site-nav-pages">
           <.link navigate={~p"/orders"} aria-current={@section == :orders && "page"}>
             Work Orders
-            <Badge.badge
+            <MishkaBadge.mishka_badge
               :if={@needs_you_count > 0}
               variant="site-nav-count"
               content_class="site-nav-count-label"
               aria-label={"Needs you: #{@needs_you_count}"}
             >
               {@needs_you_count}
-            </Badge.badge>
+            </MishkaBadge.mishka_badge>
           </.link>
           <.link navigate={~p"/floors"} aria-current={@section == :floors && "page"}>
             Floors
@@ -65,7 +65,7 @@ defmodule MataraWeb.Components.Layouts.TopNav do
       phx-mounted={JS.dispatch("matara:sync-theme")}
       phx-update="ignore"
     >
-      <Button.button
+      <MishkaButton.mishka_button
         :for={{theme, label} <- [{"light", "Office"}, {"dark", "Factory"}]}
         type="button"
         variant="site-theme-choice"
@@ -76,7 +76,7 @@ defmodule MataraWeb.Components.Layouts.TopNav do
         data-theme-choice={theme}
       >
         {label}
-      </Button.button>
+      </MishkaButton.mishka_button>
     </div>
     """
   end

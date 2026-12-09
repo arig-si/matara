@@ -16,7 +16,7 @@ defmodule MataraWeb.Components.Table do
 
   use Phoenix.Component
   use Gettext, backend: MataraWeb.Gettext
-  import MataraWeb.Components.Icon, only: [icon: 1]
+  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
 
   @doc """
   Renders a customizable `table` component that supports custom styling for rows, columns,
@@ -174,7 +174,7 @@ defmodule MataraWeb.Components.Table do
                   scope="col"
                   class={header[:class]}
                 >
-                  <.icon
+                  <.mishka_icon
                     :if={header[:icon]}
                     name={header[:icon]}
                     class={["table-header-icon block me-2", header[:icon_class]]}
@@ -232,7 +232,7 @@ defmodule MataraWeb.Components.Table do
                   class={footer[:class]}
                 >
                   <div class="flex items-center">
-                    <.icon
+                    <.mishka_icon
                       :if={footer[:icon]}
                       name={footer[:icon]}
                       class={["table-footer-icon block me-2", footer[:icon_class]]}

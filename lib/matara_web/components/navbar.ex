@@ -17,7 +17,7 @@ defmodule MataraWeb.Components.Navbar do
   """
   use Phoenix.Component
   alias Phoenix.LiveView.JS
-  import MataraWeb.Components.Icon, only: [icon: 1]
+  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
   use Gettext, backend: MataraWeb.Gettext
 
   @doc """
@@ -63,7 +63,7 @@ defmodule MataraWeb.Components.Navbar do
                     "py-1 px-2 text-start w-full flex items-center justify-between hover:bg-gray-200 cursor-pointer"
                   ]}
                   >
-                    Nested Dropdown <.icon name="hero-chevron-right" />
+                    Nested Dropdown <.mishka_icon name="hero-chevron-right" />
                   </button>
                 </:trigger>
 
@@ -222,7 +222,11 @@ defmodule MataraWeb.Components.Navbar do
                 list[:class]
               ]}
             >
-              <.icon :if={list[:icon]} name={list[:icon]} class={["list-icon", list[:icon_class]]} />
+              <.mishka_icon
+                :if={list[:icon]}
+                name={list[:icon]}
+                class={["list-icon", list[:icon_class]]}
+              />
               {render_slot(list)}
             </li>
           </ul>

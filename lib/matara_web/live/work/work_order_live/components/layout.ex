@@ -2,7 +2,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Layout do
   @moduledoc false
   use Phoenix.Component
 
-  import MataraWeb.Components.Icon, only: [icon: 1]
+  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
 
   alias Phoenix.LiveView.JS
 
@@ -43,7 +43,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Layout do
           >
             <div class="wop-work-item-bar">
               <.link patch={@close_href} class="wop-work-item-close">
-                <.icon name="hero-x-mark" class="size-5" /> Close
+                <.mishka_icon name="hero-x-mark" class="size-5" /> Close
               </.link>
             </div>
             <div class="wop-work-item-body">{render_slot(@work_item)}</div>

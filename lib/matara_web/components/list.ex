@@ -6,7 +6,7 @@ defmodule MataraWeb.Components.List do
   """
 
   use Phoenix.Component
-  import MataraWeb.Components.Icon, only: [icon: 1]
+  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
 
   @doc """
   Renders a list item (`li`) component with optional count, icon, and custom styles.
@@ -64,7 +64,7 @@ defmodule MataraWeb.Components.List do
         "flex items-center gap-2 w-full",
         content_position(@position)
       ]}>
-        <.icon :if={!is_nil(@icon)} name={@icon} class={@icon_class} />
+        <.mishka_icon :if={!is_nil(@icon)} name={@icon} class={@icon_class} />
         <span :if={is_integer(@count)}>{@count}{@count_separator}</span>
         <div class={["w-full list-content", @content_class]}>
           {render_slot(@inner_block)}

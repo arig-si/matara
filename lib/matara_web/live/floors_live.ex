@@ -4,7 +4,7 @@ defmodule MataraWeb.FloorsLive do
   alias MataraWeb.Components.Layouts.PageContainer
 
   alias Matara.{CrossContext, Extensions, Floors, Revisions}
-  alias MataraWeb.Components.{Accordion, Badge, Card, List}
+  alias MataraWeb.Components.{Accordion, MishkaBadge, Card, List}
   alias MataraWeb.PageRange
   import MataraWeb.WorkComponents, only: [load_more: 1]
 
@@ -173,14 +173,14 @@ defmodule MataraWeb.FloorsLive do
         <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span class="font-medium">{station.title || station.name}</span>
           <span :if={station.title} class="font-mono text-xs">{station.name}</span>
-          <Badge.badge
+          <MishkaBadge.mishka_badge
             :if={station.id == @root_id}
             variant="bordered"
             color="primary"
             rounded="rounded-(--button-radius)"
           >
             Root Station
-          </Badge.badge>
+          </MishkaBadge.mishka_badge>
         </div>
         <p :if={station.job} class="text-sm whitespace-pre-wrap">{station.job}</p>
         <div :if={station.profiles != []} class="text-sm">
