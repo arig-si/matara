@@ -150,9 +150,7 @@ defmodule Matara.Work.Queries.Runners do
 
   def extension(scope, work_item_id, identifier) do
     with true <- Extension.identifier?(identifier),
-         true <- scope.subject_id == work_item_id,
-         {:ok, id} <- Ids.parse_work_item_id(work_item_id),
-         {:ok, assignment} <- extension_assignment(id, scope.station_id),
+         {:ok, assignment} <- extension_assignment(work_item_id, scope.station_id),
          {:ok, station_data} <- extension_declaration(assignment, identifier),
          {:ok, context} <- extension_context(assignment, scope.run),
          {:ok, registration} <- Extensions.resolve(identifier) do

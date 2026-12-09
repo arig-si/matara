@@ -30,14 +30,14 @@ defmodule Matara.Work.UseCases.Transcripts do
   @receipt ~w(id seq work_item_id attempt turn size created_at)a
 
   def append_transcript(scope, work_item_id, attrs) do
-    with {:ok, item} <- Queries.WorkItems.find_runner_item(work_item_id),
+    with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
          :ok <- authorize(scope, :append_transcript, item),
          do: append(item, scope.station_id, attrs)
   end
 
   def read_transcript(scope, work_item_id, requested_attempt) do
-    with {:ok, item} <- Queries.WorkItems.find_runner_item(work_item_id),
-         :ok <- authorize(scope, :read_transcript),
+    with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
+         :ok <- authorize(scope, :read_transcript, item),
          do: read(item.id, requested_attempt)
   end
 
@@ -153,8 +153,10 @@ defmodule Matara.Work.UseCases.Transcripts do
     end
   end
 
-  defp authorize(%Scope{kind: :person}, :read_transcript), do: :ok
-  defp authorize(_scope, :read_transcript), do: {:error, :forbidden}
+  defp authorize(%Scope{kind: :person}, :read_transcript, _item), do: :ok
+
+  defp authorize(_scope, :read_transcript, item),
+    do: {:error, {:forbidden, "Only a person can read the transcript of Work Item #{item.id}."}}
 
   defp authorize(scope, :append_transcript, item) do
     if UseCases.WorkItems.supplier?(item, scope),

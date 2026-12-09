@@ -190,6 +190,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
       )
       |> refresh()
     else
+      {:error, {:forbidden, message}} -> put_error(socket, id, message)
       _ -> put_error(socket, id, "The answer could not be sent. Please try again.")
     end
   end
@@ -210,6 +211,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
       )
       |> refresh()
     else
+      {:error, {:forbidden, message}} -> put_error(socket, key, message)
       _ -> put_error(socket, key, "That could not be sent. Please try again.")
     end
   end
@@ -252,6 +254,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
       )
       |> refresh()
     else
+      {:error, {:forbidden, message}} -> put_error(socket, "amend", message)
       _ -> put_error(socket, "amend", "That could not be sent. Please try again.")
     end
   end
@@ -280,6 +283,9 @@ defmodule MataraWeb.Work.WorkOrderLive do
         )
         |> refresh()
 
+      {:error, {:forbidden, message}} ->
+        put_error(socket, "cancel", message)
+
       _ ->
         put_error(socket, "cancel", "The Work Order could not be cancelled. Please try again.")
     end
@@ -305,6 +311,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
       |> refresh()
     else
       {:invalid, message} -> put_error(socket, "budget", message)
+      {:error, {:forbidden, message}} -> put_error(socket, "budget", message)
       _ -> put_error(socket, "budget", "The budget could not be changed. Please try again.")
     end
   end

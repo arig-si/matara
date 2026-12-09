@@ -67,7 +67,8 @@ defmodule MataraWeb.CustomerMcp.Server do
   defp error_payload(reason) when reason in [:unauthenticated, :forbidden, :not_found, :conflict],
     do: %{code: reason, message: Errors.message(reason), fields: nil}
 
-  defp error_payload({:forbidden, _message}), do: error_payload(:forbidden)
+  defp error_payload({:forbidden, message}) when is_binary(message),
+    do: %{code: :forbidden, message: message, fields: nil}
 
   defp error_payload({:rule, message}) when is_binary(message),
     do: %{code: :rule, message: message, fields: nil}

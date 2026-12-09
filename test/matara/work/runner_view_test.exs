@@ -150,8 +150,15 @@ defmodule Matara.Work.RunnerViewTest do
 
     test "is only for the runner of the Work Item", ctx do
       assert {:error, {:forbidden, _}} = Work.get_runner_view(ctx.member, ctx.root)
-      assert {:error, :not_found} = Work.get_runner_view(ctx.packer_runner, ctx.root)
-      assert {:error, :not_found} = Work.get_runner_view(@runtime, ctx.root)
+      assert {:error, {:forbidden, message}} = Work.get_runner_view(ctx.packer_runner, ctx.root)
+
+      assert message ==
+               "Only the supplier of Work Item #{ctx.root} can read the runner's view of it."
+
+      assert {:error, {:forbidden, _}} = Work.get_runner_view(@runtime, ctx.root)
+
+      assert {:error, :not_found} =
+               Work.get_runner_view(ctx.packer_runner, missing_work_item_id())
 
       assert {:error, {:forbidden, _}} =
                Work.get_runner_view(%{ctx.supplier | station_id: ctx.packer.id}, ctx.root)
@@ -206,8 +213,14 @@ defmodule Matara.Work.RunnerViewTest do
       assert {:error, :forbidden} =
                Work.extension_for_runner(ctx.member, ctx.root, @identifier)
 
-      assert {:error, :not_found} =
+      assert {:error, {:forbidden, message}} =
                Work.extension_for_runner(ctx.packer_runner, ctx.root, @identifier)
+
+      assert message ==
+               "Only the supplier of Work Item #{ctx.root} can read the extensions of it."
+
+      assert {:error, :not_found} =
+               Work.extension_for_runner(ctx.packer_runner, missing_work_item_id(), @identifier)
 
       assert {:error, :not_found} = Work.extension_for_runner(ctx.supplier, ctx.root, "nope")
     end
@@ -316,7 +329,11 @@ defmodule Matara.Work.RunnerViewTest do
 
     test "is only for the runner of the Work Item", ctx do
       assert {:error, {:forbidden, _}} = Work.get_runner_wake(ctx.member, ctx.root)
-      assert {:error, :not_found} = Work.get_runner_wake(ctx.packer_runner, ctx.root)
+      assert {:error, {:forbidden, message}} = Work.get_runner_wake(ctx.packer_runner, ctx.root)
+      assert message == "Only the supplier of Work Item #{ctx.root} can read the inbox of it."
+
+      assert {:error, :not_found} =
+               Work.get_runner_wake(ctx.packer_runner, missing_work_item_id())
     end
   end
 end

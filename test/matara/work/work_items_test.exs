@@ -114,7 +114,9 @@ defmodule Matara.Work.WorkItemsTest do
     end
 
     test "a runner reads no other Work Item, and a runtime is refused", ctx do
-      assert {:error, :not_found} = Work.get_work_item(ctx.supplier, ctx.packing)
+      assert {:error, {:forbidden, message}} = Work.get_work_item(ctx.supplier, ctx.packing)
+      assert message == "Only a person or the runner of Work Item #{ctx.packing} can read it."
+      assert {:error, :not_found} = Work.get_work_item(ctx.supplier, missing_work_item_id())
       assert {:error, :forbidden} = Work.get_work_item(@runtime, ctx.root)
       assert {:error, :not_found} = Work.get_work_item(ctx.member, "nope")
     end
@@ -159,6 +161,19 @@ defmodule Matara.Work.WorkItemsTest do
       assert ids(page) == [ctx.packing]
       assert {:error, :forbidden} = Work.list_work_items(@runtime, ctx.work_order_id, %{})
     end
+
+    test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
+      stranger = %{ctx.packing_supplier | subject_id: missing_work_item_id()}
+
+      assert {:error, {:forbidden, message}} =
+               Work.list_work_items(stranger, ctx.work_order_id, %{})
+
+      assert message ==
+               "Only a person or the runner of a Work Item of Work Order #{ctx.work_order_id} " <>
+                 "can list the Work Items of it."
+
+      assert {:error, :not_found} = Work.list_work_items(ctx.member, missing_work_order_id(), %{})
+    end
   end
 
   describe "list_children/3" do
@@ -173,7 +188,15 @@ defmodule Matara.Work.WorkItemsTest do
     end
 
     test "lists for a runner only the children of its own Work Item", ctx do
-      assert {:error, :not_found} = Work.list_children(ctx.packing_supplier, ctx.root, %{})
+      assert {:error, {:forbidden, message}} =
+               Work.list_children(ctx.packing_supplier, ctx.root, %{})
+
+      assert message ==
+               "Only a person or the runner of Work Item #{ctx.root} can list the children of it."
+
+      assert {:error, :not_found} =
+               Work.list_children(ctx.packing_supplier, missing_work_item_id(), %{})
+
       assert {:error, :forbidden} = Work.list_children(@runtime, ctx.root, %{})
     end
   end
@@ -209,7 +232,13 @@ defmodule Matara.Work.WorkItemsTest do
 
     test "is read by a person, and by a runner only for its own Work Item", ctx do
       assert {:ok, %{children: [_, _]}} = Work.get_budget(ctx.member, ctx.root)
-      assert {:error, :not_found} = Work.get_budget(ctx.packing_supplier, ctx.root)
+      assert {:error, {:forbidden, message}} = Work.get_budget(ctx.packing_supplier, ctx.root)
+
+      assert message ==
+               "Only a person or the runner of Work Item #{ctx.root} can read the budget of it."
+
+      assert {:error, :not_found} = Work.get_budget(ctx.packing_supplier, missing_work_item_id())
+
       assert {:error, :forbidden} = Work.get_budget(@runtime, ctx.root)
     end
   end
@@ -269,6 +298,49 @@ defmodule Matara.Work.WorkItemsTest do
 
       assert {:error, :forbidden} =
                Work.list_troubled_work_items(@runtime, ctx.work_order_id, %{})
+    end
+
+    test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
+      stranger = %{ctx.packing_supplier | subject_id: missing_work_item_id()}
+
+      assert {:error, {:forbidden, message}} =
+               Work.list_troubled_work_items(stranger, ctx.work_order_id, %{})
+
+      assert message =~ "can list the troubled Work Items of it."
+
+      assert {:error, :not_found} =
+               Work.list_troubled_work_items(ctx.member, missing_work_order_id(), %{})
+    end
+  end
+
+  describe "commands" do
+    test "refuse a runner of another Floor before its Revision is read", ctx do
+      stranger = %Scope{
+        kind: :runner,
+        subject_id: missing_work_item_id(),
+        station_id: Ecto.UUID.generate()
+      }
+
+      assert {:error, {:forbidden, message}} =
+               Work.commit_work_item(stranger, ctx.root, %{"understanding" => "Mine"})
+
+      assert message == "Only the supplier of Work Item #{ctx.root} can commit it."
+
+      assert {:error, {:forbidden, _}} =
+               Work.change_profile(stranger, ctx.packing, %{"profile" => "default"})
+
+      assert {:error, {:forbidden, _}} =
+               Work.create_child_work_item(stranger, ctx.root, %{
+                 "title" => "Mine",
+                 "request" => "Mine",
+                 "budget_nano" => 1,
+                 "supplier" => "packer"
+               })
+
+      assert {:error, :not_found} =
+               Work.commit_work_item(ctx.supplier, missing_work_item_id(), %{
+                 "understanding" => "Mine"
+               })
     end
   end
 end

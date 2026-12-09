@@ -2,9 +2,6 @@ defmodule Matara.Work.Queries.WorkItems do
   @moduledoc """
   Queries of Work Items, all from the views.
 
-  A person reads every Work Item. A runner reads its own Work Item, and the
-  children and budget view of it.
-
   The allocation of a Work Item's budget is what it has not spent, less what
   its open children hold: each open child holds what it has not spent of its
   own budget, or nothing when it spent more.
@@ -36,41 +33,18 @@ defmodule Matara.Work.Queries.WorkItems do
 
   def readable(_scope), do: none()
 
-  def fetch(scope, id) do
+  def fetch(id) do
     with {:ok, id} <- Ids.parse_work_item_id(id),
-         %WorkItem{} = item <- Repo.get(readable(scope), id) do
+         %WorkItem{} = item <- Repo.get(WorkItem, id) do
       {:ok, item}
     else
       _ -> {:error, :not_found}
     end
   end
 
-  def find_runner_item(work_item_id) do
+  def find_item(work_item_id) do
     with {:ok, id} <- Ids.parse_work_item_id(work_item_id),
          %{} = item <-
-           Repo.one(
-             from item in WorkItem,
-               where: item.id == ^id,
-               select:
-                 map(item, [
-                   :id,
-                   :work_order_id,
-                   :parent_id,
-                   :station_id,
-                   :customer_station_id,
-                   :state,
-                   :attempt
-                 ])
-           ) do
-      {:ok, item}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
-
-  def find_with_revision(scope, work_item_id) do
-    with {:ok, id} <- Ids.parse_work_item_id(work_item_id),
-         %{} = found <-
            Repo.one(
              from item in WorkItem,
                join: work_order in WorkOrder,
@@ -82,14 +56,26 @@ defmodule Matara.Work.Queries.WorkItems do
                  parent_id: item.parent_id,
                  station_id: item.station_id,
                  customer_station_id: item.customer_station_id,
+                 state: item.state,
+                 attempt: item.attempt,
                  revision_id: work_order.revision_id
                }
-           ),
-         {:ok, revision} <- Revisions.get_revision(scope, found.revision_id) do
-      {:ok, found, revision}
+           ) do
+      {:ok, item}
     else
-      {:error, reason} -> {:error, reason}
       _ -> {:error, :not_found}
+    end
+  end
+
+  def in_work_order?(work_item_id, work_order_id) do
+    case Ids.parse_work_item_id(work_item_id) do
+      {:ok, id} ->
+        Repo.exists?(
+          from item in WorkItem, where: item.id == ^id and item.work_order_id == ^work_order_id
+        )
+
+      :error ->
+        false
     end
   end
 

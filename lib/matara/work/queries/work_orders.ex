@@ -2,10 +2,6 @@ defmodule Matara.Work.Queries.WorkOrders do
   @moduledoc """
   Queries of Work Orders and of their History, from the views.
 
-  A person reads every Work Order. A runner reads the Work Order of its own
-  Work Item, and lists the Work Orders it is the root Work Item of. A runner
-  reads the History entries of its own Work Item.
-
   The Work Orders screen lists the Work Orders a person sees.
 
   A Work Order needs the person when it has an open Ask addressed to them, a
@@ -29,15 +25,10 @@ defmodule Matara.Work.Queries.WorkOrders do
   @ended_states WorkItemState.ended_strings()
   @awaiting_customer ~w(in_review pushed_back)
 
-  def visible_work_order_id(scope, id) do
+  def fetch(id) do
     with {:ok, id} <- Ids.parse_work_order_id(id),
-         id when not is_nil(id) <-
-           Repo.one(
-             from work_order in fetchable(scope),
-               where: work_order.id == ^id,
-               select: work_order.id
-           ) do
-      {:ok, id}
+         %WorkOrder{} = work_order <- Repo.get(WorkOrder, id) do
+      {:ok, work_order}
     else
       _ -> {:error, :not_found}
     end
@@ -188,19 +179,6 @@ defmodule Matara.Work.Queries.WorkOrders do
     from waiting in subquery(by_work_order),
       select: %{work_order_id: waiting.work_order_id, at: waiting.oldest_at}
   end
-
-  def fetchable(%Scope{kind: :runner, subject_id: item_id}) do
-    case Ids.parse_work_item_id(item_id) do
-      {:ok, item_id} ->
-        own = from item in WorkItem, where: item.id == ^item_id, select: item.work_order_id
-        from work_order in WorkOrder, where: work_order.id in subquery(own)
-
-      :error ->
-        none()
-    end
-  end
-
-  def fetchable(scope), do: listable(scope)
 
   def listable(%Scope{kind: :person}), do: WorkOrder
 
