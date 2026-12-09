@@ -15,7 +15,7 @@ defmodule MataraWeb.Rest.Errors do
   end
 
   def context(conn, :forbidden), do: detail(conn, 403, message(:forbidden))
-  def context(conn, {:forbidden, _}), do: detail(conn, 403, message(:forbidden))
+  def context(conn, {:forbidden, _} = reason), do: detail(conn, 403, message(reason))
   def context(conn, :not_found), do: detail(conn, 404, message(:not_found))
   def context(conn, :conflict), do: detail(conn, 409, message(:conflict))
   def context(conn, {:rule, _} = reason), do: detail(conn, 409, message(reason))
@@ -27,6 +27,7 @@ defmodule MataraWeb.Rest.Errors do
   def message(:forbidden), do: "Forbidden"
   def message(:not_found), do: "Not found"
   def message(:conflict), do: "Conflict"
+  def message({:forbidden, message}) when is_binary(message), do: message
   def message({:rule, message}) when is_binary(message), do: message
   def message(message) when is_binary(message), do: message
 

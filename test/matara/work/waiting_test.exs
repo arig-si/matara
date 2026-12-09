@@ -189,6 +189,9 @@ defmodule Matara.Work.WaitingTest do
       assert {:ok, %{data: []}} =
                Work.list_waiting_approval_requests(ctx.stranger, ctx.work_order_id, %{})
 
+      assert {:error, :not_found} =
+               Work.list_waiting_approval_requests(ctx.member, missing_work_order_id(), %{})
+
       {:ok, _} =
         Work.answer_approval_request(ctx.owner, ctx.request.id, %{"action" => "allow_once"})
 

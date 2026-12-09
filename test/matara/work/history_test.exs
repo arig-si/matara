@@ -180,6 +180,21 @@ defmodule Matara.Work.HistoryTest do
     assert {:error, :forbidden} = Work.subscribe_history(@runtime, ctx.work_order_id)
   end
 
+  test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
+    stranger = runner(missing_work_item_id(), ctx.supplier.station_id)
+
+    assert {:error, {:forbidden, message}} =
+             Work.list_history(stranger, ctx.work_order_id, %{})
+
+    assert message ==
+             "Only a person or the runner of a Work Item of Work Order #{ctx.work_order_id} " <>
+               "can read the History of it."
+
+    assert {:error, {:forbidden, _}} = Work.subscribe_history(stranger, ctx.work_order_id)
+    assert {:error, :not_found} = Work.list_history(ctx.member, missing_work_order_id(), %{})
+    assert {:error, :not_found} = Work.subscribe_history(ctx.member, missing_work_order_id())
+  end
+
   test "writes the Holds and retries of a Work Item's runner stream", ctx do
     {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 

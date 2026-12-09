@@ -8,8 +8,7 @@ defmodule Matara.Work.UseCases.Runners do
   bootstrap and its wake. The runtime reports the heartbeats of every runner
   of a Floor and the actual state of every Work Item, lists the Runs of a
   Floor and mints runner tokens. An admin revokes a runner token. An owner or
-  the customer retries the held runner of a Work Item. A runner reads the
-  extensions its Station declares.
+  the customer retries the held runner of a Work Item.
 
   What runners report is kept in `work_item_runners`, one row per Work Item. A
   report reads the row, computes what to store from it, and writes it in one
@@ -43,7 +42,8 @@ defmodule Matara.Work.UseCases.Runners do
     :clear_parked,
     :report_session,
     :read_runner_view,
-    :read_inbox
+    :read_inbox,
+    :read_extension
   ]
   @runtime_actions [:report_heartbeats, :report_actual, :list_runs, :mint_runner_token]
   @verbs %{
@@ -52,7 +52,8 @@ defmodule Matara.Work.UseCases.Runners do
     clear_parked: "clear the parked mark of",
     report_session: "report the session of",
     read_runner_view: "read the runner's view of",
-    read_inbox: "read the inbox of"
+    read_inbox: "read the inbox of",
+    read_extension: "read the extensions of"
   }
 
   def get_runner_view(scope, work_item_id) do
@@ -72,7 +73,9 @@ defmodule Matara.Work.UseCases.Runners do
 
   def extension_for_runner(scope, work_item_id, identifier) do
     with :ok <- authorize(scope, :extension_for_runner),
-         do: Queries.Runners.extension(scope, work_item_id, identifier)
+         {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
+         :ok <- authorize(scope, :read_extension, item),
+         do: Queries.Runners.extension(scope, item.id, identifier)
   end
 
   def report_heartbeat(scope, work_item_id, attrs) do
@@ -112,7 +115,7 @@ defmodule Matara.Work.UseCases.Runners do
 
   def report_actual(scope, work_item_id, attrs) do
     with :ok <- authorize(scope, :report_actual),
-         {:ok, item} <- Queries.WorkItems.find_runner_item(work_item_id),
+         {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
          {:ok, facts} <- RunnerReport.actual(attrs),
          {:ok, row} <- store_actual(item, facts),
          {:ok, _runner} <-
@@ -131,7 +134,7 @@ defmodule Matara.Work.UseCases.Runners do
 
   def retry_runner(scope, work_item_id, attrs) do
     with {:ok, params} <- Params.retry_runner(attrs),
-         {:ok, item} <- Queries.WorkItems.find_runner_item(work_item_id),
+         {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
          :ok <- authorize(scope, :retry_runner, item) do
       {params, texts} =
         params
@@ -149,7 +152,7 @@ defmodule Matara.Work.UseCases.Runners do
 
   def mint_runner_token(scope, work_item_id, attrs) do
     with :ok <- authorize(scope, :mint_runner_token),
-         {:ok, item} <- Queries.WorkItems.find_runner_item(work_item_id),
+         {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
          {:ok, %{run: run}} <- Input.parse_input(attrs, run: :positive),
          do: mint(item, run)
   end
@@ -162,13 +165,13 @@ defmodule Matara.Work.UseCases.Runners do
   end
 
   defp authorize_own_work_item(scope, action, work_item_id) do
-    with {:ok, item} <- Queries.WorkItems.fetch(scope, work_item_id),
+    with {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
          :ok <- authorize(scope, action, item),
          do: {:ok, item}
   end
 
   defp authorize_runner(scope, action, work_item_id) do
-    with {:ok, item} <- Queries.WorkItems.find_runner_item(work_item_id),
+    with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
          :ok <- authorize(scope, action, item),
          do: {:ok, item}
   end

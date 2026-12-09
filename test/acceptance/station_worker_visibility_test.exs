@@ -91,8 +91,12 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
              |> json_response(200)
 
     assert %{"id" => ^child_id} = resource(worker, :get, "/items/#{child_id}")
-    assert worker |> request(:get, "/items/#{root}") |> response(404)
-    assert first_worker |> request(:get, "/items/#{child_id}") |> response(404)
+
+    assert %{"errors" => %{"detail" => refusal}} =
+             worker |> request(:get, "/items/#{root}") |> json_response(403)
+
+    assert refusal == "Only a person or the runner of Work Item #{root} can read it."
+    assert first_worker |> request(:get, "/items/#{child_id}") |> response(403)
 
     assert [
              %{"id" => ^first} = peer,

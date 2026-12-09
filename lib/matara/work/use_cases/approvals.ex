@@ -157,7 +157,12 @@ defmodule Matara.Work.UseCases.Approvals do
 
   def list_waiting_approval_requests(scope, work_order_id, page) do
     with :ok <- authorize(scope, :list_waiting_approval_requests),
-         {:ok, id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id) do
+         {:ok, %{id: id}} <-
+           UseCases.WorkOrders.authorize_work_order(
+             scope,
+             :list_waiting_approval_requests,
+             work_order_id
+           ) do
       from(request in Queries.Approvals.waiting(Queries.Approvals.answerable(scope)),
         join: item in WorkItem,
         on: item.id == request.work_item_id,
@@ -661,7 +666,7 @@ defmodule Matara.Work.UseCases.Approvals do
   end
 
   defp authorize_supplier(scope, action, work_item_id) do
-    with {:ok, item} <- Queries.WorkItems.find_runner_item(work_item_id),
+    with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
          :ok <- authorize(scope, action, item),
          do: {:ok, item}
   end
