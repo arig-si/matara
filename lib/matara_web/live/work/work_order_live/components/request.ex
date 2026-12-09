@@ -18,7 +18,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Request do
   def request(assigns) do
     ~H"""
     <MishkaCard.mishka_card
-      variant="theme-panel"
+      padding="extra_large"
+      rounded="medium"
       class="space-y-3 wrap-anywhere"
       id="work-order-request"
       aria-labelledby="work-order-request-label"

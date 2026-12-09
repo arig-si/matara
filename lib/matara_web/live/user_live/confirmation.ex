@@ -5,7 +5,7 @@ defmodule MataraWeb.UserLive.Confirmation do
 
   alias Matara.Accounts
 
-  alias MataraWeb.Components.{MishkaAlert, MishkaButton, MishkaCard}
+  alias MataraWeb.Components.{MishkaAlert, MishkaButton, MishkaCard, MishkaTypography}
 
   @impl true
   def render(assigns) do
@@ -13,13 +13,19 @@ defmodule MataraWeb.UserLive.Confirmation do
     <Layouts.app flash={@flash} current_scope={@current_scope} needs_you_count={@needs_you_count}>
       <PageContainer.page_container>
         <MishkaCard.mishka_card
-          variant="theme-panel"
+          padding="extra_large"
+          rounded="medium"
           class="mx-auto max-w-sm space-y-(--panel-gap)"
           aria-labelledby="confirmation-title"
         >
-          <h1 id="confirmation-title" class="theme-title wrap-anywhere text-center">
+          <MishkaTypography.mishka_h1
+            id="confirmation-title"
+            size="text-3xl md:text-4xl"
+            font_weight="font-extrabold"
+            class="leading-tight wrap-anywhere text-center"
+          >
             Welcome {@user.email}
-          </h1>
+          </MishkaTypography.mishka_h1>
 
           <.form
             for={@form}

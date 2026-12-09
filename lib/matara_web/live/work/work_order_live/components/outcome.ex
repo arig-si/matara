@@ -20,7 +20,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Outcome do
   def outcome(assigns) do
     ~H"""
     <MishkaCard.mishka_card
-      variant="theme-panel"
+      padding="extra_large"
+      rounded="medium"
       class="space-y-3 wrap-anywhere"
       id="work-order-outcome"
       aria-labelledby="work-order-outcome-label"

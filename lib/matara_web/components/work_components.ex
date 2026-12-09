@@ -2,7 +2,7 @@ defmodule MataraWeb.WorkComponents do
   @moduledoc false
   use MataraWeb, :html
 
-  alias MataraWeb.Components.MishkaButton
+  alias MataraWeb.Components.{MishkaBadge, MishkaButton}
 
   attr :label, :string, required: true
   attr :class, :any, default: nil
@@ -24,15 +24,24 @@ defmodule MataraWeb.WorkComponents do
   end
 
   attr :state, :string, required: true
+  attr :label, :string, default: nil
   attr :class, :any, default: nil
   attr :rest, :global
 
   def state_badge(assigns) do
     ~H"""
-    <span class={["work-status", @class]} data-work-state={@state} {@rest}>
+    <MishkaBadge.mishka_badge
+      variant="bg-transparent text-(--state-color)"
+      border="none"
+      size="small"
+      font_weight="font-bold"
+      class={@class}
+      data-work-state={@state}
+      {@rest}
+    >
       <.state_bead state={@state} />
-      {label(@state)}
-    </span>
+      {@label || label(@state)}
+    </MishkaBadge.mishka_badge>
     """
   end
 

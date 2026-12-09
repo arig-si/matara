@@ -13,7 +13,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Gantt do
   def gantt(assigns) do
     ~H"""
     <MishkaCard.mishka_card
-      variant="theme-panel"
+      padding="extra_large"
+      rounded="medium"
       class="min-w-0 space-y-2 [--gantt-bleed:var(--panel-padding)] max-sm:overflow-clip"
       aria-labelledby="work-order-gantt-label"
     >

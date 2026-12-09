@@ -19,7 +19,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
   def summary(assigns) do
     ~H"""
     <MishkaCard.mishka_card
-      variant="theme-panel"
+      padding="extra_large"
+      rounded="medium"
       class="space-y-3 md:space-y-4 wrap-anywhere"
       id="work-order-summary"
       aria-labelledby="work-order-summary-title"

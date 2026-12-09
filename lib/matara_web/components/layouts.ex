@@ -10,6 +10,7 @@ defmodule MataraWeb.Layouts do
   # skeleton of your application, namely HTML headers
   # and other static content.
   alias MataraWeb.Components.Layouts.TopNav
+  alias MataraWeb.Components.MishkaAlert
 
   embed_templates "layouts/*"
 
@@ -49,49 +50,9 @@ defmodule MataraWeb.Layouts do
     />
 
     <main id="main-content">
-      <.flash_group flash={@flash} />
+      <MishkaAlert.mishka_flash_group flash={@flash} position="" class="flash-group" />
       {render_slot(@inner_block)}
     </main>
-    """
-  end
-
-  @doc """
-  Shows the flash group with standard titles and content.
-
-  ## Examples
-
-      <.flash_group flash={@flash} />
-  """
-  attr :flash, :map, required: true, doc: "the map of flash messages"
-  attr :id, :string, default: "flash-group", doc: "the optional id of flash container"
-
-  def flash_group(assigns) do
-    ~H"""
-    <div id={@id} class="flash-group" aria-live="polite">
-      <.flash kind={:info} flash={@flash} />
-      <.flash kind={:error} flash={@flash} />
-
-      <.flash
-        :for={
-          {id, title} <- [
-            {"client-error", gettext("We can't find the internet")},
-            {"server-error", gettext("Something went wrong!")}
-          ]
-        }
-        id={id}
-        kind={:error}
-        title={title}
-        phx-disconnected={
-          selector = ".phx-#{id} ##{id}"
-          show(selector) |> JS.remove_attribute("hidden", to: selector)
-        }
-        phx-connected={hide("##{id}") |> JS.set_attribute({"hidden", ""})}
-        hidden
-      >
-        {gettext("Attempting to reconnect")}
-        <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
-      </.flash>
-    </div>
     """
   end
 end
