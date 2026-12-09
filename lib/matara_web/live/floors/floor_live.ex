@@ -6,15 +6,7 @@ defmodule MataraWeb.Floors.FloorLive do
   alias MataraWeb.Floors.{FloorNotFoundError, RevisionNotFoundError}
   alias MataraWeb.Floors.FloorLive.Data
 
-  alias MataraWeb.Floors.FloorLive.Components.{
-    Layout,
-    References,
-    RevisionSwitch,
-    Settings,
-    Skills,
-    StationGroups,
-    Summary
-  }
+  alias MataraWeb.Floors.FloorLive.Components.{Layout, RevisionCard, Summary}
 
   @page_size 20
 
@@ -79,18 +71,7 @@ defmodule MataraWeb.Floors.FloorLive do
       <PageContainer.page_container>
         <Layout.page>
           <:summary><Summary.summary data={@summary} /></:summary>
-          <:switch><RevisionSwitch.revision_switch data={@switch} /></:switch>
-          <:settings><Settings.settings data={@contents.settings} /></:settings>
-          <:station_groups>
-            <StationGroups.station_groups
-              groups={@contents.groups}
-              station_count={@contents.station_count}
-            />
-          </:station_groups>
-          <:skills><Skills.skills skills={@contents.skills} /></:skills>
-          <:references>
-            <References.references secrets={@contents.secrets} extensions={@contents.extensions} />
-          </:references>
+          <:revision><RevisionCard.revision_card switch={@switch} contents={@contents} /></:revision>
         </Layout.page>
       </PageContainer.page_container>
     </Layouts.app>

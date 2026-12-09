@@ -6,13 +6,13 @@ defmodule MataraWeb.Floors.FloorLive.Components.Settings do
   import MataraWeb.Components.MishkaTypography, only: [mishka_p: 1]
 
   alias MataraWeb.Components.Molecules.Fact
-  alias MataraWeb.Floors.FloorLive.Components.Panel
+  alias MataraWeb.Floors.FloorLive.Components.Section
 
   attr :data, :map, required: true
 
   def settings(assigns) do
     ~H"""
-    <Panel.panel id="floor-settings" title={"Revision #{@data.number} settings"}>
+    <Section.section id="floor-settings" title="Settings">
       <Fact.facts orientation="responsive">
         <Fact.fact
           id="floor-revision-state"
@@ -71,7 +71,7 @@ defmodule MataraWeb.Floors.FloorLive.Components.Settings do
           </.mishka_badge>
         </div>
       </section>
-    </Panel.panel>
+    </Section.section>
     """
   end
 end

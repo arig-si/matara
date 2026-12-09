@@ -72,7 +72,7 @@ defmodule MataraWeb.FloorLiveTest do
       floor = floor_with_two_revisions(ctx)
 
       assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
-      assert has_element?(view, "#floor-settings-title", "Revision 2")
+      assert has_element?(view, "#floor-revision-title", "Revision 2")
       assert has_element?(view, "#floor-revision-state", "Editable")
     end
 
@@ -80,13 +80,13 @@ defmodule MataraWeb.FloorLiveTest do
       floor = floor_with_two_revisions(ctx)
 
       assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
-      assert has_element?(view, "#floor-settings-title", "Revision 1")
+      assert has_element?(view, "#floor-revision-title", "Revision 1")
       assert has_element?(view, "#floor-revision-state", "Frozen")
       assert selected_tab(view) =~ "Revision 1"
 
       view |> element("#floor-revision-switch a", "Revision 2") |> render_click()
       assert_patch(view, ~p"/floors/#{floor.id}?revision=2")
-      assert has_element?(view, "#floor-settings-title", "Revision 2")
+      assert has_element?(view, "#floor-revision-title", "Revision 2")
       assert selected_tab(view) =~ "Revision 2"
     end
 
@@ -138,6 +138,33 @@ defmodule MataraWeb.FloorLiveTest do
   end
 
   describe "the contents of a Revision" do
+    test "are sections of one card whose header names the Revision and its marks", ctx do
+      floor = floor_with_two_revisions(ctx)
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
+      assert has_element?(view, "#floor-revision header h2", "Revision 1")
+      assert has_element?(view, "#floor-revision header > div", "Frozen")
+      refute has_element?(view, "#floor-revision header > div", "Default")
+      assert has_element?(view, "#floor-revision-picker")
+
+      for section <- ~w(settings station-groups skills references) do
+        assert has_element?(view, "#floor-revision section#floor-#{section}")
+      end
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
+      assert has_element?(view, "#floor-revision header > div", "Default")
+      refute has_element?(view, "#floor-revision header > div", "Frozen")
+    end
+
+    test "label the Profiles and the Skills of a Station", ctx do
+      floor = floor_with_two_revisions(ctx)
+      lead = station_id(floor, 1, "lead")
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
+      assert has_element?(view, "#floor-station-#{lead} span", "Profiles")
+      assert has_element?(view, "#floor-station-#{lead} span", "Skills")
+    end
+
     test "shows the settings", ctx do
       floor = floor_with_two_revisions(ctx)
 
@@ -152,8 +179,8 @@ defmodule MataraWeb.FloorLiveTest do
       floor = floor_with_two_revisions(ctx)
 
       assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
-      assert has_element?(view, "#floor-station-groups h3", "product")
-      assert has_element?(view, "#floor-station-groups h3", "review")
+      assert has_element?(view, "#floor-station-groups h4", "product")
+      assert has_element?(view, "#floor-station-groups h4", "review")
 
       lead = station_id(floor, 1, "lead")
       reviewer = station_id(floor, 1, "reviewer")

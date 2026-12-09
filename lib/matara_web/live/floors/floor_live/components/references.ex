@@ -6,14 +6,14 @@ defmodule MataraWeb.Floors.FloorLive.Components.References do
   import MataraWeb.Components.MishkaList, only: [mishka_li: 1, mishka_ul: 1]
   import MataraWeb.Components.MishkaTypography, only: [mishka_p: 1]
 
-  alias MataraWeb.Floors.FloorLive.Components.Panel
+  alias MataraWeb.Floors.FloorLive.Components.Section
 
   attr :secrets, :list, required: true
   attr :extensions, :list, required: true
 
   def references(assigns) do
     ~H"""
-    <Panel.panel id="floor-references" title="Secrets and Extensions">
+    <Section.section id="floor-references" title="Secrets and Extensions">
       <.mishka_p :if={@secrets == [] and @extensions == []} class="text-(--muted)">
         This Revision refers to no secrets and no Extensions.
       </.mishka_p>
@@ -46,7 +46,7 @@ defmodule MataraWeb.Floors.FloorLive.Components.References do
           <.state set?={extension.registered} yes="Registered" no="Not registered" />
         </.mishka_li>
       </.mishka_ul>
-    </Panel.panel>
+    </Section.section>
     """
   end
 
