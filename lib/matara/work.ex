@@ -42,11 +42,12 @@ defmodule Matara.Work do
   defdelegate report_spend(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
   defdelegate change_budget(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
   defdelegate act(scope, work_item_id, action, attrs), to: UseCases.WorkItems
-  defdelegate list_unread_entries(scope, work_item_id), to: UseCases.WorkItems
-  defdelegate mark_entries_read(scope, work_item_id, position), to: UseCases.WorkItems
-  defdelegate read_inbox(scope, work_item_id), to: UseCases.WorkItems
-  defdelegate subscribe_inbox(scope, work_item_id), to: UseCases.WorkItems
-  defdelegate unsubscribe_inbox(work_item_id), to: UseCases.WorkItems
+
+  defdelegate list_unread_entries(scope, work_item_id), to: UseCases.Inbox
+  defdelegate mark_entries_read(scope, work_item_id, position), to: UseCases.Inbox
+  defdelegate read_inbox(scope, work_item_id), to: UseCases.Inbox
+  defdelegate subscribe_inbox(scope, work_item_id), to: UseCases.Inbox
+  defdelegate unsubscribe_inbox(work_item_id), to: UseCases.Inbox
 
   defdelegate post_ask(scope, work_item_id, attrs), to: UseCases.Asks
   defdelegate post_answer(scope, ask_id, attrs), to: UseCases.Asks
