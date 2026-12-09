@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Decide whether an Ask may be asked in one function, `WorkOrder.check_ask/3`, and drop the word "forward" from Asks; the inbox says "(regarding Ask …)" for an Ask about another Ask (#158)
 - Show flash messages as a toast at the bottom right of the window, using Mishka's own placement, instead of a narrow box in the page flow
 - Move the background projections of Matara.Work under Matara.Work.Projections (#154)
 - Move approvals, attachments and repository access into Matara.Work.UseCases, refuse the approval reads to who may not make them, and delete Matara.Work.Policy (#151)
