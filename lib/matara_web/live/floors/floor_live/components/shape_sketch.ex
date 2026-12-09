@@ -39,18 +39,9 @@ defmodule MataraWeb.Floors.FloorLive.Components.ShapeSketch do
     assigns = assign(assigns, :branch, @branch)
 
     ~H"""
-    <div class="md:flex md:items-start">
-      <.tile
-        :if={@node.root}
-        station={@node.root}
-        link={@link}
-        class={
-          if @node.sends == [] and @node.loose == [],
-            do: "md:max-w-60",
-            else: "md:w-[min(10rem,35%)] md:shrink-0"
-        }
-      />
-      <div :if={@node.sends != [] or @node.loose != []} class="min-w-0 md:flex-1">
+    <div class={["md:grid md:items-start", columns(@node)]}>
+      <.tile :if={@node.root} station={@node.root} link={@link} />
+      <div :if={@node.sends != [] or @node.loose != []} class="min-w-0">
         <ul :if={@node.sends != []} aria-label={"#{label(@node.root)} sends to"}>
           <li :for={destination <- @node.sends} class={@branch}>
             <span
@@ -77,7 +68,9 @@ defmodule MataraWeb.Floors.FloorLive.Components.ShapeSketch do
     assigns = assign(assigns, :station, station)
 
     ~H"""
-    <.tile station={@station} link={@link} class="md:max-w-60" />
+    <div class="md:grid md:grid-cols-[minmax(0,15rem)]">
+      <.tile station={@station} link={@link} />
+    </div>
     """
   end
 
@@ -89,7 +82,7 @@ defmodule MataraWeb.Floors.FloorLive.Components.ShapeSketch do
       id={"floor-shape-group-#{@node.id}"}
       role="group"
       aria-labelledby={"floor-shape-group-#{@node.id}-name"}
-      class="space-y-2 rounded-(--panel-radius) border border-(--well-border) bg-(--well-fill) px-2 pt-1.5 pb-2"
+      class="space-y-2 rounded-(--panel-radius) border border-(--well-border) bg-(--well-fill) px-2 pt-1.5 pb-2 md:w-fit md:min-w-[min(12rem,100%)]"
     >
       <.mishka_p id={"floor-shape-group-#{@node.id}-name"} size="text-sm leading-5">
         {@node.name}
@@ -101,7 +94,6 @@ defmodule MataraWeb.Floors.FloorLive.Components.ShapeSketch do
 
   attr :station, :map, required: true
   attr :link, :map, required: true
-  attr :class, :string, required: true
 
   defp tile(assigns) do
     ~H"""
@@ -116,8 +108,7 @@ defmodule MataraWeb.Floors.FloorLive.Components.ShapeSketch do
         "flex cursor-pointer items-center justify-between gap-2 px-3 py-1.5",
         "rounded-(--station-radius) border border-(--station-border) bg-(--station-fill)",
         "hover:border-(--accent) focus-visible:border-(--accent)",
-        "aria-[current=true]:border-(--accent) aria-[current=true]:ring-1 aria-[current=true]:ring-(--accent)",
-        @class
+        "aria-[current=true]:border-(--accent) aria-[current=true]:ring-1 aria-[current=true]:ring-(--accent)"
       ]}
     >
       <.mishka_p size="text-sm leading-5" font_weight="font-semibold" class="min-w-0">
@@ -127,6 +118,10 @@ defmodule MataraWeb.Floors.FloorLive.Components.ShapeSketch do
     </.link>
     """
   end
+
+  defp columns(%{root: nil}), do: nil
+  defp columns(%{sends: [], loose: []}), do: "md:grid-cols-[minmax(0,15rem)]"
+  defp columns(_node), do: "md:grid-cols-[minmax(0,10rem)_auto]"
 
   defp label(station), do: station.title || station.name
 end
