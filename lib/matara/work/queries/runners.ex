@@ -1,7 +1,9 @@
-defmodule Matara.Work.RunnerView do
+defmodule Matara.Work.Queries.Runners do
   @moduledoc """
-  What the runner of a Work Item reads about its own Work Item, all
-  from the views.
+  Queries of the runners of Work Items: what a runner reads about its own Work
+  Item, the Runs of a Floor, and the runner's token.
+
+  What a runner reads about its own Work Item comes from the views.
 
   The view has the Work Item's title, texts, state, attempt, round of push
   back, budget and spend, the attachments it was created with, the count of
@@ -19,14 +21,21 @@ defmodule Matara.Work.RunnerView do
 
   What wakes a runner is the state of its Work Item, the count of its unread
   inbox entries and whether it ended.
+
+  The Runs of a Floor are its Work Items whose runner is wanted or still
+  reported, with what is wanted of each and what it last reported.
+
+  A runner token names one Work Item and one Run, and stays valid until it is
+  revoked, or until one hour after its Work Item ended. Refreshing a runner's
+  scope reads its token again, under the same lifetime.
   """
 
   import Ecto.Query
 
   alias Matara.{Extensions, Floors, Repo, Revisions}
-  alias Matara.Access.Scope
+  alias Matara.Access.{AccessToken, Scope, Tokens}
   alias Matara.Extensions.Extension
-  alias Matara.Work.{Ids, WorkItemState}
+  alias Matara.Work.{Ids, Projections, WorkItemState}
 
   alias Matara.Work.Views.{
     WorkItem,
@@ -34,14 +43,15 @@ defmodule Matara.Work.RunnerView do
     WorkItemInbox,
     WorkItemInboxEntry,
     WorkItemRunner,
+    WorkItemWanted,
     WorkOrder
   }
 
   @ended_states WorkItemState.ended_strings()
 
-  def ended?(%{state: state}), do: to_string(state) in @ended_states
+  def work_item_ended?(%{state: state}), do: to_string(state) in @ended_states
 
-  def get(scope, item) do
+  def runner_view(scope, item) do
     item = Repo.preload(item, [:request_text, :acceptance_text, :commitment_text, :result_text])
 
     with {:ok, config} <-
@@ -75,8 +85,8 @@ defmodule Matara.Work.RunnerView do
     end
   end
 
-  def bootstrap(scope, item) do
-    with {:ok, view} <- get(scope, item) do
+  def runner_bootstrap(scope, item) do
+    with {:ok, view} <- runner_view(scope, item) do
       {floor_id, floor_name, revision_id, revision_number, setup} =
         Repo.one!(
           from work_order in WorkOrder,
@@ -111,16 +121,16 @@ defmodule Matara.Work.RunnerView do
     )
   end
 
-  def wake(item) do
+  def runner_wake(item) do
     %{
       work_order_id: item.work_order_id,
       state: item.state,
       unread: unread(item.id),
-      ended: ended?(item)
+      ended: work_item_ended?(item)
     }
   end
 
-  def command_allowed(%Scope{kind: :runner, subject_id: subject_id}) do
+  def runner_command_allowed(%Scope{kind: :runner, subject_id: subject_id}) do
     with {:ok, id} <- Ids.parse_work_item_id(subject_id),
          state when is_binary(state) <-
            Repo.one(from item in WorkItem, where: item.id == ^id, select: item.state) do
@@ -136,9 +146,9 @@ defmodule Matara.Work.RunnerView do
     end
   end
 
-  def command_allowed(_scope), do: :ok
+  def runner_command_allowed(_scope), do: :ok
 
-  def extension(%Scope{kind: :runner} = scope, work_item_id, identifier) do
+  def extension(scope, work_item_id, identifier) do
     with true <- Extension.identifier?(identifier),
          true <- scope.subject_id == work_item_id,
          {:ok, id} <- Ids.parse_work_item_id(work_item_id),
@@ -153,7 +163,103 @@ defmodule Matara.Work.RunnerView do
     end
   end
 
-  def extension(_scope, _work_item_id, _identifier), do: {:error, :forbidden}
+  def runs(floor_id) do
+    from wanted in WorkItemWanted,
+      join: item in WorkItem,
+      on: item.id == wanted.id,
+      join: work_order in WorkOrder,
+      on: work_order.id == wanted.work_order_id,
+      join: revision in ^Revisions.revisions(),
+      on: revision.id == work_order.revision_id,
+      join: station in ^Revisions.stations(),
+      on: station.id == item.station_id,
+      left_join: runner in WorkItemRunner,
+      on: runner.id == wanted.id,
+      where: work_order.floor_id == ^floor_id,
+      where:
+        fragment(
+          "(?, ?->>'value') IS DISTINCT FROM ('stopped', 'stopped')",
+          wanted.value,
+          runner.actual
+        ),
+      select: %{
+        id: wanted.id,
+        wanted: wanted,
+        actual: runner.actual,
+        supplying_station_id: station.id,
+        station_name: station.name,
+        profiles: station.profiles,
+        profile_name: item.profile,
+        image:
+          fragment(
+            "CASE WHEN json_typeof(? #> '{docker,image}') = 'string' THEN ? #>> '{docker,image}' END",
+            revision.runtime,
+            revision.runtime
+          )
+      }
+  end
+
+  def runner(item),
+    do:
+      Repo.get(WorkItemRunner, item.id) ||
+        %WorkItemRunner{id: item.id, work_order_id: item.work_order_id}
+
+  def authenticate_runner_token(%AccessToken{kind: :runner} = token) do
+    item_id = token_work_item_id(token)
+
+    case Repo.one(
+           from item in WorkItem,
+             where: item.id == ^item_id,
+             select: map(item, [:state, :station_id, :ended_at])
+         ) do
+      %{} = item ->
+        if within_lifetime?(item),
+          do: {:ok, runner_scope(token, item_id, item)},
+          else: {:error, :unauthenticated}
+
+      nil ->
+        {:error, :unauthenticated}
+    end
+  end
+
+  def refresh_runner_scope(%Scope{kind: :runner, token_id: token_id, subject_id: subject_id})
+      when not is_nil(token_id) do
+    with %AccessToken{kind: :runner} = token <- Tokens.get(token_id),
+         true <- to_string(token_work_item_id(token)) == subject_id,
+         {:ok, scope} <- authenticate_runner_token(token) do
+      {:ok, scope}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  def refresh_runner_scope(_scope), do: {:error, :not_found}
+
+  def token_work_item_id(token),
+    do: TypeID.from_uuid!(Ids.work_item_prefix(), token.subject_id)
+
+  def subscribe_work_item_ended(work_item_id),
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.Inbox.ended_topic(work_item_id))
+
+  def unsubscribe_work_item_ended(work_item_id),
+    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, Projections.Inbox.ended_topic(work_item_id))
+
+  defp within_lifetime?(%{state: state, ended_at: ended_at}) when state in @ended_states,
+    do:
+      not is_nil(ended_at) and
+        DateTime.before?(DateTime.utc_now(), DateTime.add(ended_at, 1, :hour))
+
+  defp within_lifetime?(_item), do: true
+
+  defp runner_scope(token, item_id, item) do
+    %Scope{
+      kind: :runner,
+      subject_id: to_string(item_id),
+      station_id: item.station_id,
+      token_id: token.id,
+      run: token.run
+    }
+  end
 
   defp extension_assignment(id, station_id) do
     assignment =
@@ -186,7 +292,7 @@ defmodule Matara.Work.RunnerView do
 
     cond do
       is_nil(assignment) -> {:error, :not_found}
-      ended?(assignment) -> {:error, :item_ended}
+      work_item_ended?(assignment) -> {:error, :item_ended}
       true -> {:ok, assignment}
     end
   end

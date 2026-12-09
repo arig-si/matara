@@ -52,8 +52,8 @@ defmodule Matara.EventStore.ProjectionAfterCommitTest do
 
     capture_log(fn ->
       pid = start_supervised!({Projection, {ctx.projection, callers: [self()]}})
-      assert_receive :refused
       :sys.get_state(pid)
+      assert_received :refused
     end)
 
     refute_received {:committed, _n}

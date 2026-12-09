@@ -23,7 +23,7 @@ defmodule Matara.Work.Queries.WorkOrders do
 
   alias Matara.Access.Scope
   alias Matara.{Floors, Input, Repo}
-  alias Matara.Work.{Approvals, History, Ids, Queries, WorkItemState}
+  alias Matara.Work.{History, Ids, Queries, WorkItemState}
   alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkOrder, WorkOrderHistoryEntry}
 
   @ended_states WorkItemState.ended_strings()
@@ -83,11 +83,28 @@ defmodule Matara.Work.Queries.WorkOrders do
     asks = select(Queries.Asks.open_addressed(scope), [ask], %{work_order_id: ask.work_order_id})
 
     approvals =
-      from request in Approvals.answerable(scope),
-        where: request.state == "waiting",
-        select: %{work_order_id: request.work_order_id}
+      scope
+      |> Queries.Approvals.answerable()
+      |> Queries.Approvals.waiting()
+      |> select([request], %{work_order_id: request.work_order_id})
 
     from work_order in subquery(union(asks, ^approvals)), select: count()
+  end
+
+  def floor_stats(scope, floor_ids) do
+    from [work_order, root, wait: wait] in exclude(base(scope), :select),
+      where: work_order.floor_id in ^floor_ids,
+      group_by: work_order.floor_id,
+      select: %{
+        floor_id: work_order.floor_id,
+        open: filter(count(work_order.id), root.state not in @ended_states),
+        needs_you:
+          filter(
+            count(work_order.id),
+            not is_nil(wait.work_order_id) and root.state not in @ended_states
+          ),
+        last_submitted_at: max(root.created_at)
+      }
   end
 
   def screen_sections(scope) do
@@ -126,7 +143,7 @@ defmodule Matara.Work.Queries.WorkOrders do
       on: runner.id == root.id,
       left_join: asks in subquery(Queries.Asks.open_addressed_by_work_order(scope)),
       on: asks.work_order_id == work_order.id,
-      left_join: approvals in subquery(Approvals.waiting_by_work_order(scope)),
+      left_join: approvals in subquery(Queries.Approvals.waiting_by_work_order(scope)),
       on: approvals.work_order_id == work_order.id,
       left_join: wait in subquery(waits(scope)),
       as: :wait,
@@ -150,7 +167,7 @@ defmodule Matara.Work.Queries.WorkOrders do
 
   defp waits(scope) do
     asks = since(Queries.Asks.open_addressed_by_work_order(scope))
-    approvals = since(Approvals.waiting_by_work_order(scope))
+    approvals = since(Queries.Approvals.waiting_by_work_order(scope))
 
     customer =
       from work_order in WorkOrder,

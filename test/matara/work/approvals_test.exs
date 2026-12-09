@@ -246,7 +246,11 @@ defmodule Matara.Work.ApprovalsTest do
 
     for scope <- [ctx.member, other] do
       assert {:error, {:forbidden, _}} = Work.get_approval_claim(scope, ctx.root)
-      assert {:error, {:forbidden, _}} = Work.claim_approvals(scope, ctx.root, %{})
+      assert {:error, {:forbidden, message}} = Work.claim_approvals(scope, ctx.root, %{})
+
+      assert message ==
+               "Only the supplier of Work Item #{ctx.root} can claim the approvals of it."
+
       assert {:error, {:forbidden, _}} = Work.raise_approval_request(scope, ctx.root, %{})
       assert {:error, {:forbidden, _}} = Work.approval_revision(scope, ctx.root)
     end

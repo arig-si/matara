@@ -6,8 +6,8 @@ defmodule Matara.Work.UseCases.WorkOrders do
 
   A member may submit a Work Order. A person or a runner reads Work Orders and
   their History, and `Matara.Work.Queries.WorkOrders` decides which; a runtime
-  reads none. Only a person lists the Work Orders screen and counts the Work
-  Orders that need them.
+  reads none. Only a person lists the Work Orders screen, counts the Work
+  Orders that need them and counts the Work Orders of each Floor.
   """
 
   import Ecto.Query
@@ -16,7 +16,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
   alias Matara.{Accounts, EventStore, Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.EventStore.Aggregate
-  alias Matara.Work.{Attachments, Codec, History, Ids, Partition, Text, Views, WorkOrder}
+  alias Matara.Work.{Codec, History, Ids, Partition, Text, UseCases, Views, WorkOrder}
   alias Matara.Work.Queries
   alias Matara.Work.WorkOrder.Params
 
@@ -63,6 +63,18 @@ defmodule Matara.Work.UseCases.WorkOrders do
         |> Enum.split(limit)
 
       {:ok, %{data: rows, more?: rest != []}}
+    end
+  end
+
+  def floor_work_order_stats(scope, floor_ids) do
+    with :ok <- authorize(scope, :floor_work_order_stats) do
+      stats =
+        scope
+        |> Queries.WorkOrders.floor_stats(floor_ids)
+        |> Repo.all()
+        |> Map.new(&{&1.floor_id, Map.delete(&1, :floor_id)})
+
+      {:ok, stats}
     end
   end
 
@@ -165,7 +177,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
            :ok <- Revisions.check_extension_references(revision_id),
            :ok <- Revisions.check_secret_references(floor_id, revision_id),
            {:ok, profile} <- Revisions.select_profile(revision_id, station_id, params.profile),
-           {:ok, attachments} <- Attachments.floor_references(floor_id, entries) do
+           {:ok, attachments} <- UseCases.Attachments.floor_references(floor_id, entries) do
         {:ok,
          params
          |> Map.merge(%{
@@ -195,7 +207,11 @@ defmodule Matara.Work.UseCases.WorkOrders do
     do: :ok
 
   defp authorize(%Scope{kind: :person}, action)
-       when action in [:list_screen_work_orders, :needs_you_work_order_count],
+       when action in [
+              :list_screen_work_orders,
+              :needs_you_work_order_count,
+              :floor_work_order_stats
+            ],
        do: :ok
 
   defp authorize(_scope, _action), do: {:error, :forbidden}

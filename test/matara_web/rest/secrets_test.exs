@@ -1,9 +1,8 @@
 defmodule MataraWeb.Rest.SecretsTest do
-  use MataraWeb.ConnCase, async: true
+  use MataraWeb.ConnCase, async: false
 
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
-  import Phoenix.LiveViewTest
 
   alias Matara.{Floors, Repo, Revisions}
 
@@ -225,7 +224,7 @@ defmodule MataraWeb.Rest.SecretsTest do
     end
   end
 
-  test "submission rolls back the freeze for a missing secret and the Floor page refreshes on mutation",
+  test "submission rolls back the freeze for a missing secret",
        %{
          owner: owner,
          token: token,
@@ -256,13 +255,8 @@ defmodule MataraWeb.Rest.SecretsTest do
 
     assert_operation_response(response, "list_secret_references")
 
-    {:ok, view, _html} = live(log_in_user(build_conn(), owner), "/floors")
-    assert has_element?(view, "#revision-#{revision}-secret-crm-token", "crm-token · missing")
-
     resource(token, :put, path <> "/crm-unused", %{"value" => "Bearer unused"})
     resource(token, :put, path <> "/crm-token", %{"value" => value})
-    assert has_element?(view, "#revision-#{revision}-secret-crm-token", "crm-token · set")
-    refute render(view) =~ value
     assert resource(token, :get, status) == [%{"name" => "crm-token", "set" => true}]
     assert submit(token, floor) |> json_response(201)
 
@@ -273,7 +267,6 @@ defmodule MataraWeb.Rest.SecretsTest do
            ]
 
     resource(token, :delete, path <> "/crm-token")
-    assert has_element?(view, "#revision-#{revision}-secret-crm-token", "crm-token · missing")
     assert submit(token, floor) |> json_response(409)
   end
 

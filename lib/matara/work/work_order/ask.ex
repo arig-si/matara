@@ -52,11 +52,6 @@ defmodule Matara.Work.WorkOrder.Ask do
   def apply_event(%__MODULE__{} = ask, %AskClosed{} = event),
     do: update(ask, state: :closed, close_reason: event.reason)
 
-  def addressed_to_work_item?(ask, item) do
-    ask.asked_to_kind == :station and ask.asked_to_id == item.station_id and
-      ask.asked_to_work_item_id == item.id
-  end
-
   def check(%{state: :open}, :answer), do: :ok
 
   def check(ask, :answer),

@@ -4,7 +4,7 @@ defmodule Matara.Work.WaitingTest do
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions}
   alias Matara.Access.Scope
   alias Matara.Work
-  alias Matara.Work.{Approvals, Views}
+  alias Matara.Work.{Queries, Views}
   alias Matara.Work.Queries.Asks
   alias Matara.Work.Text
 
@@ -172,10 +172,10 @@ defmodule Matara.Work.WaitingTest do
       raised_at = ctx.request.raised_at
 
       assert [%{work_order_id: ^work_order_id, count: 1, oldest_at: ^raised_at}] =
-               Repo.all(Approvals.waiting_by_work_order(ctx.member))
+               Repo.all(Queries.Approvals.waiting_by_work_order(ctx.member))
 
-      assert [%{count: 1}] = Repo.all(Approvals.waiting_by_work_order(ctx.owner))
-      assert [] = Repo.all(Approvals.waiting_by_work_order(ctx.stranger))
+      assert [%{count: 1}] = Repo.all(Queries.Approvals.waiting_by_work_order(ctx.owner))
+      assert [] = Repo.all(Queries.Approvals.waiting_by_work_order(ctx.stranger))
     end
 
     test "lists the waiting requests of a Work Order with their Work Item and Station", ctx do

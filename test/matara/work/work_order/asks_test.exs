@@ -212,13 +212,13 @@ defmodule Matara.Work.WorkOrder.AsksTest do
     end
   end
 
-  describe "ask/2 forwarding an Ask" do
+  describe "ask/2 regarding an Ask" do
     setup ctx do
       {work_order, incoming} = add_ask(ctx.work_order, ctx.child, :supplier)
       %{work_order: work_order, incoming: incoming}
     end
 
-    test "forwards an open Ask addressed to the asker to its customer", ctx do
+    test "asks the customer about an open Ask addressed to the asker", ctx do
       incoming = ctx.incoming
 
       assert {:ok, [%AskAsked{regarding_id: ^incoming, asked_to_kind: :station}], _} =
@@ -247,7 +247,7 @@ defmodule Matara.Work.WorkOrder.AsksTest do
       end
     end
 
-    test "refuses forwarding when asking the supplier", ctx do
+    test "refuses regarding an Ask when asking the supplier", ctx do
       params = ask_params(ctx.child, :supplier, %{regarding_id: ctx.incoming})
       assert {:error, {:rule, "regarding_id must refer" <> _}} = act(ctx.work_order, :ask, params)
     end

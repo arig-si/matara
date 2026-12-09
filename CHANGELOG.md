@@ -6,6 +6,12 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Decide whether an Ask may be asked in one function, `WorkOrder.check_ask/3`, and drop the word "forward" from Asks; the inbox says "(regarding Ask …)" for an Ask about another Ask (#158)
+- Show flash messages as a toast at the bottom right of the window, using Mishka's own placement, instead of a narrow box in the page flow
+- Move the background projections of Matara.Work under Matara.Work.Projections (#154)
+- Move approvals, attachments and repository access into Matara.Work.UseCases, refuse the approval reads to who may not make them, and delete Matara.Work.Policy (#151)
+- Turn the Floors screen at /floors into a table like the Work Orders list, with each Floor's Default Revision, Revisions, Stations, open Work Orders and last Work Order, add a Floor page at /floors/:id, and delete the cards, Revisions accordion, Station Group tree and Station list; the Work Orders and Floors lists share the page frame, table, empty state and time display
+- Move the runner's and the transcript's commands and reads into Matara.Work.UseCases (#149)
 - Read Work Orders, Work Items and Asks through Matara.Work.UseCases, with queries in Matara.Work.Queries (#146)
 - Make the top bar its own LiveView, `MataraWeb.AppTopBarLive`, rendered by `Layouts.app`; it finds the signed-in person and keeps the "needs you" count fresh itself, so pages no longer pass the count and the `NeedsYouCount` router hook is gone
 - Move the Work Orders list, account menu, flash messages, state badge, login divider, titles, labels and panels to Mishka Chelekom table, dropdown, alert, badge, divider, typography and card components, and delete the custom CSS and helpers they replace; the screens look different as a result
@@ -146,6 +152,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Fix two tests that fail now and then (#156)
 - Fix two authorization rules in Matara.Floors: setting the default revision has its own action, and the system scope is refused file reads (#94)
 - Fix a race in the removed-person LiveView test (#48)
 

@@ -1,19 +1,5 @@
-.floor-group, .floor-station {
-  min-width: 0;
-  padding: 8px;
-  border: 1px solid var(--well-border);
-  border-radius: var(--panel-radius);
-  background: var(--well-fill);
-}
-
-.floor-station {
-  border-color: var(--station-border);
-  border-radius: var(--station-radius);
-  background: var(--station-fill);
-}
-
-.orders-time { position: relative; }
-.orders-time span {
+.timestamp { position: relative; }
+.timestamp span {
   display: none;
   position: absolute;
   z-index: 1;
@@ -24,5 +10,5 @@
   background: var(--panel-fill);
   color: var(--text);
 }
-.orders-time:hover span,
-.orders-time:focus span { display: block; }
+.timestamp:hover span,
+.timestamp:focus span { display: block; }

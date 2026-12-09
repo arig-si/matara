@@ -4,7 +4,6 @@ defmodule MataraWeb.Rest.ExtensionsTest do
   import Matara.AcceptanceFixtures
   import Matara.Work, only: [extension_for_runner: 3]
   import OpenApiSpex.TestAssertions
-  import Phoenix.LiveViewTest
 
   alias Matara.{Accounts, CrossContext, Repo, Revisions}
 
@@ -110,7 +109,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     assert %{"address" => ^address} = Map.delete(register(ctx.owner, @path, address), "key")
   end
 
-  test "submit rolls back the freeze and references deduplicate, page, and refresh live", ctx do
+  test "submit rolls back the freeze and references deduplicate and page", ctx do
     station(ctx, "zz", %{"com.example.a" => %{}})
     station(ctx, "aa", %{"com.example.z" => %{}, @identifier => @data[@identifier]})
     station(ctx, "backup", @data)
@@ -148,13 +147,8 @@ defmodule MataraWeb.Rest.ExtensionsTest do
            } =
              request(viewer, :get, status <> "?after=com.example.a") |> json_response(200)
 
-    {:ok, view, _html} = live(log_in_user(build_conn(), ctx.user), "/floors")
-    selector = "#revision-#{ctx.revision}-extension-com\\.example\\.tickets"
-    assert has_element?(view, selector, "missing")
     register(ctx.owner, @path, @address)
-    assert has_element?(view, selector, "registered")
     resource(ctx.owner, :delete, @path)
-    assert has_element?(view, selector, "missing")
   end
 
   test "Station declarations retain, fork and clear opaque values and reject effective remote profiles",
