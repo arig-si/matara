@@ -3,7 +3,7 @@ defmodule Matara.Work.ApprovalClosingProjection do
   The background projection of the `work` partition that closes the waiting
   ApprovalRequests of a Work Item when it ends, and of every Work Item of a
   Work Order when its root ends, with
-  `Matara.Work.Approvals.close_ended/1`. A request stays waiting until
+  `Matara.Work.UseCases.Approvals.close_ended/1`. A request stays waiting until
   the projection handles the event; an answer in the meantime is refused,
   because answering checks that the Work Item and its Work Order are open.
 
@@ -13,7 +13,7 @@ defmodule Matara.Work.ApprovalClosingProjection do
 
   alias Ecto.Multi
   alias Matara.EventStore.Projection
-  alias Matara.Work.{Approvals, Codec, History, Partition}
+  alias Matara.Work.{Codec, History, Partition, UseCases}
 
   def projection do
     %Projection{
@@ -26,7 +26,10 @@ defmodule Matara.Work.ApprovalClosingProjection do
   end
 
   defp handle(multi, event),
-    do: Multi.run(multi, :closed, fn _repo, _changes -> {:ok, Approvals.close_ended(event)} end)
+    do:
+      Multi.run(multi, :closed, fn _repo, _changes ->
+        {:ok, UseCases.Approvals.close_ended(event)}
+      end)
 
   defp after_commit(%{closed: closed}) do
     closed

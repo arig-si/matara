@@ -1,31 +1,16 @@
-defmodule Matara.Work.Attachments do
+defmodule Matara.Work.Queries.Attachments do
   @moduledoc """
-  The attachments of Work Items, with the rules of `Matara.Work.AttachmentInput`
-  for what may be attached.
+  Queries of the attachments of Work Items.
 
-  A member attaches any File of the Floor when submitting a Work Order. A
-  runner attaches what it can read through its Work Item: the Files attached to
-  it and the Files it returned. The Work Order aggregate decides that rule, so
-  `references/1` only checks the shape of a runner's entries.
+  A person reads every File attached to a Work Item of its Floor; a runner,
+  the Files attached to its own Work Item.
   """
 
   import Ecto.Query
 
   alias Matara.Access.Scope
-  alias Matara.{Floors, Repo}
-  alias Matara.Work.{AttachmentInput, Ids, Views}
-  alias Matara.Work.Events.Attachment
-
-  def references(entries) do
-    with :ok <- AttachmentInput.validate_input(entries),
-         do: {:ok, Enum.map(entries, &reference/1)}
-  end
-
-  def floor_references(floor_id, entries) do
-    with {:ok, attachments} <-
-           AttachmentInput.validate(entries, &Floors.file_exists?(floor_id, &1)),
-         do: {:ok, Enum.map(attachments, &reference/1)}
-  end
+  alias Matara.Repo
+  alias Matara.Work.{Ids, Views}
 
   @doc """
   Selects `1` for the File named `:file` when it is attached to a Work Item of
@@ -63,7 +48,4 @@ defmodule Matara.Work.Attachments do
   defp visible(_scope), do: none()
 
   defp none, do: from(attachment in Views.WorkItemAttachment, where: false)
-
-  defp reference(entry),
-    do: %Attachment{label: entry["label"], url: entry["url"], file_sha256: entry["file_sha256"]}
 end

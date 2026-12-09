@@ -16,7 +16,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
   alias Matara.{Accounts, EventStore, Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.EventStore.Aggregate
-  alias Matara.Work.{Attachments, Codec, History, Ids, Partition, Text, Views, WorkOrder}
+  alias Matara.Work.{Codec, History, Ids, Partition, Text, UseCases, Views, WorkOrder}
   alias Matara.Work.Queries
   alias Matara.Work.WorkOrder.Params
 
@@ -165,7 +165,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
            :ok <- Revisions.check_extension_references(revision_id),
            :ok <- Revisions.check_secret_references(floor_id, revision_id),
            {:ok, profile} <- Revisions.select_profile(revision_id, station_id, params.profile),
-           {:ok, attachments} <- Attachments.floor_references(floor_id, entries) do
+           {:ok, attachments} <- UseCases.Attachments.floor_references(floor_id, entries) do
         {:ok,
          params
          |> Map.merge(%{

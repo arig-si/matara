@@ -1,4 +1,4 @@
-defmodule Matara.Work.Approvals do
+defmodule Matara.Work.UseCases.Approvals do
   @moduledoc """
   The approvals of a Work Item: a runner asking a person to allow a tool call,
   and the person answering. They are kept in plain tables, have no aggregate
@@ -20,8 +20,12 @@ defmodule Matara.Work.Approvals do
 
   A person answers a waiting request with one of its offered actions, by the
   same kind of statement, so of an answer and a close only one wins. Which
-  requests a person may read and answer is `Matara.Work.Policy.approvals_for/1`,
-  and `answerable/1` reads them.
+  requests a person may read and answer is
+  `Matara.Work.Queries.Approvals.answerable/1`.
+
+  The supplier of a Work Item claims its approvals, reads and releases its
+  claim, raises, reads and closes its ApprovalRequests, records a permission it
+  could not translate into one and reads the revision of its approvals.
 
   A waiting request is closed when it can no longer be answered: by
   `close_ended/1`, which `Matara.Work.ApprovalClosingProjection` calls
@@ -49,17 +53,116 @@ defmodule Matara.Work.Approvals do
   alias Matara.{Page, Repo, Revisions}
   alias Matara.Work.Events.{WorkItemAccepted, WorkItemCancelled}
   alias Matara.Work.{ApprovalClaim, ApprovalRequest, History}
-  alias Matara.Work.{Ids, Policy, WorkItemState}
+  alias Matara.Work.{Ids, Queries, UseCases, WorkItemState}
   alias Matara.Work.Views.{WorkItem, WorkOrder}
 
   @ended_states WorkItemState.ended_strings()
   @session [runner_session_id: :id]
 
-  def get_claim(item) do
+  @supplier_actions [
+    :read_approval_claim,
+    :claim_approvals,
+    :release_approvals,
+    :raise_approval_request,
+    :read_approval_request,
+    :close_approval_request,
+    :record_untranslatable_permission,
+    :read_approval_revision
+  ]
+  @verbs %{
+    read_approval_claim: "read the approval claim of",
+    claim_approvals: "claim the approvals of",
+    release_approvals: "release the approvals of",
+    raise_approval_request: "raise an ApprovalRequest on",
+    read_approval_request: "read the ApprovalRequests of",
+    close_approval_request: "close an ApprovalRequest of",
+    record_untranslatable_permission: "record an untranslatable permission on",
+    read_approval_revision: "read the approval revision of"
+  }
+
+  def get_approval_claim(scope, work_item_id) do
+    with {:ok, item} <- authorize_supplier(scope, :read_approval_claim, work_item_id),
+         do: get_claim(item)
+  end
+
+  def claim_approvals(scope, work_item_id, attrs) do
+    with {:ok, item} <- authorize_supplier(scope, :claim_approvals, work_item_id),
+         do: claim(scope, item, attrs)
+  end
+
+  def release_approvals(scope, work_item_id, attrs) do
+    with {:ok, item} <- authorize_supplier(scope, :release_approvals, work_item_id),
+         do: release(item, attrs)
+  end
+
+  def raise_approval_request(scope, work_item_id, attrs) do
+    with {:ok, item} <- authorize_supplier(scope, :raise_approval_request, work_item_id),
+         do: raise_request(scope, item, attrs)
+  end
+
+  def get_runner_approval_request(scope, work_item_id, id, params) do
+    with {:ok, item} <- authorize_supplier(scope, :read_approval_request, work_item_id),
+         do: get_request(item, id, params)
+  end
+
+  def close_approval_request(scope, work_item_id, id, attrs) do
+    with {:ok, item} <- authorize_supplier(scope, :close_approval_request, work_item_id),
+         do: close_request(item, id, attrs)
+  end
+
+  def record_untranslatable_permission(scope, work_item_id, attrs) do
+    with {:ok, item} <-
+           authorize_supplier(scope, :record_untranslatable_permission, work_item_id),
+         do: record_untranslatable(item, attrs)
+  end
+
+  def approval_revision(scope, work_item_id) do
+    with {:ok, item} <- authorize_supplier(scope, :read_approval_revision, work_item_id),
+         do: revision(item)
+  end
+
+  def list_approval_requests(scope, page),
+    do: list_waiting(Queries.Approvals.answerable(scope), page)
+
+  def get_approval_request(scope, id), do: get(Queries.Approvals.answerable(scope), id)
+
+  def answer_approval_request(scope, id, attrs),
+    do:
+      answer(
+        Queries.Approvals.answerable(scope),
+        UseCases.WorkItems.user_id(scope),
+        id,
+        attrs
+      )
+
+  def list_waiting_approval_requests(scope, work_order_id, page) do
+    with {:ok, id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id) do
+      from(request in Queries.Approvals.waiting(Queries.Approvals.answerable(scope)),
+        join: item in WorkItem,
+        on: item.id == request.work_item_id,
+        join: station in ^Revisions.stations(),
+        on: station.id == item.station_id,
+        where: request.work_order_id == ^id,
+        select: %{
+          id: request.id,
+          work_item_id: request.work_item_id,
+          station_id: station.id,
+          station_name: station.name,
+          tool_name: request.tool_name,
+          title: request.title,
+          state: request.state,
+          raised_at: request.raised_at
+        }
+      )
+      |> Page.paginate(:id, page, & &1)
+    end
+  end
+
+  defp get_claim(item) do
     with :ok <- open(item), do: {:ok, receipt(current(item))}
   end
 
-  def claim(scope, item, attrs) do
+  defp claim(scope, item, attrs) do
     with {:ok, %{runner_session_id: id, expected_epoch: expected}} <-
            parse_input(attrs, @session ++ [expected_epoch: :integer]),
          :ok <- open(item) do
@@ -80,7 +183,7 @@ defmodule Matara.Work.Approvals do
     end
   end
 
-  def release(item, attrs) do
+  defp release(item, attrs) do
     with {:ok, %{runner_session_id: id}} <- parse_input(attrs, @session),
          :ok <- open(item) do
       released =
@@ -104,7 +207,7 @@ defmodule Matara.Work.Approvals do
     end
   end
 
-  def raise_request(scope, item, attrs) do
+  defp raise_request(scope, item, attrs) do
     rules =
       @session ++
         [request_id: :id, tool_name: :nonempty_string, title: :nonempty_string, reason: :string]
@@ -134,7 +237,7 @@ defmodule Matara.Work.Approvals do
     end
   end
 
-  def get_request(item, id, params) do
+  defp get_request(item, id, params) do
     with {:ok, %{runner_session_id: session}} <- parse_input(params, @session),
          :ok <- open(item),
          :ok <- holds(item, session),
@@ -146,7 +249,7 @@ defmodule Matara.Work.Approvals do
     end
   end
 
-  def close_request(item, id, attrs) do
+  defp close_request(item, id, attrs) do
     with {:ok, %{runner_session_id: session}} <- parse_input(attrs, @session) do
       Repo.transact(fn ->
         with :ok <- open(item),
@@ -162,7 +265,7 @@ defmodule Matara.Work.Approvals do
     end
   end
 
-  def record_untranslatable(item, attrs) do
+  defp record_untranslatable(item, attrs) do
     with {:ok, fields} <-
            parse_input(attrs, @session ++ [request_id: :id, tool_name: :nonempty_string]) do
       Repo.transact(fn ->
@@ -175,7 +278,7 @@ defmodule Matara.Work.Approvals do
     end
   end
 
-  def list_waiting(requests, page) do
+  defp list_waiting(requests, page) do
     with {:ok, work_order_id} <- work_order_filter(page["work_order_id"]) do
       requests
       |> where([request], request.state == "waiting")
@@ -185,7 +288,7 @@ defmodule Matara.Work.Approvals do
     end
   end
 
-  def get(requests, id) do
+  defp get(requests, id) do
     case parse_uuid(id) do
       {:ok, id} ->
         requests
@@ -226,7 +329,7 @@ defmodule Matara.Work.Approvals do
     |> Map.merge(%{station_id: station_id, station_name: station_name})
   end
 
-  def answer(requests, user_id, id, attrs) do
+  defp answer(requests, user_id, id, attrs) do
     with %ApprovalRequest{} = request <- find(requests, id) || {:error, :not_found},
          {:ok, action} <- offered_action(request, attrs) do
       item = %{id: request.work_item_id, work_order_id: request.work_order_id}
@@ -260,35 +363,6 @@ defmodule Matara.Work.Approvals do
       end)
       |> notify(item)
     end
-  end
-
-  def answerable(scope) do
-    case Policy.approvals_for(scope) do
-      :all ->
-        ApprovalRequest
-
-      {:customer, user_id} ->
-        from request in ApprovalRequest,
-          join: work_order in WorkOrder,
-          on: work_order.id == request.work_order_id,
-          where:
-            coalesce(work_order.customer_id, work_order.submitted_by_user_id) ==
-              type(^user_id, Ecto.UUID)
-
-      :none ->
-        from(request in ApprovalRequest, where: false)
-    end
-  end
-
-  def waiting_by_work_order(scope) do
-    from request in answerable(scope),
-      where: request.state == "waiting",
-      group_by: request.work_order_id,
-      select: %{
-        work_order_id: request.work_order_id,
-        count: count(),
-        oldest_at: min(request.raised_at)
-      }
   end
 
   def close_ended(%type{} = event) when type in [WorkItemAccepted, WorkItemCancelled] do
@@ -325,7 +399,7 @@ defmodule Matara.Work.Approvals do
     |> close_all("session_lost", :system)
   end
 
-  def revision(item) do
+  defp revision(item) do
     with :ok <- open(item) do
       {:ok,
        Repo.aggregate(
@@ -544,4 +618,18 @@ defmodule Matara.Work.Approvals do
   end
 
   defp replaced, do: {:error, {:rule, "Approval session was replaced"}}
+
+  defp authorize_supplier(scope, action, work_item_id) do
+    with {:ok, item} <- Queries.WorkItems.find_runner_item(work_item_id),
+         :ok <- authorize(scope, action, item),
+         do: {:ok, item}
+  end
+
+  defp authorize(scope, action, item) when action in @supplier_actions do
+    if UseCases.WorkItems.supplier?(item, scope),
+      do: :ok,
+      else:
+        {:error,
+         {:forbidden, "Only the supplier of Work Item #{item.id} can #{@verbs[action]} it."}}
+  end
 end
