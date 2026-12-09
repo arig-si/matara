@@ -1,9 +1,5 @@
 defmodule Matara.Work.WorkOrder.Ask do
-  @moduledoc """
-  An Ask inside the `Matara.Work.WorkOrder` aggregate: a question about a Work
-  Item from its supplier to its customer, or from its customer's runner to its
-  supplier.
-  """
+  @moduledoc false
 
   use Ecto.Schema
 

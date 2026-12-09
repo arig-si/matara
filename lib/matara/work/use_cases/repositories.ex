@@ -1,21 +1,5 @@
 defmodule Matara.Work.UseCases.Repositories do
-  @moduledoc """
-  Who may use the Repositories of a Work Order. The Repositories
-  themselves are kept by `Matara.Repositories`; `Matara.CrossContext` asks here
-  first and then acts there.
-
-  The supplier of an open Work Item, one in handoff, pushed back, in work or in
-  review, creates a Repository of its Work Order. The state is read from the
-  Work Item's view, so a creation at the instant the Work Item leaves those
-  states acts on what it read.
-
-  Each of these returns the Work Order as `Matara.Repositories` takes it: its
-  `work_order_id` as text and its `floor_id`.
-
-  `record_repository_created/2` writes the History entry of a new Repository
-  in the caller's transaction, and `notify_repository_created/1` tells the
-  History's subscribers after it commits.
-  """
+  @moduledoc false
 
   import Ecto.Query
 

@@ -1,14 +1,5 @@
 defmodule Matara.Work.Views.WorkItemWanted do
-  @moduledoc """
-  What the platform wants of the runner of a Work Item, one row per Work Item,
-  written by `Matara.Work.Projections.Wanted` as
-  `Matara.Work.Wanted` decides it.
-
-  `value`, `ask_id`, `reason`, `detail` and `since` are what is wanted, and
-  `run` is the Run its Runner decided on. The other fields are what the
-  decision is made from: the Work Item's `state`, whether a Work Item above it
-  is paused, `paused_above`, and its Runner's `hold`.
-  """
+  @moduledoc false
   use Ecto.Schema
 
   alias Matara.Work.{Ids, WorkItemState}

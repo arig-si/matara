@@ -1,4 +1,6 @@
 defmodule Matara.Work.Events.AskAsked do
+  @moduledoc false
+
   use Ecto.Schema
 
   alias Matara.Work.Ids

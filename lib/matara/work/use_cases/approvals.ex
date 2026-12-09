@@ -1,55 +1,5 @@
 defmodule Matara.Work.UseCases.Approvals do
-  @moduledoc """
-  The approvals of a Work Item: a runner asking a person to allow a tool call,
-  and the person answering. They are kept in plain tables, have no aggregate
-  and append no event.
-
-  A runner session claims the approvals of its Work Item in
-  `work_item_approval_claims`, one row per Work Item. The row's `epoch` grows
-  with every claim and release. A claim names the `expected_epoch` it read and
-  takes the row only while the epoch is still that one, so of two claims made
-  on the same epoch one wins. A newer claim replaces the older session, whose
-  commands are then refused. Claiming again with the session that holds the
-  claim returns the claim.
-
-  The session that holds the claim raises an ApprovalRequest, in
-  `work_item_approval_requests`, reads it and closes it. Raising the same
-  `request_id` again returns the stored request. A request is `waiting`, then
-  `answered` or `closed`, and it leaves `waiting` in one statement that only
-  changes a waiting request, so it leaves once.
-
-  Only a person reads, lists and answers ApprovalRequests. A person who asks
-  for one by id and is neither the customer of its Work Order nor an owner is
-  refused; the lists hold only the requests the person may answer.
-
-  A person answers a waiting request with one of its offered actions, by the
-  same kind of statement, so of an answer and a close only one wins. Which
-  requests a person may read and answer is
-  `Matara.Work.Queries.Approvals.answerable/1`.
-
-  The supplier of a Work Item claims its approvals, reads and releases its
-  claim, raises, reads and closes its ApprovalRequests, records a permission it
-  could not translate into one and reads the revision of its approvals.
-
-  A waiting request is closed when it can no longer be answered: by
-  `close_ended/1`, which `Matara.Work.Projections.ApprovalClosing` calls
-  in the background, when its Work Item or its Work Order ends; when another session claims the approvals
-  of its Work Item or its own session releases the claim; and by `close_run/2`
-  when the runner token of its Run is revoked. A request closed this way is
-  `item_ended`, `order_ended` or `session_lost`.
-
-  The revision of a Work Item's approvals is the number of its requests that
-  left `waiting`; it grows whenever one is answered or closed.
-
-  Every command is refused once the Work Item or its Work Order has ended. No
-  lock is taken: a command that checks the claim or the Work Item at the
-  instant either changes acts on what it read.
-
-  Raising, answering and closing a request and recording an untranslatable
-  permission each write a History entry in the command's transaction and
-  notify the History's subscribers after it commits. `close_ended/1` and
-  `close_run/2` leave the notifying to their caller.
-  """
+  @moduledoc false
 
   import Ecto.Query
   import Matara.Input, only: [parse_input: 2, parse_input: 3, parse_uuid: 1, invalid_input: 2]

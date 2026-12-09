@@ -1,15 +1,5 @@
 defmodule Matara.Work.UseCases.Attachments do
-  @moduledoc """
-  The attachments of Work Items, with the rules of `Matara.Work.AttachmentInput`
-  for what may be attached, and the input Files a runner reads.
-
-  A member attaches any File of the Floor when submitting a Work Order. A
-  runner attaches what it can read through its Work Item: the Files attached to
-  it and the Files it returned. The Work Order aggregate decides that rule, so
-  `references/1` only checks the shape of a runner's entries.
-
-  The supplier of a Work Item reads its input Files.
-  """
+  @moduledoc false
 
   import Ecto.Query
 

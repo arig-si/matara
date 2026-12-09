@@ -1,28 +1,5 @@
 defmodule Matara.Work.UseCases.Runners do
-  @moduledoc """
-  The runner of a Work Item: what it reports, its token, and what it reads
-  about its own Work Item.
-
-  The supplier of a Work Item reports its heartbeat and its session, parks
-  itself and clears its parked mark, and reads the runner's view of it, its
-  bootstrap and its wake. The runtime reports the heartbeats of every runner
-  of a Floor and the actual state of every Work Item, lists the Runs of a
-  Floor and mints runner tokens. An admin revokes a runner token. An owner or
-  the customer retries the held runner of a Work Item.
-
-  What runners report is kept in `work_item_runners`, one row per Work Item. A
-  report reads the row, computes what to store from it, and writes it in one
-  statement that inserts the row or updates it. That statement refuses a
-  report of a Run earlier than the row's `run`. No lock is taken: two reports
-  at the same instant may both compute from the same row, and the later write
-  wins. It appends no event, except the reports of the actual state and of the
-  session, which `Matara.Work.Runner` hears.
-
-  A runner token names one Work Item and one Run. Revoking a token closes the
-  waiting ApprovalRequests its Run raised. No lock is taken and no event is
-  appended: a token minted at the instant its Work Item ends expires with the
-  others, because the lifetime is checked each time it is used.
-  """
+  @moduledoc false
 
   import Ecto.Query
   import Matara.Access.Scope, only: [is_admin: 1]

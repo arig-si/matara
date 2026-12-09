@@ -1,17 +1,5 @@
 defmodule Matara.Work.Views.WorkItemRunner do
-  @moduledoc """
-  What the runner of a Work Item, and the runtime that runs it, last reported
-  about it. It is written by the reports themselves, not by the events of the
-  Work Order.
-
-  `run` is the Run of the Work Item the runtime last reported in `actual`, or
-  the Run its Runner decided on, whichever is later. A report of an earlier
-  Run is refused.
-
-  `held` and `silences` follow the events of the Work Item's Runner,
-  `Matara.Work.Runner`: the reason it is held for, if it is, and how many
-  times in a row it was found not responding.
-  """
+  @moduledoc false
   use Ecto.Schema
 
   import Ecto.Query

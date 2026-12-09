@@ -1,28 +1,5 @@
 defmodule Matara.Work.History do
-  @moduledoc """
-  The History of a Work Order: the entries people read as its timeline, kept in
-  `Matara.Work.Views.WorkOrderHistoryEntry` and ordered by their `seq`.
-  `Matara.Work.Projections.History` writes the entries for the events of
-  the `work` partition.
-
-  `write/2` writes one entry in the caller's transaction. It takes the entry's
-  `work_order_id`, `work_item_id`, `kind`, one of `kinds/0`, and `actor`,
-  `{:user, id}`, `{:station, id}` or `:system`, and optionally `to_state`,
-  `detail` and `at`, the time it happened, now when left out. The actor is kept
-  with its name, and `from_state` is the `to_state` of the Work Item's latest
-  entry that has one.
-
-  An entry refers to a text of its Work Order by an id in its `detail`, under a
-  field that ends in `_text_id`, or `text_id`, as an event does. `put_texts/1`
-  reads the bodies of the texts of a list of entries at once and puts them in
-  each entry's `texts`, under the text's name: `understanding` for
-  `understanding_text_id`, `text` for `text_id`.
-
-  An entry is written in a transaction, so the writer calls `notify/1` once it
-  has committed; subscribers of `topic/1` are then told
-  `{:work_order_history, work_order_id}`, and subscribers of
-  `work_orders_topic/0` are told `:work_orders_changed`.
-  """
+  @moduledoc false
 
   import Ecto.Query
 

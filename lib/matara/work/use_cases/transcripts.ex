@@ -1,20 +1,5 @@
 defmodule Matara.Work.UseCases.Transcripts do
-  @moduledoc """
-  Keeps the transcripts of Work Items in `work_item_transcript_parts`, one row
-  per appended part. It appends no event and takes no lock.
-
-  The supplier of a Work Item appends to its transcript. Every person reads
-  it, and no runner or runtime does.
-
-  A part that names a `file` and a `from` is stored once: appending it again
-  returns the receipt of the stored part.
-
-  A transcript holds 64 MB across the attempts of its Work Item. The part that
-  reaches the limit is kept whole, and parts appended later are not stored.
-  Once the stored parts have reached the limit, every read, of one attempt or
-  of all, ends with the cut line. Nothing keeps a running total: appends at the
-  same instant may store parts past the limit, and a read returns those too.
-  """
+  @moduledoc false
 
   import Ecto.Query
   import Matara.Input, only: [parse_input: 3, parse_counter: 2, invalid_input: 2]
