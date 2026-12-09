@@ -1,10 +1,4 @@
 defmodule Matara.Work.UseCases.Inbox do
-  @moduledoc """
-  The inbox of a Work Item: listing its unread entries, marking them read,
-  reading a batch and subscribing to it. Only the supplier of the Work Item,
-  its own runner on its Station, does these.
-  """
-
   import Ecto.Query
 
   alias Matara.{Input, Repo}
