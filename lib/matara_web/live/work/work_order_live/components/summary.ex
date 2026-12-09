@@ -3,7 +3,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
   use Phoenix.Component
 
   alias MataraWeb.Components.MishkaButton
-  alias MataraWeb.Components.Card
+  alias MataraWeb.Components.MishkaCard
   alias MataraWeb.Components.Headless.Meter
   alias MataraWeb.Components.Molecules.Fact
   alias MataraWeb.Components.Molecules.StepLine
@@ -17,7 +17,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
 
   def summary(assigns) do
     ~H"""
-    <Card.card
+    <MishkaCard.mishka_card
       variant="theme-panel"
       class={["wop-summary", is_nil(@data.ended_at) && "wop-summary-running"]}
       id="work-order-summary"
@@ -92,7 +92,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
           Change budget
         </MishkaButton.mishka_button>
       </Element.actions>
-    </Card.card>
+    </MishkaCard.mishka_card>
     """
   end
 

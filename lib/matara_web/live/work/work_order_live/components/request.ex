@@ -2,7 +2,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Request do
   @moduledoc false
   use Phoenix.Component
 
-  alias MataraWeb.Components.Card
+  alias MataraWeb.Components.MishkaCard
   alias MataraWeb.Components.Molecules.ExpandableMarkdown
   alias MataraWeb.Components.Atoms.Markdown
   alias MataraWeb.Work.WorkOrderLive.Components.RequestElements, as: Element
@@ -12,7 +12,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Request do
 
   def request(assigns) do
     ~H"""
-    <Card.card
+    <MishkaCard.mishka_card
       variant="theme-panel"
       class="wop-request"
       id="work-order-request"
@@ -41,7 +41,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Request do
       >
         <.earlier :for={round <- @data.rounds} round={round} />
       </Element.history>
-    </Card.card>
+    </MishkaCard.mishka_card>
     """
   end
 

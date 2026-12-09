@@ -153,10 +153,6 @@
 @theme inline {
   --font-sans: var(--page-font);
   --font-mono: var(--code-font);
-  --color-ink: var(--text);
-  --color-ground: var(--ground);
-  --color-panel: var(--panel-fill);
-  --color-panel-edge: var(--panel-border);
   --radius-control: var(--button-radius);
 }
 
