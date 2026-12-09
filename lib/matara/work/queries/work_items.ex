@@ -1,4 +1,4 @@
-defmodule Matara.Work.WorkItems do
+defmodule Matara.Work.Queries.WorkItems do
   @moduledoc """
   The reads of Work Items, all from the views.
 
@@ -16,8 +16,9 @@ defmodule Matara.Work.WorkItems do
   import Ecto.Query
 
   alias Matara.Access.Scope
-  alias Matara.{Repo, Revisions}
+  alias Matara.{Page, Repo, Revisions}
   alias Matara.Work.Ids
+  alias Matara.Work.Queries
   alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkItemWanted, WorkOrder}
 
   @texts [:request_text, :acceptance_text, :commitment_text, :result_text]
@@ -70,7 +71,7 @@ defmodule Matara.Work.WorkItems do
     end
   end
 
-  def get(scope, id) do
+  def get_work_item(scope, id) do
     with {:ok, item} <- fetch(scope, id) do
       item = Repo.preload(item, @preloads)
       if scope.kind == :runner, do: {:ok, with_allocation(item)}, else: {:ok, item}
@@ -144,6 +145,45 @@ defmodule Matara.Work.WorkItems do
           wanted: %{reason: wanted.reason, detail: wanted.detail, since: wanted.since}
         }
       }
+  end
+
+  def list_work_items(scope, work_order_id, page) do
+    with {:ok, id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id) do
+      scope
+      |> readable()
+      |> where([item], item.work_order_id == ^id)
+      |> paginate_work_items(page)
+    end
+  end
+
+  def list_children(scope, parent_id, page) do
+    with {:ok, parent} <- fetch(scope, parent_id),
+         do: parent.id |> children() |> paginate_work_items(page)
+  end
+
+  def get_budget(scope, work_item_id) do
+    with {:ok, item} <- fetch(scope, work_item_id), do: {:ok, budget(item)}
+  end
+
+  def list_troubled_work_items(scope, work_order_id, page) do
+    with {:ok, id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id),
+         {:ok, page} <-
+           scope
+           |> troubled(id)
+           |> Page.paginate(:id, page, & &1, Ids.work_item_id_format()) do
+      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
+    end
+  end
+
+  defp paginate_work_items(query, page) do
+    with {:ok, page} <- Page.paginate(query, :id, page, & &1, Ids.work_item_id_format()) do
+      {:ok,
+       %{
+         page
+         | data: Repo.preload(page.data, @preloads),
+           next_after: page.next_after && to_string(page.next_after)
+       }}
+    end
   end
 
   defp none, do: from(item in WorkItem, where: false)

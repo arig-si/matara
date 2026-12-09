@@ -21,8 +21,7 @@ defmodule Matara.Work.RepositoryAccess do
   import Ecto.Query
 
   alias Matara.Repo
-  alias Matara.Work
-  alias Matara.Work.{Ids, Policy, Views}
+  alias Matara.Work.{Ids, Policy, Queries, Views}
   alias Matara.Work.History
 
   @open_states ~w(in_handoff pushed_back in_work in_review)
@@ -38,7 +37,7 @@ defmodule Matara.Work.RepositoryAccess do
   def authorize(scope, action, work_order_id)
       when action in [:list_repositories, :fetch_repository, :push_repository] do
     with :ok <- authorize_action(scope, action),
-         {:ok, work_order} <- Work.get_work_order(scope, work_order_id) do
+         {:ok, work_order} <- Queries.WorkOrders.get_work_order(scope, work_order_id) do
       {:ok, %{work_order_id: to_string(work_order.id), floor_id: work_order.floor_id}}
     end
   end

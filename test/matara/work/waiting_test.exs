@@ -4,7 +4,8 @@ defmodule Matara.Work.WaitingTest do
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions}
   alias Matara.Access.Scope
   alias Matara.Work
-  alias Matara.Work.{Approvals, Asks, Views}
+  alias Matara.Work.{Approvals, Views}
+  alias Matara.Work.Queries.Asks
   alias Matara.Work.Text
 
   setup do

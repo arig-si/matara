@@ -1,4 +1,4 @@
-defmodule Matara.Work.WorkItemsTest do
+defmodule Matara.Work.Queries.WorkItemsTest do
   use Matara.DataCase, async: true
 
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions}

@@ -10,7 +10,7 @@ defmodule Matara.Work.UseCases.Asks do
 
   alias Matara.Access.Scope
   alias Matara.Repo
-  alias Matara.Work.{Asks, Ids, Text, Views, WorkItems, WorkOrder}
+  alias Matara.Work.{Ids, Queries, Text, Views, WorkOrder}
   alias Matara.Work.UseCases
   alias Matara.Work.WorkOrder.Params
 
@@ -45,7 +45,7 @@ defmodule Matara.Work.UseCases.Asks do
 
   defp ask(scope, work_item_id, attrs, ask_id) do
     with {:ok, params} <- Params.ask(attrs),
-         {:ok, item, _revision} <- WorkItems.find_with_revision(scope, work_item_id),
+         {:ok, item, _revision} <- Queries.WorkItems.find_with_revision(scope, work_item_id),
          {:ok, ask_to} <- ask_to(scope, item) do
       {params, texts} =
         params
@@ -88,7 +88,7 @@ defmodule Matara.Work.UseCases.Asks do
   end
 
   defp authorize(scope, :answer, ask) do
-    if Asks.addressed_to?(ask, scope),
+    if Queries.Asks.ask_addressed_to?(ask, scope),
       do: :ok,
       else: forbidden("Ask #{ask.id} is not addressed to you.")
   end
