@@ -10,6 +10,16 @@ defmodule Matara.Revisions.Queries.Stations do
 
   def stations, do: from(station in Station)
 
+  def station_counts(revision_ids) do
+    Repo.all(
+      from station in Station,
+        where: station.revision_id in ^revision_ids,
+        group_by: station.revision_id,
+        select: {station.revision_id, count(station.id)}
+    )
+    |> Map.new()
+  end
+
   def find_station_id_for_handoff(revision_id, parent_station_id, target) do
     with {:ok, parent} <- fetch(in_revision(Station, revision_id), parent_station_id),
          {:ok, group} <- fetch(in_revision(StationGroup, revision_id), parent.group_id) do

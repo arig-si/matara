@@ -28,6 +28,32 @@ defmodule Matara.Floors.UseCases.Floors do
     end
   end
 
+  def list_floors_by_name(scope, limit) do
+    with :ok <- authorize(scope, :list_floors_by_name) do
+      rows =
+        Repo.all(
+          from floor in Queries.Floors.floors(),
+            order_by: [asc: floor.name, asc: floor.id],
+            limit: ^(limit + 1),
+            select: %{
+              id: floor.id,
+              name: floor.name,
+              default_revision_id: floor.default_revision_id
+            }
+        )
+
+      {data, rest} = Enum.split(rows, limit)
+      {:ok, %{data: data, more?: rest != []}}
+    end
+  end
+
+  def get_floor(scope, id) do
+    with :ok <- authorize(scope, :get_floor),
+         {:ok, floor} <- fetch(Queries.Floors.floors(), id) do
+      {:ok, Map.take(floor, [:id, :name, :default_revision_id])}
+    end
+  end
+
   def create_floor(scope, attrs) do
     transact_change(fn ->
       with :ok <- authorize(scope, :create_floor) do
@@ -115,6 +141,10 @@ defmodule Matara.Floors.UseCases.Floors do
   defp authorize(%Scope{kind: :runtime}, :list_floors), do: :ok
   defp authorize(%Scope{kind: :person}, :list_floors), do: :ok
   defp authorize(%Scope{kind: :runner}, :list_floors), do: :ok
+
+  defp authorize(%Scope{kind: :person}, action) when action in [:list_floors_by_name, :get_floor],
+    do: :ok
+
   defp authorize(scope, action) when is_admin(scope) and action in @admin_actions, do: :ok
   defp authorize(_scope, _action), do: {:error, :forbidden}
 end

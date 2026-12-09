@@ -27,6 +27,7 @@ defmodule Matara.Work do
   defdelegate list_work_orders(scope, page), to: UseCases.WorkOrders
   defdelegate list_screen_work_orders(scope, limit), to: UseCases.WorkOrders
   defdelegate needs_you_work_order_count(scope), to: UseCases.WorkOrders
+  defdelegate floor_work_order_stats(scope, floor_ids), to: UseCases.WorkOrders
   defdelegate floor_has_work_orders?(floor_id), to: Queries.WorkOrders
   defdelegate subscribe_work_orders, to: Queries.WorkOrders
   defdelegate root_push_back(work_order_id), to: Queries.WorkOrders

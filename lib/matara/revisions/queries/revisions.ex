@@ -37,6 +37,16 @@ defmodule Matara.Revisions.Queries.Revisions do
     |> Map.new()
   end
 
+  def revision_counts(floor_ids) do
+    Repo.all(
+      from rev in Revision,
+        where: rev.floor_id in ^floor_ids,
+        group_by: rev.floor_id,
+        select: {rev.floor_id, count(rev.id)}
+    )
+    |> Map.new()
+  end
+
   def visible_revision_ids(scope, floor_ids) do
     Repo.all(
       from rev in visible_revisions(scope),

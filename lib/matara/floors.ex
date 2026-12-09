@@ -21,6 +21,8 @@ defmodule Matara.Floors do
 
   defdelegate notify_change, to: UseCases.Floors
   defdelegate list_floors(scope, page, runner_floor_ids), to: UseCases.Floors
+  defdelegate list_floors_by_name(scope, limit), to: UseCases.Floors
+  defdelegate get_floor(scope, id), to: UseCases.Floors
   defdelegate create_floor(scope, attrs), to: UseCases.Floors
   defdelegate set_default_revision(scope, floor, revision_id), to: UseCases.Floors
   defdelegate rename_floor(scope, id, attrs), to: UseCases.Floors
