@@ -1,8 +1,0 @@
-.flash-group {
-  width: min(var(--content-width), calc(100% - 2 * var(--content-gutter)));
-  margin-inline: auto;
-}
-
-.flash-group:has(> [role="alert"]:not([hidden])) {
-  padding-block-start: 26px;
-}

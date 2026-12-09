@@ -1,7 +1,7 @@
 defmodule Matara.Work.Views.WorkItemWanted do
   @moduledoc """
   What the platform wants of the runner of a Work Item, one row per Work Item,
-  written by `Matara.Work.WantedProjection` as
+  written by `Matara.Work.Projections.Wanted` as
   `Matara.Work.Wanted` decides it.
 
   `value`, `ask_id`, `reason`, `detail` and `since` are what is wanted, and

@@ -5,7 +5,7 @@ defmodule Matara.Work.ApprovalAnswersTest do
   alias Matara.Access.{Scope, Tokens}
   alias Matara.EventStore.Projection
   alias Matara.Work
-  alias Matara.Work.ApprovalClosingProjection
+  alias Matara.Work.Projections
   alias Matara.Work.Views.WorkOrderHistoryEntry
 
   @runtime %Scope{kind: :runtime}
@@ -211,7 +211,7 @@ defmodule Matara.Work.ApprovalAnswersTest do
   describe "a waiting request is closed in the background when" do
     setup do
       projection = %{
-        ApprovalClosingProjection.projection()
+        Projections.ApprovalClosing.projection()
         | name: "work_item_approval_closing_#{System.unique_integer([:positive])}"
       }
 

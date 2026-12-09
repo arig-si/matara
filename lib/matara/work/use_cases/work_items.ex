@@ -21,7 +21,7 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   alias Matara.{Floors, Input, Page, Repo, Repositories, Revisions}
   alias Matara.Access.Scope
-  alias Matara.Work.{Ids, InboxProjection, InboxWording, Text, Views}
+  alias Matara.Work.{Ids, InboxWording, Projections, Text, Views}
   alias Matara.Work.{Queries, UseCases, WorkOrder}
   alias Matara.Work.Events.Attachment
   alias Matara.Work.WorkOrder.Params
@@ -317,11 +317,11 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   def subscribe_inbox(scope, work_item_id) do
     with {:ok, id} <- authorize_inbox(scope, work_item_id),
-         do: Phoenix.PubSub.subscribe(Matara.PubSub, InboxProjection.topic(id))
+         do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.Inbox.topic(id))
   end
 
   def unsubscribe_inbox(work_item_id),
-    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, InboxProjection.topic(work_item_id))
+    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, Projections.Inbox.topic(work_item_id))
 
   def supplier?(item, %Scope{kind: :runner} = scope),
     do: scope.subject_id == to_string(item.id) and scope.station_id == item.station_id

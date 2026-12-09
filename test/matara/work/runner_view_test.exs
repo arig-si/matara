@@ -7,7 +7,7 @@ defmodule Matara.Work.RunnerViewTest do
   alias Matara.Access.{Scope, Tokens}
   alias Matara.EventStore.Projection
   alias Matara.Work
-  alias Matara.Work.InboxProjection
+  alias Matara.Work.Projections
   alias Matara.Work.Views.WorkItem
 
   @runtime %Scope{kind: :runtime}
@@ -59,7 +59,7 @@ defmodule Matara.Work.RunnerViewTest do
     child = to_string(child)
 
     projection = %{
-      InboxProjection.projection()
+      Projections.Inbox.projection()
       | name: "work_item_inbox_#{System.unique_integer([:positive])}"
     }
 
