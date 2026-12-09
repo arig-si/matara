@@ -14,21 +14,12 @@ defmodule MataraWeb.Floors.FloorLive.Components.Marks do
       <span class="sr-only">Default</span>
     </span>
     <span :if={@frozen?} class="inline-flex" title="Frozen">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        class="size-4"
-        aria-hidden="true"
-      >
-        <path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7" />
-        <path d="m9.5 3.8 2.5 2.2 2.5-2.2M9.5 20.2l2.5-2.2 2.5 2.2" />
-      </svg>
+      <.mishka_icon name="hero-lock-closed" class="size-4" />
       <span class="sr-only">Frozen</span>
+    </span>
+    <span :if={!@frozen?} class="inline-flex" title="Editable">
+      <.mishka_icon name="hero-lock-open" class="size-4" />
+      <span class="sr-only">Editable</span>
     </span>
     """
   end

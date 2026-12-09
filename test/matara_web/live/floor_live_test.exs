@@ -64,7 +64,7 @@ defmodule MataraWeb.FloorLiveTest do
       floor = floor_with_two_revisions(ctx)
 
       assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
-      assert tab_labels(view) == ["Revision 2 Default", "Revision 1 Frozen"]
+      assert tab_labels(view) == ["Revision 2 DefaultEditable", "Revision 1 Frozen"]
       assert selected_tab(view) =~ "Revision 2"
     end
 
@@ -128,7 +128,7 @@ defmodule MataraWeb.FloorLiveTest do
       assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=2")
       labels = tab_labels(view)
       assert length(labels) == 21
-      assert List.last(labels) == "Revision 2"
+      assert List.last(labels) == "Revision 2 Editable"
       assert has_element?(view, "#floor-more-revisions", "Show older Revisions")
 
       view |> element("#floor-more-revisions") |> render_click()
@@ -257,7 +257,7 @@ defmodule MataraWeb.FloorLiveTest do
 
       assert {:ok, fork} = Revisions.fork_revision(ctx.scope, floor.default_revision_id)
       assert has_element?(view, "#floor-revisions-count", "3")
-      assert tab_labels(view) |> hd() == "Revision 3"
+      assert tab_labels(view) |> hd() == "Revision 3 Editable"
       assert fork.number == 3
 
       assert {:ok, _} = CrossContext.rename_floor(ctx.scope, floor.id, %{"name" => "Renamed"})
