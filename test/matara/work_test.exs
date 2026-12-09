@@ -159,10 +159,10 @@ defmodule Matara.Work.WorkTest do
       assert {:error, :not_found} = Work.get_work_order(runner, other.id)
     end
 
-    test "shows the runtime nothing", ctx do
+    test "refuses the runtime", ctx do
       {:ok, submitted} = Work.submit_work_order(ctx.member, ctx.attrs)
 
-      assert {:error, :not_found} =
+      assert {:error, :forbidden} =
                Work.get_work_order(%Scope{kind: :runtime}, submitted.id)
     end
 
@@ -245,7 +245,7 @@ defmodule Matara.Work.WorkTest do
       assert {:ok, page} = Work.list_work_orders(runner, %{})
       assert ids(page) == [ctx.first.id]
 
-      assert {:ok, %{data: []}} = Work.list_work_orders(%Scope{kind: :runtime}, %{})
+      assert {:error, :forbidden} = Work.list_work_orders(%Scope{kind: :runtime}, %{})
     end
   end
 
@@ -877,6 +877,10 @@ defmodule Matara.Work.WorkTest do
 
       assert {:error, :not_found} = Work.list_asks(ctx.packer, other.id, %{})
       assert {:error, :not_found} = Work.list_asks(ctx.member, "nope", %{})
+
+      runtime = %Scope{kind: :runtime}
+      assert {:error, :forbidden} = Work.list_asks(runtime, ctx.submitted.id, %{})
+      assert {:error, :forbidden} = Work.list_addressed_open_asks(runtime, ctx.submitted.id, %{})
     end
   end
 

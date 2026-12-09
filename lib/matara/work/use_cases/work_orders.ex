@@ -1,15 +1,92 @@
 defmodule Matara.Work.UseCases.WorkOrders do
   @moduledoc """
-  Submits a Work Order, and appends the commands of every slice to the stream
-  of its `Matara.Work.WorkOrder` aggregate. A member may submit one.
+  Submits a Work Order and reads Work Orders and their History, and appends
+  the commands of every slice to the stream of its `Matara.Work.WorkOrder`
+  aggregate.
+
+  A member may submit a Work Order. A person or a runner reads Work Orders and
+  their History, and `Matara.Work.Queries.WorkOrders` decides which; a runtime
+  reads none. Only a person lists the Work Orders screen.
   """
 
+  import Ecto.Query
   import Matara.Access.Scope, only: [is_member: 1]
 
-  alias Matara.{Accounts, EventStore, Input, Repo, Revisions}
+  alias Matara.{Accounts, EventStore, Input, Page, Repo, Revisions}
+  alias Matara.Access.Scope
   alias Matara.EventStore.Aggregate
-  alias Matara.Work.{Attachments, Codec, Ids, Partition, Text, Views, WorkOrder}
+  alias Matara.Work.{Attachments, Codec, History, Ids, Partition, Text, Views, WorkOrder}
+  alias Matara.Work.Queries
   alias Matara.Work.WorkOrder.Params
+
+  @reads [:get_work_order, :list_work_orders, :list_history, :subscribe_history]
+
+  def get_work_order(scope, id) do
+    with :ok <- authorize(scope, :get_work_order),
+         {:ok, id} <- parse_id(id),
+         %Views.WorkOrder{} = work_order <-
+           scope
+           |> Queries.WorkOrders.fetchable()
+           |> Queries.WorkOrders.with_root()
+           |> where([o], o.id == ^id)
+           |> Repo.one() || {:error, :not_found} do
+      {:ok, work_order}
+    end
+  end
+
+  def list_work_orders(scope, page) do
+    with :ok <- authorize(scope, :list_work_orders),
+         {:ok, filters} <-
+           Input.parse_input(page, [floor_id: :id, order: ~w(asc desc)], [:floor_id, :order]),
+         {:ok, page} <-
+           scope
+           |> Queries.WorkOrders.listable()
+           |> Queries.WorkOrders.with_root()
+           |> where_floor(filters[:floor_id])
+           |> Page.paginate(:id, page, & &1, Ids.work_order_id_format(), direction(filters)) do
+      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
+    end
+  end
+
+  def list_screen_work_orders(scope, limit) do
+    with :ok <- authorize(scope, :list_screen_work_orders) do
+      {rows, rest} =
+        scope
+        |> Queries.WorkOrders.screen_sections()
+        |> Enum.reduce_while([], fn section, rows ->
+          case limit + 1 - length(rows) do
+            0 -> {:halt, rows}
+            wanted -> {:cont, rows ++ Repo.all(limit(section, ^wanted))}
+          end
+        end)
+        |> Enum.split(limit)
+
+      {:ok, %{data: rows, more?: rest != []}}
+    end
+  end
+
+  def list_history(scope, work_order_id, page) do
+    with :ok <- authorize(scope, :list_history),
+         {:ok, id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id),
+         {:ok, filters} <- Input.parse_input(page, [order: ~w(asc desc)], [:order]),
+         {:ok, query} <-
+           Queries.WorkOrders.where_kinds(
+             Queries.WorkOrders.readable_history(scope),
+             page["kind"]
+           ),
+         {:ok, page} <-
+           query
+           |> where([entry], entry.work_order_id == ^id)
+           |> Page.paginate_by_seq(page, direction(filters), & &1) do
+      {:ok, %{page | data: History.put_texts(page.data)}}
+    end
+  end
+
+  def subscribe_history(scope, work_order_id) do
+    with :ok <- authorize(scope, :subscribe_history),
+         {:ok, id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id),
+         do: Phoenix.PubSub.subscribe(Matara.PubSub, History.topic(id))
+  end
 
   def submit_work_order(scope, attrs, opts \\ []) do
     with :ok <- authorize(scope, :submit_work_order),
@@ -96,6 +173,21 @@ defmodule Matara.Work.UseCases.WorkOrders do
     end)
   end
 
+  defp parse_id(id) do
+    with :error <- Ids.parse_work_order_id(id), do: {:error, :not_found}
+  end
+
+  defp where_floor(query, nil), do: query
+  defp where_floor(query, floor_id), do: where(query, [o], o.floor_id == ^floor_id)
+
+  defp direction(%{order: "desc"}), do: :desc
+  defp direction(_filters), do: :asc
+
   defp authorize(scope, :submit_work_order) when is_member(scope), do: :ok
+
+  defp authorize(%Scope{kind: kind}, action) when kind in [:person, :runner] and action in @reads,
+    do: :ok
+
+  defp authorize(%Scope{kind: :person}, :list_screen_work_orders), do: :ok
   defp authorize(_scope, _action), do: {:error, :forbidden}
 end

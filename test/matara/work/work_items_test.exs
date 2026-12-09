@@ -1,4 +1,4 @@
-defmodule Matara.Work.Queries.WorkItemsTest do
+defmodule Matara.Work.WorkItemsTest do
   use Matara.DataCase, async: true
 
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions}
@@ -113,9 +113,9 @@ defmodule Matara.Work.Queries.WorkItemsTest do
                Work.get_work_item(ctx.supplier, ctx.root)
     end
 
-    test "a runner reads no other Work Item, and a runtime none", ctx do
+    test "a runner reads no other Work Item, and a runtime is refused", ctx do
       assert {:error, :not_found} = Work.get_work_item(ctx.supplier, ctx.packing)
-      assert {:error, :not_found} = Work.get_work_item(@runtime, ctx.root)
+      assert {:error, :forbidden} = Work.get_work_item(@runtime, ctx.root)
       assert {:error, :not_found} = Work.get_work_item(ctx.member, "nope")
     end
   end
@@ -154,10 +154,10 @@ defmodule Matara.Work.Queries.WorkItemsTest do
       assert ids(page) == [ctx.wrapping]
     end
 
-    test "lists for a runner only its own Work Item, and nothing for a runtime", ctx do
+    test "lists for a runner only its own Work Item, and refuses a runtime", ctx do
       assert {:ok, page} = Work.list_work_items(ctx.packing_supplier, ctx.work_order_id, %{})
       assert ids(page) == [ctx.packing]
-      assert {:error, :not_found} = Work.list_work_items(@runtime, ctx.work_order_id, %{})
+      assert {:error, :forbidden} = Work.list_work_items(@runtime, ctx.work_order_id, %{})
     end
   end
 
@@ -174,7 +174,7 @@ defmodule Matara.Work.Queries.WorkItemsTest do
 
     test "lists for a runner only the children of its own Work Item", ctx do
       assert {:error, :not_found} = Work.list_children(ctx.packing_supplier, ctx.root, %{})
-      assert {:error, :not_found} = Work.list_children(@runtime, ctx.root, %{})
+      assert {:error, :forbidden} = Work.list_children(@runtime, ctx.root, %{})
     end
   end
 
@@ -210,7 +210,7 @@ defmodule Matara.Work.Queries.WorkItemsTest do
     test "is read by a person, and by a runner only for its own Work Item", ctx do
       assert {:ok, %{children: [_, _]}} = Work.get_budget(ctx.member, ctx.root)
       assert {:error, :not_found} = Work.get_budget(ctx.packing_supplier, ctx.root)
-      assert {:error, :not_found} = Work.get_budget(@runtime, ctx.root)
+      assert {:error, :forbidden} = Work.get_budget(@runtime, ctx.root)
     end
   end
 
@@ -267,7 +267,7 @@ defmodule Matara.Work.Queries.WorkItemsTest do
       assert {:ok, %{data: []}} =
                Work.list_troubled_work_items(ctx.supplier, ctx.work_order_id, %{})
 
-      assert {:error, :not_found} =
+      assert {:error, :forbidden} =
                Work.list_troubled_work_items(@runtime, ctx.work_order_id, %{})
     end
   end

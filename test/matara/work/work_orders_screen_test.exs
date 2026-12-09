@@ -1,4 +1,4 @@
-defmodule Matara.Work.Queries.WorkOrdersTest do
+defmodule Matara.Work.WorkOrdersScreenTest do
   use Matara.DataCase, async: true
 
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions}
@@ -146,5 +146,12 @@ defmodule Matara.Work.Queries.WorkOrdersTest do
 
     {:ok, %{data: rows}} = Work.list_screen_work_orders(ctx.stranger, 10)
     assert Enum.all?(rows, &(&1.ask_count == 0 and &1.approval_count == 0))
+  end
+
+  test "refuses everyone but a person", ctx do
+    runner = %Scope{kind: :runner, subject_id: to_string(ctx.orders.b.root)}
+
+    for scope <- [runner, %Scope{kind: :runtime}],
+        do: assert({:error, :forbidden} = Work.list_screen_work_orders(scope, 10))
   end
 end

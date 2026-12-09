@@ -23,26 +23,26 @@ defmodule Matara.Work do
   alias Matara.Work.{Ids, Policy, Queries, Runner, UseCases, Views}
   alias Matara.Work.WorkOrder.Params
 
-  defdelegate get_work_order(scope, id), to: Queries.WorkOrders
-  defdelegate list_work_orders(scope, page), to: Queries.WorkOrders
-  defdelegate list_screen_work_orders(scope, limit), to: Queries.WorkOrders
+  defdelegate get_work_order(scope, id), to: UseCases.WorkOrders
+  defdelegate list_work_orders(scope, page), to: UseCases.WorkOrders
+  defdelegate list_screen_work_orders(scope, limit), to: UseCases.WorkOrders
   defdelegate needs_you_work_order_count(scope), to: Queries.WorkOrders
   defdelegate floor_has_work_orders?(floor_id), to: Queries.WorkOrders
   defdelegate subscribe_work_orders, to: Queries.WorkOrders
   defdelegate root_push_back(work_order_id), to: Queries.WorkOrders
-  defdelegate list_history(scope, work_order_id, page), to: Queries.WorkOrders
+  defdelegate list_history(scope, work_order_id, page), to: UseCases.WorkOrders
   defdelegate history_kinds, to: Queries.WorkOrders
-  defdelegate subscribe_history(scope, work_order_id), to: Queries.WorkOrders
+  defdelegate subscribe_history(scope, work_order_id), to: UseCases.WorkOrders
   defdelegate unsubscribe_history(work_order_id), to: Queries.WorkOrders
 
-  defdelegate get_work_item(scope, id), to: Queries.WorkItems
-  defdelegate list_work_items(scope, work_order_id, page), to: Queries.WorkItems
-  defdelegate list_children(scope, parent_id, page), to: Queries.WorkItems
-  defdelegate get_budget(scope, work_item_id), to: Queries.WorkItems
-  defdelegate list_troubled_work_items(scope, work_order_id, page), to: Queries.WorkItems
+  defdelegate get_work_item(scope, id), to: UseCases.WorkItems
+  defdelegate list_work_items(scope, work_order_id, page), to: UseCases.WorkItems
+  defdelegate list_children(scope, parent_id, page), to: UseCases.WorkItems
+  defdelegate get_budget(scope, work_item_id), to: UseCases.WorkItems
+  defdelegate list_troubled_work_items(scope, work_order_id, page), to: UseCases.WorkItems
 
-  defdelegate list_asks(scope, work_order_id, page), to: Queries.Asks
-  defdelegate list_addressed_open_asks(scope, work_order_id, page), to: Queries.Asks
+  defdelegate list_asks(scope, work_order_id, page), to: UseCases.Asks
+  defdelegate list_addressed_open_asks(scope, work_order_id, page), to: UseCases.Asks
   defdelegate ask_recipient_name(ask), to: Queries.Asks
   defdelegate ask_addressed_to?(ask, scope), to: Queries.Asks
 

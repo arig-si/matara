@@ -1,9 +1,9 @@
 defmodule Matara.Work.Queries.Asks do
   @moduledoc """
-  The reads of Asks, from `Matara.Work.Views.Ask`, and who an Ask waits on.
+  Queries of Asks, from `Matara.Work.Views.Ask`, and who an Ask waits on.
 
-  A person lists the Asks of every Work Order. A runner lists the Asks its
-  Work Item asked or was asked.
+  `listable/1` holds the Asks a reader lists: every Ask for a person, the Asks
+  its Work Item asked or was asked for a runner.
 
   An Ask to a user is addressed to that user and to every owner. An Ask to a
   Station is addressed to the runner of the Work Item it names in
@@ -14,8 +14,8 @@ defmodule Matara.Work.Queries.Asks do
   import Ecto.Query
 
   alias Matara.Access.Scope
-  alias Matara.{Input, Page, Repo, Revisions}
-  alias Matara.Work.{Ids, Queries, Views}
+  alias Matara.{Repo, Revisions}
+  alias Matara.Work.{Ids, Views}
 
   def ask_recipient_name(%Views.Ask{asked_to_kind: :station, asked_to_id: id}) do
     case Repo.get(Revisions.stations(), id) do
@@ -65,38 +65,6 @@ defmodule Matara.Work.Queries.Asks do
   def open_addressed(scope),
     do: addressed(from(ask in Views.Ask, where: ask.state == :open), scope)
 
-  def list_asks(scope, work_order_id, page) do
-    with {:ok, id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id),
-         {:ok, filters} <-
-           Input.parse_input(
-             page,
-             [state: ~w(open answered closed), addressed_to: ["me"]],
-             [:state, :addressed_to]
-           ),
-         {:ok, page} <-
-           scope
-           |> listable()
-           |> where([ask], ask.work_order_id == ^id)
-           |> where_state(filters[:state])
-           |> where_addressed(filters[:addressed_to], scope)
-           |> preload([:text, :answer_text])
-           |> Page.paginate(:id, page, & &1, Ids.ask_id_format()) do
-      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
-    end
-  end
-
-  def list_addressed_open_asks(scope, work_order_id, page) do
-    with {:ok, work_order_id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id),
-         {:ok, page} <-
-           scope
-           |> open_addressed()
-           |> where([ask], ask.work_order_id == ^work_order_id)
-           |> preload(:text)
-           |> Page.paginate(:id, page, & &1, Ids.ask_id_format()) do
-      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
-    end
-  end
-
   def open_addressed_by_work_order(%Scope{kind: :person} = scope) do
     from ask in open_addressed(scope),
       group_by: ask.work_order_id,
@@ -106,7 +74,7 @@ defmodule Matara.Work.Queries.Asks do
   def open_addressed_by_work_order(_scope),
     do: from(ask in Views.Ask, where: false, select: %{work_order_id: ask.work_order_id})
 
-  defp listable(%Scope{kind: :runner, subject_id: item_id}) do
+  def listable(%Scope{kind: :runner, subject_id: item_id}) do
     case Ids.parse_work_item_id(item_id) do
       {:ok, item_id} ->
         from ask in Views.Ask,
@@ -117,11 +85,5 @@ defmodule Matara.Work.Queries.Asks do
     end
   end
 
-  defp listable(_scope), do: Views.Ask
-
-  defp where_state(query, nil), do: query
-  defp where_state(query, state), do: where(query, [ask], ask.state == ^state)
-
-  defp where_addressed(query, nil, _scope), do: query
-  defp where_addressed(query, "me", scope), do: addressed(query, scope)
+  def listable(_scope), do: Views.Ask
 end

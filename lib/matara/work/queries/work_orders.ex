@@ -1,10 +1,10 @@
 defmodule Matara.Work.Queries.WorkOrders do
   @moduledoc """
-  The reads of Work Orders and of their History, from the views.
+  Queries of Work Orders and of their History, from the views.
 
   A person reads every Work Order. A runner reads the Work Order of its own
-  Work Item, and lists the Work Orders it is the root Work Item of. A runtime
-  reads none. A runner reads the History entries of its own Work Item.
+  Work Item, and lists the Work Orders it is the root Work Item of. A runner
+  reads the History entries of its own Work Item.
 
   The Work Orders screen lists the Work Orders a person sees.
 
@@ -22,39 +22,12 @@ defmodule Matara.Work.Queries.WorkOrders do
   import Ecto.Query
 
   alias Matara.Access.Scope
-  alias Matara.{Floors, Input, Page, Repo}
+  alias Matara.{Floors, Input, Repo}
   alias Matara.Work.{Approvals, History, Ids, Queries, WorkItemState}
   alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkOrder, WorkOrderHistoryEntry}
 
   @ended_states WorkItemState.ended_strings()
   @awaiting_customer ~w(in_review pushed_back)
-
-  def get_work_order(scope, id) do
-    with {:ok, id} <- Ids.parse_work_order_id(id),
-         %WorkOrder{} = work_order <-
-           scope
-           |> fetchable()
-           |> with_root()
-           |> where([o], o.id == ^id)
-           |> Repo.one() do
-      {:ok, work_order}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
-
-  def list_work_orders(scope, page) do
-    with {:ok, filters} <-
-           Input.parse_input(page, [floor_id: :id, order: ~w(asc desc)], [:floor_id, :order]),
-         {:ok, page} <-
-           scope
-           |> listable()
-           |> with_root()
-           |> where_floor(filters[:floor_id])
-           |> Page.paginate(:id, page, & &1, Ids.work_order_id_format(), direction(filters)) do
-      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
-    end
-  end
 
   def visible_work_order_id(scope, id) do
     with {:ok, id} <- Ids.parse_work_order_id(id),
@@ -76,24 +49,7 @@ defmodule Matara.Work.Queries.WorkOrders do
   def subscribe_work_orders,
     do: Phoenix.PubSub.subscribe(Matara.PubSub, History.work_orders_topic())
 
-  def list_history(scope, work_order_id, page) do
-    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
-         {:ok, filters} <- Input.parse_input(page, [order: ~w(asc desc)], [:order]),
-         {:ok, query} <- history_kinds(readable_history(scope), page["kind"]),
-         {:ok, page} <-
-           query
-           |> where([entry], entry.work_order_id == ^id)
-           |> Page.paginate_by_seq(page, direction(filters), & &1) do
-      {:ok, %{page | data: History.put_texts(page.data)}}
-    end
-  end
-
   def history_kinds, do: History.kinds()
-
-  def subscribe_history(scope, work_order_id) do
-    with {:ok, id} <- visible_work_order_id(scope, work_order_id),
-         do: Phoenix.PubSub.subscribe(Matara.PubSub, History.topic(id))
-  end
 
   def unsubscribe_history(work_order_id),
     do: Phoenix.PubSub.unsubscribe(Matara.PubSub, History.topic(work_order_id))
@@ -136,20 +92,9 @@ defmodule Matara.Work.Queries.WorkOrders do
 
   def needs_you_work_order_count(_scope), do: 0
 
-  def list_screen_work_orders(%Scope{kind: :person} = scope, limit) do
+  def screen_sections(scope) do
     base = base(scope)
-
-    {rows, rest} =
-      [needing(base), other_open(base), ended(base)]
-      |> Enum.reduce_while([], fn section, rows ->
-        case limit + 1 - length(rows) do
-          0 -> {:halt, rows}
-          wanted -> {:cont, rows ++ Repo.all(limit(section, ^wanted))}
-        end
-      end)
-      |> Enum.split(limit)
-
-    {:ok, %{data: rows, more?: rest != []}}
+    [needing(base), other_open(base), ended(base)]
   end
 
   defp needing(base) do
@@ -229,7 +174,7 @@ defmodule Matara.Work.Queries.WorkOrders do
       select: %{work_order_id: waiting.work_order_id, at: waiting.oldest_at}
   end
 
-  defp fetchable(%Scope{kind: :runner, subject_id: item_id}) do
+  def fetchable(%Scope{kind: :runner, subject_id: item_id}) do
     case Ids.parse_work_item_id(item_id) do
       {:ok, item_id} ->
         own = from item in WorkItem, where: item.id == ^item_id, select: item.work_order_id
@@ -240,11 +185,11 @@ defmodule Matara.Work.Queries.WorkOrders do
     end
   end
 
-  defp fetchable(scope), do: listable(scope)
+  def fetchable(scope), do: listable(scope)
 
-  defp listable(%Scope{kind: :person}), do: WorkOrder
+  def listable(%Scope{kind: :person}), do: WorkOrder
 
-  defp listable(%Scope{kind: :runner, subject_id: item_id}) do
+  def listable(%Scope{kind: :runner, subject_id: item_id}) do
     case Ids.parse_work_item_id(item_id) do
       {:ok, item_id} ->
         from work_order in WorkOrder, where: work_order.root_work_item_id == ^item_id
@@ -254,11 +199,11 @@ defmodule Matara.Work.Queries.WorkOrders do
     end
   end
 
-  defp listable(_scope), do: none()
+  def listable(_scope), do: none()
 
   defp none, do: from(work_order in WorkOrder, where: false)
 
-  defp with_root(query) do
+  def with_root(query) do
     from work_order in query,
       left_join: root in assoc(work_order, :root_work_item),
       preload: [
@@ -267,13 +212,7 @@ defmodule Matara.Work.Queries.WorkOrders do
       ]
   end
 
-  defp where_floor(query, nil), do: query
-  defp where_floor(query, floor_id), do: where(query, [o], o.floor_id == ^floor_id)
-
-  defp direction(%{order: "desc"}), do: :desc
-  defp direction(_filters), do: :asc
-
-  defp readable_history(%Scope{kind: :runner, subject_id: item_id}) do
+  def readable_history(%Scope{kind: :runner, subject_id: item_id}) do
     case Ids.parse_work_item_id(item_id) do
       {:ok, item_id} ->
         from entry in WorkOrderHistoryEntry, where: entry.work_item_id == ^item_id
@@ -283,11 +222,11 @@ defmodule Matara.Work.Queries.WorkOrders do
     end
   end
 
-  defp readable_history(_scope), do: WorkOrderHistoryEntry
+  def readable_history(_scope), do: WorkOrderHistoryEntry
 
-  defp history_kinds(query, nil), do: {:ok, query}
+  def where_kinds(query, nil), do: {:ok, query}
 
-  defp history_kinds(query, kinds) do
+  def where_kinds(query, kinds) do
     kinds = if is_binary(kinds), do: String.split(kinds, ","), else: List.wrap(kinds)
 
     if kinds != [] and Enum.all?(kinds, &(&1 in History.kinds())),
