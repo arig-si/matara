@@ -189,21 +189,46 @@ defmodule Matara.CrossContext do
   end
 
   def authenticate_token(raw) do
-    case Tokens.get_by_raw(raw) do
-      %AccessToken{kind: :runner} = token -> Work.authenticate_runner_token(token)
-      token -> Accounts.authenticate_token(token)
+    case token_owner(Tokens.get_by_raw(raw)) do
+      {:accounts, token} -> Accounts.authenticate_token(token)
+      {:work, token} -> Work.authenticate_runner_token(token)
+      nil -> {:error, :unauthenticated}
     end
   end
 
-  def refresh_scope(%Scope{kind: :runner} = scope), do: Work.refresh_runner_scope(scope)
-  def refresh_scope(scope), do: Accounts.refresh_scope(scope)
+  def refresh_scope(%Scope{token_id: nil} = scope), do: Accounts.refresh_scope(scope)
+
+  def refresh_scope(%Scope{token_id: token_id} = scope) do
+    case token_owner(Tokens.get(token_id)) do
+      {:accounts, token} -> Accounts.refresh_scope(scope, token)
+      {:work, token} -> Work.refresh_runner_scope(scope, token)
+      nil -> {:error, :not_found}
+    end
+  end
 
   def revoke_token(scope, id) do
-    case Tokens.get(id) do
-      %AccessToken{kind: :runner} = token -> Work.revoke_runner_token(scope, token)
-      _ -> Accounts.revoke_token(scope, id)
+    case token_owner(Tokens.get(id)) do
+      {:accounts, token} -> Accounts.revoke_token(scope, token)
+      {:work, token} -> Work.revoke_runner_token(scope, token)
+      nil -> {:error, :not_found}
     end
   end
+
+  defp token_owner(%AccessToken{} = token) do
+    {kind, _id} = Tokens.split(token)
+
+    case principal_owner(kind) do
+      nil -> nil
+      owner -> {owner, token}
+    end
+  end
+
+  defp token_owner(nil), do: nil
+
+  defp principal_owner("user"), do: :accounts
+  defp principal_owner("runtime"), do: :accounts
+  defp principal_owner("runner"), do: :work
+  defp principal_owner(_kind), do: nil
 
   defp transact_change(fun) do
     result = Repo.transact(fun)

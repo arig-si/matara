@@ -37,6 +37,14 @@ defmodule Matara.IdentitiesTest do
     assert {:ok, %Scope{role: :member}} = authenticate_token(second)
   end
 
+  test "a token whose principal kind has no owner does not authenticate" do
+    {:ok, %{id: id, token: raw}} = Matara.Access.Tokens.insert("robot", "r2")
+
+    assert {:error, :unauthenticated} = authenticate_token(raw)
+    assert {:error, :not_found} = CrossContext.revoke_token(admin_scope(), id)
+    assert {:error, :not_found} = CrossContext.refresh_scope(%Scope{kind: :person, token_id: id})
+  end
+
   defp admin_scope do
     user = user_fixture() |> change(role: :admin) |> Repo.update!()
     Accounts.scope_for_user(user)

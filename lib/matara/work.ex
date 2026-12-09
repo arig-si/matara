@@ -69,7 +69,7 @@ defmodule Matara.Work do
   defdelegate revoke_runner_token(scope, token), to: UseCases.Runners
 
   defdelegate authenticate_runner_token(token), to: Queries.Runners
-  defdelegate refresh_runner_scope(scope), to: Queries.Runners
+  defdelegate refresh_runner_scope(scope, token), to: Queries.Runners
   defdelegate runner_command_allowed(scope), to: Queries.Runners
   defdelegate work_item_ended?(item), to: Queries.Runners
   defdelegate subscribe_work_item_ended(work_item_id), to: Queries.Runners

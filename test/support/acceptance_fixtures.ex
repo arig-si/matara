@@ -23,7 +23,7 @@ defmodule Matara.AcceptanceFixtures do
   def person_token(user) do
     token = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
     digest = :crypto.hash(:sha256, token)
-    stored = Repo.insert!(%AccessToken{kind: :person, subject_id: user.id, digest: digest})
+    stored = Repo.insert!(%AccessToken{principal: "user:#{user.id}", digest: digest})
     %{id: stored.id, token: token}
   end
 

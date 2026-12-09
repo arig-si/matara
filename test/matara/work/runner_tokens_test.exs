@@ -81,8 +81,8 @@ defmodule Matara.Work.RunnerTokensTest do
     test "mints a token for the Work Item and the Run, and appends no event", ctx do
       before = version(ctx.work_order)
 
-      assert %AccessToken{kind: :runner, run: 3, subject_id: subject_id} = mint(ctx, 3)
-      assert {:ok, subject_id} == Ecto.UUID.cast(TypeID.uuid(ctx.work_order.root_work_item_id))
+      assert %AccessToken{principal: principal} = mint(ctx, 3)
+      assert principal == "runner:#{ctx.work_order.root_work_item_id}/3"
       assert version(ctx.work_order) == before
     end
 
@@ -171,7 +171,7 @@ defmodule Matara.Work.RunnerTokensTest do
 
     test "refuses a token of no Work Item of this side" do
       {:ok, %{token: raw}} =
-        Tokens.insert(%AccessToken{kind: :runner, subject_id: Ecto.UUID.generate(), run: 1})
+        Tokens.insert("runner", "#{Matara.Work.Ids.new_work_item_id()}/1")
 
       assert {:error, :unauthenticated} =
                Work.authenticate_runner_token(Tokens.get_by_raw(raw))
@@ -208,7 +208,7 @@ defmodule Matara.Work.RunnerTokensTest do
 
     test "leaves a token of no Work Item of this side", ctx do
       {:ok, %{id: id}} =
-        Tokens.insert(%AccessToken{kind: :runner, subject_id: Ecto.UUID.generate(), run: 1})
+        Tokens.insert("runner", "#{Matara.Work.Ids.new_work_item_id()}/1")
 
       assert {:error, :not_found} = Work.revoke_runner_token(ctx.admin, Tokens.get(id))
       assert Tokens.get(id)

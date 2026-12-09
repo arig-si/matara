@@ -161,39 +161,49 @@ defmodule Matara.Work.Queries.Runners do
       Repo.get(WorkItemRunner, item.id) ||
         %WorkItemRunner{id: item.id, work_order_id: item.work_order_id}
 
-  def authenticate_runner_token(%AccessToken{kind: :runner} = token) do
-    item_id = token_work_item_id(token)
-
-    case Repo.one(
-           from item in WorkItem,
-             where: item.id == ^item_id,
-             select: map(item, [:state, :station_id, :ended_at])
-         ) do
-      %{} = item ->
-        if within_lifetime?(item),
-          do: {:ok, runner_scope(token, item_id, item)},
-          else: {:error, :unauthenticated}
-
-      nil ->
-        {:error, :unauthenticated}
+  def authenticate_runner_token(%AccessToken{} = token) do
+    with {:ok, item_id, run} <- runner_principal(token),
+         %{} = item <-
+           Repo.one(
+             from item in WorkItem,
+               where: item.id == ^item_id,
+               select: map(item, [:state, :station_id, :ended_at])
+           ),
+         true <- within_lifetime?(item) do
+      {:ok, runner_scope(token, item_id, run, item)}
+    else
+      _ -> {:error, :unauthenticated}
     end
   end
 
-  def refresh_runner_scope(%Scope{kind: :runner, token_id: token_id, subject_id: subject_id})
-      when not is_nil(token_id) do
-    with %AccessToken{kind: :runner} = token <- Tokens.get(token_id),
-         true <- to_string(token_work_item_id(token)) == subject_id,
-         {:ok, scope} <- authenticate_runner_token(token) do
-      {:ok, scope}
-    else
+  def refresh_runner_scope(%Scope{kind: :runner, subject_id: subject_id}, token) do
+    case authenticate_runner_token(token) do
+      {:ok, %Scope{subject_id: ^subject_id} = scope} -> {:ok, scope}
       _ -> {:error, :not_found}
     end
   end
 
-  def refresh_runner_scope(_scope), do: {:error, :not_found}
+  def refresh_runner_scope(_scope, _token), do: {:error, :not_found}
 
-  def token_work_item_id(token),
-    do: TypeID.from_uuid!(Ids.work_item_prefix(), token.subject_id)
+  def runner_principal(token) do
+    with {"runner", id} <- Tokens.split(token),
+         [item_id | run] <- String.split(id, "/", parts: 2),
+         {:ok, item_id} <- Ids.parse_work_item_id(item_id),
+         {:ok, run} <- parse_run(run) do
+      {:ok, item_id, run}
+    else
+      _ -> :error
+    end
+  end
+
+  defp parse_run([]), do: {:ok, nil}
+
+  defp parse_run([run]) do
+    case Integer.parse(run) do
+      {run, ""} -> {:ok, run}
+      _ -> :error
+    end
+  end
 
   def subscribe_work_item_ended(work_item_id),
     do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.Inbox.ended_topic(work_item_id))
@@ -211,13 +221,13 @@ defmodule Matara.Work.Queries.Runners do
 
   defp within_lifetime?(_item), do: true
 
-  defp runner_scope(token, item_id, item) do
+  defp runner_scope(token, item_id, run, item) do
     %Scope{
       kind: :runner,
       subject_id: to_string(item_id),
       station_id: item.station_id,
       token_id: token.id,
-      run: token.run
+      run: run
     }
   end
 

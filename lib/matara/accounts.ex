@@ -4,7 +4,7 @@ defmodule Matara.Accounts do
   """
 
   import Ecto.Query, warn: false
-  import Matara.Access.Tokens, only: [insert: 1]
+  import Matara.Access.Tokens, only: [insert: 2]
   alias Matara.Repo
 
   alias Matara.Access.{AccessToken, Scope, Tokens}
@@ -14,7 +14,6 @@ defmodule Matara.Accounts do
   alias Matara.Page
 
   def authenticate_token(%AccessToken{} = token), do: token_scope(token)
-  def authenticate_token(nil), do: {:error, :unauthenticated}
 
   def scope_for_user(%User{} = user) do
     %Scope{kind: :person, subject_id: user.id, role: user.role, user: user}
@@ -22,12 +21,9 @@ defmodule Matara.Accounts do
 
   def scope_for_user(nil), do: nil
 
-  def refresh_scope(%Scope{token_id: token_id, kind: kind, subject_id: subject_id})
-      when not is_nil(token_id) do
-    with %AccessToken{kind: ^kind, subject_id: ^subject_id} = token <- Tokens.get(token_id),
-         {:ok, scope} <- token_scope(token) do
-      {:ok, scope}
-    else
+  def refresh_scope(%Scope{kind: kind, subject_id: subject_id}, %AccessToken{} = token) do
+    case token_scope(token) do
+      {:ok, %Scope{kind: ^kind, subject_id: ^subject_id} = scope} -> {:ok, scope}
       _ -> {:error, :not_found}
     end
   end
@@ -98,7 +94,7 @@ defmodule Matara.Accounts do
              |> User.confirm_changeset()
              |> Repo.insert(),
            {:ok, %{token: token}} <-
-             insert(%AccessToken{kind: :person, subject_id: owner.id}) do
+             insert("user", owner.id) do
         {:ok, %{email: owner.email, token: token}}
       end
     end)
@@ -116,7 +112,7 @@ defmodule Matara.Accounts do
     notify? = not Repo.in_transaction?()
 
     with {:ok, owner} <- authorized_owner(scope),
-         {:ok, %{subject_id: id}} <- AccessToken.person_subject(attrs),
+         {:ok, %{subject_id: id}} <- Input.parse_input(attrs, kind: ["person"], subject_id: :id),
          {:ok, {issued, revoked_ids}} <- Repo.transact(fn -> rotate_for_owner(owner, id) end) do
       if notify?, do: Enum.each(revoked_ids, &Tokens.notify_revoked/1)
       {:ok, issued}
@@ -153,11 +149,11 @@ defmodule Matara.Accounts do
     {_, revoked_ids} =
       Repo.delete_all(
         from token in AccessToken,
-          where: token.kind == :person and token.subject_id == ^id,
+          where: token.principal == ^Tokens.principal("user", id),
           select: token.id
       )
 
-    with {:ok, issued} <- insert(%AccessToken{kind: :person, subject_id: id}) do
+    with {:ok, issued} <- insert("user", id) do
       {:ok, {issued, revoked_ids}}
     end
   end
@@ -168,52 +164,54 @@ defmodule Matara.Accounts do
       owner = Repo.one(from user in User, where: user.email == ^owner_email, lock: "FOR SHARE")
 
       case owner do
-        %User{role: :owner} -> insert(%AccessToken{kind: :runtime})
+        %User{role: :owner} -> insert("runtime", "")
         _ -> {:error, :forbidden}
       end
     end)
   end
 
-  def revoke_token(scope, id) do
+  def revoke_token(scope, %AccessToken{} = token) do
     outermost? = not Repo.in_transaction?()
 
-    with {:ok, token} <- visible_token(scope, id),
+    with {:ok, metadata} <- token_metadata(token),
+         true <- person_visible?(scope, metadata.subject_id),
          :ok <- require_admin(scope),
          {:ok, token} <- Tokens.delete(token.id) do
       if outermost?, do: Tokens.notify_revoked(token.id)
-      {:ok, token}
+      {:ok, metadata}
+    else
+      false -> {:error, :not_found}
+      error -> error
     end
   end
 
-  defp token_scope(%AccessToken{kind: :person, subject_id: id, id: token_id}) do
+  defp token_scope(token) do
+    case token_metadata(token) do
+      {:ok, metadata} -> metadata_scope(metadata)
+      {:error, :not_found} -> {:error, :unauthenticated}
+    end
+  end
+
+  defp metadata_scope(%{kind: :person, subject_id: id, id: token_id}) do
     case find(User, id) do
       %User{} = user -> {:ok, %{scope_for_user(user) | token_id: token_id}}
       nil -> {:error, :unauthenticated}
     end
   end
 
-  defp token_scope(%AccessToken{kind: :runtime, subject_id: nil, id: token_id}),
+  defp metadata_scope(%{kind: :runtime, id: token_id}),
     do: {:ok, %Scope{kind: :runtime, token_id: token_id}}
 
-  defp token_scope(%AccessToken{kind: :runner}), do: {:error, :unauthenticated}
+  defp token_metadata(token) do
+    case Tokens.split(token) do
+      {"user", id} -> {:ok, %{id: token.id, kind: :person, subject_id: id}}
+      {"runtime", ""} -> {:ok, %{id: token.id, kind: :runtime, subject_id: nil}}
+      _ -> {:error, :not_found}
+    end
+  end
 
   defp person_visible?(scope, id),
     do: Scope.admin?(scope) or (scope.kind == :person and scope.subject_id == id)
-
-  defp visible_token(scope, id) do
-    case Tokens.get(id) do
-      %AccessToken{kind: kind} = token when kind != :runner ->
-        if Scope.admin?(scope) or
-             (scope.kind == :person and kind == :person and scope.subject_id == token.subject_id) do
-          {:ok, token}
-        else
-          {:error, :not_found}
-        end
-
-      _ ->
-        {:error, :not_found}
-    end
-  end
 
   defp person_metadata(user), do: Map.take(user, [:id, :email, :role])
 
