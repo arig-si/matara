@@ -337,8 +337,10 @@ defmodule Matara.Work.WorkTest do
     end
 
     test "returns refusals without appending", ctx do
-      assert {:error, {:forbidden, _message}} =
+      assert {:error, {:forbidden, message}} =
                Work.commit_work_item(ctx.member, ctx.root, %{"understanding" => "Me"})
+
+      assert message == "Only the supplier of Work Item #{ctx.root} can commit it."
 
       assert {:error, {:rule, _message}} = Work.accept_work_item(ctx.member, ctx.root, %{})
       assert length(stored_events(ctx.submitted)) == 3
@@ -578,7 +580,8 @@ defmodule Matara.Work.WorkTest do
       assert {:ok, _} =
                Work.return_work_item(child_supplier, child.id, %{"result" => "Packed"})
 
-      assert {:error, {:forbidden, _}} = Work.accept_work_item(ctx.member, child.id, %{})
+      assert {:error, {:forbidden, message}} = Work.accept_work_item(ctx.member, child.id, %{})
+      assert message == "Only the customer of Work Item #{child.id} can accept it."
       assert {:ok, _} = Work.accept_work_item(ctx.supplier, child.id, %{})
       assert %{state: "accepted"} = view(child.id)
     end
@@ -748,8 +751,10 @@ defmodule Matara.Work.WorkTest do
       assert %{state: :open, asked_to_kind: :user, asked_to_id: ^member_id, wait: true} =
                ask_view(ask_id)
 
-      assert {:error, {:forbidden, _}} =
+      assert {:error, {:forbidden, message}} =
                Work.answer_ask(ctx.viewer, ask_id, %{"answer" => "Back"})
+
+      assert message == "Ask #{ask_id} is not addressed to you."
 
       assert {:ok, _} = Work.answer_ask(ctx.member, ask_id, %{"answer" => "The back door"})
 
@@ -787,7 +792,12 @@ defmodule Matara.Work.WorkTest do
     end
 
     test "refuses callers who may not ask, and ids that are not Work Items or Asks", ctx do
-      assert {:error, {:forbidden, _}} = Work.post_ask(ctx.member, ctx.root, %{"text" => "Hi"})
+      assert {:error, {:forbidden, message}} =
+               Work.post_ask(ctx.member, ctx.root, %{"text" => "Hi"})
+
+      assert message ==
+               "Only the supplier of Work Item #{ctx.root} or the runner of its parent can ask about it."
+
       assert {:error, {:forbidden, _}} = Work.post_ask(ctx.packer, ctx.root, %{"text" => "Hi"})
       assert {:error, %Ecto.Changeset{}} = Work.post_ask(ctx.supplier, ctx.root, %{})
 

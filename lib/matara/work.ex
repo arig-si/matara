@@ -3,20 +3,16 @@ defmodule Matara.Work do
 
   import Ecto.Query
 
-  alias Matara.{Accounts, EventStore, Floors, Input, Page, Repo, Repositories, Revisions}
+  alias Matara.{Floors, Input, Page, Repo, Revisions}
   alias Matara.Access.Scope
-  alias Matara.EventStore.Aggregate
 
   alias Matara.Work.{
     ApprovalRequest,
     Approvals,
     Asks,
     Attachments,
-    Codec,
     History,
     InboxProjection,
-    InboxWording,
-    Partition,
     RepositoryAccess,
     RunnerReport,
     Runners,
@@ -29,11 +25,8 @@ defmodule Matara.Work do
     WorkOrdersScreen
   }
 
-  alias Matara.Work.{Ids, Policy, Runner, Views, WorkOrder}
-  alias Matara.Work.Events.Attachment
+  alias Matara.Work.{Ids, Policy, Runner, UseCases, Views}
   alias Matara.Work.WorkOrder.Params
-
-  @inbox_batch 100
 
   def get_work_order(scope, id) do
     with {:ok, id} <- Ids.parse_work_order_id(id),
@@ -337,184 +330,30 @@ defmodule Matara.Work do
   defp where_floor(query, nil), do: query
   defp where_floor(query, floor_id), do: where(query, [o], o.floor_id == ^floor_id)
 
-  def submit_work_order(scope, attrs, opts \\ []) do
-    with :ok <- Policy.authorize(scope, :submit_work_order),
-         {:ok, params} <- Params.submit_work_order(attrs),
-         {:ok, params} <- resolve_customer(scope, params),
-         {:ok, params} <- freeze_revision(scope, params, attachment_entries(attrs)) do
-      id = Ids.new_work_order_id()
+  defdelegate submit_work_order(scope, attrs, opts \\ []), to: UseCases.WorkOrders
 
-      {params, texts} =
-        params
-        |> Map.merge(%{
-          root_work_item_id: Ids.new_work_item_id(),
-          submitted_by_user_id: scope.subject_id
-        })
-        |> Text.refer(id, [:request, :acceptance])
+  defdelegate commit_work_item(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
+  defdelegate push_back_work_item(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
+  defdelegate amend_work_item(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
+  defdelegate return_work_item(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
+  defdelegate accept_work_item(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
+  defdelegate reject_work_item(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
+  defdelegate cancel_work_item(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
+  defdelegate create_child(scope, parent_id, attrs), to: UseCases.WorkItems
+  defdelegate create_child_work_item(scope, parent_id, attrs, opts \\ []), to: UseCases.WorkItems
+  defdelegate change_profile(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
+  defdelegate report_spend(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
+  defdelegate change_budget(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
+  defdelegate act(scope, work_item_id, action, attrs), to: UseCases.WorkItems
+  defdelegate list_unread_entries(scope, work_item_id), to: UseCases.WorkItems
+  defdelegate mark_entries_read(scope, work_item_id, position), to: UseCases.WorkItems
+  defdelegate read_inbox(scope, work_item_id), to: UseCases.WorkItems
+  defdelegate subscribe_inbox(scope, work_item_id), to: UseCases.WorkItems
+  defdelegate unsubscribe_inbox(work_item_id), to: UseCases.WorkItems
 
-      execute(id, &WorkOrder.submit_work_order(&1, params), texts, opts)
-    end
-  end
-
-  def commit_work_item(scope, work_item_id, attrs, opts \\ []) do
-    with {:ok, params} <- Params.commit_work_item(attrs),
-         {:ok, params} <- authorize_work_item(scope, :commit, work_item_id, params) do
-      {params, texts} = Text.refer(params, params.work_order_id, [:understanding])
-      execute(params.work_order_id, &WorkOrder.commit_work_item(&1, params), texts, opts)
-    end
-  end
-
-  def push_back_work_item(scope, work_item_id, attrs, opts \\ []) do
-    with {:ok, params} <- Params.push_back_work_item(attrs),
-         {:ok, params} <- authorize_work_item(scope, :push_back, work_item_id, params) do
-      {params, texts} = Text.refer(params, params.work_order_id, [:reasons])
-      execute(params.work_order_id, &WorkOrder.push_back_work_item(&1, params), texts, opts)
-    end
-  end
-
-  def amend_work_item(scope, work_item_id, attrs, opts \\ []) do
-    with {:ok, params} <- Params.amend_work_item(attrs),
-         {:ok, params} <- authorize_work_item(scope, :amend, work_item_id, params) do
-      {params, texts} =
-        params
-        |> Map.put(:amended_by_user_id, Policy.user_id(scope))
-        |> Text.refer(params.work_order_id, [:reply, :request, :acceptance])
-
-      execute(params.work_order_id, &WorkOrder.amend_work_item(&1, params), texts, opts)
-    end
-  end
-
-  def return_work_item(scope, work_item_id, attrs, opts \\ []) do
-    with {:ok, params} <- Params.return_work_item(attrs),
-         {:ok, params} <- authorize_work_item(scope, :return, work_item_id, params),
-         {:ok, attachments} <- Attachments.references(attachment_entries(attrs)) do
-      with_bundles(params, fn bundles ->
-        {params, texts} =
-          params
-          |> Map.merge(%{attachments: attachments, bundles: bundles})
-          |> Text.refer(params.work_order_id, [:result])
-
-        execute(params.work_order_id, &WorkOrder.return_work_item(&1, params), texts, opts)
-      end)
-    end
-  end
-
-  defp with_bundles(%{work_order_id: id, work_item_id: item_id}, return) do
-    floor_id =
-      Repo.one(
-        from work_order in Views.WorkOrder,
-          join: root in Views.WorkItem,
-          on: root.id == work_order.root_work_item_id,
-          where: work_order.id == ^id and root.id == ^item_id and root.state == "in_work",
-          select: work_order.floor_id
-      )
-
-    if floor_id,
-      do:
-        Repositories.with_deliverable_bundles(
-          to_string(id),
-          &return_bundles(floor_id, &1, return)
-        ),
-      else: return.([])
-  end
-
-  defp return_bundles(floor_id, batch, return) do
-    with {:ok, files} <- Repo.transact(fn -> Floors.record_files(floor_id, batch) end) do
-      return.(
-        for {%{name: name}, file} <- files,
-            do: %Attachment{label: name <> ".bundle", file_sha256: file.sha256}
-      )
-    end
-  end
-
-  def accept_work_item(scope, work_item_id, attrs, opts \\ []) do
-    with {:ok, params} <- Params.accept_work_item(attrs),
-         {:ok, params} <- authorize_work_item(scope, :accept, work_item_id, params) do
-      params = Map.put(params, :accepted_by_user_id, Policy.user_id(scope))
-      execute(params.work_order_id, &WorkOrder.accept_work_item(&1, params), %{}, opts)
-    end
-  end
-
-  def reject_work_item(scope, work_item_id, attrs, opts \\ []) do
-    with {:ok, params} <- Params.reject_work_item(attrs),
-         {:ok, params} <- authorize_work_item(scope, :reject, work_item_id, params) do
-      {params, texts} =
-        params
-        |> Map.put(:rejected_by_user_id, Policy.user_id(scope))
-        |> Text.refer(params.work_order_id, [:reason])
-
-      execute(params.work_order_id, &WorkOrder.reject_work_item(&1, params), texts, opts)
-    end
-  end
-
-  def create_child(scope, parent_id, attrs) do
-    with {:ok, work_order} <- create_child_work_item(scope, parent_id, attrs),
-         {:ok, parent_id} <- Ids.parse_work_item_id(parent_id) do
-      child_id = List.last(work_order.work_items[parent_id].child_ids)
-      {:ok, Views.WorkItem |> Repo.get!(child_id) |> Repo.preload(WorkItems.preloads())}
-    end
-  end
-
-  def create_child_work_item(scope, parent_id, attrs, opts \\ []) do
-    with {:ok, params} <- Params.create_child_work_item(attrs),
-         {:ok, parent, revision} <- find_work_item(scope, parent_id),
-         :ok <- Policy.authorize(scope, :create_child, parent),
-         {:ok, attachments} <- Attachments.references(attachment_entries(attrs)),
-         {:ok, station_id} <-
-           Revisions.find_station_id_for_handoff(revision.id, parent.station_id, target(params)),
-         {:ok, profile} <- Revisions.select_profile(revision.id, station_id, params.profile) do
-      {params, texts} =
-        params
-        |> Map.drop([:supplier, :supplying_station_id])
-        |> Map.merge(%{
-          work_item_id: parent.id,
-          work_order_id: parent.work_order_id,
-          child_work_item_id: Ids.new_work_item_id(),
-          station_id: station_id,
-          profile: profile,
-          attachments: attachments
-        })
-        |> Text.refer(parent.work_order_id, [:request, :acceptance])
-
-      execute(parent.work_order_id, &WorkOrder.create_child_work_item(&1, params), texts, opts)
-    end
-  end
-
-  def change_profile(scope, work_item_id, attrs, opts \\ []) do
-    with {:ok, %{profile: name}} <- Params.change_profile(attrs),
-         {:ok, item, revision} <- find_work_item(scope, work_item_id),
-         :ok <- Policy.authorize(scope, :change_profile, item),
-         {:ok, profile} <- Revisions.select_profile(revision.id, item.station_id, name) do
-      params = %{
-        work_item_id: item.id,
-        profile: profile,
-        changed_by_user_id: Policy.user_id(scope)
-      }
-
-      execute(item.work_order_id, &WorkOrder.change_profile(&1, params), %{}, opts)
-    end
-  end
-
-  @actions %{
-    "commit" => :commit_work_item,
-    "push_back" => :push_back_work_item,
-    "amend" => :amend_work_item,
-    "return" => :return_work_item,
-    "accept" => :accept_work_item,
-    "reject" => :reject_work_item,
-    "cancel" => :cancel_work_item,
-    "change_budget" => :change_budget,
-    "change_profile" => :change_profile,
-    "retry" => :retry_runner
-  }
-
-  def act(scope, work_item_id, action, attrs) when is_map_key(@actions, action) do
-    with {:ok, _state} <- apply(__MODULE__, @actions[action], [scope, work_item_id, attrs]),
-         {:ok, id} <- Ids.parse_work_item_id(work_item_id),
-         do: {:ok, Views.WorkItem |> Repo.get!(id) |> Repo.preload(WorkItems.preloads())}
-  end
-
-  def act(_scope, _work_item_id, _action, _attrs), do: {:error, :conflict}
+  defdelegate post_ask(scope, work_item_id, attrs), to: UseCases.Asks
+  defdelegate post_answer(scope, ask_id, attrs), to: UseCases.Asks
+  defdelegate answer_ask(scope, ask_id, attrs, opts \\ []), to: UseCases.Asks
 
   defdelegate attached_files(scope), to: Attachments
 
@@ -536,154 +375,6 @@ defmodule Matara.Work do
 
   defp floor_id(work_order_id),
     do: Repo.one!(from o in Views.WorkOrder, where: o.id == ^work_order_id, select: o.floor_id)
-
-  defp attachment_entries(attrs), do: Map.get(attrs, "attachments", [])
-
-  def cancel_work_item(scope, work_item_id, attrs, opts \\ []) do
-    with {:ok, params} <- Params.cancel_work_item(attrs),
-         {:ok, params} <- authorize_work_item(scope, :cancel, work_item_id, params) do
-      {params, texts} =
-        params
-        |> Map.put(:cancelled_by_user_id, Policy.user_id(scope))
-        |> Text.refer(params.work_order_id, [:reason])
-
-      execute(params.work_order_id, &WorkOrder.cancel_work_item(&1, params), texts, opts)
-    end
-  end
-
-  def report_spend(scope, work_item_id, attrs, opts \\ []) do
-    with {:ok, params} <- Params.report_spend(attrs),
-         {:ok, params} <- authorize_work_item(scope, :report_spend, work_item_id, params),
-         do: execute(params.work_order_id, &WorkOrder.report_spend(&1, params), %{}, opts)
-  end
-
-  def change_budget(scope, work_item_id, attrs, opts \\ []) do
-    with {:ok, params} <- Params.change_budget(attrs),
-         {:ok, params} <- authorize_work_item(scope, :change_budget, work_item_id, params),
-         :ok <- Policy.authorize_budget_change(scope, params.delta_nano) do
-      params = Map.put(params, :changed_by_user_id, Policy.user_id(scope))
-      execute(params.work_order_id, &WorkOrder.change_budget(&1, params), %{}, opts)
-    end
-  end
-
-  def post_ask(scope, work_item_id, attrs) do
-    id = Ids.new_ask_id()
-    with {:ok, _work_order} <- ask(scope, work_item_id, attrs, id), do: {:ok, read_ask(id)}
-  end
-
-  defp ask(scope, work_item_id, attrs, ask_id) do
-    with {:ok, params} <- Params.ask(attrs),
-         {:ok, item, _revision} <- find_work_item(scope, work_item_id),
-         {:ok, ask_to} <- Policy.ask_to(scope, item) do
-      {params, texts} =
-        params
-        |> Map.merge(%{
-          work_item_id: item.id,
-          work_order_id: item.work_order_id,
-          ask_id: ask_id,
-          ask_to: ask_to
-        })
-        |> Text.refer(item.work_order_id, [:text])
-
-      execute(item.work_order_id, &WorkOrder.ask(&1, params), texts, [])
-    end
-  end
-
-  def post_answer(scope, ask_id, attrs) do
-    with {:ok, _work_order} <- answer_ask(scope, ask_id, attrs),
-         {:ok, id} <- Ids.parse_ask_id(ask_id),
-         do: {:ok, read_ask(id)}
-  end
-
-  defp read_ask(id), do: Views.Ask |> Repo.get!(id) |> Repo.preload([:text, :answer_text])
-
-  def answer_ask(scope, ask_id, attrs, opts \\ []) do
-    with {:ok, params} <- Params.answer_ask(attrs),
-         {:ok, ask} <- find_ask(ask_id),
-         :ok <- Policy.authorize(scope, :answer, ask) do
-      {params, texts} =
-        params
-        |> Map.merge(%{ask_id: ask.id, answered_by_user_id: Policy.user_id(scope)})
-        |> Text.refer(ask.work_order_id, [:answer])
-
-      execute(ask.work_order_id, &WorkOrder.answer_ask(&1, params), texts, opts)
-    end
-  end
-
-  def list_unread_entries(scope, work_item_id) do
-    with {:ok, id} <- authorize_inbox(scope, work_item_id) do
-      unread =
-        from entry in Views.WorkItemInboxEntry,
-          join: inbox in Views.WorkItemInbox,
-          on: inbox.id == entry.work_item_id,
-          where: entry.work_item_id == ^id and entry.position > inbox.read_up_to
-
-      entries =
-        Repo.all(
-          from entry in unread,
-            order_by: entry.position,
-            limit: @inbox_batch,
-            select: %{position: entry.position, text: entry.text}
-        )
-
-      pending = Repo.aggregate(unread, :count) - length(entries)
-      {:ok, %{entries: entries, pending: pending}}
-    end
-  end
-
-  def mark_entries_read(scope, work_item_id, position) do
-    with {:ok, position} <- parse_position(position),
-         {:ok, id} <- authorize_inbox(scope, work_item_id) do
-      newest =
-        Repo.one(
-          from entry in Views.WorkItemInboxEntry,
-            where: entry.work_item_id == ^id,
-            select: coalesce(max(entry.position), 0)
-        )
-
-      read_up_to =
-        from(inbox in Views.WorkItemInbox,
-          where: inbox.id == ^id,
-          select: inbox.read_up_to,
-          update: [
-            set: [
-              read_up_to:
-                fragment(
-                  "GREATEST(?, ?)",
-                  inbox.read_up_to,
-                  type(^min(position, newest), :integer)
-                )
-            ]
-          ]
-        )
-        |> Repo.update_all([])
-        |> case do
-          {1, [read_up_to]} -> read_up_to
-          {0, []} -> 0
-        end
-
-      {:ok, read_up_to}
-    end
-  end
-
-  def read_inbox(scope, work_item_id) do
-    with {:ok, %{entries: entries, pending: pending}} <- list_unread_entries(scope, work_item_id),
-         {:ok, _read_up_to} <- mark_read(scope, work_item_id, List.last(entries)),
-         do: {:ok, %{entries: entries, pending: pending, text: InboxWording.batch(entries)}}
-  end
-
-  defp mark_read(_scope, _work_item_id, nil), do: {:ok, nil}
-
-  defp mark_read(scope, work_item_id, last),
-    do: mark_entries_read(scope, work_item_id, last.position)
-
-  def subscribe_inbox(scope, work_item_id) do
-    with {:ok, id} <- authorize_inbox(scope, work_item_id),
-         do: Phoenix.PubSub.subscribe(Matara.PubSub, InboxProjection.topic(id))
-  end
-
-  def unsubscribe_inbox(work_item_id),
-    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, InboxProjection.topic(work_item_id))
 
   def get_runner_view(scope, work_item_id) do
     with {:ok, item} <- authorize_own_work_item(scope, :read_runner_view, work_item_id),
@@ -854,7 +545,7 @@ defmodule Matara.Work do
         params
         |> Map.merge(%{
           work_order_id: item.work_order_id,
-          retried_by_user_id: Policy.user_id(scope),
+          retried_by_user_id: UseCases.WorkItems.user_id(scope),
           work_item_state: item.state,
           at: DateTime.utc_now()
         })
@@ -960,7 +651,7 @@ defmodule Matara.Work do
   def get_approval_request(scope, id), do: Approvals.get(answerable_requests(scope), id)
 
   def answer_approval_request(scope, id, attrs),
-    do: Approvals.answer(answerable_requests(scope), Policy.user_id(scope), id, attrs)
+    do: Approvals.answer(answerable_requests(scope), UseCases.WorkItems.user_id(scope), id, attrs)
 
   defp answerable_requests(scope), do: Approvals.answerable(scope)
 
@@ -1000,129 +691,5 @@ defmodule Matara.Work do
     else
       _ -> {:error, :not_found}
     end
-  end
-
-  defp authorize_inbox(scope, work_item_id) do
-    with {:ok, found, _revision} <- find_work_item(scope, work_item_id),
-         :ok <- Policy.authorize(scope, :read_inbox, found),
-         do: {:ok, found.id}
-  end
-
-  defp parse_position(position) when is_integer(position) and position >= 0, do: {:ok, position}
-  defp parse_position(_position), do: Input.invalid_input(:position, "must be a position")
-
-  defp find_ask(ask_id) do
-    with {:ok, id} <- Ids.parse_ask_id(ask_id),
-         %Views.Ask{} = ask <- Repo.get(Views.Ask, id) do
-      {:ok, ask}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
-
-  defp target(%{supplier: name}) when is_binary(name), do: {:name, name}
-  defp target(%{supplying_station_id: id}), do: {:id, id}
-
-  defp authorize_work_item(scope, action, work_item_id, params) do
-    with {:ok, found, revision} <- find_work_item(scope, work_item_id),
-         :ok <- Policy.authorize(scope, action, found) do
-      {:ok,
-       Map.merge(params, %{
-         work_item_id: found.id,
-         work_order_id: found.work_order_id,
-         handoff_rounds: revision.handoff_rounds
-       })}
-    end
-  end
-
-  defp find_work_item(scope, work_item_id) do
-    with {:ok, id} <- Ids.parse_work_item_id(work_item_id),
-         %{} = found <-
-           Repo.one(
-             from item in Views.WorkItem,
-               join: work_order in Views.WorkOrder,
-               on: work_order.id == item.work_order_id,
-               where: item.id == ^id,
-               select: %{
-                 id: item.id,
-                 work_order_id: item.work_order_id,
-                 parent_id: item.parent_id,
-                 station_id: item.station_id,
-                 customer_station_id: item.customer_station_id,
-                 revision_id: work_order.revision_id
-               }
-           ),
-         {:ok, revision} <- Revisions.get_revision(scope, found.revision_id) do
-      {:ok, found, revision}
-    else
-      {:error, reason} -> {:error, reason}
-      _ -> {:error, :not_found}
-    end
-  end
-
-  defp resolve_customer(scope, %{customer_email: email} = params) when is_binary(email) do
-    case Accounts.get_person_by_email(scope, email) do
-      {:ok, person} ->
-        {:ok, %{Map.delete(params, :customer_email) | customer_id: person.id}}
-
-      {:error, :not_found} ->
-        Input.invalid_input(:customer_email, "must identify a visible person")
-    end
-  end
-
-  defp resolve_customer(_scope, %{customer_id: id} = params) when is_binary(id) do
-    if Accounts.person_exists?(id),
-      do: {:ok, Map.delete(params, :customer_email)},
-      else: Input.invalid_input(:customer_id, "must identify a person")
-  end
-
-  defp resolve_customer(_scope, params), do: {:ok, Map.delete(params, :customer_email)}
-
-  defp freeze_revision(scope, params, entries) do
-    Repo.transact(fn ->
-      with {:ok, %{floor_id: floor_id, revision_id: revision_id, station_id: station_id}} <-
-             Revisions.freeze_for_order(scope, params.floor_id, params.revision_id),
-           :ok <- Revisions.check_extension_references(revision_id),
-           :ok <- Revisions.check_secret_references(floor_id, revision_id),
-           {:ok, profile} <- Revisions.select_profile(revision_id, station_id, params.profile),
-           {:ok, attachments} <- Attachments.floor_references(floor_id, entries) do
-        {:ok,
-         params
-         |> Map.merge(%{
-           floor_id: floor_id,
-           revision_id: revision_id,
-           profile: profile,
-           attachments: attachments
-         })
-         |> Map.put(:station_id, station_id)}
-      end
-    end)
-  end
-
-  defp execute(id, action, texts, opts) do
-    opts =
-      Keyword.merge(opts,
-        partition_id: Partition.id(),
-        stream_type: "work_order",
-        attempts: 3,
-        projections: [
-          &Text.insert(&1, &2, texts),
-          &Views.WorkOrder.project/2,
-          &Views.WorkItem.project/2,
-          &Views.WorkItemAttachment.project/2,
-          &Views.Ask.project/2
-        ]
-      )
-
-    EventStore.execute(to_string(id), work_order(id), action, opts)
-  end
-
-  defp work_order(id) do
-    %Aggregate{
-      initial: %WorkOrder{id: id},
-      apply: &WorkOrder.apply_event/2,
-      encode: &Codec.encode/1,
-      decode: &Codec.decode/1
-    }
   end
 end
