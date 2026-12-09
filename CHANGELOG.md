@@ -151,6 +151,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Fix two tests that fail now and then (#156)
 - Fix two authorization rules in Matara.Floors: setting the default revision has its own action, and the system scope is refused file reads (#94)
 - Fix a race in the removed-person LiveView test (#48)
 
