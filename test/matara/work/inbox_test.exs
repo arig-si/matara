@@ -108,8 +108,7 @@ defmodule Matara.Work.InboxTest do
       ask_id: Ids.new_ask_id(),
       ask_to: ask_to,
       text: text,
-      wait: true,
-      regarding_id: nil
+      wait: true
     })
   end
 

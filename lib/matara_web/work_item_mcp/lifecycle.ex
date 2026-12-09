@@ -15,11 +15,7 @@ defmodule MataraWeb.WorkItemMcp.Lifecycle do
   def call("ask", scope, args) do
     id = args["item_id"] || scope.subject_id
 
-    params = %{
-      "text" => args["text"],
-      "wait" => args["wait"],
-      "regarding_id" => args["regarding"]
-    }
+    params = %{"text" => args["text"], "wait" => args["wait"]}
 
     with {:ok, ask} <- Work.post_ask(scope, id, params) do
       {:ok,

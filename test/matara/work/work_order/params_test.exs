@@ -223,34 +223,25 @@ defmodule Matara.Work.WorkOrder.ParamsTest do
 
   describe "ask/1" do
     test "gives every field, with wait false when not given" do
-      assert {:ok, %{text: "Which door?", wait: false, regarding_id: nil}} =
+      assert {:ok, %{text: "Which door?", wait: false}} =
                Params.ask(%{"text" => "Which door?"})
 
-      id = Matara.Work.Ids.new_ask_id()
-
-      assert {:ok, %{wait: true, regarding_id: ^id}} =
-               Params.ask(%{
-                 "text" => "Which door?",
-                 "wait" => true,
-                 "regarding_id" => to_string(id)
-               })
+      assert {:ok, %{wait: true}} = Params.ask(%{"text" => "Which door?", "wait" => true})
     end
 
-    test "requires text, limits it and checks wait and regarding_id" do
+    test "requires text, limits it and checks wait" do
       assert {:error, changeset} = Params.ask(%{})
       assert %{text: ["can't be blank"]} = errors_on(changeset)
 
       assert {:error, changeset} =
                Params.ask(%{
                  "text" => String.duplicate("a", 20_001),
-                 "wait" => "maybe",
-                 "regarding_id" => Ecto.UUID.generate()
+                 "wait" => "maybe"
                })
 
       assert %{
                text: ["must be at most 20000 characters"],
-               wait: ["is invalid"],
-               regarding_id: ["is invalid"]
+               wait: ["is invalid"]
              } = errors_on(changeset)
     end
   end

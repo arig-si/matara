@@ -90,8 +90,7 @@ defmodule Matara.Work.WorkOrder.AsksTest do
         ask_to: ask_to,
         ask_id: Ids.new_ask_id(),
         text: "Which door?",
-        wait: false,
-        regarding_id: nil
+        wait: false
       },
       edits
     )
@@ -127,8 +126,7 @@ defmodule Matara.Work.WorkOrder.AsksTest do
                   asked_to_id: ^user,
                   asked_to_work_item_id: nil,
                   text_id: ^text,
-                  wait: true,
-                  regarding_id: nil
+                  wait: true
                 }
               ], work_order} = act(ctx.work_order, :ask, params)
 
@@ -209,47 +207,6 @@ defmodule Matara.Work.WorkOrder.AsksTest do
     test "is not found for a Work Item outside the Work Order", ctx do
       assert {:error, {:not_found, _}} =
                act(ctx.work_order, :ask, ask_params(Ids.new_work_item_id(), :customer))
-    end
-  end
-
-  describe "ask/2 forwarding an Ask" do
-    setup ctx do
-      {work_order, incoming} = add_ask(ctx.work_order, ctx.child, :supplier)
-      %{work_order: work_order, incoming: incoming}
-    end
-
-    test "forwards an open Ask addressed to the asker to its customer", ctx do
-      incoming = ctx.incoming
-
-      assert {:ok, [%AskAsked{regarding_id: ^incoming, asked_to_kind: :station}], _} =
-               act(
-                 ctx.work_order,
-                 :ask,
-                 ask_params(ctx.child, :customer, %{regarding_id: incoming})
-               )
-    end
-
-    test "refuses an Ask that is not open, not addressed to the asker or unknown", ctx do
-      answered = act!(ctx.work_order, :answer_ask, answer_params(ctx.incoming))
-      {work_order, own} = add_ask(ctx.work_order, ctx.child, :customer)
-
-      for {work_order, work_item_id, regarding_id} <- [
-            {answered, ctx.child, ctx.incoming},
-            {work_order, ctx.child, own},
-            {ctx.work_order, ctx.root, ctx.incoming},
-            {ctx.work_order, ctx.child, Ids.new_ask_id()}
-          ] do
-        params = ask_params(work_item_id, :customer, %{regarding_id: regarding_id})
-        assert {:error, {:rule, message}} = act(work_order, :ask, params)
-
-        assert message ==
-                 "regarding_id must refer to an open Ask addressed to you when asking your customer"
-      end
-    end
-
-    test "refuses forwarding when asking the supplier", ctx do
-      params = ask_params(ctx.child, :supplier, %{regarding_id: ctx.incoming})
-      assert {:error, {:rule, "regarding_id must refer" <> _}} = act(ctx.work_order, :ask, params)
     end
   end
 

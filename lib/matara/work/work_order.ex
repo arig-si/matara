@@ -151,9 +151,7 @@ defmodule Matara.Work.WorkOrder do
 
   def ask(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
-         :ok <- check_supplier_can_be_asked(work_order, item, params.ask_to),
-         :ok <- WorkItem.check(item, {:ask, params.ask_to}),
-         :ok <- check_forward(work_order, item, params) do
+         :ok <- check_ask(work_order, item, params.ask_to) do
       {:ok, [ask_asked(work_order, item, params)]}
     end
   end
@@ -209,33 +207,28 @@ defmodule Matara.Work.WorkOrder do
   defp check_parent_not_paused(work_order, item),
     do: WorkItem.check_not_paused(work_order.work_items[item.parent_id])
 
-  defp check_supplier_can_be_asked(work_order, item, :supplier),
-    do: check_parent_not_paused(work_order, item)
+  @customer_ask_states [:in_handoff, :pushed_back, :in_work, :in_review]
+  @supplier_ask_states [:in_handoff, :pushed_back, :in_work, :paused, :in_review]
 
-  defp check_supplier_can_be_asked(_work_order, _item, :customer), do: :ok
+  defp check_ask(_work_order, %{state: state}, :customer) when state in @customer_ask_states,
+    do: :ok
+
+  defp check_ask(work_order, %{state: state} = item, :supplier)
+       when state in @supplier_ask_states,
+       do: check_parent_not_paused(work_order, item)
+
+  defp check_ask(_work_order, item, ask_to) do
+    states = if ask_to == :supplier, do: @supplier_ask_states, else: @customer_ask_states
+    allowed = Enum.join(states, " or ")
+
+    {:error,
+     {:rule, "Work Item #{item.id} is #{item.state}. You can only ask while it is #{allowed}."}}
+  end
 
   defp check_addressee_not_paused(_work_order, %{asked_to_work_item_id: nil}), do: :ok
 
   defp check_addressee_not_paused(work_order, ask),
     do: WorkItem.check_not_paused(work_order.work_items[ask.asked_to_work_item_id])
-
-  defp check_forward(_work_order, _item, %{regarding_id: nil}), do: :ok
-
-  defp check_forward(work_order, item, %{ask_to: :customer, regarding_id: id}) do
-    with %Ask{state: :open} = ask <- work_order.asks[id],
-         true <- Ask.addressed_to_work_item?(ask, item) do
-      :ok
-    else
-      _ -> not_forwardable()
-    end
-  end
-
-  defp check_forward(_work_order, _item, _params), do: not_forwardable()
-
-  defp not_forwardable do
-    {:error,
-     {:rule, "regarding_id must refer to an open Ask addressed to you when asking your customer"}}
-  end
 
   defp close_asks(work_order, item, reason) do
     for id <- item.ask_ids,
@@ -513,8 +506,7 @@ defmodule Matara.Work.WorkOrder do
       asked_to_id: asked_to_id,
       asked_to_work_item_id: asked_to_work_item_id,
       text_id: params.text_id,
-      wait: params.wait,
-      regarding_id: params.regarding_id
+      wait: params.wait
     }
   end
 

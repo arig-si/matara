@@ -20,7 +20,6 @@ defmodule Matara.Work.Views.Ask do
     field :asked_to_work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
     belongs_to :text, Text, type: Ecto.UUID
     field :wait, :boolean
-    field :regarding_id, TypeID, prefix: Ids.ask_prefix(), type: :uuid
     field :state, Ecto.Enum, values: [:open, :answered, :closed], default: :open
     belongs_to :answer_text, Text, type: Ecto.UUID
     field :answered_by_user_id, Ecto.UUID
@@ -44,7 +43,6 @@ defmodule Matara.Work.Views.Ask do
         asked_to_work_item_id: event.asked_to_work_item_id,
         text_id: event.text_id,
         wait: event.wait,
-        regarding_id: event.regarding_id,
         asked_at: DateTime.utc_now()
       },
       on_conflict: :nothing,

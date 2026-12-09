@@ -71,7 +71,6 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              "ask_id" => ask_id,
              "work_item_id" => root,
              "asking_station_id" => root_station,
-             "regarding_id" => nil,
              "text" => "Which release?\nInclude the date.",
              "asked_to" => %{"kind" => "user", "id" => submitter_id},
              "wait" => false,

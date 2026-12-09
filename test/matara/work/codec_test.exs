@@ -219,8 +219,7 @@ defmodule Matara.Work.CodecTest do
          asked_to_id: Ecto.UUID.generate(),
          asked_to_work_item_id: Ids.new_work_item_id(),
          text_id: Ecto.UUID.generate(),
-         wait: true,
-         regarding_id: Ids.new_ask_id()
+         wait: true
        }},
       {"ask.asked",
        %AskAsked{

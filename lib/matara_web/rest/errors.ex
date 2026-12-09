@@ -45,7 +45,7 @@ defmodule MataraWeb.Rest.Errors do
 
     field =
       opts[:path] ||
-        %{regarding_id: "regarding", budget_nano: "budget", delta_nano: "amount"}[field] || field
+        %{budget_nano: "budget", delta_nano: "amount"}[field] || field
 
     "#{field} #{reason}" |> end_sentence()
   end

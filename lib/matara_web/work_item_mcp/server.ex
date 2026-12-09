@@ -71,8 +71,8 @@ defmodule MataraWeb.WorkItemMcp.Server do
     {"add_budget", Allocation, "Move budget from your item to an item you created.",
      [:item_id, amount: @money], []},
     {"ask", Lifecycle,
-     "Send a question or a direction to your customer. Use item_id to send it to the supplier of a Work Item you created. The Ask stays open until answered or until its Work Item is accepted or cancelled. When forwarding to your customer, set regarding to the ID of an earlier open Ask addressed to you.",
-     [:text], [:item_id, :regarding, wait: %{"type" => ["boolean", "null"], "default" => false}]},
+     "Send a question or a direction to your customer. Use item_id to send it to the supplier of a Work Item you created. The Ask stays open until answered or until its Work Item is accepted or cancelled.",
+     [:text], [:item_id, wait: %{"type" => ["boolean", "null"], "default" => false}]},
     {"answer", Lifecycle,
      "Use the Ask ID to respond to an open question or direction addressed to you about your Work Item or one you created. This marks the Ask as answered.",
      [:ask_id, :answer], []},
@@ -101,8 +101,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
   @reads ~w(work_item work_order stations repositories budget inbox)
   @id_fields [
     {"item_id", "Work Item", &Work.parse_work_item_id/1},
-    {"ask_id", "Ask", &Work.parse_ask_id/1},
-    {"regarding", "Ask", &Work.parse_ask_id/1}
+    {"ask_id", "Ask", &Work.parse_ask_id/1}
   ]
 
   @impl Anubis.Server

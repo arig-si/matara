@@ -4,6 +4,10 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Removed
+
+- Remove forwarding an Ask: an Ask no longer carries `regarding_id` (events, REST and MCP shapes, the runner's `ask` tool and the Ask table) and the Work Order page shows the Work Item that asked the person
+
 ### Changed
 
 - Show flash messages as a toast at the bottom right of the window, using Mishka's own placement, instead of a narrow box in the page flow

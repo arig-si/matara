@@ -17,7 +17,6 @@ defmodule Matara.Work.Views.AskTest do
   test "inserts the Ask when it is asked", ctx do
     asking_station_id = Ecto.UUID.generate()
     asked_to_id = Ecto.UUID.generate()
-    regarding_id = Ids.new_ask_id()
     text_id = Ecto.UUID.generate()
 
     event = %AskAsked{
@@ -30,8 +29,7 @@ defmodule Matara.Work.Views.AskTest do
       asked_to_id: asked_to_id,
       asked_to_work_item_id: ctx.work_item_id,
       text_id: text_id,
-      wait: true,
-      regarding_id: regarding_id
+      wait: true
     }
 
     id = ctx.id
@@ -52,7 +50,6 @@ defmodule Matara.Work.Views.AskTest do
              asked_to_work_item_id: ^work_item_id,
              text_id: ^text_id,
              wait: true,
-             regarding_id: ^regarding_id,
              state: :open
            } = Ecto.Changeset.apply_changes(changeset)
 

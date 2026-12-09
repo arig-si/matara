@@ -134,8 +134,7 @@ defmodule Matara.Work.WorkOrder.PausedTest do
       ask_to: ask_to,
       ask_id: Ids.new_ask_id(),
       text: "Which door?",
-      wait: false,
-      regarding_id: nil
+      wait: false
     }
   end
 

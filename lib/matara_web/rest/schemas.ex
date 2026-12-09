@@ -153,7 +153,6 @@ defmodule MataraWeb.Rest.Schemas do
           asked_to: ask_recipient(),
           text: required_text(20_000),
           wait: boolean(),
-          regarding_id: nullable(work_id("ask")),
           state: ask_state(),
           answer: nullable(required_text(20_000)),
           answered_by: nullable(ask_party()),

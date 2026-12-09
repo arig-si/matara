@@ -91,8 +91,7 @@ defmodule Matara.Work.WantedTest do
       ask_id: Ids.new_ask_id(),
       ask_to: ask_to,
       text: "Which box?",
-      wait: wait,
-      regarding_id: nil
+      wait: wait
     })
   end
 

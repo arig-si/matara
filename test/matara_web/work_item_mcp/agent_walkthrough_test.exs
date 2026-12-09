@@ -56,7 +56,7 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
 
     schemas = Map.new(tools, &{&1["name"], &1["inputSchema"]})
     assert %{"required" => ["text"], "properties" => ask_fields} = schemas["ask"]
-    assert Enum.sort(Map.keys(ask_fields)) == ~w(item_id regarding text wait)
+    assert Enum.sort(Map.keys(ask_fields)) == ~w(item_id text wait)
 
     assert %{"required" => ["ask_id", "answer"], "properties" => answer_fields} =
              schemas["answer"]

@@ -9,7 +9,6 @@ defmodule Matara.Work.WorkOrder.Params do
   import Matara.Text, only: [validate: 3, validate: 4]
 
   alias Matara.Input
-  alias Matara.Work.Ids
 
   @submit_work_order %{
     floor_id: Ecto.UUID,
@@ -143,17 +142,13 @@ defmodule Matara.Work.WorkOrder.Params do
     |> apply_action(:retry_runner)
   end
 
-  @ask %{text: :string, wait: :boolean, regarding_id: :string}
+  @ask %{text: :string, wait: :boolean}
 
   def ask(attrs) do
     {blank(@ask), @ask}
     |> cast(attrs, Map.keys(@ask), empty_values: [])
     |> validate_required([:text])
     |> validate(:text, 20_000, :nonempty_string)
-    |> update_change(:regarding_id, &parse_ask_id/1)
-    |> validate_change(:regarding_id, fn _, id ->
-      if id == :error, do: [regarding_id: "is invalid"], else: []
-    end)
     |> then(&put_change(&1, :wait, get_field(&1, :wait) || false))
     |> apply_action(:ask)
   end
@@ -232,13 +227,6 @@ defmodule Matara.Work.WorkOrder.Params do
 
   defp estimate(value) when is_boolean(value), do: value
   defp estimate(_value), do: nil
-
-  defp parse_ask_id(value) do
-    case Ids.parse_ask_id(value) do
-      {:ok, id} -> id
-      :error -> :error
-    end
-  end
 
   defp blank_to_nil(text) do
     case String.trim(text) do

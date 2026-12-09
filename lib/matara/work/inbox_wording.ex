@@ -40,13 +40,8 @@ defmodule Matara.Work.InboxWording do
   defp describe(%AskAsked{} = event, actor, text, _entry) do
     waiting = if event.wait, do: " (they are waiting for your answer)", else: ""
 
-    forwarded =
-      if event.regarding_id,
-        do: "\n(forwarded, regarding Ask #{event.regarding_id})",
-        else: ""
-
     "Ask #{event.ask_id} from #{actor} about Work Item #{event.work_item_id}#{waiting}:\n#{text.(event.text_id)}" <>
-      forwarded <> "\nAnswer it with answer(ask_id: \"#{event.ask_id}\", answer)."
+      "\nAnswer it with answer(ask_id: \"#{event.ask_id}\", answer)."
   end
 
   defp describe(%AskAnswered{} = event, actor, text, _entry),

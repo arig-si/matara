@@ -119,7 +119,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
       asking_item_id: to_string(view.asking_work_item_id),
       asking_station_id: view.asking_station_id,
       asked_to: %{kind: to_string(view.asked_to_kind), id: view.asked_to_id},
-      regarding_id: view.regarding_id && to_string(view.regarding_id),
       state: to_string(view.state),
       wait: view.wait,
       text: body(view.text),

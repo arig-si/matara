@@ -4431,13 +4431,6 @@
             "x-struct": null,
             "x-validate": null
           },
-          "regarding_id": {
-            "format": "uuid",
-            "nullable": true,
-            "type": "string",
-            "x-struct": null,
-            "x-validate": null
-          },
           "state": {
             "enum": [
               "open",
@@ -4469,7 +4462,6 @@
           "item_id",
           "answer",
           "asking_station_id",
-          "regarding_id",
           "answered_at",
           "asked_to",
           "answered_by"

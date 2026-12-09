@@ -143,7 +143,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     assert [%{"work_item_id" => ^child_id, "kind" => "ask_asked"}] =
              resource(worker, :get, "/orders/#{order_id}/history?after=#{child_seq}")
 
-    assert %{"data" => [%{"id" => ^ask, "regarding_id" => nil}], "next_after" => nil} =
+    assert %{"data" => [%{"id" => ^ask}], "next_after" => nil} =
              first_worker
              |> request(:get, "/orders/#{order_id}/asks?state=open&addressed_to=me&limit=1")
              |> json_response(200)
@@ -161,7 +161,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
            |> request(:put, "/questions/#{ask}/answer", %{"answer" => "Yes"})
            |> response(404)
 
-    assert %{"id" => ^ask, "answer" => "Yes", "state" => "answered", "regarding_id" => nil} =
+    assert %{"id" => ^ask, "answer" => "Yes", "state" => "answered"} =
              resource(first_worker, :put, "/asks/#{ask}/answer", %{"answer" => "Yes"})
   end
 

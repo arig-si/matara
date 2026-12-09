@@ -202,12 +202,6 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   def check(%{state: state} = item, :cancel) when state in @ended_states,
     do: rule("Work Item #{item.id} can no longer be cancelled because it is #{state}.")
 
-  def check(item, {:ask, :customer}),
-    do: require_state(item, "ask", [:in_handoff, :pushed_back, :in_work, :in_review])
-
-  def check(item, {:ask, :supplier}),
-    do: require_state(item, "ask", [:in_handoff, :pushed_back, :in_work, :paused, :in_review])
-
   def check(item, :create_child),
     do: require_state(item, "create_work_item", [:in_handoff, :pushed_back, :in_work])
 

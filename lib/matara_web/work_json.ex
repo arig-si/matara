@@ -140,7 +140,6 @@ defmodule MataraWeb.WorkJson do
       asked_to: recipient(ask),
       text: body(ask.text),
       wait: ask.wait,
-      regarding_id: id(ask.regarding_id),
       state: to_string(ask.state),
       answer: body(ask.answer_text),
       answered_by: answered_by(ask),
