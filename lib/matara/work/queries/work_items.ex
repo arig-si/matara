@@ -2,9 +2,6 @@ defmodule Matara.Work.Queries.WorkItems do
   @moduledoc """
   Queries of Work Items, all from the views.
 
-  `readable/1` holds the Work Items a reader lists: every Work Item for a
-  person, its own for a runner.
-
   The allocation of a Work Item's budget is what it has not spent, less what
   its open children hold: each open child holds what it has not spent of its
   own budget, or nothing when it spent more.
