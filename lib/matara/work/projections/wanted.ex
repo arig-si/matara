@@ -1,4 +1,4 @@
-defmodule Matara.Work.WantedProjection do
+defmodule Matara.Work.Projections.Wanted do
   @moduledoc """
   The background projection of the `work` partition that keeps what the
   platform wants of the runner of every Work Item, as

@@ -1,5 +1,5 @@
 defmodule MataraWeb.Rest.SecretsTest do
-  use MataraWeb.ConnCase, async: true
+  use MataraWeb.ConnCase, async: false
 
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions

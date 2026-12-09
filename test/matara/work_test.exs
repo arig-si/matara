@@ -774,19 +774,20 @@ defmodule Matara.Work.WorkTest do
                1
     end
 
-    test "lets the runners of a parent and a child ask each other and forward", ctx do
+    test "lets the runners of a parent and a child ask each other and the child asks about it",
+         ctx do
       incoming = ask(ctx.supplier, ctx.child, "Size?")
 
       assert {:error, {:forbidden, _}} =
                Work.answer_ask(ctx.supplier, incoming, %{"answer" => "Large"})
 
-      forwarded =
+      about_it =
         ask(ctx.packer, ctx.child, "The customer asks the size", %{"regarding_id" => incoming})
 
-      assert %{asked_to_kind: :station, regarding_id: regarding_id} = ask_view(forwarded)
+      assert %{asked_to_kind: :station, regarding_id: regarding_id} = ask_view(about_it)
       assert to_string(regarding_id) == incoming
 
-      assert {:ok, _} = Work.answer_ask(ctx.supplier, forwarded, %{"answer" => "Large"})
+      assert {:ok, _} = Work.answer_ask(ctx.supplier, about_it, %{"answer" => "Large"})
       assert {:ok, _} = Work.answer_ask(ctx.packer, incoming, %{"answer" => "Large"})
       assert %{state: :answered} = ask_view(incoming)
     end

@@ -71,7 +71,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
     {"add_budget", Allocation, "Move budget from your item to an item you created.",
      [:item_id, amount: @money], []},
     {"ask", Lifecycle,
-     "Send a question or a direction to your customer. Use item_id to send it to the supplier of a Work Item you created. The Ask stays open until answered or until its Work Item is accepted or cancelled. When forwarding to your customer, set regarding to the ID of an earlier open Ask addressed to you.",
+     "Send a question or a direction to your customer. Use item_id to send it to the supplier of a Work Item you created. The Ask stays open until answered or until its Work Item is accepted or cancelled. To ask your customer about an earlier Ask addressed to you, set regarding to the ID of that Ask.",
      [:text], [:item_id, :regarding, wait: %{"type" => ["boolean", "null"], "default" => false}]},
     {"answer", Lifecycle,
      "Use the Ask ID to respond to an open question or direction addressed to you about your Work Item or one you created. This marks the Ask as answered.",

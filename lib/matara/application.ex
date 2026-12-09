@@ -52,10 +52,10 @@ defmodule Matara.Application do
     if Matara.Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox,
       do: [],
       else: [
-        {Matara.EventStore.Projection, Matara.Work.InboxProjection.projection()},
-        {Matara.EventStore.Projection, Matara.Work.WantedProjection.projection()},
-        {Matara.EventStore.Projection, Matara.Work.HistoryProjection.projection()},
-        {Matara.EventStore.Projection, Matara.Work.ApprovalClosingProjection.projection()}
+        {Matara.EventStore.Projection, Matara.Work.Projections.Inbox.projection()},
+        {Matara.EventStore.Projection, Matara.Work.Projections.Wanted.projection()},
+        {Matara.EventStore.Projection, Matara.Work.Projections.History.projection()},
+        {Matara.EventStore.Projection, Matara.Work.Projections.ApprovalClosing.projection()}
       ]
   end
 

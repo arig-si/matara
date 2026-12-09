@@ -47,7 +47,7 @@ defmodule MataraWeb.Layouts do
     <% end %>
 
     <main id="main-content">
-      <MishkaAlert.mishka_flash_group flash={@flash} position="" class="flash-group" />
+      <MishkaAlert.mishka_flash_group flash={@flash} position="bottom_right" />
       {render_slot(@inner_block)}
     </main>
     """

@@ -30,7 +30,7 @@ defmodule Matara.Work.UseCases.Runners do
 
   alias Matara.{Floors, Input, Page, Repo, Revisions}
   alias Matara.Access.{AccessToken, Scope, Tokens}
-  alias Matara.Work.{Approvals, History, Ids, Queries, Runner, RunnerReport, RunnerStream}
+  alias Matara.Work.{History, Ids, Queries, Runner, RunnerReport, RunnerStream}
   alias Matara.Work.{Text, UseCases, WorkItemState}
   alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkItemWanted, WorkOrder}
   alias Matara.Work.WorkOrder.Params
@@ -236,7 +236,7 @@ defmodule Matara.Work.UseCases.Runners do
          {:ok, {deleted, closed}} <-
            Repo.transact(fn ->
              with {:ok, deleted} <- Tokens.delete(token.id),
-                  do: {:ok, {deleted, Approvals.close_run(item_id, token.run)}}
+                  do: {:ok, {deleted, UseCases.Approvals.close_run(item_id, token.run)}}
            end) do
       Tokens.notify_revoked(deleted.id)
 
