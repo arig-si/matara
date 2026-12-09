@@ -35,13 +35,11 @@ defmodule Matara.Work.Queries.Runners do
   alias Matara.{Extensions, Floors, Repo, Revisions}
   alias Matara.Access.{AccessToken, Scope, Tokens}
   alias Matara.Extensions.Extension
-  alias Matara.Work.{Ids, Projections, WorkItemState}
+  alias Matara.Work.{Ids, Projections, Queries, WorkItemState}
 
   alias Matara.Work.Views.{
     WorkItem,
     WorkItemAttachment,
-    WorkItemInbox,
-    WorkItemInboxEntry,
     WorkItemRunner,
     WorkItemWanted,
     WorkOrder
@@ -109,16 +107,6 @@ defmodule Matara.Work.Queries.Runners do
          station: Map.put(view.station, :setup, setup)
        })}
     end
-  end
-
-  def unread(work_item_id) do
-    Repo.one(
-      from entry in WorkItemInboxEntry,
-        join: inbox in WorkItemInbox,
-        on: inbox.id == entry.work_item_id,
-        where: entry.work_item_id == ^work_item_id and entry.position > inbox.read_up_to,
-        select: count()
-    )
   end
 
   def runner_wake(item) do
@@ -241,6 +229,9 @@ defmodule Matara.Work.Queries.Runners do
 
   def unsubscribe_work_item_ended(work_item_id),
     do: Phoenix.PubSub.unsubscribe(Matara.PubSub, Projections.Inbox.ended_topic(work_item_id))
+
+  defp unread(work_item_id),
+    do: work_item_id |> Queries.Inbox.unread_entries() |> Repo.aggregate(:count)
 
   defp within_lifetime?(%{state: state, ended_at: ended_at}) when state in @ended_states,
     do:
