@@ -11,7 +11,7 @@ defmodule MataraWeb.Components.Molecules.StepLine do
   use Phoenix.Component
 
   import MataraWeb.Components.MishkaTypography,
-    only: [mishka_p: 1, mishka_small: 1, mishka_strong: 1]
+    only: [mishka_p: 1, mishka_small: 1]
 
   import MataraWeb.WorkComponents, only: [state_bead: 1]
 
@@ -35,9 +35,7 @@ defmodule MataraWeb.Components.Molecules.StepLine do
     >
       <span class="inline-flex flex-wrap items-baseline gap-x-2.5">
         <.state_bead state={@state} class="self-center me-1.5" />
-        <.mishka_strong size="text-[17px]" font_weight="font-bold" class="text-(--state-color)">
-          {@current}
-        </.mishka_strong>
+        <strong class="text-[17px] font-bold text-(--state-color)">{@current}</strong>
         <span :if={@next} class="text-sm font-semibold text-(--faint)">
           <span aria-hidden="true">→</span> {@next}
         </span>

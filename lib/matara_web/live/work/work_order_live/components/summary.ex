@@ -97,6 +97,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
           <div id={"work-order-budget-meter-#{percent(@data.spent_nano, @data.budget_nano)}"}>
             <.mishka_progress
               value={percent(@data.spent_nano, @data.budget_nano)}
+              variant="default"
               color="primary"
               aria-label="Budget spent"
               aria-valuetext={"#{usd(@data.spent_nano)} of #{usd(@data.budget_nano)}"}

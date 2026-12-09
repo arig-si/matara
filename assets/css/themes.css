@@ -87,6 +87,8 @@
   --primary-indicator-light: var(--accent);
   --primary-indicator-dark: var(--accent);
   --default-dark-bg: var(--accent);
+  --default-light-gray: var(--meter-track);
+  --default-gray: var(--meter-track);
 
   @variant night-root {
     color-scheme: dark;
