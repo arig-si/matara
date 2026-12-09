@@ -2,12 +2,12 @@ defmodule MataraWeb.Floors.FloorLive.Components.RevisionCard do
   @moduledoc false
   use MataraWeb, :html
 
-  import MataraWeb.Components.MishkaBadge, only: [mishka_badge: 1]
   import MataraWeb.Components.MishkaTypography, only: [mishka_h2: 1]
 
   alias MataraWeb.Components.MishkaCard
 
   alias MataraWeb.Floors.FloorLive.Components.{
+    Marks,
     References,
     RevisionPicker,
     Settings,
@@ -39,12 +39,7 @@ defmodule MataraWeb.Floors.FloorLive.Components.RevisionCard do
           <.mishka_h2 id="floor-revision-title" size="text-xl" font_weight="font-bold">
             Revision {@current.number}
           </.mishka_h2>
-          <.mishka_badge :if={@current.default?} size="extra_small" color="natural" variant="outline">
-            Default
-          </.mishka_badge>
-          <.mishka_badge :if={@current.frozen?} size="extra_small" color="natural" variant="outline">
-            Frozen
-          </.mishka_badge>
+          <Marks.marks default?={@current.default?} frozen?={@current.frozen?} />
         </div>
         <RevisionPicker.revision_picker data={@switch} />
       </header>

@@ -2,9 +2,10 @@ defmodule MataraWeb.Floors.FloorLive.Components.RevisionPicker do
   @moduledoc false
   use MataraWeb, :html
 
-  import MataraWeb.Components.MishkaBadge, only: [mishka_badge: 1]
   import MataraWeb.Components.MishkaButton, only: [mishka_button: 1]
   import MataraWeb.Components.MishkaDropdown, only: [mishka_dropdown: 1]
+
+  alias MataraWeb.Floors.FloorLive.Components.Marks
 
   attr :data, :map, required: true
 
@@ -40,17 +41,7 @@ defmodule MataraWeb.Floors.FloorLive.Components.RevisionPicker do
                 class="theme-link flex items-center gap-2 py-1 whitespace-nowrap aria-[current=page]:font-bold"
               >
                 Revision {item.number}
-                <.mishka_badge
-                  :if={item.default?}
-                  size="extra_small"
-                  color="natural"
-                  variant="outline"
-                >
-                  Default
-                </.mishka_badge>
-                <.mishka_badge :if={item.frozen?} size="extra_small" color="natural" variant="outline">
-                  Frozen
-                </.mishka_badge>
+                <Marks.marks default?={item.default?} frozen?={item.frozen?} />
               </.link>
             </li>
           </ul>
