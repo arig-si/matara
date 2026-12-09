@@ -252,7 +252,7 @@ defmodule MataraWeb.FloorLiveTest do
       sends = ~s(#floor-shape ul[aria-label="Team Lead sends to"] > li >)
       assert has_element?(view, "#floor-shape-station-#{lead.id}", "Team Lead")
       refute has_element?(view, "#floor-shape li #floor-shape-station-#{lead.id}")
-      assert has_element?(view, "#{sends} #floor-shape-station-#{research.id}", "research")
+      assert has_element?(view, "#{sends} div > #floor-shape-station-#{research.id}", "research")
       assert has_element?(view, "#{sends} #floor-shape-group-#{build.id}", "build")
       refute has_element?(view, "#floor-shape-group-#{top.id}")
       refute has_element?(view, "#floor-shape", top.name)
