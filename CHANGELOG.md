@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Give the inbox of a Work Item its own slice in Matara.Work (#161)
 - Return :forbidden instead of :not_found in Matara.Work (#159)
 - Move the architecture check from dev/ into lib/mix/tasks (#150)
 - Decide whether an Ask may be asked in one function, `WorkOrder.check_ask/3`, and drop the word "forward" from Asks; the inbox says "(regarding Ask …)" for an Ask about another Ask (#158)
