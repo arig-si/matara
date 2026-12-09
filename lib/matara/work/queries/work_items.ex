@@ -45,6 +45,29 @@ defmodule Matara.Work.Queries.WorkItems do
     end
   end
 
+  def find_runner_item(work_item_id) do
+    with {:ok, id} <- Ids.parse_work_item_id(work_item_id),
+         %{} = item <-
+           Repo.one(
+             from item in WorkItem,
+               where: item.id == ^id,
+               select:
+                 map(item, [
+                   :id,
+                   :work_order_id,
+                   :parent_id,
+                   :station_id,
+                   :customer_station_id,
+                   :state,
+                   :attempt
+                 ])
+           ) do
+      {:ok, item}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
   def find_with_revision(scope, work_item_id) do
     with {:ok, id} <- Ids.parse_work_item_id(work_item_id),
          %{} = found <-
