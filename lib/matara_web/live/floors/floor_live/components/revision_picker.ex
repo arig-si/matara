@@ -40,8 +40,9 @@ defmodule MataraWeb.Floors.FloorLive.Components.RevisionPicker do
                 aria-current={item.number == @data.selected && "page"}
                 class="theme-link flex items-center gap-2 py-1 whitespace-nowrap aria-[current=page]:font-bold"
               >
-                Revision {item.number}
-                <Marks.marks default?={item.default?} frozen?={item.frozen?} />
+                <Marks.lock frozen?={item.frozen?} />
+                <span>{item.number}</span>
+                <Marks.star :if={item.default?} />
               </.link>
             </li>
           </ul>

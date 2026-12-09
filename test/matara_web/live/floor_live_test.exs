@@ -64,8 +64,8 @@ defmodule MataraWeb.FloorLiveTest do
       floor = floor_with_two_revisions(ctx)
 
       assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
-      assert tab_labels(view) == ["Revision 2 DefaultEditable", "Revision 1 Frozen"]
-      assert selected_tab(view) =~ "Revision 2"
+      assert tab_labels(view) == ["Editable2Default", "Frozen1"]
+      assert selected_tab(view) =~ "2"
     end
 
     test "shows the default Revision when the address names none", ctx do
@@ -82,12 +82,12 @@ defmodule MataraWeb.FloorLiveTest do
       assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
       assert has_element?(view, "#floor-revision-title", "Revision 1")
       assert has_element?(view, "#floor-revision-state", "Frozen")
-      assert selected_tab(view) =~ "Revision 1"
+      assert selected_tab(view) =~ "1"
 
-      view |> element("#floor-revision-switch a", "Revision 2") |> render_click()
+      view |> element("#floor-revision-switch a", "2") |> render_click()
       assert_patch(view, ~p"/floors/#{floor.id}?revision=2")
       assert has_element?(view, "#floor-revision-title", "Revision 2")
-      assert selected_tab(view) =~ "Revision 2"
+      assert selected_tab(view) =~ "2"
     end
 
     test "loads only the chosen Revision", ctx do
@@ -128,7 +128,7 @@ defmodule MataraWeb.FloorLiveTest do
       assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=2")
       labels = tab_labels(view)
       assert length(labels) == 21
-      assert List.last(labels) == "Revision 2 Editable"
+      assert List.last(labels) == "Editable2"
       assert has_element?(view, "#floor-more-revisions", "Show older Revisions")
 
       view |> element("#floor-more-revisions") |> render_click()
@@ -257,7 +257,7 @@ defmodule MataraWeb.FloorLiveTest do
 
       assert {:ok, fork} = Revisions.fork_revision(ctx.scope, floor.default_revision_id)
       assert has_element?(view, "#floor-revisions-count", "3")
-      assert tab_labels(view) |> hd() == "Revision 3 Editable"
+      assert tab_labels(view) |> hd() == "Editable3"
       assert fork.number == 3
 
       assert {:ok, _} = CrossContext.rename_floor(ctx.scope, floor.id, %{"name" => "Renamed"})
