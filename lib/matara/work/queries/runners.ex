@@ -35,7 +35,7 @@ defmodule Matara.Work.Queries.Runners do
   alias Matara.{Extensions, Floors, Repo, Revisions}
   alias Matara.Access.{AccessToken, Scope, Tokens}
   alias Matara.Extensions.Extension
-  alias Matara.Work.{Ids, InboxProjection, WorkItemState}
+  alias Matara.Work.{Ids, Projections, WorkItemState}
 
   alias Matara.Work.Views.{
     WorkItem,
@@ -239,10 +239,10 @@ defmodule Matara.Work.Queries.Runners do
     do: TypeID.from_uuid!(Ids.work_item_prefix(), token.subject_id)
 
   def subscribe_work_item_ended(work_item_id),
-    do: Phoenix.PubSub.subscribe(Matara.PubSub, InboxProjection.ended_topic(work_item_id))
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.Inbox.ended_topic(work_item_id))
 
   def unsubscribe_work_item_ended(work_item_id),
-    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, InboxProjection.ended_topic(work_item_id))
+    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, Projections.Inbox.ended_topic(work_item_id))
 
   defp within_lifetime?(%{state: state, ended_at: ended_at}) when state in @ended_states,
     do:

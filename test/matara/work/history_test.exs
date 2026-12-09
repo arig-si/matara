@@ -5,7 +5,7 @@ defmodule Matara.Work.HistoryTest do
   alias Matara.Access.Scope
   alias Matara.EventStore.Projection
   alias Matara.Work
-  alias Matara.Work.{History, HistoryProjection, Text}
+  alias Matara.Work.{History, Projections, Text}
   alias Matara.Work.Views.WorkOrderHistoryEntry
 
   @runtime %Scope{kind: :runtime}
@@ -52,7 +52,7 @@ defmodule Matara.Work.HistoryTest do
     child = to_string(hd(work_order.work_items[submitted.root_work_item_id].child_ids))
 
     projection = %{
-      HistoryProjection.projection()
+      Projections.History.projection()
       | name: "work_order_history_#{System.unique_integer([:positive])}"
     }
 

@@ -2,7 +2,7 @@ defmodule Matara.Work.History do
   @moduledoc """
   The History of a Work Order: the entries people read as its timeline, kept in
   `Matara.Work.Views.WorkOrderHistoryEntry` and ordered by their `seq`.
-  `Matara.Work.HistoryProjection` writes the entries for the events of
+  `Matara.Work.Projections.History` writes the entries for the events of
   the `work` partition.
 
   `write/2` writes one entry in the caller's transaction. It takes the entry's

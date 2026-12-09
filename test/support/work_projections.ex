@@ -13,14 +13,14 @@ defmodule Matara.WorkProjections do
   alias Matara.{EventStore, Repo}
   alias Matara.EventStore.{Projection, Stream}
 
-  alias Matara.Work.{
-    ApprovalClosingProjection,
-    HistoryProjection,
-    InboxProjection,
-    WantedProjection
-  }
+  alias Matara.Work.Projections
 
-  @modules [InboxProjection, WantedProjection, HistoryProjection, ApprovalClosingProjection]
+  @modules [
+    Projections.Inbox,
+    Projections.Wanted,
+    Projections.History,
+    Projections.ApprovalClosing
+  ]
 
   def start do
     for module <- @modules do

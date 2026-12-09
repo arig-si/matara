@@ -1,4 +1,4 @@
-defmodule Matara.Work.InboxProjection do
+defmodule Matara.Work.Projections.Inbox do
   @moduledoc """
   The background projection of the `work` partition that keeps the inbox of
   every Work Item, as `Matara.Work.Inbox` decides it. An entry is known

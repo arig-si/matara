@@ -32,7 +32,7 @@ defmodule Matara.Work.UseCases.Approvals do
   could not translate into one and reads the revision of its approvals.
 
   A waiting request is closed when it can no longer be answered: by
-  `close_ended/1`, which `Matara.Work.ApprovalClosingProjection` calls
+  `close_ended/1`, which `Matara.Work.Projections.ApprovalClosing` calls
   in the background, when its Work Item or its Work Order ends; when another session claims the approvals
   of its Work Item or its own session releases the claim; and by `close_run/2`
   when the runner token of its Run is revoked. A request closed this way is
