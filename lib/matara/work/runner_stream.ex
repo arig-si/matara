@@ -1,12 +1,5 @@
 defmodule Matara.Work.RunnerStream do
-  @moduledoc """
-  Runs a command of `Matara.Work.Runner` on the Runner's own stream, named
-  after its Work Item, in the `work` partition. The events and the writes of
-  `Matara.Work.Views.WorkItemRunner.project/2` commit in one transaction, with
-  the projections given before it. When the append conflicts,
-  `Matara.EventStore.execute/4` rebuilds the Runner and decides the command
-  again, three times in all. No lock is taken.
-  """
+  @moduledoc false
 
   alias Matara.EventStore
   alias Matara.EventStore.Aggregate

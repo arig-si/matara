@@ -1,11 +1,5 @@
 defmodule Matara.Work.Queries.Approvals do
-  @moduledoc """
-  Queries of the ApprovalRequests of Work Items.
-
-  A person reads, lists, answers and counts the ApprovalRequests of the Work
-  Orders they are the customer of, or submitted when they have no customer; an
-  owner does so for every Work Order. No runner or runtime does.
-  """
+  @moduledoc false
 
   import Ecto.Query
 

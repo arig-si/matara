@@ -1,21 +1,5 @@
 defmodule Matara.Work.Projections.History do
-  @moduledoc """
-  The background projection of the `work` partition that writes the History of
-  every Work Order with `Matara.Work.History.write/2`: one entry for
-  each event of a Work Order's stream, or of a Work Item's runner stream, that a
-  person should see. An entry happened when its event was recorded.
-
-  The entry's `detail` is the event's fields, without the ids the entry already
-  has, its state and the person who acted. It refers to a text by its id, as the
-  event does, such as `understanding_text_id`.
-
-  An event names the person who acted, when one did. Otherwise the actor is the
-  Station that acts on the Work Item: its supplier when it commits, pushes back
-  or returns it, its customer when it amends, accepts, rejects, cancels or
-  changes it. The root Work Item's creation is the entry `submitted`, by the
-  person who submitted the Work Order, as the Work Order's row has it. Holds and
-  paused or resumed budgets are the system's.
-  """
+  @moduledoc false
 
   import Ecto.Query
 

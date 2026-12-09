@@ -1,14 +1,5 @@
 defmodule Matara.Work.Queries.WorkItems do
-  @moduledoc """
-  Queries of Work Items, all from the views.
-
-  The allocation of a Work Item's budget is what it has not spent, less what
-  its open children hold: each open child holds what it has not spent of its
-  own budget, or nothing when it spent more.
-
-  A troubled Work Item has not ended, and its runner is held, crashed, waiting
-  or was found not responding.
-  """
+  @moduledoc false
 
   import Ecto.Query
 

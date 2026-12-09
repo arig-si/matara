@@ -1,11 +1,5 @@
 defmodule Matara.Work.UseCases.WorkOrders do
-  @moduledoc """
-  Submits a Work Order and reads Work Orders and their History, and appends
-  the commands of every slice to the stream of its `Matara.Work.WorkOrder`
-  aggregate.
-
-  A member may submit a Work Order.
-  """
+  @moduledoc false
 
   import Ecto.Query
   import Matara.Access.Scope, only: [is_member: 1]

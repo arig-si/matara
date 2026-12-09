@@ -1,4 +1,6 @@
 defmodule Matara.Work.Events.WorkItemRejected do
+  @moduledoc false
+
   use Ecto.Schema
 
   alias Matara.Work.{Ids, WorkItemState}

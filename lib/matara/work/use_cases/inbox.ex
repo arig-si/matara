@@ -1,4 +1,6 @@
 defmodule Matara.Work.UseCases.Inbox do
+  @moduledoc false
+
   import Ecto.Query
 
   alias Matara.{Input, Repo}

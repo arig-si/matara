@@ -1,16 +1,5 @@
 defmodule Matara.Work.UseCases.WorkItems do
-  @moduledoc """
-  The commands on a Work Item. Who may give one is decided from the parts of the Work Item that never change after it is
-  created.
-
-  A Work Item's supplier is the runner of the Work Item itself on its Station.
-  Its customer is the runner of its parent Work Item on the customer Station,
-  or, for a root Work Item, a member.
-
-  The supplier commits, pushes back, returns, creates a child and reports
-  spend. The customer amends, accepts, rejects, cancels, changes
-  the budget, where a runner may only add to it, and changes the profile.
-  """
+  @moduledoc false
 
   import Ecto.Query
   import Matara.Access.Scope, only: [is_member: 1]

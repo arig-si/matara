@@ -1,4 +1,6 @@
 defmodule Matara.Work.Events.RunnerRunDecided do
+  @moduledoc false
+
   use Ecto.Schema
 
   alias Matara.Work.Ids

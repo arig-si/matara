@@ -1,10 +1,5 @@
 defmodule Matara.Work.Views.WorkItemAttachment do
-  @moduledoc """
-  What is attached to a Work Item: the attachments it was created with, of kind
-  `input`, and those it returned in each attempt, of kind `returned`, where the
-  bundles of a root Work Item's deliverable Repositories follow what its runner
-  attached. A row refers to a File of the Floor by its digest, or to a URL.
-  """
+  @moduledoc false
 
   use Ecto.Schema
 

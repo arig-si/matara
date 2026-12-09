@@ -1,4 +1,6 @@
 defmodule Matara.Work.Queries.Inbox do
+  @moduledoc false
+
   import Ecto.Query
 
   alias Matara.Work.Views.{WorkItemInbox, WorkItemInboxEntry}

@@ -1,34 +1,5 @@
 defmodule Matara.Work.Queries.Runners do
-  @moduledoc """
-  Queries of the runners of Work Items: what a runner reads about its own Work
-  Item, the Runs of a Floor, and the runner's token.
-
-  What a runner reads about its own Work Item comes from the views.
-
-  The view has the Work Item's title, texts, state, attempt, round of push
-  back, budget and spend, the attachments it was created with, the count of
-  its unread inbox entries and what its runner last reported. It names the
-  customer: for a root Work Item the Work Order's customer and who submitted
-  it, otherwise the customer Station's name. It carries the agent
-  configuration of the Work Item's Station and profile, and for each Station
-  it may supply to, how many Work Items that Station has in work. The
-  bootstrap adds the Floor, the Revision and the setup of the Station.
-
-  The extension a runner's Station declares comes with its context, which
-  names the Work Order and the Work Item by their UUIDs, as extensions read
-  them. It is refused once the Work Item ended, when the Station does not
-  declare it, and when the runner's token has no Run.
-
-  What wakes a runner is the state of its Work Item, the count of its unread
-  inbox entries and whether it ended.
-
-  The Runs of a Floor are its Work Items whose runner is wanted or still
-  reported, with what is wanted of each and what it last reported.
-
-  A runner token names one Work Item and one Run, and stays valid until it is
-  revoked, or until one hour after its Work Item ended. Refreshing a runner's
-  scope reads its token again, under the same lifetime.
-  """
+  @moduledoc false
 
   import Ecto.Query
 

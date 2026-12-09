@@ -1,23 +1,5 @@
 defmodule Matara.Work.Wanted do
-  @moduledoc """
-  Decides what the platform wants of the runners of the Work Items of one Work
-  Order after one event of the `work` partition, without reading or writing
-  anything itself.
-
-  The runner of an accepted or cancelled Work Item is wanted stopped. It is
-  wanted idle, with a reason: `customer` while its Work Item is pushed back or
-  in review, `budget` while its Work Item or a Work Item above it is paused,
-  `held_<reason>` while its Runner is held, with the Hold's detail, and `ask`
-  while it waits on an open Ask, with the Ask's id, the oldest one it waits on.
-  Otherwise it is wanted running. These are tried in that order.
-  `since` moves to the time of the event when
-  what is wanted, or the Hold, changes. `run` is the Run the Runner decided on.
-
-  `receive_event/3` takes the event, `at`, the time it was recorded, and the
-  rows of the Work Order's Work Items before the event, by id, each with
-  `waited_ask_ids`, the open Asks it waits on, oldest first. It returns the
-  rows as they are after the event.
-  """
+  @moduledoc false
 
   alias Matara.Work.WorkItemState
 

@@ -1,23 +1,5 @@
 defmodule Matara.Work.RunnerWatch do
-  @moduledoc """
-  Finds the runners that have been silent for too long and tells their
-  Runner, without a request from outside. It runs every twelfth of the
-  silence the configuration allows, `runner_silent_after_ms`, first after a
-  third of it.
-
-  `sweep/1` looks at the rows of `Matara.Work.Views.WorkItemRunner` whose
-  runtime reports a running Run, whose Runner is not held and whose Work Item
-  is not accepted or cancelled. For each one silent longer than the allowed
-  silence, or found not responding before, it runs `Matara.Work.Runner.watch/2`
-  with what the row says.
-
-  The Runner decides from the row as it was read, and no lock is taken. A
-  runner whose heartbeat comes in the same instant as a finding may get one
-  extra Run.
-
-  A Runner's runner is wanted running while its Work Item is in handoff or in
-  work and waits on no open Ask.
-  """
+  @moduledoc false
 
   use GenServer
 

@@ -1,4 +1,6 @@
 defmodule Matara.Work.Events.WorkItemBudgetChanged do
+  @moduledoc false
+
   use Ecto.Schema
 
   alias Matara.Work.Ids

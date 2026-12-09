@@ -1,12 +1,5 @@
 defmodule Matara.Work.UseCases.Asks do
-  @moduledoc """
-  Asking about a Work Item, answering an Ask, and listing Asks.
-
-  The supplier of a Work Item may ask its customer, and the runner of its
-  parent may ask its supplier; a member may not ask. Only the one an Ask is
-  addressed to may answer it: the runner of that Work Item on that Station, or
-  the person, where an owner answers for every person.
-  """
+  @moduledoc false
 
   import Ecto.Query
 

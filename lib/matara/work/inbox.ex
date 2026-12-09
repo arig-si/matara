@@ -1,31 +1,5 @@
 defmodule Matara.Work.Inbox do
-  @moduledoc """
-  Decides what one event of the `work` partition does to the inboxes of Work
-  Items, without reading or writing anything itself.
-
-  An entry is an event a Work Item's runner has to know about: an Ask to it or
-  an answer to its Ask, a rejection, budget change or amendment of its own Work
-  Item, and a child Work Item's commit, push back, result or cancellation. Once
-  a Work Item is accepted or cancelled it receives no new entries.
-
-  A Work Item also receives an entry when the Runner of a child is held because
-  its session gave up, it kept crashing or its image is incompatible. A Runner is held once until a retry releases
-  it, so a retry is not an entry itself, but the next Hold after it is.
-
-  `receive_event/2` takes the event and `lookup`, a function that returns what
-  the inboxes knew before the event: `lookup.({:work_item, id})` a Work Item's
-  inbox, with its `parent_id`, `station_id`, `customer_station_id` and `state`,
-  and `lookup.({:ask, id})` an Ask, with its `asking_work_item_id` and
-  `asked_station_id`. Either returns `nil` for what it does not know. It
-  returns the changes, in order:
-
-    * `{:open, inbox}`, a new Work Item's inbox
-    * `{:ask, ask}`, an Ask to remember for its answer
-    * `{:state, work_item_id, state}`, a Work Item's new state
-    * `{:entry, work_item_id, entry}`, a new entry, with its `event`, its
-      `actor`, `{:user, id}`, `{:station, id}` or `:you`, and `from_state`, the
-      state of the Work Item before the event
-  """
+  @moduledoc false
 
   alias Matara.Work.WorkItemState
 

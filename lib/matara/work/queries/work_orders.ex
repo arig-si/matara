@@ -1,19 +1,5 @@
 defmodule Matara.Work.Queries.WorkOrders do
-  @moduledoc """
-  Queries of Work Orders and of their History, from the views.
-
-  The Work Orders screen lists the Work Orders a person sees.
-
-  A Work Order needs the person when it has an open Ask addressed to them, a
-  waiting approval request they may answer, or when they are its customer and
-  its root Work Item is in review or pushed back. It has waited since the
-  earliest of those.
-
-  The list comes in three sections, each read by its own query: the open Work
-  Orders that need the person (`section` 0), the longest wait first; the other
-  open ones (1), the newest first; and the ended ones (2), the most recently
-  ended first.
-  """
+  @moduledoc false
 
   import Ecto.Query
 
