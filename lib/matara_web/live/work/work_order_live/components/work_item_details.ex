@@ -2,14 +2,21 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.WorkItemDetails do
   @moduledoc false
   use Phoenix.Component
 
+  import MataraWeb.Components.MishkaAlert, only: [mishka_alert: 1]
+
+  import MataraWeb.Components.MishkaTimeline,
+    only: [mishka_timeline: 1, mishka_timeline_section: 1]
+
+  import MataraWeb.Components.MishkaTypography,
+    only: [mishka_h2: 1, mishka_h3: 1, mishka_p: 1, mishka_small: 1]
+
   import MataraWeb.WorkComponents, only: [state_badge: 1, usd: 1]
 
-  alias MataraWeb.Work.WorkOrderLive.Components.WorkItemDetailsElements, as: Details
-  alias MataraWeb.Components.Molecules.ExpandableMarkdown
-  alias MataraWeb.Work.WorkOrderLive.Format
   alias MataraWeb.Components.Atoms.Markdown
-  alias MataraWeb.Work.WorkOrderLive.Components.OutcomeElements, as: Element
+  alias MataraWeb.Components.Molecules.ExpandableMarkdown
   alias MataraWeb.Components.Molecules.Fact
+  alias MataraWeb.Components.Molecules.LinkList
+  alias MataraWeb.Work.WorkOrderLive.Format
 
   attr :data, :map, required: true
 
@@ -17,33 +24,55 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.WorkItemDetails do
     assigns = assign(assigns, :key, "work-item-#{assigns.data.id}")
 
     ~H"""
-    <div id={@key} class="wop-work-item-details">
-      <.state_badge state={@data.state} class="wop-details-state" />
-      <Details.title>{@data.title}</Details.title>
-      <Details.station :if={@data.station}>{@data.station}</Details.station>
+    <div id={@key} class="space-y-4 wrap-anywhere">
+      <.state_badge state={@data.state} class="text-[13px]" />
+      <.mishka_h2 size="text-xl" font_weight="font-bold" class="leading-tight text-balance">
+        {@data.title}
+      </.mishka_h2>
+      <.mishka_p
+        :if={@data.station}
+        size="text-[13.5px]"
+        font_weight="font-semibold"
+        class="-mt-2 text-(--muted)"
+      >
+        {@data.station}
+      </.mishka_p>
 
-      <Details.hold :if={@data.hold}>
-        <Details.hold_heading since={@data.hold.since} />
-        <p class="wop-hold-line">The agent {@data.hold.kind}.</p>
-        <p :if={@data.hold.detail} class="wop-hold-detail">{@data.hold.detail}</p>
-        <p class="wop-hold-retry">The Station above it, or an Owner, can retry it.</p>
-      </Details.hold>
+      <.mishka_alert
+        :if={@data.hold}
+        id={"#{@key}-hold"}
+        kind={:warning}
+        variant="bordered"
+        title={hold_title(@data.hold)}
+        icon="hero-pause-circle"
+      >
+        <p class="font-semibold">The agent {@data.hold.kind}.</p>
+        <p :if={@data.hold.detail} class="text-sm">{@data.hold.detail}</p>
+        <p class="text-sm">The Station above it, or an Owner, can retry it.</p>
+      </.mishka_alert>
 
-      <Fact.facts>
-        <Fact.fact label="Took">{Format.duration(@data.took_seconds)}</Fact.fact>
-        <Fact.fact label="Agent worked">{Format.duration(@data.worked_seconds)}</Fact.fact>
-        <Fact.fact label="Waited to start">
-          {Format.duration(@data.waited_to_start_seconds)}
-        </Fact.fact>
-        <Fact.fact label="Waited for review">
-          {Format.duration(@data.waited_for_review_seconds)}
-        </Fact.fact>
-        <Fact.fact label="Spent" flag={@data.state == "paused" && "Paused, out of budget"}>
-          {usd(@data.spent_nano)}<span class="wop-summary-budget"> of {usd(@data.budget_nano)}</span>
-        </Fact.fact>
+      <Fact.facts orientation="grid grid-cols-2" divider={false}>
+        <Fact.fact size="small" label="Took" value={Format.duration(@data.took_seconds)} />
+        <Fact.fact size="small" label="Agent worked" value={Format.duration(@data.worked_seconds)} />
+        <Fact.fact
+          size="small"
+          label="Waited to start"
+          value={Format.duration(@data.waited_to_start_seconds)}
+        />
+        <Fact.fact
+          size="small"
+          label="Waited for review"
+          value={Format.duration(@data.waited_for_review_seconds)}
+        />
+        <Fact.fact
+          size="small"
+          label="Spent"
+          value={"#{usd(@data.spent_nano)} of #{usd(@data.budget_nano)}"}
+          flag={@data.state == "paused" && "Paused, out of budget"}
+        />
       </Fact.facts>
 
-      <Details.section id={"#{@key}-request"} label="Request">
+      <.section id={"#{@key}-request"} label="Request">
         <ExpandableMarkdown.expandable_markdown
           :if={@data.request}
           id={"#{@key}-request-text"}
@@ -51,10 +80,12 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.WorkItemDetails do
           more="Show the full request"
           less="Show less"
         />
-        <Element.note :if={is_nil(@data.request)}>No request was written.</Element.note>
-      </Details.section>
+        <.mishka_p :if={is_nil(@data.request)} class="text-(--muted)">
+          No request was written.
+        </.mishka_p>
+      </.section>
 
-      <Details.section id={"#{@key}-result"} label="Result">
+      <.section id={"#{@key}-result"} label="Result">
         <ExpandableMarkdown.expandable_markdown
           :if={@data.result}
           id={"#{@key}-result-text"}
@@ -62,43 +93,69 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.WorkItemDetails do
           more="Show the full result"
           less="Show less"
         />
-        <Element.note :if={is_nil(@data.result)}>No result yet.</Element.note>
-      </Details.section>
+        <.mishka_p :if={is_nil(@data.result)} class="text-(--muted)">No result yet.</.mishka_p>
+      </.section>
 
-      <Details.section :if={@data.attachments != []} id={"#{@key}-attachments"} label="Attachments">
-        <Element.link_list links={@data.attachments} />
-      </Details.section>
+      <.section :if={@data.attachments != []} id={"#{@key}-attachments"} label="Attachments">
+        <LinkList.link_list links={@data.attachments} />
+      </.section>
 
-      <Details.section
+      <.section
         :if={@data.returned_attachments != []}
         id={"#{@key}-returned"}
         label="Returned attachments"
       >
-        <Element.link_list links={@data.returned_attachments} />
-      </Details.section>
+        <LinkList.link_list links={@data.returned_attachments} />
+      </.section>
 
-      <Details.section :if={@data.happenings != []} id={"#{@key}-happenings"} label="Along the way">
-        <Details.happenings>
-          <Details.happening
+      <.section :if={@data.happenings != []} id={"#{@key}-happenings"} label="Along the way">
+        <.mishka_timeline>
+          <.mishka_timeline_section
             :for={{entry, index} <- Enum.with_index(@data.happenings)}
-            kind={entry.kind}
-            at={entry.at}
-            heading={heading(entry)}
+            title={heading(entry)}
+            time={stamp(entry.at)}
+            bullet_icon={icon(entry.kind)}
+            title_class="text-base font-bold mb-1"
           >
             <Markdown.markdown
               :if={entry.text}
               id={"#{@key}-happening-#{index}"}
               text={entry.text}
-              class="wop-happening-text"
+              class="text-sm"
             />
-          </Details.happening>
-        </Details.happenings>
-      </Details.section>
+          </.mishka_timeline_section>
+        </.mishka_timeline>
+      </.section>
 
-      <Details.transcript_link href={"/items/#{@data.id}/transcript"} />
+      <.mishka_small>
+        <a href={"/items/#{@data.id}/transcript"} class="theme-link inline-block py-2">Transcript</a>
+      </.mishka_small>
     </div>
     """
   end
+
+  attr :id, :string, required: true
+  attr :label, :string, required: true
+  slot :inner_block, required: true
+
+  defp section(assigns) do
+    ~H"""
+    <section class="space-y-1.5 min-w-0" aria-labelledby={"#{@id}-label"}>
+      <.mishka_h3
+        id={"#{@id}-label"}
+        size="text-[12.5px]"
+        font_weight="font-semibold"
+        class="text-(--muted)"
+      >
+        {@label}
+      </.mishka_h3>
+      {render_slot(@inner_block)}
+    </section>
+    """
+  end
+
+  defp hold_title(%{since: nil}), do: "On hold"
+  defp hold_title(%{since: since}), do: "On hold since #{stamp(since)}"
 
   defp heading(%{kind: :asked, by: by, to: to}),
     do: "#{by || "Someone"} asked #{to || "someone"}"
@@ -106,4 +163,11 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.WorkItemDetails do
   defp heading(%{kind: :answered, by: by}), do: "#{by || "Someone"} answered"
   defp heading(%{kind: :closed, by: by}), do: "#{by || "Someone"} closed the Ask unanswered"
   defp heading(%{kind: :send_back, by: by}), do: "#{by || "Someone"} sent it back"
+
+  defp icon(:asked), do: "hero-question-mark-circle"
+  defp icon(:answered), do: "hero-chat-bubble-left"
+  defp icon(:closed), do: "hero-x-circle"
+  defp icon(:send_back), do: "hero-arrow-uturn-left"
+
+  defp stamp(at), do: Calendar.strftime(at, "%b %-d, %H:%M UTC")
 end

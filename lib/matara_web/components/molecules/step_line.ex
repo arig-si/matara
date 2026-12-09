@@ -4,8 +4,14 @@ defmodule MataraWeb.Components.Molecules.StepLine do
 
   `state` colors the current step. A final step has no `next`, and no `number` when its place
   in the process is not known.
+
+  Mishka's stepper draws every step of a process, and this line only knows the current and the
+  next one, so it stays a custom component.
   """
   use Phoenix.Component
+
+  import MataraWeb.Components.MishkaTypography,
+    only: [mishka_p: 1, mishka_small: 1, mishka_strong: 1]
 
   import MataraWeb.WorkComponents, only: [state_bead: 1]
 
@@ -20,13 +26,26 @@ defmodule MataraWeb.Components.Molecules.StepLine do
 
   def step_line(assigns) do
     ~H"""
-    <p class={["step-line", @class]} aria-label={@label} data-work-state={@state} {@rest}>
-      <span class="step-line-steps">
-        <.state_bead state={@state} /><strong class="step-line-current">{@current}</strong>
-        <span :if={@next} class="step-line-next"><span aria-hidden="true">→</span> {@next}</span>
+    <.mishka_p
+      size="text-base"
+      class={["flex flex-wrap items-baseline gap-x-4 gap-y-0.5", @class]}
+      aria-label={@label}
+      data-work-state={@state}
+      {@rest}
+    >
+      <span class="inline-flex flex-wrap items-baseline gap-x-2.5">
+        <.state_bead state={@state} class="self-center me-1.5" />
+        <.mishka_strong size="text-[17px]" font_weight="font-bold" class="text-(--state-color)">
+          {@current}
+        </.mishka_strong>
+        <span :if={@next} class="text-sm font-semibold text-(--faint)">
+          <span aria-hidden="true">→</span> {@next}
+        </span>
       </span>
-      <span :if={@number} class="step-line-count">step {@number} of {@total}</span>
-    </p>
+      <.mishka_small :if={@number} class="whitespace-nowrap text-(--muted)">
+        step {@number} of {@total}
+      </.mishka_small>
+    </.mishka_p>
     """
   end
 end
