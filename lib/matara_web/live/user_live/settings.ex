@@ -18,7 +18,7 @@ defmodule MataraWeb.UserLive.Settings do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope} needs_you_count={@needs_you_count}>
+    <Layouts.app flash={@flash} socket={@socket}>
       <PageContainer.page_container>
         <header class="mb-(--panel-gap) space-y-2 text-center">
           <MishkaTypography.mishka_h1
