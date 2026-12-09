@@ -207,7 +207,7 @@ defmodule MataraWeb.Rest.InboxTest do
     assert %{"data" => ^waiting} =
              request(runner, :post, requests_path, raise_body) |> json_response(200)
 
-    assert %{"data" => []} = request(runner, :get, human_path, %{}) |> json_response(200)
+    assert request(runner, :get, human_path, %{}) |> json_response(403)
     assert request(owner, :get, session_path <> "?run=1", %{}) |> json_response(403)
 
     assert %{"data" => [listed], "next_after" => nil} =

@@ -18,6 +18,10 @@ defmodule Matara.Work.UseCases.Approvals do
   `answered` or `closed`, and it leaves `waiting` in one statement that only
   changes a waiting request, so it leaves once.
 
+  Only a person reads, lists and answers ApprovalRequests. A person who asks
+  for one by id and is neither the customer of its Work Order nor an owner is
+  refused; the lists hold only the requests the person may answer.
+
   A person answers a waiting request with one of its offered actions, by the
   same kind of statement, so of an answer and a close only one wins. Which
   requests a person may read and answer is
@@ -51,6 +55,7 @@ defmodule Matara.Work.UseCases.Approvals do
   import Matara.Input, only: [parse_input: 2, parse_input: 3, parse_uuid: 1, invalid_input: 2]
 
   alias Matara.{Page, Repo, Revisions}
+  alias Matara.Access.Scope
   alias Matara.Work.Events.{WorkItemAccepted, WorkItemCancelled}
   alias Matara.Work.{ApprovalClaim, ApprovalRequest, History}
   alias Matara.Work.{Ids, Queries, UseCases, WorkItemState}
@@ -68,6 +73,12 @@ defmodule Matara.Work.UseCases.Approvals do
     :close_approval_request,
     :record_untranslatable_permission,
     :read_approval_revision
+  ]
+  @person_actions [
+    :list_approval_requests,
+    :get_approval_request,
+    :answer_approval_request,
+    :list_waiting_approval_requests
   ]
   @verbs %{
     read_approval_claim: "read the approval claim of",
@@ -121,22 +132,32 @@ defmodule Matara.Work.UseCases.Approvals do
          do: revision(item)
   end
 
-  def list_approval_requests(scope, page),
-    do: list_waiting(Queries.Approvals.answerable(scope), page)
+  def list_approval_requests(scope, page) do
+    with :ok <- authorize(scope, :list_approval_requests),
+         do: list_waiting(Queries.Approvals.answerable(scope), page)
+  end
 
-  def get_approval_request(scope, id), do: get(Queries.Approvals.answerable(scope), id)
+  def get_approval_request(scope, id) do
+    with :ok <- authorize(scope, :get_approval_request),
+         {:ok, request} <- answerable_request(scope, id, "read"),
+         do: get(Queries.Approvals.answerable(scope), request.id)
+  end
 
-  def answer_approval_request(scope, id, attrs),
-    do:
-      answer(
-        Queries.Approvals.answerable(scope),
-        UseCases.WorkItems.user_id(scope),
-        id,
-        attrs
-      )
+  def answer_approval_request(scope, id, attrs) do
+    with :ok <- authorize(scope, :answer_approval_request),
+         {:ok, request} <- answerable_request(scope, id, "answer"),
+         do:
+           answer(
+             Queries.Approvals.answerable(scope),
+             UseCases.WorkItems.user_id(scope),
+             request.id,
+             attrs
+           )
+  end
 
   def list_waiting_approval_requests(scope, work_order_id, page) do
-    with {:ok, id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id) do
+    with :ok <- authorize(scope, :list_waiting_approval_requests),
+         {:ok, id} <- Queries.WorkOrders.visible_work_order_id(scope, work_order_id) do
       from(request in Queries.Approvals.waiting(Queries.Approvals.answerable(scope)),
         join: item in WorkItem,
         on: item.id == request.work_item_id,
@@ -619,11 +640,34 @@ defmodule Matara.Work.UseCases.Approvals do
 
   defp replaced, do: {:error, {:rule, "Approval session was replaced"}}
 
+  defp answerable_request(scope, id, verb) do
+    with {:ok, id} <- parse_request_id(id),
+         %ApprovalRequest{} = request <- Repo.get(ApprovalRequest, id) || {:error, :not_found} do
+      if Repo.exists?(where(Queries.Approvals.answerable(scope), [r], r.id == ^id)),
+        do: {:ok, request},
+        else:
+          {:error,
+           {:forbidden,
+            "Only the customer of Work Order #{request.work_order_id} or an owner can " <>
+              "#{verb} ApprovalRequest #{request.id}."}}
+    end
+  end
+
+  defp parse_request_id(id) do
+    case parse_uuid(id) do
+      {:ok, id} -> {:ok, id}
+      :error -> {:error, :not_found}
+    end
+  end
+
   defp authorize_supplier(scope, action, work_item_id) do
     with {:ok, item} <- Queries.WorkItems.find_runner_item(work_item_id),
          :ok <- authorize(scope, action, item),
          do: {:ok, item}
   end
+
+  defp authorize(%Scope{kind: :person}, action) when action in @person_actions, do: :ok
+  defp authorize(_scope, _action), do: {:error, :forbidden}
 
   defp authorize(scope, action, item) when action in @supplier_actions do
     if UseCases.WorkItems.supplier?(item, scope),
