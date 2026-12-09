@@ -1,0 +1,22 @@
+<ListPage.list_page flash={@flash} socket={@socket} section={:floors} id="floors" title="Floors">
+  <ListTable.empty_state :if={@rows == []} title="No Floors yet">
+    <p>
+      Load your first Floor with the Matara CLI using <code>matara floor load &lt;directory&gt;</code>.
+    </p>
+    <a class="theme-link" href="https://arig-si.github.io/getting-started/quickstart/">
+      Load a Floor in the Matara quickstart
+    </a>
+  </ListTable.empty_state>
+  <ListTable.list_table :if={@rows != []} id="floors" label="Floors">
+    <:header class="w-[30%]">Floor</:header>
+    <:header class="whitespace-nowrap text-right">Default Revision</:header>
+    <:header class="whitespace-nowrap text-right">Revisions</:header>
+    <:header class="whitespace-nowrap text-right">Stations</:header>
+    <:header class="whitespace-nowrap">Open Work Orders</:header>
+    <:header>Last Work Order</:header>
+    <MishkaTable.mishka_tr :for={row <- @rows} :key={row.id} id={"floors-#{row.id}"}>
+      <Cells.cells row={row} now={@now} />
+    </MishkaTable.mishka_tr>
+  </ListTable.list_table>
+  <.load_more :if={@more?} label="Load more Floors" class="mt-4" />
+</ListPage.list_page>

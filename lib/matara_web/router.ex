@@ -171,7 +171,8 @@ defmodule MataraWeb.Router do
 
     live_session :require_authenticated_user,
       on_mount: [{MataraWeb.UserAuth, :require_authenticated}] do
-      live "/floors", FloorsLive, :index
+      live "/floors", Floors.FloorsLive, :index
+      live "/floors/:id", Floors.FloorLive, :show
       live "/orders", OrdersLive, :index
       live "/orders/:id", Work.WorkOrderLive, :show
       live "/users/settings", UserLive.Settings, :edit
