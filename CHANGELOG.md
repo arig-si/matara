@@ -53,6 +53,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 - Move every screen from the hand-edited Chelekom Button, Badge and Icon components to the generated Mishka ones, and delete the hand-edited three
 - Move every screen from the hand-edited Chelekom Card, Alert, Navbar, Accordion, List and Table components to the generated Mishka ones, and delete the hand-edited six
+- Move every screen from the hand-edited Chelekom TextField, EmailField, PasswordField and TextareaField components, and the native inputs on the Work Order page, to the generated Mishka ones, and delete the hand-edited four together with the unused Dropdown and Dialog. Form fields now take Mishka's own look: a white input surface in Office, its label size and its placeholder color
 - Give the ended states of a Work Item one home (#139)
 - Rename Matara.Work.Evented to Matara.Work (#136)
 - Move every caller of the old Work facade to Matara.Work.Evented (#134). REST, the Work Item MCP and the customer MCP now send and accept prefixed Work ids (`wo_`, `wi_`, `ask_`) under the same field names; Work Orders in the old tables no longer show, so upgrade onto an empty database.
