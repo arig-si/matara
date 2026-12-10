@@ -1,8 +1,5 @@
 defmodule Matara.Work.RunnerReport do
-  @moduledoc """
-  Reads what a runner, or the runtime that runs it, reports about a Work Item:
-  a heartbeat, its actual state and its session status.
-  """
+  @moduledoc false
 
   import Matara.Input, only: [parse_input: 2, parse_input: 3, invalid_input: 2]
 
@@ -98,8 +95,7 @@ defmodule Matara.Work.RunnerReport do
     rules = [
       waiting_for: ["approval"],
       run: :integer,
-      turn: {:at_least, 1},
-      runner_session_id: :id
+      turn: {:at_least, 1}
     ]
 
     parse_fields(attrs, rules, Keyword.keys(rules), [:until, :reason, :retry, :retries])

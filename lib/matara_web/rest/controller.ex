@@ -2,10 +2,12 @@ defmodule MataraWeb.Rest.Controller do
   use MataraWeb, :controller
 
   alias Matara.{Accounts, CrossContext, Floors, Revisions}
-  alias Matara.Access.Scope
+  alias Matara.Access.{AccessToken, Scope}
+  alias Matara.Accounts.{RuntimePrincipal, UserPrincipal}
   alias Matara.Extensions
   alias Matara.Input
   alias Matara.Work
+  alias Matara.Work.RunnerPrincipal
   alias MataraWeb.Rest.{Errors, Operations}
   alias MataraWeb.WorkJson
 
@@ -44,8 +46,13 @@ defmodule MataraWeb.Rest.Controller do
   def issue_token(conn, scope, _params),
     do: respond(conn, Accounts.issue_token(scope, conn.body_params), :created)
 
-  def revoke_token(conn, scope, %{id: id}),
-    do: respond(conn, CrossContext.revoke_token(scope, id))
+  def revoke_token(conn, scope, %{id: id}) do
+    case CrossContext.revoke_token(scope, id) do
+      {:error, :forbidden} = error -> error
+      {:error, _reason} -> {:error, :not_found}
+      {:ok, token} -> respond(conn, token_json(token))
+    end
+  end
 
   def mint_runner_token(conn, scope, %{id: id}),
     do: respond(conn, Work.mint_runner_token(scope, id, conn.body_params), :created)
@@ -291,18 +298,6 @@ defmodule MataraWeb.Rest.Controller do
   def answer_approval_request(conn, scope, %{id: id}),
     do: respond(conn, Work.answer_approval_request(scope, id, conn.body_params))
 
-  def get_approval_session(conn, scope, %{item_id: item_id}),
-    do: respond(conn, Work.get_approval_claim(scope, item_id))
-
-  def claim_approval_session(conn, scope, %{item_id: item_id}),
-    do: respond(conn, Work.claim_approvals(scope, item_id, conn.body_params))
-
-  def release_approval_session(conn, scope, %{item_id: item_id}) do
-    with :ok <- Work.release_approvals(scope, item_id, conn.query_params) do
-      send_resp(conn, :no_content, "")
-    end
-  end
-
   def raise_approval_request(conn, scope, %{item_id: item_id}) do
     case Work.raise_approval_request(scope, item_id, conn.body_params) do
       {:ok, :created, record} -> respond(conn, {:ok, record}, :created)
@@ -320,10 +315,10 @@ defmodule MataraWeb.Rest.Controller do
   end
 
   def get_runner_approval_request(conn, scope, %{item_id: item_id, id: id}),
-    do: respond(conn, Work.get_runner_approval_request(scope, item_id, id, conn.query_params))
+    do: respond(conn, Work.get_runner_approval_request(scope, item_id, id))
 
   def close_approval_request(conn, scope, %{item_id: item_id, id: id}),
-    do: respond(conn, Work.close_approval_request(scope, item_id, id, conn.body_params))
+    do: respond(conn, Work.close_approval_request(scope, item_id, id))
 
   def list_events(conn, scope, %{id: id} = params) do
     page = Map.take(params, ~w(after before limit order kind))
@@ -368,6 +363,24 @@ defmodule MataraWeb.Rest.Controller do
   end
 
   defp page_params(params), do: Map.take(params, ["after", "limit"])
+
+  defp token_json(%AccessToken{id: id, principal: principal}) do
+    with {:ok, parsed} <- parse_principal(principal),
+         do: {:ok, Map.put(token_subject(parsed), :id, id)}
+  end
+
+  defp parse_principal(principal) do
+    with {:error, _} <- UserPrincipal.from_principal(principal),
+         {:error, _} <- Work.parse_runner_principal(principal),
+         do: RuntimePrincipal.from_principal(principal)
+  end
+
+  defp token_subject(%UserPrincipal{user_id: id}), do: %{kind: :person, subject_id: id}
+
+  defp token_subject(%RunnerPrincipal{item_id: item_id}),
+    do: %{kind: :runner, subject_id: TypeID.uuid(item_id)}
+
+  defp token_subject(%RuntimePrincipal{}), do: %{kind: :runtime, subject_id: nil}
 
   defp respond(conn, result, status \\ :ok)
   defp respond(conn, {:ok, %{data: _, next_after: _} = page}, :ok), do: json(conn, page)

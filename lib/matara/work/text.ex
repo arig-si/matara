@@ -1,15 +1,5 @@
 defmodule Matara.Work.Text do
-  @moduledoc """
-  A large text of a Work Order, such as a Work Item's request or an Ask's
-  answer, kept out of the events that refer to it. A text is never changed:
-  its id is derived from its Work Order and its body, so the same body in the
-  same Work Order is stored once, and a different body is a different text.
-
-  An event refers to a text by a field that ends in `_text_id`, or by
-  `text_id`. `refer/3` turns the texts of a command's params into such ids and
-  returns the bodies to write; `insert/3` writes, in the event's transaction,
-  the texts an event refers to.
-  """
+  @moduledoc false
 
   use Ecto.Schema
 

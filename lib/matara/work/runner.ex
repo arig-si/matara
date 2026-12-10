@@ -1,22 +1,5 @@
 defmodule Matara.Work.Runner do
-  @moduledoc """
-  The Runner of one Work Item: the aggregate that decides when it is held,
-  when a retry releases it, and when a new Run starts. Its events are in a
-  stream of its own, named after the Work Item, in the `work` partition.
-
-  Each command runs its rules in order. A rule sees the Runner as the events
-  of the rules before it left it, and returns the events it decides.
-
-  A Runner is held when its session gave up after the last retry, when it
-  crashed three times in a row since the last retry, when it was found not
-  responding three times in a row, or when its image is incompatible. A held
-  Runner is not held again until a retry releases it. A Runner of an accepted
-  or cancelled Work Item is not held.
-
-  `run` is the Run the Runner decided on. A new Run starts when the Run that
-  is running is found not responding, and when a retry releases a Runner held
-  because the image of its Run is incompatible.
-  """
+  @moduledoc false
 
   alias Matara.Work.WorkItemState
 

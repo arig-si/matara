@@ -33,17 +33,6 @@ defmodule MataraWeb.OrderApprovalsTest do
     item = "/items/#{item_id}"
     %{"token" => runner} = resource(runtime, :post, item <> "/runner-token", %{"run" => 1})
     resource(runtime, :put, item <> "/actual", %{"value" => "running", "run" => 1})
-    session = Ecto.UUID.generate()
-
-    %{"epoch" => epoch} =
-      resource(runner, :get, item <> "/approval-session?run=1")
-
-    resource(runner, :put, item <> "/approval-session", %{
-      "run" => 1,
-      "runner_session_id" => session,
-      "expected_epoch" => epoch
-    })
-
     WorkProjections.settle(projections)
 
     %{
@@ -54,9 +43,7 @@ defmodule MataraWeb.OrderApprovalsTest do
       order: order,
       item: item,
       item_id: item_id,
-      runner: runner,
-      session: session,
-      epoch: epoch
+      runner: runner
     }
   end
 
@@ -65,7 +52,7 @@ defmodule MataraWeb.OrderApprovalsTest do
     request_id = Ecto.UUID.generate()
     path = ctx.item <> "/approval-diagnostics/" <> request_id
     tool_name = "fixture_<record>"
-    body = %{"run" => 1, "runner_session_id" => ctx.session, "tool_name" => tool_name}
+    body = %{"tool_name" => tool_name}
 
     assert response(request("invalid", :put, path, body), 401)
     assert response(request(ctx.person, :put, path, body), 403)
@@ -79,9 +66,6 @@ defmodule MataraWeb.OrderApprovalsTest do
              ctx.runner
              |> request(:put, path, Map.delete(body, "tool_name"))
              |> json_response(422)
-
-    %{"token" => other_runner} =
-      resource(ctx.runtime, :post, ctx.item <> "/runner-token", %{"run" => 1})
 
     assert response(request(ctx.runner, :put, path, body), 204) == ""
 
@@ -99,21 +83,16 @@ defmodule MataraWeb.OrderApprovalsTest do
 
     assert item_id == ctx.item_id
 
-    resource(other_runner, :put, ctx.item <> "/approval-session", %{
-      "run" => 1,
-      "runner_session_id" => Ecto.UUID.generate(),
-      "expected_epoch" => ctx.epoch + 1
-    })
+    resource(ctx.runtime, :put, ctx.item <> "/actual", %{"value" => "running", "run" => 2})
 
-    assert response(request(ctx.runner, :put, path, body), 409)
+    assert %{"errors" => %{"detail" => "Approval run ended"}} =
+             ctx.runner |> request(:put, path, body) |> json_response(409)
   end
 
   test "raise requires reject and at least one supported allow", ctx do
     path = ctx.item <> "/approval-requests"
 
     body = %{
-      "run" => 1,
-      "runner_session_id" => ctx.session,
       "request_id" => Ecto.UUID.generate(),
       "tool_name" => "fixture_record",
       "title" => "Record a sample"

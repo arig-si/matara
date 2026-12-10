@@ -1,10 +1,5 @@
 defmodule Matara.Work.Queries.Attachments do
-  @moduledoc """
-  Queries of the attachments of Work Items.
-
-  A person reads every File attached to a Work Item of its Floor; a runner,
-  the Files attached to its own Work Item.
-  """
+  @moduledoc false
 
   import Ecto.Query
 

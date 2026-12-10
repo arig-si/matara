@@ -1,9 +1,5 @@
 defmodule Matara.Work.WorkOrder.Params do
-  @moduledoc """
-  Validates and normalizes the input of each Work Order action. A function
-  returns `{:ok, params}` with every field of the action, `nil` when not given,
-  or `{:error, changeset}`.
-  """
+  @moduledoc false
 
   import Ecto.Changeset
   import Matara.Text, only: [validate: 3, validate: 4]

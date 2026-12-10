@@ -4,7 +4,7 @@ defmodule Matara.Work.RunnerTokensTest do
   import Ecto.Query
 
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
-  alias Matara.Access.{AccessToken, Scope, Tokens}
+  alias Matara.Access.{AccessToken, Principal, Scope, Tokens}
   alias Matara.Work
   alias Matara.Work.Views.WorkItem
 
@@ -43,14 +43,17 @@ defmodule Matara.Work.RunnerTokensTest do
     }
   end
 
-  defp mint(ctx, run \\ 1) do
+  defp mint_token(ctx, run \\ 1) do
     {:ok, %{id: id, token: raw}} =
       Work.mint_runner_token(@runtime, ctx.root, %{"run" => run})
 
-    token = Tokens.get_by_raw(raw)
+    {:ok, token} = Tokens.fetch_by_raw(raw)
     assert token.id == id
     token
   end
+
+  defp unknown_item_principal,
+    do: %Principal{kind: "runner", id: "#{Matara.Work.Ids.new_work_item_id()}/1"}
 
   defp cancel(ctx) do
     {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
@@ -81,8 +84,8 @@ defmodule Matara.Work.RunnerTokensTest do
     test "mints a token for the Work Item and the Run, and appends no event", ctx do
       before = version(ctx.work_order)
 
-      assert %AccessToken{kind: :runner, run: 3, subject_id: subject_id} = mint(ctx, 3)
-      assert {:ok, subject_id} == Ecto.UUID.cast(TypeID.uuid(ctx.work_order.root_work_item_id))
+      assert %AccessToken{principal: principal} = mint_token(ctx, 3)
+      assert principal == %Principal{kind: "runner", id: "#{ctx.root}/3"}
       assert version(ctx.work_order) == before
     end
 
@@ -125,7 +128,7 @@ defmodule Matara.Work.RunnerTokensTest do
 
   describe "authenticate_runner_token/1" do
     test "gives the runner's scope for its Work Item and appends no event", ctx do
-      token = mint(ctx, 2)
+      token = mint_token(ctx, 2)
       before = version(ctx.work_order)
 
       assert Work.authenticate_runner_token(token) ==
@@ -142,76 +145,72 @@ defmodule Matara.Work.RunnerTokensTest do
     end
 
     test "gives a scope that acts as the Work Item's supplier", ctx do
-      {:ok, scope} = Work.authenticate_runner_token(mint(ctx))
+      {:ok, scope} = Work.authenticate_runner_token(mint_token(ctx))
 
       assert {:ok, _} =
                Work.commit_work_item(scope, ctx.root, %{"understanding" => "I will"})
     end
 
     test "accepts the token for one hour after the Work Item was cancelled", ctx do
-      token = mint(ctx)
+      token = mint_token(ctx)
       cancel(ctx)
 
       assert {:ok, %Scope{}} = Work.authenticate_runner_token(token)
       ended_ago(ctx, 3590)
       assert {:ok, %Scope{}} = Work.authenticate_runner_token(token)
       ended_ago(ctx, 3600)
-      assert {:error, :unauthenticated} = Work.authenticate_runner_token(token)
+      assert {:error, :work_item_ended} = Work.authenticate_runner_token(token)
     end
 
     test "accepts the token for one hour after the Work Item was accepted", ctx do
-      token = mint(ctx)
+      token = mint_token(ctx)
       accept(ctx)
 
       assert {:ok, %Scope{}} = Work.authenticate_runner_token(token)
       assert %{ended_at: %DateTime{}} = Repo.get!(WorkItem, ctx.root)
       ended_ago(ctx, 3600)
-      assert {:error, :unauthenticated} = Work.authenticate_runner_token(token)
+      assert {:error, :work_item_ended} = Work.authenticate_runner_token(token)
     end
 
     test "refuses a token of no Work Item of this side" do
-      {:ok, %{token: raw}} =
-        Tokens.insert(%AccessToken{kind: :runner, subject_id: Ecto.UUID.generate(), run: 1})
-
-      assert {:error, :unauthenticated} =
-               Work.authenticate_runner_token(Tokens.get_by_raw(raw))
+      {:ok, token} = Tokens.create(%AccessToken{principal: unknown_item_principal()})
+      assert {:error, :work_item_not_found} = Work.authenticate_runner_token(token)
     end
   end
 
   describe "revoke_runner_token/2" do
     test "lets an admin revoke the token, tells its subscribers and appends no event", ctx do
-      token = mint(ctx)
+      token = mint_token(ctx)
       before = version(ctx.work_order)
       :ok = Tokens.subscribe(token.id)
 
       assert {:ok, %{id: id}} = Work.revoke_runner_token(ctx.admin, token)
       assert id == token.id
-      assert Tokens.get(token.id) == nil
+      assert {:error, :not_found} = Tokens.fetch(token.id)
       assert_receive :token_revoked
       assert version(ctx.work_order) == before
-      assert {:error, :not_found} = Work.revoke_runner_token(ctx.admin, token)
+      assert {:error, :token_not_found} = Work.revoke_runner_token(ctx.admin, token)
     end
 
     test "lets an owner revoke the token", ctx do
-      assert {:ok, _} = Work.revoke_runner_token(ctx.owner, mint(ctx))
+      assert {:ok, _} = Work.revoke_runner_token(ctx.owner, mint_token(ctx))
     end
 
     test "is only for an admin", ctx do
-      token = mint(ctx)
+      token = mint_token(ctx)
 
       for scope <- [ctx.member, @runtime] do
-        assert {:error, :not_found} = Work.revoke_runner_token(scope, token)
+        assert {:error, :token_not_found} = Work.revoke_runner_token(scope, token)
       end
 
-      assert Tokens.get(token.id)
+      assert {:ok, _} = Tokens.fetch(token.id)
     end
 
     test "leaves a token of no Work Item of this side", ctx do
-      {:ok, %{id: id}} =
-        Tokens.insert(%AccessToken{kind: :runner, subject_id: Ecto.UUID.generate(), run: 1})
+      {:ok, token} = Tokens.create(%AccessToken{principal: unknown_item_principal()})
 
-      assert {:error, :not_found} = Work.revoke_runner_token(ctx.admin, Tokens.get(id))
-      assert Tokens.get(id)
+      assert {:error, :work_item_not_found} = Work.revoke_runner_token(ctx.admin, token)
+      assert {:ok, _} = Tokens.fetch(token.id)
     end
   end
 end

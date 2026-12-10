@@ -1,4 +1,6 @@
 defmodule Matara.Work.Events.RunnerSilencesForgotten do
+  @moduledoc false
+
   use Ecto.Schema
 
   alias Matara.Work.Ids

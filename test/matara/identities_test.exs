@@ -3,7 +3,7 @@ defmodule Matara.IdentitiesTest do
 
   import Matara.CrossContext, only: [authenticate_token: 1]
   alias Matara.{Accounts, CrossContext}
-  alias Matara.Access.Scope
+  alias Matara.Access.{AccessToken, Principal, Scope, Tokens}
 
   import Matara.AcceptanceFixtures, only: [person_token: 1]
   import Matara.AccountsFixtures
@@ -18,15 +18,16 @@ defmodule Matara.IdentitiesTest do
     assert {:ok, %Scope{kind: :person, subject_id: ^viewer_id} = first_scope} =
              authenticate_token(first)
 
-    assert {:error, :not_found} = CrossContext.revoke_token(user_scope_fixture(), first_id)
+    assert {:error, :token_not_found} =
+             CrossContext.revoke_token(user_scope_fixture(), first_id)
+
     assert {:error, :forbidden} = CrossContext.revoke_token(first_scope, first_id)
 
-    assert {:ok, %{id: ^first_id, kind: :person, subject_id: ^viewer_id} = metadata} =
+    assert {:ok, %AccessToken{id: ^first_id, principal: %Principal{kind: "user", id: ^viewer_id}}} =
              CrossContext.revoke_token(admin, first_id)
 
-    assert map_size(metadata) == 3
-    assert {:error, :not_found} = CrossContext.refresh_scope(first_scope)
-    assert {:error, :unauthenticated} = authenticate_token(first)
+    assert {:error, :token_not_found} = CrossContext.refresh_scope(first_scope)
+    assert {:error, :token_not_found} = authenticate_token(first)
 
     assert {:ok, %Scope{token_id: ^second_id} = second_scope} =
              authenticate_token(second)
@@ -35,6 +36,22 @@ defmodule Matara.IdentitiesTest do
 
     assert {:ok, %Scope{role: :member}} = CrossContext.refresh_scope(second_scope)
     assert {:ok, %Scope{role: :member}} = authenticate_token(second)
+  end
+
+  test "a token whose principal kind has no owner does not authenticate" do
+    principal = %Principal{kind: "robot", id: "r2"}
+    {:ok, %{id: id, token: raw}} = Tokens.create(%AccessToken{principal: principal})
+
+    assert {:error, :unknown_principal_kind} = authenticate_token(raw)
+    assert {:error, :unknown_principal_kind} = CrossContext.revoke_token(admin_scope(), id)
+
+    assert {:error, :unknown_principal_kind} =
+             CrossContext.refresh_scope(%Scope{kind: :person, token_id: id})
+  end
+
+  test "a token needs a principal" do
+    assert {:error, changeset} = Tokens.create(%AccessToken{})
+    assert %{principal: ["can't be blank"]} = errors_on(changeset)
   end
 
   defp admin_scope do

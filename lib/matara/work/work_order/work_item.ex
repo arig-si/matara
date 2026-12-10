@@ -1,8 +1,5 @@
 defmodule Matara.Work.WorkOrder.WorkItem do
-  @moduledoc """
-  A Work Item inside the `Matara.Work.WorkOrder` aggregate, with the rules that
-  decide in which states an action is allowed.
-  """
+  @moduledoc false
 
   use Ecto.Schema
 

@@ -5,7 +5,7 @@ defmodule Matara.Work.ApprovalsTest do
   alias Matara.Access.Scope
   alias Matara.Work
   alias Matara.Work.ApprovalRequest
-  alias Matara.Work.Views.WorkOrderHistoryEntry
+  alias Matara.Work.Views.{WorkItemRunner, WorkOrderHistoryEntry}
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
@@ -34,25 +34,16 @@ defmodule Matara.Work.ApprovalsTest do
       member: member,
       work_order: work_order,
       root: root,
-      supplier: %Scope{kind: :runner, subject_id: root, station_id: station.id, run: 1},
-      session: Ecto.UUID.generate()
+      supplier: %Scope{kind: :runner, subject_id: root, station_id: station.id, run: 1}
     }
   end
 
-  defp claim(ctx, session \\ nil, expected \\ 0),
-    do:
-      Work.claim_approvals(ctx.supplier, ctx.root, %{
-        "runner_session_id" => session || ctx.session,
-        "expected_epoch" => expected
-      })
-
-  defp raise_request(ctx, extra \\ %{}) do
+  defp raise_request(ctx, extra \\ %{}, supplier \\ nil) do
     Work.raise_approval_request(
-      ctx.supplier,
+      supplier || ctx.supplier,
       ctx.root,
       Map.merge(
         %{
-          "runner_session_id" => ctx.session,
           "request_id" => ctx[:request_id] || "0193a5c0-0000-7000-8000-000000000001",
           "tool_name" => "Bash",
           "title" => "Run the tests",
@@ -67,67 +58,69 @@ defmodule Matara.Work.ApprovalsTest do
   defp history(kind),
     do: Repo.all(from entry in WorkOrderHistoryEntry, where: entry.kind == ^kind)
 
-  describe "the claim" do
-    test "is read as epoch 0 before any session claims it", ctx do
-      assert {:ok, %{epoch: 0, runner_session_id: nil}} =
-               Work.get_approval_claim(ctx.supplier, ctx.root)
+  describe "a newer Run" do
+    setup ctx, do: %{newer: %{ctx.supplier | run: 2}}
+
+    test "closes the waiting requests of older Runs when it raises one", ctx do
+      {:ok, :created, older} = raise_request(ctx)
+      other = %{"request_id" => Ecto.UUID.generate()}
+      assert {:ok, :created, %{run: 2}} = raise_request(ctx, other, ctx.newer)
+
+      assert %{state: "closed", close_reason: "session_lost"} =
+               Repo.get!(ApprovalRequest, older.id)
+
+      assert [entry] = history("approval_request_closed")
+      assert entry.actor["kind"] == "station"
     end
 
-    test "a session claims it on the epoch it read", ctx do
-      session = ctx.session
-      assert {:ok, %{epoch: 1, runner_session_id: ^session}} = claim(ctx)
+    test "fences the commands of older Runs", ctx do
+      {:ok, :created, older} = raise_request(ctx)
+      {:ok, :created, _} = raise_request(ctx, %{"request_id" => Ecto.UUID.generate()}, ctx.newer)
+      fenced = {:error, {:rule, "Approval run ended"}}
 
-      assert {:ok, %{epoch: 1, runner_session_id: ^session}} =
-               Work.get_approval_claim(ctx.supplier, ctx.root)
-    end
+      assert ^fenced = raise_request(ctx, %{"request_id" => Ecto.UUID.generate()})
+      assert ^fenced = Work.get_runner_approval_request(ctx.supplier, ctx.root, older.id)
+      assert ^fenced = Work.close_approval_request(ctx.supplier, ctx.root, older.id)
 
-    test "claiming again with the holding session returns the claim", ctx do
-      {:ok, receipt} = claim(ctx)
-      assert {:ok, ^receipt} = claim(ctx)
-    end
-
-    test "of two claims on the same epoch only the first wins", ctx do
-      {:ok, _} = claim(ctx)
-
-      assert {:error, {:rule, "Approval session was replaced"}} =
-               claim(ctx, Ecto.UUID.generate(), 0)
-    end
-
-    test "a newer claim replaces the older session, whose commands are refused", ctx do
-      {:ok, %{epoch: epoch}} = claim(ctx)
-      newer = Ecto.UUID.generate()
-      assert {:ok, %{epoch: 2, runner_session_id: ^newer}} = claim(ctx, newer, epoch)
-
-      assert {:error, {:rule, "Approval session was replaced"}} = raise_request(ctx)
-
-      assert {:error, {:rule, "Approval session was replaced"}} =
-               Work.release_approvals(ctx.supplier, ctx.root, %{
-                 "runner_session_id" => ctx.session
+      assert ^fenced =
+               Work.record_untranslatable_permission(ctx.supplier, ctx.root, %{
+                 "request_id" => Ecto.UUID.generate(),
+                 "tool_name" => "Bash"
                })
     end
 
-    test "is released by the session that holds it", ctx do
-      {:ok, _} = claim(ctx)
-      attrs = %{"runner_session_id" => ctx.session}
+    test "seen by the runner fences the older Runs before it raises", ctx do
+      Repo.insert!(%WorkItemRunner{
+        id: ctx.work_order.root_work_item_id,
+        work_order_id: ctx.work_order.id,
+        run: 2
+      })
 
-      assert :ok = Work.release_approvals(ctx.supplier, ctx.root, attrs)
+      assert {:error, {:rule, "Approval run ended"}} = raise_request(ctx)
+      assert {:ok, :created, _} = raise_request(ctx, %{}, ctx.newer)
+    end
 
-      assert {:ok, %{epoch: 2, runner_session_id: nil}} =
-               Work.get_approval_claim(ctx.supplier, ctx.root)
+    test "closes the waiting requests of older Runs when its token is minted", ctx do
+      {:ok, :created, older} = raise_request(ctx)
+      runtime = %Scope{kind: :runtime}
+      assert {:ok, _token} = Work.mint_runner_token(runtime, ctx.root, %{"run" => 2})
 
-      assert {:error, {:rule, "Approval session was replaced"}} =
-               Work.release_approvals(ctx.supplier, ctx.root, attrs)
+      assert %{state: "closed", close_reason: "session_lost"} =
+               Repo.get!(ApprovalRequest, older.id)
 
-      assert {:ok, %{epoch: 3}} = claim(ctx, Ecto.UUID.generate(), 2)
+      assert [entry] = history("approval_request_closed")
+      assert entry.actor["kind"] == "system"
+    end
+
+    test "does not see the requests of another Run", ctx do
+      {:ok, :created, older} = raise_request(ctx)
+
+      assert {:error, :not_found} =
+               Work.get_runner_approval_request(ctx.newer, ctx.root, older.id)
     end
   end
 
   describe "an ApprovalRequest" do
-    setup ctx do
-      {:ok, _} = claim(ctx)
-      :ok
-    end
-
     test "is raised waiting and writes a History entry", ctx do
       Work.subscribe_history(ctx.member, to_string(ctx.work_order.id))
 
@@ -164,32 +157,25 @@ defmodule Matara.Work.ApprovalsTest do
                raise_request(ctx, %{"offered_actions" => ["allow_once"]})
     end
 
-    test "is read by the session that raised it", ctx do
+    test "is read by the Run that raised it", ctx do
       {:ok, :created, request} = raise_request(ctx)
-      params = %{"runner_session_id" => ctx.session}
 
       assert {:ok, ^request} =
-               Work.get_runner_approval_request(ctx.supplier, ctx.root, request.id, params)
+               Work.get_runner_approval_request(ctx.supplier, ctx.root, request.id)
 
       assert {:error, :not_found} =
-               Work.get_runner_approval_request(
-                 ctx.supplier,
-                 ctx.root,
-                 Ecto.UUID.generate(),
-                 params
-               )
+               Work.get_runner_approval_request(ctx.supplier, ctx.root, Ecto.UUID.generate())
     end
 
     test "is closed once, writing one History entry, and the revision grows", ctx do
       {:ok, :created, request} = raise_request(ctx)
-      attrs = %{"runner_session_id" => ctx.session}
       assert {:ok, 0} = Work.approval_revision(ctx.supplier, ctx.root)
 
       assert {:ok, %{state: "closed", close_reason: "callback_lost"}} =
-               Work.close_approval_request(ctx.supplier, ctx.root, request.id, attrs)
+               Work.close_approval_request(ctx.supplier, ctx.root, request.id)
 
       assert {:ok, %{state: "closed"}} =
-               Work.close_approval_request(ctx.supplier, ctx.root, request.id, attrs)
+               Work.close_approval_request(ctx.supplier, ctx.root, request.id)
 
       assert [entry] = history("approval_request_closed")
       assert entry.detail["close_reason"] == "callback_lost"
@@ -204,20 +190,15 @@ defmodule Matara.Work.ApprovalsTest do
       )
 
       assert {:ok, %{state: "answered"}} =
-               Work.close_approval_request(ctx.supplier, ctx.root, request.id, %{
-                 "runner_session_id" => ctx.session
-               })
+               Work.close_approval_request(ctx.supplier, ctx.root, request.id)
 
       assert [] = history("approval_request_closed")
     end
   end
 
   test "an untranslatable permission writes a History entry", ctx do
-    {:ok, _} = claim(ctx)
-
     assert :ok =
              Work.record_untranslatable_permission(ctx.supplier, ctx.root, %{
-               "runner_session_id" => ctx.session,
                "request_id" => Ecto.UUID.generate(),
                "tool_name" => "Bash"
              })
@@ -226,32 +207,25 @@ defmodule Matara.Work.ApprovalsTest do
   end
 
   test "every command is refused once the Work Item ended", ctx do
-    {:ok, _} = claim(ctx)
     {:ok, :created, request} = raise_request(ctx)
     {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
     ended = {:error, {:rule, "Work Item ended"}}
-    attrs = %{"runner_session_id" => ctx.session}
 
-    assert ^ended = Work.get_approval_claim(ctx.supplier, ctx.root)
-    assert ^ended = claim(ctx, Ecto.UUID.generate(), 1)
     assert ^ended = raise_request(ctx, %{"request_id" => Ecto.UUID.generate()})
-    assert ^ended = Work.get_runner_approval_request(ctx.supplier, ctx.root, request.id, attrs)
-    assert ^ended = Work.close_approval_request(ctx.supplier, ctx.root, request.id, attrs)
+    assert ^ended = Work.get_runner_approval_request(ctx.supplier, ctx.root, request.id)
+    assert ^ended = Work.close_approval_request(ctx.supplier, ctx.root, request.id)
     assert ^ended = Work.approval_revision(ctx.supplier, ctx.root)
-    assert ^ended = Work.release_approvals(ctx.supplier, ctx.root, attrs)
   end
 
   test "only the supplier of the Work Item may act on its approvals", ctx do
     other = %{ctx.supplier | station_id: Ecto.UUID.generate()}
 
     for scope <- [ctx.member, other] do
-      assert {:error, {:forbidden, _}} = Work.get_approval_claim(scope, ctx.root)
-      assert {:error, {:forbidden, message}} = Work.claim_approvals(scope, ctx.root, %{})
+      assert {:error, {:forbidden, message}} = Work.raise_approval_request(scope, ctx.root, %{})
 
       assert message ==
-               "Only the supplier of Work Item #{ctx.root} can claim the approvals of it."
+               "Only the supplier of Work Item #{ctx.root} can raise an ApprovalRequest on it."
 
-      assert {:error, {:forbidden, _}} = Work.raise_approval_request(scope, ctx.root, %{})
       assert {:error, {:forbidden, _}} = Work.approval_revision(scope, ctx.root)
     end
   end

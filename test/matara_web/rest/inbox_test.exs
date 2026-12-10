@@ -55,16 +55,12 @@ defmodule MataraWeb.Rest.InboxTest do
   } do
     id = Ecto.UUID.generate()
     approval = "/approval-requests/#{id}"
-    session = "/items/#{item}/approval-session"
     requests = "/items/#{item}/approval-requests"
 
     for {method, path} <- [
           {:get, "/approval-requests"},
           {:get, approval},
           {:put, approval <> "/answer"},
-          {:get, session},
-          {:put, session},
-          {:delete, session},
           {:post, requests},
           {:get, requests <> "/#{id}"},
           {:put, requests <> "/#{id}/close"}
@@ -164,22 +160,13 @@ defmodule MataraWeb.Rest.InboxTest do
   test "REST approvals notify wake clients on answer and supply the revision on reconnect", %{
     customer: customer,
     item_id: item_id,
+    runtime: runtime,
     token: runner
   } do
     owner = person_token(customer.user).token
     item_path = "/items/#{item_id}"
-    session_path = item_path <> "/approval-session"
     requests_path = item_path <> "/approval-requests"
     human_path = "/approval-requests"
-    session_id = Ecto.UUID.generate()
-    session = %{"run" => 1, "runner_session_id" => session_id}
-    query = "?run=1&runner_session_id=#{session_id}"
-
-    assert %{"epoch" => epoch} = resource(runner, :get, session_path <> "?run=1")
-    claim = Map.put(session, "expected_epoch", epoch)
-    receipt = Map.put(session, "epoch", epoch + 1)
-    assert resource(runner, :put, session_path, claim) == receipt
-    assert resource(runner, :put, session_path, claim) == receipt
 
     server = start_supervised!({Bandit, plug: MataraWeb.Endpoint, port: 0, startup_log: false})
     {:ok, {_address, port}} = ThousandIsland.listener_info(server)
@@ -189,26 +176,23 @@ defmodule MataraWeb.Rest.InboxTest do
     initial_state = frame("state", %{state: "in_handoff"})
     await_frames(stream, initial_state <> frame("approval_changed", %{revision: 0}))
 
-    raise_body =
-      Map.merge(session, %{
-        "request_id" => Ecto.UUID.generate(),
-        "tool_name" => "fixture",
-        "title" => "Record fixture",
-        "arguments" => [%{"value" => nil}, 42],
-        "reason" => nil,
-        "offered_actions" => ["allow_once", "reject"]
-      })
+    raise_body = %{
+      "request_id" => Ecto.UUID.generate(),
+      "tool_name" => "fixture",
+      "title" => "Record fixture",
+      "arguments" => [%{"value" => nil}, 42],
+      "reason" => nil,
+      "offered_actions" => ["allow_once", "reject"]
+    }
 
     assert %{"id" => id, "state" => "waiting", "arguments" => [%{"value" => nil}, 42]} =
              waiting = resource(runner, :post, requests_path, raise_body)
-
-    refute Map.has_key?(waiting, "runner_session_id")
 
     assert %{"data" => ^waiting} =
              request(runner, :post, requests_path, raise_body) |> json_response(200)
 
     assert request(runner, :get, human_path, %{}) |> json_response(403)
-    assert request(owner, :get, session_path <> "?run=1", %{}) |> json_response(403)
+    assert request(owner, :get, "#{requests_path}/#{id}", %{}) |> json_response(403)
 
     assert %{"data" => [listed], "next_after" => nil} =
              request(owner, :get, human_path <> "?limit=1", %{}) |> json_response(200)
@@ -216,15 +200,12 @@ defmodule MataraWeb.Rest.InboxTest do
     assert %{"station_name" => _} = listed
     assert Map.drop(listed, ["station_id", "station_name"]) == waiting
     assert resource(owner, :get, "#{human_path}/#{id}") == listed
-    assert resource(runner, :get, "#{requests_path}/#{id}#{query}") == waiting
+    assert resource(runner, :get, "#{requests_path}/#{id}") == waiting
 
-    report =
-      Map.merge(session, %{"status" => "waiting", "waiting_for" => "approval", "turn" => 2})
+    report = %{"status" => "waiting", "waiting_for" => "approval", "turn" => 2, "run" => 1}
 
-    assert %{"session" => %{"waiting_for" => "approval", "turn" => 2} = saved} =
+    assert %{"session" => %{"waiting_for" => "approval", "turn" => 2}} =
              resource(runner, :put, item_path <> "/session", report)
-
-    refute Map.has_key?(saved, "runner_session_id")
 
     answer_path = "#{human_path}/#{id}/answer"
 
@@ -238,8 +219,8 @@ defmodule MataraWeb.Rest.InboxTest do
              answered = resource(owner, :put, answer_path, answer)
 
     assert request(owner, :put, answer_path, answer) |> json_response(409)
-    assert resource(runner, :get, "#{requests_path}/#{id}#{query}") == answered
-    assert resource(runner, :put, "#{requests_path}/#{id}/close", session) == answered
+    assert resource(runner, :get, "#{requests_path}/#{id}") == answered
+    assert resource(runner, :put, "#{requests_path}/#{id}/close", %{}) == answered
 
     revision = next_approval_revision(stream)
     assert revision > 0
@@ -251,16 +232,16 @@ defmodule MataraWeb.Rest.InboxTest do
     assert %{"id" => next_id} = resource(runner, :post, requests_path, next_body)
 
     assert %{"state" => "closed", "close_reason" => "callback_lost"} =
-             resource(runner, :put, "#{requests_path}/#{next_id}/close", session)
+             resource(runner, :put, "#{requests_path}/#{next_id}/close", %{})
 
     closed_revision = next_approval_revision(reconnect)
     assert closed_revision > revision
     assert next_approval_revision(stream) == closed_revision
 
-    assert %{status: 204, resp_body: ""} =
-             request(runner, :delete, session_path <> query, %{})
+    resource(runtime, :put, item_path <> "/actual", %{"value" => "running", "run" => 2})
 
-    assert request(runner, :get, "#{requests_path}/#{id}#{query}", %{}) |> json_response(409)
+    assert %{"errors" => %{"detail" => "Approval run ended"}} =
+             request(runner, :get, "#{requests_path}/#{id}", %{}) |> json_response(409)
 
     Req.cancel_async_response(stream)
     Req.cancel_async_response(reconnect)

@@ -1,17 +1,5 @@
 defmodule Matara.Work.Projections.Wanted do
-  @moduledoc """
-  The background projection of the `work` partition that keeps what the
-  platform wants of the runner of every Work Item, as
-  `Matara.Work.Wanted` decides it, in
-  `Matara.Work.Views.WorkItemWanted`. The Asks a Work Item waits on are kept
-  in `Matara.Work.Views.WorkItemWantedAsk`, each at the position of the event
-  that asked it, the `event_number` in the partition, so the oldest is first.
-
-  For each event it loads the rows of the Work Order the event belongs to,
-  with the Asks they wait on, and writes the rows that differ after it. A
-  Runner's event names only its Work Item, so its Work Order is the one of
-  that Work Item's row.
-  """
+  @moduledoc false
 
   import Ecto.Query
 

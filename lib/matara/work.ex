@@ -1,7 +1,7 @@
 defmodule Matara.Work do
   @moduledoc false
 
-  alias Matara.Work.{AttachmentInput, Ids, Queries, UseCases, Views}
+  alias Matara.Work.{AttachmentInput, Ids, Queries, RunnerPrincipal, UseCases, Views}
 
   defdelegate get_work_order(scope, id), to: UseCases.WorkOrders
   defdelegate list_work_orders(scope, page), to: UseCases.WorkOrders
@@ -42,11 +42,12 @@ defmodule Matara.Work do
   defdelegate report_spend(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
   defdelegate change_budget(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
   defdelegate act(scope, work_item_id, action, attrs), to: UseCases.WorkItems
-  defdelegate list_unread_entries(scope, work_item_id), to: UseCases.WorkItems
-  defdelegate mark_entries_read(scope, work_item_id, position), to: UseCases.WorkItems
-  defdelegate read_inbox(scope, work_item_id), to: UseCases.WorkItems
-  defdelegate subscribe_inbox(scope, work_item_id), to: UseCases.WorkItems
-  defdelegate unsubscribe_inbox(work_item_id), to: UseCases.WorkItems
+
+  defdelegate list_unread_entries(scope, work_item_id), to: UseCases.Inbox
+  defdelegate mark_entries_read(scope, work_item_id, position), to: UseCases.Inbox
+  defdelegate read_inbox(scope, work_item_id), to: UseCases.Inbox
+  defdelegate subscribe_inbox(scope, work_item_id), to: UseCases.Inbox
+  defdelegate unsubscribe_inbox(work_item_id), to: UseCases.Inbox
 
   defdelegate post_ask(scope, work_item_id, attrs), to: UseCases.Asks
   defdelegate post_answer(scope, ask_id, attrs), to: UseCases.Asks
@@ -68,7 +69,8 @@ defmodule Matara.Work do
   defdelegate revoke_runner_token(scope, token), to: UseCases.Runners
 
   defdelegate authenticate_runner_token(token), to: Queries.Runners
-  defdelegate refresh_runner_scope(scope), to: Queries.Runners
+  defdelegate parse_runner_principal(principal), to: RunnerPrincipal, as: :from_principal
+  defdelegate refresh_runner_scope(scope, token), to: Queries.Runners
   defdelegate runner_command_allowed(scope), to: Queries.Runners
   defdelegate work_item_ended?(item), to: Queries.Runners
   defdelegate subscribe_work_item_ended(work_item_id), to: Queries.Runners
@@ -89,15 +91,11 @@ defmodule Matara.Work do
   defdelegate record_repository_created(work_order, repository), to: UseCases.Repositories
   defdelegate notify_repository_created(work_order), to: UseCases.Repositories
 
-  defdelegate get_approval_claim(scope, work_item_id), to: UseCases.Approvals
-  defdelegate claim_approvals(scope, work_item_id, attrs), to: UseCases.Approvals
-  defdelegate release_approvals(scope, work_item_id, attrs), to: UseCases.Approvals
   defdelegate raise_approval_request(scope, work_item_id, attrs), to: UseCases.Approvals
 
-  defdelegate get_runner_approval_request(scope, work_item_id, id, params),
-    to: UseCases.Approvals
+  defdelegate get_runner_approval_request(scope, work_item_id, id), to: UseCases.Approvals
 
-  defdelegate close_approval_request(scope, work_item_id, id, attrs), to: UseCases.Approvals
+  defdelegate close_approval_request(scope, work_item_id, id), to: UseCases.Approvals
   defdelegate record_untranslatable_permission(scope, work_item_id, attrs), to: UseCases.Approvals
   defdelegate approval_revision(scope, work_item_id), to: UseCases.Approvals
   defdelegate list_approval_requests(scope, page), to: UseCases.Approvals

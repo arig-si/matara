@@ -1,17 +1,5 @@
 defmodule Matara.Work.Projections.Inbox do
-  @moduledoc """
-  The background projection of the `work` partition that keeps the inbox of
-  every Work Item, as `Matara.Work.Inbox` decides it. An entry is known
-  by its position, the `event_number` of its event in the partition, so a Work
-  Item's entries are ordered by it and a reader marks them read up to one.
-
-  After a batch commits, it tells the subscribers of a Work Item's topic
-  `{:work_item_inbox, work_item_id, {:entry, %{position: position, text: text}}}`
-  for a new entry and `{:work_item_inbox, work_item_id, {:state, state}}` when
-  the Work Item's state changes. When the Work Item is accepted or cancelled it
-  also tells the subscribers of its ended topic `{:work_item_ended,
-  work_item_id}`.
-  """
+  @moduledoc false
 
   import Ecto.Query
 

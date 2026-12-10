@@ -656,21 +656,15 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
   defp raise_approvals(ctx, item, count) do
     runner = runner(ctx.runtime, item)
-    assert {:ok, %{epoch: epoch}} = Work.get_approval_claim(runner, item)
-    session = %{"runner_session_id" => Ecto.UUID.generate()}
-
-    assert {:ok, _} =
-             Work.claim_approvals(runner, item, Map.put(session, "expected_epoch", epoch))
 
     for _ <- 1..count do
-      attrs =
-        Map.merge(session, %{
-          "request_id" => Ecto.UUID.generate(),
-          "tool_name" => "record",
-          "title" => "Record delivery",
-          "offered_actions" => ["reject", "allow_once"],
-          "arguments" => %{"private" => "Do not expose"}
-        })
+      attrs = %{
+        "request_id" => Ecto.UUID.generate(),
+        "tool_name" => "record",
+        "title" => "Record delivery",
+        "offered_actions" => ["reject", "allow_once"],
+        "arguments" => %{"private" => "Do not expose"}
+      }
 
       assert {:ok, :created, approval} = Work.raise_approval_request(runner, item, attrs)
       approval

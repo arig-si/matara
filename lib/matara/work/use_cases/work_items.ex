@@ -1,31 +1,17 @@
 defmodule Matara.Work.UseCases.WorkItems do
-  @moduledoc """
-  The commands on a Work Item, and the inbox of its runner. Who may give one
-  is decided from the parts of the Work Item that never change after it is
-  created.
-
-  A Work Item's supplier is the runner of the Work Item itself on its Station.
-  Its customer is the runner of its parent Work Item on the customer Station,
-  or, for a root Work Item, a member.
-
-  The supplier commits, pushes back, returns, creates a child, reports spend
-  and reads its inbox. The customer amends, accepts, rejects, cancels, changes
-  the budget, where a runner may only add to it, and changes the profile.
-  """
+  @moduledoc false
 
   import Ecto.Query
   import Matara.Access.Scope, only: [is_member: 1]
 
-  alias Matara.{Floors, Input, Page, Repo, Repositories, Revisions}
+  alias Matara.{Floors, Page, Repo, Repositories, Revisions}
   alias Matara.Access.Scope
-  alias Matara.Work.{Ids, InboxWording, Projections, Text, Views}
+  alias Matara.Work.{Ids, Text, Views}
   alias Matara.Work.{Queries, UseCases, WorkOrder}
   alias Matara.Work.Events.Attachment
   alias Matara.Work.WorkOrder.Params
 
-  @inbox_batch 100
-
-  @supplier_actions [:commit, :push_back, :return, :create_child, :report_spend, :read_inbox]
+  @supplier_actions [:commit, :push_back, :return, :create_child, :report_spend]
   @customer_actions [:amend, :accept, :reject, :cancel, :change_budget, :change_profile]
   @verbs %{
     commit: "commit",
@@ -33,7 +19,6 @@ defmodule Matara.Work.UseCases.WorkItems do
     return: "return",
     create_child: "create a child Work Item under",
     report_spend: "report spend on",
-    read_inbox: "read the inbox of",
     amend: "amend",
     accept: "accept",
     reject: "reject",
@@ -256,76 +241,6 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   def act(_scope, _work_item_id, _action, _attrs), do: {:error, :conflict}
 
-  def list_unread_entries(scope, work_item_id) do
-    with {:ok, id} <- authorize_inbox(scope, work_item_id) do
-      unread =
-        from entry in Views.WorkItemInboxEntry,
-          join: inbox in Views.WorkItemInbox,
-          on: inbox.id == entry.work_item_id,
-          where: entry.work_item_id == ^id and entry.position > inbox.read_up_to
-
-      entries =
-        Repo.all(
-          from entry in unread,
-            order_by: entry.position,
-            limit: @inbox_batch,
-            select: %{position: entry.position, text: entry.text}
-        )
-
-      pending = Repo.aggregate(unread, :count) - length(entries)
-      {:ok, %{entries: entries, pending: pending}}
-    end
-  end
-
-  def mark_entries_read(scope, work_item_id, position) do
-    with {:ok, position} <- parse_position(position),
-         {:ok, id} <- authorize_inbox(scope, work_item_id) do
-      newest =
-        Repo.one(
-          from entry in Views.WorkItemInboxEntry,
-            where: entry.work_item_id == ^id,
-            select: coalesce(max(entry.position), 0)
-        )
-
-      read_up_to =
-        from(inbox in Views.WorkItemInbox,
-          where: inbox.id == ^id,
-          select: inbox.read_up_to,
-          update: [
-            set: [
-              read_up_to:
-                fragment(
-                  "GREATEST(?, ?)",
-                  inbox.read_up_to,
-                  type(^min(position, newest), :integer)
-                )
-            ]
-          ]
-        )
-        |> Repo.update_all([])
-        |> case do
-          {1, [read_up_to]} -> read_up_to
-          {0, []} -> 0
-        end
-
-      {:ok, read_up_to}
-    end
-  end
-
-  def read_inbox(scope, work_item_id) do
-    with {:ok, %{entries: entries, pending: pending}} <- list_unread_entries(scope, work_item_id),
-         {:ok, _read_up_to} <- mark_read(scope, work_item_id, List.last(entries)),
-         do: {:ok, %{entries: entries, pending: pending, text: InboxWording.batch(entries)}}
-  end
-
-  def subscribe_inbox(scope, work_item_id) do
-    with {:ok, id} <- authorize_inbox(scope, work_item_id),
-         do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.Inbox.topic(id))
-  end
-
-  def unsubscribe_inbox(work_item_id),
-    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, Projections.Inbox.topic(work_item_id))
-
   def reader?(_item, %Scope{kind: :person}), do: true
   def reader?(item, %Scope{kind: :runner} = scope), do: scope.subject_id == to_string(item.id)
   def reader?(_item, _scope), do: false
@@ -359,20 +274,6 @@ defmodule Matara.Work.UseCases.WorkItems do
        }}
     end
   end
-
-  defp mark_read(_scope, _work_item_id, nil), do: {:ok, nil}
-
-  defp mark_read(scope, work_item_id, last),
-    do: mark_entries_read(scope, work_item_id, last.position)
-
-  defp authorize_inbox(scope, work_item_id) do
-    with {:ok, found} <- Queries.WorkItems.find_item(work_item_id),
-         :ok <- authorize(scope, :read_inbox, found),
-         do: {:ok, found.id}
-  end
-
-  defp parse_position(position) when is_integer(position) and position >= 0, do: {:ok, position}
-  defp parse_position(_position), do: Input.invalid_input(:position, "must be a position")
 
   defp authorize_read(scope, action, work_item_id) do
     with :ok <- authorize(scope, action),

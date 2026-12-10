@@ -1,15 +1,5 @@
 defmodule Matara.Work.Queries.Asks do
-  @moduledoc """
-  Queries of Asks, from `Matara.Work.Views.Ask`, and who an Ask waits on.
-
-  `listable/1` holds the Asks a reader lists: every Ask for a person, the Asks
-  its Work Item asked or was asked for a runner.
-
-  An Ask to a user is addressed to that user and to every owner. An Ask to a
-  Station is addressed to the runner of the Work Item it names in
-  `asked_to_work_item_id`. `ask_addressed_to?/2` tells it for one Ask and
-  `addressed/2` narrows a query of Asks to those addressed to a reader.
-  """
+  @moduledoc false
 
   import Ecto.Query
 
