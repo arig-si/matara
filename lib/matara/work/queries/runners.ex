@@ -163,11 +163,11 @@ defmodule Matara.Work.Queries.Runners do
 
   def authenticate_runner_token(%AccessToken{} = token) do
     with {:ok, runner} <- RunnerPrincipal.from_principal(token.principal),
-         {:ok, item} <- Queries.WorkItems.fetch(runner.item_id),
+         {:item, {:ok, item}} <- {:item, Queries.WorkItems.fetch(runner.item_id)},
          :ok <- check_lifetime(item) do
       {:ok, runner_scope(token, runner, item)}
     else
-      {:error, :not_found} -> {:error, :work_item_not_found}
+      {:item, {:error, :not_found}} -> {:error, :work_item_not_found}
       error -> error
     end
   end

@@ -216,12 +216,13 @@ defmodule Matara.Work.UseCases.Runners do
   defp revoke_token(token) do
     with {:ok, %RunnerPrincipal{item_id: item_id, run_id: run}} <-
            RunnerPrincipal.from_principal(token.principal),
-         {:ok, _item} <- Queries.WorkItems.fetch(item_id),
-         {:ok, closed} <-
-           Repo.transact(fn ->
-             with :ok <- Tokens.delete(token.id),
-                  do: {:ok, UseCases.Approvals.close_run(item_id, run)}
-           end) do
+         {:item, {:ok, _item}} <- {:item, Queries.WorkItems.fetch(item_id)},
+         {:delete, {:ok, closed}} <-
+           {:delete,
+            Repo.transact(fn ->
+              with :ok <- Tokens.delete(token.id),
+                   do: {:ok, UseCases.Approvals.close_run(item_id, run)}
+            end)} do
       Tokens.notify_revoked(token.id)
 
       for work_order_id <- Enum.uniq(Enum.map(closed, & &1.work_order_id)),
@@ -229,7 +230,8 @@ defmodule Matara.Work.UseCases.Runners do
 
       {:ok, token}
     else
-      {:error, :not_found} -> {:error, :work_item_not_found}
+      {:item, {:error, :not_found}} -> {:error, :work_item_not_found}
+      {:delete, {:error, :not_found}} -> {:error, :token_not_found}
       error -> error
     end
   end

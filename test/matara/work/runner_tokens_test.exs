@@ -186,7 +186,7 @@ defmodule Matara.Work.RunnerTokensTest do
 
       assert {:ok, %{id: id}} = Work.revoke_runner_token(ctx.admin, token)
       assert id == token.id
-      assert {:error, :token_not_found} = Tokens.fetch(token.id)
+      assert {:error, :not_found} = Tokens.fetch(token.id)
       assert_receive :token_revoked
       assert version(ctx.work_order) == before
       assert {:error, :token_not_found} = Work.revoke_runner_token(ctx.admin, token)

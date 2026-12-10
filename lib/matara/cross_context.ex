@@ -189,14 +189,17 @@ defmodule Matara.CrossContext do
   end
 
   def authenticate_token(raw) do
-    with {:ok, token} <- Tokens.fetch_by_raw(raw),
-         do: to_owner(token, &Accounts.authenticate_token/1, &Work.authenticate_runner_token/1)
+    with {:token, {:ok, token}} <- {:token, Tokens.fetch_by_raw(raw)} do
+      to_owner(token, &Accounts.authenticate_token/1, &Work.authenticate_runner_token/1)
+    else
+      {:token, {:error, :not_found}} -> {:error, :token_not_found}
+    end
   end
 
   def refresh_scope(%Scope{token_id: nil} = scope), do: Accounts.refresh_scope(scope)
 
   def refresh_scope(%Scope{token_id: token_id} = scope) do
-    with {:ok, token} <- Tokens.fetch(token_id),
+    with {:ok, token} <- fetch_token(token_id),
          do:
            to_owner(
              token,
@@ -206,13 +209,20 @@ defmodule Matara.CrossContext do
   end
 
   def revoke_token(scope, id) do
-    with {:ok, token} <- Tokens.fetch(id),
+    with {:ok, token} <- fetch_token(id),
          do:
            to_owner(
              token,
              &Accounts.revoke_token(scope, &1),
              &Work.revoke_runner_token(scope, &1)
            )
+  end
+
+  defp fetch_token(id) do
+    case Tokens.fetch(id) do
+      {:ok, token} -> {:ok, token}
+      {:error, :not_found} -> {:error, :token_not_found}
+    end
   end
 
   defp to_owner(%AccessToken{principal: %Principal{kind: kind}} = token, accounts, _work)

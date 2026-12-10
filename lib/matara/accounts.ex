@@ -172,9 +172,12 @@ defmodule Matara.Accounts do
     with {:ok, principal} <- account_principal(token),
          :ok <- check_token_visible(scope, principal),
          :ok <- require_admin(scope),
-         :ok <- Tokens.delete(token.id) do
+         {:delete, :ok} <- {:delete, Tokens.delete(token.id)} do
       if outermost?, do: Tokens.notify_revoked(token.id)
       {:ok, token}
+    else
+      {:delete, {:error, :not_found}} -> {:error, :token_not_found}
+      error -> error
     end
   end
 
@@ -204,9 +207,9 @@ defmodule Matara.Accounts do
   end
 
   defp fetch_user(id) do
-    case find(User, id) do
-      %User{} = user -> {:ok, user}
-      nil -> {:error, :user_not_found}
+    case Repo.fetch(User, id) do
+      {:ok, user} -> {:ok, user}
+      {:error, :not_found} -> {:error, :user_not_found}
     end
   end
 
