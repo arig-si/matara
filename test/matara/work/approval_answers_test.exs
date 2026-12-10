@@ -288,14 +288,14 @@ defmodule Matara.Work.ApprovalAnswersTest do
 
       assert message ==
                "Only the customer of Work Order #{request.work_order_id} or an owner can " <>
-                 "read ApprovalRequest #{request.id}."
+                 "read or answer ApprovalRequest #{request.id}."
 
       assert {:error, {:forbidden, message}} =
                Work.answer_approval_request(ctx.stranger, request.id, %{"action" => "reject"})
 
       assert message ==
                "Only the customer of Work Order #{request.work_order_id} or an owner can " <>
-                 "answer ApprovalRequest #{request.id}."
+                 "read or answer ApprovalRequest #{request.id}."
 
       missing = Ecto.UUID.generate()
       assert {:error, :not_found} = Work.get_approval_request(ctx.stranger, missing)

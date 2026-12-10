@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Make the approvals use cases smaller, with one forbidden message for the supplier of a Work Item and one for a person (#PR)
 - Drop the approval claim and fence approvals by Run (#165)
 - Each context authenticates its own principals (#164)
 - Remove the moduledoc text from the modules of Matara.Work (#163)

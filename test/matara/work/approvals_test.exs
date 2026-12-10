@@ -224,7 +224,7 @@ defmodule Matara.Work.ApprovalsTest do
       assert {:error, {:forbidden, message}} = Work.raise_approval_request(scope, ctx.root, %{})
 
       assert message ==
-               "Only the supplier of Work Item #{ctx.root} can raise an ApprovalRequest on it."
+               "Only the supplier of Work Item #{ctx.root} can act on its approvals."
 
       assert {:error, {:forbidden, _}} = Work.approval_revision(scope, ctx.root)
     end

@@ -13,102 +13,61 @@ defmodule Matara.Work.UseCases.Approvals do
 
   @ended_states WorkItemState.ended_strings()
 
-  @supplier_actions [
-    :raise_approval_request,
-    :read_approval_request,
-    :close_approval_request,
-    :record_untranslatable_permission,
-    :read_approval_revision
-  ]
-  @person_actions [
-    :list_approval_requests,
-    :get_approval_request,
-    :answer_approval_request,
-    :list_waiting_approval_requests
-  ]
-  @verbs %{
-    raise_approval_request: "raise an ApprovalRequest on",
-    read_approval_request: "read the ApprovalRequests of",
-    close_approval_request: "close an ApprovalRequest of",
-    record_untranslatable_permission: "record an untranslatable permission on",
-    read_approval_revision: "read the approval revision of"
-  }
-
   def raise_approval_request(scope, work_item_id, attrs) do
-    with {:ok, item} <- authorize_supplier(scope, :raise_approval_request, work_item_id),
+    with {:ok, item} <- authorize_supplier(scope, work_item_id),
          do: raise_request(scope, item, attrs)
   end
 
   def get_runner_approval_request(scope, work_item_id, id) do
-    with {:ok, item} <- authorize_supplier(scope, :read_approval_request, work_item_id),
+    with {:ok, item} <- authorize_supplier(scope, work_item_id),
          do: get_request(scope, item, id)
   end
 
   def close_approval_request(scope, work_item_id, id) do
-    with {:ok, item} <- authorize_supplier(scope, :close_approval_request, work_item_id),
+    with {:ok, item} <- authorize_supplier(scope, work_item_id),
          do: close_request(scope, item, id)
   end
 
   def record_untranslatable_permission(scope, work_item_id, attrs) do
-    with {:ok, item} <-
-           authorize_supplier(scope, :record_untranslatable_permission, work_item_id),
+    with {:ok, item} <- authorize_supplier(scope, work_item_id),
          do: record_untranslatable(scope, item, attrs)
   end
 
   def approval_revision(scope, work_item_id) do
-    with {:ok, item} <- authorize_supplier(scope, :read_approval_revision, work_item_id),
+    with {:ok, item} <- authorize_supplier(scope, work_item_id),
          do: revision(item)
   end
 
   def list_approval_requests(scope, page) do
-    with :ok <- authorize(scope, :list_approval_requests),
+    with :ok <- authorize_person(scope),
          do: list_waiting(Queries.Approvals.answerable(scope), page)
   end
 
   def get_approval_request(scope, id) do
-    with :ok <- authorize(scope, :get_approval_request),
-         {:ok, request} <- answerable_request(scope, id, "read"),
-         do: get(Queries.Approvals.answerable(scope), request.id)
+    with :ok <- authorize_person(scope),
+         {:ok, found} <-
+           answerable_request(with_station(Queries.Approvals.answerable(scope)), id),
+         do: {:ok, project_with_station(found)}
   end
 
   def answer_approval_request(scope, id, attrs) do
-    with :ok <- authorize(scope, :answer_approval_request),
-         {:ok, request} <- answerable_request(scope, id, "answer"),
-         do:
-           answer(
-             Queries.Approvals.answerable(scope),
-             UseCases.WorkItems.user_id(scope),
-             request.id,
-             attrs
-           )
+    with :ok <- authorize_person(scope),
+         {:ok, request} <- answerable_request(Queries.Approvals.answerable(scope), id),
+         do: answer(request, UseCases.WorkItems.user_id(scope), attrs)
   end
 
   def list_waiting_approval_requests(scope, work_order_id, page) do
-    with :ok <- authorize(scope, :list_waiting_approval_requests),
+    with :ok <- authorize_person(scope),
          {:ok, %{id: id}} <-
            UseCases.WorkOrders.authorize_work_order(
              scope,
              :list_waiting_approval_requests,
              work_order_id
            ) do
-      from(request in Queries.Approvals.waiting(Queries.Approvals.answerable(scope)),
-        join: item in WorkItem,
-        on: item.id == request.work_item_id,
-        join: station in ^Revisions.stations(),
-        on: station.id == item.station_id,
-        where: request.work_order_id == ^id,
-        select: %{
-          id: request.id,
-          work_item_id: request.work_item_id,
-          station_id: station.id,
-          station_name: station.name,
-          tool_name: request.tool_name,
-          title: request.title,
-          state: request.state,
-          raised_at: request.raised_at
-        }
+      list_waiting(
+        Queries.Approvals.answerable(scope),
+        Map.put(page, "work_order_id", to_string(id))
       )
-      |> Page.paginate(:id, page, & &1)
     end
   end
 
@@ -136,17 +95,18 @@ defmodule Matara.Work.UseCases.Approvals do
           raised_at: DateTime.utc_now()
         })
 
-      Repo.transact(fn ->
-        with :ok <- open(item), :ok <- current_run(scope, item) do
-          item
-          |> requests()
-          |> where([request], request.run < ^scope.run)
-          |> close_all("session_lost", {:station, item.station_id})
+      with {:ok, {status, stored}} <-
+             write(item.work_order_id, fn ->
+               with :ok <- open(item), :ok <- current_run(scope, item) do
+                 item
+                 |> requests()
+                 |> where([request], request.run < ^scope.run)
+                 |> close_all("session_lost", {:station, item.station_id})
 
-          insert_request(item, request)
-        end
-      end)
-      |> notify(item)
+                 insert_request(item, request)
+               end
+             end),
+           do: {:ok, status, stored}
     end
   end
 
@@ -162,7 +122,7 @@ defmodule Matara.Work.UseCases.Approvals do
   end
 
   defp close_request(scope, item, id) do
-    Repo.transact(fn ->
+    write(item.work_order_id, fn ->
       with :ok <- open(item),
            :ok <- current_run(scope, item),
            %ApprovalRequest{} = request <- find_request(scope, item, id) do
@@ -172,18 +132,18 @@ defmodule Matara.Work.UseCases.Approvals do
         error -> error
       end
     end)
-    |> notify(item)
   end
 
   defp record_untranslatable(scope, item, attrs) do
     with {:ok, fields} <- parse_input(attrs, request_id: :id, tool_name: :nonempty_string) do
-      Repo.transact(fn ->
-        with :ok <- open(item), :ok <- current_run(scope, item) do
-          write_history(item, "approval_untranslatable", fields)
-          {:ok, {:changed, :ok}}
-        end
-      end)
-      |> notify(item)
+      with {:ok, :recorded} <-
+             write(item.work_order_id, fn ->
+               with :ok <- open(item), :ok <- current_run(scope, item) do
+                 write_history(item, "approval_untranslatable", fields)
+                 {:ok, :recorded}
+               end
+             end),
+           do: :ok
     end
   end
 
@@ -194,23 +154,6 @@ defmodule Matara.Work.UseCases.Approvals do
       |> where_work_order(work_order_id)
       |> with_station()
       |> Page.paginate(:id, page, &project_with_station/1)
-    end
-  end
-
-  defp get(requests, id) do
-    case parse_uuid(id) do
-      {:ok, id} ->
-        requests
-        |> where([request], request.id == ^id)
-        |> with_station()
-        |> Repo.one()
-        |> case do
-          nil -> {:error, :not_found}
-          found -> {:ok, project_with_station(found)}
-        end
-
-      :error ->
-        {:error, :not_found}
     end
   end
 
@@ -238,13 +181,10 @@ defmodule Matara.Work.UseCases.Approvals do
     |> Map.merge(%{station_id: station_id, station_name: station_name})
   end
 
-  defp answer(requests, user_id, id, attrs) do
-    with %ApprovalRequest{} = request <- find(requests, id) || {:error, :not_found},
-         {:ok, action} <- offered_action(request, attrs) do
-      item = %{id: request.work_item_id, work_order_id: request.work_order_id}
-
-      Repo.transact(fn ->
-        with :ok <- open(item) do
+  defp answer(request, user_id, attrs) do
+    with {:ok, action} <- offered_action(request, attrs) do
+      write(request.work_order_id, fn ->
+        with :ok <- open(%{id: request.work_item_id}) do
           now = DateTime.utc_now()
 
           from(waiting in ApprovalRequest,
@@ -263,14 +203,13 @@ defmodule Matara.Work.UseCases.Approvals do
           |> case do
             {1, [answered]} ->
               record(answered, "approval_request_answered", {:user, user_id})
-              {:ok, {:changed, ApprovalRequest.project(answered)}}
+              {:ok, ApprovalRequest.project(answered)}
 
             {0, _} ->
               left_waiting(Repo.reload!(request))
           end
         end
       end)
-      |> notify(item)
     end
   end
 
@@ -343,13 +282,13 @@ defmodule Matara.Work.UseCases.Approvals do
          ) do
       {1, [stored]} ->
         record(stored, "approval_request_raised", {:station, item.station_id})
-        {:ok, {:changed, {:created, ApprovalRequest.project(stored)}}}
+        {:ok, {:created, ApprovalRequest.project(stored)}}
 
       {0, []} ->
         stored =
           Repo.get_by!(ApprovalRequest, work_item_id: item.id, request_id: request.request_id)
 
-        {:ok, {:unchanged, {:existing, ApprovalRequest.project(stored)}}}
+        {:ok, {:existing, ApprovalRequest.project(stored)}}
     end
   end
 
@@ -364,10 +303,10 @@ defmodule Matara.Work.UseCases.Approvals do
          ) do
       {1, [closed]} ->
         record(closed, "approval_request_closed", {:station, item.station_id})
-        {:ok, {:changed, ApprovalRequest.project(closed)}}
+        {:ok, ApprovalRequest.project(closed)}
 
       {0, _} ->
-        {:ok, {:unchanged, ApprovalRequest.project(Repo.reload!(request))}}
+        {:ok, ApprovalRequest.project(Repo.reload!(request))}
     end
   end
 
@@ -390,13 +329,6 @@ defmodule Matara.Work.UseCases.Approvals do
 
     Enum.each(closed, &record(&1, "approval_request_closed", actor))
     closed
-  end
-
-  defp find(requests, id) do
-    case parse_uuid(id) do
-      {:ok, id} -> Repo.one(where(requests, [request], request.id == ^id))
-      :error -> nil
-    end
   end
 
   defp work_order_filter(nil), do: {:ok, nil}
@@ -454,17 +386,12 @@ defmodule Matara.Work.UseCases.Approvals do
     })
   end
 
-  defp notify({:ok, {:changed, value}}, item) do
-    History.notify(item.work_order_id)
-    unwrap(value)
+  defp write(work_order_id, fun) do
+    with {:ok, result} <- Repo.transact(fun) do
+      History.notify(work_order_id)
+      {:ok, result}
+    end
   end
-
-  defp notify({:ok, {:unchanged, value}}, _item), do: unwrap(value)
-  defp notify(error, _item), do: error
-
-  defp unwrap(:ok), do: :ok
-  defp unwrap({status, request}) when status in [:created, :existing], do: {:ok, status, request}
-  defp unwrap(request), do: {:ok, request}
 
   defp open(item) do
     states =
@@ -492,40 +419,42 @@ defmodule Matara.Work.UseCases.Approvals do
     end
   end
 
-  defp answerable_request(scope, id, verb) do
-    with {:ok, id} <- parse_request_id(id),
-         %ApprovalRequest{} = request <- Repo.get(ApprovalRequest, id) || {:error, :not_found} do
-      if Repo.exists?(where(Queries.Approvals.answerable(scope), [r], r.id == ^id)),
-        do: {:ok, request},
+  defp answerable_request(requests, id) do
+    case parse_uuid(id) do
+      {:ok, id} ->
+        case Repo.one(where(requests, [request], request.id == ^id)) do
+          nil -> refuse(id)
+          found -> {:ok, found}
+        end
+
+      :error ->
+        {:error, :not_found}
+    end
+  end
+
+  defp refuse(id) do
+    case Repo.get(ApprovalRequest, id) do
+      nil ->
+        {:error, :not_found}
+
+      request ->
+        {:error,
+         {:forbidden,
+          "Only the customer of Work Order #{request.work_order_id} or an owner can " <>
+            "read or answer ApprovalRequest #{request.id}."}}
+    end
+  end
+
+  defp authorize_supplier(scope, work_item_id) do
+    with {:ok, item} <- Queries.WorkItems.find_item(work_item_id) do
+      if UseCases.WorkItems.supplier?(item, scope),
+        do: {:ok, item},
         else:
           {:error,
-           {:forbidden,
-            "Only the customer of Work Order #{request.work_order_id} or an owner can " <>
-              "#{verb} ApprovalRequest #{request.id}."}}
+           {:forbidden, "Only the supplier of Work Item #{item.id} can act on its approvals."}}
     end
   end
 
-  defp parse_request_id(id) do
-    case parse_uuid(id) do
-      {:ok, id} -> {:ok, id}
-      :error -> {:error, :not_found}
-    end
-  end
-
-  defp authorize_supplier(scope, action, work_item_id) do
-    with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
-         :ok <- authorize(scope, action, item),
-         do: {:ok, item}
-  end
-
-  defp authorize(%Scope{kind: :person}, action) when action in @person_actions, do: :ok
-  defp authorize(_scope, _action), do: {:error, :forbidden}
-
-  defp authorize(scope, action, item) when action in @supplier_actions do
-    if UseCases.WorkItems.supplier?(item, scope),
-      do: :ok,
-      else:
-        {:error,
-         {:forbidden, "Only the supplier of Work Item #{item.id} can #{@verbs[action]} it."}}
-  end
+  defp authorize_person(%Scope{kind: :person}), do: :ok
+  defp authorize_person(_scope), do: {:error, :forbidden}
 end

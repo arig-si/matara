@@ -93,7 +93,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
 
   defp approval_entry(request) do
     request
-    |> Map.delete(:id)
+    |> Map.take([:station_id, :station_name, :tool_name, :title, :state])
     |> Map.merge(%{
       approval_request_id: request.id,
       work_item_id: to_string(request.work_item_id),
