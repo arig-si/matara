@@ -163,9 +163,12 @@ defmodule Matara.Work.Queries.Runners do
 
   def authenticate_runner_token(%AccessToken{} = token) do
     with {:ok, runner} <- RunnerPrincipal.from_principal(token.principal),
-         {:ok, item} <- fetch_token_item(runner.item_id),
+         {:ok, item} <- Queries.WorkItems.fetch(runner.item_id),
          :ok <- check_lifetime(item) do
       {:ok, runner_scope(token, runner, item)}
+    else
+      {:error, :not_found} -> {:error, :work_item_not_found}
+      error -> error
     end
   end
 
@@ -178,18 +181,6 @@ defmodule Matara.Work.Queries.Runners do
   end
 
   def refresh_runner_scope(%Scope{}, _token), do: {:error, :principal_mismatch}
-
-  defp fetch_token_item(item_id) do
-    query =
-      from item in WorkItem,
-        where: item.id == ^item_id,
-        select: map(item, [:state, :station_id, :ended_at])
-
-    case Repo.one(query) do
-      %{} = item -> {:ok, item}
-      nil -> {:error, :work_item_not_found}
-    end
-  end
 
   defp check_lifetime(item) do
     if within_lifetime?(item), do: :ok, else: {:error, :work_item_ended}
