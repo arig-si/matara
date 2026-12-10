@@ -239,9 +239,9 @@ defmodule Matara.Revisions.UseCases.Stations do
   defp authorize(%Scope{kind: :system}, :list_extension_references), do: {:error, :forbidden}
   defp authorize(%Scope{kind: :system}, :list_secret_references), do: {:error, :forbidden}
   defp authorize(%Scope{kind: :system}, _action), do: :ok
-  defp authorize(%Scope{kind: :person}, :list_extension_references), do: :ok
-  defp authorize(%Scope{kind: :person}, :list_secret_references), do: :ok
-  defp authorize(%Scope{kind: :person}, :list_stations), do: :ok
+  defp authorize(%Scope{kind: :user}, :list_extension_references), do: :ok
+  defp authorize(%Scope{kind: :user}, :list_secret_references), do: :ok
+  defp authorize(%Scope{kind: :user}, :list_stations), do: :ok
   defp authorize(%Scope{kind: :runner}, :list_stations), do: :ok
   defp authorize(%Scope{kind: :runner}, :runner_station), do: :ok
   defp authorize(%Scope{kind: :runner}, :agent_configuration), do: :ok

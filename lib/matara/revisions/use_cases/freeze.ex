@@ -36,7 +36,7 @@ defmodule Matara.Revisions.UseCases.Freeze do
 
   defp authorize(%Scope{kind: :system}, :freeze_for_order), do: :ok
 
-  defp authorize(%Scope{kind: :person} = scope, :freeze_for_order) do
+  defp authorize(%Scope{kind: :user} = scope, :freeze_for_order) do
     if Scope.member?(scope), do: :ok, else: {:error, :forbidden}
   end
 

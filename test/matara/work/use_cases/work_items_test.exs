@@ -19,7 +19,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
     %{
       root: root,
       child: child,
-      member: %Scope{kind: :person, role: :member, subject_id: Ecto.UUID.generate()}
+      member: %Scope{kind: :user, role: :member, subject_id: Ecto.UUID.generate()}
     }
   end
 
@@ -38,7 +38,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
     test "is no one else", ctx do
       for scope <- [
             ctx.member,
-            %Scope{kind: :person, role: :owner, subject_id: Ecto.UUID.generate()},
+            %Scope{kind: :user, role: :owner, subject_id: Ecto.UUID.generate()},
             runner(ctx.root, Ecto.UUID.generate()),
             runner(ctx.child),
             %Scope{kind: :runtime},
@@ -80,7 +80,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
   end
 
   describe "user_id/1" do
-    test "is the person's id, and nil for anyone else", ctx do
+    test "is the user's id, and nil for anyone else", ctx do
       assert WorkItems.user_id(ctx.member) == ctx.member.subject_id
       assert WorkItems.user_id(runner(ctx.root)) == nil
       assert WorkItems.user_id(%Scope{kind: :runtime}) == nil

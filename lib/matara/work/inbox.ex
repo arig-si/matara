@@ -60,7 +60,7 @@ defmodule Matara.Work.Inbox do
         entry(
           lookup(lookup, :work_item, ask.asking_work_item_id),
           event,
-          person_or(event.answered_by_user_id, ask.asked_station_id)
+          user_or(event.answered_by_user_id, ask.asked_station_id)
         )
     end
   end
@@ -109,19 +109,19 @@ defmodule Matara.Work.Inbox do
   defp lookup(lookup, kind, id), do: lookup.({kind, id})
 
   defp own_actor(item, %WorkItemAmended{} = event),
-    do: person_or(event.amended_by_user_id, item.customer_station_id)
+    do: user_or(event.amended_by_user_id, item.customer_station_id)
 
   defp own_actor(item, %WorkItemBudgetChanged{} = event),
-    do: person_or(event.changed_by_user_id, item.customer_station_id)
+    do: user_or(event.changed_by_user_id, item.customer_station_id)
 
   defp own_actor(item, %WorkItemRejected{} = event),
-    do: person_or(event.rejected_by_user_id, item.customer_station_id)
+    do: user_or(event.rejected_by_user_id, item.customer_station_id)
 
   defp child_actor(%WorkItemCancelled{cancelled_by_user_id: nil}, _station_id), do: :you
   defp child_actor(%WorkItemCancelled{cancelled_by_user_id: id}, _station_id), do: {:user, id}
   defp child_actor(_event, station_id), do: {:station, station_id}
 
-  defp person_or(nil, nil), do: nil
-  defp person_or(nil, station_id), do: {:station, station_id}
-  defp person_or(user_id, _station_id), do: {:user, user_id}
+  defp user_or(nil, nil), do: nil
+  defp user_or(nil, station_id), do: {:station, station_id}
+  defp user_or(user_id, _station_id), do: {:user, user_id}
 end

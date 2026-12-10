@@ -74,9 +74,9 @@ defmodule MataraWeb.CustomerMcp.Tools do
         due_on:
           nullable(%{type: "string", format: "date", description: "Due date in YYYY-MM-DD."}),
         customer_id:
-          nullable(uuid("UUID of an existing Person. Give at most one customer selector.")),
+          nullable(uuid("UUID of an existing User. Give at most one customer selector.")),
         customer_email:
-          nullable(text("Email of a visible Person. Give at most one customer selector.", 160, 1)),
+          nullable(text("Email of a visible User. Give at most one customer selector.", 160, 1)),
         attachments: nullable(attachments())
       )
       |> put_in([:inputSchema, :not], %{
@@ -101,7 +101,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
       ),
       tool(
         "answer",
-        "Answer an open Ask (a question or direction). Copy ask_id from needs_you.asks.data and pass the answer text. An Owner can answer any Person-addressed Ask. Other People can answer Asks addressed to them. ApprovalRequests have their own IDs and are decided in the CLI, web UI or REST.",
+        "Answer an open Ask (a question or direction). Copy ask_id from needs_you.asks.data and pass the answer text. An Owner can answer any User-addressed Ask. Other Users can answer Asks addressed to them. ApprovalRequests have their own IDs and are decided in the CLI, web UI or REST.",
         ask_id: work_id("ask", "Ask id from get_work_order.needs_you.asks.data[].ask_id."),
         answer: text("Full answer to the Ask.", 20_000, 1)
       ),
@@ -156,7 +156,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
 
   def call(scope, name, args) do
     with {:ok, scope} <- refresh_scope(scope),
-         :ok <- require_person(scope),
+         :ok <- require_user(scope),
          {:ok, schema} <- input_schema(name),
          {:ok, args} <- validate_args(args, schema) do
       dispatch(scope, name, args)
@@ -170,8 +170,8 @@ defmodule MataraWeb.CustomerMcp.Tools do
     end
   end
 
-  defp require_person(%Scope{kind: :person}), do: :ok
-  defp require_person(%Scope{}), do: {:error, :forbidden}
+  defp require_user(%Scope{kind: :user}), do: :ok
+  defp require_user(%Scope{}), do: {:error, :forbidden}
 
   defp dispatch(scope, "list_floors", args), do: CrossContext.list_floors(scope, args)
 

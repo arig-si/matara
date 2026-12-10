@@ -281,7 +281,7 @@ defmodule Matara.Work.Queries.Runners do
     %{
       kind: "work_order",
       customer_id: customer_id,
-      submitted_by: %{kind: "person", id: submitted_by_user_id},
+      submitted_by: %{kind: "user", id: submitted_by_user_id},
       customer_station_name: nil
     }
   end

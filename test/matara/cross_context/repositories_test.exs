@@ -21,8 +21,8 @@ defmodule Matara.CrossContext.RepositoriesTest do
         else: System.delete_env("MATARA_FILES_DIR")
     end)
 
-    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
-    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Repositories"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
@@ -165,7 +165,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
                CrossContext.list_repositories(stranger, missing_work_order_id(), %{})
     end
 
-    test "people and runners fetch, and only runners push", ctx do
+    test "users and runners fetch, and only runners push", ctx do
       id = to_string(ctx.work_order.id)
 
       assert {:ok, %{name: "app"}} =

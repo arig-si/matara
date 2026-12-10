@@ -15,7 +15,7 @@ defmodule MataraWeb.Rest.V1.TokenJSON do
          do: RuntimePrincipal.from_principal(principal)
   end
 
-  defp subject(%UserPrincipal{user_id: id}), do: %{kind: :person, subject_id: id}
+  defp subject(%UserPrincipal{user_id: id}), do: %{kind: :user, subject_id: id}
 
   defp subject(%RunnerPrincipal{item_id: item_id}),
     do: %{kind: :runner, subject_id: TypeID.uuid(item_id)}

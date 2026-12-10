@@ -9,9 +9,9 @@ defmodule Matara.Work.WaitingTest do
   alias Matara.Work.Text
 
   setup do
-    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
-    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
-    stranger = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    stranger = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Waiting"})
     {:ok, other_floor} = CrossContext.create_floor(owner, %{"name" => "Empty"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
@@ -139,7 +139,7 @@ defmodule Matara.Work.WaitingTest do
                Work.list_addressed_open_asks(ctx.member, "wo_nope", %{})
     end
 
-    test "counts the open Asks addressed to a person per Work Order", ctx do
+    test "counts the open Asks addressed to a user per Work Order", ctx do
       ask(ctx.supplier, ctx.root, "Which floor?")
       member_ask = read_ask(ctx.to_member)
       work_order_id = ctx.work_order.id
@@ -158,7 +158,7 @@ defmodule Matara.Work.WaitingTest do
       %{request: raise_request(ctx.packer)}
     end
 
-    test "counts the waiting requests a person may answer per Work Order", ctx do
+    test "counts the waiting requests a user may answer per Work Order", ctx do
       work_order_id = ctx.work_order.id
       raised_at = ctx.request.raised_at
 
@@ -205,7 +205,7 @@ defmodule Matara.Work.WaitingTest do
     end
   end
 
-  test "counts the Work Orders that need a person, and refuses a runner", ctx do
+  test "counts the Work Orders that need a user, and refuses a runner", ctx do
     assert Work.needs_you_work_order_count(ctx.member) == {:ok, 0}
 
     to_member = ask(ctx.supplier, ctx.root, "Which door?")

@@ -91,7 +91,7 @@ defmodule Matara.Floors.UseCases.Secrets do
     end
   end
 
-  defp authorize(%Scope{kind: :person}, :list_secrets), do: :ok
+  defp authorize(%Scope{kind: :user}, :list_secrets), do: :ok
   defp authorize(scope, :write_secret) when is_owner(scope), do: :ok
   defp authorize(_scope, _action), do: {:error, :forbidden}
 end

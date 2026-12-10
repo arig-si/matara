@@ -112,7 +112,7 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   end
 
   defp authorize(%Scope{kind: :system}, _action), do: :ok
-  defp authorize(%Scope{kind: :person}, :list_groups), do: :ok
+  defp authorize(%Scope{kind: :user}, :list_groups), do: :ok
   defp authorize(%Scope{kind: :runner}, :list_groups), do: :ok
   defp authorize(_scope, _action), do: {:error, :forbidden}
 

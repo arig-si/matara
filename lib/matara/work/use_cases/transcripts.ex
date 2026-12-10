@@ -138,10 +138,10 @@ defmodule Matara.Work.UseCases.Transcripts do
     end
   end
 
-  defp authorize(%Scope{kind: :person}, :read_transcript, _item), do: :ok
+  defp authorize(%Scope{kind: :user}, :read_transcript, _item), do: :ok
 
   defp authorize(_scope, :read_transcript, item),
-    do: {:error, {:forbidden, "Only a person can read the transcript of Work Item #{item.id}."}}
+    do: {:error, {:forbidden, "Only a user can read the transcript of Work Item #{item.id}."}}
 
   defp authorize(scope, :append_transcript, item) do
     if UseCases.WorkItems.supplier?(item, scope),

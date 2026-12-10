@@ -118,7 +118,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
              |> json_response(422)
   end
 
-  test "person Station writes and lists include normalized declarations", ctx do
+  test "user Station writes and lists include normalized declarations", ctx do
     root = request(ctx.owner, :post, ctx.path, ctx.attrs)
     assert %{"data" => %{"mcp_servers" => []}} = json_response(root, 201)
 

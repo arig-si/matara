@@ -4,8 +4,8 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
   import Matara.AcceptanceFixtures,
     only: [
       owner_fixture: 0,
-      person: 1,
-      person_token: 1,
+      user: 1,
+      user_token: 1,
       resource: 3,
       resource: 4,
       runtime_fixture: 1
@@ -25,7 +25,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     {:ok, client: Req.new(base_url: "http://127.0.0.1:#{port}", retry: false)}
   end
 
-  test "a Person negotiates each runner protocol with tools as the only capability", %{
+  test "a User negotiates each runner protocol with tools as the only capability", %{
     client: client
   } do
     {_, token} = owner_fixture()
@@ -40,11 +40,11 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
              initialize(authenticated, @path, "2026-07-28")
   end
 
-  test "a Person can list the nine immediate tools and read a Floor", %{client: client} do
+  test "a User can list the nine immediate tools and read a Floor", %{client: client} do
     {_, token} = owner_fixture()
 
     %{"name" => name} =
-      resource(token, :post, "/floors", %{"name" => "Person MCP Transport Floor"})
+      resource(token, :post, "/floors", %{"name" => "User MCP Transport Floor"})
 
     session = client |> bearer(token) |> open_session(@path)
 
@@ -78,7 +78,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
              |> rpc(@path, "tools/list")
   end
 
-  test "a Person discovers and answers a direction sent by the root Runner", %{client: client} do
+  test "a User discovers and answers a direction sent by the root Runner", %{client: client} do
     {owner, token} = owner_fixture()
     {runner_token, runner_path, order_id, root_id} = runner_fixture(owner, token)
     runner = client |> bearer(runner_token) |> open_session(runner_path)
@@ -132,7 +132,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
            } = rpc_result(customer, @path, "tools/call", get_order)
   end
 
-  test "every request requires a valid Person bearer even with an existing session", %{
+  test "every request requires a valid User bearer even with an existing session", %{
     client: client
   } do
     {owner, token} = owner_fixture()
@@ -152,16 +152,16 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     end
   end
 
-  test "a session is bound to its Person and survives replacement of that Person's bearer", %{
+  test "a session is bound to its User and survives replacement of that User's bearer", %{
     client: client
   } do
     {_, owner} = owner_fixture()
     {_, other} = owner_fixture()
 
-    %{"id" => person_id} =
-      resource(owner, :post, "/people", %{"email" => "mcp-person@example.test"})
+    %{"id" => user_id} =
+      resource(owner, :post, "/users", %{"email" => "mcp-user@example.test"})
 
-    issue = %{"kind" => "person", "subject_id" => person_id}
+    issue = %{"kind" => "user", "subject_id" => user_id}
     %{"token" => token} = resource(owner, :post, "/tokens", issue)
     session = client |> bearer(token) |> open_session(@path)
     [session_id] = Req.Request.get_header(session, "mcp-session-id")
@@ -183,22 +183,22 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
              |> rpc_result(@path, "tools/list")
   end
 
-  test "Person and runner sessions are isolated even when the request uses the correct bearer", %{
+  test "User and runner sessions are isolated even when the request uses the correct bearer", %{
     client: client
   } do
     {owner, token} = owner_fixture()
     {runner_token, runner_path, _order, _item} = runner_fixture(owner, token)
     runner = bearer(client, runner_token)
-    person = bearer(client, token)
+    user = bearer(client, token)
     runner_session = open_session(runner, runner_path)
 
     assert %{status: 403} = initialize(runner, @path, @protocol)
-    assert %{status: 403} = initialize(person, runner_path, @protocol)
-    person_session = open_session(person, @path)
+    assert %{status: 403} = initialize(user, runner_path, @protocol)
+    user_session = open_session(user, @path)
 
     for {authenticated, path, foreign_session} <- [
-          {person, @path, runner_session},
-          {runner, runner_path, person_session}
+          {user, @path, runner_session},
+          {runner, runner_path, user_session}
         ] do
       [session_id] = Req.Request.get_header(foreign_session, "mcp-session-id")
 
@@ -209,7 +209,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     end
 
     assert %{"tools" => [_ | _]} = rpc_result(runner_session, runner_path, "tools/list")
-    assert %{"tools" => [_ | _]} = rpc_result(person_session, @path, "tools/list")
+    assert %{"tools" => [_ | _]} = rpc_result(user_session, @path, "tools/list")
   end
 
   test "POST negotiates JSON and SSE with complete tool results on each revision", %{
@@ -278,7 +278,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     end
   end
 
-  test "method admission and DELETE enforce the Person session lifecycle", %{client: client} do
+  test "method admission and DELETE enforce the User session lifecycle", %{client: client} do
     {_, token} = owner_fixture()
     authenticated = bearer(client, token)
     session = open_session(authenticated, @path)
@@ -342,8 +342,8 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
   test "a Member demoted on a live session loses writes and retains reads", %{client: client} do
     {owner, token} = owner_fixture()
     runner_fixture(owner, token)
-    member = person(:member)
-    %{token: member_token} = person_token(member)
+    member = user(:member)
+    %{token: member_token} = user_token(member)
     session = client |> bearer(member_token) |> open_session(@path)
 
     assert %{"structuredContent" => %{"data" => [%{"id" => floor_id}]}} =
@@ -385,13 +385,13 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
   end
 
   test "queued calls refresh the bearer that actually admitted each POST", %{client: client} do
-    member = person(:member)
-    %{id: first_id, token: first} = person_token(member)
-    %{id: second_id, token: second} = person_token(member)
+    member = user(:member)
+    %{id: first_id, token: first} = user_token(member)
+    %{id: second_id, token: second} = user_token(member)
     session = client |> bearer(first) |> open_session(@path)
     [public_id] = Req.Request.get_header(session, "mcp-session-id")
 
-    assert {:ok, {person_id, native_id}} =
+    assert {:ok, {user_id, native_id}} =
              Phoenix.Token.verify(@endpoint, "customer MCP session", public_id)
 
     registry = Anubis.Server.Registry.registry_name(MataraWeb.CustomerMcp.Server)
@@ -406,7 +406,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
         first_call =
           Task.async(fn ->
             session
-            |> Req.Request.put_header("matara-mcp-credential", "#{person_id}:#{second_id}")
+            |> Req.Request.put_header("matara-mcp-credential", "#{user_id}:#{second_id}")
             |> rpc_result(@path, "tools/call", call)
           end)
 
@@ -531,7 +531,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     rpc(client, path, "initialize", %{
       "protocolVersion" => protocol,
       "capabilities" => %{},
-      "clientInfo" => %{"name" => "person-transport-test", "version" => "1"}
+      "clientInfo" => %{"name" => "user-transport-test", "version" => "1"}
     })
   end
 

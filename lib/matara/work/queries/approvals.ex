@@ -8,9 +8,9 @@ defmodule Matara.Work.Queries.Approvals do
   alias Matara.Work.ApprovalRequest
   alias Matara.Work.Views.WorkOrder
 
-  def answerable(%Scope{kind: :person, role: :owner}), do: ApprovalRequest
+  def answerable(%Scope{kind: :user, role: :owner}), do: ApprovalRequest
 
-  def answerable(%Scope{kind: :person, subject_id: user_id}) do
+  def answerable(%Scope{kind: :user, subject_id: user_id}) do
     from request in ApprovalRequest,
       join: work_order in WorkOrder,
       on: work_order.id == request.work_order_id,

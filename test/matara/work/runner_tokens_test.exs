@@ -11,9 +11,9 @@ defmodule Matara.Work.RunnerTokensTest do
   @runtime %Scope{kind: :runtime}
 
   setup do
-    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
-    admin = Accounts.scope_for_user(AcceptanceFixtures.person(:admin))
-    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    admin = Accounts.scope_for_user(AcceptanceFixtures.user(:admin))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Tokens"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 

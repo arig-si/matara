@@ -10,8 +10,8 @@ defmodule Matara.Work.WorkItemsTest do
   @runtime %Scope{kind: :runtime}
 
   setup do
-    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
-    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Reads"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
@@ -73,7 +73,7 @@ defmodule Matara.Work.WorkItemsTest do
   defp ids(%{data: data}), do: Enum.map(data, &to_string(&1.id))
 
   describe "get_work_item/2" do
-    test "gives a person the Work Item with its texts and attachments", ctx do
+    test "gives a user the Work Item with its texts and attachments", ctx do
       assert {:ok,
               %Views.WorkItem{
                 title: "Delivery",
@@ -115,7 +115,7 @@ defmodule Matara.Work.WorkItemsTest do
 
     test "a runner reads no other Work Item, and a runtime is refused", ctx do
       assert {:error, {:forbidden, message}} = Work.get_work_item(ctx.supplier, ctx.packing)
-      assert message == "Only a person or the runner of Work Item #{ctx.packing} can read it."
+      assert message == "Only a user or the runner of Work Item #{ctx.packing} can read it."
       assert {:error, :not_found} = Work.get_work_item(ctx.supplier, missing_work_item_id())
       assert {:error, :forbidden} = Work.get_work_item(@runtime, ctx.root)
       assert {:error, :not_found} = Work.get_work_item(ctx.member, "nope")
@@ -169,7 +169,7 @@ defmodule Matara.Work.WorkItemsTest do
                Work.list_work_items(stranger, ctx.work_order_id, %{})
 
       assert message ==
-               "Only a person or the runner of a Work Item of Work Order #{ctx.work_order_id} " <>
+               "Only a user or the runner of a Work Item of Work Order #{ctx.work_order_id} " <>
                  "can list the Work Items of it."
 
       assert {:error, :not_found} = Work.list_work_items(ctx.member, missing_work_order_id(), %{})
@@ -192,7 +192,7 @@ defmodule Matara.Work.WorkItemsTest do
                Work.list_children(ctx.packing_supplier, ctx.root, %{})
 
       assert message ==
-               "Only a person or the runner of Work Item #{ctx.root} can list the children of it."
+               "Only a user or the runner of Work Item #{ctx.root} can list the children of it."
 
       assert {:error, :not_found} =
                Work.list_children(ctx.packing_supplier, missing_work_item_id(), %{})
@@ -230,12 +230,12 @@ defmodule Matara.Work.WorkItemsTest do
       assert %{title: "Wrapping", state: "in_handoff", spent_nano: 0} = wrapping
     end
 
-    test "is read by a person, and by a runner only for its own Work Item", ctx do
+    test "is read by a user, and by a runner only for its own Work Item", ctx do
       assert {:ok, %{children: [_, _]}} = Work.get_budget(ctx.member, ctx.root)
       assert {:error, {:forbidden, message}} = Work.get_budget(ctx.packing_supplier, ctx.root)
 
       assert message ==
-               "Only a person or the runner of Work Item #{ctx.root} can read the budget of it."
+               "Only a user or the runner of Work Item #{ctx.root} can read the budget of it."
 
       assert {:error, :not_found} = Work.get_budget(ctx.packing_supplier, missing_work_item_id())
 

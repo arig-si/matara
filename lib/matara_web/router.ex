@@ -66,9 +66,9 @@ defmodule MataraWeb.Router do
         scope "/" do
           pipe_through :rest_non_runtime
 
-          get "/people", PersonController, :index
-          post "/people", PersonController, :create
-          get "/people/:id", PersonController, :show
+          get "/users", UserController, :index
+          post "/users", UserController, :create
+          get "/users/:id", UserController, :show
           post "/tokens", TokenController, :create
           delete "/tokens/:id", TokenController, :delete
 

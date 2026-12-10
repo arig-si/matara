@@ -20,7 +20,7 @@ defmodule Matara.Work.UseCases.Approvals do
     :record_untranslatable_permission,
     :read_approval_revision
   ]
-  @person_actions [
+  @user_actions [
     :list_approval_requests,
     :get_approval_request,
     :answer_approval_request,
@@ -518,7 +518,7 @@ defmodule Matara.Work.UseCases.Approvals do
          do: {:ok, item}
   end
 
-  defp authorize(%Scope{kind: :person}, action) when action in @person_actions, do: :ok
+  defp authorize(%Scope{kind: :user}, action) when action in @user_actions, do: :ok
   defp authorize(_scope, _action), do: {:error, :forbidden}
 
   defp authorize(scope, action, item) when action in @supplier_actions do

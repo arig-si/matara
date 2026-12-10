@@ -22,10 +22,10 @@ defmodule MataraWeb.Rest.V1.TokenController do
       :issue_token,
       "IssuedToken",
       [],
-      Schemas.object(%{kind: Schemas.enum(["person"]), subject_id: Schemas.id()}),
+      Schemas.object(%{kind: Schemas.enum(["user"]), subject_id: Schemas.id()}),
       status: 201,
       description:
-        "Owner only. Issues a new bearer and revokes all previous bearers for the person."
+        "Owner only. Issues a new bearer and revokes all previous bearers for the user."
     )
   end
 

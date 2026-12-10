@@ -64,7 +64,7 @@ defmodule MataraWeb.Rest.V1.RevisionController do
         nil
       )
       | description:
-          "For people with access to the Revision. Lists distinct references in ascending ASCII identifier order with live registration status."
+          "For users with access to the Revision. Lists distinct references in ascending ASCII identifier order with live registration status."
     }
   end
 end

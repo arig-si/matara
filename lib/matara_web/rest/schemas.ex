@@ -44,7 +44,7 @@ defmodule MataraWeb.Rest.Schemas do
               description: "Complete ASCII HTTP header value, at most 8192 bytes."
           }
         }),
-      "Person" => object(%{id: id(), email: text(160), role: person_role()}),
+      "User" => object(%{id: id(), email: text(160), role: user_role()}),
       "Token" =>
         object(
           %{
@@ -52,7 +52,7 @@ defmodule MataraWeb.Rest.Schemas do
             kind: token_kind(),
             subject_id: %{
               nullable(text())
-              | description: "Person or Work Item identifier. Null for Runtime."
+              | description: "User or Work Item identifier. Null for Runtime."
             }
           },
           [:id, :kind, :subject_id]
@@ -167,7 +167,7 @@ defmodule MataraWeb.Rest.Schemas do
           kind: enum(Work.history_kinds()),
           actor:
             object(%{
-              kind: enum(~w(person runner runtime system)),
+              kind: enum(~w(user runner runtime system)),
               id: nullable(id()),
               name: text()
             }),
@@ -316,7 +316,7 @@ defmodule MataraWeb.Rest.Schemas do
     })
   end
 
-  defp order_submitter, do: object(%{kind: enum(["person"]), id: id()})
+  defp order_submitter, do: object(%{kind: enum(["user"]), id: id()})
 
   def work_item_input do
     %{
@@ -435,7 +435,7 @@ defmodule MataraWeb.Rest.Schemas do
   end
 
   defp setup_output do
-    %{nullable(text(2_000)) | description: "Person only. Null without a current setup hold."}
+    %{nullable(text(2_000)) | description: "User only. Null without a current setup hold."}
   end
 
   defp item_fields do
@@ -619,6 +619,6 @@ defmodule MataraWeb.Rest.Schemas do
     }
   end
 
-  def person_role, do: enum(~w(owner admin member viewer))
-  def token_kind, do: enum(~w(person runtime runner))
+  def user_role, do: enum(~w(owner admin member viewer))
+  def token_kind, do: enum(~w(user runtime runner))
 end

@@ -12,7 +12,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   def get(scope, %{"work_order_id" => id} = args) do
     read_snapshot(fn ->
       with {:ok, scope} <- refresh_scope(scope),
-           :ok <- require_person(scope),
+           :ok <- require_user(scope),
            {:ok, work_order} <- Work.get_work_order(scope, id),
            order = order(work_order),
            {:ok, asks} <- ask_page(scope, order.work_order_id, page(args, "asks_after")),
@@ -68,8 +68,8 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
     end
   end
 
-  defp require_person(%Scope{kind: :person}), do: :ok
-  defp require_person(%Scope{}), do: {:error, :forbidden}
+  defp require_user(%Scope{kind: :user}), do: :ok
+  defp require_user(%Scope{}), do: {:error, :forbidden}
 
   defp read_snapshot(read) do
     if Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox do

@@ -76,7 +76,7 @@ defmodule Matara.Work.UseCases.Repositories do
   end
 
   defp authorize(_scope, :list_repositories), do: :ok
-  defp authorize(%Scope{kind: kind}, :fetch_repository) when kind in [:person, :runner], do: :ok
+  defp authorize(%Scope{kind: kind}, :fetch_repository) when kind in [:user, :runner], do: :ok
   defp authorize(%Scope{kind: :runner}, :push_repository), do: :ok
   defp authorize(_scope, _action), do: {:error, :forbidden}
 

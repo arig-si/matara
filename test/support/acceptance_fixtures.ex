@@ -10,18 +10,18 @@ defmodule Matara.AcceptanceFixtures do
   @endpoint MataraWeb.Endpoint
   @rest "/rest/v1"
 
-  def person(role) do
+  def user(role) do
     user = Matara.AccountsFixtures.user_fixture()
     user |> Ecto.Changeset.change(role: role) |> Repo.update!()
   end
 
   def owner_fixture do
-    owner = person(:owner)
+    owner = user(:owner)
 
-    {owner, person_token(owner).token}
+    {owner, user_token(owner).token}
   end
 
-  def person_token(user) do
+  def user_token(user) do
     principal = UserPrincipal.to_principal(%UserPrincipal{user_id: user.id})
     {:ok, token} = Tokens.create(%AccessToken{principal: principal})
     %{id: token.id, token: token.token}

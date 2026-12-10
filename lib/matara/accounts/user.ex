@@ -30,7 +30,7 @@ defmodule Matara.Accounts.User do
     |> validate_email(opts)
   end
 
-  def person_changeset(user, attrs) do
+  def user_changeset(user, attrs) do
     user
     |> email_changeset(attrs)
     |> cast(attrs, [:role], empty_values: [])

@@ -12,8 +12,8 @@ defmodule Matara.Work.AttachmentsTest do
   @moduletag :tmp_dir
 
   setup ctx do
-    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
-    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Attached"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
@@ -135,7 +135,7 @@ defmodule Matara.Work.AttachmentsTest do
       refute readable?(stranger, ctx.floor.id, ctx.input)
     end
 
-    test "a person reads the Files attached to any Work Item", ctx do
+    test "a user reads the Files attached to any Work Item", ctx do
       submit(ctx)
 
       assert {:ok, %{sha256: sha256}} =

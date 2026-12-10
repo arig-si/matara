@@ -140,7 +140,7 @@ defmodule MataraWeb.GitTest do
     auth = fn token -> ["-c", "http.#{ctx.base}/.extraHeader=Authorization: Bearer #{token}"] end
     git(local, auth.(ctx.runner) ++ ["push", "--tags", url, "main"])
     git(ctx.tmp_dir, auth.(ctx.runner) ++ ["clone", url, copy])
-    git(ctx.tmp_dir, auth.(ctx.owner) ++ ["clone", url, copy <> "-person"])
+    git(ctx.tmp_dir, auth.(ctx.owner) ++ ["clone", url, copy <> "-user"])
     assert git(copy, ["symbolic-ref", "HEAD"]) == "refs/heads/main"
     assert git(copy, ["rev-parse", "HEAD"]) == git(local, ["rev-parse", "HEAD"])
 
@@ -160,7 +160,7 @@ defmodule MataraWeb.GitTest do
     assert refs =~ "refs/tags/release"
   end
 
-  test "git rejects cross-order and runtime credentials and person pushes", ctx do
+  test "git rejects cross-order and runtime credentials and user pushes", ctx do
     assert {:ok, _} = create_repository(ctx, %{"name" => "app"})
     {_, _, outsider} = submit(ctx.owner, ctx.runtime, ctx.floor)
     path = repo_path(ctx.order)
@@ -174,7 +174,7 @@ defmodule MataraWeb.GitTest do
     assert %{status: 403, body: refusal} = http(ctx.base, outsider, :get, fetch)
 
     assert refusal ==
-             "Only a person or the runner of a Work Item of Work Order #{ctx.order} can " <>
+             "Only a user or the runner of a Work Item of Work Order #{ctx.order} can " <>
                "fetch from the Repositories of it."
 
     assert %{status: 403} = http(ctx.base, ctx.owner, :get, push)

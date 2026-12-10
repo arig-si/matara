@@ -5,17 +5,17 @@ defmodule Matara.IdentitiesTest do
   alias Matara.{Accounts, CrossContext}
   alias Matara.Access.{AccessToken, Principal, Scope, Tokens}
 
-  import Matara.AcceptanceFixtures, only: [person_token: 1]
+  import Matara.AcceptanceFixtures, only: [user_token: 1]
   import Matara.AccountsFixtures
 
-  test "person credentials revoke independently and resolve current roles" do
+  test "user credentials revoke independently and resolve current roles" do
     admin = admin_scope()
     viewer = user_scope_fixture()
     viewer_id = viewer.subject_id
-    %{id: first_id, token: first} = person_token(viewer.user)
-    %{id: second_id, token: second} = person_token(viewer.user)
+    %{id: first_id, token: first} = user_token(viewer.user)
+    %{id: second_id, token: second} = user_token(viewer.user)
 
-    assert {:ok, %Scope{kind: :person, subject_id: ^viewer_id} = first_scope} =
+    assert {:ok, %Scope{kind: :user, subject_id: ^viewer_id} = first_scope} =
              authenticate_token(first)
 
     assert {:error, :token_not_found} =
@@ -46,7 +46,7 @@ defmodule Matara.IdentitiesTest do
     assert {:error, :unknown_principal_kind} = CrossContext.revoke_token(admin_scope(), id)
 
     assert {:error, :unknown_principal_kind} =
-             CrossContext.refresh_scope(%Scope{kind: :person, token_id: id})
+             CrossContext.refresh_scope(%Scope{kind: :user, token_id: id})
   end
 
   test "a token needs a principal" do

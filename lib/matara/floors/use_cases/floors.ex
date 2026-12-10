@@ -124,7 +124,7 @@ defmodule Matara.Floors.UseCases.Floors do
 
   defp listed_floors(%Scope{kind: :runner}, _floor_ids), do: {:error, :forbidden}
 
-  defp listed_floors(%Scope{kind: kind}, _floor_ids) when kind in [:person, :runtime, :system],
+  defp listed_floors(%Scope{kind: kind}, _floor_ids) when kind in [:user, :runtime, :system],
     do: {:ok, Queries.Floors.floors()}
 
   defp transact_change(fun) do
@@ -139,10 +139,10 @@ defmodule Matara.Floors.UseCases.Floors do
 
   defp authorize(%Scope{kind: :system}, _action), do: :ok
   defp authorize(%Scope{kind: :runtime}, :list_floors), do: :ok
-  defp authorize(%Scope{kind: :person}, :list_floors), do: :ok
+  defp authorize(%Scope{kind: :user}, :list_floors), do: :ok
   defp authorize(%Scope{kind: :runner}, :list_floors), do: :ok
 
-  defp authorize(%Scope{kind: :person}, action) when action in [:list_floors_by_name, :get_floor],
+  defp authorize(%Scope{kind: :user}, action) when action in [:list_floors_by_name, :get_floor],
     do: :ok
 
   defp authorize(scope, action) when is_admin(scope) and action in @admin_actions, do: :ok
