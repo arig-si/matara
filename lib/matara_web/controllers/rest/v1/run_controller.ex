@@ -4,7 +4,8 @@ defmodule MataraWeb.Rest.V1.RunController do
   import MataraWeb.Rest.Schemas, only: [counter: 1, enum: 1, object: 1, object: 2]
 
   alias Matara.Work
-  alias MataraWeb.Rest.{Operations, Schemas}
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
   alias OpenApiSpex.Schema
 
   plug :require_json_object
@@ -21,7 +22,8 @@ defmodule MataraWeb.Rest.V1.RunController do
   end
 
   def open_api_operation(:index) do
-    Operations.page(:list_runs, "Run", [:id])
+    :list_runs
+    |> Operations.page("Run", [:id])
     |> Map.put(
       :description,
       "Runtime only. Includes items until Wanted and Actual are both stopped."

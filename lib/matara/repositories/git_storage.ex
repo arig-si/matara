@@ -41,17 +41,19 @@ defmodule Matara.Repositories.GitStorage do
     name = Base.url_encode64(:crypto.strong_rand_bytes(18), padding: false)
     dir = Path.join(System.tmp_dir!(), "matara-git-" <> name)
 
-    with :ok <- File.mkdir(dir) do
-      try do
-        case File.chmod(dir, 0o700) do
-          :ok -> fun.(dir)
-          {:error, reason} -> {:error, {:staging, reason}}
+    case File.mkdir(dir) do
+      :ok ->
+        try do
+          case File.chmod(dir, 0o700) do
+            :ok -> fun.(dir)
+            {:error, reason} -> {:error, {:staging, reason}}
+          end
+        after
+          File.rm_rf(dir)
         end
-      after
-        File.rm_rf(dir)
-      end
-    else
-      {:error, reason} -> {:error, {:staging, reason}}
+
+      {:error, reason} ->
+        {:error, {:staging, reason}}
     end
   end
 end

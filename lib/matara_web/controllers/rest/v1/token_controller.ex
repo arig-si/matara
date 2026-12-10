@@ -1,8 +1,10 @@
 defmodule MataraWeb.Rest.V1.TokenController do
   use MataraWeb.Rest.Controller
 
-  alias Matara.{Accounts, CrossContext}
-  alias MataraWeb.Rest.{Operations, Schemas}
+  alias Matara.Accounts
+  alias Matara.CrossContext
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
 
   plug :require_json_object
 

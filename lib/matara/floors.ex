@@ -5,7 +5,8 @@ defmodule Matara.Floors do
 
   @behaviour Bodyguard.Policy
 
-  alias Matara.Floors.{Queries, UseCases}
+  alias Matara.Floors.Queries
+  alias Matara.Floors.UseCases
 
   defdelegate authorize(action, scope, params), to: Matara.Floors.Policy
 

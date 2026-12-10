@@ -4,7 +4,8 @@ defmodule MataraWeb.Rest.V1.GroupController do
   import MataraWeb.Rest.Operations, only: [write: 5]
 
   alias Matara.Revisions
-  alias MataraWeb.Rest.{Operations, Schemas}
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
 
   plug :require_json_object
 

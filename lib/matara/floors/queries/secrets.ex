@@ -1,13 +1,15 @@
 defmodule Matara.Floors.Queries.Secrets do
+  @moduledoc false
   import Ecto.Query
 
-  alias Matara.{Encryption, Repo}
+  alias Matara.Encryption
   alias Matara.Floors.Secret
+  alias Matara.Repo
 
   @salt "floor-mcp-secret:v1"
 
   def resolve_secret_headers(floor_id, headers) do
-    names = Enum.flat_map(headers, &header_reference/1) |> Enum.uniq() |> Enum.sort()
+    names = headers |> Enum.flat_map(&header_reference/1) |> Enum.uniq() |> Enum.sort()
 
     ciphertexts =
       floor_id

@@ -1,13 +1,16 @@
 defmodule Matara.Work.ApprovalsTest do
   use Matara.DataCase, async: true
 
-  alias Matara.ByID
-
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions}
+  alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.ApprovalRequest
-  alias Matara.Work.Views.{WorkItemRunner, WorkOrderHistoryEntry}
+  alias Matara.Work.Views.WorkItemRunner
+  alias Matara.Work.Views.WorkOrderHistoryEntry
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))

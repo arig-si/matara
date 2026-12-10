@@ -20,8 +20,10 @@ defmodule MataraWeb.Components.MishkaModal do
 
   use Phoenix.Component
   use Gettext, backend: MataraWeb.Gettext
-  alias Phoenix.LiveView.JS
+
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
+
+  alias Phoenix.LiveView.JS
 
   @doc """
   Renders a customizable `modal` component that displays overlay content with optional title and inner content.
@@ -170,13 +172,7 @@ defmodule MataraWeb.Components.MishkaModal do
     """
   end
 
-  defp border_size(_, variant)
-       when variant in [
-              "default",
-              "shadow",
-              "gradient"
-            ],
-       do: nil
+  defp border_size(_, variant) when variant in ["default", "shadow", "gradient"], do: nil
 
   defp border_size("none", _), do: nil
   defp border_size("extra_small", _), do: "border"
@@ -444,6 +440,8 @@ defmodule MataraWeb.Components.MishkaModal do
     ]
   end
 
+  ## JS Commands
+
   defp color_variant("bordered", "misc") do
     [
       "text-misc-bordered-text-light border-misc-bordered-text-light bg-misc-bordered-bg-light",
@@ -485,6 +483,8 @@ defmodule MataraWeb.Components.MishkaModal do
       "dark:from-gradient-secondary-from-dark dark:to-gradient-secondary-to-dark dark:text-black"
     ]
   end
+
+  ## We do not use these functions, just for Phoenix CoreComponent backward compatibility
 
   defp color_variant("gradient", "success") do
     [
@@ -537,8 +537,6 @@ defmodule MataraWeb.Components.MishkaModal do
 
   defp color_variant(params, _) when is_binary(params), do: params
 
-  ## JS Commands
-
   def show_modal(js \\ %JS{}, id) when is_binary(id) do
     js
     |> JS.show(to: "##{id}")
@@ -585,8 +583,6 @@ defmodule MataraWeb.Components.MishkaModal do
          "opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"}
     )
   end
-
-  ## We do not use these functions, just for Phoenix CoreComponent backward compatibility
 
   def show(js \\ %JS{}, selector) do
     JS.show(js,

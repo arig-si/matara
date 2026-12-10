@@ -26,12 +26,10 @@ defmodule Matara.Revisions.Policy do
 
   @impl true
   def authorize(action, %Scope{kind: kind}, _params)
-      when action in @topology_reads and kind in [:system, :user, :runner],
-      do: true
+      when action in @topology_reads and kind in [:system, :user, :runner], do: true
 
   def authorize(action, %Scope{kind: kind}, _params)
-      when action in @contents_reads and kind in [:user, :system],
-      do: true
+      when action in @contents_reads and kind in [:user, :system], do: true
 
   def authorize(action, %Scope{kind: :user}, _params) when action in @reference_reads, do: true
 
@@ -43,15 +41,13 @@ defmodule Matara.Revisions.Policy do
   def authorize(:get_skill, %Scope{kind: :runner}, _params), do: true
 
   def authorize(action, %Scope{kind: kind}, _params)
-      when action in @runner_reads and kind in [:runner, :system],
-      do: true
+      when action in @runner_reads and kind in [:runner, :system], do: true
 
   def authorize(:freeze_for_order, %Scope{kind: :system}, _params), do: true
   def authorize(:freeze_for_order, scope, _params) when is_member(scope), do: true
 
   def authorize(action, %Scope{kind: :system}, _params)
-      when action in @writes or action == :delete_floor_skills,
-      do: true
+      when action in @writes or action == :delete_floor_skills, do: true
 
   def authorize(action, scope, _params) when action in @writes and is_admin(scope), do: true
 

@@ -1,7 +1,9 @@
 defmodule Matara.Access.Tokens do
+  @moduledoc false
   import Ecto.Query
-  alias Matara.Repo
+
   alias Matara.Access.AccessToken
+  alias Matara.Repo
 
   def fetch_by_raw(raw) when is_binary(raw) and byte_size(raw) == 43 do
     case Repo.get_by(AccessToken, digest: digest(raw)) do
@@ -15,7 +17,7 @@ defmodule Matara.Access.Tokens do
   def fetch(id), do: Repo.fetch(AccessToken, id)
 
   def create(%AccessToken{} = token) do
-    raw = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
+    raw = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 
     token
     |> AccessToken.changeset(%{token: raw, digest: digest(raw)})

@@ -1,19 +1,16 @@
 defmodule MataraWeb.UserLive.Settings do
+  @moduledoc false
   use MataraWeb, :live_view
 
+  alias Matara.Accounts
   alias MataraWeb.Components.Layouts.PageContainer
+  alias MataraWeb.Components.MishkaButton
+  alias MataraWeb.Components.MishkaCard
+  alias MataraWeb.Components.MishkaEmailField
+  alias MataraWeb.Components.MishkaPasswordField
+  alias MataraWeb.Components.MishkaTypography
 
   on_mount {MataraWeb.UserAuth, :require_sudo_mode}
-
-  alias Matara.Accounts
-
-  alias MataraWeb.Components.{
-    MishkaButton,
-    MishkaCard,
-    MishkaEmailField,
-    MishkaPasswordField,
-    MishkaTypography
-  }
 
   @impl true
   def render(assigns) do
@@ -172,7 +169,7 @@ defmodule MataraWeb.UserLive.Settings do
         )
 
         info = "A link to confirm your email change has been sent to the new address."
-        {:noreply, socket |> put_flash(:info, info)}
+        {:noreply, put_flash(socket, :info, info)}
 
       changeset ->
         {:noreply, assign(socket, :email_form, to_form(changeset, action: :insert))}

@@ -1,4 +1,5 @@
 defmodule Matara.Access.Principal do
+  @moduledoc false
   use Ecto.Type
 
   defstruct [:kind, :id]

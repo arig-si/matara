@@ -1,18 +1,20 @@
 defmodule MataraWeb.Floors.FloorLive do
+  @moduledoc false
   use MataraWeb, :live_view
 
-  alias Matara.{CrossContext, Floors, Work}
+  alias Matara.CrossContext
+  alias Matara.Floors
+  alias Matara.Work
   alias MataraWeb.Components.Layouts.PageContainer
-  alias MataraWeb.Floors.{FloorNotFoundError, RevisionNotFoundError, StationNotFoundError}
+  alias MataraWeb.Floors.FloorLive.Components.EditModal
+  alias MataraWeb.Floors.FloorLive.Components.Layout
+  alias MataraWeb.Floors.FloorLive.Components.RevisionCard
+  alias MataraWeb.Floors.FloorLive.Components.StationDetailsDrawer
+  alias MataraWeb.Floors.FloorLive.Components.Summary
   alias MataraWeb.Floors.FloorLive.Data
-
-  alias MataraWeb.Floors.FloorLive.Components.{
-    EditModal,
-    Layout,
-    RevisionCard,
-    StationDetailsDrawer,
-    Summary
-  }
+  alias MataraWeb.Floors.FloorNotFoundError
+  alias MataraWeb.Floors.RevisionNotFoundError
+  alias MataraWeb.Floors.StationNotFoundError
 
   @page_size 20
 

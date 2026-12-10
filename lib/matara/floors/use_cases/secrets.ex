@@ -1,11 +1,16 @@
 defmodule Matara.Floors.UseCases.Secrets do
+  @moduledoc false
   import Ecto.Query
 
-  alias Matara.{Encryption, Floors, Repo}
-  alias Matara.Floors.{Queries, Secret, UseCases}
   alias Matara.Configuration
+  alias Matara.Encryption
+  alias Matara.Floors
+  alias Matara.Floors.Queries
+  alias Matara.Floors.Secret
+  alias Matara.Floors.UseCases
   alias Matara.Input
   alias Matara.Page
+  alias Matara.Repo
 
   @max_value_bytes 8192
 
@@ -53,7 +58,7 @@ defmodule Matara.Floors.UseCases.Secrets do
   def delete_secret(scope, %Secret{} = secret) do
     with :ok <- Bodyguard.permit(Floors, :delete_secret, scope, secret),
          {:ok, deleted} <- Repo.delete(secret) do
-      unless Repo.in_transaction?(), do: UseCases.Floors.notify_change()
+      if !Repo.in_transaction?(), do: UseCases.Floors.notify_change()
       {:ok, deleted}
     end
   end

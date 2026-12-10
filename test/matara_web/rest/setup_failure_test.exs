@@ -4,9 +4,11 @@ defmodule MataraWeb.Rest.SetupFailureTest do
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
 
-  alias Matara.{CrossContext, Repo, WorkProjections}
+  alias Matara.CrossContext
+  alias Matara.Repo
   alias Matara.Work
   alias Matara.Work.Views.WorkItemRunner
+  alias Matara.WorkProjections
   alias MataraWeb.WorkItemMcp.Reads
 
   @script "printf setup-script-marker"
@@ -151,7 +153,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     refute ciphertext =~ "setup-output-marker"
     assert resource(runner, :put, report_path, report) == receipt
 
-    viewer = user(:viewer) |> user_token() |> Map.fetch!(:token)
+    viewer = :viewer |> user() |> user_token() |> Map.fetch!(:token)
     assert %{"setup_output" => @tail} = resource(viewer, :get, item)
 
     assert Enum.any?(resource(viewer, :get, "/orders/#{order}/items"), fn row ->
@@ -159,7 +161,12 @@ defmodule MataraWeb.Rest.SetupFailureTest do
            end)
 
     refute Map.has_key?(resource(runner, :get, item), "setup_output")
-    refute Map.has_key?(resource(runner, :get, "/orders/#{order}/items") |> hd(), "setup_output")
+
+    refute runner
+           |> resource(:get, "/orders/#{order}/items")
+           |> hd()
+           |> Map.has_key?("setup_output")
+
     assert_error_sent 404, fn -> request(lead_runner, :get, item) end
 
     WorkProjections.settle(projections)

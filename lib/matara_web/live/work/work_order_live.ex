@@ -1,24 +1,20 @@
 defmodule MataraWeb.Work.WorkOrderLive do
+  @moduledoc false
   use MataraWeb, :live_view
 
-  alias MataraWeb.Components.Layouts.PageContainer
-
   alias Matara.Work
+  alias MataraWeb.Components.Layouts.PageContainer
   alias MataraWeb.OrderNotFoundError
+  alias MataraWeb.Work.WorkOrderLive.Components.Gantt
+  alias MataraWeb.Work.WorkOrderLive.Components.Layout
+  alias MataraWeb.Work.WorkOrderLive.Components.NeedsYou
+  alias MataraWeb.Work.WorkOrderLive.Components.Outcome
+  alias MataraWeb.Work.WorkOrderLive.Components.Request
+  alias MataraWeb.Work.WorkOrderLive.Components.Summary
+  alias MataraWeb.Work.WorkOrderLive.Components.WorkItemDetails
   alias MataraWeb.Work.WorkOrderLive.Data
 
-  alias MataraWeb.Work.WorkOrderLive.Components.{
-    Gantt,
-    Layout,
-    NeedsYou,
-    Outcome,
-    Request,
-    Summary
-  }
-
-  alias MataraWeb.Work.WorkOrderLive.Components.WorkItemDetails
-
-  @tick :timer.seconds(30)
+  @tick to_timeout(second: 30)
 
   @impl true
   def mount(_params, _session, socket) do
@@ -57,12 +53,10 @@ defmodule MataraWeb.Work.WorkOrderLive do
   def handle_event("answer_ask", %{"ask_id" => id, "answer" => text}, socket) do
     socket = assign(socket, drafts: Map.put(socket.assigns.drafts, id, text))
 
-    cond do
-      String.trim(text) == "" ->
-        {:noreply, put_error(socket, id, "Write an answer before sending it.")}
-
-      true ->
-        {:noreply, answer(socket, id, text)}
+    if String.trim(text) == "" do
+      {:noreply, put_error(socket, id, "Write an answer before sending it.")}
+    else
+      {:noreply, answer(socket, id, text)}
     end
   end
 

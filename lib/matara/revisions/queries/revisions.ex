@@ -1,14 +1,18 @@
 defmodule Matara.Revisions.Queries.Revisions do
+  @moduledoc false
   import Ecto.Query
 
-  alias Matara.{Floors, Input, Repo}
   alias Matara.Access.Scope
-  alias Matara.Revisions.{Revision, Station, StationGroup}
+  alias Matara.Floors
+  alias Matara.Input
+  alias Matara.Repo
+  alias Matara.Revisions.Revision
+  alias Matara.Revisions.Station
+  alias Matara.Revisions.StationGroup
 
   def revisions, do: from(rev in Revision)
 
-  def visible_revisions(%Scope{kind: kind}) when kind in [:user, :runtime, :system],
-    do: Revision
+  def visible_revisions(%Scope{kind: kind}) when kind in [:user, :runtime, :system], do: Revision
 
   def visible_revisions(%Scope{kind: :runner, station_id: id}) do
     revisions = from station in Station, where: station.id == ^id, select: station.revision_id
@@ -26,8 +30,7 @@ defmodule Matara.Revisions.Queries.Revisions do
     do: Repo.exists?(from rev in visible_revisions(scope), where: rev.floor_id == ^floor_id)
 
   defp revision_visible_on?(%Scope{kind: kind}, _floor_id)
-       when kind in [:user, :runtime, :system],
-       do: true
+       when kind in [:user, :runtime, :system], do: true
 
   def visible_floor_ids(scope), do: from(rev in visible_revisions(scope), select: rev.floor_id)
 
@@ -64,26 +67,27 @@ defmodule Matara.Revisions.Queries.Revisions do
   end
 
   def revision_numbers(revision_ids) do
-    Repo.all(from rev in Revision, where: rev.id in ^revision_ids, select: {rev.id, rev.number})
+    from(rev in Revision, where: rev.id in ^revision_ids, select: {rev.id, rev.number})
+    |> Repo.all()
     |> Map.new()
   end
 
   def revision_counts(floor_ids) do
-    Repo.all(
-      from rev in Revision,
-        where: rev.floor_id in ^floor_ids,
-        group_by: rev.floor_id,
-        select: {rev.floor_id, count(rev.id)}
+    from(rev in Revision,
+      where: rev.floor_id in ^floor_ids,
+      group_by: rev.floor_id,
+      select: {rev.floor_id, count(rev.id)}
     )
+    |> Repo.all()
     |> Map.new()
   end
 
   def visible_revision_ids(scope, floor_ids) do
-    Repo.all(
-      from rev in visible_revisions(scope),
-        where: rev.floor_id in ^floor_ids,
-        select: {rev.floor_id, rev.id}
+    from(rev in visible_revisions(scope),
+      where: rev.floor_id in ^floor_ids,
+      select: {rev.floor_id, rev.id}
     )
+    |> Repo.all()
     |> Map.new()
   end
 

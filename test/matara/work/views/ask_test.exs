@@ -2,7 +2,10 @@ defmodule Matara.Work.Views.AskTest do
   use ExUnit.Case, async: true
 
   alias Ecto.Multi
-  alias Matara.Work.Events.{AskAnswered, AskAsked, AskClosed, WorkItemAccepted}
+  alias Matara.Work.Events.AskAnswered
+  alias Matara.Work.Events.AskAsked
+  alias Matara.Work.Events.AskClosed
+  alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Ids
   alias Matara.Work.Views.Ask
 

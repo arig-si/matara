@@ -4,8 +4,11 @@ defmodule Matara.Revisions.UseCases.Contents do
   import Ecto.Query
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2]
 
-  alias Matara.{Floors, Repo, Revisions}
-  alias Matara.Revisions.{Queries, Skill}
+  alias Matara.Floors
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Revisions.Queries
+  alias Matara.Revisions.Skill
 
   def list_floor_revisions(scope, floor_id, selected_number, limit) do
     with :ok <- Bodyguard.permit(Revisions, :list_floor_revisions, scope),
@@ -24,7 +27,8 @@ defmodule Matara.Revisions.UseCases.Contents do
          revision:
            Map.take(revision, [:id, :number, :frozen, :runtime, :handoff_rounds, :load_on_start]),
          groups: Queries.Stations.revision_groups(revision.id),
-         stations: Queries.Stations.revision_stations(revision.id) |> Enum.map(&station_view/1),
+         stations:
+           revision.id |> Queries.Stations.revision_stations() |> Enum.map(&station_view/1),
          skills: skill_names(revision.id),
          secret_references: secret_references(revision),
          extension_references: Queries.Stations.extension_reference_status(revision.id)

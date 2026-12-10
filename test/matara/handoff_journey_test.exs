@@ -1,14 +1,19 @@
 defmodule Matara.HandoffJourneyTest do
   use Matara.DataCase, async: true
 
-  alias Matara.ByID
-
   import Matara.CrossContext, only: [authenticate_token: 1]
-  alias Matara.{Accounts, AccountsFixtures, CrossContext, EventStore, Repo, Revisions}
-  alias Matara.WorkProjections
+
+  alias Matara.Accounts
+  alias Matara.AccountsFixtures
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
+  alias Matara.Repo
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Codec
   alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.WorkProjections
   alias MataraWeb.WorkJson
 
   test "a customer and supplier hand off, pause, reject and finish with open descendants" do

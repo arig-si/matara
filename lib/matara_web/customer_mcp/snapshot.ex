@@ -1,9 +1,10 @@
 defmodule MataraWeb.CustomerMcp.Snapshot do
   @moduledoc false
 
-  alias Matara.{CrossContext, Repo}
-  alias Matara.Work
   alias Matara.Access.Scope
+  alias Matara.CrossContext
+  alias Matara.Repo
+  alias Matara.Work
   alias MataraWeb.CustomerMcp.Trouble
   alias MataraWeb.WorkJson
 
@@ -25,7 +26,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
              Trouble.page(scope, order.work_order_id, page(args, "trouble_after")) do
         {:ok,
          order
-         |> Map.drop([:push_back_count])
+         |> Map.delete(:push_back_count)
          |> Map.merge(%{
            created_at: if(order.created_at, do: DateTime.to_iso8601(order.created_at)),
            due_on: if(order.due_on, do: Date.to_iso8601(order.due_on)),

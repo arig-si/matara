@@ -1,7 +1,10 @@
 defmodule MataraWeb.Work.WorkOrderLive.Data.Phase do
   @moduledoc false
 
-  alias MataraWeb.Work.WorkOrderLive.Data.{Hold, PushedBack, Stage, Stops}
+  alias MataraWeb.Work.WorkOrderLive.Data.Hold
+  alias MataraWeb.Work.WorkOrderLive.Data.PushedBack
+  alias MataraWeb.Work.WorkOrderLive.Data.Stage
+  alias MataraWeb.Work.WorkOrderLive.Data.Stops
   alias MataraWeb.Work.WorkOrderLive.Format
 
   def build(%{order: order, items: items} = source, now) do

@@ -2,8 +2,9 @@ defmodule MataraWeb.Floors.FloorsLive.Components.Cells do
   @moduledoc false
   use MataraWeb, :html
 
-  alias MataraWeb.Components.MishkaTable
   import MataraWeb.Components.Molecules.Timestamp, only: [timestamp: 1]
+
+  alias MataraWeb.Components.MishkaTable
 
   attr :row, :map, required: true
   attr :now, :any, required: true

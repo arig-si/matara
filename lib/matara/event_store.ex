@@ -31,7 +31,10 @@ defmodule Matara.EventStore do
   supervision tree. `await_projection/4` waits until it has handled an event.
   """
 
-  alias Matara.EventStore.{Aggregate, Projection, Streams, Subscriptions}
+  alias Matara.EventStore.Aggregate
+  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Streams
+  alias Matara.EventStore.Subscriptions
 
   defdelegate create_partition(partition), to: Streams
   defdelegate append(stream_name, expected, events, opts), to: Streams

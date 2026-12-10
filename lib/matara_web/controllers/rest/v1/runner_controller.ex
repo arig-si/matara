@@ -7,8 +7,10 @@ defmodule MataraWeb.Rest.V1.RunnerController do
     only: [counter: 1, enum: 1, nullable: 1, object: 1, object: 2, text: 0, text: 1]
 
   alias Matara.Work
-  alias MataraWeb.Rest.{Operations, Schemas}
-  alias OpenApiSpex.{Response, Schema}
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
+  alias OpenApiSpex.Response
+  alias OpenApiSpex.Schema
 
   plug :require_json_object when action != :report_session
 

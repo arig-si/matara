@@ -157,8 +157,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.WorkItemDetails do
   defp hold_title(%{since: nil}), do: "On hold"
   defp hold_title(%{since: since}), do: "On hold since #{stamp(since)}"
 
-  defp heading(%{kind: :asked, by: by, to: to}),
-    do: "#{by || "Someone"} asked #{to || "someone"}"
+  defp heading(%{kind: :asked, by: by, to: to}), do: "#{by || "Someone"} asked #{to || "someone"}"
 
   defp heading(%{kind: :answered, by: by}), do: "#{by || "Someone"} answered"
   defp heading(%{kind: :closed, by: by}), do: "#{by || "Someone"} closed the Ask unanswered"

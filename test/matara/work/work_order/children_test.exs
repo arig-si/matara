@@ -1,11 +1,12 @@
 defmodule Matara.Work.WorkOrder.ChildrenTest do
   use ExUnit.Case, async: true
 
-  alias Matara.Work.Events.{WorkItemCancelled, WorkItemCreated}
-  alias Matara.WorkTexts
+  alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Ids
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.WorkItem
+  alias Matara.WorkTexts
 
   setup do
     station_id = Ecto.UUID.generate()
@@ -79,8 +80,7 @@ defmodule Matara.Work.WorkOrder.ChildrenTest do
     {work_order, work_order.work_items[params.child_work_item_id]}
   end
 
-  defp put_state(work_order, id, state),
-    do: put_in(work_order.work_items[id].state, state)
+  defp put_state(work_order, id, state), do: put_in(work_order.work_items[id].state, state)
 
   defp cancel_params(id, reason \\ nil, user_id \\ nil),
     do: %{work_item_id: id, reason: reason, cancelled_by_user_id: user_id}

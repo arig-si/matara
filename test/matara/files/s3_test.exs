@@ -1,14 +1,12 @@
 defmodule Matara.Files.S3Test do
   use MataraWeb.ConnCase, async: false
 
-  alias Matara.ByID
-
-  import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
-
   import Ecto.Query
+  import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
 
   alias Matara.Access.Scope
   alias Matara.Accounts
+  alias Matara.ByID
   alias Matara.Files
 
   @tag :tmp_dir
@@ -57,7 +55,7 @@ defmodule Matara.Files.S3Test do
   end
 
   defp hard_delete(floor) do
-    deleted_at = DateTime.add(DateTime.utc_now(), -13, :hour)
+    deleted_at = DateTime.shift(DateTime.utc_now(), hour: -13)
 
     Matara.Repo.update_all(from(f in Matara.Floors.Floor, where: f.id == ^floor),
       set: [deleted_at: deleted_at]

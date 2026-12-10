@@ -1,8 +1,5 @@
 import Config
 
-# Only in tests, remove the complexity from the password hashing algorithm
-config :bcrypt_elixir, :log_rounds, 1
-
 # Give each Mix test partition its own database in either connection mode.
 partition = System.get_env("MIX_TEST_PARTITION", "")
 
@@ -30,6 +27,14 @@ database_config =
       end
   end
 
+# Only in tests, remove the complexity from the password hashing algorithm
+config :bcrypt_elixir, :log_rounds, 1
+
+# Print only warnings and errors during test
+config :logger, level: :warning
+
+# In test we don't send emails
+config :matara, Matara.Mailer, adapter: Swoosh.Adapters.Test
 config :matara, Matara.Repo, database_config
 
 config :matara, Matara.Repo,
@@ -47,25 +52,18 @@ config :matara, MataraWeb.Endpoint,
 
 # Oban runs no jobs on its own in tests.
 config :matara, Oban, testing: :manual
-
-# In test we don't send emails
-config :matara, Matara.Mailer, adapter: Swoosh.Adapters.Test
-
-# Disable swoosh api client as it is only required for production adapters
-config :swoosh, :api_client, false
-
-# Print only warnings and errors during test
-config :logger, level: :warning
+config :matara, secrets_key: "test-only-matara-secrets-key-0123456789abcdef"
 
 # Initialize plugs at runtime for faster test compilation
 config :phoenix, :plug_init_mode, :runtime
-
-# Enable helpful, but potentially expensive runtime checks
-config :phoenix_live_view,
-  enable_expensive_runtime_checks: true
 
 # Sort query params output of verified routes for robust url comparisons
 config :phoenix,
   sort_verified_routes_query_params: true
 
-config :matara, secrets_key: "test-only-matara-secrets-key-0123456789abcdef"
+# Enable helpful, but potentially expensive runtime checks
+config :phoenix_live_view,
+  enable_expensive_runtime_checks: true
+
+# Disable swoosh api client as it is only required for production adapters
+config :swoosh, :api_client, false

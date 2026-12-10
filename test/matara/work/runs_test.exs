@@ -1,11 +1,14 @@
 defmodule Matara.Work.RunsTest do
   use Matara.DataCase, async: true
 
-  alias Matara.ByID
-
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
+  alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.EventStore.Projection
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Projections
 
@@ -128,17 +131,13 @@ defmodule Matara.Work.RunsTest do
 
   defp crash(id, crashes),
     do:
-      Work.report_actual(@runtime, id, %{
-        "value" => "crashed",
-        "crashes" => crashes,
-        "run" => 0
-      })
+      Work.report_actual(@runtime, id, %{"value" => "crashed", "crashes" => crashes, "run" => 0})
 
   test "lists the Runs of a Floor with what is wanted and what the runtime reported", ctx do
     {:ok, _} = Work.report_actual(@runtime, ctx.child, %{"value" => "running", "run" => 0})
     runs = runs(ctx)
 
-    assert Map.keys(runs) |> Enum.sort() == Enum.sort([ctx.root, ctx.child, ctx.grandchild])
+    assert runs |> Map.keys() |> Enum.sort() == Enum.sort([ctx.root, ctx.child, ctx.grandchild])
 
     assert %{
              supplying_station_id: station_id,

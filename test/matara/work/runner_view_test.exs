@@ -1,13 +1,18 @@
 defmodule Matara.Work.RunnerViewTest do
   use Matara.DataCase, async: true
 
-  alias Matara.ByID
-
   import Ecto.Query
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Extensions, Revisions}
-  alias Matara.Access.{Scope, Tokens}
+  alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
+  alias Matara.Access.Tokens
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.EventStore.Projection
+  alias Matara.Extensions
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Projections
   alias Matara.Work.Views.WorkItem
@@ -89,7 +94,7 @@ defmodule Matara.Work.RunnerViewTest do
   end
 
   defp ended_ago(id, seconds) do
-    ended_at = DateTime.add(DateTime.utc_now(), -seconds, :second)
+    ended_at = DateTime.shift(DateTime.utc_now(), second: -seconds)
     {1, _} = Repo.update_all(from(i in WorkItem, where: i.id == ^id), set: [ended_at: ended_at])
   end
 

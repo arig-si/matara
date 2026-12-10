@@ -22,6 +22,7 @@ defmodule MataraWeb.Components.MishkaStat do
   """
 
   use Phoenix.Component
+
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
 
   @doc """
@@ -65,7 +66,7 @@ defmodule MataraWeb.Components.MishkaStat do
 
   attr :trend, :string,
     default: nil,
-    doc: "Trend direction for the description: \"up\", \"down\", \"neutral\""
+    doc: ~s(Trend direction for the description: "up", "down", "neutral")
 
   attr :figure_position, :string, default: "start", doc: "Figure position: start | end | top"
 

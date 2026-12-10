@@ -7,9 +7,10 @@ defmodule MataraWeb.CustomerMcp.Server do
     capabilities: [:tools],
     protocol_versions: ~w(2025-03-26 2025-06-18 2025-11-25 2026-07-28)
 
-  alias Anubis.Server.{Component.Tool, Response}
-  alias Matara.CrossContext
+  alias Anubis.Server.Component.Tool
+  alias Anubis.Server.Response
   alias Matara.Access.Scope
+  alias Matara.CrossContext
   alias Matara.Input
   alias MataraWeb.CustomerMcp.Tools
   alias MataraWeb.Rest.Errors
@@ -65,8 +66,8 @@ defmodule MataraWeb.CustomerMcp.Server do
     reason |> error_payload() |> encode(protocol) |> Map.put(:isError, true)
   end
 
-  defp encode(payload, "2025-03-26"), do: Response.tool() |> Response.json(payload)
-  defp encode(payload, _protocol), do: Response.tool() |> Response.structured(payload)
+  defp encode(payload, "2025-03-26"), do: Response.json(Response.tool(), payload)
+  defp encode(payload, _protocol), do: Response.structured(Response.tool(), payload)
 
   defp error_payload(reason) when reason in [:unauthenticated, :forbidden, :not_found, :conflict],
     do: %{code: reason, message: Errors.message(reason), fields: nil}

@@ -1,4 +1,5 @@
 defmodule Matara.Floors.Queries.Floors do
+  @moduledoc false
   import Ecto.Query
   import Matara.Repo, only: [fetch: 2]
 

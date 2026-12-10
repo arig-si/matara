@@ -1,18 +1,22 @@
 defmodule Matara.Floors.FileOwnershipTest do
   use MataraWeb.ConnCase, async: false
 
-  alias Matara.ByID
-
-  import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
-
   import Ecto.Query
+  import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
 
   alias Matara.Access.Scope
   alias Matara.Accounts
-  alias Matara.{CrossContext, Files, Floors, Repo, Revisions}
-  alias Matara.Floors.{Floor, FloorFile}
-  alias Matara.Revisions.{Revision, Skill}
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Files
+  alias Matara.Floors
+  alias Matara.Floors.Floor
+  alias Matara.Floors.FloorFile
   alias Matara.Floors.UseCases.Files, as: FloorsFiles
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Revisions.Revision
+  alias Matara.Revisions.Skill
 
   setup %{tmp_dir: dir} do
     previous = System.get_env("MATARA_FILES_DIR")
@@ -242,7 +246,7 @@ defmodule Matara.Floors.FileOwnershipTest do
     if Repo.exists?(from f in Floor, where: f.id == ^floor and is_nil(f.deleted_at)),
       do: assert({:ok, %{id: ^floor}} = ByID.delete_floor(scope, floor))
 
-    deleted_at = DateTime.add(DateTime.utc_now(), -13, :hour)
+    deleted_at = DateTime.shift(DateTime.utc_now(), hour: -13)
     Repo.update_all(from(f in Floor, where: f.id == ^floor), set: [deleted_at: deleted_at])
     assert {:ok, ^floor} = CrossContext.hard_delete_floor(Scope.system(), floor)
     refute Repo.exists?(from f in Floor, where: f.id == ^floor)

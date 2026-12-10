@@ -3,6 +3,9 @@ defmodule MataraWeb.Router do
 
   import MataraWeb.UserAuth
 
+  alias MataraWeb.Rest.Errors
+  alias MataraWeb.Rest.V1
+
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
@@ -49,7 +52,7 @@ defmodule MataraWeb.Router do
 
       get "/openapi.json", OpenApiSpex.Plug.RenderSpec, []
 
-      scope "/", MataraWeb.Rest.V1, log: false do
+      scope "/", V1, log: false do
         pipe_through :rest_bearer
 
         get "/floors", FloorController, :index
@@ -133,7 +136,7 @@ defmodule MataraWeb.Router do
     end
 
     # Downloads and wake streams use their own response content types.
-    scope "/", MataraWeb.Rest.V1, log: false do
+    scope "/", V1, log: false do
       pipe_through [:rest_bearer, :rest_non_runtime]
 
       get "/items/:id/attachments/:sha256", AttachmentController, :show
@@ -160,8 +163,6 @@ defmodule MataraWeb.Router do
       forward "/mailbox", Plug.Swoosh.MailboxPreview
     end
   end
-
-  ## Authentication routes
 
   scope "/", MataraWeb do
     pipe_through [:browser, :require_authenticated_user]
@@ -196,7 +197,7 @@ defmodule MataraWeb.Router do
   end
 
   defp exclude_runtime(%{assigns: %{current_scope: %{kind: :runtime}}} = conn, _opts),
-    do: conn |> MataraWeb.Rest.Errors.context(:not_found) |> halt()
+    do: conn |> Errors.context(:not_found) |> halt()
 
   defp exclude_runtime(conn, _opts), do: conn
 
@@ -204,6 +205,8 @@ defmodule MataraWeb.Router do
     accepts(conn, ["json"])
   rescue
     Phoenix.NotAcceptableError ->
-      conn |> MataraWeb.Rest.Errors.not_acceptable() |> halt()
+      conn |> Errors.not_acceptable() |> halt()
   end
+
+  ## Authentication routes
 end

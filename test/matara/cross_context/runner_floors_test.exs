@@ -7,8 +7,11 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
   import Matara.CrossContext,
     only: [get_floor_file: 3, list_floor_files: 3]
 
-  alias Matara.{Accounts, CrossContext, Floors, Revisions}
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.CrossContext
+  alias Matara.Floors
+  alias Matara.Revisions
 
   @moduletag :tmp_dir
 

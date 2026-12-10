@@ -1,13 +1,19 @@
 # Run with mix run priv/repo/seeds.exs in development.
 if Mix.env() == :dev do
   defmodule Matara.DevelopmentSeed do
+    @moduledoc false
     import Ecto.Query
 
-    alias Matara.{Accounts, CrossContext, Floors, Repo, Revisions}
+    alias Matara.Accounts
     alias Matara.Accounts.User
+    alias Matara.CrossContext
+    alias Matara.Floors
     alias Matara.Floors.Floor
+    alias Matara.Repo
+    alias Matara.Revisions
     alias Matara.Work
-    alias Matara.Work.Views.{WorkItem, WorkOrder}
+    alias Matara.Work.Views.WorkItem
+    alias Matara.Work.Views.WorkOrder
 
     @email "owner@example.com"
     @password "matara-screen-preview"

@@ -49,10 +49,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
   defp hold_step([%{to: nil} | _] = stretches, %{kind: "held"}), do: stretches
 
   defp hold_step(stretches, %{kind: "held", at: at, detail: detail}),
-    do: [
-      %{kind: detail["reason"], from: at, to: nil, detail: detail["detail"]}
-      | stretches
-    ]
+    do: [%{kind: detail["reason"], from: at, to: nil, detail: detail["detail"]} | stretches]
 
   defp hold_step([%{to: nil} = open | rest], %{kind: "retried", at: at}),
     do: [%{open | to: at} | rest]

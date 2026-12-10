@@ -1,4 +1,5 @@
 defmodule Matara.EventStore.Subscriptions do
+  @moduledoc false
   alias Matara.EventStore.SubscriptionServer
 
   @registry Matara.EventStore.Registry

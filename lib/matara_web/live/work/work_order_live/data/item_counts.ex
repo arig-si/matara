@@ -18,11 +18,13 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ItemCounts do
     else
       working = Enum.filter(source.items, &working?(&1, source))
 
-      case Enum.reject(working, &(&1.id == order.root_item_id)) do
-        [] -> working
-        children -> children
-      end
-      |> Enum.map(& &1.title)
+      case_result =
+        case Enum.reject(working, &(&1.id == order.root_item_id)) do
+          [] -> working
+          children -> children
+        end
+
+      Enum.map(case_result, & &1.title)
     end
   end
 

@@ -2,7 +2,8 @@ defmodule MataraWeb.Components.Molecules.ListTable do
   @moduledoc false
   use Phoenix.Component
 
-  alias MataraWeb.Components.{MishkaTable, MishkaTypography}
+  alias MataraWeb.Components.MishkaTable
+  alias MataraWeb.Components.MishkaTypography
 
   attr :id, :string, required: true
   attr :label, :string, required: true

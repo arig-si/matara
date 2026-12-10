@@ -6,13 +6,18 @@ defmodule Matara.Accounts do
   @behaviour Bodyguard.Policy
 
   import Ecto.Query, warn: false
-  alias Matara.Repo
 
-  alias Matara.Access.{AccessToken, Scope, Tokens}
-  alias Matara.Accounts.{RuntimePrincipal, User, UserNotifier, UserPrincipal, UserToken}
-
+  alias Matara.Access.AccessToken
+  alias Matara.Access.Scope
+  alias Matara.Access.Tokens
+  alias Matara.Accounts.RuntimePrincipal
+  alias Matara.Accounts.User
+  alias Matara.Accounts.UserNotifier
+  alias Matara.Accounts.UserPrincipal
+  alias Matara.Accounts.UserToken
   alias Matara.Input
   alias Matara.Page
+  alias Matara.Repo
 
   defdelegate authorize(action, scope, params), to: Matara.Accounts.Policy
 
@@ -170,6 +175,7 @@ defmodule Matara.Accounts do
       if outermost?, do: Tokens.notify_revoked(token.id)
       {:ok, token}
     else
+      ## Database getters
       {:delete, {:error, :not_found}} -> {:error, :token_not_found}
       error -> error
     end
@@ -212,8 +218,6 @@ defmodule Matara.Accounts do
 
   defp found_by_email(nil), do: Input.invalid_input(:email, "does not exist")
   defp found_by_email(user), do: {:ok, user}
-
-  ## Database getters
 
   @doc """
   Gets a user by email.
@@ -260,7 +264,7 @@ defmodule Matara.Accounts do
   def sudo_mode?(user, minutes \\ -20)
 
   def sudo_mode?(%User{authenticated_at: ts}, minutes) when is_struct(ts, DateTime) do
-    DateTime.after?(ts, DateTime.utc_now() |> DateTime.add(minutes, :minute))
+    DateTime.after?(ts, DateTime.shift(DateTime.utc_now(), minute: minutes))
   end
 
   def sudo_mode?(_user, _minutes), do: false
@@ -276,6 +280,9 @@ defmodule Matara.Accounts do
       %Ecto.Changeset{data: %User{}}
 
   """
+
+  ## Session
+
   def change_user_email(user, attrs \\ %{}, opts \\ []) do
     User.email_changeset(user, attrs, opts)
   end
@@ -336,8 +343,6 @@ defmodule Matara.Accounts do
     |> update_user_and_delete_all_tokens()
   end
 
-  ## Session
-
   @doc """
   Generates a session token.
   """
@@ -387,6 +392,9 @@ defmodule Matara.Accounts do
      source of security pitfalls. See the "Mixing magic link and password registration" section of
      `mix help phx.gen.auth`.
   """
+
+  ## Token helper
+
   def login_user_by_magic_link(token) do
     {:ok, query} = UserToken.verify_magic_link_token_query(token)
 
@@ -449,8 +457,6 @@ defmodule Matara.Accounts do
     Repo.delete_all(from(UserToken, where: [token: ^token, context: "session"]))
     :ok
   end
-
-  ## Token helper
 
   defp update_user_and_delete_all_tokens(changeset) do
     Repo.transact(fn ->

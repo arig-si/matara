@@ -1,8 +1,11 @@
 defmodule MataraWeb.Rest.Operations do
-  alias OpenApiSpex.{Header, Operation, Schema}
-
+  @moduledoc false
   import MataraWeb.Rest.Schemas,
     only: [array: 1, data_schema: 1, enum: 1, id: 0, nullable: 1, object: 1, ref: 1, work_id: 1]
+
+  alias OpenApiSpex.Header
+  alias OpenApiSpex.Operation
+  alias OpenApiSpex.Schema
 
   @json "application/json"
 

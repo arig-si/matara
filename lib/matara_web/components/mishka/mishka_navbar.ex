@@ -16,9 +16,11 @@ defmodule MataraWeb.Components.MishkaNavbar do
   **Documentation:** https://mishka.tools/chelekom/docs/navbar
   """
   use Phoenix.Component
-  alias Phoenix.LiveView.JS
-  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
   use Gettext, backend: MataraWeb.Gettext
+
+  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
+
+  alias Phoenix.LiveView.JS
 
   @doc """
   Renders a customizable navigation bar (`navbar` component) that can include links,
@@ -346,8 +348,7 @@ defmodule MataraWeb.Components.MishkaNavbar do
 
   defp padding_size(params) when is_binary(params), do: params
 
-  defp border_class(_, variant) when variant in ["default", "shadow", "gradient"],
-    do: nil
+  defp border_class(_, variant) when variant in ["default", "shadow", "gradient"], do: nil
 
   defp border_class("none", _), do: "border-b-0"
   defp border_class("extra_small", _), do: "border-b"

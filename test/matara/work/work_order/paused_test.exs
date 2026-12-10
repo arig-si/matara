@@ -1,17 +1,14 @@
 defmodule Matara.Work.WorkOrder.PausedTest do
   use ExUnit.Case, async: true
 
-  alias Matara.Work.Events.{
-    AskAsked,
-    WorkItemAmended,
-    WorkItemBudgetChanged,
-    WorkItemCancelled,
-    WorkItemSpendReported
-  }
-
-  alias Matara.WorkTexts
+  alias Matara.Work.Events.AskAsked
+  alias Matara.Work.Events.WorkItemAmended
+  alias Matara.Work.Events.WorkItemBudgetChanged
+  alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Ids
   alias Matara.Work.WorkOrder
+  alias Matara.WorkTexts
 
   setup do
     parent = Ids.new_work_item_id()

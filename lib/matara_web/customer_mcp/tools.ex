@@ -1,14 +1,15 @@
 defmodule MataraWeb.CustomerMcp.Tools do
   @moduledoc false
 
-  alias Matara.CrossContext
-  alias Matara.Work
-  alias MataraWeb.WorkJson
+  import Matara.Input, only: [invalid_input: 2]
+
   alias Matara.Access.Scope
   alias Matara.Configuration
+  alias Matara.CrossContext
   alias Matara.Input
-  import Matara.Input, only: [invalid_input: 2]
+  alias Matara.Work
   alias MataraWeb.CustomerMcp.Snapshot
+  alias MataraWeb.WorkJson
 
   @max_bigint Input.max_bigint()
   @root_actions %{
@@ -36,7 +37,8 @@ defmodule MataraWeb.CustomerMcp.Tools do
     acceptance = text("Criteria for accepting the result.", 100_000)
 
     limit =
-      integer("Number of entries per page, from 1 to 100. Defaults to 50.", 1, 100)
+      "Number of entries per page, from 1 to 100. Defaults to 50."
+      |> integer(1, 100)
       |> Map.put(:default, 50)
 
     [
@@ -48,8 +50,8 @@ defmodule MataraWeb.CustomerMcp.Tools do
         after:
           nullable(uuid("Floor UUID from next_after. Returns rows strictly after this UUID."))
       ),
-      tool(
-        "create_work_order",
+      "create_work_order"
+      |> tool(
         "Submit title, request, floor_id and a positive budget_nano. Omit revision_id for the Floor default. Keep the returned work_order_id for get_work_order and review actions. To delegate, give customer_id or customer_email. Root Asks still go to the submitter. Approvals go to the designated customer.",
         [
           floor_id: uuid("Floor UUID from list_floors.data[].id."),
@@ -121,8 +123,8 @@ defmodule MataraWeb.CustomerMcp.Tools do
         "Change the root budget by delta_nano, a signed nonzero number of nanodollars. To resume a budget pause, raise the budget above current spent_nano. Inspect the returned state.",
         work_order_id: order_id,
         delta_nano:
-          integer(
-            "Nonzero change in nanodollars. Negative values reduce the budget.",
+          "Nonzero change in nanodollars. Negative values reduce the budget."
+          |> integer(
             -@max_bigint - 1,
             @max_bigint
           )
@@ -287,8 +289,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
     end
   end
 
-  defp validate_value(field, value, %{format: "uuid"}),
-    do: validate_scalar(field, value, :id)
+  defp validate_value(field, value, %{format: "uuid"}), do: validate_scalar(field, value, :id)
 
   defp validate_value(field, value, %{work_id: true, pattern: pattern}) do
     if is_binary(value) and Regex.match?(Regex.compile!(pattern), value),
@@ -365,7 +366,8 @@ defmodule MataraWeb.CustomerMcp.Tools do
   end
 
   defp nonblank_text(description, max) do
-    text("#{description} Must contain a non-whitespace character.", max, 1)
+    "#{description} Must contain a non-whitespace character."
+    |> text(max, 1)
     |> Map.put(:nonblank, true)
   end
 
@@ -381,8 +383,9 @@ defmodule MataraWeb.CustomerMcp.Tools do
       default: [],
       maxItems: 100,
       items:
-        object([:label], %{
-          label: text("Attachment label.", 200, 1) |> Map.delete(:grapheme_limit),
+        [:label]
+        |> object(%{
+          label: "Attachment label." |> text(200, 1) |> Map.delete(:grapheme_limit),
           file_sha256: %{
             type: ["string", "null"],
             pattern: "^[0-9a-f]{64}$",

@@ -5,8 +5,10 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
   import MataraWeb.Rest.Schemas, only: [object: 1]
 
   alias Matara.Work
-  alias MataraWeb.Rest.{Operations, Schemas}
-  alias OpenApiSpex.{Operation, Response}
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
+  alias OpenApiSpex.Operation
+  alias OpenApiSpex.Response
 
   plug :require_json_object
 

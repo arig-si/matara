@@ -2,7 +2,9 @@ defmodule MataraWeb.Components.Molecules.Gantt.Strip do
   @moduledoc false
   use Phoenix.Component
 
-  alias MataraWeb.Components.Molecules.Gantt.{Bar, Now, WindowBox}
+  alias MataraWeb.Components.Molecules.Gantt.Bar
+  alias MataraWeb.Components.Molecules.Gantt.Now
+  alias MataraWeb.Components.Molecules.Gantt.WindowBox
 
   attr :rows, :list, required: true
   attr :bands, :list, required: true

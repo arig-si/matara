@@ -1,6 +1,9 @@
 defmodule Matara.Accounts.UserToken do
+  @moduledoc false
   use Matara.Schema
+
   import Ecto.Query
+
   alias Matara.Accounts.UserToken
 
   @hash_algorithm :sha256

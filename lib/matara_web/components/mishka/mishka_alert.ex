@@ -29,9 +29,11 @@ defmodule MataraWeb.Components.MishkaAlert do
   """
   use Phoenix.Component
   use Gettext, backend: MataraWeb.Gettext
-  alias Phoenix.LiveView.JS
+
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
   import Phoenix.LiveView.Utils, only: [random_id: 0]
+
+  alias Phoenix.LiveView.JS
 
   @doc type: :component
   @doc """
@@ -296,7 +298,7 @@ defmodule MataraWeb.Components.MishkaAlert do
       "Global attributes can define defaults which are merged with attributes provided by the caller"
 
   def mishka_alert(assigns) do
-    assigns = assigns |> assign_new(:id, fn -> "alert-#{random_id()}" end)
+    assigns = assign_new(assigns, :id, fn -> "alert-#{random_id()}" end)
 
     ~H"""
     <div
@@ -389,13 +391,7 @@ defmodule MataraWeb.Components.MishkaAlert do
   defp position_class("bottom_right"), do: "fixed bottom-2 right-0 mr-2"
   defp position_class(params) when is_binary(params), do: params
 
-  defp border_class(_, variant)
-       when variant in [
-              "default",
-              "shadow",
-              "gradient"
-            ],
-       do: nil
+  defp border_class(_, variant) when variant in ["default", "shadow", "gradient"], do: nil
 
   defp border_class("none", _), do: nil
   defp border_class("extra_small", _), do: "border"
@@ -610,6 +606,7 @@ defmodule MataraWeb.Components.MishkaAlert do
 
   defp color_variant("bordered", :natural) do
     [
+      ## JS Commands
       "text-natural-bordered-text-light border-natural-border-light bg-natural-bordered-bg-light",
       "dark:text-natural-bordered-text-dark dark:border-natural-border-dark dark:bg-natural-bordered-bg-dark"
     ]
@@ -749,8 +746,6 @@ defmodule MataraWeb.Components.MishkaAlert do
   end
 
   defp color_variant(params, _) when is_binary(params), do: params
-
-  ## JS Commands
 
   @doc """
   Displays an alert element by applying a transition effect.

@@ -3,9 +3,13 @@ defmodule Matara.Work.UseCases.Attachments do
 
   import Ecto.Query
 
-  alias Matara.{Floors, Repo, Work}
-  alias Matara.Work.{AttachmentInput, Queries, Views}
+  alias Matara.Floors
+  alias Matara.Repo
+  alias Matara.Work
+  alias Matara.Work.AttachmentInput
   alias Matara.Work.Events.Attachment
+  alias Matara.Work.Queries
+  alias Matara.Work.Views
 
   def get_input_file(scope, work_item_id, sha256) when is_binary(sha256) do
     sha256 = String.downcase(sha256)

@@ -16,6 +16,7 @@ defmodule MataraWeb.Components.MishkaTable do
 
   use Phoenix.Component
   use Gettext, backend: MataraWeb.Gettext
+
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
 
   @doc """

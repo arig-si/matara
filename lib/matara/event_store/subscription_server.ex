@@ -1,9 +1,11 @@
 defmodule Matara.EventStore.SubscriptionServer do
+  @moduledoc false
   use GenServer, restart: :temporary
 
   import Ecto.Query
 
-  alias Matara.EventStore.{Streams, Subscription}
+  alias Matara.EventStore.Streams
+  alias Matara.EventStore.Subscription
   alias Matara.Repo
 
   @notifications Matara.EventStore.Notifications
@@ -56,8 +58,9 @@ defmodule Matara.EventStore.SubscriptionServer do
   @impl true
   def handle_call({:ack, version}, _from, %{subscription: subscription} = state)
       when version > subscription.last_seen do
-    from(row in Subscription, where: row.id == ^subscription.id)
-    |> Repo.update_all(set: [last_seen: version])
+    Repo.update_all(from(row in Subscription, where: row.id == ^subscription.id),
+      set: [last_seen: version]
+    )
 
     state = %{state | subscription: %{subscription | last_seen: version}}
 

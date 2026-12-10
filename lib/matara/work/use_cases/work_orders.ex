@@ -3,10 +3,23 @@ defmodule Matara.Work.UseCases.WorkOrders do
 
   import Ecto.Query
 
-  alias Matara.{Accounts, EventStore, Input, Page, Repo, Revisions, Work}
+  alias Matara.Accounts
+  alias Matara.EventStore
   alias Matara.EventStore.Aggregate
-  alias Matara.Work.{Codec, History, Ids, Partition, Text, UseCases, Views, WorkOrder}
+  alias Matara.Input
+  alias Matara.Page
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Work
+  alias Matara.Work.Codec
+  alias Matara.Work.History
+  alias Matara.Work.Ids
+  alias Matara.Work.Partition
   alias Matara.Work.Queries
+  alias Matara.Work.Text
+  alias Matara.Work.UseCases
+  alias Matara.Work.Views
+  alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Params
 
   @root_preloads [:request_text, :acceptance_text, :commitment_text, :result_text, :runner]

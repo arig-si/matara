@@ -3,7 +3,8 @@ defmodule MataraWeb.WorkItemMcp.Repositories do
 
   alias Matara.CrossContext
   alias Matara.Work
-  alias MataraWeb.{Endpoint, GitController}
+  alias MataraWeb.Endpoint
+  alias MataraWeb.GitController
 
   @clone_guidance "\n\nUse the clone address only for your own Git operations. " <>
                     "Keep it out of results and answers. " <>
@@ -45,8 +46,9 @@ defmodule MataraWeb.WorkItemMcp.Repositories do
   def call("repositories", scope, _args) do
     item = Work.get_work_item!(scope, scope.subject_id)
 
-    with order_id = to_string(item.work_order_id),
-         {:ok, lines} <- repository_lines(scope, order_id, %{}) do
+    order_id = to_string(item.work_order_id)
+
+    with {:ok, lines} <- repository_lines(scope, order_id, %{}) do
       case lines do
         [] ->
           {:ok, "Work Order #{order_id} has no Repositories."}

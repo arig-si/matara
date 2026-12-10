@@ -42,7 +42,7 @@ defmodule Matara.Extensions.Extension do
           %URI{scheme: scheme, host: host, port: port, userinfo: nil, query: nil, fragment: nil}} <-
            URI.new(value) do
       scheme in ["http", "https"] and is_binary(host) and host != "" and
-        port in 1..65535
+        port in 1..65_535
     else
       _ -> false
     end

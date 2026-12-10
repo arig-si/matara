@@ -1,6 +1,7 @@
 defmodule MataraWeb.Rest.V1.TokenJSON do
   alias Matara.Access.AccessToken
-  alias Matara.Accounts.{RuntimePrincipal, UserPrincipal}
+  alias Matara.Accounts.RuntimePrincipal
+  alias Matara.Accounts.UserPrincipal
   alias Matara.Work
   alias Matara.Work.RunnerPrincipal
 

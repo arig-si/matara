@@ -1,11 +1,15 @@
 defmodule Matara.Floors.UseCases.Files do
+  @moduledoc false
   import Ecto.Query
   import Matara.Access.Scope, only: [is_admin: 1, system: 0]
 
-  alias Matara.{Files, Floors, Repo}
   alias Matara.Access.Scope
-  alias Matara.Floors.{FloorFile, Queries}
+  alias Matara.Files
+  alias Matara.Floors
+  alias Matara.Floors.FloorFile
+  alias Matara.Floors.Queries
   alias Matara.Page
+  alias Matara.Repo
 
   def put_file(scope, floor_id, upload) do
     with :ok <- authorize_file(scope, floor_id, :write_file),

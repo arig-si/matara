@@ -25,6 +25,7 @@ defmodule MataraWeb.Components.MishkaButton do
   """
 
   use Phoenix.Component
+
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
 
   @indicator_positions [
@@ -2114,8 +2115,10 @@ defmodule MataraWeb.Components.MishkaButton do
 
   defp drop_rest(rest) do
     all_rest =
-      (["pinging", "circle", "right_icon", "left_icon"] ++ @indicator_positions)
-      |> Enum.map(&if(is_binary(&1), do: String.to_atom(&1), else: &1))
+      Enum.map(
+        ["pinging", "circle", "right_icon", "left_icon"] ++ @indicator_positions,
+        &if(is_binary(&1), do: String.to_atom(&1), else: &1)
+      )
 
     Map.drop(rest, all_rest)
   end

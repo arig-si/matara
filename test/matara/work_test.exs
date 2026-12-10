@@ -1,35 +1,36 @@
 defmodule Matara.Work.WorkTest do
   use Matara.DataCase, async: true
 
-  alias Matara.ByID
-
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
+  alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
+  alias Matara.Revisions
   alias Matara.Revisions.Revision
-  alias Matara.Work.{Ids, Views}
   alias Matara.Work
-  alias Matara.Work.{Codec, Text}
-
-  alias Matara.Work.Events.{
-    AskAnswered,
-    AskAsked,
-    AskClosed,
-    WorkItemAccepted,
-    WorkItemAmended,
-    WorkItemBudgetChanged,
-    WorkItemCancelled,
-    WorkItemCommitted,
-    WorkItemCreated,
-    WorkItemPaused,
-    WorkItemPushedBack,
-    WorkItemRejected,
-    WorkItemResumed,
-    WorkItemReturned,
-    WorkItemSpendReported,
-    WorkOrderCreated,
-    WorkOrderSubmitted
-  }
-
+  alias Matara.Work.Codec
+  alias Matara.Work.Events.AskAnswered
+  alias Matara.Work.Events.AskAsked
+  alias Matara.Work.Events.AskClosed
+  alias Matara.Work.Events.WorkItemAccepted
+  alias Matara.Work.Events.WorkItemAmended
+  alias Matara.Work.Events.WorkItemBudgetChanged
+  alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.Events.WorkItemCommitted
+  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkItemPaused
+  alias Matara.Work.Events.WorkItemPushedBack
+  alias Matara.Work.Events.WorkItemRejected
+  alias Matara.Work.Events.WorkItemResumed
+  alias Matara.Work.Events.WorkItemReturned
+  alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.Work.Events.WorkOrderCreated
+  alias Matara.Work.Events.WorkOrderSubmitted
+  alias Matara.Work.Ids
+  alias Matara.Work.Text
+  alias Matara.Work.Views
   alias Matara.Work.WorkOrder
 
   setup do
@@ -61,7 +62,7 @@ defmodule Matara.Work.WorkTest do
   end
 
   test "submits a Work Order to its own stream", ctx do
-    attrs = Map.merge(ctx.attrs, %{"customer_email" => ctx.member.user.email})
+    attrs = Map.put(ctx.attrs, "customer_email", ctx.member.user.email)
 
     assert {:ok, %WorkOrder{status: :submitted} = work_order} =
              Work.submit_work_order(ctx.owner, attrs)
@@ -752,7 +753,7 @@ defmodule Matara.Work.WorkTest do
     defp ask_view(id),
       do:
         Views.Ask
-        |> Repo.get!(Ids.parse_ask_id(id) |> elem(1))
+        |> Repo.get!(id |> Ids.parse_ask_id() |> elem(1))
         |> Repo.preload([:text, :answer_text])
 
     test "asks the member, who answers by the Ask's id alone", ctx do
@@ -781,7 +782,7 @@ defmodule Matara.Work.WorkTest do
 
       assert [_, _, _, _, %AskAsked{}, %AskAnswered{}] = events = stored_events(ctx.submitted)
 
-      assert Enum.reduce(events, %WorkOrder{}, &WorkOrder.apply_event(&2, &1)).asks |> map_size() ==
+      assert map_size(Enum.reduce(events, %WorkOrder{}, &WorkOrder.apply_event(&2, &1)).asks) ==
                1
     end
 
@@ -906,6 +907,5 @@ defmodule Matara.Work.WorkTest do
     end
   end
 
-  defp runner(work_item_id),
-    do: %Scope{kind: :runner, subject_id: to_string(work_item_id)}
+  defp runner(work_item_id), do: %Scope{kind: :runner, subject_id: to_string(work_item_id)}
 end

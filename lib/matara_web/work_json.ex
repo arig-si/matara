@@ -231,8 +231,7 @@ defmodule MataraWeb.WorkJson do
   defp not_responding(_runner, _item), do: nil
 
   defp setup_output(%{state: state}, %{held: :gave_up} = runner)
-       when state in ["in_handoff", "in_work"],
-       do: Work.setup_output(runner)
+       when state in ["in_handoff", "in_work"], do: Work.setup_output(runner)
 
   defp setup_output(_item, _runner), do: nil
 

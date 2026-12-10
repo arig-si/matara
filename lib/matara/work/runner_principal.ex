@@ -1,4 +1,5 @@
 defmodule Matara.Work.RunnerPrincipal do
+  @moduledoc false
   alias Matara.Access.Principal
   alias Matara.Work.Ids
 

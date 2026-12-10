@@ -5,9 +5,11 @@ defmodule Matara.Work.Views.Ask do
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Matara.Work.Events.{AskAnswered, AskAsked, AskClosed}
-  alias Matara.Work.Text
+  alias Matara.Work.Events.AskAnswered
+  alias Matara.Work.Events.AskAsked
+  alias Matara.Work.Events.AskClosed
   alias Matara.Work.Ids
+  alias Matara.Work.Text
 
   @primary_key {:id, TypeID, prefix: Ids.ask_prefix(), type: :uuid}
   schema "ask_views" do

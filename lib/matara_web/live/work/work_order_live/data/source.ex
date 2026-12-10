@@ -180,8 +180,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
   defp selected(items, id) when is_binary(id), do: Enum.find(items, &(&1.id == id))
   defp selected(_items, _id), do: nil
 
-  defp history(scope, id),
-    do: all(&Work.list_history(scope, id, Map.put(&1, "order", "asc")))
+  defp history(scope, id), do: all(&Work.list_history(scope, id, Map.put(&1, "order", "asc")))
 
   defp all(list) do
     result =

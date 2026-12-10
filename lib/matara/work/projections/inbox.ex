@@ -4,10 +4,18 @@ defmodule Matara.Work.Projections.Inbox do
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Matara.{Accounts, Revisions}
+  alias Matara.Accounts
   alias Matara.EventStore.Projection
-  alias Matara.Work.{Codec, Inbox, InboxWording, Partition, Text, WorkItemState}
-  alias Matara.Work.Views.{WorkItemInbox, WorkItemInboxAsk, WorkItemInboxEntry}
+  alias Matara.Revisions
+  alias Matara.Work.Codec
+  alias Matara.Work.Inbox
+  alias Matara.Work.InboxWording
+  alias Matara.Work.Partition
+  alias Matara.Work.Text
+  alias Matara.Work.Views.WorkItemInbox
+  alias Matara.Work.Views.WorkItemInboxAsk
+  alias Matara.Work.Views.WorkItemInboxEntry
+  alias Matara.Work.WorkItemState
 
   def projection do
     %Projection{
@@ -69,7 +77,8 @@ defmodule Matara.Work.Projections.Inbox do
   defp texts(repo, entries) do
     ids = Enum.flat_map(entries, &Text.ids(&1.event))
 
-    repo.all(from text in Text, where: text.id in ^ids, select: {text.id, text.body})
+    from(text in Text, where: text.id in ^ids, select: {text.id, text.body})
+    |> repo.all()
     |> Map.new()
   end
 

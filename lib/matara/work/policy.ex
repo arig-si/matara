@@ -7,7 +7,8 @@ defmodule Matara.Work.Policy do
 
   alias Matara.Access.Scope
   alias Matara.Repo
-  alias Matara.Work.{ApprovalRequest, Queries}
+  alias Matara.Work.ApprovalRequest
+  alias Matara.Work.Queries
 
   @item_reads %{
     get_work_item: "read",

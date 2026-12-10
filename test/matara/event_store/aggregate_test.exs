@@ -3,7 +3,8 @@ defmodule Matara.EventStore.AggregateTest do
 
   alias Ecto.Multi
   alias Matara.EventStore
-  alias Matara.EventStore.{Aggregate, EventData}
+  alias Matara.EventStore.Aggregate
+  alias Matara.EventStore.EventData
 
   @counter %Aggregate{
     initial: 0,
@@ -121,7 +122,7 @@ defmodule Matara.EventStore.AggregateTest do
       {:ok, n}
     end
 
-    defp seen, do: Repo.query!("SELECT n FROM counter_view ORDER BY n").rows |> List.flatten()
+    defp seen, do: List.flatten(Repo.query!("SELECT n FROM counter_view ORDER BY n").rows)
 
     test "writes each event's projection before the append, in the same transaction",
          %{opts: opts} do

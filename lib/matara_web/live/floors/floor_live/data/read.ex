@@ -1,8 +1,12 @@
 defmodule MataraWeb.Floors.FloorLive.Data.Read do
   @moduledoc false
 
-  alias Matara.{CrossContext, Floors, Revisions}
-  alias MataraWeb.Floors.FloorLive.Data.{Contents, Summary, Switch}
+  alias Matara.CrossContext
+  alias Matara.Floors
+  alias Matara.Revisions
+  alias MataraWeb.Floors.FloorLive.Data.Contents
+  alias MataraWeb.Floors.FloorLive.Data.Summary
+  alias MataraWeb.Floors.FloorLive.Data.Switch
 
   def read(scope, floor_id, number, limit, station_id) do
     with {:ok, overview} <- floor(scope, floor_id),

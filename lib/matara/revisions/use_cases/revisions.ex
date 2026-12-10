@@ -1,13 +1,18 @@
 defmodule Matara.Revisions.UseCases.Revisions do
+  @moduledoc false
   import Ecto.Query
   import Matara.Repo, only: [fetch: 2]
 
   import Matara.Revisions.Queries.Revisions,
     only: [floor_visible?: 2, visible_revisions: 1]
 
-  alias Matara.{Floors, Input, Repo, Revisions}
-  alias Matara.Revisions.{Revision, StationGroup}
+  alias Matara.Floors
+  alias Matara.Input
   alias Matara.Page
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Revisions.Revision
+  alias Matara.Revisions.StationGroup
 
   @frozen "is frozen"
 
@@ -83,8 +88,7 @@ defmodule Matara.Revisions.UseCases.Revisions do
     end
   end
 
-  defp refuse_frozen(record),
-    do: Input.refuse(record, :revision, @frozen)
+  defp refuse_frozen(record), do: Input.refuse(record, :revision, @frozen)
 
   defp transact_change(fun) do
     outermost? = not Repo.in_transaction?()

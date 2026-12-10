@@ -3,8 +3,13 @@ defmodule Matara.Work.UseCases.Inbox do
 
   import Ecto.Query
 
-  alias Matara.{Input, Repo, Work}
-  alias Matara.Work.{InboxWording, Projections, Queries, Views}
+  alias Matara.Input
+  alias Matara.Repo
+  alias Matara.Work
+  alias Matara.Work.InboxWording
+  alias Matara.Work.Projections
+  alias Matara.Work.Queries
+  alias Matara.Work.Views
 
   @batch 100
 

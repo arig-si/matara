@@ -1,8 +1,10 @@
 defmodule Matara.Work.WorkOrderTest do
   use ExUnit.Case, async: true
 
+  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkOrderCreated
+  alias Matara.Work.Events.WorkOrderSubmitted
   alias Matara.Work.Ids
-  alias Matara.Work.Events.{WorkItemCreated, WorkOrderCreated, WorkOrderSubmitted}
   alias Matara.Work.WorkOrder
 
   setup do

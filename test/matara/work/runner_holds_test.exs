@@ -1,13 +1,17 @@
 defmodule Matara.Work.RunnerHoldsTest do
   use Matara.DataCase, async: true
 
-  alias Matara.ByID
-
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
+  alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
+  alias Matara.Revisions
   alias Matara.Work
-  alias Matara.Work.{RunnerStream, RunnerWatch}
   alias Matara.Work.Runner
+  alias Matara.Work.RunnerStream
+  alias Matara.Work.RunnerWatch
   alias Matara.Work.Views.WorkItemRunner
 
   @runtime %Scope{kind: :runtime}
@@ -57,7 +61,7 @@ defmodule Matara.Work.RunnerHoldsTest do
 
   defp since(ctx, seconds) do
     {:ok, at, 0} = DateTime.from_iso8601(row(ctx).actual["since"])
-    DateTime.add(at, seconds, :second)
+    DateTime.shift(at, second: seconds)
   end
 
   test "a runner that crashed three times in a row is held, on its own stream", ctx do

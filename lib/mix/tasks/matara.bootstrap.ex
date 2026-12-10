@@ -1,8 +1,4 @@
 defmodule Mix.Tasks.Matara.Bootstrap do
-  use Mix.Task
-
-  alias MataraOps.Release
-
   @shortdoc "Create the first owner and print their login and bearer token"
   @moduledoc """
   Create the first owner after migrating the database.
@@ -12,6 +8,10 @@ defmodule Mix.Tasks.Matara.Bootstrap do
   Sign in at `/users/log-in` with the printed email and password. Save the
   password and bearer token when the command displays them.
   """
+
+  use Mix.Task
+
+  alias MataraOps.Release
 
   @impl true
   def run([email]) do

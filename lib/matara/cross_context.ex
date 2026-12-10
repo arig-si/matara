@@ -1,7 +1,16 @@
 defmodule Matara.CrossContext do
-  alias Matara.{Accounts, Floors, Input, Repo, Repositories, Revisions}
-  alias Matara.Access.{AccessToken, Principal, Scope, Tokens}
+  @moduledoc false
+  alias Matara.Access.AccessToken
+  alias Matara.Access.Principal
+  alias Matara.Access.Scope
+  alias Matara.Access.Tokens
+  alias Matara.Accounts
+  alias Matara.Floors
   alias Matara.Floors.Floor
+  alias Matara.Input
+  alias Matara.Repo
+  alias Matara.Repositories
+  alias Matara.Revisions
   alias Matara.Work
 
   def list_floors(scope, page) do
@@ -184,10 +193,12 @@ defmodule Matara.CrossContext do
   end
 
   def authenticate_token(raw) do
-    with {:token, {:ok, token}} <- {:token, Tokens.fetch_by_raw(raw)} do
-      to_owner(token, &Accounts.authenticate_token/1, &Work.authenticate_runner_token/1)
-    else
-      {:token, {:error, :not_found}} -> {:error, :token_not_found}
+    case {:token, Tokens.fetch_by_raw(raw)} do
+      {:token, {:ok, token}} ->
+        to_owner(token, &Accounts.authenticate_token/1, &Work.authenticate_runner_token/1)
+
+      {:token, {:error, :not_found}} ->
+        {:error, :token_not_found}
     end
   end
 
@@ -221,8 +232,7 @@ defmodule Matara.CrossContext do
   end
 
   defp to_owner(%AccessToken{principal: %Principal{kind: kind}} = token, accounts, _work)
-       when kind in ["user", "runtime"],
-       do: accounts.(token)
+       when kind in ["user", "runtime"], do: accounts.(token)
 
   defp to_owner(%AccessToken{principal: %Principal{kind: "runner"}} = token, _accounts, work),
     do: work.(token)

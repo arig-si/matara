@@ -4,9 +4,17 @@ defmodule Matara.Work.Queries.WorkOrders do
   import Ecto.Query
 
   alias Matara.Access.Scope
-  alias Matara.{Floors, Input, Repo}
-  alias Matara.Work.{History, Ids, Queries, WorkItemState}
-  alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkOrder, WorkOrderHistoryEntry}
+  alias Matara.Floors
+  alias Matara.Input
+  alias Matara.Repo
+  alias Matara.Work.History
+  alias Matara.Work.Ids
+  alias Matara.Work.Queries
+  alias Matara.Work.Views.WorkItem
+  alias Matara.Work.Views.WorkItemRunner
+  alias Matara.Work.Views.WorkOrder
+  alias Matara.Work.Views.WorkOrderHistoryEntry
+  alias Matara.Work.WorkItemState
 
   @ended_states WorkItemState.ended_strings()
   @awaiting_customer ~w(in_review pushed_back)
@@ -156,7 +164,7 @@ defmodule Matara.Work.Queries.WorkOrders do
               type(^scope.subject_id, Ecto.UUID),
         select: %{work_order_id: work_order.id, at: root.state_changed_at}
 
-    from wait in subquery(asks |> union_all(^approvals) |> union_all(^customer)),
+    from wait in (asks |> union_all(^approvals) |> union_all(^customer) |> subquery()),
       group_by: wait.work_order_id,
       select: %{work_order_id: wait.work_order_id, since: min(wait.at)}
   end

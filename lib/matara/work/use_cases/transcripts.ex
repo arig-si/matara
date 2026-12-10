@@ -4,8 +4,10 @@ defmodule Matara.Work.UseCases.Transcripts do
   import Ecto.Query
   import Matara.Input, only: [parse_input: 3, parse_counter: 2, invalid_input: 2]
 
-  alias Matara.{Repo, Work}
-  alias Matara.Work.{Queries, TranscriptPart}
+  alias Matara.Repo
+  alias Matara.Work
+  alias Matara.Work.Queries
+  alias Matara.Work.TranscriptPart
 
   @cap 64 * 1024 * 1024
   @max_part 1024 * 1024
@@ -127,8 +129,7 @@ defmodule Matara.Work.UseCases.Transcripts do
     )
   end
 
-  defp dropped(part),
-    do: part |> Map.merge(%{id: nil, seq: 0, size: 0}) |> Map.take(@receipt)
+  defp dropped(part), do: part |> Map.merge(%{id: nil, seq: 0, size: 0}) |> Map.take(@receipt)
 
   defp insert(part) do
     case Repo.insert_all(TranscriptPart, [part], on_conflict: :nothing, returning: @receipt) do

@@ -18,7 +18,10 @@ defmodule MataraWeb.Components.MishkaEmailField do
   """
 
   use Phoenix.Component
+
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
+
+  alias Phoenix.HTML.FormField
 
   @doc """
   Renders a customizable `email_field` with options for styling, floating labels, and additional
@@ -114,7 +117,7 @@ defmodule MataraWeb.Components.MishkaEmailField do
   attr :name, :any, default: nil, doc: "Name of input"
   attr :value, :any, default: nil, doc: "Value of input"
 
-  attr :field, Phoenix.HTML.FormField, doc: "a form field struct retrieved from the form"
+  attr :field, FormField, doc: "a form field struct retrieved from the form"
 
   attr :rest, :global,
     include:
@@ -123,7 +126,7 @@ defmodule MataraWeb.Components.MishkaEmailField do
       "Global attributes can define defaults which are merged with attributes provided by the caller"
 
   @spec mishka_email_field(map()) :: Phoenix.LiveView.Rendered.t()
-  def mishka_email_field(%{field: %Phoenix.HTML.FormField{} = field} = assigns) do
+  def mishka_email_field(%{field: %FormField{} = field} = assigns) do
     errors = if Phoenix.Component.used_input?(field), do: field.errors, else: []
 
     assigns
@@ -338,8 +341,7 @@ defmodule MataraWeb.Components.MishkaEmailField do
 
   defp rounded_size(params) when is_binary(params), do: params
 
-  defp border_class(_, variant) when variant in ["default", "shadow", "transparent"],
-    do: nil
+  defp border_class(_, variant) when variant in ["default", "shadow", "transparent"], do: nil
 
   defp border_class("none", _), do: "[&_.email-field-wrapper]:border-0"
   defp border_class("extra_small", _), do: "[&_.email-field-wrapper]:border"

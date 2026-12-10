@@ -1,11 +1,15 @@
 defmodule Matara.Floors.UseCases.Floors do
-  import Ecto.Query
+  @moduledoc false
   import Ecto.Changeset
+  import Ecto.Query
 
-  alias Matara.{Floors, Repo}
   alias Matara.Access.Scope
-  alias Matara.Floors.{Floor, Queries, UseCases}
+  alias Matara.Floors
+  alias Matara.Floors.Floor
+  alias Matara.Floors.Queries
+  alias Matara.Floors.UseCases
   alias Matara.Page
+  alias Matara.Repo
 
   def notify_change,
     do: Phoenix.PubSub.broadcast(Matara.PubSub, Queries.Floors.floors_topic(), :floors_changed)
@@ -78,7 +82,7 @@ defmodule Matara.Floors.UseCases.Floors do
 
   def floors_due_for_hard_delete(scope) do
     with :ok <- Bodyguard.permit(Floors, :hard_delete_floor, scope) do
-      cutoff = DateTime.add(DateTime.utc_now(), -@hard_delete_after_hours, :hour)
+      cutoff = DateTime.shift(DateTime.utc_now(), hour: -@hard_delete_after_hours)
 
       {:ok,
        Repo.all(

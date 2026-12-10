@@ -4,6 +4,8 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
 
+  alias Matara.Access.Tokens
+
   test "the public OpenAPI document describes the scoped operations" do
     document = build_conn() |> get("/rest/v1/openapi.json") |> json_response(200)
     assert %{"openapi" => "3.0.0"} = document
@@ -72,8 +74,8 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
     email = "new-user@example.com"
     attrs = %{"email" => email, "role" => "member"}
 
-    assert request(admin, :post, "/users", attrs) |> json_response(403)
-    assert request(admin, :get, "/users") |> json_response(403)
+    assert admin |> request(:post, "/users", attrs) |> json_response(403)
+    assert admin |> request(:get, "/users") |> json_response(403)
 
     created = request(owner, :post, "/users", attrs)
 
@@ -90,10 +92,10 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
     assert_operation_response(page, "list_users")
 
     assert %{"data" => [%{"role" => "admin"}], "next_after" => cursor} =
-             request(owner, :get, "/users?limit=1&after=#{owner_id}") |> json_response(200)
+             owner |> request(:get, "/users?limit=1&after=#{owner_id}") |> json_response(200)
 
     assert %{"data" => [^user], "next_after" => nil} =
-             request(owner, :get, "/users?limit=1&after=#{cursor}") |> json_response(200)
+             owner |> request(:get, "/users?limit=1&after=#{cursor}") |> json_response(200)
 
     detail = request(admin, :get, "/users/#{id}")
     assert %{"data" => ^user} = json_response(detail, 200)
@@ -102,10 +104,10 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
     assert %{"role" => "viewer"} =
              resource(owner, :post, "/users", %{"email" => "viewer@example.com"})
 
-    assert request(owner, :post, "/users", attrs) |> json_response(422)
+    assert owner |> request(:post, "/users", attrs) |> json_response(422)
 
     issue = %{"kind" => "user", "subject_id" => id}
-    assert request(admin, :post, "/tokens", issue) |> json_response(403)
+    assert admin |> request(:post, "/tokens", issue) |> json_response(403)
 
     issued = request(owner, :post, "/tokens", issue)
     assert %{"data" => %{"id" => previous_id, "token" => previous}} = json_response(issued, 201)
@@ -114,14 +116,14 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
     assert_error_sent 404, fn -> request(previous, :get, "/users/#{owner_id}") end
 
     legacy = user_token(Matara.Accounts.get_user_by_email(email))
-    :ok = Matara.Access.Tokens.subscribe(previous_id)
-    :ok = Matara.Access.Tokens.subscribe(legacy.id)
+    :ok = Tokens.subscribe(previous_id)
+    :ok = Tokens.subscribe(legacy.id)
     assert %{"token" => replacement} = resource(owner, :post, "/tokens", issue)
     assert_receive :token_revoked
     assert_receive :token_revoked
     assert resource(replacement, :get, "/users/#{id}") == user
-    assert request(previous, :get, "/users/#{id}") |> json_response(401)
-    assert request(legacy.token, :get, "/users/#{id}") |> json_response(401)
+    assert previous |> request(:get, "/users/#{id}") |> json_response(401)
+    assert legacy.token |> request(:get, "/users/#{id}") |> json_response(401)
   end
 
   test "revocation requires an admin and exposes only token metadata" do
@@ -129,7 +131,7 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
     viewer = user(:viewer)
     %{id: id, token: token} = user_token(viewer)
 
-    assert request(token, :delete, "/tokens/#{id}") |> json_response(403)
+    assert token |> request(:delete, "/tokens/#{id}") |> json_response(403)
 
     revoked = request(owner, :delete, "/tokens/#{id}")
 
@@ -138,7 +140,7 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
 
     assert subject_id == viewer.id
     assert_operation_response(revoked, "revoke_token")
-    assert request(owner, :delete, "/tokens/#{id}") |> json_response(404)
+    assert owner |> request(:delete, "/tokens/#{id}") |> json_response(404)
 
     denied = request(token, :get, "/floors")
     assert get_resp_header(denied, "www-authenticate") == ["Bearer"]
@@ -290,11 +292,13 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
 
     for attrs <- [%{}, %{"run" => 0}, %{"run" => "1"}] do
       assert %{"errors" => %{"run" => [_]}} =
-               request(runtime, :post, item <> "/runner-token", attrs) |> json_response(422)
+               runtime |> request(:post, item <> "/runner-token", attrs) |> json_response(422)
     end
 
     assert %{"data" => %{"token" => runner}} =
-             request(runtime, :post, item <> "/runner-token", %{"run" => 1}) |> json_response(201)
+             runtime
+             |> request(:post, item <> "/runner-token", %{"run" => 1})
+             |> json_response(201)
 
     assert %{"actual" => %{"run" => 1}} =
              resource(runtime, :put, item <> "/actual", %{"value" => "running", "run" => 1})
@@ -302,8 +306,8 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
     assert %{"heard" => %{"run" => 1}} =
              resource(runner, :put, item <> "/heartbeat", %{"run" => 1})
 
-    assert request(runner, :put, item <> "/heartbeat", %{"run" => 0}) |> json_response(409)
+    assert runner |> request(:put, item <> "/heartbeat", %{"run" => 0}) |> json_response(409)
 
-    assert request(runtime, :get, item) |> json_response(404)
+    assert runtime |> request(:get, item) |> json_response(404)
   end
 end

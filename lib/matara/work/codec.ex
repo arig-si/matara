@@ -1,34 +1,32 @@
 defmodule Matara.Work.Codec do
   @moduledoc false
 
-  alias Matara.EventStore.{EventData, RecordedEvent}
-
-  alias Matara.Work.Events.{
-    AskAnswered,
-    AskAsked,
-    AskClosed,
-    RunnerCrashesCounted,
-    RunnerHeld,
-    RunnerNotResponding,
-    RunnerRetried,
-    RunnerRunDecided,
-    RunnerSilencesForgotten,
-    WorkItemAccepted,
-    WorkItemAmended,
-    WorkItemBudgetChanged,
-    WorkItemCancelled,
-    WorkItemCommitted,
-    WorkItemCreated,
-    WorkItemPaused,
-    WorkItemProfileChanged,
-    WorkItemPushedBack,
-    WorkItemRejected,
-    WorkItemResumed,
-    WorkItemReturned,
-    WorkItemSpendReported,
-    WorkOrderCreated,
-    WorkOrderSubmitted
-  }
+  alias Matara.EventStore.EventData
+  alias Matara.EventStore.RecordedEvent
+  alias Matara.Work.Events.AskAnswered
+  alias Matara.Work.Events.AskAsked
+  alias Matara.Work.Events.AskClosed
+  alias Matara.Work.Events.RunnerCrashesCounted
+  alias Matara.Work.Events.RunnerHeld
+  alias Matara.Work.Events.RunnerNotResponding
+  alias Matara.Work.Events.RunnerRetried
+  alias Matara.Work.Events.RunnerRunDecided
+  alias Matara.Work.Events.RunnerSilencesForgotten
+  alias Matara.Work.Events.WorkItemAccepted
+  alias Matara.Work.Events.WorkItemAmended
+  alias Matara.Work.Events.WorkItemBudgetChanged
+  alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.Events.WorkItemCommitted
+  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkItemPaused
+  alias Matara.Work.Events.WorkItemProfileChanged
+  alias Matara.Work.Events.WorkItemPushedBack
+  alias Matara.Work.Events.WorkItemRejected
+  alias Matara.Work.Events.WorkItemResumed
+  alias Matara.Work.Events.WorkItemReturned
+  alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.Work.Events.WorkOrderCreated
+  alias Matara.Work.Events.WorkOrderSubmitted
 
   @modules %{
     "work_order.created" => WorkOrderCreated,

@@ -3,9 +3,17 @@ defmodule Matara.Work.UseCases.Asks do
 
   import Ecto.Query
 
-  alias Matara.{Input, Page, Repo, Work}
-  alias Matara.Work.{Ids, Policy, Queries, Text, Views, WorkOrder}
+  alias Matara.Input
+  alias Matara.Page
+  alias Matara.Repo
+  alias Matara.Work
+  alias Matara.Work.Ids
+  alias Matara.Work.Policy
+  alias Matara.Work.Queries
+  alias Matara.Work.Text
   alias Matara.Work.UseCases
+  alias Matara.Work.Views
+  alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Params
 
   def list_asks(scope, work_order_id, page) do

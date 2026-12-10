@@ -1,7 +1,12 @@
 defmodule Matara.WorkOrderPageFixtures do
+  @moduledoc false
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
   alias Matara.ByID
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
+  alias Matara.CrossContext
+  alias Matara.Revisions
   alias Matara.Work
+  alias Matara.WorkProjections
 
   def floor_with_stations do
     projections = WorkProjections.start()

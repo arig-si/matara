@@ -1,5 +1,8 @@
 import Config
 
+# Do not include metadata nor timestamps in development logs
+config :logger, :default_formatter, format: "[$level] $message\n"
+
 # Configure your database
 config :matara, Matara.Repo,
   username: System.get_env("PGUSER") || System.get_env("USER", "matarunner"),
@@ -55,16 +58,14 @@ config :matara, MataraWeb.Endpoint,
 
 # Enable dev routes for dashboard and mailbox
 config :matara, dev_routes: true
+config :matara, secrets_key: "dev-only-matara-secrets-key-0123456789abcdef"
 
-# Do not include metadata nor timestamps in development logs
-config :logger, :default_formatter, format: "[$level] $message\n"
+# Initialize plugs at runtime for faster development compilation
+config :phoenix, :plug_init_mode, :runtime
 
 # Set a higher stacktrace during development. Avoid configuring such
 # in production as building large stacktraces may be expensive.
 config :phoenix, :stacktrace_depth, 20
-
-# Initialize plugs at runtime for faster development compilation
-config :phoenix, :plug_init_mode, :runtime
 
 config :phoenix_live_view,
   # Include debug annotations and locations in rendered markup.
@@ -76,5 +77,3 @@ config :phoenix_live_view,
 
 # Disable swoosh api client as it is only required for production adapters.
 config :swoosh, :api_client, false
-
-config :matara, secrets_key: "dev-only-matara-secrets-key-0123456789abcdef"

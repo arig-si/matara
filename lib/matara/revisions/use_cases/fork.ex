@@ -7,8 +7,13 @@ defmodule Matara.Revisions.UseCases.Fork do
   import Ecto.Query
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2]
 
-  alias Matara.{Repo, Revisions}
-  alias Matara.Revisions.{Queries, Revision, Station, StationGroup, UseCases}
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Revisions.Queries
+  alias Matara.Revisions.Revision
+  alias Matara.Revisions.Station
+  alias Matara.Revisions.StationGroup
+  alias Matara.Revisions.UseCases
 
   @station_write_options [log: false, telemetry_event: nil]
 
@@ -58,8 +63,8 @@ defmodule Matara.Revisions.UseCases.Fork do
           ])
 
         clone =
-          struct(
-            Station,
+          Station
+          |> struct(
             Map.merge(fields, %{
               revision_id: fork_id,
               group_id: Map.fetch!(group_ids, station.group_id),

@@ -215,7 +215,7 @@ defmodule MataraWeb.Extension.ForwardTest do
     assert response(proxy(ctx.runner, :get, invalid_path), 404)
     assert response(proxy(ctx.runner, :connect, ctx.path), 405)
 
-    upgrade_conn = build_conn() |> put_req_header("upgrade", "websocket")
+    upgrade_conn = put_req_header(build_conn(), "upgrade", "websocket")
     assert response(proxy(ctx.runner, :get, ctx.path, upgrade_conn), 405)
 
     assert %{"errors" => %{"detail" => detail}} =
@@ -260,8 +260,7 @@ defmodule MataraWeb.Extension.ForwardTest do
   def init(test), do: test
 
   def call(
-        %{query_string: "drop", adapter: {Bandit.Adapter, %{transport: %{socket: socket}}}} =
-          conn,
+        %{query_string: "drop", adapter: {Bandit.Adapter, %{transport: %{socket: socket}}}} = conn,
         test
       ) do
     send(test, :upstream_dropped)

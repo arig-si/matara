@@ -3,8 +3,9 @@ defmodule MataraWeb.OrderApprovalsTest do
 
   import Matara.AcceptanceFixtures
 
-  alias Matara.{CrossContext, WorkProjections}
+  alias Matara.CrossContext
   alias Matara.Work
+  alias Matara.WorkProjections
 
   setup do
     projections = WorkProjections.start()

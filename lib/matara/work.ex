@@ -3,7 +3,12 @@ defmodule Matara.Work do
 
   @behaviour Bodyguard.Policy
 
-  alias Matara.Work.{AttachmentInput, Ids, Queries, RunnerPrincipal, UseCases, Views}
+  alias Matara.Work.AttachmentInput
+  alias Matara.Work.Ids
+  alias Matara.Work.Queries
+  alias Matara.Work.RunnerPrincipal
+  alias Matara.Work.UseCases
+  alias Matara.Work.Views
 
   defdelegate authorize(action, scope, params), to: Matara.Work.Policy
 

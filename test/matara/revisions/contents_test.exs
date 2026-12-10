@@ -1,11 +1,15 @@
 defmodule Matara.Revisions.ContentsTest do
   use MataraWeb.ConnCase, async: true
 
-  alias Matara.ByID
-
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Floors, Revisions, WorkProjections}
+  alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Floors
+  alias Matara.Revisions
   alias Matara.Work
+  alias Matara.WorkProjections
 
   setup do
     owner = AcceptanceFixtures.user(:owner)

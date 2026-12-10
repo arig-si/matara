@@ -3,11 +3,13 @@ defmodule MataraWeb.Rest.V1.WakeController do
 
   import MataraWeb.Rest.Schemas, only: [ref: 1]
 
-  alias Matara.CrossContext
   alias Matara.Access.Tokens
+  alias Matara.CrossContext
   alias Matara.Work
-  alias MataraWeb.Rest.{Errors, Schemas}
-  alias OpenApiSpex.{Operation, Schema}
+  alias MataraWeb.Rest.Errors
+  alias MataraWeb.Rest.Schemas
+  alias OpenApiSpex.Operation
+  alias OpenApiSpex.Schema
 
   @keep_alive_ms 5_000
   @scope_refresh_ms 1_000
@@ -60,7 +62,7 @@ defmodule MataraWeb.Rest.V1.WakeController do
           Operation.response("Wake stream", "text/event-stream", %Schema{
             type: :string,
             example:
-              "event: state\ndata: {\"state\":\"in_work\"}\n\nevent: approval_changed\ndata: {\"revision\":0}\n\nevent: inbox\ndata: {\"pending\":1}\n\n"
+              ~s(event: state\ndata: {"state":"in_work"}\n\nevent: approval_changed\ndata: {"revision":0}\n\nevent: inbox\ndata: {"pending":1}\n\n)
           }),
         401 => Operation.response("Authentication required", "application/json", ref("Error")),
         403 => Operation.response("Runner token required", "application/json", ref("Error")),
@@ -70,17 +72,19 @@ defmodule MataraWeb.Rest.V1.WakeController do
   end
 
   defp open(conn, %State{scope: scope, item_id: id} = state) do
-    with {:ok, wake} <- Work.get_runner_wake(scope, id) do
-      revision = approval_revision(scope, id)
-      conn = conn |> put_resp_content_type("text/event-stream") |> send_chunked(200)
-      [first | frames] = frames(nil, wake)
+    case Work.get_runner_wake(scope, id) do
+      {:ok, wake} ->
+        revision = approval_revision(scope, id)
+        conn = conn |> put_resp_content_type("text/event-stream") |> send_chunked(200)
+        [first | frames] = frames(nil, wake)
 
-      case send_frames(conn, [first, approval_frame(revision) | frames], []) do
-        {:ok, conn} -> stream(conn, %{state | wake: wake, revision: revision})
-        {:error, _reason} -> conn
-      end
-    else
-      {:error, reason} -> Errors.context(conn, reason)
+        case send_frames(conn, [first, approval_frame(revision) | frames], []) do
+          {:ok, conn} -> stream(conn, %{state | wake: wake, revision: revision})
+          {:error, _reason} -> conn
+        end
+
+      {:error, reason} ->
+        Errors.context(conn, reason)
     end
   end
 

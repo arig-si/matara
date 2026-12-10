@@ -4,7 +4,8 @@ defmodule MataraWeb.Rest.V1.RevisionController do
   import MataraWeb.Rest.Schemas, only: [ref: 1]
 
   alias Matara.Revisions
-  alias MataraWeb.Rest.{Operations, Schemas}
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
 
   plug :require_json_object
 

@@ -1,13 +1,16 @@
 defmodule Matara.Work.WorkItemsTest do
   use Matara.DataCase, async: true
 
-  alias Matara.ByID
-
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions}
+  alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Revisions
   alias Matara.Work
+  alias Matara.Work.RunnerWatch
+  alias Matara.Work.Text
   alias Matara.Work.Views
-  alias Matara.Work.{RunnerWatch, Text}
 
   @runtime %Scope{kind: :runtime}
 
@@ -145,7 +148,7 @@ defmodule Matara.Work.WorkItemsTest do
 
       {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
       {:ok, %{data: [root | _]}} = Work.list_work_items(ctx.member, ctx.work_order_id, %{})
-      assert DateTime.compare(root.state_changed_at, root.created_at) == :gt
+      assert DateTime.after?(root.state_changed_at, root.created_at)
 
       {:ok, _} = Work.change_budget(ctx.member, ctx.root, %{"delta_nano" => 10})
 
@@ -290,7 +293,7 @@ defmodule Matara.Work.WorkItemsTest do
       {:ok, since, 0} =
         DateTime.from_iso8601(Repo.get(Views.WorkItemRunner, ctx.root).actual["since"])
 
-      :ok = RunnerWatch.sweep(DateTime.add(since, 61, :second), 60_000)
+      :ok = RunnerWatch.sweep(DateTime.shift(since, second: 61), 60_000)
 
       assert {:ok, %{data: [%{runner: %{silences: 1}}]}} =
                Work.list_troubled_work_items(ctx.member, ctx.work_order_id, %{})

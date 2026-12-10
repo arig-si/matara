@@ -11,7 +11,9 @@ defmodule Matara.Files do
 
   import Ecto.Query
 
-  alias Matara.Files.{File, Storage}
+  alias Elixir.File.Error
+  alias Matara.Files.File
+  alias Matara.Files.Storage
   alias Matara.Repo
 
   @digest ~r/\A[a-f0-9]{64}\z/
@@ -29,7 +31,7 @@ defmodule Matara.Files do
         :ok
 
       {:error, reason} ->
-        raise Elixir.File.Error, action: "prepare File", path: path, reason: reason
+        raise Error, action: "prepare File", path: path, reason: reason
     end
   end
 
@@ -90,7 +92,7 @@ defmodule Matara.Files do
         if length(sources) == length(ids) do
           {:ok,
            Map.new(sources, fn source ->
-             copy = Repo.insert!(%File{} |> Map.merge(Map.take(source, fields())))
+             copy = %File{} |> Map.merge(Map.take(source, fields())) |> Repo.insert!()
              {source.id, copy.id}
            end)}
         else
@@ -150,7 +152,7 @@ defmodule Matara.Files do
         :ok
 
       {:error, reason} ->
-        raise Elixir.File.Error, action: "delete File", path: sha256, reason: reason
+        raise Error, action: "delete File", path: sha256, reason: reason
     end
   end
 
@@ -193,7 +195,7 @@ defmodule Matara.Files do
   @doc "Stores one upload and records it with `record`."
   def with_upload(scope, path, content_type, record) do
     case with_uploads(scope, [%{path: path, content_type: content_type}], record) do
-      {:error, {:upload, _, %Elixir.File.Error{reason: :efbig}}} -> Storage.size_error()
+      {:error, {:upload, _, %Error{reason: :efbig}}} -> Storage.size_error()
       {:error, {:upload, _, error}} -> raise error
       result -> result
     end

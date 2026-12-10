@@ -7,11 +7,15 @@ defmodule MataraWeb.WorkItemMcp.Server do
     capabilities: [:tools],
     protocol_versions: ~w(2025-03-26 2025-06-18 2025-11-25)
 
-  alias Anubis.Server.{Component.Tool, Response}
+  alias Anubis.Server.Component.Tool
+  alias Anubis.Server.Response
   alias Matara.CrossContext
   alias Matara.Work
-  alias MataraWeb.WorkItemMcp.{Allocation, Lifecycle, Reads, Repositories}
   alias MataraWeb.Rest.Errors
+  alias MataraWeb.WorkItemMcp.Allocation
+  alias MataraWeb.WorkItemMcp.Lifecycle
+  alias MataraWeb.WorkItemMcp.Reads
+  alias MataraWeb.WorkItemMcp.Repositories
 
   @money %{"type" => ["number", "string"]}
   @attachments %{
@@ -180,8 +184,8 @@ defmodule MataraWeb.WorkItemMcp.Server do
 
   defp exact_money(_name, args), do: args
 
-  defp tool_response({:ok, text}), do: Response.tool() |> Response.text(text)
+  defp tool_response({:ok, text}), do: Response.text(Response.tool(), text)
 
   defp tool_response({:error, reason}),
-    do: Response.tool() |> Response.error(Errors.tool_message(reason))
+    do: Response.error(Response.tool(), Errors.tool_message(reason))
 end

@@ -10,9 +10,10 @@ defmodule Matara.WorkProjections do
   import Ecto.Query
   import ExUnit.Callbacks, only: [start_supervised!: 2]
 
-  alias Matara.{EventStore, Repo}
-  alias Matara.EventStore.{Projection, Stream}
-
+  alias Matara.EventStore
+  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Stream
+  alias Matara.Repo
   alias Matara.Work.Projections
 
   @modules [

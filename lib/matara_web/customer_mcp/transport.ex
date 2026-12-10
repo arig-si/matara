@@ -8,8 +8,9 @@ defmodule MataraWeb.CustomerMcp.Transport do
   alias Anubis.Server.Registry
   alias Anubis.Server.Transport.StreamableHTTP.Plug, as: StreamableHTTP
   alias Matara.Access.Scope
-  alias MataraWeb.{Endpoint, Rest.Errors}
   alias MataraWeb.CustomerMcp.Server
+  alias MataraWeb.Endpoint
+  alias MataraWeb.Rest.Errors
 
   @session_header "mcp-session-id"
   @session_salt "customer MCP session"
@@ -66,8 +67,11 @@ defmodule MataraWeb.CustomerMcp.Transport do
         key in ["authorization", @credential_header]
       end)
 
-    %{conn | req_headers: headers, assigns: Map.delete(conn.assigns, :current_scope)}
-    |> put_req_header(@credential_header, user_id <> ":" <> token_id)
+    put_req_header(
+      %{conn | req_headers: headers, assigns: Map.delete(conn.assigns, :current_scope)},
+      @credential_header,
+      user_id <> ":" <> token_id
+    )
   end
 
   defp prepare_response(conn, user_id) do

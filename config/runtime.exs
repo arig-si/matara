@@ -1,5 +1,7 @@
 import Config
 
+alias Matara.Repositories.GitStorage.Walgit
+
 # config/runtime.exs is executed for all environments, including
 # during releases. It is executed after compilation and before the
 # system starts, so it is typically used to load production configuration
@@ -23,7 +25,7 @@ end
 port = String.to_integer(System.get_env("PORT", "4000"))
 config :matara, MataraWeb.Endpoint, http: [port: port]
 
-case System.get_env("MATARA_RUNNER_URL", "") |> String.trim() |> String.trim_trailing("/") do
+case "MATARA_RUNNER_URL" |> System.get_env("") |> String.trim() |> String.trim_trailing("/") do
   "" -> :ok
   url -> config :matara, :runner_url, url
 end
@@ -57,9 +59,9 @@ if url = System.get_env("WALGIT_URL") do
     raise "WALGIT_TOKEN or WALGIT_TOKEN_FILE must provide a bearer token"
   end
 
-  config :matara, Matara.Repositories.GitStorage, Matara.Repositories.GitStorage.Walgit
+  config :matara, Matara.Repositories.GitStorage, Walgit
 
-  config :matara, Matara.Repositories.GitStorage.Walgit,
+  config :matara, Walgit,
     url: String.trim_trailing(url, "/"),
     token: token
 end
@@ -90,14 +92,6 @@ if config_env() == :prod do
       """
 
   maybe_ipv6 = if System.get_env("ECTO_IPV6") in ~w(true 1), do: [:inet6], else: []
-
-  config :matara, Matara.Repo,
-    # ssl: true,
-    url: database_url,
-    pool_size: String.to_integer(System.get_env("POOL_SIZE") || "10"),
-    # For machines with several cores, consider starting multiple pools of `pool_size`
-    # pool_count: 4,
-    socket_options: maybe_ipv6
 
   # The secret key base is used to sign/encrypt cookies and other secrets.
   # A default value is used in config/dev.exs and config/test.exs but you
@@ -131,13 +125,6 @@ if config_env() == :prod do
         """
     end
 
-  config :matara,
-    secrets_key: secrets_key,
-    secrets_key_previous:
-      System.get_env("MATARA_SECRETS_KEY_PREVIOUS", "")
-      |> String.trim()
-      |> then(&if(&1 == "", do: nil, else: &1))
-
   host = System.get_env("PHX_HOST", "example.com")
 
   scheme =
@@ -159,13 +146,29 @@ if config_env() == :prod do
       true
     end
 
-  config :matara, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
+  config :matara, Matara.Repo,
+    # ssl: true,
+    url: database_url,
+    pool_size: String.to_integer(System.get_env("POOL_SIZE") || "10"),
+    # For machines with several cores, consider starting multiple pools of `pool_size`
+    # pool_count: 4,
+    socket_options: maybe_ipv6
 
   config :matara, MataraWeb.Endpoint,
     url: [host: host, port: public_port, scheme: scheme],
     check_origin: check_origin,
     http: [ip: {0, 0, 0, 0}],
     secret_key_base: secret_key_base
+
+  config :matara, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
+
+  config :matara,
+    secrets_key: secrets_key,
+    secrets_key_previous:
+      "MATARA_SECRETS_KEY_PREVIOUS"
+      |> System.get_env("")
+      |> String.trim()
+      |> then(&if(&1 == "", do: nil, else: &1))
 
   # ## Configuring the mailer
   #

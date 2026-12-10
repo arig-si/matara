@@ -1,13 +1,16 @@
 defmodule MataraWeb.CustomerMcp.ToolsTest do
   use Matara.DataCase, async: true
 
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
   alias Matara.ByID
-
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
-  alias Matara.Work
-  alias Matara.Work.Ids
+  alias Matara.CrossContext
   alias Matara.Files.File
   alias Matara.Floors.FloorFile
+  alias Matara.Revisions
+  alias Matara.Work
+  alias Matara.Work.Ids
+  alias Matara.WorkProjections
   alias MataraWeb.CustomerMcp.Tools
   alias MataraWeb.WorkJson
 
@@ -27,7 +30,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   ]
 
   test "discovery exposes the nine tools in catalog order with a guide and closed input schema" do
-    definitions = Tools.definitions() |> json_keys()
+    definitions = json_keys(Tools.definitions())
     assert Enum.map(definitions, &Map.fetch!(&1, "name")) == Enum.map(@catalog, &elem(&1, 0))
 
     for {definition, {name, required, optional, guide_phrases}} <- Enum.zip(definitions, @catalog) do
@@ -215,7 +218,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
     test "discovery and create use the Work Order title limit in grapheme clusters",
          %{member: member, floor: floor} do
-      definitions = Tools.definitions() |> json_keys()
+      definitions = json_keys(Tools.definitions())
       create = Enum.find(definitions, &(&1["name"] == "create_work_order"))
       title_schema = get_in(create, ["inputSchema", "properties", "title"])
 

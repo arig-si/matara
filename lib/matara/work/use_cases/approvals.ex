@@ -4,11 +4,21 @@ defmodule Matara.Work.UseCases.Approvals do
   import Ecto.Query
   import Matara.Input, only: [parse_input: 2, parse_input: 3, parse_uuid: 1, invalid_input: 2]
 
-  alias Matara.{Page, Repo, Revisions, Work}
-  alias Matara.Work.Events.{WorkItemAccepted, WorkItemCancelled}
-  alias Matara.Work.{ApprovalRequest, History}
-  alias Matara.Work.{Ids, Queries, UseCases, WorkItemState}
-  alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkOrder}
+  alias Matara.Page
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Work
+  alias Matara.Work.ApprovalRequest
+  alias Matara.Work.Events.WorkItemAccepted
+  alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.History
+  alias Matara.Work.Ids
+  alias Matara.Work.Queries
+  alias Matara.Work.UseCases
+  alias Matara.Work.Views.WorkItem
+  alias Matara.Work.Views.WorkItemRunner
+  alias Matara.Work.Views.WorkOrder
+  alias Matara.Work.WorkItemState
 
   @ended_states WorkItemState.ended_strings()
 
@@ -72,24 +82,28 @@ defmodule Matara.Work.UseCases.Approvals do
              :list_waiting_approval_requests,
              work_order_id
            ) do
-      from(request in Queries.Approvals.waiting(Queries.Approvals.answerable(scope)),
-        join: item in WorkItem,
-        on: item.id == request.work_item_id,
-        join: station in ^Revisions.stations(),
-        on: station.id == item.station_id,
-        where: request.work_order_id == ^id,
-        select: %{
-          id: request.id,
-          work_item_id: request.work_item_id,
-          station_id: station.id,
-          station_name: station.name,
-          tool_name: request.tool_name,
-          title: request.title,
-          state: request.state,
-          raised_at: request.raised_at
-        }
+      Page.paginate(
+        from(request in Queries.Approvals.waiting(Queries.Approvals.answerable(scope)),
+          join: item in WorkItem,
+          on: item.id == request.work_item_id,
+          join: station in ^Revisions.stations(),
+          on: station.id == item.station_id,
+          where: request.work_order_id == ^id,
+          select: %{
+            id: request.id,
+            work_item_id: request.work_item_id,
+            station_id: station.id,
+            station_name: station.name,
+            tool_name: request.tool_name,
+            title: request.title,
+            state: request.state,
+            raised_at: request.raised_at
+          }
+        ),
+        :id,
+        page,
+        & &1
       )
-      |> Page.paginate(:id, page, & &1)
     end
   end
 
@@ -117,7 +131,7 @@ defmodule Matara.Work.UseCases.Approvals do
           raised_at: DateTime.utc_now()
         })
 
-      Repo.transact(fn ->
+      fn ->
         with :ok <- open(item), :ok <- current_run(scope, item) do
           item
           |> requests()
@@ -126,7 +140,8 @@ defmodule Matara.Work.UseCases.Approvals do
 
           insert_request(item, request)
         end
-      end)
+      end
+      |> Repo.transact()
       |> notify(item)
     end
   end
@@ -143,7 +158,7 @@ defmodule Matara.Work.UseCases.Approvals do
   end
 
   defp close_request(scope, item, id) do
-    Repo.transact(fn ->
+    fn ->
       with :ok <- open(item),
            :ok <- current_run(scope, item),
            %ApprovalRequest{} = request <- find_request(scope, item, id) do
@@ -152,18 +167,20 @@ defmodule Matara.Work.UseCases.Approvals do
         nil -> {:error, :not_found}
         error -> error
       end
-    end)
+    end
+    |> Repo.transact()
     |> notify(item)
   end
 
   defp record_untranslatable(scope, item, attrs) do
     with {:ok, fields} <- parse_input(attrs, request_id: :id, tool_name: :nonempty_string) do
-      Repo.transact(fn ->
+      fn ->
         with :ok <- open(item), :ok <- current_run(scope, item) do
           write_history(item, "approval_untranslatable", fields)
           {:ok, {:changed, :ok}}
         end
-      end)
+      end
+      |> Repo.transact()
       |> notify(item)
     end
   end
@@ -224,7 +241,7 @@ defmodule Matara.Work.UseCases.Approvals do
          {:ok, action} <- offered_action(request, attrs) do
       item = %{id: request.work_item_id, work_order_id: request.work_order_id}
 
-      Repo.transact(fn ->
+      fn ->
         with :ok <- open(item) do
           now = DateTime.utc_now()
 
@@ -250,7 +267,8 @@ defmodule Matara.Work.UseCases.Approvals do
               left_waiting(Repo.reload!(request))
           end
         end
-      end)
+      end
+      |> Repo.transact()
       |> notify(item)
     end
   end
@@ -353,9 +371,8 @@ defmodule Matara.Work.UseCases.Approvals do
   end
 
   defp find_request(scope, item, id) do
-    with {:ok, id} <- parse_uuid(id) do
-      Repo.get_by(ApprovalRequest, id: id, work_item_id: item.id, run: scope.run)
-    else
+    case parse_uuid(id) do
+      {:ok, id} -> Repo.get_by(ApprovalRequest, id: id, work_item_id: item.id, run: scope.run)
       :error -> nil
     end
   end

@@ -1,9 +1,13 @@
 defmodule Matara.Revisions.Station do
+  @moduledoc false
   use Matara.Schema
+
   import Ecto.Changeset
   import Matara.Configuration
 
-  alias Matara.Revisions.{ExtensionData, MCPServers, Profile}
+  alias Matara.Revisions.ExtensionData
+  alias Matara.Revisions.MCPServers
+  alias Matara.Revisions.Profile
   alias Matara.Text
 
   schema "stations" do

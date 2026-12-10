@@ -1,14 +1,18 @@
 defmodule Matara.Work.WaitingTest do
   use Matara.DataCase, async: true
 
-  alias Matara.ByID
-
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions}
+  alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Revisions
   alias Matara.Work
-  alias Matara.Work.{Queries, Views}
+  alias Matara.Work.Ids
+  alias Matara.Work.Queries
   alias Matara.Work.Queries.Asks
   alias Matara.Work.Text
+  alias Matara.Work.Views
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -172,7 +176,7 @@ defmodule Matara.Work.WaitingTest do
     end
 
     test "lists the waiting requests of a Work Order with their Work Item and Station", ctx do
-      {:ok, child_id} = Matara.Work.Ids.parse_work_item_id(ctx.child)
+      {:ok, child_id} = Ids.parse_work_item_id(ctx.child)
 
       assert {:ok, %{data: [request]}} =
                Work.list_waiting_approval_requests(ctx.member, ctx.work_order_id, %{})
@@ -193,8 +197,8 @@ defmodule Matara.Work.WaitingTest do
     end
 
     test "tells whether a Work Order and Work Items have a waiting request", ctx do
-      {:ok, child_id} = Matara.Work.Ids.parse_work_item_id(ctx.child)
-      {:ok, root_id} = Matara.Work.Ids.parse_work_item_id(ctx.root)
+      {:ok, child_id} = Ids.parse_work_item_id(ctx.child)
+      {:ok, root_id} = Ids.parse_work_item_id(ctx.root)
 
       assert Work.work_order_approval_waiting?(ctx.work_order.id)
       assert Work.approval_waiting_work_item_ids([root_id, child_id]) == MapSet.new([child_id])

@@ -1,9 +1,6 @@
 defmodule Matara.Acceptance.StationWorkerVisibilityTest do
   use MataraWeb.ConnCase, async: false
 
-  alias Matara.ByID
-  alias Matara.Revisions
-
   import Matara.AcceptanceFixtures,
     only: [
       owner_fixture: 0,
@@ -16,8 +13,13 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
       runtime_fixture: 1
     ]
 
-  alias Matara.{Accounts, CrossContext, Floors, WorkProjections}
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Floors
+  alias Matara.Revisions
   alias Matara.Work
+  alias Matara.WorkProjections
 
   @tag :tmp_dir
   test "a child runner sees its own work across REST, storage and History",

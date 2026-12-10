@@ -1,5 +1,7 @@
 defmodule Matara.Access.AccessToken do
+  @moduledoc false
   use Matara.Schema
+
   import Ecto.Changeset
 
   alias Matara.Access.Principal

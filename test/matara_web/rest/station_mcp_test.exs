@@ -2,11 +2,13 @@ defmodule MataraWeb.Rest.StationMCPTest do
   use MataraWeb.ConnCase, async: true
 
   import Matara.AcceptanceFixtures
-  import OpenApiSpex.TestAssertions
-  import Matara.Revisions, only: [mcp_server_for_runner: 3]
-
   import Matara.CrossContext, only: [authenticate_token: 1]
-  alias Matara.{CrossContext, Repo, Revisions}
+  import Matara.Revisions, only: [mcp_server_for_runner: 3]
+  import OpenApiSpex.TestAssertions
+
+  alias Matara.CrossContext
+  alias Matara.Repo
+  alias Matara.Revisions
   alias Matara.Revisions.Station
 
   @crm %{
@@ -87,13 +89,15 @@ defmodule MataraWeb.Rest.StationMCPTest do
              resource(ctx.owner, :patch, station_path, %{"skills" => []})
 
     assert %{"errors" => %{"mcp_servers" => [message]}} =
-             request(ctx.owner, :patch, station_path, %{"profiles" => [codex, remote]})
+             ctx.owner
+             |> request(:patch, station_path, %{"profiles" => [codex, remote]})
              |> json_response(422)
 
     assert message =~ "remote-acp"
 
     assert %{"errors" => %{"profiles" => [message]}} =
-             request(ctx.owner, :patch, station_path, %{"mcp_servers" => []})
+             ctx.owner
+             |> request(:patch, station_path, %{"mcp_servers" => []})
              |> json_response(422)
 
     assert message =~ "mcp_approvals.crm"
@@ -105,13 +109,15 @@ defmodule MataraWeb.Rest.StationMCPTest do
              })
 
     assert %{"errors" => %{"mcp_servers" => [_]}} =
-             request(ctx.owner, :patch, station_path, %{"mcp_servers" => servers})
+             ctx.owner
+             |> request(:patch, station_path, %{"mcp_servers" => servers})
              |> json_response(422)
 
     unknown = profile("other", true)
 
     assert %{"errors" => %{"mcp_servers" => [_]}} =
-             request(ctx.owner, :patch, station_path, %{
+             ctx.owner
+             |> request(:patch, station_path, %{
                "mcp_servers" => servers,
                "profiles" => [unknown]
              })
@@ -176,7 +182,8 @@ defmodule MataraWeb.Rest.StationMCPTest do
     assert Revisions.mcp_secret_references(revision) == refs
 
     assert %{"errors" => %{"revision" => ["is frozen"]}} =
-             request(ctx.owner, :patch, "/stations/#{station}", %{"mcp_servers" => []})
+             ctx.owner
+             |> request(:patch, "/stations/#{station}", %{"mcp_servers" => []})
              |> json_response(422)
 
     %{"id" => fork} = resource(ctx.owner, :post, "/revisions/#{revision}/fork")
@@ -327,7 +334,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
   end
 
   defp assert_unsupported_setting(token, method, path, attrs \\ %{}) do
-    assert %{"errors" => errors} = request(token, method, path, attrs) |> json_response(422)
+    assert %{"errors" => errors} = token |> request(method, path, attrs) |> json_response(422)
 
     assert errors in [
              %{"profiles" => ["harness_settings mcp_servers is not a supported setting"]},

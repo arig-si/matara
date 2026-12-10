@@ -2,18 +2,15 @@ defmodule MataraWeb.Components.Molecules.Gantt do
   @moduledoc false
   use Phoenix.Component
 
+  alias MataraWeb.Components.Molecules.Gantt.Axis
+  alias MataraWeb.Components.Molecules.Gantt.Band
+  alias MataraWeb.Components.Molecules.Gantt.Now
+  alias MataraWeb.Components.Molecules.Gantt.PhoneGap
+  alias MataraWeb.Components.Molecules.Gantt.PhoneRow
+  alias MataraWeb.Components.Molecules.Gantt.Row
+  alias MataraWeb.Components.Molecules.Gantt.Scale
+  alias MataraWeb.Components.Molecules.Gantt.Strip
   alias MataraWeb.Work.WorkOrderLive.Format
-
-  alias MataraWeb.Components.Molecules.Gantt.{
-    Axis,
-    Band,
-    Now,
-    PhoneGap,
-    PhoneRow,
-    Row,
-    Scale,
-    Strip
-  }
 
   attr :id, :string, default: "gantt"
   attr :data, :any, required: true

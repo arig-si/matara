@@ -4,7 +4,9 @@ defmodule Matara.RuleRefusalsTest do
   import Matara.AcceptanceFixtures, only: [user: 1]
   import Matara.ByID
 
-  alias Matara.{Accounts, CrossContext, Revisions}
+  alias Matara.Accounts
+  alias Matara.CrossContext
+  alias Matara.Revisions
 
   @frozen %{revision: ["is frozen"]}
   @moduletag :tmp_dir

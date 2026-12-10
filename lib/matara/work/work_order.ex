@@ -1,29 +1,28 @@
 defmodule Matara.Work.WorkOrder do
   @moduledoc false
 
-  alias Matara.Work.Events.{
-    AskAnswered,
-    AskAsked,
-    AskClosed,
-    WorkItemAccepted,
-    WorkItemAmended,
-    WorkItemBudgetChanged,
-    WorkItemCancelled,
-    WorkItemCommitted,
-    WorkItemCreated,
-    WorkItemPaused,
-    WorkItemProfileChanged,
-    WorkItemPushedBack,
-    WorkItemRejected,
-    WorkItemResumed,
-    WorkItemReturned,
-    WorkItemSpendReported,
-    WorkOrderCreated,
-    WorkOrderSubmitted
-  }
-
-  alias Matara.{Input, Money}
-  alias Matara.Work.WorkOrder.{Ask, WorkItem}
+  alias Matara.Input
+  alias Matara.Money
+  alias Matara.Work.Events.AskAnswered
+  alias Matara.Work.Events.AskAsked
+  alias Matara.Work.Events.AskClosed
+  alias Matara.Work.Events.WorkItemAccepted
+  alias Matara.Work.Events.WorkItemAmended
+  alias Matara.Work.Events.WorkItemBudgetChanged
+  alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.Events.WorkItemCommitted
+  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkItemPaused
+  alias Matara.Work.Events.WorkItemProfileChanged
+  alias Matara.Work.Events.WorkItemPushedBack
+  alias Matara.Work.Events.WorkItemRejected
+  alias Matara.Work.Events.WorkItemResumed
+  alias Matara.Work.Events.WorkItemReturned
+  alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.Work.Events.WorkOrderCreated
+  alias Matara.Work.Events.WorkOrderSubmitted
+  alias Matara.Work.WorkOrder.Ask
+  alias Matara.Work.WorkOrder.WorkItem
 
   @work_item_changes [
     WorkItemAccepted,
@@ -318,14 +317,16 @@ defmodule Matara.Work.WorkOrder do
     [target | ancestors] = lineage(after_events, item.id)
 
     budget_events =
-      [{target, opts[:resume] == true} | Enum.map(ancestors, &{&1, false})]
-      |> Enum.flat_map(fn {item, resume?} ->
-        case WorkItem.budget_change(item, resume?) do
-          :paused -> [work_item_paused(work_order, item)]
-          :resumed -> [work_item_resumed(work_order, item)]
-          nil -> []
+      Enum.flat_map(
+        [{target, opts[:resume] == true} | Enum.map(ancestors, &{&1, false})],
+        fn {item, resume?} ->
+          case WorkItem.budget_change(item, resume?) do
+            :paused -> [work_item_paused(work_order, item)]
+            :resumed -> [work_item_resumed(work_order, item)]
+            nil -> []
+          end
         end
-      end)
+      )
 
     events ++ budget_events
   end
