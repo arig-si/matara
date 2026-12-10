@@ -5,8 +5,8 @@ defmodule Matara.Work.UseCases.Runners do
   import Matara.Access.Scope, only: [is_admin: 1]
 
   alias Matara.{Floors, Input, Page, Repo, Revisions}
-  alias Matara.Access.{AccessToken, Principal, Scope, Tokens}
-  alias Matara.Work.{History, Ids, Queries, Runner, RunnerReport, RunnerStream}
+  alias Matara.Access.{AccessToken, Scope, Tokens}
+  alias Matara.Work.{History, Ids, Queries, Runner, RunnerPrincipal, RunnerReport, RunnerStream}
   alias Matara.Work.{Text, UseCases, WorkItemState}
   alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkItemWanted, WorkOrder}
   alias Matara.Work.WorkOrder.Params
@@ -131,12 +131,12 @@ defmodule Matara.Work.UseCases.Runners do
     with :ok <- authorize(scope, :mint_runner_token),
          {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
          {:ok, %{run: run}} <- Input.parse_input(attrs, run: :positive),
-         do: mint(item, run)
+         do: mint_token(item, run)
   end
 
   def revoke_runner_token(scope, token) do
     case authorize(scope, :revoke_runner_token) do
-      :ok -> revoke(token)
+      :ok -> revoke_token(token)
       {:error, :forbidden} -> {:error, :not_found}
     end
   end
@@ -199,22 +199,23 @@ defmodule Matara.Work.UseCases.Runners do
     }
   end
 
-  defp mint(%{state: state} = item, _run) when state in @ended_states do
+  defp mint_token(%{state: state} = item, _run) when state in @ended_states do
     {:error,
      {:rule,
       "Work Item #{item.id} is #{state}. You can only mint a runner token while it is " <>
         "in_handoff or pushed_back or in_work or paused or in_review."}}
   end
 
-  defp mint(item, run) do
-    principal = %Principal{kind: "runner", id: "#{item.id}/#{run}"}
+  defp mint_token(item, run) do
+    principal = RunnerPrincipal.to_principal(%RunnerPrincipal{item_id: item.id, run_id: run})
 
     with {:ok, token} <- Tokens.create(%AccessToken{principal: principal}),
          do: {:ok, Map.take(token, [:id, :token])}
   end
 
-  defp revoke(token) do
-    with {:ok, item_id, run} <- Queries.Runners.runner_principal(token),
+  defp revoke_token(token) do
+    with {:ok, %RunnerPrincipal{item_id: item_id, run_id: run}} <-
+           RunnerPrincipal.from_principal(token.principal),
          true <- Repo.exists?(from item in WorkItem, where: item.id == ^item_id),
          {:ok, closed} <-
            Repo.transact(fn ->

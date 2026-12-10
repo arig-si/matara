@@ -43,7 +43,7 @@ defmodule Matara.Work.RunnerTokensTest do
     }
   end
 
-  defp mint(ctx, run \\ 1) do
+  defp mint_token(ctx, run \\ 1) do
     {:ok, %{id: id, token: raw}} =
       Work.mint_runner_token(@runtime, ctx.root, %{"run" => run})
 
@@ -84,7 +84,7 @@ defmodule Matara.Work.RunnerTokensTest do
     test "mints a token for the Work Item and the Run, and appends no event", ctx do
       before = version(ctx.work_order)
 
-      assert %AccessToken{principal: principal} = mint(ctx, 3)
+      assert %AccessToken{principal: principal} = mint_token(ctx, 3)
       assert principal == %Principal{kind: "runner", id: "#{ctx.root}/3"}
       assert version(ctx.work_order) == before
     end
@@ -128,7 +128,7 @@ defmodule Matara.Work.RunnerTokensTest do
 
   describe "authenticate_runner_token/1" do
     test "gives the runner's scope for its Work Item and appends no event", ctx do
-      token = mint(ctx, 2)
+      token = mint_token(ctx, 2)
       before = version(ctx.work_order)
 
       assert Work.authenticate_runner_token(token) ==
@@ -145,14 +145,14 @@ defmodule Matara.Work.RunnerTokensTest do
     end
 
     test "gives a scope that acts as the Work Item's supplier", ctx do
-      {:ok, scope} = Work.authenticate_runner_token(mint(ctx))
+      {:ok, scope} = Work.authenticate_runner_token(mint_token(ctx))
 
       assert {:ok, _} =
                Work.commit_work_item(scope, ctx.root, %{"understanding" => "I will"})
     end
 
     test "accepts the token for one hour after the Work Item was cancelled", ctx do
-      token = mint(ctx)
+      token = mint_token(ctx)
       cancel(ctx)
 
       assert {:ok, %Scope{}} = Work.authenticate_runner_token(token)
@@ -163,7 +163,7 @@ defmodule Matara.Work.RunnerTokensTest do
     end
 
     test "accepts the token for one hour after the Work Item was accepted", ctx do
-      token = mint(ctx)
+      token = mint_token(ctx)
       accept(ctx)
 
       assert {:ok, %Scope{}} = Work.authenticate_runner_token(token)
@@ -183,7 +183,7 @@ defmodule Matara.Work.RunnerTokensTest do
 
   describe "revoke_runner_token/2" do
     test "lets an admin revoke the token, tells its subscribers and appends no event", ctx do
-      token = mint(ctx)
+      token = mint_token(ctx)
       before = version(ctx.work_order)
       :ok = Tokens.subscribe(token.id)
 
@@ -196,11 +196,11 @@ defmodule Matara.Work.RunnerTokensTest do
     end
 
     test "lets an owner revoke the token", ctx do
-      assert {:ok, _} = Work.revoke_runner_token(ctx.owner, mint(ctx))
+      assert {:ok, _} = Work.revoke_runner_token(ctx.owner, mint_token(ctx))
     end
 
     test "is only for an admin", ctx do
-      token = mint(ctx)
+      token = mint_token(ctx)
 
       for scope <- [ctx.member, @runtime] do
         assert {:error, :not_found} = Work.revoke_runner_token(scope, token)
