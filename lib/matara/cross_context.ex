@@ -137,13 +137,15 @@ defmodule Matara.CrossContext do
   end
 
   def list_floor_files(scope, floor_id, page) do
-    with true <- Revisions.floor_visible?(scope, floor_id) || {:error, :not_found},
-         do: Floors.list_files(scope, floor_id, page, Work.attached_files(scope))
+    if Revisions.floor_visible?(scope, floor_id),
+      do: Floors.list_files(scope, floor_id, page, Work.attached_files(scope)),
+      else: {:error, :not_found}
   end
 
   def get_floor_file(scope, floor_id, sha256) do
-    with true <- Revisions.floor_visible?(scope, floor_id) || {:error, :not_found},
-         do: Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope))
+    if Revisions.floor_visible?(scope, floor_id),
+      do: Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope)),
+      else: {:error, :not_found}
   end
 
   def create_repository(scope, work_item_id, attrs) do
