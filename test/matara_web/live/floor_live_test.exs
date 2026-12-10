@@ -94,11 +94,11 @@ defmodule MataraWeb.FloorLiveTest do
       floor = floor_with_two_revisions(ctx)
 
       assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
-      assert has_element?(view, "#floor-station-groups", "lead")
-      refute has_element?(view, "#floor-station-groups", "extra")
+      assert has_element?(view, "#floor-shape", "Team Lead")
+      refute has_element?(view, "#floor-shape", "extra")
 
       assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=2")
-      assert has_element?(view, "#floor-station-groups", "extra")
+      assert has_element?(view, "#floor-shape", "extra")
     end
 
     test "answers not found for an unknown Revision", ctx do
@@ -147,22 +147,13 @@ defmodule MataraWeb.FloorLiveTest do
       refute has_element?(view, "#floor-revision header > div", "Default")
       assert has_element?(view, "#floor-revision-picker")
 
-      for section <- ~w(settings station-groups skills references) do
+      for section <- ~w(settings shape skills references) do
         assert has_element?(view, "#floor-revision section#floor-#{section}")
       end
 
       assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
       assert has_element?(view, "#floor-revision header > div", "Default")
       refute has_element?(view, "#floor-revision header > div", "Frozen")
-    end
-
-    test "label the Profiles and the Skills of a Station", ctx do
-      floor = floor_with_two_revisions(ctx)
-      lead = station_id(floor, 1, "lead")
-
-      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
-      assert has_element?(view, "#floor-station-#{lead} span", "Profiles")
-      assert has_element?(view, "#floor-station-#{lead} span", "Skills")
     end
 
     test "shows the settings", ctx do
@@ -173,30 +164,6 @@ defmodule MataraWeb.FloorLiveTest do
       assert has_element?(view, "#floor-runtime", "docker.image")
       assert has_element?(view, "#floor-runtime", "example/station:1")
       assert has_element?(view, "#floor-load-on-start", "playbook")
-    end
-
-    test "shows the Station Group tree with its Stations and the root of each group", ctx do
-      floor = floor_with_two_revisions(ctx)
-
-      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
-      assert has_element?(view, "#floor-station-groups h4", "product")
-      assert has_element?(view, "#floor-station-groups h4", "review")
-
-      lead = station_id(floor, 1, "lead")
-      reviewer = station_id(floor, 1, "reviewer")
-
-      assert has_element?(view, "#floor-station-#{lead}-name", "Team Lead")
-      assert has_element?(view, "#floor-station-#{lead}-name", "lead")
-      assert has_element?(view, "#floor-station-#{lead}-name", "Root of its group")
-      assert has_element?(view, "#floor-station-#{lead}", "Plan the delivery.")
-      assert has_element?(view, "#floor-station-#{lead}", "default · codex · gpt-6.2-sol")
-      assert has_element?(view, "#floor-station-#{lead}", "playbook")
-      assert has_element?(view, "#floor-station-#{reviewer}-name", "reviewer")
-
-      assert has_element?(
-               view,
-               ~s(#floor-station-groups section section #floor-station-#{reviewer})
-             )
     end
 
     test "shows the Skills", ctx do
@@ -244,15 +211,16 @@ defmodule MataraWeb.FloorLiveTest do
       assert has_element?(view, "#floor-references", "no secrets and no Extensions")
       assert has_element?(view, "#floor-runtime-none")
       assert has_element?(view, "#floor-load-on-start-none")
+      refute has_element?(view, "#floor-shape a")
     end
 
     test "updates when the Floor or its Revisions change", ctx do
       floor = floor_with_two_revisions(ctx)
       assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
-      refute has_element?(view, "#floor-station-groups", "late")
+      refute has_element?(view, "#floor-shape", "late")
 
       station(ctx.scope, floor.default_revision_id, "late")
-      assert has_element?(view, "#floor-station-groups", "late")
+      assert has_element?(view, "#floor-shape", "late")
       assert has_element?(view, "#floor-stations-count", "4")
 
       assert {:ok, fork} = Revisions.fork_revision(ctx.scope, floor.default_revision_id)
@@ -262,6 +230,117 @@ defmodule MataraWeb.FloorLiveTest do
 
       assert {:ok, _} = CrossContext.rename_floor(ctx.scope, floor.id, %{"name" => "Renamed"})
       assert has_element?(view, "#floor-summary h1", "Renamed")
+    end
+  end
+
+  describe "the shape of a Revision" do
+    test "draws each root with what it sends to, a box for each group below the top", ctx do
+      floor = floor(ctx.scope, "Nested")
+      revision_id = floor.default_revision_id
+      assert {:ok, %{data: [top]}} = Revisions.list_groups(ctx.scope, revision_id, %{})
+
+      lead = titled_station(ctx.scope, revision_id, top.id, "lead", "Team Lead")
+      research = titled_station(ctx.scope, revision_id, top.id, "research", nil)
+      build = group(ctx.scope, revision_id, "build", top.id)
+      builder = titled_station(ctx.scope, revision_id, build.id, "builder", "Builder")
+      release = group(ctx.scope, revision_id, "release", build.id)
+      packager = titled_station(ctx.scope, revision_id, release.id, "packager", nil)
+      docs = group(ctx.scope, revision_id, "docs", top.id)
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
+
+      sends = ~s(#floor-shape ul[aria-label="Team Lead sends to"] > li >)
+      assert has_element?(view, "#floor-shape-station-#{lead.id}", "Team Lead")
+      refute has_element?(view, "#floor-shape li #floor-shape-station-#{lead.id}")
+      assert has_element?(view, "#{sends} div > #floor-shape-station-#{research.id}", "research")
+      assert has_element?(view, "#{sends} #floor-shape-group-#{build.id}", "build")
+      refute has_element?(view, "#floor-shape-group-#{top.id}")
+      refute has_element?(view, "#floor-shape", top.name)
+
+      assert has_element?(
+               view,
+               ~s(#floor-shape-group-#{build.id} ul[aria-label="Builder sends to"] > li > #floor-shape-group-#{release.id})
+             )
+
+      assert has_element?(
+               view,
+               "#floor-shape-group-#{build.id} #floor-shape-station-#{builder.id}"
+             )
+
+      assert has_element?(
+               view,
+               "#floor-shape-group-#{release.id} #floor-shape-station-#{packager.id}",
+               "packager"
+             )
+
+      assert has_element?(view, "#floor-shape-group-#{docs.id}", "docs")
+      refute has_element?(view, "#{sends} #floor-shape-group-#{docs.id}")
+    end
+
+    test "shows the Stations of a group whose root is not set, without lines", ctx do
+      floor = floor(ctx.scope, "Unrooted")
+      revision_id = floor.default_revision_id
+      assert {:ok, %{data: [top]}} = Revisions.list_groups(ctx.scope, revision_id, %{})
+      lead = titled_station(ctx.scope, revision_id, top.id, "lead", nil)
+      other = titled_station(ctx.scope, revision_id, top.id, "other", nil)
+
+      Repo.get!(Matara.Revisions.StationGroup, top.id)
+      |> Ecto.Changeset.change(root_station_id: nil)
+      |> Repo.update!()
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
+      assert has_element?(view, "#floor-shape li #floor-shape-station-#{lead.id}")
+      assert has_element?(view, "#floor-shape li #floor-shape-station-#{other.id}")
+      refute has_element?(view, ~s(#floor-shape ul[aria-label$="sends to"]))
+    end
+  end
+
+  describe "the Station drawer" do
+    test "opens from a tile, switches to another Station and closes", ctx do
+      floor = floor_with_two_revisions(ctx)
+      lead = station_id(floor, 1, "lead")
+      reviewer = station_id(floor, 1, "reviewer")
+
+      assert {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}?revision=1")
+      refute has_element?(view, "#floor-station-drawer")
+
+      view |> element("#floor-shape-station-#{lead}") |> render_click()
+      assert_patch(view, ~p"/floors/#{floor.id}?revision=1&station=#{lead}")
+      assert has_element?(view, "#floor-station-drawer-name", "Team Lead")
+      assert has_element?(view, "#floor-station-drawer", "lead")
+      assert has_element?(view, "#floor-station-drawer", "Root of its group")
+      assert has_element?(view, "#floor-station-drawer-job", "Plan the delivery.")
+      assert has_element?(view, "#floor-station-drawer-profiles", "gpt-6.2-sol")
+      assert has_element?(view, "#floor-station-drawer-profiles", "codex")
+      assert has_element?(view, "#floor-station-drawer-skills", "playbook")
+      assert has_element?(view, ~s(#floor-shape-station-#{lead}[aria-current="true"]))
+
+      view |> element("#floor-shape-station-#{reviewer}") |> render_click()
+      assert_patch(view, ~p"/floors/#{floor.id}?revision=1&station=#{reviewer}")
+      assert has_element?(view, "#floor-station-drawer-name", "reviewer")
+      assert has_element?(view, "#floor-station-drawer-group", "review")
+      refute has_element?(view, "#floor-station-drawer-job")
+      refute has_element?(view, ~s(#floor-shape-station-#{lead}[aria-current="true"]))
+
+      view |> element(~s(#floor-station-drawer button[aria-label="Close menu"])) |> render_click()
+      assert_patch(view, ~p"/floors/#{floor.id}?revision=1")
+      refute has_element?(view, "#floor-station-drawer")
+    end
+
+    test "opens from the address, and answers not found for an unknown Station", ctx do
+      floor = floor_with_two_revisions(ctx)
+      lead = station_id(floor, 1, "lead")
+
+      assert {:ok, view, _html} =
+               live(ctx.conn, ~p"/floors/#{floor.id}?revision=1&station=#{lead}")
+
+      assert has_element?(view, "#floor-station-drawer-name", "Team Lead")
+
+      for station <- [Ecto.UUID.generate(), "abc", "", lead] do
+        assert_error_sent 404, fn ->
+          get(ctx.conn, ~p"/floors/#{floor.id}?revision=2&station=#{station}")
+        end
+      end
     end
   end
 
@@ -523,6 +602,27 @@ defmodule MataraWeb.FloorLiveTest do
 
     assert {:ok, station} =
              Revisions.create_station(scope, revision_id, station_attrs(group.id, name))
+
+    station
+  end
+
+  defp group(scope, revision_id, name, parent_id) do
+    assert {:ok, group} =
+             Revisions.create_group(scope, revision_id, %{
+               "name" => name,
+               "parent_group_id" => parent_id
+             })
+
+    group
+  end
+
+  defp titled_station(scope, revision_id, group_id, name, title) do
+    assert {:ok, station} =
+             Revisions.create_station(
+               scope,
+               revision_id,
+               station_attrs(group_id, name, %{"title" => title})
+             )
 
     station
   end
