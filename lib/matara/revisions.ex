@@ -5,7 +5,8 @@ defmodule Matara.Revisions do
 
   @behaviour Bodyguard.Policy
 
-  alias Matara.Revisions.{Queries, UseCases}
+  alias Matara.Revisions.Queries
+  alias Matara.Revisions.UseCases
 
   defdelegate authorize(action, scope, params), to: Matara.Revisions.Policy
 

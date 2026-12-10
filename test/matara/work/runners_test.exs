@@ -1,12 +1,16 @@
 defmodule Matara.Work.RunnersTest do
   use Matara.DataCase, async: true
 
-  alias Matara.ByID
-
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
+  alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
+  alias Matara.Revisions
   alias Matara.Work
-  alias Matara.Work.Views.{WorkItem, WorkItemRunner}
+  alias Matara.Work.Views.WorkItem
+  alias Matara.Work.Views.WorkItemRunner
 
   @runtime %Scope{kind: :runtime}
 

@@ -1,6 +1,4 @@
 defmodule Mix.Tasks.Matara.Chelekom.Regen do
-  use Mix.Task
-
   @shortdoc "Regenerates the prefixed Chelekom components"
 
   @moduledoc """
@@ -16,6 +14,8 @@ defmodule Mix.Tasks.Matara.Chelekom.Regen do
   rewrites `assets/js/app.js` and `assets/vendor/collapsible.js`; those hold our own changes,
   so the task puts them back as they were.
   """
+
+  use Mix.Task
 
   @components ~w(accordion alert badge blockquote button card chat collapse divider drawer
                  dropdown email_field icon layout list modal native_select navbar password_field

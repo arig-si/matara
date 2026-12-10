@@ -2,19 +2,19 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.NeedsYou do
   @moduledoc false
   use Phoenix.Component
 
-  alias MataraWeb.Components.MishkaCard
-  alias MataraWeb.Components.MishkaTextareaField
-  alias MataraWeb.Components.MishkaTextField
-  alias MataraWeb.Work.WorkOrderLive.Format
-  alias MataraWeb.Components.Atoms
-  alias MataraWeb.Components.Atoms.Markdown
-
   import MataraWeb.Components.MishkaAlert, only: [mishka_alert: 1]
   import MataraWeb.Components.MishkaButton, only: [mishka_button: 1]
   import MataraWeb.Components.MishkaCollapse, only: [mishka_collapse: 1]
   import MataraWeb.Components.MishkaLayout, only: [mishka_flex: 1]
   import MataraWeb.Components.MishkaTypography, only: [mishka_h2: 1, mishka_h3: 1, mishka_p: 1]
   import MataraWeb.WorkComponents, only: [usd: 1]
+
+  alias MataraWeb.Components.Atoms
+  alias MataraWeb.Components.Atoms.Markdown
+  alias MataraWeb.Components.MishkaCard
+  alias MataraWeb.Components.MishkaTextareaField
+  alias MataraWeb.Components.MishkaTextField
+  alias MataraWeb.Work.WorkOrderLive.Format
 
   attr :data, :map, required: true
   attr :drafts, :map, default: %{}

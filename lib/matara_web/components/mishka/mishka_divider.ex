@@ -16,6 +16,7 @@ defmodule MataraWeb.Components.MishkaDivider do
   **Documentation:** https://mishka.tools/chelekom/docs/divider
   """
   use Phoenix.Component
+
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
 
   @doc """

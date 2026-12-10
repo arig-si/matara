@@ -3,8 +3,9 @@ defmodule MataraWeb.OwnerBootstrapTest do
 
   import ExUnit.CaptureIO
 
-  alias Matara.{Accounts, CrossContext}
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.CrossContext
   alias Mix.Tasks.Matara.Bootstrap
 
   test "the bootstrap command gives the first owner a password and bearer token", %{conn: conn} do
@@ -12,7 +13,8 @@ defmodule MataraWeb.OwnerBootstrapTest do
     email_line = "Email: #{email}"
 
     assert [^email_line, "Password: " <> password, "Token: " <> token] =
-             capture_io(fn -> Bootstrap.run([email]) end)
+             fn -> Bootstrap.run([email]) end
+             |> capture_io()
              |> String.split("\n", trim: true)
 
     conn = post(conn, ~p"/users/log-in", %{"user" => %{"email" => email, "password" => password}})

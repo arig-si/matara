@@ -88,7 +88,7 @@ defmodule MataraOps.Release do
 
   @doc false
   def bootstrap_owner(email) do
-    password = :crypto.strong_rand_bytes(24) |> Base.url_encode64(padding: false)
+    password = 24 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 
     case Accounts.bootstrap_owner(email, password) do
       {:ok, %{email: email, token: token}} ->

@@ -1,14 +1,16 @@
 defmodule MataraWeb.OrdersLive do
+  @moduledoc false
   use MataraWeb, :live_view
+
+  import MataraWeb.Components.Molecules.Timestamp, only: [timestamp: 1]
+  import MataraWeb.OrderComponents, only: [display_state: 1, state_label: 1]
+  import MataraWeb.WorkComponents, only: [load_more: 1, state_badge: 1, usd: 1]
 
   alias Matara.CrossContext
   alias Matara.Work
   alias MataraWeb.Components.Layouts.ListPage
   alias MataraWeb.Components.MishkaTable
   alias MataraWeb.Components.Molecules.ListTable
-  import MataraWeb.Components.Molecules.Timestamp, only: [timestamp: 1]
-  import MataraWeb.OrderComponents, only: [display_state: 1, state_label: 1]
-  import MataraWeb.WorkComponents, only: [load_more: 1, state_badge: 1, usd: 1]
 
   @page_size 50
   @sections [

@@ -1,21 +1,17 @@
 defmodule MataraWeb.OrdersLiveTest do
   use MataraWeb.ConnCase, async: true
 
-  alias Matara.ByID
-
   import Phoenix.LiveViewTest
 
-  alias Matara.{
-    AcceptanceFixtures,
-    Accounts,
-    CrossContext,
-    Repo,
-    Revisions,
-    WorkProjections
-  }
-
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Repo
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Views
+  alias Matara.WorkProjections
 
   setup %{conn: conn} do
     owner = AcceptanceFixtures.user(:owner)

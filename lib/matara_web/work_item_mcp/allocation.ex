@@ -2,12 +2,13 @@ defmodule MataraWeb.WorkItemMcp.Allocation do
   @moduledoc false
 
   import Matara.Money, only: [format: 1]
+
   alias Matara.Money
   alias Matara.Work
 
   def call("create_work_item", scope, args) do
     with {:ok, amount} <- Money.parse(args["budget"], "budget"),
-         attrs = args |> Map.take(~w(supplier title request acceptance profile attachments)),
+         attrs = Map.take(args, ~w(supplier title request acceptance profile attachments)),
          attrs = attrs |> Map.put("budget_nano", amount) |> omit_nil_attachments(),
          {:ok, child} <- Work.create_child(scope, scope.subject_id, attrs) do
       {:ok,

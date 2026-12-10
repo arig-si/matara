@@ -8,7 +8,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
 
   setup %{conn: conn} do
     ctx = floor_with_stations()
-    Map.merge(ctx, %{conn: log_in_user(conn, ctx.owner)})
+    Map.put(ctx, :conn, log_in_user(conn, ctx.owner))
   end
 
   defp open(ctx, order, query \\ "") do

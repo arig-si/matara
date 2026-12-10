@@ -5,7 +5,7 @@ defmodule MataraWeb.Components.Molecules.Gantt.ScaleTest do
 
   @start ~U[2026-12-02 10:00:00Z]
 
-  defp at(minutes), do: DateTime.add(@start, minutes * 60, :second)
+  defp at(minutes), do: DateTime.shift(@start, minute: minutes)
 
   defp item(attrs) do
     Map.merge(
@@ -23,8 +23,7 @@ defmodule MataraWeb.Components.Molecules.Gantt.ScaleTest do
     )
   end
 
-  defp data(items, now),
-    do: %{started_at: @start, work_items: items, now: now}
+  defp data(items, now), do: %{started_at: @start, work_items: items, now: now}
 
   test "a running Work Order has a now line at the end of the scale" do
     scale = Scale.build(data([item(%{working: [%{from: at(0), to: nil}]})], at(30)))
@@ -72,7 +71,8 @@ defmodule MataraWeb.Components.Molecules.Gantt.ScaleTest do
     ]
 
     assert [%{reason: "delivered, waiting for you"}] =
-             data(items, nil)
+             items
+             |> data(nil)
              |> Scale.build()
              |> Map.fetch!(:segments)
              |> Enum.filter(&(&1.kind == :band))

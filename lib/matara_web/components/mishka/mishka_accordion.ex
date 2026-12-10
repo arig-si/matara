@@ -9,9 +9,11 @@ defmodule MataraWeb.Components.MishkaAccordion do
   **Documentation:** https://mishka.tools/chelekom/docs/accordion
   """
   use Phoenix.Component
-  alias Phoenix.LiveView.JS
-  import Phoenix.LiveView.Utils, only: [random_id: 0]
+
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
+  import Phoenix.LiveView.Utils, only: [random_id: 0]
+
+  alias Phoenix.LiveView.JS
 
   @doc type: :component
   attr :id, :string, doc: "A unique identifier for the accordion"
@@ -65,7 +67,7 @@ defmodule MataraWeb.Components.MishkaAccordion do
   end
 
   def mishka_accordion(assigns) do
-    assigns = assigns |> assign_new(:id, fn -> "accordion-#{random_id()}" end)
+    assigns = assign_new(assigns, :id, fn -> "accordion-#{random_id()}" end)
 
     items_with_ids =
       assigns.item

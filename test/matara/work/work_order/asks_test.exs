@@ -1,18 +1,15 @@
 defmodule Matara.Work.WorkOrder.AsksTest do
   use ExUnit.Case, async: true
 
-  alias Matara.Work.Events.{
-    AskAnswered,
-    AskAsked,
-    AskClosed,
-    WorkItemAccepted,
-    WorkItemCancelled
-  }
-
-  alias Matara.WorkTexts
+  alias Matara.Work.Events.AskAnswered
+  alias Matara.Work.Events.AskAsked
+  alias Matara.Work.Events.AskClosed
+  alias Matara.Work.Events.WorkItemAccepted
+  alias Matara.Work.Events.WorkItemCancelled
   alias Matara.Work.Ids
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Ask
+  alias Matara.WorkTexts
 
   setup do
     station_id = Ecto.UUID.generate()
@@ -105,8 +102,7 @@ defmodule Matara.Work.WorkOrder.AsksTest do
   defp answer_params(ask_id, user_id \\ nil),
     do: %{ask_id: ask_id, answer: "The back door", answered_by_user_id: user_id}
 
-  defp put_state(work_order, id, state),
-    do: put_in(work_order.work_items[id].state, state)
+  defp put_state(work_order, id, state), do: put_in(work_order.work_items[id].state, state)
 
   describe "ask/2" do
     test "lets the supplier of a root Work Item ask the member who submitted it", ctx do

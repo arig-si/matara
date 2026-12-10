@@ -2,17 +2,17 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.Summary do
   @moduledoc false
   use Phoenix.Component
 
-  alias MataraWeb.Components.MishkaButton
-  alias MataraWeb.Components.MishkaCard
-  alias MataraWeb.Components.Molecules.Fact
-  alias MataraWeb.Components.Molecules.StepLine
-  alias Phoenix.LiveView.JS
-
   import MataraWeb.Components.MishkaLayout, only: [mishka_flex: 1]
   import MataraWeb.Components.MishkaProgress, only: [mishka_progress: 1]
   import MataraWeb.Components.MishkaTypography, only: [mishka_h1: 1, mishka_p: 1]
   import MataraWeb.OrderComponents, only: [floor_link: 1]
   import MataraWeb.WorkComponents, only: [usd: 1]
+
+  alias MataraWeb.Components.MishkaButton
+  alias MataraWeb.Components.MishkaCard
+  alias MataraWeb.Components.Molecules.Fact
+  alias MataraWeb.Components.Molecules.StepLine
+  alias Phoenix.LiveView.JS
 
   attr :data, :map, required: true
 

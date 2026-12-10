@@ -3,14 +3,11 @@ defmodule MataraWeb.AppTopBarLive do
   use MataraWeb, :live_view
 
   alias Matara.Work
-
-  alias MataraWeb.Components.{
-    MishkaBadge,
-    MishkaButton,
-    MishkaDropdown,
-    MishkaNavbar,
-    MishkaTypography
-  }
+  alias MataraWeb.Components.MishkaBadge
+  alias MataraWeb.Components.MishkaButton
+  alias MataraWeb.Components.MishkaDropdown
+  alias MataraWeb.Components.MishkaNavbar
+  alias MataraWeb.Components.MishkaTypography
 
   on_mount {MataraWeb.UserAuth, :mount_current_scope}
 

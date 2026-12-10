@@ -1,11 +1,14 @@
 defmodule Matara.Work.InboxTest do
   use ExUnit.Case, async: true
 
-  alias Matara.Work.{Inbox, InboxWording}
-  alias Matara.Work.Events.{RunnerHeld, RunnerRetried, WorkItemCreated}
-  alias Matara.WorkTexts
+  alias Matara.Work.Events.RunnerHeld
+  alias Matara.Work.Events.RunnerRetried
+  alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Ids
+  alias Matara.Work.Inbox
+  alias Matara.Work.InboxWording
   alias Matara.Work.WorkOrder
+  alias Matara.WorkTexts
 
   setup do
     root = Ids.new_work_item_id()

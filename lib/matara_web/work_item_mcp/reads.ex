@@ -3,8 +3,8 @@ defmodule MataraWeb.WorkItemMcp.Reads do
 
   alias Matara.Money
   alias Matara.Work
-  alias MataraWeb.WorkJson
   alias MataraWeb.Endpoint
+  alias MataraWeb.WorkJson
 
   def call("work_item", scope, _args) do
     with {:ok, item} <- Work.get_runner_view(scope, scope.subject_id) do
@@ -61,9 +61,8 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   defp customer(%{kind: "work_order", customer_id: id}) when is_binary(id),
     do: "User #{id} (the Work Order's customer)"
 
-  defp customer(%{kind: "work_order", submitted_by: %{kind: "user", id: id}})
-       when is_binary(id),
-       do: "User #{id} (who submitted the Work Order)"
+  defp customer(%{kind: "work_order", submitted_by: %{kind: "user", id: id}}) when is_binary(id),
+    do: "User #{id} (who submitted the Work Order)"
 
   defp customer(%{kind: "work_order"}), do: "the Work Order's submitter"
 

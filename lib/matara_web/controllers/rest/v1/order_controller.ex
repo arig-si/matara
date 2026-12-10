@@ -4,7 +4,8 @@ defmodule MataraWeb.Rest.V1.OrderController do
   import MataraWeb.Rest.Schemas, only: [enum: 1, id: 0, integer: 1, nullable: 1]
 
   alias Matara.Work
-  alias MataraWeb.Rest.{Operations, Schemas}
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
   alias OpenApiSpex.Operation
 
   plug :require_json_object

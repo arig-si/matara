@@ -2,16 +2,17 @@ defmodule Matara.Floors.SoftDeleteTest do
   use MataraWeb.ConnCase, async: false
   use Oban.Testing, repo: Matara.Repo
 
-  import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
-
   import Ecto.Query
+  import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
   import Matara.CrossContext, only: [hard_delete_floor: 2]
 
   alias Matara.Access.Scope
   alias Matara.Accounts
-  alias Matara.{Floors, Repo}
-  alias Matara.CrossContext.{HardDeleteFloor, ScheduleFloorHardDeletes}
+  alias Matara.CrossContext.HardDeleteFloor
+  alias Matara.CrossContext.ScheduleFloorHardDeletes
+  alias Matara.Floors
   alias Matara.Floors.Floor
+  alias Matara.Repo
 
   setup do
     {owner, token} = owner_fixture()
@@ -146,7 +147,7 @@ defmodule Matara.Floors.SoftDeleteTest do
   end
 
   defp backdate(floor, minutes) do
-    deleted_at = DateTime.add(DateTime.utc_now(), -minutes, :minute)
+    deleted_at = DateTime.shift(DateTime.utc_now(), minute: -minutes)
     Repo.update_all(from(f in Floor, where: f.id == ^floor), set: [deleted_at: deleted_at])
   end
 

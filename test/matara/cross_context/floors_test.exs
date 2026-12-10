@@ -1,16 +1,20 @@
 defmodule Matara.CrossContext.FloorsTest do
   use Matara.DataCase, async: true
 
-  import Matara.ByID, only: [rename_floor: 3]
-
   import Ecto.Query
   import Matara.AcceptanceFixtures, only: [user: 1]
+  import Matara.ByID, only: [rename_floor: 3]
   import Matara.CrossContext, only: [create_floor: 2, list_floors: 2]
 
-  alias Matara.{Accounts, Floors, Repo, Revisions}
-  alias Matara.Floors.Floor
   alias Matara.Access.Scope
-  alias Matara.Revisions.{Revision, Station, StationGroup}
+  alias Matara.Accounts
+  alias Matara.Floors
+  alias Matara.Floors.Floor
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Revisions.Revision
+  alias Matara.Revisions.Station
+  alias Matara.Revisions.StationGroup
 
   setup do
     %{scope: Accounts.scope_for_user(user(:owner))}

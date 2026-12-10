@@ -1,7 +1,9 @@
 defmodule MataraWeb.Rest.Schemas do
+  @moduledoc false
   alias Matara.Extensions.Extension
   alias Matara.Work
-  alias OpenApiSpex.{Reference, Schema}
+  alias OpenApiSpex.Reference
+  alias OpenApiSpex.Schema
 
   @actions ~w(commit push_back amend return accept reject cancel change_budget change_profile retry)
 
@@ -500,8 +502,7 @@ defmodule MataraWeb.Rest.Schemas do
     })
   end
 
-  def key,
-    do: %{text(64) | minLength: 1, pattern: "^[a-z][a-z0-9-]*$"}
+  def key, do: %{text(64) | minLength: 1, pattern: "^[a-z][a-z0-9-]*$"}
 
   defp keys(max), do: %{array(key()) | maxItems: max, uniqueItems: true}
 

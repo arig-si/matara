@@ -6,10 +6,12 @@ defmodule Matara.Work.RunnerWatch do
   import Ecto.Query
 
   alias Matara.Repo
-  alias Matara.Work.RunnerStream
   alias Matara.Work.Runner
+  alias Matara.Work.RunnerStream
+  alias Matara.Work.Views.Ask
+  alias Matara.Work.Views.WorkItem
+  alias Matara.Work.Views.WorkItemRunner
   alias Matara.Work.WorkItemState
-  alias Matara.Work.Views.{Ask, WorkItem, WorkItemRunner}
 
   @batch_size 500
   @ended_states WorkItemState.ended_strings()
@@ -75,12 +77,12 @@ defmodule Matara.Work.RunnerWatch do
   end
 
   defp waiting_on_ask(ids) do
-    Repo.all(
-      from ask in Ask,
-        where: ask.asking_work_item_id in ^ids and ask.state == :open and ask.wait,
-        distinct: true,
-        select: ask.asking_work_item_id
+    from(ask in Ask,
+      where: ask.asking_work_item_id in ^ids and ask.state == :open and ask.wait,
+      distinct: true,
+      select: ask.asking_work_item_id
     )
+    |> Repo.all()
     |> MapSet.new()
   end
 

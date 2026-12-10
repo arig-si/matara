@@ -4,7 +4,9 @@ defmodule MataraWeb.Rest.V1.SecretController do
   import MataraWeb.Rest.Schemas, only: [key: 0, ref: 1]
 
   alias Matara.Floors
-  alias MataraWeb.Rest.{Errors, Operations, Schemas}
+  alias MataraWeb.Rest.Errors
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
 
   plug :require_json_object when action != :update
 

@@ -3,9 +3,13 @@ defmodule Matara.EncryptionTest do
 
   import Matara.AcceptanceFixtures, only: [owner_fixture: 0]
 
-  alias Matara.{Accounts, CrossContext, Extensions, Floors, Repo}
+  alias Matara.Accounts
+  alias Matara.CrossContext
+  alias Matara.Extensions
   alias Matara.Extensions.Extension
+  alias Matara.Floors
   alias Matara.Floors.Secret
+  alias Matara.Repo
 
   @floor_ciphertext "XCP.0Wg4_PFQk5PfswrWClh9lGY84lAEVTX2X5jQj-yQ3s9mqoFqECjUXw02HxrgrjMH2cxwVZSROhjOcEAenkolC62GcTdr6xyRwpLXTTRzI7_MfqaxsH3NBQ"
   @extension_ciphertext "XCP.RBwQK0Il60ioBMEtwFn6g-28dqMZAsSiGehExmcwNiUWlsHB1JE1AOGy3E_F0j0QKInMkNA6wzCu_4unqQEfZZp25JhT-nb0orUuCoxWIjFjD73iPNaZGvyxsX-4pXcDb2-62B0AgR4g"

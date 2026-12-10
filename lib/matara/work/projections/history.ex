@@ -5,28 +5,26 @@ defmodule Matara.Work.Projections.History do
 
   alias Ecto.Multi
   alias Matara.EventStore.Projection
-  alias Matara.Work.{Codec, History, Partition}
-
-  alias Matara.Work.Events.{
-    AskAnswered,
-    AskAsked,
-    AskClosed,
-    RunnerHeld,
-    RunnerRetried,
-    WorkItemAccepted,
-    WorkItemAmended,
-    WorkItemBudgetChanged,
-    WorkItemCancelled,
-    WorkItemCommitted,
-    WorkItemCreated,
-    WorkItemPaused,
-    WorkItemProfileChanged,
-    WorkItemPushedBack,
-    WorkItemRejected,
-    WorkItemResumed,
-    WorkItemReturned
-  }
-
+  alias Matara.Work.Codec
+  alias Matara.Work.Events.AskAnswered
+  alias Matara.Work.Events.AskAsked
+  alias Matara.Work.Events.AskClosed
+  alias Matara.Work.Events.RunnerHeld
+  alias Matara.Work.Events.RunnerRetried
+  alias Matara.Work.Events.WorkItemAccepted
+  alias Matara.Work.Events.WorkItemAmended
+  alias Matara.Work.Events.WorkItemBudgetChanged
+  alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.Events.WorkItemCommitted
+  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkItemPaused
+  alias Matara.Work.Events.WorkItemProfileChanged
+  alias Matara.Work.Events.WorkItemPushedBack
+  alias Matara.Work.Events.WorkItemRejected
+  alias Matara.Work.Events.WorkItemResumed
+  alias Matara.Work.Events.WorkItemReturned
+  alias Matara.Work.History
+  alias Matara.Work.Partition
   alias Matara.Work.Views
 
   @kinds %{
@@ -89,11 +87,11 @@ defmodule Matara.Work.Projections.History do
   defp kind(%type{}), do: Map.fetch!(@kinds, type)
 
   defp actor(repo, _item, %WorkItemCreated{parent_id: nil} = event) do
-    repo.one(
-      from work_order in Views.WorkOrder,
-        where: work_order.id == ^event.work_order_id,
-        select: work_order.submitted_by_user_id
+    from(work_order in Views.WorkOrder,
+      where: work_order.id == ^event.work_order_id,
+      select: work_order.submitted_by_user_id
     )
+    |> repo.one()
     |> user_or(nil)
   end
 
@@ -129,8 +127,7 @@ defmodule Matara.Work.Projections.History do
     user_or(event.answered_by_user_id, asked_station_id)
   end
 
-  defp actor(_repo, _item, %RunnerRetried{} = event),
-    do: user_or(event.retried_by_user_id, nil)
+  defp actor(_repo, _item, %RunnerRetried{} = event), do: user_or(event.retried_by_user_id, nil)
 
   defp actor(_repo, _item, _event), do: :system
 

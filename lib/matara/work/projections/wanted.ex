@@ -5,8 +5,11 @@ defmodule Matara.Work.Projections.Wanted do
 
   alias Ecto.Multi
   alias Matara.EventStore.Projection
-  alias Matara.Work.{Codec, Partition, Wanted}
-  alias Matara.Work.Views.{WorkItemWanted, WorkItemWantedAsk}
+  alias Matara.Work.Codec
+  alias Matara.Work.Partition
+  alias Matara.Work.Views.WorkItemWanted
+  alias Matara.Work.Views.WorkItemWantedAsk
+  alias Matara.Work.Wanted
 
   @fields WorkItemWanted.__schema__(:fields) -- [:id]
 
@@ -44,12 +47,12 @@ defmodule Matara.Work.Projections.Wanted do
     rows = repo.all(from(row in WorkItemWanted, where: row.work_order_id == ^work_order_id))
 
     asks =
-      repo.all(
-        from ask in WorkItemWantedAsk,
-          where: ask.work_item_id in ^Enum.map(rows, & &1.id),
-          order_by: ask.position,
-          select: {ask.work_item_id, ask.id}
+      from(ask in WorkItemWantedAsk,
+        where: ask.work_item_id in ^Enum.map(rows, & &1.id),
+        order_by: ask.position,
+        select: {ask.work_item_id, ask.id}
       )
+      |> repo.all()
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
     Map.new(rows, fn row ->

@@ -1,8 +1,13 @@
 defmodule MataraWeb.Rest.ApiSpec do
+  @moduledoc false
   @behaviour OpenApiSpex.OpenApi
 
   alias MataraWeb.Rest.Schemas
-  alias OpenApiSpex.{Components, Info, OpenApi, Paths, SecurityScheme}
+  alias OpenApiSpex.Components
+  alias OpenApiSpex.Info
+  alias OpenApiSpex.OpenApi
+  alias OpenApiSpex.Paths
+  alias OpenApiSpex.SecurityScheme
 
   @impl true
   def spec do

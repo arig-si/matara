@@ -5,9 +5,10 @@ defmodule Matara.Extensions do
 
   import Ecto.Query
 
-  alias Matara.{Encryption, Repo}
+  alias Matara.Encryption
   alias Matara.Extensions.Extension
   alias Matara.Page
+  alias Matara.Repo
 
   defdelegate authorize(action, scope, params), to: Matara.Extensions.Policy
 
@@ -26,14 +27,19 @@ defmodule Matara.Extensions do
 
   def list(scope, page) do
     with :ok <- Bodyguard.permit(__MODULE__, :list, scope) do
-      from(extension in Extension, select: map(extension, ^@metadata))
-      |> Page.paginate(:identifier, page, &Function.identity/1, Extension.identifier_regex())
+      Page.paginate(
+        from(extension in Extension, select: map(extension, ^@metadata)),
+        :identifier,
+        page,
+        &Function.identity/1,
+        Extension.identifier_regex()
+      )
     end
   end
 
   def register(scope, identifier, attrs) do
     with :ok <- Bodyguard.permit(__MODULE__, :register, scope) do
-      key = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
+      key = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 
       changeset =
         %Extension{}

@@ -85,11 +85,9 @@ defmodule Matara.Work.RunnerReport do
     end
   end
 
-  defp actual_fields("waiting", attrs),
-    do: parse_fields(attrs, @actual_rules, [:waiting_for], [])
+  defp actual_fields("waiting", attrs), do: parse_fields(attrs, @actual_rules, [:waiting_for], [])
 
-  defp actual_fields(_value, attrs),
-    do: parse_fields(attrs, @actual_rules, [], [:waiting_for])
+  defp actual_fields(_value, attrs), do: parse_fields(attrs, @actual_rules, [], [:waiting_for])
 
   defp session_fields("waiting", %{"waiting_for" => "approval"} = attrs) do
     rules = [

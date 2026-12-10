@@ -16,14 +16,17 @@ defmodule Matara.DataCase do
 
   use ExUnit.CaseTemplate
 
+  alias Ecto.Adapters.SQL.Sandbox
+  alias Matara.Work.Ids
+
   using do
     quote do
-      alias Matara.Repo
-
       import Ecto
       import Ecto.Changeset
       import Ecto.Query
       import Matara.DataCase
+
+      alias Matara.Repo
     end
   end
 
@@ -36,8 +39,8 @@ defmodule Matara.DataCase do
   Sets up the sandbox based on the test tags.
   """
   def setup_sandbox(tags) do
-    pid = Ecto.Adapters.SQL.Sandbox.start_owner!(Matara.Repo, shared: not tags[:async])
-    on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
+    pid = Sandbox.start_owner!(Matara.Repo, shared: not tags[:async])
+    on_exit(fn -> Sandbox.stop_owner(pid) end)
 
     :ok
   end
@@ -50,11 +53,11 @@ defmodule Matara.DataCase do
       assert %{password: ["password is too short"]} = errors_on(changeset)
 
   """
-  def missing_work_order_id, do: to_string(Matara.Work.Ids.new_work_order_id())
+  def missing_work_order_id, do: to_string(Ids.new_work_order_id())
 
-  def missing_work_item_id, do: to_string(Matara.Work.Ids.new_work_item_id())
+  def missing_work_item_id, do: to_string(Ids.new_work_item_id())
 
-  def missing_ask_id, do: to_string(Matara.Work.Ids.new_ask_id())
+  def missing_ask_id, do: to_string(Ids.new_ask_id())
 
   def errors_on(changeset) do
     Ecto.Changeset.traverse_errors(changeset, fn {message, opts} ->

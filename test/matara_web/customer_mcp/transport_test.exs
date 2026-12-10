@@ -136,7 +136,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     client: client
   } do
     {owner, token} = owner_fixture()
-    unissued = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
+    unissued = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
     invalid = bearer(client, unissued)
     runtime = bearer(client, runtime_fixture(owner))
     session = client |> bearer(token) |> open_session(@path)
@@ -321,7 +321,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     {_, token} = owner_fixture()
     session = client |> bearer(token) |> open_session(@path)
 
-    for {body, code} <- [{"{", -32700}, {"{} {}", -32700}, {"[]", -32600}] do
+    for {body, code} <- [{"{", -32_700}, {"{} {}", -32_700}, {"[]", -32_600}] do
       assert %{status: 400, body: %{"id" => nil, "error" => %{"code" => ^code}}} =
                post_body(session, body, "application/json")
     end

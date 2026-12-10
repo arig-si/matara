@@ -4,8 +4,12 @@ defmodule MataraWeb.Rest.V1.SkillController do
   import MataraWeb.Rest.FileOperations, only: [key: 0, skill: 0]
   import MataraWeb.Rest.FileTransfer, only: [parse_upload: 2]
 
-  alias Matara.{Input, Revisions}
-  alias MataraWeb.Rest.{Errors, FileOperations, FileTransfer, Operations}
+  alias Matara.Input
+  alias Matara.Revisions
+  alias MataraWeb.Rest.Errors
+  alias MataraWeb.Rest.FileOperations
+  alias MataraWeb.Rest.FileTransfer
+  alias MataraWeb.Rest.Operations
 
   plug :parse_upload when action == :create
 
@@ -50,13 +54,13 @@ defmodule MataraWeb.Rest.V1.SkillController do
          do: render(conn, :show, skill: skill, file: file)
   end
 
-  def open_api_operation(:index),
-    do: FileOperations.page(:list_skills, skill(), key())
+  def open_api_operation(:index), do: FileOperations.page(:list_skills, skill(), key())
 
   def open_api_operation(:create) do
     properties = %{file: FileOperations.binary(), name: key()}
 
-    FileOperations.upload(:put_skill, skill(), properties)
+    :put_skill
+    |> FileOperations.upload(skill(), properties)
     |> Map.put(
       :description,
       "Adds a tar.gz Skill with a top-level SKILL.md, at most 1,000 entries and 32 MiB decompressed."
@@ -72,7 +76,8 @@ defmodule MataraWeb.Rest.V1.SkillController do
     response =
       Operations.json_response("OK", MataraWeb.Rest.Schemas.data_schema(skill()))
 
-    FileOperations.build(:delete_skill, [parameter], 200, response)
+    :delete_skill
+    |> FileOperations.build([parameter], 200, response)
     |> Map.put(:description, "Deletes an unused Skill from an editable Revision.")
   end
 end

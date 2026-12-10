@@ -4,7 +4,7 @@ defmodule MataraWeb.UserSessionController do
   alias Matara.Accounts
   alias MataraWeb.UserAuth
 
-  @sign_in_window :timer.minutes(15)
+  @sign_in_window to_timeout(minute: 15)
   @attempts_per_ip 50
   @attempts_per_email 10
 
@@ -81,7 +81,7 @@ defmodule MataraWeb.UserSessionController do
       conn
     else
       {:deny, retry_after} ->
-        minutes = ceil(retry_after / :timer.minutes(1))
+        minutes = ceil(retry_after / to_timeout(minute: 1))
 
         conn
         |> put_flash(:error, "Too many sign-in attempts. Try again in #{minutes} min.")

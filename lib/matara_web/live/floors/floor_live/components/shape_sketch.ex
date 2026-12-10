@@ -5,7 +5,8 @@ defmodule MataraWeb.Floors.FloorLive.Components.ShapeSketch do
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
   import MataraWeb.Components.MishkaTypography, only: [mishka_p: 1]
 
-  alias MataraWeb.Floors.FloorLive.Components.{Section, StationDetailsDrawer}
+  alias MataraWeb.Floors.FloorLive.Components.Section
+  alias MataraWeb.Floors.FloorLive.Components.StationDetailsDrawer
 
   @branch [
     "relative pt-2 pl-3 md:pl-6 md:first:pt-0",

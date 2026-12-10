@@ -1,18 +1,20 @@
 defmodule MataraWeb.GitController do
   use MataraWeb, :controller
 
-  alias Matara.{CrossContext, Repositories}
+  alias Matara.CrossContext
+  alias Matara.Repositories
   alias Matara.Work
   alias MataraWeb.Endpoint
+  alias MataraWeb.Rest.BearerAuth
   alias MataraWeb.Rest.Errors
 
-  plug MataraWeb.Rest.BearerAuth, :text when action != :not_found
+  plug BearerAuth, :text when action != :not_found
 
   def clone_url(%{work_order_id: order_id, name: name}, base_url \\ Endpoint.url()),
     do: base_url <> Endpoint.path("/work_orders/#{order_id}/git/#{name}.git")
 
   def refs(conn, %{"id" => id, "repo" => repo}) do
-    case URI.query_decoder(conn.query_string) |> Enum.to_list() do
+    case conn.query_string |> URI.query_decoder() |> Enum.to_list() do
       [{"service", "git-" <> service}] when service in ["upload-pack", "receive-pack"] ->
         serve(conn, id, repo, service, :advertise)
 
@@ -21,8 +23,7 @@ defmodule MataraWeb.GitController do
     end
   end
 
-  def upload(conn, %{"id" => id, "repo" => repo}),
-    do: serve(conn, id, repo, "upload-pack", :rpc)
+  def upload(conn, %{"id" => id, "repo" => repo}), do: serve(conn, id, repo, "upload-pack", :rpc)
 
   def receive_pack(conn, %{"id" => id, "repo" => repo}),
     do: serve(conn, id, repo, "receive-pack", :rpc)
@@ -44,8 +45,7 @@ defmodule MataraWeb.GitController do
   defp error(conn, {:unknown_repository, id, name}),
     do: conn |> put_status(404) |> text("Work Order #{id} has no Repository #{name}")
 
-  defp error(conn, :unauthenticated),
-    do: MataraWeb.Rest.BearerAuth.unauthenticated(conn, :text)
+  defp error(conn, :unauthenticated), do: BearerAuth.unauthenticated(conn, :text)
 
   defp error(conn, {:rule, message}), do: text(put_status(conn, :conflict), message)
   defp error(conn, {:forbidden, message}), do: text(put_status(conn, :forbidden), message)

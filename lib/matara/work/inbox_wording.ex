@@ -2,19 +2,16 @@ defmodule Matara.Work.InboxWording do
   @moduledoc false
 
   alias Matara.Money
-
-  alias Matara.Work.Events.{
-    AskAnswered,
-    AskAsked,
-    RunnerHeld,
-    WorkItemAmended,
-    WorkItemBudgetChanged,
-    WorkItemCancelled,
-    WorkItemCommitted,
-    WorkItemPushedBack,
-    WorkItemRejected,
-    WorkItemReturned
-  }
+  alias Matara.Work.Events.AskAnswered
+  alias Matara.Work.Events.AskAsked
+  alias Matara.Work.Events.RunnerHeld
+  alias Matara.Work.Events.WorkItemAmended
+  alias Matara.Work.Events.WorkItemBudgetChanged
+  alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.Events.WorkItemCommitted
+  alias Matara.Work.Events.WorkItemPushedBack
+  alias Matara.Work.Events.WorkItemRejected
+  alias Matara.Work.Events.WorkItemReturned
 
   def batch([]), do: "Nothing new."
 

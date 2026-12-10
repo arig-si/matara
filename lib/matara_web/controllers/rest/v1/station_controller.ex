@@ -4,7 +4,8 @@ defmodule MataraWeb.Rest.V1.StationController do
   import MataraWeb.Rest.Operations, only: [write: 4, write: 5]
 
   alias Matara.Revisions
-  alias MataraWeb.Rest.{Operations, Schemas}
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
   alias OpenApiSpex.Schema
 
   plug :require_json_object when action not in [:create, :update]

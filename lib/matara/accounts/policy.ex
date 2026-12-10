@@ -4,8 +4,10 @@ defmodule Matara.Accounts.Policy do
 
   import Matara.Access.Scope, only: [is_admin: 1, is_owner: 1]
 
-  alias Matara.Access.{AccessToken, Scope}
-  alias Matara.Accounts.{User, UserPrincipal}
+  alias Matara.Access.AccessToken
+  alias Matara.Access.Scope
+  alias Matara.Accounts.User
+  alias Matara.Accounts.UserPrincipal
 
   @impl true
   def authorize(action, scope, _params)

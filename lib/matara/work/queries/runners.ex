@@ -3,18 +3,23 @@ defmodule Matara.Work.Queries.Runners do
 
   import Ecto.Query
 
-  alias Matara.{Extensions, Floors, Repo, Revisions}
-  alias Matara.Access.{AccessToken, Scope}
+  alias Matara.Access.AccessToken
+  alias Matara.Access.Scope
+  alias Matara.Extensions
   alias Matara.Extensions.Extension
-  alias Matara.Work.{Ids, Projections, Queries, RunnerPrincipal, WorkItemState}
-
-  alias Matara.Work.Views.{
-    WorkItem,
-    WorkItemAttachment,
-    WorkItemRunner,
-    WorkItemWanted,
-    WorkOrder
-  }
+  alias Matara.Floors
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Work.Ids
+  alias Matara.Work.Projections
+  alias Matara.Work.Queries
+  alias Matara.Work.RunnerPrincipal
+  alias Matara.Work.Views.WorkItem
+  alias Matara.Work.Views.WorkItemAttachment
+  alias Matara.Work.Views.WorkItemRunner
+  alias Matara.Work.Views.WorkItemWanted
+  alias Matara.Work.Views.WorkOrder
+  alias Matara.Work.WorkItemState
 
   @ended_states WorkItemState.ended_strings()
 
@@ -28,29 +33,31 @@ defmodule Matara.Work.Queries.Runners do
       runner = Repo.get(WorkItemRunner, item.id)
 
       {:ok,
-       %{
-         work_item_id: item.id,
-         work_order_id: item.work_order_id,
-         title: item.title,
-         request: body(item.request_text),
-         acceptance: body(item.acceptance_text),
-         commitment: body(item.commitment_text),
-         result: body(item.result_text),
-         state: item.state,
-         attempt: item.attempt,
-         push_back_round: item.push_back_count,
-         handoff_rounds: config.handoff_rounds,
-         budget_nano: item.budget_nano,
-         spent_nano: item.spent_nano,
-         attachments: attachments(config.floor_id, item.id),
-         unread: unread(item.id),
-         actual: runner && runner.actual,
-         session: runner && runner.session,
-         station: config.station,
-         profile: config.profile,
-         stations: with_load(config.stations)
-       }
-       |> Map.merge(customer(item))}
+       Map.merge(
+         %{
+           work_item_id: item.id,
+           work_order_id: item.work_order_id,
+           title: item.title,
+           request: body(item.request_text),
+           acceptance: body(item.acceptance_text),
+           commitment: body(item.commitment_text),
+           result: body(item.result_text),
+           state: item.state,
+           attempt: item.attempt,
+           push_back_round: item.push_back_count,
+           handoff_rounds: config.handoff_rounds,
+           budget_nano: item.budget_nano,
+           spent_nano: item.spent_nano,
+           attachments: attachments(config.floor_id, item.id),
+           unread: unread(item.id),
+           actual: runner && runner.actual,
+           session: runner && runner.session,
+           station: config.station,
+           profile: config.profile,
+           stations: with_load(config.stations)
+         },
+         customer(item)
+       )}
     end
   end
 
@@ -198,7 +205,7 @@ defmodule Matara.Work.Queries.Runners do
   defp within_lifetime?(%{state: state, ended_at: ended_at}) when state in @ended_states,
     do:
       not is_nil(ended_at) and
-        DateTime.before?(DateTime.utc_now(), DateTime.add(ended_at, 1, :hour))
+        DateTime.before?(DateTime.utc_now(), DateTime.shift(ended_at, hour: 1))
 
   defp within_lifetime?(_item), do: true
 

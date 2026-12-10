@@ -1,17 +1,14 @@
 defmodule Matara.Work.Wanted do
   @moduledoc false
 
+  alias Matara.Work.Events.AskAnswered
+  alias Matara.Work.Events.AskAsked
+  alias Matara.Work.Events.AskClosed
+  alias Matara.Work.Events.RunnerHeld
+  alias Matara.Work.Events.RunnerRetried
+  alias Matara.Work.Events.RunnerRunDecided
+  alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.WorkItemState
-
-  alias Matara.Work.Events.{
-    AskAnswered,
-    AskAsked,
-    AskClosed,
-    RunnerHeld,
-    RunnerRetried,
-    RunnerRunDecided,
-    WorkItemCreated
-  }
 
   @ended_states WorkItemState.ended()
   @customer_states [:pushed_back, :in_review]

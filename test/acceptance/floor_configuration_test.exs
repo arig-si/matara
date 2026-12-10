@@ -1,11 +1,10 @@
 defmodule Matara.Acceptance.FloorConfigurationTest do
   use MataraWeb.ConnCase, async: true
 
-  alias Matara.ByID
-
   import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
 
   alias Matara.Accounts
+  alias Matara.ByID
 
   @tag :tmp_dir
   test "configures a Revision with a Skill, promotes it, and freezes it on submission", %{

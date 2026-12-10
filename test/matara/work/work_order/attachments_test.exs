@@ -1,10 +1,12 @@
 defmodule Matara.Work.WorkOrder.AttachmentsTest do
   use ExUnit.Case, async: true
 
-  alias Matara.WorkTexts
-  alias Matara.Work.Events.{Attachment, WorkItemCreated, WorkItemReturned}
+  alias Matara.Work.Events.Attachment
+  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Ids
   alias Matara.Work.WorkOrder
+  alias Matara.WorkTexts
 
   @input String.duplicate("a", 64)
   @returned String.duplicate("b", 64)

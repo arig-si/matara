@@ -3,7 +3,8 @@ defmodule MataraWeb.Floors.FloorLive.Data.Edit do
 
   import MataraWeb.CoreComponents, only: [translate_error: 1]
 
-  alias Matara.{Floors, Revisions}
+  alias Matara.Floors
+  alias Matara.Revisions
 
   @revision_limit 200
 

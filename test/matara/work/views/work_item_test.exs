@@ -2,24 +2,20 @@ defmodule Matara.Work.Views.WorkItemTest do
   use ExUnit.Case, async: true
 
   alias Ecto.Multi
-
-  alias Matara.Work.Events.{
-    WorkItemAccepted,
-    WorkItemAmended,
-    WorkItemBudgetChanged,
-    WorkItemCancelled,
-    WorkItemCommitted,
-    WorkItemCreated,
-    WorkItemPaused,
-    WorkItemPushedBack,
-    WorkItemRejected,
-    WorkItemResumed,
-    WorkItemReturned,
-    WorkItemSpendReported,
-    WorkOrderCreated,
-    WorkOrderSubmitted
-  }
-
+  alias Matara.Work.Events.WorkItemAccepted
+  alias Matara.Work.Events.WorkItemAmended
+  alias Matara.Work.Events.WorkItemBudgetChanged
+  alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.Events.WorkItemCommitted
+  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkItemPaused
+  alias Matara.Work.Events.WorkItemPushedBack
+  alias Matara.Work.Events.WorkItemRejected
+  alias Matara.Work.Events.WorkItemResumed
+  alias Matara.Work.Events.WorkItemReturned
+  alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.Work.Events.WorkOrderCreated
+  alias Matara.Work.Events.WorkOrderSubmitted
   alias Matara.Work.Ids
   alias Matara.Work.Views.WorkItem
 

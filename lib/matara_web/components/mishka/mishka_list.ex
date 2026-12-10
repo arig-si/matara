@@ -23,6 +23,7 @@ defmodule MataraWeb.Components.MishkaList do
   """
 
   use Phoenix.Component
+
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
 
   @doc """
@@ -549,8 +550,7 @@ defmodule MataraWeb.Components.MishkaList do
 
   defp border_class("small", "base"), do: "border-2 [&>li:not(:last-child)]:border-b-2"
 
-  defp border_class("medium", "base"),
-    do: "border-[3px] [&>li:not(:last-child)]:border-b-[3px]"
+  defp border_class("medium", "base"), do: "border-[3px] [&>li:not(:last-child)]:border-b-[3px]"
 
   defp border_class("large", "base"), do: "border-4 [&>li:not(:last-child)]:border-b-4"
 

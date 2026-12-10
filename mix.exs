@@ -77,6 +77,7 @@ defmodule Matara.MixProject do
       {:reach, "~> 2.8", only: [:dev, :test], runtime: false},
       {:ex_ast, "~> 0.16.0", only: [:dev, :test], runtime: false, override: true},
       {:usage_rules, "~> 1.3", only: :dev, runtime: false},
+      {:styler, "~> 1.12", only: [:dev, :test], runtime: false},
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.2"},
       {:typeid_elixir, "~> 1.1"},

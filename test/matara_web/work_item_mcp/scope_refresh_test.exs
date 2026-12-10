@@ -5,7 +5,8 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
     only: [owner_fixture: 0, resource: 3, resource: 4, runtime_fixture: 1]
 
   alias Anubis.Server.Frame
-  alias Matara.{Accounts, CrossContext}
+  alias Matara.Accounts
+  alias Matara.CrossContext
   alias MataraWeb.WorkItemMcp.Server
 
   @protocol "2025-11-25"

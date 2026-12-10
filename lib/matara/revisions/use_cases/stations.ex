@@ -9,21 +9,20 @@ defmodule Matara.Revisions.UseCases.Stations do
   import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, visible_revisions: 1]
 
-  alias Matara.{Floors, Input, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.Configuration
   alias Matara.Extensions.Extension
-
-  alias Matara.Revisions.{
-    MCPServers,
-    Queries,
-    Revision,
-    Station,
-    StationGroup,
-    UseCases
-  }
-
+  alias Matara.Floors
+  alias Matara.Input
   alias Matara.Page
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Revisions.MCPServers
+  alias Matara.Revisions.Queries
+  alias Matara.Revisions.Revision
+  alias Matara.Revisions.Station
+  alias Matara.Revisions.StationGroup
+  alias Matara.Revisions.UseCases
 
   @write_options [log: false, telemetry_event: nil]
 
@@ -50,8 +49,13 @@ defmodule Matara.Revisions.UseCases.Stations do
           },
           distinct: true
 
-      from(reference in subquery(identifiers))
-      |> Page.paginate(:identifier, page, &Function.identity/1, Extension.identifier_regex())
+      Page.paginate(
+        from(reference in subquery(identifiers)),
+        :identifier,
+        page,
+        &Function.identity/1,
+        Extension.identifier_regex()
+      )
     end
   end
 
@@ -277,8 +281,7 @@ defmodule Matara.Revisions.UseCases.Stations do
   end
 
   defp loaded_station(station, %Scope{kind: :runner, station_id: station_id} = scope)
-       when station.id != station_id,
-       do: {:ok, station_projection(station, scope)}
+       when station.id != station_id, do: {:ok, station_projection(station, scope)}
 
   defp loaded_station(station, scope) do
     with :ok <- Queries.Profiles.validate_profiles(station.profiles),

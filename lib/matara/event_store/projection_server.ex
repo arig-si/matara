@@ -1,13 +1,17 @@
 defmodule Matara.EventStore.ProjectionServer do
+  @moduledoc false
   use GenServer
 
   import Ecto.Query
 
-  require Logger
-
   alias Ecto.Multi
-  alias Matara.EventStore.{Projection, ProjectionPosition, Streams, Subscriptions}
+  alias Matara.EventStore.Projection
+  alias Matara.EventStore.ProjectionPosition
+  alias Matara.EventStore.Streams
+  alias Matara.EventStore.Subscriptions
   alias Matara.Repo
+
+  require Logger
 
   @notifications Matara.EventStore.Notifications
   @max_backoff 30_000

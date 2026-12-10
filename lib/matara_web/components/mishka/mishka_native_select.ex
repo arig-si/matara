@@ -17,7 +17,10 @@ defmodule MataraWeb.Components.MishkaNativeSelect do
   """
 
   use Phoenix.Component
+
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
+
+  alias Phoenix.HTML.FormField
 
   @doc """
   Renders a customizable `native_select` input component with options for single or multiple selections.
@@ -105,7 +108,7 @@ defmodule MataraWeb.Components.MishkaNativeSelect do
     attr :disabled, :boolean, required: false, doc: "Specifies this option is disabled"
   end
 
-  attr :field, Phoenix.HTML.FormField, doc: "a form field struct retrieved from the form"
+  attr :field, FormField, doc: "a form field struct retrieved from the form"
 
   attr :rest, :global,
     include: ~w(autocomplete disabled form readonly multiple required title autofocus tabindex),
@@ -113,7 +116,7 @@ defmodule MataraWeb.Components.MishkaNativeSelect do
       "Global attributes can define defaults which are merged with attributes provided by the caller"
 
   @spec mishka_native_select(map()) :: Phoenix.LiveView.Rendered.t()
-  def mishka_native_select(%{field: %Phoenix.HTML.FormField{} = field} = assigns) do
+  def mishka_native_select(%{field: %FormField{} = field} = assigns) do
     errors = if Phoenix.Component.used_input?(field), do: field.errors, else: []
 
     assigns
@@ -294,13 +297,7 @@ defmodule MataraWeb.Components.MishkaNativeSelect do
 
   defp rounded_size(params) when is_binary(params), do: params
 
-  defp border_class(_, variant)
-       when variant in [
-              "default",
-              "shadow",
-              "native"
-            ],
-       do: nil
+  defp border_class(_, variant) when variant in ["default", "shadow", "native"], do: nil
 
   defp border_class("none", _), do: "[&_.select-field]:border-0"
   defp border_class("extra_small", _), do: "[&_.select-field]:border"

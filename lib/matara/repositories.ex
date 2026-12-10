@@ -18,9 +18,13 @@ defmodule Matara.Repositories do
 
   import Ecto.Query
 
-  alias Matara.{Files, Input, Page, Repo}
   alias Matara.Access.Scope
-  alias Matara.Repositories.{GitStorage, Repository}
+  alias Matara.Files
+  alias Matara.Input
+  alias Matara.Page
+  alias Matara.Repo
+  alias Matara.Repositories.GitStorage
+  alias Matara.Repositories.Repository
 
   @doc """
   Creates a Repository of the Work Order given as `work_order_id` and

@@ -1,4 +1,5 @@
 defmodule Matara.Accounts.RuntimePrincipal do
+  @moduledoc false
   alias Matara.Access.Principal
 
   defstruct []

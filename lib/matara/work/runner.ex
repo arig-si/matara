@@ -1,16 +1,13 @@
 defmodule Matara.Work.Runner do
   @moduledoc false
 
+  alias Matara.Work.Events.RunnerCrashesCounted
+  alias Matara.Work.Events.RunnerHeld
+  alias Matara.Work.Events.RunnerNotResponding
+  alias Matara.Work.Events.RunnerRetried
+  alias Matara.Work.Events.RunnerRunDecided
+  alias Matara.Work.Events.RunnerSilencesForgotten
   alias Matara.Work.WorkItemState
-
-  alias Matara.Work.Events.{
-    RunnerCrashesCounted,
-    RunnerHeld,
-    RunnerNotResponding,
-    RunnerRetried,
-    RunnerRunDecided,
-    RunnerSilencesForgotten
-  }
 
   @ended_states WorkItemState.ended_strings()
   @retry_states ~w(in_handoff in_work)
@@ -147,8 +144,7 @@ defmodule Matara.Work.Runner do
          %{released: %{reason: :image_incompatible, run: run}} = runner,
          _params
        )
-       when runner.run <= run,
-       do: [run_decided(runner, run + 1, :retried)]
+       when runner.run <= run, do: [run_decided(runner, run + 1, :retried)]
 
   defp new_run_after_image_incompatible(_runner, _params), do: []
 

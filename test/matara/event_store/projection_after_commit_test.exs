@@ -5,7 +5,8 @@ defmodule Matara.EventStore.ProjectionAfterCommitTest do
 
   alias Ecto.Multi
   alias Matara.EventStore
-  alias Matara.EventStore.{EventData, Projection}
+  alias Matara.EventStore.EventData
+  alias Matara.EventStore.Projection
 
   setup do
     partition = "after-commit-#{System.unique_integer([:positive])}"

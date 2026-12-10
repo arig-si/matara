@@ -11,6 +11,7 @@ defmodule MataraWeb.Components.MishkaDropdown do
   """
 
   use Phoenix.Component
+
   alias Phoenix.LiveView.JS
 
   @doc """

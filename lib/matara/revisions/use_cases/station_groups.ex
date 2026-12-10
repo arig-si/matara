@@ -1,12 +1,17 @@
 defmodule Matara.Revisions.UseCases.StationGroups do
+  @moduledoc false
   import Ecto.Changeset
   import Ecto.Query
   import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, visible_revisions: 1]
 
-  alias Matara.{Input, Repo, Revisions}
-  alias Matara.Revisions.{Station, StationGroup, UseCases}
+  alias Matara.Input
   alias Matara.Page
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Revisions.Station
+  alias Matara.Revisions.StationGroup
+  alias Matara.Revisions.UseCases
 
   def list_groups(scope, revision_id, page) do
     with :ok <- Bodyguard.permit(Revisions, :list_groups, scope),

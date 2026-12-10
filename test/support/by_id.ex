@@ -4,17 +4,17 @@ defmodule Matara.ByID do
   hands it to the context, as a controller does.
   """
 
-  alias Matara.{CrossContext, Floors, Revisions}
+  alias Matara.CrossContext
+  alias Matara.Floors
+  alias Matara.Revisions
 
   def rename_floor(scope, id, attrs),
     do: CrossContext.update_floor(scope, Floors.get_floor!(scope, id), attrs)
 
-  def delete_floor(scope, id),
-    do: CrossContext.delete_floor(scope, Floors.get_floor!(scope, id))
+  def delete_floor(scope, id), do: CrossContext.delete_floor(scope, Floors.get_floor!(scope, id))
 
   @doc "Marks the Floor deleted without asking about its Work Orders."
-  def mark_floor_deleted(scope, id),
-    do: Floors.delete_floor(scope, Floors.get_floor!(scope, id))
+  def mark_floor_deleted(scope, id), do: Floors.delete_floor(scope, Floors.get_floor!(scope, id))
 
   def delete_secret(scope, floor_id, name),
     do: Floors.delete_secret(scope, Floors.get_secret!(scope, floor_id, name))
@@ -28,8 +28,7 @@ defmodule Matara.ByID do
   def update_group(scope, id, attrs),
     do: Revisions.update_group(scope, Revisions.get_group!(scope, id), attrs)
 
-  def delete_group(scope, id),
-    do: Revisions.delete_group(scope, Revisions.get_group!(scope, id))
+  def delete_group(scope, id), do: Revisions.delete_group(scope, Revisions.get_group!(scope, id))
 
   def create_station(scope, revision_id, attrs),
     do: Revisions.create_station(scope, put(attrs, :revision_id, revision_id))

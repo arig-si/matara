@@ -6,11 +6,18 @@ defmodule Matara.Revisions.UseCases.Skills do
   import Matara.Access.Scope, only: [system: 0]
   import Matara.Files, only: [get_files: 2]
 
-  alias Matara.{Files, Input, Repo, Revisions}
   alias Matara.Access.Scope
+  alias Matara.Files
   alias Matara.Files.Storage
-  alias Matara.Revisions.{Queries, Revision, Skill, Station, UseCases}
+  alias Matara.Input
   alias Matara.Page
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Revisions.Queries
+  alias Matara.Revisions.Revision
+  alias Matara.Revisions.Skill
+  alias Matara.Revisions.Station
+  alias Matara.Revisions.UseCases
 
   @key ~r/\A[a-z][a-z0-9-]{0,63}\z/
   @max_skill_entries 1_000

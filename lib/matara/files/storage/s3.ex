@@ -82,16 +82,18 @@ defmodule Matara.Files.Storage.S3 do
       |> Keyword.take([:region, :access_key_id, :secret_access_key])
       |> Keyword.put(:service, :s3)
 
-    Req.new(
-      method: method,
-      url: url,
-      headers: [{"host", url.authority}],
-      aws_sigv4: signature,
-      compressed: false,
-      decode_body: false,
-      redirect: false,
-      retry: false
+    Req.request(
+      [
+        method: method,
+        url: url,
+        headers: [{"host", url.authority}],
+        aws_sigv4: signature,
+        compressed: false,
+        decode_body: false,
+        redirect: false,
+        retry: false
+      ],
+      options
     )
-    |> Req.request(options)
   end
 end

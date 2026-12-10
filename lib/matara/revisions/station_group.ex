@@ -1,5 +1,7 @@
 defmodule Matara.Revisions.StationGroup do
+  @moduledoc false
   use Matara.Schema
+
   import Ecto.Changeset
   import Matara.Configuration
 

@@ -17,9 +17,11 @@ defmodule MataraWeb.Components.MishkaBadge do
   """
 
   use Phoenix.Component
-  alias Phoenix.LiveView.JS
-  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
   use Gettext, backend: MataraWeb.Gettext
+
+  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
+
+  alias Phoenix.LiveView.JS
 
   @icon_positions [
     "right_icon",
@@ -920,8 +922,10 @@ defmodule MataraWeb.Components.MishkaBadge do
 
   defp drop_rest(rest) do
     all_rest =
-      (["pinging", "circle"] ++ @dismiss_positions ++ @indicator_positions ++ @icon_positions)
-      |> Enum.map(&if(is_binary(&1), do: String.to_atom(&1), else: &1))
+      Enum.map(
+        ["pinging", "circle"] ++ @dismiss_positions ++ @indicator_positions ++ @icon_positions,
+        &if(is_binary(&1), do: String.to_atom(&1), else: &1)
+      )
 
     Map.drop(rest, all_rest)
   end

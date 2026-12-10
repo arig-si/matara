@@ -1,12 +1,16 @@
 defmodule Matara.IdentitiesTest do
   use Matara.DataCase, async: true
 
-  import Matara.CrossContext, only: [authenticate_token: 1]
-  alias Matara.{Accounts, CrossContext}
-  alias Matara.Access.{AccessToken, Principal, Scope, Tokens}
-
   import Matara.AcceptanceFixtures, only: [user_token: 1]
   import Matara.AccountsFixtures
+  import Matara.CrossContext, only: [authenticate_token: 1]
+
+  alias Matara.Access.AccessToken
+  alias Matara.Access.Principal
+  alias Matara.Access.Scope
+  alias Matara.Access.Tokens
+  alias Matara.Accounts
+  alias Matara.CrossContext
 
   test "user credentials revoke independently and resolve current roles" do
     admin = admin_scope()

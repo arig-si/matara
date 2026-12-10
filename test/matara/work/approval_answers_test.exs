@@ -1,11 +1,15 @@
 defmodule Matara.Work.ApprovalAnswersTest do
   use Matara.DataCase, async: true
 
+  alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
+  alias Matara.Access.Tokens
+  alias Matara.Accounts
   alias Matara.ByID
-
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
-  alias Matara.Access.{Scope, Tokens}
+  alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.EventStore.Projection
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Projections
   alias Matara.Work.Views.WorkOrderHistoryEntry

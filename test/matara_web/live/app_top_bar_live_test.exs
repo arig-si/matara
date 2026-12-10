@@ -1,12 +1,15 @@
 defmodule MataraWeb.AppTopBarLiveTest do
   use MataraWeb.ConnCase, async: true
 
-  alias Matara.ByID
-
   import Phoenix.LiveViewTest
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Revisions
   alias Matara.Work
+  alias Matara.WorkProjections
 
   setup %{conn: conn} do
     owner = AcceptanceFixtures.user(:owner)

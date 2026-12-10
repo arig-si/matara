@@ -1,23 +1,19 @@
 defmodule MataraWeb.FloorLiveTest do
   use MataraWeb.ConnCase, async: false
 
-  alias Matara.ByID
-
   import Phoenix.LiveViewTest
 
-  alias Matara.{
-    AcceptanceFixtures,
-    Accounts,
-    CrossContext,
-    Extensions,
-    Floors,
-    Repo,
-    Revisions,
-    Work,
-    WorkProjections
-  }
-
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Extensions
+  alias Matara.Floors
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Work
   alias Matara.Work.Views
+  alias Matara.WorkProjections
 
   @moduletag :tmp_dir
 
@@ -227,7 +223,7 @@ defmodule MataraWeb.FloorLiveTest do
 
       assert {:ok, fork} = Revisions.fork_revision(ctx.scope, floor.default_revision_id)
       assert has_element?(view, "#floor-revisions-count", "3")
-      assert tab_labels(view) |> hd() == "Editable3"
+      assert view |> tab_labels() |> hd() == "Editable3"
       assert fork.number == 3
 
       assert {:ok, _} = ByID.rename_floor(ctx.scope, floor.id, %{"name" => "Renamed"})
@@ -286,7 +282,8 @@ defmodule MataraWeb.FloorLiveTest do
       lead = titled_station(ctx.scope, revision_id, top.id, "lead", nil)
       other = titled_station(ctx.scope, revision_id, top.id, "other", nil)
 
-      Repo.get!(Matara.Revisions.StationGroup, top.id)
+      Matara.Revisions.StationGroup
+      |> Repo.get!(top.id)
       |> Ecto.Changeset.change(root_station_id: nil)
       |> Repo.update!()
 

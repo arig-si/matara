@@ -25,8 +25,9 @@ defmodule MataraWeb.Components.MishkaBlockquote do
   """
 
   use Phoenix.Component
-  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
   use Gettext, backend: MataraWeb.Gettext
+
+  import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
 
   @doc """
   The `blockquote` component is used to display stylized quotations with customizable attributes

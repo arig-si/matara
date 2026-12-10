@@ -5,7 +5,8 @@ defmodule Matara.Work.Queries.Attachments do
 
   alias Matara.Access.Scope
   alias Matara.Repo
-  alias Matara.Work.{Ids, Views}
+  alias Matara.Work.Ids
+  alias Matara.Work.Views
 
   @doc """
   Selects `1` for the File named `:file` when it is attached to a Work Item of

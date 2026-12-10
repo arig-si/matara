@@ -1,7 +1,9 @@
 defmodule MataraWeb.Endpoint do
   use Phoenix.Endpoint, otp_app: :matara
 
+  alias MataraWeb.Rest.Errors
   alias Phoenix.LiveDashboard.RequestLogger
+  alias Plug.Conn.InvalidQueryError
 
   # The session will be stored in the cookie and signed,
   # this means its contents can be read but not tampered with.
@@ -77,14 +79,12 @@ defmodule MataraWeb.Endpoint do
   end
 
   # Let the REST parser handle malformed query strings for the API.
-  defp dashboard_request_logger(%Plug.Conn{path_info: ["rest", "v1" | _]} = conn, _opts),
-    do: conn
+  defp dashboard_request_logger(%Plug.Conn{path_info: ["rest", "v1" | _]} = conn, _opts), do: conn
 
   defp dashboard_request_logger(
          %Plug.Conn{path_info: ["work_orders", _, "git" | _]} = conn,
          _opts
-       ),
-       do: conn
+       ), do: conn
 
   defp dashboard_request_logger(%Plug.Conn{path_info: ["work_items", _, "mcp", _]} = conn, _opts),
     do: conn
@@ -142,8 +142,8 @@ defmodule MataraWeb.Endpoint do
   defp fetch_rest_query(conn) do
     Plug.Conn.fetch_query_params(conn)
   rescue
-    _error in Plug.Conn.InvalidQueryError ->
-      conn |> MataraWeb.Rest.Errors.bad_request() |> Plug.Conn.halt()
+    _error in InvalidQueryError ->
+      conn |> Errors.bad_request() |> Plug.Conn.halt()
   end
 
   # Parsing runs before the router can negotiate a format for the REST API.
@@ -158,21 +158,18 @@ defmodule MataraWeb.Endpoint do
   defp parse_request(%Plug.Conn{path_info: ["rest", "v1" | _]} = conn, _opts) do
     Plug.Parsers.call(conn, @request_parsers)
   rescue
-    _error in [Plug.Parsers.ParseError, Plug.Conn.InvalidQueryError] ->
-      conn |> MataraWeb.Rest.Errors.bad_request() |> Plug.Conn.halt()
+    _error in [Plug.Parsers.ParseError, InvalidQueryError] ->
+      conn |> Errors.bad_request() |> Plug.Conn.halt()
 
     _error in Plug.Parsers.RequestTooLargeError ->
-      conn |> MataraWeb.Rest.Errors.request_too_large() |> Plug.Conn.halt()
+      conn |> Errors.request_too_large() |> Plug.Conn.halt()
   end
 
-  defp parse_request(%Plug.Conn{path_info: ["work_items", _id, "mcp"]} = conn, _opts),
-    do: conn
+  defp parse_request(%Plug.Conn{path_info: ["work_items", _id, "mcp"]} = conn, _opts), do: conn
 
-  defp parse_request(%Plug.Conn{path_info: ["work_orders", _, "git" | _]} = conn, _opts),
-    do: conn
+  defp parse_request(%Plug.Conn{path_info: ["work_orders", _, "git" | _]} = conn, _opts), do: conn
 
-  defp parse_request(%Plug.Conn{path_info: ["work_items", _, "mcp", _]} = conn, _opts),
-    do: conn
+  defp parse_request(%Plug.Conn{path_info: ["work_items", _, "mcp", _]} = conn, _opts), do: conn
 
   defp parse_request(conn, _opts) do
     if custom_transport_path?(conn.path_info),

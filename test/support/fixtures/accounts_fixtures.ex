@@ -1,8 +1,10 @@
 defmodule Matara.AccountsFixtures do
+  @moduledoc false
   import Ecto.Query
 
   alias Matara.Accounts
-  alias Matara.Accounts.{User, UserToken}
+  alias Matara.Accounts.User
+  alias Matara.Accounts.UserToken
   alias Matara.Repo
 
   def unique_user_email, do: "user#{System.unique_integer()}@example.com"

@@ -3,7 +3,10 @@ defmodule Matara.Work.Projections.ApprovalClosing do
 
   alias Ecto.Multi
   alias Matara.EventStore.Projection
-  alias Matara.Work.{Codec, History, Partition, UseCases}
+  alias Matara.Work.Codec
+  alias Matara.Work.History
+  alias Matara.Work.Partition
+  alias Matara.Work.UseCases
 
   def projection do
     %Projection{

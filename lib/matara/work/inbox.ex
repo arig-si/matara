@@ -1,21 +1,18 @@
 defmodule Matara.Work.Inbox do
   @moduledoc false
 
+  alias Matara.Work.Events.AskAnswered
+  alias Matara.Work.Events.AskAsked
+  alias Matara.Work.Events.RunnerHeld
+  alias Matara.Work.Events.WorkItemAmended
+  alias Matara.Work.Events.WorkItemBudgetChanged
+  alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.Events.WorkItemCommitted
+  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkItemPushedBack
+  alias Matara.Work.Events.WorkItemRejected
+  alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.WorkItemState
-
-  alias Matara.Work.Events.{
-    AskAnswered,
-    AskAsked,
-    RunnerHeld,
-    WorkItemAmended,
-    WorkItemBudgetChanged,
-    WorkItemCancelled,
-    WorkItemCommitted,
-    WorkItemCreated,
-    WorkItemPushedBack,
-    WorkItemRejected,
-    WorkItemReturned
-  }
 
   @ended_states WorkItemState.ended()
   @inbox_holds [:gave_up, :crashes, :image_incompatible]

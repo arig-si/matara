@@ -1,11 +1,14 @@
 defmodule MataraWeb.WorkItemMcp.ReadsTest do
   use Matara.DataCase, async: true
 
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
   alias Matara.ByID
-
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
+  alias Matara.CrossContext
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Views.WorkItemInbox
+  alias Matara.WorkProjections
   alias MataraWeb.WorkItemMcp.Reads
 
   test "inbox returns formatted messages and advances the runner's cursor" do

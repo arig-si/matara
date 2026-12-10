@@ -1,14 +1,20 @@
 defmodule Matara.Work.AttachmentsTest do
   use Matara.DataCase, async: true
 
-  alias Matara.ByID
-
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Floors, Revisions}
+  alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
+  alias Matara.Floors
+  alias Matara.Revisions
   alias Matara.Revisions.Revision
   alias Matara.Work
   alias Matara.Work.Codec
-  alias Matara.Work.Events.{Attachment, WorkItemCreated, WorkItemReturned}
+  alias Matara.Work.Events.Attachment
+  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Views
 
   @moduletag :tmp_dir

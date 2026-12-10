@@ -24,8 +24,7 @@ defmodule Matara.Money do
     end
   end
 
-  def format(nano) when is_integer(nano) and nano > 0 and nano < @nano_per_cent,
-    do: "<$0.01"
+  def format(nano) when is_integer(nano) and nano > 0 and nano < @nano_per_cent, do: "<$0.01"
 
   def format(nano) when is_integer(nano) do
     dollars = Decimal.round(Decimal.new(1, abs(nano), -9), 2)

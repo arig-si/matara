@@ -1,7 +1,10 @@
 defmodule Matara.Revisions.StaleStructTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions}
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
+  alias Matara.CrossContext
+  alias Matara.Revisions
 
   setup do
     scope = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))

@@ -1,4 +1,5 @@
 defmodule MataraWeb.Rest.Errors do
+  @moduledoc false
   import Phoenix.Controller, only: [json: 2]
   import Plug.Conn
 
@@ -20,8 +21,7 @@ defmodule MataraWeb.Rest.Errors do
   def context(conn, :conflict), do: detail(conn, 409, message(:conflict))
   def context(conn, {:rule, _} = reason), do: detail(conn, 409, message(reason))
 
-  def context(conn, %Ecto.Changeset{} = changeset),
-    do: invalid(conn, changeset_fields(changeset))
+  def context(conn, %Ecto.Changeset{} = changeset), do: invalid(conn, changeset_fields(changeset))
 
   def message(:unauthenticated), do: "Authentication required"
   def message(:forbidden), do: "Forbidden"
@@ -48,7 +48,7 @@ defmodule MataraWeb.Rest.Errors do
       opts[:path] ||
         %{regarding_id: "regarding", budget_nano: "budget", delta_nano: "amount"}[field] || field
 
-    "#{field} #{reason}" |> end_sentence()
+    end_sentence("#{field} #{reason}")
   end
 
   def tool_message(reason), do: reason |> message() |> end_sentence()

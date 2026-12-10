@@ -4,7 +4,10 @@ defmodule MataraWeb.Rest.SecretsTest do
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
 
-  alias Matara.{Floors, Repo, Revisions}
+  alias Matara.Floors
+  alias Matara.Floors.Secret
+  alias Matara.Repo
+  alias Matara.Revisions
 
   setup do
     {owner, token} = owner_fixture()
@@ -25,7 +28,7 @@ defmodule MataraWeb.Rest.SecretsTest do
     secret = path <> "/crm-token"
     admin = user_token(user(:admin)).token
     viewer = user_token(user(:viewer)).token
-    assert request(admin, :put, secret, %{"value" => "Bearer denied"}) |> json_response(403)
+    assert admin |> request(:put, secret, %{"value" => "Bearer denied"}) |> json_response(403)
 
     put = request(token, :put, secret, %{"value" => "Bearer first"})
 
@@ -35,10 +38,10 @@ defmodule MataraWeb.Rest.SecretsTest do
     assert map_size(metadata) == 2
     assert {:ok, _, 0} = DateTime.from_iso8601(at)
     assert_operation_response(put, "set_secret")
-    assert request(admin, :put, secret, %{"value" => "Bearer denied"}) |> json_response(403)
-    assert request(admin, :delete, secret) |> json_response(403)
+    assert admin |> request(:put, secret, %{"value" => "Bearer denied"}) |> json_response(403)
+    assert admin |> request(:delete, secret) |> json_response(403)
 
-    assert request(viewer, :get, path) |> json_response(200) == %{
+    assert viewer |> request(:get, path) |> json_response(200) == %{
              "data" => [metadata],
              "next_after" => nil
            }
@@ -48,7 +51,7 @@ defmodule MataraWeb.Rest.SecretsTest do
     assert resource(token, :delete, secret) == updated
     assert_error_sent 404, fn -> request(token, :delete, secret) end
 
-    assert request(token, :get, path) |> json_response(200) == %{
+    assert token |> request(:get, path) |> json_response(200) == %{
              "data" => [],
              "next_after" => nil
            }
@@ -72,10 +75,10 @@ defmodule MataraWeb.Rest.SecretsTest do
     assert_operation_response(page, "list_secrets")
 
     assert %{"data" => [%{"name" => "crm0"}], "next_after" => nil} =
-             request(token, :get, path <> "?after=crm-token") |> json_response(200)
+             token |> request(:get, path <> "?after=crm-token") |> json_response(200)
 
     assert %{"errors" => %{"after" => _, "limit" => _}} =
-             request(token, :get, path <> "?after=CRM&limit=101") |> json_response(422)
+             token |> request(:get, path <> "?after=CRM&limit=101") |> json_response(422)
   end
 
   test "invalid bodies and names are rejected without retaining or echoing submitted values", %{
@@ -103,7 +106,7 @@ defmodule MataraWeb.Rest.SecretsTest do
     end
 
     assert %{"errors" => %{"name" => [_]}} =
-             request(token, :put, path <> "/CRM", %{"value" => sentinel}) |> json_response(422)
+             token |> request(:put, path <> "/CRM", %{"value" => sentinel}) |> json_response(422)
 
     malformed =
       build_conn()
@@ -138,7 +141,7 @@ defmodule MataraWeb.Rest.SecretsTest do
     resource(token, :put, path <> "/crm-token", %{"value" => value})
     resource(token, :put, path <> "/crm-unused", %{"value" => "Bearer unused"})
 
-    row = Repo.get_by!(Matara.Floors.Secret, floor_id: floor, name: "crm-token")
+    row = Repo.get_by!(Secret, floor_id: floor, name: "crm-token")
     refute row.ciphertext =~ value
     refute inspect(row) =~ row.ciphertext
 
@@ -165,7 +168,7 @@ defmodule MataraWeb.Rest.SecretsTest do
     assert {:ok, [{"authorization", ^replacement}, {"x-tenant", "acme"}]} =
              Floors.resolve_secret_headers(floor, headers)
 
-    Repo.update_all(Matara.Floors.Secret, set: [ciphertext: "corrupt"])
+    Repo.update_all(Secret, set: [ciphertext: "corrupt"])
     assert {:error, :secret_unavailable} = Floors.resolve_secret_headers(floor, headers)
 
     assert {:ok, [{"x-tenant", "acme"}]} =
@@ -208,20 +211,22 @@ defmodule MataraWeb.Rest.SecretsTest do
     %{owner: owner, token: token, revision: revision, path: path, floor: floor} = context
     runtime = runtime_fixture(owner)
     station(token, revision, [])
-    root = submit(token, floor) |> json_response(201) |> get_in(["data", "root_item_id"])
+    root = token |> submit(floor) |> json_response(201) |> get_in(["data", "root_item_id"])
     runner = resource(runtime, :post, "/items/#{root}/runner-token", %{"run" => 1})["token"]
 
     for {credential, status} <- [{runner, 403}, {runtime, 404}] do
-      assert request(credential, :get, path) |> json_response(status)
+      assert credential |> request(:get, path) |> json_response(status)
 
-      assert request(credential, :put, path <> "/crm-token", %{"value" => "Bearer fixture"})
+      assert credential
+             |> request(:put, path <> "/crm-token", %{"value" => "Bearer fixture"})
              |> json_response(status)
 
       if credential == runner,
         do: assert_error_sent(404, fn -> request(runner, :delete, path <> "/crm-token") end),
-        else: assert(request(runtime, :delete, path <> "/crm-token") |> json_response(404))
+        else: assert(runtime |> request(:delete, path <> "/crm-token") |> json_response(404))
 
-      assert request(credential, :get, "/revisions/#{revision}/secret-references")
+      assert credential
+             |> request(:get, "/revisions/#{revision}/secret-references")
              |> json_response(status)
     end
   end
@@ -244,7 +249,7 @@ defmodule MataraWeb.Rest.SecretsTest do
                "detail" => "Station sales requires Floor secret crm-token, which is not set."
              }
            } =
-             submit(token, floor) |> json_response(409)
+             token |> submit(floor) |> json_response(409)
 
     assert %{frozen: false} =
              Revisions.get_revision!(Matara.Accounts.scope_for_user(owner), revision)
@@ -260,7 +265,7 @@ defmodule MataraWeb.Rest.SecretsTest do
     resource(token, :put, path <> "/crm-unused", %{"value" => "Bearer unused"})
     resource(token, :put, path <> "/crm-token", %{"value" => value})
     assert resource(token, :get, status) == [%{"name" => "crm-token", "set" => true}]
-    assert submit(token, floor) |> json_response(201)
+    assert token |> submit(floor) |> json_response(201)
 
     fork = resource(token, :post, "/revisions/#{revision}/fork")["id"]
 
@@ -269,7 +274,7 @@ defmodule MataraWeb.Rest.SecretsTest do
            ]
 
     resource(token, :delete, path <> "/crm-token")
-    assert submit(token, floor) |> json_response(409)
+    assert token |> submit(floor) |> json_response(409)
   end
 
   defp crm do

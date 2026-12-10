@@ -1,10 +1,13 @@
 defmodule Matara.AskTest do
   use Matara.DataCase, async: true
 
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
   alias Matara.ByID
-
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
+  alias Matara.CrossContext
+  alias Matara.Revisions
   alias Matara.Work
+  alias Matara.WorkProjections
 
   test "submitter and other Owners can answer customer Asks while Stations answer their own" do
     projections = WorkProjections.start()

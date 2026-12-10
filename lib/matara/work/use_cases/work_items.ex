@@ -3,11 +3,20 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   import Ecto.Query
 
-  alias Matara.{Floors, Page, Repo, Repositories, Revisions, Work}
   alias Matara.Access.Scope
-  alias Matara.Work.{Ids, Text, Views}
-  alias Matara.Work.{Queries, UseCases, WorkOrder}
+  alias Matara.Floors
+  alias Matara.Page
+  alias Matara.Repo
+  alias Matara.Repositories
+  alias Matara.Revisions
+  alias Matara.Work
   alias Matara.Work.Events.Attachment
+  alias Matara.Work.Ids
+  alias Matara.Work.Queries
+  alias Matara.Work.Text
+  alias Matara.Work.UseCases
+  alias Matara.Work.Views
+  alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Params
 
   @actions %{

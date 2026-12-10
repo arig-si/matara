@@ -1,4 +1,5 @@
 defmodule Matara.EventStore.Supervisor do
+  @moduledoc false
   use Supervisor
 
   alias Matara.EventStore.Subscriptions

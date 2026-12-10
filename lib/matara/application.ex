@@ -5,10 +5,13 @@ defmodule Matara.Application do
 
   use Application
 
+  alias Ecto.Adapters.SQL.Sandbox
+  alias Matara.EventStore.Projection
+
   @impl true
   def start(_type, _args) do
     children = [
-      {Matara.RateLimit, [clean_period: :timer.minutes(1)]},
+      {Matara.RateLimit, [clean_period: to_timeout(minute: 1)]},
       MataraWeb.Telemetry,
       Matara.Repo,
       Matara.EventStore.Supervisor,
@@ -43,19 +46,19 @@ defmodule Matara.Application do
   end
 
   defp heartbeat_children do
-    if Matara.Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox,
+    if Matara.Repo.config()[:pool] == Sandbox,
       do: [],
       else: [Matara.Work.RunnerWatch]
   end
 
   defp projections do
-    if Matara.Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox,
+    if Matara.Repo.config()[:pool] == Sandbox,
       do: [],
       else: [
-        {Matara.EventStore.Projection, Matara.Work.Projections.Inbox.projection()},
-        {Matara.EventStore.Projection, Matara.Work.Projections.Wanted.projection()},
-        {Matara.EventStore.Projection, Matara.Work.Projections.History.projection()},
-        {Matara.EventStore.Projection, Matara.Work.Projections.ApprovalClosing.projection()}
+        {Projection, Matara.Work.Projections.Inbox.projection()},
+        {Projection, Matara.Work.Projections.Wanted.projection()},
+        {Projection, Matara.Work.Projections.History.projection()},
+        {Projection, Matara.Work.Projections.ApprovalClosing.projection()}
       ]
   end
 

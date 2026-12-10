@@ -1,11 +1,15 @@
 defmodule Matara.CrossContext.FloorRowsTest do
   use MataraWeb.ConnCase, async: true
 
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
   alias Matara.ByID
-
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, Repo, WorkProjections}
+  alias Matara.CrossContext
+  alias Matara.Repo
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Views
+  alias Matara.WorkProjections
 
   setup do
     owner = AcceptanceFixtures.user(:owner)

@@ -1,12 +1,18 @@
 defmodule MataraWeb.CustomerMcp.SnapshotTest do
   use Matara.DataCase, async: true
 
-  alias Matara.ByID
-
   import Matara.CrossContext, only: [authenticate_token: 1]
-  alias Matara.{AcceptanceFixtures, CrossContext, Revisions, WorkProjections}
+
+  alias Matara.AcceptanceFixtures
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Revisions
   alias Matara.Work
-  alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkItemWanted, WorkOrderHistoryEntry}
+  alias Matara.Work.Views.WorkItem
+  alias Matara.Work.Views.WorkItemRunner
+  alias Matara.Work.Views.WorkItemWanted
+  alias Matara.Work.Views.WorkOrderHistoryEntry
+  alias Matara.WorkProjections
   alias MataraWeb.CustomerMcp.Snapshot
   alias MataraWeb.WorkJson
 

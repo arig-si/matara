@@ -1,9 +1,11 @@
 defmodule Matara.Floors.Queries.Files do
+  @moduledoc false
   import Ecto.Query
 
-  alias Matara.{Files, Repo}
   alias Matara.Access.Scope
+  alias Matara.Files
   alias Matara.Floors.FloorFile
+  alias Matara.Repo
 
   def file_exists?(floor_id, sha256, visible \\ & &1) do
     Files.digest?(sha256) and Repo.exists?(floor_file(floor_id, sha256, visible))

@@ -1,12 +1,16 @@
 defmodule MataraWeb.Floors.FloorsLive do
+  @moduledoc false
   use MataraWeb, :live_view
 
-  alias Matara.{CrossContext, Floors, Work}
+  import MataraWeb.WorkComponents, only: [load_more: 1]
+
+  alias Matara.CrossContext
+  alias Matara.Floors
+  alias Matara.Work
   alias MataraWeb.Components.Layouts.ListPage
   alias MataraWeb.Components.MishkaTable
   alias MataraWeb.Components.Molecules.ListTable
   alias MataraWeb.Floors.FloorsLive.Components.Cells
-  import MataraWeb.WorkComponents, only: [load_more: 1]
 
   @page_size 50
 

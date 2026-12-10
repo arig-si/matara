@@ -5,7 +5,11 @@ defmodule MataraWeb.Rest.ExtensionsTest do
   import Matara.Work, only: [extension_for_runner: 3]
   import OpenApiSpex.TestAssertions
 
-  alias Matara.{Accounts, CrossContext, Repo, Revisions}
+  alias Matara.Accounts
+  alias Matara.CrossContext
+  alias Matara.Extensions.Extension
+  alias Matara.Repo
+  alias Matara.Revisions
 
   @registry "/extensions"
   @identifier "com.example.tickets"
@@ -36,12 +40,12 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     runtime = runtime_fixture(ctx.user)
 
     for credential <- [viewer, admin, runtime] do
-      assert request(credential, :get, @registry) |> json_response(403)
-      assert request(credential, :put, @path, %{"address" => @address}) |> json_response(403)
+      assert credential |> request(:get, @registry) |> json_response(403)
+      assert credential |> request(:put, @path, %{"address" => @address}) |> json_response(403)
       assert_error_sent 404, fn -> request(credential, :delete, @path) end
     end
 
-    assert request(nil, :get, @registry) |> json_response(401)
+    assert nil |> request(:get, @registry) |> json_response(401)
     first = request(ctx.owner, :put, @path, %{"address" => @address})
     assert get_resp_header(first, "cache-control") == ["no-store"]
     assert_operation_response(first, "register_extension")
@@ -62,7 +66,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
              json_response(list, 200)
 
     assert %{"data" => [^metadata], "next_after" => nil} =
-             request(ctx.owner, :get, @registry <> "?after=com.example.a") |> json_response(200)
+             ctx.owner |> request(:get, @registry <> "?after=com.example.a") |> json_response(200)
 
     assert resource(ctx.owner, :delete, @path) == metadata
     assert_error_sent 404, fn -> request(ctx.owner, :delete, @path) end
@@ -79,7 +83,8 @@ defmodule MataraWeb.Rest.ExtensionsTest do
           Enum.join(List.duplicate(String.duplicate("a", 63), 4), ".")
         ] do
       assert %{"errors" => %{"identifier" => [_]}} =
-               request(ctx.owner, :put, "/extensions/#{identifier}", %{"address" => @address})
+               ctx.owner
+               |> request(:put, "/extensions/#{identifier}", %{"address" => @address})
                |> json_response(422)
     end
 
@@ -98,11 +103,12 @@ defmodule MataraWeb.Rest.ExtensionsTest do
           "http://tickets.example/#"
         ] do
       assert %{"errors" => %{"address" => [_]}} =
-               request(ctx.owner, :put, @path, %{"address" => address}) |> json_response(422)
+               ctx.owner |> request(:put, @path, %{"address" => address}) |> json_response(422)
     end
 
     assert %{"errors" => %{"after" => _, "limit" => _}} =
-             request(ctx.owner, :get, @registry <> "?after=invalid&limit=101")
+             ctx.owner
+             |> request(:get, @registry <> "?after=invalid&limit=101")
              |> json_response(422)
 
     address = "http://[::1]:65535/" <> String.duplicate("a", 2_049)
@@ -120,7 +126,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
                  "Station aa requires Extension #{@identifier}, which is not registered."
              }
            } =
-             submit(ctx) |> json_response(409)
+             ctx |> submit() |> json_response(409)
 
     assert %{frozen: false} =
              Revisions.get_revision!(Accounts.scope_for_user(ctx.user), ctx.revision)
@@ -145,7 +151,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
              ],
              "next_after" => nil
            } =
-             request(viewer, :get, status <> "?after=com.example.a") |> json_response(200)
+             viewer |> request(:get, status <> "?after=com.example.a") |> json_response(200)
 
     register(ctx.owner, @path, @address)
     resource(ctx.owner, :delete, @path)
@@ -170,7 +176,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     mixed = [profile("codex"), remote]
 
     assert %{"errors" => %{"extensions" => [_], "setup" => [_]}} =
-             request(ctx.owner, :patch, path, %{"profiles" => mixed}) |> json_response(422)
+             ctx.owner |> request(:patch, path, %{"profiles" => mixed}) |> json_response(422)
 
     assert %{"extensions" => empty, "setup" => nil} =
              resource(ctx.owner, :patch, path, %{
@@ -182,7 +188,8 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     assert empty == %{}
 
     assert %{"errors" => %{"extensions" => [_], "setup" => [_]}} =
-             request(ctx.owner, :patch, path, %{"extensions" => %{}, "setup" => ""})
+             ctx.owner
+             |> request(:patch, path, %{"extensions" => %{}, "setup" => ""})
              |> json_response(422)
 
     for {field, value} <- [
@@ -194,7 +201,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
           {"setup", 2}
         ] do
       assert %{"errors" => %{^field => [_]}} =
-               request(ctx.owner, :patch, path, %{field => value}) |> json_response(422)
+               ctx.owner |> request(:patch, path, %{field => value}) |> json_response(422)
     end
   end
 
@@ -215,9 +222,10 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     runner = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})["token"]
     {:ok, scope} = CrossContext.authenticate_token(runner)
 
-    assert request(runner, :get, @registry) |> json_response(403)
+    assert runner |> request(:get, @registry) |> json_response(403)
 
-    assert request(runner, :get, "/revisions/#{ctx.revision}/extension-references")
+    assert runner
+           |> request(:get, "/revisions/#{ctx.revision}/extension-references")
            |> json_response(403)
 
     assert [%{} = topology] = resource(runner, :get, "/revisions/#{ctx.revision}/stations")
@@ -237,7 +245,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
 
     updated_address = "https://new.example/path"
     replacement = register(ctx.owner, @path, updated_address)
-    stored = Repo.get!(Matara.Extensions.Extension, @identifier)
+    stored = Repo.get!(Extension, @identifier)
 
     ciphertext_hidden? =
       not String.contains?(stored.ciphertext, replacement["key"]) and
@@ -280,7 +288,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
              "run" => 1
            }
 
-    Repo.update_all(Matara.Extensions.Extension, set: [ciphertext: "corrupt"])
+    Repo.update_all(Extension, set: [ciphertext: "corrupt"])
 
     assert {:error, :extension_unavailable} =
              extension_for_runner(scope, item, @identifier)

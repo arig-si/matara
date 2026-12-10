@@ -1,4 +1,5 @@
 defmodule Matara.Encryption do
+  @moduledoc false
   def encrypt(value, salt), do: Phoenix.Token.encrypt(current_key(), salt, value)
 
   def decrypt(ciphertext, salt) do

@@ -1,6 +1,7 @@
 defmodule Matara.Repositories.Repository do
   @moduledoc false
   use Matara.Schema
+
   import Ecto.Changeset
 
   alias Matara.Input

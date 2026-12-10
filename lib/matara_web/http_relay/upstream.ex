@@ -9,39 +9,41 @@ defmodule MataraWeb.HttpRelay.Upstream do
   # The worker owns the upstream socket so the relay can observe caller and
   # item termination even while Mint is blocked connecting, writing or reading.
   def exchange(conn, item_id, uri, target, headers, body, respond) do
-    with downstream when downstream != :closed <- watch_downstream(conn) do
-      relay = Process.alias()
+    case watch_downstream(conn) do
+      downstream when downstream != :closed ->
+        relay = Process.alias()
 
-      {worker, monitor} =
-        :erlang.spawn_opt(
-          fn ->
-            :ok = Work.subscribe_work_item_ended(item_id)
-            request(relay, item_id, uri, conn.method, target, headers, body)
-          end,
-          [:link, :monitor]
-        )
+        {worker, monitor} =
+          :erlang.spawn_opt(
+            fn ->
+              :ok = Work.subscribe_work_item_ended(item_id)
+              request(relay, item_id, uri, conn.method, target, headers, body)
+            end,
+            [:link, :monitor]
+          )
 
-      exchange = %{
-        worker: worker,
-        monitor: monitor,
-        relay: relay,
-        item_id: item_id,
-        downstream: downstream
-      }
+        exchange = %{
+          worker: worker,
+          monitor: monitor,
+          relay: relay,
+          item_id: item_id,
+          downstream: downstream
+        }
 
-      result =
-        try do
-          receive_response(exchange, conn, nil, respond, :before_dispatch)
-        after
-          stop_relay_messages(relay)
-          stop_worker(worker)
-          Process.demonitor(monitor, [:flush])
-          stop_watching(downstream)
-        end
+        result =
+          try do
+            receive_response(exchange, conn, nil, respond, :before_dispatch)
+          after
+            stop_relay_messages(relay)
+            stop_worker(worker)
+            Process.demonitor(monitor, [:flush])
+            stop_watching(downstream)
+          end
 
-      preserve_pipeline(result, downstream)
-    else
-      :closed -> disconnected(conn)
+        preserve_pipeline(result, downstream)
+
+      :closed ->
+        disconnected(conn)
     end
   end
 
@@ -79,17 +81,18 @@ defmodule MataraWeb.HttpRelay.Upstream do
   end
 
   defp dispatch(upstream, relay, item_id, method, target, headers, body) do
-    with {:ok, upstream, ref} <- start_request(upstream, method, target, headers, body) do
-      # Read an early upstream response even if the server stops reading the
-      # upload. Mint's request is registered once, with a known body length.
-      writer = write_body(upstream, ref, body)
+    case start_request(upstream, method, target, headers, body) do
+      {:ok, upstream, ref} ->
+        # Read an early upstream response even if the server stops reading the
+        # upload. Mint's request is registered once, with a known body length.
+        writer = write_body(upstream, ref, body)
 
-      try do
-        read_response(upstream, HTTP.get_socket(upstream), relay, item_id)
-      after
-        if writer, do: stop_worker(writer)
-      end
-    else
+        try do
+          read_response(upstream, HTTP.get_socket(upstream), relay, item_id)
+        after
+          if writer, do: stop_worker(writer)
+        end
+
       {:error, _upstream, %Mint.HTTPError{}} ->
         send(relay, {relay, :before_dispatch})
 
@@ -270,12 +273,7 @@ defmodule MataraWeb.HttpRelay.Upstream do
     end
   end
 
-  defp handle_events(
-         [{:data, _ref, data} | events],
-         %{state: :chunked} = conn,
-         status,
-         respond
-       ) do
+  defp handle_events([{:data, _ref, data} | events], %{state: :chunked} = conn, status, respond) do
     case safely(fn -> Plug.Conn.chunk(conn, data) end) do
       {:ok, conn} -> handle_events(events, conn, status, respond)
       _ -> disconnected(conn)
@@ -283,8 +281,7 @@ defmodule MataraWeb.HttpRelay.Upstream do
   end
 
   defp handle_events([{:done, _ref} | _], conn, status, _respond)
-       when is_integer(status) and status >= 200,
-       do: {:ok, conn}
+       when is_integer(status) and status >= 200, do: {:ok, conn}
 
   defp handle_events([_informational_or_trailers | events], conn, status, respond),
     do: handle_events(events, conn, status, respond)
@@ -302,8 +299,7 @@ defmodule MataraWeb.HttpRelay.Upstream do
 
   defp watch_downstream(%{
          adapter: {Bandit.Adapter, %{transport: %Bandit.HTTP2.Stream{connection_pid: pid}}}
-       }),
-       do: {:stream, Process.monitor(pid)}
+       }), do: {:stream, Process.monitor(pid)}
 
   defp watch_downstream(_conn), do: nil
 

@@ -1,13 +1,20 @@
 defmodule Matara.Work.RunnerTokensTest do
   use Matara.DataCase, async: true
 
-  alias Matara.ByID
-
   import Ecto.Query
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
-  alias Matara.Access.{AccessToken, Principal, Scope, Tokens}
+  alias Matara.AcceptanceFixtures
+  alias Matara.Access.AccessToken
+  alias Matara.Access.Principal
+  alias Matara.Access.Scope
+  alias Matara.Access.Tokens
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
+  alias Matara.Revisions
   alias Matara.Work
+  alias Matara.Work.Ids
   alias Matara.Work.Views.WorkItem
 
   @runtime %Scope{kind: :runtime}
@@ -54,8 +61,7 @@ defmodule Matara.Work.RunnerTokensTest do
     token
   end
 
-  defp unknown_item_principal,
-    do: %Principal{kind: "runner", id: "#{Matara.Work.Ids.new_work_item_id()}/1"}
+  defp unknown_item_principal, do: %Principal{kind: "runner", id: "#{Ids.new_work_item_id()}/1"}
 
   defp cancel(ctx) do
     {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
@@ -69,7 +75,7 @@ defmodule Matara.Work.RunnerTokensTest do
   end
 
   defp ended_ago(ctx, seconds) do
-    ended_at = DateTime.add(DateTime.utc_now(), -seconds, :second)
+    ended_at = DateTime.shift(DateTime.utc_now(), second: -seconds)
 
     {1, _} =
       Repo.update_all(from(item in WorkItem, where: item.id == ^ctx.root),
@@ -99,7 +105,7 @@ defmodule Matara.Work.RunnerTokensTest do
     end
 
     test "needs a Work Item and a positive Run", ctx do
-      for id <- ["nope", to_string(Matara.Work.Ids.new_work_item_id())] do
+      for id <- ["nope", to_string(Ids.new_work_item_id())] do
         assert {:error, :not_found} = Work.mint_runner_token(@runtime, id, %{"run" => 1})
       end
 

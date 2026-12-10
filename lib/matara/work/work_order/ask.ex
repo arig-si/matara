@@ -5,7 +5,9 @@ defmodule Matara.Work.WorkOrder.Ask do
 
   import Ecto.Changeset
 
-  alias Matara.Work.Events.{AskAnswered, AskAsked, AskClosed}
+  alias Matara.Work.Events.AskAnswered
+  alias Matara.Work.Events.AskAsked
+  alias Matara.Work.Events.AskClosed
   alias Matara.Work.Ids
 
   @primary_key false

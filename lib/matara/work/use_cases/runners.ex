@@ -3,11 +3,28 @@ defmodule Matara.Work.UseCases.Runners do
 
   import Ecto.Query
 
-  alias Matara.{Floors, Input, Page, Repo, Revisions, Work}
-  alias Matara.Access.{AccessToken, Tokens}
-  alias Matara.Work.{History, Ids, Queries, Runner, RunnerPrincipal, RunnerReport, RunnerStream}
-  alias Matara.Work.{Text, UseCases, WorkItemState}
-  alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkItemWanted, WorkOrder}
+  alias Matara.Access.AccessToken
+  alias Matara.Access.Tokens
+  alias Matara.Floors
+  alias Matara.Input
+  alias Matara.Page
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Work
+  alias Matara.Work.History
+  alias Matara.Work.Ids
+  alias Matara.Work.Queries
+  alias Matara.Work.Runner
+  alias Matara.Work.RunnerPrincipal
+  alias Matara.Work.RunnerReport
+  alias Matara.Work.RunnerStream
+  alias Matara.Work.Text
+  alias Matara.Work.UseCases
+  alias Matara.Work.Views.WorkItem
+  alias Matara.Work.Views.WorkItemRunner
+  alias Matara.Work.Views.WorkItemWanted
+  alias Matara.Work.Views.WorkOrder
+  alias Matara.Work.WorkItemState
   alias Matara.Work.WorkOrder.Params
 
   @ended_states WorkItemState.ended_strings()
@@ -230,11 +247,11 @@ defmodule Matara.Work.UseCases.Runners do
     ids = Map.keys(beats)
 
     runs =
-      Repo.all(
-        from runner in WorkItemRunner,
-          where: runner.id in ^ids,
-          select: {type(runner.id, Ecto.UUID), runner.run}
+      from(runner in WorkItemRunner,
+        where: runner.id in ^ids,
+        select: {type(runner.id, Ecto.UUID), runner.run}
       )
+      |> Repo.all()
       |> Map.new()
 
     at = now()
@@ -373,5 +390,5 @@ defmodule Matara.Work.UseCases.Runners do
 
   defp heard(run, at), do: %{"at" => at, "run" => run}
 
-  defp now, do: DateTime.utc_now() |> DateTime.to_iso8601()
+  defp now, do: DateTime.to_iso8601(DateTime.utc_now())
 end

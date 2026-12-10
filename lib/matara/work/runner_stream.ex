@@ -3,7 +3,8 @@ defmodule Matara.Work.RunnerStream do
 
   alias Matara.EventStore
   alias Matara.EventStore.Aggregate
-  alias Matara.Work.{Codec, Partition}
+  alias Matara.Work.Codec
+  alias Matara.Work.Partition
   alias Matara.Work.Runner
   alias Matara.Work.Views.WorkItemRunner
 

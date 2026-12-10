@@ -1,9 +1,13 @@
 defmodule Matara.Revisions.UseCases.Freeze do
-  import Ecto.Query
+  @moduledoc false
   import Ecto.Changeset, only: [change: 2]
+  import Ecto.Query
 
-  alias Matara.{Floors, Repo, Revisions}
-  alias Matara.Revisions.{Queries, Revision}
+  alias Matara.Floors
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Revisions.Queries
+  alias Matara.Revisions.Revision
 
   def freeze_for_order(scope, floor_id, revision_id) do
     if Repo.in_transaction?(), do: freeze(scope, floor_id, revision_id), else: {:error, :conflict}

@@ -1,9 +1,9 @@
 defmodule Matara.Repositories.GitStorage.Disk do
   @moduledoc false
 
-  import Plug.Conn
-
   @behaviour Matara.Repositories.GitStorage
+
+  import Plug.Conn
 
   alias Exile.Process, as: GitProcess
   alias Matara.Files.Storage

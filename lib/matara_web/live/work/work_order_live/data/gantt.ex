@@ -1,7 +1,11 @@
 defmodule MataraWeb.Work.WorkOrderLive.Data.Gantt do
   @moduledoc false
 
-  alias MataraWeb.Work.WorkOrderLive.Data.{Hold, Pause, PushedBack, Review, Stops}
+  alias MataraWeb.Work.WorkOrderLive.Data.Hold
+  alias MataraWeb.Work.WorkOrderLive.Data.Pause
+  alias MataraWeb.Work.WorkOrderLive.Data.PushedBack
+  alias MataraWeb.Work.WorkOrderLive.Data.Review
+  alias MataraWeb.Work.WorkOrderLive.Data.Stops
 
   def build(source) do
     %{order: order, stretches: stretches} = source
@@ -88,21 +92,23 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Gantt do
   defp started_at(_stretches, source), do: hd(source.events).at
 
   defp asks(item, source) do
-    for ask <- source.asks, ask.item_id == item.id do
-      log = Map.get(source.ask_log, ask.id, %{})
+    for_result =
+      for ask <- source.asks, ask.item_id == item.id do
+        log = Map.get(source.ask_log, ask.id, %{})
 
-      %{
-        id: ask.id,
-        state: ask.state,
-        asked_at: log[:asked_at],
-        asked_by: log[:asked_by],
-        to: recipient(ask.asked_to, source.station_names),
-        text: ask.text,
-        answer: ask.answer,
-        answered_at: ask.answered_at
-      }
-    end
-    |> Enum.sort_by(&(&1.asked_at && DateTime.to_unix(&1.asked_at, :microsecond)))
+        %{
+          id: ask.id,
+          state: ask.state,
+          asked_at: log[:asked_at],
+          asked_by: log[:asked_by],
+          to: recipient(ask.asked_to, source.station_names),
+          text: ask.text,
+          answer: ask.answer,
+          answered_at: ask.answered_at
+        }
+      end
+
+    Enum.sort_by(for_result, &(&1.asked_at && DateTime.to_unix(&1.asked_at, :microsecond)))
   end
 
   defp recipient(%{kind: "user"}, _names), do: "you"
