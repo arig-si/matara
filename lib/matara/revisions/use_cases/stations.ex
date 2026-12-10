@@ -9,7 +9,7 @@ defmodule Matara.Revisions.UseCases.Stations do
   import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, visible_revisions: 1]
 
-  alias Matara.{Floors, Repo, Revisions}
+  alias Matara.{Floors, Input, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.Configuration
   alias Matara.Extensions.Extension
@@ -84,15 +84,23 @@ defmodule Matara.Revisions.UseCases.Stations do
     with :ok <- Bodyguard.permit(Revisions, :create_station, scope) do
       revision_id = Map.get(attrs, "revision_id", attrs[:revision_id])
 
-      UseCases.Revisions.mutate_revision(revision_id, fn revision ->
-        save_station(%Station{revision_id: revision.id}, attrs, &Repo.insert(&1, @write_options))
-      end)
+      record = %Station{revision_id: revision_id}
+
+      with {:ok, _revision} <- UseCases.Revisions.mutable_revision(record) do
+        UseCases.Revisions.mutate_revision(record, fn revision ->
+          save_station(
+            %Station{revision_id: revision.id},
+            attrs,
+            &Repo.insert(&1, @write_options)
+          )
+        end)
+      end
     end
   end
 
   def update_station(scope, %Station{} = station, attrs) do
     with :ok <- Bodyguard.permit(Revisions, :update_station, scope, station) do
-      UseCases.Revisions.mutate_revision(station.revision_id, fn _revision ->
+      UseCases.Revisions.mutate_revision(station, fn _revision ->
         save_station(station, attrs, &Repo.update(&1, @write_options))
       end)
     end
@@ -100,7 +108,7 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   def delete_station(scope, %Station{} = station) do
     with :ok <- Bodyguard.permit(Revisions, :delete_station, scope, station) do
-      UseCases.Revisions.mutate_revision(station.revision_id, fn revision ->
+      UseCases.Revisions.mutate_revision(station, fn revision ->
         with :ok <- Queries.Profiles.validate_profiles(station.profiles),
              :ok <- remove_root(station, revision) do
           Repo.delete(station, @write_options)
@@ -194,11 +202,15 @@ defmodule Matara.Revisions.UseCases.Stations do
       Repo.exists?(
         from row in Station, where: row.group_id == ^group.id and row.id != ^station.id
       ) ->
-        {:error, :conflict}
+        Input.refuse(
+          station,
+          :id,
+          "names the Root Station of a group that has other Stations"
+        )
 
       floor.default_revision_id == revision.id and
           Queries.Revisions.all_groups_rooted?(revision.id) ->
-        {:error, :conflict}
+        Input.refuse(station, :id, "names a Root Station that the default Revision needs")
 
       true ->
         with {:ok, _group} <- group |> change(root_station_id: nil) |> Repo.update(), do: :ok
@@ -209,8 +221,8 @@ defmodule Matara.Revisions.UseCases.Stations do
     changeset = Station.changeset(station, attrs)
 
     with {:ok, %{group_id: group_id}} <- apply_action(changeset, :validate),
-         {:ok, group} <- fetch(in_revision(StationGroup, station.revision_id), group_id),
-         :ok <- check_station_move(station, group_id),
+         {:ok, group} <- station_group(changeset, group_id),
+         :ok <- check_station_move(changeset, group_id),
          :ok <- validate_station_skills(changeset),
          {:ok, saved} <- save.(changeset),
          :ok <- set_first_root(group, saved.id) do
@@ -224,12 +236,30 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   defp set_first_root(_group, _station_id), do: :ok
 
-  defp check_station_move(%Station{group_id: group_id}, group_id), do: :ok
-  defp check_station_move(%Station{id: nil}, _group_id), do: :ok
+  defp station_group(%{data: station} = changeset, group_id) do
+    case fetch(in_revision(StationGroup, station.revision_id), group_id) do
+      {:ok, group} ->
+        {:ok, group}
 
-  defp check_station_move(station, _group_id) do
+      {:error, :not_found} ->
+        Input.refuse(changeset, :group_id, "does not name a group of this Revision")
+    end
+  end
+
+  defp check_station_move(%{data: %Station{group_id: group_id}}, group_id), do: :ok
+  defp check_station_move(%{data: %Station{id: nil}}, _group_id), do: :ok
+
+  defp check_station_move(%{data: station} = changeset, _group_id) do
     group = Repo.get!(StationGroup, station.group_id)
-    if group.root_station_id == station.id, do: {:error, :conflict}, else: :ok
+
+    if group.root_station_id == station.id,
+      do:
+        Input.refuse(
+          changeset,
+          :group_id,
+          "cannot change while the Station is the Root Station of its group"
+        ),
+      else: :ok
   end
 
   defp validate_station_skills(changeset) do

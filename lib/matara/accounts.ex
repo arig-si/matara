@@ -90,7 +90,11 @@ defmodule Matara.Accounts do
     Repo.query!("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE")
 
     if Repo.exists?(from user in User, where: user.role in [:owner, :admin]),
-      do: {:error, :conflict},
+      do:
+        Input.invalid_input(
+          :role,
+          "is taken: this installation already has an Owner or an admin"
+        ),
       else: :ok
   end
 
@@ -116,7 +120,9 @@ defmodule Matara.Accounts do
           select: user.id
       )
 
-    if id in ids, do: replace_user_token(id), else: {:error, :not_found}
+    if id in ids,
+      do: replace_user_token(id),
+      else: Input.invalid_input(:subject_id, "does not name a user")
   end
 
   @doc "Replaces a user's bearer credential from a trusted local process."
@@ -124,7 +130,7 @@ defmodule Matara.Accounts do
     Repo.transact(fn ->
       target = Repo.one(from user in User, where: user.email == ^email, lock: "FOR UPDATE")
 
-      with {:ok, user} <- found(target),
+      with {:ok, user} <- found_by_email(target),
            {:ok, {issued, _revoked_ids}} <- replace_user_token(user.id) do
         {:ok, issued}
       end
@@ -204,8 +210,8 @@ defmodule Matara.Accounts do
 
   defp user_metadata(user), do: Map.take(user, [:id, :email, :role])
 
-  defp found(nil), do: {:error, :not_found}
-  defp found(record), do: {:ok, record}
+  defp found_by_email(nil), do: Input.invalid_input(:email, "does not name a user")
+  defp found_by_email(user), do: {:ok, user}
 
   ## Database getters
 

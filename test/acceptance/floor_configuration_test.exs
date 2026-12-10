@@ -20,9 +20,10 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
     assert %{"id" => fork, "number" => 2, "frozen" => false} =
              resource(token, :post, "/revisions/#{initial}/fork", %{})
 
-    assert token
-           |> request(:patch, "/floors/#{floor}", %{"default_revision_id" => fork})
-           |> json_response(409)
+    assert %{"errors" => %{"default_revision_id" => [_reason]}} =
+             token
+             |> request(:patch, "/floors/#{floor}", %{"default_revision_id" => fork})
+             |> json_response(422)
 
     assert %{"data" => [%{"id" => top, "root_station_id" => nil}]} =
              token |> request(:get, "/revisions/#{fork}/groups", %{}) |> json_response(200)
@@ -59,9 +60,10 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
     assert %{"data" => [%{"root_station_id" => ^station}]} =
              token |> request(:get, "/revisions/#{fork}/groups", %{}) |> json_response(200)
 
-    assert token
-           |> request(:delete, "/revisions/#{fork}/skills/playbook", %{})
-           |> json_response(409)
+    assert %{"errors" => %{"name" => ["names a Skill that a Station uses"]}} =
+             token
+             |> request(:delete, "/revisions/#{fork}/skills/playbook", %{})
+             |> json_response(422)
 
     assert %{"default_revision_id" => ^fork} =
              resource(token, :patch, "/floors/#{floor}", %{"default_revision_id" => fork})
@@ -77,6 +79,7 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
     assert %{"station_id" => ^station, "profile" => "standard"} =
              resource(token, :get, "/items/#{root}", %{})
 
-    assert token |> request(:delete, "/stations/#{station}", %{}) |> json_response(409)
+    assert %{"errors" => %{"revision_id" => ["names a Revision that a Work Order uses"]}} =
+             token |> request(:delete, "/stations/#{station}", %{}) |> json_response(422)
   end
 end

@@ -60,11 +60,17 @@ defmodule Matara.CrossContext.FloorsTest do
     assert renamed.default_revision_id == floor.default_revision_id
   end
 
-  test "choosing a default Revision without a top root Station is a conflict", %{scope: scope} do
+  test "a default Revision without a top Root Station is refused", %{scope: scope} do
     {:ok, floor} = create_floor(scope, %{"name" => "Rootless"})
 
-    assert {:error, :conflict} =
+    assert {:error, changeset} =
              rename_floor(scope, floor.id, %{"default_revision_id" => floor.default_revision_id})
+
+    assert %{
+             default_revision_id: [
+               "names a Revision with a Station Group that has no Root Station"
+             ]
+           } = errors_on(changeset)
 
     assert %{name: "Rootless"} = Floors.get_floor!(scope, floor.id)
   end

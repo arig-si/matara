@@ -24,7 +24,10 @@ defmodule Matara.Input do
 
   def max_bigint, do: @max_bigint
 
-  def invalid_input(field, message), do: {:error, add_error(change({%{}, %{}}), field, message)}
+  def invalid_input(field, message), do: refuse({%{}, %{}}, field, message)
+
+  def refuse(data, field, message, opts \\ []),
+    do: data |> change() |> add_error(field, message, opts) |> apply_action(:validate)
 
   def parse_input(attrs, fields, optional \\ [])
 

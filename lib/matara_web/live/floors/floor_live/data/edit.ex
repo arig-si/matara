@@ -37,24 +37,13 @@ defmodule MataraWeb.Floors.FloorLive.Data.Edit do
     %{
       clear(edit)
       | name_errors: errors(changeset, :name),
-        revision_errors: errors(changeset, :default_revision_id)
-    }
-  end
-
-  def not_saved(edit, :conflict) do
-    number = Enum.find(edit.revisions, &(&1.id == edit.revision_id)).number
-
-    %{
-      clear(edit)
-      | revision_errors: [
-          "Revision #{number} cannot be the default until every Station Group in it has a root Station."
-        ]
+        revision_errors: revision_errors(edit, changeset)
     }
   end
 
   def not_saved(edit, reason), do: %{clear(edit) | error: message(reason)}
 
-  def not_deleted(edit, :conflict) do
+  def not_deleted(edit, %Ecto.Changeset{}) do
     %{
       clear(edit)
       | confirming?: false,
@@ -65,6 +54,20 @@ defmodule MataraWeb.Floors.FloorLive.Data.Edit do
   def not_deleted(edit, reason), do: %{clear(edit) | confirming?: false, error: message(reason)}
 
   defp clear(edit), do: Map.merge(edit, %{name_errors: [], revision_errors: [], error: nil})
+
+  defp revision_errors(edit, changeset) do
+    case changeset.errors[:default_revision_id] do
+      {_message, [validation: :root_stations]} ->
+        number = Enum.find(edit.revisions, &(&1.id == edit.revision_id)).number
+
+        [
+          "Revision #{number} cannot be the default until every Station Group in it has a root Station."
+        ]
+
+      _ ->
+        errors(changeset, :default_revision_id)
+    end
+  end
 
   defp errors(changeset, field),
     do: for({^field, error} <- changeset.errors, do: translate_error(error))

@@ -5,9 +5,11 @@ defmodule Matara.Revisions.UseCases.Revisions do
   import Matara.Revisions.Queries.Revisions,
     only: [floor_visible?: 2, visible_revisions: 1]
 
-  alias Matara.{Floors, Repo, Revisions}
+  alias Matara.{Floors, Input, Repo, Revisions}
   alias Matara.Revisions.{Revision, StationGroup}
   alias Matara.Page
+
+  @frozen "is set: a Work Order uses this Revision"
 
   def get_revision!(scope, id) do
     revisions = visible_revisions(scope)
@@ -41,26 +43,25 @@ defmodule Matara.Revisions.UseCases.Revisions do
   end
 
   def update_revision(scope, %Revision{} = revision, attrs) do
-    with :ok <- Bodyguard.permit(Revisions, :update_revision, scope, revision),
-         {:ok, revision} <- require_mutable(revision) do
+    with :ok <- Bodyguard.permit(Revisions, :update_revision, scope, revision) do
       transact_change(fn -> update_mutable(Revision.changeset(revision, attrs)) end)
     end
   end
 
   # Filtering on `frozen` refuses a Revision that an order froze after it was read.
+  defp update_mutable(%{data: %{frozen: true}} = changeset),
+    do: Input.refuse(changeset, :frozen, @frozen)
+
   defp update_mutable(changeset) do
     changeset
     |> Ecto.Changeset.optimistic_lock(:frozen, & &1)
-    |> Repo.update(stale_error_field: :frozen)
-    |> case do
-      {:error, %{errors: [frozen: {_message, [stale: true]}]}} -> {:error, :conflict}
-      result -> result
-    end
+    |> Repo.update(stale_error_field: :frozen, stale_error_message: @frozen)
   end
 
-  def mutate_revision(id, fun) do
-    with_locked_revision(id, fn revision ->
-      with {:ok, revision} <- require_mutable(revision), do: fun.(revision)
+  def mutate_revision(%{revision_id: id} = record, fun) do
+    with_locked_revision(id, fn
+      %Revision{frozen: true} -> refuse_frozen(record)
+      revision -> fun.(revision)
     end)
   end
 
@@ -74,12 +75,16 @@ defmodule Matara.Revisions.UseCases.Revisions do
     end)
   end
 
-  def mutable_revision(id) do
-    with {:ok, revision} <- fetch(Revision, id), do: require_mutable(revision)
+  def mutable_revision(%{revision_id: id} = record) do
+    case fetch(Revision, id) do
+      {:ok, %Revision{frozen: true}} -> refuse_frozen(record)
+      {:ok, revision} -> {:ok, revision}
+      {:error, :not_found} -> Input.refuse(record, :revision_id, "does not name a Revision")
+    end
   end
 
-  defp require_mutable(%Revision{frozen: true}), do: {:error, :conflict}
-  defp require_mutable(%Revision{} = revision), do: {:ok, revision}
+  defp refuse_frozen(record),
+    do: Input.refuse(record, :revision_id, "names a Revision that a Work Order uses")
 
   defp transact_change(fun) do
     outermost? = not Repo.in_transaction?()

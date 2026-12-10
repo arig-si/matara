@@ -56,7 +56,9 @@ defmodule Matara.Floors.SoftDeleteTest do
       "budget_nano" => 1_000
     })
 
-    assert token |> request(:delete, "/floors/#{floor}", %{}) |> json_response(409)
+    assert %{"errors" => %{"id" => ["names a Floor that has Work Orders"]}} =
+             token |> request(:delete, "/floors/#{floor}", %{}) |> json_response(422)
+
     assert nil == Repo.one!(from f in Floor, where: f.id == ^floor, select: f.deleted_at)
     assert [%{"id" => ^floor}] = resource(token, :get, "/floors", %{})
   end

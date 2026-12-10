@@ -1,5 +1,5 @@
 defmodule Matara.CrossContext do
-  alias Matara.{Accounts, Floors, Repo, Repositories, Revisions}
+  alias Matara.{Accounts, Floors, Input, Repo, Repositories, Revisions}
   alias Matara.Access.{AccessToken, Principal, Scope, Tokens}
   alias Matara.Floors.Floor
   alias Matara.Work
@@ -102,8 +102,18 @@ defmodule Matara.CrossContext do
 
   defp check_default_selection(floor, attrs) do
     if Map.has_key?(attrs, "default_revision_id") or Map.has_key?(attrs, :default_revision_id) do
-      with {:ok, _station_id} <- Revisions.find_top_root_station_id(floor.default_revision_id),
-           do: :ok
+      case Revisions.find_top_root_station_id(floor.default_revision_id) do
+        {:ok, _station_id} ->
+          :ok
+
+        {:error, :conflict} ->
+          Input.refuse(
+            floor,
+            :default_revision_id,
+            "names a Revision with a Station Group that has no Root Station",
+            validation: :root_stations
+          )
+      end
     else
       :ok
     end
@@ -113,7 +123,7 @@ defmodule Matara.CrossContext do
     transact_change(fn ->
       with {:ok, floor} <- Floors.delete_floor(scope, floor) do
         if Work.floor_has_work_orders?(floor.id),
-          do: {:error, :conflict},
+          do: Input.refuse(floor, :id, "names a Floor that has Work Orders"),
           else: {:ok, floor}
       end
     end)

@@ -4,7 +4,7 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, visible_revisions: 1]
 
-  alias Matara.{Repo, Revisions}
+  alias Matara.{Input, Repo, Revisions}
   alias Matara.Revisions.{Station, StationGroup, UseCases}
   alias Matara.Page
 
@@ -31,17 +31,21 @@ defmodule Matara.Revisions.UseCases.StationGroups do
     with :ok <- Bodyguard.permit(Revisions, :create_group, scope) do
       revision_id = Map.get(attrs, "revision_id", attrs[:revision_id])
 
-      UseCases.Revisions.mutate_revision(revision_id, fn revision ->
-        %StationGroup{revision_id: revision.id}
-        |> StationGroup.create_changeset(attrs)
-        |> save_group(&Repo.insert/1)
-      end)
+      record = %StationGroup{revision_id: revision_id}
+
+      with {:ok, _revision} <- UseCases.Revisions.mutable_revision(record) do
+        UseCases.Revisions.mutate_revision(record, fn revision ->
+          %StationGroup{revision_id: revision.id}
+          |> StationGroup.create_changeset(attrs)
+          |> save_group(&Repo.insert/1)
+        end)
+      end
     end
   end
 
   def update_group(scope, %StationGroup{} = group, attrs) do
     with :ok <- Bodyguard.permit(Revisions, :update_group, scope, group) do
-      UseCases.Revisions.mutate_revision(group.revision_id, fn _revision ->
+      UseCases.Revisions.mutate_revision(group, fn _revision ->
         group |> StationGroup.update_changeset(attrs) |> save_group(&Repo.update/1)
       end)
     end
@@ -49,7 +53,7 @@ defmodule Matara.Revisions.UseCases.StationGroups do
 
   def delete_group(scope, %StationGroup{} = group) do
     with :ok <- Bodyguard.permit(Revisions, :delete_group, scope, group) do
-      UseCases.Revisions.mutate_revision(group.revision_id, fn _revision ->
+      UseCases.Revisions.mutate_revision(group, fn _revision ->
         with :ok <- group_deletable(group), do: Repo.delete(group)
       end)
     end
@@ -60,12 +64,13 @@ defmodule Matara.Revisions.UseCases.StationGroups do
     from group in StationGroup, where: group.revision_id in subquery(revisions)
   end
 
-  defp group_deletable(%StationGroup{parent_group_id: nil}), do: {:error, :conflict}
+  defp group_deletable(%StationGroup{parent_group_id: nil} = group),
+    do: Input.refuse(group, :id, "names the top group, which cannot be deleted")
 
   defp group_deletable(group) do
     if Repo.exists?(from row in StationGroup, where: row.parent_group_id == ^group.id) or
          Repo.exists?(from row in Station, where: row.group_id == ^group.id) do
-      {:error, :conflict}
+      Input.refuse(group, :id, "names a group that still has groups or Stations")
     else
       :ok
     end
@@ -73,7 +78,7 @@ defmodule Matara.Revisions.UseCases.StationGroups do
 
   defp save_group(changeset, save) do
     with {:ok, candidate} <- apply_action(changeset, :validate),
-         :ok <- check_parent(changeset.data, candidate.parent_group_id),
+         :ok <- check_parent(changeset, candidate.parent_group_id),
          :ok <- check_root_change(changeset, candidate) do
       save.(changeset)
     end
@@ -82,22 +87,36 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   # The struct can be older than the rows, so only a changed Root Station is checked.
   defp check_root_change(changeset, candidate) do
     if is_nil(candidate.id) or Map.has_key?(changeset.changes, :root_station_id),
-      do: check_root(candidate),
+      do: check_root(changeset, candidate),
       else: :ok
   end
 
-  defp check_parent(%StationGroup{parent_group_id: id, id: group_id}, id)
+  defp check_parent(%{data: %StationGroup{parent_group_id: id, id: group_id}}, id)
        when not is_nil(group_id), do: :ok
 
-  defp check_parent(%StationGroup{id: group_id, parent_group_id: old_parent}, parent_id)
-       when not is_nil(group_id) and (is_nil(old_parent) or is_nil(parent_id)),
-       do: {:error, :conflict}
+  defp check_parent(%{data: %StationGroup{id: id, parent_group_id: nil}} = changeset, _parent_id)
+       when not is_nil(id),
+       do: Input.refuse(changeset, :parent_group_id, "cannot be set on the top group")
 
-  defp check_parent(group, parent_id) do
+  defp check_parent(%{data: %StationGroup{id: id}} = changeset, nil) when not is_nil(id),
+    do: Input.refuse(changeset, :parent_group_id, "cannot be empty below the top group")
+
+  defp check_parent(%{data: group} = changeset, parent_id) do
     groups = in_revision(StationGroup, group.revision_id)
 
-    with {:ok, parent} <- fetch(groups, parent_id) do
-      if ancestor?(groups, parent, group.id), do: {:error, :conflict}, else: :ok
+    case fetch(groups, parent_id) do
+      {:ok, parent} ->
+        if ancestor?(groups, parent, group.id),
+          do:
+            Input.refuse(
+              changeset,
+              :parent_group_id,
+              "cannot name this group or a group below it"
+            ),
+          else: :ok
+
+      {:error, :not_found} ->
+        Input.refuse(changeset, :parent_group_id, "does not name a group of this Revision")
     end
   end
 
@@ -107,17 +126,28 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   defp ancestor?(groups, %{parent_group_id: parent_id}, id),
     do: ancestor?(groups, Repo.get!(groups, parent_id), id)
 
-  defp check_root(%StationGroup{id: nil, root_station_id: nil}), do: :ok
+  defp check_root(_changeset, %StationGroup{id: nil, root_station_id: nil}), do: :ok
 
-  defp check_root(%StationGroup{root_station_id: nil} = group) do
+  defp check_root(changeset, %StationGroup{root_station_id: nil} = group) do
     if Repo.exists?(from row in Station, where: row.group_id == ^group.id),
-      do: {:error, :conflict},
+      do:
+        Input.refuse(
+          changeset,
+          :root_station_id,
+          "cannot be empty while the group has Stations"
+        ),
       else: :ok
   end
 
-  defp check_root(group) do
-    with {:ok, station} <- fetch(in_revision(Station, group.revision_id), group.root_station_id) do
-      if station.group_id == group.id, do: :ok, else: {:error, :conflict}
+  defp check_root(changeset, group) do
+    case fetch(in_revision(Station, group.revision_id), group.root_station_id) do
+      {:ok, station} ->
+        if station.group_id == group.id,
+          do: :ok,
+          else: Input.refuse(changeset, :root_station_id, "must name a Station in this group")
+
+      {:error, :not_found} ->
+        Input.refuse(changeset, :root_station_id, "does not name a Station of this Revision")
     end
   end
 

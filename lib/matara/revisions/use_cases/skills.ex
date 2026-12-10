@@ -6,7 +6,7 @@ defmodule Matara.Revisions.UseCases.Skills do
   import Matara.Access.Scope, only: [system: 0]
   import Matara.Files, only: [get_files: 2]
 
-  alias Matara.{Files, Repo, Revisions}
+  alias Matara.{Files, Input, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.Files.Storage
   alias Matara.Revisions.{Queries, Revision, Skill, Station, UseCases}
@@ -34,7 +34,8 @@ defmodule Matara.Revisions.UseCases.Skills do
   def create_skill(scope, attrs) do
     with :ok <- Bodyguard.permit(Revisions, :create_skill, scope),
          revision_id = Map.get(attrs, "revision_id", attrs[:revision_id]),
-         {:ok, revision} <- UseCases.Revisions.mutable_revision(revision_id),
+         {:ok, revision} <-
+           UseCases.Revisions.mutable_revision(%Skill{revision_id: revision_id}),
          {:ok, %{name: name}} <- validate_name(Map.get(attrs, "name", attrs[:name])),
          upload = Map.get(attrs, "file", attrs[:file]),
          {:ok, path} <- Files.upload_path(upload),
@@ -42,7 +43,7 @@ defmodule Matara.Revisions.UseCases.Skills do
          :ok <- validate_archive(path),
          {:ok, skill} <- available_skill_name(revision, name) do
       Files.with_upload(system(), path, upload.content_type, fn batch ->
-        UseCases.Revisions.mutate_revision(revision.id, fn _revision ->
+        UseCases.Revisions.mutate_revision(skill.data, fn _revision ->
           register_skill(skill, batch)
         end)
       end)
@@ -58,8 +59,8 @@ defmodule Matara.Revisions.UseCases.Skills do
   end
 
   defp delete_unused(skill) do
-    UseCases.Revisions.mutate_revision(skill.revision_id, fn revision ->
-      with :ok <- skill_unused(revision.id, skill.name),
+    UseCases.Revisions.mutate_revision(skill, fn revision ->
+      with :ok <- skill_unused(revision.id, skill),
            {:ok, file} <- Files.get_file(system(), skill.file_id),
            {:ok, deleted} <- Repo.delete(skill) do
         {:ok, {deleted, file}}
@@ -67,12 +68,12 @@ defmodule Matara.Revisions.UseCases.Skills do
     end)
   end
 
-  defp skill_unused(revision_id, name) do
+  defp skill_unused(revision_id, skill) do
     if Repo.exists?(
          from station in Station,
-           where: station.revision_id == ^revision_id and ^name in station.skills
+           where: station.revision_id == ^revision_id and ^skill.name in station.skills
        ),
-       do: {:error, :conflict},
+       do: Input.refuse(skill, :name, "names a Skill that a Station uses"),
        else: :ok
   end
 
