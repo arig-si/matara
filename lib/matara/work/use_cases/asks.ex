@@ -129,7 +129,7 @@ defmodule Matara.Work.UseCases.Asks do
   end
 
   defp authorize(%Scope{kind: kind}, action)
-       when kind in [:person, :runner] and action in [:list_asks, :list_addressed_open_asks],
+       when kind in [:user, :runner] and action in [:list_asks, :list_addressed_open_asks],
        do: :ok
 
   defp authorize(_scope, _action), do: {:error, :forbidden}

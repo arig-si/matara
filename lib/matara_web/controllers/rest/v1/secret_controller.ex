@@ -12,7 +12,7 @@ defmodule MataraWeb.Rest.V1.SecretController do
   def index(conn, scope, %{id: id} = params),
     do: respond(conn, Floors.list_secrets(scope, id, page_params(params)))
 
-  def update(conn, %Scope{kind: :person, role: :owner} = scope, %{id: id}) do
+  def update(conn, %Scope{kind: :user, role: :owner} = scope, %{id: id}) do
     with [header | _] <- get_req_header(conn, "content-type"),
          {:ok, "application", "json", _params} <- Plug.Conn.Utils.content_type(header) do
       case read_body(conn) do

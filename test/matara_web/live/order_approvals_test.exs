@@ -8,22 +8,22 @@ defmodule MataraWeb.OrderApprovalsTest do
 
   setup do
     projections = WorkProjections.start()
-    {owner, person} = owner_fixture()
+    {owner, user} = owner_fixture()
     runtime = runtime_fixture(owner)
-    %{"id" => floor} = resource(person, :post, "/floors", %{"name" => "Approval Floor"})
-    [%{"id" => revision}] = resource(person, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(person, :get, "/revisions/#{revision}/groups")
+    %{"id" => floor} = resource(user, :post, "/floors", %{"name" => "Approval Floor"})
+    [%{"id" => revision}] = resource(user, :get, "/floors/#{floor}/revisions")
+    [%{"id" => group}] = resource(user, :get, "/revisions/#{revision}/groups")
 
     %{"id" => station} =
-      resource(person, :post, "/revisions/#{revision}/stations", %{
+      resource(user, :post, "/revisions/#{revision}/stations", %{
         "group_id" => group,
         "name" => "build"
       })
 
-    resource(person, :patch, "/groups/#{group}", %{"root_station_id" => station})
+    resource(user, :patch, "/groups/#{group}", %{"root_station_id" => station})
 
     %{"id" => order, "root_item_id" => item_id} =
-      resource(person, :post, "/orders", %{
+      resource(user, :post, "/orders", %{
         "floor_id" => floor,
         "title" => "Build the feature",
         "request" => "Prepare the feature.",
@@ -38,7 +38,7 @@ defmodule MataraWeb.OrderApprovalsTest do
     %{
       projections: projections,
       owner: owner,
-      person: person,
+      user: user,
       runtime: runtime,
       order: order,
       item: item,
@@ -47,7 +47,7 @@ defmodule MataraWeb.OrderApprovalsTest do
     }
   end
 
-  test "an unsupported permission appears in live history without waiting for a person",
+  test "an unsupported permission appears in live history without waiting for a user",
        ctx do
     request_id = Ecto.UUID.generate()
     path = ctx.item <> "/approval-diagnostics/" <> request_id
@@ -55,7 +55,7 @@ defmodule MataraWeb.OrderApprovalsTest do
     body = %{"tool_name" => tool_name}
 
     assert response(request("invalid", :put, path, body), 401)
-    assert response(request(ctx.person, :put, path, body), 403)
+    assert response(request(ctx.user, :put, path, body), 403)
 
     assert %{"errors" => %{"request_id" => [_]}} =
              ctx.runner
@@ -69,14 +69,14 @@ defmodule MataraWeb.OrderApprovalsTest do
 
     assert response(request(ctx.runner, :put, path, body), 204) == ""
 
-    assert resource(ctx.person, :get, "/approval-requests?work_order_id=#{ctx.order}") == []
-    assert %{"approval_waiting" => false} = resource(ctx.person, :get, ctx.item)
+    assert resource(ctx.user, :get, "/approval-requests?work_order_id=#{ctx.order}") == []
+    assert %{"approval_waiting" => false} = resource(ctx.user, :get, ctx.item)
     {:ok, runner_scope} = CrossContext.authenticate_token(ctx.runner)
     assert Work.approval_revision(runner_scope, ctx.item_id) == {:ok, 0}
 
     assert [%{"work_item_id" => item_id, "detail" => %{"tool_name" => ^tool_name}}] =
              resource(
-               ctx.person,
+               ctx.user,
                :get,
                "/orders/#{ctx.order}/history?kind=approval_untranslatable"
              )
@@ -110,7 +110,7 @@ defmodule MataraWeb.OrderApprovalsTest do
                |> json_response(422)
     end
 
-    assert resource(ctx.person, :get, "/approval-requests?work_order_id=#{ctx.order}") == []
+    assert resource(ctx.user, :get, "/approval-requests?work_order_id=#{ctx.order}") == []
 
     assert %{"offered_actions" => ["reject", "allow_for_work_item"]} =
              resource(

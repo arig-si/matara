@@ -11,8 +11,8 @@ defmodule Matara.Work.HistoryTest do
   @runtime %Scope{kind: :runtime}
 
   setup do
-    owner_user = AcceptanceFixtures.person(:owner)
-    member_user = AcceptanceFixtures.person(:member)
+    owner_user = AcceptanceFixtures.user(:owner)
+    member_user = AcceptanceFixtures.user(:member)
     owner = Accounts.scope_for_user(owner_user)
     member = Accounts.scope_for_user(member_user)
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "History"})
@@ -90,7 +90,7 @@ defmodule Matara.Work.HistoryTest do
 
   defp kinds(page), do: Enum.map(page.data, &{to_string(&1.work_item_id), &1.kind})
 
-  test "writes an entry for each event a person should see, oldest first", ctx do
+  test "writes an entry for each event a user should see, oldest first", ctx do
     {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
     {:ok, _} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 5})
     {:ok, _} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
@@ -101,7 +101,7 @@ defmodule Matara.Work.HistoryTest do
 
     assert %{
              kind: "submitted",
-             actor: %{"kind" => "person", "name" => email},
+             actor: %{"kind" => "user", "name" => email},
              from_state: nil,
              to_state: "in_handoff",
              detail: %{"title" => "Delivery"},
@@ -187,7 +187,7 @@ defmodule Matara.Work.HistoryTest do
              Work.list_history(stranger, ctx.work_order_id, %{})
 
     assert message ==
-             "Only a person or the runner of a Work Item of Work Order #{ctx.work_order_id} " <>
+             "Only a user or the runner of a Work Item of Work Order #{ctx.work_order_id} " <>
                "can read the History of it."
 
     assert {:error, {:forbidden, _}} = Work.subscribe_history(stranger, ctx.work_order_id)
@@ -217,7 +217,7 @@ defmodule Matara.Work.HistoryTest do
            } = held
 
     assert %{
-             actor: %{"kind" => "person"},
+             actor: %{"kind" => "user"},
              detail: %{"released" => "image_incompatible"},
              texts: %{"reason" => "Rebuilt the image"}
            } = retried

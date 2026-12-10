@@ -31,9 +31,9 @@ defmodule Matara.Work.WorkTest do
   alias Matara.Work.WorkOrder
 
   setup do
-    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
-    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
-    viewer = Accounts.scope_for_user(AcceptanceFixtures.person(:viewer))
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    viewer = Accounts.scope_for_user(AcceptanceFixtures.user(:viewer))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Work"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
@@ -92,11 +92,11 @@ defmodule Matara.Work.WorkTest do
     refute Repo.get!(Revision, ctx.floor.default_revision_id).frozen
   end
 
-  test "refuses a customer who is not a person", ctx do
+  test "refuses a customer who is not a user", ctx do
     attrs = Map.put(ctx.attrs, "customer_id", Ecto.UUID.generate())
 
     assert {:error, changeset} = Work.submit_work_order(ctx.member, attrs)
-    assert %{customer_id: ["must identify a person"]} = errors_on(changeset)
+    assert %{customer_id: ["must identify a user"]} = errors_on(changeset)
   end
 
   test "keeps the Revision unfrozen when a Profile is not available", ctx do
@@ -159,7 +159,7 @@ defmodule Matara.Work.WorkTest do
       assert {:error, {:forbidden, message}} = Work.get_work_order(runner, other.id)
 
       assert message ==
-               "Only a person or the runner of a Work Item of Work Order #{other.id} can read it."
+               "Only a user or the runner of a Work Item of Work Order #{other.id} can read it."
 
       assert {:error, :not_found} = Work.get_work_order(runner, missing_work_order_id())
     end

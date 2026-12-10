@@ -47,7 +47,7 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
     %{
       Operations.page(:list_approval_requests, "ApprovalRequest", [], [filter])
       | description:
-          "Person bearer. Lists waiting requests in ascending ID order. " <>
+          "User bearer. Lists waiting requests in ascending ID order. " <>
             "An order outside your approval scope has an empty list."
     }
   end
@@ -55,7 +55,7 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
   def open_api_operation(:show) do
     %{
       Operations.read(:get_approval_request, "ApprovalRequest", [:id])
-      | description: "Person bearer. Available in any state to the order's approval authority."
+      | description: "User bearer. Available in any state to the order's approval authority."
     }
   end
 
@@ -66,7 +66,7 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
       [:id],
       object(%{action: Schemas.approval_action()}),
       description:
-        "Person bearer. Choose one of the offered actions. Repeated or stale answers conflict."
+        "User bearer. Choose one of the offered actions. Repeated or stale answers conflict."
     )
   end
 

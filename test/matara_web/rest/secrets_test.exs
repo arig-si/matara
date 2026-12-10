@@ -23,8 +23,8 @@ defmodule MataraWeb.Rest.SecretsTest do
 
   test "only an Owner creates, replaces and deletes a Floor secret", %{token: token, path: path} do
     secret = path <> "/crm-token"
-    admin = person_token(person(:admin)).token
-    viewer = person_token(person(:viewer)).token
+    admin = user_token(user(:admin)).token
+    viewer = user_token(user(:viewer)).token
     assert request(admin, :put, secret, %{"value" => "Bearer denied"}) |> json_response(403)
 
     put = request(token, :put, secret, %{"value" => "Bearer first"})

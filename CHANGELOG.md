@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Call the people who use Matara users instead of persons: the REST resource is `/rest/v1/users` with `list_users`, `create_user` and `get_user`, the `User` schema replaces `Person`, actor, submitter, token and scope kinds are `user`, and the release scripts are `bin/add-user` and `bin/user-token`
 - Split the REST controller into one controller per resource (#167)
 - Drop the approval claim and fence approvals by Run (#165)
 - Each context authenticates its own principals (#164)

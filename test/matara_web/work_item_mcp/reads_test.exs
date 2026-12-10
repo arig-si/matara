@@ -8,7 +8,7 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
 
   test "inbox returns formatted messages and advances the runner's cursor" do
     projections = WorkProjections.start()
-    customer = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
+    customer = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     {:ok, floor} = CrossContext.create_floor(customer, %{"name" => "Inbox tool"})
     {:ok, %{data: [group]}} = Revisions.list_groups(customer, floor.default_revision_id, %{})
 

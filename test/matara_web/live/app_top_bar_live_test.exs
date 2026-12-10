@@ -7,7 +7,7 @@ defmodule MataraWeb.AppTopBarLiveTest do
   alias Matara.Work
 
   setup %{conn: conn} do
-    owner = AcceptanceFixtures.person(:owner)
+    owner = AcceptanceFixtures.user(:owner)
     viewer = Accounts.scope_for_user(owner)
     assert {:ok, floor} = CrossContext.create_floor(viewer, %{"name" => "Release Floor"})
     revision = floor.default_revision_id
@@ -31,7 +31,7 @@ defmodule MataraWeb.AppTopBarLiveTest do
     }
   end
 
-  test "a signed-in person sees the pages, the account menu and the theme switch", ctx do
+  test "a signed-in user sees the pages, the account menu and the theme switch", ctx do
     {:ok, view, _html} = live(ctx.conn, ~p"/floors")
 
     bar = find_live_child(view, "app-top-bar")
@@ -51,7 +51,7 @@ defmodule MataraWeb.AppTopBarLiveTest do
     refute has_element?(bar, "a[href='/floors'][aria-current=page]")
   end
 
-  test "the count follows the Work Orders that need the person, live", ctx do
+  test "the count follows the Work Orders that need the user, live", ctx do
     {:ok, view, _html} = live(ctx.conn, ~p"/floors")
     bar = find_live_child(view, "app-top-bar")
     refute has_element?(bar, "[aria-label^='Needs you']")

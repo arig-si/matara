@@ -13,7 +13,7 @@ defmodule Matara.Work.Queries.WorkItems do
 
   def preloads, do: @preloads
 
-  def readable(%Scope{kind: :person}), do: WorkItem
+  def readable(%Scope{kind: :user}), do: WorkItem
 
   def readable(%Scope{kind: :runner, subject_id: item_id}) do
     case Ids.parse_work_item_id(item_id) do

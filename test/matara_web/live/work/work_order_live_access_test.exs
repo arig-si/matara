@@ -36,15 +36,15 @@ defmodule MataraWeb.Work.WorkOrderLiveAccessTest do
     assert page_title(view) =~ "Ship the page"
   end
 
-  test "the top navigation shows its links for the signed-in person", ctx do
+  test "the top navigation shows its links for the signed-in user", ctx do
     {:ok, _view, html} = live(log_in_user(ctx.conn, ctx.owner), ~p"/orders/#{ctx.order.id}")
 
     assert html =~ ~s(href="/floors")
     assert html =~ ~s(href="/orders")
   end
 
-  test "a person who is not a member sees no actions and is refused", ctx do
-    viewer = AcceptanceFixtures.person(:viewer)
+  test "a user who is not a member sees no actions and is refused", ctx do
+    viewer = AcceptanceFixtures.user(:viewer)
     {:ok, view, _html} = live(log_in_user(ctx.conn, viewer), ~p"/orders/#{ctx.order.id}")
 
     assert has_element?(view, "#work-order-summary", "Ship the page")
@@ -65,7 +65,7 @@ defmodule MataraWeb.Work.WorkOrderLiveAccessTest do
   end
 
   test "a member who is not asked does not get the Ask to answer", ctx do
-    member = AcceptanceFixtures.person(:member)
+    member = AcceptanceFixtures.user(:member)
     {:ok, view, _html} = live(log_in_user(ctx.conn, member), ~p"/orders/#{ctx.order.id}")
 
     assert has_element?(view, "#work-order-cancel")

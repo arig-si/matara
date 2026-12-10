@@ -21,9 +21,9 @@ defmodule Matara.Work.Queries.Asks do
       scope.station_id == ask.asked_to_id and
         scope.subject_id == to_string(ask.asked_to_work_item_id)
 
-  def ask_addressed_to?(%{asked_to_kind: :user}, %Scope{kind: :person, role: :owner}), do: true
+  def ask_addressed_to?(%{asked_to_kind: :user}, %Scope{kind: :user, role: :owner}), do: true
 
-  def ask_addressed_to?(%{asked_to_kind: :user} = ask, %Scope{kind: :person} = scope),
+  def ask_addressed_to?(%{asked_to_kind: :user} = ask, %Scope{kind: :user} = scope),
     do: scope.subject_id == ask.asked_to_id
 
   def ask_addressed_to?(_ask, _scope), do: false
@@ -44,10 +44,10 @@ defmodule Matara.Work.Queries.Asks do
     end
   end
 
-  def addressed(query, %Scope{kind: :person, role: :owner}),
+  def addressed(query, %Scope{kind: :user, role: :owner}),
     do: where(query, [ask], ask.asked_to_kind == :user)
 
-  def addressed(query, %Scope{kind: :person, subject_id: user_id}),
+  def addressed(query, %Scope{kind: :user, subject_id: user_id}),
     do: where(query, [ask], ask.asked_to_kind == :user and ask.asked_to_id == ^user_id)
 
   def addressed(query, _scope), do: where(query, false)
@@ -55,7 +55,7 @@ defmodule Matara.Work.Queries.Asks do
   def open_addressed(scope),
     do: addressed(from(ask in Views.Ask, where: ask.state == :open), scope)
 
-  def open_addressed_by_work_order(%Scope{kind: :person} = scope) do
+  def open_addressed_by_work_order(%Scope{kind: :user} = scope) do
     from ask in open_addressed(scope),
       group_by: ask.work_order_id,
       select: %{work_order_id: ask.work_order_id, count: count(), oldest_at: min(ask.asked_at)}

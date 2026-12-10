@@ -29,7 +29,7 @@ defmodule MataraWeb.FloorLiveTest do
         else: System.delete_env("MATARA_FILES_DIR")
     end)
 
-    owner = AcceptanceFixtures.person(:owner)
+    owner = AcceptanceFixtures.user(:owner)
     scope = Accounts.scope_for_user(owner)
     projections = WorkProjections.start()
 
@@ -416,7 +416,7 @@ defmodule MataraWeb.FloorLiveTest do
 
     test "is not offered to a member, and is refused if they ask anyway", ctx do
       floor = floor(ctx.scope, "Guarded")
-      conn = log_in_user(build_conn(), AcceptanceFixtures.person(:member))
+      conn = log_in_user(build_conn(), AcceptanceFixtures.user(:member))
       assert {:ok, view, _html} = live(conn, ~p"/floors/#{floor.id}")
       refute has_element?(view, "#floor-edit-button")
 

@@ -6,9 +6,9 @@ defmodule Matara.CrossContext.FloorRowsTest do
   alias Matara.Work.Views
 
   setup do
-    owner = AcceptanceFixtures.person(:owner)
+    owner = AcceptanceFixtures.user(:owner)
     scope = Accounts.scope_for_user(owner)
-    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     assert {:ok, %{token: token}} = Accounts.issue_runtime_token(owner.email)
     assert {:ok, runtime} = CrossContext.authenticate_token(token)
 
@@ -38,7 +38,7 @@ defmodule Matara.CrossContext.FloorRowsTest do
     assert second.station_count == 0
   end
 
-  test "counts the open Work Orders, those that need the person and the last submission", ctx do
+  test "counts the open Work Orders, those that need the user and the last submission", ctx do
     alpha = floor(ctx.scope, "Alpha")
     beta = floor(ctx.scope, "Beta")
     add_station(ctx.scope, alpha.default_revision_id, "build")
@@ -76,7 +76,7 @@ defmodule Matara.CrossContext.FloorRowsTest do
     assert Enum.map(rows, & &1.name) == ["A", "B", "C"]
   end
 
-  test "only a person lists the Floor rows", ctx do
+  test "only a user lists the Floor rows", ctx do
     assert {:error, :forbidden} = CrossContext.list_floor_rows(ctx.runtime, 10)
     assert {:error, :forbidden} = Work.floor_work_order_stats(ctx.runtime, [])
     assert {:error, :forbidden} = Matara.Floors.list_floors_by_name(ctx.runtime, 10)

@@ -62,7 +62,7 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   defp customer(%{kind: "work_order", customer_id: id}) when is_binary(id),
     do: "User #{id} (the Work Order's customer)"
 
-  defp customer(%{kind: "work_order", submitted_by: %{kind: "person", id: id}})
+  defp customer(%{kind: "work_order", submitted_by: %{kind: "user", id: id}})
        when is_binary(id),
        do: "User #{id} (who submitted the Work Order)"
 

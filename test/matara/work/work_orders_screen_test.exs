@@ -8,9 +8,9 @@ defmodule Matara.Work.WorkOrdersScreenTest do
   @runtime %Scope{kind: :runtime}
 
   setup do
-    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
-    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
-    stranger = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    stranger = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Screen"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
@@ -92,7 +92,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
     {Enum.map(data, & &1.title), more?}
   end
 
-  test "lists first what needs the person, then the other open ones, then the ended", ctx do
+  test "lists first what needs the user, then the other open ones, then the ended", ctx do
     assert titles(ctx.member, 10) ==
              {~w(asked reviewed pushed approval b a cancelled accepted), false}
 
@@ -139,7 +139,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
     assert Enum.all?(rows, &(&1.ask_count == 0 and &1.approval_count == 0))
   end
 
-  test "refuses everyone but a person", ctx do
+  test "refuses everyone but a user", ctx do
     runner = %Scope{kind: :runner, subject_id: to_string(ctx.orders.b.root)}
 
     for scope <- [runner, %Scope{kind: :runtime}],

@@ -191,7 +191,7 @@ defmodule Matara.Work.InboxTest do
            ]
   end
 
-  test "names the person who cancelled a child", ctx do
+  test "names the user who cancelled a child", ctx do
     story =
       act(ctx.story, :cancel_work_item, %{
         work_item_id: ctx.child,
@@ -226,7 +226,7 @@ defmodule Matara.Work.InboxTest do
            ]
   end
 
-  test "names the person who changed the budget of a root Work Item", ctx do
+  test "names the user who changed the budget of a root Work Item", ctx do
     story =
       act(ctx.story, :change_budget, %{
         work_item_id: ctx.root,

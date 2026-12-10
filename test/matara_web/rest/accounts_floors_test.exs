@@ -66,74 +66,74 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
     end
   end
 
-  test "an Owner manages People and replaces all of a person's bearer credentials" do
+  test "an Owner manages Users and replaces all of a user's bearer credentials" do
     {%{id: owner_id}, owner} = owner_fixture()
-    admin = person_token(person(:admin)).token
-    email = "new-person@example.com"
+    admin = user_token(user(:admin)).token
+    email = "new-user@example.com"
     attrs = %{"email" => email, "role" => "member"}
 
-    assert request(admin, :post, "/people", attrs) |> json_response(403)
-    assert request(admin, :get, "/people") |> json_response(403)
+    assert request(admin, :post, "/users", attrs) |> json_response(403)
+    assert request(admin, :get, "/users") |> json_response(403)
 
-    created = request(owner, :post, "/people", attrs)
+    created = request(owner, :post, "/users", attrs)
 
-    assert %{"data" => %{"id" => id, "email" => ^email, "role" => "member"} = person} =
+    assert %{"data" => %{"id" => id, "email" => ^email, "role" => "member"} = user} =
              json_response(created, 201)
 
-    assert_operation_response(created, "create_person")
+    assert_operation_response(created, "create_user")
 
-    page = request(owner, :get, "/people?limit=1")
+    page = request(owner, :get, "/users?limit=1")
 
     assert %{"data" => [%{"id" => ^owner_id}], "next_after" => ^owner_id} =
              json_response(page, 200)
 
-    assert_operation_response(page, "list_people")
+    assert_operation_response(page, "list_users")
 
     assert %{"data" => [%{"role" => "admin"}], "next_after" => cursor} =
-             request(owner, :get, "/people?limit=1&after=#{owner_id}") |> json_response(200)
+             request(owner, :get, "/users?limit=1&after=#{owner_id}") |> json_response(200)
 
-    assert %{"data" => [^person], "next_after" => nil} =
-             request(owner, :get, "/people?limit=1&after=#{cursor}") |> json_response(200)
+    assert %{"data" => [^user], "next_after" => nil} =
+             request(owner, :get, "/users?limit=1&after=#{cursor}") |> json_response(200)
 
-    detail = request(admin, :get, "/people/#{id}")
-    assert %{"data" => ^person} = json_response(detail, 200)
-    assert_operation_response(detail, "get_person")
+    detail = request(admin, :get, "/users/#{id}")
+    assert %{"data" => ^user} = json_response(detail, 200)
+    assert_operation_response(detail, "get_user")
 
     assert %{"role" => "viewer"} =
-             resource(owner, :post, "/people", %{"email" => "viewer@example.com"})
+             resource(owner, :post, "/users", %{"email" => "viewer@example.com"})
 
-    assert request(owner, :post, "/people", attrs) |> json_response(422)
+    assert request(owner, :post, "/users", attrs) |> json_response(422)
 
-    issue = %{"kind" => "person", "subject_id" => id}
+    issue = %{"kind" => "user", "subject_id" => id}
     assert request(admin, :post, "/tokens", issue) |> json_response(403)
 
     issued = request(owner, :post, "/tokens", issue)
     assert %{"data" => %{"id" => previous_id, "token" => previous}} = json_response(issued, 201)
     assert_operation_response(issued, "issue_token")
-    assert resource(previous, :get, "/people/#{id}") == person
-    assert request(previous, :get, "/people/#{owner_id}") |> json_response(404)
+    assert resource(previous, :get, "/users/#{id}") == user
+    assert request(previous, :get, "/users/#{owner_id}") |> json_response(404)
 
-    legacy = person_token(Matara.Accounts.get_user_by_email(email))
+    legacy = user_token(Matara.Accounts.get_user_by_email(email))
     :ok = Matara.Access.Tokens.subscribe(previous_id)
     :ok = Matara.Access.Tokens.subscribe(legacy.id)
     assert %{"token" => replacement} = resource(owner, :post, "/tokens", issue)
     assert_receive :token_revoked
     assert_receive :token_revoked
-    assert resource(replacement, :get, "/people/#{id}") == person
-    assert request(previous, :get, "/people/#{id}") |> json_response(401)
-    assert request(legacy.token, :get, "/people/#{id}") |> json_response(401)
+    assert resource(replacement, :get, "/users/#{id}") == user
+    assert request(previous, :get, "/users/#{id}") |> json_response(401)
+    assert request(legacy.token, :get, "/users/#{id}") |> json_response(401)
   end
 
   test "revocation requires an admin and exposes only token metadata" do
     {_, owner} = owner_fixture()
-    viewer = person(:viewer)
-    %{id: id, token: token} = person_token(viewer)
+    viewer = user(:viewer)
+    %{id: id, token: token} = user_token(viewer)
 
     assert request(token, :delete, "/tokens/#{id}") |> json_response(403)
 
     revoked = request(owner, :delete, "/tokens/#{id}")
 
-    assert %{"data" => %{"id" => ^id, "kind" => "person", "subject_id" => subject_id}} =
+    assert %{"data" => %{"id" => ^id, "kind" => "user", "subject_id" => subject_id}} =
              json_response(revoked, 200)
 
     assert subject_id == viewer.id

@@ -166,7 +166,7 @@ defmodule Matara.Work.Queries.WorkOrders do
       select: %{work_order_id: waiting.work_order_id, at: waiting.oldest_at}
   end
 
-  def listable(%Scope{kind: :person}), do: WorkOrder
+  def listable(%Scope{kind: :user}), do: WorkOrder
 
   def listable(%Scope{kind: :runner, subject_id: item_id}) do
     case Ids.parse_work_item_id(item_id) do

@@ -110,7 +110,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
          do: {:ok, work_order}
   end
 
-  def reader?(_work_order, %Scope{kind: :person}), do: true
+  def reader?(_work_order, %Scope{kind: :user}), do: true
 
   def reader?(work_order, %Scope{kind: :runner, subject_id: item_id}),
     do: Queries.WorkItems.in_work_order?(item_id, work_order.id)
@@ -164,19 +164,19 @@ defmodule Matara.Work.UseCases.WorkOrders do
   end
 
   defp resolve_customer(scope, %{customer_email: email} = params) when is_binary(email) do
-    case Accounts.get_person_by_email(scope, email) do
-      {:ok, person} ->
-        {:ok, %{Map.delete(params, :customer_email) | customer_id: person.id}}
+    case Accounts.get_user_by_email(scope, email) do
+      {:ok, user} ->
+        {:ok, %{Map.delete(params, :customer_email) | customer_id: user.id}}
 
       {:error, :not_found} ->
-        Input.invalid_input(:customer_email, "must identify a visible person")
+        Input.invalid_input(:customer_email, "must identify a visible user")
     end
   end
 
   defp resolve_customer(_scope, %{customer_id: id} = params) when is_binary(id) do
-    if Accounts.person_exists?(id),
+    if Accounts.user_exists?(id),
       do: {:ok, Map.delete(params, :customer_email)},
-      else: Input.invalid_input(:customer_id, "must identify a person")
+      else: Input.invalid_input(:customer_id, "must identify a user")
   end
 
   defp resolve_customer(_scope, params), do: {:ok, Map.delete(params, :customer_email)}
@@ -210,10 +210,10 @@ defmodule Matara.Work.UseCases.WorkOrders do
 
   defp authorize(scope, :submit_work_order) when is_member(scope), do: :ok
 
-  defp authorize(%Scope{kind: kind}, action) when kind in [:person, :runner] and action in @reads,
+  defp authorize(%Scope{kind: kind}, action) when kind in [:user, :runner] and action in @reads,
     do: :ok
 
-  defp authorize(%Scope{kind: :person}, action)
+  defp authorize(%Scope{kind: :user}, action)
        when action in [
               :list_screen_work_orders,
               :needs_you_work_order_count,
@@ -238,7 +238,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
       do: :ok,
       else:
         forbidden(
-          "Only a person or the runner of a Work Item of Work Order #{work_order.id} can " <>
+          "Only a user or the runner of a Work Item of Work Order #{work_order.id} can " <>
             "#{@verbs[action]} it."
         )
   end

@@ -4,8 +4,8 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
   import Matara.AcceptanceFixtures,
     only: [
       owner_fixture: 0,
-      person: 1,
-      person_token: 1,
+      user: 1,
+      user_token: 1,
       resource: 3,
       resource: 4,
       runtime_fixture: 1
@@ -83,16 +83,16 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
     end
   end
 
-  test "each request acts as the Person of its bearer with current permissions", %{
+  test "each request acts as the User of its bearer with current permissions", %{
     client: client
   } do
     {_, owner_token} = owner_fixture()
 
     floor_id = staffed_floor(owner_token)
 
-    member = person(:member)
-    %{token: first} = person_token(member)
-    %{token: second} = person_token(member)
+    member = user(:member)
+    %{token: first} = user_token(member)
+    %{token: second} = user_token(member)
 
     create = %{
       "name" => "create_work_order",
@@ -122,7 +122,7 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
     assert %{"isError" => false} = client |> bearer(second) |> result("tools/call", get_order)
   end
 
-  test "every request requires a Person bearer and an allowed origin", %{client: client} do
+  test "every request requires a User bearer and an allowed origin", %{client: client} do
     {owner, token} = owner_fixture()
     unissued = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
 

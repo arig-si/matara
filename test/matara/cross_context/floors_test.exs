@@ -2,7 +2,7 @@ defmodule Matara.CrossContext.FloorsTest do
   use Matara.DataCase, async: true
 
   import Ecto.Query
-  import Matara.AcceptanceFixtures, only: [person: 1]
+  import Matara.AcceptanceFixtures, only: [user: 1]
   import Matara.CrossContext, only: [create_floor: 2, list_floors: 2, rename_floor: 3]
 
   alias Matara.{Accounts, Floors, Repo, Revisions}
@@ -11,7 +11,7 @@ defmodule Matara.CrossContext.FloorsTest do
   alias Matara.Revisions.{Revision, Station, StationGroup}
 
   setup do
-    %{scope: Accounts.scope_for_user(person(:owner))}
+    %{scope: Accounts.scope_for_user(user(:owner))}
   end
 
   test "creating a Floor creates Revision 1 with its top Station Group as the default", %{
@@ -30,8 +30,8 @@ defmodule Matara.CrossContext.FloorsTest do
              Repo.all(from g in StationGroup, where: g.revision_id == ^floor.default_revision_id)
   end
 
-  test "a person who is not an admin cannot create a Floor and nothing is left behind" do
-    member = Accounts.scope_for_user(person(:member))
+  test "a user who is not an admin cannot create a Floor and nothing is left behind" do
+    member = Accounts.scope_for_user(user(:member))
 
     assert {:error, :forbidden} = create_floor(member, %{"name" => "Nope"})
     assert Repo.aggregate(Floor, :count) == 0

@@ -151,7 +151,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     refute ciphertext =~ "setup-output-marker"
     assert resource(runner, :put, report_path, report) == receipt
 
-    viewer = person(:viewer) |> person_token() |> Map.fetch!(:token)
+    viewer = user(:viewer) |> user_token() |> Map.fetch!(:token)
     assert %{"setup_output" => @tail} = resource(viewer, :get, item)
 
     assert Enum.any?(resource(viewer, :get, "/orders/#{order}/items"), fn row ->

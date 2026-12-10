@@ -6,13 +6,13 @@ defmodule MataraWeb.Rest.InboxTest do
   alias Matara.Work
   alias Matara.Work.Views.WorkItemInbox
 
-  import Matara.AcceptanceFixtures, only: [person_token: 1, request: 4, resource: 4, resource: 3]
+  import Matara.AcceptanceFixtures, only: [user_token: 1, request: 4, resource: 4, resource: 3]
   import Matara.Work, only: [read_inbox: 2, list_unread_entries: 2]
   import Phoenix.ConnTest, only: [json_response: 2]
 
   setup do
     projections = WorkProjections.start()
-    customer = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
+    customer = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     {:ok, floor} = CrossContext.create_floor(customer, %{"name" => "Inbox fixtures"})
     {:ok, %{data: [group]}} = Revisions.list_groups(customer, floor.default_revision_id, %{})
 
@@ -163,7 +163,7 @@ defmodule MataraWeb.Rest.InboxTest do
     runtime: runtime,
     token: runner
   } do
-    owner = person_token(customer.user).token
+    owner = user_token(customer.user).token
     item_path = "/items/#{item_id}"
     requests_path = item_path <> "/approval-requests"
     human_path = "/approval-requests"

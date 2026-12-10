@@ -56,8 +56,8 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   test "a Viewer lists Floors by UUID using an exclusive cursor and a null last cursor" do
-    owner = person(:owner)
-    viewer = person(:viewer)
+    owner = user(:owner)
+    viewer = user(:viewer)
     floors = Enum.map(["West", "East"], &floor(owner, &1))
     [first, last] = Enum.sort_by(floors, & &1.id)
 
@@ -86,7 +86,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   test "invalid inputs return field errors before looking up Floors, Work Orders or Asks" do
-    member = person(:member)
+    member = user(:member)
     id = Ecto.UUID.generate()
     order_id = to_string(Ids.new_work_order_id())
     ask_id = to_string(Ids.new_ask_id())
@@ -181,9 +181,9 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
   describe "customer commands" do
     setup do
-      owner = person(:owner)
-      member = person(:member)
-      viewer = person(:viewer)
+      owner = user(:owner)
+      member = user(:member)
+      viewer = user(:viewer)
       floor = floor(owner, "Deliveries")
       revision = floor.default_revision_id
       assert {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})
@@ -265,7 +265,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
              }
 
       assert order.revision_id == floor.default_revision_id
-      assert order.submitted_by == %{kind: "person", id: submitter.subject_id}
+      assert order.submitted_by == %{kind: "user", id: submitter.subject_id}
       assert order.customer_id == customer.subject_id
       assert order.due_on == ~D[2027-01-02]
 
@@ -323,9 +323,9 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       assert opts[:path] == "attachments[0].file_sha256"
     end
 
-    test "delegation by email follows Person visibility and Viewers cannot submit",
+    test "delegation by email follows User visibility and Viewers cannot submit",
          %{member: member, viewer: viewer, floor: floor} do
-      admin = person(:admin)
+      admin = user(:admin)
       attrs = order_attrs(floor)
       delegated = Map.put(attrs, "customer_email", viewer.user.email)
       customer_id = viewer.subject_id
@@ -338,7 +338,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
       assert Keyword.has_key?(errors, :customer_email)
 
-      token = AcceptanceFixtures.person_token(member.user).token
+      token = AcceptanceFixtures.user_token(member.user).token
 
       assert %{status: 422} =
                AcceptanceFixtures.request(token, :post, "/orders", delegated)
@@ -370,8 +370,8 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
         "answer" => "  Use the signed release.\nSecond line."
       }
 
-      for person <- [customer, person(:member), person(:admin)] do
-        assert_forbidden(person, "answer", args, :put, "/asks/#{ask.id}/answer", %{
+      for user <- [customer, user(:member), user(:admin)] do
+        assert_forbidden(user, "answer", args, :put, "/asks/#{ask.id}/answer", %{
           "answer" => args["answer"]
         })
       end
@@ -432,7 +432,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
                list_asks(owner, order.id, %{})
     end
 
-    test "a cross-person Member amends, resumes budget, rejects and accepts the persisted root",
+    test "a cross-user Member amends, resumes budget, rejects and accepts the persisted root",
          %{
            owner: owner,
            member: submitter,
@@ -440,7 +440,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
            floor: floor,
            projections: projections
          } do
-      member = person(:member)
+      member = user(:member)
       order = submit(submitter, floor, %{"customer_id" => viewer.subject_id})
       root = order.root_item_id
       runner = runner(owner, root)
@@ -549,7 +549,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       lead = runner(owner, root)
       commit(lead, root)
       child = child(lead, root, station)
-      member = person(:member)
+      member = user(:member)
 
       for invalid_id <- [root, child.id] do
         assert_invalid(
@@ -571,8 +571,8 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     end
   end
 
-  defp assert_invalid(person, tool, args, field) do
-    assert {:error, %Ecto.Changeset{errors: errors}} = call(person, tool, args)
+  defp assert_invalid(user, tool, args, field) do
+    assert {:error, %Ecto.Changeset{errors: errors}} = call(user, tool, args)
     assert Keyword.has_key?(errors, field)
     Keyword.get_values(errors, field)
   end
@@ -582,7 +582,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     floor
   end
 
-  defp person(role), do: role |> AcceptanceFixtures.person() |> Accounts.scope_for_user()
+  defp user(role), do: role |> AcceptanceFixtures.user() |> Accounts.scope_for_user()
 
   defp order_attrs(floor) do
     %{
@@ -593,9 +593,9 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     }
   end
 
-  defp submit(person, floor, extra \\ %{}) do
+  defp submit(user, floor, extra \\ %{}) do
     assert {:ok, work_order} =
-             Work.submit_work_order(person, Map.merge(order_attrs(floor), extra))
+             Work.submit_work_order(user, Map.merge(order_attrs(floor), extra))
 
     %{id: to_string(work_order.id), root_item_id: to_string(work_order.root_work_item_id)}
   end
@@ -663,9 +663,9 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     ask
   end
 
-  defp assert_answer(person, order, ask, args) do
+  defp assert_answer(user, order, ask, args) do
     id = ask.id
-    answerer = person.subject_id
+    answerer = user.subject_id
     answer = args["answer"]
 
     assert {:ok,
@@ -675,12 +675,12 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
               "answered_by" => %{"kind" => "user", "id" => ^answerer},
               "answer" => ^answer,
               "answered_at" => answered_at
-            } = payload} = call(person, "answer", args)
+            } = payload} = call(user, "answer", args)
 
     assert {:ok, _, 0} = DateTime.from_iso8601(answered_at)
 
     assert {:ok, %{data: answered}} =
-             list_asks(person, order.id, %{"state" => "answered"})
+             list_asks(user, order.id, %{"state" => "answered"})
 
     assert %{item_id: root} = persisted = Enum.find(answered, &(&1.id == id))
     assert root == order.root_item_id
@@ -703,15 +703,15 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     )
   end
 
-  defp assert_forbidden(person, tool, args, method, path, body) do
-    token = AcceptanceFixtures.person_token(person.user).token
+  defp assert_forbidden(user, tool, args, method, path, body) do
+    token = AcceptanceFixtures.user_token(user.user).token
     assert %{status: 403} = AcceptanceFixtures.request(token, method, path, body)
-    assert {:error, reason} = call(person, tool, args)
+    assert {:error, reason} = call(user, tool, args)
     assert reason == :forbidden or match?({:forbidden, _}, reason)
   end
 
-  defp assert_receipt(person, order, tool, attrs, state, attempt, budget, spent) do
-    assert {:ok, receipt} = call(person, tool, Map.put(attrs, "work_order_id", order.id))
+  defp assert_receipt(user, order, tool, attrs, state, attempt, budget, spent) do
+    assert {:ok, receipt} = call(user, tool, Map.put(attrs, "work_order_id", order.id))
 
     assert receipt === %{
              "work_order_id" => order.id,
@@ -723,12 +723,12 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
            }
 
     assert {:ok, %{state: ^state, attempt: ^attempt, budget_nano: ^budget, spent_nano: ^spent}} =
-             get_item(person, order.root_item_id)
+             get_item(user, order.root_item_id)
   end
 
-  defp assert_history(projections, person, order, kind, key, value) do
+  defp assert_history(projections, user, order, kind, key, value) do
     WorkProjections.settle(projections)
-    assert {:ok, %{data: events}} = Work.list_history(person, order.id, %{"kind" => kind})
+    assert {:ok, %{data: events}} = Work.list_history(user, order.id, %{"kind" => kind})
     events = Enum.map(events, &WorkJson.history_entry/1)
     root_id = order.root_item_id
     assert %{detail: %{^key => ^value}} = Enum.find(events, &(&1.work_item_id == root_id))

@@ -31,8 +31,8 @@ defmodule MataraWeb.Rest.ExtensionsTest do
   end
 
   test "registry operations require an Owner and only PUT discloses the rotated key", ctx do
-    viewer = person_token(person(:viewer)).token
-    admin = person_token(person(:admin)).token
+    viewer = user_token(user(:viewer)).token
+    admin = user_token(user(:admin)).token
     runtime = runtime_fixture(ctx.user)
 
     for credential <- [viewer, admin, runtime] do
@@ -127,7 +127,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
 
     assert resource(ctx.owner, :get, "/orders") == []
 
-    viewer = person_token(person(:viewer)).token
+    viewer = user_token(user(:viewer)).token
     status = "/revisions/#{ctx.revision}/extension-references"
     page = request(viewer, :get, status <> "?limit=1")
     assert_operation_response(page, "list_extension_references")

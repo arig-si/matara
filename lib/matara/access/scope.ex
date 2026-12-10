@@ -10,14 +10,14 @@ defmodule Matara.Access.Scope do
   def system, do: %__MODULE__{kind: :system}
 
   defguard is_owner(scope)
-           when is_struct(scope, __MODULE__) and scope.kind == :person and scope.role == :owner
+           when is_struct(scope, __MODULE__) and scope.kind == :user and scope.role == :owner
 
   defguard is_admin(scope)
-           when is_struct(scope, __MODULE__) and scope.kind == :person and
+           when is_struct(scope, __MODULE__) and scope.kind == :user and
                   scope.role in [:owner, :admin]
 
   defguard is_member(scope)
-           when is_struct(scope, __MODULE__) and scope.kind == :person and
+           when is_struct(scope, __MODULE__) and scope.kind == :user and
                   scope.role in [:owner, :admin, :member]
 
   def admin?(%__MODULE__{} = scope) when is_admin(scope), do: true

@@ -17,10 +17,10 @@ defmodule Matara.Floors.UseCaseRulesTest do
         else: System.delete_env("MATARA_FILES_DIR")
     end)
 
-    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
-    admin = Accounts.scope_for_user(AcceptanceFixtures.person(:admin))
-    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
-    viewer = Accounts.scope_for_user(AcceptanceFixtures.person(:viewer))
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    admin = Accounts.scope_for_user(AcceptanceFixtures.user(:admin))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    viewer = Accounts.scope_for_user(AcceptanceFixtures.user(:viewer))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Rules"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
@@ -107,7 +107,7 @@ defmodule Matara.Floors.UseCaseRulesTest do
       assert {:error, :forbidden} = Floors.put_file(ctx.runner, ctx.floor, upload(ctx.dir, "r"))
     end
 
-    test "people and runners read files; the runtime does not", ctx do
+    test "users and runners read files; the runtime does not", ctx do
       assert {:ok, %{data: _}} = list_files(ctx.viewer, ctx.floor)
       assert {:ok, %{data: _}} = list_files(ctx.runner, ctx.floor)
       assert {:error, :forbidden} = list_files(ctx.runtime, ctx.floor)
@@ -128,7 +128,7 @@ defmodule Matara.Floors.UseCaseRulesTest do
   end
 
   describe "Secrets" do
-    test "people list secrets", ctx do
+    test "users list secrets", ctx do
       assert {:ok, %{data: []}} = Floors.list_secrets(ctx.viewer, ctx.floor, %{})
       assert {:error, :forbidden} = Floors.list_secrets(ctx.runtime, ctx.floor, %{})
       assert {:error, :forbidden} = Floors.list_secrets(ctx.runner, ctx.floor, %{})

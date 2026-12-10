@@ -7,7 +7,7 @@ defmodule Matara.Revisions.Queries.Revisions do
 
   def revisions, do: from(rev in Revision)
 
-  def visible_revisions(%Scope{kind: kind}) when kind in [:person, :runtime, :system],
+  def visible_revisions(%Scope{kind: kind}) when kind in [:user, :runtime, :system],
     do: Revision
 
   def visible_revisions(%Scope{kind: :runner, station_id: id}) do
@@ -23,7 +23,7 @@ defmodule Matara.Revisions.Queries.Revisions do
     end
   end
 
-  def fetch_visible_floor(%Scope{kind: kind}, floor_id) when kind in [:person, :runtime, :system],
+  def fetch_visible_floor(%Scope{kind: kind}, floor_id) when kind in [:user, :runtime, :system],
     do: Floors.fetch_floor(floor_id)
 
   def visible_floor_ids(scope), do: from(rev in visible_revisions(scope), select: rev.floor_id)

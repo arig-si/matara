@@ -15,7 +15,7 @@ defmodule Matara.Accounts do
   def authenticate_token(%AccessToken{} = token), do: token_scope(token)
 
   def scope_for_user(%User{} = user) do
-    %Scope{kind: :person, subject_id: user.id, role: user.role, user: user}
+    %Scope{kind: :user, subject_id: user.id, role: user.role, user: user}
   end
 
   def scope_for_user(nil), do: nil
@@ -30,50 +30,50 @@ defmodule Matara.Accounts do
 
   def refresh_scope(%Scope{kind: :system} = scope), do: {:ok, scope}
 
-  def refresh_scope(%Scope{kind: :person, token_id: nil, subject_id: id, user: %User{id: id}}) do
+  def refresh_scope(%Scope{kind: :user, token_id: nil, subject_id: id, user: %User{id: id}}) do
     with {:ok, user} <- fetch_user(id), do: {:ok, scope_for_user(user)}
   end
 
   def refresh_scope(%Scope{}), do: {:error, :no_token}
 
-  def list_people(scope, page) do
+  def list_users(scope, page) do
     with {:ok, _owner} <- authorized_owner(scope) do
-      Page.paginate(User, :id, page, &person_metadata/1)
+      Page.paginate(User, :id, page, &user_metadata/1)
     end
   end
 
-  def create_person(scope, attrs) do
-    with {:ok, _owner} <- authorized_owner(scope), do: add_person(attrs)
+  def create_user(scope, attrs) do
+    with {:ok, _owner} <- authorized_owner(scope), do: add_user(attrs)
   end
 
-  @doc "Adds a person from a trusted local process."
-  def add_person(attrs) do
-    with {:ok, user} <- %User{} |> User.person_changeset(attrs) |> Repo.insert() do
-      {:ok, person_metadata(user)}
+  @doc "Adds a user from a trusted local process."
+  def add_user(attrs) do
+    with {:ok, user} <- %User{} |> User.user_changeset(attrs) |> Repo.insert() do
+      {:ok, user_metadata(user)}
     end
   end
 
-  def get_person(scope, id) do
+  def get_user(scope, id) do
     with {:ok, user} <- found(find(User, id)),
-         true <- person_visible?(scope, user.id) do
-      {:ok, person_metadata(user)}
+         true <- user_visible?(scope, user.id) do
+      {:ok, user_metadata(user)}
     else
       false -> {:error, :not_found}
       error -> error
     end
   end
 
-  def person_exists?(id) do
+  def user_exists?(id) do
     case Ecto.UUID.cast(id) do
       {:ok, id} -> Repo.exists?(from user in User, where: user.id == ^id)
       :error -> false
     end
   end
 
-  def get_person_by_email(scope, email) do
+  def get_user_by_email(scope, email) do
     with {:ok, user} <- found(get_user_by_email(email)),
-         true <- person_visible?(scope, user.id) do
-      {:ok, person_metadata(user)}
+         true <- user_visible?(scope, user.id) do
+      {:ok, user_metadata(user)}
     else
       false -> {:error, :not_found}
       error -> error
@@ -108,7 +108,7 @@ defmodule Matara.Accounts do
     notify? = not Repo.in_transaction?()
 
     with {:ok, owner} <- authorized_owner(scope),
-         {:ok, %{subject_id: id}} <- Input.parse_input(attrs, kind: ["person"], subject_id: :id),
+         {:ok, %{subject_id: id}} <- Input.parse_input(attrs, kind: ["user"], subject_id: :id),
          {:ok, {issued, revoked_ids}} <- Repo.transact(fn -> rotate_for_owner(owner, id) end) do
       if notify?, do: Enum.each(revoked_ids, &Tokens.notify_revoked/1)
       {:ok, Map.take(issued, [:id, :token])}
@@ -126,22 +126,22 @@ defmodule Matara.Accounts do
           select: user.id
       )
 
-    if id in ids, do: replace_person_token(id), else: {:error, :not_found}
+    if id in ids, do: replace_user_token(id), else: {:error, :not_found}
   end
 
-  @doc "Replaces a person's bearer credential from a trusted local process."
-  def issue_person_token(email) do
+  @doc "Replaces a user's bearer credential from a trusted local process."
+  def issue_user_token(email) do
     Repo.transact(fn ->
       target = Repo.one(from user in User, where: user.email == ^email, lock: "FOR UPDATE")
 
       with {:ok, user} <- found(target),
-           {:ok, {issued, _revoked_ids}} <- replace_person_token(user.id) do
+           {:ok, {issued, _revoked_ids}} <- replace_user_token(user.id) do
         {:ok, issued}
       end
     end)
   end
 
-  defp replace_person_token(id) do
+  defp replace_user_token(id) do
     {_, revoked_ids} =
       Repo.delete_all(
         from token in AccessToken,
@@ -185,7 +185,7 @@ defmodule Matara.Accounts do
     if token_visible?(scope, principal), do: :ok, else: {:error, :token_not_found}
   end
 
-  defp token_visible?(scope, %UserPrincipal{user_id: id}), do: person_visible?(scope, id)
+  defp token_visible?(scope, %UserPrincipal{user_id: id}), do: user_visible?(scope, id)
   defp token_visible?(scope, %RuntimePrincipal{}), do: Scope.admin?(scope)
 
   defp token_scope(token) do
@@ -219,10 +219,10 @@ defmodule Matara.Accounts do
   defp create_token(%RuntimePrincipal{} = principal),
     do: Tokens.create(%AccessToken{principal: RuntimePrincipal.to_principal(principal)})
 
-  defp person_visible?(scope, id),
-    do: Scope.admin?(scope) or (scope.kind == :person and scope.subject_id == id)
+  defp user_visible?(scope, id),
+    do: Scope.admin?(scope) or (scope.kind == :user and scope.subject_id == id)
 
-  defp person_metadata(user), do: Map.take(user, [:id, :email, :role])
+  defp user_metadata(user), do: Map.take(user, [:id, :email, :role])
 
   defp find(schema, id) do
     case Input.parse_uuid(id) do
@@ -234,7 +234,7 @@ defmodule Matara.Accounts do
   defp found(nil), do: {:error, :not_found}
   defp found(record), do: {:ok, record}
 
-  defp authorized_owner(%Scope{kind: :person, role: :owner} = owner), do: {:ok, owner}
+  defp authorized_owner(%Scope{kind: :user, role: :owner} = owner), do: {:ok, owner}
   defp authorized_owner(_scope), do: {:error, :forbidden}
 
   defp require_admin(scope) do

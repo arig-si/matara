@@ -95,7 +95,7 @@ defmodule Matara.Extensions do
     end
   end
 
-  defp require_owner(%Scope{kind: :person, role: :owner}), do: :ok
+  defp require_owner(%Scope{kind: :user, role: :owner}), do: :ok
   defp require_owner(_scope), do: {:error, :forbidden}
 
   defp validate_identifier(identifier),
