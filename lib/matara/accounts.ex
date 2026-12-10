@@ -93,7 +93,7 @@ defmodule Matara.Accounts do
       do:
         Input.invalid_input(
           :role,
-          "is taken: this installation already has an Owner or an admin"
+          "has already been taken"
         ),
       else: :ok
   end
@@ -122,7 +122,7 @@ defmodule Matara.Accounts do
 
     if id in ids,
       do: replace_user_token(id),
-      else: Input.invalid_input(:subject_id, "does not name a user")
+      else: Input.invalid_input(:subject_id, "does not exist")
   end
 
   @doc "Replaces a user's bearer credential from a trusted local process."
@@ -210,7 +210,7 @@ defmodule Matara.Accounts do
 
   defp user_metadata(user), do: Map.take(user, [:id, :email, :role])
 
-  defp found_by_email(nil), do: Input.invalid_input(:email, "does not name a user")
+  defp found_by_email(nil), do: Input.invalid_input(:email, "does not exist")
   defp found_by_email(user), do: {:ok, user}
 
   ## Database getters

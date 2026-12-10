@@ -68,7 +68,7 @@ defmodule Matara.CrossContext.FloorsTest do
 
     assert %{
              default_revision_id: [
-               "names a Revision with a Station Group that has no Root Station"
+               "is invalid"
              ]
            } = errors_on(changeset)
 

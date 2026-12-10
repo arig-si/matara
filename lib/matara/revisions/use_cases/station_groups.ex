@@ -65,14 +65,18 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   end
 
   defp group_deletable(%StationGroup{parent_group_id: nil} = group),
-    do: Input.refuse(group, :id, "names the top group, which cannot be deleted")
+    do: Input.refuse(group, :base, "is reserved")
 
   defp group_deletable(group) do
-    if Repo.exists?(from row in StationGroup, where: row.parent_group_id == ^group.id) or
-         Repo.exists?(from row in Station, where: row.group_id == ^group.id) do
-      Input.refuse(group, :id, "names a group that still has groups or Stations")
-    else
-      :ok
+    cond do
+      Repo.exists?(from row in StationGroup, where: row.parent_group_id == ^group.id) ->
+        Input.refuse(group, :child_groups, "are still associated with this entry")
+
+      Repo.exists?(from row in Station, where: row.group_id == ^group.id) ->
+        Input.refuse(group, :stations, "are still associated with this entry")
+
+      true ->
+        :ok
     end
   end
 
@@ -96,10 +100,10 @@ defmodule Matara.Revisions.UseCases.StationGroups do
 
   defp check_parent(%{data: %StationGroup{id: id, parent_group_id: nil}} = changeset, _parent_id)
        when not is_nil(id),
-       do: Input.refuse(changeset, :parent_group_id, "cannot be set on the top group")
+       do: Input.refuse(changeset, :parent_group_id, "is invalid")
 
   defp check_parent(%{data: %StationGroup{id: id}} = changeset, nil) when not is_nil(id),
-    do: Input.refuse(changeset, :parent_group_id, "cannot be empty below the top group")
+    do: Input.refuse(changeset, :parent_group_id, "can't be blank")
 
   defp check_parent(%{data: group} = changeset, parent_id) do
     groups = in_revision(StationGroup, group.revision_id)
@@ -111,12 +115,12 @@ defmodule Matara.Revisions.UseCases.StationGroups do
             Input.refuse(
               changeset,
               :parent_group_id,
-              "cannot name this group or a group below it"
+              "is invalid"
             ),
           else: :ok
 
       {:error, :not_found} ->
-        Input.refuse(changeset, :parent_group_id, "does not name a group of this Revision")
+        Input.refuse(changeset, :parent_group_id, "does not exist")
     end
   end
 
@@ -134,7 +138,7 @@ defmodule Matara.Revisions.UseCases.StationGroups do
         Input.refuse(
           changeset,
           :root_station_id,
-          "cannot be empty while the group has Stations"
+          "can't be blank"
         ),
       else: :ok
   end
@@ -144,10 +148,10 @@ defmodule Matara.Revisions.UseCases.StationGroups do
       {:ok, station} ->
         if station.group_id == group.id,
           do: :ok,
-          else: Input.refuse(changeset, :root_station_id, "must name a Station in this group")
+          else: Input.refuse(changeset, :root_station_id, "is invalid")
 
       {:error, :not_found} ->
-        Input.refuse(changeset, :root_station_id, "does not name a Station of this Revision")
+        Input.refuse(changeset, :root_station_id, "does not exist")
     end
   end
 

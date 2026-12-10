@@ -110,7 +110,7 @@ defmodule Matara.CrossContext do
           Input.refuse(
             floor,
             :default_revision_id,
-            "names a Revision with a Station Group that has no Root Station",
+            "is invalid",
             validation: :root_stations
           )
       end
@@ -123,7 +123,7 @@ defmodule Matara.CrossContext do
     transact_change(fn ->
       with {:ok, floor} <- Floors.delete_floor(scope, floor) do
         if Work.floor_has_work_orders?(floor.id),
-          do: Input.refuse(floor, :id, "names a Floor that has Work Orders"),
+          do: Input.refuse(floor, :work_orders, "are still associated with this entry"),
           else: {:ok, floor}
       end
     end)

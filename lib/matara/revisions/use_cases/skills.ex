@@ -73,7 +73,7 @@ defmodule Matara.Revisions.UseCases.Skills do
          from station in Station,
            where: station.revision_id == ^revision_id and ^skill.name in station.skills
        ),
-       do: Input.refuse(skill, :name, "names a Skill that a Station uses"),
+       do: Input.refuse(skill, :stations, "are still associated with this entry"),
        else: :ok
   end
 
