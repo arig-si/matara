@@ -110,7 +110,7 @@ defmodule Matara.CrossContext do
           Input.refuse(
             floor,
             :default_revision_id,
-            "is invalid",
+            "has a group without a Root Station",
             validation: :root_stations
           )
       end

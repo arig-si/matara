@@ -60,7 +60,7 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
     assert %{"data" => [%{"root_station_id" => ^station}]} =
              token |> request(:get, "/revisions/#{fork}/groups", %{}) |> json_response(200)
 
-    assert %{"errors" => %{"stations" => ["are still associated with this entry"]}} =
+    assert %{"errors" => %{"stations" => ["still use this Skill"]}} =
              token
              |> request(:delete, "/revisions/#{fork}/skills/playbook", %{})
              |> json_response(422)
@@ -79,7 +79,7 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
     assert %{"station_id" => ^station, "profile" => "standard"} =
              resource(token, :get, "/items/#{root}", %{})
 
-    assert %{"errors" => %{"work_orders" => ["are still associated with this entry"]}} =
+    assert %{"errors" => %{"revision" => ["is frozen"]}} =
              token |> request(:delete, "/stations/#{station}", %{}) |> json_response(422)
   end
 end

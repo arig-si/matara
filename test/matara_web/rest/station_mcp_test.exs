@@ -175,7 +175,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
 
     assert Revisions.mcp_secret_references(revision) == refs
 
-    assert %{"errors" => %{"work_orders" => ["are still associated with this entry"]}} =
+    assert %{"errors" => %{"revision" => ["is frozen"]}} =
              request(ctx.owner, :patch, "/stations/#{station}", %{"mcp_servers" => []})
              |> json_response(422)
 

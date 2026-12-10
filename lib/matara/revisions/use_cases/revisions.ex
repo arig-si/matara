@@ -9,7 +9,7 @@ defmodule Matara.Revisions.UseCases.Revisions do
   alias Matara.Revisions.{Revision, StationGroup}
   alias Matara.Page
 
-  @frozen "are still associated with this entry"
+  @frozen "is frozen"
 
   def get_revision!(scope, id) do
     revisions = visible_revisions(scope)
@@ -50,12 +50,12 @@ defmodule Matara.Revisions.UseCases.Revisions do
 
   # Filtering on `frozen` refuses a Revision that an order froze after it was read.
   defp update_mutable(%{data: %{frozen: true}} = changeset),
-    do: Input.refuse(changeset, :work_orders, @frozen)
+    do: Input.refuse(changeset, :revision, @frozen)
 
   defp update_mutable(changeset) do
     changeset
     |> Ecto.Changeset.optimistic_lock(:frozen, & &1)
-    |> Repo.update(stale_error_field: :work_orders, stale_error_message: @frozen)
+    |> Repo.update(stale_error_field: :revision, stale_error_message: @frozen)
   end
 
   def mutate_revision(%{revision_id: id} = record, fun) do
@@ -84,7 +84,7 @@ defmodule Matara.Revisions.UseCases.Revisions do
   end
 
   defp refuse_frozen(record),
-    do: Input.refuse(record, :work_orders, @frozen)
+    do: Input.refuse(record, :revision, @frozen)
 
   defp transact_change(fun) do
     outermost? = not Repo.in_transaction?()

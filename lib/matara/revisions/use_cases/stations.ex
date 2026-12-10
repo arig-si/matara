@@ -205,12 +205,12 @@ defmodule Matara.Revisions.UseCases.Stations do
         Input.refuse(
           station,
           :rooted_group,
-          "is still associated with this entry"
+          "has other Stations"
         )
 
       floor.default_revision_id == revision.id and
           Queries.Revisions.all_groups_rooted?(revision.id) ->
-        Input.refuse(station, :default_revision, "is still associated with this entry")
+        Input.refuse(station, :default_revision, "needs this Root Station")
 
       true ->
         with {:ok, _group} <- group |> change(root_station_id: nil) |> Repo.update(), do: :ok
@@ -256,8 +256,8 @@ defmodule Matara.Revisions.UseCases.Stations do
       do:
         Input.refuse(
           changeset,
-          :rooted_group,
-          "is still associated with this entry"
+          :group_id,
+          "cannot change for a Root Station"
         ),
       else: :ok
   end

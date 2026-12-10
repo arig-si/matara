@@ -16,7 +16,7 @@ defmodule Matara.Revisions.StaleStructTest do
     assert {:error, changeset} =
              Revisions.update_revision(ctx.scope, ctx.revision, %{"handoff_rounds" => 9})
 
-    assert %{work_orders: ["are still associated with this entry"]} = errors_on(changeset)
+    assert %{revision: ["is frozen"]} = errors_on(changeset)
 
     assert %{handoff_rounds: 5, frozen: true} =
              Revisions.get_revision!(ctx.scope, ctx.revision.id)

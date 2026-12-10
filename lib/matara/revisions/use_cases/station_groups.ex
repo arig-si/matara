@@ -65,7 +65,7 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   end
 
   defp group_deletable(%StationGroup{parent_group_id: nil} = group),
-    do: Input.refuse(group, :base, "is reserved")
+    do: Input.refuse(group, :base, "top group cannot be deleted")
 
   defp group_deletable(group) do
     cond do
@@ -100,7 +100,7 @@ defmodule Matara.Revisions.UseCases.StationGroups do
 
   defp check_parent(%{data: %StationGroup{id: id, parent_group_id: nil}} = changeset, _parent_id)
        when not is_nil(id),
-       do: Input.refuse(changeset, :parent_group_id, "is invalid")
+       do: Input.refuse(changeset, :parent_group_id, "must be blank for the top group")
 
   defp check_parent(%{data: %StationGroup{id: id}} = changeset, nil) when not is_nil(id),
     do: Input.refuse(changeset, :parent_group_id, "can't be blank")
@@ -115,7 +115,7 @@ defmodule Matara.Revisions.UseCases.StationGroups do
             Input.refuse(
               changeset,
               :parent_group_id,
-              "is invalid"
+              "creates a cycle"
             ),
           else: :ok
 
@@ -148,7 +148,7 @@ defmodule Matara.Revisions.UseCases.StationGroups do
       {:ok, station} ->
         if station.group_id == group.id,
           do: :ok,
-          else: Input.refuse(changeset, :root_station_id, "is invalid")
+          else: Input.refuse(changeset, :root_station_id, "belongs to another group")
 
       {:error, :not_found} ->
         Input.refuse(changeset, :root_station_id, "does not exist")

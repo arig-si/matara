@@ -6,7 +6,7 @@ defmodule Matara.RuleRefusalsTest do
 
   alias Matara.{Accounts, CrossContext, Revisions}
 
-  @frozen %{work_orders: ["are still associated with this entry"]}
+  @frozen %{revision: ["is frozen"]}
   @moduletag :tmp_dir
 
   setup do
@@ -123,7 +123,7 @@ defmodule Matara.RuleRefusalsTest do
     test "refuses its own update", ctx do
       Repo.update!(Ecto.Changeset.change(ctx.revision, frozen: true))
 
-      assert %{work_orders: ["are still associated with this entry"]} =
+      assert %{revision: ["is frozen"]} =
                refused(update_revision(ctx.scope, ctx.revision_id, %{"handoff_rounds" => 9}))
     end
   end
@@ -132,10 +132,10 @@ defmodule Matara.RuleRefusalsTest do
     test "at the top is not deleted or moved", ctx do
       group = group(ctx, "ops")
 
-      assert %{base: ["is reserved"]} =
+      assert %{base: ["top group cannot be deleted"]} =
                refused(delete_group(ctx.scope, ctx.top.id))
 
-      assert %{parent_group_id: ["is invalid"]} =
+      assert %{parent_group_id: ["must be blank for the top group"]} =
                refused(update_group(ctx.scope, ctx.top.id, %{"parent_group_id" => group.id}))
     end
 
@@ -158,7 +158,7 @@ defmodule Matara.RuleRefusalsTest do
       move = &refused(update_group(ctx.scope, parent.id, %{"parent_group_id" => &1}))
 
       assert %{parent_group_id: ["can't be blank"]} = move.(nil)
-      assert %{parent_group_id: ["is invalid"]} = move.(child.id)
+      assert %{parent_group_id: ["creates a cycle"]} = move.(child.id)
 
       assert %{parent_group_id: ["does not exist"]} =
                move.(Ecto.UUID.generate())
@@ -179,7 +179,7 @@ defmodule Matara.RuleRefusalsTest do
       root = &refused(update_group(ctx.scope, group.id, %{"root_station_id" => &1}))
 
       assert %{root_station_id: ["can't be blank"]} = root.(nil)
-      assert %{root_station_id: ["is invalid"]} = root.(elsewhere.id)
+      assert %{root_station_id: ["belongs to another group"]} = root.(elsewhere.id)
 
       assert %{root_station_id: ["does not exist"]} =
                root.(Ecto.UUID.generate())
@@ -198,7 +198,7 @@ defmodule Matara.RuleRefusalsTest do
       group = group(ctx, "ops")
       root = station(ctx, "lead", group)
 
-      assert %{rooted_group: ["is still associated with this entry"]} =
+      assert %{group_id: ["cannot change for a Root Station"]} =
                refused(update_station(ctx.scope, root.id, %{"group_id" => ctx.top.id}))
     end
 
@@ -206,14 +206,14 @@ defmodule Matara.RuleRefusalsTest do
       root = station(ctx, "lead", ctx.top)
       station(ctx, "helper", ctx.top)
 
-      assert %{rooted_group: ["is still associated with this entry"]} =
+      assert %{rooted_group: ["has other Stations"]} =
                refused(delete_station(ctx.scope, root.id))
     end
 
     test "that the default Revision needs is not deleted", ctx do
       root = station(ctx, "lead", ctx.top)
 
-      assert %{default_revision: ["is still associated with this entry"]} =
+      assert %{default_revision: ["needs this Root Station"]} =
                refused(delete_station(ctx.scope, root.id))
     end
   end
@@ -223,7 +223,7 @@ defmodule Matara.RuleRefusalsTest do
       {:ok, _skill} = put_skill(ctx.scope, ctx.revision_id, "review", upload(ctx.tmp_dir))
       station(ctx, "lead", ctx.top, %{"skills" => ["review"]})
 
-      assert %{stations: ["are still associated with this entry"]} =
+      assert %{stations: ["still use this Skill"]} =
                refused(delete_skill(ctx.scope, ctx.revision_id, "review"))
     end
   end
