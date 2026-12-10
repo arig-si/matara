@@ -49,98 +49,98 @@ defmodule MataraWeb.Router do
 
       get "/openapi.json", OpenApiSpex.Plug.RenderSpec, []
 
-      scope "/", MataraWeb.Rest, log: false do
+      scope "/", MataraWeb.Rest.V1, log: false do
         pipe_through :rest_bearer
 
-        get "/floors", Controller, :list_floors
-        get "/floors/:id/runs", Controller, :list_runs
-        post "/floors/:id/heartbeat", Controller, :report_heartbeat
-        post "/items/:id/runner-token", Controller, :mint_runner_token
-        put "/items/:id/actual", Controller, :report_actual
+        get "/floors", FloorController, :index
+        get "/floors/:id/runs", RunController, :index
+        post "/floors/:id/heartbeat", RunController, :heartbeat
+        post "/items/:id/runner-token", RunnerController, :mint_token
+        put "/items/:id/actual", RunController, :report_actual
 
-        get "/extensions", Controller, :list_extensions
-        put "/extensions/:identifier", Controller, :register_extension
-        delete "/extensions/:identifier", Controller, :delete_extension
-        get "/revisions/:id/extension-references", Controller, :list_extension_references
+        get "/extensions", ExtensionController, :index
+        put "/extensions/:identifier", ExtensionController, :update
+        delete "/extensions/:identifier", ExtensionController, :delete
+        get "/revisions/:id/extension-references", RevisionController, :extension_references
 
         scope "/" do
           pipe_through :rest_non_runtime
 
-          get "/people", Controller, :list_people
-          post "/people", Controller, :create_person
-          get "/people/:id", Controller, :get_person
-          post "/tokens", Controller, :issue_token
-          delete "/tokens/:id", Controller, :revoke_token
+          get "/people", PersonController, :index
+          post "/people", PersonController, :create
+          get "/people/:id", PersonController, :show
+          post "/tokens", TokenController, :create
+          delete "/tokens/:id", TokenController, :delete
 
-          post "/floors", Controller, :create_floor
-          patch "/floors/:id", Controller, :rename_floor
-          delete "/floors/:id", Controller, :delete_floor
-          get "/floors/:id/secrets", Controller, :list_secrets
-          put "/floors/:id/secrets/:name", Controller, :set_secret
-          delete "/floors/:id/secrets/:name", Controller, :delete_secret
-          get "/revisions/:id/secret-references", Controller, :list_secret_references
-          get "/floors/:id/revisions", Controller, :list_revisions
-          patch "/revisions/:id", Controller, :update_revision
-          post "/revisions/:id/fork", Controller, :fork_revision
-          get "/revisions/:id/groups", Controller, :list_groups
-          post "/revisions/:id/groups", Controller, :create_group
-          patch "/groups/:id", Controller, :update_group
-          delete "/groups/:id", Controller, :delete_group
-          get "/revisions/:id/stations", Controller, :list_stations
-          post "/revisions/:id/stations", Controller, :create_station
-          get "/stations/:id/setup", Controller, :station_setup
-          patch "/stations/:id", Controller, :update_station
-          delete "/stations/:id", Controller, :delete_station
+          post "/floors", FloorController, :create
+          patch "/floors/:id", FloorController, :update
+          delete "/floors/:id", FloorController, :delete
+          get "/floors/:id/secrets", SecretController, :index
+          put "/floors/:id/secrets/:name", SecretController, :update
+          delete "/floors/:id/secrets/:name", SecretController, :delete
+          get "/revisions/:id/secret-references", RevisionController, :secret_references
+          get "/floors/:id/revisions", RevisionController, :index
+          patch "/revisions/:id", RevisionController, :update
+          post "/revisions/:id/fork", RevisionController, :fork
+          get "/revisions/:id/groups", GroupController, :index
+          post "/revisions/:id/groups", GroupController, :create
+          patch "/groups/:id", GroupController, :update
+          delete "/groups/:id", GroupController, :delete
+          get "/revisions/:id/stations", StationController, :index
+          post "/revisions/:id/stations", StationController, :create
+          get "/stations/:id/setup", StationController, :setup
+          patch "/stations/:id", StationController, :update
+          delete "/stations/:id", StationController, :delete
 
-          get "/floors/:id/files", FilesController, :list_files
-          post "/floors/:id/files", FilesController, :put_file
-          get "/revisions/:id/skills", FilesController, :list_skills
-          post "/revisions/:id/skills", FilesController, :put_skill
-          delete "/revisions/:id/skills/:name", FilesController, :delete_skill
+          get "/floors/:id/files", FileController, :index
+          post "/floors/:id/files", FileController, :create
+          get "/revisions/:id/skills", SkillController, :index
+          post "/revisions/:id/skills", SkillController, :create
+          delete "/revisions/:id/skills/:name", SkillController, :delete
 
-          get "/orders", Controller, :list_orders
-          post "/orders", Controller, :submit_order
-          get "/orders/:id", Controller, :get_order
-          get "/orders/:id/items", Controller, :list_items
-          get "/items/:id", Controller, :get_item
-          get "/items/:id/agent", Controller, :agent_view
-          post "/items/:id/inbox", Controller, :read_inbox
-          put "/items/:id/heartbeat", Controller, :runner_heartbeat
-          put "/items/:id/parked", Controller, :park_runner
-          post "/items/:id/transcript", Controller, :append_transcript
-          get "/items/:id/children", Controller, :list_children
-          post "/items/:id/children", Controller, :create_child
-          post "/items/:id/actions/:action", Controller, :act
-          put "/items/:id/session", Controller, :report_session
-          post "/items/:id/spend", Controller, :report_spend
-          get "/orders/:id/asks", Controller, :list_asks
-          put "/asks/:id/answer", Controller, :answer_ask
-          get "/orders/:id/history", Controller, :list_events
+          get "/orders", OrderController, :index
+          post "/orders", OrderController, :create
+          get "/orders/:id", OrderController, :show
+          get "/orders/:id/items", ItemController, :index
+          get "/items/:id", ItemController, :show
+          get "/items/:id/agent", RunnerController, :show
+          post "/items/:id/inbox", RunnerController, :read_inbox
+          put "/items/:id/heartbeat", RunnerController, :heartbeat
+          put "/items/:id/parked", RunnerController, :park
+          post "/items/:id/transcript", TranscriptController, :create
+          get "/items/:id/children", ItemController, :children
+          post "/items/:id/children", ItemController, :create_child
+          post "/items/:id/actions/:action", ItemController, :act
+          put "/items/:id/session", RunnerController, :report_session
+          post "/items/:id/spend", RunnerController, :report_spend
+          get "/orders/:id/asks", AskController, :index
+          put "/asks/:id/answer", AskController, :answer
+          get "/orders/:id/history", OrderController, :history
 
-          get "/approval-requests", Controller, :list_approval_requests
-          get "/approval-requests/:id", Controller, :get_approval_request
-          put "/approval-requests/:id/answer", Controller, :answer_approval_request
+          get "/approval-requests", ApprovalRequestController, :index
+          get "/approval-requests/:id", ApprovalRequestController, :show
+          put "/approval-requests/:id/answer", ApprovalRequestController, :answer
 
           put "/items/:item_id/approval-diagnostics/:request_id",
-              Controller,
-              :record_approval_diagnostic
+              ApprovalRequestController,
+              :record_diagnostic
 
-          post "/items/:item_id/approval-requests", Controller, :raise_approval_request
-          get "/items/:item_id/approval-requests/:id", Controller, :get_runner_approval_request
-          put "/items/:item_id/approval-requests/:id/close", Controller, :close_approval_request
+          post "/items/:item_id/approval-requests", ApprovalRequestController, :create
+          get "/items/:item_id/approval-requests/:id", ApprovalRequestController, :runner_show
+          put "/items/:item_id/approval-requests/:id/close", ApprovalRequestController, :close
         end
       end
     end
 
     # Downloads and wake streams use their own response content types.
-    scope "/", MataraWeb.Rest, log: false do
+    scope "/", MataraWeb.Rest.V1, log: false do
       pipe_through [:rest_bearer, :rest_non_runtime]
 
-      get "/items/:id/attachments/:sha256", FilesController, :download_input
-      get "/floors/:id/files/:sha256", FilesController, :download_file
-      get "/revisions/:id/skills/:name", FilesController, :download_skill
-      get "/items/:id/transcript", Controller, :read_transcript
-      get "/items/:id/wake", WakeController, :wake
+      get "/items/:id/attachments/:sha256", AttachmentController, :show
+      get "/floors/:id/files/:sha256", FileController, :show
+      get "/revisions/:id/skills/:name", SkillController, :show
+      get "/items/:id/transcript", TranscriptController, :show
+      get "/items/:id/wake", WakeController, :show
     end
   end
 
@@ -176,8 +176,8 @@ defmodule MataraWeb.Router do
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
     end
 
-    get "/floors/:id/files/:sha256", Rest.FilesController, :browser_download
-    get "/items/:id/transcript", Rest.Controller, :browser_transcript
+    get "/floors/:id/files/:sha256", Rest.V1.FileController, :browser_show
+    get "/items/:id/transcript", Rest.V1.TranscriptController, :browser_show
     post "/users/update-password", UserSessionController, :update_password
   end
 

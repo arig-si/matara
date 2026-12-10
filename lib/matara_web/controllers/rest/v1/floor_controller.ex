@@ -1,0 +1,46 @@
+defmodule MataraWeb.Rest.V1.FloorController do
+  use MataraWeb.Rest.Controller
+
+  import MataraWeb.Rest.Operations, only: [write: 4, write: 5]
+
+  alias Matara.CrossContext
+  alias MataraWeb.Rest.{Operations, Schemas}
+
+  plug :require_json_object
+
+  def index(conn, scope, params),
+    do: respond(conn, CrossContext.list_floors(scope, page_params(params)))
+
+  def create(conn, scope, _params),
+    do: respond(conn, CrossContext.create_floor(scope, conn.body_params), :created)
+
+  def update(conn, scope, %{id: id}),
+    do: respond(conn, CrossContext.rename_floor(scope, id, conn.body_params))
+
+  def delete(conn, scope, %{id: id}),
+    do: respond(conn, CrossContext.delete_floor(scope, id))
+
+  def open_api_operation(:index), do: Operations.page(:list_floors, "Floor", [])
+
+  def open_api_operation(:create) do
+    schema =
+      Schemas.object(%{name: Schemas.required_text(200), top_group_name: Schemas.key()}, [:name])
+
+    write(:create_floor, "Floor", [], schema,
+      status: 201,
+      description: "Creates an empty Revision 1 and makes it the Default Revision."
+    )
+  end
+
+  def open_api_operation(:update) do
+    schema =
+      Schemas.object(%{name: Schemas.required_text(200), default_revision_id: Schemas.id()}, [])
+
+    write(:rename_floor, "Floor", [:id], schema,
+      summary: "Update Floor name or Default Revision",
+      description: "The Default Revision must belong to the Floor and be complete."
+    )
+  end
+
+  def open_api_operation(:delete), do: write(:delete_floor, "Floor", [:id], nil)
+end
