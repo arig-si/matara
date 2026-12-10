@@ -115,6 +115,7 @@ defmodule MataraWeb.FloorsLiveTest do
 
     station(ctx.scope, floor.default_revision_id, "build")
     submit(ctx.scope, floor, "A new delivery")
+    WorkProjections.settle(ctx.projections)
     assert row_cells(view, floor) |> Enum.at(4) == "1"
   end
 

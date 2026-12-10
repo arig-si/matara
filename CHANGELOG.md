@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Settle the Work projections in the Floors screen test before it checks the open Work Order count after a submit
 - Validate an Extension's registration in its schema's changeset (#168)
 - Split the REST controller into one controller per resource (#167)
 - Drop the approval claim and fence approvals by Run (#165)
