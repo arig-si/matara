@@ -2,8 +2,11 @@ defmodule Matara.Extensions.Extension do
   @moduledoc false
   use Ecto.Schema
 
+  import Ecto.Changeset
+
   @identifier_pattern ~S"^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
   @identifier_regex Regex.compile!(@identifier_pattern, [:dollar_endonly])
+  @invalid_address "must be an absolute HTTP(S) URL without credentials, a query, or a fragment"
 
   @primary_key false
   schema "extensions" do
@@ -11,6 +14,22 @@ defmodule Matara.Extensions.Extension do
     field :address, :string
     field :ciphertext, :binary, redact: true
     field :registered_at, :utc_datetime_usec
+  end
+
+  def changeset(extension, attrs) do
+    extension
+    |> cast(attrs, [:address], message: fn :address, _meta -> @invalid_address end)
+    |> validate_required([:address], message: @invalid_address)
+    |> validate_change(:address, fn :address, address ->
+      if address?(address), do: [], else: [address: @invalid_address]
+    end)
+    |> validate_identifier()
+  end
+
+  defp validate_identifier(changeset) do
+    if identifier?(changeset.data.identifier),
+      do: changeset,
+      else: add_error(changeset, :identifier, "is invalid")
   end
 
   def identifier_pattern, do: @identifier_pattern

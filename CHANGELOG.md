@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Validate an Extension's registration in its schema's changeset
 - Split the REST controller into one controller per resource (#167)
 - Drop the approval claim and fence approvals by Run (#165)
 - Each context authenticates its own principals (#164)

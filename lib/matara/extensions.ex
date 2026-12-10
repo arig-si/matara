@@ -30,25 +30,23 @@ defmodule Matara.Extensions do
   end
 
   def register(scope, identifier, attrs) do
-    with :ok <- require_owner(scope),
-         :ok <- validate_identifier(identifier),
-         address = attrs["address"],
-         :ok <- validate_address(address) do
+    with :ok <- require_owner(scope) do
       key = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
 
-      row = %Extension{
-        identifier: identifier,
-        address: address,
-        ciphertext: Encryption.encrypt(key, @salt),
-        registered_at: DateTime.utc_now(:microsecond)
-      }
+      changeset =
+        %Extension{identifier: identifier}
+        |> Extension.changeset(attrs)
+        |> Ecto.Changeset.change(
+          ciphertext: Encryption.encrypt(key, @salt),
+          registered_at: DateTime.utc_now(:microsecond)
+        )
 
       options = [
         conflict_target: :identifier,
         on_conflict: {:replace, [:address, :ciphertext, :registered_at]}
       ]
 
-      with {:ok, saved} <- Repo.insert(row, options ++ @private_query) do
+      with {:ok, saved} <- Repo.insert(changeset, options ++ @private_query) do
         notify({:ok, saved |> Map.take(@metadata) |> Map.put(:key, key)})
       end
     end
@@ -104,17 +102,6 @@ defmodule Matara.Extensions do
         do: :ok,
         else: Input.invalid_input(:identifier, "is invalid")
       )
-
-  defp validate_address(address) do
-    if Extension.address?(address) do
-      :ok
-    else
-      Input.invalid_input(
-        :address,
-        "must be an absolute HTTP(S) URL without credentials, a query, or a fragment"
-      )
-    end
-  end
 
   defp notify({:ok, _} = result) do
     Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :extensions_changed)
