@@ -166,7 +166,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
   defp refresh_scope(scope) do
     case CrossContext.refresh_scope(scope) do
       {:ok, scope} -> {:ok, scope}
-      {:error, :not_found} -> {:error, :unauthenticated}
+      {:error, _reason} -> {:error, :unauthenticated}
     end
   end
 

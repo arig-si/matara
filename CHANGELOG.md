@@ -7,6 +7,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 ### Changed
 
 - Drop the approval claim and fence approvals by Run (#165)
+- Each context authenticates its own principals (#164)
 - Remove the moduledoc text from the modules of Matara.Work (#163)
 - Give the inbox of a Work Item its own slice in Matara.Work (#161)
 - Return :forbidden instead of :not_found in Matara.Work (#159)

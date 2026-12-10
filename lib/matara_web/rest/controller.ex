@@ -2,10 +2,12 @@ defmodule MataraWeb.Rest.Controller do
   use MataraWeb, :controller
 
   alias Matara.{Accounts, CrossContext, Floors, Revisions}
-  alias Matara.Access.Scope
+  alias Matara.Access.{AccessToken, Scope}
+  alias Matara.Accounts.{RuntimePrincipal, UserPrincipal}
   alias Matara.Extensions
   alias Matara.Input
   alias Matara.Work
+  alias Matara.Work.RunnerPrincipal
   alias MataraWeb.Rest.{Errors, Operations}
   alias MataraWeb.WorkJson
 
@@ -44,8 +46,13 @@ defmodule MataraWeb.Rest.Controller do
   def issue_token(conn, scope, _params),
     do: respond(conn, Accounts.issue_token(scope, conn.body_params), :created)
 
-  def revoke_token(conn, scope, %{id: id}),
-    do: respond(conn, CrossContext.revoke_token(scope, id))
+  def revoke_token(conn, scope, %{id: id}) do
+    case CrossContext.revoke_token(scope, id) do
+      {:error, :forbidden} = error -> error
+      {:error, _reason} -> {:error, :not_found}
+      {:ok, token} -> respond(conn, token_json(token))
+    end
+  end
 
   def mint_runner_token(conn, scope, %{id: id}),
     do: respond(conn, Work.mint_runner_token(scope, id, conn.body_params), :created)
@@ -356,6 +363,24 @@ defmodule MataraWeb.Rest.Controller do
   end
 
   defp page_params(params), do: Map.take(params, ["after", "limit"])
+
+  defp token_json(%AccessToken{id: id, principal: principal}) do
+    with {:ok, parsed} <- parse_principal(principal),
+         do: {:ok, Map.put(token_subject(parsed), :id, id)}
+  end
+
+  defp parse_principal(principal) do
+    with {:error, _} <- UserPrincipal.from_principal(principal),
+         {:error, _} <- Work.parse_runner_principal(principal),
+         do: RuntimePrincipal.from_principal(principal)
+  end
+
+  defp token_subject(%UserPrincipal{user_id: id}), do: %{kind: :person, subject_id: id}
+
+  defp token_subject(%RunnerPrincipal{item_id: item_id}),
+    do: %{kind: :runner, subject_id: TypeID.uuid(item_id)}
+
+  defp token_subject(%RuntimePrincipal{}), do: %{kind: :runtime, subject_id: nil}
 
   defp respond(conn, result, status \\ :ok)
   defp respond(conn, {:ok, %{data: _, next_after: _} = page}, :ok), do: json(conn, page)

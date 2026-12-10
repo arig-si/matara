@@ -138,6 +138,7 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
 
     assert subject_id == viewer.id
     assert_operation_response(revoked, "revoke_token")
+    assert request(owner, :delete, "/tokens/#{id}") |> json_response(404)
 
     denied = request(token, :get, "/floors")
     assert get_resp_header(denied, "www-authenticate") == ["Bearer"]

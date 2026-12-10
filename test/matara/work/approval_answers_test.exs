@@ -271,7 +271,8 @@ defmodule Matara.Work.ApprovalAnswersTest do
       other_item = raise_request(ctx.packer)
 
       {:ok, %{token: raw}} = Work.mint_runner_token(@runtime, ctx.root, %{"run" => 1})
-      {:ok, _} = Work.revoke_runner_token(ctx.owner, Tokens.get_by_raw(raw))
+      {:ok, token} = Tokens.fetch_by_raw(raw)
+      {:ok, _} = Work.revoke_runner_token(ctx.owner, token)
 
       assert {:ok, %{state: "closed", close_reason: "session_lost"}} = read(ctx, request)
       assert {:ok, %{state: "waiting"}} = read(ctx, other_item)

@@ -6,7 +6,7 @@ defmodule Matara.Work.UseCases.Runners do
 
   alias Matara.{Floors, Input, Page, Repo, Revisions}
   alias Matara.Access.{AccessToken, Scope, Tokens}
-  alias Matara.Work.{History, Ids, Queries, Runner, RunnerReport, RunnerStream}
+  alias Matara.Work.{History, Ids, Queries, Runner, RunnerPrincipal, RunnerReport, RunnerStream}
   alias Matara.Work.{Text, UseCases, WorkItemState}
   alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkItemWanted, WorkOrder}
   alias Matara.Work.WorkOrder.Params
@@ -131,13 +131,13 @@ defmodule Matara.Work.UseCases.Runners do
     with :ok <- authorize(scope, :mint_runner_token),
          {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
          {:ok, %{run: run}} <- Input.parse_input(attrs, run: :positive),
-         do: mint(item, run)
+         do: mint_token(item, run)
   end
 
   def revoke_runner_token(scope, token) do
     case authorize(scope, :revoke_runner_token) do
-      :ok -> revoke(token)
-      {:error, :forbidden} -> {:error, :not_found}
+      :ok -> revoke_token(token)
+      {:error, :forbidden} -> {:error, :token_not_found}
     end
   end
 
@@ -199,43 +199,46 @@ defmodule Matara.Work.UseCases.Runners do
     }
   end
 
-  defp mint(%{state: state} = item, _run) when state in @ended_states do
+  defp mint_token(%{state: state} = item, _run) when state in @ended_states do
     {:error,
      {:rule,
       "Work Item #{item.id} is #{state}. You can only mint a runner token while it is " <>
         "in_handoff or pushed_back or in_work or paused or in_review."}}
   end
 
-  defp mint(item, run) do
-    token = %AccessToken{kind: :runner, subject_id: TypeID.uuid(item.id), run: run}
+  defp mint_token(item, run) do
+    principal = RunnerPrincipal.to_principal(%RunnerPrincipal{item_id: item.id, run_id: run})
 
-    with {:ok, {issued, closed}} <-
+    with {:ok, {token, closed}} <-
            Repo.transact(fn ->
-             with {:ok, issued} <- Tokens.insert(token),
-                  do: {:ok, {issued, UseCases.Approvals.close_older_runs(item.id, run)}}
+             with {:ok, token} <- Tokens.create(%AccessToken{principal: principal}),
+                  do: {:ok, {token, UseCases.Approvals.close_older_runs(item.id, run)}}
            end) do
       if closed != [], do: History.notify(item.work_order_id)
-      {:ok, issued}
+      {:ok, Map.take(token, [:id, :token])}
     end
   end
 
-  defp revoke(%AccessToken{kind: :runner} = token) do
-    item_id = Queries.Runners.token_work_item_id(token)
-
-    with true <- Repo.exists?(from item in WorkItem, where: item.id == ^item_id),
-         {:ok, {deleted, closed}} <-
-           Repo.transact(fn ->
-             with {:ok, deleted} <- Tokens.delete(token.id),
-                  do: {:ok, {deleted, UseCases.Approvals.close_run(item_id, token.run)}}
-           end) do
-      Tokens.notify_revoked(deleted.id)
+  defp revoke_token(token) do
+    with {:ok, %RunnerPrincipal{item_id: item_id, run_id: run}} <-
+           RunnerPrincipal.from_principal(token.principal),
+         {:item, {:ok, _item}} <- {:item, Queries.WorkItems.fetch(item_id)},
+         {:delete, {:ok, closed}} <-
+           {:delete,
+            Repo.transact(fn ->
+              with :ok <- Tokens.delete(token.id),
+                   do: {:ok, UseCases.Approvals.close_run(item_id, run)}
+            end)} do
+      Tokens.notify_revoked(token.id)
 
       for work_order_id <- Enum.uniq(Enum.map(closed, & &1.work_order_id)),
           do: History.notify(work_order_id)
 
-      {:ok, deleted}
+      {:ok, token}
     else
-      _ -> {:error, :not_found}
+      {:item, {:error, :not_found}} -> {:error, :work_item_not_found}
+      {:delete, {:error, :not_found}} -> {:error, :token_not_found}
+      error -> error
     end
   end
 

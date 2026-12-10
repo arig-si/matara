@@ -2,36 +2,29 @@ defmodule Matara.Access.Tokens do
   import Ecto.Query
   alias Matara.Repo
   alias Matara.Access.AccessToken
-  alias Matara.Input
 
-  def get_by_raw(raw) when is_binary(raw) and byte_size(raw) == 43,
-    do: Repo.get_by(AccessToken, digest: digest(raw))
-
-  def get_by_raw(_raw), do: nil
-
-  def get(id) do
-    case Input.parse_uuid(id) do
-      {:ok, id} -> Repo.get(AccessToken, id)
-      :error -> nil
+  def fetch_by_raw(raw) when is_binary(raw) and byte_size(raw) == 43 do
+    case Repo.get_by(AccessToken, digest: digest(raw)) do
+      %AccessToken{} = token -> {:ok, token}
+      nil -> {:error, :not_found}
     end
   end
 
-  def insert(%AccessToken{} = token) do
+  def fetch_by_raw(_raw), do: {:error, :not_found}
+
+  def fetch(id), do: Repo.fetch(AccessToken, id)
+
+  def create(%AccessToken{} = token) do
     raw = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
 
-    with {:ok, token} <- Repo.insert(%{token | digest: digest(raw)}) do
-      {:ok, %{id: token.id, token: raw}}
-    end
+    token
+    |> AccessToken.changeset(%{token: raw, digest: digest(raw)})
+    |> Repo.insert()
   end
 
   def delete(id) do
-    query =
-      from token in AccessToken,
-        where: token.id == ^id,
-        select: map(token, [:id, :kind, :subject_id])
-
-    case Repo.delete_all(query) do
-      {1, [token]} -> {:ok, token}
+    case Repo.delete_all(from token in AccessToken, where: token.id == ^id) do
+      {1, _} -> :ok
       {0, _} -> {:error, :not_found}
     end
   end

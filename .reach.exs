@@ -21,6 +21,8 @@
     accounts: [
       "Matara.Accounts",
       "Matara.Accounts.User",
+      "Matara.Accounts.UserPrincipal",
+      "Matara.Accounts.RuntimePrincipal",
       "Matara.Accounts.UserToken",
       "Matara.Accounts.UserNotifier"
     ],
