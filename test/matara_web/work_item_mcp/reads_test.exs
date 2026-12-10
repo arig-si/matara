@@ -1,6 +1,8 @@
 defmodule MataraWeb.WorkItemMcp.ReadsTest do
   use Matara.DataCase, async: true
 
+  alias Matara.ByID
+
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
   alias Matara.Work
   alias Matara.Work.Views.WorkItemInbox
@@ -13,7 +15,7 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
     {:ok, %{data: [group]}} = Revisions.list_groups(customer, floor.default_revision_id, %{})
 
     {:ok, _station} =
-      Revisions.create_station(customer, floor.default_revision_id, %{
+      ByID.create_station(customer, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "supplier"
       })

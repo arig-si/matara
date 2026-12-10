@@ -1,9 +1,13 @@
 defmodule Matara.Work do
   @moduledoc false
 
+  @behaviour Bodyguard.Policy
+
   alias Matara.Work.{AttachmentInput, Ids, Queries, RunnerPrincipal, UseCases, Views}
 
-  defdelegate get_work_order(scope, id), to: UseCases.WorkOrders
+  defdelegate authorize(action, scope, params), to: Matara.Work.Policy
+
+  defdelegate get_work_order!(scope, id), to: UseCases.WorkOrders
   defdelegate list_work_orders(scope, page), to: UseCases.WorkOrders
   defdelegate list_screen_work_orders(scope, limit), to: UseCases.WorkOrders
   defdelegate needs_you_work_order_count(scope), to: UseCases.WorkOrders
@@ -16,7 +20,7 @@ defmodule Matara.Work do
   defdelegate subscribe_history(scope, work_order_id), to: UseCases.WorkOrders
   defdelegate unsubscribe_history(work_order_id), to: Queries.WorkOrders
 
-  defdelegate get_work_item(scope, id), to: UseCases.WorkItems
+  defdelegate get_work_item!(scope, id), to: UseCases.WorkItems
   defdelegate list_work_items(scope, work_order_id, page), to: UseCases.WorkItems
   defdelegate list_children(scope, parent_id, page), to: UseCases.WorkItems
   defdelegate get_budget(scope, work_item_id), to: UseCases.WorkItems
@@ -99,7 +103,7 @@ defmodule Matara.Work do
   defdelegate record_untranslatable_permission(scope, work_item_id, attrs), to: UseCases.Approvals
   defdelegate approval_revision(scope, work_item_id), to: UseCases.Approvals
   defdelegate list_approval_requests(scope, page), to: UseCases.Approvals
-  defdelegate get_approval_request(scope, id), to: UseCases.Approvals
+  defdelegate get_approval_request!(scope, id), to: UseCases.Approvals
   defdelegate answer_approval_request(scope, id, attrs), to: UseCases.Approvals
   defdelegate list_waiting_approval_requests(scope, work_order_id, page), to: UseCases.Approvals
   defdelegate work_order_approval_waiting?(work_order_id), to: Queries.Approvals

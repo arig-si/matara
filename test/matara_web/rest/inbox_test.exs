@@ -1,6 +1,8 @@
 defmodule MataraWeb.Rest.InboxTest do
   use Matara.DataCase, async: false
 
+  alias Matara.ByID
+
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
   alias Matara.Access.AccessToken
   alias Matara.Work
@@ -17,7 +19,7 @@ defmodule MataraWeb.Rest.InboxTest do
     {:ok, %{data: [group]}} = Revisions.list_groups(customer, floor.default_revision_id, %{})
 
     {:ok, _station} =
-      Revisions.create_station(customer, floor.default_revision_id, %{
+      ByID.create_station(customer, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "supplier"
       })

@@ -3,7 +3,7 @@ defmodule MataraWeb.Rest.V1.OrderController do
 
   import MataraWeb.Rest.Schemas, only: [enum: 1, id: 0, integer: 1, nullable: 1]
 
-  alias Matara.{CrossContext, Work}
+  alias Matara.Work
   alias MataraWeb.Rest.{Operations, Schemas}
   alias OpenApiSpex.Operation
 
@@ -15,15 +15,15 @@ defmodule MataraWeb.Rest.V1.OrderController do
   end
 
   def create(conn, scope, _params) do
-    with {:ok, submitted} <- Work.submit_work_order(scope, conn.body_params),
-         {:ok, work_order} <- Work.get_work_order(scope, submitted.id) do
+    with {:ok, submitted} <- Work.submit_work_order(scope, conn.body_params) do
+      work_order = Work.get_work_order!(scope, submitted.id)
       conn |> put_status(:created) |> render(:show, work_order: work_order)
     end
   end
 
   def show(conn, scope, %{id: id}) do
-    with {:ok, found} <- CrossContext.get_order(scope, id),
-         do: render(conn, :detail, order: found)
+    order = Work.get_work_order!(scope, id)
+    render(conn, :detail, order: {order, Work.work_order_approval_waiting?(order.id)})
   end
 
   def history(conn, scope, %{id: id} = params) do

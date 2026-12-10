@@ -3,6 +3,8 @@ defmodule Matara.Accounts do
   The Accounts context.
   """
 
+  @behaviour Bodyguard.Policy
+
   import Ecto.Query, warn: false
   alias Matara.Repo
 
@@ -11,6 +13,8 @@ defmodule Matara.Accounts do
 
   alias Matara.Input
   alias Matara.Page
+
+  defdelegate authorize(action, scope, params), to: Matara.Accounts.Policy
 
   def authenticate_token(%AccessToken{} = token), do: token_scope(token)
 
@@ -37,46 +41,32 @@ defmodule Matara.Accounts do
   def refresh_scope(%Scope{}), do: {:error, :no_token}
 
   def list_users(scope, page) do
-    with {:ok, _owner} <- authorized_owner(scope) do
+    with :ok <- Bodyguard.permit(__MODULE__, :list_users, scope) do
       Page.paginate(User, :id, page, &user_metadata/1)
     end
   end
 
   def create_user(scope, attrs) do
-    with {:ok, _owner} <- authorized_owner(scope), do: add_user(attrs)
+    with :ok <- Bodyguard.permit(__MODULE__, :create_user, scope), do: insert_user(attrs)
   end
 
   @doc "Adds a user from a trusted local process."
   def add_user(attrs) do
-    with {:ok, user} <- %User{} |> User.user_changeset(attrs) |> Repo.insert() do
-      {:ok, user_metadata(user)}
-    end
+    with {:ok, user} <- insert_user(attrs), do: {:ok, user_metadata(user)}
   end
 
-  def get_user(scope, id) do
-    with {:ok, user} <- found(find(User, id)),
-         true <- user_visible?(scope, user.id) do
-      {:ok, user_metadata(user)}
-    else
-      false -> {:error, :not_found}
-      error -> error
-    end
+  def get_user!(scope, id) do
+    user = Repo.get_uuid!(User, id)
+
+    if Bodyguard.permit?(__MODULE__, :get_user, scope, user),
+      do: user,
+      else: raise(Ecto.NoResultsError, queryable: User)
   end
 
   def user_exists?(id) do
     case Ecto.UUID.cast(id) do
       {:ok, id} -> Repo.exists?(from user in User, where: user.id == ^id)
       :error -> false
-    end
-  end
-
-  def get_user_by_email(scope, email) do
-    with {:ok, user} <- found(get_user_by_email(email)),
-         true <- user_visible?(scope, user.id) do
-      {:ok, user_metadata(user)}
-    else
-      false -> {:error, :not_found}
-      error -> error
     end
   end
 
@@ -100,18 +90,22 @@ defmodule Matara.Accounts do
     Repo.query!("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE")
 
     if Repo.exists?(from user in User, where: user.role in [:owner, :admin]),
-      do: {:error, :conflict},
+      do:
+        Input.invalid_input(
+          :role,
+          "has already been taken"
+        ),
       else: :ok
   end
 
-  def issue_token(scope, attrs) do
+  def create_access_token(scope, attrs) do
     notify? = not Repo.in_transaction?()
 
-    with {:ok, owner} <- authorized_owner(scope),
+    with :ok <- Bodyguard.permit(__MODULE__, :create_access_token, scope),
          {:ok, %{subject_id: id}} <- Input.parse_input(attrs, kind: ["user"], subject_id: :id),
-         {:ok, {issued, revoked_ids}} <- Repo.transact(fn -> rotate_for_owner(owner, id) end) do
+         {:ok, {issued, revoked_ids}} <- Repo.transact(fn -> rotate_for_owner(scope, id) end) do
       if notify?, do: Enum.each(revoked_ids, &Tokens.notify_revoked/1)
-      {:ok, Map.take(issued, [:id, :token])}
+      {:ok, issued}
     end
   end
 
@@ -126,7 +120,9 @@ defmodule Matara.Accounts do
           select: user.id
       )
 
-    if id in ids, do: replace_user_token(id), else: {:error, :not_found}
+    if id in ids,
+      do: replace_user_token(id),
+      else: Input.invalid_input(:subject_id, "does not exist")
   end
 
   @doc "Replaces a user's bearer credential from a trusted local process."
@@ -134,7 +130,7 @@ defmodule Matara.Accounts do
     Repo.transact(fn ->
       target = Repo.one(from user in User, where: user.email == ^email, lock: "FOR UPDATE")
 
-      with {:ok, user} <- found(target),
+      with {:ok, user} <- found_by_email(target),
            {:ok, {issued, _revoked_ids}} <- replace_user_token(user.id) do
         {:ok, issued}
       end
@@ -166,12 +162,10 @@ defmodule Matara.Accounts do
     end)
   end
 
-  def revoke_token(scope, %AccessToken{} = token) do
+  def delete_access_token(scope, %AccessToken{} = token) do
     outermost? = not Repo.in_transaction?()
 
-    with {:ok, principal} <- account_principal(token),
-         :ok <- check_token_visible(scope, principal),
-         :ok <- require_admin(scope),
+    with :ok <- Bodyguard.permit(__MODULE__, :delete_access_token, scope, token),
          {:delete, :ok} <- {:delete, Tokens.delete(token.id)} do
       if outermost?, do: Tokens.notify_revoked(token.id)
       {:ok, token}
@@ -180,13 +174,6 @@ defmodule Matara.Accounts do
       error -> error
     end
   end
-
-  defp check_token_visible(scope, principal) do
-    if token_visible?(scope, principal), do: :ok, else: {:error, :token_not_found}
-  end
-
-  defp token_visible?(scope, %UserPrincipal{user_id: id}), do: user_visible?(scope, id)
-  defp token_visible?(scope, %RuntimePrincipal{}), do: Scope.admin?(scope)
 
   defp token_scope(token) do
     with {:ok, principal} <- account_principal(token), do: principal_scope(principal, token.id)
@@ -219,27 +206,12 @@ defmodule Matara.Accounts do
   defp create_token(%RuntimePrincipal{} = principal),
     do: Tokens.create(%AccessToken{principal: RuntimePrincipal.to_principal(principal)})
 
-  defp user_visible?(scope, id),
-    do: Scope.admin?(scope) or (scope.kind == :user and scope.subject_id == id)
+  defp insert_user(attrs), do: %User{} |> User.user_changeset(attrs) |> Repo.insert()
 
   defp user_metadata(user), do: Map.take(user, [:id, :email, :role])
 
-  defp find(schema, id) do
-    case Input.parse_uuid(id) do
-      {:ok, id} -> Repo.get(schema, id)
-      :error -> nil
-    end
-  end
-
-  defp found(nil), do: {:error, :not_found}
-  defp found(record), do: {:ok, record}
-
-  defp authorized_owner(%Scope{kind: :user, role: :owner} = owner), do: {:ok, owner}
-  defp authorized_owner(_scope), do: {:error, :forbidden}
-
-  defp require_admin(scope) do
-    if Scope.admin?(scope), do: :ok, else: {:error, :forbidden}
-  end
+  defp found_by_email(nil), do: Input.invalid_input(:email, "does not exist")
+  defp found_by_email(user), do: {:ok, user}
 
   ## Database getters
 

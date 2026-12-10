@@ -15,7 +15,9 @@ defmodule MataraWeb.Rest.V1.ItemController do
   end
 
   def show(conn, scope, %{id: id}) do
-    with {:ok, found} <- CrossContext.get_item(scope, id), do: render(conn, :show, item: found)
+    item = Work.get_work_item!(scope, id)
+    waiting? = MapSet.member?(Work.approval_waiting_work_item_ids([item.id]), item.id)
+    render(conn, :show, item: {item, waiting?})
   end
 
   def children(conn, scope, %{id: id} = params) do

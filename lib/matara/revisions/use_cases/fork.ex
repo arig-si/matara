@@ -7,13 +7,20 @@ defmodule Matara.Revisions.UseCases.Fork do
   import Ecto.Query
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2]
 
-  alias Matara.Repo
+  alias Matara.{Repo, Revisions}
   alias Matara.Revisions.{Queries, Revision, Station, StationGroup, UseCases}
 
   @station_write_options [log: false, telemetry_event: nil]
 
   def fork_revision(scope, id) do
-    UseCases.Revisions.with_locked_revision(scope, id, fn source ->
+    with {:ok, source} <- Repo.fetch(Queries.Revisions.visible_revisions(scope), id),
+         :ok <- Bodyguard.permit(Revisions, :fork_revision, scope, source) do
+      copy(source.id)
+    end
+  end
+
+  defp copy(id) do
+    UseCases.Revisions.with_locked_revision(id, fn source ->
       config = Map.take(source, [:floor_id, :runtime, :handoff_rounds, :load_on_start])
       revisions = from rev in Revision, where: rev.floor_id == ^source.floor_id
       next_number = Repo.aggregate(revisions, :max, :number) + 1

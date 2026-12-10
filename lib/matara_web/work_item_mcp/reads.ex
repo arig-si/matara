@@ -27,14 +27,13 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   end
 
   def call("work_order", scope, _args) do
-    with {:ok, item} <- Work.get_work_item(scope, scope.subject_id),
-         {:ok, work_order} <- Work.get_work_order(scope, item.work_order_id) do
-      order = WorkJson.work_order_detail({work_order, false})
+    item = Work.get_work_item!(scope, scope.subject_id)
+    work_order = Work.get_work_order!(scope, item.work_order_id)
+    order = WorkJson.work_order_detail({work_order, false})
 
-      {:ok,
-       "Work Order #{order.id}: #{order.title}\nState: #{order.state}\n#{budget(order)}" <>
-         "\n\nRequest:\n#{order.request}" <> section("Acceptance", order.acceptance)}
-    end
+    {:ok,
+     "Work Order #{order.id}: #{order.title}\nState: #{order.state}\n#{budget(order)}" <>
+       "\n\nRequest:\n#{order.request}" <> section("Acceptance", order.acceptance)}
   end
 
   def call("stations", scope, _args) do

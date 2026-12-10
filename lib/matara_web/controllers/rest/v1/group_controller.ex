@@ -11,14 +11,27 @@ defmodule MataraWeb.Rest.V1.GroupController do
   def index(conn, scope, %{id: id} = params),
     do: respond(conn, Revisions.list_groups(scope, id, page_params(params)))
 
-  def create(conn, scope, %{id: id}),
-    do: respond(conn, Revisions.create_group(scope, id, conn.body_params), :created)
+  def create(conn, scope, %{id: id}) do
+    revision = Revisions.get_revision!(scope, id)
+    attrs = Map.put(conn.body_params, "revision_id", revision.id)
 
-  def update(conn, scope, %{id: id}),
-    do: respond(conn, Revisions.update_group(scope, id, conn.body_params))
+    with {:ok, group} <- Revisions.create_group(scope, attrs),
+         do: conn |> put_status(:created) |> render(:show, group: group)
+  end
 
-  def delete(conn, scope, %{id: id}),
-    do: respond(conn, Revisions.delete_group(scope, id))
+  def update(conn, scope, %{id: id}) do
+    group = Revisions.get_group!(scope, id)
+
+    with {:ok, group} <- Revisions.update_group(scope, group, conn.body_params),
+         do: render(conn, :show, group: group)
+  end
+
+  def delete(conn, scope, %{id: id}) do
+    group = Revisions.get_group!(scope, id)
+
+    with {:ok, group} <- Revisions.delete_group(scope, group),
+         do: render(conn, :show, group: group)
+  end
 
   def open_api_operation(:index), do: Operations.page(:list_groups, "Group", [:id])
 

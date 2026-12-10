@@ -1,6 +1,8 @@
 defmodule Matara.Work.RunnerViewTest do
   use Matara.DataCase, async: true
 
+  alias Matara.ByID
+
   import Ecto.Query
 
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Extensions, Revisions}
@@ -22,7 +24,7 @@ defmodule Matara.Work.RunnerViewTest do
 
     station = fn attrs ->
       {:ok, station} =
-        Revisions.create_station(
+        ByID.create_station(
           owner,
           floor.default_revision_id,
           Map.put(attrs, "group_id", group.id)
@@ -277,7 +279,7 @@ defmodule Matara.Work.RunnerViewTest do
   describe "work_item_ended?/1 and subscribe_work_item_ended/1" do
     test "tells the subscriber when the Work Item ends", ctx do
       :ok = Work.subscribe_work_item_ended(ctx.child)
-      {:ok, item} = Work.get_work_item(ctx.packer_runner, ctx.child)
+      item = Work.get_work_item!(ctx.packer_runner, ctx.child)
       refute Work.work_item_ended?(item)
 
       {:ok, _} = Work.cancel_work_item(ctx.supplier, ctx.child, %{"reason" => "Late"})
@@ -285,7 +287,7 @@ defmodule Matara.Work.RunnerViewTest do
 
       child = ctx.child
       assert_receive {:work_item_ended, ^child}
-      {:ok, item} = Work.get_work_item(ctx.packer_runner, ctx.child)
+      item = Work.get_work_item!(ctx.packer_runner, ctx.child)
       assert Work.work_item_ended?(item)
     end
 

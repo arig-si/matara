@@ -1,6 +1,8 @@
 defmodule Matara.Work.WorkItemsTest do
   use Matara.DataCase, async: true
 
+  alias Matara.ByID
+
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions}
   alias Matara.Access.Scope
   alias Matara.Work
@@ -16,13 +18,13 @@ defmodule Matara.Work.WorkItemsTest do
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     {:ok, lead} =
-      Revisions.create_station(owner, floor.default_revision_id, %{
+      ByID.create_station(owner, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "lead"
       })
 
     {:ok, packer} =
-      Revisions.create_station(owner, floor.default_revision_id, %{
+      ByID.create_station(owner, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "packer"
       })
@@ -74,22 +76,21 @@ defmodule Matara.Work.WorkItemsTest do
 
   describe "get_work_item/2" do
     test "gives a user the Work Item with its texts and attachments", ctx do
-      assert {:ok,
-              %Views.WorkItem{
-                title: "Delivery",
-                request_text: %Text{body: "Deliver"},
-                acceptance_text: %Text{body: "Delivered"},
-                attachments: [%Views.WorkItemAttachment{label: "map", kind: "input"}],
-                allocation: nil
-              }} = Work.get_work_item(ctx.member, ctx.root)
+      assert %Views.WorkItem{
+               title: "Delivery",
+               request_text: %Text{body: "Deliver"},
+               acceptance_text: %Text{body: "Delivered"},
+               attachments: [%Views.WorkItemAttachment{label: "map", kind: "input"}],
+               allocation: nil
+             } = Work.get_work_item!(ctx.member, ctx.root)
     end
 
     test "gives a runner its own Work Item with the allocation of its budget", ctx do
       {:ok, _} = Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 15})
       {:ok, _} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 5})
 
-      assert {:ok, %Views.WorkItem{allocation: allocation}} =
-               Work.get_work_item(ctx.supplier, ctx.root)
+      assert %Views.WorkItem{allocation: allocation} =
+               Work.get_work_item!(ctx.supplier, ctx.root)
 
       assert allocation == %{
                budget_nano: 100,
@@ -102,23 +103,33 @@ defmodule Matara.Work.WorkItemsTest do
     test "leaves out what an ended child held", ctx do
       {:ok, _} = Work.cancel_work_item(ctx.supplier, ctx.wrapping, %{"reason" => "No"})
 
-      assert {:ok, %{allocation: %{held_nano: 40, unallocated_nano: 60}}} =
-               Work.get_work_item(ctx.supplier, ctx.root)
+      assert %{allocation: %{held_nano: 40, unallocated_nano: 60}} =
+               Work.get_work_item!(ctx.supplier, ctx.root)
     end
 
     test "a child that spent more than its budget holds nothing", ctx do
       {:ok, _} = Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 50})
 
-      assert {:ok, %{allocation: %{spent_nano: 50, held_nano: 20, unallocated_nano: 30}}} =
-               Work.get_work_item(ctx.supplier, ctx.root)
+      assert %{allocation: %{spent_nano: 50, held_nano: 20, unallocated_nano: 30}} =
+               Work.get_work_item!(ctx.supplier, ctx.root)
     end
 
-    test "a runner reads no other Work Item, and a runtime is refused", ctx do
-      assert {:error, {:forbidden, message}} = Work.get_work_item(ctx.supplier, ctx.packing)
-      assert message == "Only a user or the runner of Work Item #{ctx.packing} can read it."
-      assert {:error, :not_found} = Work.get_work_item(ctx.supplier, missing_work_item_id())
-      assert {:error, :forbidden} = Work.get_work_item(@runtime, ctx.root)
-      assert {:error, :not_found} = Work.get_work_item(ctx.member, "nope")
+    test "a runner finds no other Work Item, and a runtime finds none", ctx do
+      for {scope, id} <- [
+            {ctx.supplier, ctx.packing},
+            {ctx.supplier, missing_work_item_id()},
+            {@runtime, ctx.root},
+            {ctx.member, "nope"}
+          ] do
+        assert_raise Ecto.NoResultsError, fn -> Work.get_work_item!(scope, id) end
+      end
+
+      assert {:error, {:forbidden, message}} = Work.get_budget(ctx.supplier, ctx.packing)
+
+      assert message ==
+               "Only a user or the runner of Work Item #{ctx.packing} can read the budget of it."
+
+      assert {:error, :forbidden} = Work.get_budget(@runtime, ctx.root)
     end
   end
 

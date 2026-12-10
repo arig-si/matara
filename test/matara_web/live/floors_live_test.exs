@@ -1,6 +1,8 @@
 defmodule MataraWeb.FloorsLiveTest do
   use MataraWeb.ConnCase, async: true
 
+  alias Matara.ByID
+
   import Phoenix.LiveViewTest
 
   alias Matara.{
@@ -143,7 +145,7 @@ defmodule MataraWeb.FloorsLiveTest do
     assert {:ok, %{data: [group | _]}} = Revisions.list_groups(scope, revision_id, %{})
 
     assert {:ok, _} =
-             Revisions.create_station(scope, revision_id, %{
+             ByID.create_station(scope, revision_id, %{
                "group_id" => group.id,
                "name" => name
              })

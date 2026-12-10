@@ -111,7 +111,7 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
     assert %{"data" => %{"id" => previous_id, "token" => previous}} = json_response(issued, 201)
     assert_operation_response(issued, "issue_token")
     assert resource(previous, :get, "/users/#{id}") == user
-    assert request(previous, :get, "/users/#{owner_id}") |> json_response(404)
+    assert_error_sent 404, fn -> request(previous, :get, "/users/#{owner_id}") end
 
     legacy = user_token(Matara.Accounts.get_user_by_email(email))
     :ok = Matara.Access.Tokens.subscribe(previous_id)

@@ -13,6 +13,8 @@ defmodule Matara.Floors.Queries.Floors do
 
   def floor_exists?(id), do: Repo.exists?(from floor in floors(), where: floor.id == ^id)
 
+  def floor_deleted?(id), do: match?({:ok, _}, fetch(deleted_floors(), id))
+
   def lock_floor(id, :update), do: fetch(lock(floors(), "FOR UPDATE"), id)
   def lock_floor(id, :key_share), do: fetch(lock(floors(), "FOR KEY SHARE"), id)
 
@@ -21,13 +23,4 @@ defmodule Matara.Floors.Queries.Floors do
   def floors_including_deleted, do: from(floor in Floor)
 
   def deleted_floors, do: from(floor in Floor, where: not is_nil(floor.deleted_at))
-
-  def floor_projection(floor, default_number),
-    do: %{
-      id: floor.id,
-      name: floor.name,
-      top_group_name: floor.top_group_name,
-      default_revision_id: floor.default_revision_id,
-      default_revision_number: default_number
-    }
 end

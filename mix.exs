@@ -44,6 +44,7 @@ defmodule Matara.MixProject do
     [
       {:hammer, "~> 7.0"},
       {:bcrypt_elixir, "~> 3.0"},
+      {:bodyguard, "~> 2.4"},
       {:exile, "0.15.0"},
       {:mdex, "0.15.0"},
       {:phoenix, "~> 1.8.17"},

@@ -1,6 +1,8 @@
 defmodule Matara.Work.Projections.InboxTest do
   use Matara.DataCase, async: true
 
+  alias Matara.ByID
+
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
   alias Matara.Access.Scope
   alias Matara.EventStore.Projection
@@ -15,7 +17,7 @@ defmodule Matara.Work.Projections.InboxTest do
 
     station = fn name ->
       {:ok, station} =
-        Revisions.create_station(owner, floor.default_revision_id, %{
+        ByID.create_station(owner, floor.default_revision_id, %{
           "group_id" => group.id,
           "name" => name
         })

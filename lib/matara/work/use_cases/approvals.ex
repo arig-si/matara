@@ -4,35 +4,13 @@ defmodule Matara.Work.UseCases.Approvals do
   import Ecto.Query
   import Matara.Input, only: [parse_input: 2, parse_input: 3, parse_uuid: 1, invalid_input: 2]
 
-  alias Matara.{Page, Repo, Revisions}
-  alias Matara.Access.Scope
+  alias Matara.{Page, Repo, Revisions, Work}
   alias Matara.Work.Events.{WorkItemAccepted, WorkItemCancelled}
   alias Matara.Work.{ApprovalRequest, History}
   alias Matara.Work.{Ids, Queries, UseCases, WorkItemState}
   alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkOrder}
 
   @ended_states WorkItemState.ended_strings()
-
-  @supplier_actions [
-    :raise_approval_request,
-    :read_approval_request,
-    :close_approval_request,
-    :record_untranslatable_permission,
-    :read_approval_revision
-  ]
-  @user_actions [
-    :list_approval_requests,
-    :get_approval_request,
-    :answer_approval_request,
-    :list_waiting_approval_requests
-  ]
-  @verbs %{
-    raise_approval_request: "raise an ApprovalRequest on",
-    read_approval_request: "read the ApprovalRequests of",
-    close_approval_request: "close an ApprovalRequest of",
-    record_untranslatable_permission: "record an untranslatable permission on",
-    read_approval_revision: "read the approval revision of"
-  }
 
   def raise_approval_request(scope, work_item_id, attrs) do
     with {:ok, item} <- authorize_supplier(scope, :raise_approval_request, work_item_id),
@@ -61,19 +39,23 @@ defmodule Matara.Work.UseCases.Approvals do
   end
 
   def list_approval_requests(scope, page) do
-    with :ok <- authorize(scope, :list_approval_requests),
+    with :ok <- Bodyguard.permit(Work, :list_approval_requests, scope),
          do: list_waiting(Queries.Approvals.answerable(scope), page)
   end
 
-  def get_approval_request(scope, id) do
-    with :ok <- authorize(scope, :get_approval_request),
-         {:ok, request} <- answerable_request(scope, id, "read"),
-         do: get(Queries.Approvals.answerable(scope), request.id)
+  def get_approval_request!(scope, id) do
+    with {:ok, request} <- find_by_id(id),
+         true <- Bodyguard.permit?(Work, :get_approval_request, scope, request),
+         {:ok, found} <- get(Queries.Approvals.answerable(scope), request.id) do
+      found
+    else
+      _ -> raise Ecto.NoResultsError, queryable: ApprovalRequest
+    end
   end
 
   def answer_approval_request(scope, id, attrs) do
-    with :ok <- authorize(scope, :answer_approval_request),
-         {:ok, request} <- answerable_request(scope, id, "answer"),
+    with {:ok, request} <- find_by_id(id),
+         :ok <- Bodyguard.permit(Work, :answer_approval_request, scope, request),
          do:
            answer(
              Queries.Approvals.answerable(scope),
@@ -84,8 +66,7 @@ defmodule Matara.Work.UseCases.Approvals do
   end
 
   def list_waiting_approval_requests(scope, work_order_id, page) do
-    with :ok <- authorize(scope, :list_waiting_approval_requests),
-         {:ok, %{id: id}} <-
+    with {:ok, %{id: id}} <-
            UseCases.WorkOrders.authorize_work_order(
              scope,
              :list_waiting_approval_requests,
@@ -492,40 +473,18 @@ defmodule Matara.Work.UseCases.Approvals do
     end
   end
 
-  defp answerable_request(scope, id, verb) do
-    with {:ok, id} <- parse_request_id(id),
-         %ApprovalRequest{} = request <- Repo.get(ApprovalRequest, id) || {:error, :not_found} do
-      if Repo.exists?(where(Queries.Approvals.answerable(scope), [r], r.id == ^id)),
-        do: {:ok, request},
-        else:
-          {:error,
-           {:forbidden,
-            "Only the customer of Work Order #{request.work_order_id} or an owner can " <>
-              "#{verb} ApprovalRequest #{request.id}."}}
-    end
-  end
-
-  defp parse_request_id(id) do
-    case parse_uuid(id) do
-      {:ok, id} -> {:ok, id}
-      :error -> {:error, :not_found}
+  defp find_by_id(id) do
+    with {:ok, id} <- parse_uuid(id),
+         %ApprovalRequest{} = request <- Repo.get(ApprovalRequest, id) do
+      {:ok, request}
+    else
+      _ -> {:error, :not_found}
     end
   end
 
   defp authorize_supplier(scope, action, work_item_id) do
     with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
-         :ok <- authorize(scope, action, item),
+         :ok <- Bodyguard.permit(Work, action, scope, item),
          do: {:ok, item}
-  end
-
-  defp authorize(%Scope{kind: :user}, action) when action in @user_actions, do: :ok
-  defp authorize(_scope, _action), do: {:error, :forbidden}
-
-  defp authorize(scope, action, item) when action in @supplier_actions do
-    if UseCases.WorkItems.supplier?(item, scope),
-      do: :ok,
-      else:
-        {:error,
-         {:forbidden, "Only the supplier of Work Item #{item.id} can #{@verbs[action]} it."}}
   end
 end

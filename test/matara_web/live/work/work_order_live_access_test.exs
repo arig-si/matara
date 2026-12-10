@@ -23,7 +23,7 @@ defmodule MataraWeb.Work.WorkOrderLiveAccessTest do
   end
 
   defp root_state(ctx) do
-    {:ok, order} = Work.get_work_order(ctx.customer, ctx.order.id)
+    order = Work.get_work_order!(ctx.customer, ctx.order.id)
     order.root_work_item.state
   end
 

@@ -29,8 +29,12 @@ defmodule MataraWeb.CustomerMcp.Server do
   @impl Anubis.Server
   def handle_tool_call(name, args, frame) do
     result =
-      with {:ok, scope} <- request_scope(frame.context.headers) do
-        Tools.call(scope, name, args)
+      try do
+        with {:ok, scope} <- request_scope(frame.context.headers) do
+          Tools.call(scope, name, args)
+        end
+      rescue
+        Ecto.NoResultsError -> {:error, :not_found}
       end
 
     {:reply, tool_response(result, frame.context.protocol_version), frame}

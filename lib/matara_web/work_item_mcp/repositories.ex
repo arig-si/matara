@@ -43,8 +43,9 @@ defmodule MataraWeb.WorkItemMcp.Repositories do
   end
 
   def call("repositories", scope, _args) do
-    with {:ok, item} <- Work.get_work_item(scope, scope.subject_id),
-         order_id = to_string(item.work_order_id),
+    item = Work.get_work_item!(scope, scope.subject_id)
+
+    with order_id = to_string(item.work_order_id),
          {:ok, lines} <- repository_lines(scope, order_id, %{}) do
       case lines do
         [] ->

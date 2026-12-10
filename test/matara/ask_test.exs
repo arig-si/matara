@@ -1,6 +1,8 @@
 defmodule Matara.AskTest do
   use Matara.DataCase, async: true
 
+  alias Matara.ByID
+
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
   alias Matara.Work
 
@@ -108,7 +110,7 @@ defmodule Matara.AskTest do
   end
 
   defp station(owner, revision, group, name) do
-    Revisions.create_station(owner, revision, %{"group_id" => group, "name" => name})
+    ByID.create_station(owner, revision, %{"group_id" => group, "name" => name})
   end
 
   defp runner(runtime, item) do

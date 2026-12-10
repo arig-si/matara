@@ -9,10 +9,13 @@ defmodule MataraWeb.Rest.V1.UserController do
   def index(conn, scope, params),
     do: respond(conn, Accounts.list_users(scope, page_params(params)))
 
-  def create(conn, scope, _params),
-    do: respond(conn, Accounts.create_user(scope, conn.body_params), :created)
+  def create(conn, scope, _params) do
+    with {:ok, user} <- Accounts.create_user(scope, conn.body_params),
+         do: conn |> put_status(:created) |> render(:show, user: user)
+  end
 
-  def show(conn, scope, %{id: id}), do: respond(conn, Accounts.get_user(scope, id))
+  def show(conn, scope, %{id: id}),
+    do: render(conn, :show, user: Accounts.get_user!(scope, id))
 
   def open_api_operation(:index),
     do: %{

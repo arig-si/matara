@@ -27,11 +27,11 @@ defmodule Matara.Floors.SoftDeleteTest do
     assert token |> request(:get, "/floors/#{floor}/revisions", %{}) |> json_response(404)
     assert token |> request(:get, "/floors/#{floor}/files", %{}) |> json_response(404)
 
-    assert token
-           |> request(:patch, "/floors/#{floor}", %{"name" => "Back"})
-           |> json_response(404)
+    assert_error_sent 404, fn ->
+      request(token, :patch, "/floors/#{floor}", %{"name" => "Back"})
+    end
 
-    assert token |> request(:delete, "/floors/#{floor}", %{}) |> json_response(404)
+    assert_error_sent 404, fn -> request(token, :delete, "/floors/#{floor}", %{}) end
 
     assert %DateTime{} = Repo.one!(from f in Floor, where: f.id == ^floor, select: f.deleted_at)
   end
@@ -56,7 +56,9 @@ defmodule Matara.Floors.SoftDeleteTest do
       "budget_nano" => 1_000
     })
 
-    assert token |> request(:delete, "/floors/#{floor}", %{}) |> json_response(409)
+    assert %{"errors" => %{"work_orders" => ["are still associated with this entry"]}} =
+             token |> request(:delete, "/floors/#{floor}", %{}) |> json_response(422)
+
     assert nil == Repo.one!(from f in Floor, where: f.id == ^floor, select: f.deleted_at)
     assert [%{"id" => ^floor}] = resource(token, :get, "/floors", %{})
   end

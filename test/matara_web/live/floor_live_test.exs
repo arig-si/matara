@@ -1,6 +1,8 @@
 defmodule MataraWeb.FloorLiveTest do
   use MataraWeb.ConnCase, async: false
 
+  alias Matara.ByID
+
   import Phoenix.LiveViewTest
 
   alias Matara.{
@@ -228,7 +230,7 @@ defmodule MataraWeb.FloorLiveTest do
       assert tab_labels(view) |> hd() == "Editable3"
       assert fork.number == 3
 
-      assert {:ok, _} = CrossContext.rename_floor(ctx.scope, floor.id, %{"name" => "Renamed"})
+      assert {:ok, _} = ByID.rename_floor(ctx.scope, floor.id, %{"name" => "Renamed"})
       assert has_element?(view, "#floor-summary h1", "Renamed")
     end
   end
@@ -444,7 +446,7 @@ defmodule MataraWeb.FloorLiveTest do
       view |> element("#floor-delete-yes") |> render_click()
 
       assert_redirect(view, ~p"/floors")
-      assert {:error, :not_found} = Floors.get_floor(ctx.scope, floor.id)
+      assert_raise Ecto.NoResultsError, fn -> Floors.get_floor!(ctx.scope, floor.id) end
     end
 
     test "says that a Floor with Work Orders cannot be deleted", ctx do
@@ -455,7 +457,7 @@ defmodule MataraWeb.FloorLiveTest do
       view |> element("#floor-delete-yes") |> render_click()
 
       assert has_element?(view, "#floor-edit-error", "This Floor has Work Orders")
-      assert {:ok, _} = Floors.get_floor(ctx.scope, floor.id)
+      assert Floors.get_floor!(ctx.scope, floor.id)
     end
   end
 
@@ -464,7 +466,7 @@ defmodule MataraWeb.FloorLiveTest do
     assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/not-a-floor") end
 
     floor = floor(ctx.scope, "Gone")
-    assert {:ok, _} = Floors.mark_floor_deleted(ctx.scope, floor.id)
+    assert {:ok, _} = ByID.mark_floor_deleted(ctx.scope, floor.id)
     assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{floor.id}") end
   end
 
@@ -508,13 +510,13 @@ defmodule MataraWeb.FloorLiveTest do
     assert {:ok, %{data: [top | _]}} = Revisions.list_groups(scope, revision_id, %{})
 
     assert {:ok, review} =
-             Revisions.create_group(scope, revision_id, %{
+             ByID.create_group(scope, revision_id, %{
                "name" => "review",
                "parent_group_id" => top.id
              })
 
     assert {:ok, revision} =
-             Revisions.update_revision(scope, revision_id, %{
+             ByID.update_revision(scope, revision_id, %{
                "handoff_rounds" => 7,
                "runtime" => %{"docker" => %{"image" => "example/station:1"}},
                "load_on_start" => ["playbook"]
@@ -522,10 +524,10 @@ defmodule MataraWeb.FloorLiveTest do
 
     assert revision.handoff_rounds == 7
 
-    assert {:ok, _} = Revisions.put_skill(scope, revision_id, "playbook", skill_upload(ctx.dir))
+    assert {:ok, _} = ByID.put_skill(scope, revision_id, "playbook", skill_upload(ctx.dir))
 
     assert {:ok, lead} =
-             Revisions.create_station(
+             ByID.create_station(
                scope,
                revision_id,
                station_attrs(top.id, "lead", %{
@@ -548,12 +550,12 @@ defmodule MataraWeb.FloorLiveTest do
              )
 
     assert {:ok, reviewer} =
-             Revisions.create_station(scope, revision_id, station_attrs(review.id, "reviewer"))
+             ByID.create_station(scope, revision_id, station_attrs(review.id, "reviewer"))
 
-    assert {:ok, _} = Revisions.update_group(scope, top.id, %{"root_station_id" => lead.id})
+    assert {:ok, _} = ByID.update_group(scope, top.id, %{"root_station_id" => lead.id})
 
     assert {:ok, _} =
-             Revisions.update_group(scope, review.id, %{"root_station_id" => reviewer.id})
+             ByID.update_group(scope, review.id, %{"root_station_id" => reviewer.id})
 
     assert {:ok, _} = Floors.set_secret(scope, floor.id, "crm-token", "s3cr3t")
 
@@ -567,7 +569,7 @@ defmodule MataraWeb.FloorLiveTest do
     assert {:ok, %{data: [group | _]}} = Revisions.list_groups(scope, fork.id, %{})
 
     assert {:ok, _} =
-             Revisions.create_station(
+             ByID.create_station(
                scope,
                fork.id,
                station_attrs(group.id, "extra", %{
@@ -583,7 +585,7 @@ defmodule MataraWeb.FloorLiveTest do
              )
 
     assert {:ok, _} =
-             CrossContext.rename_floor(scope, floor.id, %{"default_revision_id" => fork.id})
+             ByID.rename_floor(scope, floor.id, %{"default_revision_id" => fork.id})
 
     floor |> Map.put(:default_revision_id, fork.id) |> Map.put(:root_item_id, root_item_id)
   end
@@ -601,14 +603,14 @@ defmodule MataraWeb.FloorLiveTest do
     assert {:ok, %{data: [group | _]}} = Revisions.list_groups(scope, revision_id, %{})
 
     assert {:ok, station} =
-             Revisions.create_station(scope, revision_id, station_attrs(group.id, name))
+             ByID.create_station(scope, revision_id, station_attrs(group.id, name))
 
     station
   end
 
   defp group(scope, revision_id, name, parent_id) do
     assert {:ok, group} =
-             Revisions.create_group(scope, revision_id, %{
+             ByID.create_group(scope, revision_id, %{
                "name" => name,
                "parent_group_id" => parent_id
              })
@@ -618,7 +620,7 @@ defmodule MataraWeb.FloorLiveTest do
 
   defp titled_station(scope, revision_id, group_id, name, title) do
     assert {:ok, station} =
-             Revisions.create_station(
+             ByID.create_station(
                scope,
                revision_id,
                station_attrs(group_id, name, %{"title" => title})
