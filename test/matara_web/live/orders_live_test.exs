@@ -162,18 +162,8 @@ defmodule MataraWeb.OrdersLiveTest do
   end
 
   defp raise_approval(runner, %{root_item_id: item}) do
-    session = Ecto.UUID.generate()
-    assert {:ok, %{epoch: epoch}} = Work.get_approval_claim(runner, item)
-
-    assert {:ok, _} =
-             Work.claim_approvals(runner, item, %{
-               "runner_session_id" => session,
-               "expected_epoch" => epoch
-             })
-
     assert {:ok, :created, _} =
              Work.raise_approval_request(runner, item, %{
-               "runner_session_id" => session,
                "request_id" => Ecto.UUID.generate(),
                "tool_name" => "record",
                "title" => "Record a label",

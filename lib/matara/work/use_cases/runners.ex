@@ -209,8 +209,14 @@ defmodule Matara.Work.UseCases.Runners do
   defp mint_token(item, run) do
     principal = RunnerPrincipal.to_principal(%RunnerPrincipal{item_id: item.id, run_id: run})
 
-    with {:ok, token} <- Tokens.create(%AccessToken{principal: principal}),
-         do: {:ok, Map.take(token, [:id, :token])}
+    with {:ok, {token, closed}} <-
+           Repo.transact(fn ->
+             with {:ok, token} <- Tokens.create(%AccessToken{principal: principal}),
+                  do: {:ok, {token, UseCases.Approvals.close_older_runs(item.id, run)}}
+           end) do
+      if closed != [], do: History.notify(item.work_order_id)
+      {:ok, Map.take(token, [:id, :token])}
+    end
   end
 
   defp revoke_token(token) do

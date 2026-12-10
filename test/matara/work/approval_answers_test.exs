@@ -62,20 +62,9 @@ defmodule Matara.Work.ApprovalAnswersTest do
     }
   end
 
-  defp claim(runner, session, expected \\ 0) do
-    Work.claim_approvals(runner, runner.subject_id, %{
-      "runner_session_id" => session,
-      "expected_epoch" => expected
-    })
-  end
-
-  defp raise_request(runner, session \\ nil) do
-    session = session || Ecto.UUID.generate()
-    {:ok, _} = claim(runner, session)
-
+  defp raise_request(runner) do
     {:ok, :created, request} =
       Work.raise_approval_request(runner, runner.subject_id, %{
-        "runner_session_id" => session,
         "request_id" => Ecto.UUID.generate(),
         "tool_name" => "Bash",
         "title" => "Run the tests",
@@ -182,27 +171,19 @@ defmodule Matara.Work.ApprovalAnswersTest do
     end
 
     test "a closed request is not answered", ctx do
-      session = Ecto.UUID.generate()
-      request = raise_request(ctx.supplier, session)
-
-      {:ok, _} =
-        Work.close_approval_request(ctx.supplier, ctx.root, request.id, %{
-          "runner_session_id" => session
-        })
+      request = raise_request(ctx.supplier)
+      {:ok, _} = Work.close_approval_request(ctx.supplier, ctx.root, request.id)
 
       assert {:error, {:rule, "ApprovalRequest closed: callback lost"}} =
                Work.answer_approval_request(ctx.member, request.id, %{"action" => "reject"})
     end
 
     test "an answered request is not closed", ctx do
-      session = Ecto.UUID.generate()
-      request = raise_request(ctx.supplier, session)
+      request = raise_request(ctx.supplier)
       {:ok, _} = Work.answer_approval_request(ctx.member, request.id, %{"action" => "reject"})
 
       assert {:ok, %{state: "answered"}} =
-               Work.close_approval_request(ctx.supplier, ctx.root, request.id, %{
-                 "runner_session_id" => session
-               })
+               Work.close_approval_request(ctx.supplier, ctx.root, request.id)
 
       assert [] = history("approval_request_closed")
     end
@@ -270,27 +251,19 @@ defmodule Matara.Work.ApprovalAnswersTest do
   end
 
   describe "a waiting request is closed when" do
-    test "another session claimed the approvals of its Work Item", ctx do
+    test "a newer Run of its Work Item got its runner token", ctx do
       request = raise_request(ctx.supplier)
+      other_item = raise_request(ctx.packer)
       Work.subscribe_history(ctx.member, ctx.work_order_id)
-      {:ok, %{epoch: 2}} = claim(ctx.supplier, Ecto.UUID.generate(), 1)
+      {:ok, _} = Work.mint_runner_token(@runtime, ctx.root, %{"run" => 2})
 
       assert {:ok, %{state: "closed", close_reason: "session_lost"}} = read(ctx, request)
+      assert {:ok, %{state: "waiting"}} = read(ctx, other_item)
       assert [entry] = history("approval_request_closed")
-      assert entry.actor["kind"] == "station"
+      assert entry.actor["kind"] == "system"
 
       id = ctx.work_order_id
       assert_receive {:work_order_history, ^id}
-    end
-
-    test "its session released its claim", ctx do
-      session = Ecto.UUID.generate()
-      request = raise_request(ctx.supplier, session)
-
-      :ok =
-        Work.release_approvals(ctx.supplier, ctx.root, %{"runner_session_id" => session})
-
-      assert {:ok, %{state: "closed", close_reason: "session_lost"}} = read(ctx, request)
     end
 
     test "the runner token of its Run was revoked", ctx do
