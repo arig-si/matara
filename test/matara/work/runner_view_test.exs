@@ -229,8 +229,9 @@ defmodule Matara.Work.RunnerViewTest do
   describe "refresh_scope/1 for a runner" do
     setup ctx do
       {:ok, %{token: raw}} = Work.mint_runner_token(@runtime, ctx.root, %{"run" => 2})
-      {:ok, scope} = Work.authenticate_runner_token(Tokens.get_by_raw(raw))
-      %{scope: scope}
+      {:ok, token} = Tokens.fetch_by_raw(raw)
+      {:ok, scope} = Work.authenticate_runner_token(token)
+      %{scope: scope, token: token}
     end
 
     test "gives the scope again while the Work Item has not ended", ctx do
@@ -242,20 +243,19 @@ defmodule Matara.Work.RunnerViewTest do
       ended_ago(ctx.root, 3590)
       assert {:ok, _} = CrossContext.refresh_scope(ctx.scope)
       ended_ago(ctx.root, 3600)
-      assert {:error, :not_found} = CrossContext.refresh_scope(ctx.scope)
+      assert {:error, :work_item_ended} = CrossContext.refresh_scope(ctx.scope)
     end
 
     test "refuses another Work Item's scope and other scopes", ctx do
-      assert {:error, :not_found} =
+      assert {:error, :principal_mismatch} =
                CrossContext.refresh_scope(%{ctx.scope | subject_id: ctx.child})
 
-      assert {:error, :not_found} =
-               Work.refresh_runner_scope(ctx.member, Tokens.get(ctx.scope.token_id))
+      assert {:error, :principal_mismatch} = Work.refresh_runner_scope(ctx.member, ctx.token)
     end
 
     test "refuses a revoked token", ctx do
-      {:ok, _} = Work.revoke_runner_token(ctx.owner, Tokens.get(ctx.scope.token_id))
-      assert {:error, :not_found} = CrossContext.refresh_scope(ctx.scope)
+      {:ok, _} = Work.revoke_runner_token(ctx.owner, ctx.token)
+      assert {:error, :token_not_found} = CrossContext.refresh_scope(ctx.scope)
     end
   end
 

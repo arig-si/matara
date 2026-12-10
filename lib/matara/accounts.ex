@@ -23,20 +23,18 @@ defmodule Matara.Accounts do
   def refresh_scope(%Scope{kind: kind, subject_id: subject_id}, %AccessToken{} = token) do
     case token_scope(token) do
       {:ok, %Scope{kind: ^kind, subject_id: ^subject_id} = scope} -> {:ok, scope}
-      _ -> {:error, :not_found}
+      {:ok, %Scope{}} -> {:error, :principal_mismatch}
+      error -> error
     end
   end
 
   def refresh_scope(%Scope{kind: :system} = scope), do: {:ok, scope}
 
   def refresh_scope(%Scope{kind: :person, token_id: nil, subject_id: id, user: %User{id: id}}) do
-    case find(User, id) do
-      %User{} = user -> {:ok, scope_for_user(user)}
-      nil -> {:error, :not_found}
-    end
+    with {:ok, user} <- fetch_user(id), do: {:ok, scope_for_user(user)}
   end
 
-  def refresh_scope(_scope), do: {:error, :not_found}
+  def refresh_scope(%Scope{}), do: {:error, :no_token}
 
   def list_people(scope, page) do
     with {:ok, _owner} <- authorized_owner(scope) do
@@ -172,29 +170,26 @@ defmodule Matara.Accounts do
     outermost? = not Repo.in_transaction?()
 
     with {:ok, metadata} <- token_metadata(token),
-         true <- person_visible?(scope, metadata.subject_id),
+         :ok <- check_token_visible(scope, metadata),
          :ok <- require_admin(scope),
          :ok <- Tokens.delete(token.id) do
       if outermost?, do: Tokens.notify_revoked(token.id)
       {:ok, metadata}
-    else
-      false -> {:error, :not_found}
-      error -> error
     end
+  end
+
+  defp check_token_visible(scope, metadata) do
+    if person_visible?(scope, metadata.subject_id),
+      do: :ok,
+      else: {:error, :token_not_found}
   end
 
   defp token_scope(token) do
-    case token_metadata(token) do
-      {:ok, metadata} -> metadata_scope(metadata)
-      {:error, :not_found} -> {:error, :unauthenticated}
-    end
+    with {:ok, metadata} <- token_metadata(token), do: metadata_scope(metadata)
   end
 
   defp metadata_scope(%{kind: :person, subject_id: id, id: token_id}) do
-    case find(User, id) do
-      %User{} = user -> {:ok, %{scope_for_user(user) | token_id: token_id}}
-      nil -> {:error, :unauthenticated}
-    end
+    with {:ok, user} <- fetch_user(id), do: {:ok, %{scope_for_user(user) | token_id: token_id}}
   end
 
   defp metadata_scope(%{kind: :runtime, id: token_id}),
@@ -209,7 +204,14 @@ defmodule Matara.Accounts do
         {:ok, %{id: id, kind: :runtime, subject_id: nil}}
 
       _ ->
-        {:error, :not_found}
+        {:error, :invalid_principal}
+    end
+  end
+
+  defp fetch_user(id) do
+    case find(User, id) do
+      %User{} = user -> {:ok, user}
+      nil -> {:error, :user_not_found}
     end
   end
 

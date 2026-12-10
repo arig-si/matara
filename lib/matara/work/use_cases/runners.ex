@@ -137,7 +137,7 @@ defmodule Matara.Work.UseCases.Runners do
   def revoke_runner_token(scope, token) do
     case authorize(scope, :revoke_runner_token) do
       :ok -> revoke_token(token)
-      {:error, :forbidden} -> {:error, :not_found}
+      {:error, :forbidden} -> {:error, :token_not_found}
     end
   end
 
@@ -216,7 +216,7 @@ defmodule Matara.Work.UseCases.Runners do
   defp revoke_token(token) do
     with {:ok, %RunnerPrincipal{item_id: item_id, run_id: run}} <-
            RunnerPrincipal.from_principal(token.principal),
-         true <- Repo.exists?(from item in WorkItem, where: item.id == ^item_id),
+         :ok <- check_item_exists(item_id),
          {:ok, closed} <-
            Repo.transact(fn ->
              with :ok <- Tokens.delete(token.id),
@@ -228,9 +228,13 @@ defmodule Matara.Work.UseCases.Runners do
           do: History.notify(work_order_id)
 
       {:ok, %{id: token.id, kind: :runner, subject_id: TypeID.uuid(item_id)}}
-    else
-      _ -> {:error, :not_found}
     end
+  end
+
+  defp check_item_exists(item_id) do
+    if Repo.exists?(from item in WorkItem, where: item.id == ^item_id),
+      do: :ok,
+      else: {:error, :work_item_not_found}
   end
 
   defp store_heartbeat(%{state: state} = item, _run) when state in @ended_states,

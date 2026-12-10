@@ -189,44 +189,41 @@ defmodule Matara.CrossContext do
   end
 
   def authenticate_token(raw) do
-    case token_owner(Tokens.get_by_raw(raw)) do
-      {:accounts, token} -> Accounts.authenticate_token(token)
-      {:work, token} -> Work.authenticate_runner_token(token)
-      nil -> {:error, :unauthenticated}
+    with {:ok, token} <- Tokens.fetch_by_raw(raw),
+         {:ok, owner} <- token_owner(token) do
+      case owner do
+        :accounts -> Accounts.authenticate_token(token)
+        :work -> Work.authenticate_runner_token(token)
+      end
     end
   end
 
   def refresh_scope(%Scope{token_id: nil} = scope), do: Accounts.refresh_scope(scope)
 
   def refresh_scope(%Scope{token_id: token_id} = scope) do
-    case token_owner(Tokens.get(token_id)) do
-      {:accounts, token} -> Accounts.refresh_scope(scope, token)
-      {:work, token} -> Work.refresh_runner_scope(scope, token)
-      nil -> {:error, :not_found}
+    with {:ok, token} <- Tokens.fetch(token_id),
+         {:ok, owner} <- token_owner(token) do
+      case owner do
+        :accounts -> Accounts.refresh_scope(scope, token)
+        :work -> Work.refresh_runner_scope(scope, token)
+      end
     end
   end
 
   def revoke_token(scope, id) do
-    case token_owner(Tokens.get(id)) do
-      {:accounts, token} -> Accounts.revoke_token(scope, token)
-      {:work, token} -> Work.revoke_runner_token(scope, token)
-      nil -> {:error, :not_found}
+    with {:ok, token} <- Tokens.fetch(id),
+         {:ok, owner} <- token_owner(token) do
+      case owner do
+        :accounts -> Accounts.revoke_token(scope, token)
+        :work -> Work.revoke_runner_token(scope, token)
+      end
     end
   end
 
-  defp token_owner(%AccessToken{principal: %Principal{kind: kind}} = token) do
-    case principal_owner(kind) do
-      nil -> nil
-      owner -> {owner, token}
-    end
-  end
-
-  defp token_owner(nil), do: nil
-
-  defp principal_owner("user"), do: :accounts
-  defp principal_owner("runtime"), do: :accounts
-  defp principal_owner("runner"), do: :work
-  defp principal_owner(_kind), do: nil
+  defp token_owner(%AccessToken{principal: %Principal{kind: "user"}}), do: {:ok, :accounts}
+  defp token_owner(%AccessToken{principal: %Principal{kind: "runtime"}}), do: {:ok, :accounts}
+  defp token_owner(%AccessToken{principal: %Principal{kind: "runner"}}), do: {:ok, :work}
+  defp token_owner(%AccessToken{}), do: {:error, :unknown_principal_kind}
 
   defp transact_change(fun) do
     result = Repo.transact(fun)

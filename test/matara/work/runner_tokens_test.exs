@@ -47,7 +47,7 @@ defmodule Matara.Work.RunnerTokensTest do
     {:ok, %{id: id, token: raw}} =
       Work.mint_runner_token(@runtime, ctx.root, %{"run" => run})
 
-    token = Tokens.get_by_raw(raw)
+    {:ok, token} = Tokens.fetch_by_raw(raw)
     assert token.id == id
     token
   end
@@ -159,7 +159,7 @@ defmodule Matara.Work.RunnerTokensTest do
       ended_ago(ctx, 3590)
       assert {:ok, %Scope{}} = Work.authenticate_runner_token(token)
       ended_ago(ctx, 3600)
-      assert {:error, :unauthenticated} = Work.authenticate_runner_token(token)
+      assert {:error, :work_item_ended} = Work.authenticate_runner_token(token)
     end
 
     test "accepts the token for one hour after the Work Item was accepted", ctx do
@@ -169,15 +169,12 @@ defmodule Matara.Work.RunnerTokensTest do
       assert {:ok, %Scope{}} = Work.authenticate_runner_token(token)
       assert %{ended_at: %DateTime{}} = Repo.get!(WorkItem, ctx.root)
       ended_ago(ctx, 3600)
-      assert {:error, :unauthenticated} = Work.authenticate_runner_token(token)
+      assert {:error, :work_item_ended} = Work.authenticate_runner_token(token)
     end
 
     test "refuses a token of no Work Item of this side" do
-      {:ok, %{token: raw}} =
-        Tokens.create(%AccessToken{principal: unknown_item_principal()})
-
-      assert {:error, :unauthenticated} =
-               Work.authenticate_runner_token(Tokens.get_by_raw(raw))
+      {:ok, token} = Tokens.create(%AccessToken{principal: unknown_item_principal()})
+      assert {:error, :work_item_not_found} = Work.authenticate_runner_token(token)
     end
   end
 
@@ -189,10 +186,10 @@ defmodule Matara.Work.RunnerTokensTest do
 
       assert {:ok, %{id: id}} = Work.revoke_runner_token(ctx.admin, token)
       assert id == token.id
-      assert Tokens.get(token.id) == nil
+      assert {:error, :token_not_found} = Tokens.fetch(token.id)
       assert_receive :token_revoked
       assert version(ctx.work_order) == before
-      assert {:error, :not_found} = Work.revoke_runner_token(ctx.admin, token)
+      assert {:error, :token_not_found} = Work.revoke_runner_token(ctx.admin, token)
     end
 
     test "lets an owner revoke the token", ctx do
@@ -203,18 +200,17 @@ defmodule Matara.Work.RunnerTokensTest do
       token = mint_token(ctx)
 
       for scope <- [ctx.member, @runtime] do
-        assert {:error, :not_found} = Work.revoke_runner_token(scope, token)
+        assert {:error, :token_not_found} = Work.revoke_runner_token(scope, token)
       end
 
-      assert Tokens.get(token.id)
+      assert {:ok, _} = Tokens.fetch(token.id)
     end
 
     test "leaves a token of no Work Item of this side", ctx do
-      {:ok, %{id: id}} =
-        Tokens.create(%AccessToken{principal: unknown_item_principal()})
+      {:ok, token} = Tokens.create(%AccessToken{principal: unknown_item_principal()})
 
-      assert {:error, :not_found} = Work.revoke_runner_token(ctx.admin, Tokens.get(id))
-      assert Tokens.get(id)
+      assert {:error, :work_item_not_found} = Work.revoke_runner_token(ctx.admin, token)
+      assert {:ok, _} = Tokens.fetch(token.id)
     end
   end
 end

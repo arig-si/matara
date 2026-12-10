@@ -162,29 +162,38 @@ defmodule Matara.Work.Queries.Runners do
         %WorkItemRunner{id: item.id, work_order_id: item.work_order_id}
 
   def authenticate_runner_token(%AccessToken{} = token) do
-    with {:ok, %RunnerPrincipal{item_id: item_id, run_id: run}} <-
-           RunnerPrincipal.from_principal(token.principal),
-         %{} = item <-
-           Repo.one(
-             from item in WorkItem,
-               where: item.id == ^item_id,
-               select: map(item, [:state, :station_id, :ended_at])
-           ),
-         true <- within_lifetime?(item) do
-      {:ok, runner_scope(token, item_id, run, item)}
-    else
-      _ -> {:error, :unauthenticated}
+    with {:ok, runner} <- RunnerPrincipal.from_principal(token.principal),
+         {:ok, item} <- fetch_token_item(runner.item_id),
+         :ok <- check_lifetime(item) do
+      {:ok, runner_scope(token, runner, item)}
     end
   end
 
   def refresh_runner_scope(%Scope{kind: :runner, subject_id: subject_id}, token) do
     case authenticate_runner_token(token) do
       {:ok, %Scope{subject_id: ^subject_id} = scope} -> {:ok, scope}
-      _ -> {:error, :not_found}
+      {:ok, %Scope{}} -> {:error, :principal_mismatch}
+      error -> error
     end
   end
 
-  def refresh_runner_scope(_scope, _token), do: {:error, :not_found}
+  def refresh_runner_scope(%Scope{}, _token), do: {:error, :principal_mismatch}
+
+  defp fetch_token_item(item_id) do
+    query =
+      from item in WorkItem,
+        where: item.id == ^item_id,
+        select: map(item, [:state, :station_id, :ended_at])
+
+    case Repo.one(query) do
+      %{} = item -> {:ok, item}
+      nil -> {:error, :work_item_not_found}
+    end
+  end
+
+  defp check_lifetime(item) do
+    if within_lifetime?(item), do: :ok, else: {:error, :work_item_ended}
+  end
 
   def subscribe_work_item_ended(work_item_id),
     do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.Inbox.ended_topic(work_item_id))
@@ -202,13 +211,13 @@ defmodule Matara.Work.Queries.Runners do
 
   defp within_lifetime?(_item), do: true
 
-  defp runner_scope(token, item_id, run, item) do
+  defp runner_scope(token, runner, item) do
     %Scope{
       kind: :runner,
-      subject_id: to_string(item_id),
+      subject_id: to_string(runner.item_id),
       station_id: item.station_id,
       token_id: token.id,
-      run: run
+      run: runner.run_id
     }
   end
 
