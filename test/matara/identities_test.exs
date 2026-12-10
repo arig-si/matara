@@ -3,7 +3,7 @@ defmodule Matara.IdentitiesTest do
 
   import Matara.CrossContext, only: [authenticate_token: 1]
   alias Matara.{Accounts, CrossContext}
-  alias Matara.Access.Scope
+  alias Matara.Access.{AccessToken, Principal, Scope, Tokens}
 
   import Matara.AcceptanceFixtures, only: [person_token: 1]
   import Matara.AccountsFixtures
@@ -38,7 +38,8 @@ defmodule Matara.IdentitiesTest do
   end
 
   test "a token whose principal kind has no owner does not authenticate" do
-    {:ok, %{id: id, token: raw}} = Matara.Access.Tokens.insert("robot", "r2")
+    principal = %Principal{kind: "robot", id: "r2"}
+    {:ok, %{id: id, token: raw}} = Tokens.create(%AccessToken{principal: principal})
 
     assert {:error, :unauthenticated} = authenticate_token(raw)
     assert {:error, :not_found} = CrossContext.revoke_token(admin_scope(), id)

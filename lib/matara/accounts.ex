@@ -4,10 +4,9 @@ defmodule Matara.Accounts do
   """
 
   import Ecto.Query, warn: false
-  import Matara.Access.Tokens, only: [insert: 2]
   alias Matara.Repo
 
-  alias Matara.Access.{AccessToken, Scope, Tokens}
+  alias Matara.Access.{AccessToken, Principal, Scope, Tokens}
   alias Matara.Accounts.{User, UserNotifier, UserToken}
 
   alias Matara.Input
@@ -93,8 +92,7 @@ defmodule Matara.Accounts do
              |> User.password_changeset(%{password: password})
              |> User.confirm_changeset()
              |> Repo.insert(),
-           {:ok, %{token: token}} <-
-             insert("user", owner.id) do
+           {:ok, %{token: token}} <- create_token("user", owner.id) do
         {:ok, %{email: owner.email, token: token}}
       end
     end)
@@ -115,7 +113,7 @@ defmodule Matara.Accounts do
          {:ok, %{subject_id: id}} <- Input.parse_input(attrs, kind: ["person"], subject_id: :id),
          {:ok, {issued, revoked_ids}} <- Repo.transact(fn -> rotate_for_owner(owner, id) end) do
       if notify?, do: Enum.each(revoked_ids, &Tokens.notify_revoked/1)
-      {:ok, issued}
+      {:ok, Map.take(issued, [:id, :token])}
     end
   end
 
@@ -149,11 +147,11 @@ defmodule Matara.Accounts do
     {_, revoked_ids} =
       Repo.delete_all(
         from token in AccessToken,
-          where: token.principal == ^Tokens.principal("user", id),
+          where: token.principal == ^%Principal{kind: "user", id: id},
           select: token.id
       )
 
-    with {:ok, issued} <- insert("user", id) do
+    with {:ok, issued} <- create_token("user", id) do
       {:ok, {issued, revoked_ids}}
     end
   end
@@ -164,7 +162,7 @@ defmodule Matara.Accounts do
       owner = Repo.one(from user in User, where: user.email == ^owner_email, lock: "FOR SHARE")
 
       case owner do
-        %User{role: :owner} -> insert("runtime", "")
+        %User{role: :owner} -> create_token("runtime", "")
         _ -> {:error, :forbidden}
       end
     end)
@@ -176,7 +174,7 @@ defmodule Matara.Accounts do
     with {:ok, metadata} <- token_metadata(token),
          true <- person_visible?(scope, metadata.subject_id),
          :ok <- require_admin(scope),
-         {:ok, token} <- Tokens.delete(token.id) do
+         :ok <- Tokens.delete(token.id) do
       if outermost?, do: Tokens.notify_revoked(token.id)
       {:ok, metadata}
     else
@@ -202,13 +200,21 @@ defmodule Matara.Accounts do
   defp metadata_scope(%{kind: :runtime, id: token_id}),
     do: {:ok, %Scope{kind: :runtime, token_id: token_id}}
 
-  defp token_metadata(token) do
-    case Tokens.split(token) do
-      {"user", id} -> {:ok, %{id: token.id, kind: :person, subject_id: id}}
-      {"runtime", ""} -> {:ok, %{id: token.id, kind: :runtime, subject_id: nil}}
-      _ -> {:error, :not_found}
+  defp token_metadata(%AccessToken{id: id, principal: principal}) do
+    case principal do
+      %Principal{kind: "user", id: user_id} ->
+        {:ok, %{id: id, kind: :person, subject_id: user_id}}
+
+      %Principal{kind: "runtime", id: ""} ->
+        {:ok, %{id: id, kind: :runtime, subject_id: nil}}
+
+      _ ->
+        {:error, :not_found}
     end
   end
+
+  defp create_token(kind, id),
+    do: Tokens.create(%AccessToken{principal: %Principal{kind: kind, id: id}})
 
   defp person_visible?(scope, id),
     do: Scope.admin?(scope) or (scope.kind == :person and scope.subject_id == id)

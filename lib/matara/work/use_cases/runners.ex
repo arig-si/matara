@@ -5,7 +5,7 @@ defmodule Matara.Work.UseCases.Runners do
   import Matara.Access.Scope, only: [is_admin: 1]
 
   alias Matara.{Floors, Input, Page, Repo, Revisions}
-  alias Matara.Access.{Scope, Tokens}
+  alias Matara.Access.{AccessToken, Principal, Scope, Tokens}
   alias Matara.Work.{History, Ids, Queries, Runner, RunnerReport, RunnerStream}
   alias Matara.Work.{Text, UseCases, WorkItemState}
   alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkItemWanted, WorkOrder}
@@ -206,22 +206,27 @@ defmodule Matara.Work.UseCases.Runners do
         "in_handoff or pushed_back or in_work or paused or in_review."}}
   end
 
-  defp mint(item, run), do: Tokens.insert("runner", "#{item.id}/#{run}")
+  defp mint(item, run) do
+    principal = %Principal{kind: "runner", id: "#{item.id}/#{run}"}
+
+    with {:ok, token} <- Tokens.create(%AccessToken{principal: principal}),
+         do: {:ok, Map.take(token, [:id, :token])}
+  end
 
   defp revoke(token) do
     with {:ok, item_id, run} <- Queries.Runners.runner_principal(token),
          true <- Repo.exists?(from item in WorkItem, where: item.id == ^item_id),
-         {:ok, {deleted, closed}} <-
+         {:ok, closed} <-
            Repo.transact(fn ->
-             with {:ok, deleted} <- Tokens.delete(token.id),
-                  do: {:ok, {deleted, UseCases.Approvals.close_run(item_id, run)}}
+             with :ok <- Tokens.delete(token.id),
+                  do: {:ok, UseCases.Approvals.close_run(item_id, run)}
            end) do
-      Tokens.notify_revoked(deleted.id)
+      Tokens.notify_revoked(token.id)
 
       for work_order_id <- Enum.uniq(Enum.map(closed, & &1.work_order_id)),
           do: History.notify(work_order_id)
 
-      {:ok, %{id: deleted.id, kind: :runner, subject_id: TypeID.uuid(item_id)}}
+      {:ok, %{id: token.id, kind: :runner, subject_id: TypeID.uuid(item_id)}}
     else
       _ -> {:error, :not_found}
     end

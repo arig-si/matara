@@ -4,7 +4,7 @@ defmodule Matara.Work.Queries.Runners do
   import Ecto.Query
 
   alias Matara.{Extensions, Floors, Repo, Revisions}
-  alias Matara.Access.{AccessToken, Scope, Tokens}
+  alias Matara.Access.{AccessToken, Principal, Scope}
   alias Matara.Extensions.Extension
   alias Matara.Work.{Ids, Projections, Queries, WorkItemState}
 
@@ -185,8 +185,8 @@ defmodule Matara.Work.Queries.Runners do
 
   def refresh_runner_scope(_scope, _token), do: {:error, :not_found}
 
-  def runner_principal(token) do
-    with {"runner", id} <- Tokens.split(token),
+  def runner_principal(%AccessToken{principal: principal}) do
+    with %Principal{kind: "runner", id: id} <- principal,
          [item_id | run] <- String.split(id, "/", parts: 2),
          {:ok, item_id} <- Ids.parse_work_item_id(item_id),
          {:ok, run} <- parse_run(run) do

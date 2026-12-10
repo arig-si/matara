@@ -4,7 +4,7 @@ defmodule Matara.Work.RunnerTokensTest do
   import Ecto.Query
 
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
-  alias Matara.Access.{AccessToken, Scope, Tokens}
+  alias Matara.Access.{AccessToken, Principal, Scope, Tokens}
   alias Matara.Work
   alias Matara.Work.Views.WorkItem
 
@@ -52,6 +52,9 @@ defmodule Matara.Work.RunnerTokensTest do
     token
   end
 
+  defp unknown_item_principal,
+    do: %Principal{kind: "runner", id: "#{Matara.Work.Ids.new_work_item_id()}/1"}
+
   defp cancel(ctx) do
     {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
   end
@@ -82,7 +85,7 @@ defmodule Matara.Work.RunnerTokensTest do
       before = version(ctx.work_order)
 
       assert %AccessToken{principal: principal} = mint(ctx, 3)
-      assert principal == "runner:#{ctx.work_order.root_work_item_id}/3"
+      assert principal == %Principal{kind: "runner", id: "#{ctx.root}/3"}
       assert version(ctx.work_order) == before
     end
 
@@ -171,7 +174,7 @@ defmodule Matara.Work.RunnerTokensTest do
 
     test "refuses a token of no Work Item of this side" do
       {:ok, %{token: raw}} =
-        Tokens.insert("runner", "#{Matara.Work.Ids.new_work_item_id()}/1")
+        Tokens.create(%AccessToken{principal: unknown_item_principal()})
 
       assert {:error, :unauthenticated} =
                Work.authenticate_runner_token(Tokens.get_by_raw(raw))
@@ -208,7 +211,7 @@ defmodule Matara.Work.RunnerTokensTest do
 
     test "leaves a token of no Work Item of this side", ctx do
       {:ok, %{id: id}} =
-        Tokens.insert("runner", "#{Matara.Work.Ids.new_work_item_id()}/1")
+        Tokens.create(%AccessToken{principal: unknown_item_principal()})
 
       assert {:error, :not_found} = Work.revoke_runner_token(ctx.admin, Tokens.get(id))
       assert Tokens.get(id)

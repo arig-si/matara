@@ -16,30 +16,14 @@ defmodule Matara.Access.Tokens do
     end
   end
 
-  def insert(kind, id) do
+  def create(%AccessToken{} = token) do
     raw = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
-
-    with {:ok, token} <-
-           Repo.insert(%AccessToken{principal: principal(kind, id), digest: digest(raw)}) do
-      {:ok, %{id: token.id, token: raw}}
-    end
-  end
-
-  def principal(kind, id), do: "#{kind}:#{id}"
-
-  def split(%AccessToken{principal: principal}) do
-    [kind, id] = String.split(principal, ":", parts: 2)
-    {kind, id}
+    Repo.insert(%{token | token: raw, digest: digest(raw)})
   end
 
   def delete(id) do
-    query =
-      from token in AccessToken,
-        where: token.id == ^id,
-        select: struct(token, [:id, :principal])
-
-    case Repo.delete_all(query) do
-      {1, [token]} -> {:ok, token}
+    case Repo.delete_all(from token in AccessToken, where: token.id == ^id) do
+      {1, _} -> :ok
       {0, _} -> {:error, :not_found}
     end
   end

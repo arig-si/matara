@@ -1,6 +1,6 @@
 defmodule Matara.CrossContext do
   alias Matara.{Accounts, Floors, Repo, Repositories, Revisions}
-  alias Matara.Access.{AccessToken, Scope, Tokens}
+  alias Matara.Access.{AccessToken, Principal, Scope, Tokens}
   alias Matara.Work
 
   import Matara.Floors, only: [floor_projection: 2]
@@ -214,9 +214,7 @@ defmodule Matara.CrossContext do
     end
   end
 
-  defp token_owner(%AccessToken{} = token) do
-    {kind, _id} = Tokens.split(token)
-
+  defp token_owner(%AccessToken{principal: %Principal{kind: kind}} = token) do
     case principal_owner(kind) do
       nil -> nil
       owner -> {owner, token}
