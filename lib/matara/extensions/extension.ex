@@ -18,18 +18,15 @@ defmodule Matara.Extensions.Extension do
 
   def changeset(extension, attrs) do
     extension
-    |> cast(attrs, [:address], message: fn :address, _meta -> @invalid_address end)
+    |> cast(attrs, [:identifier, :address],
+      message: fn field, _meta -> if field == :address, do: @invalid_address end
+    )
+    |> validate_required([:identifier], message: "is invalid")
     |> validate_required([:address], message: @invalid_address)
+    |> validate_format(:identifier, @identifier_regex, message: "is invalid")
     |> validate_change(:address, fn :address, address ->
       if address?(address), do: [], else: [address: @invalid_address]
     end)
-    |> validate_identifier()
-  end
-
-  defp validate_identifier(changeset) do
-    if identifier?(changeset.data.identifier),
-      do: changeset,
-      else: add_error(changeset, :identifier, "is invalid")
   end
 
   def identifier_pattern, do: @identifier_pattern

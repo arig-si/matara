@@ -34,8 +34,8 @@ defmodule Matara.Extensions do
       key = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
 
       changeset =
-        %Extension{identifier: identifier}
-        |> Extension.changeset(attrs)
+        %Extension{}
+        |> Extension.changeset(Map.put(attrs, "identifier", identifier))
         |> Ecto.Changeset.change(
           ciphertext: Encryption.encrypt(key, @salt),
           registered_at: DateTime.utc_now(:microsecond)
