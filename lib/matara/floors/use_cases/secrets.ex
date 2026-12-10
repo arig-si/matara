@@ -1,9 +1,7 @@
 defmodule Matara.Floors.UseCases.Secrets do
   import Ecto.Query
-  import Matara.Access.Scope, only: [is_owner: 1]
 
-  alias Matara.{Encryption, Repo}
-  alias Matara.Access.Scope
+  alias Matara.{Encryption, Floors, Repo}
   alias Matara.Floors.{Queries, Secret, UseCases}
   alias Matara.Configuration
   alias Matara.Input
@@ -12,12 +10,22 @@ defmodule Matara.Floors.UseCases.Secrets do
   @max_value_bytes 8192
 
   def list_secrets(scope, floor_id, page) do
-    with :ok <- authorize(scope, :list_secrets),
+    with :ok <- Bodyguard.permit(Floors, :list_secrets, scope),
          {:ok, floor} <- Queries.Floors.fetch_floor(floor_id) do
       floor.id
       |> Queries.Secrets.rows()
       |> select([secret], map(secret, [:name, :last_set_at]))
       |> Page.paginate(:name, page, &Function.identity/1, Configuration.key_pattern())
+    end
+  end
+
+  def get_secret!(scope, floor_id, name) do
+    with true <- Bodyguard.permit?(Floors, :get_secret, scope),
+         true <- is_binary(name) and Configuration.key?(name),
+         {:ok, floor} <- Queries.Floors.fetch_floor(floor_id) do
+      Repo.get_by!(Queries.Secrets.rows(floor.id), name: name)
+    else
+      _ -> raise Ecto.NoResultsError, queryable: Secret
     end
   end
 
@@ -42,18 +50,12 @@ defmodule Matara.Floors.UseCases.Secrets do
     end)
   end
 
-  def delete_secret(scope, floor_id, name) do
-    mutate(scope, floor_id, name, fn floor ->
-      query =
-        from secret in Queries.Secrets.rows(floor.id),
-          where: secret.name == ^name,
-          select: map(secret, [:name, :last_set_at])
-
-      case Repo.delete_all(query) do
-        {1, [metadata]} -> {:ok, metadata}
-        {0, []} -> {:error, :not_found}
-      end
-    end)
+  def delete_secret(scope, %Secret{} = secret) do
+    with :ok <- Bodyguard.permit(Floors, :delete_secret, scope, secret),
+         {:ok, deleted} <- Repo.delete(secret) do
+      unless Repo.in_transaction?(), do: UseCases.Floors.notify_change()
+      {:ok, deleted}
+    end
   end
 
   def replace_secret_ciphertext(%Secret{} = secret, ciphertext) do
@@ -65,7 +67,7 @@ defmodule Matara.Floors.UseCases.Secrets do
 
     result =
       Repo.transact(fn ->
-        with :ok <- authorize(scope, :write_secret),
+        with :ok <- Bodyguard.permit(Floors, :write_secret, scope),
              :ok <- validate_name(name),
              {:ok, floor} <- Queries.Floors.lock_floor(floor_id, :update) do
           write.(floor)
@@ -90,8 +92,4 @@ defmodule Matara.Floors.UseCases.Secrets do
       )
     end
   end
-
-  defp authorize(%Scope{kind: :user}, :list_secrets), do: :ok
-  defp authorize(scope, :write_secret) when is_owner(scope), do: :ok
-  defp authorize(_scope, _action), do: {:error, :forbidden}
 end

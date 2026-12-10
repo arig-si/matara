@@ -1,7 +1,6 @@
 defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
   @moduledoc false
 
-  alias Matara.Access.Scope
   alias Matara.Revisions
   alias Matara.Work
   alias MataraWeb.Work.WorkOrderLive.Data.EventFacts
@@ -9,7 +8,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
   @page %{"limit" => 100}
 
   def load(scope, work_order_id, selected_work_item_id) do
-    with {:ok, view} <- Work.get_work_order(scope, work_order_id),
+    with {:ok, view} <- work_order(scope, work_order_id),
          id = to_string(view.id),
          {:ok, item_views} <- all(&Work.list_work_items(scope, id, &1)),
          {:ok, ask_views} <- all(&Work.list_asks(scope, id, &1)),
@@ -30,7 +29,11 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
          items: items,
          root: Enum.find(items, &(&1.id == order.root_item_id)),
          asks: asks,
-         actionable?: Scope.member?(scope),
+         actionable?:
+           Bodyguard.permit?(Work, :change_budget, scope, %{
+             id: order.root_item_id,
+             parent_id: nil
+           }),
          open_customer_asks:
            for(
              ask <- asks,
@@ -49,6 +52,13 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
     else
       _ -> {:error, :not_found}
     end
+  end
+
+  # A screen that is already open keeps its page when a read stops finding the Work Order.
+  defp work_order(scope, id) do
+    {:ok, Work.get_work_order!(scope, id)}
+  rescue
+    Ecto.NoResultsError -> {:error, :not_found}
   end
 
   defp order(view, items) do

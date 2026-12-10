@@ -1,6 +1,8 @@
 defmodule Matara.Work.RunnerHoldsTest do
   use Matara.DataCase, async: true
 
+  alias Matara.ByID
+
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
   alias Matara.Access.Scope
   alias Matara.Work
@@ -18,7 +20,7 @@ defmodule Matara.Work.RunnerHoldsTest do
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     {:ok, station} =
-      Revisions.create_station(owner, floor.default_revision_id, %{
+      ByID.create_station(owner, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "lead"
       })

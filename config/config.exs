@@ -28,6 +28,8 @@ config :matara, Matara.Repo,
   migration_primary_key: [type: :binary_id, default: {:fragment, "uuidv7()"}],
   migration_foreign_key: [type: :binary_id]
 
+config :bodyguard, default_error: :forbidden
+
 # Background jobs, kept in the Matara database.
 config :matara, Oban,
   engine: Oban.Engines.Basic,

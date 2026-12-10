@@ -3,7 +3,7 @@ defmodule MataraWeb.Rest.V1.FloorController do
 
   import MataraWeb.Rest.Operations, only: [write: 4, write: 5]
 
-  alias Matara.CrossContext
+  alias Matara.{CrossContext, Floors, Revisions}
   alias MataraWeb.Rest.{Operations, Schemas}
 
   plug :require_json_object
@@ -11,14 +11,29 @@ defmodule MataraWeb.Rest.V1.FloorController do
   def index(conn, scope, params),
     do: respond(conn, CrossContext.list_floors(scope, page_params(params)))
 
-  def create(conn, scope, _params),
-    do: respond(conn, CrossContext.create_floor(scope, conn.body_params), :created)
+  def create(conn, scope, _params) do
+    with {:ok, floor} <- CrossContext.create_floor(scope, conn.body_params),
+         do: conn |> put_status(:created) |> render_floor(scope, floor)
+  end
 
-  def update(conn, scope, %{id: id}),
-    do: respond(conn, CrossContext.rename_floor(scope, id, conn.body_params))
+  def update(conn, scope, %{id: id}) do
+    floor = Floors.get_floor!(scope, id)
 
-  def delete(conn, scope, %{id: id}),
-    do: respond(conn, CrossContext.delete_floor(scope, id))
+    with {:ok, floor} <- CrossContext.update_floor(scope, floor, conn.body_params),
+         do: render_floor(conn, scope, floor)
+  end
+
+  def delete(conn, scope, %{id: id}) do
+    floor = Floors.get_floor!(scope, id)
+
+    with {:ok, floor} <- CrossContext.delete_floor(scope, floor),
+         do: render_floor(conn, scope, floor)
+  end
+
+  defp render_floor(conn, scope, floor) do
+    revision = Revisions.get_revision!(scope, floor.default_revision_id)
+    render(conn, :show, floor: floor, default_revision: revision)
+  end
 
   def open_api_operation(:index), do: Operations.page(:list_floors, "Floor", [])
 

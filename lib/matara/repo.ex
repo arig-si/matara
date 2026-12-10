@@ -13,4 +13,12 @@ defmodule Matara.Repo do
       _ -> {:error, :not_found}
     end
   end
+
+  @doc "`get!/2` for an id from outside: a text that is not a UUID is not found."
+  def get_uuid!(query, id) do
+    case Input.parse_uuid(id) do
+      {:ok, id} -> get!(query, id)
+      :error -> raise Ecto.NoResultsError, queryable: query
+    end
+  end
 end

@@ -14,7 +14,7 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
     do: respond(conn, Work.list_approval_requests(scope, conn.query_params))
 
   def show(conn, scope, %{id: id}),
-    do: respond(conn, Work.get_approval_request(scope, id))
+    do: respond(conn, {:ok, Work.get_approval_request!(scope, id)})
 
   def answer(conn, scope, %{id: id}),
     do: respond(conn, Work.answer_approval_request(scope, id, conn.body_params))

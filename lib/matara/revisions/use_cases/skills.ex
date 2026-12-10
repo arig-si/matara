@@ -6,50 +6,65 @@ defmodule Matara.Revisions.UseCases.Skills do
   import Matara.Access.Scope, only: [system: 0]
   import Matara.Files, only: [get_files: 2]
 
-  alias Matara.{Files, Repo}
+  alias Matara.{Files, Repo, Revisions}
   alias Matara.Access.Scope
   alias Matara.Files.Storage
-  alias Matara.Revisions.{Revision, Skill, Station, UseCases}
+  alias Matara.Revisions.{Queries, Revision, Skill, Station, UseCases}
   alias Matara.Page
 
   @key ~r/\A[a-z][a-z0-9-]{0,63}\z/
   @max_skill_entries 1_000
   @max_skill_bytes 33_554_432
 
-  def put_skill(scope, revision_id, name, upload) do
-    with {:ok, revision} <- UseCases.Revisions.mutable_revision(scope, revision_id),
-         {:ok, %{name: name}} <- validate_name(name),
+  def get_skill!(scope, revision_id, name) do
+    revision = UseCases.Revisions.get_revision!(scope, revision_id)
+
+    if Bodyguard.permit?(Revisions, :get_skill, scope) and is_binary(name) and
+         Regex.match?(@key, name),
+       do: Repo.get_by!(visible_skills(scope, revision.id), name: name),
+       else: raise(Ecto.NoResultsError, queryable: Skill)
+  end
+
+  def get_skill_file!(scope, %Skill{} = skill) do
+    %{file_id: file_id} = get_skill!(scope, skill.revision_id, skill.name)
+    {:ok, file} = Files.get_file(system(), file_id)
+    file
+  end
+
+  def create_skill(scope, attrs) do
+    with :ok <- Bodyguard.permit(Revisions, :create_skill, scope),
+         revision_id = Map.get(attrs, "revision_id", attrs[:revision_id]),
+         {:ok, revision} <- UseCases.Revisions.mutable_revision(revision_id),
+         {:ok, %{name: name}} <- validate_name(Map.get(attrs, "name", attrs[:name])),
+         upload = Map.get(attrs, "file", attrs[:file]),
          {:ok, path} <- Files.upload_path(upload),
          :ok <- Files.validate_upload_size(path),
          :ok <- validate_archive(path),
          {:ok, skill} <- available_skill_name(revision, name) do
       Files.with_upload(system(), path, upload.content_type, fn batch ->
-        UseCases.Revisions.mutate_revision(scope, revision_id, fn _revision ->
+        UseCases.Revisions.mutate_revision(revision.id, fn _revision ->
           register_skill(skill, batch)
         end)
       end)
     end
   end
 
-  def delete_skill(scope, revision_id, name) do
-    result =
-      UseCases.Revisions.mutate_revision(scope, revision_id, fn revision ->
-        with true <- is_binary(name) and Regex.match?(@key, name),
-             %Skill{} = skill <- Repo.get_by(skills(revision.id), name: name),
-             :ok <- skill_unused(revision.id, name),
-             {:ok, file} <- Files.get_file(system(), skill.file_id),
-             {:ok, deleted} <- Repo.delete(skill) do
-          {:ok, {skill_metadata(deleted, file), file}}
-        else
-          {:error, _reason} = error -> error
-          _missing -> {:error, :not_found}
-        end
-      end)
-
-    with {:ok, {skill, file}} <- result do
+  def delete_skill(scope, %Skill{} = skill) do
+    with :ok <- Bodyguard.permit(Revisions, :delete_skill, scope, skill),
+         {:ok, {deleted, file}} <- delete_unused(skill) do
       :ok = Files.delete_files(system(), [file])
-      {:ok, skill}
+      {:ok, deleted}
     end
+  end
+
+  defp delete_unused(skill) do
+    UseCases.Revisions.mutate_revision(skill.revision_id, fn revision ->
+      with :ok <- skill_unused(revision.id, skill.name),
+           {:ok, file} <- Files.get_file(system(), skill.file_id),
+           {:ok, deleted} <- Repo.delete(skill) do
+        {:ok, {deleted, file}}
+      end
+    end)
   end
 
   defp skill_unused(revision_id, name) do
@@ -95,30 +110,20 @@ defmodule Matara.Revisions.UseCases.Skills do
     end
   end
 
-  def get_skill(scope, revision_id, name) do
-    with {:ok, query} <- skill_read_query(scope, revision_id),
-         true <- is_binary(name) and Regex.match?(@key, name),
-         %Skill{file_id: file_id} <- Repo.one(from skill in query, where: skill.name == ^name),
-         {:ok, file} <- Files.get_file(system(), file_id) do
-      {:ok, %{file | media_type: "application/gzip"}}
-    else
-      nil -> {:error, :not_found}
-      false -> {:error, :not_found}
-      {:error, _} = error -> error
-    end
-  end
-
   defp skill_read_query(scope, revision_id) do
-    with {:ok, _revision} <- UseCases.Revisions.get_revision(scope, revision_id) do
-      case scope do
-        %Scope{kind: :runner} ->
-          {:ok, from(skill in assigned_skills(scope), where: skill.revision_id == ^revision_id)}
+    revisions = Queries.Revisions.visible_revisions(scope)
 
-        %Scope{kind: :user} ->
-          if Scope.admin?(scope), do: {:ok, skills(revision_id)}, else: {:error, :not_found}
-      end
+    with :ok <- Bodyguard.permit(Revisions, :get_revision, scope),
+         {:ok, revision} <- Repo.fetch(revisions, revision_id),
+         true <- Bodyguard.permit?(Revisions, :get_skill, scope) || {:error, :not_found} do
+      {:ok, visible_skills(scope, revision.id)}
     end
   end
+
+  defp visible_skills(%Scope{kind: :runner} = scope, revision_id),
+    do: from(skill in assigned_skills(scope), where: skill.revision_id == ^revision_id)
+
+  defp visible_skills(_scope, revision_id), do: skills(revision_id)
 
   @doc "Query of the Skills assigned to the runner's Station."
   def assigned_skills(%Scope{station_id: station_id}) do
@@ -162,7 +167,7 @@ defmodule Matara.Revisions.UseCases.Skills do
   end
 
   def delete_floor_skills(scope, floor_id) do
-    with :ok <- authorize(scope, :delete_floor_skills) do
+    with :ok <- Bodyguard.permit(Revisions, :delete_floor_skills, scope) do
       {_count, file_ids} =
         Repo.delete_all(from skill in floor_skills(floor_id), select: skill.file_id)
 
@@ -182,9 +187,8 @@ defmodule Matara.Revisions.UseCases.Skills do
 
   defp register_skill(skill, batch) do
     with {:ok, skill} <- check_skill_name(skill),
-         {:ok, [{_, file}]} <- Files.register_uploads(system(), batch),
-         {:ok, saved} <- Repo.insert(put_change(skill, :file_id, file.id)) do
-      {:ok, skill_metadata(saved, file)}
+         {:ok, [{_, file}]} <- Files.register_uploads(system(), batch) do
+      Repo.insert(put_change(skill, :file_id, file.id))
     end
   end
 
@@ -232,7 +236,4 @@ defmodule Matara.Revisions.UseCases.Skills do
 
   defp skill_metadata(skill, file),
     do: skill |> Map.take([:id, :name]) |> Map.put(:file_sha256, file.sha256)
-
-  defp authorize(%Scope{kind: :system}, :delete_floor_skills), do: :ok
-  defp authorize(_scope, _action), do: {:error, :forbidden}
 end

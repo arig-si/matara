@@ -3,15 +3,13 @@ defmodule Matara.Work.UseCases.Asks do
 
   import Ecto.Query
 
-  alias Matara.Access.Scope
-  alias Matara.{Input, Page, Repo}
-  alias Matara.Work.{Ids, Queries, Text, Views, WorkOrder}
+  alias Matara.{Input, Page, Repo, Work}
+  alias Matara.Work.{Ids, Policy, Queries, Text, Views, WorkOrder}
   alias Matara.Work.UseCases
   alias Matara.Work.WorkOrder.Params
 
   def list_asks(scope, work_order_id, page) do
-    with :ok <- authorize(scope, :list_asks),
-         {:ok, %{id: id}} <-
+    with {:ok, %{id: id}} <-
            UseCases.WorkOrders.authorize_work_order(scope, :list_asks, work_order_id),
          {:ok, filters} <-
            Input.parse_input(
@@ -32,8 +30,7 @@ defmodule Matara.Work.UseCases.Asks do
   end
 
   def list_addressed_open_asks(scope, work_order_id, page) do
-    with :ok <- authorize(scope, :list_addressed_open_asks),
-         {:ok, %{id: work_order_id}} <-
+    with {:ok, %{id: work_order_id}} <-
            UseCases.WorkOrders.authorize_work_order(
              scope,
              :list_addressed_open_asks,
@@ -63,7 +60,7 @@ defmodule Matara.Work.UseCases.Asks do
   def answer_ask(scope, ask_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.answer_ask(attrs),
          {:ok, ask} <- find_ask(ask_id),
-         :ok <- authorize(scope, :answer, ask) do
+         :ok <- Bodyguard.permit(Work, :answer, scope, ask) do
       {params, texts} =
         params
         |> Map.merge(%{ask_id: ask.id, answered_by_user_id: UseCases.WorkItems.user_id(scope)})
@@ -114,31 +111,8 @@ defmodule Matara.Work.UseCases.Asks do
   end
 
   defp ask_to(scope, item) do
-    cond do
-      UseCases.WorkItems.supplier?(item, scope) ->
-        {:ok, :customer}
-
-      match?(%Scope{kind: :runner}, scope) and UseCases.WorkItems.customer?(item, scope) ->
-        {:ok, :supplier}
-
-      true ->
-        forbidden(
-          "Only the supplier of Work Item #{item.id} or the runner of its parent can ask about it."
-        )
+    with :ok <- Bodyguard.permit(Work, :post_ask, scope, item) do
+      {:ok, if(Policy.supplier?(item, scope), do: :customer, else: :supplier)}
     end
   end
-
-  defp authorize(%Scope{kind: kind}, action)
-       when kind in [:user, :runner] and action in [:list_asks, :list_addressed_open_asks],
-       do: :ok
-
-  defp authorize(_scope, _action), do: {:error, :forbidden}
-
-  defp authorize(scope, :answer, ask) do
-    if Queries.Asks.ask_addressed_to?(ask, scope),
-      do: :ok,
-      else: forbidden("Ask #{ask.id} is not addressed to you.")
-  end
-
-  defp forbidden(message), do: {:error, {:forbidden, message}}
 end

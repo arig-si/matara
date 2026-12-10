@@ -13,8 +13,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
     read_snapshot(fn ->
       with {:ok, scope} <- refresh_scope(scope),
            :ok <- require_user(scope),
-           {:ok, work_order} <- Work.get_work_order(scope, id),
-           order = order(work_order),
+           order = order(Work.get_work_order!(scope, id)),
            {:ok, asks} <- ask_page(scope, order.work_order_id, page(args, "asks_after")),
            {:ok, approvals} <-
              Work.list_waiting_approval_requests(
@@ -110,7 +109,9 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   end
 
   defp root_cue(scope, order) do
-    with true <- Scope.member?(scope),
+    root = %{id: order.root_item_id, parent_id: nil}
+
+    with true <- Bodyguard.permit?(Work, :change_budget, scope, root),
          kind when not is_nil(kind) <- @root_cues[order.state] do
       cue_for(kind, order)
     else

@@ -1,6 +1,8 @@
 defmodule Matara.Work.RunsTest do
   use Matara.DataCase, async: true
 
+  alias Matara.ByID
+
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
   alias Matara.Access.Scope
   alias Matara.EventStore.Projection
@@ -17,7 +19,7 @@ defmodule Matara.Work.RunsTest do
 
     station = fn name, group_id ->
       {:ok, station} =
-        Revisions.create_station(owner, floor.default_revision_id, %{
+        ByID.create_station(owner, floor.default_revision_id, %{
           "group_id" => group_id,
           "name" => name
         })
@@ -26,7 +28,7 @@ defmodule Matara.Work.RunsTest do
     end
 
     {:ok, packing} =
-      Revisions.create_group(owner, floor.default_revision_id, %{
+      ByID.create_group(owner, floor.default_revision_id, %{
         "name" => "packing",
         "parent_group_id" => group.id,
         "position" => 1
@@ -36,7 +38,7 @@ defmodule Matara.Work.RunsTest do
     {packer, wrapper} = {station.("packer", packing.id), station.("wrapper", packing.id)}
 
     {:ok, _} =
-      Revisions.update_group(owner, packing.id, %{
+      ByID.update_group(owner, packing.id, %{
         "root_station_id" => packer.id,
         "position" => 1
       })

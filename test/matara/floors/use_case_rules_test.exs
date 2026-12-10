@@ -1,6 +1,8 @@
 defmodule Matara.Floors.UseCaseRulesTest do
   use Matara.DataCase, async: false
 
+  alias Matara.ByID
+
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Floors, Revisions}
   alias Matara.Access.Scope
   alias Matara.Work
@@ -25,7 +27,7 @@ defmodule Matara.Floors.UseCaseRulesTest do
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     attrs = %{"group_id" => group.id, "name" => "build"}
-    {:ok, _station} = Revisions.create_station(owner, floor.default_revision_id, attrs)
+    {:ok, _station} = ByID.create_station(owner, floor.default_revision_id, attrs)
 
     order = %{
       "floor_id" => floor.id,
@@ -68,26 +70,29 @@ defmodule Matara.Floors.UseCaseRulesTest do
 
     test "admins create, rename and delete floors", ctx do
       assert {:ok, _} = Floors.create_floor(ctx.admin, %{"name" => "Second"})
-      assert {:ok, _} = Floors.rename_floor(ctx.admin, ctx.floor, %{"name" => "Renamed"})
+      assert {:ok, _} = ByID.rename_floor(ctx.admin, ctx.floor, %{"name" => "Renamed"})
       assert {:error, :forbidden} = Floors.create_floor(ctx.member, %{"name" => "Third"})
-      assert {:error, :forbidden} = Floors.rename_floor(ctx.member, ctx.floor, %{"name" => "X"})
-      assert {:error, :forbidden} = Floors.mark_floor_deleted(ctx.member, ctx.floor)
+      assert {:error, :forbidden} = ByID.rename_floor(ctx.member, ctx.floor, %{"name" => "X"})
+      assert {:error, :forbidden} = ByID.mark_floor_deleted(ctx.member, ctx.floor)
       assert {:error, :forbidden} = Floors.create_floor(ctx.runtime, %{"name" => "Third"})
-      assert {:error, :forbidden} = Floors.rename_floor(ctx.runner, ctx.floor, %{"name" => "X"})
-      assert {:ok, _} = Floors.mark_floor_deleted(ctx.owner, ctx.floor)
+      floor = Floors.get_floor!(ctx.system, ctx.floor)
+      assert {:error, :forbidden} = Floors.update_floor(ctx.runner, floor, %{"name" => "X"})
+      assert {:error, :forbidden} = Floors.delete_floor(ctx.runtime, floor)
+      assert_raise Ecto.NoResultsError, fn -> Floors.get_floor!(ctx.runner, ctx.floor) end
+      assert {:ok, _} = ByID.mark_floor_deleted(ctx.owner, ctx.floor)
     end
 
     test "admins set the default revision; the system does too", ctx do
-      {:ok, floor} = Matara.Repo.fetch(Matara.Floors.Floor, ctx.floor)
-      revision = floor.default_revision_id
+      floor = Floors.get_floor!(ctx.system, ctx.floor)
+      attrs = %{default_revision_id: floor.default_revision_id}
 
-      assert {:ok, _} = Floors.set_default_revision(ctx.admin, floor, revision)
-      assert {:ok, _} = Floors.set_default_revision(ctx.owner, floor, revision)
-      assert {:ok, _} = Floors.set_default_revision(ctx.system, floor, revision)
-      assert {:error, :forbidden} = Floors.set_default_revision(ctx.member, floor, revision)
-      assert {:error, :forbidden} = Floors.set_default_revision(ctx.viewer, floor, revision)
-      assert {:error, :forbidden} = Floors.set_default_revision(ctx.runtime, floor, revision)
-      assert {:error, :forbidden} = Floors.set_default_revision(ctx.runner, floor, revision)
+      for scope <- [ctx.admin, ctx.owner, ctx.system] do
+        assert {:ok, _} = Floors.update_floor(scope, floor, attrs)
+      end
+
+      for scope <- [ctx.member, ctx.viewer, ctx.runtime, ctx.runner] do
+        assert {:error, :forbidden} = Floors.update_floor(scope, floor, attrs)
+      end
     end
 
     test "only the system hard-deletes floors", ctx do
@@ -137,9 +142,10 @@ defmodule Matara.Floors.UseCaseRulesTest do
 
     test "only the owner sets and deletes secrets", ctx do
       assert {:ok, _} = Floors.set_secret(ctx.owner, ctx.floor, "token", "value")
-      assert {:ok, _} = Floors.delete_secret(ctx.owner, ctx.floor, "token")
+      secret = Floors.get_secret!(ctx.admin, ctx.floor, "token")
+      assert {:error, :forbidden} = Floors.delete_secret(ctx.admin, secret)
+      assert {:ok, _} = ByID.delete_secret(ctx.owner, ctx.floor, "token")
       assert {:error, :forbidden} = Floors.set_secret(ctx.admin, ctx.floor, "token", "value")
-      assert {:error, :forbidden} = Floors.delete_secret(ctx.admin, ctx.floor, "token")
       assert {:error, :forbidden} = Floors.set_secret(ctx.runtime, ctx.floor, "token", "value")
       assert {:error, :forbidden} = Floors.set_secret(ctx.runner, ctx.floor, "token", "value")
       assert {:error, :forbidden} = Floors.set_secret(ctx.system, ctx.floor, "token", "value")

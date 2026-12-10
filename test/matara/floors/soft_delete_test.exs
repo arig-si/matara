@@ -27,11 +27,11 @@ defmodule Matara.Floors.SoftDeleteTest do
     assert token |> request(:get, "/floors/#{floor}/revisions", %{}) |> json_response(404)
     assert token |> request(:get, "/floors/#{floor}/files", %{}) |> json_response(404)
 
-    assert token
-           |> request(:patch, "/floors/#{floor}", %{"name" => "Back"})
-           |> json_response(404)
+    assert_error_sent 404, fn ->
+      request(token, :patch, "/floors/#{floor}", %{"name" => "Back"})
+    end
 
-    assert token |> request(:delete, "/floors/#{floor}", %{}) |> json_response(404)
+    assert_error_sent 404, fn -> request(token, :delete, "/floors/#{floor}", %{}) end
 
     assert %DateTime{} = Repo.one!(from f in Floor, where: f.id == ^floor, select: f.deleted_at)
   end

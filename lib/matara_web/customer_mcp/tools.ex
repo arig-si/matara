@@ -176,8 +176,8 @@ defmodule MataraWeb.CustomerMcp.Tools do
   defp dispatch(scope, "list_floors", args), do: CrossContext.list_floors(scope, args)
 
   defp dispatch(scope, "create_work_order", args) do
-    with {:ok, submitted} <- Work.submit_work_order(scope, args),
-         {:ok, work_order} <- Work.get_work_order(scope, submitted.id) do
+    with {:ok, submitted} <- Work.submit_work_order(scope, args) do
+      work_order = Work.get_work_order!(scope, submitted.id)
       root = work_order.root_work_item
       {:ok, order_receipt(work_order.id, work_order.root_work_item_id, root, root.attempt)}
     end
@@ -202,8 +202,9 @@ defmodule MataraWeb.CustomerMcp.Tools do
 
   defp dispatch(scope, tool, %{"work_order_id" => id} = args)
        when is_map_key(@root_actions, tool) do
-    with {:ok, work_order} <- Work.get_work_order(scope, id),
-         {:ok, item} <-
+    work_order = Work.get_work_order!(scope, id)
+
+    with {:ok, item} <-
            Work.act(
              scope,
              to_string(work_order.root_work_item_id),

@@ -16,8 +16,12 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
     do:
       respond(conn, Extensions.register(scope, conn.path_params["identifier"], conn.body_params))
 
-  def delete(conn, scope, _params),
-    do: respond(conn, Extensions.delete(scope, conn.path_params["identifier"]))
+  def delete(conn, scope, _params) do
+    extension = Extensions.get_extension!(scope, conn.path_params["identifier"])
+
+    with {:ok, extension} <- Extensions.delete_extension(scope, extension),
+         do: render(conn, :show, extension: extension)
+  end
 
   def open_api_operation(:index) do
     params = Operations.pagination_parameters(ref("ExtensionIdentifier"))

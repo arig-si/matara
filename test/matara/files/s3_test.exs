@@ -1,6 +1,8 @@
 defmodule Matara.Files.S3Test do
   use MataraWeb.ConnCase, async: false
 
+  alias Matara.ByID
+
   import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
 
   import Ecto.Query
@@ -44,12 +46,12 @@ defmodule Matara.Files.S3Test do
     size = byte_size(data)
     assert {:ok, %{sha256: ^digest, size: ^size}} = Matara.Floors.put_file(scope, first, upload)
     assert {:ok, %{sha256: ^digest, size: ^size}} = Matara.Floors.put_file(scope, second, upload)
-    assert {:ok, _} = Matara.CrossContext.delete_floor(scope, first)
+    assert {:ok, _} = ByID.delete_floor(scope, first)
     hard_delete(first)
     conn = request(token, :get, "/floors/#{second}/files/#{digest}", %{})
     assert response(conn, 200) == data
     assert get_resp_header(conn, "content-length") == [Integer.to_string(size)]
-    assert {:ok, _} = Matara.CrossContext.delete_floor(scope, second)
+    assert {:ok, _} = ByID.delete_floor(scope, second)
     hard_delete(second)
     assert Agent.get(object, & &1) == nil
   end

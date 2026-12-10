@@ -1,6 +1,8 @@
 defmodule Matara.Work.RunnerTokensTest do
   use Matara.DataCase, async: true
 
+  alias Matara.ByID
+
   import Ecto.Query
 
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
@@ -18,7 +20,7 @@ defmodule Matara.Work.RunnerTokensTest do
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     {:ok, _station} =
-      Revisions.create_station(owner, floor.default_revision_id, %{
+      ByID.create_station(owner, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "lead"
       })

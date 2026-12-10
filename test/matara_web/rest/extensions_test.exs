@@ -38,7 +38,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     for credential <- [viewer, admin, runtime] do
       assert request(credential, :get, @registry) |> json_response(403)
       assert request(credential, :put, @path, %{"address" => @address}) |> json_response(403)
-      assert request(credential, :delete, @path) |> json_response(403)
+      assert_error_sent 404, fn -> request(credential, :delete, @path) end
     end
 
     assert request(nil, :get, @registry) |> json_response(401)
@@ -65,7 +65,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
              request(ctx.owner, :get, @registry <> "?after=com.example.a") |> json_response(200)
 
     assert resource(ctx.owner, :delete, @path) == metadata
-    assert request(ctx.owner, :delete, @path) |> json_response(404)
+    assert_error_sent 404, fn -> request(ctx.owner, :delete, @path) end
   end
 
   test "validates identifiers and addresses while preserving the encoded base path", ctx do
@@ -122,8 +122,8 @@ defmodule MataraWeb.Rest.ExtensionsTest do
            } =
              submit(ctx) |> json_response(409)
 
-    assert {:ok, %{frozen: false}} =
-             Revisions.get_revision(Accounts.scope_for_user(ctx.user), ctx.revision)
+    assert %{frozen: false} =
+             Revisions.get_revision!(Accounts.scope_for_user(ctx.user), ctx.revision)
 
     assert resource(ctx.owner, :get, "/orders") == []
 

@@ -1,7 +1,7 @@
 defmodule MataraWeb.Floors.FloorLive.Data.Read do
   @moduledoc false
 
-  alias Matara.{CrossContext, Revisions}
+  alias Matara.{CrossContext, Floors, Revisions}
   alias MataraWeb.Floors.FloorLive.Data.{Contents, Summary, Switch}
 
   def read(scope, floor_id, number, limit, station_id) do
@@ -20,8 +20,11 @@ defmodule MataraWeb.Floors.FloorLive.Data.Read do
   end
 
   defp floor(scope, floor_id) do
-    with {:error, _reason} <- CrossContext.get_floor_overview(scope, floor_id),
+    with {:error, _reason} <-
+           CrossContext.floor_overview(scope, Floors.get_floor!(scope, floor_id)),
          do: {:error, :floor_not_found}
+  rescue
+    Ecto.NoResultsError -> {:error, :floor_not_found}
   end
 
   defp contents(scope, floor_id, number) do

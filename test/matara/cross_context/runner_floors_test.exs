@@ -5,9 +5,10 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
     only: [owner_fixture: 0, resource: 3, resource: 4, runtime_fixture: 1]
 
   import Matara.CrossContext,
-    only: [delete_floor: 2, get_floor_file: 3, list_floor_files: 3, rename_floor: 3]
+    only: [get_floor_file: 3, list_floor_files: 3]
 
   alias Matara.{Accounts, CrossContext, Floors, Revisions}
+  alias Matara.Access.Scope
 
   @moduletag :tmp_dir
 
@@ -33,8 +34,10 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
   end
 
   test "a runner may not change another Floor", %{runner: runner, other: other} = ctx do
-    assert {:error, :forbidden} = rename_floor(runner, other.floor, %{"name" => "Taken"})
-    assert {:error, :forbidden} = delete_floor(runner, other.floor)
+    assert_raise Ecto.NoResultsError, fn -> Floors.get_floor!(runner, other.floor) end
+    floor = Floors.get_floor!(Scope.system(), other.floor)
+    assert {:error, :forbidden} = CrossContext.update_floor(runner, floor, %{"name" => "Taken"})
+    assert {:error, :forbidden} = CrossContext.delete_floor(runner, floor)
 
     path = Path.join(ctx.tmp_dir, "upload.txt")
     File.write!(path, "upload")

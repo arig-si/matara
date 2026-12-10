@@ -1,6 +1,8 @@
 defmodule Matara.CrossContext.RepositoriesTest do
   use Matara.DataCase, async: false
 
+  alias Matara.ByID
+
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Floors, Revisions}
   alias Matara.Access.Scope
   alias Matara.Files.Storage
@@ -29,7 +31,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
     [lead, packer] =
       for name <- ["lead", "packer"] do
         {:ok, station} =
-          Revisions.create_station(owner, floor.default_revision_id, %{
+          ByID.create_station(owner, floor.default_revision_id, %{
             "group_id" => group.id,
             "name" => name
           })

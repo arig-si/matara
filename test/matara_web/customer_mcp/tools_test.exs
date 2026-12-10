@@ -1,6 +1,8 @@
 defmodule MataraWeb.CustomerMcp.ToolsTest do
   use Matara.DataCase, async: true
 
+  alias Matara.ByID
+
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
   alias Matara.Work
   alias Matara.Work.Ids
@@ -174,8 +176,9 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     end
 
     for delta <- [-9_223_372_036_854_775_808, 9_223_372_036_854_775_807] do
-      assert {:error, :not_found} =
-               call(member, "add_budget", %{"work_order_id" => order_id, "delta_nano" => delta})
+      assert_raise Ecto.NoResultsError, fn ->
+        call(member, "add_budget", %{"work_order_id" => order_id, "delta_nano" => delta})
+      end
     end
   end
 
@@ -189,13 +192,13 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       assert {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})
 
       assert {:ok, _lead} =
-               Revisions.create_station(owner, revision, %{
+               ByID.create_station(owner, revision, %{
                  "group_id" => group.id,
                  "name" => "lead"
                })
 
       assert {:ok, helper} =
-               Revisions.create_station(owner, revision, %{
+               ByID.create_station(owner, revision, %{
                  "group_id" => group.id,
                  "name" => "helper"
                })
@@ -601,13 +604,11 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   defp get_order(scope, id) do
-    with {:ok, work_order} <- Work.get_work_order(scope, id),
-         do: {:ok, WorkJson.work_order_detail({work_order, false})}
+    {:ok, WorkJson.work_order_detail({Work.get_work_order!(scope, id), false})}
   end
 
   defp get_item(scope, id) do
-    with {:ok, item} <- Work.get_work_item(scope, id),
-         do: {:ok, WorkJson.work_item_detail({item, false}, scope)}
+    {:ok, WorkJson.work_item_detail({Work.get_work_item!(scope, id), false}, scope)}
   end
 
   defp act(scope, id, action, attrs) do

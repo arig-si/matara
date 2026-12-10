@@ -4,20 +4,19 @@ defmodule Matara.Revisions.UseCases.Contents do
   import Ecto.Query
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2]
 
-  alias Matara.{Floors, Repo}
-  alias Matara.Access.Scope
+  alias Matara.{Floors, Repo, Revisions}
   alias Matara.Revisions.{Queries, Skill}
 
   def list_floor_revisions(scope, floor_id, selected_number, limit) do
-    with :ok <- authorize(scope, :list_floor_revisions),
-         {:ok, _floor} <- Queries.Revisions.fetch_visible_floor(scope, floor_id) do
+    with :ok <- Bodyguard.permit(Revisions, :list_floor_revisions, scope),
+         :ok <- visible_floor(scope, floor_id) do
       {:ok, Queries.Revisions.floor_revision_tabs(scope, floor_id, selected_number, limit)}
     end
   end
 
   def read_revision_contents(scope, floor_id, number) do
-    with :ok <- authorize(scope, :read_revision_contents),
-         {:ok, _floor} <- Queries.Revisions.fetch_visible_floor(scope, floor_id),
+    with :ok <- Bodyguard.permit(Revisions, :read_revision_contents, scope),
+         :ok <- visible_floor(scope, floor_id),
          {:ok, revision} <-
            Queries.Revisions.fetch_floor_revision_by_number(scope, floor_id, number) do
       {:ok,
@@ -63,6 +62,7 @@ defmodule Matara.Revisions.UseCases.Contents do
     end
   end
 
-  defp authorize(%Scope{kind: kind}, _action) when kind in [:user, :system], do: :ok
-  defp authorize(_scope, _action), do: {:error, :forbidden}
+  defp visible_floor(scope, floor_id) do
+    if Queries.Revisions.floor_visible?(scope, floor_id), do: :ok, else: {:error, :not_found}
+  end
 end

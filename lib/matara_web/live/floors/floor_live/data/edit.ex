@@ -3,19 +3,16 @@ defmodule MataraWeb.Floors.FloorLive.Data.Edit do
 
   import MataraWeb.CoreComponents, only: [translate_error: 1]
 
-  alias Matara.{CrossContext, Revisions}
+  alias Matara.{Floors, Revisions}
 
   @revision_limit 200
 
   def open(scope, floor_id) do
-    with {:ok, floor} <- CrossContext.get_floor(scope, floor_id),
-         {:ok, revisions} <-
-           Revisions.list_floor_revisions(
-             scope,
-             floor_id,
-             floor.default_revision_number,
-             @revision_limit
-           ) do
+    floor = Floors.get_floor!(scope, floor_id)
+    default = Revisions.get_revision!(scope, floor.default_revision_id)
+
+    with {:ok, revisions} <-
+           Revisions.list_floor_revisions(scope, floor_id, default.number, @revision_limit) do
       {:ok,
        clear(%{
          floor_name: floor.name,
@@ -26,6 +23,8 @@ defmodule MataraWeb.Floors.FloorLive.Data.Edit do
          confirming?: false
        })}
     end
+  rescue
+    Ecto.NoResultsError -> {:error, :not_found}
   end
 
   def draft(edit, params),

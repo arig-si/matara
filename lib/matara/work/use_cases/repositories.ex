@@ -3,8 +3,7 @@ defmodule Matara.Work.UseCases.Repositories do
 
   import Ecto.Query
 
-  alias Matara.Repo
-  alias Matara.Access.Scope
+  alias Matara.{Repo, Work}
   alias Matara.Work.{Ids, UseCases, Views}
   alias Matara.Work.History
 
@@ -12,7 +11,7 @@ defmodule Matara.Work.UseCases.Repositories do
 
   def authorize_repository_creation(scope, work_item_id) do
     with {:ok, item} <- find_item(work_item_id),
-         :ok <- authorize(scope, :create_repository, item),
+         :ok <- Bodyguard.permit(Work, :create_repository, scope, item),
          :ok <- check_open(item) do
       {:ok, %{work_order_id: to_string(item.work_order_id), floor_id: item.floor_id, item: item}}
     end
@@ -20,8 +19,7 @@ defmodule Matara.Work.UseCases.Repositories do
 
   def authorize_repository_access(scope, action, work_order_id)
       when action in [:list_repositories, :fetch_repository, :push_repository] do
-    with :ok <- authorize(scope, action),
-         {:ok, work_order} <-
+    with {:ok, work_order} <-
            UseCases.WorkOrders.authorize_work_order(scope, action, work_order_id) do
       {:ok, %{work_order_id: to_string(work_order.id), floor_id: work_order.floor_id}}
     end
@@ -73,18 +71,5 @@ defmodule Matara.Work.UseCases.Repositories do
      {:rule,
       "Work Item #{item.id} is #{item.state}. You can only create a Repository while it is " <>
         Enum.join(@open_states, " or ") <> "."}}
-  end
-
-  defp authorize(_scope, :list_repositories), do: :ok
-  defp authorize(%Scope{kind: kind}, :fetch_repository) when kind in [:user, :runner], do: :ok
-  defp authorize(%Scope{kind: :runner}, :push_repository), do: :ok
-  defp authorize(_scope, _action), do: {:error, :forbidden}
-
-  defp authorize(scope, :create_repository, item) do
-    if UseCases.WorkItems.supplier?(item, scope),
-      do: :ok,
-      else:
-        {:error,
-         {:forbidden, "Only the supplier of Work Item #{item.id} can create a Repository on it."}}
   end
 end

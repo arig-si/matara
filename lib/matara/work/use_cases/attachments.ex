@@ -3,15 +3,15 @@ defmodule Matara.Work.UseCases.Attachments do
 
   import Ecto.Query
 
-  alias Matara.{Floors, Repo}
-  alias Matara.Work.{AttachmentInput, Queries, UseCases, Views}
+  alias Matara.{Floors, Repo, Work}
+  alias Matara.Work.{AttachmentInput, Queries, Views}
   alias Matara.Work.Events.Attachment
 
   def get_input_file(scope, work_item_id, sha256) when is_binary(sha256) do
     sha256 = String.downcase(sha256)
 
     with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
-         :ok <- authorize(scope, :read_input, item),
+         :ok <- Bodyguard.permit(Work, :read_input, scope, item),
          true <- Queries.Attachments.input_attached?(item.id, sha256) || {:error, :not_found} do
       Floors.get_file(
         scope,
@@ -40,12 +40,4 @@ defmodule Matara.Work.UseCases.Attachments do
 
   defp reference(entry),
     do: %Attachment{label: entry["label"], url: entry["url"], file_sha256: entry["file_sha256"]}
-
-  defp authorize(scope, :read_input, item) do
-    if UseCases.WorkItems.supplier?(item, scope),
-      do: :ok,
-      else:
-        {:error,
-         {:forbidden, "Only the supplier of Work Item #{item.id} can read the input Files of it."}}
-  end
 end

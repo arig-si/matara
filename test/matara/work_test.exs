@@ -1,6 +1,8 @@
 defmodule Matara.Work.WorkTest do
   use Matara.DataCase, async: true
 
+  alias Matara.ByID
+
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
   alias Matara.Access.Scope
   alias Matara.Revisions.Revision
@@ -38,7 +40,7 @@ defmodule Matara.Work.WorkTest do
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     {:ok, station} =
-      Revisions.create_station(owner, floor.default_revision_id, %{
+      ByID.create_station(owner, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "lead"
       })
@@ -125,29 +127,28 @@ defmodule Matara.Work.WorkTest do
       customer_id = ctx.member.subject_id
       station_id = ctx.station.id
 
-      assert {:ok,
-              %Views.WorkOrder{
-                id: ^id,
-                floor_id: ^floor_id,
-                revision_id: ^revision_id,
-                customer_id: ^customer_id,
-                due_on: ~D[2026-12-31],
-                status: "submitted",
-                submitted_by_user_id: submitted_by,
-                root_work_item_id: ^root_id,
-                root_work_item: %Views.WorkItem{
-                  id: ^root_id,
-                  work_order_id: ^id,
-                  station_id: ^station_id,
-                  title: "Delivery",
-                  request_text: %Text{body: "Prepare the delivery"},
-                  acceptance_text: %Text{body: "Delivered"},
-                  budget_nano: 100
-                }
-              }} = Work.get_work_order(ctx.owner, to_string(id))
+      assert %Views.WorkOrder{
+               id: ^id,
+               floor_id: ^floor_id,
+               revision_id: ^revision_id,
+               customer_id: ^customer_id,
+               due_on: ~D[2026-12-31],
+               status: "submitted",
+               submitted_by_user_id: submitted_by,
+               root_work_item_id: ^root_id,
+               root_work_item: %Views.WorkItem{
+                 id: ^root_id,
+                 work_order_id: ^id,
+                 station_id: ^station_id,
+                 title: "Delivery",
+                 request_text: %Text{body: "Prepare the delivery"},
+                 acceptance_text: %Text{body: "Delivered"},
+                 budget_nano: 100
+               }
+             } = Work.get_work_order!(ctx.owner, to_string(id))
 
       assert submitted_by == ctx.member.subject_id
-      assert {:ok, %Views.WorkOrder{id: ^id}} = Work.get_work_order(ctx.viewer, id)
+      assert %Views.WorkOrder{id: ^id} = Work.get_work_order!(ctx.viewer, id)
     end
 
     test "lets a runner see the Work Order of its own Work Item only", ctx do
@@ -155,20 +156,25 @@ defmodule Matara.Work.WorkTest do
       {:ok, other} = Work.submit_work_order(ctx.member, ctx.attrs)
       runner = runner(submitted.root_work_item_id)
 
-      assert {:ok, %Views.WorkOrder{}} = Work.get_work_order(runner, submitted.id)
-      assert {:error, {:forbidden, message}} = Work.get_work_order(runner, other.id)
+      assert %Views.WorkOrder{} = Work.get_work_order!(runner, submitted.id)
+
+      for id <- [other.id, missing_work_order_id()] do
+        assert_raise Ecto.NoResultsError, fn -> Work.get_work_order!(runner, id) end
+      end
+
+      assert {:error, {:forbidden, message}} = Work.list_history(runner, other.id, %{})
 
       assert message ==
-               "Only a user or the runner of a Work Item of Work Order #{other.id} can read it."
-
-      assert {:error, :not_found} = Work.get_work_order(runner, missing_work_order_id())
+               "Only a user or the runner of a Work Item of Work Order #{other.id} can " <>
+                 "read the History of it."
     end
 
-    test "refuses the runtime", ctx do
+    test "is not found for the runtime", ctx do
       {:ok, submitted} = Work.submit_work_order(ctx.member, ctx.attrs)
 
-      assert {:error, :forbidden} =
-               Work.get_work_order(%Scope{kind: :runtime}, submitted.id)
+      assert_raise Ecto.NoResultsError, fn ->
+        Work.get_work_order!(%Scope{kind: :runtime}, submitted.id)
+      end
     end
 
     test "is not found for an id that is not a visible Work Order", ctx do
@@ -181,7 +187,7 @@ defmodule Matara.Work.WorkTest do
             "x",
             nil
           ] do
-        assert {:error, :not_found} = Work.get_work_order(ctx.owner, id)
+        assert_raise Ecto.NoResultsError, fn -> Work.get_work_order!(ctx.owner, id) end
       end
     end
   end
@@ -437,7 +443,7 @@ defmodule Matara.Work.WorkTest do
           "request" => "Prepare the delivery at home"
         })
 
-      assert {:ok, %{root_work_item: item}} = Work.get_work_order(ctx.member, ctx.submitted.id)
+      assert %{root_work_item: item} = Work.get_work_order!(ctx.member, ctx.submitted.id)
       assert %{request_text: %Text{body: "Prepare the delivery at home"}} = item
       assert item.request_text_id != before
       assert %Text{body: "Prepare the delivery"} = Repo.get!(Text, before)
@@ -487,7 +493,7 @@ defmodule Matara.Work.WorkTest do
   describe "children and cancel" do
     setup ctx do
       {:ok, packer} =
-        Revisions.create_station(ctx.owner, ctx.floor.default_revision_id, %{
+        ByID.create_station(ctx.owner, ctx.floor.default_revision_id, %{
           "group_id" => ctx.station.group_id,
           "name" => "packer"
         })
@@ -630,7 +636,7 @@ defmodule Matara.Work.WorkTest do
   describe "spend and budget" do
     setup ctx do
       {:ok, packer} =
-        Revisions.create_station(ctx.owner, ctx.floor.default_revision_id, %{
+        ByID.create_station(ctx.owner, ctx.floor.default_revision_id, %{
           "group_id" => ctx.station.group_id,
           "name" => "packer"
         })
@@ -710,7 +716,7 @@ defmodule Matara.Work.WorkTest do
   describe "asks" do
     setup ctx do
       {:ok, packer} =
-        Revisions.create_station(ctx.owner, ctx.floor.default_revision_id, %{
+        ByID.create_station(ctx.owner, ctx.floor.default_revision_id, %{
           "group_id" => ctx.station.group_id,
           "name" => "packer"
         })

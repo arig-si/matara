@@ -1,6 +1,8 @@
 defmodule MataraWeb.AppTopBarLiveTest do
   use MataraWeb.ConnCase, async: true
 
+  alias Matara.ByID
+
   import Phoenix.LiveViewTest
 
   alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
@@ -14,7 +16,7 @@ defmodule MataraWeb.AppTopBarLiveTest do
     assert {:ok, %{data: [group]}} = Revisions.list_groups(viewer, revision, %{})
 
     assert {:ok, _station} =
-             Revisions.create_station(viewer, revision, %{
+             ByID.create_station(viewer, revision, %{
                "group_id" => group.id,
                "name" => "build"
              })

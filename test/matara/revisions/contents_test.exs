@@ -1,7 +1,9 @@
 defmodule Matara.Revisions.ContentsTest do
   use MataraWeb.ConnCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
+  alias Matara.ByID
+
+  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Floors, Revisions, WorkProjections}
   alias Matara.Access.Scope
   alias Matara.Work
 
@@ -45,7 +47,7 @@ defmodule Matara.Revisions.ContentsTest do
     [group] = groups(ctx.scope, floor.default_revision_id)
 
     assert {:ok, station} =
-             Revisions.create_station(ctx.scope, floor.default_revision_id, %{
+             ByID.create_station(ctx.scope, floor.default_revision_id, %{
                "group_id" => group.id,
                "name" => "lead",
                "job" => "Lead the work",
@@ -62,7 +64,7 @@ defmodule Matara.Revisions.ContentsTest do
              })
 
     assert {:ok, _} =
-             Revisions.update_group(ctx.scope, group.id, %{"root_station_id" => station.id})
+             ByID.update_group(ctx.scope, group.id, %{"root_station_id" => station.id})
 
     assert {:ok, contents} = Revisions.read_revision_contents(ctx.scope, floor.id, 1)
     assert contents.revision.number == 1
@@ -93,7 +95,7 @@ defmodule Matara.Revisions.ContentsTest do
     [group] = groups(ctx.scope, floor.default_revision_id)
 
     assert {:ok, station} =
-             Revisions.create_station(ctx.scope, floor.default_revision_id, %{
+             ByID.create_station(ctx.scope, floor.default_revision_id, %{
                "group_id" => group.id,
                "name" => "lead",
                "profiles" => [
@@ -108,7 +110,7 @@ defmodule Matara.Revisions.ContentsTest do
              })
 
     assert {:ok, _} =
-             Revisions.update_group(ctx.scope, group.id, %{"root_station_id" => station.id})
+             ByID.update_group(ctx.scope, group.id, %{"root_station_id" => station.id})
 
     assert {:ok, _} =
              Work.submit_work_order(ctx.scope, %{
@@ -152,22 +154,22 @@ defmodule Matara.Revisions.ContentsTest do
     [group] = groups(ctx.scope, floor.default_revision_id)
 
     assert {:ok, _} =
-             Revisions.create_station(ctx.scope, floor.default_revision_id, %{
+             ByID.create_station(ctx.scope, floor.default_revision_id, %{
                "group_id" => group.id,
                "name" => "lead"
              })
 
     fork_times(ctx.scope, floor, 1)
 
-    assert {:ok, overview} = CrossContext.get_floor_overview(ctx.scope, floor.id)
+    floor = Floors.get_floor!(ctx.scope, floor.id)
+    assert {:ok, overview} = CrossContext.floor_overview(ctx.scope, floor)
     assert overview.name == "Overview"
     assert overview.default_revision_number == 1
     assert overview.revision_count == 2
     assert overview.station_count == 1
     assert {overview.open, overview.needs_you} == {0, 0}
 
-    assert {:error, :forbidden} = CrossContext.get_floor_overview(ctx.runtime, floor.id)
-    assert {:error, :not_found} = CrossContext.get_floor_overview(ctx.scope, Ecto.UUID.generate())
+    assert {:error, :forbidden} = CrossContext.floor_overview(ctx.runtime, floor)
   end
 
   defp floor(scope, name) do

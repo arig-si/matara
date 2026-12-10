@@ -20,6 +20,7 @@
     ],
     accounts: [
       "Matara.Accounts",
+      "Matara.Accounts.Policy",
       "Matara.Accounts.User",
       "Matara.Accounts.UserPrincipal",
       "Matara.Accounts.RuntimePrincipal",
@@ -36,10 +37,12 @@
     ],
     extensions: [
       "Matara.Extensions.Extension",
-      "Matara.Extensions"
+      "Matara.Extensions",
+      "Matara.Extensions.Policy"
     ],
     floors: [
       "Matara.Floors",
+      "Matara.Floors.Policy",
       "Matara.Floors.Floor",
       "Matara.Floors.Secret",
       "Matara.Floors.FloorFile",
@@ -48,6 +51,7 @@
     ],
     revisions: [
       "Matara.Revisions",
+      "Matara.Revisions.Policy",
       "Matara.Revisions.Revision",
       "Matara.Revisions.StationGroup",
       "Matara.Revisions.Station",

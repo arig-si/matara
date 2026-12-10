@@ -4,13 +4,12 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, visible_revisions: 1]
 
-  alias Matara.Repo
-  alias Matara.Access.Scope
+  alias Matara.{Repo, Revisions}
   alias Matara.Revisions.{Station, StationGroup, UseCases}
   alias Matara.Page
 
   def list_groups(scope, revision_id, page) do
-    with :ok <- authorize(scope, :list_groups),
+    with :ok <- Bodyguard.permit(Revisions, :list_groups, scope),
          {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
       StationGroup
       |> in_revision(revision.id)
@@ -19,34 +18,39 @@ defmodule Matara.Revisions.UseCases.StationGroups do
     end
   end
 
-  def create_group(scope, revision_id, attrs) do
-    UseCases.Revisions.mutate_revision(scope, revision_id, fn revision ->
-      %StationGroup{revision_id: revision.id}
-      |> StationGroup.create_changeset(attrs)
-      |> save_group(&Repo.insert/1)
-    end)
+  def get_group!(scope, id) do
+    groups = visible_groups(scope)
+
+    visible =
+      if Bodyguard.permit?(Revisions, :get_group, scope), do: groups, else: where(groups, false)
+
+    Repo.get_uuid!(visible, id)
   end
 
-  def update_group(scope, id, attrs) do
-    mutate_group(scope, id, fn group ->
-      group |> StationGroup.update_changeset(attrs) |> save_group(&Repo.update/1)
-    end)
+  def create_group(scope, attrs) do
+    with :ok <- Bodyguard.permit(Revisions, :create_group, scope) do
+      revision_id = Map.get(attrs, "revision_id", attrs[:revision_id])
+
+      UseCases.Revisions.mutate_revision(revision_id, fn revision ->
+        %StationGroup{revision_id: revision.id}
+        |> StationGroup.create_changeset(attrs)
+        |> save_group(&Repo.insert/1)
+      end)
+    end
   end
 
-  def delete_group(scope, id) do
-    mutate_group(scope, id, fn group ->
-      with :ok <- group_deletable(group),
-           {:ok, deleted} <- Repo.delete(group) do
-        {:ok, group_projection(deleted)}
-      end
-    end)
+  def update_group(scope, %StationGroup{} = group, attrs) do
+    with :ok <- Bodyguard.permit(Revisions, :update_group, scope, group) do
+      UseCases.Revisions.mutate_revision(group.revision_id, fn _revision ->
+        group |> StationGroup.update_changeset(attrs) |> save_group(&Repo.update/1)
+      end)
+    end
   end
 
-  defp mutate_group(scope, id, fun) do
-    with {:ok, group} <- fetch(visible_groups(scope), id) do
-      UseCases.Revisions.mutate_revision(scope, group.revision_id, fn revision ->
-        with {:ok, current_group} <- fetch(in_revision(StationGroup, revision.id), id),
-             do: fun.(current_group)
+  def delete_group(scope, %StationGroup{} = group) do
+    with :ok <- Bodyguard.permit(Revisions, :delete_group, scope, group) do
+      UseCases.Revisions.mutate_revision(group.revision_id, fn _revision ->
+        with :ok <- group_deletable(group), do: Repo.delete(group)
       end)
     end
   end
@@ -70,10 +74,16 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   defp save_group(changeset, save) do
     with {:ok, candidate} <- apply_action(changeset, :validate),
          :ok <- check_parent(changeset.data, candidate.parent_group_id),
-         :ok <- check_root(candidate),
-         {:ok, saved} <- save.(changeset) do
-      {:ok, group_projection(saved)}
+         :ok <- check_root_change(changeset, candidate) do
+      save.(changeset)
     end
+  end
+
+  # The struct can be older than the rows, so only a changed Root Station is checked.
+  defp check_root_change(changeset, candidate) do
+    if is_nil(candidate.id) or Map.has_key?(changeset.changes, :root_station_id),
+      do: check_root(candidate),
+      else: :ok
   end
 
   defp check_parent(%StationGroup{parent_group_id: id, id: group_id}, id)
@@ -110,11 +120,6 @@ defmodule Matara.Revisions.UseCases.StationGroups do
       if station.group_id == group.id, do: :ok, else: {:error, :conflict}
     end
   end
-
-  defp authorize(%Scope{kind: :system}, _action), do: :ok
-  defp authorize(%Scope{kind: :user}, :list_groups), do: :ok
-  defp authorize(%Scope{kind: :runner}, :list_groups), do: :ok
-  defp authorize(_scope, _action), do: {:error, :forbidden}
 
   defp group_projection(group),
     do: Map.take(group, [:id, :revision_id, :name, :parent_group_id, :root_station_id, :position])

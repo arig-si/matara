@@ -1,6 +1,8 @@
 defmodule Matara.HandoffJourneyTest do
   use Matara.DataCase, async: true
 
+  alias Matara.ByID
+
   import Matara.CrossContext, only: [authenticate_token: 1]
   alias Matara.{Accounts, AccountsFixtures, CrossContext, EventStore, Repo, Revisions}
   alias Matara.WorkProjections
@@ -158,7 +160,7 @@ defmodule Matara.HandoffJourneyTest do
   end
 
   defp item(scope, id) do
-    assert {:ok, item} = Work.get_work_item(scope, id)
+    assert item = Work.get_work_item!(scope, id)
     WorkJson.work_item(item)
   end
 
@@ -169,7 +171,7 @@ defmodule Matara.HandoffJourneyTest do
 
   defp station(owner, revision_id, group_id, name) do
     assert {:ok, station} =
-             Revisions.create_station(owner, revision_id, %{
+             ByID.create_station(owner, revision_id, %{
                "group_id" => group_id,
                "name" => name
              })
