@@ -4,7 +4,8 @@ defmodule Matara.AcceptanceFixtures do
   import Plug.Conn
 
   alias Matara.{Accounts, Repo}
-  alias Matara.Access.AccessToken
+  alias Matara.Access.{AccessToken, Tokens}
+  alias Matara.Accounts.UserPrincipal
 
   @endpoint MataraWeb.Endpoint
   @rest "/rest/v1"
@@ -21,10 +22,9 @@ defmodule Matara.AcceptanceFixtures do
   end
 
   def person_token(user) do
-    token = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
-    digest = :crypto.hash(:sha256, token)
-    stored = Repo.insert!(%AccessToken{kind: :person, subject_id: user.id, digest: digest})
-    %{id: stored.id, token: token}
+    principal = UserPrincipal.to_principal(%UserPrincipal{user_id: user.id})
+    {:ok, token} = Tokens.create(%AccessToken{principal: principal})
+    %{id: token.id, token: token.token}
   end
 
   def runtime_fixture(user) do

@@ -4,9 +4,9 @@ defmodule Matara.Work.Queries.Runners do
   import Ecto.Query
 
   alias Matara.{Extensions, Floors, Repo, Revisions}
-  alias Matara.Access.{AccessToken, Scope, Tokens}
+  alias Matara.Access.{AccessToken, Scope}
   alias Matara.Extensions.Extension
-  alias Matara.Work.{Ids, Projections, Queries, WorkItemState}
+  alias Matara.Work.{Ids, Projections, Queries, RunnerPrincipal, WorkItemState}
 
   alias Matara.Work.Views.{
     WorkItem,
@@ -161,39 +161,30 @@ defmodule Matara.Work.Queries.Runners do
       Repo.get(WorkItemRunner, item.id) ||
         %WorkItemRunner{id: item.id, work_order_id: item.work_order_id}
 
-  def authenticate_runner_token(%AccessToken{kind: :runner} = token) do
-    item_id = token_work_item_id(token)
-
-    case Repo.one(
-           from item in WorkItem,
-             where: item.id == ^item_id,
-             select: map(item, [:state, :station_id, :ended_at])
-         ) do
-      %{} = item ->
-        if within_lifetime?(item),
-          do: {:ok, runner_scope(token, item_id, item)},
-          else: {:error, :unauthenticated}
-
-      nil ->
-        {:error, :unauthenticated}
-    end
-  end
-
-  def refresh_runner_scope(%Scope{kind: :runner, token_id: token_id, subject_id: subject_id})
-      when not is_nil(token_id) do
-    with %AccessToken{kind: :runner} = token <- Tokens.get(token_id),
-         true <- to_string(token_work_item_id(token)) == subject_id,
-         {:ok, scope} <- authenticate_runner_token(token) do
-      {:ok, scope}
+  def authenticate_runner_token(%AccessToken{} = token) do
+    with {:ok, runner} <- RunnerPrincipal.from_principal(token.principal),
+         {:item, {:ok, item}} <- {:item, Queries.WorkItems.fetch(runner.item_id)},
+         :ok <- check_lifetime(item) do
+      {:ok, runner_scope(token, runner, item)}
     else
-      _ -> {:error, :not_found}
+      {:item, {:error, :not_found}} -> {:error, :work_item_not_found}
+      error -> error
     end
   end
 
-  def refresh_runner_scope(_scope), do: {:error, :not_found}
+  def refresh_runner_scope(%Scope{kind: :runner, subject_id: subject_id}, token) do
+    case authenticate_runner_token(token) do
+      {:ok, %Scope{subject_id: ^subject_id} = scope} -> {:ok, scope}
+      {:ok, %Scope{}} -> {:error, :principal_mismatch}
+      error -> error
+    end
+  end
 
-  def token_work_item_id(token),
-    do: TypeID.from_uuid!(Ids.work_item_prefix(), token.subject_id)
+  def refresh_runner_scope(%Scope{}, _token), do: {:error, :principal_mismatch}
+
+  defp check_lifetime(item) do
+    if within_lifetime?(item), do: :ok, else: {:error, :work_item_ended}
+  end
 
   def subscribe_work_item_ended(work_item_id),
     do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.Inbox.ended_topic(work_item_id))
@@ -211,13 +202,13 @@ defmodule Matara.Work.Queries.Runners do
 
   defp within_lifetime?(_item), do: true
 
-  defp runner_scope(token, item_id, item) do
+  defp runner_scope(token, runner, item) do
     %Scope{
       kind: :runner,
-      subject_id: to_string(item_id),
+      subject_id: to_string(runner.item_id),
       station_id: item.station_id,
       token_id: token.id,
-      run: token.run
+      run: runner.run_id
     }
   end
 

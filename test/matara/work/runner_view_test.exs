@@ -226,35 +226,36 @@ defmodule Matara.Work.RunnerViewTest do
     end
   end
 
-  describe "refresh_runner_scope/1" do
+  describe "refresh_scope/1 for a runner" do
     setup ctx do
       {:ok, %{token: raw}} = Work.mint_runner_token(@runtime, ctx.root, %{"run" => 2})
-      {:ok, scope} = Work.authenticate_runner_token(Tokens.get_by_raw(raw))
-      %{scope: scope}
+      {:ok, token} = Tokens.fetch_by_raw(raw)
+      {:ok, scope} = Work.authenticate_runner_token(token)
+      %{scope: scope, token: token}
     end
 
     test "gives the scope again while the Work Item has not ended", ctx do
-      assert Work.refresh_runner_scope(ctx.scope) == {:ok, ctx.scope}
+      assert CrossContext.refresh_scope(ctx.scope) == {:ok, ctx.scope}
     end
 
     test "keeps the scope valid for one hour after the Work Item ended", ctx do
       {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
       ended_ago(ctx.root, 3590)
-      assert {:ok, _} = Work.refresh_runner_scope(ctx.scope)
+      assert {:ok, _} = CrossContext.refresh_scope(ctx.scope)
       ended_ago(ctx.root, 3600)
-      assert {:error, :not_found} = Work.refresh_runner_scope(ctx.scope)
+      assert {:error, :work_item_ended} = CrossContext.refresh_scope(ctx.scope)
     end
 
     test "refuses another Work Item's scope and other scopes", ctx do
-      assert {:error, :not_found} =
-               Work.refresh_runner_scope(%{ctx.scope | subject_id: ctx.child})
+      assert {:error, :principal_mismatch} =
+               CrossContext.refresh_scope(%{ctx.scope | subject_id: ctx.child})
 
-      assert {:error, :not_found} = Work.refresh_runner_scope(ctx.member)
+      assert {:error, :principal_mismatch} = Work.refresh_runner_scope(ctx.member, ctx.token)
     end
 
     test "refuses a revoked token", ctx do
-      {:ok, _} = Work.revoke_runner_token(ctx.owner, Tokens.get(ctx.scope.token_id))
-      assert {:error, :not_found} = Work.refresh_runner_scope(ctx.scope)
+      {:ok, _} = Work.revoke_runner_token(ctx.owner, ctx.token)
+      assert {:error, :token_not_found} = CrossContext.refresh_scope(ctx.scope)
     end
   end
 

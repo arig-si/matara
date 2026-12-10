@@ -1,7 +1,7 @@
 defmodule Matara.Work do
   @moduledoc false
 
-  alias Matara.Work.{AttachmentInput, Ids, Queries, UseCases, Views}
+  alias Matara.Work.{AttachmentInput, Ids, Queries, RunnerPrincipal, UseCases, Views}
 
   defdelegate get_work_order(scope, id), to: UseCases.WorkOrders
   defdelegate list_work_orders(scope, page), to: UseCases.WorkOrders
@@ -69,7 +69,8 @@ defmodule Matara.Work do
   defdelegate revoke_runner_token(scope, token), to: UseCases.Runners
 
   defdelegate authenticate_runner_token(token), to: Queries.Runners
-  defdelegate refresh_runner_scope(scope), to: Queries.Runners
+  defdelegate parse_runner_principal(principal), to: RunnerPrincipal, as: :from_principal
+  defdelegate refresh_runner_scope(scope, token), to: Queries.Runners
   defdelegate runner_command_allowed(scope), to: Queries.Runners
   defdelegate work_item_ended?(item), to: Queries.Runners
   defdelegate subscribe_work_item_ended(work_item_id), to: Queries.Runners
