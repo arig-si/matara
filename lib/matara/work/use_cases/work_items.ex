@@ -2,43 +2,22 @@ defmodule Matara.Work.UseCases.WorkItems do
   @moduledoc false
 
   import Ecto.Query
-  import Matara.Access.Scope, only: [is_member: 1]
 
-  alias Matara.{Floors, Page, Repo, Repositories, Revisions}
   alias Matara.Access.Scope
-  alias Matara.Work.{Ids, Text, Views}
-  alias Matara.Work.{Queries, UseCases, WorkOrder}
+  alias Matara.Floors
+  alias Matara.Page
+  alias Matara.Repo
+  alias Matara.Repositories
+  alias Matara.Revisions
+  alias Matara.Work
   alias Matara.Work.Events.Attachment
+  alias Matara.Work.Ids
+  alias Matara.Work.Queries
+  alias Matara.Work.Text
+  alias Matara.Work.UseCases
+  alias Matara.Work.Views
+  alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Params
-
-  @supplier_actions [:commit, :push_back, :return, :create_child, :report_spend]
-  @customer_actions [:amend, :accept, :reject, :cancel, :change_budget, :change_profile]
-  @verbs %{
-    commit: "commit",
-    push_back: "push back",
-    return: "return",
-    create_child: "create a child Work Item under",
-    report_spend: "report spend on",
-    amend: "amend",
-    accept: "accept",
-    reject: "reject",
-    cancel: "cancel",
-    change_budget: "change the budget of",
-    change_profile: "change the profile of"
-  }
-
-  @reads [
-    :get_work_item,
-    :list_work_items,
-    :list_children,
-    :get_budget,
-    :list_troubled_work_items
-  ]
-  @item_reads %{
-    get_work_item: "read",
-    list_children: "list the children of",
-    get_budget: "read the budget of"
-  }
 
   @actions %{
     "commit" => {__MODULE__, :commit_work_item},
@@ -53,19 +32,21 @@ defmodule Matara.Work.UseCases.WorkItems do
     "retry" => {UseCases.Runners, :retry_runner}
   }
 
-  def get_work_item(scope, id) do
-    with {:ok, item} <- authorize_read(scope, :get_work_item, id) do
+  def get_work_item!(scope, id) do
+    with {:ok, item} <- Queries.WorkItems.fetch(id),
+         true <- Bodyguard.permit?(Work, :get_work_item, scope, item) do
       item = Repo.preload(item, Queries.WorkItems.preloads())
 
       if scope.kind == :runner,
-        do: {:ok, Queries.WorkItems.with_allocation(item)},
-        else: {:ok, item}
+        do: Queries.WorkItems.with_allocation(item),
+        else: item
+    else
+      _ -> raise Ecto.NoResultsError, queryable: Views.WorkItem
     end
   end
 
   def list_work_items(scope, work_order_id, page) do
-    with :ok <- authorize(scope, :list_work_items),
-         {:ok, %{id: id}} <-
+    with {:ok, %{id: id}} <-
            UseCases.WorkOrders.authorize_work_order(scope, :list_work_items, work_order_id) do
       scope
       |> Queries.WorkItems.readable()
@@ -85,8 +66,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   end
 
   def list_troubled_work_items(scope, work_order_id, page) do
-    with :ok <- authorize(scope, :list_troubled_work_items),
-         {:ok, %{id: id}} <-
+    with {:ok, %{id: id}} <-
            UseCases.WorkOrders.authorize_work_order(
              scope,
              :list_troubled_work_items,
@@ -241,24 +221,6 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   def act(_scope, _work_item_id, _action, _attrs), do: {:error, :conflict}
 
-  def reader?(_item, %Scope{kind: :user}), do: true
-  def reader?(item, %Scope{kind: :runner} = scope), do: scope.subject_id == to_string(item.id)
-  def reader?(_item, _scope), do: false
-
-  def supplier?(item, %Scope{kind: :runner} = scope),
-    do: scope.subject_id == to_string(item.id) and scope.station_id == item.station_id
-
-  def supplier?(_item, _scope), do: false
-
-  def customer?(%{parent_id: nil}, scope) when is_member(scope), do: true
-
-  def customer?(%{parent_id: parent_id} = item, %Scope{kind: :runner} = scope)
-      when not is_nil(parent_id),
-      do:
-        scope.subject_id == to_string(parent_id) and scope.station_id == item.customer_station_id
-
-  def customer?(_item, _scope), do: false
-
   def user_id(%Scope{kind: :user, subject_id: id}), do: id
   def user_id(_scope), do: nil
 
@@ -276,16 +238,15 @@ defmodule Matara.Work.UseCases.WorkItems do
   end
 
   defp authorize_read(scope, action, work_item_id) do
-    with :ok <- authorize(scope, action),
-         {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
-         :ok <- authorize(scope, action, item),
+    with {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
+         :ok <- Bodyguard.permit(Work, action, scope, item),
          do: {:ok, item}
   end
 
   defp authorize_with_revision(scope, action, work_item_id) do
     with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
-         :ok <- authorize(scope, action, item),
-         {:ok, revision} <- Revisions.get_revision(scope, item.revision_id),
+         :ok <- Bodyguard.permit(Work, action, scope, item),
+         {:ok, revision} <- {:ok, Revisions.get_revision!(scope, item.revision_id)},
          do: {:ok, item, revision}
   end
 
@@ -337,32 +298,4 @@ defmodule Matara.Work.UseCases.WorkItems do
     do: {:error, {:rule, "A Station can only add budget to a child item."}}
 
   defp check_budget_change(_scope, _delta), do: :ok
-
-  defp authorize(%Scope{kind: kind}, action) when kind in [:user, :runner] and action in @reads,
-    do: :ok
-
-  defp authorize(_scope, action) when action in @reads, do: {:error, :forbidden}
-
-  defp authorize(scope, action, item) when is_map_key(@item_reads, action) do
-    if reader?(item, scope),
-      do: :ok,
-      else:
-        forbidden(
-          "Only a user or the runner of Work Item #{item.id} can #{@item_reads[action]} it."
-        )
-  end
-
-  defp authorize(scope, action, item) when action in @supplier_actions do
-    if supplier?(item, scope),
-      do: :ok,
-      else: forbidden("Only the supplier of Work Item #{item.id} can #{@verbs[action]} it.")
-  end
-
-  defp authorize(scope, action, item) when action in @customer_actions do
-    if customer?(item, scope),
-      do: :ok,
-      else: forbidden("Only the customer of Work Item #{item.id} can #{@verbs[action]} it.")
-  end
-
-  defp forbidden(message), do: {:error, {:forbidden, message}}
 end

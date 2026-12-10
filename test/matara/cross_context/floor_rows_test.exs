@@ -1,9 +1,15 @@
 defmodule Matara.CrossContext.FloorRowsTest do
   use MataraWeb.ConnCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, Repo, WorkProjections}
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Repo
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Views
+  alias Matara.WorkProjections
 
   setup do
     owner = AcceptanceFixtures.user(:owner)
@@ -80,22 +86,23 @@ defmodule Matara.CrossContext.FloorRowsTest do
     assert {:error, :forbidden} = CrossContext.list_floor_rows(ctx.runtime, 10)
     assert {:error, :forbidden} = Work.floor_work_order_stats(ctx.runtime, [])
     assert {:error, :forbidden} = Matara.Floors.list_floors_by_name(ctx.runtime, 10)
-    assert {:error, :forbidden} = CrossContext.get_floor(ctx.runtime, Ecto.UUID.generate())
   end
 
-  test "gets a Floor with its default Revision number, or not found", ctx do
+  test "gets a Floor only as a user", ctx do
     floor = floor(ctx.scope, "Alpha")
 
-    assert {:ok, found} = CrossContext.get_floor(ctx.scope, floor.id)
+    assert %{name: "Alpha"} = Matara.Floors.get_floor!(ctx.scope, floor.id)
 
-    assert %{id: floor.id, name: "Alpha", default_revision_number: 1} ==
-             Map.take(found, [:id, :name, :default_revision_number])
+    for {scope, id} <- [
+          {ctx.runtime, floor.id},
+          {ctx.scope, Ecto.UUID.generate()},
+          {ctx.scope, "not-a-floor"}
+        ] do
+      assert_raise Ecto.NoResultsError, fn -> Matara.Floors.get_floor!(scope, id) end
+    end
 
-    assert {:error, :not_found} = CrossContext.get_floor(ctx.scope, Ecto.UUID.generate())
-    assert {:error, :not_found} = CrossContext.get_floor(ctx.scope, "not-a-floor")
-
-    assert {:ok, _} = Matara.Floors.mark_floor_deleted(ctx.scope, floor.id)
-    assert {:error, :not_found} = CrossContext.get_floor(ctx.scope, floor.id)
+    assert {:ok, _} = ByID.mark_floor_deleted(ctx.scope, floor.id)
+    assert_raise Ecto.NoResultsError, fn -> Matara.Floors.get_floor!(ctx.scope, floor.id) end
   end
 
   defp floor(scope, name) do
@@ -107,7 +114,7 @@ defmodule Matara.CrossContext.FloorRowsTest do
     assert {:ok, %{data: [group | _]}} = Revisions.list_groups(scope, revision_id, %{})
 
     assert {:ok, _station} =
-             Revisions.create_station(scope, revision_id, %{
+             ByID.create_station(scope, revision_id, %{
                "group_id" => group.id,
                "name" => name
              })

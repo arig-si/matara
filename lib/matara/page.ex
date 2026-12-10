@@ -3,8 +3,9 @@ defmodule Matara.Page do
 
   import Ecto.Changeset
   import Ecto.Query
-  alias Matara.Repo
+
   alias Matara.Input
+  alias Matara.Repo
 
   @nil_uuid "00000000-0000-0000-0000-000000000000"
 

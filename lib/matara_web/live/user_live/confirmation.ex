@@ -1,11 +1,13 @@
 defmodule MataraWeb.UserLive.Confirmation do
+  @moduledoc false
   use MataraWeb, :live_view
 
-  alias MataraWeb.Components.Layouts.PageContainer
-
   alias Matara.Accounts
-
-  alias MataraWeb.Components.{MishkaAlert, MishkaButton, MishkaCard, MishkaTypography}
+  alias MataraWeb.Components.Layouts.PageContainer
+  alias MataraWeb.Components.MishkaAlert
+  alias MataraWeb.Components.MishkaButton
+  alias MataraWeb.Components.MishkaCard
+  alias MataraWeb.Components.MishkaTypography
 
   @impl true
   def render(assigns) do

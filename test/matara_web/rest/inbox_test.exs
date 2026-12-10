@@ -1,14 +1,19 @@
 defmodule MataraWeb.Rest.InboxTest do
   use Matara.DataCase, async: false
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
-  alias Matara.Access.AccessToken
-  alias Matara.Work
-  alias Matara.Work.Views.WorkItemInbox
-
   import Matara.AcceptanceFixtures, only: [user_token: 1, request: 4, resource: 4, resource: 3]
   import Matara.Work, only: [read_inbox: 2, list_unread_entries: 2]
   import Phoenix.ConnTest, only: [json_response: 2]
+
+  alias Matara.AcceptanceFixtures
+  alias Matara.Access.AccessToken
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Revisions
+  alias Matara.Work
+  alias Matara.Work.Views.WorkItemInbox
+  alias Matara.WorkProjections
 
   setup do
     projections = WorkProjections.start()
@@ -17,7 +22,7 @@ defmodule MataraWeb.Rest.InboxTest do
     {:ok, %{data: [group]}} = Revisions.list_groups(customer, floor.default_revision_id, %{})
 
     {:ok, _station} =
-      Revisions.create_station(customer, floor.default_revision_id, %{
+      ByID.create_station(customer, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "supplier"
       })
@@ -66,10 +71,10 @@ defmodule MataraWeb.Rest.InboxTest do
           {:put, requests <> "/#{id}/close"}
         ] do
       assert %{"errors" => %{"detail" => "Authentication required"}} =
-               request("invalid", method, path, %{}) |> json_response(401)
+               "invalid" |> request(method, path, %{}) |> json_response(401)
 
       assert %{"errors" => %{"detail" => "Not found"}} =
-               request(runtime, method, path, %{}) |> json_response(404)
+               runtime |> request(method, path, %{}) |> json_response(404)
     end
   end
 
@@ -189,13 +194,13 @@ defmodule MataraWeb.Rest.InboxTest do
              waiting = resource(runner, :post, requests_path, raise_body)
 
     assert %{"data" => ^waiting} =
-             request(runner, :post, requests_path, raise_body) |> json_response(200)
+             runner |> request(:post, requests_path, raise_body) |> json_response(200)
 
-    assert request(runner, :get, human_path, %{}) |> json_response(403)
-    assert request(owner, :get, "#{requests_path}/#{id}", %{}) |> json_response(403)
+    assert runner |> request(:get, human_path, %{}) |> json_response(403)
+    assert owner |> request(:get, "#{requests_path}/#{id}", %{}) |> json_response(403)
 
     assert %{"data" => [listed], "next_after" => nil} =
-             request(owner, :get, human_path <> "?limit=1", %{}) |> json_response(200)
+             owner |> request(:get, human_path <> "?limit=1", %{}) |> json_response(200)
 
     assert %{"station_name" => _} = listed
     assert Map.drop(listed, ["station_id", "station_name"]) == waiting
@@ -210,7 +215,8 @@ defmodule MataraWeb.Rest.InboxTest do
     answer_path = "#{human_path}/#{id}/answer"
 
     assert %{"errors" => %{"action" => ["must be one of: allow_once, reject"]}} =
-             request(owner, :put, answer_path, %{"action" => "allow_for_work_item"})
+             owner
+             |> request(:put, answer_path, %{"action" => "allow_for_work_item"})
              |> json_response(422)
 
     answer = %{"action" => "reject"}
@@ -218,7 +224,7 @@ defmodule MataraWeb.Rest.InboxTest do
     assert %{"state" => "answered", "action" => "reject"} =
              answered = resource(owner, :put, answer_path, answer)
 
-    assert request(owner, :put, answer_path, answer) |> json_response(409)
+    assert owner |> request(:put, answer_path, answer) |> json_response(409)
     assert resource(runner, :get, "#{requests_path}/#{id}") == answered
     assert resource(runner, :put, "#{requests_path}/#{id}/close", %{}) == answered
 
@@ -241,7 +247,7 @@ defmodule MataraWeb.Rest.InboxTest do
     resource(runtime, :put, item_path <> "/actual", %{"value" => "running", "run" => 2})
 
     assert %{"errors" => %{"detail" => "Approval run ended"}} =
-             request(runner, :get, "#{requests_path}/#{id}", %{}) |> json_response(409)
+             runner |> request(:get, "#{requests_path}/#{id}", %{}) |> json_response(409)
 
     Req.cancel_async_response(stream)
     Req.cancel_async_response(reconnect)

@@ -25,7 +25,10 @@ defmodule MataraWeb.Components.MishkaTextareaField do
   """
 
   use Phoenix.Component
+
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
+
+  alias Phoenix.HTML.FormField
 
   @doc """
   The `textarea_field` component provides a customizable text area input with various styling options,
@@ -115,7 +118,7 @@ defmodule MataraWeb.Components.MishkaTextareaField do
   attr :name, :any, default: nil, doc: "Name of input"
   attr :value, :any, default: nil, doc: "Value of input"
 
-  attr :field, Phoenix.HTML.FormField, doc: "a form field struct retrieved from the form"
+  attr :field, FormField, doc: "a form field struct retrieved from the form"
 
   attr :rest, :global,
     include:
@@ -124,7 +127,7 @@ defmodule MataraWeb.Components.MishkaTextareaField do
       "Global attributes can define defaults which are merged with attributes provided by the caller"
 
   @spec mishka_textarea_field(map()) :: Phoenix.LiveView.Rendered.t()
-  def mishka_textarea_field(%{field: %Phoenix.HTML.FormField{} = field} = assigns) do
+  def mishka_textarea_field(%{field: %FormField{} = field} = assigns) do
     errors = if Phoenix.Component.used_input?(field), do: field.errors, else: []
 
     assigns
@@ -306,8 +309,7 @@ defmodule MataraWeb.Components.MishkaTextareaField do
 
   defp rounded_size(params) when is_binary(params), do: params
 
-  defp border_class(_, variant) when variant in ["default", "shadow", "transparent"],
-    do: nil
+  defp border_class(_, variant) when variant in ["default", "shadow", "transparent"], do: nil
 
   defp border_class("none", _), do: "[&_.textarea-field-wrapper]:border-0"
   defp border_class("extra_small", _), do: "[&_.textarea-field-wrapper]:border"

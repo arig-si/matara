@@ -13,8 +13,13 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
       runtime_fixture: 1
     ]
 
-  alias Matara.{Accounts, CrossContext, Floors, Revisions, WorkProjections}
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Floors
+  alias Matara.Revisions
   alias Matara.Work
+  alias Matara.WorkProjections
 
   @tag :tmp_dir
   test "a child runner sees its own work across REST, storage and History",
@@ -92,11 +97,9 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
 
     assert %{"id" => ^child_id} = resource(worker, :get, "/items/#{child_id}")
 
-    assert %{"errors" => %{"detail" => refusal}} =
-             worker |> request(:get, "/items/#{root}") |> json_response(403)
+    assert_error_sent 404, fn -> request(worker, :get, "/items/#{root}") end
 
-    assert refusal == "Only a user or the runner of Work Item #{root} can read it."
-    assert first_worker |> request(:get, "/items/#{child_id}") |> response(403)
+    assert_error_sent 404, fn -> request(first_worker, :get, "/items/#{child_id}") end
 
     assert [
              %{"id" => ^first} = peer,
@@ -117,8 +120,8 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
 
     assert [%{"name" => "assigned", "file_sha256" => ^archive}] = resource(worker, :get, skills)
     assert resource(first_worker, :get, skills) == []
-    assert first_worker |> request(:get, skills <> "/assigned") |> response(404)
-    assert viewer |> request(:get, skills <> "/assigned") |> response(404)
+    assert_error_sent 404, fn -> request(first_worker, :get, skills <> "/assigned") end
+    assert_error_sent 404, fn -> request(viewer, :get, skills <> "/assigned") end
     assert viewer |> request(:get, files <> "/#{archive}") |> response(404)
     assert viewer |> request(:get, files <> "/#{hidden}") |> response(200) == "root attachment"
 
@@ -181,8 +184,8 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
       filename: "assigned.tar.gz"
     }
 
-    assert {:ok, %{file_sha256: digest}} =
-             Revisions.put_skill(scope, revision, "assigned", upload)
+    assert %{sha256: digest} =
+             put_skill_file!(scope, revision, "assigned", upload)
 
     digest
   end
@@ -192,5 +195,10 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     upload = %Plug.Upload{path: path, content_type: "text/plain", filename: "attachment.txt"}
     assert {:ok, %{sha256: digest}} = Floors.put_file(scope, floor_id, upload)
     digest
+  end
+
+  defp put_skill_file!(scope, revision, name, upload) do
+    {:ok, skill} = ByID.put_skill(scope, revision, name, upload)
+    Revisions.get_skill_file!(scope, skill)
   end
 end

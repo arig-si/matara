@@ -1,5 +1,9 @@
 defmodule MataraOps.Secrets do
-  alias Matara.{Encryption, Extensions, Floors, Repo}
+  @moduledoc false
+  alias Matara.Encryption
+  alias Matara.Extensions
+  alias Matara.Floors
+  alias Matara.Repo
 
   def reencrypt_all do
     Repo.transact(fn ->

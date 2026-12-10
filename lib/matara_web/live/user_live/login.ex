@@ -1,19 +1,16 @@
 defmodule MataraWeb.UserLive.Login do
+  @moduledoc false
   use MataraWeb, :live_view
 
-  alias MataraWeb.Components.Layouts.PageContainer
-
   alias Matara.Accounts
-
-  alias MataraWeb.Components.{
-    MishkaAlert,
-    MishkaButton,
-    MishkaDivider,
-    MishkaCard,
-    MishkaEmailField,
-    MishkaPasswordField,
-    MishkaTypography
-  }
+  alias MataraWeb.Components.Layouts.PageContainer
+  alias MataraWeb.Components.MishkaAlert
+  alias MataraWeb.Components.MishkaButton
+  alias MataraWeb.Components.MishkaCard
+  alias MataraWeb.Components.MishkaDivider
+  alias MataraWeb.Components.MishkaEmailField
+  alias MataraWeb.Components.MishkaPasswordField
+  alias MataraWeb.Components.MishkaTypography
 
   @dev_routes Application.compile_env(:matara, :dev_routes)
 

@@ -1,11 +1,19 @@
 defmodule Matara.Work.HistoryTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
+  alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.EventStore.Projection
+  alias Matara.Revisions
   alias Matara.Work
-  alias Matara.Work.{History, Projections, Text}
+  alias Matara.Work.History
+  alias Matara.Work.Ids
+  alias Matara.Work.Projections
+  alias Matara.Work.Text
   alias Matara.Work.Views.WorkOrderHistoryEntry
 
   @runtime %Scope{kind: :runtime}
@@ -20,7 +28,7 @@ defmodule Matara.Work.HistoryTest do
 
     station = fn name ->
       {:ok, station} =
-        Revisions.create_station(owner, floor.default_revision_id, %{
+        ByID.create_station(owner, floor.default_revision_id, %{
           "group_id" => group.id,
           "name" => name
         })
@@ -143,7 +151,7 @@ defmodule Matara.Work.HistoryTest do
 
     assert submitted.seq < created.seq and created.seq < committed.seq
     assert understanding_id == Text.id(committed.work_order_id, "OK")
-    refute Enum.any?(Map.values(committed.detail), &(&1 == "OK"))
+    refute "OK" in Map.values(committed.detail)
   end
 
   test "lists newest first, in pages, and only the kinds asked for", ctx do
@@ -254,8 +262,8 @@ defmodule Matara.Work.HistoryTest do
 
   test "another writer writes an entry in its own transaction", ctx do
     settle(ctx)
-    {:ok, work_item_id} = Matara.Work.Ids.parse_work_item_id(ctx.child)
-    {:ok, work_order_id} = Matara.Work.Ids.parse_work_order_id(ctx.work_order_id)
+    {:ok, work_item_id} = Ids.parse_work_item_id(ctx.child)
+    {:ok, work_order_id} = Ids.parse_work_order_id(ctx.work_order_id)
 
     attrs = %{
       work_order_id: work_order_id,

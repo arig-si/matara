@@ -3,9 +3,12 @@ defmodule MataraWeb.Rest.V1.ItemController do
 
   import MataraWeb.Rest.Schemas, only: [object: 1, object: 2, required_text: 1]
 
-  alias Matara.{CrossContext, Work}
-  alias MataraWeb.Rest.{Operations, Schemas}
-  alias OpenApiSpex.{Operation, Schema}
+  alias Matara.CrossContext
+  alias Matara.Work
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
+  alias OpenApiSpex.Operation
+  alias OpenApiSpex.Schema
 
   plug :require_json_object
 
@@ -15,7 +18,9 @@ defmodule MataraWeb.Rest.V1.ItemController do
   end
 
   def show(conn, scope, %{id: id}) do
-    with {:ok, found} <- CrossContext.get_item(scope, id), do: render(conn, :show, item: found)
+    item = Work.get_work_item!(scope, id)
+    waiting? = MapSet.member?(Work.approval_waiting_work_item_ids([item.id]), item.id)
+    render(conn, :show, item: {item, waiting?})
   end
 
   def children(conn, scope, %{id: id} = params) do
@@ -41,8 +46,7 @@ defmodule MataraWeb.Rest.V1.ItemController do
   def open_api_operation(:index), do: Operations.page(:list_items, "ItemListEntry", [:id])
   def open_api_operation(:show), do: Operations.read(:get_item, "ItemDetail", [:id])
 
-  def open_api_operation(:children),
-    do: Operations.page(:list_children, "ChildAllocation", [:id])
+  def open_api_operation(:children), do: Operations.page(:list_children, "ChildAllocation", [:id])
 
   def open_api_operation(:create_child) do
     fields =

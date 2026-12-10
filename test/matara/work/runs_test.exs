@@ -1,9 +1,14 @@
 defmodule Matara.Work.RunsTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
+  alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.EventStore.Projection
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Projections
 
@@ -17,7 +22,7 @@ defmodule Matara.Work.RunsTest do
 
     station = fn name, group_id ->
       {:ok, station} =
-        Revisions.create_station(owner, floor.default_revision_id, %{
+        ByID.create_station(owner, floor.default_revision_id, %{
           "group_id" => group_id,
           "name" => name
         })
@@ -26,7 +31,7 @@ defmodule Matara.Work.RunsTest do
     end
 
     {:ok, packing} =
-      Revisions.create_group(owner, floor.default_revision_id, %{
+      ByID.create_group(owner, floor.default_revision_id, %{
         "name" => "packing",
         "parent_group_id" => group.id,
         "position" => 1
@@ -36,7 +41,7 @@ defmodule Matara.Work.RunsTest do
     {packer, wrapper} = {station.("packer", packing.id), station.("wrapper", packing.id)}
 
     {:ok, _} =
-      Revisions.update_group(owner, packing.id, %{
+      ByID.update_group(owner, packing.id, %{
         "root_station_id" => packer.id,
         "position" => 1
       })
@@ -126,17 +131,13 @@ defmodule Matara.Work.RunsTest do
 
   defp crash(id, crashes),
     do:
-      Work.report_actual(@runtime, id, %{
-        "value" => "crashed",
-        "crashes" => crashes,
-        "run" => 0
-      })
+      Work.report_actual(@runtime, id, %{"value" => "crashed", "crashes" => crashes, "run" => 0})
 
   test "lists the Runs of a Floor with what is wanted and what the runtime reported", ctx do
     {:ok, _} = Work.report_actual(@runtime, ctx.child, %{"value" => "running", "run" => 0})
     runs = runs(ctx)
 
-    assert Map.keys(runs) |> Enum.sort() == Enum.sort([ctx.root, ctx.child, ctx.grandchild])
+    assert runs |> Map.keys() |> Enum.sort() == Enum.sort([ctx.root, ctx.child, ctx.grandchild])
 
     assert %{
              supplying_station_id: station_id,

@@ -3,8 +3,8 @@ defmodule MataraWeb.WorkItemMcp.Reads do
 
   alias Matara.Money
   alias Matara.Work
-  alias MataraWeb.WorkJson
   alias MataraWeb.Endpoint
+  alias MataraWeb.WorkJson
 
   def call("work_item", scope, _args) do
     with {:ok, item} <- Work.get_runner_view(scope, scope.subject_id) do
@@ -27,14 +27,13 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   end
 
   def call("work_order", scope, _args) do
-    with {:ok, item} <- Work.get_work_item(scope, scope.subject_id),
-         {:ok, work_order} <- Work.get_work_order(scope, item.work_order_id) do
-      order = WorkJson.work_order_detail({work_order, false})
+    item = Work.get_work_item!(scope, scope.subject_id)
+    work_order = Work.get_work_order!(scope, item.work_order_id)
+    order = WorkJson.work_order_detail({work_order, false})
 
-      {:ok,
-       "Work Order #{order.id}: #{order.title}\nState: #{order.state}\n#{budget(order)}" <>
-         "\n\nRequest:\n#{order.request}" <> section("Acceptance", order.acceptance)}
-    end
+    {:ok,
+     "Work Order #{order.id}: #{order.title}\nState: #{order.state}\n#{budget(order)}" <>
+       "\n\nRequest:\n#{order.request}" <> section("Acceptance", order.acceptance)}
   end
 
   def call("stations", scope, _args) do
@@ -62,9 +61,8 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   defp customer(%{kind: "work_order", customer_id: id}) when is_binary(id),
     do: "User #{id} (the Work Order's customer)"
 
-  defp customer(%{kind: "work_order", submitted_by: %{kind: "user", id: id}})
-       when is_binary(id),
-       do: "User #{id} (who submitted the Work Order)"
+  defp customer(%{kind: "work_order", submitted_by: %{kind: "user", id: id}}) when is_binary(id),
+    do: "User #{id} (who submitted the Work Order)"
 
   defp customer(%{kind: "work_order"}), do: "the Work Order's submitter"
 

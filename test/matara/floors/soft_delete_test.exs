@@ -2,16 +2,17 @@ defmodule Matara.Floors.SoftDeleteTest do
   use MataraWeb.ConnCase, async: false
   use Oban.Testing, repo: Matara.Repo
 
-  import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
-
   import Ecto.Query
+  import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
   import Matara.CrossContext, only: [hard_delete_floor: 2]
 
   alias Matara.Access.Scope
   alias Matara.Accounts
-  alias Matara.{Floors, Repo}
-  alias Matara.CrossContext.{HardDeleteFloor, ScheduleFloorHardDeletes}
+  alias Matara.CrossContext.HardDeleteFloor
+  alias Matara.CrossContext.ScheduleFloorHardDeletes
+  alias Matara.Floors
   alias Matara.Floors.Floor
+  alias Matara.Repo
 
   setup do
     {owner, token} = owner_fixture()
@@ -27,11 +28,11 @@ defmodule Matara.Floors.SoftDeleteTest do
     assert token |> request(:get, "/floors/#{floor}/revisions", %{}) |> json_response(404)
     assert token |> request(:get, "/floors/#{floor}/files", %{}) |> json_response(404)
 
-    assert token
-           |> request(:patch, "/floors/#{floor}", %{"name" => "Back"})
-           |> json_response(404)
+    assert_error_sent 404, fn ->
+      request(token, :patch, "/floors/#{floor}", %{"name" => "Back"})
+    end
 
-    assert token |> request(:delete, "/floors/#{floor}", %{}) |> json_response(404)
+    assert_error_sent 404, fn -> request(token, :delete, "/floors/#{floor}", %{}) end
 
     assert %DateTime{} = Repo.one!(from f in Floor, where: f.id == ^floor, select: f.deleted_at)
   end
@@ -56,7 +57,9 @@ defmodule Matara.Floors.SoftDeleteTest do
       "budget_nano" => 1_000
     })
 
-    assert token |> request(:delete, "/floors/#{floor}", %{}) |> json_response(409)
+    assert %{"errors" => %{"work_orders" => ["are still associated with this entry"]}} =
+             token |> request(:delete, "/floors/#{floor}", %{}) |> json_response(422)
+
     assert nil == Repo.one!(from f in Floor, where: f.id == ^floor, select: f.deleted_at)
     assert [%{"id" => ^floor}] = resource(token, :get, "/floors", %{})
   end
@@ -144,7 +147,7 @@ defmodule Matara.Floors.SoftDeleteTest do
   end
 
   defp backdate(floor, minutes) do
-    deleted_at = DateTime.add(DateTime.utc_now(), -minutes, :minute)
+    deleted_at = DateTime.shift(DateTime.utc_now(), minute: -minutes)
     Repo.update_all(from(f in Floor, where: f.id == ^floor), set: [deleted_at: deleted_at])
   end
 

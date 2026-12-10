@@ -1,5 +1,7 @@
 defmodule Matara.Floors.Floor do
+  @moduledoc false
   use Matara.Schema
+
   import Ecto.Changeset
   import Matara.Configuration
 
@@ -13,7 +15,8 @@ defmodule Matara.Floors.Floor do
   end
 
   def create_changeset(floor, attrs) do
-    changeset = rename_changeset(floor, attrs) |> cast(attrs, [:top_group_name], empty_values: [])
+    changeset =
+      floor |> rename_changeset(attrs) |> cast(attrs, [:top_group_name], empty_values: [])
 
     changeset =
       case {get_change(changeset, :name), changeset.params} do

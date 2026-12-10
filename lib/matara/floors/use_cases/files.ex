@@ -1,11 +1,15 @@
 defmodule Matara.Floors.UseCases.Files do
+  @moduledoc false
   import Ecto.Query
-  import Matara.Access.Scope, only: [is_admin: 1, is_member: 1, system: 0]
+  import Matara.Access.Scope, only: [is_admin: 1, system: 0]
 
-  alias Matara.{Files, Repo}
   alias Matara.Access.Scope
-  alias Matara.Floors.{FloorFile, Queries}
+  alias Matara.Files
+  alias Matara.Floors
+  alias Matara.Floors.FloorFile
+  alias Matara.Floors.Queries
   alias Matara.Page
+  alias Matara.Repo
 
   def put_file(scope, floor_id, upload) do
     with :ok <- authorize_file(scope, floor_id, :write_file),
@@ -125,12 +129,7 @@ defmodule Matara.Floors.UseCases.Files do
   end
 
   defp authorize_file(scope, floor_id, action) do
-    with {:ok, _floor} <- Queries.Floors.fetch_floor(floor_id), do: authorize(scope, action)
+    with {:ok, _floor} <- Queries.Floors.fetch_floor(floor_id),
+         do: Bodyguard.permit(Floors, action, scope)
   end
-
-  defp authorize(%Scope{kind: :system}, :write_file), do: :ok
-  defp authorize(%Scope{kind: :user}, :read_file), do: :ok
-  defp authorize(%Scope{kind: :runner}, :read_file), do: :ok
-  defp authorize(scope, :write_file) when is_member(scope), do: :ok
-  defp authorize(_scope, _action), do: {:error, :forbidden}
 end

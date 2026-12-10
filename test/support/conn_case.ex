@@ -19,15 +19,16 @@ defmodule MataraWeb.ConnCase do
 
   using do
     quote do
-      # The default endpoint for testing
-      @endpoint MataraWeb.Endpoint
-
       use MataraWeb, :verified_routes
+
+      import MataraWeb.ConnCase
+      import Phoenix.ConnTest
 
       # Import conveniences for testing with connections
       import Plug.Conn
-      import Phoenix.ConnTest
-      import MataraWeb.ConnCase
+
+      # The default endpoint for testing
+      @endpoint MataraWeb.Endpoint
     end
   end
 
@@ -51,7 +52,7 @@ defmodule MataraWeb.ConnCase do
     opts =
       context
       |> Map.take([:token_authenticated_at])
-      |> Enum.into([])
+      |> Enum.to_list()
 
     %{conn: log_in_user(conn, user, opts), user: user, scope: scope}
   end

@@ -1,6 +1,12 @@
 defmodule Matara.WorkOrderPageFixtures do
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
+  @moduledoc false
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Revisions
   alias Matara.Work
+  alias Matara.WorkProjections
 
   def floor_with_stations do
     projections = WorkProjections.start()
@@ -11,7 +17,7 @@ defmodule Matara.WorkOrderPageFixtures do
 
     for name <- ["builder", "tester"] do
       {:ok, _station} =
-        Revisions.create_station(customer, floor.default_revision_id, %{
+        ByID.create_station(customer, floor.default_revision_id, %{
           "group_id" => group.id,
           "name" => name
         })

@@ -3,7 +3,8 @@ defmodule Matara.Work.Events.WorkItemCancelled do
 
   use Ecto.Schema
 
-  alias Matara.Work.{Ids, WorkItemState}
+  alias Matara.Work.Ids
+  alias Matara.Work.WorkItemState
 
   @primary_key false
   embedded_schema do

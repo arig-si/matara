@@ -21,8 +21,7 @@ defmodule Matara.Work.Queries.Approvals do
 
   def answerable(_scope), do: from(request in ApprovalRequest, where: false)
 
-  def waiting(query \\ ApprovalRequest),
-    do: where(query, [request], request.state == "waiting")
+  def waiting(query \\ ApprovalRequest), do: where(query, [request], request.state == "waiting")
 
   def waiting_by_work_order(scope) do
     from request in waiting(answerable(scope)),

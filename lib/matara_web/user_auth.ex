@@ -1,11 +1,13 @@
 defmodule MataraWeb.UserAuth do
+  @moduledoc false
   use MataraWeb, :verified_routes
 
-  import Plug.Conn
   import Phoenix.Controller
+  import Plug.Conn
 
-  alias Matara.{Accounts, CrossContext}
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.CrossContext
 
   # Make the remember me cookie valid for 14 days. This should match
   # the session validity setting in UserToken.
@@ -84,8 +86,6 @@ defmodule MataraWeb.UserAuth do
 
       if token = conn.cookies[@remember_me_cookie] do
         {token, conn |> put_token_in_session(token) |> put_session(:user_remember_me, true)}
-      else
-        nil
       end
     end
   end

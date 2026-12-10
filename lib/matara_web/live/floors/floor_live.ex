@@ -1,19 +1,20 @@
 defmodule MataraWeb.Floors.FloorLive do
+  @moduledoc false
   use MataraWeb, :live_view
 
-  alias Matara.{CrossContext, Floors, Work}
-  alias Matara.Access.Scope
+  alias Matara.CrossContext
+  alias Matara.Floors
+  alias Matara.Work
   alias MataraWeb.Components.Layouts.PageContainer
-  alias MataraWeb.Floors.{FloorNotFoundError, RevisionNotFoundError, StationNotFoundError}
+  alias MataraWeb.Floors.FloorLive.Components.EditModal
+  alias MataraWeb.Floors.FloorLive.Components.Layout
+  alias MataraWeb.Floors.FloorLive.Components.RevisionCard
+  alias MataraWeb.Floors.FloorLive.Components.StationDetailsDrawer
+  alias MataraWeb.Floors.FloorLive.Components.Summary
   alias MataraWeb.Floors.FloorLive.Data
-
-  alias MataraWeb.Floors.FloorLive.Components.{
-    EditModal,
-    Layout,
-    RevisionCard,
-    StationDetailsDrawer,
-    Summary
-  }
+  alias MataraWeb.Floors.FloorNotFoundError
+  alias MataraWeb.Floors.RevisionNotFoundError
+  alias MataraWeb.Floors.StationNotFoundError
 
   @page_size 20
 
@@ -64,7 +65,9 @@ defmodule MataraWeb.Floors.FloorLive do
     %{current_scope: scope, floor_id: id} = socket.assigns
     edit = Data.Edit.draft(socket.assigns.edit, params)
 
-    case CrossContext.rename_floor(scope, id, Data.Edit.attrs(edit)) do
+    attrs = Data.Edit.attrs(edit)
+
+    case with_floor(scope, id, &CrossContext.update_floor(scope, &1, attrs)) do
       {:ok, _floor} -> {:noreply, assign(socket, edit: nil)}
       {:error, reason} -> {:noreply, assign(socket, edit: Data.Edit.not_saved(edit, reason))}
     end
@@ -77,7 +80,9 @@ defmodule MataraWeb.Floors.FloorLive do
     do: {:noreply, update(socket, :edit, &%{&1 | confirming?: false})}
 
   def handle_event("delete_floor", _params, socket) do
-    case CrossContext.delete_floor(socket.assigns.current_scope, socket.assigns.floor_id) do
+    %{current_scope: scope, floor_id: id} = socket.assigns
+
+    case with_floor(scope, id, &CrossContext.delete_floor(scope, &1)) do
       {:ok, _floor} ->
         {:noreply, push_navigate(socket, to: ~p"/floors")}
 
@@ -89,6 +94,13 @@ defmodule MataraWeb.Floors.FloorLive do
   @impl true
   def handle_info(message, socket) when message in [:floors_changed, :work_orders_changed],
     do: {:noreply, refresh(socket)}
+
+  # Another session can delete the Floor while this one has it open.
+  defp with_floor(scope, id, write) do
+    write.(Floors.get_floor!(scope, id))
+  rescue
+    Ecto.NoResultsError -> {:error, :not_found}
+  end
 
   defp revision_number(%{"revision" => value}) do
     case Integer.parse(to_string(value)) do
@@ -135,7 +147,10 @@ defmodule MataraWeb.Floors.FloorLive do
       <PageContainer.page_container>
         <Layout.page>
           <:summary>
-            <Summary.summary data={@summary} editable?={Scope.admin?(@current_scope)} />
+            <Summary.summary
+              data={@summary}
+              editable?={Bodyguard.permit?(Floors, :update_floor, @current_scope)}
+            />
           </:summary>
           <:revision>
             <RevisionCard.revision_card

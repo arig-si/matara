@@ -2,23 +2,23 @@ defmodule MataraWeb.Rest.V1.UserController do
   use MataraWeb.Rest.Controller
 
   alias Matara.Accounts
-  alias MataraWeb.Rest.{Operations, Schemas}
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
 
   plug :require_json_object
 
   def index(conn, scope, params),
     do: respond(conn, Accounts.list_users(scope, page_params(params)))
 
-  def create(conn, scope, _params),
-    do: respond(conn, Accounts.create_user(scope, conn.body_params), :created)
+  def create(conn, scope, _params) do
+    with {:ok, user} <- Accounts.create_user(scope, conn.body_params),
+         do: conn |> put_status(:created) |> render(:show, user: user)
+  end
 
-  def show(conn, scope, %{id: id}), do: respond(conn, Accounts.get_user(scope, id))
+  def show(conn, scope, %{id: id}), do: render(conn, :show, user: Accounts.get_user!(scope, id))
 
   def open_api_operation(:index),
-    do: %{
-      Operations.page(:list_users, "User", [])
-      | description: "Owner only. Ordered by ID."
-    }
+    do: %{Operations.page(:list_users, "User", []) | description: "Owner only. Ordered by ID."}
 
   def open_api_operation(:create) do
     Operations.write(

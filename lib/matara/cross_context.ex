@@ -1,9 +1,17 @@
 defmodule Matara.CrossContext do
-  alias Matara.{Accounts, Floors, Repo, Repositories, Revisions}
-  alias Matara.Access.{AccessToken, Principal, Scope, Tokens}
+  @moduledoc false
+  alias Matara.Access.AccessToken
+  alias Matara.Access.Principal
+  alias Matara.Access.Scope
+  alias Matara.Access.Tokens
+  alias Matara.Accounts
+  alias Matara.Floors
+  alias Matara.Floors.Floor
+  alias Matara.Input
+  alias Matara.Repo
+  alias Matara.Repositories
+  alias Matara.Revisions
   alias Matara.Work
-
-  import Matara.Floors, only: [floor_projection: 2]
 
   def list_floors(scope, page) do
     with {:ok, page} <- Floors.list_floors(scope, page, Revisions.visible_floor_ids(scope)) do
@@ -60,26 +68,23 @@ defmodule Matara.CrossContext do
     end
   end
 
-  def get_floor(scope, id) do
-    with {:ok, floor} <- Floors.get_floor(scope, id) do
-      numbers = Revisions.revision_numbers(default_revision_ids([floor]))
-      {:ok, Map.put(floor, :default_revision_number, numbers[floor.default_revision_id])}
-    end
-  end
-
-  def get_floor_overview(scope, id) do
-    with {:ok, floor} <- get_floor(scope, id),
-         {:ok, stats} <- Work.floor_work_order_stats(scope, [floor.id]) do
+  def floor_overview(scope, %Floor{} = floor) do
+    with {:ok, stats} <- Work.floor_work_order_stats(scope, [floor.id]) do
       default_ids = default_revision_ids([floor])
+      numbers = Revisions.revision_numbers(default_ids)
 
       {:ok,
-       Map.merge(floor, %{
+       %{
+         id: floor.id,
+         name: floor.name,
+         default_revision_id: floor.default_revision_id,
+         default_revision_number: numbers[floor.default_revision_id],
          open: get_in(stats, [floor.id, :open]) || 0,
          needs_you: get_in(stats, [floor.id, :needs_you]) || 0,
          revision_count: Map.get(Revisions.revision_counts([floor.id]), floor.id, 0),
          station_count:
            Map.get(Revisions.station_counts(default_ids), floor.default_revision_id, 0)
-       })}
+       }}
     end
   end
 
@@ -89,57 +94,67 @@ defmodule Matara.CrossContext do
   def create_floor(scope, attrs) do
     transact_change(fn ->
       with {:ok, floor} <- Floors.create_floor(scope, attrs),
-           {:ok, revision} <- Revisions.create_first_revision(scope, floor),
-           {:ok, floor} <- Floors.set_default_revision(scope, floor, revision.id) do
-        {:ok, floor_projection(floor, revision.number)}
+           {:ok, revision} <- Revisions.create_first_revision(scope, floor) do
+        Floors.update_floor(scope, floor, %{default_revision_id: revision.id})
       end
     end)
   end
 
-  def rename_floor(scope, id, attrs) do
+  def update_floor(scope, %Floor{} = floor, attrs) do
     transact_change(fn ->
-      with {:ok, floor} <- Floors.rename_floor(scope, id, attrs),
-           {:ok, revision} <- Revisions.fetch_floor_revision(floor.id, floor.default_revision_id),
-           :ok <- check_default_selection(attrs, revision) do
-        {:ok, floor_projection(floor, revision.number)}
+      with {:ok, floor} <- Floors.update_floor(scope, floor, attrs),
+           :ok <- check_default_selection(floor, attrs) do
+        {:ok, floor}
       end
     end)
   end
 
-  defp check_default_selection(attrs, revision) do
+  defp check_default_selection(floor, attrs) do
     if Map.has_key?(attrs, "default_revision_id") or Map.has_key?(attrs, :default_revision_id) do
-      with {:ok, _station_id} <- Revisions.find_top_root_station_id(revision.id), do: :ok
+      case Revisions.find_top_root_station_id(floor.default_revision_id) do
+        {:ok, _station_id} ->
+          :ok
+
+        {:error, :conflict} ->
+          Input.refuse(
+            floor,
+            :default_revision_id,
+            "has a group without a Root Station",
+            validation: :root_stations
+          )
+      end
     else
       :ok
     end
   end
 
-  def delete_floor(scope, id) do
+  def delete_floor(scope, %Floor{} = floor) do
     transact_change(fn ->
-      with {:ok, floor} <- Floors.mark_floor_deleted(scope, id),
-           {:ok, revision} <- Revisions.fetch_floor_revision(floor.id, floor.default_revision_id) do
+      with {:ok, floor} <- Floors.delete_floor(scope, floor) do
         if Work.floor_has_work_orders?(floor.id),
-          do: {:error, :conflict},
-          else: {:ok, floor_projection(floor, revision.number)}
+          do: Input.refuse(floor, :work_orders, "are still associated with this entry"),
+          else: {:ok, floor}
       end
     end)
   end
 
   def hard_delete_floor(scope, id) do
-    with {:ok, _floor} <- Floors.fetch_deleted_floor(scope, id),
+    with true <- Floors.floor_deleted?(id) || {:error, :not_found},
          :ok <- Revisions.delete_floor_skills(scope, id) do
       Floors.hard_delete_floor(scope, id)
     end
   end
 
   def list_floor_files(scope, floor_id, page) do
-    with {:ok, _floor} <- Revisions.fetch_visible_floor(scope, floor_id),
-         do: Floors.list_files(scope, floor_id, page, Work.attached_files(scope))
+    if Revisions.floor_visible?(scope, floor_id),
+      do: Floors.list_files(scope, floor_id, page, Work.attached_files(scope)),
+      else: {:error, :not_found}
   end
 
   def get_floor_file(scope, floor_id, sha256) do
-    with {:ok, _floor} <- Revisions.fetch_visible_floor(scope, floor_id),
-         do: Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope))
+    if Revisions.floor_visible?(scope, floor_id),
+      do: Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope)),
+      else: {:error, :not_found}
   end
 
   def create_repository(scope, work_item_id, attrs) do
@@ -170,11 +185,6 @@ defmodule Matara.CrossContext do
 
   defdelegate list_screen_orders(scope, limit), to: Work, as: :list_screen_work_orders
 
-  def get_order(scope, order_id) do
-    with {:ok, order} <- Work.get_work_order(scope, order_id),
-         do: {:ok, {order, Work.work_order_approval_waiting?(order.id)}}
-  end
-
   def list_items(scope, order_id, page) do
     with {:ok, page} <- Work.list_work_items(scope, order_id, page) do
       waiting = page.data |> Enum.map(& &1.id) |> Work.approval_waiting_work_item_ids()
@@ -182,17 +192,13 @@ defmodule Matara.CrossContext do
     end
   end
 
-  def get_item(scope, item_id) do
-    with {:ok, item} <- Work.get_work_item(scope, item_id),
-         do:
-           {:ok, {item, MapSet.member?(Work.approval_waiting_work_item_ids([item.id]), item.id)}}
-  end
-
   def authenticate_token(raw) do
-    with {:token, {:ok, token}} <- {:token, Tokens.fetch_by_raw(raw)} do
-      to_owner(token, &Accounts.authenticate_token/1, &Work.authenticate_runner_token/1)
-    else
-      {:token, {:error, :not_found}} -> {:error, :token_not_found}
+    case {:token, Tokens.fetch_by_raw(raw)} do
+      {:token, {:ok, token}} ->
+        to_owner(token, &Accounts.authenticate_token/1, &Work.authenticate_runner_token/1)
+
+      {:token, {:error, :not_found}} ->
+        {:error, :token_not_found}
     end
   end
 
@@ -213,7 +219,7 @@ defmodule Matara.CrossContext do
          do:
            to_owner(
              token,
-             &Accounts.revoke_token(scope, &1),
+             &Accounts.delete_access_token(scope, &1),
              &Work.revoke_runner_token(scope, &1)
            )
   end
@@ -226,8 +232,7 @@ defmodule Matara.CrossContext do
   end
 
   defp to_owner(%AccessToken{principal: %Principal{kind: kind}} = token, accounts, _work)
-       when kind in ["user", "runtime"],
-       do: accounts.(token)
+       when kind in ["user", "runtime"], do: accounts.(token)
 
   defp to_owner(%AccessToken{principal: %Principal{kind: "runner"}} = token, _accounts, work),
     do: work.(token)

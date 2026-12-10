@@ -5,23 +5,21 @@ defmodule Matara.Work.WorkOrder.WorkItem do
 
   import Ecto.Changeset
 
-  alias Matara.Work.Events.{
-    WorkItemAccepted,
-    WorkItemAmended,
-    WorkItemBudgetChanged,
-    WorkItemCancelled,
-    WorkItemCommitted,
-    WorkItemCreated,
-    WorkItemPaused,
-    WorkItemProfileChanged,
-    WorkItemPushedBack,
-    WorkItemRejected,
-    WorkItemResumed,
-    WorkItemReturned,
-    WorkItemSpendReported
-  }
-
-  alias Matara.Work.{Ids, WorkItemState}
+  alias Matara.Work.Events.WorkItemAccepted
+  alias Matara.Work.Events.WorkItemAmended
+  alias Matara.Work.Events.WorkItemBudgetChanged
+  alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.Events.WorkItemCommitted
+  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkItemPaused
+  alias Matara.Work.Events.WorkItemProfileChanged
+  alias Matara.Work.Events.WorkItemPushedBack
+  alias Matara.Work.Events.WorkItemRejected
+  alias Matara.Work.Events.WorkItemResumed
+  alias Matara.Work.Events.WorkItemReturned
+  alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.Work.Ids
+  alias Matara.Work.WorkItemState
 
   @primary_key false
   embedded_schema do
@@ -123,8 +121,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   def add_child(%__MODULE__{} = item, child_id),
     do: update(item, child_ids: item.child_ids ++ [child_id])
 
-  def add_ask(%__MODULE__{} = item, ask_id),
-    do: update(item, ask_ids: item.ask_ids ++ [ask_id])
+  def add_ask(%__MODULE__{} = item, ask_id), do: update(item, ask_ids: item.ask_ids ++ [ask_id])
 
   def amend(item, params) do
     given =
@@ -151,9 +148,8 @@ defmodule Matara.Work.WorkOrder.WorkItem do
 
   def ended?(item), do: item.state in @ended_states
 
-  def budget_change(%{state: :in_work} = item, _resume?)
-      when item.spent_nano >= item.budget_nano,
-      do: :paused
+  def budget_change(%{state: :in_work} = item, _resume?) when item.spent_nano >= item.budget_nano,
+    do: :paused
 
   def budget_change(%{state: :paused} = item, true) when item.spent_nano < item.budget_nano,
     do: :resumed

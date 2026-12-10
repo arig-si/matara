@@ -44,6 +44,7 @@ defmodule Matara.MixProject do
     [
       {:hammer, "~> 7.0"},
       {:bcrypt_elixir, "~> 3.0"},
+      {:bodyguard, "~> 2.4"},
       {:exile, "0.15.0"},
       {:mdex, "0.15.0"},
       {:phoenix, "~> 1.8.17"},
@@ -75,6 +76,8 @@ defmodule Matara.MixProject do
       {:telemetry_poller, "~> 1.0"},
       {:reach, "~> 2.8", only: [:dev, :test], runtime: false},
       {:ex_ast, "~> 0.16.0", only: [:dev, :test], runtime: false, override: true},
+      {:usage_rules, "~> 1.3", only: :dev, runtime: false},
+      {:styler, "~> 1.12", only: [:dev, :test], runtime: false},
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.2"},
       {:typeid_elixir, "~> 1.1"},

@@ -5,15 +5,12 @@ defmodule MataraWeb.Floors.FloorLive.Components.RevisionCard do
   import MataraWeb.Components.MishkaTypography, only: [mishka_h2: 1]
 
   alias MataraWeb.Components.MishkaCard
-
-  alias MataraWeb.Floors.FloorLive.Components.{
-    Marks,
-    References,
-    RevisionPicker,
-    Settings,
-    ShapeSketch,
-    Skills
-  }
+  alias MataraWeb.Floors.FloorLive.Components.Marks
+  alias MataraWeb.Floors.FloorLive.Components.References
+  alias MataraWeb.Floors.FloorLive.Components.RevisionPicker
+  alias MataraWeb.Floors.FloorLive.Components.Settings
+  alias MataraWeb.Floors.FloorLive.Components.ShapeSketch
+  alias MataraWeb.Floors.FloorLive.Components.Skills
 
   attr :switch, :map, required: true
   attr :contents, :map, required: true

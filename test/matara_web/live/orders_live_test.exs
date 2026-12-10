@@ -3,18 +3,15 @@ defmodule MataraWeb.OrdersLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias Matara.{
-    AcceptanceFixtures,
-    Accounts,
-    CrossContext,
-    Floors,
-    Repo,
-    Revisions,
-    WorkProjections
-  }
-
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Repo
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Views
+  alias Matara.WorkProjections
 
   setup %{conn: conn} do
     owner = AcceptanceFixtures.user(:owner)
@@ -25,7 +22,7 @@ defmodule MataraWeb.OrdersLiveTest do
     assert {:ok, %{data: [group]}} = Revisions.list_groups(viewer, revision, %{})
 
     assert {:ok, _station} =
-             Revisions.create_station(viewer, revision, %{
+             ByID.create_station(viewer, revision, %{
                "group_id" => group.id,
                "name" => "build"
              })
@@ -111,7 +108,7 @@ defmodule MataraWeb.OrdersLiveTest do
 
   test "an order on a deleted Floor still shows its Floor", ctx do
     order = submit(ctx, ctx.viewer, "Ship from a deleted Floor")
-    assert {:ok, _} = Floors.mark_floor_deleted(ctx.viewer, ctx.floor.id)
+    assert {:ok, _} = ByID.mark_floor_deleted(ctx.viewer, ctx.floor.id)
     WorkProjections.settle(ctx.projections)
 
     assert {:ok, view, _html} = live(ctx.conn, ~p"/orders")

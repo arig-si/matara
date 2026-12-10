@@ -3,9 +3,16 @@ defmodule Matara.Work.RunnerViewTest do
 
   import Ecto.Query
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Extensions, Revisions}
-  alias Matara.Access.{Scope, Tokens}
+  alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
+  alias Matara.Access.Tokens
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.EventStore.Projection
+  alias Matara.Extensions
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Projections
   alias Matara.Work.Views.WorkItem
@@ -22,7 +29,7 @@ defmodule Matara.Work.RunnerViewTest do
 
     station = fn attrs ->
       {:ok, station} =
-        Revisions.create_station(
+        ByID.create_station(
           owner,
           floor.default_revision_id,
           Map.put(attrs, "group_id", group.id)
@@ -87,7 +94,7 @@ defmodule Matara.Work.RunnerViewTest do
   end
 
   defp ended_ago(id, seconds) do
-    ended_at = DateTime.add(DateTime.utc_now(), -seconds, :second)
+    ended_at = DateTime.shift(DateTime.utc_now(), second: -seconds)
     {1, _} = Repo.update_all(from(i in WorkItem, where: i.id == ^id), set: [ended_at: ended_at])
   end
 
@@ -277,7 +284,7 @@ defmodule Matara.Work.RunnerViewTest do
   describe "work_item_ended?/1 and subscribe_work_item_ended/1" do
     test "tells the subscriber when the Work Item ends", ctx do
       :ok = Work.subscribe_work_item_ended(ctx.child)
-      {:ok, item} = Work.get_work_item(ctx.packer_runner, ctx.child)
+      item = Work.get_work_item!(ctx.packer_runner, ctx.child)
       refute Work.work_item_ended?(item)
 
       {:ok, _} = Work.cancel_work_item(ctx.supplier, ctx.child, %{"reason" => "Late"})
@@ -285,7 +292,7 @@ defmodule Matara.Work.RunnerViewTest do
 
       child = ctx.child
       assert_receive {:work_item_ended, ^child}
-      {:ok, item} = Work.get_work_item(ctx.packer_runner, ctx.child)
+      item = Work.get_work_item!(ctx.packer_runner, ctx.child)
       assert Work.work_item_ended?(item)
     end
 

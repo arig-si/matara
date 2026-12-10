@@ -5,26 +5,24 @@ defmodule Matara.Work.Views.WorkItem do
   import Ecto.Query
 
   alias Ecto.Multi
-
-  alias Matara.Work.Events.{
-    WorkItemAccepted,
-    WorkItemAmended,
-    WorkItemBudgetChanged,
-    WorkItemCancelled,
-    WorkItemCommitted,
-    WorkItemCreated,
-    WorkItemPaused,
-    WorkItemProfileChanged,
-    WorkItemPushedBack,
-    WorkItemRejected,
-    WorkItemResumed,
-    WorkItemReturned,
-    WorkItemSpendReported
-  }
-
-  alias Matara.Work.Text
+  alias Matara.Work.Events.WorkItemAccepted
+  alias Matara.Work.Events.WorkItemAmended
+  alias Matara.Work.Events.WorkItemBudgetChanged
+  alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.Events.WorkItemCommitted
+  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkItemPaused
+  alias Matara.Work.Events.WorkItemProfileChanged
+  alias Matara.Work.Events.WorkItemPushedBack
+  alias Matara.Work.Events.WorkItemRejected
+  alias Matara.Work.Events.WorkItemResumed
+  alias Matara.Work.Events.WorkItemReturned
+  alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Ids
-  alias Matara.Work.Views.{WorkItemAttachment, WorkItemRunner, WorkItemWanted}
+  alias Matara.Work.Text
+  alias Matara.Work.Views.WorkItemAttachment
+  alias Matara.Work.Views.WorkItemRunner
+  alias Matara.Work.Views.WorkItemWanted
 
   @primary_key {:id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid}
   schema "work_item_views" do

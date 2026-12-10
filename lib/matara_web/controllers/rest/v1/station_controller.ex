@@ -4,7 +4,8 @@ defmodule MataraWeb.Rest.V1.StationController do
   import MataraWeb.Rest.Operations, only: [write: 4, write: 5]
 
   alias Matara.Revisions
-  alias MataraWeb.Rest.{Operations, Schemas}
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
   alias OpenApiSpex.Schema
 
   plug :require_json_object when action not in [:create, :update]
@@ -14,18 +15,29 @@ defmodule MataraWeb.Rest.V1.StationController do
 
   def create(conn, scope, %{id: id}) do
     with_private_body(conn, fn conn, attrs ->
-      respond(conn, Revisions.create_station(scope, id, attrs), :created)
+      revision = Revisions.get_revision!(scope, id)
+      attrs = Map.put(attrs, "revision_id", revision.id)
+
+      with {:ok, station} <- Revisions.create_station(scope, attrs),
+           do: conn |> put_status(:created) |> render(:show, station: station)
     end)
   end
 
   def update(conn, scope, %{id: id}) do
     with_private_body(conn, fn conn, attrs ->
-      respond(conn, Revisions.update_station(scope, id, attrs))
+      station = Revisions.get_station!(scope, id)
+
+      with {:ok, station} <- Revisions.update_station(scope, station, attrs),
+           do: render(conn, :show, station: station)
     end)
   end
 
-  def delete(conn, scope, %{id: id}),
-    do: respond(conn, Revisions.delete_station(scope, id))
+  def delete(conn, scope, %{id: id}) do
+    station = Revisions.get_station!(scope, id)
+
+    with {:ok, station} <- Revisions.delete_station(scope, station),
+         do: render(conn, :show, station: station)
+  end
 
   def setup(conn, scope, %{id: id}), do: respond(conn, Revisions.station_setup(scope, id))
 

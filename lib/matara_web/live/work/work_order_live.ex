@@ -1,38 +1,34 @@
 defmodule MataraWeb.Work.WorkOrderLive do
+  @moduledoc false
   use MataraWeb, :live_view
 
-  import Matara.Access.Scope, only: [is_member: 1]
-
-  alias MataraWeb.Components.Layouts.PageContainer
-
   alias Matara.Work
+  alias MataraWeb.Components.Layouts.PageContainer
   alias MataraWeb.OrderNotFoundError
+  alias MataraWeb.Work.WorkOrderLive.Components.Gantt
+  alias MataraWeb.Work.WorkOrderLive.Components.Layout
+  alias MataraWeb.Work.WorkOrderLive.Components.NeedsYou
+  alias MataraWeb.Work.WorkOrderLive.Components.Outcome
+  alias MataraWeb.Work.WorkOrderLive.Components.Request
+  alias MataraWeb.Work.WorkOrderLive.Components.Summary
+  alias MataraWeb.Work.WorkOrderLive.Components.WorkItemDetails
   alias MataraWeb.Work.WorkOrderLive.Data
 
-  alias MataraWeb.Work.WorkOrderLive.Components.{
-    Gantt,
-    Layout,
-    NeedsYou,
-    Outcome,
-    Request,
-    Summary
-  }
-
-  alias MataraWeb.Work.WorkOrderLive.Components.WorkItemDetails
-
-  @tick :timer.seconds(30)
+  @tick to_timeout(second: 30)
 
   @impl true
   def mount(_params, _session, socket) do
-    {:ok,
-     assign(socket,
-       order_id: nil,
-       drafts: %{},
-       errors: %{},
-       cancelling?: false,
-       changing_budget?: false,
-       answered: %{}
-     )}
+    socket =
+      assign(socket,
+        order_id: nil,
+        drafts: %{},
+        errors: %{},
+        cancelling?: false,
+        changing_budget?: false,
+        answered: %{}
+      )
+
+    {:ok, attach_hook(socket, :refuse_onlookers, :handle_event, &refuse_onlookers/3)}
   end
 
   @impl true
@@ -46,14 +42,6 @@ defmodule MataraWeb.Work.WorkOrderLive do
   end
 
   @impl true
-  def handle_event(_event, _params, %{assigns: %{current_scope: scope}} = socket)
-      when not is_member(scope) do
-    {:noreply,
-     socket
-     |> put_flash(:error, "You can look at this Work Order but you cannot act on it.")
-     |> refresh()}
-  end
-
   def handle_event("draft_answer", %{"ask_id" => id, "answer" => text}, socket) do
     {:noreply,
      assign(socket,
@@ -65,12 +53,10 @@ defmodule MataraWeb.Work.WorkOrderLive do
   def handle_event("answer_ask", %{"ask_id" => id, "answer" => text}, socket) do
     socket = assign(socket, drafts: Map.put(socket.assigns.drafts, id, text))
 
-    cond do
-      String.trim(text) == "" ->
-        {:noreply, put_error(socket, id, "Write an answer before sending it.")}
-
-      true ->
-        {:noreply, answer(socket, id, text)}
+    if String.trim(text) == "" do
+      {:noreply, put_error(socket, id, "Write an answer before sending it.")}
+    else
+      {:noreply, answer(socket, id, text)}
     end
   end
 
@@ -172,6 +158,20 @@ defmodule MataraWeb.Work.WorkOrderLive do
   def handle_info(:tick, socket) do
     socket = refresh(socket)
     {:noreply, schedule_tick(socket)}
+  end
+
+  defp refuse_onlookers(_event, _params, socket) do
+    %{current_scope: scope, summary: summary} = socket.assigns
+    root = %{id: summary.root_item_id, parent_id: nil}
+
+    if Bodyguard.permit?(Work, :change_budget, scope, root) do
+      {:cont, socket}
+    else
+      {:halt,
+       socket
+       |> put_flash(:error, "You can look at this Work Order but you cannot act on it.")
+       |> refresh()}
+    end
   end
 
   defp answer(socket, id, text) do

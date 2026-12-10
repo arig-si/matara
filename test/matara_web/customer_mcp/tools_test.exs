@@ -1,11 +1,16 @@
 defmodule MataraWeb.CustomerMcp.ToolsTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
-  alias Matara.Work
-  alias Matara.Work.Ids
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
   alias Matara.Files.File
   alias Matara.Floors.FloorFile
+  alias Matara.Revisions
+  alias Matara.Work
+  alias Matara.Work.Ids
+  alias Matara.WorkProjections
   alias MataraWeb.CustomerMcp.Tools
   alias MataraWeb.WorkJson
 
@@ -25,7 +30,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   ]
 
   test "discovery exposes the nine tools in catalog order with a guide and closed input schema" do
-    definitions = Tools.definitions() |> json_keys()
+    definitions = json_keys(Tools.definitions())
     assert Enum.map(definitions, &Map.fetch!(&1, "name")) == Enum.map(@catalog, &elem(&1, 0))
 
     for {definition, {name, required, optional, guide_phrases}} <- Enum.zip(definitions, @catalog) do
@@ -174,8 +179,9 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     end
 
     for delta <- [-9_223_372_036_854_775_808, 9_223_372_036_854_775_807] do
-      assert {:error, :not_found} =
-               call(member, "add_budget", %{"work_order_id" => order_id, "delta_nano" => delta})
+      assert_raise Ecto.NoResultsError, fn ->
+        call(member, "add_budget", %{"work_order_id" => order_id, "delta_nano" => delta})
+      end
     end
   end
 
@@ -189,13 +195,13 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       assert {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})
 
       assert {:ok, _lead} =
-               Revisions.create_station(owner, revision, %{
+               ByID.create_station(owner, revision, %{
                  "group_id" => group.id,
                  "name" => "lead"
                })
 
       assert {:ok, helper} =
-               Revisions.create_station(owner, revision, %{
+               ByID.create_station(owner, revision, %{
                  "group_id" => group.id,
                  "name" => "helper"
                })
@@ -212,7 +218,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
     test "discovery and create use the Work Order title limit in grapheme clusters",
          %{member: member, floor: floor} do
-      definitions = Tools.definitions() |> json_keys()
+      definitions = json_keys(Tools.definitions())
       create = Enum.find(definitions, &(&1["name"] == "create_work_order"))
       title_schema = get_in(create, ["inputSchema", "properties", "title"])
 
@@ -601,13 +607,11 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   defp get_order(scope, id) do
-    with {:ok, work_order} <- Work.get_work_order(scope, id),
-         do: {:ok, WorkJson.work_order_detail({work_order, false})}
+    {:ok, WorkJson.work_order_detail({Work.get_work_order!(scope, id), false})}
   end
 
   defp get_item(scope, id) do
-    with {:ok, item} <- Work.get_work_item(scope, id),
-         do: {:ok, WorkJson.work_item_detail({item, false}, scope)}
+    {:ok, WorkJson.work_item_detail({Work.get_work_item!(scope, id), false}, scope)}
   end
 
   defp act(scope, id, action, attrs) do

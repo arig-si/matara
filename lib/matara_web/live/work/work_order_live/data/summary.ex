@@ -1,7 +1,10 @@
 defmodule MataraWeb.Work.WorkOrderLive.Data.Summary do
   @moduledoc false
 
-  alias MataraWeb.Work.WorkOrderLive.Data.{ItemCounts, Pause, Phase, Stage}
+  alias MataraWeb.Work.WorkOrderLive.Data.ItemCounts
+  alias MataraWeb.Work.WorkOrderLive.Data.Pause
+  alias MataraWeb.Work.WorkOrderLive.Data.Phase
+  alias MataraWeb.Work.WorkOrderLive.Data.Stage
   alias MataraWeb.Work.WorkOrderLive.Format
 
   def build(source) do

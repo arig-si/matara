@@ -1,9 +1,11 @@
 defmodule Matara.Revisions.Queries.Profiles do
+  @moduledoc false
   import Ecto.Query
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2]
 
   alias Matara.Repo
-  alias Matara.Revisions.{Profile, Station}
+  alias Matara.Revisions.Profile
+  alias Matara.Revisions.Station
 
   def select_profile(revision_id, station_id, name) do
     with {:ok, station} <- Repo.fetch(in_revision(Station, revision_id), station_id) do

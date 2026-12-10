@@ -1,8 +1,11 @@
 defmodule MataraWeb.Rest.V1.TokenJSON do
   alias Matara.Access.AccessToken
-  alias Matara.Accounts.{RuntimePrincipal, UserPrincipal}
+  alias Matara.Accounts.RuntimePrincipal
+  alias Matara.Accounts.UserPrincipal
   alias Matara.Work
   alias Matara.Work.RunnerPrincipal
+
+  def create(%{token: %AccessToken{id: id, token: token}}), do: %{data: %{id: id, token: token}}
 
   def show(%{token: %AccessToken{id: id, principal: principal}}) do
     {:ok, parsed} = parse_principal(principal)

@@ -2,20 +2,16 @@ defmodule Matara.Work.WorkOrder.BudgetTest do
   use ExUnit.Case, async: true
 
   alias Matara.Input
-
-  alias Matara.Work.Events.{
-    WorkItemBudgetChanged,
-    WorkItemCommitted,
-    WorkItemCreated,
-    WorkItemPaused,
-    WorkItemRejected,
-    WorkItemResumed,
-    WorkItemSpendReported
-  }
-
-  alias Matara.WorkTexts
+  alias Matara.Work.Events.WorkItemBudgetChanged
+  alias Matara.Work.Events.WorkItemCommitted
+  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkItemPaused
+  alias Matara.Work.Events.WorkItemRejected
+  alias Matara.Work.Events.WorkItemResumed
+  alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Ids
   alias Matara.Work.WorkOrder
+  alias Matara.WorkTexts
 
   setup do
     root = Ids.new_work_item_id()

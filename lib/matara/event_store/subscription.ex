@@ -1,4 +1,5 @@
 defmodule Matara.EventStore.Subscription do
+  @moduledoc false
   use Ecto.Schema
 
   schema "event_store_subscriptions" do

@@ -9,6 +9,7 @@ defmodule MataraWeb.Components.MishkaCollapse do
   **Documentation:** https://mishka.tools/chelekom/docs/collapse
   """
   use Phoenix.Component
+
   alias Phoenix.LiveView.JS
 
   @doc """
@@ -78,7 +79,7 @@ defmodule MataraWeb.Components.MishkaCollapse do
   slot :inner_block, required: true, doc: "The collapsible content"
 
   def mishka_collapse(assigns) do
-    assigns = assigns |> assign(:item_id, "#{assigns.id}-item")
+    assigns = assign(assigns, :item_id, "#{assigns.id}-item")
 
     ~H"""
     <div

@@ -4,8 +4,8 @@ defmodule MataraWeb.WorkItemMcp.Forward do
 
   import Plug.Conn
 
-  alias Matara.Revisions
   alias Matara.Floors
+  alias Matara.Revisions
   alias Matara.Work
   alias MataraWeb.HttpRelay
   alias MataraWeb.Rest.Errors
@@ -35,13 +35,9 @@ defmodule MataraWeb.WorkItemMcp.Forward do
     HttpRelay.with_body(conn, item_id, fn conn, body ->
       # Recheck after subscribing so an item that ended while reading the
       # request body or declaration cannot dispatch.
-      with {:ok, item} <- Work.get_work_item(scope, item_id),
-           false <- Work.work_item_ended?(item) do
-        dispatch(conn, item_id, name, declaration, body)
-      else
-        true -> HttpRelay.item_ended(conn)
-        {:error, reason} -> Errors.context(conn, reason)
-      end
+      if Work.work_item_ended?(Work.get_work_item!(scope, item_id)),
+        do: HttpRelay.item_ended(conn),
+        else: dispatch(conn, item_id, name, declaration, body)
     end)
   end
 

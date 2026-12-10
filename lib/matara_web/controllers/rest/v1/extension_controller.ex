@@ -4,20 +4,25 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
   import MataraWeb.Rest.Schemas, only: [ref: 1]
 
   alias Matara.Extensions
-  alias MataraWeb.Rest.{Operations, Schemas}
-  alias OpenApiSpex.{Header, Operation}
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
+  alias OpenApiSpex.Header
+  alias OpenApiSpex.Operation
 
   plug :require_json_object
 
-  def index(conn, scope, params),
-    do: respond(conn, Extensions.list(scope, page_params(params)))
+  def index(conn, scope, params), do: respond(conn, Extensions.list(scope, page_params(params)))
 
   def update(conn, scope, _params),
     do:
       respond(conn, Extensions.register(scope, conn.path_params["identifier"], conn.body_params))
 
-  def delete(conn, scope, _params),
-    do: respond(conn, Extensions.delete(scope, conn.path_params["identifier"]))
+  def delete(conn, scope, _params) do
+    extension = Extensions.get_extension!(scope, conn.path_params["identifier"])
+
+    with {:ok, extension} <- Extensions.delete_extension(scope, extension),
+         do: render(conn, :show, extension: extension)
+  end
 
   def open_api_operation(:index) do
     params = Operations.pagination_parameters(ref("ExtensionIdentifier"))
@@ -69,10 +74,5 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
   end
 
   defp identifier_parameter,
-    do:
-      Operations.path_parameter(
-        :identifier,
-        ref("ExtensionIdentifier"),
-        "Extension identifier"
-      )
+    do: Operations.path_parameter(:identifier, ref("ExtensionIdentifier"), "Extension identifier")
 end

@@ -15,6 +15,8 @@ defmodule MataraWeb.Components.MishkaTypography do
   """
   use Phoenix.Component
 
+  alias Phoenix.LiveView.Rendered
+
   @doc """
   The `h1` component renders a large header text with customizable size, color, and other styling options.
   It is used to display primary headings in your layout.
@@ -51,7 +53,7 @@ defmodule MataraWeb.Components.MishkaTypography do
 
   slot :inner_block, required: true, doc: "Inner block that renders HEEx content"
 
-  @spec mishka_h1(map()) :: Phoenix.LiveView.Rendered.t()
+  @spec mishka_h1(map()) :: Rendered.t()
   def mishka_h1(assigns) do
     ~H"""
     <h1
@@ -105,7 +107,7 @@ defmodule MataraWeb.Components.MishkaTypography do
 
   slot :inner_block, required: true, doc: "Inner block that renders HEEx content"
 
-  @spec mishka_h2(map()) :: Phoenix.LiveView.Rendered.t()
+  @spec mishka_h2(map()) :: Rendered.t()
   def mishka_h2(assigns) do
     ~H"""
     <h2

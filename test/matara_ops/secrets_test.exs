@@ -3,7 +3,10 @@ defmodule MataraOps.SecretsTest do
 
   import Matara.AcceptanceFixtures
 
-  alias Matara.{Extensions, Floors, Repo}
+  alias Matara.Extensions
+  alias Matara.Floors
+  alias Matara.Floors.Secret
+  alias Matara.Repo
   alias MataraOps.Secrets
 
   setup do
@@ -76,10 +79,10 @@ defmodule MataraOps.SecretsTest do
   end
 
   test "re-encryption changes nothing when a value is unreadable", %{floor: floor} do
-    Repo.update_all(Matara.Floors.Secret, set: [ciphertext: "corrupt"])
+    Repo.update_all(Secret, set: [ciphertext: "corrupt"])
     assert {:error, 1} = Secrets.reencrypt_all()
 
-    assert Repo.get_by!(Matara.Floors.Secret, floor_id: floor, name: "crm-token").ciphertext ==
+    assert Repo.get_by!(Secret, floor_id: floor, name: "crm-token").ciphertext ==
              "corrupt"
   end
 end

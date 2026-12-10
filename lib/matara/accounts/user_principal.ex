@@ -1,4 +1,5 @@
 defmodule Matara.Accounts.UserPrincipal do
+  @moduledoc false
   alias Matara.Access.Principal
   alias Matara.Input
 

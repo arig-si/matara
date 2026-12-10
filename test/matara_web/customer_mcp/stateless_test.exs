@@ -11,6 +11,8 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
       runtime_fixture: 1
     ]
 
+  alias Matara.Work.Ids
+
   @path "/mcp"
   @protocol "2026-07-28"
   @legacy "2025-11-25"
@@ -69,7 +71,7 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
           %{"name" => "list_floors", "arguments" => %{"limit" => nil}},
           %{
             "name" => "get_work_order",
-            "arguments" => %{"work_order_id" => to_string(Matara.Work.Ids.new_work_order_id())}
+            "arguments" => %{"work_order_id" => to_string(Ids.new_work_order_id())}
           }
         ],
         accept <- ["application/json", "application/json, text/event-stream"] do
@@ -124,7 +126,7 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
 
   test "every request requires a User bearer and an allowed origin", %{client: client} do
     {owner, token} = owner_fixture()
-    unissued = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
+    unissued = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 
     for {denied, status} <- [
           {client, 401},
@@ -150,7 +152,7 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
           [{"mcp-name", "get_work_order"}],
           [{"mcp-protocol-version", "2025-11-25"}]
         ] do
-      assert %{status: 400, body: %{"error" => %{"code" => -32020}}} =
+      assert %{status: 400, body: %{"error" => %{"code" => -32_020}}} =
                call(authenticated, "tools/call", params, headers: headers)
     end
 
@@ -158,7 +160,7 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
              status: 400,
              body: %{
                "error" => %{
-                 "code" => -32022,
+                 "code" => -32_022,
                  "data" => %{"supported" => [@protocol], "requested" => "2099-01-01"}
                }
              }
@@ -166,7 +168,7 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
 
     message = %{"jsonrpc" => "2.0", "id" => 1, "method" => "tools/list", "params" => %{}}
 
-    assert %{status: 400, body: %{"error" => %{"code" => -32602}}} =
+    assert %{status: 400, body: %{"error" => %{"code" => -32_602}}} =
              Req.post!(authenticated,
                url: @path,
                json: message,
@@ -181,7 +183,7 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
   test "oversized integer amounts give the same tool input errors", %{client: client} do
     {_, token} = owner_fixture()
     authenticated = bearer(client, token)
-    order = to_string(Matara.Work.Ids.new_work_order_id())
+    order = to_string(Ids.new_work_order_id())
     oversized = String.duplicate("9", 60)
 
     for {delta, code} <- [

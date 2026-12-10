@@ -1,4 +1,5 @@
 defmodule Matara.EventStore.Event do
+  @moduledoc false
   use Ecto.Schema
 
   @primary_key {:id, Ecto.UUID, autogenerate: [version: 7]}

@@ -263,7 +263,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
 
   test "reports a secret deleted after submission without contacting CRM", ctx do
     resource(ctx.owner, :delete, ctx.secret_path)
-    body = proxy(ctx.runner, :post, ctx.path, "not JSON") |> json_response(409)
+    body = ctx.runner |> proxy(:post, ctx.path, "not JSON") |> json_response(409)
 
     assert body == %{
              "errors" => %{

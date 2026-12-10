@@ -7,13 +7,18 @@ defmodule Matara.Files do
   and removed when the last row with that digest is deleted.
   """
 
+  @behaviour Bodyguard.Policy
+
   import Ecto.Query
 
-  alias Matara.Access.Scope
-  alias Matara.Files.{File, Storage}
+  alias Elixir.File.Error
+  alias Matara.Files.File
+  alias Matara.Files.Storage
   alias Matara.Repo
 
   @digest ~r/\A[a-f0-9]{64}\z/
+
+  defdelegate authorize(action, scope, params), to: Matara.Files.Policy
 
   @doc "Pattern of a SHA-256 digest as stored."
   def digest_format, do: @digest
@@ -26,7 +31,7 @@ defmodule Matara.Files do
         :ok
 
       {:error, reason} ->
-        raise Elixir.File.Error, action: "prepare File", path: path, reason: reason
+        raise Error, action: "prepare File", path: path, reason: reason
     end
   end
 
@@ -54,7 +59,7 @@ defmodule Matara.Files do
 
   @doc "Metadata of the Files with the ids, by id. Unknown ids are left out."
   def get_files(scope, ids) do
-    with :ok <- authorize(scope) do
+    with :ok <- Bodyguard.permit(__MODULE__, :get_files, scope) do
       files =
         from(file in File, where: file.id in ^Enum.uniq(ids))
         |> Repo.all()
@@ -66,7 +71,7 @@ defmodule Matara.Files do
 
   @doc "Streams the bytes of a File that `get_file/2` or `get_files/2` returned."
   def stream_file(scope, %{sha256: sha256}, acc, receive_chunk) do
-    with :ok <- authorize(scope) do
+    with :ok <- Bodyguard.permit(__MODULE__, :stream_file, scope) do
       {backend, config} = Storage.backend()
       backend.get(sha256, acc, receive_chunk, config)
     end
@@ -78,7 +83,7 @@ defmodule Matara.Files do
   Returns `{:error, :not_found}` when any source row is missing.
   """
   def copy_files(scope, ids) do
-    with :ok <- authorize(scope) do
+    with :ok <- Bodyguard.permit(__MODULE__, :copy_files, scope) do
       ids = Enum.uniq(ids)
 
       Repo.transact(fn ->
@@ -87,7 +92,7 @@ defmodule Matara.Files do
         if length(sources) == length(ids) do
           {:ok,
            Map.new(sources, fn source ->
-             copy = Repo.insert!(%File{} |> Map.merge(Map.take(source, fields())))
+             copy = %File{} |> Map.merge(Map.take(source, fields())) |> Repo.insert!()
              {source.id, copy.id}
            end)}
         else
@@ -105,7 +110,7 @@ defmodule Matara.Files do
   after the owner's transaction commits.
   """
   def delete_files(scope, files) do
-    with :ok <- authorize(scope),
+    with :ok <- Bodyguard.permit(__MODULE__, :delete_files, scope),
          :ok <- delete_rows(Enum.map(files, & &1.id)) do
       files
       |> Enum.map(& &1.sha256)
@@ -147,12 +152,13 @@ defmodule Matara.Files do
         :ok
 
       {:error, reason} ->
-        raise Elixir.File.Error, action: "delete File", path: sha256, reason: reason
+        raise Error, action: "delete File", path: sha256, reason: reason
     end
   end
 
   def with_uploads(scope, uploads, record) do
-    with :ok <- authorize(scope), do: store_uploads(uploads, record)
+    with :ok <- Bodyguard.permit(__MODULE__, :with_uploads, scope),
+         do: store_uploads(uploads, record)
   end
 
   defp store_uploads([], record), do: record.({[], fn _ -> :ok end})
@@ -168,7 +174,7 @@ defmodule Matara.Files do
   Record Files only as part of the caller's authorized transaction.
   """
   def register_uploads(scope, {uploads, publish}) do
-    with :ok <- authorize(scope) do
+    with :ok <- Bodyguard.permit(__MODULE__, :register_uploads, scope) do
       Repo.transact(fn ->
         Storage.map_uploads(uploads, fn upload ->
           sha256 = upload.metadata.sha256
@@ -189,7 +195,7 @@ defmodule Matara.Files do
   @doc "Stores one upload and records it with `record`."
   def with_upload(scope, path, content_type, record) do
     case with_uploads(scope, [%{path: path, content_type: content_type}], record) do
-      {:error, {:upload, _, %Elixir.File.Error{reason: :efbig}}} -> Storage.size_error()
+      {:error, {:upload, _, %Error{reason: :efbig}}} -> Storage.size_error()
       {:error, {:upload, _, error}} -> raise error
       result -> result
     end
@@ -197,7 +203,4 @@ defmodule Matara.Files do
 
   defp fields, do: [:sha256, :size, :media_type]
   defp metadata(file), do: Map.take(file, [:id, :sha256, :media_type, :size])
-
-  defp authorize(%Scope{kind: :system}), do: :ok
-  defp authorize(_scope), do: {:error, :forbidden}
 end

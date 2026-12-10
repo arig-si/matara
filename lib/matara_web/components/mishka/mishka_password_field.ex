@@ -17,10 +17,13 @@ defmodule MataraWeb.Components.MishkaPasswordField do
   **Documentation:** https://mishka.tools/chelekom/docs/forms/password-field
   """
   use Phoenix.Component
-  alias Phoenix.LiveView.JS
-  import Phoenix.LiveView.Utils, only: [random_id: 0]
   use Gettext, backend: MataraWeb.Gettext
+
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
+  import Phoenix.LiveView.Utils, only: [random_id: 0]
+
+  alias Phoenix.HTML.FormField
+  alias Phoenix.LiveView.JS
 
   @doc """
   Renders a customizable `password_field` with options for size, color, label, and validation errors.
@@ -113,7 +116,7 @@ defmodule MataraWeb.Components.MishkaPasswordField do
   attr :name, :any, default: nil, doc: "Name of input"
   attr :value, :any, default: nil, doc: "Value of input"
 
-  attr :field, Phoenix.HTML.FormField, doc: "a form field struct retrieved from the form"
+  attr :field, FormField, doc: "a form field struct retrieved from the form"
 
   attr :rest, :global,
     include: ~w(autocomplete disabled form maxlength minlength pattern placeholder
@@ -122,7 +125,7 @@ defmodule MataraWeb.Components.MishkaPasswordField do
       "Global attributes can define defaults which are merged with attributes provided by the caller"
 
   @spec mishka_password_field(map()) :: Phoenix.LiveView.Rendered.t()
-  def mishka_password_field(%{field: %Phoenix.HTML.FormField{} = field} = assigns) do
+  def mishka_password_field(%{field: %FormField{} = field} = assigns) do
     errors = if Phoenix.Component.used_input?(field), do: field.errors, else: []
 
     assigns
@@ -380,8 +383,7 @@ defmodule MataraWeb.Components.MishkaPasswordField do
 
   defp rounded_size(params) when is_binary(params), do: params
 
-  defp border_class(_, variant) when variant in ["default", "shadow", "transparent"],
-    do: nil
+  defp border_class(_, variant) when variant in ["default", "shadow", "transparent"], do: nil
 
   defp border_class("none", _), do: "[&_.password-field-wrapper]:border-0"
   defp border_class("extra_small", _), do: "[&_.password-field-wrapper]:border"

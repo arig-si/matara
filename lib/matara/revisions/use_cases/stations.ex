@@ -9,26 +9,25 @@ defmodule Matara.Revisions.UseCases.Stations do
   import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, visible_revisions: 1]
 
-  alias Matara.{Floors, Repo}
   alias Matara.Access.Scope
   alias Matara.Configuration
   alias Matara.Extensions.Extension
-
-  alias Matara.Revisions.{
-    MCPServers,
-    Queries,
-    Revision,
-    Station,
-    StationGroup,
-    UseCases
-  }
-
+  alias Matara.Floors
+  alias Matara.Input
   alias Matara.Page
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Revisions.MCPServers
+  alias Matara.Revisions.Queries
+  alias Matara.Revisions.Revision
+  alias Matara.Revisions.Station
+  alias Matara.Revisions.StationGroup
+  alias Matara.Revisions.UseCases
 
   @write_options [log: false, telemetry_event: nil]
 
   def list_stations(scope, revision_id, page) do
-    with :ok <- authorize(scope, :list_stations),
+    with :ok <- Bodyguard.permit(Revisions, :list_stations, scope),
          {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
       Station
       |> in_revision(revision.id)
@@ -38,7 +37,7 @@ defmodule Matara.Revisions.UseCases.Stations do
   end
 
   def list_extension_references(scope, revision_id, page) do
-    with :ok <- authorize(scope, :list_extension_references),
+    with :ok <- Bodyguard.permit(Revisions, :list_extension_references, scope),
          {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
       references = Queries.Stations.extension_references(revision.id)
 
@@ -50,13 +49,18 @@ defmodule Matara.Revisions.UseCases.Stations do
           },
           distinct: true
 
-      from(reference in subquery(identifiers))
-      |> Page.paginate(:identifier, page, &Function.identity/1, Extension.identifier_regex())
+      Page.paginate(
+        from(reference in subquery(identifiers)),
+        :identifier,
+        page,
+        &Function.identity/1,
+        Extension.identifier_regex()
+      )
     end
   end
 
   def list_secret_references(scope, revision_id, page) do
-    with :ok <- authorize(scope, :list_secret_references),
+    with :ok <- Bodyguard.permit(Revisions, :list_secret_references, scope),
          {:ok, revision} <- fetch(visible_revisions(scope), revision_id),
          {:ok, page} <-
            Page.paginate_list(
@@ -69,34 +73,61 @@ defmodule Matara.Revisions.UseCases.Stations do
     end
   end
 
-  def create_station(scope, revision_id, attrs) do
-    UseCases.Revisions.mutate_revision(scope, revision_id, fn revision ->
-      save_station(%Station{revision_id: revision.id}, attrs, &Repo.insert(&1, @write_options))
-    end)
+  def get_station!(scope, id) do
+    stations = visible_stations(scope)
+
+    visible =
+      if Bodyguard.permit?(Revisions, :get_station, scope),
+        do: stations,
+        else: where(stations, false)
+
+    Repo.get_uuid!(visible, id)
   end
 
-  def update_station(scope, id, attrs) do
-    mutate_station(scope, id, Station, fn station, _revision ->
-      save_station(station, attrs, &Repo.update(&1, @write_options))
-    end)
-  end
+  def create_station(scope, attrs) do
+    with :ok <- Bodyguard.permit(Revisions, :create_station, scope) do
+      revision_id = Map.get(attrs, "revision_id", attrs[:revision_id])
 
-  def delete_station(scope, id) do
-    mutate_station(scope, id, lock(Station, "FOR UPDATE"), fn station, revision ->
-      with :ok <- Queries.Profiles.validate_profiles(station.profiles),
-           :ok <- remove_root(station, revision),
-           {:ok, deleted} <- Repo.delete(station) do
-        {:ok, station_projection(deleted)}
+      record = %Station{revision_id: revision_id}
+
+      with {:ok, _revision} <- UseCases.Revisions.mutable_revision(record) do
+        UseCases.Revisions.mutate_revision(record, fn revision ->
+          save_station(
+            %Station{revision_id: revision.id},
+            attrs,
+            &Repo.insert(&1, @write_options)
+          )
+        end)
       end
-    end)
+    end
+  end
+
+  def update_station(scope, %Station{} = station, attrs) do
+    with :ok <- Bodyguard.permit(Revisions, :update_station, scope, station) do
+      UseCases.Revisions.mutate_revision(station, fn _revision ->
+        save_station(station, attrs, &Repo.update(&1, @write_options))
+      end)
+    end
+  end
+
+  def delete_station(scope, %Station{} = station) do
+    with :ok <- Bodyguard.permit(Revisions, :delete_station, scope, station) do
+      UseCases.Revisions.mutate_revision(station, fn revision ->
+        with :ok <- Queries.Profiles.validate_profiles(station.profiles),
+             :ok <- remove_root(station, revision) do
+          Repo.delete(station, @write_options)
+        end
+      end)
+    end
   end
 
   def runner_station(scope, id) do
-    with :ok <- authorize(scope, :runner_station), do: fetch_runner_station(scope, id)
+    with :ok <- Bodyguard.permit(Revisions, :runner_station, scope),
+         do: fetch_runner_station(scope, id)
   end
 
   def agent_configuration(scope, station_id, profile_name) do
-    with :ok <- authorize(scope, :agent_configuration),
+    with :ok <- Bodyguard.permit(Revisions, :agent_configuration, scope),
          {:ok, station, revision} <- fetch_runner_station(scope, station_id),
          {:ok, group} <- fetch(in_revision(StationGroup, revision.id), station.group_id),
          {:ok, profile} <- Queries.Profiles.selected_profile(station.profiles, profile_name) do
@@ -114,7 +145,7 @@ defmodule Matara.Revisions.UseCases.Stations do
   end
 
   def mcp_server_for_runner(scope, item_id, name) do
-    with :ok <- authorize(scope, :resolve_mcp_server),
+    with :ok <- Bodyguard.permit(Revisions, :resolve_mcp_server, scope),
          %Scope{subject_id: ^item_id} <- scope,
          {:ok, station, %Revision{frozen: true} = revision} <-
            fetch_runner_station(scope, scope.station_id),
@@ -159,15 +190,6 @@ defmodule Matara.Revisions.UseCases.Stations do
     |> Map.put(:mcp_servers, servers)
   end
 
-  defp mutate_station(scope, id, query, fun) do
-    with {:ok, station} <- fetch(visible_stations(scope), id) do
-      UseCases.Revisions.mutate_revision(scope, station.revision_id, fn revision ->
-        with {:ok, current_station} <- fetch(in_revision(query, revision.id), id),
-             do: fun.(current_station, revision)
-      end)
-    end
-  end
-
   defp visible_stations(scope) do
     revisions = from rev in visible_revisions(scope), select: rev.id
     from station in Station, where: station.revision_id in subquery(revisions)
@@ -175,7 +197,7 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   defp remove_root(station, revision) do
     group = Repo.get!(StationGroup, station.group_id)
-    {:ok, floor} = Floors.fetch_floor(revision.floor_id)
+    floor = Floors.get_floor!(Scope.system(), revision.floor_id)
 
     cond do
       group.root_station_id != station.id ->
@@ -184,11 +206,15 @@ defmodule Matara.Revisions.UseCases.Stations do
       Repo.exists?(
         from row in Station, where: row.group_id == ^group.id and row.id != ^station.id
       ) ->
-        {:error, :conflict}
+        Input.refuse(
+          station,
+          :rooted_group,
+          "has other Stations"
+        )
 
       floor.default_revision_id == revision.id and
           Queries.Revisions.all_groups_rooted?(revision.id) ->
-        {:error, :conflict}
+        Input.refuse(station, :default_revision, "needs this Root Station")
 
       true ->
         with {:ok, _group} <- group |> change(root_station_id: nil) |> Repo.update(), do: :ok
@@ -199,12 +225,12 @@ defmodule Matara.Revisions.UseCases.Stations do
     changeset = Station.changeset(station, attrs)
 
     with {:ok, %{group_id: group_id}} <- apply_action(changeset, :validate),
-         {:ok, group} <- fetch(in_revision(StationGroup, station.revision_id), group_id),
-         :ok <- check_station_move(station, group_id),
+         {:ok, group} <- station_group(changeset, group_id),
+         :ok <- check_station_move(changeset, group_id),
          :ok <- validate_station_skills(changeset),
          {:ok, saved} <- save.(changeset),
          :ok <- set_first_root(group, saved.id) do
-      {:ok, station_projection(saved)}
+      {:ok, saved}
     end
   end
 
@@ -214,12 +240,30 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   defp set_first_root(_group, _station_id), do: :ok
 
-  defp check_station_move(%Station{group_id: group_id}, group_id), do: :ok
-  defp check_station_move(%Station{id: nil}, _group_id), do: :ok
+  defp station_group(%{data: station} = changeset, group_id) do
+    case fetch(in_revision(StationGroup, station.revision_id), group_id) do
+      {:ok, group} ->
+        {:ok, group}
 
-  defp check_station_move(station, _group_id) do
+      {:error, :not_found} ->
+        Input.refuse(changeset, :group_id, "does not exist")
+    end
+  end
+
+  defp check_station_move(%{data: %Station{group_id: group_id}}, group_id), do: :ok
+  defp check_station_move(%{data: %Station{id: nil}}, _group_id), do: :ok
+
+  defp check_station_move(%{data: station} = changeset, _group_id) do
     group = Repo.get!(StationGroup, station.group_id)
-    if group.root_station_id == station.id, do: {:error, :conflict}, else: :ok
+
+    if group.root_station_id == station.id,
+      do:
+        Input.refuse(
+          changeset,
+          :group_id,
+          "cannot change for a Root Station"
+        ),
+      else: :ok
   end
 
   defp validate_station_skills(changeset) do
@@ -236,21 +280,8 @@ defmodule Matara.Revisions.UseCases.Stations do
     end
   end
 
-  defp authorize(%Scope{kind: :system}, :list_extension_references), do: {:error, :forbidden}
-  defp authorize(%Scope{kind: :system}, :list_secret_references), do: {:error, :forbidden}
-  defp authorize(%Scope{kind: :system}, _action), do: :ok
-  defp authorize(%Scope{kind: :user}, :list_extension_references), do: :ok
-  defp authorize(%Scope{kind: :user}, :list_secret_references), do: :ok
-  defp authorize(%Scope{kind: :user}, :list_stations), do: :ok
-  defp authorize(%Scope{kind: :runner}, :list_stations), do: :ok
-  defp authorize(%Scope{kind: :runner}, :runner_station), do: :ok
-  defp authorize(%Scope{kind: :runner}, :agent_configuration), do: :ok
-  defp authorize(%Scope{kind: :runner}, :resolve_mcp_server), do: :ok
-  defp authorize(_scope, _action), do: {:error, :forbidden}
-
   defp loaded_station(station, %Scope{kind: :runner, station_id: station_id} = scope)
-       when station.id != station_id,
-       do: {:ok, station_projection(station, scope)}
+       when station.id != station_id, do: {:ok, station_projection(station, scope)}
 
   defp loaded_station(station, scope) do
     with :ok <- Queries.Profiles.validate_profiles(station.profiles),

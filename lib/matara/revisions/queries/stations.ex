@@ -1,4 +1,5 @@
 defmodule Matara.Revisions.Queries.Stations do
+  @moduledoc false
   import Ecto.Query
   import Matara.Repo, only: [fetch: 2]
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, all_groups_rooted?: 1]
@@ -6,17 +7,18 @@ defmodule Matara.Revisions.Queries.Stations do
   alias Matara.Extensions.Extension
   alias Matara.Floors
   alias Matara.Repo
-  alias Matara.Revisions.{Station, StationGroup}
+  alias Matara.Revisions.Station
+  alias Matara.Revisions.StationGroup
 
   def stations, do: from(station in Station)
 
   def station_counts(revision_ids) do
-    Repo.all(
-      from station in Station,
-        where: station.revision_id in ^revision_ids,
-        group_by: station.revision_id,
-        select: {station.revision_id, count(station.id)}
+    from(station in Station,
+      where: station.revision_id in ^revision_ids,
+      group_by: station.revision_id,
+      select: {station.revision_id, count(station.id)}
     )
+    |> Repo.all()
     |> Map.new()
   end
 
@@ -53,13 +55,15 @@ defmodule Matara.Revisions.Queries.Stations do
         select: {station.name, station.mcp_servers}
       )
 
-    for {station, servers} <- Repo.all(stations),
-        %{"headers" => headers} <- servers,
-        {_header, %{"secret" => name}} <- headers,
-        into: MapSet.new() do
-      {station, name}
-    end
-    |> Enum.sort()
+    for_result =
+      for {station, servers} <- Repo.all(stations),
+          %{"headers" => headers} <- servers,
+          {_header, %{"secret" => name}} <- headers,
+          into: MapSet.new() do
+        {station, name}
+      end
+
+    Enum.sort(for_result)
   end
 
   def check_secret_references(floor_id, revision_id) do

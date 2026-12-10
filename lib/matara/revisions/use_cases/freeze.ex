@@ -1,18 +1,21 @@
 defmodule Matara.Revisions.UseCases.Freeze do
-  import Ecto.Query
+  @moduledoc false
   import Ecto.Changeset, only: [change: 2]
+  import Ecto.Query
 
-  alias Matara.{Floors, Repo}
-  alias Matara.Access.Scope
-  alias Matara.Revisions.{Queries, Revision}
+  alias Matara.Floors
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Revisions.Queries
+  alias Matara.Revisions.Revision
 
   def freeze_for_order(scope, floor_id, revision_id) do
     if Repo.in_transaction?(), do: freeze(scope, floor_id, revision_id), else: {:error, :conflict}
   end
 
   defp freeze(scope, floor_id, revision_id) do
-    with {:ok, _floor} <- Queries.Revisions.fetch_visible_floor(scope, floor_id),
-         :ok <- authorize(scope, :freeze_for_order),
+    with true <- Queries.Revisions.floor_visible?(scope, floor_id) || {:error, :not_found},
+         :ok <- Bodyguard.permit(Revisions, :freeze_for_order, scope),
          {:ok, floor} <- Floors.lock_floor(floor_id, :update),
          {:ok, revision} <-
            Repo.fetch(
@@ -33,12 +36,4 @@ defmodule Matara.Revisions.UseCases.Freeze do
   end
 
   defp revisions_of(floor_id), do: from(rev in Revision, where: rev.floor_id == ^floor_id)
-
-  defp authorize(%Scope{kind: :system}, :freeze_for_order), do: :ok
-
-  defp authorize(%Scope{kind: :user} = scope, :freeze_for_order) do
-    if Scope.member?(scope), do: :ok, else: {:error, :forbidden}
-  end
-
-  defp authorize(_scope, _action), do: {:error, :forbidden}
 end

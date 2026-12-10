@@ -3,8 +3,9 @@ defmodule Matara.Work.Events.WorkItemReturned do
 
   use Ecto.Schema
 
-  alias Matara.Work.{Ids, WorkItemState}
   alias Matara.Work.Events.Attachment
+  alias Matara.Work.Ids
+  alias Matara.Work.WorkItemState
 
   @primary_key false
   embedded_schema do

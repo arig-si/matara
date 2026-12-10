@@ -5,8 +5,9 @@ defmodule Matara.Work.UseCases.Transcripts do
   import Matara.Input, only: [parse_input: 3, parse_counter: 2, invalid_input: 2]
 
   alias Matara.Repo
-  alias Matara.Access.Scope
-  alias Matara.Work.{Queries, TranscriptPart, UseCases}
+  alias Matara.Work
+  alias Matara.Work.Queries
+  alias Matara.Work.TranscriptPart
 
   @cap 64 * 1024 * 1024
   @max_part 1024 * 1024
@@ -16,13 +17,13 @@ defmodule Matara.Work.UseCases.Transcripts do
 
   def append_transcript(scope, work_item_id, attrs) do
     with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
-         :ok <- authorize(scope, :append_transcript, item),
+         :ok <- Bodyguard.permit(Work, :append_transcript, scope, item),
          do: append(item, scope.station_id, attrs)
   end
 
   def read_transcript(scope, work_item_id, requested_attempt) do
     with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
-         :ok <- authorize(scope, :read_transcript, item),
+         :ok <- Bodyguard.permit(Work, :read_transcript, scope, item),
          do: read(item.id, requested_attempt)
   end
 
@@ -128,27 +129,12 @@ defmodule Matara.Work.UseCases.Transcripts do
     )
   end
 
-  defp dropped(part),
-    do: part |> Map.merge(%{id: nil, seq: 0, size: 0}) |> Map.take(@receipt)
+  defp dropped(part), do: part |> Map.merge(%{id: nil, seq: 0, size: 0}) |> Map.take(@receipt)
 
   defp insert(part) do
     case Repo.insert_all(TranscriptPart, [part], on_conflict: :nothing, returning: @receipt) do
       {1, [stored]} -> {:ok, Map.take(stored, @receipt)}
       {0, []} -> {:ok, duplicate(part)}
     end
-  end
-
-  defp authorize(%Scope{kind: :user}, :read_transcript, _item), do: :ok
-
-  defp authorize(_scope, :read_transcript, item),
-    do: {:error, {:forbidden, "Only a user can read the transcript of Work Item #{item.id}."}}
-
-  defp authorize(scope, :append_transcript, item) do
-    if UseCases.WorkItems.supplier?(item, scope),
-      do: :ok,
-      else:
-        {:error,
-         {:forbidden,
-          "Only the supplier of Work Item #{item.id} can append to the transcript of it."}}
   end
 end

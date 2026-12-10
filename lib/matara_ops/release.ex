@@ -42,7 +42,7 @@ defmodule MataraOps.Release do
     run_command(fn _repo ->
       case Accounts.issue_user_token(email) do
         {:ok, %{token: token}} -> {:ok, token}
-        {:error, :not_found} -> {:error, "No user has that email address."}
+        {:error, %Ecto.Changeset{}} -> {:error, "No user has that email address."}
       end
     end)
   end
@@ -88,13 +88,13 @@ defmodule MataraOps.Release do
 
   @doc false
   def bootstrap_owner(email) do
-    password = :crypto.strong_rand_bytes(24) |> Base.url_encode64(padding: false)
+    password = 24 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 
     case Accounts.bootstrap_owner(email, password) do
       {:ok, %{email: email, token: token}} ->
         {:ok, "Email: #{email}\nPassword: #{password}\nToken: #{token}"}
 
-      {:error, :conflict} ->
+      {:error, %Ecto.Changeset{errors: [role: _]}} ->
         {:error,
          "This installation already has an owner or admin. Use bin/add-user to add another user."}
 

@@ -2,39 +2,38 @@ defmodule Matara.Work.UseCases.WorkOrders do
   @moduledoc false
 
   import Ecto.Query
-  import Matara.Access.Scope, only: [is_member: 1]
 
-  alias Matara.{Accounts, EventStore, Input, Page, Repo, Revisions}
-  alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.EventStore
   alias Matara.EventStore.Aggregate
-  alias Matara.Work.{Codec, History, Ids, Partition, Text, UseCases, Views, WorkOrder}
+  alias Matara.Input
+  alias Matara.Page
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Work
+  alias Matara.Work.Codec
+  alias Matara.Work.History
+  alias Matara.Work.Ids
+  alias Matara.Work.Partition
   alias Matara.Work.Queries
+  alias Matara.Work.Text
+  alias Matara.Work.UseCases
+  alias Matara.Work.Views
+  alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Params
 
-  @reads [:get_work_order, :list_work_orders, :list_history, :subscribe_history]
   @root_preloads [:request_text, :acceptance_text, :commitment_text, :result_text, :runner]
-  @verbs %{
-    get_work_order: "read",
-    list_history: "read the History of",
-    subscribe_history: "follow the History of",
-    list_work_items: "list the Work Items of",
-    list_troubled_work_items: "list the troubled Work Items of",
-    list_asks: "list the Asks of",
-    list_addressed_open_asks: "list the open Asks of",
-    list_waiting_approval_requests: "list the waiting ApprovalRequests of",
-    list_repositories: "list the Repositories of",
-    fetch_repository: "fetch from the Repositories of"
-  }
-
-  def get_work_order(scope, id) do
-    with :ok <- authorize(scope, :get_work_order),
-         {:ok, work_order} <- authorize_work_order(scope, :get_work_order, id) do
-      {:ok, Repo.preload(work_order, root_work_item: @root_preloads)}
+  def get_work_order!(scope, id) do
+    with {:ok, work_order} <- Queries.WorkOrders.fetch(id),
+         true <- Bodyguard.permit?(Work, :get_work_order, scope, work_order) do
+      Repo.preload(work_order, root_work_item: @root_preloads)
+    else
+      _ -> raise Ecto.NoResultsError, queryable: Views.WorkOrder
     end
   end
 
   def list_work_orders(scope, page) do
-    with :ok <- authorize(scope, :list_work_orders),
+    with :ok <- Bodyguard.permit(Work, :list_work_orders, scope),
          {:ok, filters} <-
            Input.parse_input(page, [floor_id: :id, order: ~w(asc desc)], [:floor_id, :order]),
          {:ok, page} <-
@@ -48,7 +47,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
   end
 
   def list_screen_work_orders(scope, limit) do
-    with :ok <- authorize(scope, :list_screen_work_orders) do
+    with :ok <- Bodyguard.permit(Work, :list_screen_work_orders, scope) do
       {rows, rest} =
         scope
         |> Queries.WorkOrders.screen_sections()
@@ -65,7 +64,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
   end
 
   def floor_work_order_stats(scope, floor_ids) do
-    with :ok <- authorize(scope, :floor_work_order_stats) do
+    with :ok <- Bodyguard.permit(Work, :floor_work_order_stats, scope) do
       stats =
         scope
         |> Queries.WorkOrders.floor_stats(floor_ids)
@@ -77,13 +76,12 @@ defmodule Matara.Work.UseCases.WorkOrders do
   end
 
   def needs_you_work_order_count(scope) do
-    with :ok <- authorize(scope, :needs_you_work_order_count),
+    with :ok <- Bodyguard.permit(Work, :needs_you_work_order_count, scope),
          do: {:ok, Repo.one(Queries.WorkOrders.needs_you(scope))}
   end
 
   def list_history(scope, work_order_id, page) do
-    with :ok <- authorize(scope, :list_history),
-         {:ok, %{id: id}} <- authorize_work_order(scope, :list_history, work_order_id),
+    with {:ok, %{id: id}} <- authorize_work_order(scope, :list_history, work_order_id),
          {:ok, filters} <- Input.parse_input(page, [order: ~w(asc desc)], [:order]),
          {:ok, query} <-
            Queries.WorkOrders.where_kinds(
@@ -99,26 +97,18 @@ defmodule Matara.Work.UseCases.WorkOrders do
   end
 
   def subscribe_history(scope, work_order_id) do
-    with :ok <- authorize(scope, :subscribe_history),
-         {:ok, %{id: id}} <- authorize_work_order(scope, :subscribe_history, work_order_id),
+    with {:ok, %{id: id}} <- authorize_work_order(scope, :subscribe_history, work_order_id),
          do: Phoenix.PubSub.subscribe(Matara.PubSub, History.topic(id))
   end
 
   def authorize_work_order(scope, action, work_order_id) do
     with {:ok, work_order} <- Queries.WorkOrders.fetch(work_order_id),
-         :ok <- authorize(scope, action, work_order),
+         :ok <- Bodyguard.permit(Work, action, scope, work_order),
          do: {:ok, work_order}
   end
 
-  def reader?(_work_order, %Scope{kind: :user}), do: true
-
-  def reader?(work_order, %Scope{kind: :runner, subject_id: item_id}),
-    do: Queries.WorkItems.in_work_order?(item_id, work_order.id)
-
-  def reader?(_work_order, _scope), do: false
-
   def submit_work_order(scope, attrs, opts \\ []) do
-    with :ok <- authorize(scope, :submit_work_order),
+    with :ok <- Bodyguard.permit(Work, :submit_work_order, scope),
          {:ok, params} <- Params.submit_work_order(attrs),
          {:ok, params} <- resolve_customer(scope, params),
          {:ok, params} <- freeze_revision(scope, params, Map.get(attrs, "attachments", [])) do
@@ -164,13 +154,11 @@ defmodule Matara.Work.UseCases.WorkOrders do
   end
 
   defp resolve_customer(scope, %{customer_email: email} = params) when is_binary(email) do
-    case Accounts.get_user_by_email(scope, email) do
-      {:ok, user} ->
-        {:ok, %{Map.delete(params, :customer_email) | customer_id: user.id}}
+    user = Accounts.get_user_by_email(email)
 
-      {:error, :not_found} ->
-        Input.invalid_input(:customer_email, "must identify a visible user")
-    end
+    if user && Bodyguard.permit?(Accounts, :get_user, scope, user),
+      do: {:ok, %{Map.delete(params, :customer_email) | customer_id: user.id}},
+      else: Input.invalid_input(:customer_email, "must identify a visible user")
   end
 
   defp resolve_customer(_scope, %{customer_id: id} = params) when is_binary(id) do
@@ -207,41 +195,4 @@ defmodule Matara.Work.UseCases.WorkOrders do
 
   defp direction(%{order: "desc"}), do: :desc
   defp direction(_filters), do: :asc
-
-  defp authorize(scope, :submit_work_order) when is_member(scope), do: :ok
-
-  defp authorize(%Scope{kind: kind}, action) when kind in [:user, :runner] and action in @reads,
-    do: :ok
-
-  defp authorize(%Scope{kind: :user}, action)
-       when action in [
-              :list_screen_work_orders,
-              :needs_you_work_order_count,
-              :floor_work_order_stats
-            ],
-       do: :ok
-
-  defp authorize(_scope, _action), do: {:error, :forbidden}
-
-  defp authorize(scope, :push_repository, work_order) do
-    if match?(%Scope{kind: :runner}, scope) and reader?(work_order, scope),
-      do: :ok,
-      else:
-        forbidden(
-          "Only the runner of a Work Item of Work Order #{work_order.id} can push to its " <>
-            "Repositories."
-        )
-  end
-
-  defp authorize(scope, action, work_order) when is_map_key(@verbs, action) do
-    if reader?(work_order, scope),
-      do: :ok,
-      else:
-        forbidden(
-          "Only a user or the runner of a Work Item of Work Order #{work_order.id} can " <>
-            "#{@verbs[action]} it."
-        )
-  end
-
-  defp forbidden(message), do: {:error, {:forbidden, message}}
 end

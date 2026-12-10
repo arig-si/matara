@@ -5,7 +5,8 @@ defmodule Matara.EventStore.ProjectionTest do
 
   alias Ecto.Multi
   alias Matara.EventStore
-  alias Matara.EventStore.{EventData, Projection}
+  alias Matara.EventStore.EventData
+  alias Matara.EventStore.Projection
 
   setup do
     Repo.query!("""
@@ -161,11 +162,12 @@ defmodule Matara.EventStore.ProjectionTest do
   end
 
   test "rolls a batch back when a handler's step fails", %{opts: opts} do
-    projection = %Projection{
+    projection = %{
       totals()
       | name: "refusing",
         handle: fn multi, {:added, counter, n} ->
-          totals().handle.(multi, {:added, counter, n})
+          multi
+          |> totals().handle.({:added, counter, n})
           |> Multi.run(:refuse, fn _repo, _changes ->
             if n == 2, do: {:error, :refused}, else: {:ok, nil}
           end)

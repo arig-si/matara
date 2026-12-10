@@ -4,20 +4,22 @@ defmodule Matara.Revisions.UseCases.Contents do
   import Ecto.Query
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2]
 
-  alias Matara.{Floors, Repo}
-  alias Matara.Access.Scope
-  alias Matara.Revisions.{Queries, Skill}
+  alias Matara.Floors
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Revisions.Queries
+  alias Matara.Revisions.Skill
 
   def list_floor_revisions(scope, floor_id, selected_number, limit) do
-    with :ok <- authorize(scope, :list_floor_revisions),
-         {:ok, _floor} <- Queries.Revisions.fetch_visible_floor(scope, floor_id) do
+    with :ok <- Bodyguard.permit(Revisions, :list_floor_revisions, scope),
+         :ok <- visible_floor(scope, floor_id) do
       {:ok, Queries.Revisions.floor_revision_tabs(scope, floor_id, selected_number, limit)}
     end
   end
 
   def read_revision_contents(scope, floor_id, number) do
-    with :ok <- authorize(scope, :read_revision_contents),
-         {:ok, _floor} <- Queries.Revisions.fetch_visible_floor(scope, floor_id),
+    with :ok <- Bodyguard.permit(Revisions, :read_revision_contents, scope),
+         :ok <- visible_floor(scope, floor_id),
          {:ok, revision} <-
            Queries.Revisions.fetch_floor_revision_by_number(scope, floor_id, number) do
       {:ok,
@@ -25,7 +27,8 @@ defmodule Matara.Revisions.UseCases.Contents do
          revision:
            Map.take(revision, [:id, :number, :frozen, :runtime, :handoff_rounds, :load_on_start]),
          groups: Queries.Stations.revision_groups(revision.id),
-         stations: Queries.Stations.revision_stations(revision.id) |> Enum.map(&station_view/1),
+         stations:
+           revision.id |> Queries.Stations.revision_stations() |> Enum.map(&station_view/1),
          skills: skill_names(revision.id),
          secret_references: secret_references(revision),
          extension_references: Queries.Stations.extension_reference_status(revision.id)
@@ -63,6 +66,7 @@ defmodule Matara.Revisions.UseCases.Contents do
     end
   end
 
-  defp authorize(%Scope{kind: kind}, _action) when kind in [:user, :system], do: :ok
-  defp authorize(_scope, _action), do: {:error, :forbidden}
+  defp visible_floor(scope, floor_id) do
+    if Queries.Revisions.floor_visible?(scope, floor_id), do: :ok, else: {:error, :not_found}
+  end
 end

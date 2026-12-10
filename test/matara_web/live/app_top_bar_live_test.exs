@@ -3,8 +3,13 @@ defmodule MataraWeb.AppTopBarLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions, WorkProjections}
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Revisions
   alias Matara.Work
+  alias Matara.WorkProjections
 
   setup %{conn: conn} do
     owner = AcceptanceFixtures.user(:owner)
@@ -14,7 +19,7 @@ defmodule MataraWeb.AppTopBarLiveTest do
     assert {:ok, %{data: [group]}} = Revisions.list_groups(viewer, revision, %{})
 
     assert {:ok, _station} =
-             Revisions.create_station(viewer, revision, %{
+             ByID.create_station(viewer, revision, %{
                "group_id" => group.id,
                "name" => "build"
              })

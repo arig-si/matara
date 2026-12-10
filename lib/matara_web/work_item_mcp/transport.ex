@@ -7,7 +7,8 @@ defmodule MataraWeb.WorkItemMcp.Transport do
   alias Anubis.Server.Transport.StreamableHTTP.Plug, as: StreamableHTTP
   alias Matara.Access.Scope
   alias Matara.Work
-  alias MataraWeb.{Endpoint, Rest.Errors}
+  alias MataraWeb.Endpoint
+  alias MataraWeb.Rest.Errors
 
   @session_header "mcp-session-id"
   @session_salt "work item MCP session"
@@ -92,15 +93,12 @@ defmodule MataraWeb.WorkItemMcp.Transport do
     end
   end
 
-  defp decode_message(
-         conn,
-         %{
-           "jsonrpc" => "2.0",
-           "id" => id,
-           "method" => "tools/call",
-           "params" => %{"name" => name, "arguments" => arguments}
-         }
-       )
+  defp decode_message(conn, %{
+         "jsonrpc" => "2.0",
+         "id" => id,
+         "method" => "tools/call",
+         "params" => %{"name" => name, "arguments" => arguments}
+       })
        when (is_binary(id) or is_integer(id)) and is_binary(name) and not is_map(arguments) do
     error = Error.protocol(:invalid_params)
     json_error(conn, %{error | message: "arguments must be an object."}, id)

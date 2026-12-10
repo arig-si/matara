@@ -1,5 +1,7 @@
 defmodule Matara.Revisions.Profile do
+  @moduledoc false
   use Matara.Schema
+
   import Ecto.Changeset
   import Matara.Configuration
 

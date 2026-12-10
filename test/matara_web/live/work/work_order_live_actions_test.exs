@@ -26,7 +26,7 @@ defmodule MataraWeb.Work.WorkOrderLiveActionsTest do
   end
 
   defp root(ctx) do
-    {:ok, order} = Work.get_work_order(ctx.customer, ctx.order.id)
+    order = Work.get_work_order!(ctx.customer, ctx.order.id)
     order.root_work_item
   end
 

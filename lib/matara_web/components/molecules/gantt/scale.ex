@@ -3,8 +3,8 @@ defmodule MataraWeb.Components.Molecules.Gantt.Scale do
 
   @px_per_ms 20 / 60_000
   @band_width 72
-  @min_gap :timer.minutes(10)
-  @tick_every :timer.minutes(5)
+  @min_gap to_timeout(minute: 10)
+  @tick_every to_timeout(minute: 5)
   @tick_spacing 60
   @now_clearance round(90 / @px_per_ms)
 
@@ -175,7 +175,7 @@ defmodule MataraWeb.Components.Molecules.Gantt.Scale do
 
   defp span_ticks(segment) do
     first = ceil_to(segment.from, @tick_every)
-    aligned = Stream.iterate(first, &(&1 + @tick_every)) |> Enum.take_while(&(&1 <= segment.to))
+    aligned = first |> Stream.iterate(&(&1 + @tick_every)) |> Enum.take_while(&(&1 <= segment.to))
     ats = if hd_gap(aligned, segment) > @tick_spacing, do: [segment.from | aligned], else: aligned
 
     Enum.map(ats, fn at -> %{at: at, x: segment.x + (at - segment.from) * @px_per_ms} end)

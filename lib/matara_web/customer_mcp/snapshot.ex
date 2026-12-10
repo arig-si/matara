@@ -1,9 +1,10 @@
 defmodule MataraWeb.CustomerMcp.Snapshot do
   @moduledoc false
 
-  alias Matara.{CrossContext, Repo}
-  alias Matara.Work
   alias Matara.Access.Scope
+  alias Matara.CrossContext
+  alias Matara.Repo
+  alias Matara.Work
   alias MataraWeb.CustomerMcp.Trouble
   alias MataraWeb.WorkJson
 
@@ -13,8 +14,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
     read_snapshot(fn ->
       with {:ok, scope} <- refresh_scope(scope),
            :ok <- require_user(scope),
-           {:ok, work_order} <- Work.get_work_order(scope, id),
-           order = order(work_order),
+           order = order(Work.get_work_order!(scope, id)),
            {:ok, asks} <- ask_page(scope, order.work_order_id, page(args, "asks_after")),
            {:ok, approvals} <-
              Work.list_waiting_approval_requests(
@@ -26,7 +26,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
              Trouble.page(scope, order.work_order_id, page(args, "trouble_after")) do
         {:ok,
          order
-         |> Map.drop([:push_back_count])
+         |> Map.delete(:push_back_count)
          |> Map.merge(%{
            created_at: if(order.created_at, do: DateTime.to_iso8601(order.created_at)),
            due_on: if(order.due_on, do: Date.to_iso8601(order.due_on)),
@@ -110,7 +110,9 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   end
 
   defp root_cue(scope, order) do
-    with true <- Scope.member?(scope),
+    root = %{id: order.root_item_id, parent_id: nil}
+
+    with true <- Bodyguard.permit?(Work, :change_budget, scope, root),
          kind when not is_nil(kind) <- @root_cues[order.state] do
       cue_for(kind, order)
     else

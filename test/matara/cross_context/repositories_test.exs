@@ -1,12 +1,20 @@
 defmodule Matara.CrossContext.RepositoriesTest do
   use Matara.DataCase, async: false
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Floors, Revisions}
+  alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.Files.Storage
+  alias Matara.Floors
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Codec
-  alias Matara.Work.Events.{Attachment, WorkItemReturned}
+  alias Matara.Work.Events.Attachment
+  alias Matara.Work.Events.WorkItemReturned
+  alias Matara.Work.Ids
   alias Matara.Work.Views
 
   @moduletag :tmp_dir
@@ -29,7 +37,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
     [lead, packer] =
       for name <- ["lead", "packer"] do
         {:ok, station} =
-          Revisions.create_station(owner, floor.default_revision_id, %{
+          ByID.create_station(owner, floor.default_revision_id, %{
             "group_id" => group.id,
             "name" => name
           })
@@ -158,7 +166,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
       assert {:ok, %{data: [%{name: "app"}]}} =
                CrossContext.list_repositories(ctx.supplier, id, %{"deliverable" => "true"})
 
-      stranger = runner(Matara.Work.Ids.new_work_item_id(), ctx.packer)
+      stranger = runner(Ids.new_work_item_id(), ctx.packer)
       assert {:error, {:forbidden, _}} = CrossContext.list_repositories(stranger, id, %{})
 
       assert {:error, :not_found} =
@@ -186,7 +194,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
 
     test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
       id = to_string(ctx.work_order.id)
-      stranger = runner(Matara.Work.Ids.new_work_item_id(), ctx.packer)
+      stranger = runner(Ids.new_work_item_id(), ctx.packer)
 
       assert {:error, {:forbidden, message}} =
                CrossContext.access_repository(stranger, id, "app", "receive-pack")

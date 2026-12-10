@@ -1,4 +1,5 @@
 defmodule Matara.EventStore.Stream do
+  @moduledoc false
   use Ecto.Schema
 
   @partition_prefix "$all:"

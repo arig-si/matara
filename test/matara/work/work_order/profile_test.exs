@@ -1,10 +1,10 @@
 defmodule Matara.Work.WorkOrder.ProfileTest do
   use ExUnit.Case, async: true
 
-  alias Matara.WorkTexts
   alias Matara.Work.Events.WorkItemProfileChanged
   alias Matara.Work.Ids
   alias Matara.Work.WorkOrder
+  alias Matara.WorkTexts
 
   setup do
     root = Ids.new_work_item_id()

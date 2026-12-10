@@ -3,8 +3,13 @@ defmodule Matara.Work.UseCases.Inbox do
 
   import Ecto.Query
 
-  alias Matara.{Input, Repo}
-  alias Matara.Work.{InboxWording, Projections, Queries, UseCases, Views}
+  alias Matara.Input
+  alias Matara.Repo
+  alias Matara.Work
+  alias Matara.Work.InboxWording
+  alias Matara.Work.Projections
+  alias Matara.Work.Queries
+  alias Matara.Work.Views
 
   @batch 100
 
@@ -84,15 +89,7 @@ defmodule Matara.Work.UseCases.Inbox do
 
   defp authorize_inbox(scope, work_item_id) do
     with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
-         :ok <- authorize(scope, :read_inbox, item),
+         :ok <- Bodyguard.permit(Work, :read_inbox, scope, item),
          do: {:ok, item.id}
-  end
-
-  defp authorize(scope, :read_inbox, item) do
-    if UseCases.WorkItems.supplier?(item, scope),
-      do: :ok,
-      else:
-        {:error,
-         {:forbidden, "Only the supplier of Work Item #{item.id} can read the inbox of it."}}
   end
 end

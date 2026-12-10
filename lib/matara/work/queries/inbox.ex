@@ -3,7 +3,8 @@ defmodule Matara.Work.Queries.Inbox do
 
   import Ecto.Query
 
-  alias Matara.Work.Views.{WorkItemInbox, WorkItemInboxEntry}
+  alias Matara.Work.Views.WorkItemInbox
+  alias Matara.Work.Views.WorkItemInboxEntry
 
   def unread_entries(work_item_id) do
     from entry in WorkItemInboxEntry,

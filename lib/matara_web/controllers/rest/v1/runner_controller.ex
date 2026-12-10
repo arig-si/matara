@@ -7,8 +7,10 @@ defmodule MataraWeb.Rest.V1.RunnerController do
     only: [counter: 1, enum: 1, nullable: 1, object: 1, object: 2, text: 0, text: 1]
 
   alias Matara.Work
-  alias MataraWeb.Rest.{Operations, Schemas}
-  alias OpenApiSpex.{Response, Schema}
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
+  alias OpenApiSpex.Response
+  alias OpenApiSpex.Schema
 
   plug :require_json_object when action != :report_session
 
@@ -41,9 +43,10 @@ defmodule MataraWeb.Rest.V1.RunnerController do
   end
 
   def report_spend(conn, scope, %{id: id}) do
-    with {:ok, _work_order} <- Work.report_spend(scope, id, conn.body_params),
-         {:ok, item} <- Work.get_work_item(scope, id),
-         do: render(conn, :spend, item: item, amount: conn.body_params["amount_nano"])
+    with {:ok, _work_order} <- Work.report_spend(scope, id, conn.body_params) do
+      item = Work.get_work_item!(scope, id)
+      render(conn, :spend, item: item, amount: conn.body_params["amount_nano"])
+    end
   end
 
   def mint_token(conn, scope, %{id: id}),

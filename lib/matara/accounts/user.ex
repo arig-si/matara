@@ -1,5 +1,7 @@
 defmodule Matara.Accounts.User do
+  @moduledoc false
   use Matara.Schema
+
   import Ecto.Changeset
 
   schema "users" do

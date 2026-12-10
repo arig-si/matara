@@ -5,7 +5,9 @@ defmodule MataraWeb.Rest.FileOperations do
     only: [data_schema: 1, id: 0, object: 1, text: 0]
 
   alias MataraWeb.Rest.Operations
-  alias OpenApiSpex.{Header, Operation, Schema}
+  alias OpenApiSpex.Header
+  alias OpenApiSpex.Operation
+  alias OpenApiSpex.Schema
 
   @error_descriptions %{
     401 => "Authentication required",

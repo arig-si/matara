@@ -116,23 +116,31 @@ if Code.ensure_loaded?(Reach.Config) do
     end
 
     defp failures(%{found: found, unrecorded: unrecorded, stale: stale, unlayered: unlayered}) do
-      [
-        section(unrecorded, "Forbidden references that are not recorded in .reach.exs:", fn
-          {from, to, caller, callee} = pair ->
-            sites =
-              Enum.map_join(found[pair], "", fn {file, line} -> "\n      #{file}:#{line}" end)
+      Enum.reject(
+        [
+          section(
+            unrecorded,
+            "Forbidden references that are not recorded in .reach.exs:",
+            fn {from, to, caller, callee} = pair ->
+              sites =
+                Enum.map_join(found[pair], "", fn {file, line} -> "\n      #{file}:#{line}" end)
 
-            "#{from} -> #{to}: #{caller} -> #{callee}#{sites}"
-        end),
-        section(stale, "Pairs recorded in .reach.exs that no longer exist. Remove them:", fn
-          {from, to, caller, callee} ->
-            "#{from} -> #{to}: {#{inspect(caller)}, #{inspect(callee)}}"
-        end),
-        section(unlayered, "Modules in no layer of .reach.exs:", fn {module, file} ->
-          "#{module} (#{file})"
-        end)
-      ]
-      |> Enum.reject(&is_nil/1)
+              "#{from} -> #{to}: #{caller} -> #{callee}#{sites}"
+            end
+          ),
+          section(
+            stale,
+            "Pairs recorded in .reach.exs that no longer exist. Remove them:",
+            fn {from, to, caller, callee} ->
+              "#{from} -> #{to}: {#{inspect(caller)}, #{inspect(callee)}}"
+            end
+          ),
+          section(unlayered, "Modules in no layer of .reach.exs:", fn {module, file} ->
+            "#{module} (#{file})"
+          end)
+        ],
+        &is_nil/1
+      )
     end
 
     defp section([], _title, _format), do: nil

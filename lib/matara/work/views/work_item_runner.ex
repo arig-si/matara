@@ -6,15 +6,11 @@ defmodule Matara.Work.Views.WorkItemRunner do
 
   alias Ecto.Multi
   alias Matara.Encryption
-
-  alias Matara.Work.Events.{
-    RunnerHeld,
-    RunnerNotResponding,
-    RunnerRetried,
-    RunnerRunDecided,
-    RunnerSilencesForgotten
-  }
-
+  alias Matara.Work.Events.RunnerHeld
+  alias Matara.Work.Events.RunnerNotResponding
+  alias Matara.Work.Events.RunnerRetried
+  alias Matara.Work.Events.RunnerRunDecided
+  alias Matara.Work.Events.RunnerSilencesForgotten
   alias Matara.Work.Ids
 
   @setup_output_salt "work item setup output"

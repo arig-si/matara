@@ -1,7 +1,9 @@
 defmodule MataraWeb.Rest.BearerAuth do
+  @moduledoc false
   @behaviour Plug
 
   import Plug.Conn
+
   alias Matara.CrossContext
   alias MataraWeb.Rest.Errors
 

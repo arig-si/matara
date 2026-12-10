@@ -1,4 +1,5 @@
 defmodule Matara.EventStore.ProjectionPosition do
+  @moduledoc false
   use Ecto.Schema
 
   schema "event_store_projections" do

@@ -7,7 +7,7 @@ defmodule Matara.Repositories.GitStorage.Walgit do
   alias Matara.Repositories.GitStorage
   alias Req.Request
 
-  @create_timeout :timer.seconds(60)
+  @create_timeout to_timeout(minute: 1)
   @chunk_size 65_536
   @request_headers ~w(content-type content-encoding content-length accept accept-encoding user-agent git-protocol)
   @excluded_response_headers ~w(connection keep-alive proxy-connection proxy-authenticate
@@ -17,7 +17,7 @@ defmodule Matara.Repositories.GitStorage.Walgit do
   def create(repository, persist) do
     task =
       Task.async(fn ->
-        request(url: url(repository), receive_timeout: @create_timeout) |> Req.put()
+        [url: url(repository), receive_timeout: @create_timeout] |> request() |> Req.put()
       end)
 
     case Task.yield(task, @create_timeout) || Task.shutdown(task, :brutal_kill) do
@@ -48,14 +48,15 @@ defmodule Matara.Repositories.GitStorage.Walgit do
     query = if conn.query_string == "", do: nil, else: conn.query_string
 
     {request, response} =
-      request(
+      [
         method: method,
         url: %{upstream | query: query},
         body: body,
         headers: Enum.filter(conn.req_headers, fn {name, _} -> name in @request_headers end),
         into: &write_response_chunk/2,
         receive_timeout: :infinity
-      )
+      ]
+      |> request()
       |> Request.put_private(:git_conn, conn)
       |> Req.run()
 

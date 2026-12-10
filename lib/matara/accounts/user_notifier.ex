@@ -1,8 +1,9 @@
 defmodule Matara.Accounts.UserNotifier do
+  @moduledoc false
   import Swoosh.Email
 
-  alias Matara.Mailer
   alias Matara.Accounts.User
+  alias Matara.Mailer
 
   # Delivers the email using the application mailer.
   defp deliver(recipient, subject, url, message, footer) do

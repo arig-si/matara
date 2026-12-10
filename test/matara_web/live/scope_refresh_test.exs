@@ -3,7 +3,8 @@ defmodule MataraWeb.ScopeRefreshTest do
 
   import Phoenix.LiveViewTest
 
-  alias Matara.{AcceptanceFixtures, Repo}
+  alias Matara.AcceptanceFixtures
+  alias Matara.Repo
 
   test "an open LiveView sends a removed user to log in on the next event", %{conn: conn} do
     user = AcceptanceFixtures.user(:member)

@@ -3,7 +3,9 @@ defmodule Matara.Work.History do
 
   import Ecto.Query
 
-  alias Matara.{Accounts, Repo, Revisions}
+  alias Matara.Accounts
+  alias Matara.Repo
+  alias Matara.Revisions
   alias Matara.Work.Text
   alias Matara.Work.Views.WorkOrderHistoryEntry
 
@@ -76,8 +78,7 @@ defmodule Matara.Work.History do
     )
   end
 
-  defp actor(_repo, {:user, id}),
-    do: %{kind: "user", id: id, name: Accounts.get_user_email!(id)}
+  defp actor(_repo, {:user, id}), do: %{kind: "user", id: id, name: Accounts.get_user_email!(id)}
 
   defp actor(repo, {:station, id}) do
     name =

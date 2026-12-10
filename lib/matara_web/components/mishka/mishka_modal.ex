@@ -20,8 +20,10 @@ defmodule MataraWeb.Components.MishkaModal do
 
   use Phoenix.Component
   use Gettext, backend: MataraWeb.Gettext
-  alias Phoenix.LiveView.JS
+
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
+
+  alias Phoenix.LiveView.JS
 
   @doc """
   Renders a customizable `modal` component that displays overlay content with optional title and inner content.
@@ -170,13 +172,7 @@ defmodule MataraWeb.Components.MishkaModal do
     """
   end
 
-  defp border_size(_, variant)
-       when variant in [
-              "default",
-              "shadow",
-              "gradient"
-            ],
-       do: nil
+  defp border_size(_, variant) when variant in ["default", "shadow", "gradient"], do: nil
 
   defp border_size("none", _), do: nil
   defp border_size("extra_small", _), do: "border"
@@ -463,6 +459,8 @@ defmodule MataraWeb.Components.MishkaModal do
       "text-silver-bordered-text-light border-silver-bordered-text-light bg-silver-bordered-bg-light",
       "dark:text-silver-bordered-text-dark dark:border-silver-bordered-text-dark dark:bg-silver-bordered-bg-dark"
     ]
+
+    ## JS Commands
   end
 
   defp color_variant("gradient", "natural") do
@@ -495,6 +493,7 @@ defmodule MataraWeb.Components.MishkaModal do
 
   defp color_variant("gradient", "warning") do
     [
+      ## We do not use these functions, just for Phoenix CoreComponent backward compatibility
       "bg-linear-to-br from-gradient-warning-from-light to-gradient-warning-to-light text-white",
       "dark:from-gradient-warning-from-dark dark:to-gradient-warning-to-dark dark:text-black"
     ]
@@ -536,8 +535,6 @@ defmodule MataraWeb.Components.MishkaModal do
   end
 
   defp color_variant(params, _) when is_binary(params), do: params
-
-  ## JS Commands
 
   def show_modal(js \\ %JS{}, id) when is_binary(id) do
     js
@@ -585,8 +582,6 @@ defmodule MataraWeb.Components.MishkaModal do
          "opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"}
     )
   end
-
-  ## We do not use these functions, just for Phoenix CoreComponent backward compatibility
 
   def show(js \\ %JS{}, selector) do
     JS.show(js,

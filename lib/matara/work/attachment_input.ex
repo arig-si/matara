@@ -2,7 +2,9 @@ defmodule Matara.Work.AttachmentInput do
   @moduledoc false
 
   import Ecto.Changeset
-  alias Matara.{Files, Text}
+
+  alias Matara.Files
+  alias Matara.Text
 
   @limit 100
   @url_limit 2_048
@@ -45,8 +47,7 @@ defmodule Matara.Work.AttachmentInput do
   defp normalize(%{"label" => nil}, _attachable?), do: {:error, ".label", "is required"}
   defp normalize(%{"label" => _}, _attachable?), do: {:error, ".label", "must be a string"}
 
-  defp normalize(entry, _attachable?) when is_map(entry),
-    do: {:error, ".label", "is required"}
+  defp normalize(entry, _attachable?) when is_map(entry), do: {:error, ".label", "is required"}
 
   defp normalize(_entry, _attachable?), do: {:error, "", "must be an object"}
 
@@ -91,8 +92,7 @@ defmodule Matara.Work.AttachmentInput do
   defp normalize_target(nil, nil, _attachable?),
     do: {:error, "", "must specify either url or file_sha256"}
 
-  defp normalize_target(_url, nil, _attachable?),
-    do: {:error, ".url", "must be a string"}
+  defp normalize_target(_url, nil, _attachable?), do: {:error, ".url", "must be a string"}
 
   defp normalize_target(nil, _digest, _attachable?),
     do: {:error, ".file_sha256", "must be a string"}

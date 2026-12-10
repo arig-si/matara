@@ -2,7 +2,8 @@ defmodule MataraWeb.WorkComponents do
   @moduledoc false
   use MataraWeb, :html
 
-  alias MataraWeb.Components.{MishkaBadge, MishkaButton}
+  alias MataraWeb.Components.MishkaBadge
+  alias MataraWeb.Components.MishkaButton
 
   attr :label, :string, required: true
   attr :class, :any, default: nil

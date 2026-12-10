@@ -2,7 +2,9 @@ defmodule MataraWeb.Rest.V1.AttachmentController do
   use MataraWeb.Rest.Controller
 
   alias Matara.Work
-  alias MataraWeb.Rest.{Errors, FileOperations, FileTransfer}
+  alias MataraWeb.Rest.Errors
+  alias MataraWeb.Rest.FileOperations
+  alias MataraWeb.Rest.FileTransfer
 
   def action(conn, _opts) do
     id = conn.path_params["id"]

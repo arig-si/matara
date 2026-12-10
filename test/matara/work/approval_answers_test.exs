@@ -1,9 +1,15 @@
 defmodule Matara.Work.ApprovalAnswersTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, EventStore, Revisions}
-  alias Matara.Access.{Scope, Tokens}
+  alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
+  alias Matara.Access.Tokens
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.EventStore.Projection
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Projections
   alias Matara.Work.Views.WorkOrderHistoryEntry
@@ -19,7 +25,7 @@ defmodule Matara.Work.ApprovalAnswersTest do
 
     station = fn name ->
       {:ok, station} =
-        Revisions.create_station(owner, floor.default_revision_id, %{
+        ByID.create_station(owner, floor.default_revision_id, %{
           "group_id" => group.id,
           "name" => name
         })
@@ -75,7 +81,7 @@ defmodule Matara.Work.ApprovalAnswersTest do
     request
   end
 
-  defp read(ctx, request), do: Work.get_approval_request(ctx.owner, request.id)
+  defp read(ctx, request), do: {:ok, Work.get_approval_request!(ctx.owner, request.id)}
 
   defp settle(ctx) do
     {:ok, events} = EventStore.read(ctx.work_order_id)
@@ -122,10 +128,10 @@ defmodule Matara.Work.ApprovalAnswersTest do
 
     test "reads one", ctx do
       request = raise_request(ctx.supplier)
-      assert {:ok, read} = Work.get_approval_request(ctx.member, request.id)
+      assert read = Work.get_approval_request!(ctx.member, request.id)
       assert Map.drop(read, [:station_id, :station_name]) == request
       assert read.station_name == "lead"
-      assert {:error, :not_found} = Work.get_approval_request(ctx.member, "nope")
+      assert_raise Ecto.NoResultsError, fn -> Work.get_approval_request!(ctx.member, "nope") end
     end
 
     test "answers with an offered action, which writes a History entry", ctx do
@@ -284,11 +290,10 @@ defmodule Matara.Work.ApprovalAnswersTest do
       request = raise_request(ctx.supplier)
 
       assert {:ok, %{data: []}} = Work.list_approval_requests(ctx.stranger, %{})
-      assert {:error, {:forbidden, message}} = Work.get_approval_request(ctx.stranger, request.id)
 
-      assert message ==
-               "Only the customer of Work Order #{request.work_order_id} or an owner can " <>
-                 "read ApprovalRequest #{request.id}."
+      assert_raise Ecto.NoResultsError, fn ->
+        Work.get_approval_request!(ctx.stranger, request.id)
+      end
 
       assert {:error, {:forbidden, message}} =
                Work.answer_approval_request(ctx.stranger, request.id, %{"action" => "reject"})
@@ -298,8 +303,10 @@ defmodule Matara.Work.ApprovalAnswersTest do
                  "answer ApprovalRequest #{request.id}."
 
       missing = Ecto.UUID.generate()
-      assert {:error, :not_found} = Work.get_approval_request(ctx.stranger, missing)
-      assert {:error, :not_found} = Work.get_approval_request(ctx.stranger, "nope")
+
+      for id <- [missing, "nope"] do
+        assert_raise Ecto.NoResultsError, fn -> Work.get_approval_request!(ctx.stranger, id) end
+      end
 
       assert {:error, :not_found} =
                Work.answer_approval_request(ctx.owner, missing, %{"action" => "reject"})
@@ -315,7 +322,7 @@ defmodule Matara.Work.ApprovalAnswersTest do
 
       for scope <- [ctx.supplier, @runtime] do
         assert {:error, :forbidden} = Work.list_approval_requests(scope, %{})
-        assert {:error, :forbidden} = Work.get_approval_request(scope, request.id)
+        assert_raise Ecto.NoResultsError, fn -> Work.get_approval_request!(scope, request.id) end
 
         assert {:error, :forbidden} =
                  Work.answer_approval_request(scope, request.id, %{"action" => "reject"})

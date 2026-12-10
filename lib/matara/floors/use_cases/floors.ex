@@ -1,19 +1,21 @@
 defmodule Matara.Floors.UseCases.Floors do
-  import Ecto.Query
+  @moduledoc false
   import Ecto.Changeset
-  import Matara.Access.Scope, only: [is_admin: 1]
-  import Matara.Repo, only: [fetch: 2, update: 1]
+  import Ecto.Query
 
-  alias Matara.Repo
   alias Matara.Access.Scope
-  alias Matara.Floors.{Floor, Queries, UseCases}
+  alias Matara.Floors
+  alias Matara.Floors.Floor
+  alias Matara.Floors.Queries
+  alias Matara.Floors.UseCases
   alias Matara.Page
+  alias Matara.Repo
 
   def notify_change,
     do: Phoenix.PubSub.broadcast(Matara.PubSub, Queries.Floors.floors_topic(), :floors_changed)
 
   def list_floors(scope, page, runner_floor_ids) do
-    with :ok <- authorize(scope, :list_floors),
+    with :ok <- Bodyguard.permit(Floors, :list_floors, scope),
          {:ok, listed} <- listed_floors(scope, runner_floor_ids) do
       query =
         from floor in listed,
@@ -29,7 +31,7 @@ defmodule Matara.Floors.UseCases.Floors do
   end
 
   def list_floors_by_name(scope, limit) do
-    with :ok <- authorize(scope, :list_floors_by_name) do
+    with :ok <- Bodyguard.permit(Floors, :list_floors_by_name, scope) do
       rows =
         Repo.all(
           from floor in Queries.Floors.floors(),
@@ -47,44 +49,40 @@ defmodule Matara.Floors.UseCases.Floors do
     end
   end
 
-  def get_floor(scope, id) do
-    with :ok <- authorize(scope, :get_floor),
-         {:ok, floor} <- fetch(Queries.Floors.floors(), id) do
-      {:ok, Map.take(floor, [:id, :name, :default_revision_id])}
-    end
+  def get_floor!(scope, id) do
+    floors = Queries.Floors.floors()
+
+    visible =
+      if Bodyguard.permit?(Floors, :get_floor, scope), do: floors, else: where(floors, false)
+
+    Repo.get_uuid!(visible, id)
   end
 
   def create_floor(scope, attrs) do
-    transact_change(fn ->
-      with :ok <- authorize(scope, :create_floor) do
+    with :ok <- Bodyguard.permit(Floors, :create_floor, scope) do
+      transact_change(fn ->
         %Floor{} |> Floor.create_changeset(attrs) |> Repo.insert()
-      end
-    end)
-  end
-
-  def set_default_revision(scope, floor, revision_id) do
-    with :ok <- authorize(scope, :set_default_revision) do
-      floor |> change(default_revision_id: revision_id) |> update()
+      end)
     end
   end
 
-  def rename_floor(scope, id, attrs) do
-    with_locked_floor(scope, :rename_floor, id, fn floor ->
-      floor |> Floor.update_changeset(attrs) |> update()
-    end)
+  def update_floor(scope, %Floor{} = floor, attrs) do
+    with :ok <- Bodyguard.permit(Floors, :update_floor, scope, floor) do
+      transact_change(fn -> floor |> Floor.update_changeset(attrs) |> Repo.update() end)
+    end
   end
 
-  def mark_floor_deleted(scope, id) do
-    with_locked_floor(scope, :delete_floor, id, fn floor ->
-      floor |> change(deleted_at: DateTime.utc_now()) |> update()
-    end)
+  def delete_floor(scope, %Floor{} = floor) do
+    with :ok <- Bodyguard.permit(Floors, :delete_floor, scope, floor) do
+      transact_change(fn -> floor |> change(deleted_at: DateTime.utc_now()) |> Repo.update() end)
+    end
   end
 
   @hard_delete_after_hours 12
 
   def floors_due_for_hard_delete(scope) do
-    with :ok <- authorize(scope, :hard_delete_floor) do
-      cutoff = DateTime.add(DateTime.utc_now(), -@hard_delete_after_hours, :hour)
+    with :ok <- Bodyguard.permit(Floors, :hard_delete_floor, scope) do
+      cutoff = DateTime.shift(DateTime.utc_now(), hour: -@hard_delete_after_hours)
 
       {:ok,
        Repo.all(
@@ -96,27 +94,13 @@ defmodule Matara.Floors.UseCases.Floors do
     end
   end
 
-  def fetch_deleted_floor(scope, id) do
-    with :ok <- authorize(scope, :hard_delete_floor),
-         do: fetch(Queries.Floors.deleted_floors(), id)
-  end
-
   def hard_delete_floor(scope, id) do
-    with {:ok, floor} <- fetch_deleted_floor(scope, id),
+    with :ok <- Bodyguard.permit(Floors, :hard_delete_floor, scope),
+         {:ok, floor} <- Repo.fetch(Queries.Floors.deleted_floors(), id),
          :ok <- UseCases.Files.delete_files(UseCases.Files.delete_floor_files(id)),
          {:ok, _floor} <- Repo.delete(floor) do
       {:ok, id}
     end
-  end
-
-  defp with_locked_floor(scope, action, id, fun) do
-    transact_change(fn ->
-      with {:ok, _floor} <- Queries.Floors.fetch_floor(id),
-           :ok <- authorize(scope, action),
-           {:ok, floor} <- Queries.Floors.lock_floor(id, :update) do
-        fun.(floor)
-      end
-    end)
   end
 
   defp listed_floors(%Scope{kind: :runner}, %Ecto.Query{} = floor_ids),
@@ -134,17 +118,4 @@ defmodule Matara.Floors.UseCases.Floors do
     if outermost? and match?({:ok, _}, result), do: notify_change()
     result
   end
-
-  @admin_actions [:create_floor, :set_default_revision, :rename_floor, :delete_floor]
-
-  defp authorize(%Scope{kind: :system}, _action), do: :ok
-  defp authorize(%Scope{kind: :runtime}, :list_floors), do: :ok
-  defp authorize(%Scope{kind: :user}, :list_floors), do: :ok
-  defp authorize(%Scope{kind: :runner}, :list_floors), do: :ok
-
-  defp authorize(%Scope{kind: :user}, action) when action in [:list_floors_by_name, :get_floor],
-    do: :ok
-
-  defp authorize(scope, action) when is_admin(scope) and action in @admin_actions, do: :ok
-  defp authorize(_scope, _action), do: {:error, :forbidden}
 end

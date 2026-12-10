@@ -1,8 +1,12 @@
 defmodule Matara.Work.ProfileTest do
   use Matara.DataCase, async: true
 
-  alias Matara.{AcceptanceFixtures, Accounts, CrossContext, Revisions}
+  alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Views
 
@@ -13,7 +17,7 @@ defmodule Matara.Work.ProfileTest do
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     {:ok, station} =
-      Revisions.create_station(owner, floor.default_revision_id, %{
+      ByID.create_station(owner, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "lead",
         "profiles" => [profile("default", true), profile("large", false)]

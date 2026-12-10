@@ -1,16 +1,14 @@
 defmodule Matara.Work.RunnerTest do
   use ExUnit.Case, async: true
 
-  alias Matara.Work.Events.{
-    RunnerCrashesCounted,
-    RunnerHeld,
-    RunnerNotResponding,
-    RunnerRetried,
-    RunnerRunDecided,
-    RunnerSilencesForgotten
-  }
-
-  alias Matara.Work.{Ids, Runner}
+  alias Matara.Work.Events.RunnerCrashesCounted
+  alias Matara.Work.Events.RunnerHeld
+  alias Matara.Work.Events.RunnerNotResponding
+  alias Matara.Work.Events.RunnerRetried
+  alias Matara.Work.Events.RunnerRunDecided
+  alias Matara.Work.Events.RunnerSilencesForgotten
+  alias Matara.Work.Ids
+  alias Matara.Work.Runner
 
   @silence 60_000
   @start ~U[2026-12-07 10:00:00.000000Z]
@@ -26,7 +24,7 @@ defmodule Matara.Work.RunnerTest do
     rebuild(runner, events)
   end
 
-  defp at(seconds), do: DateTime.add(@start, seconds, :second)
+  defp at(seconds), do: DateTime.shift(@start, second: seconds)
 
   defp actual(params) do
     Map.merge(

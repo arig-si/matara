@@ -3,7 +3,12 @@ defmodule Matara.Revisions do
   The configuration held by a Revision.
   """
 
-  alias Matara.Revisions.{Queries, UseCases}
+  @behaviour Bodyguard.Policy
+
+  alias Matara.Revisions.Queries
+  alias Matara.Revisions.UseCases
+
+  defdelegate authorize(action, scope, params), to: Matara.Revisions.Policy
 
   defdelegate stations, to: Queries.Stations
 
@@ -17,9 +22,8 @@ defmodule Matara.Revisions do
 
   defdelegate revisions, to: Queries.Revisions
   defdelegate revision_topology(revision_id), to: Queries.Revisions
-  defdelegate fetch_visible_floor(scope, floor_id), to: Queries.Revisions
+  defdelegate floor_visible?(scope, floor_id), to: Queries.Revisions
   defdelegate visible_floor_ids(scope), to: Queries.Revisions
-  defdelegate fetch_floor_revision(floor_id, revision_id), to: Queries.Revisions
   defdelegate revision_numbers(revision_ids), to: Queries.Revisions
   defdelegate revision_counts(floor_ids), to: Queries.Revisions
   defdelegate station_counts(revision_ids), to: Queries.Stations
@@ -29,7 +33,7 @@ defmodule Matara.Revisions do
   defdelegate selected_profile(profiles, name), to: Queries.Profiles
 
   defdelegate create_first_revision(scope, floor), to: UseCases.Revisions
-  defdelegate get_revision(scope, id), to: UseCases.Revisions
+  defdelegate get_revision!(scope, id), to: UseCases.Revisions
   defdelegate list_revisions(scope, floor_id, page), to: UseCases.Revisions
   defdelegate update_revision(scope, id, attrs), to: UseCases.Revisions
 
@@ -41,24 +45,27 @@ defmodule Matara.Revisions do
   defdelegate freeze_for_order(scope, floor_id, revision_id), to: UseCases.Freeze
 
   defdelegate list_groups(scope, revision_id, page), to: UseCases.StationGroups
-  defdelegate create_group(scope, revision_id, attrs), to: UseCases.StationGroups
-  defdelegate update_group(scope, id, attrs), to: UseCases.StationGroups
-  defdelegate delete_group(scope, id), to: UseCases.StationGroups
+  defdelegate get_group!(scope, id), to: UseCases.StationGroups
+  defdelegate create_group(scope, attrs), to: UseCases.StationGroups
+  defdelegate update_group(scope, group, attrs), to: UseCases.StationGroups
+  defdelegate delete_group(scope, group), to: UseCases.StationGroups
 
   defdelegate list_stations(scope, revision_id, page), to: UseCases.Stations
-  defdelegate create_station(scope, revision_id, attrs), to: UseCases.Stations
-  defdelegate update_station(scope, id, attrs), to: UseCases.Stations
-  defdelegate delete_station(scope, id), to: UseCases.Stations
+  defdelegate get_station!(scope, id), to: UseCases.Stations
+  defdelegate create_station(scope, attrs), to: UseCases.Stations
+  defdelegate update_station(scope, station, attrs), to: UseCases.Stations
+  defdelegate delete_station(scope, station), to: UseCases.Stations
   defdelegate list_extension_references(scope, revision_id, page), to: UseCases.Stations
   defdelegate list_secret_references(scope, revision_id, page), to: UseCases.Stations
   defdelegate runner_station(scope, id), to: UseCases.Stations
   defdelegate agent_configuration(scope, station_id, profile_name), to: UseCases.Stations
   defdelegate mcp_server_for_runner(scope, item_id, name), to: UseCases.Stations
 
-  defdelegate put_skill(scope, revision_id, name, upload), to: UseCases.Skills
-  defdelegate delete_skill(scope, revision_id, name), to: UseCases.Skills
+  defdelegate get_skill!(scope, revision_id, name), to: UseCases.Skills
+  defdelegate get_skill_file!(scope, skill), to: UseCases.Skills
+  defdelegate create_skill(scope, attrs), to: UseCases.Skills
+  defdelegate delete_skill(scope, skill), to: UseCases.Skills
   defdelegate list_skills(scope, revision_id, page), to: UseCases.Skills
-  defdelegate get_skill(scope, revision_id, name), to: UseCases.Skills
   defdelegate station_setup(scope, station_id), to: UseCases.Skills
   defdelegate delete_floor_skills(scope, floor_id), to: UseCases.Skills
 end

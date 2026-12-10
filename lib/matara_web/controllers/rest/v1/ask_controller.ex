@@ -2,7 +2,8 @@ defmodule MataraWeb.Rest.V1.AskController do
   use MataraWeb.Rest.Controller
 
   alias Matara.Work
-  alias MataraWeb.Rest.{Operations, Schemas}
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
   alias OpenApiSpex.Operation
 
   plug :require_json_object

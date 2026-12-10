@@ -23,10 +23,11 @@ defmodule MataraWeb do
     quote do
       use Phoenix.Router, helpers: false
 
-      # Import common connection and controller functions to use in pipelines
-      import Plug.Conn
       import Phoenix.Controller
       import Phoenix.LiveView.Router
+
+      # Import common connection and controller functions to use in pipelines
+      import Plug.Conn
     end
   end
 
@@ -39,7 +40,6 @@ defmodule MataraWeb do
   def controller do
     quote do
       use Phoenix.Controller, formats: [:html, :json]
-
       use Gettext, backend: MataraWeb.Gettext
 
       import Plug.Conn
@@ -82,14 +82,16 @@ defmodule MataraWeb do
       # Translation
       use Gettext, backend: MataraWeb.Gettext
 
-      # HTML escaping functionality
-      import Phoenix.HTML
       # Core UI components
       import MataraWeb.CoreComponents
 
+      # HTML escaping functionality
+      import Phoenix.HTML
+
+      alias MataraWeb.Layouts
+
       # Common modules used in templates
       alias Phoenix.LiveView.JS
-      alias MataraWeb.Layouts
 
       # Routes generation with the ~p sigil
       unquote(verified_routes())

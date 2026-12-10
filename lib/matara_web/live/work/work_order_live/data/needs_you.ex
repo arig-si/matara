@@ -1,7 +1,9 @@
 defmodule MataraWeb.Work.WorkOrderLive.Data.NeedsYou do
   @moduledoc false
 
-  alias MataraWeb.Work.WorkOrderLive.Data.{Pause, PushedBack, Stops}
+  alias MataraWeb.Work.WorkOrderLive.Data.Pause
+  alias MataraWeb.Work.WorkOrderLive.Data.PushedBack
+  alias MataraWeb.Work.WorkOrderLive.Data.Stops
 
   def build(%{actionable?: false} = source) do
     %{
@@ -21,22 +23,26 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.NeedsYou do
 
     %{
       asks:
-        for ask <- source.open_customer_asks do
-          log = Map.get(ask_log, ask.id, %{})
-          stop = Map.get(stops, ask.id)
-          asked_at = log[:asked_at] || ask.asked_at
+        (
+          for_result =
+            for ask <- source.open_customer_asks do
+              log = Map.get(ask_log, ask.id, %{})
+              stop = Map.get(stops, ask.id)
+              asked_at = log[:asked_at] || ask.asked_at
 
-          %{
-            id: ask.id,
-            text: ask.text,
-            station: Map.get(source.station_names, ask.asking_station_id),
-            asked_at: asked_at,
-            age_seconds: DateTime.diff(DateTime.utc_now(), asked_at, :second),
-            stopped_title: stopped_title(stop, titles),
-            answer: nil
-          }
-        end
-        |> sort(),
+              %{
+                id: ask.id,
+                text: ask.text,
+                station: Map.get(source.station_names, ask.asking_station_id),
+                asked_at: asked_at,
+                age_seconds: DateTime.diff(DateTime.utc_now(), asked_at, :second),
+                stopped_title: stopped_title(stop, titles),
+                answer: nil
+              }
+            end
+
+          sort(for_result)
+        ),
       pushed_back: pushed_back(root, source),
       delivery: delivery(root, events, source),
       out_of_budget: out_of_budget(source, root),

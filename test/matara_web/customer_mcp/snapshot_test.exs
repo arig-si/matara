@@ -2,9 +2,17 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   use Matara.DataCase, async: true
 
   import Matara.CrossContext, only: [authenticate_token: 1]
-  alias Matara.{AcceptanceFixtures, CrossContext, Revisions, WorkProjections}
+
+  alias Matara.AcceptanceFixtures
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Revisions
   alias Matara.Work
-  alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkItemWanted, WorkOrderHistoryEntry}
+  alias Matara.Work.Views.WorkItem
+  alias Matara.Work.Views.WorkItemRunner
+  alias Matara.Work.Views.WorkItemWanted
+  alias Matara.Work.Views.WorkOrderHistoryEntry
+  alias Matara.WorkProjections
   alias MataraWeb.CustomerMcp.Snapshot
   alias MataraWeb.WorkJson
 
@@ -22,7 +30,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     sibling = station(owner, revision, group.id, "documentation")
 
     {:ok, build_group} =
-      Revisions.create_group(owner, revision, %{
+      ByID.create_group(owner, revision, %{
         "name" => "delivery",
         "parent_group_id" => group.id
       })
@@ -99,7 +107,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              "title" => "Record delivery"
            }
 
-    assert {:ok, {_order, true}} = CrossContext.get_order(admin, order)
+    assert Work.work_order_approval_waiting?(Work.get_work_order!(admin, order).id)
     assert {:ok, %{data: items}} = CrossContext.list_items(admin, order, %{})
     assert for({item, true} <- items, do: to_string(item.id)) == [grandchild]
     assert length(items) > 1
@@ -516,9 +524,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     assert {:ok, %{spent_nano: 7}} =
              report_spend(child_runner, child, %{"amount_nano" => 7, "model" => "qa"})
 
-    assert {:ok, work_order} = Work.get_work_order(ctx.submitter, order)
+    assert work_order = Work.get_work_order!(ctx.submitter, order)
     stored = WorkJson.work_order(work_order)
-    assert {:ok, %{profile: profile}} = Work.get_work_item(ctx.submitter, root)
+    assert %{profile: profile} = Work.get_work_item!(ctx.submitter, root)
 
     assert snapshot(ctx.submitter, order) == %{
              "work_order_id" => order,
@@ -562,7 +570,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     end
 
     for id <- [root, Ecto.UUID.generate()] do
-      assert {:error, :not_found} = Snapshot.get(ctx.submitter, %{"work_order_id" => id})
+      assert_raise Ecto.NoResultsError, fn ->
+        Snapshot.get(ctx.submitter, %{"work_order_id" => id})
+      end
     end
 
     assert {:ok, _} = CrossContext.revoke_token(ctx.owner, ctx.submitter.token_id)
@@ -583,7 +593,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
   defp station(scope, revision, group, name) do
     assert {:ok, station} =
-             Revisions.create_station(scope, revision, %{"group_id" => group, "name" => name})
+             ByID.create_station(scope, revision, %{"group_id" => group, "name" => name})
 
     station
   end
@@ -627,8 +637,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
   defp report_spend(runner, item, attrs) do
     with {:ok, _state} <- Work.report_spend(runner, item, attrs),
-         {:ok, item} <- Work.get_work_item(runner, item),
-         do: {:ok, WorkJson.work_item(item)}
+         do: {:ok, WorkJson.work_item(Work.get_work_item!(runner, item))}
   end
 
   defp report_actual(runtime, item, attrs) do

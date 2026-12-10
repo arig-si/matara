@@ -3,6 +3,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
   alias Matara.Access.Scope
   alias Matara.Work.Ids
+  alias Matara.Work.Policy
   alias Matara.Work.UseCases.WorkItems
   alias Matara.Work.WorkOrder.WorkItem
 
@@ -32,7 +33,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
   describe "supplier?/2" do
     test "is the runner of the Work Item on its Station", ctx do
-      for item <- [ctx.root, ctx.child], do: assert(WorkItems.supplier?(item, runner(item)))
+      for item <- [ctx.root, ctx.child], do: assert(Policy.supplier?(item, runner(item)))
     end
 
     test "is no one else", ctx do
@@ -44,26 +45,26 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
             %Scope{kind: :runtime},
             nil
           ] do
-        refute WorkItems.supplier?(ctx.root, scope)
+        refute Policy.supplier?(ctx.root, scope)
       end
 
-      refute WorkItems.supplier?(ctx.child, runner(ctx.root))
+      refute Policy.supplier?(ctx.child, runner(ctx.root))
     end
   end
 
   describe "customer?/2" do
     test "is a member for a root Work Item", ctx do
       for role <- [:member, :admin, :owner],
-          do: assert(WorkItems.customer?(ctx.root, %{ctx.member | role: role}))
+          do: assert(Policy.customer?(ctx.root, %{ctx.member | role: role}))
     end
 
     test "is the runner of the parent on the customer Station for a child", ctx do
-      assert WorkItems.customer?(ctx.child, runner(ctx.root))
+      assert Policy.customer?(ctx.child, runner(ctx.root))
     end
 
     test "is no one else on a root Work Item", ctx do
       for scope <- [%{ctx.member | role: :viewer}, runner(ctx.root), %Scope{kind: :runtime}, nil],
-          do: refute(WorkItems.customer?(ctx.root, scope))
+          do: refute(Policy.customer?(ctx.root, scope))
     end
 
     test "is no one else on a child", ctx do
@@ -74,7 +75,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
             %Scope{kind: :runtime},
             nil
           ] do
-        refute WorkItems.customer?(ctx.child, scope)
+        refute Policy.customer?(ctx.child, scope)
       end
     end
   end

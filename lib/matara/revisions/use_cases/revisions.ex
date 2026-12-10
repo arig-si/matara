@@ -1,30 +1,42 @@
 defmodule Matara.Revisions.UseCases.Revisions do
+  @moduledoc false
   import Ecto.Query
   import Matara.Repo, only: [fetch: 2]
-  import Matara.Revisions.Queries.Revisions, only: [fetch_visible_floor: 2, visible_revisions: 1]
 
-  alias Matara.{Floors, Repo}
-  alias Matara.Access.Scope
-  alias Matara.Revisions.{Revision, StationGroup}
+  import Matara.Revisions.Queries.Revisions,
+    only: [floor_visible?: 2, visible_revisions: 1]
+
+  alias Matara.Floors
+  alias Matara.Input
   alias Matara.Page
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Revisions.Revision
+  alias Matara.Revisions.StationGroup
 
-  def get_revision(scope, id) do
-    with :ok <- authorize(scope, :get_revision),
-         {:ok, revision} <- fetch(visible_revisions(scope), id) do
-      {:ok, revision_projection(revision)}
-    end
+  @frozen "is frozen"
+
+  def get_revision!(scope, id) do
+    revisions = visible_revisions(scope)
+
+    visible =
+      if Bodyguard.permit?(Revisions, :get_revision, scope),
+        do: revisions,
+        else: where(revisions, false)
+
+    Repo.get_uuid!(visible, id)
   end
 
   def list_revisions(scope, floor_id, page) do
-    with :ok <- authorize(scope, :list_revisions),
-         {:ok, _floor} <- fetch_visible_floor(scope, floor_id) do
+    with :ok <- Bodyguard.permit(Revisions, :list_revisions, scope),
+         true <- floor_visible?(scope, floor_id) || {:error, :not_found} do
       query = from rev in visible_revisions(scope), where: rev.floor_id == ^floor_id
       Page.paginate(query, :id, page, &revision_projection/1)
     end
   end
 
   def create_first_revision(scope, floor) do
-    with :ok <- authorize(scope, :create_first_revision) do
+    with :ok <- Bodyguard.permit(Revisions, :create_first_revision, scope) do
       Repo.transact(fn ->
         with {:ok, revision} <- Repo.insert(%Revision{floor_id: floor.id, number: 1}),
              {:ok, _group} <-
@@ -35,23 +47,32 @@ defmodule Matara.Revisions.UseCases.Revisions do
     end
   end
 
-  def update_revision(scope, id, attrs) do
-    mutate_revision(scope, id, fn revision ->
-      with {:ok, revision} <- revision |> Revision.changeset(attrs) |> Repo.update() do
-        {:ok, revision_projection(revision)}
-      end
+  def update_revision(scope, %Revision{} = revision, attrs) do
+    with :ok <- Bodyguard.permit(Revisions, :update_revision, scope, revision) do
+      transact_change(fn -> update_mutable(Revision.changeset(revision, attrs)) end)
+    end
+  end
+
+  # Filtering on `frozen` refuses a Revision that an order froze after it was read.
+  defp update_mutable(%{data: %{frozen: true}} = changeset),
+    do: Input.refuse(changeset, :revision, @frozen)
+
+  defp update_mutable(changeset) do
+    changeset
+    |> Ecto.Changeset.optimistic_lock(:frozen, & &1)
+    |> Repo.update(stale_error_field: :revision, stale_error_message: @frozen)
+  end
+
+  def mutate_revision(%{revision_id: id} = record, fun) do
+    with_locked_revision(id, fn
+      %Revision{frozen: true} -> refuse_frozen(record)
+      revision -> fun.(revision)
     end)
   end
 
-  def mutate_revision(scope, id, fun) do
-    with_locked_revision(scope, id, fn revision ->
-      with {:ok, revision} <- require_mutable(revision), do: fun.(revision)
-    end)
-  end
-
-  def with_locked_revision(scope, id, fun) do
+  def with_locked_revision(id, fun) do
     transact_change(fn ->
-      with {:ok, revision} <- revision_for_admin(scope, :with_locked_revision, id),
+      with {:ok, revision} <- fetch(Revision, id),
            {:ok, _floor} <- Floors.lock_floor(revision.floor_id, :update),
            {:ok, revision} <- fetch(lock(Revision, "FOR UPDATE"), id) do
         fun.(revision)
@@ -59,36 +80,15 @@ defmodule Matara.Revisions.UseCases.Revisions do
     end)
   end
 
-  def mutable_revision(scope, id) do
-    with {:ok, revision} <- revision_for_admin(scope, :mutable_revision, id),
-         do: require_mutable(revision)
+  def mutable_revision(%{revision_id: id} = record) do
+    case fetch(Revision, id) do
+      {:ok, %Revision{frozen: true}} -> refuse_frozen(record)
+      {:ok, revision} -> {:ok, revision}
+      {:error, :not_found} -> Input.refuse(record, :revision_id, "does not exist")
+    end
   end
 
-  defp require_mutable(%Revision{frozen: true}), do: {:error, :conflict}
-  defp require_mutable(%Revision{} = revision), do: {:ok, revision}
-
-  defp revision_for_admin(scope, action, id) do
-    with {:ok, revision} <- fetch(visible_revisions(scope), id),
-         :ok <- authorize(scope, action),
-         do: {:ok, revision}
-  end
-
-  @reads [:get_revision, :list_revisions]
-
-  @admin_actions [:create_first_revision, :mutable_revision, :with_locked_revision]
-
-  defp authorize(%Scope{kind: :system}, _action), do: :ok
-  defp authorize(%Scope{kind: :user}, action) when action in @reads, do: :ok
-  defp authorize(%Scope{kind: :runner}, action) when action in @reads, do: :ok
-
-  defp authorize(%Scope{kind: :user} = scope, action) when action in @admin_actions,
-    do: require_admin(scope)
-
-  defp authorize(_scope, _action), do: {:error, :forbidden}
-
-  defp require_admin(scope) do
-    if Scope.admin?(scope), do: :ok, else: {:error, :forbidden}
-  end
+  defp refuse_frozen(record), do: Input.refuse(record, :revision, @frozen)
 
   defp transact_change(fun) do
     outermost? = not Repo.in_transaction?()

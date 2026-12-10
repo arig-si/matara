@@ -28,6 +28,7 @@ defmodule MataraWeb.Components.MishkaTimeline do
   """
 
   use Phoenix.Component
+
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
 
   @doc """

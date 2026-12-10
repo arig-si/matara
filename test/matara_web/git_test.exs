@@ -4,6 +4,8 @@ defmodule MataraWeb.GitTest do
   import Matara.AcceptanceFixtures
 
   alias Matara.CrossContext
+  alias Matara.Repositories.GitStorage.Walgit
+
   @moduletag :tmp_dir
   setup %{tmp_dir: dir} do
     previous = System.get_env("MATARA_FILES_DIR")
@@ -219,9 +221,8 @@ defmodule MataraWeb.GitTest do
     {:ok, {_, port}} = ThousandIsland.listener_info(server)
 
     for {key, value} <- [
-          {Matara.Repositories.GitStorage, Matara.Repositories.GitStorage.Walgit},
-          {Matara.Repositories.GitStorage.Walgit,
-           [url: "http://127.0.0.1:#{port}", token: "matara"]}
+          {Matara.Repositories.GitStorage, Walgit},
+          {Walgit, [url: "http://127.0.0.1:#{port}", token: "matara"]}
         ] do
       old = Application.fetch_env(:matara, key)
       Application.put_env(:matara, key, value)

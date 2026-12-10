@@ -1,32 +1,29 @@
 defmodule Matara.Work.CodecTest do
   use ExUnit.Case, async: true
 
-  alias Matara.EventStore.{EventData, RecordedEvent}
-  alias Matara.Work.Ids
-
-  alias Matara.Work.Events.{
-    AskAnswered,
-    Attachment,
-    AskAsked,
-    AskClosed,
-    WorkItemAccepted,
-    WorkItemAmended,
-    WorkItemBudgetChanged,
-    WorkItemCancelled,
-    WorkItemCommitted,
-    WorkItemCreated,
-    WorkItemPaused,
-    WorkItemProfileChanged,
-    WorkItemPushedBack,
-    WorkItemRejected,
-    WorkItemResumed,
-    WorkItemReturned,
-    WorkItemSpendReported,
-    WorkOrderCreated,
-    WorkOrderSubmitted
-  }
-
+  alias Matara.EventStore.EventData
+  alias Matara.EventStore.RecordedEvent
   alias Matara.Work.Codec
+  alias Matara.Work.Events.AskAnswered
+  alias Matara.Work.Events.AskAsked
+  alias Matara.Work.Events.AskClosed
+  alias Matara.Work.Events.Attachment
+  alias Matara.Work.Events.WorkItemAccepted
+  alias Matara.Work.Events.WorkItemAmended
+  alias Matara.Work.Events.WorkItemBudgetChanged
+  alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.Events.WorkItemCommitted
+  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkItemPaused
+  alias Matara.Work.Events.WorkItemProfileChanged
+  alias Matara.Work.Events.WorkItemPushedBack
+  alias Matara.Work.Events.WorkItemRejected
+  alias Matara.Work.Events.WorkItemResumed
+  alias Matara.Work.Events.WorkItemReturned
+  alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.Work.Events.WorkOrderCreated
+  alias Matara.Work.Events.WorkOrderSubmitted
+  alias Matara.Work.Ids
 
   defp stored(%EventData{event_type: type, data: data}),
     do: %RecordedEvent{event_type: type, data: data |> Jason.encode!() |> Jason.decode!()}
@@ -249,7 +246,7 @@ defmodule Matara.Work.CodecTest do
 
   test "stores ids as TypeID strings" do
     id = Ids.new_work_order_id()
-    data = Codec.encode(%WorkOrderSubmitted{work_order_id: id}) |> stored()
+    data = %WorkOrderSubmitted{work_order_id: id} |> Codec.encode() |> stored()
 
     assert data.data["work_order_id"] == to_string(id)
     assert data.data["work_order_id"] =~ ~r/^#{Ids.work_order_prefix()}_/

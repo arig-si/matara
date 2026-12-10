@@ -2,8 +2,9 @@ defmodule MataraWeb.Components.Layouts.ListPage do
   @moduledoc false
   use MataraWeb, :html
 
-  alias MataraWeb.Components.{MishkaCard, MishkaTypography}
   alias MataraWeb.Components.Layouts.PageContainer
+  alias MataraWeb.Components.MishkaCard
+  alias MataraWeb.Components.MishkaTypography
 
   attr :flash, :map, required: true
   attr :socket, :any, required: true

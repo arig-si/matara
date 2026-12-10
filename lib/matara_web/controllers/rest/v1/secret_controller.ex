@@ -3,16 +3,30 @@ defmodule MataraWeb.Rest.V1.SecretController do
 
   import MataraWeb.Rest.Schemas, only: [key: 0, ref: 1]
 
-  alias Matara.Access.Scope
   alias Matara.Floors
-  alias MataraWeb.Rest.{Errors, Operations, Schemas}
+  alias MataraWeb.Rest.Errors
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
 
   plug :require_json_object when action != :update
 
   def index(conn, scope, %{id: id} = params),
     do: respond(conn, Floors.list_secrets(scope, id, page_params(params)))
 
-  def update(conn, %Scope{kind: :user, role: :owner} = scope, %{id: id}) do
+  def update(conn, scope, %{id: id}) do
+    # Refused before the body, which holds the secret, is read.
+    with :ok <- Bodyguard.permit(Floors, :write_secret, scope),
+         do: update_secret(conn, scope, id)
+  end
+
+  def delete(conn, scope, %{id: id}) do
+    secret = Floors.get_secret!(scope, id, conn.path_params["name"])
+
+    with {:ok, secret} <- Floors.delete_secret(scope, secret),
+         do: render(conn, :show, secret: secret)
+  end
+
+  defp update_secret(conn, scope, id) do
     with [header | _] <- get_req_header(conn, "content-type"),
          {:ok, "application", "json", _params} <- Plug.Conn.Utils.content_type(header) do
       case read_body(conn) do
@@ -24,11 +38,6 @@ defmodule MataraWeb.Rest.V1.SecretController do
       _ -> Errors.invalid(conn, %{request: ["requires a JSON object"]})
     end
   end
-
-  def update(conn, _scope, _params), do: Errors.context(conn, :forbidden)
-
-  def delete(conn, scope, %{id: id}),
-    do: respond(conn, Floors.delete_secret(scope, id, conn.path_params["name"]))
 
   def open_api_operation(:index) do
     parameters = Operations.path_parameters([:id]) ++ Operations.pagination_parameters(key())

@@ -19,9 +19,11 @@ defmodule MataraWeb.Components.MishkaDrawer do
   **Documentation:** https://mishka.tools/chelekom/docs/drawer
   """
   use Phoenix.Component
-  alias Phoenix.LiveView.JS
   use Gettext, backend: MataraWeb.Gettext
+
   import MataraWeb.Components.MishkaIcon, only: [mishka_icon: 1]
+
+  alias Phoenix.LiveView.JS
 
   @doc """
   A `drawer` component for displaying content in a sliding panel. It can be positioned on the left or
@@ -184,13 +186,7 @@ defmodule MataraWeb.Components.MishkaDrawer do
   defp position_class(params) when is_binary(params), do: params
 
   defp border_class(_, _, variant)
-       when variant in [
-              "default",
-              "shadow",
-              "transparent",
-              "gradient"
-            ],
-       do: nil
+       when variant in ["default", "shadow", "transparent", "gradient"], do: nil
 
   defp border_class("extra_small", "left", _), do: "border-r"
   defp border_class("small", "left", _), do: "border-r-2"
@@ -665,7 +661,8 @@ defmodule MataraWeb.Components.MishkaDrawer do
   This will show the drawer with ID `drawer-id` positioned on the left side of the screen.
   """
   def show_drawer(js \\ %JS{}, id, position) when is_binary(id) do
-    JS.remove_class(js, translate_position(position), to: "##{id}")
+    js
+    |> JS.remove_class(translate_position(position), to: "##{id}")
     |> JS.add_class("translate-none", to: "##{id}")
     |> JS.add_class("drawer-showed", to: "##{id}")
   end

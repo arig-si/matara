@@ -1,11 +1,14 @@
 defmodule Matara.AcceptanceFixtures do
+  @moduledoc false
   import ExUnit.Assertions
   import Phoenix.ConnTest
   import Plug.Conn
 
-  alias Matara.{Accounts, Repo}
-  alias Matara.Access.{AccessToken, Tokens}
+  alias Matara.Access.AccessToken
+  alias Matara.Access.Tokens
+  alias Matara.Accounts
   alias Matara.Accounts.UserPrincipal
+  alias Matara.Repo
 
   @endpoint MataraWeb.Endpoint
   @rest "/rest/v1"

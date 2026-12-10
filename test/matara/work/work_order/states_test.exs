@@ -1,22 +1,19 @@
 defmodule Matara.Work.WorkOrder.StatesTest do
   use ExUnit.Case, async: true
 
-  alias Matara.WorkTexts
+  alias Matara.Work.Events.WorkItemAccepted
+  alias Matara.Work.Events.WorkItemAmended
+  alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.Events.WorkItemCommitted
+  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkItemPaused
+  alias Matara.Work.Events.WorkItemPushedBack
+  alias Matara.Work.Events.WorkItemRejected
+  alias Matara.Work.Events.WorkItemResumed
+  alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Ids
   alias Matara.Work.WorkOrder
-
-  alias Matara.Work.Events.{
-    WorkItemAccepted,
-    WorkItemAmended,
-    WorkItemCancelled,
-    WorkItemCommitted,
-    WorkItemCreated,
-    WorkItemPaused,
-    WorkItemPushedBack,
-    WorkItemRejected,
-    WorkItemResumed,
-    WorkItemReturned
-  }
+  alias Matara.WorkTexts
 
   defp act({work_order, events}, action, params) do
     {:ok, new} = apply(WorkOrder, action, [work_order, WorkTexts.refer(params, work_order.id)])

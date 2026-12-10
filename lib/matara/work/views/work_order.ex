@@ -5,7 +5,8 @@ defmodule Matara.Work.Views.WorkOrder do
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Matara.Work.Events.{WorkOrderCreated, WorkOrderSubmitted}
+  alias Matara.Work.Events.WorkOrderCreated
+  alias Matara.Work.Events.WorkOrderSubmitted
   alias Matara.Work.Ids
   alias Matara.Work.Views.WorkItem
 

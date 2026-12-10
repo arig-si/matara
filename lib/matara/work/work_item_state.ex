@@ -3,8 +3,7 @@ defmodule Matara.Work.WorkItemState do
 
   @ended [:accepted, :cancelled]
 
-  def values,
-    do: [:in_handoff, :pushed_back, :in_work, :paused, :in_review] ++ @ended
+  def values, do: [:in_handoff, :pushed_back, :in_work, :paused, :in_review] ++ @ended
 
   def ended, do: @ended
 

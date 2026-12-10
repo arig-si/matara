@@ -4,8 +4,10 @@ defmodule MataraWeb.Rest.V1.TranscriptController do
   import MataraWeb.Rest.Schemas, only: [counter: 1]
 
   alias Matara.Work
-  alias MataraWeb.Rest.{Operations, Schemas}
-  alias OpenApiSpex.{Operation, Schema}
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
+  alias OpenApiSpex.Operation
+  alias OpenApiSpex.Schema
 
   plug :require_json_object when action != :browser_show
 

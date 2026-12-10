@@ -18,13 +18,14 @@ defmodule MataraWeb.Components.Atoms.Markdown do
   end
 
   defp render(text) do
-    MDEx.new(
+    [
       markdown: text,
       extension: [table: true, autolink: true],
       render: [unsafe: false, escape: true, hardbreaks: true],
       syntax_highlight: nil,
       sanitize: Document.default_sanitize_options()
-    )
+    ]
+    |> MDEx.new()
     |> Document.append_steps(
       demote_headings: fn doc ->
         Document.update_nodes(doc, MDEx.Heading, &%{&1 | level: min(&1.level + 2, 6)})

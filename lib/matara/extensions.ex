@@ -1,13 +1,16 @@
 defmodule Matara.Extensions do
   @moduledoc "Installation Extension registration."
 
+  @behaviour Bodyguard.Policy
+
   import Ecto.Query
 
-  alias Matara.{Encryption, Repo}
-  alias Matara.Access.Scope
+  alias Matara.Encryption
   alias Matara.Extensions.Extension
-  alias Matara.Input
   alias Matara.Page
+  alias Matara.Repo
+
+  defdelegate authorize(action, scope, params), to: Matara.Extensions.Policy
 
   @topic "extensions"
   @salt "extension-key:v1"
@@ -23,15 +26,20 @@ defmodule Matara.Extensions do
   def subscribe, do: Phoenix.PubSub.subscribe(Matara.PubSub, @topic)
 
   def list(scope, page) do
-    with :ok <- require_owner(scope) do
-      from(extension in Extension, select: map(extension, ^@metadata))
-      |> Page.paginate(:identifier, page, &Function.identity/1, Extension.identifier_regex())
+    with :ok <- Bodyguard.permit(__MODULE__, :list, scope) do
+      Page.paginate(
+        from(extension in Extension, select: map(extension, ^@metadata)),
+        :identifier,
+        page,
+        &Function.identity/1,
+        Extension.identifier_regex()
+      )
     end
   end
 
   def register(scope, identifier, attrs) do
-    with :ok <- require_owner(scope) do
-      key = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
+    with :ok <- Bodyguard.permit(__MODULE__, :register, scope) do
+      key = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 
       changeset =
         %Extension{}
@@ -52,18 +60,16 @@ defmodule Matara.Extensions do
     end
   end
 
-  def delete(scope, identifier) do
-    with :ok <- require_owner(scope),
-         :ok <- validate_identifier(identifier) do
-      query =
-        from extension in Extension,
-          where: extension.identifier == ^identifier,
-          select: map(extension, ^@metadata)
+  def get_extension!(scope, identifier) do
+    if Bodyguard.permit?(__MODULE__, :get_extension, scope) and Extension.identifier?(identifier),
+      do: Repo.get!(Extension, identifier),
+      else: raise(Ecto.NoResultsError, queryable: Extension)
+  end
 
-      case Repo.delete_all(query) do
-        {1, [metadata]} -> notify({:ok, metadata})
-        {0, []} -> {:error, :not_found}
-      end
+  def delete_extension(scope, %Extension{} = extension) do
+    with :ok <- Bodyguard.permit(__MODULE__, :delete_extension, scope, extension),
+         {:ok, deleted} <- Repo.delete(extension) do
+      notify({:ok, deleted})
     end
   end
 
@@ -92,16 +98,6 @@ defmodule Matara.Extensions do
       _ -> {:error, :extension_unavailable}
     end
   end
-
-  defp require_owner(%Scope{kind: :user, role: :owner}), do: :ok
-  defp require_owner(_scope), do: {:error, :forbidden}
-
-  defp validate_identifier(identifier),
-    do:
-      if(Extension.identifier?(identifier),
-        do: :ok,
-        else: Input.invalid_input(:identifier, "is invalid")
-      )
 
   defp notify({:ok, _} = result) do
     Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :extensions_changed)

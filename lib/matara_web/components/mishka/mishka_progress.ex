@@ -18,8 +18,10 @@ defmodule MataraWeb.Components.MishkaProgress do
   **Documentation:** https://mishka.tools/chelekom/docs/progress
   """
   use Phoenix.Component
-  alias Phoenix.LiveView.JS
+
   import Phoenix.LiveView.Utils, only: [random_id: 0]
+
+  alias Phoenix.LiveView.JS
 
   @doc """
   Renders a `progress` bar component that visually represents the completion status of a task.

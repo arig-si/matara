@@ -4,9 +4,13 @@ defmodule Matara.Work.Queries.WorkItems do
   import Ecto.Query
 
   alias Matara.Access.Scope
-  alias Matara.{Repo, Revisions}
+  alias Matara.Repo
+  alias Matara.Revisions
   alias Matara.Work.Ids
-  alias Matara.Work.Views.{WorkItem, WorkItemRunner, WorkItemWanted, WorkOrder}
+  alias Matara.Work.Views.WorkItem
+  alias Matara.Work.Views.WorkItemRunner
+  alias Matara.Work.Views.WorkItemWanted
+  alias Matara.Work.Views.WorkOrder
 
   @texts [:request_text, :acceptance_text, :commitment_text, :result_text]
   @preloads [:attachments, :runner, :wanted | @texts]
@@ -94,20 +98,21 @@ defmodule Matara.Work.Queries.WorkItems do
 
   def budget(item) do
     children =
-      from(child in children(item.id),
-        join: station in ^Revisions.stations(),
-        on: station.id == child.station_id,
-        order_by: child.id,
-        select: %{
-          id: child.id,
-          title: child.title,
-          budget_nano: child.budget_nano,
-          spent_nano: child.spent_nano,
-          state: child.state,
-          supplier: station.name
-        }
+      Repo.all(
+        from(child in children(item.id),
+          join: station in ^Revisions.stations(),
+          on: station.id == child.station_id,
+          order_by: child.id,
+          select: %{
+            id: child.id,
+            title: child.title,
+            budget_nano: child.budget_nano,
+            spent_nano: child.spent_nano,
+            state: child.state,
+            supplier: station.name
+          }
+        )
       )
-      |> Repo.all()
 
     %{allocation: allocation(item), children: children}
   end

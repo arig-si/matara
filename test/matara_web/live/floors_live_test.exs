@@ -3,17 +3,15 @@ defmodule MataraWeb.FloorsLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias Matara.{
-    AcceptanceFixtures,
-    Accounts,
-    CrossContext,
-    Repo,
-    Revisions,
-    WorkProjections
-  }
-
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Repo
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Views
+  alias Matara.WorkProjections
 
   setup %{conn: conn} do
     owner = AcceptanceFixtures.user(:owner)
@@ -83,7 +81,7 @@ defmodule MataraWeb.FloorsLiveTest do
   test "a Floor without Work Orders shows no submission time", ctx do
     floor = floor(ctx.scope, "Quiet")
     assert {:ok, view, _html} = live(ctx.conn, ~p"/floors")
-    assert row_cells(view, floor) |> Enum.drop(4) == ["0", ""]
+    assert view |> row_cells(floor) |> Enum.drop(4) == ["0", ""]
   end
 
   test "shows an empty state when there are no Floors", ctx do
@@ -111,11 +109,12 @@ defmodule MataraWeb.FloorsLiveTest do
 
     floor = floor(ctx.scope, "Fresh")
     assert has_element?(view, "#floors-#{floor.id}", "Fresh")
-    assert row_cells(view, floor) |> Enum.at(4) == "0"
+    assert view |> row_cells(floor) |> Enum.at(4) == "0"
 
     station(ctx.scope, floor.default_revision_id, "build")
     submit(ctx.scope, floor, "A new delivery")
-    assert row_cells(view, floor) |> Enum.at(4) == "1"
+    WorkProjections.settle(ctx.projections)
+    assert view |> row_cells(floor) |> Enum.at(4) == "1"
   end
 
   defp names(html) do
@@ -142,7 +141,7 @@ defmodule MataraWeb.FloorsLiveTest do
     assert {:ok, %{data: [group | _]}} = Revisions.list_groups(scope, revision_id, %{})
 
     assert {:ok, _} =
-             Revisions.create_station(scope, revision_id, %{
+             ByID.create_station(scope, revision_id, %{
                "group_id" => group.id,
                "name" => name
              })

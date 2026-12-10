@@ -1,13 +1,17 @@
 defmodule MataraWeb.Rest.V1.TokenController do
   use MataraWeb.Rest.Controller
 
-  alias Matara.{Accounts, CrossContext}
-  alias MataraWeb.Rest.{Operations, Schemas}
+  alias Matara.Accounts
+  alias Matara.CrossContext
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
 
   plug :require_json_object
 
-  def create(conn, scope, _params),
-    do: respond(conn, Accounts.issue_token(scope, conn.body_params), :created)
+  def create(conn, scope, _params) do
+    with {:ok, token} <- Accounts.create_access_token(scope, conn.body_params),
+         do: conn |> put_status(:created) |> render(:create, token: token)
+  end
 
   def delete(conn, scope, %{id: id}) do
     case CrossContext.revoke_token(scope, id) do

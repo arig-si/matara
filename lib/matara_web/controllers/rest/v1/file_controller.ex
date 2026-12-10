@@ -3,8 +3,12 @@ defmodule MataraWeb.Rest.V1.FileController do
 
   import MataraWeb.Rest.FileTransfer, only: [parse_upload: 2]
 
-  alias Matara.{CrossContext, Floors, Input}
-  alias MataraWeb.Rest.{Errors, FileOperations, FileTransfer}
+  alias Matara.CrossContext
+  alias Matara.Floors
+  alias Matara.Input
+  alias MataraWeb.Rest.Errors
+  alias MataraWeb.Rest.FileOperations
+  alias MataraWeb.Rest.FileTransfer
 
   plug :parse_upload when action == :create
 

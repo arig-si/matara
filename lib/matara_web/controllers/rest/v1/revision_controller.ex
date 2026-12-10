@@ -4,15 +4,20 @@ defmodule MataraWeb.Rest.V1.RevisionController do
   import MataraWeb.Rest.Schemas, only: [ref: 1]
 
   alias Matara.Revisions
-  alias MataraWeb.Rest.{Operations, Schemas}
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
 
   plug :require_json_object
 
   def index(conn, scope, %{id: id} = params),
     do: respond(conn, Revisions.list_revisions(scope, id, page_params(params)))
 
-  def update(conn, scope, %{id: id}),
-    do: respond(conn, Revisions.update_revision(scope, id, conn.body_params))
+  def update(conn, scope, %{id: id}) do
+    revision = Revisions.get_revision!(scope, id)
+
+    with {:ok, revision} <- Revisions.update_revision(scope, revision, conn.body_params),
+         do: render(conn, :show, revision: revision)
+  end
 
   def fork(conn, scope, %{id: id}),
     do: respond(conn, Revisions.fork_revision(scope, id), :created)

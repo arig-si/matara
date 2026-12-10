@@ -3,14 +3,17 @@ defmodule Matara.Floors do
   Floor and Revision configuration, including the snapshot used for Work Orders.
   """
 
-  alias Matara.Floors.{Queries, UseCases}
+  @behaviour Bodyguard.Policy
+
+  alias Matara.Floors.Queries
+  alias Matara.Floors.UseCases
+
+  defdelegate authorize(action, scope, params), to: Matara.Floors.Policy
 
   defdelegate subscribe, to: Queries.Floors
   defdelegate floors_including_deleted, to: Queries.Floors
-  defdelegate fetch_floor(id), to: Queries.Floors
   defdelegate floor_exists?(id), to: Queries.Floors
   defdelegate lock_floor(id, mode), to: Queries.Floors
-  defdelegate floor_projection(floor, default_number), to: Queries.Floors
 
   defdelegate file_exists?(floor_id, sha256), to: Queries.Files
   defdelegate file_metadata_by_digest(floor_id, digests), to: Queries.Files
@@ -22,13 +25,12 @@ defmodule Matara.Floors do
   defdelegate notify_change, to: UseCases.Floors
   defdelegate list_floors(scope, page, runner_floor_ids), to: UseCases.Floors
   defdelegate list_floors_by_name(scope, limit), to: UseCases.Floors
-  defdelegate get_floor(scope, id), to: UseCases.Floors
+  defdelegate get_floor!(scope, id), to: UseCases.Floors
   defdelegate create_floor(scope, attrs), to: UseCases.Floors
-  defdelegate set_default_revision(scope, floor, revision_id), to: UseCases.Floors
-  defdelegate rename_floor(scope, id, attrs), to: UseCases.Floors
-  defdelegate mark_floor_deleted(scope, id), to: UseCases.Floors
+  defdelegate update_floor(scope, floor, attrs), to: UseCases.Floors
+  defdelegate delete_floor(scope, floor), to: UseCases.Floors
   defdelegate floors_due_for_hard_delete(scope), to: UseCases.Floors
-  defdelegate fetch_deleted_floor(scope, id), to: UseCases.Floors
+  defdelegate floor_deleted?(id), to: Queries.Floors
   defdelegate hard_delete_floor(scope, id), to: UseCases.Floors
 
   defdelegate put_file(scope, floor_id, upload), to: UseCases.Files
@@ -38,8 +40,9 @@ defmodule Matara.Floors do
   defdelegate record_files(floor_id, batch), to: UseCases.Files
 
   defdelegate list_secrets(scope, floor_id, page), to: UseCases.Secrets
+  defdelegate get_secret!(scope, floor_id, name), to: UseCases.Secrets
   defdelegate set_secret(scope, floor_id, name, value), to: UseCases.Secrets
-  defdelegate delete_secret(scope, floor_id, name), to: UseCases.Secrets
+  defdelegate delete_secret(scope, secret), to: UseCases.Secrets
   defdelegate encrypted_secrets, to: Queries.Secrets
   defdelegate replace_secret_ciphertext(secret, ciphertext), to: UseCases.Secrets
 end

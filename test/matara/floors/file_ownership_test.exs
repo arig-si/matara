@@ -1,16 +1,22 @@
 defmodule Matara.Floors.FileOwnershipTest do
   use MataraWeb.ConnCase, async: false
 
-  import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
-
   import Ecto.Query
+  import Matara.AcceptanceFixtures, only: [owner_fixture: 0, request: 4, resource: 4]
 
   alias Matara.Access.Scope
   alias Matara.Accounts
-  alias Matara.{CrossContext, Files, Floors, Repo, Revisions}
-  alias Matara.Floors.{Floor, FloorFile}
-  alias Matara.Revisions.{Revision, Skill}
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Files
+  alias Matara.Floors
+  alias Matara.Floors.Floor
+  alias Matara.Floors.FloorFile
   alias Matara.Floors.UseCases.Files, as: FloorsFiles
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Revisions.Revision
+  alias Matara.Revisions.Skill
 
   setup %{tmp_dir: dir} do
     previous = System.get_env("MATARA_FILES_DIR")
@@ -60,19 +66,19 @@ defmodule Matara.Floors.FileOwnershipTest do
 
     shared = skill_upload(dir, "shared")
 
-    assert {:ok, %{file_sha256: shared_digest}} =
-             Revisions.put_skill(scope, revision, "kept", shared)
+    assert %{sha256: shared_digest} =
+             put_skill_file!(scope, revision, "kept", shared)
 
     assert {:ok, %{sha256: ^shared_digest}} = Floors.put_file(scope, floor, shared)
-    assert {:ok, %{name: "kept"}} = Revisions.delete_skill(scope, revision, "kept")
+    assert {:ok, %{name: "kept"}} = ByID.delete_skill(scope, revision, "kept")
     assert File.exists?(stored(dir, shared_digest))
 
     alone = skill_upload(dir, "alone")
-    assert {:ok, %{file_sha256: digest}} = Revisions.put_skill(scope, revision, "gone", alone)
+    assert %{sha256: digest} = put_skill_file!(scope, revision, "gone", alone)
     assert File.exists?(stored(dir, digest))
 
-    assert {:ok, %{name: "gone", file_sha256: ^digest}} =
-             Revisions.delete_skill(scope, revision, "gone")
+    assert {:ok, %{name: "gone"}} =
+             ByID.delete_skill(scope, revision, "gone")
 
     refute File.exists?(stored(dir, digest))
   end
@@ -84,10 +90,10 @@ defmodule Matara.Floors.FileOwnershipTest do
   } do
     %{"default_revision_id" => source} = resource(token, :post, "/floors", %{"name" => "Fork"})
     upload = skill_upload(dir, "forked")
-    assert {:ok, %{file_sha256: digest}} = Revisions.put_skill(scope, source, "playbook", upload)
+    assert %{sha256: digest} = put_skill_file!(scope, source, "playbook", upload)
     %{"id" => fork} = resource(token, :post, "/revisions/#{source}/fork", %{})
 
-    assert {:ok, _} = Revisions.delete_skill(scope, source, "playbook")
+    assert {:ok, _} = ByID.delete_skill(scope, source, "playbook")
     assert File.exists?(stored(dir, digest))
 
     assert [%{"name" => "playbook", "file_sha256" => ^digest}] =
@@ -108,8 +114,8 @@ defmodule Matara.Floors.FileOwnershipTest do
 
     assert {:ok, floor_file} = Floors.put_file(scope, floor, text_upload(dir, "held"))
 
-    assert {:ok, %{file_sha256: digest}} =
-             Revisions.put_skill(scope, revision, "held", skill_upload(dir, "held"))
+    assert %{sha256: digest} =
+             put_skill_file!(scope, revision, "held", skill_upload(dir, "held"))
 
     skill_file_id =
       Repo.one!(from skill in Skill, where: skill.name == "held", select: skill.file_id)
@@ -145,7 +151,7 @@ defmodule Matara.Floors.FileOwnershipTest do
   } do
     {floor, digests} = floor_with_files(scope, token, dir, "Interrupted")
     file_ids = held_file_ids(floor)
-    assert {:ok, %{id: ^floor}} = CrossContext.delete_floor(scope, floor)
+    assert {:ok, %{id: ^floor}} = ByID.delete_floor(scope, floor)
 
     floor |> FloorsFiles.delete_floor_files() |> FloorsFiles.delete_files()
     assert [_skill_file] = held_file_ids(floor)
@@ -163,7 +169,7 @@ defmodule Matara.Floors.FileOwnershipTest do
   } do
     {floor, digests} = floor_with_files(scope, token, dir, "Halfway")
     file_ids = held_file_ids(floor)
-    assert {:ok, %{id: ^floor}} = CrossContext.delete_floor(scope, floor)
+    assert {:ok, %{id: ^floor}} = ByID.delete_floor(scope, floor)
 
     assert :ok = Revisions.delete_floor_skills(Scope.system(), floor)
     assert [_floor_file] = held_file_ids(floor)
@@ -185,7 +191,7 @@ defmodule Matara.Floors.FileOwnershipTest do
     %{"id" => other} = resource(token, :post, "/floors", %{"name" => "Other"})
     shared = skill_upload(dir, "shared")
 
-    assert {:ok, %{file_sha256: digest}} = Revisions.put_skill(scope, revision, "shared", shared)
+    assert %{sha256: digest} = put_skill_file!(scope, revision, "shared", shared)
     assert {:ok, %{sha256: ^digest}} = Floors.put_file(scope, floor, shared)
     assert {:ok, %{sha256: ^digest}} = Floors.put_file(scope, other, shared)
 
@@ -238,9 +244,9 @@ defmodule Matara.Floors.FileOwnershipTest do
 
   defp hard_delete(scope, floor) do
     if Repo.exists?(from f in Floor, where: f.id == ^floor and is_nil(f.deleted_at)),
-      do: assert({:ok, %{id: ^floor}} = CrossContext.delete_floor(scope, floor))
+      do: assert({:ok, %{id: ^floor}} = ByID.delete_floor(scope, floor))
 
-    deleted_at = DateTime.add(DateTime.utc_now(), -13, :hour)
+    deleted_at = DateTime.shift(DateTime.utc_now(), hour: -13)
     Repo.update_all(from(f in Floor, where: f.id == ^floor), set: [deleted_at: deleted_at])
     assert {:ok, ^floor} = CrossContext.hard_delete_floor(Scope.system(), floor)
     refute Repo.exists?(from f in Floor, where: f.id == ^floor)
@@ -252,8 +258,8 @@ defmodule Matara.Floors.FileOwnershipTest do
 
     assert {:ok, %{sha256: note}} = Floors.put_file(scope, floor, text_upload(dir, name))
 
-    assert {:ok, %{file_sha256: archive}} =
-             Revisions.put_skill(scope, revision, "playbook", skill_upload(dir, name))
+    assert %{sha256: archive} =
+             put_skill_file!(scope, revision, "playbook", skill_upload(dir, name))
 
     for digest <- [note, archive], do: assert(File.exists?(stored(dir, digest)))
     {floor, [note, archive]}
@@ -285,5 +291,10 @@ defmodule Matara.Floors.FileOwnershipTest do
     skill = "# #{name} #{System.unique_integer()}\n"
     :ok = :erl_tar.create(String.to_charlist(path), [{~c"SKILL.md", skill}], [:compressed])
     %Plug.Upload{path: path, filename: "#{name}.tar.gz", content_type: "application/gzip"}
+  end
+
+  defp put_skill_file!(scope, revision, name, upload) do
+    {:ok, skill} = ByID.put_skill(scope, revision, name, upload)
+    Revisions.get_skill_file!(scope, skill)
   end
 end

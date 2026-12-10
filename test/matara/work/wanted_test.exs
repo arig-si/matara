@@ -1,9 +1,11 @@
 defmodule Matara.Work.WantedTest do
   use ExUnit.Case, async: true
 
-  alias Matara.Work.Wanted
-  alias Matara.Work.Events.{RunnerHeld, RunnerRetried, RunnerRunDecided}
+  alias Matara.Work.Events.RunnerHeld
+  alias Matara.Work.Events.RunnerRetried
+  alias Matara.Work.Events.RunnerRunDecided
   alias Matara.Work.Ids
+  alias Matara.Work.Wanted
   alias Matara.Work.WorkOrder
   alias Matara.WorkTexts
 
@@ -114,7 +116,7 @@ defmodule Matara.Work.WantedTest do
     })
   end
 
-  defp at(index), do: DateTime.add(@start, index, :second)
+  defp at(index), do: DateTime.shift(@start, second: index)
 
   defp project(story) do
     rows =
