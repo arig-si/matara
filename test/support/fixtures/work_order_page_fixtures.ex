@@ -4,7 +4,7 @@ defmodule Matara.WorkOrderPageFixtures do
 
   def floor_with_stations do
     projections = WorkProjections.start()
-    owner = AcceptanceFixtures.person(:owner)
+    owner = AcceptanceFixtures.user(:owner)
     customer = Accounts.scope_for_user(owner)
     {:ok, floor} = CrossContext.create_floor(customer, %{"name" => "Page Floor"})
     {:ok, %{data: [group]}} = Revisions.list_groups(customer, floor.default_revision_id, %{})

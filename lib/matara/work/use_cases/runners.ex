@@ -408,7 +408,7 @@ defmodule Matara.Work.UseCases.Runners do
       else: forbidden("Only the supplier of Work Item #{item.id} can #{@verbs[action]} it.")
   end
 
-  defp authorize(%Scope{kind: :person, role: :owner}, :retry_runner, _item), do: :ok
+  defp authorize(%Scope{kind: :user, role: :owner}, :retry_runner, _item), do: :ok
 
   defp authorize(scope, :retry_runner, item) do
     if UseCases.WorkItems.customer?(item, scope),

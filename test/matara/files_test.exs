@@ -20,8 +20,8 @@ defmodule Matara.FilesTest do
     ]
   end
 
-  test "refuses a person scope" do
-    scope = %Scope{kind: :person, subject_id: Ecto.UUID.generate(), role: :owner}
+  test "refuses a user scope" do
+    scope = %Scope{kind: :user, subject_id: Ecto.UUID.generate(), role: :owner}
 
     for call <- calls(scope), do: assert(call.() == {:error, :forbidden})
   end

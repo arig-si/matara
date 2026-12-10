@@ -238,7 +238,7 @@ Use `bin/first-owner EMAIL` after the database is ready.
 
 | Variable | Setting |
 | --- | --- |
-| `PHX_HOST` | Hostname or IP used in public links, including File URLs and Git clone URLs shown to people. Defaults to `localhost` in Compose and `example.com` in a standalone release. |
+| `PHX_HOST` | Hostname or IP used in public links, including File URLs and Git clone URLs shown to users. Defaults to `localhost` in Compose and `example.com` in a standalone release. |
 | `PHX_PUBLIC_PORT` | Port used in public links. Defaults to `443` for HTTPS and to `PORT` for HTTP. Set it if your proxy serves a different port. |
 | `PHX_SCHEME` | Public URL scheme. Defaults to `http` in Compose and `https` in a standalone release. Use `https` with a TLS-terminating proxy that forwards `X-Forwarded-Proto`. |
 | `MATARA_RUNNER_URL` | Matara URL reachable by runners. Used for runner-facing links, including Git clone URLs. When unset or blank, it falls back to the public Matara URL. The Matara CLI Docker stack sets it to `http://matara:4000`. |
@@ -270,7 +270,7 @@ Matara process or pass them into the Matara container.
 
 ### Rotating MATARA_SECRETS_KEY
 
-Rotating `SECRET_KEY_BASE` only signs people out; stored Floor secrets and
+Rotating `SECRET_KEY_BASE` only signs users out; stored Floor secrets and
 Extension keys stay readable. To change `MATARA_SECRETS_KEY`:
 
 1. Set `MATARA_SECRETS_KEY_PREVIOUS` to the old key and `MATARA_SECRETS_KEY` to a new one (`openssl rand -hex 32`), then restart Matara.

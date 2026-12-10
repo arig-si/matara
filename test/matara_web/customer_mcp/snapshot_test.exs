@@ -13,8 +13,8 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
   setup do
     Process.put(:projections, WorkProjections.start())
-    owner = person(:owner)
-    submitter = person(:member)
+    owner = user(:owner)
+    submitter = user(:member)
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Customer snapshot"})
     revision = floor.default_revision_id
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})
@@ -45,9 +45,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
   test "delegated Asks follow the submitter and nested approvals follow the customer and Owner",
        ctx do
-    customer = person(:viewer)
-    member = person(:member)
-    admin = person(:admin)
+    customer = user(:viewer)
+    member = user(:member)
+    admin = user(:admin)
     %{order: order, root: root, runner: runner} = submit(ctx, customer)
     child = child(runner, root, ctx.build)
     child_runner = runner(ctx.runtime, child)
@@ -391,8 +391,8 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   end
 
   test "Viewers read the full current review but only members get the review action", ctx do
-    viewer = person(:viewer)
-    member = person(:member)
+    viewer = user(:viewer)
+    member = user(:member)
     %{order: order, root: root, runner: runner} = submit(ctx)
     commitment = "Commitment\n" <> String.duplicate("β", 1_100) <> "\nEnd of commitment"
     result = "Review\n" <> String.duplicate("é", 5_100) <> "\nEnd of result"
@@ -429,7 +429,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
   test "push-back detail and budget cues come only from the root and require a member",
        ctx do
-    viewer = person(:viewer)
+    viewer = user(:viewer)
     %{order: order, root: root, runner: runner} = submit(ctx)
     child = child(runner, root, ctx.build)
     child_runner = runner(ctx.runtime, child)
@@ -529,7 +529,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              "request" => "Prepare the delivery",
              "acceptance" => nil,
              "created_at" => DateTime.to_iso8601(stored.created_at),
-             "submitted_by" => %{"kind" => "person", "id" => ctx.submitter.subject_id},
+             "submitted_by" => %{"kind" => "user", "id" => ctx.submitter.subject_id},
              "customer_id" => nil,
              "due_on" => nil,
              "state" => "in_handoff",
@@ -553,12 +553,12 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
            }
   end
 
-  test "the entry refreshes credentials, requires a Person and accepts only Order IDs", ctx do
+  test "the entry refreshes credentials, requires a User and accepts only Order IDs", ctx do
     %{order: order, root: root, runner: runner} = submit(ctx)
     args = %{"work_order_id" => order}
 
-    for non_person <- [runner, ctx.runtime] do
-      assert {:error, :forbidden} = Snapshot.get(non_person, args)
+    for non_user <- [runner, ctx.runtime] do
+      assert {:error, :forbidden} = Snapshot.get(non_user, args)
     end
 
     for id <- [root, Ecto.UUID.generate()] do
@@ -575,8 +575,8 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     payload |> JSON.encode!() |> JSON.decode!()
   end
 
-  defp person(role) do
-    token = role |> AcceptanceFixtures.person() |> AcceptanceFixtures.person_token()
+  defp user(role) do
+    token = role |> AcceptanceFixtures.user() |> AcceptanceFixtures.user_token()
     assert {:ok, scope} = authenticate_token(token.token)
     scope
   end

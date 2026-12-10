@@ -6,7 +6,8 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Settle the Work projections in the Floors screen test before it checks the open Work Order count after a submit
+- Settle the Work projections in the Floors screen test before it checks the open Work Order count after a submit (#170)
+- Rename person and people to user and users: the REST resource is `/rest/v1/users` with `list_users`, `create_user` and `get_user`, the `User` schema replaces `Person`, actor, submitter, token and scope kinds are `user`, and the release scripts are `bin/add-user` and `bin/user-token` (#169)
 - Validate an Extension's registration in its schema's changeset (#168)
 - Split the REST controller into one controller per resource (#167)
 - Drop the approval claim and fence approvals by Run (#165)

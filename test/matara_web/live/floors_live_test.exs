@@ -16,7 +16,7 @@ defmodule MataraWeb.FloorsLiveTest do
   alias Matara.Work.Views
 
   setup %{conn: conn} do
-    owner = AcceptanceFixtures.person(:owner)
+    owner = AcceptanceFixtures.user(:owner)
     scope = Accounts.scope_for_user(owner)
 
     %{
@@ -64,10 +64,10 @@ defmodule MataraWeb.FloorsLiveTest do
     refute has_element?(view, "#floors-#{floor.id}", "need you")
   end
 
-  test "an Ask that waits for the person is counted beside the open Work Orders", ctx do
+  test "an Ask that waits for the user is counted beside the open Work Orders", ctx do
     floor = floor(ctx.scope, "Release")
     station(ctx.scope, floor.default_revision_id, "build")
-    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     order = submit(member, floor, "Customer Ask")
     assert {:ok, %{token: token}} = Accounts.issue_runtime_token(ctx.owner.email)
     assert {:ok, runtime} = CrossContext.authenticate_token(token)

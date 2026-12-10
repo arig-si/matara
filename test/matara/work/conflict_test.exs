@@ -9,7 +9,7 @@ defmodule Matara.Work.ConflictTest do
   alias Matara.Work.Events.{WorkItemCommitted, WorkItemPaused, WorkItemSpendReported}
 
   setup do
-    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Conflicts"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 

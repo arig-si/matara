@@ -6,7 +6,7 @@ defmodule Matara.Revisions.ContentsTest do
   alias Matara.Work
 
   setup do
-    owner = AcceptanceFixtures.person(:owner)
+    owner = AcceptanceFixtures.user(:owner)
     scope = Accounts.scope_for_user(owner)
     assert {:ok, %{token: token}} = Accounts.issue_runtime_token(owner.email)
     assert {:ok, runtime} = CrossContext.authenticate_token(token)
@@ -139,7 +139,7 @@ defmodule Matara.Revisions.ContentsTest do
     assert {:error, :not_found} = Revisions.list_floor_revisions(ctx.scope, "not-a-floor", nil, 5)
   end
 
-  test "only a person reads a Revision's contents", ctx do
+  test "only a user reads a Revision's contents", ctx do
     floor = floor(ctx.scope, "Closed")
 
     assert {:error, :forbidden} = Revisions.read_revision_contents(ctx.runtime, floor.id, 1)

@@ -15,8 +15,8 @@ defmodule Matara.Work.RunnerViewTest do
   @station_data %{"queues" => ["billing"]}
 
   setup do
-    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
-    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Runner view"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
@@ -127,7 +127,7 @@ defmodule Matara.Work.RunnerViewTest do
 
       assert to_string(view.work_item_id) == ctx.root
       assert view.work_order_id == ctx.work_order_id
-      assert view.submitted_by == %{kind: "person", id: ctx.member.subject_id}
+      assert view.submitted_by == %{kind: "user", id: ctx.member.subject_id}
       assert view.station.name == "lead"
       assert is_integer(view.handoff_rounds)
       assert [%{name: "packer", load: 1}] = view.stations

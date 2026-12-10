@@ -19,30 +19,30 @@ defmodule MataraOps.Release do
     run_command(fn _repo -> bootstrap_owner(email) end)
   end
 
-  def add_person([email]), do: add_person([email, "viewer"])
+  def add_user([email]), do: add_user([email, "viewer"])
 
-  def add_person([email, role]) do
+  def add_user([email, role]) do
     load_app!()
 
     run_command(fn _repo ->
-      case Accounts.add_person(%{email: email, role: role}) do
-        {:ok, person} ->
-          {:ok, "Email: #{person.email}\nRole: #{person.role}"}
+      case Accounts.add_user(%{email: email, role: role}) do
+        {:ok, user} ->
+          {:ok, "Email: #{user.email}\nRole: #{user.role}"}
 
         {:error, %Ecto.Changeset{errors: errors}} ->
           {:error,
-           "Could not add person. Check #{errors |> Keyword.keys() |> Enum.uniq() |> Enum.join(", ")}."}
+           "Could not add user. Check #{errors |> Keyword.keys() |> Enum.uniq() |> Enum.join(", ")}."}
       end
     end)
   end
 
-  def person_token([email]) do
+  def user_token([email]) do
     load_app!()
 
     run_command(fn _repo ->
-      case Accounts.issue_person_token(email) do
+      case Accounts.issue_user_token(email) do
         {:ok, %{token: token}} -> {:ok, token}
-        {:error, :not_found} -> {:error, "No person has that email address."}
+        {:error, :not_found} -> {:error, "No user has that email address."}
       end
     end)
   end
@@ -96,7 +96,7 @@ defmodule MataraOps.Release do
 
       {:error, :conflict} ->
         {:error,
-         "This installation already has an owner or admin. Use bin/add-person to add another person."}
+         "This installation already has an owner or admin. Use bin/add-user to add another user."}
 
       {:error, %Ecto.Changeset{}} ->
         {:error, "Provide a valid email address that is not already registered."}

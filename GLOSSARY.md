@@ -4,7 +4,7 @@ Matara models the configuration and identities used to hand off and carry out Wo
 
 ## Language
 
-- **ApprovalRequest** — A harness permission request held by a *Runner* for a person to decide. It belongs to one *Run* of a *Work Item* and offers only actions the harness can carry out.
+- **ApprovalRequest** — A harness permission request held by a *Runner* for a user to decide. It belongs to one *Run* of a *Work Item* and offers only actions the harness can carry out.
 
 - **Ask** — A question or a direction addressed to a *Customer* or the supplier of a child *Work Item*. It stays open until answered or until its *Work Item* is accepted or cancelled.
 - **Attempt** — One pass at fulfilling a *Work Item*, numbered from one and advanced by rejection.

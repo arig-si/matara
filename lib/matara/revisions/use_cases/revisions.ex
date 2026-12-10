@@ -78,10 +78,10 @@ defmodule Matara.Revisions.UseCases.Revisions do
   @admin_actions [:create_first_revision, :mutable_revision, :with_locked_revision]
 
   defp authorize(%Scope{kind: :system}, _action), do: :ok
-  defp authorize(%Scope{kind: :person}, action) when action in @reads, do: :ok
+  defp authorize(%Scope{kind: :user}, action) when action in @reads, do: :ok
   defp authorize(%Scope{kind: :runner}, action) when action in @reads, do: :ok
 
-  defp authorize(%Scope{kind: :person} = scope, action) when action in @admin_actions,
+  defp authorize(%Scope{kind: :user} = scope, action) when action in @admin_actions,
     do: require_admin(scope)
 
   defp authorize(_scope, _action), do: {:error, :forbidden}

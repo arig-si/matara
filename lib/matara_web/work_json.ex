@@ -20,7 +20,7 @@ defmodule MataraWeb.WorkJson do
       root_item_id: id(work_order.root_work_item_id),
       title: root.title,
       created_at: root.created_at,
-      submitted_by: %{kind: "person", id: work_order.submitted_by_user_id},
+      submitted_by: %{kind: "user", id: work_order.submitted_by_user_id},
       state: root.state,
       held_kind: held_kind(root.runner),
       budget_nano: root.budget_nano,
@@ -78,7 +78,7 @@ defmodule MataraWeb.WorkJson do
     }
   end
 
-  def work_item_for(item, %{kind: :person}) do
+  def work_item_for(item, %{kind: :user}) do
     runner = loaded(item.runner)
     Map.put(work_item(item), :setup_output, setup_output(item, runner))
   end

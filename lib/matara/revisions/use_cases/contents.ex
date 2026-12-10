@@ -1,5 +1,5 @@
 defmodule Matara.Revisions.UseCases.Contents do
-  @moduledoc "Reads of what a Revision holds, for a person looking at it."
+  @moduledoc "Reads of what a Revision holds, for a user looking at it."
 
   import Ecto.Query
   import Matara.Revisions.Queries.Revisions, only: [in_revision: 2]
@@ -63,6 +63,6 @@ defmodule Matara.Revisions.UseCases.Contents do
     end
   end
 
-  defp authorize(%Scope{kind: kind}, _action) when kind in [:person, :system], do: :ok
+  defp authorize(%Scope{kind: kind}, _action) when kind in [:user, :system], do: :ok
   defp authorize(_scope, _action), do: {:error, :forbidden}
 end

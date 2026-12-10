@@ -594,7 +594,7 @@
               },
               "kind": {
                 "enum": [
-                  "person"
+                  "user"
                 ],
                 "type": "string",
                 "x-struct": null,
@@ -797,7 +797,7 @@
               },
               "kind": {
                 "enum": [
-                  "person",
+                  "user",
                   "runner",
                   "runtime",
                   "system"
@@ -2486,7 +2486,7 @@
             "x-validate": null
           },
           "setup_output": {
-            "description": "Person only. Null without a current setup hold.",
+            "description": "User only. Null without a current setup hold.",
             "maxLength": 2000,
             "nullable": true,
             "type": "string",
@@ -3187,7 +3187,7 @@
             "x-validate": null
           },
           "setup_output": {
-            "description": "Person only. Null without a current setup hold.",
+            "description": "User only. Null without a current setup hold.",
             "maxLength": 2000,
             "nullable": true,
             "type": "string",
@@ -3336,7 +3336,7 @@
               },
               "kind": {
                 "enum": [
-                  "person"
+                  "user"
                 ],
                 "type": "string",
                 "x-struct": null,
@@ -3493,7 +3493,7 @@
               },
               "kind": {
                 "enum": [
-                  "person"
+                  "user"
                 ],
                 "type": "string",
                 "x-struct": null,
@@ -3543,7 +3543,7 @@
         "x-struct": null,
         "x-validate": null
       },
-      "Person": {
+      "User": {
         "additionalProperties": false,
         "properties": {
           "email": {
@@ -5745,7 +5745,7 @@
           },
           "kind": {
             "enum": [
-              "person",
+              "user",
               "runtime",
               "runner"
             ],
@@ -5754,7 +5754,7 @@
             "x-validate": null
           },
           "subject_id": {
-            "description": "Person or Work Item identifier. Null for Runtime.",
+            "description": "User or Work Item identifier. Null for Runtime.",
             "format": "uuid",
             "nullable": true,
             "type": "string",
@@ -9586,12 +9586,12 @@
         "tags": []
       }
     },
-    "/rest/v1/people": {
+    "/rest/v1/users": {
       "get": {
         "callbacks": {},
         "deprecated": false,
         "description": "Owner only. Ordered by ID.",
-        "operationId": "list_people",
+        "operationId": "list_users",
         "parameters": [
           {
             "description": "Exclusive cursor",
@@ -9629,7 +9629,7 @@
                   "properties": {
                     "data": {
                       "items": {
-                        "$ref": "#/components/schemas/Person"
+                        "$ref": "#/components/schemas/User"
                       },
                       "type": "array",
                       "x-struct": null,
@@ -9749,14 +9749,14 @@
             "description": "Invalid request fields"
           }
         },
-        "summary": "List people",
+        "summary": "List users",
         "tags": []
       },
       "post": {
         "callbacks": {},
         "deprecated": false,
-        "description": "Owner only. Creates a person with the Viewer role by default.",
-        "operationId": "create_person",
+        "description": "Owner only. Creates a user with the Viewer role by default.",
+        "operationId": "create_user",
         "parameters": [],
         "requestBody": {
           "content": {
@@ -9803,7 +9803,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/Person"
+                      "$ref": "#/components/schemas/User"
                     }
                   },
                   "required": [
@@ -9911,7 +9911,7 @@
             "description": "Invalid request fields"
           }
         },
-        "summary": "Create person",
+        "summary": "Create user",
         "tags": []
       }
     },
@@ -10272,12 +10272,12 @@
         "tags": []
       }
     },
-    "/rest/v1/people/{id}": {
+    "/rest/v1/users/{id}": {
       "get": {
         "callbacks": {},
         "deprecated": false,
-        "description": "Visible to Owners, Admins and the person.",
-        "operationId": "get_person",
+        "description": "Visible to Owners, Admins and the user.",
+        "operationId": "get_user",
         "parameters": [
           {
             "description": "Resource identifier",
@@ -10300,7 +10300,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/Person"
+                      "$ref": "#/components/schemas/User"
                     }
                   },
                   "required": [
@@ -10408,7 +10408,7 @@
             "description": "Invalid request fields"
           }
         },
-        "summary": "Get person",
+        "summary": "Get user",
         "tags": []
       }
     },
@@ -12653,7 +12653,7 @@
       "post": {
         "callbacks": {},
         "deprecated": false,
-        "description": "Owner only. Issues a new bearer and revokes all previous bearers for the person.",
+        "description": "Owner only. Issues a new bearer and revokes all previous bearers for the user.",
         "operationId": "issue_token",
         "parameters": [],
         "requestBody": {
@@ -12664,7 +12664,7 @@
                 "properties": {
                   "kind": {
                     "enum": [
-                      "person"
+                      "user"
                     ],
                     "type": "string",
                     "x-struct": null,
@@ -17414,7 +17414,7 @@
       "get": {
         "callbacks": {},
         "deprecated": false,
-        "description": "Person bearer. Available in any state to the order's approval authority.",
+        "description": "User bearer. Available in any state to the order's approval authority.",
         "operationId": "get_approval_request",
         "parameters": [
           {
@@ -18069,7 +18069,7 @@
       "get": {
         "callbacks": {},
         "deprecated": false,
-        "description": "Person bearer. Lists waiting requests in ascending ID order. An order outside your approval scope has an empty list.",
+        "description": "User bearer. Lists waiting requests in ascending ID order. An order outside your approval scope has an empty list.",
         "operationId": "list_approval_requests",
         "parameters": [
           {
@@ -18248,7 +18248,7 @@
       "put": {
         "callbacks": {},
         "deprecated": false,
-        "description": "Person bearer. Choose one of the offered actions. Repeated or stale answers conflict.",
+        "description": "User bearer. Choose one of the offered actions. Repeated or stale answers conflict.",
         "operationId": "answer_approval_request",
         "parameters": [
           {
@@ -19533,7 +19533,7 @@
       "get": {
         "callbacks": {},
         "deprecated": false,
-        "description": "For people with access to the Revision. Lists distinct references in ascending ASCII identifier order with live registration status.",
+        "description": "For users with access to the Revision. Lists distinct references in ascending ASCII identifier order with live registration status.",
         "operationId": "list_extension_references",
         "parameters": [
           {

@@ -241,7 +241,7 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   def act(_scope, _work_item_id, _action, _attrs), do: {:error, :conflict}
 
-  def reader?(_item, %Scope{kind: :person}), do: true
+  def reader?(_item, %Scope{kind: :user}), do: true
   def reader?(item, %Scope{kind: :runner} = scope), do: scope.subject_id == to_string(item.id)
   def reader?(_item, _scope), do: false
 
@@ -259,7 +259,7 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   def customer?(_item, _scope), do: false
 
-  def user_id(%Scope{kind: :person, subject_id: id}), do: id
+  def user_id(%Scope{kind: :user, subject_id: id}), do: id
   def user_id(_scope), do: nil
 
   defp append(id, action, texts, opts), do: UseCases.WorkOrders.append(id, action, texts, opts)
@@ -338,7 +338,7 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   defp check_budget_change(_scope, _delta), do: :ok
 
-  defp authorize(%Scope{kind: kind}, action) when kind in [:person, :runner] and action in @reads,
+  defp authorize(%Scope{kind: kind}, action) when kind in [:user, :runner] and action in @reads,
     do: :ok
 
   defp authorize(_scope, action) when action in @reads, do: {:error, :forbidden}
@@ -348,7 +348,7 @@ defmodule Matara.Work.UseCases.WorkItems do
       do: :ok,
       else:
         forbidden(
-          "Only a person or the runner of Work Item #{item.id} can #{@item_reads[action]} it."
+          "Only a user or the runner of Work Item #{item.id} can #{@item_reads[action]} it."
         )
   end
 

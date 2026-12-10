@@ -4,8 +4,8 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
   import Matara.AcceptanceFixtures,
     only: [
       owner_fixture: 0,
-      person: 1,
-      person_token: 1,
+      user: 1,
+      user_token: 1,
       request: 3,
       request: 4,
       resource: 3,
@@ -66,7 +66,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
 
     runtime = runtime_fixture(owner_user)
     first_worker = resource(runtime, :post, "/items/#{root}/runner-token", %{"run" => 1})["token"]
-    viewer = person_token(person(:viewer)).token
+    viewer = user_token(user(:viewer)).token
 
     root_item = "/items/#{root}"
     resource(first_worker, :post, root_item <> "/actions/commit", %{"understanding" => "Ready"})
@@ -95,7 +95,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     assert %{"errors" => %{"detail" => refusal}} =
              worker |> request(:get, "/items/#{root}") |> json_response(403)
 
-    assert refusal == "Only a person or the runner of Work Item #{root} can read it."
+    assert refusal == "Only a user or the runner of Work Item #{root} can read it."
     assert first_worker |> request(:get, "/items/#{child_id}") |> response(403)
 
     assert [

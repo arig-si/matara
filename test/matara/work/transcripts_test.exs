@@ -10,9 +10,9 @@ defmodule Matara.Work.TranscriptsTest do
   @cut ~s({"kind":"cut","reason":"transcript over 64 MB"}\n)
 
   setup do
-    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
-    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
-    viewer = Accounts.scope_for_user(AcceptanceFixtures.person(:viewer))
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    viewer = Accounts.scope_for_user(AcceptanceFixtures.user(:viewer))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Transcripts"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
@@ -171,7 +171,7 @@ defmodule Matara.Work.TranscriptsTest do
     assert {:ok, %{size: 1_048_576}} = append(ctx, String.duplicate("a", 1024 * 1024))
   end
 
-  test "lets only the Work Item's runner append and only people read", ctx do
+  test "lets only the Work Item's runner append and only users read", ctx do
     part = %{"turn" => 1, "jsonl" => "{}\n"}
     runtime = %Scope{kind: :runtime}
 
@@ -185,7 +185,7 @@ defmodule Matara.Work.TranscriptsTest do
 
     for scope <- [ctx.supplier, runtime] do
       assert {:error, {:forbidden, message}} = Work.read_transcript(scope, ctx.root, nil)
-      assert message == "Only a person can read the transcript of Work Item #{ctx.root}."
+      assert message == "Only a user can read the transcript of Work Item #{ctx.root}."
     end
 
     assert {:error, :not_found} = Work.append_transcript(ctx.supplier, "nope", part)

@@ -128,7 +128,7 @@ defmodule Matara.HandoffJourneyTest do
 
   test "an Owner can retry a held child" do
     projections = WorkProjections.start()
-    owner = Accounts.scope_for_user(Matara.AcceptanceFixtures.person(:owner))
+    owner = Accounts.scope_for_user(Matara.AcceptanceFixtures.user(:owner))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Retry held child"})
     revision = floor.default_revision_id
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})

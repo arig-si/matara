@@ -24,14 +24,14 @@ defmodule MataraWeb.AppTopBarLive do
         needs_you_count: 0
       )
 
-    {:ok, if(person?(socket), do: track_needs_you(socket), else: socket), layout: false}
+    {:ok, if(user?(socket), do: track_needs_you(socket), else: socket), layout: false}
   end
 
   @impl true
   def handle_info(:work_orders_changed, socket), do: {:noreply, refresh_count(socket)}
   def handle_info(_message, socket), do: {:noreply, socket}
 
-  defp person?(socket), do: match?(%{kind: :person}, socket.assigns.current_scope)
+  defp user?(socket), do: match?(%{kind: :user}, socket.assigns.current_scope)
 
   defp track_needs_you(socket) do
     if connected?(socket), do: Work.subscribe_work_orders()

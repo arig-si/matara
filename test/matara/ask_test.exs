@@ -6,9 +6,9 @@ defmodule Matara.AskTest do
 
   test "submitter and other Owners can answer customer Asks while Stations answer their own" do
     projections = WorkProjections.start()
-    submitter = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
-    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
-    other_member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    submitter = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    other_member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     submitter_id = submitter.subject_id
     owner_id = owner.subject_id
 
@@ -51,11 +51,11 @@ defmodule Matara.AskTest do
     open_for_me = %{"state" => "open", "addressed_to" => "me"}
     reply = %{"answer" => "Use the latest."}
 
-    for person <- [submitter, owner] do
+    for user <- [submitter, owner] do
       assert {:ok, %{data: [%{id: ^customer_ask}]}} =
-               Work.list_asks(person, order, open_for_me)
+               Work.list_asks(user, order, open_for_me)
 
-      assert {:error, {:forbidden, _}} = Work.answer_ask(person, internal_ask, reply)
+      assert {:error, {:forbidden, _}} = Work.answer_ask(user, internal_ask, reply)
     end
 
     assert {:ok, %{data: []}} = Work.list_asks(other_member, order, open_for_me)
@@ -86,7 +86,7 @@ defmodule Matara.AskTest do
             %{
               data: [
                 %{
-                  actor: %{"kind" => "person", "id" => ^owner_id},
+                  actor: %{"kind" => "user", "id" => ^owner_id},
                   detail: %{"ask_id" => ^customer_ask_id}
                 }
               ]

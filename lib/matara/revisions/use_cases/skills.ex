@@ -114,7 +114,7 @@ defmodule Matara.Revisions.UseCases.Skills do
         %Scope{kind: :runner} ->
           {:ok, from(skill in assigned_skills(scope), where: skill.revision_id == ^revision_id)}
 
-        %Scope{kind: :person} ->
+        %Scope{kind: :user} ->
           if Scope.admin?(scope), do: {:ok, skills(revision_id)}, else: {:error, :not_found}
       end
     end

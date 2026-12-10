@@ -281,7 +281,7 @@ transient disconnects and retry transient HTTP failures with bounded request
 timeouts. Withdraw lost callbacks and release the session when the ACP
 connection ends.
 
-People use a person bearer to list waiting requests at
+Users use a user bearer to list waiting requests at
 `GET /approval-requests`, read a record at `GET /approval-requests/{id}`,
 or answer it at `PUT /approval-requests/{id}/answer` with `{"action":"reject"}`.
 The list accepts `work_order_id`, `limit` and `after`, and returns
@@ -289,7 +289,7 @@ The list accepts `work_order_id`, `limit` and `after`, and returns
 
 Conflicts return `409` with `errors.detail`. Invalid input returns `422`
 with field errors. An already answered request can still be read with the
-person GET, including after its runner session ends.
+user GET, including after its runner session ends.
 
 ### Reports and retries
 
@@ -318,7 +318,7 @@ string. A successful script's output is discarded.
 Use `Station setup failed (signal N).` for a signal and
 `Station setup could not run.` with an empty tail for a spawn or pipe failure.
 The reason travels through the existing hold and History. The tail is visible
-to authorized people in item detail and list. It
+to authorized users in item detail and list. It
 stays out of report responses, runner item projections, History, the transcript,
 model input and runner logs. Matara clears it when another report omits it or
 when the hold is released.
@@ -362,7 +362,7 @@ session's system prompt.
 
 The server accepts an absent `Origin` or one matching the configured
 Matara origin. The bearer must belong to the item in the URL. A runner
-bearer for a different item receives 404 and a person or runtime bearer
+bearer for a different item receives 404 and a user or runtime bearer
 receives 403.
 
 For a client that handles MCP directly, initialize with `2025-03-26`,
@@ -471,7 +471,7 @@ end-to-end headers (including MCP session headers) and body. The proxy
 drops hop-by-hop headers, trailers and informational responses and
 rejects protocol upgrades.
 
-An invalid bearer receives 401, a person or Runtime bearer receives
+An invalid bearer receives 401, a user or Runtime bearer receives
 403, and an item mismatch or undeclared server receives 404. A method
 outside GET, POST and DELETE receives 405. An upstream path with an exact
 `.` or `..` segment, including one exposed by percent decoding, receives 400

@@ -17,8 +17,8 @@ defmodule MataraWeb.OrdersLiveTest do
   alias Matara.Work.Views
 
   setup %{conn: conn} do
-    owner = AcceptanceFixtures.person(:owner)
-    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    owner = AcceptanceFixtures.user(:owner)
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     viewer = Accounts.scope_for_user(owner)
     assert {:ok, floor} = CrossContext.create_floor(viewer, %{"name" => "Release Floor"})
     revision = floor.default_revision_id

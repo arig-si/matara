@@ -9,7 +9,7 @@ defmodule Matara.Work.Queries.Attachments do
 
   @doc """
   Selects `1` for the File named `:file` when it is attached to a Work Item of
-  its Floor that the scope can read through: any Work Item for a person, its
+  its Floor that the scope can read through: any Work Item for a user, its
   own Work Item for a runner.
   """
   def attached_files(scope) do
@@ -28,7 +28,7 @@ defmodule Matara.Work.Queries.Attachments do
     |> Repo.exists?()
   end
 
-  defp visible(%Scope{kind: :person}), do: Views.WorkItemAttachment
+  defp visible(%Scope{kind: :user}), do: Views.WorkItemAttachment
 
   defp visible(%Scope{kind: :runner, subject_id: item_id}) do
     case Ids.parse_work_item_id(item_id) do

@@ -21,7 +21,7 @@ defmodule MataraWeb.OwnerBootstrapTest do
     assert {%{id: owner_id, email: ^email, role: :owner, confirmed_at: %DateTime{}}, _} =
              Accounts.get_user_by_session_token(get_session(conn, :user_token))
 
-    assert {:ok, %Scope{kind: :person, role: :owner, subject_id: ^owner_id}} =
+    assert {:ok, %Scope{kind: :user, role: :owner, subject_id: ^owner_id}} =
              CrossContext.authenticate_token(token)
 
     assert_raise Mix.Error, ~r/already has an owner or admin/, fn ->

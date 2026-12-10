@@ -37,14 +37,14 @@ defmodule MataraWeb.CustomerMcp.Server do
   end
 
   defp request_scope(%{
-         "matara-mcp-credential" => <<person_id::binary-size(36), ":", token_id::binary-size(36)>>
+         "matara-mcp-credential" => <<user_id::binary-size(36), ":", token_id::binary-size(36)>>
        }) do
-    with {:ok, person_id} <- Input.parse_uuid(person_id),
+    with {:ok, user_id} <- Input.parse_uuid(user_id),
          {:ok, token_id} <- Input.parse_uuid(token_id),
          {:ok, scope} <-
            CrossContext.refresh_scope(%Scope{
-             kind: :person,
-             subject_id: person_id,
+             kind: :user,
+             subject_id: user_id,
              token_id: token_id
            }) do
       {:ok, scope}

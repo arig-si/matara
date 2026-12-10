@@ -11,9 +11,9 @@ defmodule Matara.Work.ApprovalAnswersTest do
   @runtime %Scope{kind: :runtime}
 
   setup do
-    owner = Accounts.scope_for_user(AcceptanceFixtures.person(:owner))
-    member = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
-    stranger = Accounts.scope_for_user(AcceptanceFixtures.person(:member))
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    stranger = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Approvals"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
@@ -85,7 +85,7 @@ defmodule Matara.Work.ApprovalAnswersTest do
   defp history(kind),
     do: Repo.all(from entry in WorkOrderHistoryEntry, where: entry.kind == ^kind)
 
-  describe "a person" do
+  describe "a user" do
     test "lists the waiting requests in pages, newest last", ctx do
       first = raise_request(ctx.supplier)
       second = raise_request(ctx.packer)
@@ -138,7 +138,7 @@ defmodule Matara.Work.ApprovalAnswersTest do
       assert user_id == ctx.member.subject_id
 
       assert [entry] = history("approval_request_answered")
-      assert entry.actor["kind"] == "person"
+      assert entry.actor["kind"] == "user"
       assert entry.detail["action"] == "allow_once"
       assert entry.detail["approval_request_id"] == request.id
 
@@ -280,7 +280,7 @@ defmodule Matara.Work.ApprovalAnswersTest do
   end
 
   describe "who may" do
-    test "a person answers the requests of the Work Orders they are the customer of", ctx do
+    test "a user answers the requests of the Work Orders they are the customer of", ctx do
       request = raise_request(ctx.supplier)
 
       assert {:ok, %{data: []}} = Work.list_approval_requests(ctx.stranger, %{})

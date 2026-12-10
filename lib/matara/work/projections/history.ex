@@ -94,7 +94,7 @@ defmodule Matara.Work.Projections.History do
         where: work_order.id == ^event.work_order_id,
         select: work_order.submitted_by_user_id
     )
-    |> person_or(nil)
+    |> user_or(nil)
   end
 
   defp actor(_repo, item, %WorkItemCreated{}), do: {:station, item.customer_station_id}
@@ -104,21 +104,21 @@ defmodule Matara.Work.Projections.History do
        do: {:station, item.station_id}
 
   defp actor(_repo, item, %WorkItemAmended{} = event),
-    do: person_or(event.amended_by_user_id, item.customer_station_id)
+    do: user_or(event.amended_by_user_id, item.customer_station_id)
 
   defp actor(_repo, item, %WorkItemAccepted{} = event),
-    do: person_or(event.accepted_by_user_id, item.customer_station_id)
+    do: user_or(event.accepted_by_user_id, item.customer_station_id)
 
   defp actor(_repo, item, %WorkItemRejected{} = event),
-    do: person_or(event.rejected_by_user_id, item.customer_station_id)
+    do: user_or(event.rejected_by_user_id, item.customer_station_id)
 
   defp actor(_repo, item, %type{} = event)
        when type in [WorkItemBudgetChanged, WorkItemProfileChanged],
-       do: person_or(event.changed_by_user_id, item.customer_station_id)
+       do: user_or(event.changed_by_user_id, item.customer_station_id)
 
   defp actor(repo, _item, %WorkItemCancelled{} = event) do
     cancelled_with = repo.get!(Views.WorkItem, event.cancelled_with)
-    person_or(event.cancelled_by_user_id, cancelled_with.customer_station_id)
+    user_or(event.cancelled_by_user_id, cancelled_with.customer_station_id)
   end
 
   defp actor(_repo, _item, %AskAsked{} = event), do: {:station, event.asking_station_id}
@@ -126,17 +126,17 @@ defmodule Matara.Work.Projections.History do
   defp actor(repo, _item, %AskAnswered{} = event) do
     ask = repo.get!(Views.Ask, event.ask_id)
     asked_station_id = if ask.asked_to_kind == :station, do: ask.asked_to_id
-    person_or(event.answered_by_user_id, asked_station_id)
+    user_or(event.answered_by_user_id, asked_station_id)
   end
 
   defp actor(_repo, _item, %RunnerRetried{} = event),
-    do: person_or(event.retried_by_user_id, nil)
+    do: user_or(event.retried_by_user_id, nil)
 
   defp actor(_repo, _item, _event), do: :system
 
-  defp person_or(nil, nil), do: :system
-  defp person_or(nil, station_id), do: {:station, station_id}
-  defp person_or(user_id, _station_id), do: {:user, user_id}
+  defp user_or(nil, nil), do: :system
+  defp user_or(nil, station_id), do: {:station, station_id}
+  defp user_or(user_id, _station_id), do: {:user, user_id}
 
   defp detail(%module{} = event) do
     event

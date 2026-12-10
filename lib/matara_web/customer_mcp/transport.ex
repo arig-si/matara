@@ -22,14 +22,14 @@ defmodule MataraWeb.CustomerMcp.Transport do
 
   @impl true
   def call(conn, _opts) do
-    with %Scope{kind: :person, subject_id: person_id} = scope <- conn.assigns.current_scope,
+    with %Scope{kind: :user, subject_id: user_id} = scope <- conn.assigns.current_scope,
          true <- get_req_header(conn, "origin") in [[], [Endpoint.url()]],
          :ok <- allow_method(conn),
-         {:ok, conn} <- bind_session(conn, person_id, get_req_header(conn, @session_header)),
+         {:ok, conn} <- bind_session(conn, user_id, get_req_header(conn, @session_header)),
          {:ok, conn} <- decode_request(conn) do
       conn
       |> attach_credential(scope)
-      |> register_before_send(&prepare_response(&1, person_id))
+      |> register_before_send(&prepare_response(&1, user_id))
       |> StreamableHTTP.call(@transport)
     else
       %Scope{} -> Errors.context(conn, :forbidden)
@@ -45,10 +45,10 @@ defmodule MataraWeb.CustomerMcp.Transport do
     {:response, conn |> put_resp_header("allow", "POST, DELETE") |> send_resp(405, "")}
   end
 
-  defp bind_session(%{method: "POST"} = conn, _person_id, []), do: {:ok, conn}
+  defp bind_session(%{method: "POST"} = conn, _user_id, []), do: {:ok, conn}
 
-  defp bind_session(conn, person_id, [token]) do
-    with {:ok, {^person_id, session}} when is_binary(session) <-
+  defp bind_session(conn, user_id, [token]) do
+    with {:ok, {^user_id, session}} when is_binary(session) <-
            Phoenix.Token.verify(Endpoint, @session_salt, token, max_age: :infinity),
          {:ok, _pid} <- Registry.Local.lookup_session(@registry, session) do
       {:ok, put_req_header(conn, @session_header, session)}
@@ -57,9 +57,9 @@ defmodule MataraWeb.CustomerMcp.Transport do
     end
   end
 
-  defp bind_session(conn, _person_id, _headers), do: {:response, Errors.bad_request(conn)}
+  defp bind_session(conn, _user_id, _headers), do: {:response, Errors.bad_request(conn)}
 
-  defp attach_credential(conn, %Scope{subject_id: person_id, token_id: token_id}) do
+  defp attach_credential(conn, %Scope{subject_id: user_id, token_id: token_id}) do
     # Anubis retains assigns in the session. The request header travels with the queued POST.
     headers =
       Enum.reject(conn.req_headers, fn {key, _} ->
@@ -67,17 +67,17 @@ defmodule MataraWeb.CustomerMcp.Transport do
       end)
 
     %{conn | req_headers: headers, assigns: Map.delete(conn.assigns, :current_scope)}
-    |> put_req_header(@credential_header, person_id <> ":" <> token_id)
+    |> put_req_header(@credential_header, user_id <> ":" <> token_id)
   end
 
-  defp prepare_response(conn, person_id) do
+  defp prepare_response(conn, user_id) do
     # Native SSE sets its own cache header before Plug sends the response.
     conn = put_resp_header(conn, "cache-control", "no-store")
     conn = if conn.status == 202, do: %{conn | resp_body: ""}, else: conn
 
     case get_resp_header(conn, @session_header) do
       [session] ->
-        token = Phoenix.Token.sign(Endpoint, @session_salt, {person_id, session})
+        token = Phoenix.Token.sign(Endpoint, @session_salt, {user_id, session})
         put_resp_header(conn, @session_header, token)
 
       [] ->

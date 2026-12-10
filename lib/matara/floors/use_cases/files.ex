@@ -111,7 +111,7 @@ defmodule Matara.Floors.UseCases.Files do
 
   defp visible_files(query, scope, _attached_files) when is_admin(scope), do: query
 
-  defp visible_files(query, %Scope{kind: kind}, attached_files) when kind in [:person, :runner] do
+  defp visible_files(query, %Scope{kind: kind}, attached_files) when kind in [:user, :runner] do
     where(query, exists(subquery(attached_files)))
   end
 
@@ -129,7 +129,7 @@ defmodule Matara.Floors.UseCases.Files do
   end
 
   defp authorize(%Scope{kind: :system}, :write_file), do: :ok
-  defp authorize(%Scope{kind: :person}, :read_file), do: :ok
+  defp authorize(%Scope{kind: :user}, :read_file), do: :ok
   defp authorize(%Scope{kind: :runner}, :read_file), do: :ok
   defp authorize(scope, :write_file) when is_member(scope), do: :ok
   defp authorize(_scope, _action), do: {:error, :forbidden}
