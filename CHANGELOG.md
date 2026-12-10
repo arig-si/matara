@@ -172,7 +172,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Security
 
-- Update Phoenix and LiveView past their security advisories, loosen dependency pins and update Hex packages (#174)
+- Update Hex dependencies (#174)
 - Limit password sign-in attempts per client address and per email (#109)
 
 ## [0.3.0] - 2026-12-01
