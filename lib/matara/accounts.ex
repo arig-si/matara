@@ -6,8 +6,8 @@ defmodule Matara.Accounts do
   import Ecto.Query, warn: false
   alias Matara.Repo
 
-  alias Matara.Access.{AccessToken, Principal, Scope, Tokens}
-  alias Matara.Accounts.{User, UserNotifier, UserToken}
+  alias Matara.Access.{AccessToken, Scope, Tokens}
+  alias Matara.Accounts.{RuntimePrincipal, User, UserNotifier, UserPrincipal, UserToken}
 
   alias Matara.Input
   alias Matara.Page
@@ -90,7 +90,7 @@ defmodule Matara.Accounts do
              |> User.password_changeset(%{password: password})
              |> User.confirm_changeset()
              |> Repo.insert(),
-           {:ok, %{token: token}} <- create_token("user", owner.id) do
+           {:ok, %{token: token}} <- create_token(%UserPrincipal{user_id: owner.id}) do
         {:ok, %{email: owner.email, token: token}}
       end
     end)
@@ -145,11 +145,11 @@ defmodule Matara.Accounts do
     {_, revoked_ids} =
       Repo.delete_all(
         from token in AccessToken,
-          where: token.principal == ^%Principal{kind: "user", id: id},
+          where: token.principal == ^UserPrincipal.to_principal(%UserPrincipal{user_id: id}),
           select: token.id
       )
 
-    with {:ok, issued} <- create_token("user", id) do
+    with {:ok, issued} <- create_token(%UserPrincipal{user_id: id}) do
       {:ok, {issued, revoked_ids}}
     end
   end
@@ -160,7 +160,7 @@ defmodule Matara.Accounts do
       owner = Repo.one(from user in User, where: user.email == ^owner_email, lock: "FOR SHARE")
 
       case owner do
-        %User{role: :owner} -> create_token("runtime", "")
+        %User{role: :owner} -> create_token(%RuntimePrincipal{})
         _ -> {:error, :forbidden}
       end
     end)
@@ -169,42 +169,37 @@ defmodule Matara.Accounts do
   def revoke_token(scope, %AccessToken{} = token) do
     outermost? = not Repo.in_transaction?()
 
-    with {:ok, metadata} <- token_metadata(token),
-         :ok <- check_token_visible(scope, metadata),
+    with {:ok, principal} <- account_principal(token),
+         :ok <- check_token_visible(scope, principal),
          :ok <- require_admin(scope),
          :ok <- Tokens.delete(token.id) do
       if outermost?, do: Tokens.notify_revoked(token.id)
-      {:ok, metadata}
+      {:ok, token}
     end
   end
 
-  defp check_token_visible(scope, metadata) do
-    if person_visible?(scope, metadata.subject_id),
-      do: :ok,
-      else: {:error, :token_not_found}
+  defp check_token_visible(scope, principal) do
+    if token_visible?(scope, principal), do: :ok, else: {:error, :token_not_found}
   end
+
+  defp token_visible?(scope, %UserPrincipal{user_id: id}), do: person_visible?(scope, id)
+  defp token_visible?(scope, %RuntimePrincipal{}), do: Scope.admin?(scope)
 
   defp token_scope(token) do
-    with {:ok, metadata} <- token_metadata(token), do: metadata_scope(metadata)
+    with {:ok, principal} <- account_principal(token), do: principal_scope(principal, token.id)
   end
 
-  defp metadata_scope(%{kind: :person, subject_id: id, id: token_id}) do
+  defp principal_scope(%UserPrincipal{user_id: id}, token_id) do
     with {:ok, user} <- fetch_user(id), do: {:ok, %{scope_for_user(user) | token_id: token_id}}
   end
 
-  defp metadata_scope(%{kind: :runtime, id: token_id}),
+  defp principal_scope(%RuntimePrincipal{}, token_id),
     do: {:ok, %Scope{kind: :runtime, token_id: token_id}}
 
-  defp token_metadata(%AccessToken{id: id, principal: principal}) do
-    case principal do
-      %Principal{kind: "user", id: user_id} ->
-        {:ok, %{id: id, kind: :person, subject_id: user_id}}
-
-      %Principal{kind: "runtime", id: ""} ->
-        {:ok, %{id: id, kind: :runtime, subject_id: nil}}
-
-      _ ->
-        {:error, :invalid_principal}
+  defp account_principal(%AccessToken{principal: principal}) do
+    case UserPrincipal.from_principal(principal) do
+      {:error, :not_user_principal} -> RuntimePrincipal.from_principal(principal)
+      result -> result
     end
   end
 
@@ -215,8 +210,11 @@ defmodule Matara.Accounts do
     end
   end
 
-  defp create_token(kind, id),
-    do: Tokens.create(%AccessToken{principal: %Principal{kind: kind, id: id}})
+  defp create_token(%UserPrincipal{} = principal),
+    do: Tokens.create(%AccessToken{principal: UserPrincipal.to_principal(principal)})
+
+  defp create_token(%RuntimePrincipal{} = principal),
+    do: Tokens.create(%AccessToken{principal: RuntimePrincipal.to_principal(principal)})
 
   defp person_visible?(scope, id),
     do: Scope.admin?(scope) or (scope.kind == :person and scope.subject_id == id)

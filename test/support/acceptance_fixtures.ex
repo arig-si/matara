@@ -4,7 +4,8 @@ defmodule Matara.AcceptanceFixtures do
   import Plug.Conn
 
   alias Matara.{Accounts, Repo}
-  alias Matara.Access.{AccessToken, Principal, Tokens}
+  alias Matara.Access.{AccessToken, Tokens}
+  alias Matara.Accounts.UserPrincipal
 
   @endpoint MataraWeb.Endpoint
   @rest "/rest/v1"
@@ -21,7 +22,8 @@ defmodule Matara.AcceptanceFixtures do
   end
 
   def person_token(user) do
-    {:ok, token} = Tokens.create(%AccessToken{principal: %Principal{kind: "user", id: user.id}})
+    principal = UserPrincipal.to_principal(%UserPrincipal{user_id: user.id})
+    {:ok, token} = Tokens.create(%AccessToken{principal: principal})
     %{id: token.id, token: token.token}
   end
 

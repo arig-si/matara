@@ -2,17 +2,20 @@ defmodule Matara.Access.Tokens do
   import Ecto.Query
   alias Matara.Repo
   alias Matara.Access.AccessToken
-  alias Matara.Input
 
-  def fetch_by_raw(raw) when is_binary(raw) and byte_size(raw) == 43,
-    do: found(Repo.get_by(AccessToken, digest: digest(raw)))
+  def fetch_by_raw(raw) when is_binary(raw) and byte_size(raw) == 43 do
+    case Repo.get_by(AccessToken, digest: digest(raw)) do
+      %AccessToken{} = token -> {:ok, token}
+      nil -> {:error, :token_not_found}
+    end
+  end
 
   def fetch_by_raw(_raw), do: {:error, :malformed_token}
 
   def fetch(id) do
-    case Input.parse_uuid(id) do
-      {:ok, id} -> found(Repo.get(AccessToken, id))
-      :error -> {:error, :token_not_found}
+    case Repo.fetch(AccessToken, id) do
+      {:error, :not_found} -> {:error, :token_not_found}
+      result -> result
     end
   end
 
@@ -34,9 +37,6 @@ defmodule Matara.Access.Tokens do
   def subscribe(id), do: Phoenix.PubSub.subscribe(Matara.PubSub, topic(id))
   def unsubscribe(id), do: Phoenix.PubSub.unsubscribe(Matara.PubSub, topic(id))
   def notify_revoked(id), do: Phoenix.PubSub.broadcast(Matara.PubSub, topic(id), :token_revoked)
-
-  defp found(%AccessToken{} = token), do: {:ok, token}
-  defp found(nil), do: {:error, :token_not_found}
 
   defp topic(id), do: "access-token:#{id}"
   defp digest(raw), do: :crypto.hash(:sha256, raw)

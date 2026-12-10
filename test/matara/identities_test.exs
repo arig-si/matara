@@ -23,10 +23,9 @@ defmodule Matara.IdentitiesTest do
 
     assert {:error, :forbidden} = CrossContext.revoke_token(first_scope, first_id)
 
-    assert {:ok, %{id: ^first_id, kind: :person, subject_id: ^viewer_id} = metadata} =
+    assert {:ok, %AccessToken{id: ^first_id, principal: %Principal{kind: "user", id: ^viewer_id}}} =
              CrossContext.revoke_token(admin, first_id)
 
-    assert map_size(metadata) == 3
     assert {:error, :token_not_found} = CrossContext.refresh_scope(first_scope)
     assert {:error, :token_not_found} = authenticate_token(first)
 
