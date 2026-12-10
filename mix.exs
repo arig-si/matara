@@ -75,6 +75,7 @@ defmodule Matara.MixProject do
       {:telemetry_poller, "~> 1.0"},
       {:reach, "~> 2.8", only: [:dev, :test], runtime: false},
       {:ex_ast, "~> 0.16.0", only: [:dev, :test], runtime: false, override: true},
+      {:usage_rules, "~> 1.3", only: :dev, runtime: false},
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.2"},
       {:typeid_elixir, "~> 1.1"},
