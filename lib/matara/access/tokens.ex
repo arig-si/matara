@@ -18,7 +18,10 @@ defmodule Matara.Access.Tokens do
 
   def create(%AccessToken{} = token) do
     raw = :crypto.strong_rand_bytes(32) |> Base.url_encode64(padding: false)
-    Repo.insert(%{token | token: raw, digest: digest(raw)})
+
+    token
+    |> AccessToken.changeset(%{token: raw, digest: digest(raw)})
+    |> Repo.insert()
   end
 
   def delete(id) do

@@ -46,6 +46,11 @@ defmodule Matara.IdentitiesTest do
     assert {:error, :not_found} = CrossContext.refresh_scope(%Scope{kind: :person, token_id: id})
   end
 
+  test "a token needs a principal" do
+    assert {:error, changeset} = Tokens.create(%AccessToken{})
+    assert %{principal: ["can't be blank"]} = errors_on(changeset)
+  end
+
   defp admin_scope do
     user = user_fixture() |> change(role: :admin) |> Repo.update!()
     Accounts.scope_for_user(user)
