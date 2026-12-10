@@ -1,0 +1,24 @@
+defmodule MataraWeb.Rest.V1.TokenJSON do
+  alias Matara.Access.AccessToken
+  alias Matara.Accounts.{RuntimePrincipal, UserPrincipal}
+  alias Matara.Work
+  alias Matara.Work.RunnerPrincipal
+
+  def show(%{token: %AccessToken{id: id, principal: principal}}) do
+    {:ok, parsed} = parse_principal(principal)
+    %{data: Map.put(subject(parsed), :id, id)}
+  end
+
+  defp parse_principal(principal) do
+    with {:error, _} <- UserPrincipal.from_principal(principal),
+         {:error, _} <- Work.parse_runner_principal(principal),
+         do: RuntimePrincipal.from_principal(principal)
+  end
+
+  defp subject(%UserPrincipal{user_id: id}), do: %{kind: :person, subject_id: id}
+
+  defp subject(%RunnerPrincipal{item_id: item_id}),
+    do: %{kind: :runner, subject_id: TypeID.uuid(item_id)}
+
+  defp subject(%RuntimePrincipal{}), do: %{kind: :runtime, subject_id: nil}
+end

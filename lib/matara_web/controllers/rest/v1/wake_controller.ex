@@ -1,10 +1,13 @@
-defmodule MataraWeb.Rest.WakeController do
+defmodule MataraWeb.Rest.V1.WakeController do
   use MataraWeb, :controller
+
+  import MataraWeb.Rest.Schemas, only: [ref: 1]
 
   alias Matara.CrossContext
   alias Matara.Access.Tokens
   alias Matara.Work
-  alias MataraWeb.Rest.Errors
+  alias MataraWeb.Rest.{Errors, Schemas}
+  alias OpenApiSpex.{Operation, Schema}
 
   @keep_alive_ms 5_000
   @scope_refresh_ms 1_000
@@ -14,9 +17,7 @@ defmodule MataraWeb.Rest.WakeController do
     defstruct [:scope, :item_id, :wake, :revision]
   end
 
-  defdelegate open_api_operation(action), to: MataraWeb.Rest.WakeOperations, as: :operation
-
-  def wake(conn, %{"id" => id}) do
+  def show(conn, %{"id" => id}) do
     scope = conn.assigns.current_scope
 
     with :ok <- Work.subscribe_inbox(scope, id),
@@ -37,6 +38,35 @@ defmodule MataraWeb.Rest.WakeController do
     else
       {:error, reason} -> Errors.context(conn, reason)
     end
+  end
+
+  def open_api_operation(:show) do
+    %Operation{
+      operationId: "wake",
+      summary: "Stream Work Item wakes",
+      description: """
+      Requires the runner bearer for this item. Each connection starts with a state
+      snapshot followed by `approval_changed`, which carries `{"revision":n}`.
+      The revision is the latest answer or closure History sequence for the item,
+      or zero, and later increases produce another hint. Each SSE event has one
+      JSON data line. State changes carry `{"state":"<state>"}`. The `inbox` event
+      carries `{"pending":n}` when the count changes to a positive integer, including on
+      connection. `accepted` and `cancelled` carry their state and end the stream.
+      A keep-alive comment is sent after five seconds without a History notification.
+      """,
+      parameters: [Operation.parameter(:id, :path, Schemas.id(), "Work Item ID", required: true)],
+      responses: %{
+        200 =>
+          Operation.response("Wake stream", "text/event-stream", %Schema{
+            type: :string,
+            example:
+              "event: state\ndata: {\"state\":\"in_work\"}\n\nevent: approval_changed\ndata: {\"revision\":0}\n\nevent: inbox\ndata: {\"pending\":1}\n\n"
+          }),
+        401 => Operation.response("Authentication required", "application/json", ref("Error")),
+        403 => Operation.response("Runner token required", "application/json", ref("Error")),
+        404 => Operation.response("Item not found", "application/json", ref("Error"))
+      }
+    }
   end
 
   defp open(conn, %State{scope: scope, item_id: id} = state) do

@@ -1,4 +1,4 @@
-defmodule MataraWeb.Rest.FallbackController do
+defmodule MataraWeb.Rest.V1.FallbackController do
   @moduledoc false
 
   alias MataraWeb.Rest.Errors
