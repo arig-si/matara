@@ -606,7 +606,6 @@ defmodule MataraWeb.Components.MishkaAlert do
 
   defp color_variant("bordered", :natural) do
     [
-      ## JS Commands
       "text-natural-bordered-text-light border-natural-border-light bg-natural-bordered-bg-light",
       "dark:text-natural-bordered-text-dark dark:border-natural-border-dark dark:bg-natural-bordered-bg-dark"
     ]
@@ -625,6 +624,8 @@ defmodule MataraWeb.Components.MishkaAlert do
       "dark:text-secondary-bordered-text-dark dark:border-secondary-bordered-text-dark dark:bg-secondary-bordered-bg-dark"
     ]
   end
+
+  ## JS Commands
 
   defp color_variant("bordered", :success) do
     [

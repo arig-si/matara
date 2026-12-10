@@ -440,8 +440,6 @@ defmodule MataraWeb.Components.MishkaModal do
     ]
   end
 
-  ## JS Commands
-
   defp color_variant("bordered", "misc") do
     [
       "text-misc-bordered-text-light border-misc-bordered-text-light bg-misc-bordered-bg-light",
@@ -461,6 +459,8 @@ defmodule MataraWeb.Components.MishkaModal do
       "text-silver-bordered-text-light border-silver-bordered-text-light bg-silver-bordered-bg-light",
       "dark:text-silver-bordered-text-dark dark:border-silver-bordered-text-dark dark:bg-silver-bordered-bg-dark"
     ]
+
+    ## JS Commands
   end
 
   defp color_variant("gradient", "natural") do
@@ -484,8 +484,6 @@ defmodule MataraWeb.Components.MishkaModal do
     ]
   end
 
-  ## We do not use these functions, just for Phoenix CoreComponent backward compatibility
-
   defp color_variant("gradient", "success") do
     [
       "bg-linear-to-br from-gradient-success-from-light to-gradient-success-to-light text-white",
@@ -495,6 +493,7 @@ defmodule MataraWeb.Components.MishkaModal do
 
   defp color_variant("gradient", "warning") do
     [
+      ## We do not use these functions, just for Phoenix CoreComponent backward compatibility
       "bg-linear-to-br from-gradient-warning-from-light to-gradient-warning-to-light text-white",
       "dark:from-gradient-warning-from-dark dark:to-gradient-warning-to-dark dark:text-black"
     ]
