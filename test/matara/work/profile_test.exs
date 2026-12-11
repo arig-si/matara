@@ -36,7 +36,7 @@ defmodule Matara.Work.ProfileTest do
     %{
       member: member,
       root: root,
-      supplier: %Scope{kind: :runner, subject_id: to_string(root), station_id: station.id}
+      supplier: worker_scope(to_string(root), station.id)
     }
   end
 

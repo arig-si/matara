@@ -16,6 +16,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   alias Matara.Work.Text
   alias Matara.Work.UseCases
   alias Matara.Work.Views
+  alias Matara.Work.Worker
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Params
 
@@ -37,7 +38,7 @@ defmodule Matara.Work.UseCases.WorkItems do
          true <- Bodyguard.permit?(Work, :get_work_item, scope, item) do
       item = Repo.preload(item, Queries.WorkItems.preloads())
 
-      if scope.kind == :runner,
+      if Worker.worker?(item, scope),
         do: Queries.WorkItems.with_allocation(item),
         else: item
     else
@@ -196,6 +197,14 @@ defmodule Matara.Work.UseCases.WorkItems do
     end
   end
 
+  def assign_worker(scope, work_item_id, worker) do
+    with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
+         :ok <- Bodyguard.permit(Work, :assign_worker, scope, item) do
+      params = %{work_item_id: item.id, worker: worker}
+      append(item.work_order_id, &WorkOrder.assign_worker(&1, params), %{}, [])
+    end
+  end
+
   def report_spend(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.report_spend(attrs),
          {:ok, params} <- authorize_work_item(scope, :report_spend, work_item_id, params),
@@ -294,7 +303,9 @@ defmodule Matara.Work.UseCases.WorkItems do
   defp target(%{supplier: name}) when is_binary(name), do: {:name, name}
   defp target(%{supplying_station_id: id}), do: {:id, id}
 
-  defp check_budget_change(%Scope{kind: :runner}, delta) when delta <= 0,
+  defp check_budget_change(%Scope{kind: :user}, _delta), do: :ok
+
+  defp check_budget_change(_scope, delta) when delta <= 0,
     do: {:error, {:rule, "A Station can only add budget to a child item."}}
 
   defp check_budget_change(_scope, _delta), do: :ok

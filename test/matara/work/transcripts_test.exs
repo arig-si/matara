@@ -44,7 +44,7 @@ defmodule Matara.Work.TranscriptsTest do
       work_order: work_order,
       root: root,
       station: station,
-      supplier: %Scope{kind: :runner, subject_id: root, station_id: station.id}
+      supplier: worker_scope(root, station.id)
     }
   end
 
@@ -180,7 +180,7 @@ defmodule Matara.Work.TranscriptsTest do
     part = %{"turn" => 1, "jsonl" => "{}\n"}
     runtime = %Scope{kind: :runtime}
 
-    for scope <- [ctx.owner, ctx.member, runtime, %{ctx.supplier | station_id: nil}] do
+    for scope <- [ctx.owner, ctx.member, runtime, stranger_scope(ctx.root, nil, 2)] do
       assert {:error, {:forbidden, message}} = Work.append_transcript(scope, ctx.root, part)
       assert message =~ "append to the transcript of it."
     end

@@ -106,8 +106,7 @@ defmodule Matara.Work.RunsTest do
     }
   end
 
-  defp runner(work_item_id, station_id),
-    do: %Scope{kind: :runner, subject_id: to_string(work_item_id), station_id: station_id}
+  defp runner(work_item_id, station_id), do: worker_scope(to_string(work_item_id), station_id)
 
   defp settle(ctx) do
     for stream <- ctx.streams, {:ok, [_ | _] = events} <- [EventStore.read(stream)] do

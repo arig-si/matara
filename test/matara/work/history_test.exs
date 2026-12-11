@@ -79,8 +79,7 @@ defmodule Matara.Work.HistoryTest do
     }
   end
 
-  defp runner(work_item_id, station_id),
-    do: %Scope{kind: :runner, subject_id: work_item_id, station_id: station_id}
+  defp runner(work_item_id, station_id), do: worker_scope(work_item_id, station_id)
 
   defp settle(ctx) do
     for stream <- [ctx.work_order_id, ctx.root, ctx.child],
@@ -184,18 +183,18 @@ defmodule Matara.Work.HistoryTest do
     assert [{root, "submitted"}] = kinds(history(ctx.supplier, ctx))
     assert root == ctx.root
 
-    assert {:error, :forbidden} = Work.list_history(@runtime, ctx.work_order_id, %{})
-    assert {:error, :forbidden} = Work.subscribe_history(@runtime, ctx.work_order_id)
+    assert {:error, {:forbidden, _}} = Work.list_history(@runtime, ctx.work_order_id, %{})
+    assert {:error, {:forbidden, _}} = Work.subscribe_history(@runtime, ctx.work_order_id)
   end
 
   test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
-    stranger = runner(missing_work_item_id(), ctx.supplier.station_id)
+    stranger = stranger_scope(missing_work_item_id(), ctx.supplier.station_id)
 
     assert {:error, {:forbidden, message}} =
              Work.list_history(stranger, ctx.work_order_id, %{})
 
     assert message ==
-             "Only a user or the runner of a Work Item of Work Order #{ctx.work_order_id} " <>
+             "Only a user or the Worker of a Work Item of Work Order #{ctx.work_order_id} " <>
                "can read the History of it."
 
     assert {:error, {:forbidden, _}} = Work.subscribe_history(stranger, ctx.work_order_id)

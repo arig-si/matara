@@ -18,7 +18,7 @@ defmodule Matara.Work.UseCases.Transcripts do
   def append_transcript(scope, work_item_id, attrs) do
     with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
          :ok <- Bodyguard.permit(Work, :append_transcript, scope, item),
-         do: append(item, scope.station_id, attrs)
+         do: append(item, item.station_id, attrs)
   end
 
   def read_transcript(scope, work_item_id, requested_attempt) do

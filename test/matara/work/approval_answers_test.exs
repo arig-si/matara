@@ -44,7 +44,7 @@ defmodule Matara.Work.ApprovalAnswersTest do
       })
 
     root = to_string(submitted.root_work_item_id)
-    supplier = %Scope{kind: :runner, subject_id: root, station_id: lead.id, run: 1}
+    supplier = worker_scope(root, lead.id)
 
     {:ok, work_order} =
       Work.create_child_work_item(supplier, root, %{
@@ -64,7 +64,7 @@ defmodule Matara.Work.ApprovalAnswersTest do
       root: root,
       child: child,
       supplier: supplier,
-      packer: %Scope{kind: :runner, subject_id: child, station_id: packer.id, run: 1}
+      packer: worker_scope(child, packer.id)
     }
   end
 

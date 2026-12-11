@@ -2,6 +2,7 @@ defmodule Matara.Work.WorkItemsTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Principal
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
@@ -43,7 +44,7 @@ defmodule Matara.Work.WorkItemsTest do
       })
 
     root = to_string(work_order.root_work_item_id)
-    supplier = %Scope{kind: :runner, subject_id: root, station_id: lead.id}
+    supplier = worker_scope(root, lead.id)
 
     child = fn title, budget ->
       {:ok, work_order} =
@@ -70,7 +71,7 @@ defmodule Matara.Work.WorkItemsTest do
       packer: packer,
       supplier: supplier,
       packing: packing,
-      packing_supplier: %Scope{kind: :runner, subject_id: packing, station_id: packer.id},
+      packing_supplier: worker_scope(packing, packer.id),
       wrapping: wrapping
     }
   end
@@ -130,9 +131,9 @@ defmodule Matara.Work.WorkItemsTest do
       assert {:error, {:forbidden, message}} = Work.get_budget(ctx.supplier, ctx.packing)
 
       assert message ==
-               "Only a user or the runner of Work Item #{ctx.packing} can read the budget of it."
+               "Only a user or the Worker of Work Item #{ctx.packing} can read the budget of it."
 
-      assert {:error, :forbidden} = Work.get_budget(@runtime, ctx.root)
+      assert {:error, {:forbidden, _}} = Work.get_budget(@runtime, ctx.root)
     end
   end
 
@@ -173,17 +174,17 @@ defmodule Matara.Work.WorkItemsTest do
     test "lists for a runner only its own Work Item, and refuses a runtime", ctx do
       assert {:ok, page} = Work.list_work_items(ctx.packing_supplier, ctx.work_order_id, %{})
       assert ids(page) == [ctx.packing]
-      assert {:error, :forbidden} = Work.list_work_items(@runtime, ctx.work_order_id, %{})
+      assert {:error, {:forbidden, _}} = Work.list_work_items(@runtime, ctx.work_order_id, %{})
     end
 
     test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
-      stranger = %{ctx.packing_supplier | subject_id: missing_work_item_id()}
+      stranger = stranger()
 
       assert {:error, {:forbidden, message}} =
                Work.list_work_items(stranger, ctx.work_order_id, %{})
 
       assert message ==
-               "Only a user or the runner of a Work Item of Work Order #{ctx.work_order_id} " <>
+               "Only a user or the Worker of a Work Item of Work Order #{ctx.work_order_id} " <>
                  "can list the Work Items of it."
 
       assert {:error, :not_found} = Work.list_work_items(ctx.member, missing_work_order_id(), %{})
@@ -206,12 +207,12 @@ defmodule Matara.Work.WorkItemsTest do
                Work.list_children(ctx.packing_supplier, ctx.root, %{})
 
       assert message ==
-               "Only a user or the runner of Work Item #{ctx.root} can list the children of it."
+               "Only a user or the Worker of Work Item #{ctx.root} can list the children of it."
 
       assert {:error, :not_found} =
                Work.list_children(ctx.packing_supplier, missing_work_item_id(), %{})
 
-      assert {:error, :forbidden} = Work.list_children(@runtime, ctx.root, %{})
+      assert {:error, {:forbidden, _}} = Work.list_children(@runtime, ctx.root, %{})
     end
   end
 
@@ -249,11 +250,11 @@ defmodule Matara.Work.WorkItemsTest do
       assert {:error, {:forbidden, message}} = Work.get_budget(ctx.packing_supplier, ctx.root)
 
       assert message ==
-               "Only a user or the runner of Work Item #{ctx.root} can read the budget of it."
+               "Only a user or the Worker of Work Item #{ctx.root} can read the budget of it."
 
       assert {:error, :not_found} = Work.get_budget(ctx.packing_supplier, missing_work_item_id())
 
-      assert {:error, :forbidden} = Work.get_budget(@runtime, ctx.root)
+      assert {:error, {:forbidden, _}} = Work.get_budget(@runtime, ctx.root)
     end
   end
 
@@ -310,12 +311,12 @@ defmodule Matara.Work.WorkItemsTest do
       assert {:ok, %{data: []}} =
                Work.list_troubled_work_items(ctx.supplier, ctx.work_order_id, %{})
 
-      assert {:error, :forbidden} =
+      assert {:error, {:forbidden, _}} =
                Work.list_troubled_work_items(@runtime, ctx.work_order_id, %{})
     end
 
     test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
-      stranger = %{ctx.packing_supplier | subject_id: missing_work_item_id()}
+      stranger = stranger()
 
       assert {:error, {:forbidden, message}} =
                Work.list_troubled_work_items(stranger, ctx.work_order_id, %{})
@@ -329,16 +330,12 @@ defmodule Matara.Work.WorkItemsTest do
 
   describe "commands" do
     test "refuse a runner of another Floor before its Revision is read", ctx do
-      stranger = %Scope{
-        kind: :runner,
-        subject_id: missing_work_item_id(),
-        station_id: Ecto.UUID.generate()
-      }
+      stranger = stranger()
 
       assert {:error, {:forbidden, message}} =
                Work.commit_work_item(stranger, ctx.root, %{"understanding" => "Mine"})
 
-      assert message == "Only the supplier of Work Item #{ctx.root} can commit it."
+      assert message == "Only the Worker of Work Item #{ctx.root} can commit it."
 
       assert {:error, {:forbidden, _}} =
                Work.change_profile(stranger, ctx.packing, %{"profile" => "default"})
@@ -357,4 +354,10 @@ defmodule Matara.Work.WorkItemsTest do
                })
     end
   end
+
+  defp stranger,
+    do: %Scope{
+      kind: :runner,
+      principal: %Principal{kind: "runner", id: "#{missing_work_item_id()}/1"}
+    }
 end

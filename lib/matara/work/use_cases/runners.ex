@@ -4,6 +4,8 @@ defmodule Matara.Work.UseCases.Runners do
   import Ecto.Query
 
   alias Matara.Access.AccessToken
+  alias Matara.Access.Principal
+  alias Matara.Access.Scope
   alias Matara.Access.Tokens
   alias Matara.Floors
   alias Matara.Input
@@ -203,8 +205,10 @@ defmodule Matara.Work.UseCases.Runners do
 
   defp mint_token(item, run) do
     principal = RunnerPrincipal.to_principal(%RunnerPrincipal{item_id: item.id, run_id: run})
+    {:ok, worker} = Principal.dump(principal)
 
-    with {:ok, {token, closed}} <-
+    with {:ok, _work_order} <- UseCases.WorkItems.assign_worker(Scope.system(), item.id, worker),
+         {:ok, {token, closed}} <-
            Repo.transact(fn ->
              with {:ok, token} <- Tokens.create(%AccessToken{principal: principal}),
                   do: {:ok, {token, UseCases.Approvals.close_older_runs(item.id, run)}}

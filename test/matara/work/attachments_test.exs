@@ -71,12 +71,14 @@ defmodule Matara.Work.AttachmentsTest do
     sha256
   end
 
-  defp runner(work_item_id, station),
-    do: %Scope{kind: :runner, subject_id: to_string(work_item_id), station_id: station.id}
+  defp runner(work_item_id, station), do: worker_scope(to_string(work_item_id), station.id)
 
   defp stored_events(work_order) do
     {:ok, recorded} = EventStore.read(to_string(work_order.id))
-    Enum.map(recorded, &Codec.decode/1)
+
+    recorded
+    |> Enum.map(&Codec.decode/1)
+    |> Enum.reject(&match?(%Matara.Work.Events.WorkItemWorkerAssigned{}, &1))
   end
 
   defp attachment_rows(work_item_id) do
@@ -136,7 +138,7 @@ defmodule Matara.Work.AttachmentsTest do
   describe "reading Files through Work Items" do
     test "a runner reads the Files of its own Work Item", ctx do
       {_work_order, _root, supplier} = submit(ctx)
-      stranger = runner(Matara.Work.Ids.new_work_item_id(), ctx.lead)
+      stranger = stranger_scope(Matara.Work.Ids.new_work_item_id(), ctx.lead.id)
 
       assert readable?(supplier, ctx.floor.id, ctx.input)
       refute readable?(supplier, ctx.floor.id, ctx.other)
@@ -173,7 +175,7 @@ defmodule Matara.Work.AttachmentsTest do
 
       assert {:error, :not_found} = Work.get_input_file(supplier, root, ctx.other)
       assert {:error, {:forbidden, message}} = Work.get_input_file(ctx.member, root, ctx.input)
-      assert message == "Only the supplier of Work Item #{root} can read the input Files of it."
+      assert message == "Only the Worker of Work Item #{root} can read the input Files of it."
       assert {:error, :not_found} = Work.get_input_file(supplier, "nope", ctx.input)
     end
   end

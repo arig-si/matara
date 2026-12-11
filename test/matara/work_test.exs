@@ -56,9 +56,20 @@ defmodule Matara.Work.WorkTest do
     %{owner: owner, member: member, viewer: viewer, floor: floor, station: station, attrs: attrs}
   end
 
+  defp rebuild(work_order) do
+    {:ok, recorded} = EventStore.read(to_string(work_order.id))
+
+    recorded
+    |> Enum.map(&Codec.decode/1)
+    |> Enum.reduce(%WorkOrder{}, &WorkOrder.apply_event(&2, &1))
+  end
+
   defp stored_events(work_order) do
     {:ok, recorded} = EventStore.read(to_string(work_order.id))
-    Enum.map(recorded, &Codec.decode/1)
+
+    recorded
+    |> Enum.map(&Codec.decode/1)
+    |> Enum.reject(&match?(%Matara.Work.Events.WorkItemWorkerAssigned{}, &1))
   end
 
   test "submits a Work Order to its own stream", ctx do
@@ -78,7 +89,7 @@ defmodule Matara.Work.WorkTest do
     assert [%WorkOrderCreated{}, %WorkOrderSubmitted{}, %WorkItemCreated{}] =
              events = stored_events(work_order)
 
-    assert Enum.reduce(events, %WorkOrder{}, &WorkOrder.apply_event(&2, &1)) == work_order
+    assert rebuild(work_order) == work_order
     assert Repo.get!(Revision, ctx.floor.default_revision_id).frozen
   end
 
@@ -166,7 +177,7 @@ defmodule Matara.Work.WorkTest do
       assert {:error, {:forbidden, message}} = Work.list_history(runner, other.id, %{})
 
       assert message ==
-               "Only a user or the runner of a Work Item of Work Order #{other.id} can " <>
+               "Only a user or the Worker of a Work Item of Work Order #{other.id} can " <>
                  "read the History of it."
     end
 
@@ -332,7 +343,7 @@ defmodule Matara.Work.WorkTest do
              ] = events = stored_events(work_order)
 
       assert {amended_by, rejected_by} == {ctx.owner.subject_id, ctx.member.subject_id}
-      assert Enum.reduce(events, %WorkOrder{}, &WorkOrder.apply_event(&2, &1)) == work_order
+      assert rebuild(work_order) == work_order
     end
 
     test "uses the push back rounds of the Work Order's Revision", ctx do
@@ -352,7 +363,7 @@ defmodule Matara.Work.WorkTest do
       assert {:error, {:forbidden, message}} =
                Work.commit_work_item(ctx.member, ctx.root, %{"understanding" => "Me"})
 
-      assert message == "Only the supplier of Work Item #{ctx.root} can commit it."
+      assert message == "Only the Worker of Work Item #{ctx.root} can commit it."
 
       assert {:error, {:rule, _message}} = Work.accept_work_item(ctx.member, ctx.root, %{})
       assert length(stored_events(ctx.submitted)) == 3
@@ -627,7 +638,7 @@ defmodule Matara.Work.WorkTest do
                %WorkItemCancelled{work_item_id: ^child_id, cancelled_with: ^root}
              ] = events = stored_events(work_order)
 
-      assert Enum.reduce(events, %WorkOrder{}, &WorkOrder.apply_event(&2, &1)) == work_order
+      assert rebuild(work_order) == work_order
 
       assert {:error, {:rule, "Work Item " <> _}} =
                Work.cancel_work_item(ctx.member, ctx.root, %{})
@@ -710,7 +721,7 @@ defmodule Matara.Work.WorkTest do
                %WorkItemBudgetChanged{delta_nano: -10, changed_by_user_id: ^member_id}
              ] = events = stored_events(work_order)
 
-      assert Enum.reduce(events, %WorkOrder{}, &WorkOrder.apply_event(&2, &1)) == work_order
+      assert rebuild(work_order) == work_order
     end
   end
 
@@ -809,7 +820,7 @@ defmodule Matara.Work.WorkTest do
                Work.post_ask(ctx.member, ctx.root, %{"text" => "Hi"})
 
       assert message ==
-               "Only the supplier of Work Item #{ctx.root} or the runner of its parent can ask about it."
+               "Only the Worker of Work Item #{ctx.root} or the Worker of its parent can ask about it."
 
       assert {:error, {:forbidden, _}} = Work.post_ask(ctx.packer, ctx.root, %{"text" => "Hi"})
       assert {:error, %Ecto.Changeset{}} = Work.post_ask(ctx.supplier, ctx.root, %{})
@@ -894,8 +905,10 @@ defmodule Matara.Work.WorkTest do
       assert {:error, :not_found} = Work.list_asks(ctx.member, "nope", %{})
 
       runtime = %Scope{kind: :runtime}
-      assert {:error, :forbidden} = Work.list_asks(runtime, ctx.submitted.id, %{})
-      assert {:error, :forbidden} = Work.list_addressed_open_asks(runtime, ctx.submitted.id, %{})
+      assert {:error, {:forbidden, _}} = Work.list_asks(runtime, ctx.submitted.id, %{})
+
+      assert {:error, {:forbidden, _}} =
+               Work.list_addressed_open_asks(runtime, ctx.submitted.id, %{})
 
       assert {:error, {:forbidden, message}} =
                Work.list_addressed_open_asks(ctx.packer, other.id, %{})
@@ -907,5 +920,5 @@ defmodule Matara.Work.WorkTest do
     end
   end
 
-  defp runner(work_item_id), do: %Scope{kind: :runner, subject_id: to_string(work_item_id)}
+  defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
 end

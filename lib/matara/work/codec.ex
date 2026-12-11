@@ -25,6 +25,7 @@ defmodule Matara.Work.Codec do
   alias Matara.Work.Events.WorkItemResumed
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.Work.Events.WorkItemWorkerAssigned
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
 
@@ -44,6 +45,7 @@ defmodule Matara.Work.Codec do
     "work_item.paused" => WorkItemPaused,
     "work_item.resumed" => WorkItemResumed,
     "work_item.profile_changed" => WorkItemProfileChanged,
+    "work_item.worker_assigned" => WorkItemWorkerAssigned,
     "ask.asked" => AskAsked,
     "ask.answered" => AskAnswered,
     "ask.closed" => AskClosed,

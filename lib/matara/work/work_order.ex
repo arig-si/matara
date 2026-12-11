@@ -19,6 +19,7 @@ defmodule Matara.Work.WorkOrder do
   alias Matara.Work.Events.WorkItemResumed
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.Work.Events.WorkItemWorkerAssigned
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
   alias Matara.Work.WorkOrder.Ask
@@ -35,7 +36,8 @@ defmodule Matara.Work.WorkOrder do
     WorkItemPushedBack,
     WorkItemRejected,
     WorkItemResumed,
-    WorkItemReturned
+    WorkItemReturned,
+    WorkItemWorkerAssigned
   ]
 
   defstruct [
@@ -100,6 +102,15 @@ defmodule Matara.Work.WorkOrder do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :change_profile) do
       {:ok, [work_item_profile_changed(work_order, item, params)]}
+    end
+  end
+
+  def assign_worker(%__MODULE__{} = work_order, params) do
+    with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
+         :ok <- WorkItem.check(item, :assign_worker) do
+      if item.worker == params.worker,
+        do: {:ok, []},
+        else: {:ok, [work_item_worker_assigned(work_order, item, params)]}
     end
   end
 
@@ -478,6 +489,14 @@ defmodule Matara.Work.WorkOrder do
       old_profile: item.profile,
       profile: params.profile,
       changed_by_user_id: params.changed_by_user_id
+    }
+  end
+
+  defp work_item_worker_assigned(work_order, item, params) do
+    %WorkItemWorkerAssigned{
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      worker: params.worker
     }
   end
 

@@ -57,6 +57,7 @@ defmodule Matara.Work.UseCases.Repositories do
                  id: item.id,
                  work_order_id: item.work_order_id,
                  station_id: item.station_id,
+                 worker: item.worker,
                  state: item.state,
                  floor_id: work_order.floor_id
                }

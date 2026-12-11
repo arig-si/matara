@@ -36,11 +36,7 @@ defmodule Matara.Work.ConflictTest do
 
     root = work_order.root_work_item_id
 
-    supplier = %Scope{
-      kind: :runner,
-      subject_id: to_string(root),
-      station_id: station.id
-    }
+    supplier = worker_scope(root, station.id)
 
     %{work_order_id: work_order.id, root: root, supplier: supplier}
   end

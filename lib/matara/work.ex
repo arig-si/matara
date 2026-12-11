@@ -49,6 +49,7 @@ defmodule Matara.Work do
   defdelegate create_child_work_item(scope, parent_id, attrs, opts \\ []), to: UseCases.WorkItems
   defdelegate change_profile(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
   defdelegate report_spend(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
+  defdelegate assign_worker(scope, work_item_id, worker), to: UseCases.WorkItems
   defdelegate change_budget(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
   defdelegate act(scope, work_item_id, action, attrs), to: UseCases.WorkItems
 

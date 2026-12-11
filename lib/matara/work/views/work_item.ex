@@ -18,6 +18,7 @@ defmodule Matara.Work.Views.WorkItem do
   alias Matara.Work.Events.WorkItemResumed
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.Work.Events.WorkItemWorkerAssigned
   alias Matara.Work.Ids
   alias Matara.Work.Text
   alias Matara.Work.Views.WorkItemAttachment
@@ -34,6 +35,7 @@ defmodule Matara.Work.Views.WorkItem do
     belongs_to :request_text, Text, type: Ecto.UUID
     belongs_to :acceptance_text, Text, type: Ecto.UUID
     field :profile, :string
+    field :worker, :string
     field :budget_nano, :integer
     field :own_spend_nano, :integer, default: 0
     field :spent_nano, :integer, default: 0
@@ -157,6 +159,9 @@ defmodule Matara.Work.Views.WorkItem do
 
   def project(multi, %WorkItemProfileChanged{} = event),
     do: set(multi, event, :profile_changed, profile: event.profile)
+
+  def project(multi, %WorkItemWorkerAssigned{} = event),
+    do: set(multi, event, :worker_assigned, worker: event.worker)
 
   def project(multi, _event), do: multi
 

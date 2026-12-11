@@ -68,7 +68,7 @@ defmodule Matara.Work.RunnerTokensTest do
   end
 
   defp accept(ctx) do
-    supplier = %Scope{kind: :runner, subject_id: ctx.root, station_id: ctx.station_id}
+    supplier = worker_scope(ctx.root, ctx.station_id)
     {:ok, _} = Work.commit_work_item(supplier, ctx.root, %{"understanding" => "I will"})
     {:ok, _} = Work.return_work_item(supplier, ctx.root, %{"result" => "Delivered"})
     {:ok, _} = Work.accept_work_item(ctx.member, ctx.root, %{})
@@ -89,12 +89,28 @@ defmodule Matara.Work.RunnerTokensTest do
   end
 
   describe "mint_runner_token/3" do
-    test "mints a token for the Work Item and the Run, and appends no event", ctx do
+    test "mints a token for the Work Item and the Run, and assigns its runner as the Worker",
+         ctx do
       before = version(ctx.work_order)
 
       assert %AccessToken{principal: principal} = mint_token(ctx, 3)
       assert principal == %Principal{kind: "runner", id: "#{ctx.root}/3"}
-      assert version(ctx.work_order) == before
+      assert version(ctx.work_order) == before + 1
+      assert Repo.get!(WorkItem, ctx.root).worker == "runner:#{ctx.root}/3"
+
+      mint_token(ctx, 3)
+      assert version(ctx.work_order) == before + 1
+    end
+
+    test "refuses the runner of a replaced Run", ctx do
+      old = mint_token(ctx, 3)
+      mint_token(ctx, 4)
+      {:ok, scope} = Work.authenticate_runner_token(old)
+
+      assert {:error, {:forbidden, message}} = Work.get_runner_view(scope, ctx.root)
+
+      assert message ==
+               "Only the Worker of Work Item #{ctx.root} can read the runner's view of it."
     end
 
     test "is only for a runtime", ctx do
@@ -146,7 +162,8 @@ defmodule Matara.Work.RunnerTokensTest do
                   subject_id: ctx.root,
                   station_id: ctx.station_id,
                   token_id: token.id,
-                  run: 2
+                  run: 2,
+                  principal: %Principal{kind: "runner", id: "#{ctx.root}/2"}
                 }}
 
       assert version(ctx.work_order) == before

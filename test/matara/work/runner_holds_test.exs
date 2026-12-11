@@ -44,7 +44,7 @@ defmodule Matara.Work.RunnerHoldsTest do
       member: member,
       work_order: work_order,
       root: root,
-      supplier: %Scope{kind: :runner, subject_id: root, station_id: station.id}
+      supplier: worker_scope(root, station.id)
     }
   end
 

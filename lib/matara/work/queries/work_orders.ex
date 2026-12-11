@@ -14,6 +14,7 @@ defmodule Matara.Work.Queries.WorkOrders do
   alias Matara.Work.Views.WorkItemRunner
   alias Matara.Work.Views.WorkOrder
   alias Matara.Work.Views.WorkOrderHistoryEntry
+  alias Matara.Work.Worker
   alias Matara.Work.WorkItemState
 
   @ended_states WorkItemState.ended_strings()
@@ -176,19 +177,10 @@ defmodule Matara.Work.Queries.WorkOrders do
 
   def listable(%Scope{kind: :user}), do: WorkOrder
 
-  def listable(%Scope{kind: :runner, subject_id: item_id}) do
-    case Ids.parse_work_item_id(item_id) do
-      {:ok, item_id} ->
-        from work_order in WorkOrder, where: work_order.root_work_item_id == ^item_id
-
-      :error ->
-        none()
-    end
+  def listable(scope) do
+    from work_order in WorkOrder,
+      where: work_order.root_work_item_id in subquery(Worker.work_item_ids(scope))
   end
-
-  def listable(_scope), do: none()
-
-  defp none, do: from(work_order in WorkOrder, where: false)
 
   def with_root(query) do
     from work_order in query,
@@ -199,17 +191,12 @@ defmodule Matara.Work.Queries.WorkOrders do
       ]
   end
 
-  def readable_history(%Scope{kind: :runner, subject_id: item_id}) do
-    case Ids.parse_work_item_id(item_id) do
-      {:ok, item_id} ->
-        from entry in WorkOrderHistoryEntry, where: entry.work_item_id == ^item_id
+  def readable_history(%Scope{kind: :user}), do: WorkOrderHistoryEntry
 
-      :error ->
-        from(entry in WorkOrderHistoryEntry, where: false)
-    end
+  def readable_history(scope) do
+    from entry in WorkOrderHistoryEntry,
+      where: entry.work_item_id in subquery(Worker.work_item_ids(scope))
   end
-
-  def readable_history(_scope), do: WorkOrderHistoryEntry
 
   def where_kinds(query, nil), do: {:ok, query}
 

@@ -38,7 +38,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
       %{
         id: submitted.id,
         root: root,
-        supplier: %Scope{kind: :runner, subject_id: root, station_id: lead.id, run: 1}
+        supplier: worker_scope(root, lead.id)
       }
     end
 
@@ -144,7 +144,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
   end
 
   test "refuses everyone but a user", ctx do
-    runner = %Scope{kind: :runner, subject_id: to_string(ctx.orders.b.root)}
+    runner = worker_scope(to_string(ctx.orders.b.root))
 
     for scope <- [runner, %Scope{kind: :runtime}],
         do: assert({:error, :forbidden} = Work.list_screen_work_orders(scope, 10))

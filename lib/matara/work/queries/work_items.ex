@@ -11,6 +11,7 @@ defmodule Matara.Work.Queries.WorkItems do
   alias Matara.Work.Views.WorkItemRunner
   alias Matara.Work.Views.WorkItemWanted
   alias Matara.Work.Views.WorkOrder
+  alias Matara.Work.Worker
 
   @texts [:request_text, :acceptance_text, :commitment_text, :result_text]
   @preloads [:attachments, :runner, :wanted | @texts]
@@ -18,15 +19,7 @@ defmodule Matara.Work.Queries.WorkItems do
   def preloads, do: @preloads
 
   def readable(%Scope{kind: :user}), do: WorkItem
-
-  def readable(%Scope{kind: :runner, subject_id: item_id}) do
-    case Ids.parse_work_item_id(item_id) do
-      {:ok, id} -> from item in WorkItem, where: item.id == ^id
-      :error -> none()
-    end
-  end
-
-  def readable(_scope), do: none()
+  def readable(scope), do: Worker.work_items(scope)
 
   def fetch(id) do
     with {:ok, id} <- Ids.parse_work_item_id(id),
@@ -51,6 +44,7 @@ defmodule Matara.Work.Queries.WorkItems do
                  parent_id: item.parent_id,
                  station_id: item.station_id,
                  customer_station_id: item.customer_station_id,
+                 worker: item.worker,
                  state: item.state,
                  attempt: item.attempt,
                  revision_id: work_order.revision_id
@@ -59,18 +53,6 @@ defmodule Matara.Work.Queries.WorkItems do
       {:ok, item}
     else
       _ -> {:error, :not_found}
-    end
-  end
-
-  def in_work_order?(work_item_id, work_order_id) do
-    case Ids.parse_work_item_id(work_item_id) do
-      {:ok, id} ->
-        Repo.exists?(
-          from item in WorkItem, where: item.id == ^id and item.work_order_id == ^work_order_id
-        )
-
-      :error ->
-        false
     end
   end
 
@@ -143,6 +125,4 @@ defmodule Matara.Work.Queries.WorkItems do
         }
       }
   end
-
-  defp none, do: from(item in WorkItem, where: false)
 end

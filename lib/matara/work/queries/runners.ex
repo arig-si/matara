@@ -215,7 +215,8 @@ defmodule Matara.Work.Queries.Runners do
       subject_id: to_string(runner.item_id),
       station_id: item.station_id,
       token_id: token.id,
-      run: runner.run_id
+      run: runner.run_id,
+      principal: token.principal
     }
   end
 

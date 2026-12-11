@@ -176,7 +176,7 @@ defmodule MataraWeb.GitTest do
     assert %{status: 403, body: refusal} = http(ctx.base, outsider, :get, fetch)
 
     assert refusal ==
-             "Only a user or the runner of a Work Item of Work Order #{ctx.order} can " <>
+             "Only a user or the Worker of a Work Item of Work Order #{ctx.order} can " <>
                "fetch from the Repositories of it."
 
     assert %{status: 403} = http(ctx.base, ctx.owner, :get, push)

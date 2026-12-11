@@ -18,6 +18,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   alias Matara.Work.Events.WorkItemResumed
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.Work.Events.WorkItemWorkerAssigned
   alias Matara.Work.Ids
   alias Matara.Work.WorkItemState
 
@@ -32,6 +33,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     field :request_text_id, Ecto.UUID
     field :acceptance_text_id, Ecto.UUID
     field :profile, :string
+    field :worker, :string
     field :budget_nano, :integer
     field :own_spend_nano, :integer, default: 0
     field :spent_nano, :integer, default: 0
@@ -114,6 +116,9 @@ defmodule Matara.Work.WorkOrder.WorkItem do
 
   def apply_event(%__MODULE__{} = item, %WorkItemProfileChanged{} = event),
     do: update(item, profile: event.profile)
+
+  def apply_event(%__MODULE__{} = item, %WorkItemWorkerAssigned{} = event),
+    do: update(item, worker: event.worker)
 
   def add_spend(%__MODULE__{} = item, amount),
     do: update(item, spent_nano: item.spent_nano + amount)
@@ -212,6 +217,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
 
   def check(item, :return), do: require_state(item, "return_result", [:in_work])
   def check(item, :change_profile), do: require_state(item, "change the profile", @open_states)
+  def check(item, :assign_worker), do: require_state(item, "assign a Worker", @open_states)
   def check(_item, _action), do: :ok
 
   def check_attachments(item, attachments) do

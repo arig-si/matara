@@ -69,7 +69,7 @@ defmodule Matara.Work.Projections.InboxTest do
     }
   end
 
-  defp runner(work_item_id), do: %Scope{kind: :runner, subject_id: to_string(work_item_id)}
+  defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
 
   defp settle(ctx) do
     {:ok, events} = EventStore.read(ctx.stream)
