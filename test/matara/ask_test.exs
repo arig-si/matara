@@ -6,6 +6,7 @@ defmodule Matara.AskTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
+  alias Matara.Runtime
   alias Matara.Work
   alias Matara.WorkProjections
 
@@ -117,7 +118,7 @@ defmodule Matara.AskTest do
   end
 
   defp runner(runtime, item) do
-    assert {:ok, %{token: token}} = Work.mint_runner_token(runtime, item, %{"run" => 1})
+    assert {:ok, %{token: token}} = Runtime.mint_runner_token(runtime, item, %{"run" => 1})
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
   end

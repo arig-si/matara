@@ -16,6 +16,7 @@ defmodule Matara.Application do
       Matara.Repo,
       Matara.EventStore.Supervisor,
       Matara.Work.Partition,
+      Matara.Runtime.Partition,
       {MataraWeb.WorkItemMcp.Server, transport: {:streamable_http, start: true}},
       {MataraWeb.CustomerMcp.Server,
        transport: {:streamable_http, start: true}, session_store: false},
@@ -48,7 +49,7 @@ defmodule Matara.Application do
   defp heartbeat_children do
     if Matara.Repo.config()[:pool] == Sandbox,
       do: [],
-      else: [Matara.Work.RunnerWatch]
+      else: [Matara.Runtime.Watch]
   end
 
   defp projections do
@@ -58,8 +59,9 @@ defmodule Matara.Application do
         {Projection, Matara.Work.Projections.Inbox.projection()},
         {Projection, Matara.Work.Projections.Wanted.projection()},
         {Projection, Matara.Work.Projections.History.projection()},
-        {Projection, Matara.Work.Projections.ApprovalClosing.projection()},
-        {Projection, Matara.Work.Projections.RunnerBlockers.projection()}
+        {Projection, Matara.Runtime.Projections.ApprovalClosing.projection()},
+        {Projection, Matara.Runtime.Projections.RaisedBlockers.projection()},
+        {Projection, Matara.Runtime.Projections.ClearedBlockers.projection()}
       ]
   end
 

@@ -8,4 +8,6 @@ defmodule Matara.Work.WorkItemState do
   def ended, do: @ended
 
   def ended_strings, do: Enum.map(@ended, &Atom.to_string/1)
+
+  def ended?(%{state: state}), do: to_string(state) in ended_strings()
 end

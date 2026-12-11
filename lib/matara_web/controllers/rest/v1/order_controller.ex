@@ -3,6 +3,7 @@ defmodule MataraWeb.Rest.V1.OrderController do
 
   import MataraWeb.Rest.Schemas, only: [enum: 1, id: 0, integer: 1, nullable: 1]
 
+  alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -24,7 +25,7 @@ defmodule MataraWeb.Rest.V1.OrderController do
 
   def show(conn, scope, %{id: id}) do
     order = Work.get_work_order!(scope, id)
-    render(conn, :detail, order: {order, Work.work_order_approval_waiting?(order.id)})
+    render(conn, :detail, order: {order, Runtime.work_order_approval_waiting?(order.id)})
   end
 
   def history(conn, scope, %{id: id} = params) do

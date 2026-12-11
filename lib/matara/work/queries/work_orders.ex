@@ -65,20 +65,21 @@ defmodule Matara.Work.Queries.WorkOrders do
     end
   end
 
-  def needs_you(scope) do
+  def needs_you(scope, other_waits) do
     asks = select(Queries.Asks.open_addressed(scope), [ask], %{work_order_id: ask.work_order_id})
+    others = from(wait in subquery(other_waits), select: %{work_order_id: wait.work_order_id})
 
-    approvals =
-      scope
-      |> Queries.Approvals.answerable()
-      |> Queries.Approvals.waiting()
-      |> select([request], %{work_order_id: request.work_order_id})
-
-    from work_order in subquery(union(asks, ^approvals)), select: count()
+    from work_order in subquery(union(asks, ^others)), select: count()
   end
 
-  def floor_stats(scope, floor_ids) do
-    from [work_order, root, wait: wait] in exclude(base(scope), :select),
+  def no_other_waits do
+    from work_order in WorkOrder,
+      where: false,
+      select: %{work_order_id: work_order.id, count: 0, oldest_at: type(^nil, :utc_datetime_usec)}
+  end
+
+  def floor_stats(scope, floor_ids, other_waits) do
+    from [work_order, root, wait: wait] in exclude(base(scope, other_waits), :select),
       where: work_order.floor_id in ^floor_ids,
       group_by: work_order.floor_id,
       select: %{
@@ -93,8 +94,8 @@ defmodule Matara.Work.Queries.WorkOrders do
       }
   end
 
-  def screen_sections(scope) do
-    base = base(scope)
+  def screen_sections(scope, other_waits) do
+    base = base(scope, other_waits)
     [needing(base), other_open(base), ended(base)]
   end
 
@@ -119,7 +120,7 @@ defmodule Matara.Work.Queries.WorkOrders do
       select_merge: %{section: 2}
   end
 
-  defp base(scope) do
+  defp base(scope, other_waits) do
     from work_order in WorkOrder,
       join: root in WorkItem,
       on: root.id == work_order.root_work_item_id,
@@ -129,9 +130,9 @@ defmodule Matara.Work.Queries.WorkOrders do
       on: blockers.work_item_id == root.id,
       left_join: asks in subquery(Queries.Asks.open_addressed_by_work_order(scope)),
       on: asks.work_order_id == work_order.id,
-      left_join: approvals in subquery(Queries.Approvals.waiting_by_work_order(scope)),
-      on: approvals.work_order_id == work_order.id,
-      left_join: wait in subquery(waits(scope)),
+      left_join: others in subquery(other_waits),
+      on: others.work_order_id == work_order.id,
+      left_join: wait in subquery(waits(scope, other_waits)),
       as: :wait,
       on: wait.work_order_id == work_order.id,
       select: %{
@@ -146,7 +147,7 @@ defmodule Matara.Work.Queries.WorkOrders do
         created_at: root.created_at,
         ended_at: root.ended_at,
         ask_count: coalesce(asks.count, 0),
-        approval_count: coalesce(approvals.count, 0)
+        other_wait_count: coalesce(others.count, 0)
       }
   end
 
@@ -154,9 +155,9 @@ defmodule Matara.Work.Queries.WorkOrders do
     from blocker in Blocker.open(), distinct: true, select: %{work_item_id: blocker.work_item_id}
   end
 
-  defp waits(scope) do
+  defp waits(scope, other_waits) do
     asks = since(Queries.Asks.open_addressed_by_work_order(scope))
-    approvals = since(Queries.Approvals.waiting_by_work_order(scope))
+    others = since(other_waits)
 
     customer =
       from work_order in WorkOrder,
@@ -168,7 +169,7 @@ defmodule Matara.Work.Queries.WorkOrders do
               type(^scope.subject_id, Ecto.UUID),
         select: %{work_order_id: work_order.id, at: root.state_changed_at}
 
-    from wait in (asks |> union_all(^approvals) |> union_all(^customer) |> subquery()),
+    from wait in (asks |> union_all(^others) |> union_all(^customer) |> subquery()),
       group_by: wait.work_order_id,
       select: %{work_order_id: wait.work_order_id, since: min(wait.at)}
   end
@@ -190,8 +191,7 @@ defmodule Matara.Work.Queries.WorkOrders do
       left_join: root in assoc(work_order, :root_work_item),
       preload: [
         root_work_item:
-          {root,
-           [:request_text, :acceptance_text, :commitment_text, :result_text, :runner, :blockers]}
+          {root, [:request_text, :acceptance_text, :commitment_text, :result_text, :blockers]}
       ]
   end
 

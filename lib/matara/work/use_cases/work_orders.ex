@@ -27,7 +27,6 @@ defmodule Matara.Work.UseCases.WorkOrders do
     :acceptance_text,
     :commitment_text,
     :result_text,
-    :runner,
     :blockers
   ]
   def get_work_order!(scope, id) do
@@ -53,11 +52,11 @@ defmodule Matara.Work.UseCases.WorkOrders do
     end
   end
 
-  def list_screen_work_orders(scope, limit) do
+  def list_screen_work_orders(scope, limit, other_waits \\ Queries.WorkOrders.no_other_waits()) do
     with :ok <- Bodyguard.permit(Work, :list_screen_work_orders, scope) do
       {rows, rest} =
         scope
-        |> Queries.WorkOrders.screen_sections()
+        |> Queries.WorkOrders.screen_sections(other_waits)
         |> Enum.reduce_while([], fn section, rows ->
           case limit + 1 - length(rows) do
             0 -> {:halt, rows}
@@ -70,11 +69,11 @@ defmodule Matara.Work.UseCases.WorkOrders do
     end
   end
 
-  def floor_work_order_stats(scope, floor_ids) do
+  def floor_work_order_stats(scope, floor_ids, other_waits \\ Queries.WorkOrders.no_other_waits()) do
     with :ok <- Bodyguard.permit(Work, :floor_work_order_stats, scope) do
       stats =
         scope
-        |> Queries.WorkOrders.floor_stats(floor_ids)
+        |> Queries.WorkOrders.floor_stats(floor_ids, other_waits)
         |> Repo.all()
         |> Map.new(&{&1.floor_id, Map.delete(&1, :floor_id)})
 
@@ -82,9 +81,9 @@ defmodule Matara.Work.UseCases.WorkOrders do
     end
   end
 
-  def needs_you_work_order_count(scope) do
+  def needs_you_work_order_count(scope, other_waits \\ Queries.WorkOrders.no_other_waits()) do
     with :ok <- Bodyguard.permit(Work, :needs_you_work_order_count, scope),
-         do: {:ok, Repo.one(Queries.WorkOrders.needs_you(scope))}
+         do: {:ok, Repo.one(Queries.WorkOrders.needs_you(scope, other_waits))}
   end
 
   def list_history(scope, work_order_id, page) do

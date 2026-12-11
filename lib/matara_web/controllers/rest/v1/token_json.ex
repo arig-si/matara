@@ -2,8 +2,8 @@ defmodule MataraWeb.Rest.V1.TokenJSON do
   alias Matara.Access.AccessToken
   alias Matara.Accounts.RuntimePrincipal
   alias Matara.Accounts.UserPrincipal
-  alias Matara.Work
-  alias Matara.Work.RunnerPrincipal
+  alias Matara.Runtime
+  alias Matara.Runtime.RunnerPrincipal
 
   def create(%{token: %AccessToken{id: id, token: token}}), do: %{data: %{id: id, token: token}}
 
@@ -14,7 +14,7 @@ defmodule MataraWeb.Rest.V1.TokenJSON do
 
   defp parse_principal(principal) do
     with {:error, _} <- UserPrincipal.from_principal(principal),
-         {:error, _} <- Work.parse_runner_principal(principal),
+         {:error, _} <- Runtime.parse_runner_principal(principal),
          do: RuntimePrincipal.from_principal(principal)
   end
 

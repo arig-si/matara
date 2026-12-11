@@ -3,6 +3,7 @@ defmodule MataraWeb.WorkItemMcp.Allocation do
 
   import Matara.Money, only: [format: 1]
 
+  alias Matara.CrossContext
   alias Matara.Money
   alias Matara.Work
 
@@ -31,7 +32,9 @@ defmodule MataraWeb.WorkItemMcp.Allocation do
   def call("add_budget", scope, args) do
     with {:ok, amount} <- Money.parse(args["amount"], "amount"),
          {:ok, child} <-
-           Work.act(scope, args["item_id"], "change_budget", %{"delta_nano" => amount}) do
+           CrossContext.act_on_item(scope, args["item_id"], "change_budget", %{
+             "delta_nano" => amount
+           }) do
       {:ok,
        "Added #{format(amount)} to Work Item #{child.id}. Its budget is now #{format(child.budget_nano)} " <>
          "(spent #{format(child.spent_nano)}), state #{child.state}."}

@@ -79,6 +79,12 @@ defmodule Matara.Work.UseCases.Inbox do
   def unsubscribe_inbox(work_item_id),
     do: Phoenix.PubSub.unsubscribe(Matara.PubSub, Projections.Inbox.topic(work_item_id))
 
+  def subscribe_work_item_ended(work_item_id),
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, Projections.Inbox.ended_topic(work_item_id))
+
+  def unsubscribe_work_item_ended(work_item_id),
+    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, Projections.Inbox.ended_topic(work_item_id))
+
   defp mark_read(_scope, _work_item_id, nil), do: {:ok, nil}
 
   defp mark_read(scope, work_item_id, last),

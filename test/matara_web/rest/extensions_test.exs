@@ -2,7 +2,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
   use MataraWeb.ConnCase, async: true
 
   import Matara.AcceptanceFixtures
-  import Matara.Work, only: [extension_for_runner: 3]
+  import Matara.Runtime, only: [extension_for_runner: 3]
   import OpenApiSpex.TestAssertions
 
   alias Matara.Accounts

@@ -20,8 +20,9 @@ defmodule Matara.WorkProjections do
     Projections.Inbox,
     Projections.Wanted,
     Projections.History,
-    Projections.ApprovalClosing,
-    Projections.RunnerBlockers
+    Matara.Runtime.Projections.ApprovalClosing,
+    Matara.Runtime.Projections.RaisedBlockers,
+    Matara.Runtime.Projections.ClearedBlockers
   ]
 
   def start(modules \\ @modules) do

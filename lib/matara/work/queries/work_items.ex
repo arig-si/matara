@@ -9,12 +9,11 @@ defmodule Matara.Work.Queries.WorkItems do
   alias Matara.Work.Ids
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItem
-  alias Matara.Work.Views.WorkItemRunner
   alias Matara.Work.Views.WorkOrder
   alias Matara.Work.Worker
 
   @texts [:request_text, :acceptance_text, :commitment_text, :result_text]
-  @preloads [:attachments, :runner, :wanted, :blockers | @texts]
+  @preloads [:attachments, :wanted, :blockers | @texts]
 
   def preloads, do: @preloads
 
@@ -99,30 +98,22 @@ defmodule Matara.Work.Queries.WorkItems do
     %{allocation: allocation(item), children: children}
   end
 
-  def troubled(scope, work_order_id) do
+  def troubled(scope, work_order_id, other_troubled_ids) do
     blocked = from(blocker in Blocker.open(), select: blocker.work_item_id)
 
     from item in readable(scope),
-      left_join: runner in WorkItemRunner,
-      on: runner.id == item.id,
       where: item.work_order_id == ^work_order_id and is_nil(item.ended_at),
-      where:
-        item.id in subquery(blocked) or runner.silences > 0 or
-          runner.actual["value"] in ^["crashed", "waiting"],
+      where: item.id in subquery(blocked) or item.id in subquery(other_troubled_ids),
       select: %{
         id: item.id,
         station_id: item.station_id,
         title: item.title,
         state: item.state,
-        item: item,
-        runner: %{
-          run: runner.run,
-          silences: runner.silences,
-          heard: runner.heard,
-          actual: runner.actual
-        }
+        item: item
       }
   end
+
+  def no_other_troubled_ids, do: from(item in WorkItem, where: false, select: item.id)
 
   def with_blockers(%{data: rows} = page) do
     items = rows |> Enum.map(& &1.item) |> Repo.preload(:blockers)

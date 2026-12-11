@@ -9,10 +9,10 @@ defmodule MataraWeb.Rest.V1.ItemJSON do
 
   def children(%{page: page}), do: %{page | data: Enum.map(page.data, &WorkJson.child/1)}
 
-  def item(%{item: item}), do: %{data: WorkJson.work_item(item)}
+  def item(%{item: item} = assigns), do: %{data: WorkJson.work_item(item, assigns[:run])}
 
-  def act(%{item: item, push_back_view: nil}), do: item(%{item: item})
+  def act(%{push_back_view: nil} = assigns), do: item(assigns)
 
-  def act(%{item: item, push_back_view: view}),
-    do: %{data: Map.put(WorkJson.work_item(item), :handoff_rounds, view.handoff_rounds)}
+  def act(%{item: item, run: run, push_back_view: view}),
+    do: %{data: Map.put(WorkJson.work_item(item, run), :handoff_rounds, view.handoff_rounds)}
 end

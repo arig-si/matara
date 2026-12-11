@@ -121,7 +121,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
 
     assert {:ok, inbox} = Reads.call("inbox", ctx.customer, %{})
     assert inbox =~ @reason
-    assert inbox =~ "rejected the Station image"
+    assert inbox =~ "is blocked (image_incompatible)"
 
     assert %{"blockers" => []} = resource(ctx.lead_runner, :post, ctx.item <> "/actions/retry")
     assert %{"blockers" => [], "wanted" => %{"value" => "running"}} = settled_item(ctx)

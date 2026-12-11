@@ -2,6 +2,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
   @moduledoc false
 
   alias Matara.Revisions
+  alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Work.WorkOrderLive.Data.EventFacts
 
@@ -19,7 +20,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
       items = Enum.map(item_views, &item/1)
       asks = Enum.map(ask_views, &ask(&1, scope))
       order = order(view, items)
-      stretches = events |> EventFacts.stretches() |> put_working(item_views)
+      runs = item_views |> Enum.map(& &1.id) |> Runtime.current_runs()
+      stretches = events |> EventFacts.stretches() |> put_working(item_views, runs)
 
       {:ok,
        %{
@@ -143,12 +145,12 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
     }
   end
 
-  defp put_working(stretches, item_views) do
+  defp put_working(stretches, item_views, runs) do
     for view <- item_views, reduce: stretches do
       acc ->
         id = to_string(view.id)
 
-        case {Map.get(acc, id), working_since(view)} do
+        case {Map.get(acc, id), working_since(runs[view.id])} do
           {%{ended_at: nil} = item, %DateTime{} = since} ->
             if Work.work_item_ended?(view),
               do: acc,
@@ -160,14 +162,14 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
     end
   end
 
-  defp working_since(%{runner: %{session: %{"status" => "working", "since" => since}}}) do
+  defp working_since(%{session: %{"status" => "working", "since" => since}}) do
     case DateTime.from_iso8601(since) do
       {:ok, at, _offset} -> at
       _ -> nil
     end
   end
 
-  defp working_since(_view), do: nil
+  defp working_since(_run), do: nil
 
   defp selected(items, id) when is_binary(id), do: Enum.find(items, &(&1.id == id))
   defp selected(_items, _id), do: nil

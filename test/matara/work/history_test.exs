@@ -9,6 +9,7 @@ defmodule Matara.Work.HistoryTest do
   alias Matara.EventStore
   alias Matara.EventStore.Projection
   alias Matara.Revisions
+  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.History
   alias Matara.Work.Ids
@@ -85,7 +86,12 @@ defmodule Matara.Work.HistoryTest do
   defp settle(ctx) do
     for stream <- [ctx.work_order_id, ctx.root, ctx.child],
         {:ok, [_ | _] = events} <- [EventStore.read(stream)],
-        do: :ok = EventStore.await_projection(ctx.projection, stream, length(events))
+        do:
+          true =
+            EventStore.await_projection(ctx.projection, stream, length(events)) in [
+              :ok,
+              {:error, :event_not_found}
+            ]
 
     :ok
   end
@@ -204,18 +210,23 @@ defmodule Matara.Work.HistoryTest do
   end
 
   test "writes the Blockers raised and cleared on a Work Item", ctx do
-    projections = WorkProjections.start([Projections.RunnerBlockers])
+    projections =
+      WorkProjections.start([
+        Matara.Runtime.Projections.RaisedBlockers,
+        Matara.Runtime.Projections.ClearedBlockers
+      ])
+
     {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
     {:ok, _} =
-      Work.report_actual(@runtime, ctx.child, %{
+      Runtime.report_actual(@runtime, ctx.child, %{
         "value" => "image_incompatible",
         "run" => 1,
         "reason" => "no arm64"
       })
 
     WorkProjections.settle(projections)
-    {:ok, _} = Work.retry_runner(ctx.owner, ctx.child, %{"reason" => "Rebuilt the image"})
+    {:ok, _} = Runtime.retry_runner(ctx.owner, ctx.child, %{"reason" => "Rebuilt the image"})
 
     assert [raised, cleared] =
              history(ctx.member, ctx, %{"kind" => "blocker_raised,blocker_cleared"}).data

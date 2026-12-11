@@ -3,7 +3,7 @@ defmodule MataraWeb.Rest.V1.RunController do
 
   import MataraWeb.Rest.Schemas, only: [counter: 1, enum: 1, object: 1, object: 2]
 
-  alias Matara.Work
+  alias Matara.Runtime
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
   alias OpenApiSpex.Schema
@@ -11,13 +11,13 @@ defmodule MataraWeb.Rest.V1.RunController do
   plug :require_json_object
 
   def index(conn, scope, %{id: id} = params),
-    do: respond(conn, Work.list_runs(scope, id, page_params(params)))
+    do: respond(conn, Runtime.list_runs(scope, id, page_params(params)))
 
   def heartbeat(conn, scope, %{id: id}),
-    do: respond(conn, Work.report_heartbeats(scope, id, conn.body_params))
+    do: respond(conn, Runtime.report_heartbeats(scope, id, conn.body_params))
 
   def report_actual(conn, scope, %{id: id}) do
-    with {:ok, runner} <- Work.report_actual(scope, id, conn.body_params),
+    with {:ok, runner} <- Runtime.report_actual(scope, id, conn.body_params),
          do: render(conn, :actual, runner: runner)
   end
 

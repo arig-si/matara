@@ -10,6 +10,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
   alias Anubis.Server.Component.Tool
   alias Anubis.Server.Response
   alias Matara.CrossContext
+  alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Rest.Errors
   alias MataraWeb.WorkItemMcp.Allocation
@@ -155,7 +156,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
   end
 
   defp allow_tool(name, _scope) when name in @reads, do: :ok
-  defp allow_tool(_name, scope), do: Work.runner_command_allowed(scope)
+  defp allow_tool(_name, scope), do: Runtime.runner_command_allowed(scope)
 
   # Work validates field values. Keep the tool's required fields and check IDs
   # before Work uses them to look up an item or Ask.
