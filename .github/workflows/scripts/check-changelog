@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+base=${1:-origin/main}
+file=CHANGELOG.md
+max=110
+
+added=$(git diff -U0 "$(git merge-base "$base" HEAD)" -- "$file" |
+  sed -nE 's/^@@ -[0-9,]+ \+([0-9]+)(,([0-9]+))? @@.*/\1 \3/p' |
+  awk '{ n = ($2 == "") ? 1 : $2; for (i = 0; i < n; i++) print $1 + i }' | tr "\n" " ")
+
+awk -v max="$max" -v added="$added" -v file="$file" '
+  BEGIN { split(added, list, " "); for (i in list) if (list[i] != "") mine[list[i]] = 1 }
+  /^- / {
+    entry = 1
+    if ((FNR in mine) && length($0) > max) { printf "%s:%d: entry is %d characters, the limit is %d\n", file, FNR, length($0), max; bad = 1 }
+    next
+  }
+  /^#/ || /^[[:space:]]*$/ { entry = 0; next }
+  entry && (FNR in mine) { printf "%s:%d: entry continues on this line; keep an entry on one line\n", file, FNR; bad = 1 }
+  END { exit bad }
+' "$file"
