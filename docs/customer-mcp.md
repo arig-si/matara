@@ -31,7 +31,7 @@ Use Work Order IDs for root actions and Ask IDs for answers. Any User can browse
 
 A Viewer can answer an open Ask addressed to them. Owners can answer any open User-addressed Ask. Everyone else can answer only their own. Root Asks go to the submitter. Each entry includes `work_item_id`, `asking_station_id`, `asked_to`, `text`, `wait`, `state`, and any related Ask ID (`regarding_id`). The answer receipt includes `ask_id`, `state`, `answer`, `answered_by`, and `answered_at`. Answered Asks drop out of `needs_you.asks`.
 
-Approval requests go to the designated customer, or to the submitter if there is no designation. Owners can see all waiting approval requests. Handle approval decisions in the web UI, CLI, or [REST API](openapi.json). Use CLI or REST to upload and download Files. `create_work_order` can reference existing attachable Files by SHA-256 or add HTTP(S) links.
+Approval requests go to the designated customer, or to the submitter if there is no designation. Owners can see all waiting approval requests. Handle approval decisions in the web UI, CLI, or [REST API](openapi.yaml). Use CLI or REST to upload and download Files. `create_work_order` can reference existing attachable Files by SHA-256 or add HTTP(S) links.
 
 ## Amounts and pages
 
