@@ -15,21 +15,19 @@ defmodule MataraWeb.CustomerMcp.Trouble do
       station_id: item.station_id,
       title: item.title,
       state: item.state,
-      findings: Enum.reject([hold(runner), actual(runner.actual), silence(runner)], &is_nil/1)
+      findings:
+        Enum.map(item.blockers, &blocker/1) ++
+          Enum.reject([actual(runner.actual), silence(runner)], &is_nil/1)
     }
   end
 
-  defp hold(%{held: nil}), do: nil
-
-  defp hold(%{held: held, held_detail: detail, wanted: wanted}) do
-    held_kind = to_string(held)
-    same_hold? = wanted.reason == "held_" <> held_kind
-
+  defp blocker(blocker) do
     %{
-      kind: "hold",
-      held_kind: held_kind,
-      held_detail: detail || if(same_hold?, do: wanted.detail),
-      since: if(same_hold?, do: wanted.since)
+      kind: "blocker",
+      blocker_id: to_string(blocker.id),
+      reason: blocker.reason,
+      detail: blocker.detail,
+      since: blocker.raised_at
     }
   end
 
@@ -41,7 +39,7 @@ defmodule MataraWeb.CustomerMcp.Trouble do
 
   defp actual(_), do: nil
 
-  defp silence(%{silences: 0}), do: nil
+  defp silence(%{silences: silences}) when silences in [nil, 0], do: nil
 
   defp silence(runner) do
     heard_at = runner.heard && runner.heard["at"]

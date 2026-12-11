@@ -1,12 +1,12 @@
 defmodule Matara.Work.RunnerTest do
   use ExUnit.Case, async: true
 
+  alias Matara.Work.Events.RunnerBlocked
   alias Matara.Work.Events.RunnerCrashesCounted
-  alias Matara.Work.Events.RunnerHeld
   alias Matara.Work.Events.RunnerNotResponding
-  alias Matara.Work.Events.RunnerRetried
   alias Matara.Work.Events.RunnerRunDecided
   alias Matara.Work.Events.RunnerSilencesForgotten
+  alias Matara.Work.Events.RunnerUnblocked
   alias Matara.Work.Ids
   alias Matara.Work.Runner
 
@@ -61,22 +61,17 @@ defmodule Matara.Work.RunnerTest do
     )
   end
 
-  defp retry(params \\ %{}) do
-    Map.merge(
-      %{
-        work_order_id: Ids.new_work_order_id(),
-        retried_by_user_id: Ecto.UUID.generate(),
-        reason_text_id: nil,
-        work_item_state: "in_work",
-        at: at(30)
-      },
-      params
-    )
-  end
+  defp unblock(runner, at \\ at(30)), do: %{blocker_id: runner.blocker.id, at: at}
 
-  defp held(runner, reason) do
+  defp blocked(runner, reason) do
     rebuild(runner, [
-      %RunnerHeld{work_item_id: runner.work_item_id, reason: reason, detail: "held", run: 0}
+      %RunnerBlocked{
+        work_item_id: runner.work_item_id,
+        blocker_id: Ids.new_blocker_id(),
+        reason: reason,
+        detail: "blocked",
+        run: 0
+      }
     ])
   end
 
@@ -87,17 +82,18 @@ defmodule Matara.Work.RunnerTest do
     ])
   end
 
-  test "a session that gave up after the last retry holds the Runner", %{runner: runner} do
-    runner = runner |> held(:crashes) |> act!(:retry, retry(%{at: at(30)}))
+  test "a session that gave up after the last retry blocks the Runner", %{runner: runner} do
+    runner = blocked(runner, :crashes)
+    runner = act!(runner, :unblock, unblock(runner))
 
     assert {:ok, []} = Runner.report_session(runner, session(%{since: at(10)}))
 
-    assert {:ok, [%RunnerHeld{reason: :gave_up, detail: "out of ideas"}]} =
+    assert {:ok, [%RunnerBlocked{reason: :gave_up, detail: "out of ideas"}]} =
              Runner.report_session(runner, session(%{since: at(40)}))
   end
 
-  test "an incompatible image holds the Runner", %{runner: runner} do
-    assert {:ok, [%RunnerHeld{reason: :image_incompatible, detail: "no arm64", run: 2}]} =
+  test "an incompatible image blocks the Runner", %{runner: runner} do
+    assert {:ok, [%RunnerBlocked{reason: :image_incompatible, detail: "no arm64", run: 2}]} =
              Runner.report_actual(
                runner,
                actual(%{value: "image_incompatible", reason: "no arm64", run: 2})
@@ -119,12 +115,12 @@ defmodule Matara.Work.RunnerTest do
     assert {:ok, []} = Runner.report_actual(runner, actual(%{crashes: 2}))
   end
 
-  test "three crashes in a row since the last retry hold the Runner", %{runner: runner} do
+  test "three crashes in a row since it was last unblocked block the Runner", %{runner: runner} do
     runner =
       runner
       |> act!(:report_actual, actual(%{crashes: 2}))
-      |> held(:gave_up)
-      |> act!(:retry, retry())
+      |> blocked(:gave_up)
+      |> then(&act!(&1, :unblock, unblock(&1)))
 
     assert {:ok, [%RunnerCrashesCounted{crashes: 4}]} =
              Runner.report_actual(runner, actual(%{value: "crashed", crashes: 4}))
@@ -132,7 +128,7 @@ defmodule Matara.Work.RunnerTest do
     assert {:ok,
             [
               %RunnerCrashesCounted{crashes: 5},
-              %RunnerHeld{reason: :crashes, detail: "crashed 3 times in a row: OOM"}
+              %RunnerBlocked{reason: :crashes, detail: "crashed 3 times in a row: OOM"}
             ]} =
              Runner.report_actual(
                runner,
@@ -140,32 +136,30 @@ defmodule Matara.Work.RunnerTest do
              )
   end
 
-  test "a retry releases the Hold", %{runner: runner} do
-    runner = runner |> silent(3) |> held(:not_responding)
+  test "clearing its Blocker unblocks the Runner", %{runner: runner} do
+    runner = runner |> silent(3) |> blocked(:not_responding)
+    blocker_id = runner.blocker.id
 
-    assert {:ok, [%RunnerRetried{released: :not_responding} = retried]} =
-             Runner.retry(runner, retry())
+    assert {:ok, [%RunnerUnblocked{blocker_id: ^blocker_id} = unblocked]} =
+             Runner.unblock(runner, unblock(runner))
 
-    assert %Runner{hold: nil, silences: 0, retried_at: at} = rebuild(runner, [retried])
-    assert at == retry().at
+    assert %Runner{blocker: nil, silences: 0, unblocked_at: at} = rebuild(runner, [unblocked])
+    assert at == at(30)
   end
 
-  test "only a held Runner is retried", %{runner: runner} do
-    assert {:error, {:rule, "You can only retry a held Work Item."}} =
-             Runner.retry(runner, retry())
+  test "a cleared Blocker that is not its own leaves the Runner as it is", %{runner: runner} do
+    assert {:ok, []} = Runner.unblock(runner, %{blocker_id: Ids.new_blocker_id(), at: at(30)})
+
+    runner = blocked(runner, :gave_up)
+    assert {:ok, []} = Runner.unblock(runner, %{blocker_id: Ids.new_blocker_id(), at: at(30)})
   end
 
-  test "only the Runner of a Work Item in handoff or in work is retried", %{runner: runner} do
-    assert {:error, {:rule, _message}} =
-             runner |> held(:gave_up) |> Runner.retry(retry(%{work_item_state: "in_review"}))
-  end
-
-  test "a retry after an incompatible image starts a new Run", %{runner: runner} do
+  test "unblocking after an incompatible image starts a new Run", %{runner: runner} do
     runner =
       act!(runner, :report_actual, actual(%{value: "image_incompatible", reason: "x", run: 4}))
 
-    assert {:ok, [%RunnerRetried{}, %RunnerRunDecided{run: 5, cause: :retried}]} =
-             Runner.retry(runner, retry())
+    assert {:ok, [%RunnerUnblocked{}, %RunnerRunDecided{run: 5, cause: :retried}]} =
+             Runner.unblock(runner, unblock(runner))
   end
 
   test "a Run silent for too long is found not responding", %{runner: runner} do
@@ -182,14 +176,14 @@ defmodule Matara.Work.RunnerTest do
              Runner.watch(runner, watch(%{run: 2}))
   end
 
-  test "three findings in a row hold the Runner", %{runner: runner} do
+  test "three findings in a row block the Runner", %{runner: runner} do
     runner = silent(runner, 2)
 
     assert {:ok,
             [
               %RunnerNotResponding{silences: 3},
               %RunnerRunDecided{run: 2},
-              %RunnerHeld{reason: :not_responding, detail: detail}
+              %RunnerBlocked{reason: :not_responding, detail: detail}
             ]} = Runner.watch(runner, watch(%{run: 1}))
 
     assert detail == "the runner did not respond 3 times in a row, each time for 60 s or more"
@@ -204,7 +198,7 @@ defmodule Matara.Work.RunnerTest do
              Runner.watch(runner, watch(%{run: 1, at: at(600), heard_at: at(590)}))
   end
 
-  test "the Runner of an ended Work Item is not held", %{runner: runner} do
+  test "the Runner of an ended Work Item is not blocked", %{runner: runner} do
     assert {:ok, []} =
              Runner.report_actual(
                runner,
@@ -217,7 +211,7 @@ defmodule Matara.Work.RunnerTest do
              )
   end
 
-  test "a held Runner is not held again", %{runner: runner} do
-    assert {:ok, []} = runner |> held(:crashes) |> Runner.report_session(session(%{}))
+  test "a blocked Runner is not blocked again", %{runner: runner} do
+    assert {:ok, []} = runner |> blocked(:crashes) |> Runner.report_session(session(%{}))
   end
 end

@@ -6,11 +6,11 @@ defmodule Matara.Work.Views.WorkItemRunner do
 
   alias Ecto.Multi
   alias Matara.Encryption
-  alias Matara.Work.Events.RunnerHeld
+  alias Matara.Work.Events.RunnerBlocked
   alias Matara.Work.Events.RunnerNotResponding
-  alias Matara.Work.Events.RunnerRetried
   alias Matara.Work.Events.RunnerRunDecided
   alias Matara.Work.Events.RunnerSilencesForgotten
+  alias Matara.Work.Events.RunnerUnblocked
   alias Matara.Work.Ids
 
   @setup_output_salt "work item setup output"
@@ -25,15 +25,24 @@ defmodule Matara.Work.Views.WorkItemRunner do
     field :actual, :map
     field :session, :map
     field :setup_output_ciphertext, :string, redact: true
-    field :held, Ecto.Enum, values: [:gave_up, :crashes, :not_responding, :image_incompatible]
+    field :blocker, :map
     field :silences, :integer, default: 0
   end
 
-  def project(multi, %RunnerHeld{} = event),
-    do: update_runner(multi, event, set: [held: event.reason])
+  def project(multi, %RunnerBlocked{} = event) do
+    blocker = %{
+      "id" => to_string(event.blocker_id),
+      "reason" => to_string(event.reason),
+      "detail" => event.detail,
+      "run" => event.run,
+      "since" => DateTime.to_iso8601(DateTime.utc_now())
+    }
 
-  def project(multi, %RunnerRetried{} = event),
-    do: update_runner(multi, event, set: [held: nil, silences: 0])
+    update_runner(multi, event, set: [blocker: blocker])
+  end
+
+  def project(multi, %RunnerUnblocked{} = event),
+    do: update_runner(multi, event, set: [blocker: nil, silences: 0])
 
   def project(multi, %RunnerNotResponding{} = event),
     do: update_runner(multi, event, set: [silences: event.silences])

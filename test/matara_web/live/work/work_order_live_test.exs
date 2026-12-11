@@ -124,7 +124,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     assert has_element?(view, "#work-order-budget-form")
   end
 
-  test "a held Work Item", ctx do
+  test "a blocked Work Item", ctx do
     order = submit(ctx)
     runner = runner(ctx, order.root_item_id)
     commit(runner, order.root_item_id)
@@ -143,8 +143,8 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
 
     {:ok, view, _html} = open(ctx, order, "?item=#{child.id}")
 
-    assert has_element?(view, "#work-order-state", "1 Work Item on hold")
-    assert has_element?(view, "#work-order-gantt", "On hold")
+    assert has_element?(view, "#work-order-state", "1 Work Item blocked")
+    assert has_element?(view, "#work-order-gantt", "Blocked")
     assert has_element?(view, "#work-order-work-item-panel", "Check it")
     assert has_element?(view, "#work-order-work-item-panel", "Station setup failed")
   end
@@ -273,7 +273,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     end
   end
 
-  test "cancelled with a held Work Item", ctx do
+  test "cancelled with a blocked Work Item", ctx do
     order = submit(ctx)
     runner = runner(ctx, order.root_item_id)
     commit(runner, order.root_item_id)
@@ -293,7 +293,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     {:ok, view, _html} = open(ctx, order, "?item=#{child.id}")
 
     ended_page(view)
-    refute has_element?(view, "#work-order-state", "on hold")
-    refute has_element?(view, "#work-order-gantt", "On hold")
+    refute has_element?(view, "#work-order-state", "blocked")
+    refute has_element?(view, "#work-order-gantt", "Blocked")
   end
 end

@@ -37,30 +37,30 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
     end)
   end
 
-  def holds(events) do
+  def blocks(events) do
     events
     |> Enum.sort_by(& &1.seq)
     |> Enum.reduce(%{}, fn event, acc ->
-      Map.update(acc, event.work_item_id, hold_step([], event), &hold_step(&1, event))
+      Map.update(acc, event.work_item_id, block_step([], event), &block_step(&1, event))
     end)
     |> Map.new(fn {id, stretches} -> {id, Enum.reverse(stretches)} end)
   end
 
-  defp hold_step([%{to: nil} | _] = stretches, %{kind: "held"}), do: stretches
+  defp block_step([%{to: nil} | _] = stretches, %{kind: "blocker_raised"}), do: stretches
 
-  defp hold_step(stretches, %{kind: "held", at: at, detail: detail}),
+  defp block_step(stretches, %{kind: "blocker_raised", at: at, detail: detail}),
     do: [%{kind: detail["reason"], from: at, to: nil, detail: detail["detail"]} | stretches]
 
-  defp hold_step([%{to: nil} = open | rest], %{kind: "retried", at: at}),
+  defp block_step([%{to: nil} = open | rest], %{kind: "blocker_cleared", at: at}),
     do: [%{open | to: at} | rest]
 
-  defp hold_step([%{to: nil} = open | rest] = stretches, %{to_state: to, at: at}) do
+  defp block_step([%{to: nil} = open | rest] = stretches, %{to_state: to, at: at}) do
     if Work.work_item_ended?(%{state: to}),
       do: [%{open | to: at} | rest],
       else: stretches
   end
 
-  defp hold_step(stretches, _event), do: stretches
+  defp block_step(stretches, _event), do: stretches
 
   def deliveries(events, root_id) do
     events

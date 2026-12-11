@@ -58,7 +58,8 @@ defmodule Matara.Application do
         {Projection, Matara.Work.Projections.Inbox.projection()},
         {Projection, Matara.Work.Projections.Wanted.projection()},
         {Projection, Matara.Work.Projections.History.projection()},
-        {Projection, Matara.Work.Projections.ApprovalClosing.projection()}
+        {Projection, Matara.Work.Projections.ApprovalClosing.projection()},
+        {Projection, Matara.Work.Projections.RunnerBlockers.projection()}
       ]
   end
 

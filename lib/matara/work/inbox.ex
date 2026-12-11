@@ -3,7 +3,7 @@ defmodule Matara.Work.Inbox do
 
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
-  alias Matara.Work.Events.RunnerHeld
+  alias Matara.Work.Events.BlockerRaised
   alias Matara.Work.Events.WorkItemAmended
   alias Matara.Work.Events.WorkItemBudgetChanged
   alias Matara.Work.Events.WorkItemCancelled
@@ -15,7 +15,6 @@ defmodule Matara.Work.Inbox do
   alias Matara.Work.WorkItemState
 
   @ended_states WorkItemState.ended()
-  @inbox_holds [:gave_up, :crashes, :image_incompatible]
   @own_entries [WorkItemAmended, WorkItemBudgetChanged, WorkItemRejected]
   @child_entries [WorkItemCommitted, WorkItemPushedBack, WorkItemReturned, WorkItemCancelled]
 
@@ -62,7 +61,7 @@ defmodule Matara.Work.Inbox do
     end
   end
 
-  def receive_event(%RunnerHeld{reason: reason} = event, lookup) when reason in @inbox_holds do
+  def receive_event(%BlockerRaised{} = event, lookup) do
     case lookup(lookup, :work_item, event.work_item_id) do
       nil -> []
       item -> entry(lookup(lookup, :work_item, item.parent_id), event, nil)

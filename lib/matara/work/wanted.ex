@@ -4,9 +4,6 @@ defmodule Matara.Work.Wanted do
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.AskClosed
-  alias Matara.Work.Events.RunnerHeld
-  alias Matara.Work.Events.RunnerRetried
-  alias Matara.Work.Events.RunnerRunDecided
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.WorkItemState
 
@@ -18,17 +15,14 @@ defmodule Matara.Work.Wanted do
     Map.new(after_event, fn {id, row} -> {id, want(row, rows[id], at)} end)
   end
 
-  def decide(%{state: state}) when state in @ended_states, do: {"stopped", nil, nil, nil}
-  def decide(%{state: state}) when state in @customer_states, do: {"idle", nil, "customer", nil}
-  def decide(%{state: :paused}), do: {"idle", nil, "budget", nil}
-  def decide(%{paused_above: true}), do: {"idle", nil, "budget", nil}
+  def decide(%{state: state}) when state in @ended_states, do: {"stopped", nil, nil}
+  def decide(%{state: state}) when state in @customer_states, do: {"idle", nil, "customer"}
+  def decide(%{state: :paused}), do: {"idle", nil, "budget"}
+  def decide(%{paused_above: true}), do: {"idle", nil, "budget"}
 
-  def decide(%{hold: hold, hold_detail: detail}) when not is_nil(hold),
-    do: {"idle", nil, "held_#{hold}", detail}
+  def decide(%{waited_ask_ids: []}), do: {"running", nil, nil}
 
-  def decide(%{waited_ask_ids: []}), do: {"running", nil, nil, nil}
-
-  def decide(%{waited_ask_ids: [ask_id | _]}), do: {"idle", ask_id, "ask", nil}
+  def decide(%{waited_ask_ids: [ask_id | _]}), do: {"idle", ask_id, "ask"}
 
   defp apply_event(%WorkItemCreated{} = event, rows) do
     Map.put(rows, event.work_item_id, %{
@@ -37,9 +31,6 @@ defmodule Matara.Work.Wanted do
       parent_id: event.parent_id,
       state: event.state,
       paused_above: false,
-      hold: nil,
-      hold_detail: nil,
-      run: 0,
       waited_ask_ids: []
     })
   end
@@ -57,15 +48,6 @@ defmodule Matara.Work.Wanted do
       Map.new(rows, fn {id, row} ->
         {id, %{row | waited_ask_ids: row.waited_ask_ids -- [ask_id]}}
       end)
-
-  defp apply_event(%RunnerHeld{} = event, rows),
-    do: update(rows, event.work_item_id, &%{&1 | hold: event.reason, hold_detail: event.detail})
-
-  defp apply_event(%RunnerRetried{} = event, rows),
-    do: update(rows, event.work_item_id, &%{&1 | hold: nil, hold_detail: nil})
-
-  defp apply_event(%RunnerRunDecided{} = event, rows),
-    do: update(rows, event.work_item_id, &%{&1 | run: max(&1.run, event.run)})
 
   defp apply_event(%{work_item_id: id, state: state}, rows) when not is_nil(state),
     do: update(rows, id, &%{&1 | state: state})
@@ -91,17 +73,15 @@ defmodule Matara.Work.Wanted do
   end
 
   defp want(row, before, at) do
-    {value, ask_id, reason, detail} = wanted = decide(row)
+    {value, ask_id, reason} = wanted = decide(row)
 
     changed? =
-      is_nil(before) or wanted != {before.value, before.ask_id, before.reason, before.detail} or
-        before.hold != row.hold
+      is_nil(before) or wanted != {before.value, before.ask_id, before.reason}
 
     Map.merge(row, %{
       value: value,
       ask_id: ask_id,
       reason: reason,
-      detail: detail,
       since: if(changed?, do: at, else: before.since)
     })
   end

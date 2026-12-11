@@ -136,7 +136,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       responses:
         "200":
           content:
@@ -228,7 +230,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -336,7 +340,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -903,7 +909,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       responses:
         "200":
           content:
@@ -994,7 +1002,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -1441,7 +1451,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -1562,7 +1574,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Exclusive cursor
           in: query
           name: after
@@ -1677,7 +1691,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Exclusive cursor
           in: query
           name: after
@@ -1791,7 +1807,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Exclusive cursor
           in: query
           name: after
@@ -1909,7 +1927,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Secret name
           in: path
           name: name
@@ -2008,7 +2028,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Secret name
           in: path
           name: name
@@ -2116,7 +2138,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       responses:
         "200":
           content:
@@ -2207,7 +2231,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -2320,7 +2346,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       responses:
         "200":
           content:
@@ -2411,7 +2439,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Work Item action
           in: path
           name: action
@@ -2668,7 +2698,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -2833,7 +2865,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       responses:
         "200":
           content:
@@ -3022,7 +3056,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Exclusive cursor
           in: query
           name: after
@@ -3135,7 +3171,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -3319,7 +3357,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -3425,7 +3465,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       responses:
         "200":
           content:
@@ -3516,7 +3558,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       responses:
         "204":
           description: No Content
@@ -3598,7 +3642,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -3705,7 +3751,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -3949,7 +3997,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -4079,7 +4129,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Return only this attempt without marker lines
           in: query
           name: attempt
@@ -4165,7 +4217,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -4383,7 +4437,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Resource identifier
           in: path
           name: request_id
@@ -4398,7 +4454,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -4494,7 +4552,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -4648,7 +4708,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Resource identifier
           in: path
           name: id
@@ -4663,7 +4725,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       responses:
         "200":
           content:
@@ -4755,7 +4819,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Resource identifier
           in: path
           name: id
@@ -4770,7 +4836,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -4849,6 +4917,246 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
           description: Invalid request fields
       summary: Close approval request
+      tags: []
+  /rest/v1/items/{item_id}/blockers:
+    post:
+      callbacks: {}
+      deprecated: false
+      description: The Worker of the Work Item raises a Blocker on it. Giving an id makes the raise idempotent.
+      operationId: raise_blocker
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: item_id
+          required: true
+          schema:
+            anyOf:
+              - format: uuid
+                type: string
+              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                detail:
+                  maxLength: 20000
+                  nullable: true
+                  type: string
+                id:
+                  pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                  type: string
+                reason:
+                  maxLength: 100
+                  minLength: 1
+                  type: string
+              required:
+                - reason
+              type: object
+        description: Request attributes
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Blocker"
+                required:
+                  - data
+                type: object
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Raise blocker
+      tags: []
+  /rest/v1/items/{item_id}/blockers/{id}/clear:
+    post:
+      callbacks: {}
+      deprecated: false
+      description: A member, the customer or the Worker of the Work Item clears a Blocker.
+      operationId: clear_blocker
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: item_id
+          required: true
+          schema:
+            anyOf:
+              - format: uuid
+                type: string
+              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            anyOf:
+              - format: uuid
+                type: string
+              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                reason:
+                  maxLength: 100000
+                  nullable: true
+                  type: string
+              type: object
+        description: Request attributes
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Blocker"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Clear blocker
       tags: []
   /rest/v1/orders:
     get:
@@ -5162,7 +5470,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       responses:
         "200":
           content:
@@ -5253,7 +5563,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Exclusive cursor
           in: query
           name: after
@@ -5385,7 +5697,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Exclusive cursor
           in: query
           name: after
@@ -5448,8 +5762,8 @@ paths:
                 - ask_asked
                 - ask_answered
                 - ask_closed
-                - held
-                - retried
+                - blocker_raised
+                - blocker_cleared
                 - approval_request_raised
                 - approval_request_answered
                 - approval_request_closed
@@ -5563,7 +5877,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Exclusive cursor
           in: query
           name: after
@@ -5678,7 +5994,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -5796,7 +6114,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Exclusive cursor
           in: query
           name: after
@@ -5897,7 +6217,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       responses:
         "201":
           content:
@@ -5988,7 +6310,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Exclusive cursor
           in: query
           name: after
@@ -6101,7 +6425,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -6217,7 +6543,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Exclusive cursor
           in: query
           name: after
@@ -6775,7 +7103,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
         - description: Exclusive cursor
           in: query
           name: after
@@ -6890,7 +7220,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -7111,7 +7443,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       responses:
         "200":
           content:
@@ -7201,7 +7535,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       requestBody:
         content:
           application/json:
@@ -7418,7 +7754,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       responses:
         "200":
           content:
@@ -7605,7 +7943,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       responses:
         "200":
           content:
@@ -7895,7 +8235,9 @@ paths:
                 type: string
               - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item or Ask.
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
       responses:
         "200":
           content:
@@ -8351,6 +8693,36 @@ components:
           maxLength: 1000
           minLength: 1
           type: string
+        wanted:
+          additionalProperties: false
+          nullable: true
+          properties:
+            ask_id:
+              nullable: true
+              pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
+              type: string
+            reason:
+              enum:
+                - customer
+                - budget
+                - ask
+              nullable: true
+              type: string
+            since:
+              format: date-time
+              type: string
+            value:
+              enum:
+                - running
+                - idle
+                - stopped
+              type: string
+          required:
+            - ask_id
+            - reason
+            - since
+            - value
+          type: object
         work_item_id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
@@ -8382,6 +8754,7 @@ components:
         - stations
         - submitted_by
         - title
+        - wanted
         - work_item_id
       type: object
     ApprovalRequest:
@@ -8581,6 +8954,41 @@ components:
         - text
         - wait
       type: object
+    Blocker:
+      additionalProperties: false
+      properties:
+        cleared_at:
+          format: date-time
+          nullable: true
+          type: string
+        detail:
+          maxLength: 20000
+          nullable: true
+          type: string
+        id:
+          pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        item_id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        raised_at:
+          format: date-time
+          type: string
+        raised_by:
+          type: string
+        reason:
+          maxLength: 100
+          minLength: 1
+          type: string
+      required:
+        - cleared_at
+        - detail
+        - id
+        - item_id
+        - raised_at
+        - raised_by
+        - reason
+      type: object
     ChildAllocation:
       additionalProperties: false
       properties:
@@ -8710,8 +9118,8 @@ components:
             - ask_asked
             - ask_answered
             - ask_closed
-            - held
-            - retried
+            - blocker_raised
+            - blocker_cleared
             - approval_request_raised
             - approval_request_answered
             - approval_request_closed
@@ -9072,6 +9480,44 @@ components:
           maximum: 9223372036854775807
           minimum: 1
           type: integer
+        blockers:
+          description: The open Blockers of the Work Item.
+          items:
+            additionalProperties: false
+            properties:
+              cleared_at:
+                format: date-time
+                nullable: true
+                type: string
+              detail:
+                maxLength: 20000
+                nullable: true
+                type: string
+              id:
+                pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              item_id:
+                pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              raised_at:
+                format: date-time
+                type: string
+              raised_by:
+                type: string
+              reason:
+                maxLength: 100
+                minLength: 1
+                type: string
+            required:
+              - cleared_at
+              - detail
+              - id
+              - item_id
+              - raised_at
+              - raised_by
+              - reason
+            type: object
+          type: array
         budget_nano:
           format: int64
           maximum: 9223372036854775807
@@ -9100,18 +9546,6 @@ components:
             - at
             - run
           type: object
-        held_detail:
-          maxLength: 2000
-          nullable: true
-          type: string
-        held_kind:
-          enum:
-            - gave_up
-            - crashes
-            - not_responding
-            - image_incompatible
-          nullable: true
-          type: string
         id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
@@ -9303,24 +9737,13 @@ components:
               nullable: true
               pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
               type: string
-            detail:
-              maxLength: 2000
-              nullable: true
-              type: string
             reason:
               enum:
                 - customer
                 - budget
                 - ask
-                - held_gave_up
-                - held_crashes
-                - held_not_responding
-                - held_image_incompatible
               nullable: true
               type: string
-            run:
-              minimum: 0
-              type: integer
             since:
               format: date-time
               type: string
@@ -9332,9 +9755,7 @@ components:
               type: string
           required:
             - ask_id
-            - detail
             - reason
-            - run
             - since
             - value
           type: object
@@ -9343,12 +9764,11 @@ components:
         - actual
         - attachments
         - attempt
+        - blockers
         - budget_nano
         - commitment
         - customer_station_id
         - heard
-        - held_detail
-        - held_kind
         - id
         - not_responding
         - order_id
@@ -9467,6 +9887,44 @@ components:
           maximum: 9223372036854775807
           minimum: 1
           type: integer
+        blockers:
+          description: The open Blockers of the Work Item.
+          items:
+            additionalProperties: false
+            properties:
+              cleared_at:
+                format: date-time
+                nullable: true
+                type: string
+              detail:
+                maxLength: 20000
+                nullable: true
+                type: string
+              id:
+                pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              item_id:
+                pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              raised_at:
+                format: date-time
+                type: string
+              raised_by:
+                type: string
+              reason:
+                maxLength: 100
+                minLength: 1
+                type: string
+            required:
+              - cleared_at
+              - detail
+              - id
+              - item_id
+              - raised_at
+              - raised_by
+              - reason
+            type: object
+          type: array
         budget_nano:
           format: int64
           maximum: 9223372036854775807
@@ -9495,18 +9953,6 @@ components:
             - at
             - run
           type: object
-        held_detail:
-          maxLength: 2000
-          nullable: true
-          type: string
-        held_kind:
-          enum:
-            - gave_up
-            - crashes
-            - not_responding
-            - image_incompatible
-          nullable: true
-          type: string
         held_nano:
           format: int64
           maximum: 9223372036854775807
@@ -9675,7 +10121,7 @@ components:
             - waiting_for
           type: object
         setup_output:
-          description: User only. Null without a current setup hold.
+          description: User only. Null unless the Runtime raised a gave_up Blocker.
           maxLength: 2000
           nullable: true
           type: string
@@ -9714,24 +10160,13 @@ components:
               nullable: true
               pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
               type: string
-            detail:
-              maxLength: 2000
-              nullable: true
-              type: string
             reason:
               enum:
                 - customer
                 - budget
                 - ask
-                - held_gave_up
-                - held_crashes
-                - held_not_responding
-                - held_image_incompatible
               nullable: true
               type: string
-            run:
-              minimum: 0
-              type: integer
             since:
               format: date-time
               type: string
@@ -9743,9 +10178,7 @@ components:
               type: string
           required:
             - ask_id
-            - detail
             - reason
-            - run
             - since
             - value
           type: object
@@ -9755,12 +10188,11 @@ components:
         - approval_waiting
         - attachments
         - attempt
+        - blockers
         - budget_nano
         - commitment
         - customer_station_id
         - heard
-        - held_detail
-        - held_kind
         - id
         - not_responding
         - order_id
@@ -9880,6 +10312,44 @@ components:
           maximum: 9223372036854775807
           minimum: 1
           type: integer
+        blockers:
+          description: The open Blockers of the Work Item.
+          items:
+            additionalProperties: false
+            properties:
+              cleared_at:
+                format: date-time
+                nullable: true
+                type: string
+              detail:
+                maxLength: 20000
+                nullable: true
+                type: string
+              id:
+                pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              item_id:
+                pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              raised_at:
+                format: date-time
+                type: string
+              raised_by:
+                type: string
+              reason:
+                maxLength: 100
+                minLength: 1
+                type: string
+            required:
+              - cleared_at
+              - detail
+              - id
+              - item_id
+              - raised_at
+              - raised_by
+              - reason
+            type: object
+          type: array
         budget_nano:
           format: int64
           maximum: 9223372036854775807
@@ -9911,18 +10381,6 @@ components:
             - at
             - run
           type: object
-        held_detail:
-          maxLength: 2000
-          nullable: true
-          type: string
-        held_kind:
-          enum:
-            - gave_up
-            - crashes
-            - not_responding
-            - image_incompatible
-          nullable: true
-          type: string
         id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
@@ -10082,7 +10540,7 @@ components:
             - waiting_for
           type: object
         setup_output:
-          description: User only. Null without a current setup hold.
+          description: User only. Null unless the Runtime raised a gave_up Blocker.
           maxLength: 2000
           nullable: true
           type: string
@@ -10123,24 +10581,13 @@ components:
               nullable: true
               pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
               type: string
-            detail:
-              maxLength: 2000
-              nullable: true
-              type: string
             reason:
               enum:
                 - customer
                 - budget
                 - ask
-                - held_gave_up
-                - held_crashes
-                - held_not_responding
-                - held_image_incompatible
               nullable: true
               type: string
-            run:
-              minimum: 0
-              type: integer
             since:
               format: date-time
               type: string
@@ -10152,9 +10599,7 @@ components:
               type: string
           required:
             - ask_id
-            - detail
             - reason
-            - run
             - since
             - value
           type: object
@@ -10164,13 +10609,12 @@ components:
         - approval_waiting
         - attachments
         - attempt
+        - blockers
         - budget_nano
         - commitment
         - created_at
         - customer_station_id
         - heard
-        - held_detail
-        - held_kind
         - id
         - not_responding
         - order_id
@@ -10194,6 +10638,9 @@ components:
     Order:
       additionalProperties: false
       properties:
+        blocked:
+          description: Whether the root Work Item has an open Blocker.
+          type: boolean
         budget_nano:
           format: int64
           maximum: 9223372036854775807
@@ -10212,15 +10659,6 @@ components:
           type: string
         floor_id:
           format: uuid
-          type: string
-        held_kind:
-          description: Current hold on the root Work Item.
-          enum:
-            - gave_up
-            - crashes
-            - not_responding
-            - image_incompatible
-          nullable: true
           type: string
         id:
           pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
@@ -10265,12 +10703,12 @@ components:
           minLength: 1
           type: string
       required:
+        - blocked
         - budget_nano
         - created_at
         - customer_id
         - due_on
         - floor_id
-        - held_kind
         - id
         - revision_id
         - root_item_id
@@ -10287,6 +10725,9 @@ components:
           nullable: true
           type: string
         approval_waiting:
+          type: boolean
+        blocked:
+          description: Whether the root Work Item has an open Blocker.
           type: boolean
         budget_nano:
           format: int64
@@ -10306,15 +10747,6 @@ components:
           type: string
         floor_id:
           format: uuid
-          type: string
-        held_kind:
-          description: Current hold on the root Work Item.
-          enum:
-            - gave_up
-            - crashes
-            - not_responding
-            - image_incompatible
-          nullable: true
           type: string
         id:
           pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
@@ -10365,12 +10797,12 @@ components:
       required:
         - acceptance
         - approval_waiting
+        - blocked
         - budget_nano
         - created_at
         - customer_id
         - due_on
         - floor_id
-        - held_kind
         - id
         - request
         - revision_id
@@ -10519,6 +10951,44 @@ components:
           maximum: 9223372036854775807
           minimum: 1
           type: integer
+        blockers:
+          description: The open Blockers of the Work Item.
+          items:
+            additionalProperties: false
+            properties:
+              cleared_at:
+                format: date-time
+                nullable: true
+                type: string
+              detail:
+                maxLength: 20000
+                nullable: true
+                type: string
+              id:
+                pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              item_id:
+                pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              raised_at:
+                format: date-time
+                type: string
+              raised_by:
+                type: string
+              reason:
+                maxLength: 100
+                minLength: 1
+                type: string
+            required:
+              - cleared_at
+              - detail
+              - id
+              - item_id
+              - raised_at
+              - raised_by
+              - reason
+            type: object
+          type: array
         budget_nano:
           format: int64
           maximum: 9223372036854775807
@@ -10552,18 +11022,6 @@ components:
             - at
             - run
           type: object
-        held_detail:
-          maxLength: 2000
-          nullable: true
-          type: string
-        held_kind:
-          enum:
-            - gave_up
-            - crashes
-            - not_responding
-            - image_incompatible
-          nullable: true
-          type: string
         id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
@@ -10755,24 +11213,13 @@ components:
               nullable: true
               pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
               type: string
-            detail:
-              maxLength: 2000
-              nullable: true
-              type: string
             reason:
               enum:
                 - customer
                 - budget
                 - ask
-                - held_gave_up
-                - held_crashes
-                - held_not_responding
-                - held_image_incompatible
               nullable: true
               type: string
-            run:
-              minimum: 0
-              type: integer
             since:
               format: date-time
               type: string
@@ -10784,9 +11231,7 @@ components:
               type: string
           required:
             - ask_id
-            - detail
             - reason
-            - run
             - since
             - value
           type: object
@@ -10795,13 +11240,12 @@ components:
         - actual
         - attachments
         - attempt
+        - blockers
         - budget_nano
         - commitment
         - customer_station_id
         - handoff_rounds
         - heard
-        - held_detail
-        - held_kind
         - id
         - not_responding
         - order_id
@@ -10957,7 +11401,6 @@ components:
           type: string
         wanted:
           additionalProperties: false
-          nullable: true
           properties:
             ask_id:
               nullable: true
@@ -11052,6 +11495,37 @@ components:
             - value
             - waiting_for
           type: object
+        blocker:
+          additionalProperties: false
+          nullable: true
+          properties:
+            detail:
+              maxLength: 2000
+              nullable: true
+              type: string
+            id:
+              pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+              type: string
+            reason:
+              enum:
+                - gave_up
+                - crashes
+                - not_responding
+                - image_incompatible
+              type: string
+            run:
+              minimum: 0
+              type: integer
+            since:
+              format: date-time
+              type: string
+          required:
+            - detail
+            - id
+            - reason
+            - run
+            - since
+          type: object
         heard:
           additionalProperties: false
           nullable: true
@@ -11067,14 +11541,6 @@ components:
             - at
             - run
           type: object
-        held_kind:
-          enum:
-            - gave_up
-            - crashes
-            - not_responding
-            - image_incompatible
-          nullable: true
-          type: string
         parked_since:
           format: date-time
           nullable: true
@@ -11145,8 +11611,8 @@ components:
           type: string
       required:
         - actual
+        - blocker
         - heard
-        - held_kind
         - parked_since
         - run
         - session
@@ -11339,6 +11805,44 @@ components:
           maximum: 9223372036854775807
           minimum: 1
           type: integer
+        blockers:
+          description: The open Blockers of the Work Item.
+          items:
+            additionalProperties: false
+            properties:
+              cleared_at:
+                format: date-time
+                nullable: true
+                type: string
+              detail:
+                maxLength: 20000
+                nullable: true
+                type: string
+              id:
+                pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              item_id:
+                pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              raised_at:
+                format: date-time
+                type: string
+              raised_by:
+                type: string
+              reason:
+                maxLength: 100
+                minLength: 1
+                type: string
+            required:
+              - cleared_at
+              - detail
+              - id
+              - item_id
+              - raised_at
+              - raised_by
+              - reason
+            type: object
+          type: array
         budget_nano:
           format: int64
           maximum: 9223372036854775807
@@ -11369,18 +11873,6 @@ components:
             - at
             - run
           type: object
-        held_detail:
-          maxLength: 2000
-          nullable: true
-          type: string
-        held_kind:
-          enum:
-            - gave_up
-            - crashes
-            - not_responding
-            - image_incompatible
-          nullable: true
-          type: string
         id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
@@ -11576,24 +12068,13 @@ components:
               nullable: true
               pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
               type: string
-            detail:
-              maxLength: 2000
-              nullable: true
-              type: string
             reason:
               enum:
                 - customer
                 - budget
                 - ask
-                - held_gave_up
-                - held_crashes
-                - held_not_responding
-                - held_image_incompatible
               nullable: true
               type: string
-            run:
-              minimum: 0
-              type: integer
             since:
               format: date-time
               type: string
@@ -11605,9 +12086,7 @@ components:
               type: string
           required:
             - ask_id
-            - detail
             - reason
-            - run
             - since
             - value
           type: object
@@ -11617,13 +12096,12 @@ components:
         - amount_nano
         - attachments
         - attempt
+        - blockers
         - budget_nano
         - commitment
         - customer_station_id
         - filed
         - heard
-        - held_detail
-        - held_kind
         - id
         - not_responding
         - order_id

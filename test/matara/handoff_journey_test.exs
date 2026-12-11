@@ -91,11 +91,13 @@ defmodule Matara.HandoffJourneyTest do
              })
 
     WorkProjections.settle(projections)
-    assert %{wanted: %{"reason" => "held_gave_up"}} = item(customer, root)
+
+    assert %{blockers: [%{reason: "gave_up"}], wanted: %{"value" => "running"}} =
+             item(customer, root)
 
     assert {:ok, _} = Work.act(customer, root, "retry", %{})
     WorkProjections.settle(projections)
-    assert %{held_kind: nil, wanted: %{"value" => "running"}} = item(customer, root)
+    assert %{blockers: [], wanted: %{"value" => "running"}} = item(customer, root)
 
     attachment = %{"label" => "Result", "url" => "https://example.com/result"}
 
@@ -133,10 +135,10 @@ defmodule Matara.HandoffJourneyTest do
     assert %{state: "accepted"} = item(customer, root)
   end
 
-  test "an Owner can retry a held child" do
+  test "an Owner can retry a blocked child" do
     projections = WorkProjections.start()
     owner = Accounts.scope_for_user(Matara.AcceptanceFixtures.user(:owner))
-    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Retry held child"})
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Retry blocked child"})
     revision = floor.default_revision_id
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})
     station(owner, revision, group.id, "lead")
@@ -156,12 +158,14 @@ defmodule Matara.HandoffJourneyTest do
     {:ok, child} =
       Work.create_child(parent, root, Map.put(attrs, "supplying_station_id", build.id))
 
-    assert {:ok, %{held: :crashes}} =
+    assert {:ok, %{blocker: %{"reason" => "crashes"}}} =
              Work.report_actual(runtime, child.id, %{"value" => "crashed", "crashes" => 3})
 
+    WorkProjections.settle(projections)
+    assert %{blockers: [%{reason: "crashes"}]} = item(owner, child.id)
     assert {:ok, _} = Work.act(owner, to_string(child.id), "retry", %{})
     WorkProjections.settle(projections)
-    assert %{held_kind: nil, wanted: %{"value" => "running"}} = item(owner, child.id)
+    assert %{blockers: [], wanted: %{"value" => "running"}} = item(owner, child.id)
   end
 
   defp item(scope, id) do

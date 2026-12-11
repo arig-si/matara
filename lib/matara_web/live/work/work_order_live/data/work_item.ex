@@ -2,7 +2,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.WorkItem do
   @moduledoc false
 
   alias MataraWeb.Work.WorkOrderLive.Data.Attachment
-  alias MataraWeb.Work.WorkOrderLive.Data.Hold
+  alias MataraWeb.Work.WorkOrderLive.Data.Blocked
   alias MataraWeb.Work.WorkOrderLive.Data.Pause
 
   def build(%{selected: nil}), do: nil
@@ -23,7 +23,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.WorkItem do
       returned_attachments: for(a <- item.returned_attachments, do: Attachment.link(a, floor)),
       spent_nano: item.spent_nano,
       budget_nano: item.budget_nano,
-      hold: hold(item, source),
+      blocker: blocker(item, source),
       paused_at: item.state == "paused" && Pause.paused_at(source, item.id),
       took_seconds: took(stretches, finish),
       worked_seconds: sum(stretches.working, finish),
@@ -35,14 +35,14 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.WorkItem do
     }
   end
 
-  defp hold(item, source) do
-    if Hold.held?(item) do
-      current = source |> Hold.stretches(item.id) |> Enum.find(&is_nil(&1.to))
+  defp blocker(item, source) do
+    if Blocked.blocked?(item) do
+      current = source |> Blocked.stretches(item.id) |> Enum.find(&is_nil(&1.to))
 
       %{
         since: current && current.from,
-        kind: Hold.kind_text(item.held_kind),
-        detail: item.held_detail
+        kind: Blocked.reason_text(item.blocker_reason),
+        detail: item.blocker_detail
       }
     end
   end

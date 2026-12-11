@@ -35,7 +35,7 @@ defmodule MataraWeb.Components.Molecules.Gantt.Strip do
           left={n.left}
           width={n.width}
         />
-        <Bar.bar :for={h <- item.bars.held} kind={:held} left={h.left} width={h.width} />
+        <Bar.bar :for={h <- item.bars.blocked} kind={:blocked} left={h.left} width={h.width} />
       </div>
       <Now.strip_line :if={@now_x} x={@now_x} />
       <WindowBox.window_box />

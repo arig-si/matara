@@ -49,8 +49,7 @@ defmodule Matara.Work.RunnersTest do
     }
   end
 
-  defp supplier(work_item_id, station_id),
-    do: %Scope{kind: :runner, subject_id: to_string(work_item_id), station_id: station_id}
+  defp supplier(work_item_id, station_id), do: worker_scope(to_string(work_item_id), station_id)
 
   defp row(id), do: Repo.get(WorkItemRunner, id)
 

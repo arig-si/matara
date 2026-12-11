@@ -194,7 +194,7 @@
 [data-work-state="in_review"] { --state-color: var(--state-review); }
 [data-work-state="accepted"] { --state-color: var(--state-accepted); }
 [data-work-state="cancelled"] { --state-color: var(--state-cancelled); }
-[data-work-state]:is([data-work-state="held"], [data-work-state="paused"], [data-work-state="pushed_back"]) {
+[data-work-state]:is([data-work-state="blocked"], [data-work-state="paused"], [data-work-state="pushed_back"]) {
   --state-color: var(--state-held);
 }
 

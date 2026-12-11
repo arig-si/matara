@@ -6,8 +6,8 @@ defmodule Matara.Work.Queries.Asks do
   alias Matara.Access.Scope
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Work.Ids
   alias Matara.Work.Views
+  alias Matara.Work.Worker
 
   def ask_recipient_name(%Views.Ask{asked_to_kind: :station, asked_to_id: id}) do
     case Repo.get(Revisions.stations(), id) do
@@ -18,33 +18,15 @@ defmodule Matara.Work.Queries.Asks do
 
   def ask_recipient_name(%Views.Ask{asked_to_id: id}), do: "User #{id}"
 
-  def ask_addressed_to?(%{asked_to_kind: :station} = ask, %Scope{kind: :runner} = scope),
-    do:
-      scope.station_id == ask.asked_to_id and
-        scope.subject_id == to_string(ask.asked_to_work_item_id)
-
   def ask_addressed_to?(%{asked_to_kind: :user}, %Scope{kind: :user, role: :owner}), do: true
 
   def ask_addressed_to?(%{asked_to_kind: :user} = ask, %Scope{kind: :user} = scope),
     do: scope.subject_id == ask.asked_to_id
 
-  def ask_addressed_to?(_ask, _scope), do: false
+  def ask_addressed_to?(%{asked_to_kind: :user}, _scope), do: false
 
-  def addressed(query, %Scope{kind: :runner, station_id: station_id, subject_id: item_id})
-      when is_binary(station_id) do
-    case Ids.parse_work_item_id(item_id) do
-      {:ok, item_id} ->
-        where(
-          query,
-          [ask],
-          ask.asked_to_kind == :station and ask.asked_to_id == ^station_id and
-            ask.asked_to_work_item_id == ^item_id
-        )
-
-      :error ->
-        where(query, false)
-    end
-  end
+  def ask_addressed_to?(%{asked_to_kind: :station} = ask, scope),
+    do: Worker.worker_of?(ask.asked_to_work_item_id, scope)
 
   def addressed(query, %Scope{kind: :user, role: :owner}),
     do: where(query, [ask], ask.asked_to_kind == :user)
@@ -52,7 +34,14 @@ defmodule Matara.Work.Queries.Asks do
   def addressed(query, %Scope{kind: :user, subject_id: user_id}),
     do: where(query, [ask], ask.asked_to_kind == :user and ask.asked_to_id == ^user_id)
 
-  def addressed(query, _scope), do: where(query, false)
+  def addressed(query, scope) do
+    where(
+      query,
+      [ask],
+      ask.asked_to_kind == :station and
+        ask.asked_to_work_item_id in subquery(Worker.work_item_ids(scope))
+    )
+  end
 
   def open_addressed(scope),
     do: addressed(from(ask in Views.Ask, where: ask.state == :open), scope)
@@ -66,16 +55,12 @@ defmodule Matara.Work.Queries.Asks do
   def open_addressed_by_work_order(_scope),
     do: from(ask in Views.Ask, where: false, select: %{work_order_id: ask.work_order_id})
 
-  def listable(%Scope{kind: :runner, subject_id: item_id}) do
-    case Ids.parse_work_item_id(item_id) do
-      {:ok, item_id} ->
-        from ask in Views.Ask,
-          where: ask.work_item_id == ^item_id or ask.asked_to_work_item_id == ^item_id
+  def listable(%Scope{kind: :user}), do: Views.Ask
 
-      :error ->
-        from(ask in Views.Ask, where: false)
-    end
+  def listable(scope) do
+    ids = Worker.work_item_ids(scope)
+
+    from ask in Views.Ask,
+      where: ask.work_item_id in subquery(ids) or ask.asked_to_work_item_id in subquery(ids)
   end
-
-  def listable(_scope), do: Views.Ask
 end

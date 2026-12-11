@@ -10,10 +10,11 @@ defmodule Matara.Work.Queries.WorkOrders do
   alias Matara.Work.History
   alias Matara.Work.Ids
   alias Matara.Work.Queries
+  alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItem
-  alias Matara.Work.Views.WorkItemRunner
   alias Matara.Work.Views.WorkOrder
   alias Matara.Work.Views.WorkOrderHistoryEntry
+  alias Matara.Work.Worker
   alias Matara.Work.WorkItemState
 
   @ended_states WorkItemState.ended_strings()
@@ -124,8 +125,8 @@ defmodule Matara.Work.Queries.WorkOrders do
       on: root.id == work_order.root_work_item_id,
       join: floor in ^Floors.floors_including_deleted(),
       on: floor.id == work_order.floor_id,
-      left_join: runner in WorkItemRunner,
-      on: runner.id == root.id,
+      left_join: blockers in subquery(open_blockers()),
+      on: blockers.work_item_id == root.id,
       left_join: asks in subquery(Queries.Asks.open_addressed_by_work_order(scope)),
       on: asks.work_order_id == work_order.id,
       left_join: approvals in subquery(Queries.Approvals.waiting_by_work_order(scope)),
@@ -141,13 +142,16 @@ defmodule Matara.Work.Queries.WorkOrders do
         state: root.state,
         budget_nano: root.budget_nano,
         spent_nano: root.spent_nano,
-        held: not is_nil(runner.held),
-        held_kind: runner.held,
+        blocked: not is_nil(blockers.work_item_id),
         created_at: root.created_at,
         ended_at: root.ended_at,
         ask_count: coalesce(asks.count, 0),
         approval_count: coalesce(approvals.count, 0)
       }
+  end
+
+  defp open_blockers do
+    from blocker in Blocker.open(), distinct: true, select: %{work_item_id: blocker.work_item_id}
   end
 
   defp waits(scope) do
@@ -176,40 +180,27 @@ defmodule Matara.Work.Queries.WorkOrders do
 
   def listable(%Scope{kind: :user}), do: WorkOrder
 
-  def listable(%Scope{kind: :runner, subject_id: item_id}) do
-    case Ids.parse_work_item_id(item_id) do
-      {:ok, item_id} ->
-        from work_order in WorkOrder, where: work_order.root_work_item_id == ^item_id
-
-      :error ->
-        none()
-    end
+  def listable(scope) do
+    from work_order in WorkOrder,
+      where: work_order.root_work_item_id in subquery(Worker.work_item_ids(scope))
   end
-
-  def listable(_scope), do: none()
-
-  defp none, do: from(work_order in WorkOrder, where: false)
 
   def with_root(query) do
     from work_order in query,
       left_join: root in assoc(work_order, :root_work_item),
       preload: [
         root_work_item:
-          {root, [:request_text, :acceptance_text, :commitment_text, :result_text, :runner]}
+          {root,
+           [:request_text, :acceptance_text, :commitment_text, :result_text, :runner, :blockers]}
       ]
   end
 
-  def readable_history(%Scope{kind: :runner, subject_id: item_id}) do
-    case Ids.parse_work_item_id(item_id) do
-      {:ok, item_id} ->
-        from entry in WorkOrderHistoryEntry, where: entry.work_item_id == ^item_id
+  def readable_history(%Scope{kind: :user}), do: WorkOrderHistoryEntry
 
-      :error ->
-        from(entry in WorkOrderHistoryEntry, where: false)
-    end
+  def readable_history(scope) do
+    from entry in WorkOrderHistoryEntry,
+      where: entry.work_item_id in subquery(Worker.work_item_ids(scope))
   end
-
-  def readable_history(_scope), do: WorkOrderHistoryEntry
 
   def where_kinds(query, nil), do: {:ok, query}
 

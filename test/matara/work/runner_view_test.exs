@@ -52,7 +52,7 @@ defmodule Matara.Work.RunnerViewTest do
       })
 
     root = to_string(submitted.root_work_item_id)
-    supplier = %Scope{kind: :runner, subject_id: root, station_id: lead.id, run: 1}
+    supplier = worker_scope(root, lead.id)
 
     {:ok, work_order} =
       Work.create_child_work_item(supplier, root, %{
@@ -84,7 +84,7 @@ defmodule Matara.Work.RunnerViewTest do
       root: root,
       child: child,
       supplier: supplier,
-      packer_runner: %Scope{kind: :runner, subject_id: child, station_id: packer.id, run: 1}
+      packer_runner: worker_scope(child, packer.id)
     }
   end
 
@@ -160,7 +160,7 @@ defmodule Matara.Work.RunnerViewTest do
       assert {:error, {:forbidden, message}} = Work.get_runner_view(ctx.packer_runner, ctx.root)
 
       assert message ==
-               "Only the supplier of Work Item #{ctx.root} can read the runner's view of it."
+               "Only the Worker of Work Item #{ctx.root} can read the runner's view of it."
 
       assert {:error, {:forbidden, _}} = Work.get_runner_view(@runtime, ctx.root)
 
@@ -168,7 +168,7 @@ defmodule Matara.Work.RunnerViewTest do
                Work.get_runner_view(ctx.packer_runner, missing_work_item_id())
 
       assert {:error, {:forbidden, _}} =
-               Work.get_runner_view(%{ctx.supplier | station_id: ctx.packer.id}, ctx.root)
+               Work.get_runner_view(stranger_scope(ctx.root, ctx.lead.id, 2), ctx.root)
     end
   end
 
@@ -217,14 +217,14 @@ defmodule Matara.Work.RunnerViewTest do
     end
 
     test "is only for the runner of the Work Item", ctx do
-      assert {:error, :forbidden} =
+      assert {:error, {:forbidden, _}} =
                Work.extension_for_runner(ctx.member, ctx.root, @identifier)
 
       assert {:error, {:forbidden, message}} =
                Work.extension_for_runner(ctx.packer_runner, ctx.root, @identifier)
 
       assert message ==
-               "Only the supplier of Work Item #{ctx.root} can read the extensions of it."
+               "Only the Worker of Work Item #{ctx.root} can read the extensions of it."
 
       assert {:error, :not_found} =
                Work.extension_for_runner(ctx.packer_runner, missing_work_item_id(), @identifier)
@@ -338,7 +338,7 @@ defmodule Matara.Work.RunnerViewTest do
     test "is only for the runner of the Work Item", ctx do
       assert {:error, {:forbidden, _}} = Work.get_runner_wake(ctx.member, ctx.root)
       assert {:error, {:forbidden, message}} = Work.get_runner_wake(ctx.packer_runner, ctx.root)
-      assert message == "Only the supplier of Work Item #{ctx.root} can read the inbox of it."
+      assert message == "Only the Worker of Work Item #{ctx.root} can read the inbox of it."
 
       assert {:error, :not_found} =
                Work.get_runner_wake(ctx.packer_runner, missing_work_item_id())

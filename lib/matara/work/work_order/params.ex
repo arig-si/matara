@@ -129,14 +129,29 @@ defmodule Matara.Work.WorkOrder.Params do
     |> apply_action(:cancel_work_item)
   end
 
-  def retry_runner(attrs) do
+  def clear_blocker(attrs) do
     types = %{reason: :string}
 
     {blank(types), types}
     |> cast(attrs, Map.keys(types), empty_values: [])
     |> validate(:reason, 100_000)
     |> update_change(:reason, &blank_to_nil/1)
-    |> apply_action(:retry_runner)
+    |> apply_action(:clear_blocker)
+  end
+
+  def raise_blocker(attrs) do
+    types = %{id: :string, reason: :string, detail: :string}
+
+    {blank(types), types}
+    |> cast(attrs, Map.keys(types), empty_values: [])
+    |> validate_required([:reason])
+    |> validate(:reason, 100, :nonempty_string)
+    |> validate(:detail, 20_000)
+    |> update_change(:id, &parse_blocker_id/1)
+    |> validate_change(:id, fn _, id ->
+      if id == :error, do: [id: "must be a Blocker id"], else: []
+    end)
+    |> apply_action(:raise_blocker)
   end
 
   @ask %{text: :string, wait: :boolean, regarding_id: :string}
@@ -228,6 +243,13 @@ defmodule Matara.Work.WorkOrder.Params do
 
   defp estimate(value) when is_boolean(value), do: value
   defp estimate(_value), do: nil
+
+  defp parse_blocker_id(value) do
+    case Ids.parse_blocker_id(value) do
+      {:ok, id} -> id
+      :error -> :error
+    end
+  end
 
   defp parse_ask_id(value) do
     case Ids.parse_ask_id(value) do

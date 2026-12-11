@@ -39,16 +39,18 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.WorkItemDetails do
       </.mishka_p>
 
       <.mishka_alert
-        :if={@data.hold}
-        id={"#{@key}-hold"}
+        :if={@data.blocker}
+        id={"#{@key}-blocker"}
         kind={:warning}
         variant="bordered"
-        title={hold_title(@data.hold)}
+        title={blocker_title(@data.blocker)}
         icon="hero-pause-circle"
       >
-        <p class="font-semibold">The agent {@data.hold.kind}.</p>
-        <p :if={@data.hold.detail} class="text-sm">{@data.hold.detail}</p>
-        <p class="text-sm">The Station above it, or an Owner, can retry it.</p>
+        <p class="font-semibold">The agent {@data.blocker.kind}.</p>
+        <p :if={@data.blocker.detail} class="text-sm">{@data.blocker.detail}</p>
+        <p class="text-sm">
+          A member or the Station above it can retry it, which clears the Blocker.
+        </p>
       </.mishka_alert>
 
       <Fact.facts orientation="grid grid-cols-2" divider={false}>
@@ -154,8 +156,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Components.WorkItemDetails do
     """
   end
 
-  defp hold_title(%{since: nil}), do: "On hold"
-  defp hold_title(%{since: since}), do: "On hold since #{stamp(since)}"
+  defp blocker_title(%{since: nil}), do: "Blocked"
+  defp blocker_title(%{since: since}), do: "Blocked since #{stamp(since)}"
 
   defp heading(%{kind: :asked, by: by, to: to}), do: "#{by || "Someone"} asked #{to || "someone"}"
 

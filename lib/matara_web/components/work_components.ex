@@ -61,8 +61,8 @@ defmodule MataraWeb.WorkComponents do
     """
   end
 
-  def visible_hold?(%{state: state} = item),
-    do: state in ["in_handoff", "in_work"] and is_binary(item[:held_kind])
+  def visible_blocker?(%{state: state} = item),
+    do: state in ["in_handoff", "in_work"] and item[:blocked] == true
 
   defp label(value) do
     case value |> String.replace("_", " ") |> String.next_grapheme() do

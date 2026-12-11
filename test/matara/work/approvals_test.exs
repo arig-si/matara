@@ -39,7 +39,7 @@ defmodule Matara.Work.ApprovalsTest do
       member: member,
       work_order: work_order,
       root: root,
-      supplier: %Scope{kind: :runner, subject_id: root, station_id: station.id, run: 1}
+      supplier: worker_scope(root, station.id)
     }
   end
 
@@ -223,13 +223,13 @@ defmodule Matara.Work.ApprovalsTest do
   end
 
   test "only the supplier of the Work Item may act on its approvals", ctx do
-    other = %{ctx.supplier | station_id: Ecto.UUID.generate()}
+    other = stranger_scope(ctx.root, ctx.supplier.station_id, 2)
 
     for scope <- [ctx.member, other] do
       assert {:error, {:forbidden, message}} = Work.raise_approval_request(scope, ctx.root, %{})
 
       assert message ==
-               "Only the supplier of Work Item #{ctx.root} can raise an ApprovalRequest on it."
+               "Only the Worker of Work Item #{ctx.root} can raise an ApprovalRequest on it."
 
       assert {:error, {:forbidden, _}} = Work.approval_revision(scope, ctx.root)
     end

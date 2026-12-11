@@ -5,7 +5,7 @@ defmodule Matara.Access.Scope do
   The install-wide Runtime has no subject. For a runner, the subject is the Work Item, and the Station is derived from it.
   """
 
-  defstruct [:kind, :subject_id, :role, :user, :token_id, :station_id, :run]
+  defstruct [:kind, :subject_id, :role, :user, :token_id, :station_id, :run, :principal]
 
   def system, do: %__MODULE__{kind: :system}
 
