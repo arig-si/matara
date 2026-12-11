@@ -45,7 +45,7 @@ sequenceDiagram
     Runner->>Web: Approval Request, Transcript part
     Web->>RT: record for Run 1
     Work-->>Runner: wake: Wanted idle (budget)
-    note over Runner: no new Turn until Wanted is running
+    note over Runner: no new Turn while Wanted is idle for the budget
     end
 
     rect rgba(216,90,48,0.12)
