@@ -194,6 +194,23 @@ defmodule Matara.Work.WantedTest do
     assert wanted(story, ctx.grandchild) == {"running", nil, nil}
   end
 
+  test "wants it running to answer an Ask while its customer reviews it", ctx do
+    story =
+      ctx.story
+      |> act(:return_work_item, %{work_item_id: ctx.grandchild, result: "Done"})
+      |> ask(ctx.grandchild, :supplier, false)
+
+    assert wanted(story, ctx.grandchild) == {"running", nil, nil}
+
+    story = answer(story, last_ask_id(story, ctx.grandchild))
+    assert wanted(story, ctx.grandchild) == {"idle", nil, "customer"}
+  end
+
+  test "keeps it idle for the budget even with an Ask to answer", ctx do
+    story = ctx.story |> ask(ctx.grandchild, :supplier, false) |> pause(ctx.grandchild)
+    assert wanted(story, ctx.grandchild) == {"idle", nil, "budget"}
+  end
+
   test "does not wait on an Ask that does not wait, nor on one that was closed", ctx do
     story = ask(ctx.story, ctx.grandchild, :customer, false)
     assert wanted(story, ctx.grandchild) == {"running", nil, nil}

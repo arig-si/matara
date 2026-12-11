@@ -9,6 +9,7 @@ defmodule Matara.Work.Projections.Wanted do
   alias Matara.Work.History
   alias Matara.Work.Partition
   alias Matara.Work.Views.WorkItemWanted
+  alias Matara.Work.Views.WorkItemWantedAddressedAsk
   alias Matara.Work.Views.WorkItemWantedAsk
   alias Matara.Work.Wanted
 
@@ -52,26 +53,43 @@ defmodule Matara.Work.Projections.Wanted do
   defp rows(repo, work_order_id) do
     rows = repo.all(from(row in WorkItemWanted, where: row.work_order_id == ^work_order_id))
 
-    asks =
-      from(ask in WorkItemWantedAsk,
-        where: ask.work_item_id in ^Enum.map(rows, & &1.id),
-        order_by: ask.position,
-        select: {ask.work_item_id, ask.id}
-      )
-      |> repo.all()
-      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    ids = Enum.map(rows, & &1.id)
+    waited = asks(repo, WorkItemWantedAsk, ids)
+    addressed = asks(repo, WorkItemWantedAddressedAsk, ids)
 
     Map.new(rows, fn row ->
       fields =
-        row |> Map.take([:id | @fields]) |> Map.put(:waited_ask_ids, Map.get(asks, row.id, []))
+        row
+        |> Map.take([:id | @fields])
+        |> Map.put(:waited_ask_ids, Map.get(waited, row.id, []))
+        |> Map.put(:addressed_ask_ids, Map.get(addressed, row.id, []))
 
       {row.id, fields}
     end)
   end
 
+  defp asks(repo, schema, ids) do
+    from(ask in schema,
+      where: ask.work_item_id in ^ids,
+      order_by: ask.position,
+      select: {ask.work_item_id, ask.id}
+    )
+    |> repo.all()
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
   defp write(repo, position, before, {id, row}) do
     old = before[id]
-    write_asks(repo, position, id, (old && old.waited_ask_ids) || [], row.waited_ask_ids)
+    write_asks(repo, WorkItemWantedAsk, position, id, old[:waited_ask_ids], row.waited_ask_ids)
+
+    write_asks(
+      repo,
+      WorkItemWantedAddressedAsk,
+      position,
+      id,
+      old[:addressed_ask_ids],
+      row.addressed_ask_ids
+    )
 
     cond do
       is_nil(old) ->
@@ -90,13 +108,15 @@ defmodule Matara.Work.Projections.Wanted do
     end
   end
 
-  defp write_asks(repo, position, id, old, new) do
+  defp write_asks(repo, schema, position, id, old, new) do
+    old = old || []
+
     for ask_id <- new -- old,
-        do: repo.insert!(%WorkItemWantedAsk{id: ask_id, work_item_id: id, position: position})
+        do: repo.insert!(struct(schema, id: ask_id, work_item_id: id, position: position))
 
     case old -- new do
       [] -> :ok
-      gone -> repo.delete_all(from(ask in WorkItemWantedAsk, where: ask.id in ^gone))
+      gone -> repo.delete_all(from(ask in schema, where: ask.id in ^gone))
     end
   end
 end
