@@ -4,6 +4,7 @@
     platform: [
       "Matara",
       "Matara.Configuration",
+      "Matara.Environment",
       "Matara.Encryption",
       "Matara.Repo",
       "Matara.Mailer",

@@ -1,4 +1,4 @@
-defmodule Matara.EventStore.ProjectionAfterCommitTest do
+defmodule Matara.EventStore.SubscriberAfterCommitTest do
   use Matara.DataCase, async: true
 
   import ExUnit.CaptureLog
@@ -6,14 +6,14 @@ defmodule Matara.EventStore.ProjectionAfterCommitTest do
   alias Ecto.Multi
   alias Matara.EventStore
   alias Matara.EventStore.EventData
-  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Subscriber
 
   setup do
     partition = "after-commit-#{System.unique_integer([:positive])}"
     {:ok, partition_id} = EventStore.create_partition(partition)
     test = self()
 
-    projection = %Projection{
+    projection = %Subscriber{
       name: "told",
       partition: partition,
       decode: & &1.data["n"],
@@ -42,8 +42,8 @@ defmodule Matara.EventStore.ProjectionAfterCommitTest do
 
   test "is called with each event's changes, in order, once the batch commits", ctx do
     {:ok, 2} = append([1, 2], ctx.opts)
-    start_supervised!({Projection, {ctx.projection, callers: [self()]}})
-    :ok = EventStore.await_projection(ctx.projection, "counter", 2)
+    start_supervised!({Subscriber, {ctx.projection, callers: [self()]}})
+    :ok = EventStore.await_subscriber(ctx.projection, "counter", 2)
 
     assert {:messages, [{:committed, 1}, {:committed, 2}]} = Process.info(self(), :messages)
   end
@@ -52,7 +52,7 @@ defmodule Matara.EventStore.ProjectionAfterCommitTest do
     {:ok, 2} = append([1, 13], ctx.opts)
 
     capture_log(fn ->
-      pid = start_supervised!({Projection, {ctx.projection, callers: [self()]}})
+      pid = start_supervised!({Subscriber, {ctx.projection, callers: [self()]}})
       :sys.get_state(pid)
       assert_received :refused
     end)

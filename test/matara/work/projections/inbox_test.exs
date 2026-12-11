@@ -6,7 +6,7 @@ defmodule Matara.Work.Projections.InboxTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
-  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Projections
@@ -55,7 +55,7 @@ defmodule Matara.Work.Projections.InboxTest do
       | name: "work_item_inbox_#{System.unique_integer([:positive])}"
     }
 
-    start_supervised!({Projection, {projection, callers: [self()]}})
+    start_supervised!({Subscriber, {projection, callers: [self()]}})
 
     %{
       member: member,
@@ -72,7 +72,7 @@ defmodule Matara.Work.Projections.InboxTest do
 
   defp settle(ctx) do
     {:ok, events} = EventStore.read(ctx.stream)
-    :ok = EventStore.await_projection(ctx.projection, ctx.stream, length(events))
+    :ok = EventStore.await_subscriber(ctx.projection, ctx.stream, length(events))
     length(events)
   end
 

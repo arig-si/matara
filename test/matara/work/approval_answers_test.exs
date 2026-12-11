@@ -8,7 +8,7 @@ defmodule Matara.Work.ApprovalAnswersTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
-  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Projections
@@ -85,7 +85,7 @@ defmodule Matara.Work.ApprovalAnswersTest do
 
   defp settle(ctx) do
     {:ok, events} = EventStore.read(ctx.work_order_id)
-    :ok = EventStore.await_projection(ctx.projection, ctx.work_order_id, length(events))
+    :ok = EventStore.await_subscriber(ctx.projection, ctx.work_order_id, length(events))
   end
 
   defp history(kind),
@@ -202,7 +202,7 @@ defmodule Matara.Work.ApprovalAnswersTest do
         | name: "work_item_approval_closing_#{System.unique_integer([:positive])}"
       }
 
-      start_supervised!({Projection, {projection, callers: [self()]}})
+      start_supervised!({Subscriber, {projection, callers: [self()]}})
       %{projection: projection}
     end
 

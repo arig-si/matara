@@ -28,6 +28,20 @@ defmodule Matara.EventStore.Streams do
      )}
   end
 
+  def partition_id(partition) do
+    stream_name = StoredStream.partition_name(partition)
+
+    case Repo.one(
+           from(stream in StoredStream,
+             where: stream.stream_name == ^stream_name,
+             select: stream.id
+           )
+         ) do
+      nil -> {:error, :partition_not_found}
+      id -> {:ok, id}
+    end
+  end
+
   def append(stream_name, expected, events, opts) do
     Multi.new()
     |> append_multi(stream_name, expected, events, opts)
@@ -94,7 +108,7 @@ defmodule Matara.EventStore.Streams do
      )}
   end
 
-  def read_subscription(partition_id, nil, from_version, count),
+  def read_partition(partition_id, from_version, count),
     do:
       read_where(
         dynamic([membership], membership.stream_id == ^partition_id),
@@ -102,11 +116,14 @@ defmodule Matara.EventStore.Streams do
         count
       )
 
-  def read_subscription(partition_id, stream_name, from_version, count) do
-    [_membership, stream]
-    |> dynamic(stream.stream_name == ^stream_name and stream.partition_stream_id == ^partition_id)
-    |> read_where(from_version, count)
-  end
+  def partition_version(partition_id),
+    do:
+      Repo.one!(
+        from(stream in StoredStream,
+          where: stream.id == ^partition_id,
+          select: stream.stream_version
+        )
+      )
 
   def partition_position(partition_id, stream_name, stream_version) do
     Repo.one(

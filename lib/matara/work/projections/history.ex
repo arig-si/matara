@@ -4,7 +4,7 @@ defmodule Matara.Work.Projections.History do
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Subscriber
   alias Matara.Work.Codec
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
@@ -50,7 +50,7 @@ defmodule Matara.Work.Projections.History do
   @omitted [:work_order_id, :work_item_id, :state]
 
   def projection do
-    %Projection{
+    %Subscriber{
       name: "work_order_history",
       partition: Partition.name(),
       decode: &{&1.created_at, Codec.decode(&1)},
