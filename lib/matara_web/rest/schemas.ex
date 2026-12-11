@@ -205,7 +205,7 @@ defmodule MataraWeb.Rest.Schemas do
     %Schema{
       type: :object,
       properties: properties,
-      required: if(required == [], do: nil, else: required),
+      required: if(required == [], do: nil, else: Enum.sort(required)),
       additionalProperties: false
     }
   end
