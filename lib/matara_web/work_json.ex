@@ -4,7 +4,7 @@ defmodule MataraWeb.WorkJson do
   built from the views of `Matara.Work`.
 
   Ids are the prefixed ids of Work: `wo_` for a Work Order, `wi_` for a Work
-  Item and `ask_` for an Ask. The fields keep the names they had before the
+  Item, `ask_` for an Ask and `blk_` for a Blocker. The fields keep the names they had before the
   views: `order_id`, `item_id`, `root_item_id`.
   """
 
@@ -22,7 +22,7 @@ defmodule MataraWeb.WorkJson do
       created_at: root.created_at,
       submitted_by: %{kind: "user", id: work_order.submitted_by_user_id},
       state: root.state,
-      held_kind: held_kind(root.runner),
+      blocked: blockers(root) != [],
       budget_nano: root.budget_nano,
       spent_nano: root.spent_nano,
       customer_id: work_order.customer_id,
@@ -66,8 +66,7 @@ defmodule MataraWeb.WorkJson do
       result: body(item.result_text),
       attachments: attachments(item, "input", 1),
       returned_attachments: attachments(item, "returned", item.returned_attempt),
-      held_kind: held_kind(runner),
-      held_detail: if(held_kind(runner), do: wanted && wanted.hold_detail),
+      blockers: blockers(item),
       wanted: wanted && Work.work_item_wanted(wanted),
       actual: runner && runner.actual,
       session: runner && runner.session,
@@ -127,8 +126,20 @@ defmodule MataraWeb.WorkJson do
       parked_since: runner.parked && runner.parked["since"],
       actual: runner.actual,
       session: runner.session,
-      held_kind: held_kind(runner),
+      blocker: runner.blocker,
       silences: runner.silences
+    }
+  end
+
+  def blocker(blocker) do
+    %{
+      id: id(blocker.id),
+      item_id: id(blocker.work_item_id),
+      reason: blocker.reason,
+      detail: blocker.detail,
+      raised_by: blocker.raised_by,
+      raised_at: blocker.raised_at,
+      cleared_at: blocker.cleared_at
     }
   end
 
@@ -210,6 +221,7 @@ defmodule MataraWeb.WorkJson do
       station_id: item.station_id,
       title: item.title,
       state: item.state,
+      blockers: Enum.map(item.blockers, &blocker/1),
       runner: item.runner
     }
   end
@@ -230,13 +242,12 @@ defmodule MataraWeb.WorkJson do
 
   defp not_responding(_runner, _item), do: nil
 
-  defp setup_output(%{state: state}, %{held: :gave_up} = runner)
+  defp setup_output(%{state: state}, %{blocker: %{"reason" => "gave_up"}} = runner)
        when state in ["in_handoff", "in_work"], do: Work.setup_output(runner)
 
   defp setup_output(_item, _runner), do: nil
 
-  defp held_kind(%{held: held}) when not is_nil(held), do: to_string(held)
-  defp held_kind(_runner), do: nil
+  defp blockers(item), do: Enum.map(loaded(item.blockers) || [], &blocker/1)
 
   defp loaded(%Ecto.Association.NotLoaded{}), do: nil
   defp loaded(value), do: value

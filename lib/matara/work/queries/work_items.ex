@@ -7,26 +7,19 @@ defmodule Matara.Work.Queries.WorkItems do
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Work.Ids
+  alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkItemRunner
-  alias Matara.Work.Views.WorkItemWanted
   alias Matara.Work.Views.WorkOrder
+  alias Matara.Work.Worker
 
   @texts [:request_text, :acceptance_text, :commitment_text, :result_text]
-  @preloads [:attachments, :runner, :wanted | @texts]
+  @preloads [:attachments, :runner, :wanted, :blockers | @texts]
 
   def preloads, do: @preloads
 
   def readable(%Scope{kind: :user}), do: WorkItem
-
-  def readable(%Scope{kind: :runner, subject_id: item_id}) do
-    case Ids.parse_work_item_id(item_id) do
-      {:ok, id} -> from item in WorkItem, where: item.id == ^id
-      :error -> none()
-    end
-  end
-
-  def readable(_scope), do: none()
+  def readable(scope), do: Worker.work_items(scope)
 
   def fetch(id) do
     with {:ok, id} <- Ids.parse_work_item_id(id),
@@ -51,6 +44,7 @@ defmodule Matara.Work.Queries.WorkItems do
                  parent_id: item.parent_id,
                  station_id: item.station_id,
                  customer_station_id: item.customer_station_id,
+                 worker: item.worker,
                  state: item.state,
                  attempt: item.attempt,
                  revision_id: work_order.revision_id
@@ -59,18 +53,6 @@ defmodule Matara.Work.Queries.WorkItems do
       {:ok, item}
     else
       _ -> {:error, :not_found}
-    end
-  end
-
-  def in_work_order?(work_item_id, work_order_id) do
-    case Ids.parse_work_item_id(work_item_id) do
-      {:ok, id} ->
-        Repo.exists?(
-          from item in WorkItem, where: item.id == ^id and item.work_order_id == ^work_order_id
-        )
-
-      :error ->
-        false
     end
   end
 
@@ -118,31 +100,38 @@ defmodule Matara.Work.Queries.WorkItems do
   end
 
   def troubled(scope, work_order_id) do
+    blocked = from(blocker in Blocker.open(), select: blocker.work_item_id)
+
     from item in readable(scope),
-      join: runner in WorkItemRunner,
+      left_join: runner in WorkItemRunner,
       on: runner.id == item.id,
-      left_join: wanted in WorkItemWanted,
-      on: wanted.id == item.id,
       where: item.work_order_id == ^work_order_id and is_nil(item.ended_at),
       where:
-        not is_nil(runner.held) or runner.silences > 0 or
+        item.id in subquery(blocked) or runner.silences > 0 or
           runner.actual["value"] in ^["crashed", "waiting"],
       select: %{
         id: item.id,
         station_id: item.station_id,
         title: item.title,
         state: item.state,
+        item: item,
         runner: %{
           run: runner.run,
-          held: runner.held,
-          held_detail: wanted.hold_detail,
           silences: runner.silences,
           heard: runner.heard,
-          actual: runner.actual,
-          wanted: %{reason: wanted.reason, detail: wanted.detail, since: wanted.since}
+          actual: runner.actual
         }
       }
   end
 
-  defp none, do: from(item in WorkItem, where: false)
+  def with_blockers(%{data: rows} = page) do
+    items = rows |> Enum.map(& &1.item) |> Repo.preload(:blockers)
+
+    data =
+      Enum.zip_with(rows, items, fn row, item ->
+        row |> Map.delete(:item) |> Map.put(:blockers, item.blockers)
+      end)
+
+    %{page | data: data}
+  end
 end

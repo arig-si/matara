@@ -16,6 +16,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   alias Matara.Work.Text
   alias Matara.Work.UseCases
   alias Matara.Work.Views
+  alias Matara.Work.Worker
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Params
 
@@ -37,7 +38,7 @@ defmodule Matara.Work.UseCases.WorkItems do
          true <- Bodyguard.permit?(Work, :get_work_item, scope, item) do
       item = Repo.preload(item, Queries.WorkItems.preloads())
 
-      if scope.kind == :runner,
+      if Worker.worker?(item, scope),
         do: Queries.WorkItems.with_allocation(item),
         else: item
     else
@@ -76,6 +77,7 @@ defmodule Matara.Work.UseCases.WorkItems do
            scope
            |> Queries.WorkItems.troubled(id)
            |> Page.paginate(:id, page, & &1, Ids.work_item_id_format()) do
+      page = Queries.WorkItems.with_blockers(page)
       {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
     end
   end
@@ -196,6 +198,53 @@ defmodule Matara.Work.UseCases.WorkItems do
     end
   end
 
+  def assign_worker(scope, work_item_id, worker) do
+    with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
+         :ok <- Bodyguard.permit(Work, :assign_worker, scope, item) do
+      params = %{work_item_id: item.id, worker: worker}
+      append(item.work_order_id, &WorkOrder.assign_worker(&1, params), %{}, [])
+    end
+  end
+
+  def raise_blocker(scope, work_item_id, attrs) do
+    with {:ok, params} <- Params.raise_blocker(attrs),
+         {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
+         :ok <- Bodyguard.permit(Work, :raise_blocker, scope, item) do
+      params = %{
+        blocker_id: params.id || Ids.new_blocker_id(),
+        work_item_id: item.id,
+        reason: params.reason,
+        detail: params.detail,
+        raised_by: Worker.principal(scope)
+      }
+
+      with {:ok, _work_order} <-
+             append(item.work_order_id, &WorkOrder.raise_blocker(&1, params), %{}, []),
+           do: {:ok, Repo.get!(Views.Blocker, params.blocker_id)}
+    end
+  end
+
+  def clear_blocker(scope, work_item_id, blocker_id, attrs) do
+    with {:ok, params} <- Params.clear_blocker(attrs),
+         {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
+         {:ok, blocker_id} <- find_blocker_id(blocker_id),
+         :ok <- Bodyguard.permit(Work, :clear_blocker, scope, item) do
+      {params, texts} =
+        params
+        |> Map.merge(%{
+          blocker_id: blocker_id,
+          work_item_id: item.id,
+          cleared_by_user_id: user_id(scope),
+          cleared_by: Worker.principal(scope)
+        })
+        |> Text.refer(item.work_order_id, [:reason])
+
+      with {:ok, _work_order} <-
+             append(item.work_order_id, &WorkOrder.clear_blocker(&1, params), texts, []),
+           do: {:ok, Repo.get!(Views.Blocker, blocker_id)}
+    end
+  end
+
   def report_spend(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.report_spend(attrs),
          {:ok, params} <- authorize_work_item(scope, :report_spend, work_item_id, params),
@@ -225,6 +274,13 @@ defmodule Matara.Work.UseCases.WorkItems do
   def user_id(_scope), do: nil
 
   defp append(id, action, texts, opts), do: UseCases.WorkOrders.append(id, action, texts, opts)
+
+  defp find_blocker_id(id) do
+    case Ids.parse_blocker_id(id) do
+      {:ok, id} -> {:ok, id}
+      :error -> {:error, :not_found}
+    end
+  end
 
   defp paginate_work_items(query, page) do
     with {:ok, page} <- Page.paginate(query, :id, page, & &1, Ids.work_item_id_format()) do
@@ -294,7 +350,9 @@ defmodule Matara.Work.UseCases.WorkItems do
   defp target(%{supplier: name}) when is_binary(name), do: {:name, name}
   defp target(%{supplying_station_id: id}), do: {:id, id}
 
-  defp check_budget_change(%Scope{kind: :runner}, delta) when delta <= 0,
+  defp check_budget_change(%Scope{kind: :user}, _delta), do: :ok
+
+  defp check_budget_change(_scope, delta) when delta <= 0,
     do: {:error, {:rule, "A Station can only add budget to a child item."}}
 
   defp check_budget_change(_scope, _delta), do: :ok

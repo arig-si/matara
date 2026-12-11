@@ -51,7 +51,7 @@ defmodule MataraWeb.Components.Molecules.Gantt do
             selected={item.id == @data.selected_id}
             title={title(item)}
             station={unless item.root?, do: item.station}
-            mark={if(item.on_hold?, do: "On hold")}
+            mark={if(item.blocked?, do: "Blocked")}
             bars={item.bars}
           />
           <Band.band
@@ -87,7 +87,7 @@ defmodule MataraWeb.Components.Molecules.Gantt do
               selected={elem(entry, 1).id == @data.selected_id}
               title={title(elem(entry, 1))}
               station={unless elem(entry, 1).root?, do: elem(entry, 1).station}
-              mark={if(elem(entry, 1).on_hold?, do: "On hold")}
+              mark={if(elem(entry, 1).blocked?, do: "Blocked")}
               bars={elem(entry, 1).bars}
             />
           <% end %>

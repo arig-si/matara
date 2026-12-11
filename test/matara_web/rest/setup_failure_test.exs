@@ -98,7 +98,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     refute JSON.encode!(resource(lead_runner, :get, "/items/#{root}/agent")) =~ @script
   end
 
-  test "a setup give-up tail stays private to Work Order viewers and clears with the hold",
+  test "a setup give-up tail stays private to Work Order viewers and clears with the Blocker",
        context do
     %{
       projections: projections,
@@ -135,9 +135,13 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     WorkProjections.settle(projections)
     watch_session_telemetry(child)
 
-    assert %{"held_kind" => "gave_up"} = receipt = resource(runner, :put, report_path, report)
+    assert %{"blocker" => %{"reason" => "gave_up"}} =
+             receipt = resource(runner, :put, report_path, report)
+
     WorkProjections.settle(projections)
-    assert %{"held_kind" => "gave_up", "held_detail" => @reason} = resource(owner, :get, item)
+
+    assert %{"blockers" => [%{"reason" => "gave_up", "detail" => @reason}]} =
+             resource(owner, :get, item)
 
     refute Map.has_key?(receipt, "setup_output")
     refute JSON.encode!(receipt) =~ "setup-output-marker"
@@ -184,6 +188,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     resource(runner, :put, report_path, %{report | "setup_output" => ""})
     assert %{"setup_output" => ""} = resource(owner, :get, item)
     resource(lead_runner, :post, item <> "/actions/retry")
+    WorkProjections.settle(projections)
     resource(runner, :put, report_path, %{report | "setup_output" => ""})
     assert %{"setup_output" => nil} = resource(owner, :get, item)
   end
@@ -205,10 +210,11 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     assert %{"setup_output" => nil} = resource(owner, :get, item)
   end
 
-  test "order lists and detail expose the root hold without replacing its lifecycle state", ctx do
+  test "order lists and detail say the root is blocked without replacing its lifecycle state",
+       ctx do
     path = "/orders/#{ctx.order}"
-    assert %{"state" => "in_work", "held_kind" => nil} = resource(ctx.owner, :get, path)
-    assert [%{"state" => "in_work", "held_kind" => nil}] = resource(ctx.owner, :get, "/orders")
+    assert %{"state" => "in_work", "blocked" => false} = resource(ctx.owner, :get, path)
+    assert [%{"state" => "in_work", "blocked" => false}] = resource(ctx.owner, :get, "/orders")
 
     resource(ctx.lead_runner, :put, "/items/#{ctx.root}/session", %{
       "status" => "gave_up",
@@ -216,16 +222,17 @@ defmodule MataraWeb.Rest.SetupFailureTest do
       "reason" => @reason
     })
 
+    WorkProjections.settle(ctx.projections)
     detail = request(ctx.owner, :get, path)
     assert_operation_response(detail, "get_order")
 
-    assert %{"data" => %{"state" => "in_work", "held_kind" => "gave_up"}} =
+    assert %{"data" => %{"state" => "in_work", "blocked" => true}} =
              json_response(detail, 200)
 
     list = request(ctx.owner, :get, "/orders")
     assert_operation_response(list, "list_orders")
 
-    assert %{"data" => [%{"state" => "in_work", "held_kind" => "gave_up"}]} =
+    assert %{"data" => [%{"state" => "in_work", "blocked" => true}]} =
              json_response(list, 200)
   end
 

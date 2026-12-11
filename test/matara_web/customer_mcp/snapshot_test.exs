@@ -10,7 +10,6 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   alias Matara.Work
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkItemRunner
-  alias Matara.Work.Views.WorkItemWanted
   alias Matara.Work.Views.WorkOrderHistoryEntry
   alias Matara.WorkProjections
   alias MataraWeb.CustomerMcp.Snapshot
@@ -292,27 +291,20 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     since = DateTime.to_iso8601(@early)
     silence = %{"since" => since, "run" => 0, "heard_at" => since}
 
-    update_runner(grandchild,
-      held: :not_responding,
-      silences: 1,
-      heard: %{"at" => since, "run" => 0}
-    )
+    update_runner(grandchild, silences: 1, heard: %{"at" => since, "run" => 0})
 
-    update_wanted(grandchild,
-      value: "idle",
-      hold: :not_responding,
-      hold_detail: nil,
-      reason: "held_not_responding",
-      detail: "No response",
-      since: @early,
-      run: 0
-    )
+    {:ok, blocker} =
+      Work.raise_blocker(worker_scope(grandchild), grandchild, %{
+        "reason" => "not_responding",
+        "detail" => "No response"
+      })
 
     hold = %{
-      "kind" => "hold",
-      "held_kind" => "not_responding",
-      "held_detail" => "No response",
-      "since" => since
+      "kind" => "blocker",
+      "blocker_id" => to_string(blocker.id),
+      "reason" => "not_responding",
+      "detail" => "No response",
+      "since" => DateTime.to_iso8601(blocker.raised_at)
     }
 
     silence = Map.put(silence, "kind", "not_responding")
@@ -336,12 +328,12 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              snapshot(ctx.submitter, order)
   end
 
-  test "crash and Hold are separate findings and a retried image report stays cleared", ctx do
+  test "crash and Blocker are separate findings and a retried image report stays cleared", ctx do
     %{order: order, root: root, runner: runner} = submit(ctx)
     crash = child(runner, root, ctx.build)
     image = child(runner, root, ctx.sibling)
 
-    assert {:ok, %{held_kind: "crashes", actual: actual}} =
+    assert {:ok, %{blocker: %{"reason" => "crashes"}, actual: actual}} =
              report_actual(ctx.runtime, crash, %{
                "value" => "crashed",
                "crashes" => 3,
@@ -349,7 +341,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
                "run" => 1
              })
 
-    assert {:ok, %{held_kind: "image_incompatible"}} =
+    assert {:ok, %{blocker: %{"reason" => "image_incompatible"}}} =
              report_actual(ctx.runtime, image, %{
                "value" => "image_incompatible",
                "reason" => "Missing support",
@@ -364,7 +356,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
                  %{
                    "work_item_id" => ^crash,
                    "findings" => [
-                     %{"kind" => "hold", "held_kind" => "crashes"},
+                     %{"kind" => "blocker", "reason" => "crashes"},
                      %{
                        "kind" => "crashed",
                        "crashes" => 3,
@@ -378,9 +370,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
                    "work_item_id" => ^image,
                    "findings" => [
                      %{
-                       "kind" => "hold",
-                       "held_kind" => "image_incompatible",
-                       "held_detail" => "Missing support"
+                       "kind" => "blocker",
+                       "reason" => "image_incompatible",
+                       "detail" => "Missing support"
                      }
                    ]
                  }
@@ -388,7 +380,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              }
            } = snapshot(ctx.submitter, order)
 
-    assert %{actual: %{"value" => "image_incompatible"}, held_kind: nil} =
+    assert %{actual: %{"value" => "image_incompatible"}, blockers: []} =
              act(ctx.owner, image, "retry", %{})
 
     assert %{"trouble" => %{"data" => [%{"work_item_id" => ^crash}], "next_after" => nil}} =
@@ -479,7 +471,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
     act(runner, root, "commit", %{"understanding" => "Ready"})
 
-    assert {:ok, %{held_kind: "gave_up"}} =
+    assert {:ok, %{blocker: %{"reason" => "gave_up"}}} =
              report_session(runner, root, %{
                "status" => "gave_up",
                "reason" => "Stuck",
@@ -502,10 +494,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
                    "work_item_id" => ^root,
                    "findings" => [
                      %{
-                       "kind" => "hold",
-                       "held_kind" => "gave_up",
-                       "held_detail" => "Stuck",
-                       "since" => nil
+                       "kind" => "blocker",
+                       "reason" => "gave_up",
+                       "detail" => "Stuck"
                      }
                    ]
                  }
@@ -541,7 +532,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              "customer_id" => nil,
              "due_on" => nil,
              "state" => "in_handoff",
-             "held_kind" => nil,
+             "blocked" => false,
              "budget_nano" => 10_000,
              "spent_nano" => 7,
              "root" => %{
@@ -703,9 +694,6 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
       conflict_target: :id
     )
   end
-
-  defp update_wanted(id, fields),
-    do: WorkItemWanted |> Repo.get!(TypeID.from_string!(id)) |> change(fields) |> Repo.update!()
 
   defp event(item, kind) do
     WorkProjections.settle(Process.get(:projections))

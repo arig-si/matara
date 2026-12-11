@@ -85,9 +85,17 @@ defmodule MataraWeb.Rest.Schemas do
           parked_since: item.parked_since,
           actual: item.actual,
           session: item.session,
-          held_kind: item.held_kind,
+          blocker:
+            nullable_object(%{
+              id: work_id("blk"),
+              reason: runtime_blocker_reason(),
+              detail: nullable(text(2_000)),
+              run: counter(0),
+              since: timestamp()
+            }),
           silences: item.silences
         }),
+      "Blocker" => blocker(),
       "Revision" =>
         object(
           Map.merge(revision_fields(), %{
@@ -235,13 +243,35 @@ defmodule MataraWeb.Rest.Schemas do
   def timestamp, do: %Schema{type: :string, format: :"date-time"}
 
   defp wanted_value, do: enum(~w(running idle stopped))
-  defp held_kind, do: enum(~w(gave_up crashes not_responding image_incompatible))
+  defp runtime_blocker_reason, do: enum(~w(gave_up crashes not_responding image_incompatible))
+  defp wanted_reason, do: enum(~w(customer budget ask))
 
-  defp wanted_reason,
+  defp runtime_wanted_reason,
     do:
       enum(
         ~w(customer budget ask held_gave_up held_crashes held_not_responding held_image_incompatible)
       )
+
+  def work_wanted do
+    nullable_object(%{
+      value: wanted_value(),
+      ask_id: nullable(work_id("ask")),
+      reason: nullable(wanted_reason()),
+      since: timestamp()
+    })
+  end
+
+  def blocker do
+    object(%{
+      id: work_id("blk"),
+      item_id: work_item_id(),
+      reason: required_text(100),
+      detail: nullable(text(20_000)),
+      raised_by: text(),
+      raised_at: timestamp(),
+      cleared_at: nullable(timestamp())
+    })
+  end
 
   def ask_state, do: enum(~w(open answered closed))
 
@@ -312,7 +342,7 @@ defmodule MataraWeb.Rest.Schemas do
       created_at: timestamp(),
       submitted_by: order_submitter(),
       state: item_state(),
-      held_kind: %{nullable(held_kind()) | description: "Current hold on the root Work Item."},
+      blocked: %{boolean() | description: "Whether the root Work Item has an open Blocker."},
       budget_nano: integer(1),
       spent_nano: integer(0)
     })
@@ -359,7 +389,15 @@ defmodule MataraWeb.Rest.Schemas do
       work_item_id: work_item_id(),
       supplying_station_id: id(),
       station_name: key(),
-      wanted: item.wanted,
+      wanted:
+        object(%{
+          value: wanted_value(),
+          ask_id: nullable(work_id("ask")),
+          reason: nullable(runtime_wanted_reason()),
+          detail: nullable(text(2_000)),
+          since: timestamp(),
+          run: counter(0)
+        }),
       actual: item.actual,
       image: nullable(text()),
       profile: selected_profile()
@@ -398,6 +436,7 @@ defmodule MataraWeb.Rest.Schemas do
       handoff_rounds: integer(0),
       push_back_round: item.push_back_count,
       pending: integer(0),
+      wanted: work_wanted(),
       attachments:
         array(
           object(%{
@@ -437,7 +476,10 @@ defmodule MataraWeb.Rest.Schemas do
   end
 
   defp setup_output do
-    %{nullable(text(2_000)) | description: "User only. Null without a current setup hold."}
+    %{
+      nullable(text(2_000))
+      | description: "User only. Null unless the Runtime raised a gave_up Blocker."
+    }
   end
 
   defp item_fields do
@@ -460,19 +502,10 @@ defmodule MataraWeb.Rest.Schemas do
       not_responding:
         nullable(object(%{since: timestamp(), run: counter(0), heard_at: nullable(timestamp())})),
       silences: counter(0),
-      held_kind: nullable(held_kind()),
-      held_detail: nullable(text(2_000)),
+      blockers: %{array(blocker()) | description: "The open Blockers of the Work Item."},
       push_back_count: integer(0),
       commitment: nullable(text(100_000)),
-      wanted:
-        nullable_object(%{
-          value: wanted_value(),
-          ask_id: nullable(work_id("ask")),
-          reason: nullable(wanted_reason()),
-          detail: nullable(text(2_000)),
-          since: timestamp(),
-          run: counter(0)
-        }),
+      wanted: work_wanted(),
       actual:
         nullable(
           object(%{

@@ -1,9 +1,7 @@
 defmodule Matara.Work.WantedTest do
   use ExUnit.Case, async: true
 
-  alias Matara.Work.Events.RunnerHeld
-  alias Matara.Work.Events.RunnerRetried
-  alias Matara.Work.Events.RunnerRunDecided
+  alias Matara.Work.Events.BlockerRaised
   alias Matara.Work.Ids
   alias Matara.Work.Wanted
   alias Matara.Work.WorkOrder
@@ -104,15 +102,13 @@ defmodule Matara.Work.WantedTest do
 
   defp last_ask_id(story, id), do: List.last(story.work_order.work_items[id].ask_ids)
 
-  defp held(story, id, reason, detail),
-    do: record(story, %RunnerHeld{work_item_id: id, reason: reason, detail: detail, run: 0})
-
-  defp retried(story, id) do
-    record(story, %RunnerRetried{
+  defp blocked(story, id, reason) do
+    record(story, %BlockerRaised{
+      blocker_id: Ids.new_blocker_id(),
       work_item_id: id,
       work_order_id: story.work_order.id,
-      released: :crashes,
-      at: @start
+      reason: reason,
+      raised_by: "runner:#{id}/1"
     })
   end
 
@@ -131,14 +127,14 @@ defmodule Matara.Work.WantedTest do
 
   defp wanted(story, id) do
     row = project(story).rows[id]
-    {row.value, row.ask_id, row.reason, row.detail}
+    {row.value, row.ask_id, row.reason}
   end
 
   test "wants the runner of a Work Item in handoff or in work running", ctx do
     known = project(ctx.story)
 
     for id <- [ctx.root, ctx.child, ctx.grandchild] do
-      assert %{value: "running", ask_id: nil, reason: nil, detail: nil, run: 0} = known.rows[id]
+      assert %{value: "running", ask_id: nil, reason: nil} = known.rows[id]
     end
   end
 
@@ -146,7 +142,7 @@ defmodule Matara.Work.WantedTest do
     story =
       act(ctx.story, :return_work_item, %{work_item_id: ctx.grandchild, result: "Done"})
 
-    assert wanted(story, ctx.grandchild) == {"idle", nil, "customer", nil}
+    assert wanted(story, ctx.grandchild) == {"idle", nil, "customer"}
 
     id = Ids.new_work_item_id()
 
@@ -155,7 +151,7 @@ defmodule Matara.Work.WantedTest do
       |> create_child(ctx.grandchild, id, 5)
       |> act(:push_back_work_item, %{work_item_id: id, reasons: "Which box?", handoff_rounds: 3})
 
-    assert wanted(story, id) == {"idle", nil, "customer", nil}
+    assert wanted(story, id) == {"idle", nil, "customer"}
   end
 
   test "wants it stopped once its Work Item is accepted or cancelled", ctx do
@@ -163,9 +159,8 @@ defmodule Matara.Work.WantedTest do
       ctx.story
       |> act(:return_work_item, %{work_item_id: ctx.grandchild, result: "Done"})
       |> act(:accept_work_item, %{work_item_id: ctx.grandchild, accepted_by_user_id: nil})
-      |> held(ctx.grandchild, :crashes, "crashed")
 
-    assert wanted(story, ctx.grandchild) == {"stopped", nil, nil, nil}
+    assert wanted(story, ctx.grandchild) == {"stopped", nil, nil}
 
     story =
       act(ctx.story, :cancel_work_item, %{
@@ -174,37 +169,37 @@ defmodule Matara.Work.WantedTest do
         cancelled_by_user_id: nil
       })
 
-    assert wanted(story, ctx.child) == {"stopped", nil, nil, nil}
-    assert wanted(story, ctx.grandchild) == {"stopped", nil, nil, nil}
-    assert wanted(story, ctx.root) == {"running", nil, nil, nil}
+    assert wanted(story, ctx.child) == {"stopped", nil, nil}
+    assert wanted(story, ctx.grandchild) == {"stopped", nil, nil}
+    assert wanted(story, ctx.root) == {"running", nil, nil}
   end
 
   test "wants it idle while it waits on an open Ask, the oldest first", ctx do
     story = ctx.story |> ask(ctx.grandchild, :customer) |> ask(ctx.grandchild, :customer)
     [first, second] = story.work_order.work_items[ctx.grandchild].ask_ids
-    assert wanted(story, ctx.grandchild) == {"idle", first, "ask", nil}
+    assert wanted(story, ctx.grandchild) == {"idle", first, "ask"}
 
     story = answer(story, first)
-    assert wanted(story, ctx.grandchild) == {"idle", second, "ask", nil}
+    assert wanted(story, ctx.grandchild) == {"idle", second, "ask"}
 
     story = answer(story, second)
-    assert wanted(story, ctx.grandchild) == {"running", nil, nil, nil}
+    assert wanted(story, ctx.grandchild) == {"running", nil, nil}
   end
 
   test "makes the customer of an Ask to the supplier wait, not the supplier", ctx do
     story = ask(ctx.story, ctx.grandchild, :supplier)
     ask_id = last_ask_id(story, ctx.grandchild)
 
-    assert wanted(story, ctx.child) == {"idle", ask_id, "ask", nil}
-    assert wanted(story, ctx.grandchild) == {"running", nil, nil, nil}
+    assert wanted(story, ctx.child) == {"idle", ask_id, "ask"}
+    assert wanted(story, ctx.grandchild) == {"running", nil, nil}
   end
 
   test "does not wait on an Ask that does not wait, nor on one that was closed", ctx do
     story = ask(ctx.story, ctx.grandchild, :customer, false)
-    assert wanted(story, ctx.grandchild) == {"running", nil, nil, nil}
+    assert wanted(story, ctx.grandchild) == {"running", nil, nil}
 
     story = ask(ctx.story, ctx.grandchild, :supplier)
-    assert {"idle", _ask_id, "ask", nil} = wanted(story, ctx.child)
+    assert {"idle", _ask_id, "ask"} = wanted(story, ctx.child)
 
     story =
       act(story, :cancel_work_item, %{
@@ -218,31 +213,22 @@ defmodule Matara.Work.WantedTest do
     assert {known.rows[ctx.child].value, known.rows[ctx.child].reason} == {"running", nil}
   end
 
-  test "wants it idle while its Runner is held, until a retry releases it", ctx do
-    story =
-      ctx.story
-      |> ask(ctx.grandchild, :customer)
-      |> held(ctx.grandchild, :crashes, "crashed 3 times in a row")
-
-    assert wanted(story, ctx.grandchild) ==
-             {"idle", nil, "held_crashes", "crashed 3 times in a row"}
-
-    story = retried(story, ctx.grandchild)
-    ask_id = last_ask_id(story, ctx.grandchild)
-    assert wanted(story, ctx.grandchild) == {"idle", ask_id, "ask", nil}
+  test "keeps wanting it running while it has an open Blocker", ctx do
+    story = blocked(ctx.story, ctx.grandchild, "crashes")
+    assert wanted(story, ctx.grandchild) == {"running", nil, nil}
   end
 
   test "wants the Work Item and every Work Item below it idle while it is paused", ctx do
     story = pause(ctx.story, ctx.child)
 
-    assert wanted(story, ctx.child) == {"idle", nil, "budget", nil}
-    assert wanted(story, ctx.grandchild) == {"idle", nil, "budget", nil}
-    assert wanted(story, ctx.root) == {"running", nil, nil, nil}
+    assert wanted(story, ctx.child) == {"idle", nil, "budget"}
+    assert wanted(story, ctx.grandchild) == {"idle", nil, "budget"}
+    assert wanted(story, ctx.root) == {"running", nil, nil}
 
     story = resume(story, ctx.child)
 
-    assert wanted(story, ctx.child) == {"running", nil, nil, nil}
-    assert wanted(story, ctx.grandchild) == {"running", nil, nil, nil}
+    assert wanted(story, ctx.child) == {"running", nil, nil}
+    assert wanted(story, ctx.grandchild) == {"running", nil, nil}
   end
 
   test "keeps the work below paused while a Work Item above it is still paused", ctx do
@@ -252,33 +238,23 @@ defmodule Matara.Work.WantedTest do
       |> pause(ctx.root)
       |> resume(ctx.grandchild)
 
-    assert wanted(story, ctx.grandchild) == {"idle", nil, "budget", nil}
+    assert wanted(story, ctx.grandchild) == {"idle", nil, "budget"}
 
     story = ctx.story |> pause(ctx.root) |> resume(ctx.root)
     known = project(story)
     assert Enum.map([ctx.child, ctx.grandchild], &known.rows[&1].paused_above) == [false, false]
   end
 
-  test "puts a Hold behind a pause, and the pause behind the customer", ctx do
-    story =
-      ctx.story
-      |> held(ctx.grandchild, :gave_up, "No tools")
-      |> pause(ctx.child)
-
-    assert wanted(story, ctx.grandchild) == {"idle", nil, "budget", nil}
-
-    story = resume(story, ctx.child)
-    assert wanted(story, ctx.grandchild) == {"idle", nil, "held_gave_up", "No tools"}
-
+  test "puts the pause behind the customer", ctx do
     story =
       ctx.story
       |> act(:return_work_item, %{work_item_id: ctx.grandchild, result: "Done"})
       |> pause(ctx.child)
 
-    assert wanted(story, ctx.grandchild) == {"idle", nil, "customer", nil}
+    assert wanted(story, ctx.grandchild) == {"idle", nil, "customer"}
   end
 
-  test "moves since when what is wanted or the Hold changes, and only then", ctx do
+  test "moves since when what is wanted changes, and only then", ctx do
     story = ask(ctx.story, ctx.grandchild, :customer)
     asked = length(story.events) - 1
 
@@ -293,31 +269,16 @@ defmodule Matara.Work.WantedTest do
 
     assert project(story).rows[ctx.grandchild].since == at(asked)
 
-    story = held(story, ctx.grandchild, :crashes, "crashed")
-    held = length(story.events) - 1
-    assert project(story).rows[ctx.grandchild].since == at(held)
+    story = blocked(story, ctx.grandchild, "crashes")
+    assert project(story).rows[ctx.grandchild].since == at(asked)
 
     story = pause(story, ctx.grandchild)
     paused = length(story.events) - 1
     assert project(story).rows[ctx.grandchild].since == at(paused)
-
-    story = retried(story, ctx.grandchild)
-    assert project(story).rows[ctx.grandchild].since == at(length(story.events) - 1)
-  end
-
-  test "keeps the Run its Runner decided on", ctx do
-    story =
-      ctx.story
-      |> record(%RunnerRunDecided{work_item_id: ctx.grandchild, run: 2, cause: :not_responding})
-      |> record(%RunnerRunDecided{work_item_id: ctx.grandchild, run: 1, cause: :retried})
-
-    known = project(story)
-    assert known.rows[ctx.grandchild].run == 2
-    assert known.rows[ctx.grandchild].since == project(ctx.story).rows[ctx.grandchild].since
   end
 
   test "changes nothing for events about Work Items it does not know", ctx do
-    story = ctx.story |> ask(ctx.grandchild, :customer, false) |> held(ctx.child, :crashes, "")
+    story = ctx.story |> ask(ctx.grandchild, :customer, false) |> blocked(ctx.child, "crashes")
     story = answer(story, last_ask_id(story, ctx.grandchild))
 
     for %type{} = event <- story.events,

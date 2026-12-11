@@ -5,13 +5,13 @@ defmodule Matara.Work.Queries.Attachments do
 
   alias Matara.Access.Scope
   alias Matara.Repo
-  alias Matara.Work.Ids
   alias Matara.Work.Views
+  alias Matara.Work.Worker
 
   @doc """
   Selects `1` for the File named `:file` when it is attached to a Work Item of
   its Floor that the scope can read through: any Work Item for a user, its
-  own Work Item for a runner.
+  the Work Items it is the Worker of for anyone else.
   """
   def attached_files(scope) do
     from attachment in visible(scope),
@@ -31,17 +31,8 @@ defmodule Matara.Work.Queries.Attachments do
 
   defp visible(%Scope{kind: :user}), do: Views.WorkItemAttachment
 
-  defp visible(%Scope{kind: :runner, subject_id: item_id}) do
-    case Ids.parse_work_item_id(item_id) do
-      {:ok, id} ->
-        from attachment in Views.WorkItemAttachment, where: attachment.work_item_id == ^id
-
-      :error ->
-        none()
-    end
+  defp visible(scope) do
+    from attachment in Views.WorkItemAttachment,
+      where: attachment.work_item_id in subquery(Worker.work_item_ids(scope))
   end
-
-  defp visible(_scope), do: none()
-
-  defp none, do: from(attachment in Views.WorkItemAttachment, where: false)
 end

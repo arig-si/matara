@@ -15,8 +15,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
          {:ok, entries} <- history(scope, id) do
       topology = Revisions.revision_topology(view.revision_id)
       events = Enum.map(entries, &event/1)
-      holds = EventFacts.holds(events)
-      items = Enum.map(item_views, &item(&1, holds))
+      blocks = EventFacts.blocks(events)
+      items = Enum.map(item_views, &item/1)
       asks = Enum.map(ask_views, &ask(&1, scope))
       order = order(view, items)
       stretches = events |> EventFacts.stretches() |> put_working(item_views)
@@ -45,7 +45,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
          ask_log: EventFacts.ask_log(events),
          send_backs: EventFacts.send_backs(events),
          push_backs: EventFacts.push_backs(events, order.root_item_id),
-         holds: holds,
+         blocks: blocks,
          deliveries: EventFacts.deliveries(events, order.root_item_id),
          selected: selected(items, selected_work_item_id)
        }}
@@ -76,8 +76,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
     }
   end
 
-  defp item(view, holds) do
-    held_kind = view.runner && view.runner.held && to_string(view.runner.held)
+  defp item(view) do
+    blocker = List.first(view.blockers)
 
     %{
       id: to_string(view.id),
@@ -94,18 +94,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
       budget_nano: view.budget_nano,
       spent_nano: view.spent_nano,
       own_spend_nano: view.own_spend_nano,
-      held_kind: held_kind,
-      held_detail: held_detail(view, held_kind, holds)
+      blocked: not is_nil(blocker),
+      blocker_reason: blocker && blocker.reason,
+      blocker_detail: blocker && blocker.detail
     }
-  end
-
-  defp held_detail(_view, nil, _holds), do: nil
-
-  defp held_detail(view, _kind, holds) do
-    current =
-      holds |> Map.get(to_string(view.id), []) |> Enum.find(&is_nil(&1.to))
-
-    (view.wanted && view.wanted.hold_detail) || (current && current.detail)
   end
 
   defp body(nil), do: nil

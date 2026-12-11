@@ -51,7 +51,7 @@ and libgcc, an executable `/bin/sh`, Git on the image's PATH, and writable
 `/tmp`. Debian stable slim with Git is a baseline. HTTPS connections that
 use the Station image's trust store also need trusted CA roots. Matara
 supplies the Runner and its harness adapters from the installed release. A
-definitive launch image rejection puts the Work Item on hold with a reason
+definitive launch image rejection raises a Blocker on the Work Item with a reason
 and a Retry action.
 
 ```sh
@@ -298,7 +298,7 @@ permission to create it.
 ## APIs
 
 - Read the [REST OpenAPI document](docs/openapi.json) offline or fetch it from a running Matara at `/rest/v1/openapi.json`.
-  Order lists and detail include the root Work Item’s nullable `held_kind` alongside its lifecycle `state`.
+  Order lists and detail include `blocked`, whether the root Work Item has an open Blocker, alongside its lifecycle `state`.
   Regenerate the file from the repository root with `mise exec -- mix openapi.spec.json --spec MataraWeb.Rest.ApiSpec --start-app=false --pretty=true docs/openapi.json`.
 
 - Use the [Customer MCP guide](docs/customer-mcp.md) to submit, monitor, and review Work Orders from an MCP client.

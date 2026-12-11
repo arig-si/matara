@@ -18,8 +18,10 @@ defmodule Matara.Work.Views.WorkItem do
   alias Matara.Work.Events.WorkItemResumed
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.Work.Events.WorkItemWorkerAssigned
   alias Matara.Work.Ids
   alias Matara.Work.Text
+  alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItemAttachment
   alias Matara.Work.Views.WorkItemRunner
   alias Matara.Work.Views.WorkItemWanted
@@ -34,6 +36,7 @@ defmodule Matara.Work.Views.WorkItem do
     belongs_to :request_text, Text, type: Ecto.UUID
     belongs_to :acceptance_text, Text, type: Ecto.UUID
     field :profile, :string
+    field :worker, :string
     field :budget_nano, :integer
     field :own_spend_nano, :integer, default: 0
     field :spent_nano, :integer, default: 0
@@ -51,6 +54,11 @@ defmodule Matara.Work.Views.WorkItem do
     has_many :attachments, WorkItemAttachment, foreign_key: :work_item_id
     has_one :runner, WorkItemRunner, foreign_key: :id
     has_one :wanted, WorkItemWanted, foreign_key: :id
+
+    has_many :blockers, Blocker,
+      foreign_key: :work_item_id,
+      where: [cleared_at: nil],
+      preload_order: [asc: :raised_at]
   end
 
   def project(multi, %WorkItemCreated{} = event) do
@@ -157,6 +165,9 @@ defmodule Matara.Work.Views.WorkItem do
 
   def project(multi, %WorkItemProfileChanged{} = event),
     do: set(multi, event, :profile_changed, profile: event.profile)
+
+  def project(multi, %WorkItemWorkerAssigned{} = event),
+    do: set(multi, event, :worker_assigned, worker: event.worker)
 
   def project(multi, _event), do: multi
 

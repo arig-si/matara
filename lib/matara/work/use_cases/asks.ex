@@ -8,11 +8,11 @@ defmodule Matara.Work.UseCases.Asks do
   alias Matara.Repo
   alias Matara.Work
   alias Matara.Work.Ids
-  alias Matara.Work.Policy
   alias Matara.Work.Queries
   alias Matara.Work.Text
   alias Matara.Work.UseCases
   alias Matara.Work.Views
+  alias Matara.Work.Worker
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Params
 
@@ -120,7 +120,7 @@ defmodule Matara.Work.UseCases.Asks do
 
   defp ask_to(scope, item) do
     with :ok <- Bodyguard.permit(Work, :post_ask, scope, item) do
-      {:ok, if(Policy.supplier?(item, scope), do: :customer, else: :supplier)}
+      {:ok, if(Worker.worker?(item, scope), do: :customer, else: :supplier)}
     end
   end
 end

@@ -28,11 +28,13 @@ without changing the item. `wanted.run` requests a replacement. Image
 rejections also observe the Wanted generation floor.
 
 Keep the item's home and work volumes when replacing a runner. Session
-recovery belongs to the runner. Matara sets holds for image rejection,
-give-up, repeated crashes and repeated silences. The silence detail reports the count and the
-heartbeat threshold in seconds. An Owner may retry any held Work Item through
-`POST /rest/v1/items/{id}/actions/retry`. The parent Station retains retry
-access to its held children.
+recovery belongs to the runner. Matara raises a Blocker on the Work Item for
+an image rejection, a give-up, repeated crashes and repeated silences, as the
+principal of the current Run, and starts no new Run while it is open. The
+silence detail reports the count and the heartbeat threshold in seconds.
+A member, the customer or the Worker of the Work Item may clear it through
+`POST /rest/v1/items/{id}/actions/retry`, which clears the Runtime's Blocker,
+or `POST /rest/v1/items/{id}/blockers/{blocker_id}/clear`.
 
 Provide `MATARA_URL`, `MATARA_RUN`,
 `MATARA_STATION_ID`, `MATARA_WORK_ITEM_ID`, and
@@ -66,7 +68,10 @@ Authorization: Bearer <runtime-token>
 The list includes a Work Item until Wanted and Actual are both stopped.
 The image comes from `runtime.docker.image` on the Work Order's Revision.
 Image, selected profile and Actual can each be null. A waited Ask sets Wanted
-to `idle` with `reason: "ask"` and the open Ask’s ID in `ask_id`.
+to `idle` with `reason: "ask"` and the open Ask’s ID in `ask_id`. While the
+Runtime's Blocker is open and the Work Item is not stopped, Wanted is `idle`
+with `reason: "held_<reason>"`, where the reason is `gave_up`, `crashes`,
+`not_responding` or `image_incompatible`, and the Blocker's detail in `detail`.
 
 ```http
 GET /rest/v1/floors/019adaa0-0000-7000-8000-000000000001/runs HTTP/1.1
@@ -159,18 +164,19 @@ integer `run` explicitly and give a nonblank human-readable `reason` of at most
 ```
 
 A new rejection requires Wanted to be `running`. The response immediately
-shows the typed Actual, `held_kind: image_incompatible`, the reason in
-`held_detail`, and Wanted `idle` with reason `held_image_incompatible` and
-the same detail. Repeating the same generation and reason leaves the hold
-and history unchanged. Reports below either generation floor return 409,
-as do new rejections while Wanted is idle or stopped. While the image hold
-is active, late launch reports cannot replace the typed Actual. Report
-`stopped` normally for terminal cleanup.
+shows the typed Actual and the runner's `blocker` with reason
+`image_incompatible` and the reason in `detail`; the runs list shows Wanted
+`idle` with reason `held_image_incompatible` and the same detail. Repeating
+the same generation and reason leaves the Blocker and history unchanged.
+Reports below either generation floor return 409, as do new rejections while
+Wanted is idle or stopped. While the Blocker is open, late launch reports
+cannot replace the typed Actual. Report `stopped` normally for terminal
+cleanup.
 
-Retry and other explicit acts that clear the image hold raise `wanted.run`
-past the rejected generation. A delayed copy of the rejection now returns
-409. Retry checks the image again with a fresh generation and keeps the
-item's home and work volumes.
+Clearing the Blocker raises `wanted.run` past the rejected generation. A
+delayed copy of the rejection now returns 409. The next launch checks the
+image again with a fresh generation and keeps the item's home and work
+volumes.
 
 ## Batch runner heartbeats
 

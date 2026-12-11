@@ -20,11 +20,12 @@ defmodule Matara.WorkProjections do
     Projections.Inbox,
     Projections.Wanted,
     Projections.History,
-    Projections.ApprovalClosing
+    Projections.ApprovalClosing,
+    Projections.RunnerBlockers
   ]
 
-  def start do
-    for module <- @modules do
+  def start(modules \\ @modules) do
+    for module <- modules do
       projection = module.projection()
 
       projection = %{

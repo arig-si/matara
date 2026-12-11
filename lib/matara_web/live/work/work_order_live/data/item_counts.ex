@@ -2,7 +2,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ItemCounts do
   @moduledoc false
 
   alias Matara.Work
-  alias MataraWeb.Work.WorkOrderLive.Data.Hold
+  alias MataraWeb.Work.WorkOrderLive.Data.Blocked
 
   def build(%{items: items} = source) do
     %{
@@ -29,7 +29,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ItemCounts do
   end
 
   defp working?(item, source) do
-    item.state == "in_work" and not Hold.held?(item) and
+    item.state == "in_work" and not Blocked.blocked?(item) and
       match?([_ | _], get_in(source.stretches, [item.id, :working]) || [])
   end
 end

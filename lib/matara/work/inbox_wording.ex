@@ -4,7 +4,7 @@ defmodule Matara.Work.InboxWording do
   alias Matara.Money
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
-  alias Matara.Work.Events.RunnerHeld
+  alias Matara.Work.Events.BlockerRaised
   alias Matara.Work.Events.WorkItemAmended
   alias Matara.Work.Events.WorkItemBudgetChanged
   alias Matara.Work.Events.WorkItemCancelled
@@ -103,16 +103,18 @@ defmodule Matara.Work.InboxWording do
       "\nIt and every item below it that was not accepted are gone: expect no result from them, and do not wait for them."
   end
 
-  defp describe(%RunnerHeld{work_item_id: id} = event, _actor, _text, _entry) do
+  defp describe(%BlockerRaised{work_item_id: id} = event, _actor, _text, _entry) do
     cause =
       case event.reason do
-        :image_incompatible -> "The Runtime rejected the Station image for Work Item #{id}"
-        :crashes -> "The Station supplying Work Item #{id} kept crashing on it"
-        :gave_up -> "The Station supplying Work Item #{id} gave up on it"
+        "image_incompatible" -> "The Runtime rejected the Station image for Work Item #{id}"
+        "crashes" -> "The Station supplying Work Item #{id} kept crashing on it"
+        "not_responding" -> "The Station supplying Work Item #{id} stopped responding on it"
+        "gave_up" -> "The Station supplying Work Item #{id} gave up on it"
+        reason -> "The Worker of Work Item #{id} is blocked (#{reason})"
       end
 
-    "#{cause}, and it is on hold until you decide. Why:\n#{event.detail}\n" <>
-      "retry(item_id: \"#{id}\", reason?) asks for it to be started again as it is; " <>
+    "#{cause}, and it raised a Blocker that stays open until it is cleared. Why:\n#{event.detail}\n" <>
+      "retry(item_id: \"#{id}\", reason?) clears the Runtime's Blocker and starts it again as it is; " <>
       "amend_work_item(item_id: \"#{id}\", reply, title?, request?, acceptance?) changes it first and sends it back to handoff; " <>
       "cancel(item_id: \"#{id}\", reason?) drops it. (reject is only for a result it returned.)"
   end

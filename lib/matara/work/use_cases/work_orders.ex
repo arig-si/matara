@@ -22,7 +22,14 @@ defmodule Matara.Work.UseCases.WorkOrders do
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Params
 
-  @root_preloads [:request_text, :acceptance_text, :commitment_text, :result_text, :runner]
+  @root_preloads [
+    :request_text,
+    :acceptance_text,
+    :commitment_text,
+    :result_text,
+    :runner,
+    :blockers
+  ]
   def get_work_order!(scope, id) do
     with {:ok, work_order} <- Queries.WorkOrders.fetch(id),
          true <- Bodyguard.permit?(Work, :get_work_order, scope, work_order) do
@@ -137,7 +144,8 @@ defmodule Matara.Work.UseCases.WorkOrders do
           &Views.WorkOrder.project/2,
           &Views.WorkItem.project/2,
           &Views.WorkItemAttachment.project/2,
-          &Views.Ask.project/2
+          &Views.Ask.project/2,
+          &Views.Blocker.project/2
         ]
       )
 

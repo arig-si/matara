@@ -9,6 +9,7 @@ defmodule Matara.Work.Policy do
   alias Matara.Repo
   alias Matara.Work.ApprovalRequest
   alias Matara.Work.Queries
+  alias Matara.Work.Worker
 
   @item_reads %{
     get_work_item: "read",
@@ -16,8 +17,7 @@ defmodule Matara.Work.Policy do
     get_budget: "read the budget of"
   }
 
-  # Each message completes "Only the supplier of Work Item <id> can ".
-  @supplier_actions %{
+  @worker_actions %{
     commit: "commit it.",
     push_back: "push back it.",
     return: "return it.",
@@ -37,7 +37,8 @@ defmodule Matara.Work.Policy do
     read_approval_revision: "read the approval revision of it.",
     read_input: "read the input Files of it.",
     append_transcript: "append to the transcript of it.",
-    create_repository: "create a Repository on it."
+    create_repository: "create a Repository on it.",
+    raise_blocker: "raise a Blocker on it."
   }
 
   @customer_actions %{
@@ -71,26 +72,28 @@ defmodule Matara.Work.Policy do
   @impl true
   def authorize(:submit_work_order, scope, _params) when is_member(scope), do: true
 
-  def authorize(:list_work_orders, %Scope{kind: kind}, _params) when kind in [:user, :runner],
+  def authorize(:list_work_orders, %Scope{kind: :user}, _params), do: true
+  def authorize(:list_work_orders, %Scope{principal: %{}}, _params), do: true
+
+  def authorize(:assign_worker, %Scope{kind: kind}, _item) when kind in [:runtime, :system],
     do: true
+
+  def authorize(:raise_blocker, %Scope{kind: :system}, _item), do: true
 
   def authorize(action, %Scope{kind: :user}, _params) when action in @user_actions, do: true
   def authorize(action, %Scope{kind: :runtime}, _params) when action in @runtime_actions, do: true
   def authorize(:revoke_runner_token, scope, _params) when is_admin(scope), do: true
 
-  def authorize(action, %Scope{kind: kind} = scope, item)
-      when is_map_key(@item_reads, action) and kind in [:user, :runner] do
+  def authorize(action, scope, item) when is_map_key(@item_reads, action) do
     reader?(item, scope) ||
       forbidden(
-        "Only a user or the runner of Work Item #{item.id} can #{@item_reads[action]} it."
+        "Only a user or the Worker of Work Item #{item.id} can #{@item_reads[action]} it."
       )
   end
 
-  def authorize(:read_extension, %Scope{kind: kind}, _item) when kind != :runner, do: false
-
-  def authorize(action, scope, item) when is_map_key(@supplier_actions, action) do
-    supplier?(item, scope) ||
-      forbidden("Only the supplier of Work Item #{item.id} can #{@supplier_actions[action]}")
+  def authorize(action, scope, item) when is_map_key(@worker_actions, action) do
+    Worker.worker?(item, scope) ||
+      forbidden("Only the Worker of Work Item #{item.id} can #{@worker_actions[action]}")
   end
 
   def authorize(action, scope, item) when is_map_key(@customer_actions, action) do
@@ -98,17 +101,19 @@ defmodule Matara.Work.Policy do
       forbidden("Only the customer of Work Item #{item.id} can #{@customer_actions[action]} it.")
   end
 
-  def authorize(:retry_runner, %Scope{kind: :user, role: :owner}, _item), do: true
+  def authorize(:clear_blocker, scope, _item) when is_member(scope), do: true
 
-  def authorize(:retry_runner, scope, item) do
-    customer?(item, scope) ||
-      forbidden("Only an owner or the customer can retry the runner of Work Item #{item.id}.")
+  def authorize(:clear_blocker, scope, item) do
+    (Worker.worker?(item, scope) or customer?(item, scope)) ||
+      forbidden(
+        "Only a member, the customer or the Worker of Work Item #{item.id} can clear its Blockers."
+      )
   end
 
   def authorize(:post_ask, scope, item) do
-    (supplier?(item, scope) or (scope.kind == :runner and customer?(item, scope))) ||
+    (Worker.worker?(item, scope) or Worker.worker_of?(item.parent_id, scope)) ||
       forbidden(
-        "Only the supplier of Work Item #{item.id} or the runner of its parent can ask about it."
+        "Only the Worker of Work Item #{item.id} or the Worker of its parent can ask about it."
       )
   end
 
@@ -120,19 +125,18 @@ defmodule Matara.Work.Policy do
   def authorize(:list_repositories, scope, work_order),
     do: order_reader(scope, work_order, "list the Repositories of")
 
-  def authorize(:push_repository, %Scope{kind: :runner} = scope, work_order) do
-    order_reader?(work_order, scope) ||
+  def authorize(:push_repository, scope, work_order) do
+    Worker.works_in?(work_order.id, scope) ||
       forbidden(
-        "Only the runner of a Work Item of Work Order #{work_order.id} can push to its " <>
+        "Only the Worker of a Work Item of Work Order #{work_order.id} can push to its " <>
           "Repositories."
       )
   end
 
   def authorize(:list_waiting_approval_requests, %Scope{kind: :user}, _work_order), do: true
 
-  def authorize(action, %Scope{kind: kind} = scope, work_order)
-      when is_map_key(@order_reads, action) and kind in [:user, :runner],
-      do: order_reader(scope, work_order, @order_reads[action])
+  def authorize(action, scope, work_order) when is_map_key(@order_reads, action),
+    do: order_reader(scope, work_order, @order_reads[action])
 
   def authorize(:answer, scope, ask) do
     Queries.Asks.ask_addressed_to?(ask, scope) ||
@@ -150,34 +154,19 @@ defmodule Matara.Work.Policy do
 
   def authorize(_action, _scope, _params), do: false
 
-  def supplier?(item, %Scope{kind: :runner} = scope),
-    do: scope.subject_id == to_string(item.id) and scope.station_id == item.station_id
-
-  def supplier?(_item, _scope), do: false
-
   def customer?(%{parent_id: nil}, scope) when is_member(scope), do: true
-
-  def customer?(%{parent_id: parent_id} = item, %Scope{kind: :runner} = scope)
-      when not is_nil(parent_id),
-      do:
-        scope.subject_id == to_string(parent_id) and scope.station_id == item.customer_station_id
-
-  def customer?(_item, _scope), do: false
+  def customer?(%{parent_id: nil}, _scope), do: false
+  def customer?(%{parent_id: parent_id}, scope), do: Worker.worker_of?(parent_id, scope)
 
   defp reader?(_item, %Scope{kind: :user}), do: true
-  defp reader?(item, %Scope{kind: :runner} = scope), do: scope.subject_id == to_string(item.id)
+  defp reader?(item, scope), do: Worker.worker?(item, scope)
 
-  defp order_reader?(_work_order, %Scope{kind: :user}), do: true
-
-  defp order_reader?(work_order, %Scope{kind: :runner, subject_id: item_id}),
-    do: Queries.WorkItems.in_work_order?(item_id, work_order.id)
-
-  defp order_reader?(_work_order, _scope), do: false
+  defp order_reader(%Scope{kind: :user}, _work_order, _verb), do: true
 
   defp order_reader(scope, work_order, verb) do
-    order_reader?(work_order, scope) ||
+    Worker.works_in?(work_order.id, scope) ||
       forbidden(
-        "Only a user or the runner of a Work Item of Work Order #{work_order.id} can #{verb} it."
+        "Only a user or the Worker of a Work Item of Work Order #{work_order.id} can #{verb} it."
       )
   end
 

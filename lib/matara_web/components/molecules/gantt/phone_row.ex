@@ -30,7 +30,7 @@ defmodule MataraWeb.Components.Molecules.Gantt.PhoneRow do
         <Bar.bar :if={@bars.shown?} kind={:span} left={@bars.span.left} width={@bars.span.width} />
         <Bar.bar :for={w <- @bars.work} kind={:work} left={w.left} width={w.width} />
         <Bar.bar :for={n <- @bars.needs} kind={:needs} left={n.left} width={n.width} />
-        <Bar.bar :for={h <- @bars.held} kind={:held} left={h.left} width={h.width} />
+        <Bar.bar :for={h <- @bars.blocked} kind={:blocked} left={h.left} width={h.width} />
         <i class="gantt-arrow gantt-arrow-left"></i>
         <i class="gantt-arrow gantt-arrow-right"></i>
       </span>

@@ -2,7 +2,6 @@ defmodule Matara.Work.ProfileTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -36,7 +35,7 @@ defmodule Matara.Work.ProfileTest do
     %{
       member: member,
       root: root,
-      supplier: %Scope{kind: :runner, subject_id: to_string(root), station_id: station.id}
+      supplier: worker_scope(to_string(root), station.id)
     }
   end
 

@@ -2,7 +2,6 @@ defmodule Matara.CrossContext.RepositoriesTest do
   use Matara.DataCase, async: false
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -66,8 +65,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
     }
   end
 
-  defp runner(work_item_id, station),
-    do: %Scope{kind: :runner, subject_id: to_string(work_item_id), station_id: station.id}
+  defp runner(work_item_id, station), do: worker_scope(to_string(work_item_id), station.id)
 
   defp create(ctx, attrs), do: CrossContext.create_repository(ctx.supplier, ctx.root, attrs)
 
@@ -90,7 +88,10 @@ defmodule Matara.CrossContext.RepositoriesTest do
 
   defp stored_events(work_order) do
     {:ok, recorded} = EventStore.read(to_string(work_order.id))
-    Enum.map(recorded, &Codec.decode/1)
+
+    recorded
+    |> Enum.map(&Codec.decode/1)
+    |> Enum.reject(&match?(%Matara.Work.Events.WorkItemWorkerAssigned{}, &1))
   end
 
   describe "create_repository/3" do
@@ -128,7 +129,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
 
       assert {:error, {:forbidden, _}} =
                CrossContext.create_repository(
-                 runner(ctx.root, ctx.packer),
+                 stranger_scope(ctx.root, ctx.packer.id, 2),
                  ctx.root,
                  %{"name" => "app"}
                )
@@ -166,7 +167,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
       assert {:ok, %{data: [%{name: "app"}]}} =
                CrossContext.list_repositories(ctx.supplier, id, %{"deliverable" => "true"})
 
-      stranger = runner(Ids.new_work_item_id(), ctx.packer)
+      stranger = stranger_scope(Ids.new_work_item_id(), ctx.packer.id)
       assert {:error, {:forbidden, _}} = CrossContext.list_repositories(stranger, id, %{})
 
       assert {:error, :not_found} =
@@ -185,7 +186,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
       assert {:ok, %{name: "app"}} =
                CrossContext.access_repository(ctx.supplier, id, "app", "receive-pack")
 
-      assert {:error, :forbidden} =
+      assert {:error, {:forbidden, _}} =
                CrossContext.access_repository(ctx.member, id, "app", "receive-pack")
 
       assert {:error, {:unknown_repository, _, "absent"}} =
@@ -194,13 +195,13 @@ defmodule Matara.CrossContext.RepositoriesTest do
 
     test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
       id = to_string(ctx.work_order.id)
-      stranger = runner(Ids.new_work_item_id(), ctx.packer)
+      stranger = stranger_scope(Ids.new_work_item_id(), ctx.packer.id)
 
       assert {:error, {:forbidden, message}} =
                CrossContext.access_repository(stranger, id, "app", "receive-pack")
 
       assert message ==
-               "Only the runner of a Work Item of Work Order #{id} can push to its Repositories."
+               "Only the Worker of a Work Item of Work Order #{id} can push to its Repositories."
 
       assert {:error, {:forbidden, _}} =
                CrossContext.access_repository(stranger, id, "app", "upload-pack")

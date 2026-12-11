@@ -232,7 +232,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     refute Map.has_key?(topology, "setup")
     refute Map.has_key?(topology, "extensions")
 
-    assert {:error, :forbidden} =
+    assert {:error, {:forbidden, _}} =
              extension_for_runner(Accounts.scope_for_user(ctx.user), item, @identifier)
 
     assert {:error, :not_found} =
@@ -266,7 +266,10 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     })
 
     resource(runtime, :put, "/items/#{item}/actual", %{"value" => "running", "run" => 1})
-    resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 2})
+    next = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 2})["token"]
+
+    assert {:error, {:forbidden, _}} = extension_for_runner(scope, item, @identifier)
+    {:ok, scope} = CrossContext.authenticate_token(next)
 
     assert {:ok,
             %{address: ^updated_address, station_data: station_data, context: context} = dispatch} =
@@ -285,7 +288,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
              "station_name" => "clerk",
              "work_order_id" => uuid(order),
              "work_item_id" => uuid(item),
-             "run" => 1
+             "run" => 2
            }
 
     Repo.update_all(Extension, set: [ciphertext: "corrupt"])

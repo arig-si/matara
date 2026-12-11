@@ -2,7 +2,6 @@ defmodule Matara.Work.Projections.InboxTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -69,7 +68,7 @@ defmodule Matara.Work.Projections.InboxTest do
     }
   end
 
-  defp runner(work_item_id), do: %Scope{kind: :runner, subject_id: to_string(work_item_id)}
+  defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
 
   defp settle(ctx) do
     {:ok, events} = EventStore.read(ctx.stream)
