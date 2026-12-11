@@ -7,7 +7,7 @@ defmodule Matara.Runtime.RunsTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
-  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
@@ -84,15 +84,15 @@ defmodule Matara.Runtime.RunsTest do
       for projection <- [
             Projections.Wanted.projection(),
             Projections.Inbox.projection(),
-            Matara.Runtime.Projections.RaisedBlockers.projection(),
-            Matara.Runtime.Projections.ClearedBlockers.projection()
+            Matara.Runtime.Subscribers.RaisedBlockers.subscriber(),
+            Matara.Runtime.Subscribers.ClearedBlockers.subscriber()
           ] do
         projection = %{
           projection
           | name: "#{projection.name}_#{System.unique_integer([:positive])}"
         }
 
-        start_supervised!({Projection, {projection, callers: [self()]}}, id: projection.name)
+        start_supervised!({Subscriber, {projection, callers: [self()]}}, id: projection.name)
         projection
       end
 
@@ -124,7 +124,7 @@ defmodule Matara.Runtime.RunsTest do
       for projection <- ctx.projections,
           do:
             true =
-              EventStore.await_projection(projection, stream, length(events)) in [
+              EventStore.await_subscriber(projection, stream, length(events)) in [
                 :ok,
                 {:error, :event_not_found}
               ]

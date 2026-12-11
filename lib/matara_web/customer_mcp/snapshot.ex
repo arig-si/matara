@@ -73,8 +73,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   defp require_user(%Scope{}), do: {:error, :forbidden}
 
   defp read_snapshot(read) do
-    if Repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox do
-      # The Sandbox checkout already owns the test transaction.
+    if Matara.Environment.sandbox?() do
       read.()
     else
       Repo.transact(fn ->

@@ -11,8 +11,8 @@ defmodule Matara.WorkProjections do
   import ExUnit.Callbacks, only: [start_supervised!: 2]
 
   alias Matara.EventStore
-  alias Matara.EventStore.Projection
   alias Matara.EventStore.Stream
+  alias Matara.EventStore.Subscriber
   alias Matara.Repo
   alias Matara.Work.Projections
 
@@ -20,14 +20,14 @@ defmodule Matara.WorkProjections do
     Projections.Inbox,
     Projections.Wanted,
     Projections.History,
-    Matara.Runtime.Projections.ApprovalClosing,
-    Matara.Runtime.Projections.RaisedBlockers,
-    Matara.Runtime.Projections.ClearedBlockers
+    Matara.Runtime.Subscribers.ApprovalClosing,
+    Matara.Runtime.Subscribers.RaisedBlockers,
+    Matara.Runtime.Subscribers.ClearedBlockers
   ]
 
   def start(modules \\ @modules) do
     for module <- modules do
-      projection = module.projection()
+      projection = subscriber(module)
 
       projection = %{
         projection
@@ -35,12 +35,20 @@ defmodule Matara.WorkProjections do
       }
 
       start_supervised!(
-        {Projection, {projection, callers: [self()], listen: false, poll_interval: :infinity}},
+        {Subscriber, {projection, callers: [self()], listen: false, poll_interval: :infinity}},
         id: projection.name
       )
 
       projection
     end
+  end
+
+  defp subscriber(module) do
+    Code.ensure_loaded!(module)
+
+    if function_exported?(module, :subscriber, 0),
+      do: module.subscriber(),
+      else: module.projection()
   end
 
   def settle(projections) do
@@ -60,7 +68,7 @@ defmodule Matara.WorkProjections do
         {name, version} <- streams,
         do:
           true =
-            EventStore.await_projection(projection, name, version) in [
+            EventStore.await_subscriber(projection, name, version) in [
               :ok,
               {:error, :event_not_found}
             ]

@@ -5,8 +5,7 @@ defmodule Matara.Application do
 
   use Application
 
-  alias Ecto.Adapters.SQL.Sandbox
-  alias Matara.EventStore.Projection
+  alias Matara.Environment
 
   @impl true
   def start(_type, _args) do
@@ -15,17 +14,16 @@ defmodule Matara.Application do
       MataraWeb.Telemetry,
       Matara.Repo,
       Matara.EventStore.Supervisor,
-      Matara.Work.Partition,
-      Matara.Runtime.Partition,
       {MataraWeb.WorkItemMcp.Server, transport: {:streamable_http, start: true}},
       {MataraWeb.CustomerMcp.Server,
        transport: {:streamable_http, start: true}, session_store: false},
       {DNSCluster, query: Application.get_env(:matara, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Matara.PubSub},
-      {Oban, oban_opts()}
+      {Oban, oban_opts()},
+      Matara.Work.Supervisor,
+      Matara.Runtime.Supervisor,
+      MataraWeb.Endpoint
     ]
-
-    children = children ++ heartbeat_children() ++ projections() ++ [MataraWeb.Endpoint]
 
     # See https://elixir.hexdocs.pm/Supervisor.html
     # for other strategies and supported options
@@ -37,32 +35,13 @@ defmodule Matara.Application do
   def oban_opts do
     oban_opts = Application.fetch_env!(:matara, Oban)
 
-    if Code.ensure_loaded?(IEx) and IEx.started?() do
+    if Environment.iex?() do
       oban_opts
       |> Keyword.put(:queues, false)
       |> Keyword.put(:plugins, false)
     else
       oban_opts
     end
-  end
-
-  defp heartbeat_children do
-    if Matara.Repo.config()[:pool] == Sandbox,
-      do: [],
-      else: [Matara.Runtime.Watch]
-  end
-
-  defp projections do
-    if Matara.Repo.config()[:pool] == Sandbox,
-      do: [],
-      else: [
-        {Projection, Matara.Work.Projections.Inbox.projection()},
-        {Projection, Matara.Work.Projections.Wanted.projection()},
-        {Projection, Matara.Work.Projections.History.projection()},
-        {Projection, Matara.Runtime.Projections.ApprovalClosing.projection()},
-        {Projection, Matara.Runtime.Projections.RaisedBlockers.projection()},
-        {Projection, Matara.Runtime.Projections.ClearedBlockers.projection()}
-      ]
   end
 
   # Tell Phoenix to update the endpoint configuration

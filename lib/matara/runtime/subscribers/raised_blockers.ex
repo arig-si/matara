@@ -1,10 +1,10 @@
-defmodule Matara.Runtime.Projections.RaisedBlockers do
+defmodule Matara.Runtime.Subscribers.RaisedBlockers do
   @moduledoc false
 
   alias Ecto.Multi
   alias Matara.Access.Principal
   alias Matara.Access.Scope
-  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Subscriber
   alias Matara.Runtime.Codec
   alias Matara.Runtime.Events.RunsBlocked
   alias Matara.Runtime.Partition
@@ -12,8 +12,8 @@ defmodule Matara.Runtime.Projections.RaisedBlockers do
   alias Matara.Runtime.UseCases
   alias Matara.Work
 
-  def projection do
-    %Projection{
+  def subscriber do
+    %Subscriber{
       name: "runtime_raised_blockers",
       partition: Partition.name(),
       decode: &Codec.decode/1,

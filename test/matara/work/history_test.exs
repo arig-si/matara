@@ -7,7 +7,7 @@ defmodule Matara.Work.HistoryTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
-  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
@@ -66,7 +66,7 @@ defmodule Matara.Work.HistoryTest do
       | name: "work_order_history_#{System.unique_integer([:positive])}"
     }
 
-    start_supervised!({Projection, {projection, callers: [self()]}})
+    start_supervised!({Subscriber, {projection, callers: [self()]}})
 
     %{
       owner: owner,
@@ -88,7 +88,7 @@ defmodule Matara.Work.HistoryTest do
         {:ok, [_ | _] = events} <- [EventStore.read(stream)],
         do:
           true =
-            EventStore.await_projection(ctx.projection, stream, length(events)) in [
+            EventStore.await_subscriber(ctx.projection, stream, length(events)) in [
               :ok,
               {:error, :event_not_found}
             ]
@@ -216,8 +216,8 @@ defmodule Matara.Work.HistoryTest do
   test "writes the Blockers raised and cleared on a Work Item", ctx do
     projections =
       WorkProjections.start([
-        Matara.Runtime.Projections.RaisedBlockers,
-        Matara.Runtime.Projections.ClearedBlockers
+        Matara.Runtime.Subscribers.RaisedBlockers,
+        Matara.Runtime.Subscribers.ClearedBlockers
       ])
 
     {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})

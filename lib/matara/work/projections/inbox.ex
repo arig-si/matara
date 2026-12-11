@@ -5,7 +5,7 @@ defmodule Matara.Work.Projections.Inbox do
 
   alias Ecto.Multi
   alias Matara.Accounts
-  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Work.Codec
   alias Matara.Work.Inbox
@@ -18,7 +18,7 @@ defmodule Matara.Work.Projections.Inbox do
   alias Matara.Work.WorkItemState
 
   def projection do
-    %Projection{
+    %Subscriber{
       name: "work_item_inbox",
       partition: Partition.name(),
       decode: &{&1.event_number, Codec.decode(&1)},

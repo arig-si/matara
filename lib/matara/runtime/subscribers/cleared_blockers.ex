@@ -1,14 +1,14 @@
-defmodule Matara.Runtime.Projections.ClearedBlockers do
+defmodule Matara.Runtime.Subscribers.ClearedBlockers do
   @moduledoc false
 
   alias Ecto.Multi
-  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Subscriber
   alias Matara.Runtime.UseCases
   alias Matara.Work
   alias Matara.Work.Events.BlockerCleared
 
-  def projection do
-    %Projection{
+  def subscriber do
+    %Subscriber{
       name: "runtime_cleared_blockers",
       partition: Work.partition_name(),
       decode: &Work.decode_event/1,

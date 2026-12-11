@@ -4,7 +4,7 @@ defmodule Matara.Work.Projections.Wanted do
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Subscriber
   alias Matara.Work.Codec
   alias Matara.Work.History
   alias Matara.Work.Partition
@@ -15,7 +15,7 @@ defmodule Matara.Work.Projections.Wanted do
   @fields WorkItemWanted.__schema__(:fields) -- [:id]
 
   def projection do
-    %Projection{
+    %Subscriber{
       name: "work_item_wanted",
       partition: Partition.name(),
       decode: &{&1.event_number, &1.created_at, Codec.decode(&1)},
