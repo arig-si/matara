@@ -16,14 +16,9 @@ defmodule Matara.Work.Wanted do
   end
 
   def decide(%{state: state}) when state in @ended_states, do: {"stopped", nil, nil}
-
-  def decide(%{state: state, paused_above: false, addressed_ask_ids: [_ | _]})
-      when state in @customer_states, do: {"running", nil, nil}
-
   def decide(%{state: state}) when state in @customer_states, do: {"idle", nil, "customer"}
   def decide(%{state: :paused}), do: {"idle", nil, "budget"}
   def decide(%{paused_above: true}), do: {"idle", nil, "budget"}
-  def decide(%{addressed_ask_ids: [_ | _]}), do: {"running", nil, nil}
 
   def decide(%{waited_ask_ids: []}), do: {"running", nil, nil}
 
@@ -36,34 +31,11 @@ defmodule Matara.Work.Wanted do
       parent_id: event.parent_id,
       state: event.state,
       paused_above: false,
-      waited_ask_ids: [],
-      addressed_ask_ids: []
+      waited_ask_ids: []
     })
   end
 
-  defp apply_event(%AskAsked{} = event, rows) do
-    rows
-    |> wait_on(event)
-    |> address_to(event)
-  end
-
-  defp apply_event(%type{ask_id: ask_id}, rows) when type in [AskAnswered, AskClosed],
-    do:
-      Map.new(rows, fn {id, row} ->
-        {id,
-         %{
-           row
-           | waited_ask_ids: row.waited_ask_ids -- [ask_id],
-             addressed_ask_ids: row.addressed_ask_ids -- [ask_id]
-         }}
-      end)
-
-  defp apply_event(%{work_item_id: id, state: state}, rows) when not is_nil(state),
-    do: update(rows, id, &%{&1 | state: state})
-
-  defp apply_event(_event, rows), do: rows
-
-  defp wait_on(rows, %{wait: true} = event),
+  defp apply_event(%AskAsked{wait: true} = event, rows),
     do:
       update(
         rows,
@@ -71,17 +43,16 @@ defmodule Matara.Work.Wanted do
         &%{&1 | waited_ask_ids: &1.waited_ask_ids ++ [event.ask_id]}
       )
 
-  defp wait_on(rows, _event), do: rows
-
-  defp address_to(rows, %{asked_to_work_item_id: nil}), do: rows
-
-  defp address_to(rows, event),
+  defp apply_event(%type{ask_id: ask_id}, rows) when type in [AskAnswered, AskClosed],
     do:
-      update(
-        rows,
-        event.asked_to_work_item_id,
-        &%{&1 | addressed_ask_ids: &1.addressed_ask_ids ++ [event.ask_id]}
-      )
+      Map.new(rows, fn {id, row} ->
+        {id, %{row | waited_ask_ids: row.waited_ask_ids -- [ask_id]}}
+      end)
+
+  defp apply_event(%{work_item_id: id, state: state}, rows) when not is_nil(state),
+    do: update(rows, id, &%{&1 | state: state})
+
+  defp apply_event(_event, rows), do: rows
 
   defp update(rows, id, fun) do
     case rows do
