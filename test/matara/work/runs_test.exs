@@ -7,7 +7,7 @@ defmodule Matara.Work.RunsTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
-  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Projections
@@ -90,7 +90,7 @@ defmodule Matara.Work.RunsTest do
           | name: "#{projection.name}_#{System.unique_integer([:positive])}"
         }
 
-        start_supervised!({Projection, {projection, callers: [self()]}}, id: projection.name)
+        start_supervised!({Subscriber, {projection, callers: [self()]}}, id: projection.name)
         projection
       end
 
@@ -120,7 +120,7 @@ defmodule Matara.Work.RunsTest do
   defp await(ctx) do
     for stream <- ctx.streams, {:ok, [_ | _] = events} <- [EventStore.read(stream)] do
       for projection <- ctx.projections,
-          do: :ok = EventStore.await_projection(projection, stream, length(events))
+          do: :ok = EventStore.await_subscriber(projection, stream, length(events))
     end
 
     :ok

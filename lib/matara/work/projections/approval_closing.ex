@@ -2,14 +2,14 @@ defmodule Matara.Work.Projections.ApprovalClosing do
   @moduledoc false
 
   alias Ecto.Multi
-  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Subscriber
   alias Matara.Work.Codec
   alias Matara.Work.History
   alias Matara.Work.Partition
   alias Matara.Work.UseCases
 
   def projection do
-    %Projection{
+    %Subscriber{
       name: "work_item_approval_closing",
       partition: Partition.name(),
       decode: &Codec.decode/1,

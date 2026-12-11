@@ -94,19 +94,13 @@ defmodule Matara.EventStore.Streams do
      )}
   end
 
-  def read_subscription(partition_id, nil, from_version, count),
+  def read_partition(partition_id, from_version, count),
     do:
       read_where(
         dynamic([membership], membership.stream_id == ^partition_id),
         from_version,
         count
       )
-
-  def read_subscription(partition_id, stream_name, from_version, count) do
-    [_membership, stream]
-    |> dynamic(stream.stream_name == ^stream_name and stream.partition_stream_id == ^partition_id)
-    |> read_where(from_version, count)
-  end
 
   def partition_position(partition_id, stream_name, stream_version) do
     Repo.one(

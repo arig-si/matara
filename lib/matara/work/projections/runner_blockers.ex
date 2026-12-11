@@ -4,7 +4,7 @@ defmodule Matara.Work.Projections.RunnerBlockers do
   alias Ecto.Multi
   alias Matara.Access.Principal
   alias Matara.Access.Scope
-  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Subscriber
   alias Matara.Work.Codec
   alias Matara.Work.Events.BlockerCleared
   alias Matara.Work.Events.RunnerBlocked
@@ -15,7 +15,7 @@ defmodule Matara.Work.Projections.RunnerBlockers do
   alias Matara.Work.WorkItemState
 
   def projection do
-    %Projection{
+    %Subscriber{
       name: "runner_blockers",
       partition: Partition.name(),
       decode: &Codec.decode/1,

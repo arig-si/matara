@@ -1,14 +1,13 @@
-defmodule Matara.EventStore.ProjectionServer do
+defmodule Matara.EventStore.SubscriberServer do
   @moduledoc false
   use GenServer
 
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Matara.EventStore.Projection
-  alias Matara.EventStore.ProjectionPosition
   alias Matara.EventStore.Streams
-  alias Matara.EventStore.Subscriptions
+  alias Matara.EventStore.Subscriber
+  alias Matara.EventStore.Subscription
   alias Matara.Repo
 
   require Logger
@@ -16,44 +15,42 @@ defmodule Matara.EventStore.ProjectionServer do
   @notifications Matara.EventStore.Notifications
   @max_backoff 30_000
 
-  def start_link({%Projection{} = projection, opts}),
-    do: GenServer.start_link(__MODULE__, {projection, opts}, name: name(projection))
+  def start_link({%Subscriber{} = subscriber, opts}),
+    do: GenServer.start_link(__MODULE__, {subscriber, opts}, name: name(subscriber))
 
-  def await(%Projection{} = projection, stream_name, stream_version, timeout \\ 5_000) do
-    GenServer.call(name(projection), {:await, stream_name, stream_version}, timeout)
+  def await(%Subscriber{} = subscriber, stream_name, stream_version, timeout \\ 5_000) do
+    GenServer.call(name(subscriber), {:await, stream_name, stream_version}, timeout)
   catch
-    :exit, {:noproc, _call} -> {:error, :projection_not_running}
+    :exit, {:noproc, _call} -> {:error, :subscriber_not_running}
     :exit, {:timeout, _call} -> {:error, :timeout}
   end
 
-  defp name(projection),
-    do:
-      {:via, Registry,
-       {Subscriptions.registry(), {:projection, projection.partition, projection.name}}}
+  defp name(subscriber),
+    do: {:via, Registry, {Subscriber.registry(), {subscriber.partition, subscriber.name}}}
 
   @impl true
-  def init({projection, opts}) do
+  def init({subscriber, opts}) do
     if callers = opts[:callers], do: Process.put(:"$callers", callers)
-    {:ok, partition_id} = Streams.create_partition(projection.partition)
+    {:ok, partition_id} = Streams.create_partition(subscriber.partition)
 
     Repo.insert_all(
-      ProjectionPosition,
-      [%{partition_stream_id: partition_id, name: projection.name}],
+      Subscription,
+      [%{partition_stream_id: partition_id, name: subscriber.name}],
       on_conflict: :nothing,
       conflict_target: [:partition_stream_id, :name]
     )
 
-    position =
-      Repo.get_by!(ProjectionPosition, partition_stream_id: partition_id, name: projection.name)
+    subscription =
+      Repo.get_by!(Subscription, partition_stream_id: partition_id, name: subscriber.name)
 
     if Keyword.get(opts, :listen, true),
       do: Postgrex.Notifications.listen(@notifications, Streams.channel())
 
     state = %{
-      projection: projection,
+      subscriber: subscriber,
       partition_id: partition_id,
-      position_id: position.id,
-      last_seen: position.last_seen,
+      subscription_id: subscription.id,
+      last_seen: subscription.last_seen,
       waiters: [],
       failures: 0,
       timer: nil,
@@ -93,7 +90,7 @@ defmodule Matara.EventStore.ProjectionServer do
 
   defp read(state) do
     events =
-      Streams.read_subscription(state.partition_id, nil, state.last_seen + 1, state.batch_size)
+      Streams.read_partition(state.partition_id, state.last_seen + 1, state.batch_size)
 
     case events do
       [] ->
@@ -102,7 +99,7 @@ defmodule Matara.EventStore.ProjectionServer do
       events ->
         case commit(state, events) do
           {:ok, last_seen, handled} ->
-            after_commit(state.projection, handled)
+            after_commit(state.subscriber, handled)
 
             %{state | last_seen: last_seen, failures: 0}
             |> reply_waiters()
@@ -123,21 +120,21 @@ defmodule Matara.EventStore.ProjectionServer do
   defp read_more(state, _count), do: read(state)
 
   defp commit(state, events) do
-    %{projection: projection, position_id: position_id, last_seen: last_seen} = state
+    %{subscriber: subscriber, subscription_id: subscription_id, last_seen: last_seen} = state
     last = List.last(events).event_number
 
     events
-    |> Enum.reduce(move_position(position_id, last_seen, last), fn event, multi ->
-      Multi.run(multi, {:event_store, :projection, event.event_number}, fn repo, _changes ->
-        handle(repo, projection, event)
+    |> Enum.reduce(move_position(subscription_id, last_seen, last), fn event, multi ->
+      Multi.run(multi, {:event_store, :subscriber, event.event_number}, fn repo, _changes ->
+        handle(repo, subscriber, event)
       end)
     end)
     |> Repo.transaction()
     |> case do
       {:ok, changes} ->
-        {:ok, last, Enum.map(events, &changes[{:event_store, :projection, &1.event_number}])}
+        {:ok, last, Enum.map(events, &changes[{:event_store, :subscriber, &1.event_number}])}
 
-      {:error, {:event_store, :projection, :position}, :moved, _changes} ->
+      {:error, {:event_store, :subscriber, :position}, :moved, _changes} ->
         {:moved, last_seen(state)}
 
       {:error, step, reason, _changes} ->
@@ -147,13 +144,13 @@ defmodule Matara.EventStore.ProjectionServer do
     kind, reason -> {:error, Exception.format(kind, reason, __STACKTRACE__)}
   end
 
-  defp after_commit(%Projection{after_commit: nil}, _handled), do: :ok
-  defp after_commit(%Projection{after_commit: fun}, handled), do: Enum.each(handled, fun)
+  defp after_commit(%Subscriber{after_commit: nil}, _handled), do: :ok
+  defp after_commit(%Subscriber{after_commit: fun}, handled), do: Enum.each(handled, fun)
 
-  defp move_position(position_id, from, to) do
-    Multi.run(Multi.new(), {:event_store, :projection, :position}, fn repo, _changes ->
-      from(position in ProjectionPosition,
-        where: position.id == ^position_id and position.last_seen == ^from
+  defp move_position(subscription_id, from, to) do
+    Multi.run(Multi.new(), {:event_store, :subscriber, :position}, fn repo, _changes ->
+      from(subscription in Subscription,
+        where: subscription.id == ^subscription_id and subscription.last_seen == ^from
       )
       |> repo.update_all(set: [last_seen: to])
       |> case do
@@ -163,8 +160,8 @@ defmodule Matara.EventStore.ProjectionServer do
     end)
   end
 
-  defp handle(repo, projection, event) do
-    case Multi.new() |> projection.handle.(projection.decode.(event)) |> repo.transaction() do
+  defp handle(repo, subscriber, event) do
+    case Multi.new() |> subscriber.handle.(subscriber.decode.(event)) |> repo.transaction() do
       {:ok, changes} -> {:ok, changes}
       {:error, step, reason, _changes} -> {:error, {step, reason}}
     end
@@ -172,18 +169,18 @@ defmodule Matara.EventStore.ProjectionServer do
 
   defp last_seen(state) do
     Repo.one!(
-      from(position in ProjectionPosition,
-        where: position.id == ^state.position_id,
-        select: position.last_seen
+      from(subscription in Subscription,
+        where: subscription.id == ^state.subscription_id,
+        select: subscription.last_seen
       )
     )
   end
 
   defp fail(state, events, reason) do
-    %{projection: projection} = state
+    %{subscriber: subscriber} = state
 
     Logger.error(
-      "Projection #{projection.name} of partition #{projection.partition} failed on events " <>
+      "Subscriber #{subscriber.name} of partition #{subscriber.partition} failed on events " <>
         "#{List.first(events).event_number}..#{List.last(events).event_number}: #{reason}"
     )
 

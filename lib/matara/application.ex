@@ -6,7 +6,7 @@ defmodule Matara.Application do
   use Application
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Subscriber
 
   @impl true
   def start(_type, _args) do
@@ -55,11 +55,11 @@ defmodule Matara.Application do
     if Matara.Repo.config()[:pool] == Sandbox,
       do: [],
       else: [
-        {Projection, Matara.Work.Projections.Inbox.projection()},
-        {Projection, Matara.Work.Projections.Wanted.projection()},
-        {Projection, Matara.Work.Projections.History.projection()},
-        {Projection, Matara.Work.Projections.ApprovalClosing.projection()},
-        {Projection, Matara.Work.Projections.RunnerBlockers.projection()}
+        {Subscriber, Matara.Work.Projections.Inbox.projection()},
+        {Subscriber, Matara.Work.Projections.Wanted.projection()},
+        {Subscriber, Matara.Work.Projections.History.projection()},
+        {Subscriber, Matara.Work.Projections.ApprovalClosing.projection()},
+        {Subscriber, Matara.Work.Projections.RunnerBlockers.projection()}
       ]
   end
 

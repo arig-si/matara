@@ -7,7 +7,7 @@ defmodule Matara.Work.HistoryTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
-  alias Matara.EventStore.Projection
+  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.History
@@ -65,7 +65,7 @@ defmodule Matara.Work.HistoryTest do
       | name: "work_order_history_#{System.unique_integer([:positive])}"
     }
 
-    start_supervised!({Projection, {projection, callers: [self()]}})
+    start_supervised!({Subscriber, {projection, callers: [self()]}})
 
     %{
       owner: owner,
@@ -85,7 +85,7 @@ defmodule Matara.Work.HistoryTest do
   defp settle(ctx) do
     for stream <- [ctx.work_order_id, ctx.root, ctx.child],
         {:ok, [_ | _] = events} <- [EventStore.read(stream)],
-        do: :ok = EventStore.await_projection(ctx.projection, stream, length(events))
+        do: :ok = EventStore.await_subscriber(ctx.projection, stream, length(events))
 
     :ok
   end
