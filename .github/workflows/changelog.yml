@@ -16,6 +16,9 @@ jobs:
   changelog:
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - name: Check that CHANGELOG.md has an entry
         env:
           GH_TOKEN: ${{ github.token }}
@@ -34,3 +37,5 @@ jobs:
             echo "::error::Add an entry under [Unreleased] in CHANGELOG.md, or label the pull request 'no changelog' if users won't notice the change."
             exit 1
           fi
+      - name: Check that the added entries are one line of at most 110 characters
+        run: .github/workflows/scripts/check-changelog "origin/$GITHUB_BASE_REF"
