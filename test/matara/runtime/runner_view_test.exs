@@ -163,7 +163,7 @@ defmodule Matara.Runtime.RunnerViewTest do
                Runtime.get_runner_view(ctx.packer_runner, ctx.root)
 
       assert message ==
-               "Only the Runner of Work Item #{ctx.root} can read the Runner's view of it."
+               "Only the Worker of Work Item #{ctx.root} can read the Worker's view of it."
 
       assert {:error, {:forbidden, _}} = Runtime.get_runner_view(@runtime, ctx.root)
 
@@ -273,18 +273,18 @@ defmodule Matara.Runtime.RunnerViewTest do
     end
   end
 
-  describe "runner_command_allowed/1" do
+  describe "worker_command_allowed/1" do
     test "refuses a runner whose own Work Item is paused, and says why", ctx do
       {:ok, _} =
         Work.commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
 
-      assert :ok = Runtime.runner_command_allowed(ctx.packer_runner)
+      assert :ok = Work.worker_command_allowed(ctx.packer_runner)
       {:ok, _} = Work.report_spend(ctx.packer_runner, ctx.child, %{"amount_nano" => 40})
 
-      assert {:error, {:rule, message}} = Runtime.runner_command_allowed(ctx.packer_runner)
+      assert {:error, {:rule, message}} = Work.worker_command_allowed(ctx.packer_runner)
       assert message =~ "Work Item #{ctx.child} is paused because its budget ran out."
-      assert :ok = Runtime.runner_command_allowed(ctx.supplier)
-      assert :ok = Runtime.runner_command_allowed(ctx.member)
+      assert :ok = Work.worker_command_allowed(ctx.supplier)
+      assert :ok = Work.worker_command_allowed(ctx.member)
     end
   end
 
@@ -314,44 +314,44 @@ defmodule Matara.Runtime.RunnerViewTest do
     end
   end
 
-  describe "get_runner_wake/2" do
+  describe "get_worker_wake/2" do
     test "gives the state, the unread count and whether it ended, and tells of changes", ctx do
       settle(ctx)
       :ok = Work.subscribe_inbox(ctx.supplier, ctx.root)
 
       assert {:ok, %{state: "in_handoff", unread: 0, ended: false}} =
-               Runtime.get_runner_wake(ctx.supplier, ctx.root)
+               Work.get_worker_wake(ctx.supplier, ctx.root)
 
       {:ok, _} =
         Work.commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
 
       settle(ctx)
       assert_receive {:work_item_inbox, _, {:entry, _}}
-      assert {:ok, %{unread: 1}} = Runtime.get_runner_wake(ctx.supplier, ctx.root)
+      assert {:ok, %{unread: 1}} = Work.get_worker_wake(ctx.supplier, ctx.root)
 
       {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "Ok"})
       settle(ctx)
       assert_receive {:work_item_inbox, _, {:state, :in_work}}
-      assert {:ok, %{state: "in_work"}} = Runtime.get_runner_wake(ctx.supplier, ctx.root)
+      assert {:ok, %{state: "in_work"}} = Work.get_worker_wake(ctx.supplier, ctx.root)
 
       {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
       settle(ctx)
       assert_receive {:work_item_inbox, _, {:state, :cancelled}}
 
       assert {:ok, %{state: "cancelled", ended: true}} =
-               Runtime.get_runner_wake(ctx.supplier, ctx.root)
+               Work.get_worker_wake(ctx.supplier, ctx.root)
     end
 
     test "is only for the runner of the Work Item", ctx do
-      assert {:error, {:forbidden, _}} = Runtime.get_runner_wake(ctx.member, ctx.root)
+      assert {:error, {:forbidden, _}} = Work.get_worker_wake(ctx.member, ctx.root)
 
       assert {:error, {:forbidden, message}} =
-               Runtime.get_runner_wake(ctx.packer_runner, ctx.root)
+               Work.get_worker_wake(ctx.packer_runner, ctx.root)
 
-      assert message == "Only the Runner of Work Item #{ctx.root} can read the wake of it."
+      assert message == "Only the Worker of Work Item #{ctx.root} can read the wake of it."
 
       assert {:error, :not_found} =
-               Runtime.get_runner_wake(ctx.packer_runner, missing_work_item_id())
+               Work.get_worker_wake(ctx.packer_runner, missing_work_item_id())
     end
   end
 end

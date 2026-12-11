@@ -13,6 +13,22 @@ defmodule Matara.Work do
   defdelegate authorize(action, scope, params), to: Matara.Work.Policy
   defdelegate worker?(item, scope), to: Matara.Work.Worker
 
+  defdelegate get_worker_view(scope, work_item_id), to: UseCases.WorkerViews
+  defdelegate get_worker_wake(scope, work_item_id), to: UseCases.WorkerViews
+  defdelegate worker_command_allowed(scope), to: Queries.WorkerView, as: :command_allowed
+
+  defdelegate wanted(work_item_ids), to: Queries.Wanted
+  defdelegate stopped(work_item_ids), to: Queries.Wanted
+  defdelegate stopped?(work_item_id), to: Queries.Wanted
+  defdelegate stopped_by(event), to: Queries.Wanted
+  defdelegate work_items_on_floor(floor_id, work_item_ids), to: Queries.Wanted, as: :on_floor
+
+  defdelegate list_wanted_on_floor(floor_id, including, page),
+    to: Queries.Wanted,
+    as: :list_on_floor
+
+  defdelegate customer_work_order_ids(scope, work_order_ids), to: Queries.WorkOrders
+
   defdelegate get_work_order!(scope, id), to: UseCases.WorkOrders
   defdelegate list_work_orders(scope, page), to: UseCases.WorkOrders
   defdelegate list_screen_work_orders(scope, limit), to: UseCases.WorkOrders
@@ -102,11 +118,6 @@ defmodule Matara.Work do
   defdelegate find_work_item(work_item_id), to: Queries.WorkItems, as: :find_item
   defdelegate fetch_work_order(work_order_id), to: Queries.WorkOrders, as: :fetch
   defdelegate unread_entry_count(work_item_id), to: UseCases.Inbox
-
-  defdelegate work_items_query, to: Queries.WorkItems, as: :all
-  defdelegate work_orders_query, to: Queries.WorkOrders, as: :all
-  defdelegate wanted_query, to: Queries.WorkItems, as: :all_wanted
-  defdelegate attachments_query, to: Queries.Attachments, as: :all
 
   defdelegate partition_name, to: Matara.Work.Partition, as: :name
   defdelegate decode_event(recorded_event), to: Matara.Work.Codec, as: :decode

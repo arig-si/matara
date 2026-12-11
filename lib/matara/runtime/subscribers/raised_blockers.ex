@@ -30,7 +30,7 @@ defmodule Matara.Runtime.Subscribers.RaisedBlockers do
     id = to_string(event.work_item_id)
 
     with {:ok, item} <- Work.find_work_item(id) do
-      if Work.work_item_ended?(item),
+      if Work.stopped?(item.id),
         do: UseCases.Runs.unblock(event),
         else:
           Work.raise_blocker(raiser(item, event.run), id, %{

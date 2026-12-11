@@ -12,7 +12,6 @@ defmodule Matara.Runtime.Watch do
   alias Matara.Work
 
   @batch_size 500
-  @ended_states Work.ended_work_item_states()
 
   def start_link(_opts), do: GenServer.start_link(__MODULE__, nil)
 
@@ -45,19 +44,20 @@ defmodule Matara.Runtime.Watch do
         :ok
 
       rows ->
-        Enum.each(rows, &watch(&1, now, timeout))
+        wanted = Work.wanted(Enum.map(rows, & &1.id))
+
+        for row <- rows,
+            value = get_in(wanted, [row.id, "value"]),
+            value != "stopped",
+            do: watch(Map.put(row, :wanted, value), now, timeout)
+
         sweep_batch(query, List.last(rows).id, now, timeout)
     end
   end
 
   defp candidates(cutoff) do
     from runner in CurrentRun,
-      join: item in ^Work.work_items_query(),
-      on: item.id == runner.id,
-      left_join: wanted in ^Work.wanted_query(),
-      on: wanted.id == runner.id,
       where: is_nil(runner.blocker) and fragment("?->>'value' = 'running'", runner.actual),
-      where: item.state not in @ended_states,
       where:
         runner.not_responding_count > 0 or
           fragment(
@@ -73,8 +73,6 @@ defmodule Matara.Runtime.Watch do
       limit: @batch_size,
       select: %{
         id: runner.id,
-        state: item.state,
-        wanted: wanted.value,
         actual: runner.actual,
         heard: runner.heard
       }
@@ -87,7 +85,7 @@ defmodule Matara.Runtime.Watch do
       heard_at: heard_at(row.heard, row.actual["run"]),
       wanted_running: row.wanted == "running",
       not_responding_after_ms: timeout,
-      work_item_state: row.state,
+      stopped: false,
       at: now
     }
 

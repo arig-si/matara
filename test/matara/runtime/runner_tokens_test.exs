@@ -111,7 +111,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
       assert {:error, {:forbidden, message}} = Runtime.get_runner_view(scope, ctx.root)
 
       assert message ==
-               "Only the Runner of Work Item #{ctx.root} can read the Runner's view of it."
+               "Only the Worker of Work Item #{ctx.root} can read the Worker's view of it."
     end
 
     test "refuses a late mint for an earlier Run and keeps the later Worker", ctx do
@@ -150,7 +150,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
       assert {:error, {:rule, message}} =
                Runtime.mint_runner_token(@runtime, ctx.root, %{"run" => 1})
 
-      assert message =~ "#{ctx.root} is cancelled."
+      assert message =~ "#{ctx.root} is stopped."
     end
 
     test "refuses an accepted Work Item", ctx do
@@ -159,7 +159,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
       assert {:error, {:rule, message}} =
                Runtime.mint_runner_token(@runtime, ctx.root, %{"run" => 1})
 
-      assert message =~ "#{ctx.root} is accepted."
+      assert message =~ "#{ctx.root} is stopped."
     end
   end
 

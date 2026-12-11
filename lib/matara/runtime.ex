@@ -13,7 +13,6 @@ defmodule Matara.Runtime do
 
   defdelegate get_runner_view(scope, work_item_id), to: UseCases.Runs
   defdelegate get_runner_bootstrap(scope, work_item_id), to: UseCases.Runs
-  defdelegate get_runner_wake(scope, work_item_id), to: UseCases.Runs
   defdelegate extension_for_runner(scope, work_item_id, identifier), to: UseCases.Runs
   defdelegate report_heartbeat(scope, work_item_id, attrs), to: UseCases.Runs
   defdelegate report_heartbeats(scope, floor_id, attrs), to: UseCases.Runs
@@ -29,7 +28,6 @@ defmodule Matara.Runtime do
   defdelegate authenticate_runner_token(token), to: Queries.Runs
   defdelegate parse_runner_principal(principal), to: RunnerPrincipal, as: :from_principal
   defdelegate refresh_runner_scope(scope, token), to: Queries.Runs
-  defdelegate runner_command_allowed(scope), to: Queries.Runs
 
   defdelegate append_transcript(scope, work_item_id, attrs), to: UseCases.Transcripts
   defdelegate read_transcript(scope, work_item_id, requested_attempt), to: UseCases.Transcripts

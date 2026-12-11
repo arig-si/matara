@@ -28,7 +28,7 @@ defmodule Matara.Runtime.WorkItemRunsTest do
 
   defp actual(params) do
     Map.merge(
-      %{value: "running", crashes: 0, reason: nil, run: 0, work_item_state: "in_work"},
+      %{value: "running", crashes: 0, reason: nil, run: 0, stopped: false},
       params
     )
   end
@@ -40,7 +40,7 @@ defmodule Matara.Runtime.WorkItemRunsTest do
         reason: "out of ideas",
         since: at(0),
         run: 0,
-        work_item_state: "in_work"
+        stopped: false
       },
       params
     )
@@ -54,7 +54,7 @@ defmodule Matara.Runtime.WorkItemRunsTest do
         heard_at: nil,
         wanted_running: true,
         not_responding_after_ms: @timeout,
-        work_item_state: "in_work",
+        stopped: false,
         at: at(61)
       },
       params
@@ -215,7 +215,7 @@ defmodule Matara.Runtime.WorkItemRunsTest do
                  value: "image_incompatible",
                  reason: "x",
                  run: 1,
-                 work_item_state: "accepted"
+                 stopped: true
                })
              )
   end

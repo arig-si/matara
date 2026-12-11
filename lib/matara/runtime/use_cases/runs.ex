@@ -23,27 +23,33 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Runtime.WorkItemRuns
   alias Matara.Work
 
-  @ended_states Work.ended_work_item_states()
-
   def get_runner_view(scope, work_item_id) do
-    with {:ok, item} <- authorize_own_work_item(scope, :read_runner_view, work_item_id),
-         do: Queries.Runs.runner_view(scope, item)
+    with {:ok, view} <- Work.get_worker_view(scope, work_item_id),
+         do: {:ok, Queries.Runs.with_run(view)}
   end
 
   def get_runner_bootstrap(scope, work_item_id) do
-    with {:ok, item} <- authorize_own_work_item(scope, :read_runner_view, work_item_id),
-         do: Queries.Runs.runner_bootstrap(scope, item)
-  end
+    with {:ok, view} <- Work.get_worker_view(scope, work_item_id),
+         {:ok, item} <- Work.find_work_item(work_item_id) do
+      station = Map.fetch!(Revisions.station_launch_details([item.station_id]), item.station_id)
 
-  def get_runner_wake(scope, work_item_id) do
-    with {:ok, item} <- authorize_own_work_item(scope, :read_wake, work_item_id),
-         do: {:ok, Queries.Runs.runner_wake(item)}
+      {:ok,
+       view
+       |> Queries.Runs.with_run()
+       |> Map.merge(%{
+         floor_id: station.floor_id,
+         floor_name: Map.fetch!(Floors.floor_names([station.floor_id]), station.floor_id),
+         revision_id: station.revision_id,
+         revision_number: station.revision_number,
+         station: Map.put(view.station, :setup, station.setup)
+       })}
+    end
   end
 
   def extension_for_runner(scope, work_item_id, identifier) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
          :ok <- Bodyguard.permit(Runtime, :read_extension, scope, item),
-         do: Queries.Runs.extension(scope, item.id, identifier)
+         do: Queries.Runs.extension(scope, item, identifier)
   end
 
   def report_heartbeat(scope, work_item_id, attrs) do
@@ -64,12 +70,12 @@ defmodule Matara.Runtime.UseCases.Runs do
   def list_runs(scope, floor_id, page) do
     with {:ok, floor_id} <- existing_floor(floor_id),
          :ok <- Bodyguard.permit(Runtime, :list_runs, scope),
-         {:ok, page} <-
-           floor_id
-           |> Queries.Runs.runs()
-           |> Page.paginate(:id, page, & &1, Work.work_item_id_format())
-           |> Page.map_page(&run/1) do
-      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
+         {:ok, page} <- Work.list_wanted_on_floor(floor_id, Queries.Runs.unsettled_ids(), page) do
+      runs = Queries.Runs.current_runs(Enum.map(page.data, & &1.id))
+      stations = Revisions.station_launch_details(Enum.map(page.data, & &1.station_id))
+
+      with {:ok, page} <- Page.map_page({:ok, page}, &run(&1, runs[&1.id], stations)),
+           do: {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
     end
   end
 
@@ -148,12 +154,6 @@ defmodule Matara.Runtime.UseCases.Runs do
     end
   end
 
-  defp authorize_own_work_item(scope, action, work_item_id) do
-    with {:ok, item} <- Work.fetch_work_item(work_item_id),
-         :ok <- Bodyguard.permit(Runtime, action, scope, item),
-         do: {:ok, item}
-  end
-
   defp authorize_runner(scope, action, work_item_id) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
          :ok <- Bodyguard.permit(Runtime, action, scope, item),
@@ -169,27 +169,29 @@ defmodule Matara.Runtime.UseCases.Runs do
     end
   end
 
-  defp run(row) do
-    with {:ok, profile} <- Revisions.selected_profile(row.profiles, row.profile_name) do
+  defp run(row, runner, stations) do
+    station = Map.fetch!(stations, row.station_id)
+
+    with {:ok, profile} <- Revisions.selected_profile(station.profiles, row.profile) do
       {:ok,
        %{
          work_item_id: to_string(row.id),
-         supplying_station_id: row.supplying_station_id,
-         station_name: row.station_name,
+         supplying_station_id: row.station_id,
+         station_name: station.name,
          profile: profile,
-         wanted: runtime_wanted(row.wanted, row.runner),
-         actual: row.actual,
-         image: row.image
+         wanted: runtime_wanted(row.wanted, runner),
+         actual: runner && runner.actual,
+         image: station.image
        }}
     end
   end
 
-  defp runtime_wanted(wanted, runner) do
+  defp runtime_wanted(%{"value" => value} = wanted, runner) do
     run = (runner && runner.run) || 0
 
     case runner && runner.blocker do
       %{"reason" => reason, "detail" => detail, "since" => since}
-      when wanted.value != "stopped" ->
+      when value != "stopped" ->
         %{
           "value" => "idle",
           "ask_id" => nil,
@@ -200,7 +202,7 @@ defmodule Matara.Runtime.UseCases.Runs do
         }
 
       _ ->
-        wanted |> Work.work_item_wanted() |> Map.merge(%{"detail" => nil, "run" => run})
+        Map.merge(wanted, %{"detail" => nil, "run" => run})
     end
   end
 
@@ -210,7 +212,7 @@ defmodule Matara.Runtime.UseCases.Runs do
       crashes: actual["crashes"],
       reason: actual["reason"],
       run: actual["run"],
-      work_item_state: item.state
+      stopped: Work.stopped?(item.id)
     }
   end
 
@@ -222,18 +224,20 @@ defmodule Matara.Runtime.UseCases.Runs do
       reason: session["reason"],
       since: since,
       run: session["run"],
-      work_item_state: item.state
+      stopped: Work.stopped?(item.id)
     }
   end
 
-  defp mint_token(%{state: state} = item, _run) when state in @ended_states do
-    {:error,
-     {:rule,
-      "Work Item #{item.id} is #{state}. You can only mint a runner token while it is " <>
-        "in_handoff or pushed_back or in_work or paused or in_review."}}
+  defp mint_token(item, run) do
+    if Work.stopped?(item.id),
+      do:
+        {:error,
+         {:rule,
+          "Work Item #{item.id} is stopped. You can only mint a runner token while it is not."}},
+      else: mint_live_token(item, run)
   end
 
-  defp mint_token(item, run) do
+  defp mint_live_token(item, run) do
     principal = RunnerPrincipal.to_principal(%RunnerPrincipal{item_id: item.id, run_id: run})
     {:ok, worker} = Principal.dump(principal)
 
@@ -285,11 +289,11 @@ defmodule Matara.Runtime.UseCases.Runs do
     end
   end
 
-  defp store_heartbeat(%{state: state} = item, _run) when state in @ended_states,
-    do: {:ok, Queries.Runs.runner(item)}
-
-  defp store_heartbeat(item, run),
-    do: write(item, [heard: heard(run, now()), direct_heartbeat: true], run)
+  defp store_heartbeat(item, run) do
+    if Work.stopped?(item.id),
+      do: {:ok, Queries.Runs.runner(item)},
+      else: write(item, [heard: heard(run, now()), direct_heartbeat: true], run)
+  end
 
   defp store_reported_heartbeats(floor_id, beats) do
     ids = Map.keys(beats)
@@ -312,17 +316,24 @@ defmodule Matara.Runtime.UseCases.Runs do
     store_heartbeats(floor_id, rows)
   end
 
-  defp park(%{state: state} = item) when state in @ended_states,
-    do: {:ok, Queries.Runs.runner(item)}
-
   defp park(item) do
     runner = Queries.Runs.runner(item)
-    write(item, [parked: parked(runner.parked, runner.run, now())], nil)
+
+    if Work.stopped?(item.id),
+      do: {:ok, runner},
+      else: write(item, [parked: parked(runner.parked, runner.run, now())], nil)
   end
 
-  defp unpark(%{state: "paused"} = item), do: {:ok, Queries.Runs.runner(item)}
-
   defp unpark(item) do
+    if idle_for_budget?(item),
+      do: {:ok, Queries.Runs.runner(item)},
+      else: clear_parked_mark(item)
+  end
+
+  defp idle_for_budget?(item),
+    do: match?(%{"value" => "idle", "reason" => "budget"}, Work.wanted([item.id])[item.id])
+
+  defp clear_parked_mark(item) do
     Repo.update_all(
       from(runner in CurrentRun, where: runner.id == ^item.id and not is_nil(runner.parked)),
       set: [parked: nil]
@@ -404,14 +415,13 @@ defmodule Matara.Runtime.UseCases.Runs do
   defp store_heartbeats(_floor_id, []), do: :ok
 
   defp store_heartbeats(floor_id, rows) do
+    on_floor = Work.work_items_on_floor(floor_id, Enum.map(rows, & &1.id))
+    stopped = Work.stopped(Map.keys(on_floor))
+
     beats =
-      from beat in values(rows, %{id: Ecto.UUID, heard: :map}),
-        join: item in ^Work.work_items_query(),
-        on: type(item.id, Ecto.UUID) == beat.id,
-        join: work_order in ^Work.work_orders_query(),
-        on: work_order.id == item.work_order_id,
-        where: work_order.floor_id == ^floor_id and item.state not in ^@ended_states,
-        select: %{id: item.id, work_order_id: item.work_order_id, heard: beat.heard}
+      for {id, work_order_id} <- on_floor,
+          not Map.has_key?(stopped, id),
+          do: %{id: id, work_order_id: work_order_id, heard: heard_for(rows, id)}
 
     Repo.insert_all(CurrentRun, beats,
       on_conflict:
@@ -426,6 +436,11 @@ defmodule Matara.Runtime.UseCases.Runs do
         ),
       conflict_target: :id
     )
+  end
+
+  defp heard_for(rows, id) do
+    uuid = TypeID.uuid(id)
+    Enum.find_value(rows, &(&1.id == uuid && &1.heard))
   end
 
   defp accepted_run(reported, current) do

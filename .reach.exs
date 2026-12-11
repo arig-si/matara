@@ -187,7 +187,15 @@
          "Matara.Work.*.*",
          "Matara.Runtime.*.*"
        ]},
-      {["Matara.Runtime", "Matara.Runtime.*"], ["Matara.Work.*.*"]}
+      {["Matara.Runtime", "Matara.Runtime.*"],
+       [
+         "Matara.Work.*.*",
+         "Matara.Revisions.*.*",
+         "Matara.Floors.*.*",
+         "Matara.Revisions.stations",
+         "Matara.Revisions.revisions",
+         "Matara.Floors.floors_including_deleted"
+       ]}
     ]
   ],
   checks: [

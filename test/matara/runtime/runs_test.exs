@@ -204,6 +204,9 @@ defmodule Matara.Runtime.RunsTest do
     assert wanted(runs, ctx.root) == running()
 
     {:ok, _} =
+      Runtime.report_actual(@runtime, ctx.grandchild, %{"value" => "running", "run" => 0})
+
+    {:ok, _} =
       Work.cancel_work_item(ctx.packer, ctx.grandchild, %{"reason" => "Not needed"})
 
     runs = runs(ctx)

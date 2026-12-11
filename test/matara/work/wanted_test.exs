@@ -174,6 +174,16 @@ defmodule Matara.Work.WantedTest do
     assert wanted(story, ctx.root) == {"running", nil, nil}
   end
 
+  test "wants every Work Item of the order stopped once its root is accepted", ctx do
+    story =
+      ctx.story
+      |> act(:return_work_item, %{work_item_id: ctx.root, result: "Done"})
+      |> act(:accept_work_item, %{work_item_id: ctx.root, accepted_by_user_id: nil})
+
+    for id <- [ctx.root, ctx.child, ctx.grandchild],
+        do: assert(wanted(story, id) == {"stopped", nil, nil})
+  end
+
   test "wants it idle while it waits on an open Ask, the oldest first", ctx do
     story = ctx.story |> ask(ctx.grandchild, :customer) |> ask(ctx.grandchild, :customer)
     [first, second] = story.work_order.work_items[ctx.grandchild].ask_ids

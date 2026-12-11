@@ -20,7 +20,7 @@ Who a *Work Item* is for: the user who submitted the *Work Order* for its root, 
 The *Station* a *Work Item* is assigned to.
 
 **Wanted**:
-What Work wants of a *Work Item*'s *Worker* right now: running, idle with a reason, or stopped.
+What Work wants of a *Work Item*'s *Worker* right now: running, idle with a reason, or stopped once the *Work Item* or its *Work Order* has ended.
 
 **Work Item**:
 A request assigned to a *Supplier* within a *Work Order*.

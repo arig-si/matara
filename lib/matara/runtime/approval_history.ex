@@ -60,14 +60,8 @@ defmodule Matara.Runtime.ApprovalHistory do
 
   defp actor({:user, id}), do: %{kind: "user", id: id, name: Accounts.get_user_email!(id)}
 
-  defp actor({:station, id}) do
-    name =
-      Repo.one(
-        from station in Revisions.stations(), where: station.id == ^id, select: station.name
-      )
-
-    %{kind: "station", id: id, name: name}
-  end
+  defp actor({:station, id}),
+    do: %{kind: "station", id: id, name: Revisions.station_names([id])[id]}
 
   defp actor(:system), do: %{kind: "system", id: nil, name: "Matara"}
 end

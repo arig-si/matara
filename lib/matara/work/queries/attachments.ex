@@ -13,8 +13,6 @@ defmodule Matara.Work.Queries.Attachments do
   its Floor that the scope can read through: any Work Item for a user, its
   the Work Items it is the Worker of for anyone else.
   """
-  def all, do: from(attachment in Views.WorkItemAttachment)
-
   def attached_files(scope) do
     from attachment in visible(scope),
       join: work_order in Views.WorkOrder,

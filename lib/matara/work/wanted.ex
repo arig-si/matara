@@ -11,11 +11,12 @@ defmodule Matara.Work.Wanted do
   @customer_states [:pushed_back, :in_review]
 
   def receive_event(event, at, rows) do
-    after_event = event |> apply_event(rows) |> mark_paused_above()
+    after_event = event |> apply_event(rows) |> mark_paused_above() |> mark_order_ended()
     Map.new(after_event, fn {id, row} -> {id, want(row, rows[id], at)} end)
   end
 
   def decide(%{state: state}) when state in @ended_states, do: {"stopped", nil, nil}
+  def decide(%{order_ended: true}), do: {"stopped", nil, nil}
   def decide(%{state: state}) when state in @customer_states, do: {"idle", nil, "customer"}
   def decide(%{state: :paused}), do: {"idle", nil, "budget"}
   def decide(%{paused_above: true}), do: {"idle", nil, "budget"}
@@ -64,6 +65,13 @@ defmodule Matara.Work.Wanted do
   defp mark_paused_above(rows),
     do:
       Map.new(rows, fn {id, row} -> {id, %{row | paused_above: paused?(rows, row.parent_id)}} end)
+
+  defp mark_order_ended(rows) do
+    ended? =
+      Enum.any?(rows, fn {_id, row} -> is_nil(row.parent_id) and row.state in @ended_states end)
+
+    Map.new(rows, fn {id, row} -> {id, Map.put(row, :order_ended, ended?)} end)
+  end
 
   defp paused?(rows, id) do
     case rows do

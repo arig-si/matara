@@ -13,6 +13,7 @@ defmodule Matara.Floors do
   defdelegate subscribe, to: Queries.Floors
   defdelegate floors_including_deleted, to: Queries.Floors
   defdelegate floor_exists?(id), to: Queries.Floors
+  defdelegate floor_names(ids), to: Queries.Floors
   defdelegate lock_floor(id, mode), to: Queries.Floors
 
   defdelegate file_exists?(floor_id, sha256), to: Queries.Files

@@ -71,7 +71,10 @@ sequenceDiagram
 
 ## Where each part lives
 
-- `Matara.Work` knows Work Orders, Work Items, Asks, Blockers, Wanted and the Worker. It knows nothing of Runs, and its events are in the `work` partition.
-- `Matara.Runtime` knows Runs, Heartbeats, reports, runner tokens, Approval Requests and Transcripts. Its events (`runs.*`) are in the `runtime` partition. It records its own History of Approval Requests. It reaches Work only through the `Matara.Work` facade, acting as any Worker would, and listens to Work's events: `RaisedBlockers` raises its Blockers in Work, and `ClearedBlockers` learns when one is cleared.
+- `Matara.Work` knows Work Orders, Work Items, Asks, Blockers, Wanted and the Worker. It knows nothing of Runs, and its events are in the `work` partition. It serves the Worker's view of a Work Item (its customer, attachments, unread entries, the Stations it may hand off to and their load) and refuses a Worker's commands while the Work Item is paused.
+- `Matara.Runtime` knows Runs, Heartbeats, reports, runner tokens, Approval Requests and Transcripts. Its events (`runs.*`) are in the `runtime` partition. It records its own History of Approval Requests. It reads no other context's tables and knows only its own concepts:
+  - From Work it takes Wanted. A Work Item is *stopped* once it or its Work Order has ended, and the Runtime then accepts no Heartbeat for it, raises or answers no Approval Request on it, and stops watching it. Work also says who may answer an Approval Request, what an event stopped, and which Work Items are on a Floor.
+  - From Revisions and Floors it takes only what launching a Runner needs: a Station's image, Profiles, setup, extensions, and the names it shows.
+  - It acts as any Worker would through the `Matara.Work` facade, and listens to Work's events: `ApprovalClosing` closes the Approval Requests of what an event stopped, `RaisedBlockers` raises its Blockers in Work, and `ClearedBlockers` learns when one is cleared.
 - `Matara.CrossContext` puts the two together for the screens: each Work Item with its current Run and waiting Approval Requests, the troubled Work Items, the "needs you" counts, a Work Order's History with the Runtime's approval entries merged in, and the retry action.
-- `.reach.exs` lets the `runtime` layer use `work`, forbids the other way round, and forbids the Runtime to call `Matara.Work.*.*`.
+- `.reach.exs` lets the `runtime` layer use `work`, forbids the other way round, forbids the Runtime to call below the `Matara.Work`, `Matara.Revisions` and `Matara.Floors` facades, and forbids it the facade functions that hand out queries (`Revisions.stations/0`, `Revisions.revisions/0`, `Floors.floors_including_deleted/0`).

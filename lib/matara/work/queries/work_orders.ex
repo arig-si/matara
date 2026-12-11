@@ -20,7 +20,18 @@ defmodule Matara.Work.Queries.WorkOrders do
   @ended_states WorkItemState.ended_strings()
   @awaiting_customer ~w(in_review pushed_back)
 
-  def all, do: from(work_order in WorkOrder)
+  def customer_work_order_ids(%Scope{kind: :user, subject_id: user_id}, work_order_ids) do
+    Repo.all(
+      from work_order in WorkOrder,
+        where: work_order.id in ^work_order_ids,
+        where:
+          coalesce(work_order.customer_id, work_order.submitted_by_user_id) ==
+            type(^user_id, Ecto.UUID),
+        select: work_order.id
+    )
+  end
+
+  def customer_work_order_ids(_scope, _work_order_ids), do: []
 
   def fetch(id) do
     with {:ok, id} <- Ids.parse_work_order_id(id),

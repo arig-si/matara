@@ -10,13 +10,12 @@ defmodule Matara.Runtime.Queries.Approvals do
 
   def answerable(%Scope{kind: :user, role: :owner}), do: ApprovalRequest
 
-  def answerable(%Scope{kind: :user, subject_id: user_id}) do
-    from request in ApprovalRequest,
-      join: work_order in ^Work.work_orders_query(),
-      on: work_order.id == request.work_order_id,
-      where:
-        coalesce(work_order.customer_id, work_order.submitted_by_user_id) ==
-          type(^user_id, Ecto.UUID)
+  def answerable(%Scope{kind: :user} = scope) do
+    work_order_ids =
+      Repo.all(from request in ApprovalRequest, distinct: true, select: request.work_order_id)
+
+    customer_of = Work.customer_work_order_ids(scope, work_order_ids)
+    from request in ApprovalRequest, where: request.work_order_id in ^customer_of
   end
 
   def answerable(_scope), do: from(request in ApprovalRequest, where: false)

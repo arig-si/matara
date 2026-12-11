@@ -14,156 +14,17 @@ defmodule Matara.Runtime.Queries.Runs do
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
 
-  @ended_states Work.ended_work_item_states()
-
-  def runner_view(scope, item) do
-    item = Repo.preload(item, [:request_text, :acceptance_text, :commitment_text, :result_text])
-
-    with {:ok, config} <-
-           Revisions.agent_configuration(scope, item.station_id, item.profile) do
-      runner = Repo.get(CurrentRun, item.id)
-
-      {:ok,
-       Map.merge(
-         %{
-           work_item_id: item.id,
-           work_order_id: item.work_order_id,
-           title: item.title,
-           request: body(item.request_text),
-           acceptance: body(item.acceptance_text),
-           commitment: body(item.commitment_text),
-           result: body(item.result_text),
-           state: item.state,
-           attempt: item.attempt,
-           push_back_round: item.push_back_count,
-           handoff_rounds: config.handoff_rounds,
-           budget_nano: item.budget_nano,
-           spent_nano: item.spent_nano,
-           attachments: attachments(config.floor_id, item.id),
-           unread: unread(item.id),
-           wanted: wanted(item.id),
-           actual: runner && runner.actual,
-           session: runner && runner.session,
-           station: config.station,
-           profile: config.profile,
-           stations: with_load(config.stations)
-         },
-         customer(item)
-       )}
-    end
+  def with_run(view) do
+    run = Repo.get(CurrentRun, view.work_item_id)
+    Map.merge(view, %{actual: run && run.actual, session: run && run.session})
   end
 
-  def runner_bootstrap(scope, item) do
-    with {:ok, view} <- runner_view(scope, item) do
-      {floor_id, floor_name, revision_id, revision_number, setup} =
-        Repo.one!(
-          from work_order in Work.work_orders_query(),
-            join: revision in ^Revisions.revisions(),
-            on: revision.id == work_order.revision_id,
-            join: floor in ^Floors.floors_including_deleted(),
-            on: floor.id == revision.floor_id,
-            join: station in ^Revisions.stations(),
-            on: station.revision_id == revision.id and station.id == ^item.station_id,
-            where: work_order.id == ^item.work_order_id,
-            select: {floor.id, floor.name, revision.id, revision.number, station.setup}
-        )
-
-      {:ok,
-       Map.merge(view, %{
-         floor_id: floor_id,
-         floor_name: floor_name,
-         revision_id: revision_id,
-         revision_number: revision_number,
-         station: Map.put(view.station, :setup, setup)
-       })}
-    end
-  end
-
-  def runner_wake(item) do
-    %{
-      work_order_id: item.work_order_id,
-      state: item.state,
-      unread: unread(item.id),
-      wanted: wanted(item.id),
-      ended: Work.work_item_ended?(item)
-    }
-  end
-
-  defp wanted(work_item_id) do
-    case Repo.get(Work.wanted_query(), work_item_id) do
-      nil -> nil
-      row -> Work.work_item_wanted(row)
-    end
-  end
-
-  def runner_command_allowed(%Scope{kind: :runner, subject_id: subject_id}) do
-    with {:ok, id} <- Work.parse_work_item_id(subject_id),
-         state when is_binary(state) <-
-           Repo.one(
-             from item in Work.work_items_query(), where: item.id == ^id, select: item.state
-           ) do
-      if state == "paused",
-        do:
-          {:error,
-           {:rule,
-            "Work Item #{subject_id} is paused because its budget ran out. Its customer must " <>
-              "raise its budget above its current spend before you can make changes."}},
-        else: :ok
-    else
-      _ -> {:error, :not_found}
-    end
-  end
-
-  def runner_command_allowed(_scope), do: :ok
-
-  def extension(scope, work_item_id, identifier) do
-    with true <- Extension.identifier?(identifier),
-         {:ok, assignment} <- extension_assignment(work_item_id, scope.station_id),
-         {:ok, station_data} <- extension_declaration(assignment, identifier),
-         {:ok, context} <- extension_context(assignment, scope.run),
-         {:ok, registration} <- Extensions.resolve(identifier) do
-      {:ok, Map.merge(registration, %{context: context, station_data: station_data})}
-    else
-      {:error, _} = error -> error
-      _ -> {:error, :not_found}
-    end
-  end
-
-  def runs(floor_id) do
-    from wanted in Work.wanted_query(),
-      join: item in ^Work.work_items_query(),
-      on: item.id == wanted.id,
-      join: work_order in ^Work.work_orders_query(),
-      on: work_order.id == wanted.work_order_id,
-      join: revision in ^Revisions.revisions(),
-      on: revision.id == work_order.revision_id,
-      join: station in ^Revisions.stations(),
-      on: station.id == item.station_id,
-      left_join: runner in CurrentRun,
-      on: runner.id == wanted.id,
-      where: work_order.floor_id == ^floor_id,
-      where:
-        fragment(
-          "(?, ?->>'value') IS DISTINCT FROM ('stopped', 'stopped')",
-          wanted.value,
-          runner.actual
-        ),
-      select: %{
-        id: wanted.id,
-        wanted: wanted,
-        runner: runner,
-        actual: runner.actual,
-        supplying_station_id: station.id,
-        station_name: station.name,
-        profiles: station.profiles,
-        profile_name: item.profile,
-        image:
-          fragment(
-            "CASE WHEN json_typeof(? #> '{docker,image}') = 'string' THEN ? #>> '{docker,image}' END",
-            revision.runtime,
-            revision.runtime
-          )
-      }
+  def unsettled_ids do
+    Repo.all(
+      from run in CurrentRun,
+        where: is_nil(run.actual) or fragment("?->>'value' != 'stopped'", run.actual),
+        select: run.id
+    )
   end
 
   def runner(item),
@@ -209,14 +70,13 @@ defmodule Matara.Runtime.Queries.Runs do
     if within_lifetime?(item), do: :ok, else: {:error, :work_item_ended}
   end
 
-  defp unread(work_item_id), do: Work.unread_entry_count(work_item_id)
-
-  defp within_lifetime?(%{state: state, ended_at: ended_at}) when state in @ended_states,
-    do:
-      not is_nil(ended_at) and
-        DateTime.before?(DateTime.utc_now(), DateTime.shift(ended_at, hour: 1))
-
-  defp within_lifetime?(_item), do: true
+  defp within_lifetime?(item) do
+    case Map.values(Work.stopped([item.id])) do
+      [] -> true
+      [nil] -> false
+      [at] -> DateTime.before?(DateTime.utc_now(), DateTime.shift(at, hour: 1))
+    end
+  end
 
   defp runner_scope(token, runner, item) do
     %Scope{
@@ -229,129 +89,55 @@ defmodule Matara.Runtime.Queries.Runs do
     }
   end
 
-  defp extension_assignment(id, station_id) do
-    assignment =
-      Repo.one(
-        from item in Work.work_items_query(),
-          join: work_order in ^Work.work_orders_query(),
-          on: work_order.id == item.work_order_id,
-          join: revision in ^Revisions.revisions(),
-          on: revision.id == work_order.revision_id and revision.frozen,
-          join: station in ^Revisions.stations(),
-          on: station.id == item.station_id and station.revision_id == revision.id,
-          join: floor in ^Floors.floors_including_deleted(),
-          on: floor.id == revision.floor_id,
-          where: item.id == ^id and item.station_id == ^station_id,
-          select: %{
-            state: item.state,
-            extensions: station.extensions,
-            context: %{
-              "floor_id" => floor.id,
-              "floor_name" => floor.name,
-              "revision_id" => revision.id,
-              "revision_number" => revision.number,
-              "station_id" => station.id,
-              "station_name" => station.name,
-              "work_order_id" => work_order.id,
-              "work_item_id" => item.id
-            }
-          }
-      )
-
-    cond do
-      is_nil(assignment) -> {:error, :not_found}
-      Work.work_item_ended?(assignment) -> {:error, :item_ended}
-      true -> {:ok, assignment}
+  def extension(scope, item, identifier) do
+    with true <- Extension.identifier?(identifier),
+         {:ok, station} <- extension_station(item, scope.station_id),
+         {:ok, station_data} <- extension_declaration(station, identifier),
+         {:ok, context} <- extension_context(item, station, scope.run),
+         {:ok, registration} <- Extensions.resolve(identifier) do
+      {:ok, Map.merge(registration, %{context: context, station_data: station_data})}
+    else
+      {:error, _} = error -> error
+      _ -> {:error, :not_found}
     end
   end
 
-  defp extension_declaration(assignment, identifier) do
-    case Map.fetch(assignment.extensions, identifier) do
+  defp extension_station(%{station_id: station_id} = item, station_id) do
+    case Revisions.station_launch_details([station_id]) do
+      %{^station_id => station} ->
+        if Work.stopped?(item.id), do: {:error, :item_ended}, else: {:ok, station}
+
+      _ ->
+        {:error, :not_found}
+    end
+  end
+
+  defp extension_station(_item, _station_id), do: {:error, :not_found}
+
+  defp extension_declaration(station, identifier) do
+    case Map.fetch(station.extensions, identifier) do
       :error -> {:error, :undeclared_extension}
       {:ok, _} = declared -> declared
     end
   end
 
-  defp extension_context(assignment, run) when is_integer(run) do
-    context =
-      assignment.context
-      |> Map.update!("work_order_id", &TypeID.uuid/1)
-      |> Map.update!("work_item_id", &TypeID.uuid/1)
-      |> Map.put("run", run)
-
-    {:ok, context}
+  defp extension_context(item, station, run) when is_integer(run) do
+    {:ok,
+     %{
+       "floor_id" => station.floor_id,
+       "floor_name" => Map.fetch!(Floors.floor_names([station.floor_id]), station.floor_id),
+       "revision_id" => station.revision_id,
+       "revision_number" => station.revision_number,
+       "station_id" => item.station_id,
+       "station_name" => station.name,
+       "work_order_id" => TypeID.uuid(item.work_order_id),
+       "work_item_id" => TypeID.uuid(item.id),
+       "run" => run
+     }}
   end
 
-  defp extension_context(_assignment, nil),
+  defp extension_context(_item, _station, nil),
     do:
       {:error,
        {:rule, "The runner token has no assigned launch generation. No request was sent."}}
-
-  defp customer(%{parent_id: nil, work_order_id: work_order_id}) do
-    {customer_id, submitted_by_user_id} =
-      Repo.one!(
-        from work_order in Work.work_orders_query(),
-          where: work_order.id == ^work_order_id,
-          select: {work_order.customer_id, work_order.submitted_by_user_id}
-      )
-
-    %{
-      kind: "work_order",
-      customer_id: customer_id,
-      submitted_by: %{kind: "user", id: submitted_by_user_id},
-      customer_station_name: nil
-    }
-  end
-
-  defp customer(item) do
-    name =
-      Repo.one(
-        from station in Revisions.stations(),
-          where: station.id == ^item.customer_station_id,
-          select: station.name
-      )
-
-    %{kind: "work_item", customer_id: nil, submitted_by: nil, customer_station_name: name}
-  end
-
-  defp attachments(floor_id, work_item_id) do
-    rows =
-      Repo.all(
-        from attachment in Work.attachments_query(),
-          where: attachment.work_item_id == ^work_item_id and attachment.kind == "input",
-          order_by: attachment.position
-      )
-
-    digests = for %{file_sha256: digest} when is_binary(digest) <- rows, do: digest
-    files = if digests == [], do: %{}, else: Floors.file_metadata_by_digest(floor_id, digests)
-
-    Enum.map(rows, fn
-      %{file_sha256: nil} = row -> %{label: row.label, url: row.url}
-      row -> %{label: row.label, file: Map.fetch!(files, row.file_sha256)}
-    end)
-  end
-
-  defp with_load([]), do: []
-
-  defp with_load(stations) do
-    ids = Enum.map(stations, & &1.id)
-
-    loads =
-      from(item in Work.work_items_query(),
-        where: item.station_id in ^ids and item.state == "in_work",
-        group_by: item.station_id,
-        select: {item.station_id, count()}
-      )
-      |> Repo.all()
-      |> Map.new()
-
-    Enum.map(stations, fn station ->
-      station
-      |> Map.take([:name, :title, :job, :profiles])
-      |> Map.put(:load, Map.get(loads, station.id, 0))
-    end)
-  end
-
-  defp body(nil), do: nil
-  defp body(text), do: text.body
 end

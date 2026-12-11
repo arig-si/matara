@@ -14,10 +14,6 @@ defmodule Matara.Runtime.UseCases.Approvals do
   alias Matara.Runtime.Queries
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
-  alias Matara.Work.Events.WorkItemAccepted
-  alias Matara.Work.Events.WorkItemCancelled
-
-  @ended_states Work.ended_work_item_states()
 
   def raise_approval_request(scope, work_item_id, attrs) do
     with {:ok, item} <- authorize_supplier(scope, :raise_approval_request, work_item_id),
@@ -74,30 +70,27 @@ defmodule Matara.Runtime.UseCases.Approvals do
 
   def list_waiting_approval_requests(scope, work_order_id, page) do
     with {:ok, %{id: id} = work_order} <- Work.fetch_work_order(work_order_id),
-         :ok <- Bodyguard.permit(Runtime, :list_waiting_approval_requests, scope, work_order) do
-      Page.paginate(
-        from(request in Queries.Approvals.waiting(Queries.Approvals.answerable(scope)),
-          join: item in ^Work.work_items_query(),
-          on: item.id == request.work_item_id,
-          join: station in ^Revisions.stations(),
-          on: station.id == item.station_id,
-          where: request.work_order_id == ^id,
-          select: %{
-            id: request.id,
-            work_item_id: request.work_item_id,
-            station_id: station.id,
-            station_name: station.name,
-            tool_name: request.tool_name,
-            title: request.title,
-            state: request.state,
-            raised_at: request.raised_at
-          }
-        ),
-        :id,
-        page,
-        & &1
-      )
-    end
+         :ok <- Bodyguard.permit(Runtime, :list_waiting_approval_requests, scope, work_order),
+         {:ok, page} <-
+           Page.paginate(
+             from(request in Queries.Approvals.waiting(Queries.Approvals.answerable(scope)),
+               where: request.work_order_id == ^id,
+               select:
+                 map(request, [
+                   :id,
+                   :work_item_id,
+                   :station_id,
+                   :tool_name,
+                   :title,
+                   :state,
+                   :raised_at
+                 ])
+             ),
+             :id,
+             page,
+             & &1
+           ),
+         do: {:ok, %{page | data: with_station_names(page.data)}}
   end
 
   defp raise_request(scope, item, attrs) do
@@ -115,6 +108,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
         Map.merge(fields, %{
           work_item_id: item.id,
           work_order_id: item.work_order_id,
+          station_id: item.station_id,
           attempt: item.attempt,
           run: scope.run,
           reason: fields[:reason],
@@ -183,8 +177,11 @@ defmodule Matara.Runtime.UseCases.Approvals do
       requests
       |> where([request], request.state == "waiting")
       |> where_work_order(work_order_id)
-      |> with_station()
       |> Page.paginate(:id, page, &project_with_station/1)
+      |> case do
+        {:ok, page} -> {:ok, %{page | data: with_station_names(page.data)}}
+        error -> error
+      end
     end
   end
 
@@ -193,11 +190,10 @@ defmodule Matara.Runtime.UseCases.Approvals do
       {:ok, id} ->
         requests
         |> where([request], request.id == ^id)
-        |> with_station()
         |> Repo.one()
         |> case do
           nil -> {:error, :not_found}
-          found -> {:ok, project_with_station(found)}
+          found -> {:ok, hd(with_station_names([project_with_station(found)]))}
         end
 
       :error ->
@@ -205,28 +201,12 @@ defmodule Matara.Runtime.UseCases.Approvals do
     end
   end
 
-  defp with_station(requests) do
-    from request in requests,
-      join: item in ^Work.work_items_query(),
-      on: item.id == request.work_item_id,
-      join: station in ^Revisions.stations(),
-      on: station.id == item.station_id,
-      select: %{
-        id: request.id,
-        request: request,
-        station_id: station.id,
-        station_name: station.name
-      }
-  end
+  defp project_with_station(request),
+    do: Map.put(ApprovalRequest.project(request), :station_id, request.station_id)
 
-  defp project_with_station(%{
-         request: request,
-         station_id: station_id,
-         station_name: station_name
-       }) do
-    request
-    |> ApprovalRequest.project()
-    |> Map.merge(%{station_id: station_id, station_name: station_name})
+  defp with_station_names(requests) do
+    names = requests |> Enum.map(& &1.station_id) |> Enum.uniq() |> Revisions.station_names()
+    Enum.map(requests, &Map.put(&1, :station_name, Map.get(names, &1.station_id)))
   end
 
   defp answer(requests, user_id, id, attrs) do
@@ -266,31 +246,18 @@ defmodule Matara.Runtime.UseCases.Approvals do
     end
   end
 
-  def close_ended(%type{} = event) when type in [WorkItemAccepted, WorkItemCancelled] do
-    root? =
-      Repo.exists?(
-        from work_order in Work.work_orders_query(),
-          where:
-            work_order.id == ^event.work_order_id and
-              work_order.root_work_item_id == ^event.work_item_id
-      )
+  def close_ended(event) do
+    case Work.stopped_by(event) do
+      {:work_order, id} ->
+        close_all(where(ApprovalRequest, work_order_id: ^id), "order_ended", :system)
 
-    if root?,
-      do:
-        close_all(
-          where(ApprovalRequest, work_order_id: ^event.work_order_id),
-          "order_ended",
-          :system
-        ),
-      else:
-        close_all(
-          where(ApprovalRequest, work_item_id: ^event.work_item_id),
-          "item_ended",
-          :system
-        )
+      {:work_item, id} ->
+        close_all(where(ApprovalRequest, work_item_id: ^id), "item_ended", :system)
+
+      nil ->
+        []
+    end
   end
-
-  def close_ended(_event), do: []
 
   def close_run(_work_item_id, nil), do: []
 
@@ -458,22 +425,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
   defp unwrap(request), do: {:ok, request}
 
   defp open(item) do
-    states =
-      Repo.one(
-        from current in Work.work_items_query(),
-          join: work_order in ^Work.work_orders_query(),
-          on: work_order.id == current.work_order_id,
-          join: root in ^Work.work_items_query(),
-          on: root.id == work_order.root_work_item_id,
-          where: current.id == ^item.id,
-          select: {current.state, root.state}
-      )
-
-    case states do
-      {state, _root} when state in @ended_states -> {:error, {:rule, "Work Item ended"}}
-      {_state, root} when root in @ended_states -> {:error, {:rule, "Work Order ended"}}
-      _ -> :ok
-    end
+    if Work.stopped?(item.id), do: {:error, {:rule, "Work Item ended"}}, else: :ok
   end
 
   defp encode_arguments(arguments) do

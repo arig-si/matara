@@ -23,7 +23,9 @@ defmodule Matara.Work.Policy do
     read_inbox: "read the inbox of it.",
     read_input: "read the input Files of it.",
     create_repository: "create a Repository on it.",
-    raise_blocker: "raise a Blocker on it."
+    raise_blocker: "raise a Blocker on it.",
+    read_worker_view: "read the Worker's view of it.",
+    read_wake: "read the wake of it."
   }
 
   @customer_actions %{

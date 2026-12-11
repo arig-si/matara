@@ -9,7 +9,6 @@ defmodule Matara.Runtime.WorkItemRuns do
   alias Matara.Runtime.Events.RunsUnblocked
   alias Matara.Work
 
-  @ended_states Work.ended_work_item_states()
   @in_a_row 3
   @forget_after 10
   @max_detail 2_000
@@ -196,8 +195,7 @@ defmodule Matara.Runtime.WorkItemRuns do
 
   defp check_image_run(_runner, _params), do: :ok
 
-  defp blockable?(runner, params),
-    do: is_nil(runner.blocker) and params.work_item_state not in @ended_states
+  defp blockable?(runner, params), do: is_nil(runner.blocker) and not params.stopped
 
   defp after_unblock?(%{unblocked_at: nil}, _since), do: true
 

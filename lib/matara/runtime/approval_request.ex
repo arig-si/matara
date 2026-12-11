@@ -10,6 +10,7 @@ defmodule Matara.Runtime.ApprovalRequest do
   schema "work_item_approval_requests" do
     field :work_item_id, TypeID, prefix: Work.work_item_prefix(), type: :uuid
     field :work_order_id, TypeID, prefix: Work.work_order_prefix(), type: :uuid
+    field :station_id, Ecto.UUID
     field :request_id, Ecto.UUID
     field :attempt, :integer
     field :run, :integer

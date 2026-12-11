@@ -16,8 +16,6 @@ defmodule Matara.Runtime.Policy do
     park: "park the Runner of it.",
     clear_parked: "clear the parked mark of it.",
     report_session: "report the state of its Run.",
-    read_runner_view: "read the Runner's view of it.",
-    read_wake: "read the wake of it.",
     read_extension: "read the extensions of it.",
     raise_approval_request: "raise an Approval Request on it.",
     read_approval_request: "read the Approval Requests of it.",
