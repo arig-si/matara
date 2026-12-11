@@ -32,6 +32,6 @@ To bring a pull request up to date, merge `main` into it; the check skips merge 
 
 ## Changelog
 
-Add a line for your change under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md), in the group that fits (Added, Changed, Deprecated, Removed, Fixed, Security). The line is the pull request's title followed by its number: `- <pr-title> (#<pr-number>)`. An entry is one line of at most 110 characters, so keep the title short. The `changelog` check checks the lines your pull request adds; run it locally with `.github/workflows/scripts/check-changelog`, which compares your branch with `origin/main`. The required `changelog` check fails when a pull request leaves CHANGELOG.md untouched. For a change users won't notice, such as CI or a typo, a maintainer adds the `no changelog` label instead.
+Add a line for your change under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md), in the group that fits (Added, Changed, Deprecated, Removed, Fixed, Security). The line is the pull request's title followed by its number: `- <pr-title> (#<pr-number>)`. The required `changelog` check fails when a pull request leaves CHANGELOG.md untouched. For a change users won't notice, such as CI or a typo, a maintainer adds the `no changelog` label instead.
 
 At release, the version-bump pull request renames `[Unreleased]` to the version and date, and the release workflow puts that section at the top of the GitHub Release.
