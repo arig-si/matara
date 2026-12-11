@@ -257,6 +257,16 @@ defmodule Matara.EventStore.SubscriberTest do
     }
   end
 
+  test "stops when its partition does not exist" do
+    missing = %{totals() | partition: "projection-test-missing"}
+
+    assert {:error, {{:partition_not_found, "projection-test-missing"}, _child}} =
+             start_supervised({Subscriber, missing})
+
+    assert {:error, :partition_not_found} =
+             Matara.EventStore.Streams.partition_id("projection-test-missing")
+  end
+
   test "reports a projection that is not running" do
     assert {:error, :subscriber_not_running} =
              EventStore.await_subscriber(totals(), "counter-1", 1)

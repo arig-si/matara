@@ -32,41 +32,55 @@ defmodule Matara.EventStore.SubscriberServer do
   @impl true
   def init({subscriber, opts}) do
     if callers = opts[:callers], do: Process.put(:"$callers", callers)
-    {:ok, partition_id} = Streams.create_partition(subscriber.partition)
 
-    Repo.insert_all(
-      Subscription,
-      [
-        %{
-          partition_stream_id: partition_id,
-          name: subscriber.name,
-          last_seen: start(subscriber.start_from, partition_id)
+    case Streams.partition_id(subscriber.partition) do
+      {:ok, partition_id} ->
+        subscription = subscription(subscriber, partition_id)
+
+        if Keyword.get(opts, :listen, true),
+          do: Postgrex.Notifications.listen(@notifications, Streams.channel())
+
+        state = %{
+          subscriber: subscriber,
+          partition_id: partition_id,
+          subscription_id: subscription.id,
+          last_seen: subscription.last_seen,
+          waiters: [],
+          failures: 0,
+          one_by_one_until: 0,
+          timer: nil,
+          batch_size: Keyword.get(opts, :batch_size, 100),
+          poll_interval: Keyword.get(opts, :poll_interval, 5_000)
         }
-      ],
-      on_conflict: :nothing,
-      conflict_target: [:partition_stream_id, :name]
-    )
 
-    subscription =
-      Repo.get_by!(Subscription, partition_stream_id: partition_id, name: subscriber.name)
+        {:ok, state, {:continue, :catch_up}}
 
-    if Keyword.get(opts, :listen, true),
-      do: Postgrex.Notifications.listen(@notifications, Streams.channel())
+      {:error, :partition_not_found} ->
+        {:stop, {:partition_not_found, subscriber.partition}}
+    end
+  end
 
-    state = %{
-      subscriber: subscriber,
-      partition_id: partition_id,
-      subscription_id: subscription.id,
-      last_seen: subscription.last_seen,
-      waiters: [],
-      failures: 0,
-      one_by_one_until: 0,
-      timer: nil,
-      batch_size: Keyword.get(opts, :batch_size, 100),
-      poll_interval: Keyword.get(opts, :poll_interval, 5_000)
-    }
+  defp subscription(subscriber, partition_id) do
+    case Repo.get_by(Subscription, partition_stream_id: partition_id, name: subscriber.name) do
+      nil ->
+        Repo.insert_all(
+          Subscription,
+          [
+            %{
+              partition_stream_id: partition_id,
+              name: subscriber.name,
+              last_seen: start(subscriber.start_from, partition_id)
+            }
+          ],
+          on_conflict: :nothing,
+          conflict_target: [:partition_stream_id, :name]
+        )
 
-    {:ok, state, {:continue, :catch_up}}
+        Repo.get_by!(Subscription, partition_stream_id: partition_id, name: subscriber.name)
+
+      subscription ->
+        subscription
+    end
   end
 
   defp start(:origin, _partition_id), do: 0

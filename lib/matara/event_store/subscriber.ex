@@ -29,8 +29,10 @@ defmodule Matara.EventStore.Subscriber do
   A projection is a subscriber whose writes are views. A subscriber may also
   act, for example by calling another context.
 
-  The subscriber keeps its place in a `Matara.EventStore.Subscription`, known
-  by its partition and name. Each batch's writes and the subscription's
+  The partition must exist: a subscriber that starts before it stops with
+  `{:partition_not_found, partition}`. The subscriber keeps its place in a
+  `Matara.EventStore.Subscription`, known by its partition and name, which it
+  creates the first time it starts. Each batch's writes and the subscription's
   position commit in one transaction, which first moves the position from the
   value it read to the batch's last event and stops when the position had
   already moved. So an event is handled once even when the subscriber crashes

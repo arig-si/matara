@@ -28,6 +28,20 @@ defmodule Matara.EventStore.Streams do
      )}
   end
 
+  def partition_id(partition) do
+    stream_name = StoredStream.partition_name(partition)
+
+    case Repo.one(
+           from(stream in StoredStream,
+             where: stream.stream_name == ^stream_name,
+             select: stream.id
+           )
+         ) do
+      nil -> {:error, :partition_not_found}
+      id -> {:ok, id}
+    end
+  end
+
   def append(stream_name, expected, events, opts) do
     Multi.new()
     |> append_multi(stream_name, expected, events, opts)
