@@ -86,18 +86,23 @@ defmodule Matara.Work.UseCases.WorkOrders do
          do: {:ok, Repo.one(Queries.WorkOrders.needs_you(scope, other_waits))}
   end
 
-  def list_history(scope, work_order_id, page) do
+  def list_history(
+        scope,
+        work_order_id,
+        page,
+        other \\ %{entries: Queries.WorkOrders.no_other_history_entries(), kinds: []}
+      ) do
     with {:ok, %{id: id}} <- authorize_work_order(scope, :list_history, work_order_id),
          {:ok, filters} <- Input.parse_input(page, [order: ~w(asc desc)], [:order]),
          {:ok, query} <-
-           Queries.WorkOrders.where_kinds(
-             Queries.WorkOrders.readable_history(scope),
-             page["kind"]
-           ),
+           other.entries
+           |> Queries.WorkOrders.history()
+           |> Queries.WorkOrders.readable_history(scope)
+           |> Queries.WorkOrders.where_kinds(page["kind"], other.kinds),
          {:ok, page} <-
            query
            |> where([entry], entry.work_order_id == ^id)
-           |> Page.paginate_by_seq(page, direction(filters), & &1) do
+           |> Page.paginate_by_seq(page, direction(filters), &Map.put(&1, :texts, nil)) do
       {:ok, %{page | data: History.put_texts(page.data)}}
     end
   end

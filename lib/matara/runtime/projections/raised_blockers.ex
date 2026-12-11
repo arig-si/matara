@@ -11,7 +11,6 @@ defmodule Matara.Runtime.Projections.RaisedBlockers do
   alias Matara.Runtime.RunnerPrincipal
   alias Matara.Runtime.UseCases
   alias Matara.Work
-  alias Matara.Work.WorkItemState
 
   def projection do
     %Projection{
@@ -30,8 +29,8 @@ defmodule Matara.Runtime.Projections.RaisedBlockers do
   defp raise_blocker(event) do
     id = to_string(event.work_item_id)
 
-    with {:ok, item} <- Work.Queries.WorkItems.find_item(id) do
-      if WorkItemState.ended?(item),
+    with {:ok, item} <- Work.find_work_item(id) do
+      if Work.work_item_ended?(item),
         do: UseCases.Runs.unblock(event),
         else:
           Work.raise_blocker(raiser(item, event.run), id, %{

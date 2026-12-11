@@ -3,7 +3,6 @@ defmodule MataraWeb.AppTopBarLive do
   use MataraWeb, :live_view
 
   alias Matara.CrossContext
-  alias Matara.Work
   alias MataraWeb.Components.MishkaBadge
   alias MataraWeb.Components.MishkaButton
   alias MataraWeb.Components.MishkaDropdown
@@ -32,7 +31,7 @@ defmodule MataraWeb.AppTopBarLive do
   defp user?(socket), do: match?(%{kind: :user}, socket.assigns.current_scope)
 
   defp track_needs_you(socket) do
-    if connected?(socket), do: Work.subscribe_work_orders()
+    if connected?(socket), do: CrossContext.subscribe_orders()
     refresh_count(socket)
   end
 

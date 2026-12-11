@@ -11,7 +11,6 @@ defmodule Matara.Runtime.ApprovalsTest do
   alias Matara.Runtime.ApprovalRequest
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
-  alias Matara.Work.Views.WorkOrderHistoryEntry
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -62,7 +61,10 @@ defmodule Matara.Runtime.ApprovalsTest do
   end
 
   defp history(kind),
-    do: Repo.all(from entry in WorkOrderHistoryEntry, where: entry.kind == ^kind)
+    do:
+      Repo.all(
+        from entry in Matara.Runtime.Views.ApprovalHistoryEntry, where: entry.kind == ^kind
+      )
 
   describe "a newer Run" do
     setup ctx, do: %{newer: %{ctx.supplier | run: 2}}
@@ -128,7 +130,7 @@ defmodule Matara.Runtime.ApprovalsTest do
 
   describe "an ApprovalRequest" do
     test "is raised waiting and writes a History entry", ctx do
-      Work.subscribe_history(ctx.member, to_string(ctx.work_order.id))
+      CrossContext.subscribe_history(ctx.member, to_string(ctx.work_order.id))
 
       assert {:ok, :created, request} = raise_request(ctx)
 

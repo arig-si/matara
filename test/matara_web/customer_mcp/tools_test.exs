@@ -733,7 +733,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
   defp assert_history(projections, user, order, kind, key, value) do
     WorkProjections.settle(projections)
-    assert {:ok, %{data: events}} = Work.list_history(user, order.id, %{"kind" => kind})
+    assert {:ok, %{data: events}} = CrossContext.list_history(user, order.id, %{"kind" => kind})
     events = Enum.map(events, &WorkJson.history_entry/1)
     root_id = order.root_item_id
     assert %{detail: %{^key => ^value}} = Enum.find(events, &(&1.work_item_id == root_id))

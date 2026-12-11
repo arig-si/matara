@@ -13,14 +13,8 @@ defmodule Matara.Runtime.Queries.Runs do
   alias Matara.Runtime.RunnerPrincipal
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
-  alias Matara.Work.Ids
-  alias Matara.Work.Views.WorkItem
-  alias Matara.Work.Views.WorkItemAttachment
-  alias Matara.Work.Views.WorkItemWanted
-  alias Matara.Work.Views.WorkOrder
-  alias Matara.Work.WorkItemState
 
-  @ended_states WorkItemState.ended_strings()
+  @ended_states Work.ended_work_item_states()
 
   def runner_view(scope, item) do
     item = Repo.preload(item, [:request_text, :acceptance_text, :commitment_text, :result_text])
@@ -63,7 +57,7 @@ defmodule Matara.Runtime.Queries.Runs do
     with {:ok, view} <- runner_view(scope, item) do
       {floor_id, floor_name, revision_id, revision_number, setup} =
         Repo.one!(
-          from work_order in WorkOrder,
+          from work_order in Work.work_orders_query(),
             join: revision in ^Revisions.revisions(),
             on: revision.id == work_order.revision_id,
             join: floor in ^Floors.floors_including_deleted(),
@@ -91,21 +85,23 @@ defmodule Matara.Runtime.Queries.Runs do
       state: item.state,
       unread: unread(item.id),
       wanted: wanted(item.id),
-      ended: WorkItemState.ended?(item)
+      ended: Work.work_item_ended?(item)
     }
   end
 
   defp wanted(work_item_id) do
-    case Repo.get(WorkItemWanted, work_item_id) do
+    case Repo.get(Work.wanted_query(), work_item_id) do
       nil -> nil
-      row -> WorkItemWanted.wanted(row)
+      row -> Work.work_item_wanted(row)
     end
   end
 
   def runner_command_allowed(%Scope{kind: :runner, subject_id: subject_id}) do
-    with {:ok, id} <- Ids.parse_work_item_id(subject_id),
+    with {:ok, id} <- Work.parse_work_item_id(subject_id),
          state when is_binary(state) <-
-           Repo.one(from item in WorkItem, where: item.id == ^id, select: item.state) do
+           Repo.one(
+             from item in Work.work_items_query(), where: item.id == ^id, select: item.state
+           ) do
       if state == "paused",
         do:
           {:error,
@@ -134,10 +130,10 @@ defmodule Matara.Runtime.Queries.Runs do
   end
 
   def runs(floor_id) do
-    from wanted in WorkItemWanted,
-      join: item in WorkItem,
+    from wanted in Work.wanted_query(),
+      join: item in ^Work.work_items_query(),
       on: item.id == wanted.id,
-      join: work_order in WorkOrder,
+      join: work_order in ^Work.work_orders_query(),
       on: work_order.id == wanted.work_order_id,
       join: revision in ^Revisions.revisions(),
       on: revision.id == work_order.revision_id,
@@ -190,7 +186,7 @@ defmodule Matara.Runtime.Queries.Runs do
 
   def authenticate_runner_token(%AccessToken{} = token) do
     with {:ok, runner} <- RunnerPrincipal.from_principal(token.principal),
-         {:item, {:ok, item}} <- {:item, Work.Queries.WorkItems.fetch(runner.item_id)},
+         {:item, {:ok, item}} <- {:item, Work.fetch_work_item(runner.item_id)},
          :ok <- check_lifetime(item) do
       {:ok, runner_scope(token, runner, item)}
     else
@@ -213,8 +209,7 @@ defmodule Matara.Runtime.Queries.Runs do
     if within_lifetime?(item), do: :ok, else: {:error, :work_item_ended}
   end
 
-  defp unread(work_item_id),
-    do: work_item_id |> Work.Queries.Inbox.unread_entries() |> Repo.aggregate(:count)
+  defp unread(work_item_id), do: Work.unread_entry_count(work_item_id)
 
   defp within_lifetime?(%{state: state, ended_at: ended_at}) when state in @ended_states,
     do:
@@ -237,8 +232,8 @@ defmodule Matara.Runtime.Queries.Runs do
   defp extension_assignment(id, station_id) do
     assignment =
       Repo.one(
-        from item in WorkItem,
-          join: work_order in WorkOrder,
+        from item in Work.work_items_query(),
+          join: work_order in ^Work.work_orders_query(),
           on: work_order.id == item.work_order_id,
           join: revision in ^Revisions.revisions(),
           on: revision.id == work_order.revision_id and revision.frozen,
@@ -265,7 +260,7 @@ defmodule Matara.Runtime.Queries.Runs do
 
     cond do
       is_nil(assignment) -> {:error, :not_found}
-      WorkItemState.ended?(assignment) -> {:error, :item_ended}
+      Work.work_item_ended?(assignment) -> {:error, :item_ended}
       true -> {:ok, assignment}
     end
   end
@@ -295,7 +290,7 @@ defmodule Matara.Runtime.Queries.Runs do
   defp customer(%{parent_id: nil, work_order_id: work_order_id}) do
     {customer_id, submitted_by_user_id} =
       Repo.one!(
-        from work_order in WorkOrder,
+        from work_order in Work.work_orders_query(),
           where: work_order.id == ^work_order_id,
           select: {work_order.customer_id, work_order.submitted_by_user_id}
       )
@@ -322,7 +317,7 @@ defmodule Matara.Runtime.Queries.Runs do
   defp attachments(floor_id, work_item_id) do
     rows =
       Repo.all(
-        from attachment in WorkItemAttachment,
+        from attachment in Work.attachments_query(),
           where: attachment.work_item_id == ^work_item_id and attachment.kind == "input",
           order_by: attachment.position
       )
@@ -342,7 +337,7 @@ defmodule Matara.Runtime.Queries.Runs do
     ids = Enum.map(stations, & &1.id)
 
     loads =
-      from(item in WorkItem,
+      from(item in Work.work_items_query(),
         where: item.station_id in ^ids and item.state == "in_work",
         group_by: item.station_id,
         select: {item.station_id, count()}

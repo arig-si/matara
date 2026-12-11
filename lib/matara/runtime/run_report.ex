@@ -3,7 +3,7 @@ defmodule Matara.Runtime.RunReport do
 
   import Matara.Input, only: [parse_input: 2, parse_input: 3, invalid_input: 2]
 
-  alias Matara.Work.Ids
+  alias Matara.Work
 
   @max_runners 10_000
   @max_reported_run 2_147_483_647
@@ -37,7 +37,7 @@ defmodule Matara.Runtime.RunReport do
       when is_list(runners) and length(runners) <= @max_runners do
     beats =
       for %{"work_item_id" => id} = line <- runners,
-          {:ok, id} <- [Ids.parse_work_item_id(id)],
+          {:ok, id} <- [Work.parse_work_item_id(id)],
           run = Map.get(line, "run", :unknown),
           run == :unknown or (is_integer(run) and run in 0..@max_reported_run),
           reduce: %{} do

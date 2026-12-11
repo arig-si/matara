@@ -361,7 +361,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
 
   defp follow(socket) do
     if connected?(socket) do
-      Work.subscribe_history(socket.assigns.current_scope, socket.assigns.order_id)
+      CrossContext.subscribe_history(socket.assigns.current_scope, socket.assigns.order_id)
       socket |> assign(following?: true) |> schedule_tick()
     else
       assign(socket, following?: false)

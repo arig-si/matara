@@ -98,7 +98,7 @@ defmodule Matara.Work.HistoryTest do
 
   defp history(scope, ctx, page \\ %{}) do
     settle(ctx)
-    {:ok, page} = Work.list_history(scope, ctx.work_order_id, page)
+    {:ok, page} = CrossContext.list_history(scope, ctx.work_order_id, page)
     page
   end
 
@@ -168,7 +168,7 @@ defmodule Matara.Work.HistoryTest do
     assert [{_, "returned"}, {_, "committed"}] = kinds(page)
 
     {:ok, rest} =
-      Work.list_history(ctx.member, ctx.work_order_id, %{
+      CrossContext.list_history(ctx.member, ctx.work_order_id, %{
         "order" => "desc",
         "before" => to_string(page.next_before)
       })
@@ -179,7 +179,7 @@ defmodule Matara.Work.HistoryTest do
              kinds(history(ctx.member, ctx, %{"kind" => "submitted,returned"}))
 
     assert {:error, %Ecto.Changeset{errors: [kind: _]}} =
-             Work.list_history(ctx.member, ctx.work_order_id, %{"kind" => "nope"})
+             CrossContext.list_history(ctx.member, ctx.work_order_id, %{"kind" => "nope"})
   end
 
   test "a runner sees the entries of its own Work Item only", ctx do
@@ -190,23 +190,27 @@ defmodule Matara.Work.HistoryTest do
     assert [{root, "submitted"}] = kinds(history(ctx.supplier, ctx))
     assert root == ctx.root
 
-    assert {:error, {:forbidden, _}} = Work.list_history(@runtime, ctx.work_order_id, %{})
-    assert {:error, {:forbidden, _}} = Work.subscribe_history(@runtime, ctx.work_order_id)
+    assert {:error, {:forbidden, _}} = CrossContext.list_history(@runtime, ctx.work_order_id, %{})
+    assert {:error, {:forbidden, _}} = CrossContext.subscribe_history(@runtime, ctx.work_order_id)
   end
 
   test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
     stranger = stranger_scope(missing_work_item_id(), ctx.supplier.station_id)
 
     assert {:error, {:forbidden, message}} =
-             Work.list_history(stranger, ctx.work_order_id, %{})
+             CrossContext.list_history(stranger, ctx.work_order_id, %{})
 
     assert message ==
              "Only a user or the Worker of a Work Item of Work Order #{ctx.work_order_id} " <>
                "can read the History of it."
 
-    assert {:error, {:forbidden, _}} = Work.subscribe_history(stranger, ctx.work_order_id)
-    assert {:error, :not_found} = Work.list_history(ctx.member, missing_work_order_id(), %{})
-    assert {:error, :not_found} = Work.subscribe_history(ctx.member, missing_work_order_id())
+    assert {:error, {:forbidden, _}} = CrossContext.subscribe_history(stranger, ctx.work_order_id)
+
+    assert {:error, :not_found} =
+             CrossContext.list_history(ctx.member, missing_work_order_id(), %{})
+
+    assert {:error, :not_found} =
+             CrossContext.subscribe_history(ctx.member, missing_work_order_id())
   end
 
   test "writes the Blockers raised and cleared on a Work Item", ctx do
@@ -247,7 +251,7 @@ defmodule Matara.Work.HistoryTest do
   end
 
   test "tells subscribers when the History changes", ctx do
-    :ok = Work.subscribe_history(ctx.member, ctx.work_order_id)
+    :ok = CrossContext.subscribe_history(ctx.member, ctx.work_order_id)
     {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
     settle(ctx)
 
@@ -256,7 +260,7 @@ defmodule Matara.Work.HistoryTest do
   end
 
   test "tells subscribers of the Work Orders when one changes", ctx do
-    :ok = Work.subscribe_work_orders()
+    :ok = CrossContext.subscribe_orders()
     {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
     settle(ctx)
 

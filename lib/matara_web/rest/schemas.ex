@@ -1,7 +1,7 @@
 defmodule MataraWeb.Rest.Schemas do
   @moduledoc false
+  alias Matara.CrossContext
   alias Matara.Extensions.Extension
-  alias Matara.Work
   alias OpenApiSpex.Reference
   alias OpenApiSpex.Schema
 
@@ -174,7 +174,7 @@ defmodule MataraWeb.Rest.Schemas do
           id: integer(1),
           seq: integer(1),
           at: timestamp(),
-          kind: enum(Work.history_kinds()),
+          kind: enum(CrossContext.history_kinds()),
           actor:
             object(%{
               kind: enum(~w(user runner runtime system)),

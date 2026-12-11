@@ -3,6 +3,7 @@ defmodule Matara.Runtime do
 
   @behaviour Bodyguard.Policy
 
+  alias Matara.Runtime.ApprovalHistory
   alias Matara.Runtime.Queries
   alias Matara.Runtime.RunnerPrincipal
   alias Matara.Runtime.UseCases
@@ -52,6 +53,11 @@ defmodule Matara.Runtime do
   defdelegate work_order_approval_waiting?(work_order_id), to: Queries.Approvals
   defdelegate approval_waiting_work_item_ids(work_item_ids), to: Queries.Approvals
 
+  defdelegate approval_history_entries, to: ApprovalHistory, as: :entries
+  defdelegate approval_history_kinds, to: ApprovalHistory, as: :kinds
+  defdelegate subscribe_approval_history(work_order_id), to: ApprovalHistory, as: :subscribe
+  defdelegate unsubscribe_approval_history(work_order_id), to: ApprovalHistory, as: :unsubscribe
+  defdelegate subscribe_approval_work_orders, to: ApprovalHistory, as: :subscribe_work_orders
   defdelegate current_run(work_item_id), to: Queries.Runs
   defdelegate current_runs(work_item_ids), to: Queries.Runs
   defdelegate troubled_work_item_ids, to: Queries.Runs

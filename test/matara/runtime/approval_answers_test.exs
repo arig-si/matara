@@ -12,7 +12,6 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
-  alias Matara.Work.Views.WorkOrderHistoryEntry
 
   @runtime %Scope{kind: :runtime}
 
@@ -89,7 +88,10 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
   end
 
   defp history(kind),
-    do: Repo.all(from entry in WorkOrderHistoryEntry, where: entry.kind == ^kind)
+    do:
+      Repo.all(
+        from entry in Matara.Runtime.Views.ApprovalHistoryEntry, where: entry.kind == ^kind
+      )
 
   describe "a user" do
     test "lists the waiting requests in pages, newest last", ctx do
@@ -138,7 +140,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
     end
 
     test "answers with an offered action, which writes a History entry", ctx do
-      Work.subscribe_history(ctx.member, ctx.work_order_id)
+      CrossContext.subscribe_history(ctx.member, ctx.work_order_id)
       request = raise_request(ctx.supplier)
 
       assert {:ok, %{state: "answered", action: "allow_once", answered_by_user_id: user_id}} =
@@ -210,7 +212,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
     end
 
     test "its Work Item ended", ctx do
-      Work.subscribe_history(ctx.member, ctx.work_order_id)
+      CrossContext.subscribe_history(ctx.member, ctx.work_order_id)
       request = raise_request(ctx.packer)
       root_request = raise_request(ctx.supplier)
       {:ok, _} = Work.cancel_work_item(ctx.supplier, ctx.child, %{"reason" => "Late"})
@@ -263,7 +265,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
     test "a newer Run of its Work Item got its runner token", ctx do
       request = raise_request(ctx.supplier)
       other_item = raise_request(ctx.packer)
-      Work.subscribe_history(ctx.member, ctx.work_order_id)
+      CrossContext.subscribe_history(ctx.member, ctx.work_order_id)
       {:ok, _} = Runtime.mint_runner_token(@runtime, ctx.root, %{"run" => 2})
 
       assert {:ok, %{state: "closed", close_reason: "session_lost"}} = read(ctx, request)

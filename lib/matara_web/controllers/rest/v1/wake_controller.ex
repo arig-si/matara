@@ -25,7 +25,7 @@ defmodule MataraWeb.Rest.V1.WakeController do
 
     with :ok <- Work.subscribe_inbox(scope, id),
          {:ok, %{work_order_id: work_order_id}} <- Runtime.get_runner_wake(scope, id),
-         :ok <- Work.subscribe_history(scope, work_order_id),
+         :ok <- CrossContext.subscribe_history(scope, work_order_id),
          :ok <- Tokens.subscribe(scope.token_id) do
       {:ok, timer} = :timer.send_interval(@scope_refresh_ms, :refresh_scope)
 
@@ -35,7 +35,7 @@ defmodule MataraWeb.Rest.V1.WakeController do
         :timer.cancel(timer)
         flush(:refresh_scope)
         Work.unsubscribe_inbox(id)
-        Work.unsubscribe_history(work_order_id)
+        CrossContext.unsubscribe_history(work_order_id)
         Tokens.unsubscribe(scope.token_id)
       end
     else

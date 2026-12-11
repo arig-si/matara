@@ -20,6 +20,10 @@ defmodule Matara.Work.Queries.WorkItems do
   def readable(%Scope{kind: :user}), do: WorkItem
   def readable(scope), do: Worker.work_items(scope)
 
+  def all, do: from(item in WorkItem)
+
+  def all_wanted, do: from(wanted in Matara.Work.Views.WorkItemWanted)
+
   def fetch(id) do
     with {:ok, id} <- Ids.parse_work_item_id(id),
          %WorkItem{} = item <- Repo.get(WorkItem, id) do

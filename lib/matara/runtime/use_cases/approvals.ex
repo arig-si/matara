@@ -4,23 +4,20 @@ defmodule Matara.Runtime.UseCases.Approvals do
   import Ecto.Query
   import Matara.Input, only: [parse_input: 2, parse_input: 3, parse_uuid: 1, invalid_input: 2]
 
+  alias Matara.Access.Scope
   alias Matara.Page
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Runtime
+  alias Matara.Runtime.ApprovalHistory
   alias Matara.Runtime.ApprovalRequest
   alias Matara.Runtime.Queries
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemCancelled
-  alias Matara.Work.History
-  alias Matara.Work.Ids
-  alias Matara.Work.Views.WorkItem
-  alias Matara.Work.Views.WorkOrder
-  alias Matara.Work.WorkItemState
 
-  @ended_states WorkItemState.ended_strings()
+  @ended_states Work.ended_work_item_states()
 
   def raise_approval_request(scope, work_item_id, attrs) do
     with {:ok, item} <- authorize_supplier(scope, :raise_approval_request, work_item_id),
@@ -69,18 +66,18 @@ defmodule Matara.Runtime.UseCases.Approvals do
          do:
            answer(
              Queries.Approvals.answerable(scope),
-             Work.UseCases.WorkItems.user_id(scope),
+             user_id(scope),
              request.id,
              attrs
            )
   end
 
   def list_waiting_approval_requests(scope, work_order_id, page) do
-    with {:ok, %{id: id} = work_order} <- Work.Queries.WorkOrders.fetch(work_order_id),
+    with {:ok, %{id: id} = work_order} <- Work.fetch_work_order(work_order_id),
          :ok <- Bodyguard.permit(Runtime, :list_waiting_approval_requests, scope, work_order) do
       Page.paginate(
         from(request in Queries.Approvals.waiting(Queries.Approvals.answerable(scope)),
-          join: item in WorkItem,
+          join: item in ^Work.work_items_query(),
           on: item.id == request.work_item_id,
           join: station in ^Revisions.stations(),
           on: station.id == item.station_id,
@@ -210,7 +207,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
 
   defp with_station(requests) do
     from request in requests,
-      join: item in WorkItem,
+      join: item in ^Work.work_items_query(),
       on: item.id == request.work_item_id,
       join: station in ^Revisions.stations(),
       on: station.id == item.station_id,
@@ -272,7 +269,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
   def close_ended(%type{} = event) when type in [WorkItemAccepted, WorkItemCancelled] do
     root? =
       Repo.exists?(
-        from work_order in WorkOrder,
+        from work_order in Work.work_orders_query(),
           where:
             work_order.id == ^event.work_order_id and
               work_order.root_work_item_id == ^event.work_item_id
@@ -396,7 +393,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
   defp work_order_filter(nil), do: {:ok, nil}
 
   defp work_order_filter(id) do
-    case Ids.parse_work_order_id(id) do
+    case Work.parse_work_order_id(id) do
       {:ok, id} -> {:ok, id}
       :error -> invalid_input(:work_order_id, "must be a Work Order id")
     end
@@ -422,7 +419,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
     do: {:error, {:rule, "ApprovalRequest closed: #{String.replace(reason, "_", " ")}"}}
 
   defp record(request, kind, actor) do
-    History.write(%{
+    ApprovalHistory.write(%{
       work_order_id: request.work_order_id,
       work_item_id: request.work_item_id,
       kind: kind,
@@ -439,7 +436,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
   end
 
   defp write_history(item, kind, detail) do
-    History.write(%{
+    ApprovalHistory.write(%{
       work_order_id: item.work_order_id,
       work_item_id: item.id,
       kind: kind,
@@ -449,7 +446,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
   end
 
   defp notify({:ok, {:changed, value}}, item) do
-    History.notify(item.work_order_id)
+    ApprovalHistory.notify(item.work_order_id)
     unwrap(value)
   end
 
@@ -463,10 +460,10 @@ defmodule Matara.Runtime.UseCases.Approvals do
   defp open(item) do
     states =
       Repo.one(
-        from current in WorkItem,
-          join: work_order in WorkOrder,
+        from current in Work.work_items_query(),
+          join: work_order in ^Work.work_orders_query(),
           on: work_order.id == current.work_order_id,
-          join: root in WorkItem,
+          join: root in ^Work.work_items_query(),
           on: root.id == work_order.root_work_item_id,
           where: current.id == ^item.id,
           select: {current.state, root.state}
@@ -496,8 +493,11 @@ defmodule Matara.Runtime.UseCases.Approvals do
   end
 
   defp authorize_supplier(scope, action, work_item_id) do
-    with {:ok, item} <- Work.Queries.WorkItems.find_item(work_item_id),
+    with {:ok, item} <- Work.find_work_item(work_item_id),
          :ok <- Bodyguard.permit(Runtime, action, scope, item),
          do: {:ok, item}
   end
+
+  defp user_id(%Scope{kind: :user, subject_id: id}), do: id
+  defp user_id(_scope), do: nil
 end

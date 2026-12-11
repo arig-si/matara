@@ -8,6 +8,7 @@ defmodule Matara.Work do
   alias Matara.Work.Queries
   alias Matara.Work.UseCases
   alias Matara.Work.Views
+  alias Matara.Work.WorkItemState
 
   defdelegate authorize(action, scope, params), to: Matara.Work.Policy
   defdelegate worker?(item, scope), to: Matara.Work.Worker
@@ -24,6 +25,7 @@ defmodule Matara.Work do
   defdelegate subscribe_work_orders, to: Queries.WorkOrders
   defdelegate root_push_back(work_order_id), to: Queries.WorkOrders
   defdelegate list_history(scope, work_order_id, page), to: UseCases.WorkOrders
+  defdelegate list_history(scope, work_order_id, page, other), to: UseCases.WorkOrders
   defdelegate history_kinds, to: Queries.WorkOrders
   defdelegate subscribe_history(scope, work_order_id), to: UseCases.WorkOrders
   defdelegate unsubscribe_history(work_order_id), to: Queries.WorkOrders
@@ -69,7 +71,7 @@ defmodule Matara.Work do
   defdelegate unsubscribe_inbox(work_item_id), to: UseCases.Inbox
   defdelegate subscribe_work_item_ended(work_item_id), to: UseCases.Inbox
   defdelegate unsubscribe_work_item_ended(work_item_id), to: UseCases.Inbox
-  defdelegate work_item_ended?(item), to: Matara.Work.WorkItemState, as: :ended?
+  defdelegate work_item_ended?(item), to: WorkItemState, as: :ended?
 
   defdelegate post_ask(scope, work_item_id, attrs), to: UseCases.Asks
   defdelegate post_answer(scope, ask_id, attrs), to: UseCases.Asks
@@ -88,6 +90,26 @@ defmodule Matara.Work do
   defdelegate notify_repository_created(work_order), to: UseCases.Repositories
 
   defdelegate parse_work_item_id(id), to: Ids
+  defdelegate parse_work_order_id(id), to: Ids
+  defdelegate work_item_prefix, to: Ids
+  defdelegate work_order_prefix, to: Ids
+  defdelegate blocker_prefix, to: Ids
+  defdelegate new_blocker_id, to: Ids
+  defdelegate work_item_id_format, to: Ids
+  defdelegate ended_work_item_states, to: WorkItemState, as: :ended_strings
+
+  defdelegate fetch_work_item(work_item_id), to: Queries.WorkItems, as: :fetch
+  defdelegate find_work_item(work_item_id), to: Queries.WorkItems, as: :find_item
+  defdelegate fetch_work_order(work_order_id), to: Queries.WorkOrders, as: :fetch
+  defdelegate unread_entry_count(work_item_id), to: UseCases.Inbox
+
+  defdelegate work_items_query, to: Queries.WorkItems, as: :all
+  defdelegate work_orders_query, to: Queries.WorkOrders, as: :all
+  defdelegate wanted_query, to: Queries.WorkItems, as: :all_wanted
+  defdelegate attachments_query, to: Queries.Attachments, as: :all
+
+  defdelegate partition_name, to: Matara.Work.Partition, as: :name
+  defdelegate decode_event(recorded_event), to: Matara.Work.Codec, as: :decode
   defdelegate parse_ask_id(id), to: Ids
   defdelegate work_item_wanted(row), to: Views.WorkItemWanted, as: :wanted
 end

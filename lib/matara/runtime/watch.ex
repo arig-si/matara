@@ -9,12 +9,10 @@ defmodule Matara.Runtime.Watch do
   alias Matara.Runtime.RunStream
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Runtime.WorkItemRuns
-  alias Matara.Work.Views.WorkItem
-  alias Matara.Work.Views.WorkItemWanted
-  alias Matara.Work.WorkItemState
+  alias Matara.Work
 
   @batch_size 500
-  @ended_states WorkItemState.ended_strings()
+  @ended_states Work.ended_work_item_states()
 
   def start_link(_opts), do: GenServer.start_link(__MODULE__, nil)
 
@@ -54,9 +52,9 @@ defmodule Matara.Runtime.Watch do
 
   defp candidates(cutoff) do
     from runner in CurrentRun,
-      join: item in WorkItem,
+      join: item in ^Work.work_items_query(),
       on: item.id == runner.id,
-      left_join: wanted in WorkItemWanted,
+      left_join: wanted in ^Work.wanted_query(),
       on: wanted.id == runner.id,
       where: is_nil(runner.blocker) and fragment("?->>'value' = 'running'", runner.actual),
       where: item.state not in @ended_states,

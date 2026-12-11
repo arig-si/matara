@@ -126,7 +126,7 @@ defmodule Matara.HandoffJourneyTest do
     WorkProjections.settle(projections)
 
     assert {:ok, %{data: [rejection]}} =
-             Work.list_history(customer, order_id, %{"kind" => "rejected"})
+             CrossContext.list_history(customer, order_id, %{"kind" => "rejected"})
 
     assert %{detail: %{"attempt" => 1}, texts: %{"reason" => "One more pass"}} = rejection
 

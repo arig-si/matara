@@ -187,7 +187,8 @@
          "Matara.Repositories.*.*",
          "Matara.Work.*.*",
          "Matara.Runtime.*.*"
-       ]}
+       ]},
+      {["Matara.Runtime", "Matara.Runtime.*"], ["Matara.Work.*.*"]}
     ]
   ],
   checks: [

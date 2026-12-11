@@ -3,11 +3,11 @@ defmodule Matara.Runtime.Events.NotResponding do
 
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Work
 
   @primary_key false
   embedded_schema do
-    field :work_item_id, TypeID, prefix: Ids.work_item_prefix()
+    field :work_item_id, TypeID, prefix: Work.work_item_prefix()
     field :run, :integer
     field :heard_at, :utc_datetime_usec
     field :not_responding_count, :integer

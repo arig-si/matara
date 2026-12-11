@@ -3,16 +3,15 @@ defmodule Matara.Runtime.Projections.ApprovalClosing do
 
   alias Ecto.Multi
   alias Matara.EventStore.Projection
+  alias Matara.Runtime.ApprovalHistory
   alias Matara.Runtime.UseCases
-  alias Matara.Work.Codec
-  alias Matara.Work.History
-  alias Matara.Work.Partition
+  alias Matara.Work
 
   def projection do
     %Projection{
       name: "work_item_approval_closing",
-      partition: Partition.name(),
-      decode: &Codec.decode/1,
+      partition: Work.partition_name(),
+      decode: &Work.decode_event/1,
       handle: &handle/2,
       after_commit: &after_commit/1
     }
@@ -28,6 +27,6 @@ defmodule Matara.Runtime.Projections.ApprovalClosing do
     closed
     |> Enum.map(& &1.work_order_id)
     |> Enum.uniq()
-    |> Enum.each(&History.notify/1)
+    |> Enum.each(&ApprovalHistory.notify/1)
   end
 end

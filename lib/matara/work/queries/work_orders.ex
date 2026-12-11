@@ -20,6 +20,8 @@ defmodule Matara.Work.Queries.WorkOrders do
   @ended_states WorkItemState.ended_strings()
   @awaiting_customer ~w(in_review pushed_back)
 
+  def all, do: from(work_order in WorkOrder)
+
   def fetch(id) do
     with {:ok, id} <- Ids.parse_work_order_id(id),
          %WorkOrder{} = work_order <- Repo.get(WorkOrder, id) do
@@ -195,19 +197,51 @@ defmodule Matara.Work.Queries.WorkOrders do
       ]
   end
 
-  def readable_history(%Scope{kind: :user}), do: WorkOrderHistoryEntry
+  def history(other_entries) do
+    entries =
+      from entry in WorkOrderHistoryEntry,
+        select: %{
+          seq: entry.seq,
+          work_order_id: entry.work_order_id,
+          work_item_id: entry.work_item_id,
+          at: entry.at,
+          kind: entry.kind,
+          actor: entry.actor,
+          from_state: entry.from_state,
+          to_state: entry.to_state,
+          detail: entry.detail
+        }
 
-  def readable_history(scope) do
-    from entry in WorkOrderHistoryEntry,
-      where: entry.work_item_id in subquery(Worker.work_item_ids(scope))
+    from(entry in subquery(union_all(entries, ^other_entries)))
   end
 
-  def where_kinds(query, nil), do: {:ok, query}
+  def no_other_history_entries do
+    from entry in WorkOrderHistoryEntry,
+      where: false,
+      select: %{
+        seq: entry.seq,
+        work_order_id: entry.work_order_id,
+        work_item_id: entry.work_item_id,
+        at: entry.at,
+        kind: entry.kind,
+        actor: entry.actor,
+        from_state: entry.from_state,
+        to_state: entry.to_state,
+        detail: entry.detail
+      }
+  end
 
-  def where_kinds(query, kinds) do
+  def readable_history(query, %Scope{kind: :user}), do: query
+
+  def readable_history(query, scope),
+    do: where(query, [entry], entry.work_item_id in subquery(Worker.work_item_ids(scope)))
+
+  def where_kinds(query, nil, _other_kinds), do: {:ok, query}
+
+  def where_kinds(query, kinds, other_kinds) do
     kinds = if is_binary(kinds), do: String.split(kinds, ","), else: List.wrap(kinds)
 
-    if kinds != [] and Enum.all?(kinds, &(&1 in History.kinds())),
+    if kinds != [] and Enum.all?(kinds, &(&1 in History.kinds() or &1 in other_kinds)),
       do: {:ok, where(query, [entry], entry.kind in ^kinds)},
       else: Input.invalid_input(:kind, "must contain History kinds")
   end

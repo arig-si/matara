@@ -13,6 +13,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Runtime
+  alias Matara.Runtime.ApprovalHistory
   alias Matara.Runtime.Queries
   alias Matara.Runtime.RunnerPrincipal
   alias Matara.Runtime.RunReport
@@ -21,15 +22,8 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Runtime.WorkItemRuns
   alias Matara.Work
-  alias Matara.Work.History
-  alias Matara.Work.Ids
-  alias Matara.Work.Queries.WorkItems
-  alias Matara.Work.Views.WorkItem
-  alias Matara.Work.Views.WorkItemWanted
-  alias Matara.Work.Views.WorkOrder
-  alias Matara.Work.WorkItemState
 
-  @ended_states WorkItemState.ended_strings()
+  @ended_states Work.ended_work_item_states()
 
   def get_runner_view(scope, work_item_id) do
     with {:ok, item} <- authorize_own_work_item(scope, :read_runner_view, work_item_id),
@@ -47,7 +41,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   def extension_for_runner(scope, work_item_id, identifier) do
-    with {:ok, item} <- WorkItems.find_item(work_item_id),
+    with {:ok, item} <- Work.find_work_item(work_item_id),
          :ok <- Bodyguard.permit(Runtime, :read_extension, scope, item),
          do: Queries.Runs.extension(scope, item.id, identifier)
   end
@@ -73,7 +67,7 @@ defmodule Matara.Runtime.UseCases.Runs do
          {:ok, page} <-
            floor_id
            |> Queries.Runs.runs()
-           |> Page.paginate(:id, page, & &1, Ids.work_item_id_format())
+           |> Page.paginate(:id, page, & &1, Work.work_item_id_format())
            |> Page.map_page(&run/1) do
       {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
     end
@@ -88,7 +82,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   def report_actual(scope, work_item_id, attrs) do
-    with {:ok, item} <- WorkItems.find_item(work_item_id),
+    with {:ok, item} <- Work.find_work_item(work_item_id),
          :ok <- Bodyguard.permit(Runtime, :report_actual, scope, item),
          {:ok, facts} <- RunReport.actual(attrs),
          {:ok, row} <- store_actual(item, facts),
@@ -107,7 +101,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   def retry_runner(scope, work_item_id, attrs) do
-    with {:ok, item} <- WorkItems.find_item(work_item_id),
+    with {:ok, item} <- Work.find_work_item(work_item_id),
          :ok <- Bodyguard.permit(Work, :clear_blocker, scope, item),
          {:ok, blocker_id} <- runtime_blocker(item) do
       with {:ok, _blocker} <-
@@ -141,7 +135,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   def mint_runner_token(scope, work_item_id, attrs) do
-    with {:ok, item} <- WorkItems.find_item(work_item_id),
+    with {:ok, item} <- Work.find_work_item(work_item_id),
          :ok <- Bodyguard.permit(Runtime, :mint_runner_token, scope, item),
          {:ok, %{run: run}} <- Input.parse_input(attrs, run: :positive),
          do: mint_token(item, run)
@@ -155,13 +149,13 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   defp authorize_own_work_item(scope, action, work_item_id) do
-    with {:ok, item} <- WorkItems.fetch(work_item_id),
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
          :ok <- Bodyguard.permit(Runtime, action, scope, item),
          do: {:ok, item}
   end
 
   defp authorize_runner(scope, action, work_item_id) do
-    with {:ok, item} <- WorkItems.find_item(work_item_id),
+    with {:ok, item} <- Work.find_work_item(work_item_id),
          :ok <- Bodyguard.permit(Runtime, action, scope, item),
          do: {:ok, item}
   end
@@ -206,7 +200,7 @@ defmodule Matara.Runtime.UseCases.Runs do
         }
 
       _ ->
-        wanted |> WorkItemWanted.wanted() |> Map.merge(%{"detail" => nil, "run" => run})
+        wanted |> Work.work_item_wanted() |> Map.merge(%{"detail" => nil, "run" => run})
     end
   end
 
@@ -251,7 +245,7 @@ defmodule Matara.Runtime.UseCases.Runs do
                     Work.assign_worker(Scope.system(), item.id, worker),
                   do: {:ok, {token, UseCases.Approvals.close_older_runs(item.id, run)}}
            end) do
-      if closed != [], do: History.notify(item.work_order_id)
+      if closed != [], do: ApprovalHistory.notify(item.work_order_id)
       {:ok, Map.take(token, [:id, :token])}
     end
   end
@@ -271,7 +265,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   defp revoke_token(token) do
     with {:ok, %RunnerPrincipal{item_id: item_id, run_id: run}} <-
            RunnerPrincipal.from_principal(token.principal),
-         {:item, {:ok, _item}} <- {:item, WorkItems.fetch(item_id)},
+         {:item, {:ok, _item}} <- {:item, Work.fetch_work_item(item_id)},
          {:delete, {:ok, closed}} <-
            {:delete,
             Repo.transact(fn ->
@@ -281,7 +275,7 @@ defmodule Matara.Runtime.UseCases.Runs do
       Tokens.notify_revoked(token.id)
 
       for work_order_id <- Enum.uniq(Enum.map(closed, & &1.work_order_id)),
-          do: History.notify(work_order_id)
+          do: ApprovalHistory.notify(work_order_id)
 
       {:ok, token}
     else
@@ -412,9 +406,9 @@ defmodule Matara.Runtime.UseCases.Runs do
   defp store_heartbeats(floor_id, rows) do
     beats =
       from beat in values(rows, %{id: Ecto.UUID, heard: :map}),
-        join: item in WorkItem,
+        join: item in ^Work.work_items_query(),
         on: type(item.id, Ecto.UUID) == beat.id,
-        join: work_order in WorkOrder,
+        join: work_order in ^Work.work_orders_query(),
         on: work_order.id == item.work_order_id,
         where: work_order.floor_id == ^floor_id and item.state not in ^@ended_states,
         select: %{id: item.id, work_order_id: item.work_order_id, heard: beat.heard}

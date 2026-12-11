@@ -72,6 +72,6 @@ sequenceDiagram
 ## Where each part lives
 
 - `Matara.Work` knows Work Orders, Work Items, Asks, Blockers, Wanted and the Worker. It knows nothing of Runs, and its events are in the `work` partition.
-- `Matara.Runtime` knows Runs, Heartbeats, reports, runner tokens, Approval Requests and Transcripts. Its events (`runs.*`) are in the `runtime` partition. It acts through `Matara.Work` as any Worker would, and listens to Work's events: `RaisedBlockers` raises its Blockers in Work, and `ClearedBlockers` learns when one is cleared.
-- `Matara.CrossContext` puts the two together for the screens: each Work Item with its current Run and waiting Approval Requests, the troubled Work Items, the "needs you" counts, and the retry action.
-- `.reach.exs` lets the `runtime` layer use `work`, and forbids the other way round.
+- `Matara.Runtime` knows Runs, Heartbeats, reports, runner tokens, Approval Requests and Transcripts. Its events (`runs.*`) are in the `runtime` partition. It records its own History of Approval Requests. It reaches Work only through the `Matara.Work` facade, acting as any Worker would, and listens to Work's events: `RaisedBlockers` raises its Blockers in Work, and `ClearedBlockers` learns when one is cleared.
+- `Matara.CrossContext` puts the two together for the screens: each Work Item with its current Run and waiting Approval Requests, the troubled Work Items, the "needs you" counts, a Work Order's History with the Runtime's approval entries merged in, and the retry action.
+- `.reach.exs` lets the `runtime` layer use `work`, forbids the other way round, and forbids the Runtime to call `Matara.Work.*.*`.

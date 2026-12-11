@@ -6,13 +6,13 @@ defmodule Matara.Runtime.Queries.Approvals do
   alias Matara.Access.Scope
   alias Matara.Repo
   alias Matara.Runtime.ApprovalRequest
-  alias Matara.Work.Views.WorkOrder
+  alias Matara.Work
 
   def answerable(%Scope{kind: :user, role: :owner}), do: ApprovalRequest
 
   def answerable(%Scope{kind: :user, subject_id: user_id}) do
     from request in ApprovalRequest,
-      join: work_order in WorkOrder,
+      join: work_order in ^Work.work_orders_query(),
       on: work_order.id == request.work_order_id,
       where:
         coalesce(work_order.customer_id, work_order.submitted_by_user_id) ==

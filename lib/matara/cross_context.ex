@@ -190,6 +190,31 @@ defmodule Matara.CrossContext do
     end
   end
 
+  def list_history(scope, order_id, page) do
+    other = %{
+      entries: Runtime.approval_history_entries(),
+      kinds: Runtime.approval_history_kinds()
+    }
+
+    Work.list_history(scope, order_id, page, other)
+  end
+
+  def history_kinds, do: Work.history_kinds() ++ Runtime.approval_history_kinds()
+
+  def subscribe_history(scope, order_id) do
+    with :ok <- Work.subscribe_history(scope, order_id),
+         do: Runtime.subscribe_approval_history(order_id)
+  end
+
+  def unsubscribe_history(order_id) do
+    Work.unsubscribe_history(order_id)
+    Runtime.unsubscribe_approval_history(order_id)
+  end
+
+  def subscribe_orders do
+    with :ok <- Work.subscribe_work_orders(), do: Runtime.subscribe_approval_work_orders()
+  end
+
   def needs_you_order_count(scope),
     do: Work.needs_you_work_order_count(scope, approval_waits(scope))
 

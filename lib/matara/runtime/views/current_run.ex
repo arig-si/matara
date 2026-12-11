@@ -11,13 +11,13 @@ defmodule Matara.Runtime.Views.CurrentRun do
   alias Matara.Runtime.Events.RunDecided
   alias Matara.Runtime.Events.RunsBlocked
   alias Matara.Runtime.Events.RunsUnblocked
-  alias Matara.Work.Ids
+  alias Matara.Work
 
   @setup_output_salt "work item setup output"
 
-  @primary_key {:id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid}
+  @primary_key {:id, TypeID, prefix: Work.work_item_prefix(), type: :uuid}
   schema "current_runs" do
-    field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
+    field :work_order_id, TypeID, prefix: Work.work_order_prefix(), type: :uuid
     field :run, :integer, default: 0
     field :heard, :map
     field :direct_heartbeat, :boolean, default: false

@@ -2,14 +2,14 @@ defmodule Matara.Runtime.ApprovalRequest do
   @moduledoc false
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Work
 
   @actions ~w(allow_once reject allow_for_work_item)
 
   @primary_key {:id, Ecto.UUID, autogenerate: false, read_after_writes: true}
   schema "work_item_approval_requests" do
-    field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
-    field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
+    field :work_item_id, TypeID, prefix: Work.work_item_prefix(), type: :uuid
+    field :work_order_id, TypeID, prefix: Work.work_order_prefix(), type: :uuid
     field :request_id, Ecto.UUID
     field :attempt, :integer
     field :run, :integer
