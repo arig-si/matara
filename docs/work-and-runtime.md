@@ -50,7 +50,7 @@ sequenceDiagram
 
     rect rgba(216,90,48,0.12)
     note over User,Runner: A Blocker, and the retry
-    Docker->>Web: Runs 1 to 3 crashed
+    Docker->>Web: Run 3 crashed three times in a row
     Web->>RT: record the crashes
     RT->>Work: raise a Blocker as runner wi_x/3
     Work->>Work: event: Blocker raised

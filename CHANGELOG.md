@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Recognise the Worker of a Work Item by the `work_item.worker_assigned` event that minting a runner token records, instead of by the bearer's kind, and refuse a replaced Run's bearer with 403; replace the runner's holds with Blockers on Work Items (`blocker.raised`, `blocker.cleared`), which the Worker raises with `POST /rest/v1/items/{id}/blockers` and the Worker, the customer or a member clears with `POST /rest/v1/items/{id}/blockers/{blocker_id}/clear` or Retry; a child's Blocker goes to the parent's inbox and History; Work's Wanted no longer carries holds, run or detail, the agent view and the wake give it as `wanted`, and `/runs` adds the runner's Blocker as `held_<reason>`; order lists and detail give `blocked` instead of `held_kind`, items give `blockers` and the runner gives `blocker`. The `runner.held` and `runner.retried` events are gone, so upgrade onto an empty database
 - Give writes the phx.gen.context shape and move authorization to Bodyguard (#171)
 - Settle the Work projections in the Floors screen test before it checks the open Work Order count after a submit (#170)
 - Rename person and people to user and users: the REST resource is `/rest/v1/users` with `list_users`, `create_user` and `get_user`, the `User` schema replaces `Person`, actor, submitter, token and scope kinds are `user`, and the release scripts are `bin/add-user` and `bin/user-token` (#169)

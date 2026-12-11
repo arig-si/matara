@@ -41,7 +41,9 @@ gives that generation to the runner. Extension calls use the generation bound
 to the token at minting, including calls before any report. Matara accepts
 heartbeat, Session and Actual reports at or above stored `actual.run`. A lower
 generation returns 409 without changing the item. `wanted.run` requests a
-replacement. Minting for an accepted or cancelled item returns 409. Existing
+replacement. Minting assigns the runner of that generation as the Worker of
+the Work Item; a bearer of an earlier generation is then refused with 403.
+Minting for an accepted or cancelled item returns 409. Existing
 item tokens expire one hour after acceptance or cancellation, leaving time for
 final reads and reports.
 
@@ -102,13 +104,16 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 | `POST /items/{id}/spend` | Send `amount_nano,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,estimate,model`. Convert USD to whole nanodollars, rounding half up. 200 with the updated item and `filed,spend_report_id,amount_nano`. Zero yields `filed:false,spend_report_id:null,amount_nano:0` and creates no record. Counts above signed 64-bit max are clamped. A lost reply is ambiguous, so skip automatic retries for spend. |
 | `POST /items/{id}/transcript` | Send JSON `{turn,attempt?,file?,from?,jsonl}`, with raw JSONL in the UTF-8 string. Keep complete lines at part boundaries and each part at or below 1 MiB of raw UTF-8. Pair the stable file UUID with its byte offset for retries. 200 with `id,seq,work_item_id,attempt,turn,size,created_at`. A duplicate gives the original receipt. A new part after the item cap gives `seq:0,size:0`. |
 | `PUT /items/{id}/parked` | Empty request. 204 with no body. The first call sets `parked_since` for the wanted run. Spend and authenticated MCP activity clear it. |
+| `POST /items/{id}/blockers` | Send `reason` (at most 100 characters), `detail?` and `id?` (a `blk_` ID that makes the raise idempotent). 201 with the Blocker `id,item_id,reason,detail,raised_by,raised_at,cleared_at`. Only the Worker of the item may raise one. A child's Blocker goes to the parent's inbox. |
+| `POST /items/{id}/blockers/{blocker_id}/clear` | Send `reason?`. 200 with the cleared Blocker. The Worker, the customer and members may clear it. |
 
 ### Agent view and Files
 
 The supplier-bearer agent view includes `work_item_id,order_id,floor_id,floor_name,revision_id,revision_number,kind,title,request,attempt,
 acceptance,state,pending,handoff_rounds,push_back_round,commitment,result,
 budget_nano,spent_nano,customer_id,submitted_by,customer_station_name,
-attachments,station,profile,stations,actual,session`. The item states are
+attachments,station,profile,stations,actual,session,wanted`. `wanted` has the
+same shape as the wake's `wanted` event, or is null. The item states are
 `in_handoff,pushed_back,in_work,paused,in_review,accepted,cancelled`.
 Subtract `push_back_round` from `handoff_rounds` for rounds remaining.
 The Floor name is current. The JSON integer `revision_number` comes from the
@@ -194,6 +199,11 @@ A Station can use the script to provision a file through a declared Extension.
 
 Every connection starts with a `state` event carrying `{"state":"…"}`
 followed by an `approval_changed` event carrying `{"revision":n}`.
+A `wanted` event carries the Work Item's Wanted as
+`{"value":"…","ask_id":…,"reason":…,"since":"…"}` on connecting and
+whenever it changes. `value` is `running`, `idle` or `stopped`; an idle
+`reason` is `customer`, `budget` or `ask`, with the Ask's ID in `ask_id`.
+Start turns only while it is `running`.
 An `inbox` event carries `{"pending":n}` if `n > 0`. Use the
 initial state as a baseline and wake for a positive initial count.
 Later state changes and changes to a positive inbox count wake the runner.
@@ -217,6 +227,9 @@ data: {"state":"in_work"}
 
 event: approval_changed
 data: {"revision":0}
+
+event: wanted
+data: {"value":"running","ask_id":null,"reason":null,"since":"2026-11-29T14:10:00Z"}
 
 event: inbox
 data: {"pending":1}
@@ -317,11 +330,11 @@ string. A successful script's output is discarded.
 
 Use `Station setup failed (signal N).` for a signal and
 `Station setup could not run.` with an empty tail for a spawn or pipe failure.
-The reason travels through the existing hold and History. The tail is visible
+The reason becomes the detail of the Runtime's Blocker and goes to History. The tail is visible
 to authorized users in item detail and list. It
 stays out of report responses, runner item projections, History, the transcript,
 model input and runner logs. Matara clears it when another report omits it or
-when the hold is released.
+when the Blocker is cleared.
 
 After a raise receipt, report the approval wait with the owning session UUID
 and a positive turn. Report `working` again when the last callback is released
