@@ -24,7 +24,7 @@ defmodule Matara.Application do
       {Oban, oban_opts()}
     ]
 
-    children = children ++ heartbeat_children() ++ projections() ++ [MataraWeb.Endpoint]
+    children = children ++ heartbeat_children() ++ subscribers() ++ [MataraWeb.Endpoint]
 
     # See https://elixir.hexdocs.pm/Supervisor.html
     # for other strategies and supported options
@@ -36,7 +36,7 @@ defmodule Matara.Application do
   def oban_opts do
     oban_opts = Application.fetch_env!(:matara, Oban)
 
-    if Code.ensure_loaded?(IEx) and IEx.started?() do
+    if iex?() do
       oban_opts
       |> Keyword.put(:queues, false)
       |> Keyword.put(:plugins, false)
@@ -51,16 +51,22 @@ defmodule Matara.Application do
       else: [Matara.Work.RunnerWatch]
   end
 
-  defp projections do
-    if Matara.Repo.config()[:pool] == Sandbox,
-      do: [],
-      else: [
+  defp iex?, do: Code.ensure_loaded?(IEx) and IEx.started?()
+
+  defp subscribers?, do: Matara.Repo.config()[:pool] != Sandbox and not iex?()
+
+  defp subscribers do
+    if subscribers?() do
+      [
         {Subscriber, Matara.Work.Projections.Inbox.projection()},
         {Subscriber, Matara.Work.Projections.Wanted.projection()},
         {Subscriber, Matara.Work.Projections.History.projection()},
         {Subscriber, Matara.Work.Projections.ApprovalClosing.projection()},
         {Subscriber, Matara.Work.Projections.RunnerBlockers.projection()}
       ]
+    else
+      []
+    end
   end
 
   # Tell Phoenix to update the endpoint configuration
