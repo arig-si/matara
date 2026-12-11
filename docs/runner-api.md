@@ -100,7 +100,7 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 | `GET /items/{id}` | 200 with the item detail. The item's runner bearer also gets `held_nano` and `unallocated_nano` next to `budget_nano` and `spent_nano`, all as integer nanodollars. These totals use the same allocation calculation as the `budget` tool. Spend includes descendant spend. Held is the sum of positive unspent budgets of open direct children. Unallocated can be negative. The paginated `GET /items/{id}/children` gives the direct-child allocation rows. |
 | `POST /items/{id}/inbox` | Empty request. Reads up to 100 entries for the runner's item, oldest first. A budget pause leaves the entries unread. Otherwise the read advances the cursor. 200 with `entries[{seq,text}],pending,text`. The cursor is shared with MCP. `pending` counts the entries left unread. |
 | `GET /items/{id}/wake` | Send `Accept: text/event-stream`. Read the response as SSE. |
-| `PUT /items/{id}/heartbeat` | Send `{"run":1}` for assignment run 1. 200 with the item and `heard:{at,run}` when active. The first direct heartbeat selects direct silence tracking for the item. |
+| `PUT /items/{id}/heartbeat` | Send `{"run":1}` for assignment run 1. 200 with the item and `heard:{at,run}` when active. The first direct heartbeat selects direct not-responding tracking for the item. |
 | `PUT /items/{id}/session` | Send `status,run` and the status-specific fields below. 200 with the updated item. |
 | `POST /items/{id}/spend` | Send `amount_nano,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,estimate,model`. Convert USD to whole nanodollars, rounding half up. 200 with the updated item and `filed,spend_report_id,amount_nano`. Zero yields `filed:false,spend_report_id:null,amount_nano:0` and creates no record. Counts above signed 64-bit max are clamped. A lost reply is ambiguous, so skip automatic retries for spend. |
 | `POST /items/{id}/transcript` | Send JSON `{turn,attempt?,file?,from?,jsonl}`, with raw JSONL in the UTF-8 string. Keep complete lines at part boundaries and each part at or below 1 MiB of raw UTF-8. Pair the stable file UUID with its byte offset for retries. 200 with `id,seq,work_item_id,attempt,turn,size,created_at`. A duplicate gives the original receipt. A new part after the item cap gives `seq:0,size:0`. |
@@ -256,20 +256,15 @@ object and use `Content-Type: application/json`. Paths below are relative to
 
 | Method and path | Request and response |
 | --- | --- |
-| `GET /items/{item_id}/approval-session` | Query `run`. Returns `200` with `data.epoch`. |
-| `PUT /items/{item_id}/approval-session` | Send `run`, `runner_session_id` and `expected_epoch`. Returns `200` with `data` containing `run`, `runner_session_id` and `epoch`. |
-| `DELETE /items/{item_id}/approval-session` | Query `run` and `runner_session_id`. Releases ownership and closes waiting callbacks with `204`. |
-| `PUT /items/{item_id}/approval-diagnostics/{request_id}` | Send `run`, `runner_session_id` and `tool_name` under the same ownership fence. Returns `204` on creation or an identical retry. |
-| `POST /items/{item_id}/approval-requests` | Send `run`, `runner_session_id`, `request_id`, `tool_name`, `title`, `arguments`, `reason` and `offered_actions`. Returns the record under `data`, with `201` on creation or `200` on an identical retry. |
-| `GET /items/{item_id}/approval-requests/{id}` | Query `run` and `runner_session_id`. Returns `200` with the record under `data`. |
-| `PUT /items/{item_id}/approval-requests/{id}/close` | Send `run` and `runner_session_id`. Withdraws a lost callback with `200` and the record under `data`. |
+| `PUT /items/{item_id}/approval-diagnostics/{request_id}` | Send `tool_name`. Returns `204` on creation or an identical retry. |
+| `POST /items/{item_id}/approval-requests` | Send `request_id`, `tool_name`, `title`, `arguments`, `reason` and `offered_actions`. Returns the record under `data`, with `201` on creation or `200` on an identical retry. |
+| `GET /items/{item_id}/approval-requests/{id}` | Returns `200` with the record under `data`. |
+| `PUT /items/{item_id}/approval-requests/{id}/close` | Withdraws a lost callback with `200` and the record under `data`. |
 
-Generate a fresh session UUID per ACP connection and assigned run. Read the
-epoch and claim in the background. Retry “Approval run is not running yet”
-while the connection lives. Retry a lost claim response with the original body.
-A fenced owner stops approval handling for that connection.
-Changes to Wanted alone, such as a budget pause or a waited Ask, leave
-an existing callback and its ownership live.
+Only the bearer of the newest Run may raise, read and close. Matara closes the
+waiting requests of a Run when a newer Run is assigned or the Work Item ends.
+Changes to Wanted alone, such as a budget pause or a waited Ask, leave an
+existing callback live.
 
 Generate one request UUID per callback and keep its raise body stable across
 retries. Send `reject` plus `allow_once`, `allow_for_work_item`, or both.
@@ -292,8 +287,7 @@ record ID and offered action and consume the responder once if its run and
 connection are still live. Cancel the callback on `closed`, an ended or
 replaced owner, `401`, `403`, or `404` after a receipt. Keep callbacks across
 transient disconnects and retry transient HTTP failures with bounded request
-timeouts. Withdraw lost callbacks and release the session when the ACP
-connection ends.
+timeouts. Withdraw lost callbacks when the ACP connection ends.
 
 Users use a user bearer to list waiting requests at
 `GET /approval-requests`, read a record at `GET /approval-requests/{id}`,
@@ -303,7 +297,7 @@ The list accepts `work_order_id`, `limit` and `after`, and returns
 
 Conflicts return `409` with `errors.detail`. Invalid input returns `422`
 with field errors. An already answered request can still be read with the
-user GET, including after its runner session ends.
+user GET, including after its Run ends.
 
 ### Reports and retries
 
@@ -316,7 +310,7 @@ field. Deadlines are RFC 3339. For a model-account wait use
 | `working` | `turn?` |
 | `idle` | `reason?` |
 | `waiting` for a model account | `waiting_for,until?,reason?,turn?` |
-| `waiting` for an approval | `waiting_for: "approval",turn,runner_session_id` |
+| `waiting` for an approval | `waiting_for: "approval",turn` |
 | `retrying` | `until,retry,retries,reason?,turn?` |
 | `gave_up` | `reason,turn?,setup_output?` |
 
@@ -337,8 +331,7 @@ stays out of report responses, runner item projections, History, the transcript,
 model input and runner logs. Matara clears it when another report omits it or
 when the Blocker is cleared.
 
-After a raise receipt, report the approval wait with the owning session UUID
-and a positive turn. Report `working` again when the last callback is released
+After a raise receipt, report the approval wait with a positive turn. Report `working` again when the last callback is released
 and the turn continues. Keep heartbeats and ACP updates active during the wait.
 
 Keep the five-second heartbeat loop and send a beat on resume. The next

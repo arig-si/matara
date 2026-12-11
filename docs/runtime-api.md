@@ -29,9 +29,10 @@ rejections also observe the Wanted generation floor.
 
 Keep the item's home and work volumes when replacing a runner. Session
 recovery belongs to the runner. Matara raises a Blocker on the Work Item for
-an image rejection, a give-up, repeated crashes and repeated silences, as the
-principal of the current Run, and starts no new Run while it is open. The
-silence detail reports the count and the heartbeat threshold in seconds.
+an image rejection, a give-up, repeated crashes and a Run found not responding
+too often, as the principal of the current Run, and starts no new Run while it
+is open. The not-responding detail reports the count and the heartbeat
+threshold in seconds.
 A member, the customer or the Worker of the Work Item may clear it through
 `POST /rest/v1/items/{id}/actions/retry`, which clears the Runtime's Blocker,
 or `POST /rest/v1/items/{id}/blockers/{blocker_id}/clear`.
