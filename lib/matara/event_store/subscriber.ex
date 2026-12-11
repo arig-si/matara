@@ -13,6 +13,19 @@ defmodule Matara.EventStore.Subscriber do
   subscriber tells others what it wrote. It is not called for a batch that was
   rolled back, nor when the process stops between the commit and the call.
 
+  `start_from` says where a new subscription starts: `:origin`, the default,
+  handles every event of the partition, and `:current` only those appended
+  after it was created. A subscription that exists keeps its place.
+
+  `max_failures`, `:infinity` by default, is how many times in a row the
+  subscriber tries an event before it skips it. After a batch fails, the
+  subscriber handles the events of that batch one by one, so it knows which
+  event failed. A skipped event is recorded as a
+  `Matara.EventStore.SkippedEvent` with its last error, in the same transaction
+  that moves the position past it. `Matara.EventStore.skipped_events/1` lists
+  them, `retry_skipped_event/2` hands one to the subscriber again and forgets
+  it when that commits, and `discard_skipped_event/2` forgets it.
+
   A projection is a subscriber whose writes are views. A subscriber may also
   act, for example by calling another context.
 
@@ -24,7 +37,7 @@ defmodule Matara.EventStore.Subscriber do
   or restarts in the middle of a batch, or a second copy runs on another node.
   After a restart it continues after the last batch it committed. It handles
   the partition's events in order. A batch that fails is rolled back, logged
-  and retried with backoff.
+  and retried with backoff, unless the subscriber skips the event.
 
   Start one under the application's supervision tree with
   `{Matara.EventStore.Subscriber, subscriber}`, or
@@ -40,12 +53,13 @@ defmodule Matara.EventStore.Subscriber do
   `stream_version` of `stream_name`, the stream it was appended to.
   """
 
+  alias Ecto.Multi
   alias Matara.EventStore.SubscriberServer
 
   @registry Matara.EventStore.Registry
 
   @enforce_keys [:name, :partition, :decode, :handle]
-  defstruct @enforce_keys ++ [after_commit: nil]
+  defstruct @enforce_keys ++ [after_commit: nil, start_from: :origin, max_failures: :infinity]
 
   def registry, do: @registry
 
@@ -60,4 +74,16 @@ defmodule Matara.EventStore.Subscriber do
 
   defdelegate await(subscriber, stream_name, stream_version, timeout \\ 5_000),
     to: SubscriberServer
+
+  @doc false
+  def handle_event(repo, subscriber, event) do
+    case Multi.new() |> subscriber.handle.(subscriber.decode.(event)) |> repo.transaction() do
+      {:ok, changes} -> {:ok, changes}
+      {:error, step, reason, _changes} -> {:error, {step, reason}}
+    end
+  end
+
+  @doc false
+  def after_commit(%__MODULE__{after_commit: nil}, _handled), do: :ok
+  def after_commit(%__MODULE__{after_commit: fun}, handled), do: Enum.each(handled, fun)
 end

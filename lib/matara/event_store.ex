@@ -24,10 +24,13 @@ defmodule Matara.EventStore do
   events once, keeping its place in a subscription. It is described by a
   `Matara.EventStore.Subscriber` and started under the application's
   supervision tree. A projection that runs in the background is a subscriber.
-  `await_subscriber/4` waits until it has handled an event.
+  `await_subscriber/4` waits until it has handled an event. A subscriber may
+  skip an event it keeps failing on; `skipped_events/1`,
+  `retry_skipped_event/2` and `discard_skipped_event/2` deal with those.
   """
 
   alias Matara.EventStore.Aggregate
+  alias Matara.EventStore.SkippedEvents
   alias Matara.EventStore.Streams
   alias Matara.EventStore.Subscriber
 
@@ -44,4 +47,8 @@ defmodule Matara.EventStore do
   defdelegate await_subscriber(subscriber, stream_name, stream_version, timeout \\ 5_000),
     to: Subscriber,
     as: :await
+
+  defdelegate skipped_events(subscriber), to: SkippedEvents, as: :list
+  defdelegate retry_skipped_event(subscriber, event_number), to: SkippedEvents, as: :retry
+  defdelegate discard_skipped_event(subscriber, event_number), to: SkippedEvents, as: :discard
 end

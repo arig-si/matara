@@ -161,30 +161,100 @@ defmodule Matara.EventStore.SubscriberTest do
     assert rows() == [["counter-1", 4, 2]]
   end
 
-  test "rolls a batch back when a handler's step fails", %{opts: opts} do
-    projection = %{
+  test "rolls a failed batch back and then handles its events one by one", %{opts: opts} do
+    projection = refusing(2)
+    {:ok, 2} = append("counter-1", [1, 2], opts)
+
+    log =
+      capture_log(fn ->
+        start_supervised!({Subscriber, projection})
+        assert :ok = EventStore.await_subscriber(projection, "counter-1", 1)
+        assert {:error, :timeout} = EventStore.await_subscriber(projection, "counter-1", 2, 300)
+      end)
+
+    assert log =~
+             "failed on events 1..2: step {:event_store, :subscriber, 2}: {:refuse, :refused}"
+
+    assert log =~ "failed on events 2..2"
+    assert rows() == [["counter-1", 1, 1]]
+    assert last_seen("refusing") == 1
+    assert EventStore.skipped_events(projection) == []
+  end
+
+  test "skips an event after max_failures and goes on", %{opts: opts} do
+    projection = %{refusing(2) | max_failures: 3}
+    {:ok, 3} = append("counter-1", [1, 2, 3], opts)
+
+    log =
+      capture_log(fn ->
+        start_supervised!({Subscriber, projection})
+        assert :ok = EventStore.await_subscriber(projection, "counter-1", 3)
+      end)
+
+    assert log =~ "skipped event 2 after 3 failures: step {:event_store, :subscriber, 2}"
+    assert rows() == [["counter-1", 4, 2]]
+    assert last_seen("refusing") == 3
+
+    assert [%{event_number: 2, failures: 3, error: error}] = EventStore.skipped_events(projection)
+    assert error =~ "{:refuse, :refused}"
+  end
+
+  test "retries a skipped event and forgets it once it is handled", %{opts: opts} do
+    projection = %{refusing(2) | max_failures: 1}
+    {:ok, 2} = append("counter-1", [1, 2], opts)
+
+    capture_log(fn ->
+      start_supervised!({Subscriber, projection})
+      assert :ok = EventStore.await_subscriber(projection, "counter-1", 2)
+    end)
+
+    assert {:error, {:refuse, :refused}} = EventStore.retry_skipped_event(projection, 2)
+    assert [%{event_number: 2}] = EventStore.skipped_events(projection)
+
+    assert :ok = EventStore.retry_skipped_event(%{totals() | name: "refusing"}, 2)
+    assert rows() == [["counter-1", 3, 2]]
+    assert EventStore.skipped_events(projection) == []
+    assert {:error, :not_found} = EventStore.retry_skipped_event(projection, 2)
+  end
+
+  test "discards a skipped event without handling it", %{opts: opts} do
+    projection = %{refusing(1) | max_failures: 1}
+    {:ok, 1} = append("counter-1", [1], opts)
+
+    capture_log(fn ->
+      start_supervised!({Subscriber, projection})
+      assert :ok = EventStore.await_subscriber(projection, "counter-1", 1)
+    end)
+
+    assert :ok = EventStore.discard_skipped_event(projection, 1)
+    assert EventStore.skipped_events(projection) == []
+    assert rows() == []
+    assert {:error, :not_found} = EventStore.discard_skipped_event(projection, 1)
+  end
+
+  test "starts a new subscription after the current events with start_from :current",
+       %{opts: opts} do
+    {:ok, 1} = append("counter-1", [1], opts)
+    projection = %{totals() | start_from: :current}
+    start_supervised!({Subscriber, projection})
+
+    {:ok, 2} = append("counter-1", [2], opts)
+    assert :ok = EventStore.await_subscriber(projection, "counter-1", 2)
+    assert rows() == [["counter-1", 2, 1]]
+  end
+
+  defp refusing(refused) do
+    %{
       totals()
       | name: "refusing",
         handle: fn multi, {:added, counter, n} ->
           multi
           |> totals().handle.({:added, counter, n})
           |> Multi.run(:refuse, fn _repo, _changes ->
-            if n == 2, do: {:error, :refused}, else: {:ok, nil}
+            if n == refused, do: {:error, :refused}, else: {:ok, nil}
           end)
         end
     }
-
-    {:ok, 2} = append("counter-1", [1, 2], opts)
-
-    log =
-      capture_log(fn ->
-        start_supervised!({Subscriber, projection})
-        assert {:error, :timeout} = EventStore.await_subscriber(projection, "counter-1", 1, 300)
-      end)
-
-    assert log =~ "step {:event_store, :subscriber, 2}: {:refuse, :refused}"
-    assert rows() == []
-    assert last_seen("refusing") == 0
   end
 
   test "reports a projection that is not running" do

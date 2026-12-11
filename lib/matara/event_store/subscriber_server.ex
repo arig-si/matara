@@ -5,6 +5,7 @@ defmodule Matara.EventStore.SubscriberServer do
   import Ecto.Query
 
   alias Ecto.Multi
+  alias Matara.EventStore.SkippedEvent
   alias Matara.EventStore.Streams
   alias Matara.EventStore.Subscriber
   alias Matara.EventStore.Subscription
@@ -35,7 +36,13 @@ defmodule Matara.EventStore.SubscriberServer do
 
     Repo.insert_all(
       Subscription,
-      [%{partition_stream_id: partition_id, name: subscriber.name}],
+      [
+        %{
+          partition_stream_id: partition_id,
+          name: subscriber.name,
+          last_seen: start(subscriber.start_from, partition_id)
+        }
+      ],
       on_conflict: :nothing,
       conflict_target: [:partition_stream_id, :name]
     )
@@ -53,6 +60,7 @@ defmodule Matara.EventStore.SubscriberServer do
       last_seen: subscription.last_seen,
       waiters: [],
       failures: 0,
+      one_by_one_until: 0,
       timer: nil,
       batch_size: Keyword.get(opts, :batch_size, 100),
       poll_interval: Keyword.get(opts, :poll_interval, 5_000)
@@ -60,6 +68,9 @@ defmodule Matara.EventStore.SubscriberServer do
 
     {:ok, state, {:continue, :catch_up}}
   end
+
+  defp start(:origin, _partition_id), do: 0
+  defp start(:current, partition_id), do: Streams.partition_version(partition_id)
 
   @impl true
   def handle_continue(:catch_up, state), do: {:noreply, catch_up(state)}
@@ -89,8 +100,8 @@ defmodule Matara.EventStore.SubscriberServer do
   defp catch_up(state), do: read(state)
 
   defp read(state) do
-    events =
-      Streams.read_partition(state.partition_id, state.last_seen + 1, state.batch_size)
+    limit = if state.last_seen < state.one_by_one_until, do: 1, else: state.batch_size
+    events = Streams.read_partition(state.partition_id, state.last_seen + 1, limit)
 
     case events do
       [] ->
@@ -103,7 +114,7 @@ defmodule Matara.EventStore.SubscriberServer do
 
             %{state | last_seen: last_seen, failures: 0}
             |> reply_waiters()
-            |> read_more(length(events))
+            |> read_more(length(events), limit)
 
           {:moved, last_seen} ->
             %{state | last_seen: last_seen, failures: 0} |> reply_waiters() |> read()
@@ -114,10 +125,9 @@ defmodule Matara.EventStore.SubscriberServer do
     end
   end
 
-  defp read_more(state, count) when count < state.batch_size,
-    do: schedule(state, state.poll_interval)
+  defp read_more(state, count, limit) when count < limit, do: schedule(state, state.poll_interval)
 
-  defp read_more(state, _count), do: read(state)
+  defp read_more(state, _count, _limit), do: read(state)
 
   defp commit(state, events) do
     %{subscriber: subscriber, subscription_id: subscription_id, last_seen: last_seen} = state
@@ -126,7 +136,7 @@ defmodule Matara.EventStore.SubscriberServer do
     events
     |> Enum.reduce(move_position(subscription_id, last_seen, last), fn event, multi ->
       Multi.run(multi, {:event_store, :subscriber, event.event_number}, fn repo, _changes ->
-        handle(repo, subscriber, event)
+        Subscriber.handle_event(repo, subscriber, event)
       end)
     end)
     |> Repo.transaction()
@@ -144,8 +154,7 @@ defmodule Matara.EventStore.SubscriberServer do
     kind, reason -> {:error, Exception.format(kind, reason, __STACKTRACE__)}
   end
 
-  defp after_commit(%Subscriber{after_commit: nil}, _handled), do: :ok
-  defp after_commit(%Subscriber{after_commit: fun}, handled), do: Enum.each(handled, fun)
+  defp after_commit(subscriber, handled), do: Subscriber.after_commit(subscriber, handled)
 
   defp move_position(subscription_id, from, to) do
     Multi.run(Multi.new(), {:event_store, :subscriber, :position}, fn repo, _changes ->
@@ -160,13 +169,6 @@ defmodule Matara.EventStore.SubscriberServer do
     end)
   end
 
-  defp handle(repo, subscriber, event) do
-    case Multi.new() |> subscriber.handle.(subscriber.decode.(event)) |> repo.transaction() do
-      {:ok, changes} -> {:ok, changes}
-      {:error, step, reason, _changes} -> {:error, {step, reason}}
-    end
-  end
-
   defp last_seen(state) do
     Repo.one!(
       from(subscription in Subscription,
@@ -176,6 +178,9 @@ defmodule Matara.EventStore.SubscriberServer do
     )
   end
 
+  defp fail(state, [event], reason) when state.failures + 1 >= state.subscriber.max_failures,
+    do: skip(state, event, reason, state.failures + 1)
+
   defp fail(state, events, reason) do
     %{subscriber: subscriber} = state
 
@@ -184,10 +189,49 @@ defmodule Matara.EventStore.SubscriberServer do
         "#{List.first(events).event_number}..#{List.last(events).event_number}: #{reason}"
     )
 
-    failures = state.failures + 1
-    state = schedule(cancel(state), min(100 * 2 ** (failures - 1), @max_backoff))
-    %{state | failures: failures}
+    back_off(%{
+      state
+      | failures: state.failures + 1,
+        one_by_one_until: max(state.one_by_one_until, List.last(events).event_number)
+    })
   end
+
+  defp skip(state, event, reason, failures) do
+    %{subscriber: subscriber} = state
+
+    state.subscription_id
+    |> move_position(state.last_seen, event.event_number)
+    |> Multi.insert(:skipped, %SkippedEvent{
+      subscription_id: state.subscription_id,
+      event_number: event.event_number,
+      error: reason,
+      failures: failures
+    })
+    |> Repo.transaction()
+    |> case do
+      {:ok, _changes} ->
+        Logger.error(
+          "Subscriber #{subscriber.name} of partition #{subscriber.partition} skipped event " <>
+            "#{event.event_number} after #{failures} failures: #{reason}"
+        )
+
+        %{state | last_seen: event.event_number, failures: 0} |> reply_waiters() |> read()
+
+      {:error, {:event_store, :subscriber, :position}, :moved, _changes} ->
+        %{state | last_seen: last_seen(state), failures: 0} |> reply_waiters() |> read()
+
+      {:error, step, error, _changes} ->
+        Logger.error(
+          "Subscriber #{subscriber.name} of partition #{subscriber.partition} could not skip " <>
+            "event #{event.event_number}: step #{inspect(step)}: #{inspect(error)}"
+        )
+
+        back_off(state)
+    end
+  end
+
+  defp back_off(state),
+    do: schedule(cancel(state), min(100 * 2 ** max(state.failures - 1, 0), @max_backoff))
 
   defp reply_waiters(state) do
     {handled, waiting} = Enum.split_with(state.waiters, fn {pos, _} -> pos <= state.last_seen end)

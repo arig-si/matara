@@ -102,6 +102,15 @@ defmodule Matara.EventStore.Streams do
         count
       )
 
+  def partition_version(partition_id),
+    do:
+      Repo.one!(
+        from(stream in StoredStream,
+          where: stream.id == ^partition_id,
+          select: stream.stream_version
+        )
+      )
+
   def partition_position(partition_id, stream_name, stream_version) do
     Repo.one(
       from(membership in StreamEvent,
