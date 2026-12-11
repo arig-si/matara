@@ -12,6 +12,7 @@ defmodule Matara.Work.Projections.RunnerBlockers do
   alias Matara.Work.Queries
   alias Matara.Work.RunnerPrincipal
   alias Matara.Work.UseCases
+  alias Matara.Work.WorkItemState
 
   def projection do
     %Projection{
@@ -23,7 +24,7 @@ defmodule Matara.Work.Projections.RunnerBlockers do
   end
 
   defp handle(multi, %RunnerBlocked{} = event),
-    do: Multi.run(multi, :raised, fn _repo, _changes -> {:ok, raise_blocker(event)} end)
+    do: Multi.run(multi, :raised, fn _repo, _changes -> raise_blocker(event) end)
 
   defp handle(multi, %BlockerCleared{} = event),
     do: Multi.run(multi, :unblocked, fn _repo, _changes -> UseCases.Runners.unblock(event) end)
@@ -32,26 +33,30 @@ defmodule Matara.Work.Projections.RunnerBlockers do
 
   defp raise_blocker(event) do
     id = to_string(event.work_item_id)
-    {:ok, item} = Queries.WorkItems.find_item(id)
 
-    with {:ok, worker} <- worker(item, event.run) do
-      UseCases.WorkItems.raise_blocker(%Scope{kind: :runner, principal: worker}, id, %{
-        id: to_string(event.blocker_id),
-        reason: to_string(event.reason),
-        detail: event.detail
-      })
+    with {:ok, item} <- Queries.WorkItems.find_item(id) do
+      if item.state in WorkItemState.ended_strings(),
+        do: UseCases.Runners.unblock(event),
+        else:
+          UseCases.WorkItems.raise_blocker(raiser(item, event.run), id, %{
+            id: to_string(event.blocker_id),
+            reason: to_string(event.reason),
+            detail: event.detail
+          })
     end
   end
 
-  defp worker(%{worker: worker}, _run) when is_binary(worker), do: Principal.load(worker)
+  defp raiser(%{worker: worker} = item, run) when is_binary(worker) do
+    case Principal.load(worker) do
+      {:ok, principal} -> %Scope{kind: :runner, principal: principal}
+      _ -> raiser(%{item | worker: nil}, run)
+    end
+  end
 
-  defp worker(item, run) do
+  defp raiser(item, run) do
     principal =
       RunnerPrincipal.to_principal(%RunnerPrincipal{item_id: item.id, run_id: max(run || 1, 1)})
 
-    {:ok, worker} = Principal.dump(principal)
-
-    with {:ok, _work_order} <- UseCases.WorkItems.assign_worker(Scope.system(), item.id, worker),
-         do: {:ok, principal}
+    %{Scope.system() | principal: principal}
   end
 end

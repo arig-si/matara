@@ -78,6 +78,8 @@ defmodule Matara.Work.Policy do
   def authorize(:assign_worker, %Scope{kind: kind}, _item) when kind in [:runtime, :system],
     do: true
 
+  def authorize(:raise_blocker, %Scope{kind: :system}, _item), do: true
+
   def authorize(action, %Scope{kind: :user}, _params) when action in @user_actions, do: true
   def authorize(action, %Scope{kind: :runtime}, _params) when action in @runtime_actions, do: true
   def authorize(:revoke_runner_token, scope, _params) when is_admin(scope), do: true

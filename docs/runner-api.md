@@ -42,7 +42,8 @@ to the token at minting, including calls before any report. Matara accepts
 heartbeat, Session and Actual reports at or above stored `actual.run`. A lower
 generation returns 409 without changing the item. `wanted.run` requests a
 replacement. Minting assigns the runner of that generation as the Worker of
-the Work Item; a bearer of an earlier generation is then refused with 403.
+the Work Item; a bearer of an earlier generation is then refused with 403, and
+minting for a generation below the assigned one returns 409.
 Minting for an accepted or cancelled item returns 409. Existing
 item tokens expire one hour after acceptance or cancellation, leaving time for
 final reads and reports.

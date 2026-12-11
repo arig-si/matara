@@ -113,6 +113,18 @@ defmodule Matara.Work.RunnerTokensTest do
                "Only the Worker of Work Item #{ctx.root} can read the runner's view of it."
     end
 
+    test "refuses a late mint for an earlier Run and keeps the later Worker", ctx do
+      mint_token(ctx, 4)
+      before = version(ctx.work_order)
+      tokens = Repo.aggregate(AccessToken, :count)
+
+      assert {:error, :conflict} = Work.mint_runner_token(@runtime, ctx.root, %{"run" => 3})
+
+      assert Repo.get!(WorkItem, ctx.root).worker == "runner:#{ctx.root}/4"
+      assert version(ctx.work_order) == before
+      assert Repo.aggregate(AccessToken, :count) == tokens
+    end
+
     test "is only for a runtime", ctx do
       for scope <- [ctx.owner, ctx.admin, ctx.member] do
         assert {:error, :forbidden} =

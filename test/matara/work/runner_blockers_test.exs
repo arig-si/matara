@@ -13,6 +13,7 @@ defmodule Matara.Work.RunnerBlockersTest do
   alias Matara.Work.RunnerStream
   alias Matara.Work.RunnerWatch
   alias Matara.Work.Views.Blocker
+  alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkItemRunner
   alias Matara.WorkProjections
 
@@ -90,6 +91,48 @@ defmodule Matara.Work.RunnerBlockersTest do
     assert to_string(blocker.id) == blocker_id
     assert raised_by == "runner:#{ctx.root}/1"
     assert stream_version(ctx.work_order.id) == before + 1
+  end
+
+  test "a runner with no Worker assigned raises its Blocker as its Run without assigning one",
+       ctx do
+    {:ok, work_order} =
+      Work.submit_work_order(ctx.member, %{
+        "floor_id" => ctx.work_order.floor_id,
+        "title" => "Unassigned",
+        "request" => "Deliver",
+        "budget_nano" => 100
+      })
+
+    id = to_string(work_order.root_work_item_id)
+
+    {:ok, _} =
+      Work.report_actual(@runtime, id, %{
+        "value" => "image_incompatible",
+        "run" => 2,
+        "reason" => "no arm64"
+      })
+
+    before = stream_version(work_order.id)
+    settle(ctx)
+
+    assert [%Blocker{raised_by: raised_by}] =
+             Repo.all(Blocker.open(where(Blocker, work_item_id: ^id)))
+
+    assert raised_by == "runner:#{id}/2"
+    assert Repo.get!(WorkItem, id).worker == nil
+    assert stream_version(work_order.id) == before + 1
+  end
+
+  test "a Blocker of a Work Item that ended before it was raised in Work unblocks the runner",
+       ctx do
+    {:ok, _} =
+      actual(ctx, %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"})
+
+    {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Not needed"})
+    settle(ctx)
+
+    assert open_blockers(ctx) == []
+    assert %WorkItemRunner{blocker: nil} = row(ctx)
   end
 
   test "a session that gave up raises a Blocker", ctx do

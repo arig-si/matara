@@ -243,16 +243,30 @@ defmodule Matara.Work.UseCases.Runners do
     principal = RunnerPrincipal.to_principal(%RunnerPrincipal{item_id: item.id, run_id: run})
     {:ok, worker} = Principal.dump(principal)
 
-    with {:ok, _work_order} <- UseCases.WorkItems.assign_worker(Scope.system(), item.id, worker),
+    with :ok <- check_mint_run(item, run),
          {:ok, {token, closed}} <-
            Repo.transact(fn ->
              with {:ok, token} <- Tokens.create(%AccessToken{principal: principal}),
+                  {:ok, _work_order} <-
+                    UseCases.WorkItems.assign_worker(Scope.system(), item.id, worker),
                   do: {:ok, {token, UseCases.Approvals.close_older_runs(item.id, run)}}
            end) do
       if closed != [], do: History.notify(item.work_order_id)
       {:ok, Map.take(token, [:id, :token])}
     end
   end
+
+  defp check_mint_run(%{worker: worker}, run) when is_binary(worker) do
+    with {:ok, principal} <- Principal.load(worker),
+         {:ok, %RunnerPrincipal{run_id: assigned}} when assigned > run <-
+           RunnerPrincipal.from_principal(principal) do
+      {:error, :conflict}
+    else
+      _ -> :ok
+    end
+  end
+
+  defp check_mint_run(_item, _run), do: :ok
 
   defp revoke_token(token) do
     with {:ok, %RunnerPrincipal{item_id: item_id, run_id: run}} <-
