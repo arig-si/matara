@@ -6,12 +6,14 @@ defmodule Matara.Work.Codec do
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.AskClosed
+  alias Matara.Work.Events.BlockerCleared
+  alias Matara.Work.Events.BlockerRaised
+  alias Matara.Work.Events.RunnerBlocked
   alias Matara.Work.Events.RunnerCrashesCounted
-  alias Matara.Work.Events.RunnerHeld
   alias Matara.Work.Events.RunnerNotResponding
-  alias Matara.Work.Events.RunnerRetried
   alias Matara.Work.Events.RunnerRunDecided
   alias Matara.Work.Events.RunnerSilencesForgotten
+  alias Matara.Work.Events.RunnerUnblocked
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemAmended
   alias Matara.Work.Events.WorkItemBudgetChanged
@@ -49,8 +51,10 @@ defmodule Matara.Work.Codec do
     "ask.asked" => AskAsked,
     "ask.answered" => AskAnswered,
     "ask.closed" => AskClosed,
-    "runner.held" => RunnerHeld,
-    "runner.retried" => RunnerRetried,
+    "blocker.raised" => BlockerRaised,
+    "blocker.cleared" => BlockerCleared,
+    "runner.blocked" => RunnerBlocked,
+    "runner.unblocked" => RunnerUnblocked,
     "runner.crashes_counted" => RunnerCrashesCounted,
     "runner.not_responding" => RunnerNotResponding,
     "runner.silences_forgotten" => RunnerSilencesForgotten,

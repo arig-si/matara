@@ -6,6 +6,7 @@ defmodule Matara.Work.Projections.Wanted do
   alias Ecto.Multi
   alias Matara.EventStore.Projection
   alias Matara.Work.Codec
+  alias Matara.Work.History
   alias Matara.Work.Partition
   alias Matara.Work.Views.WorkItemWanted
   alias Matara.Work.Views.WorkItemWantedAsk
@@ -18,7 +19,8 @@ defmodule Matara.Work.Projections.Wanted do
       name: "work_item_wanted",
       partition: Partition.name(),
       decode: &{&1.event_number, &1.created_at, Codec.decode(&1)},
-      handle: &handle/2
+      handle: &handle/2,
+      after_commit: &after_commit/1
     }
   end
 
@@ -26,15 +28,19 @@ defmodule Matara.Work.Projections.Wanted do
     Multi.run(multi, :wanted, fn repo, _changes ->
       case work_order_id(repo, event) do
         nil ->
-          {:ok, []}
+          {:ok, nil}
 
         work_order_id ->
           before = rows(repo, work_order_id)
           after_event = Wanted.receive_event(event, at, before)
-          {:ok, Enum.flat_map(after_event, &write(repo, position, before, &1))}
+          changed = Enum.flat_map(after_event, &write(repo, position, before, &1))
+          {:ok, if(changed != [], do: work_order_id)}
       end
     end)
   end
+
+  defp after_commit(%{wanted: nil}), do: :ok
+  defp after_commit(%{wanted: work_order_id}), do: History.notify(work_order_id)
 
   defp work_order_id(_repo, %{work_order_id: id}) when not is_nil(id), do: id
 

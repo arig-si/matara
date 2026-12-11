@@ -15,6 +15,7 @@ defmodule Matara.Work.HistoryTest do
   alias Matara.Work.Projections
   alias Matara.Work.Text
   alias Matara.Work.Views.WorkOrderHistoryEntry
+  alias Matara.WorkProjections
 
   @runtime %Scope{kind: :runtime}
 
@@ -202,7 +203,8 @@ defmodule Matara.Work.HistoryTest do
     assert {:error, :not_found} = Work.subscribe_history(ctx.member, missing_work_order_id())
   end
 
-  test "writes the Holds and retries of a Work Item's runner stream", ctx do
+  test "writes the Blockers raised and cleared on a Work Item", ctx do
+    projections = WorkProjections.start([Projections.RunnerBlockers])
     {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
     {:ok, _} =
@@ -212,22 +214,25 @@ defmodule Matara.Work.HistoryTest do
         "reason" => "no arm64"
       })
 
+    WorkProjections.settle(projections)
     {:ok, _} = Work.retry_runner(ctx.owner, ctx.child, %{"reason" => "Rebuilt the image"})
 
-    assert [held, retried] =
-             history(ctx.member, ctx, %{"kind" => "held,retried"}).data
+    assert [raised, cleared] =
+             history(ctx.member, ctx, %{"kind" => "blocker_raised,blocker_cleared"}).data
 
     assert %{
-             actor: %{"kind" => "system"},
+             actor: %{"kind" => "station"},
              to_state: nil,
              detail: %{"reason" => "image_incompatible", "detail" => "no arm64"}
-           } = held
+           } = raised
 
     assert %{
              actor: %{"kind" => "user"},
-             detail: %{"released" => "image_incompatible"},
+             detail: %{"blocker_id" => blocker_id},
              texts: %{"reason" => "Rebuilt the image"}
-           } = retried
+           } = cleared
+
+    assert blocker_id == raised.detail["blocker_id"]
   end
 
   test "tells subscribers when the History changes", ctx do

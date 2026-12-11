@@ -50,6 +50,7 @@ defmodule Matara.Work.Queries.Runners do
            spent_nano: item.spent_nano,
            attachments: attachments(config.floor_id, item.id),
            unread: unread(item.id),
+           wanted: wanted(item.id),
            actual: runner && runner.actual,
            session: runner && runner.session,
            station: config.station,
@@ -92,8 +93,16 @@ defmodule Matara.Work.Queries.Runners do
       work_order_id: item.work_order_id,
       state: item.state,
       unread: unread(item.id),
+      wanted: wanted(item.id),
       ended: work_item_ended?(item)
     }
+  end
+
+  defp wanted(work_item_id) do
+    case Repo.get(WorkItemWanted, work_item_id) do
+      nil -> nil
+      row -> WorkItemWanted.wanted(row)
+    end
   end
 
   def runner_command_allowed(%Scope{kind: :runner, subject_id: subject_id}) do
@@ -149,6 +158,7 @@ defmodule Matara.Work.Queries.Runners do
       select: %{
         id: wanted.id,
         wanted: wanted,
+        runner: runner,
         actual: runner.actual,
         supplying_station_id: station.id,
         station_name: station.name,

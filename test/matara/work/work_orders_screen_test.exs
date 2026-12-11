@@ -9,8 +9,6 @@ defmodule Matara.Work.WorkOrdersScreenTest do
   alias Matara.Revisions
   alias Matara.Work
 
-  @runtime %Scope{kind: :runtime}
-
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
@@ -50,14 +48,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
 
     {:ok, _} = Work.report_spend(orders.b.supplier, orders.b.root, %{"amount_nano" => 30})
 
-    for crashes <- 1..3 do
-      {:ok, _} =
-        Work.report_actual(@runtime, orders.b.root, %{
-          "value" => "crashed",
-          "crashes" => crashes,
-          "run" => 0
-        })
-    end
+    {:ok, _} = Work.raise_blocker(orders.b.supplier, orders.b.root, %{"reason" => "crashes"})
 
     {:ok, _} = Work.post_ask(orders.asked.supplier, orders.asked.root, %{"text" => "Which door?"})
     return(orders.reviewed)
@@ -125,14 +116,14 @@ defmodule Matara.Work.WorkOrdersScreenTest do
              state: "in_handoff",
              budget_nano: 100,
              spent_nano: 30,
-             held: true,
+             blocked: true,
              created_at: %DateTime{},
              ended_at: nil,
              ask_count: 0,
              approval_count: 0
            } = rows["b"]
 
-    assert %{held: false, ask_count: 1, approval_count: 0} = rows["asked"]
+    assert %{blocked: false, ask_count: 1, approval_count: 0} = rows["asked"]
     assert %{ask_count: 0, approval_count: 1} = rows["approval"]
     assert %{state: "in_review", ask_count: 0, approval_count: 0} = rows["reviewed"]
     assert %{state: "accepted", ended_at: %DateTime{}} = rows["accepted"]

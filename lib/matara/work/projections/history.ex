@@ -9,8 +9,8 @@ defmodule Matara.Work.Projections.History do
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.AskClosed
-  alias Matara.Work.Events.RunnerHeld
-  alias Matara.Work.Events.RunnerRetried
+  alias Matara.Work.Events.BlockerCleared
+  alias Matara.Work.Events.BlockerRaised
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemAmended
   alias Matara.Work.Events.WorkItemBudgetChanged
@@ -43,8 +43,8 @@ defmodule Matara.Work.Projections.History do
     AskAsked => "ask_asked",
     AskAnswered => "ask_answered",
     AskClosed => "ask_closed",
-    RunnerHeld => "held",
-    RunnerRetried => "retried"
+    BlockerRaised => "blocker_raised",
+    BlockerCleared => "blocker_cleared"
   }
 
   @omitted [:work_order_id, :work_item_id, :state]
@@ -127,7 +127,17 @@ defmodule Matara.Work.Projections.History do
     user_or(event.answered_by_user_id, asked_station_id)
   end
 
-  defp actor(_repo, _item, %RunnerRetried{} = event), do: user_or(event.retried_by_user_id, nil)
+  defp actor(_repo, item, %BlockerRaised{}), do: {:station, item.station_id}
+
+  defp actor(_repo, item, %BlockerCleared{cleared_by_user_id: nil} = event) do
+    cond do
+      is_nil(event.cleared_by) -> :system
+      event.cleared_by == item.worker -> {:station, item.station_id}
+      true -> {:station, item.customer_station_id}
+    end
+  end
+
+  defp actor(_repo, _item, %BlockerCleared{} = event), do: {:user, event.cleared_by_user_id}
 
   defp actor(_repo, _item, _event), do: :system
 

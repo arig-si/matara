@@ -37,7 +37,8 @@ defmodule Matara.Work.Policy do
     read_approval_revision: "read the approval revision of it.",
     read_input: "read the input Files of it.",
     append_transcript: "append to the transcript of it.",
-    create_repository: "create a Repository on it."
+    create_repository: "create a Repository on it.",
+    raise_blocker: "raise a Blocker on it."
   }
 
   @customer_actions %{
@@ -98,11 +99,13 @@ defmodule Matara.Work.Policy do
       forbidden("Only the customer of Work Item #{item.id} can #{@customer_actions[action]} it.")
   end
 
-  def authorize(:retry_runner, %Scope{kind: :user, role: :owner}, _item), do: true
+  def authorize(:clear_blocker, scope, _item) when is_member(scope), do: true
 
-  def authorize(:retry_runner, scope, item) do
-    customer?(item, scope) ||
-      forbidden("Only an owner or the customer can retry the runner of Work Item #{item.id}.")
+  def authorize(:clear_blocker, scope, item) do
+    (Worker.worker?(item, scope) or customer?(item, scope)) ||
+      forbidden(
+        "Only a member, the customer or the Worker of Work Item #{item.id} can clear its Blockers."
+      )
   end
 
   def authorize(:post_ask, scope, item) do

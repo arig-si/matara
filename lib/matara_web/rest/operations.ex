@@ -57,8 +57,8 @@ defmodule MataraWeb.Rest.Operations do
 
   defp resource_id,
     do: %Schema{
-      anyOf: [id(), work_id("wo"), work_id("wi"), work_id("ask")],
-      description: "A UUID, or the prefixed id of a Work Order, Work Item or Ask."
+      anyOf: [id(), work_id("wo"), work_id("wi"), work_id("ask"), work_id("blk")],
+      description: "A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker."
     }
 
   def path_parameter(name, schema, description),

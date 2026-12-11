@@ -20,14 +20,12 @@ defmodule Matara.Work.UseCases.Runners do
   alias Matara.Work.RunnerPrincipal
   alias Matara.Work.RunnerReport
   alias Matara.Work.RunnerStream
-  alias Matara.Work.Text
   alias Matara.Work.UseCases
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkItemRunner
   alias Matara.Work.Views.WorkItemWanted
   alias Matara.Work.Views.WorkOrder
   alias Matara.Work.WorkItemState
-  alias Matara.Work.WorkOrder.Params
 
   @ended_states WorkItemState.ended_strings()
 
@@ -107,20 +105,38 @@ defmodule Matara.Work.UseCases.Runners do
   end
 
   def retry_runner(scope, work_item_id, attrs) do
-    with {:ok, params} <- Params.retry_runner(attrs),
-         {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
-         :ok <- Bodyguard.permit(Work, :retry_runner, scope, item) do
-      {params, texts} =
-        params
-        |> Map.merge(%{
-          work_order_id: item.work_order_id,
-          retried_by_user_id: UseCases.WorkItems.user_id(scope),
-          work_item_state: item.state,
-          at: DateTime.utc_now()
-        })
-        |> Text.refer(item.work_order_id, [:reason])
+    with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
+         :ok <- Bodyguard.permit(Work, :clear_blocker, scope, item),
+         {:ok, blocker_id} <- runtime_blocker(item) do
+      with {:ok, _blocker} <-
+             UseCases.WorkItems.clear_blocker(scope, to_string(item.id), blocker_id, attrs),
+           do: {:ok, Repo.get!(WorkItemRunner, item.id)}
+    end
+  end
 
-      RunnerStream.execute(item.id, &Runner.retry(&1, params), [&Text.insert(&1, &2, texts)])
+  def unblock(blocker) do
+    if Repo.exists?(
+         from runner in WorkItemRunner,
+           where:
+             runner.id == ^blocker.work_item_id and
+               runner.blocker["id"] == ^to_string(blocker.blocker_id)
+       ) do
+      params = %{blocker_id: blocker.blocker_id, at: DateTime.utc_now()}
+      RunnerStream.execute(blocker.work_item_id, &Runner.unblock(&1, params))
+    else
+      {:ok, nil}
+    end
+  end
+
+  defp runtime_blocker(item) do
+    case Repo.one(
+           from runner in WorkItemRunner, where: runner.id == ^item.id, select: runner.blocker
+         ) do
+      %{"id" => id} ->
+        {:ok, id}
+
+      nil ->
+        {:error, {:rule, "Work Item #{item.id} has no Blocker from the Runtime to retry."}}
     end
   end
 
@@ -167,10 +183,30 @@ defmodule Matara.Work.UseCases.Runners do
          supplying_station_id: row.supplying_station_id,
          station_name: row.station_name,
          profile: profile,
-         wanted: WorkItemWanted.wanted(row.wanted),
+         wanted: runtime_wanted(row.wanted, row.runner),
          actual: row.actual,
          image: row.image
        }}
+    end
+  end
+
+  defp runtime_wanted(wanted, runner) do
+    run = (runner && runner.run) || 0
+
+    case runner && runner.blocker do
+      %{"reason" => reason, "detail" => detail, "since" => since}
+      when wanted.value != "stopped" ->
+        %{
+          "value" => "idle",
+          "ask_id" => nil,
+          "reason" => "held_" <> reason,
+          "detail" => detail,
+          "since" => since,
+          "run" => run
+        }
+
+      _ ->
+        wanted |> WorkItemWanted.wanted() |> Map.merge(%{"detail" => nil, "run" => run})
     end
   end
 

@@ -15,9 +15,9 @@ defmodule MataraWeb.Components.Molecules.Gantt.ScaleTest do
         states: [],
         working: [],
         needs_you: [],
-        holds: [],
+        blocks: [],
         paused_at: nil,
-        held_at: nil
+        blocked_at: nil
       },
       attrs
     )

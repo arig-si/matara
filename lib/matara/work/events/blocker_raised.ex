@@ -1,0 +1,17 @@
+defmodule Matara.Work.Events.BlockerRaised do
+  @moduledoc false
+
+  use Ecto.Schema
+
+  alias Matara.Work.Ids
+
+  @primary_key false
+  embedded_schema do
+    field :blocker_id, TypeID, prefix: Ids.blocker_prefix()
+    field :work_item_id, TypeID, prefix: Ids.work_item_prefix()
+    field :work_order_id, TypeID, prefix: Ids.work_order_prefix()
+    field :reason, :string
+    field :detail, :string
+    field :raised_by, :string
+  end
+end

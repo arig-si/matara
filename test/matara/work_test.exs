@@ -87,7 +87,7 @@ defmodule Matara.Work.WorkTest do
     assert station_id == ctx.station.id
 
     assert [%WorkOrderCreated{}, %WorkOrderSubmitted{}, %WorkItemCreated{}] =
-             events = stored_events(work_order)
+             stored_events(work_order)
 
     assert rebuild(work_order) == work_order
     assert Repo.get!(Revision, ctx.floor.default_revision_id).frozen
@@ -340,7 +340,7 @@ defmodule Matara.Work.WorkTest do
                %WorkItemRejected{attempt: 1, rejected_by_user_id: rejected_by},
                %WorkItemReturned{attempt: 2},
                %WorkItemAccepted{attempt: 2}
-             ] = events = stored_events(work_order)
+             ] = stored_events(work_order)
 
       assert {amended_by, rejected_by} == {ctx.owner.subject_id, ctx.member.subject_id}
       assert rebuild(work_order) == work_order
@@ -636,7 +636,7 @@ defmodule Matara.Work.WorkTest do
                %WorkItemCreated{},
                %WorkItemCancelled{work_item_id: ^root, cancelled_with: ^root},
                %WorkItemCancelled{work_item_id: ^child_id, cancelled_with: ^root}
-             ] = events = stored_events(work_order)
+             ] = stored_events(work_order)
 
       assert rebuild(work_order) == work_order
 
@@ -719,7 +719,7 @@ defmodule Matara.Work.WorkTest do
                %WorkItemBudgetChanged{delta_nano: 10, changed_by_user_id: nil},
                %WorkItemResumed{work_item_id: ^child},
                %WorkItemBudgetChanged{delta_nano: -10, changed_by_user_id: ^member_id}
-             ] = events = stored_events(work_order)
+             ] = stored_events(work_order)
 
       assert rebuild(work_order) == work_order
     end

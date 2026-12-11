@@ -240,7 +240,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
   end
 
   describe "the Gantt" do
-    test "marks a held Work Item and the details open for the selected one", ctx do
+    test "marks a blocked Work Item and the details open for the selected one", ctx do
       {order, runner} = started(ctx)
       child = child(runner, order.root_item_id)
       child_runner = runner(ctx, child.id)
@@ -257,9 +257,9 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       settle(ctx)
       {:ok, slices} = Read.read(ctx.customer, order.id, child.id)
 
-      assert slices.summary.phase.detail == "1 Work Item on hold"
+      assert slices.summary.phase.detail == "1 Work Item blocked"
 
-      assert %{on_hold?: true, holds: [%{from: %DateTime{}, to: nil}]} =
+      assert %{blocked?: true, blocks: [%{from: %DateTime{}, to: nil}]} =
                Enum.find(slices.gantt.work_items, &(&1.id == child.id))
 
       assert slices.gantt.selected_id == child.id

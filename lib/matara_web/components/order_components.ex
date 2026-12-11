@@ -2,12 +2,12 @@ defmodule MataraWeb.OrderComponents do
   @moduledoc false
   use MataraWeb, :html
 
-  import MataraWeb.WorkComponents, only: [visible_hold?: 1]
+  import MataraWeb.WorkComponents, only: [visible_blocker?: 1]
 
   def state_label("in_review"), do: "returned, being reviewed"
   def state_label(state), do: String.replace(state, "_", " ")
 
-  def display_state(item), do: if(visible_hold?(item), do: "held", else: item.state)
+  def display_state(item), do: if(visible_blocker?(item), do: "blocked", else: item.state)
 
   attr :floor, :map, required: true
 

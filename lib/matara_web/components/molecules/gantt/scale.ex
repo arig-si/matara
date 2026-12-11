@@ -15,7 +15,7 @@ defmodule MataraWeb.Components.Molecules.Gantt.Scale do
 
     active =
       work_items
-      |> Enum.flat_map(&(active(&1, t1) ++ needs_you(&1, t1) ++ held(&1, t1)))
+      |> Enum.flat_map(&(active(&1, t1) ++ needs_you(&1, t1) ++ blocked(&1, t1)))
       |> merge()
 
     gaps =
@@ -50,14 +50,14 @@ defmodule MataraWeb.Components.Molecules.Gantt.Scale do
       span: range(scale, from, to),
       work: Enum.map(work, fn {f, t} -> range(scale, f, t) end),
       needs: Enum.map(needs, fn {f, t} -> range(scale, f, t) end),
-      held: Enum.map(held(item, scale.t1), fn {f, t} -> range(scale, f, t) end)
+      blocked: Enum.map(blocked(item, scale.t1), fn {f, t} -> range(scale, f, t) end)
     }
   end
 
   defp span_end(%{ended_at: %DateTime{} = ended_at}, _scale), do: ms(ended_at)
 
   defp span_end(%{paused_at: %DateTime{} = paused_at}, _scale), do: ms(paused_at)
-  defp span_end(%{held_at: %DateTime{} = held_at}, _scale), do: ms(held_at)
+  defp span_end(%{blocked_at: %DateTime{} = blocked_at}, _scale), do: ms(blocked_at)
   defp span_end(_item, scale), do: scale.t1
 
   defp range(scale, from, to) do
@@ -100,9 +100,9 @@ defmodule MataraWeb.Components.Molecules.Gantt.Scale do
   defp needs_you(item, t1),
     do: Enum.map(item.needs_you, fn {from, to} -> {ms(from), if(to, do: ms(to), else: t1)} end)
 
-  defp held(item, t1),
+  defp blocked(item, t1),
     do:
-      Enum.map(item.holds, fn %{from: from, to: to} ->
+      Enum.map(item.blocks, fn %{from: from, to: to} ->
         {ms(from), if(to, do: ms(to), else: t1)}
       end)
 

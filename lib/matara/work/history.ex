@@ -11,7 +11,7 @@ defmodule Matara.Work.History do
 
   @kinds ~w(submitted created committed pushed_back amended returned accepted rejected
             cancelled paused resumed budget_changed profile_changed ask_asked ask_answered
-            ask_closed held retried approval_request_raised approval_request_answered
+            ask_closed blocker_raised blocker_cleared approval_request_raised approval_request_answered
             approval_request_closed approval_untranslatable
             repository_created)
 

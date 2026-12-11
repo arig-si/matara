@@ -80,7 +80,11 @@ defmodule Matara.Work.RunsTest do
     grandchild = to_string(hd(work_order.work_items[child_id].child_ids))
 
     projections =
-      for projection <- [Projections.Wanted.projection(), Projections.Inbox.projection()] do
+      for projection <- [
+            Projections.Wanted.projection(),
+            Projections.Inbox.projection(),
+            Projections.RunnerBlockers.projection()
+          ] do
         projection = %{
           projection
           | name: "#{projection.name}_#{System.unique_integer([:positive])}"
@@ -109,6 +113,11 @@ defmodule Matara.Work.RunsTest do
   defp runner(work_item_id, station_id), do: worker_scope(to_string(work_item_id), station_id)
 
   defp settle(ctx) do
+    await(ctx)
+    await(ctx)
+  end
+
+  defp await(ctx) do
     for stream <- ctx.streams, {:ok, [_ | _] = events} <- [EventStore.read(stream)] do
       for projection <- ctx.projections,
           do: :ok = EventStore.await_projection(projection, stream, length(events))
@@ -193,7 +202,7 @@ defmodule Matara.Work.RunsTest do
     assert wanted(runs(ctx), ctx.child) == running()
   end
 
-  test "a held runner is wanted idle and its customer is told, until a retry", ctx do
+  test "a blocked runner is wanted idle and its customer is told, until a retry", ctx do
     {:ok, _} = Work.post_ask(ctx.packer, ctx.child, %{"text" => "Which box?", "wait" => true})
     for crashes <- 1..3, do: {:ok, _} = crash(ctx.child, crashes)
     runs = runs(ctx)
@@ -205,18 +214,18 @@ defmodule Matara.Work.RunsTest do
              "detail" => "crashed 3 times in a row"
            }
 
-    assert {:ok, %{entries: [ask, held]}} = Work.list_unread_entries(ctx.supplier, ctx.root)
+    assert {:ok, %{entries: [ask, blocked]}} = Work.list_unread_entries(ctx.supplier, ctx.root)
     assert ask.text =~ "Which box?"
 
-    assert held.text =~
-             "The Station supplying Work Item #{ctx.child} kept crashing on it, and it is on hold until you decide."
+    assert blocked.text =~
+             "The Station supplying Work Item #{ctx.child} kept crashing on it, and it raised a Blocker"
 
     {:ok, _} = Work.retry_runner(ctx.owner, ctx.child, %{"reason" => "Fixed"})
 
     assert %{"value" => "idle", "reason" => "ask", "ask_id" => "ask_" <> _} =
              wanted(runs(ctx), ctx.child)
 
-    {:ok, _} = Work.mark_entries_read(ctx.supplier, ctx.root, held.position)
+    {:ok, _} = Work.mark_entries_read(ctx.supplier, ctx.root, blocked.position)
     assert {:ok, %{entries: []}} = Work.list_unread_entries(ctx.supplier, ctx.root)
   end
 end

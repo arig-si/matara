@@ -1,7 +1,7 @@
 defmodule MataraWeb.Work.WorkOrderLive.Data.Phase do
   @moduledoc false
 
-  alias MataraWeb.Work.WorkOrderLive.Data.Hold
+  alias MataraWeb.Work.WorkOrderLive.Data.Blocked
   alias MataraWeb.Work.WorkOrderLive.Data.PushedBack
   alias MataraWeb.Work.WorkOrderLive.Data.Stage
   alias MataraWeb.Work.WorkOrderLive.Data.Stops
@@ -96,7 +96,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Phase do
   end
 
   defp detail(note, source) do
-    [note, asks(blocking_asks(source)), held(Hold.held_items(source))]
+    [note, asks(blocking_asks(source)), blocked(Blocked.blocked_items(source))]
     |> Enum.reject(&is_nil/1)
     |> case do
       [] -> nil
@@ -118,9 +118,9 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Phase do
   defp asks([_]), do: "1 Ask waiting for your answer"
   defp asks(asks), do: "#{length(asks)} Asks waiting for your answer"
 
-  defp held([]), do: nil
-  defp held([_]), do: "1 Work Item on hold"
-  defp held(items), do: "#{length(items)} Work Items on hold"
+  defp blocked([]), do: nil
+  defp blocked([_]), do: "1 Work Item blocked"
+  defp blocked(items), do: "#{length(items)} Work Items blocked"
 
   defp round_note(nil), do: "waiting for your amendment"
 

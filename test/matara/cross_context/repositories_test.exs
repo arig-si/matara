@@ -2,7 +2,6 @@ defmodule Matara.CrossContext.RepositoriesTest do
   use Matara.DataCase, async: false
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext

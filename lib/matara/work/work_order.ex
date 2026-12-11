@@ -6,6 +6,8 @@ defmodule Matara.Work.WorkOrder do
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.AskClosed
+  alias Matara.Work.Events.BlockerCleared
+  alias Matara.Work.Events.BlockerRaised
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemAmended
   alias Matara.Work.Events.WorkItemBudgetChanged
@@ -50,7 +52,8 @@ defmodule Matara.Work.WorkOrder do
     :root_work_item_id,
     status: :new,
     work_items: %{},
-    asks: %{}
+    asks: %{},
+    blockers: %{}
   ]
 
   def submit_work_order(%__MODULE__{status: :new} = work_order, params) do
@@ -111,6 +114,29 @@ defmodule Matara.Work.WorkOrder do
       if item.worker == params.worker,
         do: {:ok, []},
         else: {:ok, [work_item_worker_assigned(work_order, item, params)]}
+    end
+  end
+
+  def raise_blocker(%__MODULE__{} = work_order, params) do
+    with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
+         :ok <- WorkItem.check(item, :raise_blocker) do
+      if Map.has_key?(work_order.blockers, params.blocker_id),
+        do: {:ok, []},
+        else: {:ok, [blocker_raised(work_order, item, params)]}
+    end
+  end
+
+  def clear_blocker(%__MODULE__{} = work_order, params) do
+    case work_order.blockers[params.blocker_id] do
+      %{work_item_id: item_id, open?: true} when item_id == params.work_item_id ->
+        {:ok, [blocker_cleared(work_order, params)]}
+
+      %{work_item_id: item_id} when item_id == params.work_item_id ->
+        {:error, {:rule, "Blocker #{params.blocker_id} is already cleared."}}
+
+      _ ->
+        {:error,
+         {:not_found, "Blocker #{params.blocker_id} is not on Work Item #{params.work_item_id}"}}
     end
   end
 
@@ -492,6 +518,28 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
+  defp blocker_raised(work_order, item, params) do
+    %BlockerRaised{
+      blocker_id: params.blocker_id,
+      work_item_id: item.id,
+      work_order_id: work_order.id,
+      reason: params.reason,
+      detail: params.detail,
+      raised_by: params.raised_by
+    }
+  end
+
+  defp blocker_cleared(work_order, params) do
+    %BlockerCleared{
+      blocker_id: params.blocker_id,
+      work_item_id: params.work_item_id,
+      work_order_id: work_order.id,
+      cleared_by_user_id: params.cleared_by_user_id,
+      cleared_by: params.cleared_by,
+      reason_text_id: params.reason_text_id
+    }
+  end
+
   defp work_item_worker_assigned(work_order, item, params) do
     %WorkItemWorkerAssigned{
       work_item_id: item.id,
@@ -621,6 +669,16 @@ defmodule Matara.Work.WorkOrder do
   def apply_event(%__MODULE__{} = work_order, %event_type{} = event)
       when event_type in [AskAnswered, AskClosed],
       do: update_in(work_order.asks[event.ask_id], &Ask.apply_event(&1, event))
+
+  def apply_event(%__MODULE__{} = work_order, %BlockerRaised{} = event),
+    do:
+      put_in(work_order.blockers[event.blocker_id], %{
+        work_item_id: event.work_item_id,
+        open?: true
+      })
+
+  def apply_event(%__MODULE__{} = work_order, %BlockerCleared{} = event),
+    do: put_in(work_order.blockers[event.blocker_id].open?, false)
 
   defp add_child(work_order, nil, _child_id), do: work_order
 

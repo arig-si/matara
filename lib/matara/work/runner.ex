@@ -1,25 +1,25 @@
 defmodule Matara.Work.Runner do
   @moduledoc false
 
+  alias Matara.Work.Events.RunnerBlocked
   alias Matara.Work.Events.RunnerCrashesCounted
-  alias Matara.Work.Events.RunnerHeld
   alias Matara.Work.Events.RunnerNotResponding
-  alias Matara.Work.Events.RunnerRetried
   alias Matara.Work.Events.RunnerRunDecided
   alias Matara.Work.Events.RunnerSilencesForgotten
+  alias Matara.Work.Events.RunnerUnblocked
+  alias Matara.Work.Ids
   alias Matara.Work.WorkItemState
 
   @ended_states WorkItemState.ended_strings()
-  @retry_states ~w(in_handoff in_work)
   @in_a_row 3
   @forget_after 10
   @max_detail 2_000
 
   defstruct [
     :work_item_id,
-    :hold,
+    :blocker,
     :released,
-    :retried_at,
+    :unblocked_at,
     :silent_run,
     run: 0,
     crashes: 0,
@@ -28,43 +28,41 @@ defmodule Matara.Work.Runner do
   ]
 
   def report_session(%__MODULE__{} = runner, params),
-    do: decide(runner, params, [&hold_when_gave_up/2])
+    do: decide(runner, params, [&block_when_gave_up/2])
 
   def report_actual(%__MODULE__{} = runner, params) do
     with :ok <- check_image_run(runner, params) do
       decide(runner, params, [
-        &hold_when_image_incompatible/2,
+        &block_when_image_incompatible/2,
         &count_crashes/2,
-        &hold_after_crashes/2
+        &block_after_crashes/2
       ])
     end
   end
 
-  def retry(%__MODULE__{} = runner, params) do
-    with :ok <- check_held(runner),
-         :ok <- check_retry_state(params) do
-      decide(runner, params, [&release_hold/2, &new_run_after_image_incompatible/2])
-    end
-  end
+  def unblock(%__MODULE__{blocker: %{id: id}} = runner, %{blocker_id: id} = params),
+    do: decide(runner, params, [&unblocked/2, &new_run_after_image_incompatible/2])
+
+  def unblock(%__MODULE__{}, _params), do: {:ok, []}
 
   def watch(%__MODULE__{} = runner, params) do
     decide(runner, params, [
       &find_not_responding/2,
       &new_run_when_not_responding/2,
-      &hold_when_not_responding/2,
+      &block_when_not_responding/2,
       &forget_silences/2
     ])
   end
 
-  def apply_event(runner, %RunnerHeld{} = event),
-    do: %{runner | hold: Map.take(event, [:reason, :detail, :run])}
+  def apply_event(runner, %RunnerBlocked{} = event),
+    do: %{runner | blocker: %{id: event.blocker_id, reason: event.reason, run: event.run}}
 
-  def apply_event(runner, %RunnerRetried{} = event) do
+  def apply_event(runner, %RunnerUnblocked{} = event) do
     %{
       runner
-      | hold: nil,
-        released: runner.hold,
-        retried_at: event.at,
+      | blocker: nil,
+        released: runner.blocker,
+        unblocked_at: event.at,
         crash_baseline: runner.crashes,
         silences: 0
     }
@@ -90,21 +88,21 @@ defmodule Matara.Work.Runner do
     {:ok, events}
   end
 
-  defp hold_when_gave_up(runner, %{status: "gave_up"} = params) do
-    if holdable?(runner, params) and after_retry?(runner, params.since),
-      do: [held(runner, :gave_up, params.reason || "the runner gave up", params.run)],
+  defp block_when_gave_up(runner, %{status: "gave_up"} = params) do
+    if blockable?(runner, params) and after_unblock?(runner, params.since),
+      do: [blocked(runner, :gave_up, params.reason || "the runner gave up", params.run)],
       else: []
   end
 
-  defp hold_when_gave_up(_runner, _params), do: []
+  defp block_when_gave_up(_runner, _params), do: []
 
-  defp hold_when_image_incompatible(runner, %{value: "image_incompatible"} = params) do
-    if holdable?(runner, params),
-      do: [held(runner, :image_incompatible, params.reason, params.run)],
+  defp block_when_image_incompatible(runner, %{value: "image_incompatible"} = params) do
+    if blockable?(runner, params),
+      do: [blocked(runner, :image_incompatible, params.reason, params.run)],
       else: []
   end
 
-  defp hold_when_image_incompatible(_runner, _params), do: []
+  defp block_when_image_incompatible(_runner, _params), do: []
 
   defp count_crashes(runner, %{crashes: crashes} = params) when crashes != runner.crashes do
     [
@@ -119,26 +117,22 @@ defmodule Matara.Work.Runner do
 
   defp count_crashes(_runner, _params), do: []
 
-  defp hold_after_crashes(runner, params) do
+  defp block_after_crashes(runner, params) do
     in_a_row = runner.crashes - runner.crash_baseline
 
-    if holdable?(runner, params) and in_a_row >= @in_a_row,
-      do: [held(runner, :crashes, crashes_detail(in_a_row, params[:reason]), params.run)],
+    if blockable?(runner, params) and in_a_row >= @in_a_row,
+      do: [blocked(runner, :crashes, crashes_detail(in_a_row, params[:reason]), params.run)],
       else: []
   end
 
-  defp release_hold(runner, params) do
-    [
-      %RunnerRetried{
+  defp unblocked(runner, params),
+    do: [
+      %RunnerUnblocked{
         work_item_id: runner.work_item_id,
-        work_order_id: params.work_order_id,
-        released: runner.hold.reason,
-        retried_by_user_id: params.retried_by_user_id,
-        reason_text_id: params.reason_text_id,
+        blocker_id: runner.blocker.id,
         at: params.at
       }
     ]
-  end
 
   defp new_run_after_image_incompatible(
          %{released: %{reason: :image_incompatible, run: run}} = runner,
@@ -149,7 +143,7 @@ defmodule Matara.Work.Runner do
   defp new_run_after_image_incompatible(_runner, _params), do: []
 
   defp find_not_responding(runner, params) do
-    if holdable?(runner, params) and params.wanted_running and params.run >= runner.run and
+    if blockable?(runner, params) and params.wanted_running and params.run >= runner.run and
          silent_for(params) > params.silent_after_ms do
       [
         %RunnerNotResponding{
@@ -171,16 +165,18 @@ defmodule Matara.Work.Runner do
 
   defp new_run_when_not_responding(_runner, _params), do: []
 
-  defp hold_when_not_responding(runner, params) do
-    if holdable?(runner, params) and runner.silences >= @in_a_row,
-      do: [held(runner, :not_responding, silences_detail(runner.silences, params), runner.run)],
+  defp block_when_not_responding(runner, params) do
+    if blockable?(runner, params) and runner.silences >= @in_a_row,
+      do: [
+        blocked(runner, :not_responding, silences_detail(runner.silences, params), runner.run)
+      ],
       else: []
   end
 
   defp forget_silences(runner, params) do
     silence = params.silent_after_ms
 
-    if runner.silences > 0 and is_nil(runner.hold) and params.run >= runner.run and
+    if runner.silences > 0 and is_nil(runner.blocker) and params.run >= runner.run and
          DateTime.diff(params.at, params.running_since, :millisecond) >= silence * @forget_after and
          silent_for(params) <= silence,
        do: [%RunnerSilencesForgotten{work_item_id: runner.work_item_id, run: params.run}],
@@ -192,19 +188,13 @@ defmodule Matara.Work.Runner do
 
   defp check_image_run(_runner, _params), do: :ok
 
-  defp check_held(%{hold: nil}), do: {:error, {:rule, "You can only retry a held Work Item."}}
-  defp check_held(_runner), do: :ok
+  defp blockable?(runner, params),
+    do: is_nil(runner.blocker) and params.work_item_state not in @ended_states
 
-  defp check_retry_state(%{work_item_state: state}) when state in @retry_states, do: :ok
+  defp after_unblock?(%{unblocked_at: nil}, _since), do: true
 
-  defp check_retry_state(_params),
-    do: {:error, {:rule, "You can only retry a Work Item that is in handoff or in work."}}
-
-  defp holdable?(runner, params),
-    do: is_nil(runner.hold) and params.work_item_state not in @ended_states
-
-  defp after_retry?(%{retried_at: nil}, _since), do: true
-  defp after_retry?(%{retried_at: retried_at}, since), do: DateTime.after?(since, retried_at)
+  defp after_unblock?(%{unblocked_at: unblocked_at}, since),
+    do: DateTime.after?(since, unblocked_at)
 
   defp silent_for(params), do: DateTime.diff(params.at, last_activity(params), :millisecond)
 
@@ -213,8 +203,15 @@ defmodule Matara.Work.Runner do
 
   defp last_activity(%{running_since: since}), do: since
 
-  defp held(runner, reason, detail, run),
-    do: %RunnerHeld{work_item_id: runner.work_item_id, reason: reason, detail: detail, run: run}
+  defp blocked(runner, reason, detail, run) do
+    %RunnerBlocked{
+      work_item_id: runner.work_item_id,
+      blocker_id: Ids.new_blocker_id(),
+      reason: reason,
+      detail: detail,
+      run: run
+    }
+  end
 
   defp run_decided(runner, run, cause),
     do: %RunnerRunDecided{work_item_id: runner.work_item_id, run: run, cause: cause}

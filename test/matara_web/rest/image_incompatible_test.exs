@@ -80,7 +80,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     end
   end
 
-  test "image rejection immediately holds the active launch and exact replay adds no history",
+  test "image rejection immediately blocks the active launch and exact replay adds no history",
        ctx do
     resource(ctx.runtime, :put, ctx.actual, %{"value" => "running", "run" => 3, "crashes" => 2})
 
@@ -92,18 +92,18 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
 
     assert %{
              "actual" => %{"value" => @kind, "run" => 3, "reason" => @reason, "crashes" => 2},
-             "held_kind" => @kind
+             "blocker" => %{"reason" => @kind, "detail" => @reason, "run" => 3}
            } = receipt
 
     assert %{
-             "wanted" => %{"value" => "idle", "reason" => @held, "detail" => @reason},
-             "held_kind" => @kind,
-             "held_detail" => @reason,
+             "wanted" => %{"value" => "running"},
+             "blockers" => [%{"reason" => @kind, "detail" => @reason}],
              "state" => "in_handoff"
            } = settled_item(ctx)
 
     assert Enum.any?(resource(ctx.runtime, :get, "/floors/#{ctx.floor}/runs"), fn run ->
-             run["work_item_id"] == ctx.child and run["wanted"]["reason"] == @held
+             run["work_item_id"] == ctx.child and run["wanted"]["reason"] == @held and
+               run["wanted"]["detail"] == @reason
            end)
 
     history_path = "/orders/#{ctx.order}/history"
@@ -111,7 +111,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
 
     assert Enum.any?(
              events,
-             &(&1["kind"] == "held" and &1["detail"]["reason"] == @kind and
+             &(&1["kind"] == "blocker_raised" and &1["detail"]["reason"] == @kind and
                  &1["detail"]["detail"] == @reason)
            )
 
@@ -123,16 +123,15 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     assert inbox =~ @reason
     assert inbox =~ "rejected the Station image"
 
-    assert %{"held_kind" => nil} = resource(ctx.lead_runner, :post, ctx.item <> "/actions/retry")
-
-    assert %{"held_kind" => nil, "wanted" => %{"value" => "running", "run" => 4}} =
-             settled_item(ctx)
+    assert %{"blockers" => []} = resource(ctx.lead_runner, :post, ctx.item <> "/actions/retry")
+    assert %{"blockers" => [], "wanted" => %{"value" => "running"}} = settled_item(ctx)
+    assert %{"wanted" => %{"value" => "running", "run" => 4}} = run(ctx)
 
     assert response(request(ctx.runtime, :put, ctx.actual, ctx.report), 409)
 
     new_reason = "The Station image has no Git on PATH."
 
-    assert %{"held_kind" => @kind, "actual" => %{"run" => 4, "crashes" => 2}} =
+    assert %{"blocker" => %{"reason" => @kind}, "actual" => %{"run" => 4, "crashes" => 2}} =
              resource(ctx.runtime, :put, ctx.actual, %{
                ctx.report
                | "run" => 4,
@@ -144,10 +143,18 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     assert inbox =~ new_reason
 
     resource(ctx.lead_runner, :post, ctx.item <> "/actions/cancel")
-    assert %{"wanted" => %{"value" => "stopped", "run" => 4}} = settled_item(ctx)
+    assert %{"wanted" => %{"value" => "stopped"}} = settled_item(ctx)
+    assert %{"wanted" => %{"value" => "stopped", "run" => 4}} = run(ctx)
 
     assert %{"actual" => %{"value" => "stopped", "run" => 4, "crashes" => 2}} =
              resource(ctx.runtime, :put, ctx.actual, %{"value" => "stopped", "run" => 4})
+  end
+
+  defp run(ctx) do
+    Enum.find(
+      resource(ctx.runtime, :get, "/floors/#{ctx.floor}/runs"),
+      &(&1["work_item_id"] == ctx.child)
+    )
   end
 
   defp settled_item(ctx) do
