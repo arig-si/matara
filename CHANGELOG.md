@@ -8,10 +8,10 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 - Check that a changelog entry is one line of at most 110 characters (#180)
 - Write the REST OpenAPI document to docs/openapi.yaml with stable key order (#178)
-- Recognise the Worker of a Work Item by the `work_item.worker_assigned` event that minting a runner token records, instead of by the bearer's kind, and refuse a replaced Run's bearer with 403; replace the runner's holds with Blockers on Work Items (`blocker.raised`, `blocker.cleared`), which the Worker raises with `POST /rest/v1/items/{id}/blockers` and the Worker, the customer or a member clears with `POST /rest/v1/items/{id}/blockers/{blocker_id}/clear` or Retry; a child's Blocker goes to the parent's inbox and History; Work's Wanted no longer carries holds, run or detail, the agent view and the wake give it as `wanted`, and `/runs` adds the runner's Blocker as `held_<reason>`; order lists and detail give `blocked` instead of `held_kind`, items give `blockers` and the runner gives `blocker`. The `runner.held` and `runner.retried` events are gone, so upgrade onto an empty database
+- Make Work kind-neutral: Workers, Blockers and a Wanted without holds (#176)
 - Give writes the phx.gen.context shape and move authorization to Bodyguard (#171)
-- Settle the Work projections in the Floors screen test before it checks the open Work Order count after a submit (#170)
-- Rename person and people to user and users: the REST resource is `/rest/v1/users` with `list_users`, `create_user` and `get_user`, the `User` schema replaces `Person`, actor, submitter, token and scope kinds are `user`, and the release scripts are `bin/add-user` and `bin/user-token` (#169)
+- Settle the Work projections in the Floors screen test after a submit (#170)
+- Rename person and people to user and users (#169)
 - Validate an Extension's registration in its schema's changeset (#168)
 - Split the REST controller into one controller per resource (#167)
 - Drop the approval claim and fence approvals by Run (#165)
@@ -20,26 +20,26 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Give the inbox of a Work Item its own slice in Matara.Work (#161)
 - Return :forbidden instead of :not_found in Matara.Work (#159)
 - Move the architecture check from dev/ into lib/mix/tasks (#150)
-- Decide whether an Ask may be asked in one function, `WorkOrder.check_ask/3`, and drop the word "forward" from Asks; the inbox says "(regarding Ask …)" for an Ask about another Ask (#158)
-- Show flash messages as a toast at the bottom right of the window, using Mishka's own placement, instead of a narrow box in the page flow
+- Decide whether an Ask may be asked in one function (#158)
+- Show flash messages as a toast at the bottom right (#155)
 - Move the background projections of Matara.Work under Matara.Work.Projections (#154)
-- Move approvals, attachments and repository access into Matara.Work.UseCases, refuse the approval reads to who may not make them, and delete Matara.Work.Policy (#151)
-- Turn the Floors screen at /floors into a table like the Work Orders list, with each Floor's Default Revision, Revisions, Stations, open Work Orders and last Work Order, add a Floor page at /floors/:id, and delete the cards, Revisions accordion, Station Group tree and Station list; the Work Orders and Floors lists share the page frame, table, empty state and time display
+- Move approvals, attachments and repository access into Matara.Work.UseCases (#151)
+- Turn the Floors screen into a table and add a minimal Floor page (#152)
 - Move the runner's and the transcript's commands and reads into Matara.Work.UseCases (#149)
-- Read Work Orders, Work Items and Asks through Matara.Work.UseCases, with queries in Matara.Work.Queries (#146)
-- Make the top bar its own LiveView, `MataraWeb.AppTopBarLive`, rendered by `Layouts.app`; it finds the signed-in person and keeps the "needs you" count fresh itself, so pages no longer pass the count and the `NeedsYouCount` router hook is gone
-- Move the Work Orders list, account menu, flash messages, state badge, login divider, titles, labels and panels to Mishka Chelekom table, dropdown, alert, badge, divider, typography and card components, and delete the custom CSS and helpers they replace; the screens look different as a result
+- Read Work Orders, Work Items and Asks through Matara.Work.UseCases (#146)
+- Make the top bar its own LiveView (#148)
+- Replace the remaining custom CSS and helpers with Mishka components (#147)
 - Move the Work Order, Work Item and Ask commands into Matara.Work.UseCases (#144)
 
 ### Added
 
-- Show a sketch of a Revision's shape on the Floor page at /floors/:id, in place of its Station Group tree and Station list: each root Station with a line to what it sends to, and a box for each group below the top one; the lines run sideways on a wide screen and down on a phone. A click on a Station in the sketch opens its details in a drawer, with the Station in the address
-- Let an Owner or admin edit a Floor from the Floor page at /floors/:id: an Edit button opens a Mishka Chelekom modal that changes its name and default Revision, and deletes the Floor after asking for confirmation
-- Let a person switch between a Floor's Revisions on the Floor page at /floors/:id, with the chosen Revision in the address, and read its settings, Station Group tree, Stations, Skills and secret and Extension references; the page opens with a summary of the Floor
-- Move the Work Order page to Mishka Chelekom stat, progress, typography, timeline, chat, blockquote, collapse, divider, drawer, layout, alert, badge and button components, and delete its custom components and `wop-` CSS; the page looks different as a result
-- Drive the generated Mishka Chelekom components from the Office and Factory themes through Mishka's CSS variables in `assets/css/themes.css`
-- Add an untouched, generated set of Mishka Chelekom components with the `mishka_` prefix in `lib/matara_web/components/mishka/`, regenerated by `mix matara.chelekom.regen` and checked in CI
-- Replace the Work Order page at /orders/:id with one that shows every state of a Work Order and lets a signed-in member answer, change the budget, amend, accept, reject and cancel (#133)
+- Show the shape of a Revision on the Floor page (#162)
+- Edit and delete a Floor from the Floor page (#160)
+- Read a Floor's Revisions on the Floor page (#153)
+- Move the Work Order page to Mishka components (#145)
+- Make the Office and Factory themes drive the Mishka components (#140)
+- Add an untouched set of Mishka Chelekom components with the mishka_ prefix (#137)
+- Replace the Work Order page with one built around what the customer needs (#133)
 - Give the event-sourced side of Work the list of the Work Orders screen (#131)
 - Give the event-sourced side of Work the reads a runner makes about its own Work Item (#132)
 - Give the event-sourced side of Work the reads of what waits on a reader (#130)
@@ -67,23 +67,23 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Add the first Work views, written in the transaction of their events (#100)
 - Start an event-sourced Work Order with submit (#99)
 - Support MCP protocol version 2026-07-28 on the customer MCP (#97)
-- Add Matara.EventStore, an event store on Postgres with optimistic stream versions, one ordered partition per bounded context, and subscriptions (#93)
+- Add Matara.EventStore, an event store on Postgres (#93)
 - Publish an image for every commit on main (#88)
 - Add an architecture check that covers every module reference (#35)
 - Add a Reach architecture policy for the target context map, with today's violations as a baseline (#29)
-- The Reach code analysis package is available in development and test, and is not part of a release. (#23, #24)
+- Keep the Reach code analysis package out of releases (#24)
 - Install Oban for background jobs (#21)
 - Add a customer MCP endpoint for running Work Orders (#15)
 - Show the full Work Order request when its preview is clipped (#12)
 
 ### Changed
 
-- Move every screen from the hand-edited Chelekom Button, Badge and Icon components to the generated Mishka ones, and delete the hand-edited three
-- Move every screen from the hand-edited Chelekom Card, Alert, Navbar, Accordion, List and Table components to the generated Mishka ones, and delete the hand-edited six
-- Move every screen from the hand-edited Chelekom TextField, EmailField, PasswordField and TextareaField components, and the native inputs on the Work Order page, to the generated Mishka ones, and delete the hand-edited four together with the unused Dropdown and Dialog. Form fields now take Mishka's own look: a white input surface in Office, its label size and its placeholder color
+- Move every screen to the Mishka button, badge and icon (#141)
+- Move every screen to the Mishka card, alert, navbar, accordion, list and table (#142)
+- Move every screen to the Mishka form fields and delete the last hand-edited Chelekom components (#143)
 - Give the ended states of a Work Item one home (#139)
 - Rename Matara.Work.Evented to Matara.Work (#136)
-- Move every caller of the old Work facade to Matara.Work.Evented (#134). REST, the Work Item MCP and the customer MCP now send and accept prefixed Work ids (`wo_`, `wi_`, `ask_`) under the same field names; Work Orders in the old tables no longer show, so upgrade onto an empty database.
+- Move every caller of the old Work facade to Matara.Work.Evented (#134)
 - Say in each Work event which state the Work Item ended in (#117)
 - Wait for the inbox projection before a test subscribes to it (#115)
 - Decide a Work command again when its Work Order changed underneath it (#114)
@@ -118,10 +118,10 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Revoke a runner token in Matara.Work (#68)
 - Mint a runner token in Matara.CrossContext (#67)
 - Stop Matara.Work.Wanted depending on Matara.Work.Heartbeat (#66)
-- Encrypt Work Item setup output with Matara.Encryption; setup output stored before the upgrade is no longer readable after it (#65)
-- Move the runner's Floor visibility to Revisions; a runner that renames or deletes another Floor, or uploads a File to it, now gets forbidden instead of not found (#64)
+- Encrypt Work Item setup output with Matara.Encryption (#65)
+- Move the runner's Floor visibility to Revisions (#64)
 - List Floors in Matara.CrossContext (#63)
-- Create and rename a Floor in Matara.CrossContext; renaming a Floor to a default Revision of another Floor is now a validation error on `default_revision_id` instead of not found, and a taken name is reported before the default Revision is checked (#62)
+- Create and rename a Floor in Matara.CrossContext (#62)
 - Sequence a Floor's hard delete in Matara.CrossContext (#60)
 - Move Matara.Revisions.Configuration to the platform layer (#59)
 - Move the Floor secret reference functions to the Revisions context (#58)
@@ -147,7 +147,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Make deleting a Floor a soft delete (#27)
 - Move the agent tools into the web layer (#30)
 - Split the MCP modules into one namespace per endpoint (#31)
-- Move the operator commands into a MataraOps layer. To re-encrypt secrets, run `bin/matara eval "MataraOps.Release.reencrypt_secrets()"`. (#32)
+- Move the operator commands into a MataraOps layer (#32)
 - Move access tokens and the Scope into a new Access context (#33)
 - Move the Revision modules into a new Revisions context (#34)
 - Move the Skill functions from Matara.Floors to a new Matara.Revisions facade (#36)
@@ -170,7 +170,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 ### Fixed
 
 - Fix two tests that fail now and then (#156)
-- Fix two authorization rules in Matara.Floors: setting the default revision has its own action, and the system scope is refused file reads (#94)
+- Fix two authorization rules in Matara.Floors (#94)
 - Fix a race in the removed-person LiveView test (#48)
 
 ### Security
