@@ -27,7 +27,7 @@ defmodule Matara.Runtime.Queries.Runs do
     )
   end
 
-  def runner(item),
+  def current_run_for(item),
     do:
       Repo.get(CurrentRun, item.id) || %CurrentRun{id: item.id, work_order_id: item.work_order_id}
 

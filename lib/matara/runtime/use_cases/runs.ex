@@ -20,7 +20,6 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Runtime.RunStream
   alias Matara.Runtime.UseCases
   alias Matara.Runtime.Views.CurrentRun
-  alias Matara.Runtime.Wanted
   alias Matara.Runtime.WorkItemRuns
   alias Matara.Work
 
@@ -96,7 +95,7 @@ defmodule Matara.Runtime.UseCases.Runs do
          {:ok, row} <- store_actual(item, facts),
          {:ok, _runner} <-
            RunStream.execute(item.id, &WorkItemRuns.report_actual(&1, actual_params(item, row))),
-         do: {:ok, Queries.Runs.runner(item)}
+         do: {:ok, Queries.Runs.current_run_for(item)}
   end
 
   def report_session(scope, work_item_id, attrs) do
@@ -105,7 +104,7 @@ defmodule Matara.Runtime.UseCases.Runs do
          {:ok, row} <- store_session(item, facts, output),
          {:ok, _runner} <-
            RunStream.execute(item.id, &WorkItemRuns.report_session(&1, session_params(item, row))),
-         do: {:ok, Queries.Runs.runner(item)}
+         do: {:ok, Queries.Runs.current_run_for(item)}
   end
 
   def retry_runner(scope, work_item_id, attrs) do
@@ -120,10 +119,10 @@ defmodule Matara.Runtime.UseCases.Runs do
 
   def unblock(blocker) do
     if Repo.exists?(
-         from runner in CurrentRun,
+         from current_run in CurrentRun,
            where:
-             runner.id == ^blocker.work_item_id and
-               runner.blocker["id"] == ^to_string(blocker.blocker_id)
+             current_run.id == ^blocker.work_item_id and
+               current_run.blocker["id"] == ^to_string(blocker.blocker_id)
        ) do
       params = %{blocker_id: blocker.blocker_id, at: DateTime.utc_now()}
       RunStream.execute(blocker.work_item_id, &WorkItemRuns.unblock(&1, params))
@@ -133,7 +132,11 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   defp runtime_blocker(item) do
-    case Repo.one(from runner in CurrentRun, where: runner.id == ^item.id, select: runner.blocker) do
+    case Repo.one(
+           from current_run in CurrentRun,
+             where: current_run.id == ^item.id,
+             select: current_run.blocker
+         ) do
       %{"id" => id} ->
         {:ok, id}
 
@@ -171,7 +174,7 @@ defmodule Matara.Runtime.UseCases.Runs do
     end
   end
 
-  defp run(row, runner, stations) do
+  defp run(row, current_run, stations) do
     station = Map.fetch!(stations, row.station_id)
 
     with {:ok, profile} <- Revisions.selected_profile(station.profiles, row.profile) do
@@ -181,36 +184,10 @@ defmodule Matara.Runtime.UseCases.Runs do
          supplying_station_id: row.station_id,
          station_name: station.name,
          profile: profile,
-         wanted: runtime_wanted(row, runner),
-         actual: runner && runner.actual,
+         wanted: CurrentRun.desired_state(current_run, row),
+         actual: current_run && current_run.actual,
          image: station.image
        }}
-    end
-  end
-
-  defp runtime_wanted(row, runner) do
-    run = (runner && runner.run) || 0
-    {value, reason} = Wanted.of_state(row.state)
-
-    case runner && runner.blocker do
-      %{"reason" => reason, "detail" => detail, "since" => since}
-      when value != "stopped" ->
-        %{
-          "value" => "idle",
-          "reason" => "held_" <> reason,
-          "detail" => detail,
-          "since" => since,
-          "run" => run
-        }
-
-      _ ->
-        %{
-          "value" => value,
-          "reason" => reason,
-          "detail" => nil,
-          "since" => DateTime.to_iso8601(row.since),
-          "run" => run
-        }
     end
   end
 
@@ -299,7 +276,7 @@ defmodule Matara.Runtime.UseCases.Runs do
 
   defp store_heartbeat(item, run) do
     if Work.work_item_ended?(item),
-      do: {:ok, Queries.Runs.runner(item)},
+      do: {:ok, Queries.Runs.current_run_for(item)},
       else: write(item, [heard: heard(run, now()), direct_heartbeat: true], run)
   end
 
@@ -307,9 +284,9 @@ defmodule Matara.Runtime.UseCases.Runs do
     ids = Map.keys(beats)
 
     runs =
-      from(runner in CurrentRun,
-        where: runner.id in ^ids,
-        select: {type(runner.id, Ecto.UUID), runner.run}
+      from(current_run in CurrentRun,
+        where: current_run.id in ^ids,
+        select: {type(current_run.id, Ecto.UUID), current_run.run}
       )
       |> Repo.all()
       |> Map.new()
@@ -325,39 +302,41 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   defp park(item) do
-    runner = Queries.Runs.runner(item)
+    current_run = Queries.Runs.current_run_for(item)
 
     if Work.work_item_ended?(item),
-      do: {:ok, runner},
-      else: write(item, [parked: parked(runner.parked, runner.run, now())], nil)
+      do: {:ok, current_run},
+      else: write(item, [parked: parked(current_run.parked, current_run.run, now())], nil)
   end
 
   defp unpark(item) do
     if idle_for_budget?(item),
-      do: {:ok, Queries.Runs.runner(item)},
+      do: {:ok, Queries.Runs.current_run_for(item)},
       else: clear_parked_mark(item)
   end
 
-  defp idle_for_budget?(item), do: Wanted.of_state(item.state) == {"idle", "budget"}
+  defp idle_for_budget?(item), do: item.state == "paused"
 
   defp clear_parked_mark(item) do
     Repo.update_all(
-      from(runner in CurrentRun, where: runner.id == ^item.id and not is_nil(runner.parked)),
+      from(current_run in CurrentRun,
+        where: current_run.id == ^item.id and not is_nil(current_run.parked)
+      ),
       set: [parked: nil]
     )
 
-    {:ok, Queries.Runs.runner(item)}
+    {:ok, Queries.Runs.current_run_for(item)}
   end
 
   defp store_actual(item, facts) do
-    report = actual(Queries.Runs.runner(item).actual, facts, now())
+    report = actual(Queries.Runs.current_run_for(item).actual, facts, now())
 
     write(item, [actual: report, run: report["run"]], facts["run"])
   end
 
   defp store_session(item, facts, output) do
     fields = [
-      session: session(Queries.Runs.runner(item).session, facts, now()),
+      session: session(Queries.Runs.current_run_for(item).session, facts, now()),
       setup_output_ciphertext: CurrentRun.encrypt_setup_output(output)
     ]
 
@@ -401,8 +380,11 @@ defmodule Matara.Runtime.UseCases.Runs do
   defp session(_previous, facts, now), do: Map.put(facts, "since", now)
 
   defp write(item, fields, run) do
-    update = from(runner in CurrentRun, update: [set: ^fields])
-    update = if is_nil(run), do: update, else: where(update, [runner], runner.run <= ^run)
+    update = from(current_run in CurrentRun, update: [set: ^fields])
+
+    update =
+      if is_nil(run), do: update, else: where(update, [current_run], current_run.run <= ^run)
+
     upsert(item, Map.new(fields), update)
   end
 
@@ -414,7 +396,7 @@ defmodule Matara.Runtime.UseCases.Runs do
            conflict_target: :id,
            returning: true
          ) do
-      {1, [runner]} -> {:ok, runner}
+      {1, [current_run]} -> {:ok, current_run}
       {0, []} -> {:error, :conflict}
     end
   end
@@ -432,12 +414,12 @@ defmodule Matara.Runtime.UseCases.Runs do
 
     Repo.insert_all(CurrentRun, beats,
       on_conflict:
-        from(runner in CurrentRun,
-          where: not runner.direct_heartbeat,
+        from(current_run in CurrentRun,
+          where: not current_run.direct_heartbeat,
           where:
             fragment(
               "(EXCLUDED.heard->>'run') IS NULL OR ? <= (EXCLUDED.heard->>'run')::bigint",
-              runner.run
+              current_run.run
             ),
           update: [set: [heard: fragment("EXCLUDED.heard")]]
         ),

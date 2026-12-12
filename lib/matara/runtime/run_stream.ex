@@ -20,8 +20,8 @@ defmodule Matara.Runtime.RunStream do
   end
 
   def rebuild(work_item_id) do
-    {runner, _version} = EventStore.rebuild(to_string(work_item_id), aggregate(work_item_id))
-    runner
+    {runs, _version} = EventStore.rebuild(to_string(work_item_id), aggregate(work_item_id))
+    runs
   end
 
   defp aggregate(work_item_id) do

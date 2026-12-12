@@ -8,7 +8,6 @@ defmodule Matara.Runtime.Watch do
   alias Matara.Repo
   alias Matara.Runtime.RunStream
   alias Matara.Runtime.Views.CurrentRun
-  alias Matara.Runtime.Wanted
   alias Matara.Runtime.WorkItemRuns
   alias Matara.Work
 
@@ -38,7 +37,7 @@ defmodule Matara.Runtime.Watch do
   defp not_responding_after, do: Application.fetch_env!(:matara, :runner_silent_after_ms)
 
   defp sweep_batch(query, after_id, now, timeout) do
-    batch = if after_id, do: where(query, [runner], runner.id > ^after_id), else: query
+    batch = if after_id, do: where(query, [current_run], current_run.id > ^after_id), else: query
 
     case Repo.all(batch) do
       [] ->
@@ -48,8 +47,9 @@ defmodule Matara.Runtime.Watch do
         states = Work.work_item_states(Enum.map(rows, & &1.id))
 
         for row <- rows,
-            %{state: state} <- [states[row.id]],
-            {value, _reason} = Wanted.of_state(state),
+            state = states[row.id],
+            state != nil,
+            %{"value" => value} = CurrentRun.desired_state(nil, state),
             value != "stopped",
             do: watch(Map.put(row, :wanted, value), now, timeout)
 
@@ -58,25 +58,26 @@ defmodule Matara.Runtime.Watch do
   end
 
   defp candidates(cutoff) do
-    from runner in CurrentRun,
-      where: is_nil(runner.blocker) and fragment("?->>'value' = 'running'", runner.actual),
+    from current_run in CurrentRun,
       where:
-        runner.not_responding_count > 0 or
+        is_nil(current_run.blocker) and fragment("?->>'value' = 'running'", current_run.actual),
+      where:
+        current_run.not_responding_count > 0 or
           fragment(
             "GREATEST((?->>'since')::timestamptz, CASE WHEN ?->>'run' IS NULL OR (?->>'run')::bigint = (?->>'run')::bigint THEN (?->>'at')::timestamptz END) < ?",
-            runner.actual,
-            runner.heard,
-            runner.heard,
-            runner.actual,
-            runner.heard,
+            current_run.actual,
+            current_run.heard,
+            current_run.heard,
+            current_run.actual,
+            current_run.heard,
             ^cutoff
           ),
-      order_by: runner.id,
+      order_by: current_run.id,
       limit: @batch_size,
       select: %{
-        id: runner.id,
-        actual: runner.actual,
-        heard: runner.heard
+        id: current_run.id,
+        actual: current_run.actual,
+        heard: current_run.heard
       }
   end
 

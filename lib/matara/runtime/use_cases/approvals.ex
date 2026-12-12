@@ -286,10 +286,12 @@ defmodule Matara.Runtime.UseCases.Approvals do
   end
 
   defp current_run(scope, item) do
-    runner = from runner in CurrentRun, where: runner.id == ^item.id, select: runner.run
+    current_run =
+      from current_run in CurrentRun, where: current_run.id == ^item.id, select: current_run.run
+
     requests = from request in requests(item), select: max(request.run)
 
-    if scope.run < max(Repo.one(runner) || 0, Repo.one(requests) || 0),
+    if scope.run < max(Repo.one(current_run) || 0, Repo.one(requests) || 0),
       do: {:error, {:rule, "Approval run ended"}},
       else: :ok
   end
