@@ -4,6 +4,10 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Removed
+
+- Fix a Work Item's Profile when it is created (#185)
+
 ### Changed
 
 - **Upgrade matarunner: old tokens fail, approvals need `run`.** Name the Runner in its token (#184)
