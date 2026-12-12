@@ -1,0 +1,63 @@
+/*
+ * Ducktory brand tokens: raw values only.
+ * Components never read these directly. They go through the semantic
+ * tokens in theme.css, so the brand can change without touching components.
+ */
+:root {
+  /* Core palette, from the brand board */
+  --dt-ink: #111111;          /* Ink Black */
+  --dt-paper: #f8f5ee;        /* Warm Off-White */
+  --dt-orange: #ff8a00;       /* Duck Orange (accent) */
+
+  /* Warm neutrals, built around Ink and Paper */
+  --dt-neutral-0: #ffffff;
+  --dt-neutral-50: #fcfbf8;
+  --dt-neutral-100: #f8f5ee;
+  --dt-neutral-200: #efeae0;
+  --dt-neutral-300: #e2dccf;
+  --dt-neutral-400: #b9b2a4;
+  --dt-neutral-500: #8a8478;
+  --dt-neutral-550: #726c61;
+  --dt-neutral-600: #5f5a51;
+  --dt-neutral-700: #3d3a34;
+  --dt-neutral-800: #24221f;
+  --dt-neutral-900: #111111;
+
+  /* Orange ramp. Orange on white is too low contrast for text, so text on
+     an orange fill is always Ink, and orange text uses 700 or darker. */
+  --dt-orange-50: #fff4e5;
+  --dt-orange-100: #ffe3bf;
+  --dt-orange-200: #ffc880;
+  --dt-orange-300: #ffad40;
+  --dt-orange-400: #ff9b1f;
+  --dt-orange-500: #ff8a00;
+  --dt-orange-600: #e07600;
+  --dt-orange-700: #b35c00;
+  --dt-orange-800: #8a4700;
+  --dt-orange-900: #5c2f00;
+
+  /* Status */
+  --dt-red-100: #fde4df;
+  --dt-red-600: #c4341a;
+  --dt-red-700: #a92c15;
+  --dt-green-100: #dcf1e3;
+  --dt-green-600: #1f8a4c;
+  --dt-green-700: #176b3a;
+
+  /* Type */
+  --dt-font-sans: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;
+  --dt-font-display: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;
+  --dt-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Shape: chunky and soft, like the duck */
+  --dt-radius-sm: 8px;
+  --dt-radius-md: 12px;
+  --dt-radius-lg: 16px;
+  --dt-radius-xl: 24px;
+  --dt-stroke: 2px;           /* outline weight for controls */
+
+  /* Elevation: warm, soft shadows */
+  --dt-shadow-sm: 0 1px 2px rgb(17 17 17 / 0.06);
+  --dt-shadow-md: 0 4px 12px -2px rgb(17 17 17 / 0.10), 0 2px 4px rgb(17 17 17 / 0.04);
+  --dt-shadow-lg: 0 16px 32px -8px rgb(17 17 17 / 0.18), 0 4px 8px rgb(17 17 17 / 0.05);
+}
