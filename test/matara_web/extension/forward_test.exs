@@ -120,7 +120,7 @@ defmodule MataraWeb.Extension.ForwardTest do
     refute_received {:upstream, _, _, _, _, _}
   end
 
-  test "forwards each launch's assigned run and refuses a replaced one", ctx do
+  test "forwards the current Run and refuses a replaced token", ctx do
     proxy = start_server(:extension_proxy, @endpoint)
     path = ctx.path <> "/session?run=99"
     forged = Base.url_encode64(~s({"run":99}), padding: false)
@@ -141,9 +141,7 @@ defmodule MataraWeb.Extension.ForwardTest do
     assert_receive {:upstream, "GET", "/api/session", "run=99", "", next}
     assert decoded(next, "x-matara-context") == %{ctx.context | "run" => 2}
 
-    runtime_resource(ctx.runtime, :put, actual_path, %{"value" => "running", "run" => 2})
-
-    assert raw_request(proxy, ctx.runner, "GET", path, headers) =~ "HTTP/1.1 403"
+    assert raw_request(proxy, ctx.runner, "GET", path, headers) =~ "HTTP/1.1 401"
     refute_receive {:upstream, _, _, _, _, _}
   end
 

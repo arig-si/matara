@@ -31,6 +31,15 @@ defmodule Matara.Access.Tokens do
     end
   end
 
+  def delete_all(principal) do
+    {_count, ids} =
+      Repo.delete_all(
+        from token in AccessToken, where: token.principal == ^principal, select: token.id
+      )
+
+    ids
+  end
+
   def subscribe(id), do: Phoenix.PubSub.subscribe(Matara.PubSub, topic(id))
   def unsubscribe(id), do: Phoenix.PubSub.unsubscribe(Matara.PubSub, topic(id))
   def notify_revoked(id), do: Phoenix.PubSub.broadcast(Matara.PubSub, topic(id), :token_revoked)

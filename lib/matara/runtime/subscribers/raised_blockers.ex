@@ -33,7 +33,7 @@ defmodule Matara.Runtime.Subscribers.RaisedBlockers do
       if Work.work_item_ended?(item),
         do: UseCases.Runs.unblock(event),
         else:
-          Work.raise_blocker(raiser(item, event.run), id, %{
+          Work.raise_blocker(raiser(item), id, %{
             id: to_string(event.blocker_id),
             reason: to_string(event.reason),
             detail: event.detail
@@ -41,17 +41,15 @@ defmodule Matara.Runtime.Subscribers.RaisedBlockers do
     end
   end
 
-  defp raiser(%{worker: worker} = item, run) when is_binary(worker) do
+  defp raiser(%{worker: worker} = item) when is_binary(worker) do
     case Principal.load(worker) do
       {:ok, principal} -> %Scope{kind: :runner, principal: principal}
-      _ -> raiser(%{item | worker: nil}, run)
+      _ -> raiser(%{item | worker: nil})
     end
   end
 
-  defp raiser(item, run) do
-    principal =
-      RunnerPrincipal.to_principal(%RunnerPrincipal{item_id: item.id, run_id: max(run || 1, 1)})
-
+  defp raiser(item) do
+    principal = RunnerPrincipal.to_principal(%RunnerPrincipal{item_id: item.id})
     %{Scope.system() | principal: principal}
   end
 end

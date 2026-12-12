@@ -129,7 +129,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
 
       assert {:error, {:forbidden, _}} =
                CrossContext.create_repository(
-                 stranger_scope(ctx.root, ctx.packer.id, 2),
+                 stranger_scope(ctx.root, ctx.packer.id),
                  ctx.root,
                  %{"name" => "app"}
                )

@@ -85,6 +85,7 @@ defmodule Matara.Work.WaitingTest do
   defp raise_request(runner) do
     {:ok, :created, request} =
       Runtime.raise_approval_request(runner, runner.subject_id, %{
+        "run" => 1,
         "request_id" => Ecto.UUID.generate(),
         "tool_name" => "Bash",
         "title" => "Run the tests",

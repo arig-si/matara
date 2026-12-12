@@ -34,7 +34,7 @@ rejections also observe the desired state's generation floor.
 Keep the item's home and work volumes when replacing a runner. Session
 recovery belongs to the runner. Matara raises a Blocker on the Work Item for
 an image rejection, a give-up, repeated crashes and a Run found not responding
-too often, as the principal of the current Run, and starts no new Run while it
+too often, as the runner of the Work Item, and starts no new Run while it
 is open. The not-responding detail reports the count and the heartbeat
 threshold in seconds.
 A member, the customer or the Worker of the Work Item may clear it through
@@ -108,9 +108,11 @@ Authorization: Bearer <runtime-token>
 
 ## Mint a runner token
 
-Send the positive integer generation assigned as `MATARA_RUN`. The token
-belongs to this Work Item and carries that generation for Extension calls,
-even before a report. A Work Item that is accepted or cancelled returns 409.
+Send the positive integer generation assigned as `MATARA_RUN`. The token names
+the runner of this Work Item and carries no generation. Minting records the
+generation, which Extension calls then carry even before a report, and revokes
+the item's earlier tokens. A generation below the recorded one, and a Work Item
+that is accepted or cancelled, return 409.
 
 ```http
 POST /runtime/v1/items/019adaa0-0000-7000-8000-000000000004/runner-token HTTP/1.1

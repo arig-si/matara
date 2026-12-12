@@ -352,6 +352,6 @@ defmodule Matara.Work.WorkItemsTest do
   defp stranger,
     do: %Scope{
       kind: :runner,
-      principal: %Principal{kind: "runner", id: "#{missing_work_item_id()}/1"}
+      principal: %Principal{kind: "runner", id: to_string(missing_work_item_id())}
     }
 end

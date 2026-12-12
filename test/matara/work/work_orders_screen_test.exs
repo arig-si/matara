@@ -74,6 +74,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
   defp raise_request(runner) do
     {:ok, :created, _request} =
       Runtime.raise_approval_request(runner, runner.subject_id, %{
+        "run" => 1,
         "request_id" => Ecto.UUID.generate(),
         "tool_name" => "Bash",
         "title" => "Run the tests",

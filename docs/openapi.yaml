@@ -3902,7 +3902,7 @@ paths:
     put:
       callbacks: {}
       deprecated: false
-      description: Item bearer of the newest Run. Record an untranslatable permission in Work Item history. Use a stable request UUID per callback.
+      description: Item bearer. Send the newest Run. Record an untranslatable permission in Work Item history. Use a stable request UUID per callback.
       operationId: record_approval_diagnostic
       parameters:
         - description: Resource identifier
@@ -3945,10 +3945,16 @@ paths:
             schema:
               additionalProperties: false
               properties:
+                run:
+                  format: int64
+                  maximum: 9223372036854775807
+                  minimum: 0
+                  type: integer
                 tool_name:
                   minLength: 1
                   type: string
               required:
+                - run
                 - tool_name
               type: object
         description: Request attributes
@@ -4017,7 +4023,7 @@ paths:
     post:
       callbacks: {}
       deprecated: false
-      description: Item bearer of the newest Run. Use a stable request ID per callback. An identical retry returns the original record.
+      description: Item bearer. Send the newest Run. Use a stable request ID per callback. An identical retry returns the original record.
       operationId: raise_approval_request
       parameters:
         - description: Resource identifier
@@ -4071,6 +4077,11 @@ paths:
                 request_id:
                   format: uuid
                   type: string
+                run:
+                  format: int64
+                  maximum: 9223372036854775807
+                  minimum: 0
+                  type: integer
                 title:
                   minLength: 1
                   type: string
@@ -4082,6 +4093,7 @@ paths:
                 - offered_actions
                 - reason
                 - request_id
+                - run
                 - title
                 - tool_name
               type: object
@@ -4173,7 +4185,7 @@ paths:
     get:
       callbacks: {}
       deprecated: false
-      description: Item bearer of the newest Run. Reads a request of its own Run before delivering a callback decision.
+      description: Item bearer. Send the newest Run. Reads a request of that Run before delivering a callback decision.
       operationId: get_runner_approval_request
       parameters:
         - description: Resource identifier
@@ -4210,6 +4222,15 @@ paths:
               - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
             description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+        - description: Run of the Runner
+          in: query
+          name: run
+          required: true
+          schema:
+            format: int64
+            maximum: 9223372036854775807
+            minimum: 0
+            type: integer
       responses:
         "200":
           content:
@@ -4284,7 +4305,7 @@ paths:
     put:
       callbacks: {}
       deprecated: false
-      description: Item bearer of the newest Run. Withdraws a lost callback of its own Run and preserves any recorded answer.
+      description: Item bearer. Send the newest Run. Withdraws a lost callback of that Run and preserves any recorded answer.
       operationId: close_approval_request
       parameters:
         - description: Resource identifier
@@ -4326,7 +4347,14 @@ paths:
           application/json:
             schema:
               additionalProperties: false
-              properties: {}
+              properties:
+                run:
+                  format: int64
+                  maximum: 9223372036854775807
+                  minimum: 0
+                  type: integer
+              required:
+                - run
               type: object
         description: Request attributes
         required: true
@@ -8178,7 +8206,7 @@ paths:
     post:
       callbacks: {}
       deprecated: false
-      description: Send the launch generation assigned as MATARA_RUN. The token is bound to the Work Item and its Extension caller generation. Finished items return 409.
+      description: Send the launch generation assigned as MATARA_RUN. The token names the Runner of the Work Item and replaces its earlier tokens. A generation below the Runtime's current one, or a finished item, returns 409.
       operationId: mint_runner_token
       parameters:
         - description: Resource identifier

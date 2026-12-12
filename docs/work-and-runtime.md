@@ -24,8 +24,8 @@ sequenceDiagram
     Docker->>Web: Run 1 is running
     Web->>RT: record Run 1's state
     Docker->>Web: credential for wi_x, Run 1
-    Web->>RT: issue credential for principal runner wi_x/1
-    RT->>Work: assign runner wi_x/1 as Worker of wi_x
+    Web->>RT: issue credential for principal runner wi_x
+    RT->>Work: assign runner wi_x as Worker of wi_x
     Work->>Work: event: Worker assigned
     RT-->>Docker: credential
     Docker->>Runner: start with credential, Run 1
@@ -34,14 +34,14 @@ sequenceDiagram
     rect rgba(29,158,117,0.12)
     note over User,Runner: The Runner at work
     Runner->>Web: read the Work Item
-    Web->>RT: authenticate: principal runner wi_x/1
-    Web->>Work: read as runner wi_x/1
-    Work->>Work: is runner wi_x/1 the assigned Worker?
+    Web->>RT: authenticate: principal runner wi_x
+    Web->>Work: read as runner wi_x
+    Work->>Work: is runner wi_x the assigned Worker?
     Work-->>Runner: the Work Item, with its state
     Runner->>Web: Heartbeat, Session
     Web->>RT: record for Run 1
     Runner->>Web: Ask, return, spend
-    Web->>Work: act as runner wi_x/1, the assigned Worker
+    Web->>Work: act as runner wi_x, the assigned Worker
     Runner->>Web: Approval Request, Transcript part
     Web->>RT: record for Run 1
     Work-->>Runner: wake: state paused
@@ -52,7 +52,7 @@ sequenceDiagram
     note over User,Runner: A Blocker, and the retry
     Docker->>Web: Run 3 crashed three times in a row
     Web->>RT: record the crashes
-    RT->>Work: raise a Blocker as runner wi_x/3
+    RT->>Work: raise a Blocker as runner wi_x
     Work->>Work: event: Blocker raised
     note over RT: no new Run while its Blocker is open
     User->>Web: retry wi_x
@@ -60,12 +60,11 @@ sequenceDiagram
     Work-->>RT: event: Blocker cleared
     note over RT: wi_x should have Run 4
     Docker->>Web: credential for wi_x, Run 4
-    Web->>RT: issue credential for principal runner wi_x/4
-    RT->>Work: assign runner wi_x/4 as Worker of wi_x
+    Web->>RT: issue credential for principal runner wi_x
+    RT->>Work: assign runner wi_x as Worker of wi_x
     Docker->>Runner: start with credential, Run 4
     Runner->>Web: late call with Run 3's credential
-    Web->>Work: act as runner wi_x/3
-    Work-->>Runner: 403: not the Worker of wi_x
+    Web-->>Runner: 401: revoked when Run 4's credential was issued
     end
 ```
 
