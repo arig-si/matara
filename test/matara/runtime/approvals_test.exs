@@ -42,6 +42,14 @@ defmodule Matara.Runtime.ApprovalsTest do
     }
   end
 
+  setup ctx do
+    {:ok, _current_run} = Runtime.report_state(ctx.root, %{"value" => "running", "run" => 1})
+    :ok
+  end
+
+  defp report_running(ctx, run),
+    do: {:ok, _} = Runtime.report_state(ctx.root, %{"value" => "running", "run" => run})
+
   defp raise_request(ctx, extra \\ %{}) do
     Runtime.raise_approval_request(
       ctx.supplier,
@@ -69,6 +77,7 @@ defmodule Matara.Runtime.ApprovalsTest do
   describe "a newer Run" do
     test "closes the waiting requests of older Runs when it raises one", ctx do
       {:ok, :created, older} = raise_request(ctx)
+      report_running(ctx, 2)
       other = %{"request_id" => Ecto.UUID.generate()}
       assert {:ok, :created, %{run: 2}} = raise_request(ctx, Map.put(other, "run", 2))
 
@@ -81,6 +90,8 @@ defmodule Matara.Runtime.ApprovalsTest do
 
     test "fences the commands of older Runs", ctx do
       {:ok, :created, older} = raise_request(ctx)
+      report_running(ctx, 2)
+
       {:ok, :created, _} = raise_request(ctx, %{"request_id" => Ecto.UUID.generate(), "run" => 2})
       fenced = {:error, {:rule, "Approval run ended"}}
 
@@ -102,15 +113,35 @@ defmodule Matara.Runtime.ApprovalsTest do
                })
     end
 
-    test "seen by the runner fences the older Runs before it raises", ctx do
-      Repo.insert!(%CurrentRun{
-        id: ctx.work_order.root_work_item_id,
-        work_order_id: ctx.work_order.id,
-        run: 2
-      })
+    test "recorded by the Runtime fences the older Runs before it raises", ctx do
+      report_running(ctx, 2)
 
       assert {:error, {:rule, "Approval run ended"}} = raise_request(ctx)
       assert {:ok, :created, _} = raise_request(ctx, %{"run" => 2})
+    end
+
+    test "is refused until the Runtime recorded it", ctx do
+      {:ok, :created, older} = raise_request(ctx)
+      early = {:error, {:rule, "Approval run is not running yet"}}
+      huge = %{"request_id" => Ecto.UUID.generate(), "run" => 9_000_000_000}
+
+      assert ^early = raise_request(ctx, huge)
+
+      assert ^early =
+               Runtime.close_approval_request(ctx.supplier, ctx.root, older.id, %{"run" => 2})
+
+      assert ^early =
+               Runtime.get_runner_approval_request(ctx.supplier, ctx.root, older.id, %{
+                 "run" => "2"
+               })
+
+      assert %{state: "waiting"} = Repo.get!(ApprovalRequest, older.id)
+      assert {:ok, :existing, _} = raise_request(ctx)
+    end
+
+    test "is refused when it does not fit a bigint", ctx do
+      assert {:error, %Ecto.Changeset{}} =
+               raise_request(ctx, %{"run" => 9_223_372_036_854_775_808})
     end
 
     test "closes the waiting requests of older Runs when its token is minted", ctx do
@@ -126,6 +157,7 @@ defmodule Matara.Runtime.ApprovalsTest do
 
     test "does not see the requests of another Run", ctx do
       {:ok, :created, older} = raise_request(ctx)
+      report_running(ctx, 2)
 
       assert {:error, :not_found} =
                Runtime.get_runner_approval_request(ctx.supplier, ctx.root, older.id, %{

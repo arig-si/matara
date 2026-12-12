@@ -37,7 +37,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
 
   def close_approval_request(scope, work_item_id, id, attrs) do
     with {:ok, item} <- authorize_supplier(scope, :close_approval_request, work_item_id),
-         {:ok, %{run: run}} <- parse_input(attrs, run: {:at_least, 0}),
+         {:ok, %{run: run}} <- parse_input(attrs, run: :integer),
          do: close_request(item, id, run)
   end
 
@@ -106,7 +106,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
 
   defp raise_request(item, attrs) do
     rules = [
-      run: {:at_least, 0},
+      run: :integer,
       request_id: :id,
       tool_name: :nonempty_string,
       title: :nonempty_string,
@@ -171,7 +171,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
   end
 
   defp record_untranslatable(item, attrs) do
-    rules = [run: {:at_least, 0}, request_id: :id, tool_name: :nonempty_string]
+    rules = [run: :integer, request_id: :id, tool_name: :nonempty_string]
 
     with {:ok, %{run: run} = fields} <- parse_input(attrs, rules) do
       fn ->
@@ -304,14 +304,18 @@ defmodule Matara.Runtime.UseCases.Approvals do
   end
 
   defp check_run(item, run) do
-    current_run =
-      from current_run in CurrentRun, where: current_run.id == ^item.id, select: current_run.run
+    recorded =
+      Repo.one(
+        from current_run in CurrentRun,
+          where: current_run.id == ^item.id,
+          select: current_run.run
+      ) || 0
 
-    requests = from request in requests(item), select: max(request.run)
-
-    if run < max(Repo.one(current_run) || 0, Repo.one(requests) || 0),
-      do: {:error, {:rule, "Approval run ended"}},
-      else: :ok
+    cond do
+      run < recorded -> {:error, {:rule, "Approval run ended"}}
+      run > recorded -> {:error, {:rule, "Approval run is not running yet"}}
+      true -> :ok
+    end
   end
 
   defp insert_request(item, request) do

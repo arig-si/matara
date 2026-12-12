@@ -72,6 +72,8 @@ defmodule Matara.Work.WorkOrdersScreenTest do
   end
 
   defp raise_request(runner) do
+    record_run(runner.subject_id)
+
     {:ok, :created, _request} =
       Runtime.raise_approval_request(runner, runner.subject_id, %{
         "run" => 1,

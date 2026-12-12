@@ -65,6 +65,8 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
   end
 
   defp raise_request(runner) do
+    record_run(runner.subject_id)
+
     {:ok, :created, request} =
       Runtime.raise_approval_request(runner, runner.subject_id, %{
         "run" => 1,

@@ -91,7 +91,7 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
       write(:raise_approval_request, "ApprovalRequest", [:item_id], schema,
         status: 201,
         description:
-          "Item bearer. Send the newest Run. Use a stable request ID per callback. " <>
+          "Item bearer. Send the current Run. Use a stable request ID per callback. " <>
             "An identical retry returns the original record."
       )
 
@@ -119,7 +119,7 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
         nil
       )
       | description:
-          "Item bearer. Send the newest Run. Reads a request of that Run before " <>
+          "Item bearer. Send the current Run. Reads a request of that Run before " <>
             "delivering a callback decision."
     }
   end
@@ -131,7 +131,7 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
       [:item_id, :id],
       object(%{run: run_schema()}),
       description:
-        "Item bearer. Send the newest Run. Withdraws a lost callback of that Run " <>
+        "Item bearer. Send the current Run. Withdraws a lost callback of that Run " <>
           "and preserves any recorded answer."
     )
   end
@@ -149,10 +149,10 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
         204,
         %Response{description: "Diagnostic recorded or identical retry"},
         body,
-        %{409 => "A newer Run of the Work Item has been seen, or the Work Item ended"}
+        %{409 => "The run is not the Run the Runtime recorded, or the Work Item ended"}
       )
       | description:
-          "Item bearer. Send the newest Run. Record an untranslatable permission " <>
+          "Item bearer. Send the current Run. Record an untranslatable permission " <>
             "in Work Item history. " <>
             "Use a stable request UUID per callback."
     }

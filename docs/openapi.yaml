@@ -3902,7 +3902,7 @@ paths:
     put:
       callbacks: {}
       deprecated: false
-      description: Item bearer. Send the newest Run. Record an untranslatable permission in Work Item history. Use a stable request UUID per callback.
+      description: Item bearer. Send the current Run. Record an untranslatable permission in Work Item history. Use a stable request UUID per callback.
       operationId: record_approval_diagnostic
       parameters:
         - description: Resource identifier
@@ -4004,7 +4004,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
-          description: A newer Run of the Work Item has been seen, or the Work Item ended
+          description: The run is not the Run the Runtime recorded, or the Work Item ended
         "413":
           content:
             application/json:
@@ -4023,7 +4023,7 @@ paths:
     post:
       callbacks: {}
       deprecated: false
-      description: Item bearer. Send the newest Run. Use a stable request ID per callback. An identical retry returns the original record.
+      description: Item bearer. Send the current Run. Use a stable request ID per callback. An identical retry returns the original record.
       operationId: raise_approval_request
       parameters:
         - description: Resource identifier
@@ -4185,7 +4185,7 @@ paths:
     get:
       callbacks: {}
       deprecated: false
-      description: Item bearer. Send the newest Run. Reads a request of that Run before delivering a callback decision.
+      description: Item bearer. Send the current Run. Reads a request of that Run before delivering a callback decision.
       operationId: get_runner_approval_request
       parameters:
         - description: Resource identifier
@@ -4305,7 +4305,7 @@ paths:
     put:
       callbacks: {}
       deprecated: false
-      description: Item bearer. Send the newest Run. Withdraws a lost callback of that Run and preserves any recorded answer.
+      description: Item bearer. Send the current Run. Withdraws a lost callback of that Run and preserves any recorded answer.
       operationId: close_approval_request
       parameters:
         - description: Resource identifier

@@ -259,8 +259,10 @@ object and use `Content-Type: application/json`. Paths below are relative to
 | `GET /items/{item_id}/approval-requests/{id}?run={run}` | Returns `200` with the record under `data`. |
 | `PUT /items/{item_id}/approval-requests/{id}/close` | Send `run`. Withdraws a lost callback with `200` and the record under `data`. |
 
-`run` is the runner's current generation. A generation below the recorded one, or
-below one that already raised a request, returns 409 `Approval run ended`.
+`run` is the runner's current generation, which the Runtime recorded when it
+reported the Run or minted the token. A generation below the recorded one returns
+409 `Approval run ended`. One above it returns 409
+`Approval run is not running yet`: retry it.
 
 Generate a fresh session UUID per ACP connection and assigned run. Read the
 epoch and claim in the background. Retry “Approval run is not running yet”
