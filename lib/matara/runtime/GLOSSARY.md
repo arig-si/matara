@@ -14,7 +14,7 @@ A sign of life from a *Runner*, for one *Run*.
 One launch of a *Runner* for a *Work Item* by a *Runtime Implementation*, numbered from one, in the state its *Runtime Implementation* and its *Runner* last reported. A crash, missing *Heartbeats* or a cleared *Blocker* leads to the next *Run*.
 
 **Runner**:
-The program a *Run* starts to do the work, such as matarunner. It is the *Work Item*'s *Worker* while its *Run* is the current one.
+The program a *Run* starts to do the work, such as matarunner. It is the *Work Item*'s *Worker*, whichever *Run* it is in.
 
 **Runtime**:
 The system through which Matara runs *Work Items*, which *Runtime Implementations* connect to.

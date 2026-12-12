@@ -60,7 +60,8 @@ defmodule Matara.Runtime.RunnerTokensTest do
     token
   end
 
-  defp unknown_item_principal, do: %Principal{kind: "runner", id: "#{Ids.new_work_item_id()}/1"}
+  defp unknown_item_principal,
+    do: %Principal{kind: "runner", id: to_string(Ids.new_work_item_id())}
 
   defp cancel(ctx) do
     {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
@@ -88,28 +89,27 @@ defmodule Matara.Runtime.RunnerTokensTest do
   end
 
   describe "mint_runner_token/3" do
-    test "mints a token for the Work Item and the Run, and assigns its runner as the Worker",
+    test "mints a token for the Runner of the Work Item and assigns it as the Worker",
          ctx do
       before = version(ctx.work_order)
 
       assert %AccessToken{principal: principal} = mint_token(ctx, 3)
-      assert principal == %Principal{kind: "runner", id: "#{ctx.root}/3"}
+      assert principal == %Principal{kind: "runner", id: ctx.root}
       assert version(ctx.work_order) == before + 1
-      assert Repo.get!(WorkItem, ctx.root).worker == "runner:#{ctx.root}/3"
+      assert Repo.get!(WorkItem, ctx.root).worker == "runner:#{ctx.root}"
 
-      mint_token(ctx, 3)
+      mint_token(ctx, 4)
       assert version(ctx.work_order) == before + 1
     end
 
-    test "refuses the runner of a replaced Run", ctx do
+    test "revokes the Work Item's earlier tokens", ctx do
       old = mint_token(ctx, 3)
-      mint_token(ctx, 4)
-      {:ok, scope} = Runtime.authenticate_runner_token(old)
+      Tokens.subscribe(old.id)
+      new = mint_token(ctx, 3)
 
-      assert {:error, {:forbidden, message}} = Runtime.get_runner_view(scope, ctx.root)
-
-      assert message ==
-               "Only the Worker of Work Item #{ctx.root} can read the Worker's view of it."
+      assert_receive :token_revoked
+      assert {:error, :not_found} = Tokens.fetch(old.id)
+      assert {:ok, _} = Tokens.fetch(new.id)
     end
 
     test "refuses a late mint for an earlier Run and keeps the later Worker", ctx do
@@ -119,7 +119,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
 
       assert {:error, :conflict} = Runtime.mint_runner_token(ctx.root, %{"run" => 3})
 
-      assert Repo.get!(WorkItem, ctx.root).worker == "runner:#{ctx.root}/4"
+      assert Repo.get!(WorkItem, ctx.root).worker == "runner:#{ctx.root}"
       assert version(ctx.work_order) == before
       assert Repo.aggregate(AccessToken, :count) == tokens
     end
@@ -166,8 +166,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
                   subject_id: ctx.root,
                   station_id: ctx.station_id,
                   token_id: token.id,
-                  run: 2,
-                  principal: %Principal{kind: "runner", id: "#{ctx.root}/2"}
+                  principal: %Principal{kind: "runner", id: ctx.root}
                 }}
 
       assert version(ctx.work_order) == before

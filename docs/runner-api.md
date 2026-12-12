@@ -37,16 +37,21 @@ The mint returns HTTP 201 with `data.id` and `data.token`. See the
 The Runtime chooses `max(state.run + 1, desired_state.run)`, treating a missing
 state as run 0. The first launch uses run 1 when the desired state starts at run 0.
 The Runtime reports the Run's state as running before creating the container and
-gives that generation to the runner. Extension calls use the generation bound
-to the token at minting, including calls before any report. Matara accepts
-heartbeat, Session and state reports at or above the stored `state.run`. A lower
-generation returns 409 without changing the item. `desired_state.run` requests a
-replacement. Minting assigns the runner of that generation as the Worker of
-the Work Item; a bearer of an earlier generation is then refused with 403, and
-minting for a generation below the assigned one returns 409.
-Minting for an accepted or cancelled item returns 409. Existing
-item tokens expire one hour after acceptance or cancellation, leaving time for
-final reads and reports.
+gives that generation to the runner.
+
+The token names the runner of the Work Item, not a generation: the runner sends
+its generation in the body or query of the calls that need one. A runner resumed
+under a newer generation keeps its token. Minting assigns the runner as the
+Worker of the Work Item and records the generation, so calls before any report
+already see it. It revokes the item's earlier tokens, which then receive 401.
+Minting for a generation below the recorded one returns 409. Extension calls
+carry the recorded generation.
+
+Matara accepts heartbeat, Session and state reports at or above the recorded
+generation. A lower generation returns 409 without changing the item.
+`desired_state.run` requests a replacement. Minting for an accepted or cancelled
+item returns 409. Existing item tokens expire one hour after acceptance or
+cancellation, leaving time for final reads and reports.
 
 The container receives `MATARA_URL`, `MATARA_STATION_ID`,
 `MATARA_WORK_ITEM_ID`, `MATARA_RUN` and
@@ -249,10 +254,15 @@ object and use `Content-Type: application/json`. Paths below are relative to
 
 | Method and path | Request and response |
 | --- | --- |
-| `PUT /items/{item_id}/approval-diagnostics/{request_id}` | Send `tool_name`. Returns `204` on creation or an identical retry. |
-| `POST /items/{item_id}/approval-requests` | Send `request_id`, `tool_name`, `title`, `arguments`, `reason` and `offered_actions`. Returns the record under `data`, with `201` on creation or `200` on an identical retry. |
-| `GET /items/{item_id}/approval-requests/{id}` | Returns `200` with the record under `data`. |
-| `PUT /items/{item_id}/approval-requests/{id}/close` | Withdraws a lost callback with `200` and the record under `data`. |
+| `PUT /items/{item_id}/approval-diagnostics/{request_id}` | Send `run` and `tool_name`. Returns `204` on creation or an identical retry. |
+| `POST /items/{item_id}/approval-requests` | Send `run`, `request_id`, `tool_name`, `title`, `arguments`, `reason` and `offered_actions`. Returns the record under `data`, with `201` on creation or `200` on an identical retry. |
+| `GET /items/{item_id}/approval-requests/{id}?run={run}` | Returns `200` with the record under `data`. |
+| `PUT /items/{item_id}/approval-requests/{id}/close` | Send `run`. Withdraws a lost callback with `200` and the record under `data`. |
+
+`run` is the runner's current generation, which the Runtime recorded when it
+reported the Run or minted the token. A generation below the recorded one returns
+409 `Approval run ended`. One above it returns 409
+`Approval run is not running yet`: retry it.
 
 Generate a fresh session UUID per ACP connection and assigned run. Read the
 epoch and claim in the background. Retry “Approval run is not running yet”

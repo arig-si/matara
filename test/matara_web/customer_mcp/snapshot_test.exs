@@ -271,7 +271,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
       "kind" => "waiting",
       "waiting_for" => "dependency",
       "reason" => "Waiting for input",
-      "run" => 0,
+      "run" => 1,
       "since" => actual["since"]
     }
 
@@ -291,9 +291,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
            } = snapshot(ctx.submitter, order, %{"limit" => 1})
 
     since = DateTime.to_iso8601(@early)
-    silence = %{"since" => since, "run" => 0, "heard_at" => since}
+    silence = %{"since" => since, "run" => 1, "heard_at" => since}
 
-    update_runner(grandchild, not_responding_count: 1, heard: %{"at" => since, "run" => 0})
+    update_runner(grandchild, not_responding_count: 1, heard: %{"at" => since, "run" => 1})
 
     {:ok, blocker} =
       Work.raise_blocker(worker_scope(grandchild), grandchild, %{
@@ -477,7 +477,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              report_session(runner, root, %{
                "status" => "gave_up",
                "reason" => "Stuck",
-               "run" => 0
+               "run" => 1
              })
 
     assert {:ok, %{state: "paused", spent_nano: 10_000}} =
@@ -660,6 +660,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
     for _ <- 1..count do
       attrs = %{
+        "run" => 1,
         "request_id" => Ecto.UUID.generate(),
         "tool_name" => "record",
         "title" => "Record delivery",
@@ -678,7 +679,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
                "value" => "waiting",
                "waiting_for" => "dependency",
                "reason" => "Waiting for input",
-               "run" => 0
+               "run" => 1
              })
 
     actual

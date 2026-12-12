@@ -74,16 +74,16 @@ defmodule MataraWeb.Rest.RunnerStartupTest do
              "profile" => %{"name" => "default", "harness_settings" => %{}}
            } = resource(runner, :get, item <> "/agent")
 
-    assert %{"heard" => %{"run" => 0, "at" => heard_at}} =
-             resource(runner, :put, item <> "/heartbeat", %{"run" => 0})
+    assert %{"heard" => %{"run" => 1, "at" => heard_at}} =
+             resource(runner, :put, item <> "/heartbeat", %{"run" => 1})
 
     assert {:ok, _, 0} = DateTime.from_iso8601(heard_at)
 
-    assert %{"session" => %{"status" => "working", "run" => 0, "turn" => 1}} =
+    assert %{"session" => %{"status" => "working", "run" => 1, "turn" => 1}} =
              resource(runner, :put, item <> "/session", %{
                "status" => "working",
                "turn" => 1,
-               "run" => 0
+               "run" => 1
              })
   end
 end

@@ -8,7 +8,6 @@ defmodule Matara.Runtime.ApprovalsTest do
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Runtime.ApprovalRequest
-  alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
 
   setup do
@@ -42,12 +41,21 @@ defmodule Matara.Runtime.ApprovalsTest do
     }
   end
 
-  defp raise_request(ctx, extra \\ %{}, supplier \\ nil) do
+  setup ctx do
+    {:ok, _current_run} = Runtime.report_state(ctx.root, %{"value" => "running", "run" => 1})
+    :ok
+  end
+
+  defp report_running(ctx, run),
+    do: {:ok, _} = Runtime.report_state(ctx.root, %{"value" => "running", "run" => run})
+
+  defp raise_request(ctx, extra \\ %{}) do
     Runtime.raise_approval_request(
-      supplier || ctx.supplier,
+      ctx.supplier,
       ctx.root,
       Map.merge(
         %{
+          "run" => 1,
           "request_id" => ctx[:request_id] || "0193a5c0-0000-7000-8000-000000000001",
           "tool_name" => "Bash",
           "title" => "Run the tests",
@@ -66,12 +74,11 @@ defmodule Matara.Runtime.ApprovalsTest do
       )
 
   describe "a newer Run" do
-    setup ctx, do: %{newer: %{ctx.supplier | run: 2}}
-
     test "closes the waiting requests of older Runs when it raises one", ctx do
       {:ok, :created, older} = raise_request(ctx)
+      report_running(ctx, 2)
       other = %{"request_id" => Ecto.UUID.generate()}
-      assert {:ok, :created, %{run: 2}} = raise_request(ctx, other, ctx.newer)
+      assert {:ok, :created, %{run: 2}} = raise_request(ctx, Map.put(other, "run", 2))
 
       assert %{state: "closed", close_reason: "session_lost"} =
                Repo.get!(ApprovalRequest, older.id)
@@ -82,29 +89,58 @@ defmodule Matara.Runtime.ApprovalsTest do
 
     test "fences the commands of older Runs", ctx do
       {:ok, :created, older} = raise_request(ctx)
-      {:ok, :created, _} = raise_request(ctx, %{"request_id" => Ecto.UUID.generate()}, ctx.newer)
+      report_running(ctx, 2)
+
+      {:ok, :created, _} = raise_request(ctx, %{"request_id" => Ecto.UUID.generate(), "run" => 2})
       fenced = {:error, {:rule, "Approval run ended"}}
 
       assert ^fenced = raise_request(ctx, %{"request_id" => Ecto.UUID.generate()})
-      assert ^fenced = Runtime.get_runner_approval_request(ctx.supplier, ctx.root, older.id)
-      assert ^fenced = Runtime.close_approval_request(ctx.supplier, ctx.root, older.id)
+
+      assert ^fenced =
+               Runtime.get_runner_approval_request(ctx.supplier, ctx.root, older.id, %{
+                 "run" => "1"
+               })
+
+      assert ^fenced =
+               Runtime.close_approval_request(ctx.supplier, ctx.root, older.id, %{"run" => 1})
 
       assert ^fenced =
                Runtime.record_untranslatable_permission(ctx.supplier, ctx.root, %{
+                 "run" => 1,
                  "request_id" => Ecto.UUID.generate(),
                  "tool_name" => "Bash"
                })
     end
 
-    test "seen by the runner fences the older Runs before it raises", ctx do
-      Repo.insert!(%CurrentRun{
-        id: ctx.work_order.root_work_item_id,
-        work_order_id: ctx.work_order.id,
-        run: 2
-      })
+    test "recorded by the Runtime fences the older Runs before it raises", ctx do
+      report_running(ctx, 2)
 
       assert {:error, {:rule, "Approval run ended"}} = raise_request(ctx)
-      assert {:ok, :created, _} = raise_request(ctx, %{}, ctx.newer)
+      assert {:ok, :created, _} = raise_request(ctx, %{"run" => 2})
+    end
+
+    test "is refused until the Runtime recorded it", ctx do
+      {:ok, :created, older} = raise_request(ctx)
+      early = {:error, {:rule, "Approval run is not running yet"}}
+      huge = %{"request_id" => Ecto.UUID.generate(), "run" => 9_000_000_000}
+
+      assert ^early = raise_request(ctx, huge)
+
+      assert ^early =
+               Runtime.close_approval_request(ctx.supplier, ctx.root, older.id, %{"run" => 2})
+
+      assert ^early =
+               Runtime.get_runner_approval_request(ctx.supplier, ctx.root, older.id, %{
+                 "run" => "2"
+               })
+
+      assert %{state: "waiting"} = Repo.get!(ApprovalRequest, older.id)
+      assert {:ok, :existing, _} = raise_request(ctx)
+    end
+
+    test "is refused when it does not fit a bigint", ctx do
+      assert {:error, %Ecto.Changeset{}} =
+               raise_request(ctx, %{"run" => 9_223_372_036_854_775_808})
     end
 
     test "closes the waiting requests of older Runs when its token is minted", ctx do
@@ -120,9 +156,12 @@ defmodule Matara.Runtime.ApprovalsTest do
 
     test "does not see the requests of another Run", ctx do
       {:ok, :created, older} = raise_request(ctx)
+      report_running(ctx, 2)
 
       assert {:error, :not_found} =
-               Runtime.get_runner_approval_request(ctx.newer, ctx.root, older.id)
+               Runtime.get_runner_approval_request(ctx.supplier, ctx.root, older.id, %{
+                 "run" => "2"
+               })
     end
   end
 
@@ -167,10 +206,17 @@ defmodule Matara.Runtime.ApprovalsTest do
       {:ok, :created, request} = raise_request(ctx)
 
       assert {:ok, ^request} =
-               Runtime.get_runner_approval_request(ctx.supplier, ctx.root, request.id)
+               Runtime.get_runner_approval_request(ctx.supplier, ctx.root, request.id, %{
+                 "run" => "1"
+               })
 
       assert {:error, :not_found} =
-               Runtime.get_runner_approval_request(ctx.supplier, ctx.root, Ecto.UUID.generate())
+               Runtime.get_runner_approval_request(
+                 ctx.supplier,
+                 ctx.root,
+                 Ecto.UUID.generate(),
+                 %{"run" => "1"}
+               )
     end
 
     test "is closed once, writing one History entry, and the revision grows", ctx do
@@ -178,10 +224,10 @@ defmodule Matara.Runtime.ApprovalsTest do
       assert {:ok, 0} = Runtime.approval_revision(ctx.supplier, ctx.root)
 
       assert {:ok, %{state: "closed", close_reason: "callback_lost"}} =
-               Runtime.close_approval_request(ctx.supplier, ctx.root, request.id)
+               Runtime.close_approval_request(ctx.supplier, ctx.root, request.id, %{"run" => 1})
 
       assert {:ok, %{state: "closed"}} =
-               Runtime.close_approval_request(ctx.supplier, ctx.root, request.id)
+               Runtime.close_approval_request(ctx.supplier, ctx.root, request.id, %{"run" => 1})
 
       assert [entry] = history("approval_request_closed")
       assert entry.detail["close_reason"] == "callback_lost"
@@ -196,7 +242,7 @@ defmodule Matara.Runtime.ApprovalsTest do
       )
 
       assert {:ok, %{state: "answered"}} =
-               Runtime.close_approval_request(ctx.supplier, ctx.root, request.id)
+               Runtime.close_approval_request(ctx.supplier, ctx.root, request.id, %{"run" => 1})
 
       assert [] = history("approval_request_closed")
     end
@@ -205,6 +251,7 @@ defmodule Matara.Runtime.ApprovalsTest do
   test "an untranslatable permission writes a History entry", ctx do
     assert :ok =
              Runtime.record_untranslatable_permission(ctx.supplier, ctx.root, %{
+               "run" => 1,
                "request_id" => Ecto.UUID.generate(),
                "tool_name" => "Bash"
              })
@@ -218,13 +265,20 @@ defmodule Matara.Runtime.ApprovalsTest do
     ended = {:error, {:rule, "Work Item ended"}}
 
     assert ^ended = raise_request(ctx, %{"request_id" => Ecto.UUID.generate()})
-    assert ^ended = Runtime.get_runner_approval_request(ctx.supplier, ctx.root, request.id)
-    assert ^ended = Runtime.close_approval_request(ctx.supplier, ctx.root, request.id)
+
+    assert ^ended =
+             Runtime.get_runner_approval_request(ctx.supplier, ctx.root, request.id, %{
+               "run" => "1"
+             })
+
+    assert ^ended =
+             Runtime.close_approval_request(ctx.supplier, ctx.root, request.id, %{"run" => 1})
+
     assert ^ended = Runtime.approval_revision(ctx.supplier, ctx.root)
   end
 
   test "only the supplier of the Work Item may act on its approvals", ctx do
-    other = stranger_scope(ctx.root, ctx.supplier.station_id, 2)
+    other = stranger_scope(ctx.root, ctx.supplier.station_id)
 
     for scope <- [ctx.member, other] do
       assert {:error, {:forbidden, message}} =

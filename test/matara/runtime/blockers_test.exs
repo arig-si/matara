@@ -88,7 +88,7 @@ defmodule Matara.Runtime.BlockersTest do
 
     assert [%Blocker{reason: "crashes", raised_by: raised_by} = blocker] = open_blockers(ctx)
     assert to_string(blocker.id) == blocker_id
-    assert raised_by == "runner:#{ctx.root}/1"
+    assert raised_by == "runner:#{ctx.root}"
     assert stream_version(ctx.work_order.id) == before + 1
   end
 
@@ -117,7 +117,7 @@ defmodule Matara.Runtime.BlockersTest do
     assert [%Blocker{raised_by: raised_by}] =
              Repo.all(Blocker.open(where(Blocker, work_item_id: ^id)))
 
-    assert raised_by == "runner:#{id}/2"
+    assert raised_by == "runner:#{id}"
     assert Repo.get!(WorkItem, id).worker == nil
     assert stream_version(work_order.id) == before + 1
   end
@@ -153,7 +153,7 @@ defmodule Matara.Runtime.BlockersTest do
     settle(ctx)
 
     assert {:error, {:forbidden, _}} =
-             Runtime.retry_runner(stranger_scope(ctx.root, nil, 2), ctx.root, %{})
+             Runtime.retry_runner(stranger_scope(ctx.root), ctx.root, %{})
 
     assert {:ok, %CurrentRun{}} =
              Runtime.retry_runner(ctx.member, ctx.root, %{"reason" => "Rebuilt the image"})
@@ -187,7 +187,7 @@ defmodule Matara.Runtime.BlockersTest do
     assert {:ok, %Blocker{cleared_by: cleared_by}} =
              Work.clear_blocker(ctx.supplier, ctx.root, to_string(blocker.id), %{})
 
-    assert cleared_by == "runner:#{ctx.root}/1"
+    assert cleared_by == "runner:#{ctx.root}"
 
     assert {:error, {:rule, message}} =
              Work.clear_blocker(ctx.owner, ctx.root, to_string(blocker.id), %{})
@@ -219,7 +219,7 @@ defmodule Matara.Runtime.BlockersTest do
 
     assert {:error, {:forbidden, _}} =
              Work.clear_blocker(
-               stranger_scope(ctx.root, nil, 2),
+               stranger_scope(ctx.root),
                ctx.root,
                to_string(blocker.id),
                %{}

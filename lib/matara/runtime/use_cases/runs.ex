@@ -211,43 +211,32 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   defp mint_live_token(item, run) do
-    principal = RunnerPrincipal.to_principal(%RunnerPrincipal{item_id: item.id, run_id: run})
+    principal = RunnerPrincipal.to_principal(%RunnerPrincipal{item_id: item.id})
     {:ok, worker} = Principal.dump(principal)
 
-    with :ok <- check_mint_run(item, run),
-         {:ok, {token, closed}} <-
+    with {:ok, {token, revoked, closed}} <-
            Repo.transact(fn ->
-             with {:ok, token} <- Tokens.create(%AccessToken{principal: principal}),
-                  {:ok, _work_order} <-
-                    Work.assign_worker(Scope.system(), item.id, worker),
-                  do: {:ok, {token, UseCases.Approvals.close_older_runs(item.id, run)}}
+             with {:ok, _current_run} <- write(item, [run: run], run),
+                  revoked = Tokens.delete_all(principal),
+                  {:ok, token} <- Tokens.create(%AccessToken{principal: principal}),
+                  {:ok, _work_order} <- Work.assign_worker(Scope.system(), item.id, worker),
+                  do: {:ok, {token, revoked, UseCases.Approvals.close_older_runs(item.id, run)}}
            end) do
+      Enum.each(revoked, &Tokens.notify_revoked/1)
       if closed != [], do: ApprovalHistory.notify(item.work_order_id)
       {:ok, Map.take(token, [:id, :token])}
     end
   end
 
-  defp check_mint_run(%{worker: worker}, run) when is_binary(worker) do
-    with {:ok, principal} <- Principal.load(worker),
-         {:ok, %RunnerPrincipal{run_id: assigned}} when assigned > run <-
-           RunnerPrincipal.from_principal(principal) do
-      {:error, :conflict}
-    else
-      _ -> :ok
-    end
-  end
-
-  defp check_mint_run(_item, _run), do: :ok
-
   defp revoke_token(token) do
-    with {:ok, %RunnerPrincipal{item_id: item_id, run_id: run}} <-
+    with {:ok, %RunnerPrincipal{item_id: item_id}} <-
            RunnerPrincipal.from_principal(token.principal),
          {:item, {:ok, _item}} <- {:item, Work.fetch_work_item(item_id)},
          {:delete, {:ok, closed}} <-
            {:delete,
             Repo.transact(fn ->
               with :ok <- Tokens.delete(token.id),
-                   do: {:ok, UseCases.Approvals.close_run(item_id, run)}
+                   do: {:ok, UseCases.Approvals.close_runner(item_id)}
             end)} do
       Tokens.notify_revoked(token.id)
 
@@ -298,7 +287,9 @@ defmodule Matara.Runtime.UseCases.Runs do
   defp store_state(item, facts) do
     report = next_state(Queries.Runs.current_run_for(item).state, facts, now())
 
-    write(item, [state: report, run: report["run"]], facts["run"])
+    run = if facts["run"], do: [run: facts["run"]], else: []
+
+    write(item, [state: report] ++ run, facts["run"])
   end
 
   defp store_session(item, facts, output) do

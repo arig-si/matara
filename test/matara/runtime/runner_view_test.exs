@@ -166,7 +166,7 @@ defmodule Matara.Runtime.RunnerViewTest do
                Runtime.get_runner_view(ctx.packer_runner, missing_work_item_id())
 
       assert {:error, {:forbidden, _}} =
-               Runtime.get_runner_view(stranger_scope(ctx.root, ctx.lead.id, 2), ctx.root)
+               Runtime.get_runner_view(stranger_scope(ctx.root, ctx.lead.id), ctx.root)
     end
   end
 
@@ -185,7 +185,9 @@ defmodule Matara.Runtime.RunnerViewTest do
   end
 
   describe "extension_for_runner/3" do
-    test "gives the extension with its context", ctx do
+    test "gives the extension with its context and the Runtime's current Run", ctx do
+      {:ok, _token} = Runtime.mint_runner_token(ctx.root, %{"run" => 1})
+
       assert {:ok, %{context: context, station_data: @station_data}} =
                Runtime.extension_for_runner(ctx.supplier, ctx.root, @identifier)
 
@@ -201,12 +203,9 @@ defmodule Matara.Runtime.RunnerViewTest do
       assert work_order_id == TypeID.uuid(ctx.work_order_id)
     end
 
-    test "refuses an undeclared extension, a token with no Run and an ended Work Item", ctx do
+    test "refuses an undeclared extension and an ended Work Item", ctx do
       assert {:error, :undeclared_extension} =
                Runtime.extension_for_runner(ctx.packer_runner, ctx.child, @identifier)
-
-      assert {:error, {:rule, _}} =
-               Runtime.extension_for_runner(%{ctx.supplier | run: nil}, ctx.root, @identifier)
 
       {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
 

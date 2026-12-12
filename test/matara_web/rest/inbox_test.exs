@@ -187,6 +187,7 @@ defmodule MataraWeb.Rest.InboxTest do
     await_frames(stream, initial_state <> frame("approval_changed", %{revision: 0}))
 
     raise_body = %{
+      "run" => 1,
       "request_id" => Ecto.UUID.generate(),
       "tool_name" => "fixture",
       "title" => "Record fixture",
@@ -210,7 +211,7 @@ defmodule MataraWeb.Rest.InboxTest do
     assert %{"station_name" => _} = listed
     assert Map.drop(listed, ["station_id", "station_name"]) == waiting
     assert resource(owner, :get, "#{human_path}/#{id}") == listed
-    assert resource(runner, :get, "#{requests_path}/#{id}") == waiting
+    assert resource(runner, :get, "#{requests_path}/#{id}?run=1") == waiting
 
     report = %{"status" => "waiting", "waiting_for" => "approval", "turn" => 2, "run" => 1}
 
@@ -230,8 +231,8 @@ defmodule MataraWeb.Rest.InboxTest do
              answered = resource(owner, :put, answer_path, answer)
 
     assert owner |> request(:put, answer_path, answer) |> json_response(409)
-    assert resource(runner, :get, "#{requests_path}/#{id}") == answered
-    assert resource(runner, :put, "#{requests_path}/#{id}/close", %{}) == answered
+    assert resource(runner, :get, "#{requests_path}/#{id}?run=1") == answered
+    assert resource(runner, :put, "#{requests_path}/#{id}/close", %{"run" => 1}) == answered
 
     revision = next_approval_revision(stream)
     assert revision > 0
@@ -243,7 +244,7 @@ defmodule MataraWeb.Rest.InboxTest do
     assert %{"id" => next_id} = resource(runner, :post, requests_path, next_body)
 
     assert %{"state" => "closed", "close_reason" => "callback_lost"} =
-             resource(runner, :put, "#{requests_path}/#{next_id}/close", %{})
+             resource(runner, :put, "#{requests_path}/#{next_id}/close", %{"run" => 1})
 
     closed_revision = next_approval_revision(reconnect)
     assert closed_revision > revision
@@ -252,7 +253,7 @@ defmodule MataraWeb.Rest.InboxTest do
     runtime_resource(runtime, :put, item_path <> "/run/state", %{"value" => "running", "run" => 2})
 
     assert %{"errors" => %{"detail" => "Approval run ended"}} =
-             runner |> request(:get, "#{requests_path}/#{id}", %{}) |> json_response(409)
+             runner |> request(:get, "#{requests_path}/#{id}?run=1", %{}) |> json_response(409)
 
     Req.cancel_async_response(stream)
     Req.cancel_async_response(reconnect)

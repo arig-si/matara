@@ -84,7 +84,6 @@ defmodule Matara.Runtime.Queries.Runs do
       subject_id: to_string(runner.item_id),
       station_id: item.station_id,
       token_id: token.id,
-      run: runner.run_id,
       principal: token.principal
     }
   end
@@ -93,7 +92,7 @@ defmodule Matara.Runtime.Queries.Runs do
     with true <- Extension.identifier?(identifier),
          {:ok, station} <- extension_station(item, scope.station_id),
          {:ok, station_data} <- extension_declaration(station, identifier),
-         {:ok, context} <- extension_context(item, station, scope.run),
+         {:ok, context} <- extension_context(item, station, current_run_for(item).run),
          {:ok, registration} <- Extensions.resolve(identifier) do
       {:ok, Map.merge(registration, %{context: context, station_data: station_data})}
     else
@@ -121,7 +120,7 @@ defmodule Matara.Runtime.Queries.Runs do
     end
   end
 
-  defp extension_context(item, station, run) when is_integer(run) do
+  defp extension_context(item, station, run) do
     {:ok,
      %{
        "floor_id" => station.floor_id,
@@ -135,9 +134,4 @@ defmodule Matara.Runtime.Queries.Runs do
        "run" => run
      }}
   end
-
-  defp extension_context(_item, _station, nil),
-    do:
-      {:error,
-       {:rule, "The runner token has no assigned launch generation. No request was sent."}}
 end

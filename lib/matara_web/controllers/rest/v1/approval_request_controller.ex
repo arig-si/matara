@@ -30,10 +30,10 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
   end
 
   def runner_show(conn, scope, %{item_id: item_id, id: id}),
-    do: respond(conn, Runtime.get_runner_approval_request(scope, item_id, id))
+    do: respond(conn, Runtime.get_runner_approval_request(scope, item_id, id, conn.query_params))
 
   def close(conn, scope, %{item_id: item_id, id: id}),
-    do: respond(conn, Runtime.close_approval_request(scope, item_id, id))
+    do: respond(conn, Runtime.close_approval_request(scope, item_id, id, conn.body_params))
 
   def record_diagnostic(conn, scope, %{item_id: item_id, request_id: request_id}) do
     attrs = Map.put(conn.body_params, "request_id", request_id)
@@ -83,6 +83,7 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
     schema =
       Schemas.approval_payload()
       |> Map.put(:request_id, Schemas.id())
+      |> Map.put(:run, run_schema())
       |> Map.put(:offered_actions, actions)
       |> object()
 
@@ -90,7 +91,7 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
       write(:raise_approval_request, "ApprovalRequest", [:item_id], schema,
         status: 201,
         description:
-          "Item bearer of the newest Run. Use a stable request ID per callback. " <>
+          "Item bearer. Send the current Run. Use a stable request ID per callback. " <>
             "An identical retry returns the original record."
       )
 
@@ -104,7 +105,10 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
   end
 
   def open_api_operation(:runner_show) do
-    parameters = Operations.path_parameters([:item_id, :id])
+    run =
+      Operation.parameter(:run, :query, run_schema(), "Run of the Runner", required: true)
+
+    parameters = Operations.path_parameters([:item_id, :id]) ++ [run]
 
     %{
       Operations.build(
@@ -115,22 +119,28 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
         nil
       )
       | description:
-          "Item bearer of the newest Run. Reads a request of its own Run before " <>
+          "Item bearer. Send the current Run. Reads a request of that Run before " <>
             "delivering a callback decision."
     }
   end
 
   def open_api_operation(:close) do
-    write(:close_approval_request, "ApprovalRequest", [:item_id, :id], object(%{}),
+    write(
+      :close_approval_request,
+      "ApprovalRequest",
+      [:item_id, :id],
+      object(%{run: run_schema()}),
       description:
-        "Item bearer of the newest Run. Withdraws a lost callback of its own Run " <>
+        "Item bearer. Send the current Run. Withdraws a lost callback of that Run " <>
           "and preserves any recorded answer."
     )
   end
 
   def open_api_operation(:record_diagnostic) do
     body =
-      Operations.request_body(object(%{tool_name: Schemas.approval_payload().tool_name}))
+      Operations.request_body(
+        object(%{run: run_schema(), tool_name: Schemas.approval_payload().tool_name})
+      )
 
     %{
       Operations.build_operation(
@@ -139,11 +149,14 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
         204,
         %Response{description: "Diagnostic recorded or identical retry"},
         body,
-        %{409 => "A newer Run of the Work Item has been seen, or the Work Item ended"}
+        %{409 => "The run is not the Run the Runtime recorded, or the Work Item ended"}
       )
       | description:
-          "Item bearer of the newest Run. Record an untranslatable permission in Work Item history. " <>
+          "Item bearer. Send the current Run. Record an untranslatable permission " <>
+            "in Work Item history. " <>
             "Use a stable request UUID per callback."
     }
   end
+
+  defp run_schema, do: Schemas.integer(0)
 end
