@@ -2,7 +2,6 @@ defmodule Matara.Runtime.TranscriptsTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -179,9 +178,8 @@ defmodule Matara.Runtime.TranscriptsTest do
 
   test "lets only the Work Item's runner append and only users read", ctx do
     part = %{"turn" => 1, "jsonl" => "{}\n"}
-    runtime = %Scope{kind: :runtime}
 
-    for scope <- [ctx.owner, ctx.member, runtime, stranger_scope(ctx.root, nil, 2)] do
+    for scope <- [ctx.owner, ctx.member, stranger_scope(ctx.root, nil, 2)] do
       assert {:error, {:forbidden, message}} = Runtime.append_transcript(scope, ctx.root, part)
       assert message =~ "append to the Transcript of it."
     end
@@ -189,10 +187,8 @@ defmodule Matara.Runtime.TranscriptsTest do
     for scope <- [ctx.owner, ctx.member, ctx.viewer],
         do: assert({:ok, []} = Runtime.read_transcript(scope, ctx.root, nil))
 
-    for scope <- [ctx.supplier, runtime] do
-      assert {:error, {:forbidden, message}} = Runtime.read_transcript(scope, ctx.root, nil)
-      assert message == "Only a user can read the Transcript of Work Item #{ctx.root}."
-    end
+    assert {:error, {:forbidden, message}} = Runtime.read_transcript(ctx.supplier, ctx.root, nil)
+    assert message == "Only a user can read the Transcript of Work Item #{ctx.root}."
 
     assert {:error, :not_found} = Runtime.append_transcript(ctx.supplier, "nope", part)
     assert {:error, :not_found} = Runtime.read_transcript(ctx.owner, "nope", nil)

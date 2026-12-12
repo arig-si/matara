@@ -2,7 +2,6 @@ defmodule Matara.Runtime.RunnersTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -12,8 +11,6 @@ defmodule Matara.Runtime.RunnersTest do
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
   alias Matara.Work.Views.WorkItem
-
-  @runtime %Scope{kind: :runtime}
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -60,13 +57,13 @@ defmodule Matara.Runtime.RunnersTest do
   end
 
   defp running(ctx, run),
-    do: Runtime.report_state(@runtime, ctx.root, %{"value" => "running", "run" => run})
+    do: Runtime.report_state(ctx.root, %{"value" => "running", "run" => run})
 
   describe "report_heartbeat/3" do
     test "keeps the heartbeat in the Work Item's row and appends no event", ctx do
       before = version(ctx.work_order)
 
-      assert {:ok, %CurrentRun{heard: %{"run" => 0, "at" => at}, direct_heartbeat: true}} =
+      assert {:ok, %CurrentRun{heard: %{"run" => 0, "at" => at}}} =
                Runtime.report_heartbeat(ctx.supplier, ctx.root, %{"run" => 0})
 
       assert {:ok, _at, 0} = DateTime.from_iso8601(at)
@@ -102,78 +99,6 @@ defmodule Matara.Runtime.RunnersTest do
 
       assert {:ok, %CurrentRun{heard: nil}} =
                Runtime.report_heartbeat(ctx.supplier, ctx.root, %{"run" => 0})
-
-      assert row(ctx.root) == nil
-    end
-  end
-
-  describe "report_heartbeats/3" do
-    test "keeps the heartbeats of the Floor's runners", ctx do
-      {:ok, elsewhere} = CrossContext.create_floor(ctx.owner, %{"name" => "Elsewhere"})
-
-      runners = [
-        %{"work_item_id" => ctx.root, "run" => 0},
-        %{"work_item_id" => ctx.other_root},
-        %{"work_item_id" => "nope", "run" => 0}
-      ]
-
-      assert {:ok, %{}} =
-               Runtime.report_heartbeats(@runtime, ctx.floor.id, %{"runners" => runners})
-
-      assert %{heard: %{"run" => 0}, direct_heartbeat: false} = row(ctx.root)
-      assert %{heard: %{"run" => nil}} = row(ctx.other_root)
-
-      assert {:ok, %{}} =
-               Runtime.report_heartbeats(@runtime, elsewhere.id, %{
-                 "runners" => [%{"work_item_id" => ctx.root, "run" => 5}]
-               })
-
-      assert %{heard: %{"run" => 0}} = row(ctx.root)
-    end
-
-    test "skips earlier Runs and runners that report for themselves", ctx do
-      assert {:ok, _} = running(ctx, 2)
-
-      assert {:ok, _} =
-               Runtime.report_heartbeat(ctx.other_supplier, ctx.other_root, %{"run" => 0})
-
-      %{heard: own} = row(ctx.other_root)
-
-      runners = [
-        %{"work_item_id" => ctx.root, "run" => 1},
-        %{"work_item_id" => ctx.other_root, "run" => 4}
-      ]
-
-      assert {:ok, %{}} =
-               Runtime.report_heartbeats(@runtime, ctx.floor.id, %{"runners" => runners})
-
-      assert %{heard: nil} = row(ctx.root)
-      assert %{heard: ^own} = row(ctx.other_root)
-
-      runners = [
-        %{"work_item_id" => ctx.root, "run" => 1},
-        %{"work_item_id" => ctx.root, "run" => 2}
-      ]
-
-      assert {:ok, %{}} =
-               Runtime.report_heartbeats(@runtime, ctx.floor.id, %{"runners" => runners})
-
-      assert %{heard: %{"run" => 2}} = row(ctx.root)
-    end
-
-    test "is only for the runtime and a Floor that exists", ctx do
-      body = %{"runners" => [%{"work_item_id" => ctx.root, "run" => 0}]}
-
-      assert {:error, :forbidden} = Runtime.report_heartbeats(ctx.supplier, ctx.floor.id, body)
-      assert {:error, :forbidden} = Runtime.report_heartbeats(ctx.owner, ctx.floor.id, body)
-
-      assert {:error, :not_found} =
-               Runtime.report_heartbeats(@runtime, Ecto.UUID.generate(), body)
-
-      assert {:error, :not_found} = Runtime.report_heartbeats(@runtime, "nope", body)
-
-      assert {:error, %Ecto.Changeset{}} =
-               Runtime.report_heartbeats(@runtime, ctx.floor.id, %{"runners" => "all"})
 
       assert row(ctx.root) == nil
     end
@@ -223,20 +148,20 @@ defmodule Matara.Runtime.RunnersTest do
       assert %{"run" => 1, "crashes" => 0, "waiting_for" => nil, "reason" => nil} = actual
 
       assert {:ok, %{state: %{"since" => ^since, "crashes" => 2}}} =
-               Runtime.report_state(@runtime, ctx.root, %{
+               Runtime.report_state(ctx.root, %{
                  "value" => "running",
                  "run" => 1,
                  "crashes" => 2
                })
 
       assert {:ok, %{state: %{"since" => ^since, "crashes" => 2, "run" => 1}}} =
-               Runtime.report_state(@runtime, ctx.root, %{"value" => "running"})
+               Runtime.report_state(ctx.root, %{"value" => "running"})
 
       assert {:ok, %{run: 2, state: %{"since" => later}}} = running(ctx, 2)
       assert later != since
 
       assert {:ok, %{state: %{"value" => "image_incompatible", "reason" => "Too old"}}} =
-               Runtime.report_state(@runtime, ctx.root, %{
+               Runtime.report_state(ctx.root, %{
                  "value" => "image_incompatible",
                  "run" => 2,
                  "reason" => " Too old "
@@ -251,15 +176,12 @@ defmodule Matara.Runtime.RunnersTest do
       assert %{run: 3} = row(ctx.root)
     end
 
-    test "is only for the runtime and valid reports", ctx do
-      assert {:error, :forbidden} =
-               Runtime.report_state(ctx.supplier, ctx.root, %{"value" => "running"})
-
+    test "needs a Work Item and a valid report", ctx do
       assert {:error, :not_found} =
-               Runtime.report_state(@runtime, "nope", %{"value" => "running"})
+               Runtime.report_state("nope", %{"value" => "running"})
 
       assert {:error, %Ecto.Changeset{} = changeset} =
-               Runtime.report_state(@runtime, ctx.root, %{"value" => "waiting"})
+               Runtime.report_state(ctx.root, %{"value" => "waiting"})
 
       assert %{waiting_for: [_]} = errors_on(changeset)
     end

@@ -23,7 +23,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
     end
 
     test "is no one else on a root Work Item", ctx do
-      for scope <- [%{ctx.member | role: :viewer}, ctx.runner, %Scope{kind: :runtime}, nil],
+      for scope <- [%{ctx.member | role: :viewer}, ctx.runner, nil],
           do: refute(Policy.customer?(ctx.root, scope))
     end
   end
@@ -32,7 +32,6 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
     test "is the user's id, and nil for anyone else", ctx do
       assert WorkItems.user_id(ctx.member) == ctx.member.subject_id
       assert WorkItems.user_id(ctx.runner) == nil
-      assert WorkItems.user_id(%Scope{kind: :runtime}) == nil
     end
   end
 end

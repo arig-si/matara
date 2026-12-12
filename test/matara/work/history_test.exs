@@ -2,7 +2,6 @@ defmodule Matara.Work.HistoryTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -17,8 +16,6 @@ defmodule Matara.Work.HistoryTest do
   alias Matara.Work.Text
   alias Matara.Work.Views.WorkOrderHistoryEntry
   alias Matara.WorkProjections
-
-  @runtime %Scope{kind: :runtime}
 
   setup do
     owner_user = AcceptanceFixtures.user(:owner)
@@ -189,9 +186,6 @@ defmodule Matara.Work.HistoryTest do
     assert child == ctx.child
     assert [{root, "submitted"}] = kinds(history(ctx.supplier, ctx))
     assert root == ctx.root
-
-    assert {:error, {:forbidden, _}} = CrossContext.list_history(@runtime, ctx.work_order_id, %{})
-    assert {:error, {:forbidden, _}} = CrossContext.subscribe_history(@runtime, ctx.work_order_id)
   end
 
   test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
@@ -223,7 +217,7 @@ defmodule Matara.Work.HistoryTest do
     {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
     {:ok, _} =
-      Runtime.report_state(@runtime, ctx.child, %{
+      Runtime.report_state(ctx.child, %{
         "value" => "image_incompatible",
         "run" => 1,
         "reason" => "no arm64"

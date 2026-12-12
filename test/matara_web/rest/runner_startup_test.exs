@@ -44,7 +44,9 @@ defmodule MataraWeb.Rest.RunnerStartupTest do
     resource(owner, :patch, "/floors/#{floor}", %{"name" => "Renamed Floor"})
 
     item = "/items/#{item_id}"
-    %{"token" => runner} = resource(runtime, :post, item <> "/runner-token", %{"run" => 1})
+
+    %{"token" => runner} =
+      runtime_resource(runtime, :post, item <> "/runner-token", %{"run" => 1})
 
     assert %{
              "station_id" => ^station,

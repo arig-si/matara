@@ -1,7 +1,9 @@
 defmodule MataraWeb.Rest.InboxTest do
   use Matara.DataCase, async: false
 
-  import Matara.AcceptanceFixtures, only: [user_token: 1, request: 4, resource: 4, resource: 3]
+  import Matara.AcceptanceFixtures,
+    only: [user_token: 1, request: 4, resource: 4, resource: 3, runtime_resource: 4]
+
   import Matara.Work, only: [read_inbox: 2, list_unread_entries: 2]
   import Phoenix.ConnTest, only: [json_response: 2]
 
@@ -38,11 +40,8 @@ defmodule MataraWeb.Rest.InboxTest do
 
     item_id = to_string(work_order.root_work_item_id)
 
-    {:ok, %{token: runtime_token}} =
-      Accounts.issue_runtime_token(customer.user.email)
-
-    {:ok, runtime} = CrossContext.authenticate_token(runtime_token)
-    {:ok, %{token: token}} = Runtime.mint_runner_token(runtime, item_id, %{"run" => 1})
+    {:ok, %{token: runtime_token}} = Accounts.issue_runtime_token(customer.user.email)
+    {:ok, %{token: token}} = Runtime.mint_runner_token(item_id, %{"run" => 1})
     {:ok, runner} = CrossContext.authenticate_token(token)
 
     %{
@@ -55,7 +54,7 @@ defmodule MataraWeb.Rest.InboxTest do
     }
   end
 
-  test "approval routes require a bearer and preserve runtime exclusion", %{
+  test "approval routes require a bearer and refuse the runtime", %{
     item_id: item,
     runtime: runtime
   } do
@@ -74,8 +73,11 @@ defmodule MataraWeb.Rest.InboxTest do
       assert %{"errors" => %{"detail" => "Authentication required"}} =
                "invalid" |> request(method, path, %{}) |> json_response(401)
 
-      assert %{"errors" => %{"detail" => "Not found"}} =
-               runtime |> request(method, path, %{}) |> json_response(404)
+      assert %{"errors" => %{"detail" => detail}} =
+               runtime |> request(method, path, %{}) |> json_response(403)
+
+      assert detail ==
+               "Only users and runners can call this route. The Runtime calls /runtime/v1."
     end
   end
 
@@ -247,7 +249,7 @@ defmodule MataraWeb.Rest.InboxTest do
     assert closed_revision > revision
     assert next_approval_revision(stream) == closed_revision
 
-    resource(runtime, :put, item_path <> "/run/state", %{"value" => "running", "run" => 2})
+    runtime_resource(runtime, :put, item_path <> "/run/state", %{"value" => "running", "run" => 2})
 
     assert %{"errors" => %{"detail" => "Approval run ended"}} =
              runner |> request(:get, "#{requests_path}/#{id}", %{}) |> json_response(409)

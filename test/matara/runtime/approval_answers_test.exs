@@ -2,7 +2,6 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Access.Tokens
   alias Matara.Accounts
   alias Matara.ByID
@@ -12,8 +11,6 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
-
-  @runtime %Scope{kind: :runtime}
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -266,7 +263,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
       request = raise_request(ctx.supplier)
       other_item = raise_request(ctx.packer)
       CrossContext.subscribe_history(ctx.member, ctx.work_order_id)
-      {:ok, _} = Runtime.mint_runner_token(@runtime, ctx.root, %{"run" => 2})
+      {:ok, _} = Runtime.mint_runner_token(ctx.root, %{"run" => 2})
 
       assert {:ok, %{state: "closed", close_reason: "session_lost"}} = read(ctx, request)
       assert {:ok, %{state: "waiting"}} = read(ctx, other_item)
@@ -281,7 +278,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
       request = raise_request(ctx.supplier)
       other_item = raise_request(ctx.packer)
 
-      {:ok, %{token: raw}} = Runtime.mint_runner_token(@runtime, ctx.root, %{"run" => 1})
+      {:ok, %{token: raw}} = Runtime.mint_runner_token(ctx.root, %{"run" => 1})
       {:ok, token} = Tokens.fetch_by_raw(raw)
       {:ok, _} = Runtime.revoke_runner_token(ctx.owner, token)
 
@@ -324,22 +321,20 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
                Runtime.answer_approval_request(ctx.owner, request.id, %{"action" => "reject"})
     end
 
-    test "no runner or runtime reads or answers them", ctx do
+    test "no runner reads or answers them", ctx do
       request = raise_request(ctx.supplier)
 
-      for scope <- [ctx.supplier, @runtime] do
-        assert {:error, :forbidden} = Runtime.list_approval_requests(scope, %{})
+      assert {:error, :forbidden} = Runtime.list_approval_requests(ctx.supplier, %{})
 
-        assert_raise Ecto.NoResultsError, fn ->
-          Runtime.get_approval_request!(scope, request.id)
-        end
-
-        assert {:error, :forbidden} =
-                 Runtime.answer_approval_request(scope, request.id, %{"action" => "reject"})
-
-        assert {:error, :forbidden} =
-                 Runtime.list_waiting_approval_requests(scope, request.work_order_id, %{})
+      assert_raise Ecto.NoResultsError, fn ->
+        Runtime.get_approval_request!(ctx.supplier, request.id)
       end
+
+      assert {:error, :forbidden} =
+               Runtime.answer_approval_request(ctx.supplier, request.id, %{"action" => "reject"})
+
+      assert {:error, :forbidden} =
+               Runtime.list_waiting_approval_requests(ctx.supplier, request.work_order_id, %{})
     end
   end
 end

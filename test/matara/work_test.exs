@@ -2,7 +2,6 @@ defmodule Matara.Work.WorkTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -181,14 +180,6 @@ defmodule Matara.Work.WorkTest do
                  "read the History of it."
     end
 
-    test "is not found for the runtime", ctx do
-      {:ok, submitted} = Work.submit_work_order(ctx.member, ctx.attrs)
-
-      assert_raise Ecto.NoResultsError, fn ->
-        Work.get_work_order!(%Scope{kind: :runtime}, submitted.id)
-      end
-    end
-
     test "is not found for an id that is not a visible Work Order", ctx do
       {:ok, submitted} = Work.submit_work_order(ctx.member, ctx.attrs)
 
@@ -267,8 +258,6 @@ defmodule Matara.Work.WorkTest do
       runner = runner(ctx.first.root_work_item_id)
       assert {:ok, page} = Work.list_work_orders(runner, %{})
       assert ids(page) == [ctx.first.id]
-
-      assert {:error, :forbidden} = Work.list_work_orders(%Scope{kind: :runtime}, %{})
     end
   end
 
@@ -903,12 +892,6 @@ defmodule Matara.Work.WorkTest do
       assert message =~ "Work Order #{other.id} can list the Asks of it."
       assert {:error, :not_found} = Work.list_asks(ctx.packer, missing_work_order_id(), %{})
       assert {:error, :not_found} = Work.list_asks(ctx.member, "nope", %{})
-
-      runtime = %Scope{kind: :runtime}
-      assert {:error, {:forbidden, _}} = Work.list_asks(runtime, ctx.submitted.id, %{})
-
-      assert {:error, {:forbidden, _}} =
-               Work.list_addressed_open_asks(runtime, ctx.submitted.id, %{})
 
       assert {:error, {:forbidden, message}} =
                Work.list_addressed_open_asks(ctx.packer, other.id, %{})

@@ -23,6 +23,10 @@ defmodule Matara.Accounts do
 
   def authenticate_token(%AccessToken{} = token), do: token_scope(token)
 
+  def authenticate_runtime_token(%AccessToken{principal: principal}) do
+    with {:ok, %RuntimePrincipal{}} <- RuntimePrincipal.from_principal(principal), do: :ok
+  end
+
   def scope_for_user(%User{} = user) do
     %Scope{kind: :user, subject_id: user.id, role: user.role, user: user}
   end
@@ -181,22 +185,10 @@ defmodule Matara.Accounts do
     end
   end
 
-  defp token_scope(token) do
-    with {:ok, principal} <- account_principal(token), do: principal_scope(principal, token.id)
-  end
-
-  defp principal_scope(%UserPrincipal{user_id: id}, token_id) do
-    with {:ok, user} <- fetch_user(id), do: {:ok, %{scope_for_user(user) | token_id: token_id}}
-  end
-
-  defp principal_scope(%RuntimePrincipal{}, token_id),
-    do: {:ok, %Scope{kind: :runtime, token_id: token_id}}
-
-  defp account_principal(%AccessToken{principal: principal}) do
-    case UserPrincipal.from_principal(principal) do
-      {:error, :not_user_principal} -> RuntimePrincipal.from_principal(principal)
-      result -> result
-    end
+  defp token_scope(%AccessToken{id: token_id, principal: principal}) do
+    with {:ok, %UserPrincipal{user_id: id}} <- UserPrincipal.from_principal(principal),
+         {:ok, user} <- fetch_user(id),
+         do: {:ok, %{scope_for_user(user) | token_id: token_id}}
   end
 
   defp fetch_user(id) do

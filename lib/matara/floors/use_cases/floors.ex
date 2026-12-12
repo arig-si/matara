@@ -16,18 +16,23 @@ defmodule Matara.Floors.UseCases.Floors do
 
   def list_floors(scope, page, runner_floor_ids) do
     with :ok <- Bodyguard.permit(Floors, :list_floors, scope),
-         {:ok, listed} <- listed_floors(scope, runner_floor_ids) do
-      query =
-        from floor in listed,
-          select: %{
-            id: floor.id,
-            name: floor.name,
-            top_group_name: floor.top_group_name,
-            default_revision_id: floor.default_revision_id
-          }
+         {:ok, listed} <- listed_floors(scope, runner_floor_ids),
+         do: paginate_floors(listed, page)
+  end
 
-      Page.paginate(query, :id, page, & &1)
-    end
+  def list_all_floors(page), do: paginate_floors(Queries.Floors.floors(), page)
+
+  defp paginate_floors(floors, page) do
+    query =
+      from floor in floors,
+        select: %{
+          id: floor.id,
+          name: floor.name,
+          top_group_name: floor.top_group_name,
+          default_revision_id: floor.default_revision_id
+        }
+
+    Page.paginate(query, :id, page, & &1)
   end
 
   def list_floors_by_name(scope, limit) do
@@ -108,7 +113,7 @@ defmodule Matara.Floors.UseCases.Floors do
 
   defp listed_floors(%Scope{kind: :runner}, _floor_ids), do: {:error, :forbidden}
 
-  defp listed_floors(%Scope{kind: kind}, _floor_ids) when kind in [:user, :runtime, :system],
+  defp listed_floors(%Scope{kind: kind}, _floor_ids) when kind in [:user, :system],
     do: {:ok, Queries.Floors.floors()}
 
   defp transact_change(fun) do

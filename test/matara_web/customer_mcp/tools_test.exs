@@ -366,9 +366,9 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     end
 
     test "a delegated root Ask goes to the submitter and accepts their full answer",
-         %{owner: owner, member: submitter, viewer: customer, floor: floor} do
+         %{member: submitter, viewer: customer, floor: floor} do
       order = submit(submitter, floor, %{"customer_id" => customer.subject_id})
-      runner = runner(owner, order.root_item_id)
+      runner = runner(order.root_item_id)
       commit(runner, order.root_item_id)
       ask = ask(runner, order.root_item_id)
 
@@ -394,7 +394,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     test "a Viewer recipient and an unrelated Owner can answer user-addressed Asks",
          %{owner: owner, member: recipient, floor: floor} do
       order = submit(recipient, floor)
-      runner = runner(owner, order.root_item_id)
+      runner = runner(order.root_item_id)
       commit(runner, order.root_item_id)
       ask = ask(runner, order.root_item_id)
       second = ask(runner, order.root_item_id)
@@ -417,10 +417,10 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     test "even an Owner cannot answer an open Station-addressed Ask",
          %{owner: owner, member: member, floor: floor, helper: station} do
       order = submit(member, floor)
-      lead = runner(owner, order.root_item_id)
+      lead = runner(order.root_item_id)
       commit(lead, order.root_item_id)
       child = child(lead, order.root_item_id, station)
-      helper = runner(owner, child.id)
+      helper = runner(child.id)
       commit(helper, child.id)
       ask = ask(helper, child.id)
 
@@ -441,7 +441,6 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
     test "a cross-user Member amends, resumes budget, rejects and accepts the persisted root",
          %{
-           owner: owner,
            member: submitter,
            viewer: viewer,
            floor: floor,
@@ -450,7 +449,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       member = user(:member)
       order = submit(submitter, floor, %{"customer_id" => viewer.subject_id})
       root = order.root_item_id
-      runner = runner(owner, root)
+      runner = runner(root)
 
       assert {:ok, %{state: "pushed_back"}} =
                act(runner, root, "push_back", %{"reasons" => "Clarify the request."})
@@ -494,11 +493,11 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     end
 
     test "amending work or paused work clears commitment and resets rounds",
-         %{owner: owner, member: member, floor: floor} do
+         %{member: member, floor: floor} do
       for state <- ["in_work", "paused"] do
         order = submit(member, floor, %{"acceptance" => "Original acceptance"})
         root = order.root_item_id
-        runner = runner(owner, root)
+        runner = runner(root)
 
         assert {:ok, %{state: "pushed_back"}} =
                  act(runner, root, "push_back", %{"reasons" => "Clarify the request."})
@@ -544,7 +543,6 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
     test "cancel uses the order ID and cancels open descendants",
          %{
-           owner: owner,
            member: submitter,
            viewer: viewer,
            floor: floor,
@@ -553,7 +551,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
          } do
       order = submit(submitter, floor)
       root = order.root_item_id
-      lead = runner(owner, root)
+      lead = runner(root)
       commit(lead, root)
       child = child(lead, root, station)
       member = user(:member)
@@ -628,13 +626,8 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
          do: {:ok, %{page | data: Enum.map(page.data, &WorkJson.ask/1)}}
   end
 
-  defp runner(owner, item_id) do
-    assert {:ok, runtime} =
-             owner.user
-             |> AcceptanceFixtures.runtime_fixture()
-             |> CrossContext.authenticate_token()
-
-    assert {:ok, %{token: token}} = Runtime.mint_runner_token(runtime, item_id, %{"run" => 1})
+  defp runner(item_id) do
+    assert {:ok, %{token: token}} = Runtime.mint_runner_token(item_id, %{"run" => 1})
     assert {:ok, runner} = CrossContext.authenticate_token(token)
     runner
   end

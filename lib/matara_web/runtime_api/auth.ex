@@ -1,0 +1,31 @@
+defmodule MataraWeb.RuntimeApi.Auth do
+  @moduledoc false
+  @behaviour Plug
+
+  import Plug.Conn
+
+  alias Matara.CrossContext
+  alias MataraWeb.Rest.BearerAuth
+  alias MataraWeb.Rest.Errors
+
+  @impl true
+  def init(opts), do: opts
+
+  @impl true
+  def call(conn, _opts) do
+    conn = put_resp_header(conn, "cache-control", "no-store")
+
+    with {:ok, token} <- BearerAuth.bearer_token(conn),
+         :ok <- CrossContext.authenticate_runtime_token(token) do
+      conn
+    else
+      {:error, :forbidden} ->
+        conn
+        |> Errors.context({:forbidden, "Only the Runtime can call /runtime/v1."})
+        |> halt()
+
+      _ ->
+        conn |> Errors.context(:unauthenticated) |> halt()
+    end
+  end
+end

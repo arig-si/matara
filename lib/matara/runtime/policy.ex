@@ -25,10 +25,7 @@ defmodule Matara.Runtime.Policy do
     append_transcript: "append to the Transcript of it."
   }
 
-  @runtime_actions [:report_heartbeats, :report_state, :list_runs, :mint_runner_token]
-
   @impl true
-  def authorize(action, %Scope{kind: :runtime}, _params) when action in @runtime_actions, do: true
   def authorize(:revoke_runner_token, scope, _params) when is_admin(scope), do: true
   def authorize(:list_approval_requests, %Scope{kind: :user}, _params), do: true
   def authorize(:list_waiting_approval_requests, %Scope{kind: :user}, _work_order), do: true

@@ -2,7 +2,6 @@ defmodule Matara.Work.WorkOrdersScreenTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -138,7 +137,6 @@ defmodule Matara.Work.WorkOrdersScreenTest do
   test "refuses everyone but a user", ctx do
     runner = worker_scope(to_string(ctx.orders.b.root))
 
-    for scope <- [runner, %Scope{kind: :runtime}],
-        do: assert({:error, :forbidden} = CrossContext.list_screen_orders(scope, 10))
+    assert {:error, :forbidden} = CrossContext.list_screen_orders(runner, 10)
   end
 end

@@ -60,8 +60,7 @@ defmodule Matara.Work.Policy do
   def authorize(:list_work_orders, %Scope{kind: :user}, _params), do: true
   def authorize(:list_work_orders, %Scope{principal: %{}}, _params), do: true
 
-  def authorize(:assign_worker, %Scope{kind: kind}, _item) when kind in [:runtime, :system],
-    do: true
+  def authorize(:assign_worker, %Scope{kind: :system}, _item), do: true
 
   def authorize(:raise_blocker, %Scope{kind: :system}, _item), do: true
 

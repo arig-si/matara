@@ -18,8 +18,6 @@ defmodule Matara.Runtime.RunnerTokensTest do
   alias Matara.Work.Ids
   alias Matara.Work.Views.WorkItem
 
-  @runtime %Scope{kind: :runtime}
-
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     admin = Accounts.scope_for_user(AcceptanceFixtures.user(:admin))
@@ -55,7 +53,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
 
   defp mint_token(ctx, run \\ 1) do
     {:ok, %{id: id, token: raw}} =
-      Runtime.mint_runner_token(@runtime, ctx.root, %{"run" => run})
+      Runtime.mint_runner_token(ctx.root, %{"run" => run})
 
     {:ok, token} = Tokens.fetch_by_raw(raw)
     assert token.id == id
@@ -119,28 +117,21 @@ defmodule Matara.Runtime.RunnerTokensTest do
       before = version(ctx.work_order)
       tokens = Repo.aggregate(AccessToken, :count)
 
-      assert {:error, :conflict} = Runtime.mint_runner_token(@runtime, ctx.root, %{"run" => 3})
+      assert {:error, :conflict} = Runtime.mint_runner_token(ctx.root, %{"run" => 3})
 
       assert Repo.get!(WorkItem, ctx.root).worker == "runner:#{ctx.root}/4"
       assert version(ctx.work_order) == before
       assert Repo.aggregate(AccessToken, :count) == tokens
     end
 
-    test "is only for a runtime", ctx do
-      for scope <- [ctx.owner, ctx.admin, ctx.member] do
-        assert {:error, :forbidden} =
-                 Runtime.mint_runner_token(scope, ctx.root, %{"run" => 1})
-      end
-    end
-
     test "needs a Work Item and a positive Run", ctx do
       for id <- ["nope", to_string(Ids.new_work_item_id())] do
-        assert {:error, :not_found} = Runtime.mint_runner_token(@runtime, id, %{"run" => 1})
+        assert {:error, :not_found} = Runtime.mint_runner_token(id, %{"run" => 1})
       end
 
       for attrs <- [%{}, %{"run" => 0}] do
         assert {:error, %Ecto.Changeset{}} =
-                 Runtime.mint_runner_token(@runtime, ctx.root, attrs)
+                 Runtime.mint_runner_token(ctx.root, attrs)
       end
     end
 
@@ -148,7 +139,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
       cancel(ctx)
 
       assert {:error, {:rule, message}} =
-               Runtime.mint_runner_token(@runtime, ctx.root, %{"run" => 1})
+               Runtime.mint_runner_token(ctx.root, %{"run" => 1})
 
       assert message =~ "#{ctx.root} is stopped."
     end
@@ -157,7 +148,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
       accept(ctx)
 
       assert {:error, {:rule, message}} =
-               Runtime.mint_runner_token(@runtime, ctx.root, %{"run" => 1})
+               Runtime.mint_runner_token(ctx.root, %{"run" => 1})
 
       assert message =~ "#{ctx.root} is stopped."
     end
@@ -237,9 +228,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
     test "is only for an admin", ctx do
       token = mint_token(ctx)
 
-      for scope <- [ctx.member, @runtime] do
-        assert {:error, :token_not_found} = Runtime.revoke_runner_token(scope, token)
-      end
+      assert {:error, :token_not_found} = Runtime.revoke_runner_token(ctx.member, token)
 
       assert {:ok, _} = Tokens.fetch(token.id)
     end

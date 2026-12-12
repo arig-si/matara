@@ -20,7 +20,6 @@ defmodule Matara.Runtime.Views.CurrentRun do
     field :work_order_id, TypeID, prefix: Work.work_order_prefix(), type: :uuid
     field :run, :integer, default: 0
     field :heard, :map
-    field :direct_heartbeat, :boolean, default: false
     field :parked, :map
     field :state, :map
     field :session, :map

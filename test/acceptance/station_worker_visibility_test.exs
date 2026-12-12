@@ -10,7 +10,8 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
       request: 4,
       resource: 3,
       resource: 4,
-      runtime_fixture: 1
+      runtime_fixture: 1,
+      runtime_resource: 4
     ]
 
   alias Matara.Accounts
@@ -70,7 +71,10 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
       })
 
     runtime = runtime_fixture(owner_user)
-    first_worker = resource(runtime, :post, "/items/#{root}/runner-token", %{"run" => 1})["token"]
+
+    first_worker =
+      runtime_resource(runtime, :post, "/items/#{root}/runner-token", %{"run" => 1})["token"]
+
     viewer = user_token(user(:viewer)).token
 
     root_item = "/items/#{root}"
@@ -85,7 +89,8 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
         "attachments" => [%{"label" => "Child", "file_sha256" => visible}]
       })
 
-    worker = resource(runtime, :post, "/items/#{child_id}/runner-token", %{"run" => 1})["token"]
+    worker =
+      runtime_resource(runtime, :post, "/items/#{child_id}/runner-token", %{"run" => 1})["token"]
 
     assert resource(worker, :get, "/orders/#{order_id}")["id"] == order_id
     assert resource(worker, :get, "/orders") == []

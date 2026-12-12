@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- **Upgrade matara-docker with Matara.** Give the Runtime its own API under /runtime/v1 (#183)
 - Move the runner into a Runtime context (#177)
 - Remove Work's Wanted; runners follow the Work Item's own state (#181)
 - Follow events with one Subscriber and its Subscription, which can skip events (#179)
@@ -166,6 +167,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Removed
 
+- Remove the unused Floor batch heartbeat, POST /rest/v1/floors/:id/heartbeat (#183)
 - Remove the Matara.Work functions that nothing calls (#138)
 - Remove the old Work (#135). Its tables are dropped, so upgrade onto an empty database.
 - Remove two unused Floor query functions (#61)

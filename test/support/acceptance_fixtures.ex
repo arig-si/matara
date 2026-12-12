@@ -12,6 +12,7 @@ defmodule Matara.AcceptanceFixtures do
 
   @endpoint MataraWeb.Endpoint
   @rest "/rest/v1"
+  @runtime_api "/runtime/v1"
 
   def user(role) do
     user = Matara.AccountsFixtures.user_fixture()
@@ -35,19 +36,30 @@ defmodule Matara.AcceptanceFixtures do
     token
   end
 
-  def request(token, method, path, body \\ %{}) do
+  def request(token, method, path, body \\ %{}), do: send_json(token, method, @rest <> path, body)
+
+  def runtime_request(token, method, path, body \\ %{}),
+    do: send_json(token, method, @runtime_api <> path, body)
+
+  def resource(token, method, path, body \\ %{}),
+    do: data(request(token, method, path, body), method, path)
+
+  def runtime_resource(token, method, path, body \\ %{}),
+    do: data(runtime_request(token, method, path, body), method, path)
+
+  defp send_json(token, method, path, body) do
     encoded_body = if method == :get, do: nil, else: JSON.encode!(body)
 
     build_conn()
     |> put_req_header("accept", "application/json")
     |> put_req_header("content-type", "application/json")
     |> put_req_header("authorization", "Bearer #{token}")
-    |> dispatch(@endpoint, method, @rest <> path, encoded_body)
+    |> dispatch(@endpoint, method, path, encoded_body)
   end
 
-  def resource(token, method, path, body \\ %{}) do
+  defp data(conn, method, path) do
     status = if method == :post and not String.contains?(path, "/actions/"), do: 201, else: 200
-    assert %{"data" => data} = token |> request(method, path, body) |> json_response(status)
+    assert %{"data" => data} = json_response(conn, status)
     data
   end
 end

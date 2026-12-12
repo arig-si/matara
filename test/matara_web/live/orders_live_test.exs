@@ -28,16 +28,12 @@ defmodule MataraWeb.OrdersLiveTest do
                "name" => "build"
              })
 
-    assert {:ok, %{token: token}} = Accounts.issue_runtime_token(owner.email)
-    assert {:ok, runtime} = CrossContext.authenticate_token(token)
-
     %{
       projections: WorkProjections.start(),
       conn: log_in_user(conn, owner),
       viewer: viewer,
       member: member,
-      floor: floor,
-      runtime: runtime
+      floor: floor
     }
   end
 
@@ -52,12 +48,12 @@ defmodule MataraWeb.OrdersLiveTest do
     assert {:ok, _} = Work.act(ctx.viewer, cancelled.root_item_id, "cancel", %{})
 
     assert {:ok, _} =
-             Work.post_ask(runner(ctx, ask), ask.root_item_id, %{
+             Work.post_ask(runner(ask), ask.root_item_id, %{
                "text" => "Which release?"
              })
 
-    return_order(other_customer, runner(ctx, other_customer))
-    return_order(review, runner(ctx, review))
+    return_order(other_customer, runner(other_customer))
+    return_order(review, runner(review))
 
     open_titles =
       Enum.map(
@@ -91,7 +87,7 @@ defmodule MataraWeb.OrdersLiveTest do
     assert {:ok, view, html} = live(ctx.conn, ~p"/orders")
     assert titles(html) == [plain.title, waiting.title]
 
-    raise_approval(runner(ctx, waiting), waiting)
+    raise_approval(runner(waiting), waiting)
 
     html = render(view)
     assert titles(html) == [waiting.title, plain.title]
@@ -151,9 +147,9 @@ defmodule MataraWeb.OrdersLiveTest do
     }
   end
 
-  defp runner(ctx, %{root_item_id: root}) do
+  defp runner(%{root_item_id: root}) do
     assert {:ok, %{token: token}} =
-             Runtime.mint_runner_token(ctx.runtime, root, %{"run" => 1})
+             Runtime.mint_runner_token(root, %{"run" => 1})
 
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope

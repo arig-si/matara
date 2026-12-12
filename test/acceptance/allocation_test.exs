@@ -27,7 +27,10 @@ defmodule Matara.Acceptance.AllocationTest do
       })
 
     runtime = runtime_fixture(user)
-    token = resource(runtime, :post, "/items/#{root}/runner-token", %{"run" => 1})["token"]
+
+    token =
+      runtime_resource(runtime, :post, "/items/#{root}/runner-token", %{"run" => 1})["token"]
+
     assert {:ok, scope} = CrossContext.authenticate_token(token)
 
     %{"id" => child} =

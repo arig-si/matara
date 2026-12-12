@@ -79,7 +79,8 @@ defmodule MataraWeb.Endpoint do
   end
 
   # Let the REST parser handle malformed query strings for the API.
-  defp dashboard_request_logger(%Plug.Conn{path_info: ["rest", "v1" | _]} = conn, _opts), do: conn
+  defp dashboard_request_logger(%Plug.Conn{path_info: [api, "v1" | _]} = conn, _opts)
+       when api in ["rest", "runtime"], do: conn
 
   defp dashboard_request_logger(
          %Plug.Conn{path_info: ["work_orders", _, "git" | _]} = conn,
@@ -98,7 +99,7 @@ defmodule MataraWeb.Endpoint do
   @doc false
   def read_json_body(conn, opts) do
     case Plug.Conn.read_body(conn, opts) do
-      {:ok, "", %Plug.Conn{path_info: ["rest", "v1" | _]} = conn} ->
+      {:ok, "", %Plug.Conn{path_info: [api, "v1" | _]} = conn} when api in ["rest", "runtime"] ->
         {:ok, "", Plug.Conn.put_private(conn, :rest_empty_json_body, true)}
 
       result ->
@@ -155,7 +156,8 @@ defmodule MataraWeb.Endpoint do
        when {resource, collection} in [{"floors", "files"}, {"revisions", "skills"}],
        do: fetch_rest_query(conn)
 
-  defp parse_request(%Plug.Conn{path_info: ["rest", "v1" | _]} = conn, _opts) do
+  defp parse_request(%Plug.Conn{path_info: [api, "v1" | _]} = conn, _opts)
+       when api in ["rest", "runtime"] do
     Plug.Parsers.call(conn, @request_parsers)
   rescue
     _error in [Plug.Parsers.ParseError, InvalidQueryError] ->
