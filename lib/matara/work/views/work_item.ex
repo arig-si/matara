@@ -24,7 +24,6 @@ defmodule Matara.Work.Views.WorkItem do
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItemAttachment
   alias Matara.Work.Views.WorkItemRunner
-  alias Matara.Work.Views.WorkItemWanted
 
   @primary_key {:id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid}
   schema "work_item_views" do
@@ -53,7 +52,6 @@ defmodule Matara.Work.Views.WorkItem do
 
     has_many :attachments, WorkItemAttachment, foreign_key: :work_item_id
     has_one :runner, WorkItemRunner, foreign_key: :id
-    has_one :wanted, WorkItemWanted, foreign_key: :id
 
     has_many :blockers, Blocker,
       foreign_key: :work_item_id,

@@ -138,10 +138,8 @@ defmodule MataraWeb.Rest.InboxTest do
     assert next_chunk(stream) == [:done]
 
     body = Req.get!("#{url}/#{id}/wake", headers: headers).body
-    assert body =~ ~s(event: wanted\ndata: {"ask_id":null,"reason":null,"since":)
-    assert body =~ ~s("value":"stopped"})
 
-    assert without_wanted(body) ==
+    assert body ==
              frame("state", %{state: "cancelled"}) <>
                baseline <> frame("cancelled", %{state: "cancelled"})
   end
@@ -272,12 +270,10 @@ defmodule MataraWeb.Rest.InboxTest do
 
   defp await_frames(stream, expected, buffer \\ "") do
     assert [{:data, bytes}] = next_chunk(stream)
-    received = buffer <> without_wanted(bytes)
+    received = buffer <> bytes
     assert String.starts_with?(expected, received)
     if received != expected, do: await_frames(stream, expected, received)
   end
-
-  defp without_wanted(bytes), do: String.replace(bytes, ~r/event: wanted\ndata: [^\n]*\n\n/, "")
 
   defp next_chunk(%{body: %{ref: ref}} = stream) do
     assert_receive {^ref, _} = message, 2_000

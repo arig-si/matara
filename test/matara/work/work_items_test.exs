@@ -9,11 +9,9 @@ defmodule Matara.Work.WorkItemsTest do
   alias Matara.CrossContext
   alias Matara.Revisions
   alias Matara.Work
-  alias Matara.Work.Projections
   alias Matara.Work.RunnerWatch
   alias Matara.Work.Text
   alias Matara.Work.Views
-  alias Matara.WorkProjections
 
   @runtime %Scope{kind: :runtime}
 
@@ -297,9 +295,7 @@ defmodule Matara.Work.WorkItemsTest do
     end
 
     test "lists a runner found not responding", ctx do
-      projections = WorkProjections.start([Projections.Wanted])
       {:ok, _} = Work.report_actual(@runtime, ctx.root, %{"value" => "running", "run" => 0})
-      WorkProjections.settle(projections)
 
       {:ok, since, 0} =
         DateTime.from_iso8601(Repo.get(Views.WorkItemRunner, ctx.root).actual["since"])

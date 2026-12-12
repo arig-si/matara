@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Remove Work's Wanted; runners follow the Work Item's own state (#181)
 - Follow events with one Subscriber and its Subscription, which can skip events (#179)
 - Check that a changelog entry is one line of at most 110 characters (#180)
 - Write the REST OpenAPI document to docs/openapi.yaml with stable key order (#178)

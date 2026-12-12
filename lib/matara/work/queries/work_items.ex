@@ -14,7 +14,7 @@ defmodule Matara.Work.Queries.WorkItems do
   alias Matara.Work.Worker
 
   @texts [:request_text, :acceptance_text, :commitment_text, :result_text]
-  @preloads [:attachments, :runner, :wanted, :blockers | @texts]
+  @preloads [:attachments, :runner, :blockers | @texts]
 
   def preloads, do: @preloads
 

@@ -67,8 +67,10 @@ Authorization: Bearer <runtime-token>
 
 The list includes a Work Item until Wanted and Actual are both stopped.
 The image comes from `runtime.docker.image` on the Work Order's Revision.
-Image, selected profile and Actual can each be null. A waited Ask sets Wanted
-to `idle` with `reason: "ask"` and the open Ask’s ID in `ask_id`. While the
+Image, selected profile and Actual can each be null. Wanted follows the Work
+Item's state: `running` while it is `in_handoff` or `in_work`, `idle` with
+`reason: "customer"` while it is `pushed_back` or `in_review`, `idle` with
+`reason: "budget"` while it is `paused`, and `stopped` once it has ended. While the
 Runtime's Blocker is open and the Work Item is not stopped, Wanted is `idle`
 with `reason: "held_<reason>"`, where the reason is `gave_up`, `crashes`,
 `not_responding` or `image_incompatible`, and the Blocker's detail in `detail`.
@@ -86,7 +88,7 @@ Authorization: Bearer <runtime-token>
     "station_name": "build",
     "wanted": {
       "value": "running", "run": 0, "since": "2026-11-29T14:10:00Z",
-      "ask_id": null, "reason": null, "detail": null
+      "reason": null, "detail": null
     },
     "actual": null,
     "image": "example.com/matara-runner:1",

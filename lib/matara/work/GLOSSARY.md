@@ -19,9 +19,6 @@ Who a *Work Item* is for: the user who submitted the *Work Order* for its root, 
 **Supplier**:
 The *Station* a *Work Item* is assigned to.
 
-**Wanted**:
-What Work wants of a *Work Item*'s *Worker* right now: running, idle with a reason, or stopped.
-
 **Work Item**:
 A request assigned to a *Supplier* within a *Work Order*.
 
