@@ -332,9 +332,6 @@ defmodule Matara.Work.WorkItemsTest do
       assert message == "Only the Worker of Work Item #{ctx.root} can commit it."
 
       assert {:error, {:forbidden, _}} =
-               Work.change_profile(stranger, ctx.packing, %{"profile" => "default"})
-
-      assert {:error, {:forbidden, _}} =
                Work.create_child_work_item(stranger, ctx.root, %{
                  "title" => "Mine",
                  "request" => "Mine",

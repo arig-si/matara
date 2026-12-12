@@ -101,13 +101,6 @@ defmodule Matara.Work.WorkOrder do
     end
   end
 
-  def change_profile(%__MODULE__{} = work_order, params) do
-    with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
-         :ok <- WorkItem.check(item, :change_profile) do
-      {:ok, [work_item_profile_changed(work_order, item, params)]}
-    end
-  end
-
   def assign_worker(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :assign_worker) do
@@ -504,16 +497,6 @@ defmodule Matara.Work.WorkOrder do
       delta_nano: params.delta_nano,
       old_nano: item.budget_nano,
       new_nano: item.budget_nano + params.delta_nano,
-      changed_by_user_id: params.changed_by_user_id
-    }
-  end
-
-  defp work_item_profile_changed(work_order, item, params) do
-    %WorkItemProfileChanged{
-      work_item_id: item.id,
-      work_order_id: work_order.id,
-      old_profile: item.profile,
-      profile: params.profile,
       changed_by_user_id: params.changed_by_user_id
     }
   end
