@@ -13,7 +13,7 @@ defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
   plug :require_json_object
 
   def create(conn, _params) do
-    case Runtime.raise_approval_request(conn.assigns.work_item, conn.body_params) do
+    case Runtime.raise_approval_request(conn.assigns.work_item_id, conn.body_params) do
       {:ok, :created, record} -> respond(conn, {:ok, record}, :created)
       {:ok, :existing, record} -> respond(conn, {:ok, record})
       {:error, _} = error -> error
@@ -21,19 +21,19 @@ defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
   end
 
   def show(conn, %{id: id}) do
-    item = conn.assigns.work_item
-    respond(conn, Runtime.get_runner_approval_request(item, id, conn.query_params))
+    item_id = conn.assigns.work_item_id
+    respond(conn, Runtime.get_runner_approval_request(item_id, id, conn.query_params))
   end
 
   def close(conn, %{id: id}) do
-    item = conn.assigns.work_item
-    respond(conn, Runtime.close_approval_request(item, id, conn.body_params))
+    item_id = conn.assigns.work_item_id
+    respond(conn, Runtime.close_approval_request(item_id, id, conn.body_params))
   end
 
   def record_diagnostic(conn, %{request_id: request_id}) do
     attrs = Map.put(conn.body_params, "request_id", request_id)
 
-    with :ok <- Runtime.record_untranslatable_permission(conn.assigns.work_item, attrs) do
+    with :ok <- Runtime.record_untranslatable_permission(conn.assigns.work_item_id, attrs) do
       send_resp(conn, :no_content, "")
     end
   end

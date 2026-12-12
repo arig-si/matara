@@ -52,8 +52,9 @@ defmodule Matara.Runtime.UseCases.Runs do
          do: Queries.Runs.extension(scope, item, identifier)
   end
 
-  def report_heartbeat(item, attrs) do
-    with {:ok, run} <- RunReport.heartbeat(attrs),
+  def report_heartbeat(work_item_id, attrs) do
+    with {:ok, item} <- Work.find_work_item(work_item_id),
+         {:ok, run} <- RunReport.heartbeat(attrs),
          do: store_heartbeat(item, run)
   end
 
@@ -69,18 +70,12 @@ defmodule Matara.Runtime.UseCases.Runs do
     end
   end
 
-  def park_runner(item) do
-    current_run = Queries.Runs.current_run_for(item)
-
-    if Work.work_item_ended?(item),
-      do: {:ok, current_run},
-      else: write(item, [parked: parked(current_run.parked, current_run.run, now())], nil)
+  def park_runner(work_item_id) do
+    with {:ok, item} <- Work.find_work_item(work_item_id), do: park(item)
   end
 
-  def clear_parked(item) do
-    if idle_for_budget?(item),
-      do: {:ok, Queries.Runs.current_run_for(item)},
-      else: clear_parked_mark(item)
+  def clear_parked(work_item_id) do
+    with {:ok, item} <- Work.find_work_item(work_item_id), do: unpark(item)
   end
 
   def report_state(work_item_id, attrs) do
@@ -92,8 +87,9 @@ defmodule Matara.Runtime.UseCases.Runs do
          do: {:ok, Queries.Runs.current_run_for(item)}
   end
 
-  def report_session(item, attrs) do
-    with {:ok, facts, output} <- RunReport.session(attrs),
+  def report_session(work_item_id, attrs) do
+    with {:ok, item} <- Work.find_work_item(work_item_id),
+         {:ok, facts, output} <- RunReport.session(attrs),
          {:ok, row} <- store_session(item, facts, output),
          {:ok, _runs} <-
            RunStream.execute(item.id, &WorkItemRuns.report_session(&1, session_params(item, row))),
@@ -253,6 +249,20 @@ defmodule Matara.Runtime.UseCases.Runs do
     if Work.work_item_ended?(item),
       do: {:ok, Queries.Runs.current_run_for(item)},
       else: write(item, [heard: heard(run, now())], run)
+  end
+
+  defp park(item) do
+    current_run = Queries.Runs.current_run_for(item)
+
+    if Work.work_item_ended?(item),
+      do: {:ok, current_run},
+      else: write(item, [parked: parked(current_run.parked, current_run.run, now())], nil)
+  end
+
+  defp unpark(item) do
+    if idle_for_budget?(item),
+      do: {:ok, Queries.Runs.current_run_for(item)},
+      else: clear_parked_mark(item)
   end
 
   defp idle_for_budget?(item), do: item.state == "paused"

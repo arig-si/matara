@@ -1,7 +1,5 @@
 defmodule Matara.WorkOrderPageFixtures do
   @moduledoc false
-  import Matara.WorkFixtures, only: [work_item: 1]
-
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.ByID
@@ -67,7 +65,7 @@ defmodule Matara.WorkOrderPageFixtures do
 
   def work(_ctx, _runner, item_id) do
     {:ok, _} = Runtime.report_state(item_id, %{"value" => "running", "run" => 1})
-    {:ok, _} = Runtime.report_session(work_item(item_id), %{"status" => "working", "run" => 1})
+    {:ok, _} = Runtime.report_session(item_id, %{"status" => "working", "run" => 1})
   end
 
   def child(runner, parent_id, attrs \\ %{}) do

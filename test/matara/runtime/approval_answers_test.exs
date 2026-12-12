@@ -68,7 +68,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
     record_run(runner.subject_id)
 
     {:ok, :created, request} =
-      Runtime.raise_approval_request(work_item(runner.subject_id), %{
+      Runtime.raise_approval_request(runner.subject_id, %{
         "run" => 1,
         "request_id" => Ecto.UUID.generate(),
         "tool_name" => "Bash",
@@ -183,7 +183,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
 
     test "a closed request is not answered", ctx do
       request = raise_request(ctx.supplier)
-      {:ok, _} = Runtime.close_approval_request(work_item(ctx.root), request.id, %{"run" => 1})
+      {:ok, _} = Runtime.close_approval_request(ctx.root, request.id, %{"run" => 1})
 
       assert {:error, {:rule, "ApprovalRequest closed: callback lost"}} =
                Runtime.answer_approval_request(ctx.member, request.id, %{"action" => "reject"})
@@ -194,7 +194,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
       {:ok, _} = Runtime.answer_approval_request(ctx.member, request.id, %{"action" => "reject"})
 
       assert {:ok, %{state: "answered"}} =
-               Runtime.close_approval_request(work_item(ctx.root), request.id, %{"run" => 1})
+               Runtime.close_approval_request(ctx.root, request.id, %{"run" => 1})
 
       assert [] = history("approval_request_closed")
     end

@@ -6,7 +6,6 @@ defmodule MataraWeb.RuntimeApi.RunnerAuth do
 
   alias Matara.Access.Scope
   alias Matara.CrossContext
-  alias Matara.Work
   alias MataraWeb.Rest.BearerAuth
   alias MataraWeb.Rest.Errors
 
@@ -20,9 +19,8 @@ defmodule MataraWeb.RuntimeApi.RunnerAuth do
     conn = put_resp_header(conn, "cache-control", "no-store")
 
     with {:ok, token} <- BearerAuth.bearer_token(conn),
-         {:ok, %Scope{kind: :runner, subject_id: id}} <- CrossContext.authenticate_token(token),
-         {:ok, item} <- Work.find_work_item(id) do
-      assign(conn, :work_item, item)
+         {:ok, %Scope{kind: :runner, subject_id: id}} <- CrossContext.authenticate_token(token) do
+      assign(conn, :work_item_id, id)
     else
       {:ok, %Scope{}} -> refuse(conn)
       {:error, :forbidden} -> refuse(conn)

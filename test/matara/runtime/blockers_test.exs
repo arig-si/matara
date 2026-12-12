@@ -136,7 +136,7 @@ defmodule Matara.Runtime.BlockersTest do
 
   test "a session that gave up raises a Blocker", ctx do
     assert {:ok, %CurrentRun{blocker: %{"reason" => "gave_up", "detail" => "stuck"}}} =
-             Runtime.report_session(work_item(ctx.root), %{
+             Runtime.report_session(ctx.root, %{
                "status" => "gave_up",
                "reason" => "stuck",
                "run" => 0
@@ -166,7 +166,7 @@ defmodule Matara.Runtime.BlockersTest do
     assert %WorkItemRuns{blocker: nil, run: 2} =
              RunStream.rebuild(ctx.work_order.root_work_item_id)
 
-    assert {:error, :conflict} = Runtime.report_heartbeat(work_item(ctx.root), %{"run" => 1})
+    assert {:error, :conflict} = Runtime.report_heartbeat(ctx.root, %{"run" => 1})
 
     assert {:error, {:rule, "Work Item #{ctx.root} has no Blocker from the Runtime to retry."}} ==
              Runtime.retry_runner(ctx.owner, ctx.root, %{})
@@ -175,7 +175,7 @@ defmodule Matara.Runtime.BlockersTest do
   test "the Worker clears the Runtime's Blocker through Work, and the Runtime learns of it",
        ctx do
     {:ok, _} =
-      Runtime.report_session(work_item(ctx.root), %{
+      Runtime.report_session(ctx.root, %{
         "status" => "gave_up",
         "reason" => "stuck",
         "run" => 0
@@ -241,7 +241,7 @@ defmodule Matara.Runtime.BlockersTest do
 
     assert :ok = Watch.sweep(since(ctx, 61), @silence)
     assert %CurrentRun{not_responding_count: 1, run: 1, blocker: nil} = row(ctx)
-    assert {:error, :conflict} = Runtime.report_heartbeat(work_item(ctx.root), %{"run" => 0})
+    assert {:error, :conflict} = Runtime.report_heartbeat(ctx.root, %{"run" => 0})
 
     for run <- 1..2 do
       assert {:ok, _} = running(ctx, run)

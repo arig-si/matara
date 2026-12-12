@@ -639,7 +639,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   end
 
   defp report_session(item, attrs) do
-    with {:ok, runner} <- Runtime.report_session(work_item(item), attrs),
+    with {:ok, runner} <- Runtime.report_session(item, attrs),
          do: {:ok, WorkJson.runner(runner)}
   end
 
@@ -668,7 +668,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
         "arguments" => %{"private" => "Do not expose"}
       }
 
-      assert {:ok, :created, approval} = Runtime.raise_approval_request(work_item(item), attrs)
+      assert {:ok, :created, approval} = Runtime.raise_approval_request(item, attrs)
       approval
     end
   end

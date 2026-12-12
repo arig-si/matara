@@ -11,7 +11,7 @@ defmodule MataraWeb.RuntimeApi.V1.TranscriptController do
   plug :require_json_object
 
   def create(conn, _params),
-    do: respond(conn, Runtime.append_transcript(conn.assigns.work_item, conn.body_params))
+    do: respond(conn, Runtime.append_transcript(conn.assigns.work_item_id, conn.body_params))
 
   def open_api_operation(:create) do
     fields = %{

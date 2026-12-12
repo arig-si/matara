@@ -108,7 +108,7 @@ defmodule MataraWeb.AppTopBarLiveTest do
 
   defp raise_approval(%{root_item_id: item}) do
     assert {:ok, :created, _} =
-             Runtime.raise_approval_request(work_item(item), %{
+             Runtime.raise_approval_request(item, %{
                "run" => 1,
                "request_id" => Ecto.UUID.generate(),
                "tool_name" => "record",

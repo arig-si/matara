@@ -20,11 +20,6 @@ defmodule Matara.WorkFixtures do
   def stranger_scope(work_item_id, station_id \\ nil),
     do: runner_scope(work_item_id, station_id, Ids.new_work_item_id())
 
-  def work_item(work_item_id) do
-    {:ok, item} = Work.find_work_item(to_string(work_item_id))
-    item
-  end
-
   def record_run(work_item_id, run \\ 1) do
     item = Repo.get!(WorkItem, work_item_id)
 

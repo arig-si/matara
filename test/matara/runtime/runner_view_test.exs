@@ -105,7 +105,7 @@ defmodule Matara.Runtime.RunnerViewTest do
       {:ok, _} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 7})
 
       {:ok, _} =
-        Runtime.report_session(work_item(ctx.root), %{"status" => "working", "run" => 0})
+        Runtime.report_session(ctx.root, %{"status" => "working", "run" => 0})
 
       settle(ctx)
 

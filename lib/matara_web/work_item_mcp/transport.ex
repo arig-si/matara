@@ -7,7 +7,6 @@ defmodule MataraWeb.WorkItemMcp.Transport do
   alias Anubis.Server.Transport.StreamableHTTP.Plug, as: StreamableHTTP
   alias Matara.Access.Scope
   alias Matara.Runtime
-  alias Matara.Work
   alias MataraWeb.Endpoint
   alias MataraWeb.Rest.Errors
 
@@ -23,8 +22,7 @@ defmodule MataraWeb.WorkItemMcp.Transport do
          :ok <- allow_method(conn),
          {:ok, conn} <- bind_session(conn, id, get_req_header(conn, @session_header)),
          {:ok, conn} <- decode_request(conn),
-         {:ok, item} <- Work.find_work_item(id),
-         {:ok, _runner} <- Runtime.clear_parked(item) do
+         {:ok, _runner} <- Runtime.clear_parked(id) do
       conn
       |> register_before_send(&empty_accepted_response/1)
       |> StreamableHTTP.call(@transport)

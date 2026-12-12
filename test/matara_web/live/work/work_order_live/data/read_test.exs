@@ -249,7 +249,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       work(ctx, child_runner, child.id)
 
       {:ok, _} =
-        Runtime.report_session(work_item(child.id), %{
+        Runtime.report_session(child.id, %{
           "status" => "gave_up",
           "run" => 1,
           "reason" => "Station setup failed (exit status 7)."

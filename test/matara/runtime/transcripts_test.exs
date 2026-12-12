@@ -49,11 +49,7 @@ defmodule Matara.Runtime.TranscriptsTest do
   end
 
   defp append(ctx, jsonl, extra \\ %{}),
-    do:
-      Runtime.append_transcript(
-        work_item(ctx.root),
-        Map.merge(%{"turn" => 1, "jsonl" => jsonl}, extra)
-      )
+    do: Runtime.append_transcript(ctx.root, Map.merge(%{"turn" => 1, "jsonl" => jsonl}, extra))
 
   defp read(ctx, attempt \\ nil) do
     {:ok, body} = Runtime.read_transcript(ctx.viewer, ctx.root, attempt)
@@ -167,7 +163,7 @@ defmodule Matara.Runtime.TranscriptsTest do
           {%{"turn" => 1, "jsonl" => "{}\n", "file" => "nope", "from" => 0}, :file},
           {%{"turn" => 1, "jsonl" => "{}\n", "from" => 0}, :file}
         ] do
-      assert {:error, changeset} = Runtime.append_transcript(work_item(ctx.root), attrs)
+      assert {:error, changeset} = Runtime.append_transcript(ctx.root, attrs)
       assert Map.has_key?(errors_on(changeset), field)
     end
 
@@ -181,6 +177,9 @@ defmodule Matara.Runtime.TranscriptsTest do
 
     assert {:error, {:forbidden, message}} = Runtime.read_transcript(ctx.supplier, ctx.root, nil)
     assert message == "Only a user can read the Transcript of Work Item #{ctx.root}."
+
+    assert {:error, :not_found} =
+             Runtime.append_transcript("nope", %{"turn" => 1, "jsonl" => "{}\n"})
 
     assert {:error, :not_found} = Runtime.read_transcript(ctx.owner, "nope", nil)
     assert {:error, changeset} = Runtime.read_transcript(ctx.owner, ctx.root, "0")

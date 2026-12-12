@@ -1,7 +1,12 @@
 defmodule MataraWeb.RuntimeApiTest do
   use MataraWeb.ConnCase, async: false
 
+  import Ecto.Query
   import Matara.AcceptanceFixtures
+
+  alias Matara.Repo
+  alias Matara.Work
+  alias Matara.Work.Views.WorkItem
 
   @refused "Only a Runtime Implementation can call this route."
   @runner_refused "Only the Runner of a Work Item can call /runtime/v1/runner."
@@ -53,28 +58,7 @@ defmodule MataraWeb.RuntimeApiTest do
   end
 
   test "reports on the Work Item the runner token names", ctx do
-    %{"id" => floor} = resource(ctx.owner, :post, "/floors", %{"name" => "Runner"})
-
-    [%{"default_revision_id" => revision}] = runtime_resource(ctx.runtime, :get, "/floors")
-
-    %{"data" => [%{"id" => group}]} =
-      ctx.owner |> request(:get, "/revisions/#{revision}/groups") |> json_response(200)
-
-    resource(ctx.owner, :post, "/revisions/#{revision}/stations", %{
-      "group_id" => group,
-      "name" => "lead"
-    })
-
-    %{"root_item_id" => item} =
-      resource(ctx.owner, :post, "/orders", %{
-        "floor_id" => floor,
-        "title" => "Delivery",
-        "request" => "Deliver",
-        "budget_nano" => 100
-      })
-
-    %{"token" => runner} =
-      runtime_resource(ctx.runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
+    %{item: item, runner: runner} = launch_runner(ctx)
 
     assert %{"work_item_id" => ^item} =
              runtime_resource(runner, :put, "/runner/heartbeat", %{"run" => 1})
@@ -91,6 +75,36 @@ defmodule MataraWeb.RuntimeApiTest do
     assert runner
            |> runtime_request(:put, "/runner/heartbeat", %{"run" => 1})
            |> json_response(401)
+  end
+
+  test "refuses a runner token once its Work Item ended over an hour ago", ctx do
+    %{item: item, runner: runner} = launch_runner(ctx)
+    resource(ctx.owner, :post, "/items/#{item}/actions/cancel", %{"reason" => "Late"})
+
+    assert runner |> runtime_request(:put, "/runner/parked") |> response(204)
+
+    {:ok, id} = Work.parse_work_item_id(item)
+    ended_at = DateTime.shift(DateTime.utc_now(), hour: -1, second: -1)
+    {1, _} = Repo.update_all(where(WorkItem, id: ^id), set: [ended_at: ended_at])
+
+    assert runner |> runtime_request(:put, "/runner/parked") |> json_response(401)
+  end
+
+  test "answers a bad request of a runner in the REST error shape", ctx do
+    %{runner: runner} = launch_runner(ctx)
+
+    conn =
+      build_conn()
+      |> put_req_header("authorization", "Bearer #{runner}")
+      |> put_req_header("content-type", "application/json")
+
+    for path <- ["/runtime/v1/runner/transcript", "/runtime/v1/runner/approval-requests"] do
+      assert %{"errors" => %{"detail" => "Malformed request"}} =
+               conn |> post(path, "{") |> json_response(400)
+
+      assert %{"errors" => %{"request" => ["requires a JSON object"]}} =
+               conn |> post(path, "") |> json_response(422)
+    end
   end
 
   test "answers a bad request in the REST error shape", ctx do
@@ -130,5 +144,32 @@ defmodule MataraWeb.RuntimeApiTest do
       |> post("/mcp", "{}")
 
     assert %{"errors" => %{"detail" => ^detail}} = json_response(conn, 403)
+  end
+
+  defp launch_runner(ctx) do
+    %{"id" => floor} = resource(ctx.owner, :post, "/floors", %{"name" => "Runner"})
+
+    [%{"default_revision_id" => revision}] = runtime_resource(ctx.runtime, :get, "/floors")
+
+    %{"data" => [%{"id" => group}]} =
+      ctx.owner |> request(:get, "/revisions/#{revision}/groups") |> json_response(200)
+
+    resource(ctx.owner, :post, "/revisions/#{revision}/stations", %{
+      "group_id" => group,
+      "name" => "lead"
+    })
+
+    %{"root_item_id" => item} =
+      resource(ctx.owner, :post, "/orders", %{
+        "floor_id" => floor,
+        "title" => "Delivery",
+        "request" => "Deliver",
+        "budget_nano" => 100
+      })
+
+    %{"token" => runner} =
+      runtime_resource(ctx.runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
+
+    %{item: item, runner: runner}
   end
 end
