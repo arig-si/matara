@@ -3,6 +3,8 @@ defmodule MataraWeb.Rest.V1.OrderController do
 
   import MataraWeb.Rest.Schemas, only: [enum: 1, id: 0, integer: 1, nullable: 1]
 
+  alias Matara.CrossContext
+  alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -24,13 +26,13 @@ defmodule MataraWeb.Rest.V1.OrderController do
 
   def show(conn, scope, %{id: id}) do
     order = Work.get_work_order!(scope, id)
-    render(conn, :detail, order: {order, Work.work_order_approval_waiting?(order.id)})
+    render(conn, :detail, order: {order, Runtime.work_order_approval_waiting?(order.id)})
   end
 
   def history(conn, scope, %{id: id} = params) do
     params = Map.take(params, ~w(after before limit order kind))
 
-    with {:ok, page} <- Work.list_history(scope, id, params),
+    with {:ok, page} <- CrossContext.list_history(scope, id, params),
          do: render(conn, :history, page: page)
   end
 
@@ -83,7 +85,7 @@ defmodule MataraWeb.Rest.V1.OrderController do
           Operation.parameter(
             :kind,
             :query,
-            Schemas.array(enum(Work.history_kinds())),
+            Schemas.array(enum(CrossContext.history_kinds())),
             "History kinds",
             style: :form,
             explode: false

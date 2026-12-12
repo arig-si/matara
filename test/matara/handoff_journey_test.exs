@@ -10,6 +10,7 @@ defmodule Matara.HandoffJourneyTest do
   alias Matara.EventStore
   alias Matara.Repo
   alias Matara.Revisions
+  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Codec
   alias Matara.Work.Events.WorkItemSpendReported
@@ -40,7 +41,7 @@ defmodule Matara.HandoffJourneyTest do
     root = to_string(order.root_work_item_id)
     order_id = to_string(order.id)
 
-    assert {:ok, %{token: token}} = Work.mint_runner_token(root, %{"run" => 1})
+    assert {:ok, %{token: token}} = Runtime.mint_runner_token(root, %{"run" => 1})
     assert {:ok, runner} = authenticate_token(token)
 
     assert {:error, {:forbidden, _}} =
@@ -80,7 +81,7 @@ defmodule Matara.HandoffJourneyTest do
              Work.act(customer, root, "change_budget", %{"delta_nano" => 1})
 
     assert {:ok, %{session: %{"status" => "gave_up"}}} =
-             Work.report_session(runner, root, %{
+             Runtime.report_session(runner, root, %{
                "status" => "gave_up",
                "reason" => "Stuck",
                "run" => 0
@@ -90,7 +91,7 @@ defmodule Matara.HandoffJourneyTest do
 
     assert %{blockers: [%{reason: "gave_up"}]} = item(customer, root)
 
-    assert {:ok, _} = Work.act(customer, root, "retry", %{})
+    assert {:ok, _} = CrossContext.act_on_item(customer, root, "retry", %{})
     WorkProjections.settle(projections)
     assert %{blockers: []} = item(customer, root)
 
@@ -120,7 +121,7 @@ defmodule Matara.HandoffJourneyTest do
     WorkProjections.settle(projections)
 
     assert {:ok, %{data: [rejection]}} =
-             Work.list_history(customer, order_id, %{"kind" => "rejected"})
+             CrossContext.list_history(customer, order_id, %{"kind" => "rejected"})
 
     assert %{detail: %{"attempt" => 1}, texts: %{"reason" => "One more pass"}} = rejection
 
@@ -145,18 +146,18 @@ defmodule Matara.HandoffJourneyTest do
       Work.submit_work_order(owner, Map.put(attrs, "floor_id", floor.id))
 
     root = to_string(root)
-    {:ok, %{token: parent_token}} = Work.mint_runner_token(root, %{"run" => 1})
+    {:ok, %{token: parent_token}} = Runtime.mint_runner_token(root, %{"run" => 1})
     {:ok, parent} = authenticate_token(parent_token)
 
     {:ok, child} =
       Work.create_child(parent, root, Map.put(attrs, "supplying_station_id", build.id))
 
     assert {:ok, %{blocker: %{"reason" => "crashes"}}} =
-             Work.report_actual(child.id, %{"value" => "crashed", "crashes" => 3})
+             Runtime.report_state(child.id, %{"value" => "crashed", "crashes" => 3})
 
     WorkProjections.settle(projections)
     assert %{blockers: [%{reason: "crashes"}]} = item(owner, child.id)
-    assert {:ok, _} = Work.act(owner, to_string(child.id), "retry", %{})
+    assert {:ok, _} = CrossContext.act_on_item(owner, to_string(child.id), "retry", %{})
     WorkProjections.settle(projections)
     assert %{blockers: []} = item(owner, child.id)
   end

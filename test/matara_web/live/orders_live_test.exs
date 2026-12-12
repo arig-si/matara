@@ -9,6 +9,7 @@ defmodule MataraWeb.OrdersLiveTest do
   alias Matara.CrossContext
   alias Matara.Repo
   alias Matara.Revisions
+  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views
   alias Matara.WorkProjections
@@ -148,7 +149,7 @@ defmodule MataraWeb.OrdersLiveTest do
 
   defp runner(%{root_item_id: root}) do
     assert {:ok, %{token: token}} =
-             Work.mint_runner_token(root, %{"run" => 1})
+             Runtime.mint_runner_token(root, %{"run" => 1})
 
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
@@ -156,7 +157,7 @@ defmodule MataraWeb.OrdersLiveTest do
 
   defp raise_approval(runner, %{root_item_id: item}) do
     assert {:ok, :created, _} =
-             Work.raise_approval_request(runner, item, %{
+             Runtime.raise_approval_request(runner, item, %{
                "request_id" => Ecto.UUID.generate(),
                "tool_name" => "record",
                "title" => "Record a label",

@@ -18,7 +18,7 @@ defmodule MataraWeb.RuntimeApiTest do
           {:get, "/floors"},
           {:get, "/floors/#{floor}/runs"},
           {:post, "/items/#{id}/runner-token"},
-          {:put, "/items/#{id}/actual"}
+          {:put, "/items/#{id}/run/state"}
         ] do
       assert %{"errors" => %{"detail" => @refused}} =
                ctx.owner |> runtime_request(method, path) |> json_response(403)

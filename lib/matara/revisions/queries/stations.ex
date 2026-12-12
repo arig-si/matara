@@ -12,6 +12,41 @@ defmodule Matara.Revisions.Queries.Stations do
 
   def stations, do: from(station in Station)
 
+  def station_names(station_ids) do
+    from(station in Station,
+      where: station.id in ^station_ids,
+      select: {station.id, station.name}
+    )
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  def launch_details(station_ids) do
+    from(station in Station,
+      join: revision in assoc(station, :revision),
+      where: station.id in ^station_ids,
+      select:
+        {station.id,
+         %{
+           name: station.name,
+           profiles: station.profiles,
+           setup: station.setup,
+           extensions: station.extensions,
+           revision_id: revision.id,
+           revision_number: revision.number,
+           floor_id: revision.floor_id,
+           image:
+             fragment(
+               "CASE WHEN json_typeof(? #> '{docker,image}') = 'string' THEN ? #>> '{docker,image}' END",
+               revision.runtime,
+               revision.runtime
+             )
+         }}
+    )
+    |> Repo.all()
+    |> Map.new()
+  end
+
   def station_counts(revision_ids) do
     from(station in Station,
       where: station.revision_id in ^revision_ids,

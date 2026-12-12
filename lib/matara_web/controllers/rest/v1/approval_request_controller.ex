@@ -4,7 +4,7 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
   import MataraWeb.Rest.Operations, only: [write: 5]
   import MataraWeb.Rest.Schemas, only: [object: 1]
 
-  alias Matara.Work
+  alias Matara.Runtime
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
   alias OpenApiSpex.Operation
@@ -13,16 +13,16 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
   plug :require_json_object
 
   def index(conn, scope, _params),
-    do: respond(conn, Work.list_approval_requests(scope, conn.query_params))
+    do: respond(conn, Runtime.list_approval_requests(scope, conn.query_params))
 
   def show(conn, scope, %{id: id}),
-    do: respond(conn, {:ok, Work.get_approval_request!(scope, id)})
+    do: respond(conn, {:ok, Runtime.get_approval_request!(scope, id)})
 
   def answer(conn, scope, %{id: id}),
-    do: respond(conn, Work.answer_approval_request(scope, id, conn.body_params))
+    do: respond(conn, Runtime.answer_approval_request(scope, id, conn.body_params))
 
   def create(conn, scope, %{item_id: item_id}) do
-    case Work.raise_approval_request(scope, item_id, conn.body_params) do
+    case Runtime.raise_approval_request(scope, item_id, conn.body_params) do
       {:ok, :created, record} -> respond(conn, {:ok, record}, :created)
       {:ok, :existing, record} -> respond(conn, {:ok, record})
       {:error, _} = error -> error
@@ -30,15 +30,15 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
   end
 
   def runner_show(conn, scope, %{item_id: item_id, id: id}),
-    do: respond(conn, Work.get_runner_approval_request(scope, item_id, id))
+    do: respond(conn, Runtime.get_runner_approval_request(scope, item_id, id))
 
   def close(conn, scope, %{item_id: item_id, id: id}),
-    do: respond(conn, Work.close_approval_request(scope, item_id, id))
+    do: respond(conn, Runtime.close_approval_request(scope, item_id, id))
 
   def record_diagnostic(conn, scope, %{item_id: item_id, request_id: request_id}) do
     attrs = Map.put(conn.body_params, "request_id", request_id)
 
-    with :ok <- Work.record_untranslatable_permission(scope, item_id, attrs) do
+    with :ok <- Runtime.record_untranslatable_permission(scope, item_id, attrs) do
       send_resp(conn, :no_content, "")
     end
   end

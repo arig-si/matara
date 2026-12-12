@@ -104,17 +104,9 @@ defmodule Matara.Work.InboxWording do
   end
 
   defp describe(%BlockerRaised{work_item_id: id} = event, _actor, _text, _entry) do
-    cause =
-      case event.reason do
-        "image_incompatible" -> "The Runtime rejected the Station image for Work Item #{id}"
-        "crashes" -> "The Station supplying Work Item #{id} kept crashing on it"
-        "not_responding" -> "The Station supplying Work Item #{id} stopped responding on it"
-        "gave_up" -> "The Station supplying Work Item #{id} gave up on it"
-        reason -> "The Worker of Work Item #{id} is blocked (#{reason})"
-      end
-
-    "#{cause}, and it raised a Blocker that stays open until it is cleared. Why:\n#{event.detail}\n" <>
-      "retry(item_id: \"#{id}\", reason?) clears the Runtime's Blocker and starts it again as it is; " <>
+    "The Worker of Work Item #{id} is blocked (#{event.reason}), and it raised a Blocker " <>
+      "that stays open until it is cleared. Why:\n#{event.detail}\n" <>
+      "retry(item_id: \"#{id}\", reason?) clears the Blocker and starts it again as it is; " <>
       "amend_work_item(item_id: \"#{id}\", reply, title?, request?, acceptance?) changes it first and sends it back to handoff; " <>
       "cancel(item_id: \"#{id}\", reason?) drops it. (reject is only for a result it returned.)"
   end

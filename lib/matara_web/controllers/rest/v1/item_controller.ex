@@ -4,6 +4,7 @@ defmodule MataraWeb.Rest.V1.ItemController do
   import MataraWeb.Rest.Schemas, only: [object: 1, object: 2, required_text: 1]
 
   alias Matara.CrossContext
+  alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -18,9 +19,7 @@ defmodule MataraWeb.Rest.V1.ItemController do
   end
 
   def show(conn, scope, %{id: id}) do
-    item = Work.get_work_item!(scope, id)
-    waiting? = MapSet.member?(Work.approval_waiting_work_item_ids([item.id]), item.id)
-    render(conn, :show, item: {item, waiting?})
+    render(conn, :show, item: CrossContext.get_item!(scope, id))
   end
 
   def children(conn, scope, %{id: id} = params) do
@@ -35,12 +34,13 @@ defmodule MataraWeb.Rest.V1.ItemController do
   end
 
   def act(conn, scope, %{id: id, action: action}) do
-    with {:ok, item} <- Work.act(scope, id, action, conn.body_params),
+    with {:ok, item} <- CrossContext.act_on_item(scope, id, action, conn.body_params),
          {:ok, view} <- push_back_view(scope, id, action),
-         do: render(conn, :act, item: item, push_back_view: view)
+         do:
+           render(conn, :act, item: item, run: Runtime.current_run(item.id), push_back_view: view)
   end
 
-  defp push_back_view(scope, id, "push_back"), do: Work.get_runner_view(scope, id)
+  defp push_back_view(scope, id, "push_back"), do: Runtime.get_runner_view(scope, id)
   defp push_back_view(_scope, _id, _action), do: {:ok, nil}
 
   def open_api_operation(:index), do: Operations.page(:list_items, "ItemListEntry", [:id])

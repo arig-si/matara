@@ -207,7 +207,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
     work_order = Work.get_work_order!(scope, id)
 
     with {:ok, item} <-
-           Work.act(
+           CrossContext.act_on_item(
              scope,
              to_string(work_order.root_work_item_id),
              @root_actions[tool],

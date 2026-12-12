@@ -6,9 +6,10 @@ defmodule Matara.Work.WaitingTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
+  alias Matara.Runtime
+  alias Matara.Runtime.Queries.Approvals
   alias Matara.Work
   alias Matara.Work.Ids
-  alias Matara.Work.Queries
   alias Matara.Work.Queries.Asks
   alias Matara.Work.Text
   alias Matara.Work.Views
@@ -83,7 +84,7 @@ defmodule Matara.Work.WaitingTest do
 
   defp raise_request(runner) do
     {:ok, :created, request} =
-      Work.raise_approval_request(runner, runner.subject_id, %{
+      Runtime.raise_approval_request(runner, runner.subject_id, %{
         "request_id" => Ecto.UUID.generate(),
         "tool_name" => "Bash",
         "title" => "Run the tests",
@@ -168,63 +169,63 @@ defmodule Matara.Work.WaitingTest do
       raised_at = ctx.request.raised_at
 
       assert [%{work_order_id: ^work_order_id, count: 1, oldest_at: ^raised_at}] =
-               Repo.all(Queries.Approvals.waiting_by_work_order(ctx.member))
+               Repo.all(Approvals.waiting_by_work_order(ctx.member))
 
-      assert [%{count: 1}] = Repo.all(Queries.Approvals.waiting_by_work_order(ctx.owner))
-      assert [] = Repo.all(Queries.Approvals.waiting_by_work_order(ctx.stranger))
+      assert [%{count: 1}] = Repo.all(Approvals.waiting_by_work_order(ctx.owner))
+      assert [] = Repo.all(Approvals.waiting_by_work_order(ctx.stranger))
     end
 
     test "lists the waiting requests of a Work Order with their Work Item and Station", ctx do
       {:ok, child_id} = Ids.parse_work_item_id(ctx.child)
 
       assert {:ok, %{data: [request]}} =
-               Work.list_waiting_approval_requests(ctx.member, ctx.work_order_id, %{})
+               Runtime.list_waiting_approval_requests(ctx.member, ctx.work_order_id, %{})
 
       assert %{work_item_id: ^child_id, station_name: "packer", title: "Run the tests"} = request
 
       assert {:ok, %{data: []}} =
-               Work.list_waiting_approval_requests(ctx.stranger, ctx.work_order_id, %{})
+               Runtime.list_waiting_approval_requests(ctx.stranger, ctx.work_order_id, %{})
 
       assert {:error, :not_found} =
-               Work.list_waiting_approval_requests(ctx.member, missing_work_order_id(), %{})
+               Runtime.list_waiting_approval_requests(ctx.member, missing_work_order_id(), %{})
 
       {:ok, _} =
-        Work.answer_approval_request(ctx.owner, ctx.request.id, %{"action" => "allow_once"})
+        Runtime.answer_approval_request(ctx.owner, ctx.request.id, %{"action" => "allow_once"})
 
       assert {:ok, %{data: []}} =
-               Work.list_waiting_approval_requests(ctx.member, ctx.work_order_id, %{})
+               Runtime.list_waiting_approval_requests(ctx.member, ctx.work_order_id, %{})
     end
 
     test "tells whether a Work Order and Work Items have a waiting request", ctx do
       {:ok, child_id} = Ids.parse_work_item_id(ctx.child)
       {:ok, root_id} = Ids.parse_work_item_id(ctx.root)
 
-      assert Work.work_order_approval_waiting?(ctx.work_order.id)
-      assert Work.approval_waiting_work_item_ids([root_id, child_id]) == MapSet.new([child_id])
+      assert Runtime.work_order_approval_waiting?(ctx.work_order.id)
+      assert Runtime.approval_waiting_work_item_ids([root_id, child_id]) == MapSet.new([child_id])
 
       {:ok, _} =
-        Work.answer_approval_request(ctx.owner, ctx.request.id, %{"action" => "reject"})
+        Runtime.answer_approval_request(ctx.owner, ctx.request.id, %{"action" => "reject"})
 
-      refute Work.work_order_approval_waiting?(ctx.work_order.id)
-      assert Work.approval_waiting_work_item_ids([child_id]) == MapSet.new()
+      refute Runtime.work_order_approval_waiting?(ctx.work_order.id)
+      assert Runtime.approval_waiting_work_item_ids([child_id]) == MapSet.new()
     end
   end
 
   test "counts the Work Orders that need a user, and refuses a runner", ctx do
-    assert Work.needs_you_work_order_count(ctx.member) == {:ok, 0}
+    assert CrossContext.needs_you_order_count(ctx.member) == {:ok, 0}
 
     to_member = ask(ctx.supplier, ctx.root, "Which door?")
     request = raise_request(ctx.packer)
-    assert Work.needs_you_work_order_count(ctx.member) == {:ok, 1}
-    assert Work.needs_you_work_order_count(ctx.owner) == {:ok, 1}
-    assert Work.needs_you_work_order_count(ctx.stranger) == {:ok, 0}
-    assert Work.needs_you_work_order_count(ctx.supplier) == {:error, :forbidden}
+    assert CrossContext.needs_you_order_count(ctx.member) == {:ok, 1}
+    assert CrossContext.needs_you_order_count(ctx.owner) == {:ok, 1}
+    assert CrossContext.needs_you_order_count(ctx.stranger) == {:ok, 0}
+    assert CrossContext.needs_you_order_count(ctx.supplier) == {:error, :forbidden}
 
     {:ok, _} = Work.answer_ask(ctx.member, to_member, %{"answer" => "Back"})
-    assert Work.needs_you_work_order_count(ctx.member) == {:ok, 1}
+    assert CrossContext.needs_you_order_count(ctx.member) == {:ok, 1}
 
-    {:ok, _} = Work.answer_approval_request(ctx.owner, request.id, %{"action" => "reject"})
-    assert Work.needs_you_work_order_count(ctx.member) == {:ok, 0}
+    {:ok, _} = Runtime.answer_approval_request(ctx.owner, request.id, %{"action" => "reject"})
+    assert CrossContext.needs_you_order_count(ctx.member) == {:ok, 0}
   end
 
   test "tells whether a Floor has Work Orders", ctx do

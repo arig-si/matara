@@ -146,7 +146,7 @@ defmodule MataraWeb.Router do
     get "/floors", FloorController, :index
     get "/floors/:id/runs", RunController, :index
     post "/items/:id/runner-token", RunController, :mint_token
-    put "/items/:id/actual", RunController, :report_actual
+    put "/items/:id/run/state", RunController, :report_state
   end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development

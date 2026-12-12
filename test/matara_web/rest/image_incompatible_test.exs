@@ -56,18 +56,18 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
       order: order,
       child: child,
       item: "/items/#{child}",
-      actual: "/items/#{child}/actual",
+      state_path: "/items/#{child}/run/state",
       report: %{"value" => @kind, "run" => 3, "reason" => "  " <> @reason <> " \n"}
     }
   end
 
   test "image rejection is Runtime-only and requires a positive run and a bounded reason", ctx do
-    assert response(runtime_request(ctx.owner, :put, ctx.actual, ctx.report), 403)
+    assert response(runtime_request(ctx.owner, :put, ctx.state_path, ctx.report), 403)
 
     runner =
       runtime_resource(ctx.runtime, :post, ctx.item <> "/runner-token", %{"run" => 1})["token"]
 
-    assert response(runtime_request(runner, :put, ctx.actual, ctx.report), 403)
+    assert response(runtime_request(runner, :put, ctx.state_path, ctx.report), 403)
 
     for {field, body} <- [
           {"run", Map.delete(ctx.report, "run")},
@@ -80,29 +80,29 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
           {"crashes", Map.put(ctx.report, "crashes", 0)}
         ] do
       assert %{"errors" => %{^field => [_]}} =
-               ctx.runtime |> runtime_request(:put, ctx.actual, body) |> json_response(422)
+               ctx.runtime |> runtime_request(:put, ctx.state_path, body) |> json_response(422)
     end
   end
 
   test "image rejection immediately blocks the active launch and exact replay adds no history",
        ctx do
-    runtime_resource(ctx.runtime, :put, ctx.actual, %{
+    runtime_resource(ctx.runtime, :put, ctx.state_path, %{
       "value" => "running",
       "run" => 3,
       "crashes" => 2
     })
 
     assert response(
-             runtime_request(ctx.runtime, :put, ctx.actual, %{ctx.report | "run" => 2}),
+             runtime_request(ctx.runtime, :put, ctx.state_path, %{ctx.report | "run" => 2}),
              409
            )
 
-    conn = runtime_request(ctx.runtime, :put, ctx.actual, ctx.report)
+    conn = runtime_request(ctx.runtime, :put, ctx.state_path, ctx.report)
     assert %{"data" => receipt} = json_response(conn, 200)
-    assert_operation_response(conn, "report_actual")
+    assert_operation_response(conn, "report_run_state")
 
     assert %{
-             "actual" => %{"value" => @kind, "run" => 3, "reason" => @reason, "crashes" => 2},
+             "state" => %{"value" => @kind, "run" => 3, "reason" => @reason, "crashes" => 2},
              "blocker" => %{"reason" => @kind, "detail" => @reason, "run" => 3}
            } = receipt
 
@@ -112,8 +112,8 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
            } = settled_item(ctx)
 
     assert Enum.any?(runtime_resource(ctx.runtime, :get, "/floors/#{ctx.floor}/runs"), fn run ->
-             run["work_item_id"] == ctx.child and run["wanted"]["reason"] == @held and
-               run["wanted"]["detail"] == @reason
+             run["work_item_id"] == ctx.child and run["desired_state"]["reason"] == @held and
+               run["desired_state"]["detail"] == @reason
            end)
 
     history_path = "/orders/#{ctx.order}/history"
@@ -125,7 +125,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
                  &1["detail"]["detail"] == @reason)
            )
 
-    assert runtime_resource(ctx.runtime, :put, ctx.actual, %{ctx.report | "reason" => @reason}) ==
+    assert runtime_resource(ctx.runtime, :put, ctx.state_path, %{ctx.report | "reason" => @reason}) ==
              receipt
 
     Matara.WorkProjections.settle(ctx.projections)
@@ -133,18 +133,18 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
 
     assert {:ok, inbox} = Reads.call("inbox", ctx.customer, %{})
     assert inbox =~ @reason
-    assert inbox =~ "rejected the Station image"
+    assert inbox =~ "is blocked (image_incompatible)"
 
     assert %{"blockers" => []} = resource(ctx.lead_runner, :post, ctx.item <> "/actions/retry")
     assert %{"blockers" => []} = settled_item(ctx)
-    assert %{"wanted" => %{"value" => "running", "run" => 4}} = run(ctx)
+    assert %{"desired_state" => %{"value" => "running", "run" => 4}} = run(ctx)
 
-    assert response(runtime_request(ctx.runtime, :put, ctx.actual, ctx.report), 409)
+    assert response(runtime_request(ctx.runtime, :put, ctx.state_path, ctx.report), 409)
 
     new_reason = "The Station image has no Git on PATH."
 
-    assert %{"blocker" => %{"reason" => @kind}, "actual" => %{"run" => 4, "crashes" => 2}} =
-             runtime_resource(ctx.runtime, :put, ctx.actual, %{
+    assert %{"blocker" => %{"reason" => @kind}, "state" => %{"run" => 4, "crashes" => 2}} =
+             runtime_resource(ctx.runtime, :put, ctx.state_path, %{
                ctx.report
                | "run" => 4,
                  "reason" => new_reason
@@ -156,10 +156,13 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
 
     resource(ctx.lead_runner, :post, ctx.item <> "/actions/cancel")
     assert %{"state" => "cancelled"} = settled_item(ctx)
-    assert %{"wanted" => %{"value" => "stopped", "run" => 4}} = run(ctx)
+    assert %{"desired_state" => %{"value" => "stopped", "run" => 4}} = run(ctx)
 
-    assert %{"actual" => %{"value" => "stopped", "run" => 4, "crashes" => 2}} =
-             runtime_resource(ctx.runtime, :put, ctx.actual, %{"value" => "stopped", "run" => 4})
+    assert %{"state" => %{"value" => "stopped", "run" => 4, "crashes" => 2}} =
+             runtime_resource(ctx.runtime, :put, ctx.state_path, %{
+               "value" => "stopped",
+               "run" => 4
+             })
   end
 
   defp run(ctx) do

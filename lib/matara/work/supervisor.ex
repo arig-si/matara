@@ -10,12 +10,8 @@ defmodule Matara.Work.Supervisor do
 
   @impl true
   def init(_opts) do
-    children = [Matara.Work.Partition] ++ watch() ++ subscribers()
+    children = [Matara.Work.Partition] ++ subscribers()
     Supervisor.init(children, strategy: :one_for_one)
-  end
-
-  defp watch do
-    if Environment.sandbox?(), do: [], else: [Matara.Work.RunnerWatch]
   end
 
   defp subscribers do
@@ -24,9 +20,7 @@ defmodule Matara.Work.Supervisor do
     else
       [
         {Subscriber, Projections.Inbox.projection()},
-        {Subscriber, Projections.History.projection()},
-        {Subscriber, Projections.ApprovalClosing.projection()},
-        {Subscriber, Projections.RunnerBlockers.projection()}
+        {Subscriber, Projections.History.projection()}
       ]
     end
   end

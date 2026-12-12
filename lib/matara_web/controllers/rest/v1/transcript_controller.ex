@@ -3,7 +3,7 @@ defmodule MataraWeb.Rest.V1.TranscriptController do
 
   import MataraWeb.Rest.Schemas, only: [counter: 1]
 
-  alias Matara.Work
+  alias Matara.Runtime
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
   alias OpenApiSpex.Operation
@@ -12,10 +12,10 @@ defmodule MataraWeb.Rest.V1.TranscriptController do
   plug :require_json_object when action != :browser_show
 
   def create(conn, scope, %{id: id}),
-    do: respond(conn, Work.append_transcript(scope, id, conn.body_params))
+    do: respond(conn, Runtime.append_transcript(scope, id, conn.body_params))
 
   def show(conn, scope, %{id: id} = params) do
-    with {:ok, body} <- Work.read_transcript(scope, id, params["attempt"]) do
+    with {:ok, body} <- Runtime.read_transcript(scope, id, params["attempt"]) do
       conn
       |> put_resp_header("cache-control", "no-store")
       |> put_resp_header("x-content-type-options", "nosniff")

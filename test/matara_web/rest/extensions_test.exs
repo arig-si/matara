@@ -2,7 +2,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
   use MataraWeb.ConnCase, async: true
 
   import Matara.AcceptanceFixtures
-  import Matara.Work, only: [extension_for_runner: 3]
+  import Matara.Runtime, only: [extension_for_runner: 3]
   import OpenApiSpex.TestAssertions
 
   alias Matara.Accounts
@@ -272,7 +272,11 @@ defmodule MataraWeb.Rest.ExtensionsTest do
       "default_revision_id" => fork
     })
 
-    runtime_resource(runtime, :put, "/items/#{item}/actual", %{"value" => "running", "run" => 1})
+    runtime_resource(runtime, :put, "/items/#{item}/run/state", %{
+      "value" => "running",
+      "run" => 1
+    })
+
     next = runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 2})["token"]
 
     assert {:error, {:forbidden, _}} = extension_for_runner(scope, item, @identifier)

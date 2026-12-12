@@ -13,6 +13,7 @@ defmodule MataraWeb.Rest.InboxTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
+  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views.WorkItemInbox
   alias Matara.WorkProjections
@@ -39,10 +40,8 @@ defmodule MataraWeb.Rest.InboxTest do
 
     item_id = to_string(work_order.root_work_item_id)
 
-    {:ok, %{token: runtime_token}} =
-      Accounts.issue_runtime_token(customer.user.email)
-
-    {:ok, %{token: token}} = Work.mint_runner_token(item_id, %{"run" => 1})
+    {:ok, %{token: runtime_token}} = Accounts.issue_runtime_token(customer.user.email)
+    {:ok, %{token: token}} = Runtime.mint_runner_token(item_id, %{"run" => 1})
     {:ok, runner} = CrossContext.authenticate_token(token)
 
     %{
@@ -250,7 +249,7 @@ defmodule MataraWeb.Rest.InboxTest do
     assert closed_revision > revision
     assert next_approval_revision(stream) == closed_revision
 
-    runtime_resource(runtime, :put, item_path <> "/actual", %{"value" => "running", "run" => 2})
+    runtime_resource(runtime, :put, item_path <> "/run/state", %{"value" => "running", "run" => 2})
 
     assert %{"errors" => %{"detail" => "Approval run ended"}} =
              runner |> request(:get, "#{requests_path}/#{id}", %{}) |> json_response(409)
