@@ -30,6 +30,24 @@ defmodule MataraWeb.RuntimeApiTest do
              runtime_resource(ctx.runtime, :get, "/floors")
   end
 
+  test "answers a bad request in the REST error shape", ctx do
+    path = "/runtime/v1/items/#{Ecto.UUID.generate()}/runner-token"
+
+    conn =
+      build_conn()
+      |> put_req_header("authorization", "Bearer #{ctx.runtime}")
+      |> put_req_header("content-type", "application/json")
+
+    assert %{"errors" => %{"detail" => "Malformed request"}} =
+             conn |> post(path, "{") |> json_response(400)
+
+    assert %{"errors" => %{"request" => ["requires a JSON object"]}} =
+             conn |> post(path, "") |> json_response(422)
+
+    assert %{"errors" => %{"detail" => "Malformed request"}} =
+             conn |> get("/runtime/v1/floors?after=%FF") |> json_response(400)
+  end
+
   test "refuses a runtime token outside the Runtime API", ctx do
     detail = "Only users and runners can call this route. The Runtime calls /runtime/v1."
 

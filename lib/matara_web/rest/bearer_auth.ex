@@ -4,7 +4,6 @@ defmodule MataraWeb.Rest.BearerAuth do
 
   import Plug.Conn
 
-  alias Matara.Access.Scope
   alias Matara.CrossContext
   alias MataraWeb.Rest.Errors
 
@@ -17,18 +16,23 @@ defmodule MataraWeb.Rest.BearerAuth do
   def call(conn, format) do
     conn = put_resp_header(conn, "cache-control", "no-store")
 
-    case authenticate(conn) do
-      {:ok, %Scope{} = scope} -> assign(conn, :current_scope, scope)
-      {:ok, :runtime} -> conn |> forbidden(format, @runtime_refused) |> halt()
+    with {:ok, token} <- bearer_token(conn),
+         {:ok, scope} <- CrossContext.authenticate_token(token) do
+      assign(conn, :current_scope, scope)
+    else
+      {:error, :forbidden} -> conn |> forbidden(format, @runtime_refused) |> halt()
       _ -> conn |> unauthenticated(format) |> halt()
     end
   end
 
-  def authenticate(conn) do
+  def bearer_token(conn) do
     with [authorization] <- get_req_header(conn, "authorization"),
          [scheme, token] <- String.split(authorization, " ", trim: true),
-         "bearer" <- String.downcase(scheme, :ascii),
-         do: CrossContext.authenticate_token(token)
+         "bearer" <- String.downcase(scheme, :ascii) do
+      {:ok, token}
+    else
+      _ -> :error
+    end
   end
 
   def unauthenticated(conn, :text) do

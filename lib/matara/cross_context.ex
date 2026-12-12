@@ -198,12 +198,20 @@ defmodule Matara.CrossContext do
   end
 
   def authenticate_token(raw) do
-    case {:token, Tokens.fetch_by_raw(raw)} do
-      {:token, {:ok, token}} ->
-        to_owner(token, &Accounts.authenticate_token/1, &Work.authenticate_runner_token/1)
+    with {:ok, token} <- fetch_raw_token(raw) do
+      case Accounts.authenticate_runtime_token(token) do
+        :ok -> {:error, :forbidden}
+        {:error, _} -> token_scope(token)
+      end
+    end
+  end
 
-      {:token, {:error, :not_found}} ->
-        {:error, :token_not_found}
+  def authenticate_runtime_token(raw) do
+    with {:ok, token} <- fetch_raw_token(raw) do
+      case Accounts.authenticate_runtime_token(token) do
+        :ok -> :ok
+        {:error, _} -> with {:ok, _scope} <- token_scope(token), do: {:error, :forbidden}
+      end
     end
   end
 
@@ -228,6 +236,16 @@ defmodule Matara.CrossContext do
              &Work.revoke_runner_token(scope, &1)
            )
   end
+
+  defp fetch_raw_token(raw) do
+    case Tokens.fetch_by_raw(raw) do
+      {:ok, token} -> {:ok, token}
+      {:error, :not_found} -> {:error, :token_not_found}
+    end
+  end
+
+  defp token_scope(token),
+    do: to_owner(token, &Accounts.authenticate_token/1, &Work.authenticate_runner_token/1)
 
   defp fetch_token(id) do
     case Tokens.fetch(id) do
