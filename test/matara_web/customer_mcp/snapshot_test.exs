@@ -7,9 +7,10 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
+  alias Matara.Runtime
+  alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
   alias Matara.Work.Views.WorkItem
-  alias Matara.Work.Views.WorkItemRunner
   alias Matara.Work.Views.WorkOrderHistoryEntry
   alias Matara.WorkProjections
   alias MataraWeb.CustomerMcp.Snapshot
@@ -106,9 +107,13 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              "title" => "Record delivery"
            }
 
-    assert Work.work_order_approval_waiting?(Work.get_work_order!(admin, order).id)
+    assert Runtime.work_order_approval_waiting?(Work.get_work_order!(admin, order).id)
     assert {:ok, %{data: items}} = CrossContext.list_items(admin, order, %{})
-    assert for({item, true} <- items, do: to_string(item.id)) == [grandchild]
+
+    assert for(%{item: item, approval_waiting: true} <- items, do: to_string(item.id)) == [
+             grandchild
+           ]
+
     assert length(items) > 1
 
     for reader <- [member, admin] do
@@ -260,7 +265,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
         budget_nano: 1
       })
 
-      Repo.insert!(%WorkItemRunner{id: id, work_order_id: TypeID.from_string!(order)})
+      Repo.insert!(%CurrentRun{id: id, work_order_id: TypeID.from_string!(order)})
     end
 
     actual = report_waiting(ctx, grandchild)
@@ -291,7 +296,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     since = DateTime.to_iso8601(@early)
     silence = %{"since" => since, "run" => 0, "heard_at" => since}
 
-    update_runner(grandchild, silences: 1, heard: %{"at" => since, "run" => 0})
+    update_runner(grandchild, not_responding_count: 1, heard: %{"at" => since, "run" => 0})
 
     {:ok, blocker} =
       Work.raise_blocker(worker_scope(grandchild), grandchild, %{
@@ -333,8 +338,8 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     crash = child(runner, root, ctx.build)
     image = child(runner, root, ctx.sibling)
 
-    assert {:ok, %{blocker: %{"reason" => "crashes"}, actual: actual}} =
-             report_actual(ctx.runtime, crash, %{
+    assert {:ok, %{blocker: %{"reason" => "crashes"}, state: actual}} =
+             report_state(ctx.runtime, crash, %{
                "value" => "crashed",
                "crashes" => 3,
                "reason" => "Exited",
@@ -342,7 +347,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              })
 
     assert {:ok, %{blocker: %{"reason" => "image_incompatible"}}} =
-             report_actual(ctx.runtime, image, %{
+             report_state(ctx.runtime, image, %{
                "value" => "image_incompatible",
                "reason" => "Missing support",
                "run" => 1
@@ -380,7 +385,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              }
            } = snapshot(ctx.submitter, order)
 
-    assert %{actual: %{"value" => "image_incompatible"}, blockers: []} =
+    assert %{run: %{state: %{"value" => "image_incompatible"}}, blockers: []} =
              act(ctx.owner, image, "retry", %{})
 
     assert %{"trouble" => %{"data" => [%{"work_item_id" => ^crash}], "next_after" => nil}} =
@@ -604,7 +609,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   end
 
   defp runner(runtime, item) do
-    assert {:ok, %{token: token}} = Work.mint_runner_token(runtime, item, %{"run" => 1})
+    assert {:ok, %{token: token}} = Runtime.mint_runner_token(runtime, item, %{"run" => 1})
     assert {:ok, scope} = authenticate_token(token)
     scope
   end
@@ -622,22 +627,24 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   end
 
   defp act(scope, item, action, args) do
-    assert {:ok, result} = Work.act(scope, item, action, args)
-    WorkJson.work_item(result)
+    assert {:ok, result} = CrossContext.act_on_item(scope, item, action, args)
+    WorkJson.work_item(result, Runtime.current_run(result.id))
   end
 
   defp report_spend(runner, item, attrs) do
     with {:ok, _state} <- Work.report_spend(runner, item, attrs),
-         do: {:ok, WorkJson.work_item(Work.get_work_item!(runner, item))}
+         do:
+           {:ok,
+            runner |> CrossContext.get_item!(item) |> then(&WorkJson.work_item(&1.item, &1.run))}
   end
 
-  defp report_actual(runtime, item, attrs) do
-    with {:ok, runner} <- Work.report_actual(runtime, item, attrs),
+  defp report_state(runtime, item, attrs) do
+    with {:ok, runner} <- Runtime.report_state(runtime, item, attrs),
          do: {:ok, WorkJson.runner(runner)}
   end
 
   defp report_session(runner, item, attrs) do
-    with {:ok, runner} <- Work.report_session(runner, item, attrs),
+    with {:ok, runner} <- Runtime.report_session(runner, item, attrs),
          do: {:ok, WorkJson.runner(runner)}
   end
 
@@ -666,14 +673,14 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
         "arguments" => %{"private" => "Do not expose"}
       }
 
-      assert {:ok, :created, approval} = Work.raise_approval_request(runner, item, attrs)
+      assert {:ok, :created, approval} = Runtime.raise_approval_request(runner, item, attrs)
       approval
     end
   end
 
   defp report_waiting(ctx, item) do
-    assert {:ok, %{actual: actual}} =
-             report_actual(ctx.runtime, item, %{
+    assert {:ok, %{state: actual}} =
+             report_state(ctx.runtime, item, %{
                "value" => "waiting",
                "waiting_for" => "dependency",
                "reason" => "Waiting for input",
@@ -689,7 +696,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   defp update_runner(id, fields) do
     %{work_order_id: work_order_id} = item = Repo.get!(WorkItem, TypeID.from_string!(id))
 
-    Repo.insert!(struct(WorkItemRunner, [id: item.id, work_order_id: work_order_id] ++ fields),
+    Repo.insert!(struct(CurrentRun, [id: item.id, work_order_id: work_order_id] ++ fields),
       on_conflict: {:replace, Keyword.keys(fields)},
       conflict_target: :id
     )

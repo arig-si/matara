@@ -34,13 +34,13 @@ generation in the JSON `run` field for each launch.
 The mint returns HTTP 201 with `data.id` and `data.token`. See the
 [Runtime API](runtime-api.md).
 
-The Runtime chooses `max(actual.run + 1, wanted.run)`, treating missing
-Actual as run 0. The first launch uses run 1 when Wanted starts at run 0.
-The Runtime reports Actual as running before creating the container and
+The Runtime chooses `max(state.run + 1, desired_state.run)`, treating a missing
+state as run 0. The first launch uses run 1 when the desired state starts at run 0.
+The Runtime reports the Run's state as running before creating the container and
 gives that generation to the runner. Extension calls use the generation bound
 to the token at minting, including calls before any report. Matara accepts
-heartbeat, Session and Actual reports at or above stored `actual.run`. A lower
-generation returns 409 without changing the item. `wanted.run` requests a
+heartbeat, Session and state reports at or above the stored `state.run`. A lower
+generation returns 409 without changing the item. `desired_state.run` requests a
 replacement. Minting assigns the runner of that generation as the Worker of
 the Work Item; a bearer of an earlier generation is then refused with 403, and
 minting for a generation below the assigned one returns 409.
@@ -100,11 +100,11 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 | `GET /items/{id}` | 200 with the item detail. The item's runner bearer also gets `held_nano` and `unallocated_nano` next to `budget_nano` and `spent_nano`, all as integer nanodollars. These totals use the same allocation calculation as the `budget` tool. Spend includes descendant spend. Held is the sum of positive unspent budgets of open direct children. Unallocated can be negative. The paginated `GET /items/{id}/children` gives the direct-child allocation rows. |
 | `POST /items/{id}/inbox` | Empty request. Reads up to 100 entries for the runner's item, oldest first. A budget pause leaves the entries unread. Otherwise the read advances the cursor. 200 with `entries[{seq,text}],pending,text`. The cursor is shared with MCP. `pending` counts the entries left unread. |
 | `GET /items/{id}/wake` | Send `Accept: text/event-stream`. Read the response as SSE. |
-| `PUT /items/{id}/heartbeat` | Send `{"run":1}` for assignment run 1. 200 with the item and `heard:{at,run}` when active. The first direct heartbeat selects direct silence tracking for the item. |
+| `PUT /items/{id}/heartbeat` | Send `{"run":1}` for assignment run 1. 200 with the item and `heard:{at,run}` when active. The first direct heartbeat selects direct not-responding tracking for the item. |
 | `PUT /items/{id}/session` | Send `status,run` and the status-specific fields below. 200 with the updated item. |
 | `POST /items/{id}/spend` | Send `amount_nano,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,estimate,model`. Convert USD to whole nanodollars, rounding half up. 200 with the updated item and `filed,spend_report_id,amount_nano`. Zero yields `filed:false,spend_report_id:null,amount_nano:0` and creates no record. Counts above signed 64-bit max are clamped. A lost reply is ambiguous, so skip automatic retries for spend. |
 | `POST /items/{id}/transcript` | Send JSON `{turn,attempt?,file?,from?,jsonl}`, with raw JSONL in the UTF-8 string. Keep complete lines at part boundaries and each part at or below 1 MiB of raw UTF-8. Pair the stable file UUID with its byte offset for retries. 200 with `id,seq,work_item_id,attempt,turn,size,created_at`. A duplicate gives the original receipt. A new part after the item cap gives `seq:0,size:0`. |
-| `PUT /items/{id}/parked` | Empty request. 204 with no body. The first call sets `parked_since` for the wanted run. Spend and authenticated MCP activity clear it. |
+| `PUT /items/{id}/parked` | Empty request. 204 with no body. The first call sets `parked_since` for the desired run. Spend and authenticated MCP activity clear it. |
 | `POST /items/{id}/blockers` | Send `reason` (at most 100 characters), `detail?` and `id?` (a `blk_` ID that makes the raise idempotent). 201 with the Blocker `id,item_id,reason,detail,raised_by,raised_at,cleared_at`. Only the Worker of the item may raise one. A child's Blocker goes to the parent's inbox. |
 | `POST /items/{id}/blockers/{blocker_id}/clear` | Send `reason?`. 200 with the cleared Blocker. The Worker, the customer and members may clear it. |
 
@@ -113,7 +113,7 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 The supplier-bearer agent view includes `work_item_id,order_id,floor_id,floor_name,revision_id,revision_number,kind,title,request,attempt,
 acceptance,state,pending,handoff_rounds,push_back_round,commitment,result,
 budget_nano,spent_nano,customer_id,submitted_by,customer_station_name,
-attachments,station,profile,stations,actual,session`. The item states are
+attachments,station,profile,stations,run`. The item states are
 `in_handoff,pushed_back,in_work,paused,in_review,accepted,cancelled`.
 Subtract `push_back_round` from `handoff_rounds` for rounds remaining.
 The Floor name is current. The JSON integer `revision_number` comes from the
@@ -130,8 +130,9 @@ Work Order's pinned Revision.
 - `stations` lists allowed destinations in position and ID order.
   Each has `name,title,job,load,profiles`. Their profiles have
   `name,harness,model,effort,when,cost_hint,recommended`.
-- `actual` and `session` are null or the stored item facts. Actual has
-  `value,waiting_for,reason,crashes,run,since`. Session has
+- `run` is null or the current Run: `number,state,session`. Its `state` and
+  `session` are null or the stored facts. The state has
+  `value,waiting_for,reason,crashes,run,since`. The session has
   `status,waiting_for,until,reason,retry,retries,turn,run,since`.
 - `attachments` entries have `label,url,sha256,size,media_type`. For a File,
   require the exact item-relative attachment path from the table, then
@@ -248,13 +249,10 @@ object and use `Content-Type: application/json`. Paths below are relative to
 
 | Method and path | Request and response |
 | --- | --- |
-| `GET /items/{item_id}/approval-session` | Query `run`. Returns `200` with `data.epoch`. |
-| `PUT /items/{item_id}/approval-session` | Send `run`, `runner_session_id` and `expected_epoch`. Returns `200` with `data` containing `run`, `runner_session_id` and `epoch`. |
-| `DELETE /items/{item_id}/approval-session` | Query `run` and `runner_session_id`. Releases ownership and closes waiting callbacks with `204`. |
-| `PUT /items/{item_id}/approval-diagnostics/{request_id}` | Send `run`, `runner_session_id` and `tool_name` under the same ownership fence. Returns `204` on creation or an identical retry. |
-| `POST /items/{item_id}/approval-requests` | Send `run`, `runner_session_id`, `request_id`, `tool_name`, `title`, `arguments`, `reason` and `offered_actions`. Returns the record under `data`, with `201` on creation or `200` on an identical retry. |
-| `GET /items/{item_id}/approval-requests/{id}` | Query `run` and `runner_session_id`. Returns `200` with the record under `data`. |
-| `PUT /items/{item_id}/approval-requests/{id}/close` | Send `run` and `runner_session_id`. Withdraws a lost callback with `200` and the record under `data`. |
+| `PUT /items/{item_id}/approval-diagnostics/{request_id}` | Send `tool_name`. Returns `204` on creation or an identical retry. |
+| `POST /items/{item_id}/approval-requests` | Send `request_id`, `tool_name`, `title`, `arguments`, `reason` and `offered_actions`. Returns the record under `data`, with `201` on creation or `200` on an identical retry. |
+| `GET /items/{item_id}/approval-requests/{id}` | Returns `200` with the record under `data`. |
+| `PUT /items/{item_id}/approval-requests/{id}/close` | Withdraws a lost callback with `200` and the record under `data`. |
 
 Generate a fresh session UUID per ACP connection and assigned run. Read the
 epoch and claim in the background. Retry “Approval run is not running yet”
@@ -284,8 +282,7 @@ record ID and offered action and consume the responder once if its run and
 connection are still live. Cancel the callback on `closed`, an ended or
 replaced owner, `401`, `403`, or `404` after a receipt. Keep callbacks across
 transient disconnects and retry transient HTTP failures with bounded request
-timeouts. Withdraw lost callbacks and release the session when the ACP
-connection ends.
+timeouts. Withdraw lost callbacks when the ACP connection ends.
 
 Users use a user bearer to list waiting requests at
 `GET /approval-requests`, read a record at `GET /approval-requests/{id}`,
@@ -295,7 +292,7 @@ The list accepts `work_order_id`, `limit` and `after`, and returns
 
 Conflicts return `409` with `errors.detail`. Invalid input returns `422`
 with field errors. An already answered request can still be read with the
-user GET, including after its runner session ends.
+user GET, including after its Run ends.
 
 ### Reports and retries
 
@@ -308,7 +305,7 @@ field. Deadlines are RFC 3339. For a model-account wait use
 | `working` | `turn?` |
 | `idle` | `reason?` |
 | `waiting` for a model account | `waiting_for,until?,reason?,turn?` |
-| `waiting` for an approval | `waiting_for: "approval",turn,runner_session_id` |
+| `waiting` for an approval | `waiting_for: "approval",turn` |
 | `retrying` | `until,retry,retries,reason?,turn?` |
 | `gave_up` | `reason,turn?,setup_output?` |
 
@@ -329,8 +326,7 @@ stays out of report responses, runner item projections, History, the transcript,
 model input and runner logs. Matara clears it when another report omits it or
 when the Blocker is cleared.
 
-After a raise receipt, report the approval wait with the owning session UUID
-and a positive turn. Report `working` again when the last callback is released
+After a raise receipt, report the approval wait with a positive turn. Report `working` again when the last callback is released
 and the turn continues. Keep heartbeats and ACP updates active during the wait.
 
 Keep the five-second heartbeat loop and send a beat on resume. The next

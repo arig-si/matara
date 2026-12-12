@@ -2,11 +2,11 @@
 
 1. Read one installation-wide Runtime token from a file and use it to list Floors.
 2. Read the runs for each Floor.
-3. Use Wanted, Actual, the image and the selected Profile to decide which
+3. Use the desired state, the state, the image and the selected Profile to decide which
    runners to start, keep running, replace or stop.
 4. Mint a Work Item token bound to the assigned generation for each runner
    you start, and pass it to that runner.
-5. Report changes to Actual. Each runner sends its own heartbeat.
+5. Report changes to the Run's state. Each runner sends its own heartbeat.
 
 Run `bin/runtime-token OWNER_EMAIL FILE` from the Matara release with access
 to the release database. The email must identify an existing owner. The command
@@ -19,19 +19,20 @@ page size is 50. Pass `next_after` as `?after=...` until it is null.
 
 ## Launch generations
 
-Use `max(actual.run + 1, wanted.run)`, treating missing Actual as run 0.
-The first launch uses run 1 when Wanted starts at run 0. Report Actual as
+Use `max(state.run + 1, desired_state.run)`, treating a missing state as run 0.
+The first launch uses run 1 when the desired state starts at run 0. Report the state as
 running before creating the container, and pass the same generation to the
 runner as `MATARA_RUN`.
-For ordinary reports, a generation below stored `actual.run` returns 409
-without changing the item. `wanted.run` requests a replacement. Image
-rejections also observe the Wanted generation floor.
+For ordinary reports, a generation below stored `state.run` returns 409
+without changing the item. `desired_state.run` requests a replacement. Image
+rejections also observe the desired state's generation floor.
 
 Keep the item's home and work volumes when replacing a runner. Session
 recovery belongs to the runner. Matara raises a Blocker on the Work Item for
-an image rejection, a give-up, repeated crashes and repeated silences, as the
-principal of the current Run, and starts no new Run while it is open. The
-silence detail reports the count and the heartbeat threshold in seconds.
+an image rejection, a give-up, repeated crashes and a Run found not responding
+too often, as the principal of the current Run, and starts no new Run while it
+is open. The not-responding detail reports the count and the heartbeat
+threshold in seconds.
 A member, the customer or the Worker of the Work Item may clear it through
 `POST /rest/v1/items/{id}/actions/retry`, which clears the Runtime's Blocker,
 or `POST /rest/v1/items/{id}/blockers/{blocker_id}/clear`.
@@ -65,13 +66,13 @@ Authorization: Bearer <runtime-token>
 
 ## List a Floor's runs
 
-The list includes a Work Item until Wanted and Actual are both stopped.
+The list includes a Work Item until its desired state and state are both stopped.
 The image comes from `runtime.docker.image` on the Work Order's Revision.
-Image, selected profile and Actual can each be null. Wanted follows the Work
+Image, selected profile and state can each be null. The desired state follows the Work
 Item's state: `running` while it is `in_handoff` or `in_work`, `idle` with
 `reason: "customer"` while it is `pushed_back` or `in_review`, `idle` with
 `reason: "budget"` while it is `paused`, and `stopped` once it has ended. While the
-Runtime's Blocker is open and the Work Item is not stopped, Wanted is `idle`
+Runtime's Blocker is open and the Work Item is not stopped, the desired state is `idle`
 with `reason: "held_<reason>"`, where the reason is `gave_up`, `crashes`,
 `not_responding` or `image_incompatible`, and the Blocker's detail in `detail`.
 
@@ -86,11 +87,11 @@ Authorization: Bearer <runtime-token>
     "work_item_id": "019adaa0-0000-7000-8000-000000000004",
     "supplying_station_id": "019adaa0-0000-7000-8000-000000000003",
     "station_name": "build",
-    "wanted": {
+    "desired_state": {
       "value": "running", "run": 0, "since": "2026-11-29T14:10:00Z",
       "reason": null, "detail": null
     },
-    "actual": null,
+    "state": null,
     "image": "example.com/matara-runner:1",
     "profile": {
       "name": "default", "harness": "codex", "model": "gpt-6.2-sol",
@@ -121,17 +122,17 @@ HTTP 201
 {"data":{"id":"019adaa0-0000-7000-8000-000000000005","token":"<runner-token>"}}
 ```
 
-## Report Actual
+## Report the Run's state
 
 Ordinary reports use `running`, `waiting`, `suspended`, `stopped`, or
 `crashed` for `value`.
 Send `waiting_for` only with `waiting`, where it is required. The report
 also accepts `reason` and `crashes`. Send `run` explicitly when launching.
 If omitted, the report keeps the stored generation, or uses zero for an item
-without Actual.
+without a state.
 
 ```http
-PUT /rest/v1/items/019adaa0-0000-7000-8000-000000000004/actual HTTP/1.1
+PUT /rest/v1/items/019adaa0-0000-7000-8000-000000000004/run/state HTTP/1.1
 Authorization: Bearer <runtime-token>
 Content-Type: application/json
 
@@ -144,7 +145,7 @@ HTTP 200 (selected response fields)
 {
   "data": {
     "id": "019adaa0-0000-7000-8000-000000000004",
-    "actual": {
+    "state": {
       "value": "running", "run": 1, "since": "2026-11-29T14:10:01Z",
       "crashes": 0, "waiting_for": null, "reason": null
     }
@@ -165,17 +166,17 @@ integer `run` explicitly and give a nonblank human-readable `reason` of at most
 {"value":"image_incompatible","run":17,"reason":"The Station image cannot execute /bin/sh."}
 ```
 
-A new rejection requires Wanted to be `running`. The response immediately
-shows the typed Actual and the runner's `blocker` with reason
-`image_incompatible` and the reason in `detail`; the runs list shows Wanted
+A new rejection requires the desired state to be `running`. The response immediately
+shows the typed state and the runner's `blocker` with reason
+`image_incompatible` and the reason in `detail`; the runs list shows the desired state
 `idle` with reason `held_image_incompatible` and the same detail. Repeating
 the same generation and reason leaves the Blocker and history unchanged.
 Reports below either generation floor return 409, as do new rejections while
-Wanted is idle or stopped. While the Blocker is open, late launch reports
-cannot replace the typed Actual. Report `stopped` normally for terminal
+the desired state is idle or stopped. While the Blocker is open, late launch reports
+cannot replace the typed state. Report `stopped` normally for terminal
 cleanup.
 
-Clearing the Blocker raises `wanted.run` past the rejected generation. A
+Clearing the Blocker raises `desired_state.run` past the rejected generation. A
 delayed copy of the rejection now returns 409. The next launch checks the
 image again with a fresh generation and keeps the item's home and work
 volumes.

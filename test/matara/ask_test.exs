@@ -6,6 +6,7 @@ defmodule Matara.AskTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
+  alias Matara.Runtime
   alias Matara.Work
   alias Matara.WorkProjections
 
@@ -95,7 +96,7 @@ defmodule Matara.AskTest do
                   detail: %{"ask_id" => ^customer_ask_id}
                 }
               ]
-            }} = Work.list_history(submitter, order, %{"kind" => "ask_answered"})
+            }} = CrossContext.list_history(submitter, order, %{"kind" => "ask_answered"})
 
     assert {:ok, %{id: another_ask}} =
              Work.post_ask(lead_runner, root, %{"text" => "When should it ship?"})
@@ -117,7 +118,7 @@ defmodule Matara.AskTest do
   end
 
   defp runner(runtime, item) do
-    assert {:ok, %{token: token}} = Work.mint_runner_token(runtime, item, %{"run" => 1})
+    assert {:ok, %{token: token}} = Runtime.mint_runner_token(runtime, item, %{"run" => 1})
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
   end

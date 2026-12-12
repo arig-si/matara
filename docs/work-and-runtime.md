@@ -20,7 +20,7 @@ sequenceDiagram
     note over RT: wi_x should have Run 1
     Docker->>Web: list the Floor's Runs
     Web->>RT: list Runs
-    RT-->>Docker: wi_x: Run 1 wanted
+    RT-->>Docker: wi_x: Run 1, desired running
     Docker->>Web: Run 1 is running
     Web->>RT: record Run 1's state
     Docker->>Web: credential for wi_x, Run 1
@@ -68,3 +68,13 @@ sequenceDiagram
     Work-->>Runner: 403: not the Worker of wi_x
     end
 ```
+
+## Where each part lives
+
+- `Matara.Work` knows Work Orders, Work Items, Asks, Blockers and the Worker. It knows nothing of Runs, and its events are in the `work` partition. It serves the Worker's view of a Work Item (its customer, attachments, unread entries, the Stations it may hand off to and their load) and refuses a Worker's commands while the Work Item is paused.
+- `Matara.Runtime` knows Runs, Heartbeats, reports, runner tokens, Approval Requests and Transcripts. Its events (`runs.*`) are in the `runtime` partition. It records its own History of Approval Requests. It reads no other context's tables and knows only its own concepts:
+  - From Work it takes each Work Item's state, and decides from it what it wants of the Run. Once a Work Item has ended, the Runtime accepts no Heartbeat for it, raises or answers no Approval Request on it, and stops watching it. Work also says who may answer an Approval Request, which Work Item or Work Order an event ended, and which Work Items are on a Floor.
+  - From Revisions and Floors it takes only what launching a Runner needs: a Station's image, Profiles, setup, extensions, and the names it shows.
+  - It acts as any Worker would through the `Matara.Work` facade, and listens to Work's events: `ApprovalClosing` closes the Approval Requests of what an event stopped, `RaisedBlockers` raises its Blockers in Work, and `ClearedBlockers` learns when one is cleared.
+- `Matara.CrossContext` puts the two together for the screens: each Work Item with its current Run and waiting Approval Requests, the troubled Work Items, the "needs you" counts, a Work Order's History with the Runtime's approval entries merged in, and the retry action.
+- `.reach.exs` lets the `runtime` layer use `work`, forbids the other way round, forbids the Runtime to call below the `Matara.Work`, `Matara.Revisions` and `Matara.Floors` facades, and forbids it the facade functions that hand out queries (`Revisions.stations/0`, `Revisions.revisions/0`, `Floors.floors_including_deleted/0`).

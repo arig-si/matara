@@ -3,7 +3,7 @@ defmodule MataraWeb.Rest.V1.RunController do
 
   import MataraWeb.Rest.Schemas, only: [counter: 1, enum: 1, object: 1, object: 2]
 
-  alias Matara.Work
+  alias Matara.Runtime
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
   alias OpenApiSpex.Schema
@@ -11,14 +11,14 @@ defmodule MataraWeb.Rest.V1.RunController do
   plug :require_json_object
 
   def index(conn, scope, %{id: id} = params),
-    do: respond(conn, Work.list_runs(scope, id, page_params(params)))
+    do: respond(conn, Runtime.list_runs(scope, id, page_params(params)))
 
   def heartbeat(conn, scope, %{id: id}),
-    do: respond(conn, Work.report_heartbeats(scope, id, conn.body_params))
+    do: respond(conn, Runtime.report_heartbeats(scope, id, conn.body_params))
 
-  def report_actual(conn, scope, %{id: id}) do
-    with {:ok, runner} <- Work.report_actual(scope, id, conn.body_params),
-         do: render(conn, :actual, runner: runner)
+  def report_state(conn, scope, %{id: id}) do
+    with {:ok, current_run} <- Runtime.report_state(scope, id, conn.body_params),
+         do: render(conn, :state, current_run: current_run)
   end
 
   def open_api_operation(:index) do
@@ -26,7 +26,7 @@ defmodule MataraWeb.Rest.V1.RunController do
     |> Operations.page("Run", [:id])
     |> Map.put(
       :description,
-      "Runtime only. Includes items until Wanted and Actual are both stopped."
+      "Runtime only. Includes items until their desired state and state are both stopped."
     )
   end
 
@@ -48,7 +48,7 @@ defmodule MataraWeb.Rest.V1.RunController do
     Operations.build(:report_heartbeat, Operations.path_parameters([:id]), response, 200, body)
   end
 
-  def open_api_operation(:report_actual) do
+  def open_api_operation(:report_state) do
     fields = %{
       reason: Schemas.nullable(Schemas.text(2_000)),
       crashes: counter(0),
@@ -58,7 +58,7 @@ defmodule MataraWeb.Rest.V1.RunController do
     waiting =
       Map.merge(fields, %{value: enum(["waiting"]), waiting_for: Schemas.required_text(200)})
 
-    values = Schemas.actual_value().enum -- ~w(waiting image_incompatible)
+    values = Schemas.run_state_value().enum -- ~w(waiting image_incompatible)
     other = Map.put(fields, :value, enum(values))
 
     image_incompatible =
@@ -82,10 +82,11 @@ defmodule MataraWeb.Rest.V1.RunController do
       ]
     }
 
-    Operations.write(:report_actual, "Runner", [:id], schema,
+    Operations.write(:report_run_state, "Runner", [:id], schema,
       description:
-        "Runtime only. An image rejection below the stored Actual or Wanted generation conflicts. " <>
-          "A new rejection requires Wanted running and immediately holds the Work Item."
+        "Runtime only. An image rejection below the run of the stored state or desired state " <>
+          "conflicts. A new rejection requires the desired state running and immediately holds " <>
+          "the Work Item."
     )
   end
 end

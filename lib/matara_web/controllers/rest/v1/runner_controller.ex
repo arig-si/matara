@@ -6,6 +6,7 @@ defmodule MataraWeb.Rest.V1.RunnerController do
   import MataraWeb.Rest.Schemas,
     only: [counter: 1, enum: 1, nullable: 1, object: 1, object: 2, text: 0, text: 1]
 
+  alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -15,7 +16,7 @@ defmodule MataraWeb.Rest.V1.RunnerController do
   plug :require_json_object when action != :report_session
 
   def show(conn, scope, %{id: id}) do
-    with {:ok, view} <- Work.get_runner_bootstrap(scope, id) do
+    with {:ok, view} <- Runtime.get_runner_bootstrap(scope, id) do
       conn
       |> put_resp_header("cache-control", "no-store")
       |> render(:show, view: view, id: id)
@@ -27,17 +28,17 @@ defmodule MataraWeb.Rest.V1.RunnerController do
   end
 
   def heartbeat(conn, scope, %{id: id}) do
-    with {:ok, runner} <- Work.report_heartbeat(scope, id, conn.body_params),
+    with {:ok, runner} <- Runtime.report_heartbeat(scope, id, conn.body_params),
          do: render(conn, :runner, runner: runner)
   end
 
   def park(conn, scope, %{id: id}) do
-    with {:ok, _runner} <- Work.park_runner(scope, id), do: send_resp(conn, 204, "")
+    with {:ok, _runner} <- Runtime.park_runner(scope, id), do: send_resp(conn, 204, "")
   end
 
   def report_session(conn, scope, %{id: id}) do
     with_private_body(conn, fn conn, attrs ->
-      with {:ok, runner} <- Work.report_session(scope, id, attrs),
+      with {:ok, runner} <- Runtime.report_session(scope, id, attrs),
            do: render(conn, :runner, runner: runner)
     end)
   end
@@ -45,12 +46,17 @@ defmodule MataraWeb.Rest.V1.RunnerController do
   def report_spend(conn, scope, %{id: id}) do
     with {:ok, _work_order} <- Work.report_spend(scope, id, conn.body_params) do
       item = Work.get_work_item!(scope, id)
-      render(conn, :spend, item: item, amount: conn.body_params["amount_nano"])
+
+      render(conn, :spend,
+        item: item,
+        run: Runtime.current_run(item.id),
+        amount: conn.body_params["amount_nano"]
+      )
     end
   end
 
   def mint_token(conn, scope, %{id: id}),
-    do: respond(conn, Work.mint_runner_token(scope, id, conn.body_params), :created)
+    do: respond(conn, Runtime.mint_runner_token(scope, id, conn.body_params), :created)
 
   def open_api_operation(:show), do: Operations.read(:agent_view, "AgentView", [:id])
 

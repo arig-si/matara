@@ -4,6 +4,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   alias Matara.Access.Scope
   alias Matara.CrossContext
   alias Matara.Repo
+  alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.CustomerMcp.Trouble
   alias MataraWeb.WorkJson
@@ -17,7 +18,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
            order = order(Work.get_work_order!(scope, id)),
            {:ok, asks} <- ask_page(scope, order.work_order_id, page(args, "asks_after")),
            {:ok, approvals} <-
-             Work.list_waiting_approval_requests(
+             Runtime.list_waiting_approval_requests(
                scope,
                order.work_order_id,
                page(args, "approvals_after")

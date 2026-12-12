@@ -4,7 +4,7 @@ defmodule MataraWeb.OrderApprovalsTest do
   import Matara.AcceptanceFixtures
 
   alias Matara.CrossContext
-  alias Matara.Work
+  alias Matara.Runtime
   alias Matara.WorkProjections
 
   setup do
@@ -33,7 +33,7 @@ defmodule MataraWeb.OrderApprovalsTest do
 
     item = "/items/#{item_id}"
     %{"token" => runner} = resource(runtime, :post, item <> "/runner-token", %{"run" => 1})
-    resource(runtime, :put, item <> "/actual", %{"value" => "running", "run" => 1})
+    resource(runtime, :put, item <> "/run/state", %{"value" => "running", "run" => 1})
     WorkProjections.settle(projections)
 
     %{
@@ -73,7 +73,7 @@ defmodule MataraWeb.OrderApprovalsTest do
     assert resource(ctx.user, :get, "/approval-requests?work_order_id=#{ctx.order}") == []
     assert %{"approval_waiting" => false} = resource(ctx.user, :get, ctx.item)
     {:ok, runner_scope} = CrossContext.authenticate_token(ctx.runner)
-    assert Work.approval_revision(runner_scope, ctx.item_id) == {:ok, 0}
+    assert Runtime.approval_revision(runner_scope, ctx.item_id) == {:ok, 0}
 
     assert [%{"work_item_id" => item_id, "detail" => %{"tool_name" => ^tool_name}}] =
              resource(
@@ -84,7 +84,7 @@ defmodule MataraWeb.OrderApprovalsTest do
 
     assert item_id == ctx.item_id
 
-    resource(ctx.runtime, :put, ctx.item <> "/actual", %{"value" => "running", "run" => 2})
+    resource(ctx.runtime, :put, ctx.item <> "/run/state", %{"value" => "running", "run" => 2})
 
     assert %{"errors" => %{"detail" => "Approval run ended"}} =
              ctx.runner |> request(:put, path, body) |> json_response(409)

@@ -1,6 +1,8 @@
 defmodule MataraWeb.WorkItemMcp.Lifecycle do
   @moduledoc false
 
+  alias Matara.CrossContext
+  alias Matara.Runtime
   alias Matara.Work
 
   @own_actions %{"commit_work_item" => "commit", "push_back" => "push_back"}
@@ -35,27 +37,29 @@ defmodule MataraWeb.WorkItemMcp.Lifecycle do
 
   def call("return_result", scope, args) do
     with {:ok, item} <-
-           Work.act(scope, scope.subject_id, "return", Map.take(args, ["result"])) do
+           CrossContext.act_on_item(scope, scope.subject_id, "return", Map.take(args, ["result"])) do
       {:ok,
        "Returned the result for Work Item #{item.id} to your customer. It is now #{item.state}."}
     end
   end
 
   def call(name, scope, args) when is_map_key(@own_actions, name) do
-    with {:ok, item} <- Work.act(scope, scope.subject_id, @own_actions[name], args),
+    with {:ok, item} <-
+           CrossContext.act_on_item(scope, scope.subject_id, @own_actions[name], args),
          {:ok, item} <- with_handoff_rounds(scope, name, item) do
       {:ok, action_text(name, item)}
     end
   end
 
   def call(name, scope, args) when is_map_key(@child_actions, name) do
-    with {:ok, item} <- Work.act(scope, args["item_id"], @child_actions[name], args) do
+    with {:ok, item} <-
+           CrossContext.act_on_item(scope, args["item_id"], @child_actions[name], args) do
       {:ok, action_text(name, item)}
     end
   end
 
   defp with_handoff_rounds(scope, "push_back", item) do
-    with {:ok, view} <- Work.get_runner_view(scope, item.id),
+    with {:ok, view} <- Runtime.get_runner_view(scope, item.id),
          do: {:ok, Map.put(item, :handoff_rounds, view.handoff_rounds)}
   end
 

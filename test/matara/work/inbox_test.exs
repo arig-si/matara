@@ -361,20 +361,20 @@ defmodule Matara.Work.InboxTest do
     c = to_string(ctx.child)
 
     choices =
-      "retry(item_id: \"#{c}\", reason?) clears the Runtime's Blocker and starts it again as it is; " <>
+      "retry(item_id: \"#{c}\", reason?) clears the Blocker and starts it again as it is; " <>
         "amend_work_item(item_id: \"#{c}\", reply, title?, request?, acceptance?) changes it first and sends it back to handoff; " <>
         "cancel(item_id: \"#{c}\", reason?) drops it. (reject is only for a result it returned.)"
 
     raised = ", and it raised a Blocker that stays open until it is cleared. Why:\n"
 
     assert texts(story, ctx.root, ctx.names) == [
-             "The Station supplying Work Item #{c} kept crashing on it" <>
+             "The Worker of Work Item #{c} is blocked (crashes)" <>
                raised <> "crashed 3 times in a row\n" <> choices,
-             "The Station supplying Work Item #{c} stopped responding on it" <>
+             "The Worker of Work Item #{c} is blocked (not_responding)" <>
                raised <> "silent\n" <> choices,
-             "The Station supplying Work Item #{c} gave up on it" <>
+             "The Worker of Work Item #{c} is blocked (gave_up)" <>
                raised <> "No tools\n" <> choices,
-             "The Runtime rejected the Station image for Work Item #{c}" <>
+             "The Worker of Work Item #{c} is blocked (image_incompatible)" <>
                raised <> "Wrong platform\n" <> choices,
              "The Worker of Work Item #{c} is blocked (needs_access)" <>
                raised <> "No key\n" <> choices

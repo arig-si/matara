@@ -7,7 +7,6 @@ defmodule MataraWeb.OrdersLive do
   import MataraWeb.WorkComponents, only: [load_more: 1, state_badge: 1, usd: 1]
 
   alias Matara.CrossContext
-  alias Matara.Work
   alias MataraWeb.Components.Layouts.ListPage
   alias MataraWeb.Components.MishkaTable
   alias MataraWeb.Components.Molecules.ListTable
@@ -21,7 +20,7 @@ defmodule MataraWeb.OrdersLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    if connected?(socket), do: Work.subscribe_work_orders()
+    if connected?(socket), do: CrossContext.subscribe_orders()
 
     {:ok, socket |> assign(page_title: "Work Orders", limit: @page_size) |> load()}
   end

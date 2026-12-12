@@ -8,7 +8,7 @@ defmodule MataraWeb.WorkJson do
   views: `order_id`, `item_id`, `root_item_id`.
   """
 
-  alias Matara.Work
+  alias Matara.Runtime
 
   def work_order(work_order) do
     root = work_order.root_work_item
@@ -42,9 +42,7 @@ defmodule MataraWeb.WorkJson do
     })
   end
 
-  def work_item(item) do
-    runner = loaded(item.runner)
-
+  def work_item(item, run \\ nil) do
     %{
       id: id(item.id),
       order_id: id(item.work_order_id),
@@ -66,25 +64,30 @@ defmodule MataraWeb.WorkJson do
       attachments: attachments(item, "input", 1),
       returned_attachments: attachments(item, "returned", item.returned_attempt),
       blockers: blockers(item),
-      actual: runner && runner.actual,
-      session: runner && runner.session,
-      heard: runner && runner.heard,
-      not_responding: not_responding(runner, item),
-      silences: if(runner, do: runner.silences, else: 0),
-      parked_since: runner && runner.parked && runner.parked["since"]
+      run: run && item_run(run, item)
     }
   end
 
-  def work_item_for(item, %{kind: :user}) do
-    runner = loaded(item.runner)
-    Map.put(work_item(item), :setup_output, setup_output(item, runner))
+  defp item_run(run, item) do
+    %{
+      number: run.run,
+      state: run.state,
+      session: run.session,
+      heard: run.heard,
+      not_responding: not_responding(run, item),
+      silences: run.not_responding_count,
+      parked_since: run.parked && run.parked["since"]
+    }
   end
 
-  def work_item_for(item, _scope), do: work_item(item)
+  def work_item_for(item, run, %{kind: :user}),
+    do: Map.put(work_item(item, run), :setup_output, setup_output(item, run))
 
-  def work_item_list_entry({item, approval_waiting}, scope) do
+  def work_item_for(item, run, _scope), do: work_item(item, run)
+
+  def work_item_list_entry(%{item: item, run: run, approval_waiting: approval_waiting}, scope) do
     item
-    |> work_item_for(scope)
+    |> work_item_for(run, scope)
     |> Map.merge(%{
       created_at: item.created_at,
       state_changed_at: item.state_changed_at,
@@ -92,10 +95,10 @@ defmodule MataraWeb.WorkJson do
     })
   end
 
-  def work_item_detail({item, approval_waiting}, scope) do
+  def work_item_detail(%{item: item, run: run, approval_waiting: approval_waiting}, scope) do
     detail =
       item
-      |> work_item_for(scope)
+      |> work_item_for(run, scope)
       |> Map.merge(%{request: body(item.request_text), approval_waiting: approval_waiting})
 
     case item.allocation do
@@ -116,16 +119,16 @@ defmodule MataraWeb.WorkJson do
     }
   end
 
-  def runner(%{} = runner) do
+  def runner(%{} = run) do
     %{
-      work_item_id: id(runner.id),
-      run: runner.run,
-      heard: runner.heard,
-      parked_since: runner.parked && runner.parked["since"],
-      actual: runner.actual,
-      session: runner.session,
-      blocker: runner.blocker,
-      silences: runner.silences
+      work_item_id: id(run.id),
+      run: run.run,
+      heard: run.heard,
+      parked_since: run.parked && run.parked["since"],
+      state: run.state,
+      session: run.session,
+      blocker: run.blocker,
+      silences: run.not_responding_count
     }
   end
 
@@ -213,17 +216,6 @@ defmodule MataraWeb.WorkJson do
     })
   end
 
-  def troubled(item) do
-    %{
-      id: id(item.id),
-      station_id: item.station_id,
-      title: item.title,
-      state: item.state,
-      blockers: Enum.map(item.blockers, &blocker/1),
-      runner: item.runner
-    }
-  end
-
   defp attachments(item, kind, attempt) do
     for attachment <- loaded(item.attachments) || [],
         attachment.kind == kind and attachment.attempt == attempt do
@@ -233,17 +225,17 @@ defmodule MataraWeb.WorkJson do
     end
   end
 
-  defp not_responding(%{silences: silences} = runner, item) when silences > 0 do
-    heard_at = runner.heard && runner.heard["at"]
-    %{since: heard_at || item.state_changed_at, run: runner.run, heard_at: heard_at}
+  defp not_responding(%{not_responding_count: count} = run, item) when count > 0 do
+    heard_at = run.heard && run.heard["at"]
+    %{since: heard_at || item.state_changed_at, run: run.run, heard_at: heard_at}
   end
 
-  defp not_responding(_runner, _item), do: nil
+  defp not_responding(_run, _item), do: nil
 
-  defp setup_output(%{state: state}, %{blocker: %{"reason" => "gave_up"}} = runner)
-       when state in ["in_handoff", "in_work"], do: Work.setup_output(runner)
+  defp setup_output(%{state: state}, %{blocker: %{"reason" => "gave_up"}} = run)
+       when state in ["in_handoff", "in_work"], do: Runtime.setup_output(run)
 
-  defp setup_output(_item, _runner), do: nil
+  defp setup_output(_item, _run), do: nil
 
   defp blockers(item), do: Enum.map(loaded(item.blockers) || [], &blocker/1)
 

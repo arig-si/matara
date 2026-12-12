@@ -29,8 +29,7 @@ defmodule Matara.Work.UseCases.WorkItems do
     "reject" => {__MODULE__, :reject_work_item},
     "cancel" => {__MODULE__, :cancel_work_item},
     "change_budget" => {__MODULE__, :change_budget},
-    "change_profile" => {__MODULE__, :change_profile},
-    "retry" => {UseCases.Runners, :retry_runner}
+    "change_profile" => {__MODULE__, :change_profile}
   }
 
   def get_work_item!(scope, id) do
@@ -66,7 +65,12 @@ defmodule Matara.Work.UseCases.WorkItems do
          do: {:ok, Queries.WorkItems.budget(item)}
   end
 
-  def list_troubled_work_items(scope, work_order_id, page) do
+  def list_troubled_work_items(
+        scope,
+        work_order_id,
+        page,
+        other_troubled_ids \\ Queries.WorkItems.no_other_troubled_ids()
+      ) do
     with {:ok, %{id: id}} <-
            UseCases.WorkOrders.authorize_work_order(
              scope,
@@ -75,7 +79,7 @@ defmodule Matara.Work.UseCases.WorkItems do
            ),
          {:ok, page} <-
            scope
-           |> Queries.WorkItems.troubled(id)
+           |> Queries.WorkItems.troubled(id, other_troubled_ids)
            |> Page.paginate(:id, page, & &1, Ids.work_item_id_format()) do
       page = Queries.WorkItems.with_blockers(page)
       {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
@@ -264,11 +268,15 @@ defmodule Matara.Work.UseCases.WorkItems do
     {module, function} = @actions[action]
 
     with {:ok, _state} <- apply(module, function, [scope, work_item_id, attrs]),
-         {:ok, id} <- Ids.parse_work_item_id(work_item_id),
-         do: {:ok, Views.WorkItem |> Repo.get!(id) |> Repo.preload(Queries.WorkItems.preloads())}
+         do: acted_work_item(work_item_id)
   end
 
   def act(_scope, _work_item_id, _action, _attrs), do: {:error, :conflict}
+
+  def acted_work_item(work_item_id) do
+    with {:ok, id} <- Ids.parse_work_item_id(work_item_id),
+         do: {:ok, Views.WorkItem |> Repo.get!(id) |> Repo.preload(Queries.WorkItems.preloads())}
+  end
 
   def user_id(%Scope{kind: :user, subject_id: id}), do: id
   def user_id(_scope), do: nil

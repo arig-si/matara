@@ -11,6 +11,7 @@ defmodule Matara.CrossContext do
   alias Matara.Repo
   alias Matara.Repositories
   alias Matara.Revisions
+  alias Matara.Runtime
   alias Matara.Work
 
   def list_floors(scope, page) do
@@ -46,7 +47,7 @@ defmodule Matara.CrossContext do
   def list_floor_rows(scope, limit) do
     with {:ok, %{data: floors, more?: more?}} <- Floors.list_floors_by_name(scope, limit),
          floor_ids = Enum.map(floors, & &1.id),
-         {:ok, stats} <- Work.floor_work_order_stats(scope, floor_ids) do
+         {:ok, stats} <- Work.floor_work_order_stats(scope, floor_ids, approval_waits(scope)) do
       default_ids = default_revision_ids(floors)
       revision_counts = Revisions.revision_counts(floor_ids)
       numbers = Revisions.revision_numbers(default_ids)
@@ -69,7 +70,7 @@ defmodule Matara.CrossContext do
   end
 
   def floor_overview(scope, %Floor{} = floor) do
-    with {:ok, stats} <- Work.floor_work_order_stats(scope, [floor.id]) do
+    with {:ok, stats} <- Work.floor_work_order_stats(scope, [floor.id], approval_waits(scope)) do
       default_ids = default_revision_ids([floor])
       numbers = Revisions.revision_numbers(default_ids)
 
@@ -183,19 +184,85 @@ defmodule Matara.CrossContext do
          do: Repositories.fetch_repository(work_order.work_order_id, name)
   end
 
-  defdelegate list_screen_orders(scope, limit), to: Work, as: :list_screen_work_orders
+  def list_screen_orders(scope, limit) do
+    with {:ok, page} <- Work.list_screen_work_orders(scope, limit, approval_waits(scope)) do
+      {:ok, %{page | data: Enum.map(page.data, &rename_other_waits/1)}}
+    end
+  end
+
+  def list_history(scope, order_id, page) do
+    other = %{
+      entries: Runtime.approval_history_entries(),
+      kinds: Runtime.approval_history_kinds()
+    }
+
+    Work.list_history(scope, order_id, page, other)
+  end
+
+  def history_kinds, do: Work.history_kinds() ++ Runtime.approval_history_kinds()
+
+  def subscribe_history(scope, order_id) do
+    with :ok <- Work.subscribe_history(scope, order_id),
+         do: Runtime.subscribe_approval_history(order_id)
+  end
+
+  def unsubscribe_history(order_id) do
+    Work.unsubscribe_history(order_id)
+    Runtime.unsubscribe_approval_history(order_id)
+  end
+
+  def subscribe_orders do
+    with :ok <- Work.subscribe_work_orders(), do: Runtime.subscribe_approval_work_orders()
+  end
+
+  def needs_you_order_count(scope),
+    do: Work.needs_you_work_order_count(scope, approval_waits(scope))
+
+  defp approval_waits(scope), do: Runtime.approvals_waiting_by_work_order(scope)
+
+  defp rename_other_waits(row) do
+    {count, row} = Map.pop(row, :other_wait_count)
+    Map.put(row, :approval_count, count)
+  end
+
+  def act_on_item(scope, item_id, "retry", attrs) do
+    with {:ok, _run} <- Runtime.retry_runner(scope, item_id, attrs),
+         do: Work.acted_work_item(item_id)
+  end
+
+  def act_on_item(scope, item_id, action, attrs), do: Work.act(scope, item_id, action, attrs)
 
   def list_items(scope, order_id, page) do
-    with {:ok, page} <- Work.list_work_items(scope, order_id, page) do
-      waiting = page.data |> Enum.map(& &1.id) |> Work.approval_waiting_work_item_ids()
-      {:ok, %{page | data: Enum.map(page.data, &{&1, MapSet.member?(waiting, &1.id)})}}
+    with {:ok, page} <- Work.list_work_items(scope, order_id, page),
+         do: {:ok, %{page | data: with_runs(page.data)}}
+  end
+
+  def get_item!(scope, id) do
+    [item] = with_runs([Work.get_work_item!(scope, id)])
+    item
+  end
+
+  def list_troubled_items(scope, order_id, page) do
+    with {:ok, page} <-
+           Work.list_troubled_work_items(scope, order_id, page, Runtime.troubled_work_item_ids()) do
+      runs = page.data |> Enum.map(& &1.id) |> Runtime.current_runs()
+      {:ok, %{page | data: Enum.map(page.data, &Map.put(&1, :run, runs[&1.id]))}}
     end
+  end
+
+  defp with_runs(items) do
+    ids = Enum.map(items, & &1.id)
+    runs = Runtime.current_runs(ids)
+    waiting = Runtime.approval_waiting_work_item_ids(ids)
+
+    for item <- items,
+        do: %{item: item, run: runs[item.id], approval_waiting: MapSet.member?(waiting, item.id)}
   end
 
   def authenticate_token(raw) do
     case {:token, Tokens.fetch_by_raw(raw)} do
       {:token, {:ok, token}} ->
-        to_owner(token, &Accounts.authenticate_token/1, &Work.authenticate_runner_token/1)
+        to_owner(token, &Accounts.authenticate_token/1, &Runtime.authenticate_runner_token/1)
 
       {:token, {:error, :not_found}} ->
         {:error, :token_not_found}
@@ -210,7 +277,7 @@ defmodule Matara.CrossContext do
            to_owner(
              token,
              &Accounts.refresh_scope(scope, &1),
-             &Work.refresh_runner_scope(scope, &1)
+             &Runtime.refresh_runner_scope(scope, &1)
            )
   end
 
@@ -220,7 +287,7 @@ defmodule Matara.CrossContext do
            to_owner(
              token,
              &Accounts.delete_access_token(scope, &1),
-             &Work.revoke_runner_token(scope, &1)
+             &Runtime.revoke_runner_token(scope, &1)
            )
   end
 

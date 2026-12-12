@@ -2,6 +2,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
   @moduledoc false
   use MataraWeb, :live_view
 
+  alias Matara.CrossContext
   alias Matara.Work
   alias MataraWeb.Components.Layouts.PageContainer
   alias MataraWeb.OrderNotFoundError
@@ -198,7 +199,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
   defp decide(socket, action, attrs, key) do
     with %{} <- socket.assigns.needs_you.delivery,
          {:ok, _item} <-
-           Work.act(
+           CrossContext.act_on_item(
              socket.assigns.current_scope,
              socket.assigns.summary.root_item_id,
              action,
@@ -241,7 +242,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
 
     with %{} <- pushed_back,
          {:ok, _item} <-
-           Work.act(
+           CrossContext.act_on_item(
              socket.assigns.current_scope,
              socket.assigns.summary.root_item_id,
              "amend",
@@ -268,7 +269,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
   defp cancel(socket, text) do
     attrs = if String.trim(text) == "", do: %{}, else: %{"reason" => text}
 
-    case Work.act(
+    case CrossContext.act_on_item(
            socket.assigns.current_scope,
            socket.assigns.summary.root_item_id,
            "cancel",
@@ -298,7 +299,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
     with nil <- summary.ended_at,
          {:ok, nano} <- parse_budget(text, summary.spent_nano),
          {:ok, _item} <-
-           Work.act(
+           CrossContext.act_on_item(
              socket.assigns.current_scope,
              summary.root_item_id,
              "change_budget",
@@ -360,7 +361,7 @@ defmodule MataraWeb.Work.WorkOrderLive do
 
   defp follow(socket) do
     if connected?(socket) do
-      Work.subscribe_history(socket.assigns.current_scope, socket.assigns.order_id)
+      CrossContext.subscribe_history(socket.assigns.current_scope, socket.assigns.order_id)
       socket |> assign(following?: true) |> schedule_tick()
     else
       assign(socket, following?: false)

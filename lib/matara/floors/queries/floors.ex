@@ -19,6 +19,12 @@ defmodule Matara.Floors.Queries.Floors do
   def lock_floor(id, :update), do: fetch(lock(floors(), "FOR UPDATE"), id)
   def lock_floor(id, :key_share), do: fetch(lock(floors(), "FOR KEY SHARE"), id)
 
+  def floor_names(ids),
+    do:
+      from(floor in Floor, where: floor.id in ^ids, select: {floor.id, floor.name})
+      |> Repo.all()
+      |> Map.new()
+
   def floors, do: from(floor in Floor, where: is_nil(floor.deleted_at))
 
   def floors_including_deleted, do: from(floor in Floor)
