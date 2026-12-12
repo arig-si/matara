@@ -9,7 +9,6 @@ defmodule MataraWeb.WorkJson do
   """
 
   alias Matara.Runtime
-  alias Matara.Work
 
   def work_order(work_order) do
     root = work_order.root_work_item
@@ -44,8 +43,6 @@ defmodule MataraWeb.WorkJson do
   end
 
   def work_item(item, run \\ nil) do
-    wanted = loaded(item.wanted)
-
     %{
       id: id(item.id),
       order_id: id(item.work_order_id),
@@ -67,7 +64,6 @@ defmodule MataraWeb.WorkJson do
       attachments: attachments(item, "input", 1),
       returned_attachments: attachments(item, "returned", item.returned_attempt),
       blockers: blockers(item),
-      wanted: wanted && Work.work_item_wanted(wanted),
       actual: run && run.actual,
       session: run && run.session,
       heard: run && run.heard,

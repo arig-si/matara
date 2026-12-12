@@ -8,6 +8,7 @@ defmodule Matara.Runtime.Watch do
   alias Matara.Repo
   alias Matara.Runtime.RunStream
   alias Matara.Runtime.Views.CurrentRun
+  alias Matara.Runtime.Wanted
   alias Matara.Runtime.WorkItemRuns
   alias Matara.Work
 
@@ -44,10 +45,11 @@ defmodule Matara.Runtime.Watch do
         :ok
 
       rows ->
-        wanted = Work.wanted(Enum.map(rows, & &1.id))
+        states = Work.work_item_states(Enum.map(rows, & &1.id))
 
         for row <- rows,
-            value = get_in(wanted, [row.id, "value"]),
+            %{state: state} <- [states[row.id]],
+            {value, _reason} = Wanted.of_state(state),
             value != "stopped",
             do: watch(Map.put(row, :wanted, value), now, timeout)
 

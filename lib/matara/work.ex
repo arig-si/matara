@@ -7,7 +7,6 @@ defmodule Matara.Work do
   alias Matara.Work.Ids
   alias Matara.Work.Queries
   alias Matara.Work.UseCases
-  alias Matara.Work.Views
   alias Matara.Work.WorkItemState
 
   defdelegate authorize(action, scope, params), to: Matara.Work.Policy
@@ -17,14 +16,16 @@ defmodule Matara.Work do
   defdelegate get_worker_wake(scope, work_item_id), to: UseCases.WorkerViews
   defdelegate worker_command_allowed(scope), to: Queries.WorkerView, as: :command_allowed
 
-  defdelegate wanted(work_item_ids), to: Queries.Wanted
-  defdelegate stopped(work_item_ids), to: Queries.Wanted
-  defdelegate stopped?(work_item_id), to: Queries.Wanted
-  defdelegate stopped_by(event), to: Queries.Wanted
-  defdelegate work_items_on_floor(floor_id, work_item_ids), to: Queries.Wanted, as: :on_floor
+  defdelegate work_item_states(work_item_ids), to: Queries.WorkItemStates, as: :states
+  defdelegate ended_work_items(work_item_ids), to: Queries.WorkItemStates, as: :ended
+  defdelegate work_item_ended_by(event), to: Queries.WorkItemStates, as: :ended_by
 
-  defdelegate list_wanted_on_floor(floor_id, including, page),
-    to: Queries.Wanted,
+  defdelegate work_items_on_floor(floor_id, work_item_ids),
+    to: Queries.WorkItemStates,
+    as: :on_floor
+
+  defdelegate list_work_item_states_on_floor(floor_id, including, page),
+    to: Queries.WorkItemStates,
     as: :list_on_floor
 
   defdelegate customer_work_order_ids(scope, work_order_ids), to: Queries.WorkOrders
@@ -122,5 +123,4 @@ defmodule Matara.Work do
   defdelegate partition_name, to: Matara.Work.Partition, as: :name
   defdelegate decode_event(recorded_event), to: Matara.Work.Codec, as: :decode
   defdelegate parse_ask_id(id), to: Ids
-  defdelegate work_item_wanted(row), to: Views.WorkItemWanted, as: :wanted
 end

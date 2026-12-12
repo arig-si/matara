@@ -254,11 +254,10 @@ defmodule Matara.Runtime.BlockersTest do
              row(ctx)
   end
 
-  test "a runner whose Work Item Work does not want running is not found", ctx do
+  test "a runner whose Work Item is paused is not found", ctx do
     assert {:ok, _} = running(ctx, 0)
-
-    assert {:ok, _} =
-             Work.post_ask(ctx.supplier, ctx.root, %{"text" => "Which address?", "wait" => true})
+    assert {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
+    assert {:ok, _} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 100})
 
     settle(ctx)
     assert :ok = Watch.sweep(since(ctx, 3_600), @silence)

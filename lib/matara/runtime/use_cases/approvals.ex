@@ -247,7 +247,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
   end
 
   def close_ended(event) do
-    case Work.stopped_by(event) do
+    case Work.work_item_ended_by(event) do
       {:work_order, id} ->
         close_all(where(ApprovalRequest, work_order_id: ^id), "order_ended", :system)
 
@@ -425,7 +425,9 @@ defmodule Matara.Runtime.UseCases.Approvals do
   defp unwrap(request), do: {:ok, request}
 
   defp open(item) do
-    if Work.stopped?(item.id), do: {:error, {:rule, "Work Item ended"}}, else: :ok
+    if Work.ended_work_items([item.id]) == %{},
+      do: :ok,
+      else: {:error, {:rule, "Work Item ended"}}
   end
 
   defp encode_arguments(arguments) do

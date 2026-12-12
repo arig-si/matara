@@ -20,6 +20,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Runtime.RunStream
   alias Matara.Runtime.UseCases
   alias Matara.Runtime.Views.CurrentRun
+  alias Matara.Runtime.Wanted
   alias Matara.Runtime.WorkItemRuns
   alias Matara.Work
 
@@ -70,7 +71,8 @@ defmodule Matara.Runtime.UseCases.Runs do
   def list_runs(scope, floor_id, page) do
     with {:ok, floor_id} <- existing_floor(floor_id),
          :ok <- Bodyguard.permit(Runtime, :list_runs, scope),
-         {:ok, page} <- Work.list_wanted_on_floor(floor_id, Queries.Runs.unsettled_ids(), page) do
+         {:ok, page} <-
+           Work.list_work_item_states_on_floor(floor_id, Queries.Runs.unsettled_ids(), page) do
       runs = Queries.Runs.current_runs(Enum.map(page.data, & &1.id))
       stations = Revisions.station_launch_details(Enum.map(page.data, & &1.station_id))
 
@@ -179,22 +181,22 @@ defmodule Matara.Runtime.UseCases.Runs do
          supplying_station_id: row.station_id,
          station_name: station.name,
          profile: profile,
-         wanted: runtime_wanted(row.wanted, runner),
+         wanted: runtime_wanted(row, runner),
          actual: runner && runner.actual,
          image: station.image
        }}
     end
   end
 
-  defp runtime_wanted(%{"value" => value} = wanted, runner) do
+  defp runtime_wanted(row, runner) do
     run = (runner && runner.run) || 0
+    {value, reason} = Wanted.of_state(row.state)
 
     case runner && runner.blocker do
       %{"reason" => reason, "detail" => detail, "since" => since}
       when value != "stopped" ->
         %{
           "value" => "idle",
-          "ask_id" => nil,
           "reason" => "held_" <> reason,
           "detail" => detail,
           "since" => since,
@@ -202,7 +204,13 @@ defmodule Matara.Runtime.UseCases.Runs do
         }
 
       _ ->
-        Map.merge(wanted, %{"detail" => nil, "run" => run})
+        %{
+          "value" => value,
+          "reason" => reason,
+          "detail" => nil,
+          "since" => DateTime.to_iso8601(row.since),
+          "run" => run
+        }
     end
   end
 
@@ -212,7 +220,7 @@ defmodule Matara.Runtime.UseCases.Runs do
       crashes: actual["crashes"],
       reason: actual["reason"],
       run: actual["run"],
-      stopped: Work.stopped?(item.id)
+      stopped: Work.work_item_ended?(item)
     }
   end
 
@@ -224,12 +232,12 @@ defmodule Matara.Runtime.UseCases.Runs do
       reason: session["reason"],
       since: since,
       run: session["run"],
-      stopped: Work.stopped?(item.id)
+      stopped: Work.work_item_ended?(item)
     }
   end
 
   defp mint_token(item, run) do
-    if Work.stopped?(item.id),
+    if Work.work_item_ended?(item),
       do:
         {:error,
          {:rule,
@@ -290,7 +298,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   defp store_heartbeat(item, run) do
-    if Work.stopped?(item.id),
+    if Work.work_item_ended?(item),
       do: {:ok, Queries.Runs.runner(item)},
       else: write(item, [heard: heard(run, now()), direct_heartbeat: true], run)
   end
@@ -319,7 +327,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   defp park(item) do
     runner = Queries.Runs.runner(item)
 
-    if Work.stopped?(item.id),
+    if Work.work_item_ended?(item),
       do: {:ok, runner},
       else: write(item, [parked: parked(runner.parked, runner.run, now())], nil)
   end
@@ -330,8 +338,7 @@ defmodule Matara.Runtime.UseCases.Runs do
       else: clear_parked_mark(item)
   end
 
-  defp idle_for_budget?(item),
-    do: match?(%{"value" => "idle", "reason" => "budget"}, Work.wanted([item.id])[item.id])
+  defp idle_for_budget?(item), do: Wanted.of_state(item.state) == {"idle", "budget"}
 
   defp clear_parked_mark(item) do
     Repo.update_all(
@@ -416,7 +423,7 @@ defmodule Matara.Runtime.UseCases.Runs do
 
   defp store_heartbeats(floor_id, rows) do
     on_floor = Work.work_items_on_floor(floor_id, Enum.map(rows, & &1.id))
-    stopped = Work.stopped(Map.keys(on_floor))
+    stopped = Work.ended_work_items(Map.keys(on_floor))
 
     beats =
       for {id, work_order_id} <- on_floor,

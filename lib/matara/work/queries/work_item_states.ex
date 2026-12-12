@@ -1,4 +1,4 @@
-defmodule Matara.Work.Queries.Wanted do
+defmodule Matara.Work.Queries.WorkItemStates do
   @moduledoc false
 
   import Ecto.Query
@@ -9,37 +9,34 @@ defmodule Matara.Work.Queries.Wanted do
   alias Matara.Work.Events.WorkItemCancelled
   alias Matara.Work.Ids
   alias Matara.Work.Views.WorkItem
-  alias Matara.Work.Views.WorkItemWanted
   alias Matara.Work.Views.WorkOrder
   alias Matara.Work.WorkItemState
 
   @ended_states WorkItemState.ended_strings()
 
-  def wanted(work_item_ids) do
-    from(wanted in WorkItemWanted, where: wanted.id in ^work_item_ids)
-    |> Repo.all()
-    |> Map.new(&{&1.id, WorkItemWanted.wanted(&1)})
+  defmacrop since(item) do
+    quote do: coalesce(unquote(item).state_changed_at, unquote(item).created_at)
   end
 
-  def stopped(work_item_ids) do
+  def states(work_item_ids) do
     from(item in WorkItem,
-      join: work_order in WorkOrder,
-      on: work_order.id == item.work_order_id,
-      join: root in WorkItem,
-      on: root.id == work_order.root_work_item_id,
       where: item.id in ^work_item_ids,
-      where: item.state in ^@ended_states or root.state in ^@ended_states,
-      select: {item.id, item.state, item.ended_at, root.ended_at}
+      select: {item.id, %{state: item.state, since: since(item)}}
     )
     |> Repo.all()
-    |> Map.new(fn {id, state, ended_at, root_ended_at} ->
-      {id, if(state in @ended_states, do: ended_at, else: root_ended_at)}
-    end)
+    |> Map.new()
   end
 
-  def stopped?(work_item_id), do: stopped([work_item_id]) != %{}
+  def ended(work_item_ids) do
+    from(item in WorkItem,
+      where: item.id in ^work_item_ids and item.state in ^@ended_states,
+      select: {item.id, item.ended_at}
+    )
+    |> Repo.all()
+    |> Map.new()
+  end
 
-  def stopped_by(%type{} = event) when type in [WorkItemAccepted, WorkItemCancelled] do
+  def ended_by(%type{} = event) when type in [WorkItemAccepted, WorkItemCancelled] do
     root? =
       Repo.exists?(
         from work_order in WorkOrder,
@@ -51,7 +48,7 @@ defmodule Matara.Work.Queries.Wanted do
     if root?, do: {:work_order, event.work_order_id}, else: {:work_item, event.work_item_id}
   end
 
-  def stopped_by(_event), do: nil
+  def ended_by(_event), do: nil
 
   def on_floor(floor_id, work_item_ids) do
     from(item in WorkItem,
@@ -67,24 +64,23 @@ defmodule Matara.Work.Queries.Wanted do
 
   def list_on_floor(floor_id, including, page) do
     Page.paginate(
-      from(wanted in WorkItemWanted,
-        join: item in WorkItem,
-        on: item.id == wanted.id,
+      from(item in WorkItem,
         join: work_order in WorkOrder,
-        on: work_order.id == wanted.work_order_id,
+        on: work_order.id == item.work_order_id,
         where: work_order.floor_id == ^floor_id,
-        where: wanted.value != "stopped" or wanted.id in ^including,
+        where: item.state not in ^@ended_states or item.id in ^including,
         select: %{
-          id: wanted.id,
-          work_order_id: wanted.work_order_id,
+          id: item.id,
+          work_order_id: item.work_order_id,
           station_id: item.station_id,
           profile: item.profile,
-          wanted: wanted
+          state: item.state,
+          since: since(item)
         }
       ),
       :id,
       page,
-      &%{&1 | wanted: WorkItemWanted.wanted(&1.wanted)},
+      & &1,
       Ids.work_item_id_format()
     )
   end

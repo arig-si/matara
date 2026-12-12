@@ -93,12 +93,11 @@ defmodule Matara.HandoffJourneyTest do
 
     WorkProjections.settle(projections)
 
-    assert %{blockers: [%{reason: "gave_up"}], wanted: %{"value" => "running"}} =
-             item(customer, root)
+    assert %{blockers: [%{reason: "gave_up"}]} = item(customer, root)
 
     assert {:ok, _} = CrossContext.act_on_item(customer, root, "retry", %{})
     WorkProjections.settle(projections)
-    assert %{blockers: [], wanted: %{"value" => "running"}} = item(customer, root)
+    assert %{blockers: []} = item(customer, root)
 
     attachment = %{"label" => "Result", "url" => "https://example.com/result"}
 
@@ -166,7 +165,7 @@ defmodule Matara.HandoffJourneyTest do
     assert %{blockers: [%{reason: "crashes"}]} = item(owner, child.id)
     assert {:ok, _} = CrossContext.act_on_item(owner, to_string(child.id), "retry", %{})
     WorkProjections.settle(projections)
-    assert %{blockers: [], wanted: %{"value" => "running"}} = item(owner, child.id)
+    assert %{blockers: []} = item(owner, child.id)
   end
 
   defp item(scope, id) do

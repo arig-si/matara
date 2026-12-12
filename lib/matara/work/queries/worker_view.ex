@@ -34,7 +34,6 @@ defmodule Matara.Work.Queries.WorkerView do
            spent_nano: item.spent_nano,
            attachments: attachments(config.floor_id, item.id),
            unread: UseCases.Inbox.unread_entry_count(item.id),
-           wanted: wanted(item.id),
            station: config.station,
            profile: config.profile,
            stations: with_load(config.stations)
@@ -49,7 +48,6 @@ defmodule Matara.Work.Queries.WorkerView do
       work_order_id: item.work_order_id,
       state: item.state,
       unread: UseCases.Inbox.unread_entry_count(item.id),
-      wanted: wanted(item.id),
       ended: WorkItemState.ended?(item)
     }
   end
@@ -71,13 +69,6 @@ defmodule Matara.Work.Queries.WorkerView do
   end
 
   def command_allowed(_scope), do: :ok
-
-  defp wanted(work_item_id) do
-    case Repo.get(Views.WorkItemWanted, work_item_id) do
-      nil -> nil
-      row -> Views.WorkItemWanted.wanted(row)
-    end
-  end
 
   defp customer(%{parent_id: nil, work_order_id: work_order_id}) do
     {customer_id, submitted_by_user_id} =

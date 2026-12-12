@@ -113,8 +113,7 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 The supplier-bearer agent view includes `work_item_id,order_id,floor_id,floor_name,revision_id,revision_number,kind,title,request,attempt,
 acceptance,state,pending,handoff_rounds,push_back_round,commitment,result,
 budget_nano,spent_nano,customer_id,submitted_by,customer_station_name,
-attachments,station,profile,stations,actual,session,wanted`. `wanted` has the
-same shape as the wake's `wanted` event, or is null. The item states are
+attachments,station,profile,stations,actual,session`. The item states are
 `in_handoff,pushed_back,in_work,paused,in_review,accepted,cancelled`.
 Subtract `push_back_round` from `handoff_rounds` for rounds remaining.
 The Floor name is current. The JSON integer `revision_number` comes from the
@@ -200,11 +199,7 @@ A Station can use the script to provision a file through a declared Extension.
 
 Every connection starts with a `state` event carrying `{"state":"…"}`
 followed by an `approval_changed` event carrying `{"revision":n}`.
-A `wanted` event carries the Work Item's Wanted as
-`{"value":"…","ask_id":…,"reason":…,"since":"…"}` on connecting and
-whenever it changes. `value` is `running`, `idle` or `stopped`; an idle
-`reason` is `customer`, `budget` or `ask`, with the Ask's ID in `ask_id`.
-Start turns only while it is `running`.
+Start no new turn while the state is `paused`.
 An `inbox` event carries `{"pending":n}` if `n > 0`. Use the
 initial state as a baseline and wake for a positive initial count.
 Later state changes and changes to a positive inbox count wake the runner.
@@ -228,9 +223,6 @@ data: {"state":"in_work"}
 
 event: approval_changed
 data: {"revision":0}
-
-event: wanted
-data: {"value":"running","ask_id":null,"reason":null,"since":"2026-11-29T14:10:00Z"}
 
 event: inbox
 data: {"pending":1}
@@ -261,10 +253,12 @@ object and use `Content-Type: application/json`. Paths below are relative to
 | `GET /items/{item_id}/approval-requests/{id}` | Returns `200` with the record under `data`. |
 | `PUT /items/{item_id}/approval-requests/{id}/close` | Withdraws a lost callback with `200` and the record under `data`. |
 
-Only the bearer of the newest Run may raise, read and close. Matara closes the
-waiting requests of a Run when a newer Run is assigned or the Work Item ends.
-Changes to Wanted alone, such as a budget pause or a waited Ask, leave an
-existing callback live.
+Generate a fresh session UUID per ACP connection and assigned run. Read the
+epoch and claim in the background. Retry “Approval run is not running yet”
+while the connection lives. Retry a lost claim response with the original body.
+A fenced owner stops approval handling for that connection.
+A budget pause or a waited Ask leaves an existing callback and its ownership
+live.
 
 Generate one request UUID per callback and keep its raise body stable across
 retries. Send `reject` plus `allow_once`, `allow_for_work_item`, or both.

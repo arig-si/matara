@@ -8693,36 +8693,6 @@ components:
           maxLength: 1000
           minLength: 1
           type: string
-        wanted:
-          additionalProperties: false
-          nullable: true
-          properties:
-            ask_id:
-              nullable: true
-              pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-              type: string
-            reason:
-              enum:
-                - customer
-                - budget
-                - ask
-              nullable: true
-              type: string
-            since:
-              format: date-time
-              type: string
-            value:
-              enum:
-                - running
-                - idle
-                - stopped
-              type: string
-          required:
-            - ask_id
-            - reason
-            - since
-            - value
-          type: object
         work_item_id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
@@ -8754,7 +8724,6 @@ components:
         - stations
         - submitted_by
         - title
-        - wanted
         - work_item_id
       type: object
     ApprovalRequest:
@@ -9729,36 +9698,6 @@ components:
           maxLength: 1000
           minLength: 1
           type: string
-        wanted:
-          additionalProperties: false
-          nullable: true
-          properties:
-            ask_id:
-              nullable: true
-              pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-              type: string
-            reason:
-              enum:
-                - customer
-                - budget
-                - ask
-              nullable: true
-              type: string
-            since:
-              format: date-time
-              type: string
-            value:
-              enum:
-                - running
-                - idle
-                - stopped
-              type: string
-          required:
-            - ask_id
-            - reason
-            - since
-            - value
-          type: object
       required:
         - acceptance
         - actual
@@ -9786,7 +9725,6 @@ components:
         - state
         - station_id
         - title
-        - wanted
       type: object
     ItemDetail:
       additionalProperties: false
@@ -10152,36 +10090,6 @@ components:
           type: string
         unallocated_nano:
           type: integer
-        wanted:
-          additionalProperties: false
-          nullable: true
-          properties:
-            ask_id:
-              nullable: true
-              pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-              type: string
-            reason:
-              enum:
-                - customer
-                - budget
-                - ask
-              nullable: true
-              type: string
-            since:
-              format: date-time
-              type: string
-            value:
-              enum:
-                - running
-                - idle
-                - stopped
-              type: string
-          required:
-            - ask_id
-            - reason
-            - since
-            - value
-          type: object
       required:
         - acceptance
         - actual
@@ -10211,7 +10119,6 @@ components:
         - state
         - station_id
         - title
-        - wanted
       type: object
     ItemListEntry:
       additionalProperties: false
@@ -10573,36 +10480,6 @@ components:
           maxLength: 1000
           minLength: 1
           type: string
-        wanted:
-          additionalProperties: false
-          nullable: true
-          properties:
-            ask_id:
-              nullable: true
-              pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-              type: string
-            reason:
-              enum:
-                - customer
-                - budget
-                - ask
-              nullable: true
-              type: string
-            since:
-              format: date-time
-              type: string
-            value:
-              enum:
-                - running
-                - idle
-                - stopped
-              type: string
-          required:
-            - ask_id
-            - reason
-            - since
-            - value
-          type: object
       required:
         - acceptance
         - actual
@@ -10633,7 +10510,6 @@ components:
         - state_changed_at
         - station_id
         - title
-        - wanted
       type: object
     Order:
       additionalProperties: false
@@ -11205,36 +11081,6 @@ components:
           maxLength: 1000
           minLength: 1
           type: string
-        wanted:
-          additionalProperties: false
-          nullable: true
-          properties:
-            ask_id:
-              nullable: true
-              pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-              type: string
-            reason:
-              enum:
-                - customer
-                - budget
-                - ask
-              nullable: true
-              type: string
-            since:
-              format: date-time
-              type: string
-            value:
-              enum:
-                - running
-                - idle
-                - stopped
-              type: string
-          required:
-            - ask_id
-            - reason
-            - since
-            - value
-          type: object
       required:
         - acceptance
         - actual
@@ -11263,7 +11109,6 @@ components:
         - state
         - station_id
         - title
-        - wanted
       type: object
     RegisterExtension:
       additionalProperties: false
@@ -11402,10 +11247,6 @@ components:
         wanted:
           additionalProperties: false
           properties:
-            ask_id:
-              nullable: true
-              pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-              type: string
             detail:
               maxLength: 2000
               nullable: true
@@ -11414,7 +11255,6 @@ components:
               enum:
                 - customer
                 - budget
-                - ask
                 - held_gave_up
                 - held_crashes
                 - held_not_responding
@@ -11434,7 +11274,6 @@ components:
                 - stopped
               type: string
           required:
-            - ask_id
             - detail
             - reason
             - run
@@ -12060,36 +11899,6 @@ components:
           maxLength: 1000
           minLength: 1
           type: string
-        wanted:
-          additionalProperties: false
-          nullable: true
-          properties:
-            ask_id:
-              nullable: true
-              pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-              type: string
-            reason:
-              enum:
-                - customer
-                - budget
-                - ask
-              nullable: true
-              type: string
-            since:
-              format: date-time
-              type: string
-            value:
-              enum:
-                - running
-                - idle
-                - stopped
-              type: string
-          required:
-            - ask_id
-            - reason
-            - since
-            - value
-          type: object
       required:
         - acceptance
         - actual
@@ -12120,7 +11929,6 @@ components:
         - state
         - station_id
         - title
-        - wanted
       type: object
     Station:
       additionalProperties: false

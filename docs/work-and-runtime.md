@@ -16,7 +16,7 @@ sequenceDiagram
     note over User,Runner: Provisioning
     User->>Web: submit Work Order
     Web->>Work: submit
-    Work-->>RT: event: Work Item created, Wanted running
+    Work-->>RT: event: Work Item created
     note over RT: wi_x should have Run 1
     Docker->>Web: list the Floor's Runs
     Web->>RT: list Runs
@@ -37,15 +37,15 @@ sequenceDiagram
     Web->>RT: authenticate: principal runner wi_x/1
     Web->>Work: read as runner wi_x/1
     Work->>Work: is runner wi_x/1 the assigned Worker?
-    Work-->>Runner: the Work Item, with Wanted
+    Work-->>Runner: the Work Item, with its state
     Runner->>Web: Heartbeat, Session
     Web->>RT: record for Run 1
     Runner->>Web: Ask, return, spend
     Web->>Work: act as runner wi_x/1, the assigned Worker
     Runner->>Web: Approval Request, Transcript part
     Web->>RT: record for Run 1
-    Work-->>Runner: wake: Wanted idle (budget)
-    note over Runner: no new Turn while Wanted is idle for the budget
+    Work-->>Runner: wake: state paused
+    note over Runner: no new Turn while the Work Item is paused
     end
 
     rect rgba(216,90,48,0.12)
@@ -71,9 +71,9 @@ sequenceDiagram
 
 ## Where each part lives
 
-- `Matara.Work` knows Work Orders, Work Items, Asks, Blockers, Wanted and the Worker. It knows nothing of Runs, and its events are in the `work` partition. It serves the Worker's view of a Work Item (its customer, attachments, unread entries, the Stations it may hand off to and their load) and refuses a Worker's commands while the Work Item is paused.
+- `Matara.Work` knows Work Orders, Work Items, Asks, Blockers and the Worker. It knows nothing of Runs, and its events are in the `work` partition. It serves the Worker's view of a Work Item (its customer, attachments, unread entries, the Stations it may hand off to and their load) and refuses a Worker's commands while the Work Item is paused.
 - `Matara.Runtime` knows Runs, Heartbeats, reports, runner tokens, Approval Requests and Transcripts. Its events (`runs.*`) are in the `runtime` partition. It records its own History of Approval Requests. It reads no other context's tables and knows only its own concepts:
-  - From Work it takes Wanted. A Work Item is *stopped* once it or its Work Order has ended, and the Runtime then accepts no Heartbeat for it, raises or answers no Approval Request on it, and stops watching it. Work also says who may answer an Approval Request, what an event stopped, and which Work Items are on a Floor.
+  - From Work it takes each Work Item's state, and decides from it what it wants of the Run. Once a Work Item has ended, the Runtime accepts no Heartbeat for it, raises or answers no Approval Request on it, and stops watching it. Work also says who may answer an Approval Request, which Work Item or Work Order an event ended, and which Work Items are on a Floor.
   - From Revisions and Floors it takes only what launching a Runner needs: a Station's image, Profiles, setup, extensions, and the names it shows.
   - It acts as any Worker would through the `Matara.Work` facade, and listens to Work's events: `ApprovalClosing` closes the Approval Requests of what an event stopped, `RaisedBlockers` raises its Blockers in Work, and `ClearedBlockers` learns when one is cleared.
 - `Matara.CrossContext` puts the two together for the screens: each Work Item with its current Run and waiting Approval Requests, the troubled Work Items, the "needs you" counts, a Work Order's History with the Runtime's approval entries merged in, and the retry action.

@@ -18,7 +18,6 @@ defmodule Matara.WorkProjections do
 
   @modules [
     Projections.Inbox,
-    Projections.Wanted,
     Projections.History,
     Matara.Runtime.Subscribers.ApprovalClosing,
     Matara.Runtime.Subscribers.RaisedBlockers,

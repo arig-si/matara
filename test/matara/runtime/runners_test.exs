@@ -12,7 +12,6 @@ defmodule Matara.Runtime.RunnersTest do
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
   alias Matara.Work.Views.WorkItem
-  alias Matara.Work.Views.WorkItemWanted
 
   @runtime %Scope{kind: :runtime}
 
@@ -198,20 +197,7 @@ defmodule Matara.Runtime.RunnersTest do
 
     test "keeps a paused Work Item's runner parked", ctx do
       assert {:ok, _} = Runtime.park_runner(ctx.supplier, ctx.root)
-      item = Repo.get!(WorkItem, ctx.root)
-
-      Repo.insert!(
-        %WorkItemWanted{
-          id: item.id,
-          work_order_id: item.work_order_id,
-          state: :paused,
-          value: "idle",
-          reason: "budget",
-          since: DateTime.utc_now()
-        },
-        on_conflict: {:replace, [:state, :value, :reason]},
-        conflict_target: :id
-      )
+      Repo.update_all(where(WorkItem, id: ^ctx.root), set: [state: "paused"])
 
       assert {:ok, %{parked: %{"run" => 0}}} = Runtime.clear_parked(ctx.supplier, ctx.root)
     end

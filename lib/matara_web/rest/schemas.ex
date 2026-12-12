@@ -244,22 +244,12 @@ defmodule MataraWeb.Rest.Schemas do
 
   defp wanted_value, do: enum(~w(running idle stopped))
   defp runtime_blocker_reason, do: enum(~w(gave_up crashes not_responding image_incompatible))
-  defp wanted_reason, do: enum(~w(customer budget ask))
 
   defp runtime_wanted_reason,
     do:
       enum(
-        ~w(customer budget ask held_gave_up held_crashes held_not_responding held_image_incompatible)
+        ~w(customer budget held_gave_up held_crashes held_not_responding held_image_incompatible)
       )
-
-  def work_wanted do
-    nullable_object(%{
-      value: wanted_value(),
-      ask_id: nullable(work_id("ask")),
-      reason: nullable(wanted_reason()),
-      since: timestamp()
-    })
-  end
 
   def blocker do
     object(%{
@@ -392,7 +382,6 @@ defmodule MataraWeb.Rest.Schemas do
       wanted:
         object(%{
           value: wanted_value(),
-          ask_id: nullable(work_id("ask")),
           reason: nullable(runtime_wanted_reason()),
           detail: nullable(text(2_000)),
           since: timestamp(),
@@ -436,7 +425,6 @@ defmodule MataraWeb.Rest.Schemas do
       handoff_rounds: integer(0),
       push_back_round: item.push_back_count,
       pending: integer(0),
-      wanted: work_wanted(),
       attachments:
         array(
           object(%{
@@ -505,7 +493,6 @@ defmodule MataraWeb.Rest.Schemas do
       blockers: %{array(blocker()) | description: "The open Blockers of the Work Item."},
       push_back_count: integer(0),
       commitment: nullable(text(100_000)),
-      wanted: work_wanted(),
       actual:
         nullable(
           object(%{

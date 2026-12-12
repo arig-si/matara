@@ -71,7 +71,7 @@ defmodule Matara.Runtime.Queries.Runs do
   end
 
   defp within_lifetime?(item) do
-    case Map.values(Work.stopped([item.id])) do
+    case Map.values(Work.ended_work_items([item.id])) do
       [] -> true
       [nil] -> false
       [at] -> DateTime.before?(DateTime.utc_now(), DateTime.shift(at, hour: 1))
@@ -105,7 +105,7 @@ defmodule Matara.Runtime.Queries.Runs do
   defp extension_station(%{station_id: station_id} = item, station_id) do
     case Revisions.station_launch_details([station_id]) do
       %{^station_id => station} ->
-        if Work.stopped?(item.id), do: {:error, :item_ended}, else: {:ok, station}
+        if Work.work_item_ended?(item), do: {:error, :item_ended}, else: {:ok, station}
 
       _ ->
         {:error, :not_found}

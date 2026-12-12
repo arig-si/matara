@@ -142,13 +142,9 @@ defmodule MataraWeb.Rest.V1.WakeController do
       for true <- [(before == nil or before.unread != wake.unread) and wake.unread > 0],
           do: {"inbox", %{pending: wake.unread}}
 
-    wanted =
-      for true <- [wake.wanted != nil and (before == nil or before.wanted != wake.wanted)],
-          do: {"wanted", wake.wanted}
-
     ended = for true <- [wake.ended], do: {wake.state, %{state: wake.state}}
 
-    state ++ wanted ++ pending ++ ended
+    state ++ pending ++ ended
   end
 
   defp flush_inbox(id) do

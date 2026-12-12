@@ -20,7 +20,6 @@ defmodule Matara.Work.Supervisor do
     else
       [
         {Subscriber, Projections.Inbox.projection()},
-        {Subscriber, Projections.Wanted.projection()},
         {Subscriber, Projections.History.projection()}
       ]
     end

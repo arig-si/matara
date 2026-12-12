@@ -96,7 +96,6 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
            } = receipt
 
     assert %{
-             "wanted" => %{"value" => "running"},
              "blockers" => [%{"reason" => @kind, "detail" => @reason}],
              "state" => "in_handoff"
            } = settled_item(ctx)
@@ -124,7 +123,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     assert inbox =~ "is blocked (image_incompatible)"
 
     assert %{"blockers" => []} = resource(ctx.lead_runner, :post, ctx.item <> "/actions/retry")
-    assert %{"blockers" => [], "wanted" => %{"value" => "running"}} = settled_item(ctx)
+    assert %{"blockers" => []} = settled_item(ctx)
     assert %{"wanted" => %{"value" => "running", "run" => 4}} = run(ctx)
 
     assert response(request(ctx.runtime, :put, ctx.actual, ctx.report), 409)
@@ -143,7 +142,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     assert inbox =~ new_reason
 
     resource(ctx.lead_runner, :post, ctx.item <> "/actions/cancel")
-    assert %{"wanted" => %{"value" => "stopped"}} = settled_item(ctx)
+    assert %{"state" => "cancelled"} = settled_item(ctx)
     assert %{"wanted" => %{"value" => "stopped", "run" => 4}} = run(ctx)
 
     assert %{"actual" => %{"value" => "stopped", "run" => 4, "crashes" => 2}} =
