@@ -8,7 +8,6 @@ defmodule Matara.Runtime.ApprovalsTest do
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Runtime.ApprovalRequest
-  alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
 
   setup do
