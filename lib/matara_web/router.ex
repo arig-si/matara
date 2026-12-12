@@ -29,6 +29,10 @@ defmodule MataraWeb.Router do
     plug MataraWeb.RuntimeApi.Auth
   end
 
+  pipeline :runner_bearer do
+    plug MataraWeb.RuntimeApi.RunnerAuth
+  end
+
   scope "/", MataraWeb, log: false do
     pipe_through :rest_bearer
 
@@ -100,13 +104,9 @@ defmodule MataraWeb.Router do
         get "/items/:id", ItemController, :show
         get "/items/:id/agent", RunnerController, :show
         post "/items/:id/inbox", RunnerController, :read_inbox
-        put "/items/:id/heartbeat", RunnerController, :heartbeat
-        put "/items/:id/parked", RunnerController, :park
-        post "/items/:id/transcript", TranscriptController, :create
         get "/items/:id/children", ItemController, :children
         post "/items/:id/children", ItemController, :create_child
         post "/items/:id/actions/:action", ItemController, :act
-        put "/items/:id/session", RunnerController, :report_session
         post "/items/:id/spend", RunnerController, :report_spend
         post "/items/:item_id/blockers", BlockerController, :create
         post "/items/:item_id/blockers/:id/clear", BlockerController, :clear
@@ -117,14 +117,6 @@ defmodule MataraWeb.Router do
         get "/approval-requests", ApprovalRequestController, :index
         get "/approval-requests/:id", ApprovalRequestController, :show
         put "/approval-requests/:id/answer", ApprovalRequestController, :answer
-
-        put "/items/:item_id/approval-diagnostics/:request_id",
-            ApprovalRequestController,
-            :record_diagnostic
-
-        post "/items/:item_id/approval-requests", ApprovalRequestController, :create
-        get "/items/:item_id/approval-requests/:id", ApprovalRequestController, :runner_show
-        put "/items/:item_id/approval-requests/:id/close", ApprovalRequestController, :close
       end
     end
 
@@ -147,6 +139,19 @@ defmodule MataraWeb.Router do
     get "/floors/:id/runs", RunController, :index
     post "/items/:id/runner-token", RunController, :mint_token
     put "/items/:id/run/state", RunController, :report_state
+  end
+
+  scope "/runtime/v1/runner", MataraWeb.RuntimeApi.V1, log: false do
+    pipe_through [:api, :runner_bearer]
+
+    put "/heartbeat", RunnerController, :heartbeat
+    put "/parked", RunnerController, :park
+    put "/session", RunnerController, :report_session
+    post "/transcript", TranscriptController, :create
+    post "/approval-requests", ApprovalRequestController, :create
+    get "/approval-requests/:id", ApprovalRequestController, :show
+    put "/approval-requests/:id/close", ApprovalRequestController, :close
+    put "/approval-diagnostics/:request_id", ApprovalRequestController, :record_diagnostic
   end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development

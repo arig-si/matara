@@ -21,7 +21,7 @@ defmodule MataraWeb.RuntimeApi.Auth do
     else
       {:error, :forbidden} ->
         conn
-        |> Errors.context({:forbidden, "Only the Runtime can call /runtime/v1."})
+        |> Errors.context({:forbidden, "Only a Runtime Implementation can call this route."})
         |> halt()
 
       _ ->

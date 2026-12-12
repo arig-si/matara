@@ -75,12 +75,12 @@ defmodule MataraWeb.Rest.RunnerStartupTest do
            } = resource(runner, :get, item <> "/agent")
 
     assert %{"heard" => %{"run" => 1, "at" => heard_at}} =
-             resource(runner, :put, item <> "/heartbeat", %{"run" => 1})
+             runtime_resource(runner, :put, "/runner/heartbeat", %{"run" => 1})
 
     assert {:ok, _, 0} = DateTime.from_iso8601(heard_at)
 
     assert %{"session" => %{"status" => "working", "run" => 1, "turn" => 1}} =
-             resource(runner, :put, item <> "/session", %{
+             runtime_resource(runner, :put, "/runner/session", %{
                "status" => "working",
                "turn" => 1,
                "run" => 1

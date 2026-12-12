@@ -64,7 +64,7 @@ defmodule Matara.Runtime.RunnersTest do
       before = version(ctx.work_order)
 
       assert {:ok, %CurrentRun{heard: %{"run" => 0, "at" => at}}} =
-               Runtime.report_heartbeat(ctx.supplier, ctx.root, %{"run" => 0})
+               Runtime.report_heartbeat(work_item(ctx.root), %{"run" => 0})
 
       assert {:ok, _at, 0} = DateTime.from_iso8601(at)
       assert version(ctx.work_order) == before
@@ -74,23 +74,16 @@ defmodule Matara.Runtime.RunnersTest do
       assert {:ok, _} = running(ctx, 2)
 
       assert {:error, :conflict} =
-               Runtime.report_heartbeat(ctx.supplier, ctx.root, %{"run" => 1})
+               Runtime.report_heartbeat(work_item(ctx.root), %{"run" => 1})
 
       assert %{heard: nil} = row(ctx.root)
 
       assert {:ok, %{heard: %{"run" => 3}}} =
-               Runtime.report_heartbeat(ctx.supplier, ctx.root, %{"run" => 3})
+               Runtime.report_heartbeat(work_item(ctx.root), %{"run" => 3})
     end
 
-    test "is only for the Work Item's own runner", ctx do
-      assert {:error, {:forbidden, _}} =
-               Runtime.report_heartbeat(ctx.other_supplier, ctx.root, %{"run" => 0})
-
-      assert {:error, {:forbidden, _}} =
-               Runtime.report_heartbeat(ctx.member, ctx.root, %{"run" => 0})
-
-      assert {:error, :not_found} = Runtime.report_heartbeat(ctx.supplier, "nope", %{"run" => 0})
-      assert {:error, %Ecto.Changeset{}} = Runtime.report_heartbeat(ctx.supplier, ctx.root, %{})
+    test "needs a valid report", ctx do
+      assert {:error, %Ecto.Changeset{}} = Runtime.report_heartbeat(work_item(ctx.root), %{})
       assert row(ctx.root) == nil
     end
 
@@ -98,7 +91,7 @@ defmodule Matara.Runtime.RunnersTest do
       assert {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
 
       assert {:ok, %CurrentRun{heard: nil}} =
-               Runtime.report_heartbeat(ctx.supplier, ctx.root, %{"run" => 0})
+               Runtime.report_heartbeat(work_item(ctx.root), %{"run" => 0})
 
       assert row(ctx.root) == nil
     end
@@ -107,34 +100,29 @@ defmodule Matara.Runtime.RunnersTest do
   describe "park_runner/2 and clear_parked/2" do
     test "marks the runner parked in its Run until it asks for anything", ctx do
       assert {:ok, %{parked: %{"run" => 0, "since" => since}} = parked} =
-               Runtime.park_runner(ctx.supplier, ctx.root)
+               Runtime.park_runner(work_item(ctx.root))
 
       assert CurrentRun.parked_since(parked) == since
-      assert {:ok, %{parked: %{"since" => ^since}}} = Runtime.park_runner(ctx.supplier, ctx.root)
+      assert {:ok, %{parked: %{"since" => ^since}}} = Runtime.park_runner(work_item(ctx.root))
 
       assert {:ok, moved_on} = running(ctx, 1)
       assert CurrentRun.parked_since(moved_on) == nil
 
-      assert {:ok, %{parked: %{"run" => 1}}} = Runtime.park_runner(ctx.supplier, ctx.root)
-      assert {:ok, %{parked: nil}} = Runtime.clear_parked(ctx.supplier, ctx.root)
-      assert {:ok, %{parked: nil}} = Runtime.clear_parked(ctx.supplier, ctx.root)
+      assert {:ok, %{parked: %{"run" => 1}}} = Runtime.park_runner(work_item(ctx.root))
+      assert {:ok, %{parked: nil}} = Runtime.clear_parked(work_item(ctx.root))
+      assert {:ok, %{parked: nil}} = Runtime.clear_parked(work_item(ctx.root))
     end
 
     test "keeps a paused Work Item's runner parked", ctx do
-      assert {:ok, _} = Runtime.park_runner(ctx.supplier, ctx.root)
+      assert {:ok, _} = Runtime.park_runner(work_item(ctx.root))
       Repo.update_all(where(WorkItem, id: ^ctx.root), set: [state: "paused"])
 
-      assert {:ok, %{parked: %{"run" => 0}}} = Runtime.clear_parked(ctx.supplier, ctx.root)
+      assert {:ok, %{parked: %{"run" => 0}}} = Runtime.clear_parked(work_item(ctx.root))
     end
 
     test "leaves an ended Work Item unparked", ctx do
       assert {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
-      assert {:ok, %{parked: nil}} = Runtime.park_runner(ctx.supplier, ctx.root)
-    end
-
-    test "is only for the Work Item's own runner", ctx do
-      assert {:error, {:forbidden, _}} = Runtime.park_runner(ctx.other_supplier, ctx.root)
-      assert {:error, {:forbidden, _}} = Runtime.clear_parked(ctx.member, ctx.root)
+      assert {:ok, %{parked: nil}} = Runtime.park_runner(work_item(ctx.root))
     end
   end
 
@@ -199,20 +187,20 @@ defmodule Matara.Runtime.RunnersTest do
       report = %{"status" => "working", "run" => 0, "turn" => 1}
 
       assert {:ok, %{session: %{"status" => "working", "turn" => 1, "since" => since}}} =
-               Runtime.report_session(ctx.supplier, ctx.root, report)
+               Runtime.report_session(work_item(ctx.root), report)
 
       assert {:ok, %{session: %{"since" => ^since}}} =
-               Runtime.report_session(ctx.supplier, ctx.root, report)
+               Runtime.report_session(work_item(ctx.root), report)
 
       assert {:ok, %{session: %{"turn" => 2, "since" => later}}} =
-               Runtime.report_session(ctx.supplier, ctx.root, %{report | "turn" => 2})
+               Runtime.report_session(work_item(ctx.root), %{report | "turn" => 2})
 
       assert later != since
     end
 
     test "keeps the setup output of a runner that gave up", ctx do
       assert {:ok, runner} =
-               Runtime.report_session(ctx.supplier, ctx.root, %{
+               Runtime.report_session(work_item(ctx.root), %{
                  "status" => "gave_up",
                  "run" => 0,
                  "reason" => "Setup failed",
@@ -223,7 +211,7 @@ defmodule Matara.Runtime.RunnersTest do
       refute runner.setup_output_ciphertext =~ "npm"
 
       assert {:ok, runner} =
-               Runtime.report_session(ctx.supplier, ctx.root, %{"status" => "idle", "run" => 0})
+               Runtime.report_session(work_item(ctx.root), %{"status" => "idle", "run" => 0})
 
       assert CurrentRun.setup_output(runner) == nil
     end
@@ -232,19 +220,15 @@ defmodule Matara.Runtime.RunnersTest do
       assert {:ok, _} = running(ctx, 2)
 
       assert {:error, :conflict} =
-               Runtime.report_session(ctx.supplier, ctx.root, %{"status" => "idle", "run" => 1})
+               Runtime.report_session(work_item(ctx.root), %{"status" => "idle", "run" => 1})
     end
 
-    test "is only for the Work Item's own runner and valid reports", ctx do
+    test "needs a valid report", ctx do
       report = %{"status" => "idle", "run" => 0}
-
-      assert {:error, {:forbidden, _}} =
-               Runtime.report_session(ctx.other_supplier, ctx.root, report)
 
       assert {:error, %Ecto.Changeset{} = changeset} =
                Runtime.report_session(
-                 ctx.supplier,
-                 ctx.root,
+                 work_item(ctx.root),
                  Map.put(report, "setup_output", "x")
                )
 

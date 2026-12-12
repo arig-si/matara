@@ -2,7 +2,15 @@ defmodule MataraWeb.Rest.InboxTest do
   use Matara.DataCase, async: false
 
   import Matara.AcceptanceFixtures,
-    only: [user_token: 1, request: 4, resource: 4, resource: 3, runtime_resource: 4]
+    only: [
+      user_token: 1,
+      request: 4,
+      resource: 4,
+      resource: 3,
+      runtime_request: 4,
+      runtime_resource: 3,
+      runtime_resource: 4
+    ]
 
   import Matara.Work, only: [read_inbox: 2, list_unread_entries: 2]
   import Phoenix.ConnTest, only: [json_response: 2]
@@ -54,21 +62,14 @@ defmodule MataraWeb.Rest.InboxTest do
     }
   end
 
-  test "approval routes require a bearer and refuse the runtime", %{
-    item_id: item,
-    runtime: runtime
-  } do
+  test "approval routes require a bearer and refuse the runtime", %{runtime: runtime} do
     id = Ecto.UUID.generate()
     approval = "/approval-requests/#{id}"
-    requests = "/items/#{item}/approval-requests"
 
     for {method, path} <- [
           {:get, "/approval-requests"},
           {:get, approval},
-          {:put, approval <> "/answer"},
-          {:post, requests},
-          {:get, requests <> "/#{id}"},
-          {:put, requests <> "/#{id}/close"}
+          {:put, approval <> "/answer"}
         ] do
       assert %{"errors" => %{"detail" => "Authentication required"}} =
                "invalid" |> request(method, path, %{}) |> json_response(401)
@@ -175,7 +176,7 @@ defmodule MataraWeb.Rest.InboxTest do
   } do
     owner = user_token(customer.user).token
     item_path = "/items/#{item_id}"
-    requests_path = item_path <> "/approval-requests"
+    requests_path = "/runner/approval-requests"
     human_path = "/approval-requests"
 
     server = start_supervised!({Bandit, plug: MataraWeb.Endpoint, port: 0, startup_log: false})
@@ -197,13 +198,13 @@ defmodule MataraWeb.Rest.InboxTest do
     }
 
     assert %{"id" => id, "state" => "waiting", "arguments" => [%{"value" => nil}, 42]} =
-             waiting = resource(runner, :post, requests_path, raise_body)
+             waiting = runtime_resource(runner, :post, requests_path, raise_body)
 
     assert %{"data" => ^waiting} =
-             runner |> request(:post, requests_path, raise_body) |> json_response(200)
+             runner |> runtime_request(:post, requests_path, raise_body) |> json_response(200)
 
     assert runner |> request(:get, human_path, %{}) |> json_response(403)
-    assert owner |> request(:get, "#{requests_path}/#{id}", %{}) |> json_response(403)
+    assert owner |> runtime_request(:get, "#{requests_path}/#{id}", %{}) |> json_response(403)
 
     assert %{"data" => [listed], "next_after" => nil} =
              owner |> request(:get, human_path <> "?limit=1", %{}) |> json_response(200)
@@ -211,12 +212,12 @@ defmodule MataraWeb.Rest.InboxTest do
     assert %{"station_name" => _} = listed
     assert Map.drop(listed, ["station_id", "station_name"]) == waiting
     assert resource(owner, :get, "#{human_path}/#{id}") == listed
-    assert resource(runner, :get, "#{requests_path}/#{id}?run=1") == waiting
+    assert runtime_resource(runner, :get, "#{requests_path}/#{id}?run=1") == waiting
 
     report = %{"status" => "waiting", "waiting_for" => "approval", "turn" => 2, "run" => 1}
 
     assert %{"session" => %{"waiting_for" => "approval", "turn" => 2}} =
-             resource(runner, :put, item_path <> "/session", report)
+             runtime_resource(runner, :put, "/runner/session", report)
 
     answer_path = "#{human_path}/#{id}/answer"
 
@@ -231,8 +232,10 @@ defmodule MataraWeb.Rest.InboxTest do
              answered = resource(owner, :put, answer_path, answer)
 
     assert owner |> request(:put, answer_path, answer) |> json_response(409)
-    assert resource(runner, :get, "#{requests_path}/#{id}?run=1") == answered
-    assert resource(runner, :put, "#{requests_path}/#{id}/close", %{"run" => 1}) == answered
+    assert runtime_resource(runner, :get, "#{requests_path}/#{id}?run=1") == answered
+
+    assert runtime_resource(runner, :put, "#{requests_path}/#{id}/close", %{"run" => 1}) ==
+             answered
 
     revision = next_approval_revision(stream)
     assert revision > 0
@@ -241,10 +244,10 @@ defmodule MataraWeb.Rest.InboxTest do
     await_frames(reconnect, initial_state <> frame("approval_changed", %{revision: revision}))
 
     next_body = Map.put(raise_body, "request_id", Ecto.UUID.generate())
-    assert %{"id" => next_id} = resource(runner, :post, requests_path, next_body)
+    assert %{"id" => next_id} = runtime_resource(runner, :post, requests_path, next_body)
 
     assert %{"state" => "closed", "close_reason" => "callback_lost"} =
-             resource(runner, :put, "#{requests_path}/#{next_id}/close", %{"run" => 1})
+             runtime_resource(runner, :put, "#{requests_path}/#{next_id}/close", %{"run" => 1})
 
     closed_revision = next_approval_revision(reconnect)
     assert closed_revision > revision
@@ -253,7 +256,9 @@ defmodule MataraWeb.Rest.InboxTest do
     runtime_resource(runtime, :put, item_path <> "/run/state", %{"value" => "running", "run" => 2})
 
     assert %{"errors" => %{"detail" => "Approval run ended"}} =
-             runner |> request(:get, "#{requests_path}/#{id}?run=1", %{}) |> json_response(409)
+             runner
+             |> runtime_request(:get, "#{requests_path}/#{id}?run=1", %{})
+             |> json_response(409)
 
     Req.cancel_async_response(stream)
     Req.cancel_async_response(reconnect)

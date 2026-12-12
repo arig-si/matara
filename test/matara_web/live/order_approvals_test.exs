@@ -54,24 +54,24 @@ defmodule MataraWeb.OrderApprovalsTest do
   test "an unsupported permission appears in live history without waiting for a user",
        ctx do
     request_id = Ecto.UUID.generate()
-    path = ctx.item <> "/approval-diagnostics/" <> request_id
+    path = "/runner/approval-diagnostics/" <> request_id
     tool_name = "fixture_<record>"
     body = %{"run" => 1, "tool_name" => tool_name}
 
-    assert response(request("invalid", :put, path, body), 401)
-    assert response(request(ctx.user, :put, path, body), 403)
+    assert response(runtime_request("invalid", :put, path, body), 401)
+    assert response(runtime_request(ctx.user, :put, path, body), 403)
 
     assert %{"errors" => %{"request_id" => [_]}} =
              ctx.runner
-             |> request(:put, ctx.item <> "/approval-diagnostics/invalid", body)
+             |> runtime_request(:put, "/runner/approval-diagnostics/invalid", body)
              |> json_response(422)
 
     assert %{"errors" => %{"tool_name" => [_]}} =
              ctx.runner
-             |> request(:put, path, Map.delete(body, "tool_name"))
+             |> runtime_request(:put, path, Map.delete(body, "tool_name"))
              |> json_response(422)
 
-    assert response(request(ctx.runner, :put, path, body), 204) == ""
+    assert response(runtime_request(ctx.runner, :put, path, body), 204) == ""
 
     assert resource(ctx.user, :get, "/approval-requests?work_order_id=#{ctx.order}") == []
     assert %{"approval_waiting" => false} = resource(ctx.user, :get, ctx.item)
@@ -93,11 +93,11 @@ defmodule MataraWeb.OrderApprovalsTest do
     })
 
     assert %{"errors" => %{"detail" => "Approval run ended"}} =
-             ctx.runner |> request(:put, path, body) |> json_response(409)
+             ctx.runner |> runtime_request(:put, path, body) |> json_response(409)
   end
 
   test "raise requires reject and at least one supported allow", ctx do
-    path = ctx.item <> "/approval-requests"
+    path = "/runner/approval-requests"
 
     body = %{
       "run" => 1,
@@ -114,14 +114,14 @@ defmodule MataraWeb.OrderApprovalsTest do
         ] do
       assert %{"errors" => %{"offered_actions" => [_]}} =
                ctx.runner
-               |> request(:post, path, Map.put(body, "offered_actions", actions))
+               |> runtime_request(:post, path, Map.put(body, "offered_actions", actions))
                |> json_response(422)
     end
 
     assert resource(ctx.user, :get, "/approval-requests?work_order_id=#{ctx.order}") == []
 
     assert %{"offered_actions" => ["reject", "allow_for_work_item"]} =
-             resource(
+             runtime_resource(
                ctx.runner,
                :post,
                path,

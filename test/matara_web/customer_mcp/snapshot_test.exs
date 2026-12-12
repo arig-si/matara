@@ -474,7 +474,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     act(runner, root, "commit", %{"understanding" => "Ready"})
 
     assert {:ok, %{blocker: %{"reason" => "gave_up"}}} =
-             report_session(runner, root, %{
+             report_session(root, %{
                "status" => "gave_up",
                "reason" => "Stuck",
                "run" => 1
@@ -638,8 +638,8 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
          do: {:ok, WorkJson.runner(runner)}
   end
 
-  defp report_session(runner, item, attrs) do
-    with {:ok, runner} <- Runtime.report_session(runner, item, attrs),
+  defp report_session(item, attrs) do
+    with {:ok, runner} <- Runtime.report_session(work_item(item), attrs),
          do: {:ok, WorkJson.runner(runner)}
   end
 
@@ -656,7 +656,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   defp approval_ids(item), do: item |> raise_approvals(2) |> Enum.map(& &1.id) |> Enum.sort()
 
   defp raise_approvals(item, count) do
-    runner = runner(item)
+    runner(item)
 
     for _ <- 1..count do
       attrs = %{
@@ -668,7 +668,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
         "arguments" => %{"private" => "Do not expose"}
       }
 
-      assert {:ok, :created, approval} = Runtime.raise_approval_request(runner, item, attrs)
+      assert {:ok, :created, approval} = Runtime.raise_approval_request(work_item(item), attrs)
       approval
     end
   end

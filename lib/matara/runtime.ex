@@ -14,12 +14,12 @@ defmodule Matara.Runtime do
   defdelegate get_runner_view(scope, work_item_id), to: UseCases.Runs
   defdelegate get_runner_bootstrap(scope, work_item_id), to: UseCases.Runs
   defdelegate extension_for_runner(scope, work_item_id, identifier), to: UseCases.Runs
-  defdelegate report_heartbeat(scope, work_item_id, attrs), to: UseCases.Runs
+  defdelegate report_heartbeat(item, attrs), to: UseCases.Runs
   defdelegate list_runs(floor_id, page), to: UseCases.Runs
-  defdelegate park_runner(scope, work_item_id), to: UseCases.Runs
-  defdelegate clear_parked(scope, work_item_id), to: UseCases.Runs
+  defdelegate park_runner(item), to: UseCases.Runs
+  defdelegate clear_parked(item), to: UseCases.Runs
   defdelegate report_state(work_item_id, attrs), to: UseCases.Runs
-  defdelegate report_session(scope, work_item_id, attrs), to: UseCases.Runs
+  defdelegate report_session(item, attrs), to: UseCases.Runs
   defdelegate retry_runner(scope, work_item_id, attrs), to: UseCases.Runs
   defdelegate mint_runner_token(work_item_id, attrs), to: UseCases.Runs
   defdelegate revoke_runner_token(scope, token), to: UseCases.Runs
@@ -28,15 +28,15 @@ defmodule Matara.Runtime do
   defdelegate parse_runner_principal(principal), to: RunnerPrincipal, as: :from_principal
   defdelegate refresh_runner_scope(scope, token), to: Queries.Runs
 
-  defdelegate append_transcript(scope, work_item_id, attrs), to: UseCases.Transcripts
+  defdelegate append_transcript(item, attrs), to: UseCases.Transcripts
   defdelegate read_transcript(scope, work_item_id, requested_attempt), to: UseCases.Transcripts
 
-  defdelegate raise_approval_request(scope, work_item_id, attrs), to: UseCases.Approvals
+  defdelegate raise_approval_request(item, attrs), to: UseCases.Approvals
 
-  defdelegate get_runner_approval_request(scope, work_item_id, id, attrs), to: UseCases.Approvals
+  defdelegate get_runner_approval_request(item, id, attrs), to: UseCases.Approvals
 
-  defdelegate close_approval_request(scope, work_item_id, id, attrs), to: UseCases.Approvals
-  defdelegate record_untranslatable_permission(scope, work_item_id, attrs), to: UseCases.Approvals
+  defdelegate close_approval_request(item, id, attrs), to: UseCases.Approvals
+  defdelegate record_untranslatable_permission(item, attrs), to: UseCases.Approvals
   defdelegate approval_revision(scope, work_item_id), to: UseCases.Approvals
   defdelegate list_approval_requests(scope, page), to: UseCases.Approvals
   defdelegate get_approval_request!(scope, id), to: UseCases.Approvals

@@ -24,27 +24,88 @@ defmodule Matara.Runtime.UseCases.Approvals do
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
 
-  def raise_approval_request(scope, work_item_id, attrs) do
-    with {:ok, item} <- authorize_supplier(scope, :raise_approval_request, work_item_id),
-         do: raise_request(item, attrs)
+  def raise_approval_request(item, attrs) do
+    rules = [
+      run: :integer,
+      request_id: :id,
+      tool_name: :nonempty_string,
+      title: :nonempty_string,
+      reason: :string
+    ]
+
+    with {:ok, fields} <- parse_input(attrs, rules, [:reason]),
+         {:ok, actions} <- ApprovalRequest.normalize_actions(attrs["offered_actions"]),
+         {:ok, arguments_json} <- encode_arguments(attrs["arguments"]) do
+      request =
+        Map.merge(fields, %{
+          work_item_id: item.id,
+          work_order_id: item.work_order_id,
+          station_id: item.station_id,
+          attempt: item.attempt,
+          reason: fields[:reason],
+          offered_actions: actions,
+          arguments_json: arguments_json,
+          state: "waiting",
+          raised_at: DateTime.utc_now()
+        })
+
+      fn ->
+        with :ok <- open(item), :ok <- check_run(item, fields.run) do
+          item
+          |> requests()
+          |> where([request], request.run < ^fields.run)
+          |> close_all("session_lost", {:station, item.station_id})
+
+          insert_request(item, request)
+        end
+      end
+      |> Repo.transact()
+      |> notify(item)
+    end
   end
 
-  def get_runner_approval_request(scope, work_item_id, id, attrs) do
-    with {:ok, item} <- authorize_supplier(scope, :read_approval_request, work_item_id),
-         {:ok, run} <- query_run(attrs["run"]),
-         do: get_request(item, id, run)
+  def get_runner_approval_request(item, id, attrs) do
+    with {:ok, run} <- query_run(attrs["run"]),
+         :ok <- open(item),
+         :ok <- check_run(item, run),
+         %ApprovalRequest{} = request <- find_request(item, id, run) do
+      {:ok, ApprovalRequest.project(request)}
+    else
+      nil -> {:error, :not_found}
+      error -> error
+    end
   end
 
-  def close_approval_request(scope, work_item_id, id, attrs) do
-    with {:ok, item} <- authorize_supplier(scope, :close_approval_request, work_item_id),
-         {:ok, %{run: run}} <- parse_input(attrs, run: :integer),
-         do: close_request(item, id, run)
+  def close_approval_request(item, id, attrs) do
+    with {:ok, %{run: run}} <- parse_input(attrs, run: :integer) do
+      fn ->
+        with :ok <- open(item),
+             :ok <- check_run(item, run),
+             %ApprovalRequest{} = request <- find_request(item, id, run) do
+          close_waiting(item, request)
+        else
+          nil -> {:error, :not_found}
+          error -> error
+        end
+      end
+      |> Repo.transact()
+      |> notify(item)
+    end
   end
 
-  def record_untranslatable_permission(scope, work_item_id, attrs) do
-    with {:ok, item} <-
-           authorize_supplier(scope, :record_untranslatable_permission, work_item_id),
-         do: record_untranslatable(item, attrs)
+  def record_untranslatable_permission(item, attrs) do
+    rules = [run: :integer, request_id: :id, tool_name: :nonempty_string]
+
+    with {:ok, %{run: run} = fields} <- parse_input(attrs, rules) do
+      fn ->
+        with :ok <- open(item), :ok <- check_run(item, run) do
+          write_history(item, "approval_untranslatable", Map.delete(fields, :run))
+          {:ok, {:changed, :ok}}
+        end
+      end
+      |> Repo.transact()
+      |> notify(item)
+    end
   end
 
   def approval_revision(scope, work_item_id) do
@@ -102,87 +163,6 @@ defmodule Matara.Runtime.UseCases.Approvals do
              & &1
            ),
          do: {:ok, %{page | data: with_station_names(page.data)}}
-  end
-
-  defp raise_request(item, attrs) do
-    rules = [
-      run: :integer,
-      request_id: :id,
-      tool_name: :nonempty_string,
-      title: :nonempty_string,
-      reason: :string
-    ]
-
-    with {:ok, fields} <- parse_input(attrs, rules, [:reason]),
-         {:ok, actions} <- ApprovalRequest.normalize_actions(attrs["offered_actions"]),
-         {:ok, arguments_json} <- encode_arguments(attrs["arguments"]) do
-      request =
-        Map.merge(fields, %{
-          work_item_id: item.id,
-          work_order_id: item.work_order_id,
-          station_id: item.station_id,
-          attempt: item.attempt,
-          reason: fields[:reason],
-          offered_actions: actions,
-          arguments_json: arguments_json,
-          state: "waiting",
-          raised_at: DateTime.utc_now()
-        })
-
-      fn ->
-        with :ok <- open(item), :ok <- check_run(item, fields.run) do
-          item
-          |> requests()
-          |> where([request], request.run < ^fields.run)
-          |> close_all("session_lost", {:station, item.station_id})
-
-          insert_request(item, request)
-        end
-      end
-      |> Repo.transact()
-      |> notify(item)
-    end
-  end
-
-  defp get_request(item, id, run) do
-    with :ok <- open(item),
-         :ok <- check_run(item, run),
-         %ApprovalRequest{} = request <- find_request(item, id, run) do
-      {:ok, ApprovalRequest.project(request)}
-    else
-      nil -> {:error, :not_found}
-      error -> error
-    end
-  end
-
-  defp close_request(item, id, run) do
-    fn ->
-      with :ok <- open(item),
-           :ok <- check_run(item, run),
-           %ApprovalRequest{} = request <- find_request(item, id, run) do
-        close_waiting(item, request)
-      else
-        nil -> {:error, :not_found}
-        error -> error
-      end
-    end
-    |> Repo.transact()
-    |> notify(item)
-  end
-
-  defp record_untranslatable(item, attrs) do
-    rules = [run: :integer, request_id: :id, tool_name: :nonempty_string]
-
-    with {:ok, %{run: run} = fields} <- parse_input(attrs, rules) do
-      fn ->
-        with :ok <- open(item), :ok <- check_run(item, run) do
-          write_history(item, "approval_untranslatable", Map.delete(fields, :run))
-          {:ok, {:changed, :ok}}
-        end
-      end
-      |> Repo.transact()
-      |> notify(item)
-    end
   end
 
   defp query_run(run) do

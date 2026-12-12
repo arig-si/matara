@@ -59,14 +59,16 @@ defmodule MataraWeb.AppTopBarLiveTest do
     refute has_element?(bar, "[aria-label^='Needs you']")
 
     order = submit(ctx, "Delivery awaiting approval")
-    raise_approval(runner(order), order)
+    runner(order)
+    raise_approval(order)
 
     assert render(bar) =~ ~s(aria-label="Needs you: 1")
   end
 
   test "the count shows on a page that does not load Work Orders", ctx do
     order = submit(ctx, "Delivery awaiting approval")
-    raise_approval(runner(order), order)
+    runner(order)
+    raise_approval(order)
 
     {:ok, view, html} = live(ctx.conn, ~p"/users/settings")
 
@@ -104,9 +106,9 @@ defmodule MataraWeb.AppTopBarLiveTest do
     scope
   end
 
-  defp raise_approval(runner, %{root_item_id: item}) do
+  defp raise_approval(%{root_item_id: item}) do
     assert {:ok, :created, _} =
-             Runtime.raise_approval_request(runner, item, %{
+             Runtime.raise_approval_request(work_item(item), %{
                "run" => 1,
                "request_id" => Ecto.UUID.generate(),
                "tool_name" => "record",

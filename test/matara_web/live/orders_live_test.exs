@@ -87,7 +87,9 @@ defmodule MataraWeb.OrdersLiveTest do
     assert {:ok, view, html} = live(ctx.conn, ~p"/orders")
     assert titles(html) == [plain.title, waiting.title]
 
-    raise_approval(runner(waiting), waiting)
+    runner(waiting)
+
+    raise_approval(waiting)
 
     html = render(view)
     assert titles(html) == [waiting.title, plain.title]
@@ -155,9 +157,9 @@ defmodule MataraWeb.OrdersLiveTest do
     scope
   end
 
-  defp raise_approval(runner, %{root_item_id: item}) do
+  defp raise_approval(%{root_item_id: item}) do
     assert {:ok, :created, _} =
-             Runtime.raise_approval_request(runner, item, %{
+             Runtime.raise_approval_request(work_item(item), %{
                "run" => 1,
                "request_id" => Ecto.UUID.generate(),
                "tool_name" => "record",

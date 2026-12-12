@@ -15,25 +15,13 @@ defmodule Matara.Runtime.UseCases.Transcripts do
   @cut ~s({"kind":"cut","reason":"transcript over 64 MB"}\n)
   @receipt ~w(id seq work_item_id attempt turn size created_at)a
 
-  def append_transcript(scope, work_item_id, attrs) do
-    with {:ok, item} <- Work.find_work_item(work_item_id),
-         :ok <- Bodyguard.permit(Runtime, :append_transcript, scope, item),
-         do: append(item, item.station_id, attrs)
-  end
-
-  def read_transcript(scope, work_item_id, requested_attempt) do
-    with {:ok, item} <- Work.find_work_item(work_item_id),
-         :ok <- Bodyguard.permit(Runtime, :read_transcript, scope, item),
-         do: read(item.id, requested_attempt)
-  end
-
-  defp append(item, station_id, attrs) do
+  def append_transcript(item, attrs) do
     with {:ok, fields} <- parse_input(attrs, [turn: 0..@max_turn, from: :integer], [:from]),
          {:ok, jsonl} <- part_bytes(attrs["jsonl"]),
          {:ok, file} <- dedupe_key(attrs["file"], fields[:from]) do
       part = %{
         work_item_id: item.id,
-        station_id: station_id,
+        station_id: item.station_id,
         attempt: attempt(attrs["attempt"], item.attempt),
         turn: fields.turn,
         jsonl: jsonl,
@@ -48,6 +36,12 @@ defmodule Matara.Runtime.UseCases.Transcripts do
         receipt -> {:ok, receipt}
       end
     end
+  end
+
+  def read_transcript(scope, work_item_id, requested_attempt) do
+    with {:ok, item} <- Work.find_work_item(work_item_id),
+         :ok <- Bodyguard.permit(Runtime, :read_transcript, scope, item),
+         do: read(item.id, requested_attempt)
   end
 
   defp read(work_item_id, requested_attempt) do

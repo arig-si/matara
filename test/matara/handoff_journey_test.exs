@@ -81,7 +81,7 @@ defmodule Matara.HandoffJourneyTest do
              Work.act(customer, root, "change_budget", %{"delta_nano" => 1})
 
     assert {:ok, %{session: %{"status" => "gave_up"}}} =
-             Runtime.report_session(runner, root, %{
+             Runtime.report_session(work_item(root), %{
                "status" => "gave_up",
                "reason" => "Stuck",
                "run" => 1

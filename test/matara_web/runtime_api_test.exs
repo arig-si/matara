@@ -3,7 +3,8 @@ defmodule MataraWeb.RuntimeApiTest do
 
   import Matara.AcceptanceFixtures
 
-  @refused "Only the Runtime can call /runtime/v1."
+  @refused "Only a Runtime Implementation can call this route."
+  @runner_refused "Only the Runner of a Work Item can call /runtime/v1/runner."
 
   setup do
     {user, owner} = owner_fixture()
@@ -28,6 +29,68 @@ defmodule MataraWeb.RuntimeApiTest do
 
     assert [%{"id" => ^floor, "default_revision_number" => 1}] =
              runtime_resource(ctx.runtime, :get, "/floors")
+  end
+
+  test "serves the Runner's routes only to a runner token", ctx do
+    id = Ecto.UUID.generate()
+
+    for {method, path} <- [
+          {:put, "/runner/heartbeat"},
+          {:put, "/runner/parked"},
+          {:put, "/runner/session"},
+          {:post, "/runner/transcript"},
+          {:post, "/runner/approval-requests"},
+          {:get, "/runner/approval-requests/#{id}"},
+          {:put, "/runner/approval-requests/#{id}/close"},
+          {:put, "/runner/approval-diagnostics/#{id}"}
+        ],
+        token <- [ctx.owner, ctx.runtime] do
+      assert %{"errors" => %{"detail" => @runner_refused}} =
+               token |> runtime_request(method, path) |> json_response(403)
+
+      assert "invalid" |> runtime_request(method, path) |> json_response(401)
+    end
+  end
+
+  test "reports on the Work Item the runner token names", ctx do
+    %{"id" => floor} = resource(ctx.owner, :post, "/floors", %{"name" => "Runner"})
+
+    [%{"default_revision_id" => revision}] = runtime_resource(ctx.runtime, :get, "/floors")
+
+    %{"data" => [%{"id" => group}]} =
+      ctx.owner |> request(:get, "/revisions/#{revision}/groups") |> json_response(200)
+
+    resource(ctx.owner, :post, "/revisions/#{revision}/stations", %{
+      "group_id" => group,
+      "name" => "lead"
+    })
+
+    %{"root_item_id" => item} =
+      resource(ctx.owner, :post, "/orders", %{
+        "floor_id" => floor,
+        "title" => "Delivery",
+        "request" => "Deliver",
+        "budget_nano" => 100
+      })
+
+    %{"token" => runner} =
+      runtime_resource(ctx.runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
+
+    assert %{"work_item_id" => ^item} =
+             runtime_resource(runner, :put, "/runner/heartbeat", %{"run" => 1})
+
+    assert runner |> runtime_request(:put, "/runner/parked") |> response(204)
+
+    assert %{"data" => %{"work_item_id" => ^item}} =
+             runner
+             |> runtime_request(:post, "/runner/transcript", %{"turn" => 1, "jsonl" => "{}\n"})
+             |> json_response(200)
+
+    runtime_resource(ctx.runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
+
+    assert runner
+           |> runtime_request(:put, "/runner/heartbeat", %{"run" => 1})
+           |> json_response(401)
   end
 
   test "answers a bad request in the REST error shape", ctx do

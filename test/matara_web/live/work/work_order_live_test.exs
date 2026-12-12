@@ -136,7 +136,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     work(ctx, child_runner, child.id)
 
     {:ok, _} =
-      Runtime.report_session(child_runner, child.id, %{
+      Runtime.report_session(work_item(child.id), %{
         "status" => "gave_up",
         "run" => 1,
         "reason" => "Station setup failed (exit status 7)."
@@ -284,7 +284,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     work(ctx, child_runner, child.id)
 
     {:ok, _} =
-      Runtime.report_session(child_runner, child.id, %{
+      Runtime.report_session(work_item(child.id), %{
         "status" => "gave_up",
         "run" => 1,
         "reason" => "Station setup failed (exit status 7)."
