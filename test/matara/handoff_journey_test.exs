@@ -159,7 +159,7 @@ defmodule Matara.HandoffJourneyTest do
       Work.create_child(parent, root, Map.put(attrs, "supplying_station_id", build.id))
 
     assert {:ok, %{blocker: %{"reason" => "crashes"}}} =
-             Runtime.report_actual(runtime, child.id, %{"value" => "crashed", "crashes" => 3})
+             Runtime.report_state(runtime, child.id, %{"value" => "crashed", "crashes" => 3})
 
     WorkProjections.settle(projections)
     assert %{blockers: [%{reason: "crashes"}]} = item(owner, child.id)

@@ -265,7 +265,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
       "default_revision_id" => fork
     })
 
-    resource(runtime, :put, "/items/#{item}/actual", %{"value" => "running", "run" => 1})
+    resource(runtime, :put, "/items/#{item}/run/state", %{"value" => "running", "run" => 1})
     next = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 2})["token"]
 
     assert {:error, {:forbidden, _}} = extension_for_runner(scope, item, @identifier)

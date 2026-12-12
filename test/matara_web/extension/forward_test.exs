@@ -123,7 +123,7 @@ defmodule MataraWeb.Extension.ForwardTest do
     forged = Base.url_encode64(~s({"run":99}), padding: false)
     headers = ["X-Matara-Context: #{forged}\r\nConnection: close\r\n\r\n"]
 
-    actual_path = "/items/#{ctx.item}/actual"
+    actual_path = "/items/#{ctx.item}/run/state"
     token_path = "/items/#{ctx.item}/runner-token"
 
     assert resource(ctx.owner, :get, "/items/#{ctx.item}")["actual"] == nil

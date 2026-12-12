@@ -51,7 +51,7 @@ defmodule Matara.Runtime.Watch do
             state != nil,
             %{"value" => value} = CurrentRun.desired_state(nil, state),
             value != "stopped",
-            do: watch(Map.put(row, :wanted, value), now, timeout)
+            do: watch(Map.put(row, :desired, value), now, timeout)
 
         sweep_batch(query, List.last(rows).id, now, timeout)
     end
@@ -60,15 +60,15 @@ defmodule Matara.Runtime.Watch do
   defp candidates(cutoff) do
     from current_run in CurrentRun,
       where:
-        is_nil(current_run.blocker) and fragment("?->>'value' = 'running'", current_run.actual),
+        is_nil(current_run.blocker) and fragment("?->>'value' = 'running'", current_run.state),
       where:
         current_run.not_responding_count > 0 or
           fragment(
             "GREATEST((?->>'since')::timestamptz, CASE WHEN ?->>'run' IS NULL OR (?->>'run')::bigint = (?->>'run')::bigint THEN (?->>'at')::timestamptz END) < ?",
-            current_run.actual,
+            current_run.state,
             current_run.heard,
             current_run.heard,
-            current_run.actual,
+            current_run.state,
             current_run.heard,
             ^cutoff
           ),
@@ -76,17 +76,17 @@ defmodule Matara.Runtime.Watch do
       limit: @batch_size,
       select: %{
         id: current_run.id,
-        actual: current_run.actual,
+        state: current_run.state,
         heard: current_run.heard
       }
   end
 
   defp watch(row, now, timeout) do
     params = %{
-      run: row.actual["run"],
-      running_since: timestamp(row.actual["since"]),
-      heard_at: heard_at(row.heard, row.actual["run"]),
-      wanted_running: row.wanted == "running",
+      run: row.state["run"],
+      running_since: timestamp(row.state["since"]),
+      heard_at: heard_at(row.heard, row.state["run"]),
+      desired_running: row.desired == "running",
       not_responding_after_ms: timeout,
       stopped: false,
       at: now
@@ -95,10 +95,10 @@ defmodule Matara.Runtime.Watch do
     RunStream.execute(row.id, &WorkItemRuns.watch(&1, params))
   end
 
-  defp heard_at(%{"at" => at, "run" => run}, actual_run) when run in [nil, actual_run],
+  defp heard_at(%{"at" => at, "run" => run}, reported_run) when run in [nil, reported_run],
     do: timestamp(at)
 
-  defp heard_at(_heard, _actual_run), do: nil
+  defp heard_at(_heard, _reported_run), do: nil
 
   defp timestamp(iso) do
     {:ok, value, _offset} = DateTime.from_iso8601(iso)

@@ -263,16 +263,16 @@ defmodule Matara.Work.WorkItemsTest do
     test "lists open Work Items with an open Blocker or whose Run crashed, waits or is not responding",
          ctx do
       {:ok, _} =
-        Runtime.report_actual(@runtime, ctx.packing, %{
+        Runtime.report_state(@runtime, ctx.packing, %{
           "value" => "crashed",
           "crashes" => 1,
           "run" => 0
         })
 
-      {:ok, _} = Runtime.report_actual(@runtime, ctx.root, %{"value" => "running", "run" => 0})
+      {:ok, _} = Runtime.report_state(@runtime, ctx.root, %{"value" => "running", "run" => 0})
 
       {:ok, _} =
-        Runtime.report_actual(@runtime, ctx.wrapping, %{
+        Runtime.report_state(@runtime, ctx.wrapping, %{
           "value" => "waiting",
           "waiting_for" => "image",
           "run" => 0
@@ -281,7 +281,7 @@ defmodule Matara.Work.WorkItemsTest do
       assert {:ok, page} = CrossContext.list_troubled_items(ctx.member, ctx.work_order_id, %{})
       assert ids(page) == [ctx.packing, ctx.wrapping]
 
-      assert [%{title: "Packing", blockers: [], run: %{actual: %{"value" => "crashed"}}} | _] =
+      assert [%{title: "Packing", blockers: [], run: %{state: %{"value" => "crashed"}}} | _] =
                page.data
 
       {:ok, blocker} = Work.raise_blocker(ctx.supplier, ctx.root, %{"reason" => "needs_access"})
@@ -296,10 +296,10 @@ defmodule Matara.Work.WorkItemsTest do
     end
 
     test "lists a runner found not responding", ctx do
-      {:ok, _} = Runtime.report_actual(@runtime, ctx.root, %{"value" => "running", "run" => 0})
+      {:ok, _} = Runtime.report_state(@runtime, ctx.root, %{"value" => "running", "run" => 0})
 
       {:ok, since, 0} =
-        DateTime.from_iso8601(Repo.get(Matara.Runtime.Views.CurrentRun, ctx.root).actual["since"])
+        DateTime.from_iso8601(Repo.get(Matara.Runtime.Views.CurrentRun, ctx.root).state["since"])
 
       :ok = Watch.sweep(DateTime.shift(since, second: 61), 60_000)
 
@@ -309,7 +309,7 @@ defmodule Matara.Work.WorkItemsTest do
 
     test "lists for a runner only its own Work Item", ctx do
       {:ok, _} =
-        Runtime.report_actual(@runtime, ctx.packing, %{
+        Runtime.report_state(@runtime, ctx.packing, %{
           "value" => "crashed",
           "crashes" => 1,
           "run" => 0

@@ -138,21 +138,17 @@ defmodule Matara.Runtime.RunsTest do
     Map.new(runs, &{&1.work_item_id, &1})
   end
 
-  defp wanted(runs, id), do: Map.take(runs[id].wanted, ~w(value reason detail))
+  defp desired_state(runs, id), do: Map.take(runs[id].desired_state, ~w(value reason detail))
 
   defp running, do: %{"value" => "running", "reason" => nil, "detail" => nil}
   defp budget, do: %{"value" => "idle", "reason" => "budget", "detail" => nil}
 
   defp crash(id, crashes),
     do:
-      Runtime.report_actual(@runtime, id, %{
-        "value" => "crashed",
-        "crashes" => crashes,
-        "run" => 0
-      })
+      Runtime.report_state(@runtime, id, %{"value" => "crashed", "crashes" => crashes, "run" => 0})
 
-  test "lists the Runs of a Floor with what is wanted and what the runtime reported", ctx do
-    {:ok, _} = Runtime.report_actual(@runtime, ctx.child, %{"value" => "running", "run" => 0})
+  test "lists the Runs of a Floor with their desired state and state", ctx do
+    {:ok, _} = Runtime.report_state(@runtime, ctx.child, %{"value" => "running", "run" => 0})
     runs = runs(ctx)
 
     assert runs |> Map.keys() |> Enum.sort() == Enum.sort([ctx.root, ctx.child, ctx.grandchild])
@@ -162,13 +158,13 @@ defmodule Matara.Runtime.RunsTest do
              station_name: "packer",
              profile: _profile,
              image: nil,
-             wanted: %{"value" => "running", "run" => 0, "since" => since},
-             actual: %{"value" => "running", "run" => 0}
+             desired_state: %{"value" => "running", "run" => 0, "since" => since},
+             state: %{"value" => "running", "run" => 0}
            } = runs[ctx.child]
 
     assert station_id == ctx.stations.packer.id
     assert {:ok, _at, 0} = DateTime.from_iso8601(since)
-    assert runs[ctx.root].actual == nil
+    assert runs[ctx.root].state == nil
 
     {:ok, other} = CrossContext.create_floor(ctx.owner, %{"name" => "Elsewhere"})
     assert {:ok, %{data: [], next_after: nil}} = Runtime.list_runs(@runtime, other.id, %{})
@@ -198,29 +194,29 @@ defmodule Matara.Runtime.RunsTest do
     {:ok, _} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 40})
     runs = runs(ctx)
 
-    assert wanted(runs, ctx.child) == budget()
-    assert wanted(runs, ctx.grandchild) == running()
-    assert wanted(runs, ctx.root) == running()
+    assert desired_state(runs, ctx.child) == budget()
+    assert desired_state(runs, ctx.grandchild) == running()
+    assert desired_state(runs, ctx.root) == running()
 
     {:ok, _} =
-      Runtime.report_actual(@runtime, ctx.grandchild, %{"value" => "running", "run" => 0})
+      Runtime.report_state(@runtime, ctx.grandchild, %{"value" => "running", "run" => 0})
 
     {:ok, _} =
       Work.cancel_work_item(ctx.packer, ctx.grandchild, %{"reason" => "Not needed"})
 
     runs = runs(ctx)
-    assert runs[ctx.grandchild].wanted["value"] == "stopped"
+    assert runs[ctx.grandchild].desired_state["value"] == "stopped"
 
     {:ok, _} = Work.change_budget(ctx.supplier, ctx.child, %{"delta_nano" => 10})
-    assert wanted(runs(ctx), ctx.child) == running()
+    assert desired_state(runs(ctx), ctx.child) == running()
   end
 
-  test "a blocked runner is wanted idle and its customer is told, until a retry", ctx do
+  test "a blocked runner's Run is desired idle and its customer is told, until a retry", ctx do
     {:ok, _} = Work.post_ask(ctx.packer, ctx.child, %{"text" => "Which box?", "wait" => true})
     for crashes <- 1..3, do: {:ok, _} = crash(ctx.child, crashes)
     runs = runs(ctx)
 
-    assert wanted(runs, ctx.child) == %{
+    assert desired_state(runs, ctx.child) == %{
              "value" => "idle",
              "reason" => "held_crashes",
              "detail" => "crashed 3 times in a row"
@@ -234,7 +230,7 @@ defmodule Matara.Runtime.RunsTest do
 
     {:ok, _} = Runtime.retry_runner(ctx.owner, ctx.child, %{"reason" => "Fixed"})
 
-    assert wanted(runs(ctx), ctx.child) == running()
+    assert desired_state(runs(ctx), ctx.child) == running()
 
     {:ok, _} = Work.mark_entries_read(ctx.supplier, ctx.root, blocked.position)
     assert {:ok, %{entries: []}} = Work.list_unread_entries(ctx.supplier, ctx.root)

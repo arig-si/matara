@@ -22,7 +22,7 @@ defmodule Matara.Runtime.Views.CurrentRun do
     field :heard, :map
     field :direct_heartbeat, :boolean, default: false
     field :parked, :map
-    field :actual, :map
+    field :state, :map
     field :session, :map
     field :setup_output_ciphertext, :string, redact: true
     field :blocker, :map

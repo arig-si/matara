@@ -60,12 +60,12 @@ defmodule Matara.Runtime.BlockersTest do
     length(recorded)
   end
 
-  defp actual(ctx, attrs), do: Runtime.report_actual(@runtime, ctx.root, attrs)
+  defp report(ctx, attrs), do: Runtime.report_state(@runtime, ctx.root, attrs)
 
-  defp running(ctx, run), do: actual(ctx, %{"value" => "running", "run" => run})
+  defp running(ctx, run), do: report(ctx, %{"value" => "running", "run" => run})
 
   defp since(ctx, seconds) do
-    {:ok, at, 0} = DateTime.from_iso8601(row(ctx).actual["since"])
+    {:ok, at, 0} = DateTime.from_iso8601(row(ctx).state["since"])
     DateTime.shift(at, second: seconds)
   end
 
@@ -77,7 +77,7 @@ defmodule Matara.Runtime.BlockersTest do
     before = stream_version(ctx.work_order.id)
 
     for crashes <- 1..3 do
-      assert {:ok, _} = actual(ctx, %{"value" => "crashed", "crashes" => crashes, "run" => 0})
+      assert {:ok, _} = report(ctx, %{"value" => "crashed", "crashes" => crashes, "run" => 0})
     end
 
     assert %CurrentRun{blocker: %{"reason" => "crashes", "id" => blocker_id}} = row(ctx)
@@ -107,7 +107,7 @@ defmodule Matara.Runtime.BlockersTest do
     id = to_string(work_order.root_work_item_id)
 
     {:ok, _} =
-      Runtime.report_actual(@runtime, id, %{
+      Runtime.report_state(@runtime, id, %{
         "value" => "image_incompatible",
         "run" => 2,
         "reason" => "no arm64"
@@ -127,7 +127,7 @@ defmodule Matara.Runtime.BlockersTest do
   test "a Blocker of a Work Item that ended before it was raised in Work unblocks the runner",
        ctx do
     {:ok, _} =
-      actual(ctx, %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"})
+      report(ctx, %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"})
 
     {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Not needed"})
     settle(ctx)
@@ -150,7 +150,7 @@ defmodule Matara.Runtime.BlockersTest do
 
   test "a retry after an incompatible image clears the Blocker and starts a new Run", ctx do
     assert {:ok, %CurrentRun{blocker: %{"reason" => "image_incompatible"}}} =
-             actual(ctx, %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"})
+             report(ctx, %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"})
 
     settle(ctx)
 

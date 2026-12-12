@@ -68,7 +68,7 @@ defmodule Matara.WorkOrderPageFixtures do
   end
 
   def work(%{runtime: runtime}, runner, item_id) do
-    {:ok, _} = Runtime.report_actual(runtime, item_id, %{"value" => "running", "run" => 1})
+    {:ok, _} = Runtime.report_state(runtime, item_id, %{"value" => "running", "run" => 1})
     {:ok, _} = Runtime.report_session(runner, item_id, %{"status" => "working", "run" => 1})
   end
 

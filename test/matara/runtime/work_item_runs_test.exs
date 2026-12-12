@@ -52,7 +52,7 @@ defmodule Matara.Runtime.WorkItemRunsTest do
         run: 0,
         running_since: at(0),
         heard_at: nil,
-        wanted_running: true,
+        desired_running: true,
         not_responding_after_ms: @timeout,
         stopped: false,
         at: at(61)
@@ -98,7 +98,7 @@ defmodule Matara.Runtime.WorkItemRunsTest do
 
   test "an incompatible image blocks the Runner", %{runner: runner} do
     assert {:ok, [%RunsBlocked{reason: :image_incompatible, detail: "no arm64", run: 2}]} =
-             WorkItemRuns.report_actual(
+             WorkItemRuns.report_state(
                runner,
                actual(%{value: "image_incompatible", reason: "no arm64", run: 2})
              )
@@ -108,33 +108,33 @@ defmodule Matara.Runtime.WorkItemRunsTest do
     runner = rebuild(runner, [%RunDecided{work_item_id: runner.work_item_id, run: 3}])
 
     assert {:error, :conflict} =
-             WorkItemRuns.report_actual(runner, actual(%{value: "image_incompatible", run: 2}))
+             WorkItemRuns.report_state(runner, actual(%{value: "image_incompatible", run: 2}))
   end
 
   test "a changed crash count is counted", %{runner: runner} do
     assert {:ok, [%CrashesCounted{crashes: 2, run: 1}]} =
-             WorkItemRuns.report_actual(runner, actual(%{value: "crashed", crashes: 2, run: 1}))
+             WorkItemRuns.report_state(runner, actual(%{value: "crashed", crashes: 2, run: 1}))
 
-    runner = act!(runner, :report_actual, actual(%{crashes: 2}))
-    assert {:ok, []} = WorkItemRuns.report_actual(runner, actual(%{crashes: 2}))
+    runner = act!(runner, :report_state, actual(%{crashes: 2}))
+    assert {:ok, []} = WorkItemRuns.report_state(runner, actual(%{crashes: 2}))
   end
 
   test "three crashes in a row since it was last unblocked block the Runner", %{runner: runner} do
     runner =
       runner
-      |> act!(:report_actual, actual(%{crashes: 2}))
+      |> act!(:report_state, actual(%{crashes: 2}))
       |> blocked(:gave_up)
       |> then(&act!(&1, :unblock, unblock(&1)))
 
     assert {:ok, [%CrashesCounted{crashes: 4}]} =
-             WorkItemRuns.report_actual(runner, actual(%{value: "crashed", crashes: 4}))
+             WorkItemRuns.report_state(runner, actual(%{value: "crashed", crashes: 4}))
 
     assert {:ok,
             [
               %CrashesCounted{crashes: 5},
               %RunsBlocked{reason: :crashes, detail: "crashed 3 times in a row: OOM"}
             ]} =
-             WorkItemRuns.report_actual(
+             WorkItemRuns.report_state(
                runner,
                actual(%{value: "crashed", crashes: 5, reason: "OOM"})
              )
@@ -165,7 +165,7 @@ defmodule Matara.Runtime.WorkItemRunsTest do
 
   test "unblocking after an incompatible image starts a new Run", %{runner: runner} do
     runner =
-      act!(runner, :report_actual, actual(%{value: "image_incompatible", reason: "x", run: 4}))
+      act!(runner, :report_state, actual(%{value: "image_incompatible", reason: "x", run: 4}))
 
     assert {:ok, [%RunsUnblocked{}, %RunDecided{run: 5, cause: :retried}]} =
              WorkItemRuns.unblock(runner, unblock(runner))
@@ -173,7 +173,7 @@ defmodule Matara.Runtime.WorkItemRunsTest do
 
   test "a Run not heard for too long is found not responding", %{runner: runner} do
     assert {:ok, []} = WorkItemRuns.watch(runner, watch(%{heard_at: at(30)}))
-    assert {:ok, []} = WorkItemRuns.watch(runner, watch(%{wanted_running: false}))
+    assert {:ok, []} = WorkItemRuns.watch(runner, watch(%{desired_running: false}))
 
     assert {:ok, [%NotResponding{run: 0, not_responding_count: 1, heard_at: nil} | _]} =
              WorkItemRuns.watch(runner, watch(%{}))
@@ -209,7 +209,7 @@ defmodule Matara.Runtime.WorkItemRunsTest do
 
   test "the Runner of an ended Work Item is not blocked", %{runner: runner} do
     assert {:ok, []} =
-             WorkItemRuns.report_actual(
+             WorkItemRuns.report_state(
                runner,
                actual(%{
                  value: "image_incompatible",

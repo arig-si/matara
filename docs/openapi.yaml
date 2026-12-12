@@ -1674,7 +1674,7 @@ paths:
     get:
       callbacks: {}
       deprecated: false
-      description: Runtime only. Includes items until Wanted and Actual are both stopped.
+      description: Runtime only. Includes items until their desired state and state are both stopped.
       operationId: list_runs
       parameters:
         - description: Resource identifier
@@ -2677,174 +2677,6 @@ paths:
           description: Invalid request fields
       summary: Act
       tags: []
-  /rest/v1/items/{id}/actual:
-    put:
-      callbacks: {}
-      deprecated: false
-      description: Runtime only. An image rejection below the stored Actual or Wanted generation conflicts. A new rejection requires Wanted running and immediately holds the Work Item.
-      operationId: report_actual
-      parameters:
-        - description: Resource identifier
-          in: path
-          name: id
-          required: true
-          schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              oneOf:
-                - additionalProperties: false
-                  properties:
-                    crashes:
-                      minimum: 0
-                      type: integer
-                    reason:
-                      maxLength: 2000
-                      nullable: true
-                      type: string
-                    run:
-                      minimum: 0
-                      type: integer
-                    value:
-                      enum:
-                        - waiting
-                      type: string
-                    waiting_for:
-                      maxLength: 200
-                      minLength: 1
-                      type: string
-                  required:
-                    - value
-                    - waiting_for
-                  type: object
-                - additionalProperties: false
-                  properties:
-                    crashes:
-                      minimum: 0
-                      type: integer
-                    reason:
-                      maxLength: 2000
-                      nullable: true
-                      type: string
-                    run:
-                      minimum: 0
-                      type: integer
-                    value:
-                      enum:
-                        - running
-                        - suspended
-                        - stopped
-                        - crashed
-                      type: string
-                  required:
-                    - value
-                  type: object
-                - additionalProperties: false
-                  properties:
-                    reason:
-                      description: Nonblank human-readable rejection reason. Matara trims leading and trailing whitespace.
-                      maxLength: 2000
-                      minLength: 1
-                      pattern: \S
-                      type: string
-                    run:
-                      minimum: 1
-                      type: integer
-                    value:
-                      enum:
-                        - image_incompatible
-                      type: string
-                  required:
-                    - reason
-                    - run
-                    - value
-                  type: object
-              type: object
-        description: Request attributes
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                additionalProperties: false
-                properties:
-                  data:
-                    $ref: "#/components/schemas/Runner"
-                required:
-                  - data
-                type: object
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Malformed request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Missing or invalid bearer credential
-          headers:
-            WWW-Authenticate:
-              schema:
-                enum:
-                  - Bearer
-                type: string
-              style: simple
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation forbidden for this principal
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Resource absent or outside this principal's scope
-        "406":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Only application/json is available
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation conflicts with current state
-        "413":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Request body too large
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationError"
-          description: Invalid request fields
-      summary: Report actual
-      tags: []
   /rest/v1/items/{id}/agent:
     get:
       callbacks: {}
@@ -3620,6 +3452,174 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
           description: Invalid request fields
       summary: Park runner
+      tags: []
+  /rest/v1/items/{id}/run/state:
+    put:
+      callbacks: {}
+      deprecated: false
+      description: Runtime only. An image rejection below the run of the stored state or desired state conflicts. A new rejection requires the desired state running and immediately holds the Work Item.
+      operationId: report_run_state
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            anyOf:
+              - format: uuid
+                type: string
+              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - additionalProperties: false
+                  properties:
+                    crashes:
+                      minimum: 0
+                      type: integer
+                    reason:
+                      maxLength: 2000
+                      nullable: true
+                      type: string
+                    run:
+                      minimum: 0
+                      type: integer
+                    value:
+                      enum:
+                        - waiting
+                      type: string
+                    waiting_for:
+                      maxLength: 200
+                      minLength: 1
+                      type: string
+                  required:
+                    - value
+                    - waiting_for
+                  type: object
+                - additionalProperties: false
+                  properties:
+                    crashes:
+                      minimum: 0
+                      type: integer
+                    reason:
+                      maxLength: 2000
+                      nullable: true
+                      type: string
+                    run:
+                      minimum: 0
+                      type: integer
+                    value:
+                      enum:
+                        - running
+                        - suspended
+                        - stopped
+                        - crashed
+                      type: string
+                  required:
+                    - value
+                  type: object
+                - additionalProperties: false
+                  properties:
+                    reason:
+                      description: Nonblank human-readable rejection reason. Matara trims leading and trailing whitespace.
+                      maxLength: 2000
+                      minLength: 1
+                      pattern: \S
+                      type: string
+                    run:
+                      minimum: 1
+                      type: integer
+                    value:
+                      enum:
+                        - image_incompatible
+                      type: string
+                  required:
+                    - reason
+                    - run
+                    - value
+                  type: object
+              type: object
+        description: Request attributes
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Runner"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Report run state
       tags: []
   /rest/v1/items/{id}/runner-token:
     post:
@@ -8317,45 +8317,6 @@ components:
           maxLength: 100000
           nullable: true
           type: string
-        actual:
-          additionalProperties: false
-          nullable: true
-          properties:
-            crashes:
-              minimum: 0
-              type: integer
-            reason:
-              maxLength: 2000
-              nullable: true
-              type: string
-            run:
-              minimum: 0
-              type: integer
-            since:
-              format: date-time
-              type: string
-            value:
-              enum:
-                - running
-                - waiting
-                - suspended
-                - stopped
-                - crashed
-                - image_incompatible
-              type: string
-            waiting_for:
-              maxLength: 200
-              minLength: 1
-              nullable: true
-              type: string
-          required:
-            - crashes
-            - reason
-            - run
-            - since
-            - value
-            - waiting_for
-          type: object
         attachments:
           items:
             additionalProperties: false
@@ -8485,60 +8446,111 @@ components:
           maximum: 9223372036854775807
           minimum: 1
           type: integer
-        session:
+        run:
           additionalProperties: false
           nullable: true
           properties:
-            reason:
-              maxLength: 2000
-              nullable: true
-              type: string
-            retries:
-              minimum: 1
-              nullable: true
-              type: integer
-            retry:
-              minimum: 1
-              nullable: true
-              type: integer
-            run:
+            number:
               minimum: 0
-              nullable: true
               type: integer
-            since:
-              format: date-time
-              type: string
-            status:
-              enum:
-                - working
-                - idle
-                - waiting
-                - retrying
-                - gave_up
-              type: string
-            turn:
-              minimum: 1
+            session:
+              additionalProperties: false
               nullable: true
-              type: integer
-            until:
-              format: date-time
+              properties:
+                reason:
+                  maxLength: 2000
+                  nullable: true
+                  type: string
+                retries:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                retry:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                run:
+                  minimum: 0
+                  nullable: true
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+                status:
+                  enum:
+                    - working
+                    - idle
+                    - waiting
+                    - retrying
+                    - gave_up
+                  type: string
+                turn:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                until:
+                  format: date-time
+                  nullable: true
+                  type: string
+                waiting_for:
+                  maxLength: 200
+                  minLength: 1
+                  nullable: true
+                  type: string
+              required:
+                - reason
+                - retries
+                - retry
+                - run
+                - since
+                - status
+                - turn
+                - until
+                - waiting_for
+              type: object
+            state:
+              additionalProperties: false
               nullable: true
-              type: string
-            waiting_for:
-              maxLength: 200
-              minLength: 1
-              nullable: true
-              type: string
+              properties:
+                crashes:
+                  minimum: 0
+                  type: integer
+                reason:
+                  maxLength: 2000
+                  nullable: true
+                  type: string
+                run:
+                  minimum: 0
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+                value:
+                  enum:
+                    - running
+                    - waiting
+                    - suspended
+                    - stopped
+                    - crashed
+                    - image_incompatible
+                  type: string
+                waiting_for:
+                  maxLength: 200
+                  minLength: 1
+                  nullable: true
+                  type: string
+              required:
+                - crashes
+                - reason
+                - run
+                - since
+                - value
+                - waiting_for
+              type: object
           required:
-            - reason
-            - retries
-            - retry
-            - run
-            - since
-            - status
-            - turn
-            - until
-            - waiting_for
+            - number
+            - session
+            - state
           type: object
         spent_nano:
           format: int64
@@ -8698,7 +8710,6 @@ components:
           type: string
       required:
         - acceptance
-        - actual
         - attachments
         - attempt
         - budget_nano
@@ -8717,7 +8728,7 @@ components:
         - result
         - revision_id
         - revision_number
-        - session
+        - run
         - spent_nano
         - state
         - station
@@ -9359,45 +9370,6 @@ components:
           maxLength: 100000
           nullable: true
           type: string
-        actual:
-          additionalProperties: false
-          nullable: true
-          properties:
-            crashes:
-              minimum: 0
-              type: integer
-            reason:
-              maxLength: 2000
-              nullable: true
-              type: string
-            run:
-              minimum: 0
-              type: integer
-            since:
-              format: date-time
-              type: string
-            value:
-              enum:
-                - running
-                - waiting
-                - suspended
-                - stopped
-                - crashed
-                - image_incompatible
-              type: string
-            waiting_for:
-              maxLength: 200
-              minLength: 1
-              nullable: true
-              type: string
-          required:
-            - crashes
-            - reason
-            - run
-            - since
-            - value
-            - waiting_for
-          type: object
         attachments:
           items:
             oneOf:
@@ -9500,43 +9472,9 @@ components:
           format: uuid
           nullable: true
           type: string
-        heard:
-          additionalProperties: false
-          nullable: true
-          properties:
-            at:
-              format: date-time
-              type: string
-            run:
-              minimum: 0
-              nullable: true
-              type: integer
-          required:
-            - at
-            - run
-          type: object
         id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
-        not_responding:
-          additionalProperties: false
-          nullable: true
-          properties:
-            heard_at:
-              format: date-time
-              nullable: true
-              type: string
-            run:
-              minimum: 0
-              type: integer
-            since:
-              format: date-time
-              type: string
-          required:
-            - heard_at
-            - run
-            - since
-          type: object
         order_id:
           pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
@@ -9548,10 +9486,6 @@ components:
         parent_id:
           nullable: true
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        parked_since:
-          format: date-time
-          nullable: true
           type: string
         profile:
           maxLength: 64
@@ -9618,64 +9552,157 @@ components:
           minimum: 1
           nullable: true
           type: integer
-        session:
+        run:
           additionalProperties: false
           nullable: true
           properties:
-            reason:
-              maxLength: 2000
+            heard:
+              additionalProperties: false
               nullable: true
-              type: string
-            retries:
-              minimum: 1
+              properties:
+                at:
+                  format: date-time
+                  type: string
+                run:
+                  minimum: 0
+                  nullable: true
+                  type: integer
+              required:
+                - at
+                - run
+              type: object
+            not_responding:
+              additionalProperties: false
               nullable: true
-              type: integer
-            retry:
-              minimum: 1
-              nullable: true
-              type: integer
-            run:
+              properties:
+                heard_at:
+                  format: date-time
+                  nullable: true
+                  type: string
+                run:
+                  minimum: 0
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+              required:
+                - heard_at
+                - run
+                - since
+              type: object
+            number:
               minimum: 0
-              nullable: true
               type: integer
-            since:
-              format: date-time
-              type: string
-            status:
-              enum:
-                - working
-                - idle
-                - waiting
-                - retrying
-                - gave_up
-              type: string
-            turn:
-              minimum: 1
-              nullable: true
-              type: integer
-            until:
+            parked_since:
               format: date-time
               nullable: true
               type: string
-            waiting_for:
-              maxLength: 200
-              minLength: 1
+            session:
+              additionalProperties: false
               nullable: true
-              type: string
+              properties:
+                reason:
+                  maxLength: 2000
+                  nullable: true
+                  type: string
+                retries:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                retry:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                run:
+                  minimum: 0
+                  nullable: true
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+                status:
+                  enum:
+                    - working
+                    - idle
+                    - waiting
+                    - retrying
+                    - gave_up
+                  type: string
+                turn:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                until:
+                  format: date-time
+                  nullable: true
+                  type: string
+                waiting_for:
+                  maxLength: 200
+                  minLength: 1
+                  nullable: true
+                  type: string
+              required:
+                - reason
+                - retries
+                - retry
+                - run
+                - since
+                - status
+                - turn
+                - until
+                - waiting_for
+              type: object
+            silences:
+              minimum: 0
+              type: integer
+            state:
+              additionalProperties: false
+              nullable: true
+              properties:
+                crashes:
+                  minimum: 0
+                  type: integer
+                reason:
+                  maxLength: 2000
+                  nullable: true
+                  type: string
+                run:
+                  minimum: 0
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+                value:
+                  enum:
+                    - running
+                    - waiting
+                    - suspended
+                    - stopped
+                    - crashed
+                    - image_incompatible
+                  type: string
+                waiting_for:
+                  maxLength: 200
+                  minLength: 1
+                  nullable: true
+                  type: string
+              required:
+                - crashes
+                - reason
+                - run
+                - since
+                - value
+                - waiting_for
+              type: object
           required:
-            - reason
-            - retries
-            - retry
-            - run
-            - since
-            - status
-            - turn
-            - until
-            - waiting_for
+            - heard
+            - not_responding
+            - number
+            - parked_since
+            - session
+            - silences
+            - state
           type: object
-        silences:
-          minimum: 0
-          type: integer
         spent_nano:
           format: int64
           maximum: 9223372036854775807
@@ -9700,27 +9727,22 @@ components:
           type: string
       required:
         - acceptance
-        - actual
         - attachments
         - attempt
         - blockers
         - budget_nano
         - commitment
         - customer_station_id
-        - heard
         - id
-        - not_responding
         - order_id
         - own_spend_nano
         - parent_id
-        - parked_since
         - profile
         - push_back_count
         - result
         - returned_attachments
         - returned_attempt
-        - session
-        - silences
+        - run
         - spent_nano
         - state
         - station_id
@@ -9733,45 +9755,6 @@ components:
           maxLength: 100000
           nullable: true
           type: string
-        actual:
-          additionalProperties: false
-          nullable: true
-          properties:
-            crashes:
-              minimum: 0
-              type: integer
-            reason:
-              maxLength: 2000
-              nullable: true
-              type: string
-            run:
-              minimum: 0
-              type: integer
-            since:
-              format: date-time
-              type: string
-            value:
-              enum:
-                - running
-                - waiting
-                - suspended
-                - stopped
-                - crashed
-                - image_incompatible
-              type: string
-            waiting_for:
-              maxLength: 200
-              minLength: 1
-              nullable: true
-              type: string
-          required:
-            - crashes
-            - reason
-            - run
-            - since
-            - value
-            - waiting_for
-          type: object
         approval_waiting:
           type: boolean
         attachments:
@@ -9876,21 +9859,6 @@ components:
           format: uuid
           nullable: true
           type: string
-        heard:
-          additionalProperties: false
-          nullable: true
-          properties:
-            at:
-              format: date-time
-              type: string
-            run:
-              minimum: 0
-              nullable: true
-              type: integer
-          required:
-            - at
-            - run
-          type: object
         held_nano:
           format: int64
           maximum: 9223372036854775807
@@ -9899,25 +9867,6 @@ components:
         id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
-        not_responding:
-          additionalProperties: false
-          nullable: true
-          properties:
-            heard_at:
-              format: date-time
-              nullable: true
-              type: string
-            run:
-              minimum: 0
-              type: integer
-            since:
-              format: date-time
-              type: string
-          required:
-            - heard_at
-            - run
-            - since
-          type: object
         order_id:
           pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
@@ -9929,10 +9878,6 @@ components:
         parent_id:
           nullable: true
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        parked_since:
-          format: date-time
-          nullable: true
           type: string
         profile:
           maxLength: 64
@@ -10003,69 +9948,162 @@ components:
           minimum: 1
           nullable: true
           type: integer
-        session:
+        run:
           additionalProperties: false
           nullable: true
           properties:
-            reason:
-              maxLength: 2000
+            heard:
+              additionalProperties: false
               nullable: true
-              type: string
-            retries:
-              minimum: 1
+              properties:
+                at:
+                  format: date-time
+                  type: string
+                run:
+                  minimum: 0
+                  nullable: true
+                  type: integer
+              required:
+                - at
+                - run
+              type: object
+            not_responding:
+              additionalProperties: false
               nullable: true
-              type: integer
-            retry:
-              minimum: 1
-              nullable: true
-              type: integer
-            run:
+              properties:
+                heard_at:
+                  format: date-time
+                  nullable: true
+                  type: string
+                run:
+                  minimum: 0
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+              required:
+                - heard_at
+                - run
+                - since
+              type: object
+            number:
               minimum: 0
-              nullable: true
               type: integer
-            since:
-              format: date-time
-              type: string
-            status:
-              enum:
-                - working
-                - idle
-                - waiting
-                - retrying
-                - gave_up
-              type: string
-            turn:
-              minimum: 1
-              nullable: true
-              type: integer
-            until:
+            parked_since:
               format: date-time
               nullable: true
               type: string
-            waiting_for:
-              maxLength: 200
-              minLength: 1
+            session:
+              additionalProperties: false
               nullable: true
-              type: string
+              properties:
+                reason:
+                  maxLength: 2000
+                  nullable: true
+                  type: string
+                retries:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                retry:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                run:
+                  minimum: 0
+                  nullable: true
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+                status:
+                  enum:
+                    - working
+                    - idle
+                    - waiting
+                    - retrying
+                    - gave_up
+                  type: string
+                turn:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                until:
+                  format: date-time
+                  nullable: true
+                  type: string
+                waiting_for:
+                  maxLength: 200
+                  minLength: 1
+                  nullable: true
+                  type: string
+              required:
+                - reason
+                - retries
+                - retry
+                - run
+                - since
+                - status
+                - turn
+                - until
+                - waiting_for
+              type: object
+            silences:
+              minimum: 0
+              type: integer
+            state:
+              additionalProperties: false
+              nullable: true
+              properties:
+                crashes:
+                  minimum: 0
+                  type: integer
+                reason:
+                  maxLength: 2000
+                  nullable: true
+                  type: string
+                run:
+                  minimum: 0
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+                value:
+                  enum:
+                    - running
+                    - waiting
+                    - suspended
+                    - stopped
+                    - crashed
+                    - image_incompatible
+                  type: string
+                waiting_for:
+                  maxLength: 200
+                  minLength: 1
+                  nullable: true
+                  type: string
+              required:
+                - crashes
+                - reason
+                - run
+                - since
+                - value
+                - waiting_for
+              type: object
           required:
-            - reason
-            - retries
-            - retry
-            - run
-            - since
-            - status
-            - turn
-            - until
-            - waiting_for
+            - heard
+            - not_responding
+            - number
+            - parked_since
+            - session
+            - silences
+            - state
           type: object
         setup_output:
           description: User only. Null unless the Runtime raised a gave_up Blocker.
           maxLength: 2000
           nullable: true
           type: string
-        silences:
-          minimum: 0
-          type: integer
         spent_nano:
           format: int64
           maximum: 9223372036854775807
@@ -10092,7 +10130,6 @@ components:
           type: integer
       required:
         - acceptance
-        - actual
         - approval_waiting
         - attachments
         - attempt
@@ -10100,21 +10137,17 @@ components:
         - budget_nano
         - commitment
         - customer_station_id
-        - heard
         - id
-        - not_responding
         - order_id
         - own_spend_nano
         - parent_id
-        - parked_since
         - profile
         - push_back_count
         - request
         - result
         - returned_attachments
         - returned_attempt
-        - session
-        - silences
+        - run
         - spent_nano
         - state
         - station_id
@@ -10127,45 +10160,6 @@ components:
           maxLength: 100000
           nullable: true
           type: string
-        actual:
-          additionalProperties: false
-          nullable: true
-          properties:
-            crashes:
-              minimum: 0
-              type: integer
-            reason:
-              maxLength: 2000
-              nullable: true
-              type: string
-            run:
-              minimum: 0
-              type: integer
-            since:
-              format: date-time
-              type: string
-            value:
-              enum:
-                - running
-                - waiting
-                - suspended
-                - stopped
-                - crashed
-                - image_incompatible
-              type: string
-            waiting_for:
-              maxLength: 200
-              minLength: 1
-              nullable: true
-              type: string
-          required:
-            - crashes
-            - reason
-            - run
-            - since
-            - value
-            - waiting_for
-          type: object
         approval_waiting:
           type: boolean
         attachments:
@@ -10273,43 +10267,9 @@ components:
           format: uuid
           nullable: true
           type: string
-        heard:
-          additionalProperties: false
-          nullable: true
-          properties:
-            at:
-              format: date-time
-              type: string
-            run:
-              minimum: 0
-              nullable: true
-              type: integer
-          required:
-            - at
-            - run
-          type: object
         id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
-        not_responding:
-          additionalProperties: false
-          nullable: true
-          properties:
-            heard_at:
-              format: date-time
-              nullable: true
-              type: string
-            run:
-              minimum: 0
-              type: integer
-            since:
-              format: date-time
-              type: string
-          required:
-            - heard_at
-            - run
-            - since
-          type: object
         order_id:
           pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
@@ -10321,10 +10281,6 @@ components:
         parent_id:
           nullable: true
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        parked_since:
-          format: date-time
-          nullable: true
           type: string
         profile:
           maxLength: 64
@@ -10391,69 +10347,162 @@ components:
           minimum: 1
           nullable: true
           type: integer
-        session:
+        run:
           additionalProperties: false
           nullable: true
           properties:
-            reason:
-              maxLength: 2000
+            heard:
+              additionalProperties: false
               nullable: true
-              type: string
-            retries:
-              minimum: 1
+              properties:
+                at:
+                  format: date-time
+                  type: string
+                run:
+                  minimum: 0
+                  nullable: true
+                  type: integer
+              required:
+                - at
+                - run
+              type: object
+            not_responding:
+              additionalProperties: false
               nullable: true
-              type: integer
-            retry:
-              minimum: 1
-              nullable: true
-              type: integer
-            run:
+              properties:
+                heard_at:
+                  format: date-time
+                  nullable: true
+                  type: string
+                run:
+                  minimum: 0
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+              required:
+                - heard_at
+                - run
+                - since
+              type: object
+            number:
               minimum: 0
-              nullable: true
               type: integer
-            since:
-              format: date-time
-              type: string
-            status:
-              enum:
-                - working
-                - idle
-                - waiting
-                - retrying
-                - gave_up
-              type: string
-            turn:
-              minimum: 1
-              nullable: true
-              type: integer
-            until:
+            parked_since:
               format: date-time
               nullable: true
               type: string
-            waiting_for:
-              maxLength: 200
-              minLength: 1
+            session:
+              additionalProperties: false
               nullable: true
-              type: string
+              properties:
+                reason:
+                  maxLength: 2000
+                  nullable: true
+                  type: string
+                retries:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                retry:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                run:
+                  minimum: 0
+                  nullable: true
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+                status:
+                  enum:
+                    - working
+                    - idle
+                    - waiting
+                    - retrying
+                    - gave_up
+                  type: string
+                turn:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                until:
+                  format: date-time
+                  nullable: true
+                  type: string
+                waiting_for:
+                  maxLength: 200
+                  minLength: 1
+                  nullable: true
+                  type: string
+              required:
+                - reason
+                - retries
+                - retry
+                - run
+                - since
+                - status
+                - turn
+                - until
+                - waiting_for
+              type: object
+            silences:
+              minimum: 0
+              type: integer
+            state:
+              additionalProperties: false
+              nullable: true
+              properties:
+                crashes:
+                  minimum: 0
+                  type: integer
+                reason:
+                  maxLength: 2000
+                  nullable: true
+                  type: string
+                run:
+                  minimum: 0
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+                value:
+                  enum:
+                    - running
+                    - waiting
+                    - suspended
+                    - stopped
+                    - crashed
+                    - image_incompatible
+                  type: string
+                waiting_for:
+                  maxLength: 200
+                  minLength: 1
+                  nullable: true
+                  type: string
+              required:
+                - crashes
+                - reason
+                - run
+                - since
+                - value
+                - waiting_for
+              type: object
           required:
-            - reason
-            - retries
-            - retry
-            - run
-            - since
-            - status
-            - turn
-            - until
-            - waiting_for
+            - heard
+            - not_responding
+            - number
+            - parked_since
+            - session
+            - silences
+            - state
           type: object
         setup_output:
           description: User only. Null unless the Runtime raised a gave_up Blocker.
           maxLength: 2000
           nullable: true
           type: string
-        silences:
-          minimum: 0
-          type: integer
         spent_nano:
           format: int64
           maximum: 9223372036854775807
@@ -10482,7 +10531,6 @@ components:
           type: string
       required:
         - acceptance
-        - actual
         - approval_waiting
         - attachments
         - attempt
@@ -10491,20 +10539,16 @@ components:
         - commitment
         - created_at
         - customer_station_id
-        - heard
         - id
-        - not_responding
         - order_id
         - own_spend_nano
         - parent_id
-        - parked_since
         - profile
         - push_back_count
         - result
         - returned_attachments
         - returned_attempt
-        - session
-        - silences
+        - run
         - spent_nano
         - state
         - state_changed_at
@@ -10737,45 +10781,6 @@ components:
           maxLength: 100000
           nullable: true
           type: string
-        actual:
-          additionalProperties: false
-          nullable: true
-          properties:
-            crashes:
-              minimum: 0
-              type: integer
-            reason:
-              maxLength: 2000
-              nullable: true
-              type: string
-            run:
-              minimum: 0
-              type: integer
-            since:
-              format: date-time
-              type: string
-            value:
-              enum:
-                - running
-                - waiting
-                - suspended
-                - stopped
-                - crashed
-                - image_incompatible
-              type: string
-            waiting_for:
-              maxLength: 200
-              minLength: 1
-              nullable: true
-              type: string
-          required:
-            - crashes
-            - reason
-            - run
-            - since
-            - value
-            - waiting_for
-          type: object
         attachments:
           items:
             oneOf:
@@ -10883,43 +10888,9 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           type: integer
-        heard:
-          additionalProperties: false
-          nullable: true
-          properties:
-            at:
-              format: date-time
-              type: string
-            run:
-              minimum: 0
-              nullable: true
-              type: integer
-          required:
-            - at
-            - run
-          type: object
         id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
-        not_responding:
-          additionalProperties: false
-          nullable: true
-          properties:
-            heard_at:
-              format: date-time
-              nullable: true
-              type: string
-            run:
-              minimum: 0
-              type: integer
-            since:
-              format: date-time
-              type: string
-          required:
-            - heard_at
-            - run
-            - since
-          type: object
         order_id:
           pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
@@ -10931,10 +10902,6 @@ components:
         parent_id:
           nullable: true
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        parked_since:
-          format: date-time
-          nullable: true
           type: string
         profile:
           maxLength: 64
@@ -11001,64 +10968,157 @@ components:
           minimum: 1
           nullable: true
           type: integer
-        session:
+        run:
           additionalProperties: false
           nullable: true
           properties:
-            reason:
-              maxLength: 2000
+            heard:
+              additionalProperties: false
               nullable: true
-              type: string
-            retries:
-              minimum: 1
+              properties:
+                at:
+                  format: date-time
+                  type: string
+                run:
+                  minimum: 0
+                  nullable: true
+                  type: integer
+              required:
+                - at
+                - run
+              type: object
+            not_responding:
+              additionalProperties: false
               nullable: true
-              type: integer
-            retry:
-              minimum: 1
-              nullable: true
-              type: integer
-            run:
+              properties:
+                heard_at:
+                  format: date-time
+                  nullable: true
+                  type: string
+                run:
+                  minimum: 0
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+              required:
+                - heard_at
+                - run
+                - since
+              type: object
+            number:
               minimum: 0
-              nullable: true
               type: integer
-            since:
-              format: date-time
-              type: string
-            status:
-              enum:
-                - working
-                - idle
-                - waiting
-                - retrying
-                - gave_up
-              type: string
-            turn:
-              minimum: 1
-              nullable: true
-              type: integer
-            until:
+            parked_since:
               format: date-time
               nullable: true
               type: string
-            waiting_for:
-              maxLength: 200
-              minLength: 1
+            session:
+              additionalProperties: false
               nullable: true
-              type: string
+              properties:
+                reason:
+                  maxLength: 2000
+                  nullable: true
+                  type: string
+                retries:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                retry:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                run:
+                  minimum: 0
+                  nullable: true
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+                status:
+                  enum:
+                    - working
+                    - idle
+                    - waiting
+                    - retrying
+                    - gave_up
+                  type: string
+                turn:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                until:
+                  format: date-time
+                  nullable: true
+                  type: string
+                waiting_for:
+                  maxLength: 200
+                  minLength: 1
+                  nullable: true
+                  type: string
+              required:
+                - reason
+                - retries
+                - retry
+                - run
+                - since
+                - status
+                - turn
+                - until
+                - waiting_for
+              type: object
+            silences:
+              minimum: 0
+              type: integer
+            state:
+              additionalProperties: false
+              nullable: true
+              properties:
+                crashes:
+                  minimum: 0
+                  type: integer
+                reason:
+                  maxLength: 2000
+                  nullable: true
+                  type: string
+                run:
+                  minimum: 0
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+                value:
+                  enum:
+                    - running
+                    - waiting
+                    - suspended
+                    - stopped
+                    - crashed
+                    - image_incompatible
+                  type: string
+                waiting_for:
+                  maxLength: 200
+                  minLength: 1
+                  nullable: true
+                  type: string
+              required:
+                - crashes
+                - reason
+                - run
+                - since
+                - value
+                - waiting_for
+              type: object
           required:
-            - reason
-            - retries
-            - retry
-            - run
-            - since
-            - status
-            - turn
-            - until
-            - waiting_for
+            - heard
+            - not_responding
+            - number
+            - parked_since
+            - session
+            - silences
+            - state
           type: object
-        silences:
-          minimum: 0
-          type: integer
         spent_nano:
           format: int64
           maximum: 9223372036854775807
@@ -11083,7 +11143,6 @@ components:
           type: string
       required:
         - acceptance
-        - actual
         - attachments
         - attempt
         - blockers
@@ -11091,20 +11150,16 @@ components:
         - commitment
         - customer_station_id
         - handoff_rounds
-        - heard
         - id
-        - not_responding
         - order_id
         - own_spend_nano
         - parent_id
-        - parked_since
         - profile
         - push_back_count
         - result
         - returned_attachments
         - returned_attempt
-        - session
-        - silences
+        - run
         - spent_nano
         - state
         - station_id
@@ -11163,88 +11218,7 @@ components:
     Run:
       additionalProperties: false
       properties:
-        actual:
-          additionalProperties: false
-          nullable: true
-          properties:
-            crashes:
-              minimum: 0
-              type: integer
-            reason:
-              maxLength: 2000
-              nullable: true
-              type: string
-            run:
-              minimum: 0
-              type: integer
-            since:
-              format: date-time
-              type: string
-            value:
-              enum:
-                - running
-                - waiting
-                - suspended
-                - stopped
-                - crashed
-                - image_incompatible
-              type: string
-            waiting_for:
-              maxLength: 200
-              minLength: 1
-              nullable: true
-              type: string
-          required:
-            - crashes
-            - reason
-            - run
-            - since
-            - value
-            - waiting_for
-          type: object
-        image:
-          nullable: true
-          type: string
-        profile:
-          additionalProperties: false
-          nullable: true
-          properties:
-            effort:
-              maxLength: 32
-              nullable: true
-              type: string
-            harness:
-              maxLength: 64
-              minLength: 1
-              type: string
-            harness_settings:
-              description: Opaque JSON object of up to 65,536 bytes.
-              type: object
-            model:
-              maxLength: 200
-              minLength: 1
-              type: string
-            name:
-              maxLength: 64
-              minLength: 1
-              pattern: ^[a-z][a-z0-9-]*$
-              type: string
-          required:
-            - effort
-            - harness
-            - harness_settings
-            - model
-            - name
-          type: object
-        station_name:
-          maxLength: 64
-          minLength: 1
-          pattern: ^[a-z][a-z0-9-]*$
-          type: string
-        supplying_station_id:
-          format: uuid
-          type: string
-        wanted:
+        desired_state:
           additionalProperties: false
           properties:
             detail:
@@ -11280,22 +11254,41 @@ components:
             - since
             - value
           type: object
-        work_item_id:
-          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+        image:
+          nullable: true
           type: string
-      required:
-        - actual
-        - image
-        - profile
-        - station_name
-        - supplying_station_id
-        - wanted
-        - work_item_id
-      type: object
-    Runner:
-      additionalProperties: false
-      properties:
-        actual:
+        profile:
+          additionalProperties: false
+          nullable: true
+          properties:
+            effort:
+              maxLength: 32
+              nullable: true
+              type: string
+            harness:
+              maxLength: 64
+              minLength: 1
+              type: string
+            harness_settings:
+              description: Opaque JSON object of up to 65,536 bytes.
+              type: object
+            model:
+              maxLength: 200
+              minLength: 1
+              type: string
+            name:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[a-z][a-z0-9-]*$
+              type: string
+          required:
+            - effort
+            - harness
+            - harness_settings
+            - model
+            - name
+          type: object
+        state:
           additionalProperties: false
           nullable: true
           properties:
@@ -11334,6 +11327,29 @@ components:
             - value
             - waiting_for
           type: object
+        station_name:
+          maxLength: 64
+          minLength: 1
+          pattern: ^[a-z][a-z0-9-]*$
+          type: string
+        supplying_station_id:
+          format: uuid
+          type: string
+        work_item_id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+      required:
+        - desired_state
+        - image
+        - profile
+        - state
+        - station_name
+        - supplying_station_id
+        - work_item_id
+      type: object
+    Runner:
+      additionalProperties: false
+      properties:
         blocker:
           additionalProperties: false
           nullable: true
@@ -11445,17 +11461,56 @@ components:
         silences:
           minimum: 0
           type: integer
+        state:
+          additionalProperties: false
+          nullable: true
+          properties:
+            crashes:
+              minimum: 0
+              type: integer
+            reason:
+              maxLength: 2000
+              nullable: true
+              type: string
+            run:
+              minimum: 0
+              type: integer
+            since:
+              format: date-time
+              type: string
+            value:
+              enum:
+                - running
+                - waiting
+                - suspended
+                - stopped
+                - crashed
+                - image_incompatible
+              type: string
+            waiting_for:
+              maxLength: 200
+              minLength: 1
+              nullable: true
+              type: string
+          required:
+            - crashes
+            - reason
+            - run
+            - since
+            - value
+            - waiting_for
+          type: object
         work_item_id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
       required:
-        - actual
         - blocker
         - heard
         - parked_since
         - run
         - session
         - silences
+        - state
         - work_item_id
       type: object
     RunnerStationTopology:
@@ -11549,45 +11604,6 @@ components:
           maxLength: 100000
           nullable: true
           type: string
-        actual:
-          additionalProperties: false
-          nullable: true
-          properties:
-            crashes:
-              minimum: 0
-              type: integer
-            reason:
-              maxLength: 2000
-              nullable: true
-              type: string
-            run:
-              minimum: 0
-              type: integer
-            since:
-              format: date-time
-              type: string
-            value:
-              enum:
-                - running
-                - waiting
-                - suspended
-                - stopped
-                - crashed
-                - image_incompatible
-              type: string
-            waiting_for:
-              maxLength: 200
-              minLength: 1
-              nullable: true
-              type: string
-          required:
-            - crashes
-            - reason
-            - run
-            - since
-            - value
-            - waiting_for
-          type: object
         amount_nano:
           format: int64
           maximum: 9223372036854775807
@@ -11697,43 +11713,9 @@ components:
           type: string
         filed:
           type: boolean
-        heard:
-          additionalProperties: false
-          nullable: true
-          properties:
-            at:
-              format: date-time
-              type: string
-            run:
-              minimum: 0
-              nullable: true
-              type: integer
-          required:
-            - at
-            - run
-          type: object
         id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
-        not_responding:
-          additionalProperties: false
-          nullable: true
-          properties:
-            heard_at:
-              format: date-time
-              nullable: true
-              type: string
-            run:
-              minimum: 0
-              type: integer
-            since:
-              format: date-time
-              type: string
-          required:
-            - heard_at
-            - run
-            - since
-          type: object
         order_id:
           pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
@@ -11745,10 +11727,6 @@ components:
         parent_id:
           nullable: true
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        parked_since:
-          format: date-time
-          nullable: true
           type: string
         profile:
           maxLength: 64
@@ -11815,64 +11793,157 @@ components:
           minimum: 1
           nullable: true
           type: integer
-        session:
+        run:
           additionalProperties: false
           nullable: true
           properties:
-            reason:
-              maxLength: 2000
+            heard:
+              additionalProperties: false
               nullable: true
-              type: string
-            retries:
-              minimum: 1
+              properties:
+                at:
+                  format: date-time
+                  type: string
+                run:
+                  minimum: 0
+                  nullable: true
+                  type: integer
+              required:
+                - at
+                - run
+              type: object
+            not_responding:
+              additionalProperties: false
               nullable: true
-              type: integer
-            retry:
-              minimum: 1
-              nullable: true
-              type: integer
-            run:
+              properties:
+                heard_at:
+                  format: date-time
+                  nullable: true
+                  type: string
+                run:
+                  minimum: 0
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+              required:
+                - heard_at
+                - run
+                - since
+              type: object
+            number:
               minimum: 0
-              nullable: true
               type: integer
-            since:
-              format: date-time
-              type: string
-            status:
-              enum:
-                - working
-                - idle
-                - waiting
-                - retrying
-                - gave_up
-              type: string
-            turn:
-              minimum: 1
-              nullable: true
-              type: integer
-            until:
+            parked_since:
               format: date-time
               nullable: true
               type: string
-            waiting_for:
-              maxLength: 200
-              minLength: 1
+            session:
+              additionalProperties: false
               nullable: true
-              type: string
+              properties:
+                reason:
+                  maxLength: 2000
+                  nullable: true
+                  type: string
+                retries:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                retry:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                run:
+                  minimum: 0
+                  nullable: true
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+                status:
+                  enum:
+                    - working
+                    - idle
+                    - waiting
+                    - retrying
+                    - gave_up
+                  type: string
+                turn:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                until:
+                  format: date-time
+                  nullable: true
+                  type: string
+                waiting_for:
+                  maxLength: 200
+                  minLength: 1
+                  nullable: true
+                  type: string
+              required:
+                - reason
+                - retries
+                - retry
+                - run
+                - since
+                - status
+                - turn
+                - until
+                - waiting_for
+              type: object
+            silences:
+              minimum: 0
+              type: integer
+            state:
+              additionalProperties: false
+              nullable: true
+              properties:
+                crashes:
+                  minimum: 0
+                  type: integer
+                reason:
+                  maxLength: 2000
+                  nullable: true
+                  type: string
+                run:
+                  minimum: 0
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+                value:
+                  enum:
+                    - running
+                    - waiting
+                    - suspended
+                    - stopped
+                    - crashed
+                    - image_incompatible
+                  type: string
+                waiting_for:
+                  maxLength: 200
+                  minLength: 1
+                  nullable: true
+                  type: string
+              required:
+                - crashes
+                - reason
+                - run
+                - since
+                - value
+                - waiting_for
+              type: object
           required:
-            - reason
-            - retries
-            - retry
-            - run
-            - since
-            - status
-            - turn
-            - until
-            - waiting_for
+            - heard
+            - not_responding
+            - number
+            - parked_since
+            - session
+            - silences
+            - state
           type: object
-        silences:
-          minimum: 0
-          type: integer
         spend_report_id:
           format: uuid
           nullable: true
@@ -11901,7 +11972,6 @@ components:
           type: string
       required:
         - acceptance
-        - actual
         - amount_nano
         - attachments
         - attempt
@@ -11910,20 +11980,16 @@ components:
         - commitment
         - customer_station_id
         - filed
-        - heard
         - id
-        - not_responding
         - order_id
         - own_spend_nano
         - parent_id
-        - parked_since
         - profile
         - push_back_count
         - result
         - returned_attachments
         - returned_attempt
-        - session
-        - silences
+        - run
         - spend_report_id
         - spent_nano
         - state

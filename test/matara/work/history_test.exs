@@ -223,7 +223,7 @@ defmodule Matara.Work.HistoryTest do
     {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
     {:ok, _} =
-      Runtime.report_actual(@runtime, ctx.child, %{
+      Runtime.report_state(@runtime, ctx.child, %{
         "value" => "image_incompatible",
         "run" => 1,
         "reason" => "no arm64"

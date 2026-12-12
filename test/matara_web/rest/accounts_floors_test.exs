@@ -282,8 +282,8 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
              "work_item_id" => ^item_id,
              "supplying_station_id" => ^station,
              "station_name" => "build",
-             "wanted" => %{"run" => 0},
-             "actual" => nil,
+             "desired_state" => %{"run" => 0},
+             "state" => nil,
              "image" => ^image,
              "profile" => %{"name" => "default", "harness_settings" => %{}}
            } = row
@@ -300,8 +300,8 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
              |> request(:post, item <> "/runner-token", %{"run" => 1})
              |> json_response(201)
 
-    assert %{"actual" => %{"run" => 1}} =
-             resource(runtime, :put, item <> "/actual", %{"value" => "running", "run" => 1})
+    assert %{"state" => %{"run" => 1}} =
+             resource(runtime, :put, item <> "/run/state", %{"value" => "running", "run" => 1})
 
     assert %{"heard" => %{"run" => 1}} =
              resource(runner, :put, item <> "/heartbeat", %{"run" => 1})

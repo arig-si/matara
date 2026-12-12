@@ -20,7 +20,7 @@ sequenceDiagram
     note over RT: wi_x should have Run 1
     Docker->>Web: list the Floor's Runs
     Web->>RT: list Runs
-    RT-->>Docker: wi_x: Run 1 wanted
+    RT-->>Docker: wi_x: Run 1, desired running
     Docker->>Web: Run 1 is running
     Web->>RT: record Run 1's state
     Docker->>Web: credential for wi_x, Run 1

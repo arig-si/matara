@@ -60,7 +60,7 @@ defmodule Matara.Runtime.RunnersTest do
   end
 
   defp running(ctx, run),
-    do: Runtime.report_actual(@runtime, ctx.root, %{"value" => "running", "run" => run})
+    do: Runtime.report_state(@runtime, ctx.root, %{"value" => "running", "run" => run})
 
   describe "report_heartbeat/3" do
     test "keeps the heartbeat in the Work Item's row and appends no event", ctx do
@@ -213,30 +213,30 @@ defmodule Matara.Runtime.RunnersTest do
     end
   end
 
-  describe "report_actual/3" do
+  describe "report_state/3" do
     test "keeps when the Run started running", ctx do
       before = version(ctx.work_order)
 
-      assert {:ok, %{run: 1, actual: %{"value" => "running", "since" => since} = actual}} =
+      assert {:ok, %{run: 1, state: %{"value" => "running", "since" => since} = actual}} =
                running(ctx, 1)
 
       assert %{"run" => 1, "crashes" => 0, "waiting_for" => nil, "reason" => nil} = actual
 
-      assert {:ok, %{actual: %{"since" => ^since, "crashes" => 2}}} =
-               Runtime.report_actual(@runtime, ctx.root, %{
+      assert {:ok, %{state: %{"since" => ^since, "crashes" => 2}}} =
+               Runtime.report_state(@runtime, ctx.root, %{
                  "value" => "running",
                  "run" => 1,
                  "crashes" => 2
                })
 
-      assert {:ok, %{actual: %{"since" => ^since, "crashes" => 2, "run" => 1}}} =
-               Runtime.report_actual(@runtime, ctx.root, %{"value" => "running"})
+      assert {:ok, %{state: %{"since" => ^since, "crashes" => 2, "run" => 1}}} =
+               Runtime.report_state(@runtime, ctx.root, %{"value" => "running"})
 
-      assert {:ok, %{run: 2, actual: %{"since" => later}}} = running(ctx, 2)
+      assert {:ok, %{run: 2, state: %{"since" => later}}} = running(ctx, 2)
       assert later != since
 
-      assert {:ok, %{actual: %{"value" => "image_incompatible", "reason" => "Too old"}}} =
-               Runtime.report_actual(@runtime, ctx.root, %{
+      assert {:ok, %{state: %{"value" => "image_incompatible", "reason" => "Too old"}}} =
+               Runtime.report_state(@runtime, ctx.root, %{
                  "value" => "image_incompatible",
                  "run" => 2,
                  "reason" => " Too old "
@@ -253,13 +253,13 @@ defmodule Matara.Runtime.RunnersTest do
 
     test "is only for the runtime and valid reports", ctx do
       assert {:error, :forbidden} =
-               Runtime.report_actual(ctx.supplier, ctx.root, %{"value" => "running"})
+               Runtime.report_state(ctx.supplier, ctx.root, %{"value" => "running"})
 
       assert {:error, :not_found} =
-               Runtime.report_actual(@runtime, "nope", %{"value" => "running"})
+               Runtime.report_state(@runtime, "nope", %{"value" => "running"})
 
       assert {:error, %Ecto.Changeset{} = changeset} =
-               Runtime.report_actual(@runtime, ctx.root, %{"value" => "waiting"})
+               Runtime.report_state(@runtime, ctx.root, %{"value" => "waiting"})
 
       assert %{waiting_for: [_]} = errors_on(changeset)
     end

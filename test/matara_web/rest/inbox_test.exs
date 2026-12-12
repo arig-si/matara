@@ -247,7 +247,7 @@ defmodule MataraWeb.Rest.InboxTest do
     assert closed_revision > revision
     assert next_approval_revision(stream) == closed_revision
 
-    resource(runtime, :put, item_path <> "/actual", %{"value" => "running", "run" => 2})
+    resource(runtime, :put, item_path <> "/run/state", %{"value" => "running", "run" => 2})
 
     assert %{"errors" => %{"detail" => "Approval run ended"}} =
              runner |> request(:get, "#{requests_path}/#{id}", %{}) |> json_response(409)

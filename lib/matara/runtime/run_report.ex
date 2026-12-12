@@ -7,7 +7,7 @@ defmodule Matara.Runtime.RunReport do
 
   @max_runners 10_000
   @max_reported_run 2_147_483_647
-  @actual_values ~w(running waiting suspended stopped crashed image_incompatible)
+  @state_values ~w(running waiting suspended stopped crashed image_incompatible)
   @report_rules [
     waiting_for: {:nonempty_string, 200},
     until: :string,
@@ -18,7 +18,7 @@ defmodule Matara.Runtime.RunReport do
     crashes: {:at_least, 0},
     run: {:at_least, 0}
   ]
-  @actual_rules Keyword.take(@report_rules, [:waiting_for, :reason, :crashes, :run])
+  @state_rules Keyword.take(@report_rules, [:waiting_for, :reason, :crashes, :run])
   @session_rules Keyword.delete(@report_rules, :crashes)
   @session_fields Keyword.keys(@session_rules)
   @session_statuses %{
@@ -50,9 +50,9 @@ defmodule Matara.Runtime.RunReport do
   def heartbeats(_attrs),
     do: invalid_input(:runners, "must be a list of at most #{@max_runners} entries")
 
-  def actual(attrs) do
-    with {:ok, %{value: value}} <- parse_input(attrs, value: @actual_values),
-         {:ok, values} <- actual_fields(value, attrs) do
+  def state(attrs) do
+    with {:ok, %{value: value}} <- parse_input(attrs, value: @state_values),
+         {:ok, values} <- state_fields(value, attrs) do
       facts =
         values
         |> Map.take([:crashes, :run])
@@ -77,7 +77,7 @@ defmodule Matara.Runtime.RunReport do
 
   defp stringify(facts), do: Map.new(facts, fn {key, value} -> {Atom.to_string(key), value} end)
 
-  defp actual_fields("image_incompatible", attrs) do
+  defp state_fields("image_incompatible", attrs) do
     rules = [run: {:at_least, 1}, reason: {:nonblank_string, 2_000}]
 
     with {:ok, values} <- parse_fields(attrs, rules, [:run, :reason], [:waiting_for, :crashes]) do
@@ -85,9 +85,9 @@ defmodule Matara.Runtime.RunReport do
     end
   end
 
-  defp actual_fields("waiting", attrs), do: parse_fields(attrs, @actual_rules, [:waiting_for], [])
+  defp state_fields("waiting", attrs), do: parse_fields(attrs, @state_rules, [:waiting_for], [])
 
-  defp actual_fields(_value, attrs), do: parse_fields(attrs, @actual_rules, [], [:waiting_for])
+  defp state_fields(_value, attrs), do: parse_fields(attrs, @state_rules, [], [:waiting_for])
 
   defp session_fields("waiting", %{"waiting_for" => "approval"} = attrs) do
     rules = [

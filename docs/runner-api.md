@@ -34,13 +34,13 @@ generation in the JSON `run` field for each launch.
 The mint returns HTTP 201 with `data.id` and `data.token`. See the
 [Runtime API](runtime-api.md).
 
-The Runtime chooses `max(actual.run + 1, wanted.run)`, treating missing
-Actual as run 0. The first launch uses run 1 when Wanted starts at run 0.
-The Runtime reports Actual as running before creating the container and
+The Runtime chooses `max(state.run + 1, desired_state.run)`, treating a missing
+state as run 0. The first launch uses run 1 when the desired state starts at run 0.
+The Runtime reports the Run's state as running before creating the container and
 gives that generation to the runner. Extension calls use the generation bound
 to the token at minting, including calls before any report. Matara accepts
-heartbeat, Session and Actual reports at or above stored `actual.run`. A lower
-generation returns 409 without changing the item. `wanted.run` requests a
+heartbeat, Session and state reports at or above the stored `state.run`. A lower
+generation returns 409 without changing the item. `desired_state.run` requests a
 replacement. Minting assigns the runner of that generation as the Worker of
 the Work Item; a bearer of an earlier generation is then refused with 403, and
 minting for a generation below the assigned one returns 409.
@@ -104,7 +104,7 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 | `PUT /items/{id}/session` | Send `status,run` and the status-specific fields below. 200 with the updated item. |
 | `POST /items/{id}/spend` | Send `amount_nano,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,estimate,model`. Convert USD to whole nanodollars, rounding half up. 200 with the updated item and `filed,spend_report_id,amount_nano`. Zero yields `filed:false,spend_report_id:null,amount_nano:0` and creates no record. Counts above signed 64-bit max are clamped. A lost reply is ambiguous, so skip automatic retries for spend. |
 | `POST /items/{id}/transcript` | Send JSON `{turn,attempt?,file?,from?,jsonl}`, with raw JSONL in the UTF-8 string. Keep complete lines at part boundaries and each part at or below 1 MiB of raw UTF-8. Pair the stable file UUID with its byte offset for retries. 200 with `id,seq,work_item_id,attempt,turn,size,created_at`. A duplicate gives the original receipt. A new part after the item cap gives `seq:0,size:0`. |
-| `PUT /items/{id}/parked` | Empty request. 204 with no body. The first call sets `parked_since` for the wanted run. Spend and authenticated MCP activity clear it. |
+| `PUT /items/{id}/parked` | Empty request. 204 with no body. The first call sets `parked_since` for the desired run. Spend and authenticated MCP activity clear it. |
 | `POST /items/{id}/blockers` | Send `reason` (at most 100 characters), `detail?` and `id?` (a `blk_` ID that makes the raise idempotent). 201 with the Blocker `id,item_id,reason,detail,raised_by,raised_at,cleared_at`. Only the Worker of the item may raise one. A child's Blocker goes to the parent's inbox. |
 | `POST /items/{id}/blockers/{blocker_id}/clear` | Send `reason?`. 200 with the cleared Blocker. The Worker, the customer and members may clear it. |
 
@@ -113,7 +113,7 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 The supplier-bearer agent view includes `work_item_id,order_id,floor_id,floor_name,revision_id,revision_number,kind,title,request,attempt,
 acceptance,state,pending,handoff_rounds,push_back_round,commitment,result,
 budget_nano,spent_nano,customer_id,submitted_by,customer_station_name,
-attachments,station,profile,stations,actual,session`. The item states are
+attachments,station,profile,stations,run`. The item states are
 `in_handoff,pushed_back,in_work,paused,in_review,accepted,cancelled`.
 Subtract `push_back_round` from `handoff_rounds` for rounds remaining.
 The Floor name is current. The JSON integer `revision_number` comes from the
@@ -130,8 +130,9 @@ Work Order's pinned Revision.
 - `stations` lists allowed destinations in position and ID order.
   Each has `name,title,job,load,profiles`. Their profiles have
   `name,harness,model,effort,when,cost_hint,recommended`.
-- `actual` and `session` are null or the stored item facts. Actual has
-  `value,waiting_for,reason,crashes,run,since`. Session has
+- `run` is null or the current Run: `number,state,session`. Its `state` and
+  `session` are null or the stored facts. The state has
+  `value,waiting_for,reason,crashes,run,since`. The session has
   `status,waiting_for,until,reason,retry,retries,turn,run,since`.
 - `attachments` entries have `label,url,sha256,size,media_type`. For a File,
   require the exact item-relative attachment path from the table, then

@@ -28,7 +28,7 @@ defmodule Matara.Runtime.WorkItemRuns do
   def report_session(%__MODULE__{} = runs, params),
     do: decide(runs, params, [&block_when_gave_up/2])
 
-  def report_actual(%__MODULE__{} = runs, params) do
+  def report_state(%__MODULE__{} = runs, params) do
     with :ok <- check_image_run(runs, params) do
       decide(runs, params, [
         &block_when_image_incompatible/2,
@@ -77,7 +77,7 @@ defmodule Matara.Runtime.WorkItemRuns do
   def apply_event(runs, %RunDecided{run: run}), do: %{runs | run: run}
 
   defp decide(runs, params, rules) do
-    {events, _runner} =
+    {events, _runs} =
       Enum.reduce(rules, {[], runs}, fn rule, {events, runs} ->
         decided = rule.(runs, params)
         {events ++ decided, Enum.reduce(decided, runs, &apply_event(&2, &1))}
@@ -92,7 +92,7 @@ defmodule Matara.Runtime.WorkItemRuns do
       else: []
   end
 
-  defp block_when_gave_up(_runner, _params), do: []
+  defp block_when_gave_up(_runs, _params), do: []
 
   defp block_when_image_incompatible(runs, %{value: "image_incompatible"} = params) do
     if blockable?(runs, params),
@@ -100,7 +100,7 @@ defmodule Matara.Runtime.WorkItemRuns do
       else: []
   end
 
-  defp block_when_image_incompatible(_runner, _params), do: []
+  defp block_when_image_incompatible(_runs, _params), do: []
 
   defp count_crashes(runs, %{crashes: crashes} = params) when crashes != runs.crashes do
     [
@@ -113,7 +113,7 @@ defmodule Matara.Runtime.WorkItemRuns do
     ]
   end
 
-  defp count_crashes(_runner, _params), do: []
+  defp count_crashes(_runs, _params), do: []
 
   defp block_after_crashes(runs, params) do
     in_a_row = runs.crashes - runs.crash_baseline
@@ -134,10 +134,10 @@ defmodule Matara.Runtime.WorkItemRuns do
        )
        when runs.run <= run, do: [run_decided(runs, run + 1, :retried)]
 
-  defp new_run_after_image_incompatible(_runner, _params), do: []
+  defp new_run_after_image_incompatible(_runs, _params), do: []
 
   defp find_not_responding(runs, params) do
-    if blockable?(runs, params) and params.wanted_running and params.run >= runs.run and
+    if blockable?(runs, params) and params.desired_running and params.run >= runs.run and
          quiet_for(params) > params.not_responding_after_ms do
       [
         %NotResponding{
@@ -156,7 +156,7 @@ defmodule Matara.Runtime.WorkItemRuns do
   defp new_run_when_not_responding(%{not_responding_run: run} = runs, _params)
        when is_integer(run) and run >= runs.run, do: [run_decided(runs, run + 1, :not_responding)]
 
-  defp new_run_when_not_responding(_runner, _params), do: []
+  defp new_run_when_not_responding(_runs, _params), do: []
 
   defp block_when_not_responding(runs, params) do
     if blockable?(runs, params) and runs.not_responding_count >= @in_a_row,
@@ -184,7 +184,7 @@ defmodule Matara.Runtime.WorkItemRuns do
   defp check_image_run(runs, %{value: "image_incompatible", run: run}) when run < runs.run,
     do: {:error, :conflict}
 
-  defp check_image_run(_runner, _params), do: :ok
+  defp check_image_run(_runs, _params), do: :ok
 
   defp blockable?(runs, params), do: is_nil(runs.blocker) and not params.stopped
 

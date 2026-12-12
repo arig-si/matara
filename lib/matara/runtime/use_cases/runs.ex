@@ -88,13 +88,13 @@ defmodule Matara.Runtime.UseCases.Runs do
     with {:ok, item} <- authorize_runner(scope, :clear_parked, work_item_id), do: unpark(item)
   end
 
-  def report_actual(scope, work_item_id, attrs) do
+  def report_state(scope, work_item_id, attrs) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
-         :ok <- Bodyguard.permit(Runtime, :report_actual, scope, item),
-         {:ok, facts} <- RunReport.actual(attrs),
-         {:ok, row} <- store_actual(item, facts),
-         {:ok, _runner} <-
-           RunStream.execute(item.id, &WorkItemRuns.report_actual(&1, actual_params(item, row))),
+         :ok <- Bodyguard.permit(Runtime, :report_state, scope, item),
+         {:ok, facts} <- RunReport.state(attrs),
+         {:ok, row} <- store_state(item, facts),
+         {:ok, _runs} <-
+           RunStream.execute(item.id, &WorkItemRuns.report_state(&1, state_params(item, row))),
          do: {:ok, Queries.Runs.current_run_for(item)}
   end
 
@@ -102,7 +102,7 @@ defmodule Matara.Runtime.UseCases.Runs do
     with {:ok, item} <- authorize_runner(scope, :report_session, work_item_id),
          {:ok, facts, output} <- RunReport.session(attrs),
          {:ok, row} <- store_session(item, facts, output),
-         {:ok, _runner} <-
+         {:ok, _runs} <-
            RunStream.execute(item.id, &WorkItemRuns.report_session(&1, session_params(item, row))),
          do: {:ok, Queries.Runs.current_run_for(item)}
   end
@@ -184,19 +184,19 @@ defmodule Matara.Runtime.UseCases.Runs do
          supplying_station_id: row.station_id,
          station_name: station.name,
          profile: profile,
-         wanted: CurrentRun.desired_state(current_run, row),
-         actual: current_run && current_run.actual,
+         desired_state: CurrentRun.desired_state(current_run, row),
+         state: current_run && current_run.state,
          image: station.image
        }}
     end
   end
 
-  defp actual_params(item, %{actual: actual}) do
+  defp state_params(item, %{state: state}) do
     %{
-      value: actual["value"],
-      crashes: actual["crashes"],
-      reason: actual["reason"],
-      run: actual["run"],
+      value: state["value"],
+      crashes: state["crashes"],
+      reason: state["reason"],
+      run: state["run"],
       stopped: Work.work_item_ended?(item)
     }
   end
@@ -328,10 +328,10 @@ defmodule Matara.Runtime.UseCases.Runs do
     {:ok, Queries.Runs.current_run_for(item)}
   end
 
-  defp store_actual(item, facts) do
-    report = actual(Queries.Runs.current_run_for(item).actual, facts, now())
+  defp store_state(item, facts) do
+    report = next_state(Queries.Runs.current_run_for(item).state, facts, now())
 
-    write(item, [actual: report, run: report["run"]], facts["run"])
+    write(item, [state: report, run: report["run"]], facts["run"])
   end
 
   defp store_session(item, facts, output) do
@@ -346,7 +346,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   defp parked(%{"run" => run} = parked, run, _now), do: parked
   defp parked(_parked, run, now), do: %{"run" => run, "since" => now}
 
-  defp actual(previous, facts, now) do
+  defp next_state(previous, facts, now) do
     previous = previous || %{}
 
     report =
@@ -355,16 +355,16 @@ defmodule Matara.Runtime.UseCases.Runs do
         facts
       )
 
-    Map.put(report, "since", actual_since(previous, report, now))
+    Map.put(report, "since", state_since(previous, report, now))
   end
 
-  defp actual_since(%{"since" => since} = previous, report, now) do
+  defp state_since(%{"since" => since} = previous, report, now) do
     if Map.delete(previous, "since") == report or still_running?(previous, report),
       do: since,
       else: now
   end
 
-  defp actual_since(_previous, _report, now), do: now
+  defp state_since(_previous, _report, now), do: now
 
   defp still_running?(%{"value" => "running", "run" => run}, %{"value" => "running", "run" => run}),
        do: true

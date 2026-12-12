@@ -16,13 +16,13 @@ defmodule Matara.Runtime.Queries.Runs do
 
   def with_run(view) do
     run = Repo.get(CurrentRun, view.work_item_id)
-    Map.merge(view, %{actual: run && run.actual, session: run && run.session})
+    Map.put(view, :run, run && %{number: run.run, state: run.state, session: run.session})
   end
 
   def unsettled_ids do
     Repo.all(
       from run in CurrentRun,
-        where: is_nil(run.actual) or fragment("?->>'value' != 'stopped'", run.actual),
+        where: is_nil(run.state) or fragment("?->>'value' != 'stopped'", run.state),
         select: run.id
     )
   end
@@ -33,7 +33,7 @@ defmodule Matara.Runtime.Queries.Runs do
 
   def troubled_work_item_ids do
     from run in CurrentRun,
-      where: run.not_responding_count > 0 or run.actual["value"] in ^["crashed", "waiting"],
+      where: run.not_responding_count > 0 or run.state["value"] in ^["crashed", "waiting"],
       select: run.id
   end
 

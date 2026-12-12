@@ -9,6 +9,7 @@ defmodule MataraWeb.Rest.Schemas do
 
   def components do
     item = item_fields()
+    run = run_fields()
 
     %{
       "ExtensionIdentifier" => extension_identifier(),
@@ -76,15 +77,15 @@ defmodule MataraWeb.Rest.Schemas do
           },
           [:id, :name, :top_group_name]
         ),
-      "Run" => run(item),
+      "Run" => run_entry(),
       "Runner" =>
         object(%{
           work_item_id: work_item_id(),
           run: counter(0),
-          heard: item.heard,
-          parked_since: item.parked_since,
-          actual: item.actual,
-          session: item.session,
+          heard: run.heard,
+          parked_since: run.parked_since,
+          state: run.state,
+          session: run.session,
           blocker:
             nullable_object(%{
               id: work_id("blk"),
@@ -93,7 +94,7 @@ defmodule MataraWeb.Rest.Schemas do
               run: counter(0),
               since: timestamp()
             }),
-          silences: item.silences
+          silences: run.silences
         }),
       "Blocker" => blocker(),
       "Revision" =>
@@ -239,13 +240,13 @@ defmodule MataraWeb.Rest.Schemas do
   def enum(values), do: %Schema{type: :string, enum: values}
 
   def actions, do: @actions
-  def actual_value, do: enum(~w(running waiting suspended stopped crashed image_incompatible))
+  def run_state_value, do: enum(~w(running waiting suspended stopped crashed image_incompatible))
   def timestamp, do: %Schema{type: :string, format: :"date-time"}
 
-  defp wanted_value, do: enum(~w(running idle stopped))
+  defp desired_state_value, do: enum(~w(running idle stopped))
   defp runtime_blocker_reason, do: enum(~w(gave_up crashes not_responding image_incompatible))
 
-  defp runtime_wanted_reason,
+  defp desired_state_reason,
     do:
       enum(
         ~w(customer budget held_gave_up held_crashes held_not_responding held_image_incompatible)
@@ -374,20 +375,20 @@ defmodule MataraWeb.Rest.Schemas do
     }
   end
 
-  defp run(item) do
+  defp run_entry do
     object(%{
       work_item_id: work_item_id(),
       supplying_station_id: id(),
       station_name: key(),
-      wanted:
+      desired_state:
         object(%{
-          value: wanted_value(),
-          reason: nullable(runtime_wanted_reason()),
+          value: desired_state_value(),
+          reason: nullable(desired_state_reason()),
           detail: nullable(text(2_000)),
           since: timestamp(),
           run: counter(0)
         }),
-      actual: item.actual,
+      state: run_fields().state,
       image: nullable(text()),
       profile: selected_profile()
     })
@@ -406,13 +407,16 @@ defmodule MataraWeb.Rest.Schemas do
     peer_profile = profile_fields() |> Map.delete(:harness_settings) |> object()
 
     shared_fields =
-      ~w(order_id title acceptance state attempt commitment result budget_nano spent_nano
-         actual session)a
+      ~w(order_id title acceptance state attempt commitment result budget_nano spent_nano)a
 
     item
     |> Map.take(shared_fields)
     |> Map.merge(%{
       work_item_id: work_item_id(),
+      run:
+        nullable(
+          object(%{number: counter(0), state: run_fields().state, session: run_fields().session})
+        ),
       floor_id: id(),
       floor_name: text(),
       revision_id: id(),
@@ -470,33 +474,17 @@ defmodule MataraWeb.Rest.Schemas do
     }
   end
 
-  defp item_fields do
-    work_item_input()
-    |> Map.delete(:request)
-    |> Map.merge(%{
-      id: work_item_id(),
-      order_id: work_order_id(),
-      parent_id: nullable(work_item_id()),
-      station_id: id(),
-      customer_station_id: nullable(id()),
-      returned_attempt: nullable(integer(1)),
-      returned_attachments: attachments(),
-      state: item_state(),
-      attempt: integer(1),
-      own_spend_nano: integer(0),
-      spent_nano: integer(0),
+  defp run_fields do
+    %{
       heard: nullable(object(%{at: timestamp(), run: nullable(counter(0))})),
       parked_since: nullable(timestamp()),
       not_responding:
         nullable(object(%{since: timestamp(), run: counter(0), heard_at: nullable(timestamp())})),
       silences: counter(0),
-      blockers: %{array(blocker()) | description: "The open Blockers of the Work Item."},
-      push_back_count: integer(0),
-      commitment: nullable(text(100_000)),
-      actual:
+      state:
         nullable(
           object(%{
-            value: actual_value(),
+            value: run_state_value(),
             waiting_for: nullable(required_text(200)),
             reason: nullable(text(2_000)),
             since: timestamp(),
@@ -517,7 +505,29 @@ defmodule MataraWeb.Rest.Schemas do
             run: nullable(counter(0)),
             since: timestamp()
           })
-        ),
+        )
+    }
+  end
+
+  defp item_fields do
+    work_item_input()
+    |> Map.delete(:request)
+    |> Map.merge(%{
+      id: work_item_id(),
+      order_id: work_order_id(),
+      parent_id: nullable(work_item_id()),
+      station_id: id(),
+      customer_station_id: nullable(id()),
+      returned_attempt: nullable(integer(1)),
+      returned_attachments: attachments(),
+      state: item_state(),
+      attempt: integer(1),
+      own_spend_nano: integer(0),
+      spent_nano: integer(0),
+      blockers: %{array(blocker()) | description: "The open Blockers of the Work Item."},
+      push_back_count: integer(0),
+      commitment: nullable(text(100_000)),
+      run: nullable(object(Map.put(run_fields(), :number, counter(0)))),
       result: nullable(text())
     })
   end

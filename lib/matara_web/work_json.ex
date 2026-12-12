@@ -64,12 +64,19 @@ defmodule MataraWeb.WorkJson do
       attachments: attachments(item, "input", 1),
       returned_attachments: attachments(item, "returned", item.returned_attempt),
       blockers: blockers(item),
-      actual: run && run.actual,
-      session: run && run.session,
-      heard: run && run.heard,
+      run: run && item_run(run, item)
+    }
+  end
+
+  defp item_run(run, item) do
+    %{
+      number: run.run,
+      state: run.state,
+      session: run.session,
+      heard: run.heard,
       not_responding: not_responding(run, item),
-      silences: if(run, do: run.not_responding_count, else: 0),
-      parked_since: run && run.parked && run.parked["since"]
+      silences: run.not_responding_count,
+      parked_since: run.parked && run.parked["since"]
     }
   end
 
@@ -118,7 +125,7 @@ defmodule MataraWeb.WorkJson do
       run: run.run,
       heard: run.heard,
       parked_since: run.parked && run.parked["since"],
-      actual: run.actual,
+      state: run.state,
       session: run.session,
       blocker: run.blocker,
       silences: run.not_responding_count

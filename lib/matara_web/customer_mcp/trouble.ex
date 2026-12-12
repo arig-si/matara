@@ -17,7 +17,7 @@ defmodule MataraWeb.CustomerMcp.Trouble do
       state: item.state,
       findings:
         Enum.map(item.blockers, &blocker/1) ++
-          Enum.reject([actual(run && run.actual), not_responding(run)], &is_nil/1)
+          Enum.reject([run_state(run && run.state), not_responding(run)], &is_nil/1)
     }
   end
 
@@ -31,13 +31,13 @@ defmodule MataraWeb.CustomerMcp.Trouble do
     }
   end
 
-  defp actual(%{"value" => "crashed"} = actual),
-    do: actual |> Map.take(~w(crashes reason since run)) |> Map.put("kind", "crashed")
+  defp run_state(%{"value" => "crashed"} = state),
+    do: state |> Map.take(~w(crashes reason since run)) |> Map.put("kind", "crashed")
 
-  defp actual(%{"value" => "waiting"} = actual),
-    do: actual |> Map.take(~w(waiting_for reason since run)) |> Map.put("kind", "waiting")
+  defp run_state(%{"value" => "waiting"} = state),
+    do: state |> Map.take(~w(waiting_for reason since run)) |> Map.put("kind", "waiting")
 
-  defp actual(_), do: nil
+  defp run_state(_), do: nil
 
   defp not_responding(nil), do: nil
   defp not_responding(%{not_responding_count: count}) when count in [nil, 0], do: nil

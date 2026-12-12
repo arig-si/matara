@@ -126,8 +126,7 @@ defmodule Matara.Runtime.RunnerViewTest do
                spent_nano: 7,
                attachments: [],
                unread: 1,
-               actual: nil,
-               session: %{"status" => "working"},
+               run: %{state: nil, session: %{"status" => "working"}},
                kind: "work_order",
                customer_id: nil,
                customer_station_name: nil

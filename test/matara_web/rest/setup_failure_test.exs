@@ -111,7 +111,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
       runner: runner
     } = context
 
-    resource(runtime, :put, item <> "/actual", %{"value" => "running", "run" => 1})
+    resource(runtime, :put, item <> "/run/state", %{"value" => "running", "run" => 1})
     report_path = item <> "/session"
     report = %{"status" => "gave_up", "run" => 1, "reason" => @reason, "setup_output" => @tail}
 
@@ -195,7 +195,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
 
   test "a setup output that cannot be decrypted reads as nil",
        %{owner: owner, runtime: runtime, runner: runner, child: child, item: item} do
-    resource(runtime, :put, item <> "/actual", %{"value" => "running", "run" => 1})
+    resource(runtime, :put, item <> "/run/state", %{"value" => "running", "run" => 1})
     report = %{"status" => "gave_up", "run" => 1, "reason" => @reason, "setup_output" => @tail}
     resource(runner, :put, item <> "/session", report)
     assert %{"setup_output" => @tail} = resource(owner, :get, item)

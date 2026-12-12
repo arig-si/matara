@@ -338,8 +338,8 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     crash = child(runner, root, ctx.build)
     image = child(runner, root, ctx.sibling)
 
-    assert {:ok, %{blocker: %{"reason" => "crashes"}, actual: actual}} =
-             report_actual(ctx.runtime, crash, %{
+    assert {:ok, %{blocker: %{"reason" => "crashes"}, state: actual}} =
+             report_state(ctx.runtime, crash, %{
                "value" => "crashed",
                "crashes" => 3,
                "reason" => "Exited",
@@ -347,7 +347,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              })
 
     assert {:ok, %{blocker: %{"reason" => "image_incompatible"}}} =
-             report_actual(ctx.runtime, image, %{
+             report_state(ctx.runtime, image, %{
                "value" => "image_incompatible",
                "reason" => "Missing support",
                "run" => 1
@@ -385,7 +385,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              }
            } = snapshot(ctx.submitter, order)
 
-    assert %{actual: %{"value" => "image_incompatible"}, blockers: []} =
+    assert %{run: %{state: %{"value" => "image_incompatible"}}, blockers: []} =
              act(ctx.owner, image, "retry", %{})
 
     assert %{"trouble" => %{"data" => [%{"work_item_id" => ^crash}], "next_after" => nil}} =
@@ -638,8 +638,8 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
             runner |> CrossContext.get_item!(item) |> then(&WorkJson.work_item(&1.item, &1.run))}
   end
 
-  defp report_actual(runtime, item, attrs) do
-    with {:ok, runner} <- Runtime.report_actual(runtime, item, attrs),
+  defp report_state(runtime, item, attrs) do
+    with {:ok, runner} <- Runtime.report_state(runtime, item, attrs),
          do: {:ok, WorkJson.runner(runner)}
   end
 
@@ -679,8 +679,8 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   end
 
   defp report_waiting(ctx, item) do
-    assert {:ok, %{actual: actual}} =
-             report_actual(ctx.runtime, item, %{
+    assert {:ok, %{state: actual}} =
+             report_state(ctx.runtime, item, %{
                "value" => "waiting",
                "waiting_for" => "dependency",
                "reason" => "Waiting for input",
