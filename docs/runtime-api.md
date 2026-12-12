@@ -12,7 +12,11 @@ Run `bin/runtime-token OWNER_EMAIL FILE` from the Matara release with access
 to the release database. The email must identify an existing owner. The command
 writes the bearer token to a new private file. Send it as
 `Authorization: Bearer <runtime-token>` on every call below. Paths use
-`/rest/v1`. Send `Content-Type: application/json` with JSON bodies.
+`/runtime/v1`. Send `Content-Type: application/json` with JSON bodies.
+
+The Runtime API serves only a Runtime token: a user or runner token receives
+403, and an invalid token 401. A Runtime token receives 403 on the REST API
+under `/rest/v1`, on the MCP and Extension routes and on the Git routes.
 
 Both lists return `{data, next_after}`, ordered by ascending ID. The default
 page size is 50. Pass `next_after` as `?after=...` until it is null.
@@ -46,7 +50,7 @@ The runner uses that bearer and its assignment to populate the
 ## List Floors
 
 ```http
-GET /rest/v1/floors HTTP/1.1
+GET /runtime/v1/floors HTTP/1.1
 Authorization: Bearer <runtime-token>
 ```
 
@@ -76,7 +80,7 @@ with `reason: "held_<reason>"`, where the reason is `gave_up`, `crashes`,
 `not_responding` or `image_incompatible`, and the Blocker's detail in `detail`.
 
 ```http
-GET /rest/v1/floors/019adaa0-0000-7000-8000-000000000001/runs HTTP/1.1
+GET /runtime/v1/floors/019adaa0-0000-7000-8000-000000000001/runs HTTP/1.1
 Authorization: Bearer <runtime-token>
 ```
 
@@ -108,7 +112,7 @@ belongs to this Work Item and carries that generation for Extension calls,
 even before a report. A Work Item that is accepted or cancelled returns 409.
 
 ```http
-POST /rest/v1/items/019adaa0-0000-7000-8000-000000000004/runner-token HTTP/1.1
+POST /runtime/v1/items/019adaa0-0000-7000-8000-000000000004/runner-token HTTP/1.1
 Authorization: Bearer <runtime-token>
 Content-Type: application/json
 
@@ -131,7 +135,7 @@ If omitted, the report keeps the stored generation, or uses zero for an item
 without Actual.
 
 ```http
-PUT /rest/v1/items/019adaa0-0000-7000-8000-000000000004/actual HTTP/1.1
+PUT /runtime/v1/items/019adaa0-0000-7000-8000-000000000004/actual HTTP/1.1
 Authorization: Bearer <runtime-token>
 Content-Type: application/json
 
@@ -179,24 +183,3 @@ Clearing the Blocker raises `wanted.run` past the rejected generation. A
 delayed copy of the rejection now returns 409. The next launch checks the
 image again with a fresh generation and keeps the item's home and work
 volumes.
-
-## Batch runner heartbeats
-
-Runtimes can report runner heartbeats in batches for a Floor. Runners that
-report their own heartbeats do not need to be included.
-
-```http
-POST /rest/v1/floors/019adaa0-0000-7000-8000-000000000001/heartbeat HTTP/1.1
-Authorization: Bearer <runtime-token>
-Content-Type: application/json
-
-{"runners":[{"work_item_id":"019adaa0-0000-7000-8000-000000000002","run":1}]}
-```
-
-HTTP 200
-
-```json
-{
-  "data": {}
-}
-```

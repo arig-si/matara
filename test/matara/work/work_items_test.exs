@@ -13,8 +13,6 @@ defmodule Matara.Work.WorkItemsTest do
   alias Matara.Work.Text
   alias Matara.Work.Views
 
-  @runtime %Scope{kind: :runtime}
-
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
@@ -118,11 +116,10 @@ defmodule Matara.Work.WorkItemsTest do
                Work.get_work_item!(ctx.supplier, ctx.root)
     end
 
-    test "a runner finds no other Work Item, and a runtime finds none", ctx do
+    test "a runner finds no other Work Item", ctx do
       for {scope, id} <- [
             {ctx.supplier, ctx.packing},
             {ctx.supplier, missing_work_item_id()},
-            {@runtime, ctx.root},
             {ctx.member, "nope"}
           ] do
         assert_raise Ecto.NoResultsError, fn -> Work.get_work_item!(scope, id) end
@@ -132,8 +129,6 @@ defmodule Matara.Work.WorkItemsTest do
 
       assert message ==
                "Only a user or the Worker of Work Item #{ctx.packing} can read the budget of it."
-
-      assert {:error, {:forbidden, _}} = Work.get_budget(@runtime, ctx.root)
     end
   end
 
@@ -171,10 +166,9 @@ defmodule Matara.Work.WorkItemsTest do
       assert ids(page) == [ctx.wrapping]
     end
 
-    test "lists for a runner only its own Work Item, and refuses a runtime", ctx do
+    test "lists for a runner only its own Work Item", ctx do
       assert {:ok, page} = Work.list_work_items(ctx.packing_supplier, ctx.work_order_id, %{})
       assert ids(page) == [ctx.packing]
-      assert {:error, {:forbidden, _}} = Work.list_work_items(@runtime, ctx.work_order_id, %{})
     end
 
     test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
@@ -211,8 +205,6 @@ defmodule Matara.Work.WorkItemsTest do
 
       assert {:error, :not_found} =
                Work.list_children(ctx.packing_supplier, missing_work_item_id(), %{})
-
-      assert {:error, {:forbidden, _}} = Work.list_children(@runtime, ctx.root, %{})
     end
   end
 
@@ -253,8 +245,6 @@ defmodule Matara.Work.WorkItemsTest do
                "Only a user or the Worker of Work Item #{ctx.root} can read the budget of it."
 
       assert {:error, :not_found} = Work.get_budget(ctx.packing_supplier, missing_work_item_id())
-
-      assert {:error, {:forbidden, _}} = Work.get_budget(@runtime, ctx.root)
     end
   end
 
@@ -262,16 +252,16 @@ defmodule Matara.Work.WorkItemsTest do
     test "lists open Work Items with an open Blocker or whose runner crashed, waits or is silent",
          ctx do
       {:ok, _} =
-        Work.report_actual(@runtime, ctx.packing, %{
+        Work.report_actual(ctx.packing, %{
           "value" => "crashed",
           "crashes" => 1,
           "run" => 0
         })
 
-      {:ok, _} = Work.report_actual(@runtime, ctx.root, %{"value" => "running", "run" => 0})
+      {:ok, _} = Work.report_actual(ctx.root, %{"value" => "running", "run" => 0})
 
       {:ok, _} =
-        Work.report_actual(@runtime, ctx.wrapping, %{
+        Work.report_actual(ctx.wrapping, %{
           "value" => "waiting",
           "waiting_for" => "image",
           "run" => 0
@@ -295,7 +285,7 @@ defmodule Matara.Work.WorkItemsTest do
     end
 
     test "lists a runner found not responding", ctx do
-      {:ok, _} = Work.report_actual(@runtime, ctx.root, %{"value" => "running", "run" => 0})
+      {:ok, _} = Work.report_actual(ctx.root, %{"value" => "running", "run" => 0})
 
       {:ok, since, 0} =
         DateTime.from_iso8601(Repo.get(Views.WorkItemRunner, ctx.root).actual["since"])
@@ -308,7 +298,7 @@ defmodule Matara.Work.WorkItemsTest do
 
     test "lists for a runner only its own Work Item", ctx do
       {:ok, _} =
-        Work.report_actual(@runtime, ctx.packing, %{
+        Work.report_actual(ctx.packing, %{
           "value" => "crashed",
           "crashes" => 1,
           "run" => 0
@@ -316,9 +306,6 @@ defmodule Matara.Work.WorkItemsTest do
 
       assert {:ok, %{data: []}} =
                Work.list_troubled_work_items(ctx.supplier, ctx.work_order_id, %{})
-
-      assert {:error, {:forbidden, _}} =
-               Work.list_troubled_work_items(@runtime, ctx.work_order_id, %{})
     end
 
     test "refuses a runner of another Work Order, and is not found for a missing one", ctx do

@@ -2,7 +2,6 @@ defmodule Matara.Work.RunnerBlockersTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -17,7 +16,6 @@ defmodule Matara.Work.RunnerBlockersTest do
   alias Matara.Work.Views.WorkItemRunner
   alias Matara.WorkProjections
 
-  @runtime %Scope{kind: :runtime}
   @silence 60_000
 
   setup do
@@ -59,7 +57,7 @@ defmodule Matara.Work.RunnerBlockersTest do
     length(recorded)
   end
 
-  defp actual(ctx, attrs), do: Work.report_actual(@runtime, ctx.root, attrs)
+  defp actual(ctx, attrs), do: Work.report_actual(ctx.root, attrs)
 
   defp running(ctx, run), do: actual(ctx, %{"value" => "running", "run" => run})
 
@@ -106,7 +104,7 @@ defmodule Matara.Work.RunnerBlockersTest do
     id = to_string(work_order.root_work_item_id)
 
     {:ok, _} =
-      Work.report_actual(@runtime, id, %{
+      Work.report_actual(id, %{
         "value" => "image_incompatible",
         "run" => 2,
         "reason" => "no arm64"

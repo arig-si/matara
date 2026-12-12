@@ -49,9 +49,6 @@ defmodule MataraWeb.Rest.V1.RunnerController do
     end
   end
 
-  def mint_token(conn, scope, %{id: id}),
-    do: respond(conn, Work.mint_runner_token(scope, id, conn.body_params), :created)
-
   def open_api_operation(:show), do: Operations.read(:agent_view, "AgentView", [:id])
 
   def open_api_operation(:read_inbox) do
@@ -146,18 +143,6 @@ defmodule MataraWeb.Rest.V1.RunnerController do
     }
 
     write(:report_spend, "SpendReceipt", [:id], object(fields, [:amount_nano]))
-  end
-
-  def open_api_operation(:mint_token) do
-    schema = object(%{run: Schemas.integer(1)}, [:run])
-
-    write(:mint_runner_token, "IssuedToken", [:id], schema,
-      status: 201,
-      description:
-        "Runtime only. Send the launch generation assigned as MATARA_RUN. " <>
-          "The token is bound to the Work Item and its Extension caller generation. " <>
-          "Finished items return 409."
-    )
   end
 
   defp session_body(status, fields, required \\ []) do

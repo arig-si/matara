@@ -7,7 +7,7 @@
    Use `MATARA_WORK_ITEM_ID` and `MATARA_RUN` for a fixed launch,
    or take the item ID and run from the listener assignment described below.
 2. Use `Authorization: Bearer <runner-token>` on every call to Matara, including
-   downloads, wake and MCP. Start the direct heartbeat and open wake as soon
+   downloads, wake and MCP. Start the heartbeat and open wake as soon
    as the assignment is known. Use its run for heartbeat and Session reports.
 3. Read the early Station Skills bootstrap and download its Skills in order. Validate size,
    SHA-256 and archive contents before unpacking. Read the agent view, check
@@ -28,8 +28,8 @@
 
 ## Launch assignment
 
-The Runtime reads launch details from `GET /rest/v1/floors/{id}/runs`
-and sends `POST /rest/v1/items/{id}/runner-token` with the assigned
+The Runtime reads launch details from `GET /runtime/v1/floors/{id}/runs`
+and sends `POST /runtime/v1/items/{id}/runner-token` with the assigned
 generation in the JSON `run` field for each launch.
 The mint returns HTTP 201 with `data.id` and `data.token`. See the
 [Runtime API](runtime-api.md).
@@ -100,7 +100,7 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 | `GET /items/{id}` | 200 with the item detail. The item's runner bearer also gets `held_nano` and `unallocated_nano` next to `budget_nano` and `spent_nano`, all as integer nanodollars. These totals use the same allocation calculation as the `budget` tool. Spend includes descendant spend. Held is the sum of positive unspent budgets of open direct children. Unallocated can be negative. The paginated `GET /items/{id}/children` gives the direct-child allocation rows. |
 | `POST /items/{id}/inbox` | Empty request. Reads up to 100 entries for the runner's item, oldest first. A budget pause leaves the entries unread. Otherwise the read advances the cursor. 200 with `entries[{seq,text}],pending,text`. The cursor is shared with MCP. `pending` counts the entries left unread. |
 | `GET /items/{id}/wake` | Send `Accept: text/event-stream`. Read the response as SSE. |
-| `PUT /items/{id}/heartbeat` | Send `{"run":1}` for assignment run 1. 200 with the item and `heard:{at,run}` when active. The first direct heartbeat selects direct silence tracking for the item. |
+| `PUT /items/{id}/heartbeat` | Send `{"run":1}` for assignment run 1. 200 with the item and `heard:{at,run}` when active. |
 | `PUT /items/{id}/session` | Send `status,run` and the status-specific fields below. 200 with the updated item. |
 | `POST /items/{id}/spend` | Send `amount_nano,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,estimate,model`. Convert USD to whole nanodollars, rounding half up. 200 with the updated item and `filed,spend_report_id,amount_nano`. Zero yields `filed:false,spend_report_id:null,amount_nano:0` and creates no record. Counts above signed 64-bit max are clamped. A lost reply is ambiguous, so skip automatic retries for spend. |
 | `POST /items/{id}/transcript` | Send JSON `{turn,attempt?,file?,from?,jsonl}`, with raw JSONL in the UTF-8 string. Keep complete lines at part boundaries and each part at or below 1 MiB of raw UTF-8. Pair the stable file UUID with its byte offset for retries. 200 with `id,seq,work_item_id,attempt,turn,size,created_at`. A duplicate gives the original receipt. A new part after the item cap gives `seq:0,size:0`. |

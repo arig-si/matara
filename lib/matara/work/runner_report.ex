@@ -3,10 +3,6 @@ defmodule Matara.Work.RunnerReport do
 
   import Matara.Input, only: [parse_input: 2, parse_input: 3, invalid_input: 2]
 
-  alias Matara.Work.Ids
-
-  @max_runners 10_000
-  @max_reported_run 2_147_483_647
   @actual_values ~w(running waiting suspended stopped crashed image_incompatible)
   @report_rules [
     waiting_for: {:nonempty_string, 200},
@@ -32,23 +28,6 @@ defmodule Matara.Work.RunnerReport do
   def heartbeat(attrs) do
     with {:ok, %{run: run}} <- parse_input(attrs, run: {:at_least, 0}), do: {:ok, run}
   end
-
-  def heartbeats(%{"runners" => runners})
-      when is_list(runners) and length(runners) <= @max_runners do
-    beats =
-      for %{"work_item_id" => id} = line <- runners,
-          {:ok, id} <- [Ids.parse_work_item_id(id)],
-          run = Map.get(line, "run", :unknown),
-          run == :unknown or (is_integer(run) and run in 0..@max_reported_run),
-          reduce: %{} do
-        beats -> Map.update(beats, TypeID.uuid(id), [run], &[run | &1])
-      end
-
-    {:ok, beats}
-  end
-
-  def heartbeats(_attrs),
-    do: invalid_input(:runners, "must be a list of at most #{@max_runners} entries")
 
   def actual(attrs) do
     with {:ok, %{value: value}} <- parse_input(attrs, value: @actual_values),

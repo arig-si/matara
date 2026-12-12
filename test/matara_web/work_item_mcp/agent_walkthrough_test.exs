@@ -2,7 +2,13 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
   use MataraWeb.ConnCase, async: false
 
   import Matara.AcceptanceFixtures,
-    only: [owner_fixture: 0, resource: 3, resource: 4, runtime_fixture: 1]
+    only: [
+      owner_fixture: 0,
+      resource: 3,
+      resource: 4,
+      runtime_fixture: 1,
+      runtime_resource: 4
+    ]
 
   @protocol "2025-11-25"
 
@@ -26,7 +32,10 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
       })
 
     runtime = runtime_fixture(user)
-    runner = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})["token"]
+
+    runner =
+      runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})["token"]
+
     path = "/work_items/#{item}/mcp"
     base = mcp_conn(runner)
     client = %{"name" => "walkthrough", "version" => "1"}
@@ -95,7 +104,7 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
     assert call.("ask", ~s({"text":"Is the result ready?"}), false) =~ "Sent Ask"
 
     worker_token =
-      resource(runtime, :post, "/items/#{child_id}/runner-token", %{"run" => 1})["token"]
+      runtime_resource(runtime, :post, "/items/#{child_id}/runner-token", %{"run" => 1})["token"]
 
     assert {:ok, worker} = Matara.CrossContext.authenticate_token(worker_token)
 

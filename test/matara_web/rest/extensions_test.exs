@@ -39,7 +39,11 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     admin = user_token(user(:admin)).token
     runtime = runtime_fixture(ctx.user)
 
-    for credential <- [viewer, admin, runtime] do
+    assert runtime |> request(:get, @registry) |> json_response(403)
+    assert runtime |> request(:put, @path, %{"address" => @address}) |> json_response(403)
+    assert runtime |> request(:delete, @path) |> json_response(403)
+
+    for credential <- [viewer, admin] do
       assert credential |> request(:get, @registry) |> json_response(403)
       assert credential |> request(:put, @path, %{"address" => @address}) |> json_response(403)
       assert_error_sent 404, fn -> request(credential, :delete, @path) end
@@ -219,7 +223,10 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     register(ctx.owner, @path, @address)
     %{"id" => order, "root_item_id" => item} = json_response(submit(ctx), 201)["data"]
     runtime = runtime_fixture(ctx.user)
-    runner = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})["token"]
+
+    runner =
+      runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})["token"]
+
     {:ok, scope} = CrossContext.authenticate_token(runner)
 
     assert runner |> request(:get, @registry) |> json_response(403)
@@ -265,8 +272,8 @@ defmodule MataraWeb.Rest.ExtensionsTest do
       "default_revision_id" => fork
     })
 
-    resource(runtime, :put, "/items/#{item}/actual", %{"value" => "running", "run" => 1})
-    next = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 2})["token"]
+    runtime_resource(runtime, :put, "/items/#{item}/actual", %{"value" => "running", "run" => 1})
+    next = runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 2})["token"]
 
     assert {:error, {:forbidden, _}} = extension_for_runner(scope, item, @identifier)
     {:ok, scope} = CrossContext.authenticate_token(next)

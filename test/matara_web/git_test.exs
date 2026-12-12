@@ -274,7 +274,9 @@ defmodule MataraWeb.GitTest do
         "budget_nano" => 1_000
       })
 
-    %{"token" => runner} = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
+    %{"token" => runner} =
+      runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
+
     {order, item, runner}
   end
 

@@ -2,7 +2,7 @@ defmodule Matara.Access.Scope do
   @moduledoc """
   The authenticated caller for an Accounts, Floors, or Work operation.
 
-  The install-wide Runtime has no subject. For a runner, the subject is the Work Item, and the Station is derived from it.
+  For a runner, the subject is the Work Item, and the Station is derived from it.
   """
 
   defstruct [:kind, :subject_id, :role, :user, :token_id, :station_id, :run, :principal]

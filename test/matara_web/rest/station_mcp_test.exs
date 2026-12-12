@@ -241,7 +241,9 @@ defmodule MataraWeb.Rest.StationMCPTest do
         "budget_nano" => 1_000
       })
 
-    %{"token" => runner} = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
+    %{"token" => runner} =
+      runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
+
     setup = resource(runner, :get, "/stations/#{station}/setup")
     refute Map.has_key?(setup, "mcp_servers")
 
@@ -291,14 +293,20 @@ defmodule MataraWeb.Rest.StationMCPTest do
     attrs = Map.put(ctx.attrs, "profiles", [profile])
 
     %{"id" => station} = resource(ctx.owner, :post, ctx.path, attrs)
-    assert_unsupported_setting(ctx.owner, :post, ctx.path, Map.put(attrs, "profiles", [invalid]))
+
+    assert_unsupported_setting(
+      request(ctx.owner, :post, ctx.path, Map.put(attrs, "profiles", [invalid]))
+    )
 
     store_settings(station, invalid["harness_settings"])
 
-    assert_unsupported_setting(ctx.owner, :get, ctx.path)
-    assert_unsupported_setting(ctx.owner, :post, "/revisions/#{ctx.revision}/fork")
-    assert_unsupported_setting(ctx.owner, :post, "/orders", order_attrs(ctx))
-    assert_unsupported_setting(ctx.owner, :patch, "/stations/#{station}", %{"title" => "Sales"})
+    assert_unsupported_setting(request(ctx.owner, :get, ctx.path))
+    assert_unsupported_setting(request(ctx.owner, :post, "/revisions/#{ctx.revision}/fork"))
+    assert_unsupported_setting(request(ctx.owner, :post, "/orders", order_attrs(ctx)))
+
+    assert_unsupported_setting(
+      request(ctx.owner, :patch, "/stations/#{station}", %{"title" => "Sales"})
+    )
 
     assert [%{"id" => revision, "frozen" => false}] =
              resource(ctx.owner, :get, "/floors/#{ctx.floor}/revisions")
@@ -324,17 +332,20 @@ defmodule MataraWeb.Rest.StationMCPTest do
 
     %{"root_item_id" => item} = resource(ctx.owner, :post, "/orders", order_attrs(ctx))
     runtime = runtime_fixture(ctx.user)
-    %{"token" => runner} = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
+
+    %{"token" => runner} =
+      runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
 
     store_settings(station, %{"mode" => "agent", "mcp_servers" => %{}})
     Matara.WorkProjections.settle(projections)
 
-    assert_unsupported_setting(runtime, :get, "/floors/#{ctx.floor}/runs")
-    assert_unsupported_setting(runner, :get, "/items/#{item}/agent")
+    response = runtime_request(runtime, :get, "/floors/#{ctx.floor}/runs")
+    assert_unsupported_setting(response)
+    assert_unsupported_setting(request(runner, :get, "/items/#{item}/agent"))
   end
 
-  defp assert_unsupported_setting(token, method, path, attrs \\ %{}) do
-    assert %{"errors" => errors} = token |> request(method, path, attrs) |> json_response(422)
+  defp assert_unsupported_setting(conn) do
+    assert %{"errors" => errors} = json_response(conn, 422)
 
     assert errors in [
              %{"profiles" => ["harness_settings mcp_servers is not a supported setting"]},

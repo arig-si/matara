@@ -70,14 +70,13 @@ defmodule Matara.Work do
   defdelegate get_runner_wake(scope, work_item_id), to: UseCases.Runners
   defdelegate extension_for_runner(scope, work_item_id, identifier), to: UseCases.Runners
   defdelegate report_heartbeat(scope, work_item_id, attrs), to: UseCases.Runners
-  defdelegate report_heartbeats(scope, floor_id, attrs), to: UseCases.Runners
-  defdelegate list_runs(scope, floor_id, page), to: UseCases.Runners
+  defdelegate list_runs(floor_id, page), to: UseCases.Runners
   defdelegate park_runner(scope, work_item_id), to: UseCases.Runners
   defdelegate clear_parked(scope, work_item_id), to: UseCases.Runners
-  defdelegate report_actual(scope, work_item_id, attrs), to: UseCases.Runners
+  defdelegate report_actual(work_item_id, attrs), to: UseCases.Runners
   defdelegate report_session(scope, work_item_id, attrs), to: UseCases.Runners
   defdelegate retry_runner(scope, work_item_id, attrs), to: UseCases.Runners
-  defdelegate mint_runner_token(scope, work_item_id, attrs), to: UseCases.Runners
+  defdelegate mint_runner_token(work_item_id, attrs), to: UseCases.Runners
   defdelegate revoke_runner_token(scope, token), to: UseCases.Runners
 
   defdelegate authenticate_runner_token(token), to: Queries.Runners

@@ -14,10 +14,7 @@ defmodule Matara.Revisions.ContentsTest do
   setup do
     owner = AcceptanceFixtures.user(:owner)
     scope = Accounts.scope_for_user(owner)
-    assert {:ok, %{token: token}} = Accounts.issue_runtime_token(owner.email)
-    assert {:ok, runtime} = CrossContext.authenticate_token(token)
-
-    %{scope: scope, runtime: runtime, projections: WorkProjections.start()}
+    %{scope: scope, projections: WorkProjections.start()}
   end
 
   test "lists the newest Revisions first and says whether older ones remain", ctx do
@@ -145,11 +142,9 @@ defmodule Matara.Revisions.ContentsTest do
     assert {:error, :not_found} = Revisions.list_floor_revisions(ctx.scope, "not-a-floor", nil, 5)
   end
 
-  test "only a user reads a Revision's contents", ctx do
+  test "the system reads a Revision's contents", ctx do
     floor = floor(ctx.scope, "Closed")
 
-    assert {:error, :forbidden} = Revisions.read_revision_contents(ctx.runtime, floor.id, 1)
-    assert {:error, :forbidden} = Revisions.list_floor_revisions(ctx.runtime, floor.id, nil, 5)
     assert {:ok, _} = Revisions.read_revision_contents(Scope.system(), floor.id, 1)
   end
 
@@ -172,8 +167,6 @@ defmodule Matara.Revisions.ContentsTest do
     assert overview.revision_count == 2
     assert overview.station_count == 1
     assert {overview.open, overview.needs_you} == {0, 0}
-
-    assert {:error, :forbidden} = CrossContext.floor_overview(ctx.runtime, floor)
   end
 
   defp floor(scope, name) do

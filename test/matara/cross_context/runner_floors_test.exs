@@ -2,7 +2,13 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
   use MataraWeb.ConnCase, async: false
 
   import Matara.AcceptanceFixtures,
-    only: [owner_fixture: 0, resource: 3, resource: 4, runtime_fixture: 1]
+    only: [
+      owner_fixture: 0,
+      resource: 3,
+      resource: 4,
+      runtime_fixture: 1,
+      runtime_resource: 4
+    ]
 
   import Matara.CrossContext,
     only: [get_floor_file: 3, list_floor_files: 3]
@@ -76,7 +82,8 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
         "attachments" => [%{"label" => "Input", "file_sha256" => file}]
       })
 
-    token = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})["token"]
+    token =
+      runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})["token"]
 
     %{floor: floor, file: file, token: token}
   end

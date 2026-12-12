@@ -20,7 +20,6 @@ defmodule Matara.Work.Views.WorkItemRunner do
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
     field :run, :integer, default: 0
     field :heard, :map
-    field :direct_heartbeat, :boolean, default: false
     field :parked, :map
     field :actual, :map
     field :session, :map

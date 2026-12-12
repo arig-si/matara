@@ -1,51 +1,42 @@
-defmodule MataraWeb.Rest.V1.RunController do
-  use MataraWeb.Rest.Controller
+defmodule MataraWeb.RuntimeApi.V1.RunController do
+  use MataraWeb.Rest.Controller, scope: false
 
   import MataraWeb.Rest.Schemas, only: [counter: 1, enum: 1, object: 1, object: 2]
 
   alias Matara.Work
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
+  alias MataraWeb.WorkJson
   alias OpenApiSpex.Schema
 
   plug :require_json_object
 
-  def index(conn, scope, %{id: id} = params),
-    do: respond(conn, Work.list_runs(scope, id, page_params(params)))
+  def index(conn, %{id: id} = params), do: respond(conn, Work.list_runs(id, page_params(params)))
 
-  def heartbeat(conn, scope, %{id: id}),
-    do: respond(conn, Work.report_heartbeats(scope, id, conn.body_params))
+  def mint_token(conn, %{id: id}),
+    do: respond(conn, Work.mint_runner_token(id, conn.body_params), :created)
 
-  def report_actual(conn, scope, %{id: id}) do
-    with {:ok, runner} <- Work.report_actual(scope, id, conn.body_params),
-         do: render(conn, :actual, runner: runner)
+  def report_actual(conn, %{id: id}) do
+    with {:ok, runner} <- Work.report_actual(id, conn.body_params),
+         do: respond(conn, {:ok, WorkJson.runner(runner)})
   end
 
   def open_api_operation(:index) do
     :list_runs
     |> Operations.page("Run", [:id])
-    |> Map.put(
-      :description,
-      "Runtime only. Includes items until Wanted and Actual are both stopped."
-    )
+    |> Map.put(:description, "Includes items until Wanted and Actual are both stopped.")
   end
 
-  def open_api_operation(:heartbeat) do
-    runner =
-      object(
-        %{work_item_id: Schemas.id(), run: %{counter(0) | maximum: 2_147_483_647}},
-        [:work_item_id]
-      )
+  def open_api_operation(:mint_token) do
+    schema = object(%{run: Schemas.integer(1)}, [:run])
 
-    runners = %{
-      Schemas.array(runner)
-      | maxItems: 10_000,
-        description: "Runner heartbeats reported by the runtime."
-    }
-
-    body = Operations.request_body(object(%{runners: runners}))
-    response = Schemas.data_schema(object(%{}))
-    Operations.build(:report_heartbeat, Operations.path_parameters([:id]), response, 200, body)
+    Operations.write(:mint_runner_token, "IssuedToken", [:id], schema,
+      status: 201,
+      description:
+        "Send the launch generation assigned as MATARA_RUN. " <>
+          "The token is bound to the Work Item and its Extension caller generation. " <>
+          "Finished items return 409."
+    )
   end
 
   def open_api_operation(:report_actual) do
@@ -84,7 +75,7 @@ defmodule MataraWeb.Rest.V1.RunController do
 
     Operations.write(:report_actual, "Runner", [:id], schema,
       description:
-        "Runtime only. An image rejection below the stored Actual or Wanted generation conflicts. " <>
+        "An image rejection below the stored Actual or Wanted generation conflicts. " <>
           "A new rejection requires Wanted running and immediately holds the Work Item."
     )
   end

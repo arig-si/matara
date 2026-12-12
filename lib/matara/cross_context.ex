@@ -19,12 +19,17 @@ defmodule Matara.CrossContext do
     end
   end
 
-  defp add_revisions(scope, floors) do
-    numbers = floors |> Enum.map(& &1.default_revision_id) |> Revisions.revision_numbers()
+  def list_all_floors(page) do
+    with {:ok, page} <- Floors.list_all_floors(page),
+         do: {:ok, %{page | data: add_revision_numbers(page.data)}}
+  end
 
-    floors
-    |> Enum.map(&Map.put(&1, :default_revision_number, numbers[&1.default_revision_id]))
-    |> add_visible_revisions(scope)
+  defp add_revisions(scope, floors),
+    do: floors |> add_revision_numbers() |> add_visible_revisions(scope)
+
+  defp add_revision_numbers(floors) do
+    numbers = floors |> Enum.map(& &1.default_revision_id) |> Revisions.revision_numbers()
+    Enum.map(floors, &Map.put(&1, :default_revision_number, numbers[&1.default_revision_id]))
   end
 
   defp add_visible_revisions(floors, %Scope{kind: :runner} = scope) do

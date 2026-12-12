@@ -41,10 +41,7 @@ defmodule Matara.Floors.UseCaseRulesTest do
 
     {:ok, %{root_work_item_id: item}} = Work.submit_work_order(member, order)
 
-    {:ok, runtime} =
-      CrossContext.authenticate_token(AcceptanceFixtures.runtime_fixture(owner.user))
-
-    {:ok, %{token: token}} = Work.mint_runner_token(runtime, to_string(item), %{"run" => 1})
+    {:ok, %{token: token}} = Work.mint_runner_token(to_string(item), %{"run" => 1})
     {:ok, runner} = CrossContext.authenticate_token(token)
 
     %{
@@ -52,7 +49,6 @@ defmodule Matara.Floors.UseCaseRulesTest do
       admin: admin,
       member: member,
       viewer: viewer,
-      runtime: runtime,
       runner: runner,
       system: Scope.system(),
       floor: floor.id,
@@ -63,7 +59,6 @@ defmodule Matara.Floors.UseCaseRulesTest do
   describe "Floors" do
     test "everyone but an unscoped runner lists floors", ctx do
       assert {:ok, %{data: [_]}} = Floors.list_floors(ctx.viewer, %{}, nil)
-      assert {:ok, %{data: [_]}} = Floors.list_floors(ctx.runtime, %{}, nil)
       assert {:ok, %{data: [_]}} = Floors.list_floors(ctx.system, %{}, nil)
 
       floor_ids = Revisions.visible_floor_ids(ctx.runner)
@@ -77,10 +72,8 @@ defmodule Matara.Floors.UseCaseRulesTest do
       assert {:error, :forbidden} = Floors.create_floor(ctx.member, %{"name" => "Third"})
       assert {:error, :forbidden} = ByID.rename_floor(ctx.member, ctx.floor, %{"name" => "X"})
       assert {:error, :forbidden} = ByID.mark_floor_deleted(ctx.member, ctx.floor)
-      assert {:error, :forbidden} = Floors.create_floor(ctx.runtime, %{"name" => "Third"})
       floor = Floors.get_floor!(ctx.system, ctx.floor)
       assert {:error, :forbidden} = Floors.update_floor(ctx.runner, floor, %{"name" => "X"})
-      assert {:error, :forbidden} = Floors.delete_floor(ctx.runtime, floor)
       assert_raise Ecto.NoResultsError, fn -> Floors.get_floor!(ctx.runner, ctx.floor) end
       assert {:ok, _} = ByID.mark_floor_deleted(ctx.owner, ctx.floor)
     end
@@ -93,7 +86,7 @@ defmodule Matara.Floors.UseCaseRulesTest do
         assert {:ok, _} = Floors.update_floor(scope, floor, attrs)
       end
 
-      for scope <- [ctx.member, ctx.viewer, ctx.runtime, ctx.runner] do
+      for scope <- [ctx.member, ctx.viewer, ctx.runner] do
         assert {:error, :forbidden} = Floors.update_floor(scope, floor, attrs)
       end
     end
@@ -101,7 +94,6 @@ defmodule Matara.Floors.UseCaseRulesTest do
     test "only the system hard-deletes floors", ctx do
       assert {:ok, []} = Floors.floors_due_for_hard_delete(ctx.system)
       assert {:error, :forbidden} = Floors.floors_due_for_hard_delete(ctx.owner)
-      assert {:error, :forbidden} = Floors.floors_due_for_hard_delete(ctx.runtime)
       assert {:error, :forbidden} = Floors.floors_due_for_hard_delete(ctx.runner)
     end
   end
@@ -111,14 +103,12 @@ defmodule Matara.Floors.UseCaseRulesTest do
       assert {:ok, _} = Floors.put_file(ctx.member, ctx.floor, upload(ctx.dir, "member"))
       assert {:ok, _} = Floors.put_file(ctx.system, ctx.floor, upload(ctx.dir, "system"))
       assert {:error, :forbidden} = Floors.put_file(ctx.viewer, ctx.floor, upload(ctx.dir, "v"))
-      assert {:error, :forbidden} = Floors.put_file(ctx.runtime, ctx.floor, upload(ctx.dir, "t"))
       assert {:error, :forbidden} = Floors.put_file(ctx.runner, ctx.floor, upload(ctx.dir, "r"))
     end
 
-    test "users and runners read files; the runtime does not", ctx do
+    test "users and runners read files", ctx do
       assert {:ok, %{data: _}} = list_files(ctx.viewer, ctx.floor)
       assert {:ok, %{data: _}} = list_files(ctx.runner, ctx.floor)
-      assert {:error, :forbidden} = list_files(ctx.runtime, ctx.floor)
     end
 
     test "the system does not read files", ctx do
@@ -131,14 +121,13 @@ defmodule Matara.Floors.UseCaseRulesTest do
     end
 
     test "an unknown floor is not found before the role is checked", ctx do
-      assert {:error, :not_found} = list_files(ctx.runtime, Ecto.UUID.generate())
+      assert {:error, :not_found} = list_files(ctx.system, Ecto.UUID.generate())
     end
   end
 
   describe "Secrets" do
     test "users list secrets", ctx do
       assert {:ok, %{data: []}} = Floors.list_secrets(ctx.viewer, ctx.floor, %{})
-      assert {:error, :forbidden} = Floors.list_secrets(ctx.runtime, ctx.floor, %{})
       assert {:error, :forbidden} = Floors.list_secrets(ctx.runner, ctx.floor, %{})
       assert {:error, :forbidden} = Floors.list_secrets(ctx.system, ctx.floor, %{})
     end
@@ -149,7 +138,6 @@ defmodule Matara.Floors.UseCaseRulesTest do
       assert {:error, :forbidden} = Floors.delete_secret(ctx.admin, secret)
       assert {:ok, _} = ByID.delete_secret(ctx.owner, ctx.floor, "token")
       assert {:error, :forbidden} = Floors.set_secret(ctx.admin, ctx.floor, "token", "value")
-      assert {:error, :forbidden} = Floors.set_secret(ctx.runtime, ctx.floor, "token", "value")
       assert {:error, :forbidden} = Floors.set_secret(ctx.runner, ctx.floor, "token", "value")
       assert {:error, :forbidden} = Floors.set_secret(ctx.system, ctx.floor, "token", "value")
     end

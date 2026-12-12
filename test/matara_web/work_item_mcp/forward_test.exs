@@ -69,7 +69,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
       })
 
     runtime = runtime_fixture(user)
-    runner = resource(runtime, :post, "/items/#{id}/runner-token", %{"run" => 1})["token"]
+    runner = runtime_resource(runtime, :post, "/items/#{id}/runner-token", %{"run" => 1})["token"]
 
     %{
       path: "/work_items/#{id}/mcp/crm",
@@ -104,7 +104,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
       })["id"]
 
     peer_token =
-      resource(ctx.runtime, :post, "/items/#{peer}/runner-token", %{"run" => 1})["token"]
+      runtime_resource(ctx.runtime, :post, "/items/#{peer}/runner-token", %{"run" => 1})["token"]
 
     peer_path = "/work_items/#{peer}/mcp/crm"
     assert response(proxy(ctx.runner, :get, peer_path), 404)
