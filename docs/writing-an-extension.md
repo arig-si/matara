@@ -55,9 +55,9 @@ request data. Use HTTPS when the key would otherwise cross an untrusted network.
 The context contains UUID strings for `floor_id`, `revision_id`, `station_id`,
 `work_order_id`, and `work_item_id`. The `floor_name` and `station_name` are
 strings. The `revision_number` is the integer number of the Work Order's pinned
-Revision. The `run` is the launch generation bound to the Work Item token when the
-Runtime mints it. It matches the launch's `MATARA_RUN`, including during setup
-before the runner reports.
+Revision. The `run` is the Work Item's current launch generation, as the Runtime
+last recorded it when it minted a token or reported the Run, including before the
+runner reports.
 
 Matara replaces caller-provided values for those three headers and strips
 `Authorization`, including the Work Item bearer. Size limits on request

@@ -84,7 +84,7 @@ defmodule Matara.HandoffJourneyTest do
              Runtime.report_session(runner, root, %{
                "status" => "gave_up",
                "reason" => "Stuck",
-               "run" => 0
+               "run" => 1
              })
 
     WorkProjections.settle(projections)

@@ -38,8 +38,8 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
       status: 201,
       description:
         "Send the launch generation assigned as MATARA_RUN. " <>
-          "The token is bound to the Work Item and its Extension caller generation. " <>
-          "Finished items return 409."
+          "The token names the Runner of the Work Item and replaces its earlier tokens. " <>
+          "A generation below the Runtime's current one, or a finished item, returns 409."
     )
   end
 

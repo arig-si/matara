@@ -217,7 +217,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     assert preserved?
   end
 
-  test "lookup uses the pinned Station, current Floor and rotated registration with the token’s launch run",
+  test "lookup uses the pinned Station, current Floor and rotated registration with the current run",
        ctx do
     %{"id" => station_id} = station(ctx, "clerk", @data, @setup)
     register(ctx.owner, @path, @address)
@@ -279,7 +279,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
 
     next = runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 2})["token"]
 
-    assert {:error, {:forbidden, _}} = extension_for_runner(scope, item, @identifier)
+    assert {:error, :token_not_found} = CrossContext.refresh_scope(scope)
     {:ok, scope} = CrossContext.authenticate_token(next)
 
     assert {:ok,

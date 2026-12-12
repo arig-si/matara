@@ -176,6 +176,13 @@ defmodule Matara.Runtime.RunnersTest do
       assert %{run: 3} = row(ctx.root)
     end
 
+    test "keeps a minted Run when a report has none", ctx do
+      {:ok, _token} = Runtime.mint_runner_token(ctx.root, %{"run" => 2})
+
+      assert {:ok, %{run: 2}} = Runtime.report_state(ctx.root, %{"value" => "running"})
+      assert {:error, :conflict} = running(ctx, 1)
+    end
+
     test "needs a Work Item and a valid report", ctx do
       assert {:error, :not_found} =
                Runtime.report_state("nope", %{"value" => "running"})

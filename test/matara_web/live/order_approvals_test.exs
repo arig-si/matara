@@ -56,7 +56,7 @@ defmodule MataraWeb.OrderApprovalsTest do
     request_id = Ecto.UUID.generate()
     path = ctx.item <> "/approval-diagnostics/" <> request_id
     tool_name = "fixture_<record>"
-    body = %{"tool_name" => tool_name}
+    body = %{"run" => 1, "tool_name" => tool_name}
 
     assert response(request("invalid", :put, path, body), 401)
     assert response(request(ctx.user, :put, path, body), 403)
@@ -100,6 +100,7 @@ defmodule MataraWeb.OrderApprovalsTest do
     path = ctx.item <> "/approval-requests"
 
     body = %{
+      "run" => 1,
       "request_id" => Ecto.UUID.generate(),
       "tool_name" => "fixture_record",
       "title" => "Record a sample"

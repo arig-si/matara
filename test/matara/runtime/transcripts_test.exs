@@ -179,7 +179,7 @@ defmodule Matara.Runtime.TranscriptsTest do
   test "lets only the Work Item's runner append and only users read", ctx do
     part = %{"turn" => 1, "jsonl" => "{}\n"}
 
-    for scope <- [ctx.owner, ctx.member, stranger_scope(ctx.root, nil, 2)] do
+    for scope <- [ctx.owner, ctx.member, stranger_scope(ctx.root)] do
       assert {:error, {:forbidden, message}} = Runtime.append_transcript(scope, ctx.root, part)
       assert message =~ "append to the Transcript of it."
     end

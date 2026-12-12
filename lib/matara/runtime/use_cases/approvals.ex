@@ -2,7 +2,16 @@ defmodule Matara.Runtime.UseCases.Approvals do
   @moduledoc false
 
   import Ecto.Query
-  import Matara.Input, only: [parse_input: 2, parse_input: 3, parse_uuid: 1, invalid_input: 2]
+
+  import Matara.Input,
+    only: [
+      parse_input: 2,
+      parse_input: 3,
+      parse_uuid: 1,
+      parse_counter: 2,
+      max_bigint: 0,
+      invalid_input: 2
+    ]
 
   alias Matara.Access.Scope
   alias Matara.Page
@@ -17,23 +26,25 @@ defmodule Matara.Runtime.UseCases.Approvals do
 
   def raise_approval_request(scope, work_item_id, attrs) do
     with {:ok, item} <- authorize_supplier(scope, :raise_approval_request, work_item_id),
-         do: raise_request(scope, item, attrs)
+         do: raise_request(item, attrs)
   end
 
-  def get_runner_approval_request(scope, work_item_id, id) do
+  def get_runner_approval_request(scope, work_item_id, id, attrs) do
     with {:ok, item} <- authorize_supplier(scope, :read_approval_request, work_item_id),
-         do: get_request(scope, item, id)
+         {:ok, run} <- query_run(attrs["run"]),
+         do: get_request(item, id, run)
   end
 
-  def close_approval_request(scope, work_item_id, id) do
+  def close_approval_request(scope, work_item_id, id, attrs) do
     with {:ok, item} <- authorize_supplier(scope, :close_approval_request, work_item_id),
-         do: close_request(scope, item, id)
+         {:ok, %{run: run}} <- parse_input(attrs, run: :integer),
+         do: close_request(item, id, run)
   end
 
   def record_untranslatable_permission(scope, work_item_id, attrs) do
     with {:ok, item} <-
            authorize_supplier(scope, :record_untranslatable_permission, work_item_id),
-         do: record_untranslatable(scope, item, attrs)
+         do: record_untranslatable(item, attrs)
   end
 
   def approval_revision(scope, work_item_id) do
@@ -93,8 +104,9 @@ defmodule Matara.Runtime.UseCases.Approvals do
          do: {:ok, %{page | data: with_station_names(page.data)}}
   end
 
-  defp raise_request(scope, item, attrs) do
+  defp raise_request(item, attrs) do
     rules = [
+      run: :integer,
       request_id: :id,
       tool_name: :nonempty_string,
       title: :nonempty_string,
@@ -110,7 +122,6 @@ defmodule Matara.Runtime.UseCases.Approvals do
           work_order_id: item.work_order_id,
           station_id: item.station_id,
           attempt: item.attempt,
-          run: scope.run,
           reason: fields[:reason],
           offered_actions: actions,
           arguments_json: arguments_json,
@@ -119,10 +130,10 @@ defmodule Matara.Runtime.UseCases.Approvals do
         })
 
       fn ->
-        with :ok <- open(item), :ok <- current_run(scope, item) do
+        with :ok <- open(item), :ok <- check_run(item, fields.run) do
           item
           |> requests()
-          |> where([request], request.run < ^scope.run)
+          |> where([request], request.run < ^fields.run)
           |> close_all("session_lost", {:station, item.station_id})
 
           insert_request(item, request)
@@ -133,10 +144,10 @@ defmodule Matara.Runtime.UseCases.Approvals do
     end
   end
 
-  defp get_request(scope, item, id) do
+  defp get_request(item, id, run) do
     with :ok <- open(item),
-         :ok <- current_run(scope, item),
-         %ApprovalRequest{} = request <- find_request(scope, item, id) do
+         :ok <- check_run(item, run),
+         %ApprovalRequest{} = request <- find_request(item, id, run) do
       {:ok, ApprovalRequest.project(request)}
     else
       nil -> {:error, :not_found}
@@ -144,11 +155,11 @@ defmodule Matara.Runtime.UseCases.Approvals do
     end
   end
 
-  defp close_request(scope, item, id) do
+  defp close_request(item, id, run) do
     fn ->
       with :ok <- open(item),
-           :ok <- current_run(scope, item),
-           %ApprovalRequest{} = request <- find_request(scope, item, id) do
+           :ok <- check_run(item, run),
+           %ApprovalRequest{} = request <- find_request(item, id, run) do
         close_waiting(item, request)
       else
         nil -> {:error, :not_found}
@@ -159,16 +170,25 @@ defmodule Matara.Runtime.UseCases.Approvals do
     |> notify(item)
   end
 
-  defp record_untranslatable(scope, item, attrs) do
-    with {:ok, fields} <- parse_input(attrs, request_id: :id, tool_name: :nonempty_string) do
+  defp record_untranslatable(item, attrs) do
+    rules = [run: :integer, request_id: :id, tool_name: :nonempty_string]
+
+    with {:ok, %{run: run} = fields} <- parse_input(attrs, rules) do
       fn ->
-        with :ok <- open(item), :ok <- current_run(scope, item) do
-          write_history(item, "approval_untranslatable", fields)
+        with :ok <- open(item), :ok <- check_run(item, run) do
+          write_history(item, "approval_untranslatable", Map.delete(fields, :run))
           {:ok, {:changed, :ok}}
         end
       end
       |> Repo.transact()
       |> notify(item)
+    end
+  end
+
+  defp query_run(run) do
+    case parse_counter(run, 0..max_bigint()) do
+      {:ok, run} -> {:ok, run}
+      :error -> invalid_input(:run, "must be a whole number")
     end
   end
 
@@ -259,11 +279,9 @@ defmodule Matara.Runtime.UseCases.Approvals do
     end
   end
 
-  def close_run(_work_item_id, nil), do: []
-
-  def close_run(work_item_id, run) do
+  def close_runner(work_item_id) do
     ApprovalRequest
-    |> where(work_item_id: ^work_item_id, run: ^run)
+    |> where(work_item_id: ^work_item_id)
     |> close_all("session_lost", :system)
   end
 
@@ -285,15 +303,19 @@ defmodule Matara.Runtime.UseCases.Approvals do
     end
   end
 
-  defp current_run(scope, item) do
-    current_run =
-      from current_run in CurrentRun, where: current_run.id == ^item.id, select: current_run.run
+  defp check_run(item, run) do
+    recorded =
+      Repo.one(
+        from current_run in CurrentRun,
+          where: current_run.id == ^item.id,
+          select: current_run.run
+      ) || 0
 
-    requests = from request in requests(item), select: max(request.run)
-
-    if scope.run < max(Repo.one(current_run) || 0, Repo.one(requests) || 0),
-      do: {:error, {:rule, "Approval run ended"}},
-      else: :ok
+    cond do
+      run < recorded -> {:error, {:rule, "Approval run ended"}}
+      run > recorded -> {:error, {:rule, "Approval run is not running yet"}}
+      true -> :ok
+    end
   end
 
   defp insert_request(item, request) do
@@ -332,9 +354,9 @@ defmodule Matara.Runtime.UseCases.Approvals do
     end
   end
 
-  defp find_request(scope, item, id) do
+  defp find_request(item, id, run) do
     case parse_uuid(id) do
-      {:ok, id} -> Repo.get_by(ApprovalRequest, id: id, work_item_id: item.id, run: scope.run)
+      {:ok, id} -> Repo.get_by(ApprovalRequest, id: id, work_item_id: item.id, run: run)
       :error -> nil
     end
   end
