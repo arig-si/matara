@@ -6,7 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- **Upgrade matarunner; old runner tokens stop working.** Name the Runner, not a Run, in its token (#PR)
+- **Upgrade matarunner; old runner tokens stop working.** Name the Runner, not a Run, in its token (#184)
 - **Upgrade matara-docker with Matara.** Give the Runtime its own API under /runtime/v1 (#183)
 - Move the runner into a Runtime context (#177)
 - Remove Work's Wanted; runners follow the Work Item's own state (#181)
