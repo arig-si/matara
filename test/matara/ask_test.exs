@@ -31,9 +31,7 @@ defmodule Matara.AskTest do
     order = to_string(order)
     root = to_string(root)
 
-    assert {:ok, %{token: token}} = Accounts.issue_runtime_token(owner.user.email)
-    assert {:ok, runtime} = CrossContext.authenticate_token(token)
-    lead_runner = runner(runtime, root)
+    lead_runner = runner(root)
 
     assert {:ok, _} = Work.act(lead_runner, root, "commit", %{"understanding" => "Ready"})
 
@@ -45,7 +43,7 @@ defmodule Matara.AskTest do
              )
 
     child = to_string(child)
-    build_runner = runner(runtime, child)
+    build_runner = runner(child)
 
     assert {:ok, %{id: customer_ask}} =
              Work.post_ask(lead_runner, root, %{"text" => "Which release?"})
@@ -116,8 +114,8 @@ defmodule Matara.AskTest do
     ByID.create_station(owner, revision, %{"group_id" => group, "name" => name})
   end
 
-  defp runner(runtime, item) do
-    assert {:ok, %{token: token}} = Work.mint_runner_token(runtime, item, %{"run" => 1})
+  defp runner(item) do
+    assert {:ok, %{token: token}} = Work.mint_runner_token(item, %{"run" => 1})
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
   end

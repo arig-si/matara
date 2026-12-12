@@ -212,22 +212,24 @@ defmodule MataraWeb.Rest.SecretsTest do
     runtime = runtime_fixture(owner)
     station(token, revision, [])
     root = token |> submit(floor) |> json_response(201) |> get_in(["data", "root_item_id"])
-    runner = resource(runtime, :post, "/items/#{root}/runner-token", %{"run" => 1})["token"]
 
-    for {credential, status} <- [{runner, 403}, {runtime, 404}] do
-      assert credential |> request(:get, path) |> json_response(status)
+    runner =
+      runtime_resource(runtime, :post, "/items/#{root}/runner-token", %{"run" => 1})["token"]
+
+    for credential <- [runner, runtime] do
+      assert credential |> request(:get, path) |> json_response(403)
 
       assert credential
              |> request(:put, path <> "/crm-token", %{"value" => "Bearer fixture"})
-             |> json_response(status)
+             |> json_response(403)
 
       if credential == runner,
         do: assert_error_sent(404, fn -> request(runner, :delete, path <> "/crm-token") end),
-        else: assert(runtime |> request(:delete, path <> "/crm-token") |> json_response(404))
+        else: assert(runtime |> request(:delete, path <> "/crm-token") |> json_response(403))
 
       assert credential
              |> request(:get, "/revisions/#{revision}/secret-references")
-             |> json_response(status)
+             |> json_response(403)
     end
   end
 

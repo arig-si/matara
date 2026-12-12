@@ -40,11 +40,7 @@ defmodule Matara.HandoffJourneyTest do
     root = to_string(order.root_work_item_id)
     order_id = to_string(order.id)
 
-    assert {:ok, %{token: runtime_token}} =
-             Accounts.issue_runtime_token(customer.user.email)
-
-    assert {:ok, runtime} = authenticate_token(runtime_token)
-    assert {:ok, %{token: token}} = Work.mint_runner_token(runtime, root, %{"run" => 1})
+    assert {:ok, %{token: token}} = Work.mint_runner_token(root, %{"run" => 1})
     assert {:ok, runner} = authenticate_token(token)
 
     assert {:error, {:forbidden, _}} =
@@ -149,16 +145,14 @@ defmodule Matara.HandoffJourneyTest do
       Work.submit_work_order(owner, Map.put(attrs, "floor_id", floor.id))
 
     root = to_string(root)
-    {:ok, %{token: runtime_token}} = Accounts.issue_runtime_token(owner.user.email)
-    {:ok, runtime} = authenticate_token(runtime_token)
-    {:ok, %{token: parent_token}} = Work.mint_runner_token(runtime, root, %{"run" => 1})
+    {:ok, %{token: parent_token}} = Work.mint_runner_token(root, %{"run" => 1})
     {:ok, parent} = authenticate_token(parent_token)
 
     {:ok, child} =
       Work.create_child(parent, root, Map.put(attrs, "supplying_station_id", build.id))
 
     assert {:ok, %{blocker: %{"reason" => "crashes"}}} =
-             Work.report_actual(runtime, child.id, %{"value" => "crashed", "crashes" => 3})
+             Work.report_actual(child.id, %{"value" => "crashed", "crashes" => 3})
 
     WorkProjections.settle(projections)
     assert %{blockers: [%{reason: "crashes"}]} = item(owner, child.id)

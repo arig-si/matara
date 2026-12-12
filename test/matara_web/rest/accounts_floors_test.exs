@@ -272,10 +272,10 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
     item = "/items/#{item_id}"
     %{"id" => other} = resource(owner, :post, "/floors", %{"name" => "Second Floor"})
 
-    assert [%{"id" => ^floor}, %{"id" => ^other}] = resource(runtime, :get, "/floors")
+    assert [%{"id" => ^floor}, %{"id" => ^other}] = runtime_resource(runtime, :get, "/floors")
 
     Matara.WorkProjections.settle(projections)
-    response = request(runtime, :get, "/floors/#{floor}/runs")
+    response = runtime_request(runtime, :get, "/floors/#{floor}/runs")
     assert %{"data" => [row], "next_after" => nil} = json_response(response, 200)
 
     assert %{
@@ -292,22 +292,27 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
 
     for attrs <- [%{}, %{"run" => 0}, %{"run" => "1"}] do
       assert %{"errors" => %{"run" => [_]}} =
-               runtime |> request(:post, item <> "/runner-token", attrs) |> json_response(422)
+               runtime
+               |> runtime_request(:post, item <> "/runner-token", attrs)
+               |> json_response(422)
     end
 
     assert %{"data" => %{"token" => runner}} =
              runtime
-             |> request(:post, item <> "/runner-token", %{"run" => 1})
+             |> runtime_request(:post, item <> "/runner-token", %{"run" => 1})
              |> json_response(201)
 
     assert %{"actual" => %{"run" => 1}} =
-             resource(runtime, :put, item <> "/actual", %{"value" => "running", "run" => 1})
+             runtime_resource(runtime, :put, item <> "/actual", %{
+               "value" => "running",
+               "run" => 1
+             })
 
     assert %{"heard" => %{"run" => 1}} =
              resource(runner, :put, item <> "/heartbeat", %{"run" => 1})
 
     assert runner |> request(:put, item <> "/heartbeat", %{"run" => 0}) |> json_response(409)
 
-    assert runtime |> request(:get, item) |> json_response(404)
+    assert runtime |> request(:get, item) |> json_response(403)
   end
 end

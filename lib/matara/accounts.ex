@@ -32,7 +32,7 @@ defmodule Matara.Accounts do
   def refresh_scope(%Scope{kind: kind, subject_id: subject_id}, %AccessToken{} = token) do
     case token_scope(token) do
       {:ok, %Scope{kind: ^kind, subject_id: ^subject_id} = scope} -> {:ok, scope}
-      {:ok, %Scope{}} -> {:error, :principal_mismatch}
+      {:ok, _caller} -> {:error, :principal_mismatch}
       error -> error
     end
   end
@@ -189,8 +189,7 @@ defmodule Matara.Accounts do
     with {:ok, user} <- fetch_user(id), do: {:ok, %{scope_for_user(user) | token_id: token_id}}
   end
 
-  defp principal_scope(%RuntimePrincipal{}, token_id),
-    do: {:ok, %Scope{kind: :runtime, token_id: token_id}}
+  defp principal_scope(%RuntimePrincipal{}, _token_id), do: {:ok, :runtime}
 
   defp account_principal(%AccessToken{principal: principal}) do
     case UserPrincipal.from_principal(principal) do

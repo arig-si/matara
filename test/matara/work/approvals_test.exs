@@ -2,7 +2,6 @@ defmodule Matara.Work.ApprovalsTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -107,8 +106,7 @@ defmodule Matara.Work.ApprovalsTest do
 
     test "closes the waiting requests of older Runs when its token is minted", ctx do
       {:ok, :created, older} = raise_request(ctx)
-      runtime = %Scope{kind: :runtime}
-      assert {:ok, _token} = Work.mint_runner_token(runtime, ctx.root, %{"run" => 2})
+      assert {:ok, _token} = Work.mint_runner_token(ctx.root, %{"run" => 2})
 
       assert %{state: "closed", close_reason: "session_lost"} =
                Repo.get!(ApprovalRequest, older.id)

@@ -36,8 +36,6 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
     build = station(owner, revision, build_group.id, "build")
     verify = station(owner, revision, build_group.id, "verify")
-    runtime_token = AcceptanceFixtures.runtime_fixture(owner.user)
-    {:ok, runtime} = authenticate_token(runtime_token)
 
     %{
       owner: owner,
@@ -45,8 +43,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
       floor: floor.id,
       build: build.id,
       verify: verify.id,
-      sibling: sibling.id,
-      runtime: runtime
+      sibling: sibling.id
     }
   end
 
@@ -57,9 +54,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     admin = user(:admin)
     %{order: order, root: root, runner: runner} = submit(ctx, customer)
     child = child(runner, root, ctx.build)
-    child_runner = runner(ctx.runtime, child)
+    child_runner = runner(child)
     grandchild = child(child_runner, child, ctx.verify)
-    grant = raise_approval(ctx, grandchild)
+    grant = raise_approval(grandchild)
     submitter_id = ctx.submitter.subject_id
     root_station = runner.station_id
 
@@ -144,20 +141,20 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     %{order: order, root: root, runner: runner} = submit(ctx)
     %{root: other_root, runner: other_runner} = submit(ctx)
     ask(other_runner, other_root, "Which release on the other order?")
-    raise_approval(ctx, other_root)
-    report_waiting(ctx, child(other_runner, other_root, ctx.build))
+    raise_approval(other_root)
+    report_waiting(child(other_runner, other_root, ctx.build))
 
     child = child(runner, root, ctx.build)
-    child_runner = runner(ctx.runtime, child)
+    child_runner = runner(child)
     ask(child_runner, child, "Use the staging release.")
 
     [first_ask, second_ask] =
       Enum.sort([ask(runner, root, "First"), ask(runner, root, "Second", true)])
 
-    [first_approval, second_approval] = approval_ids(ctx, child)
+    [first_approval, second_approval] = approval_ids(child)
     sibling = child(runner, root, ctx.sibling)
     [first_trouble, second_trouble] = Enum.sort([child, sibling])
-    for item <- [child, sibling], do: report_waiting(ctx, item)
+    for item <- [child, sibling], do: report_waiting(item)
 
     assert %{
              "state" => "in_handoff",
@@ -241,7 +238,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
        ctx do
     %{order: order, root: root, runner: runner} = submit(ctx)
     child = child(runner, root, ctx.build)
-    grandchild = child(runner(ctx.runtime, child), child, ctx.verify)
+    grandchild = child(runner(child), child, ctx.verify)
     verify = ctx.verify
     %{request_text_id: request_text_id} = Repo.get!(WorkItem, grandchild)
 
@@ -263,7 +260,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
       Repo.insert!(%WorkItemRunner{id: id, work_order_id: TypeID.from_string!(order)})
     end
 
-    actual = report_waiting(ctx, grandchild)
+    actual = report_waiting(grandchild)
 
     waiting = %{
       "kind" => "waiting",
@@ -334,7 +331,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     image = child(runner, root, ctx.sibling)
 
     assert {:ok, %{blocker: %{"reason" => "crashes"}, actual: actual}} =
-             report_actual(ctx.runtime, crash, %{
+             report_actual(crash, %{
                "value" => "crashed",
                "crashes" => 3,
                "reason" => "Exited",
@@ -342,7 +339,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              })
 
     assert {:ok, %{blocker: %{"reason" => "image_incompatible"}}} =
-             report_actual(ctx.runtime, image, %{
+             report_actual(image, %{
                "value" => "image_incompatible",
                "reason" => "Missing support",
                "run" => 1
@@ -432,7 +429,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     viewer = user(:viewer)
     %{order: order, root: root, runner: runner} = submit(ctx)
     child = child(runner, root, ctx.build)
-    child_runner = runner(ctx.runtime, child)
+    child_runner = runner(child)
     act(runner, root, "push_back", %{"reasons" => "First root push-back"})
     act(ctx.submitter, root, "amend", %{"reply" => "First reply"})
     act(runner, root, "push_back", %{"reasons" => "Clarify the\nroot request"})
@@ -510,7 +507,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   test "the base uses the root aggregate and returns the exact compact projection", ctx do
     %{order: order, root: root, runner: runner} = submit(ctx)
     child = child(runner, root, ctx.build)
-    child_runner = runner(ctx.runtime, child)
+    child_runner = runner(child)
 
     assert {:ok, %{spent_nano: 7}} =
              report_spend(child_runner, child, %{"amount_nano" => 7, "model" => "qa"})
@@ -556,9 +553,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     %{order: order, root: root, runner: runner} = submit(ctx)
     args = %{"work_order_id" => order}
 
-    for non_user <- [runner, ctx.runtime] do
-      assert {:error, :forbidden} = Snapshot.get(non_user, args)
-    end
+    assert {:error, :forbidden} = Snapshot.get(runner, args)
 
     for id <- [root, Ecto.UUID.generate()] do
       assert_raise Ecto.NoResultsError, fn ->
@@ -600,11 +595,11 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     attrs = if customer, do: Map.put(attrs, "customer_id", customer.subject_id), else: attrs
     assert {:ok, work_order} = Work.submit_work_order(ctx.submitter, attrs)
     root = to_string(work_order.root_work_item_id)
-    %{order: to_string(work_order.id), root: root, runner: runner(ctx.runtime, root)}
+    %{order: to_string(work_order.id), root: root, runner: runner(root)}
   end
 
-  defp runner(runtime, item) do
-    assert {:ok, %{token: token}} = Work.mint_runner_token(runtime, item, %{"run" => 1})
+  defp runner(item) do
+    assert {:ok, %{token: token}} = Work.mint_runner_token(item, %{"run" => 1})
     assert {:ok, scope} = authenticate_token(token)
     scope
   end
@@ -631,8 +626,8 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
          do: {:ok, WorkJson.work_item(Work.get_work_item!(runner, item))}
   end
 
-  defp report_actual(runtime, item, attrs) do
-    with {:ok, runner} <- Work.report_actual(runtime, item, attrs),
+  defp report_actual(item, attrs) do
+    with {:ok, runner} <- Work.report_actual(item, attrs),
          do: {:ok, WorkJson.runner(runner)}
   end
 
@@ -646,16 +641,15 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     to_string(id)
   end
 
-  defp raise_approval(ctx, item) do
-    [approval] = raise_approvals(ctx, item, 1)
+  defp raise_approval(item) do
+    [approval] = raise_approvals(item, 1)
     approval
   end
 
-  defp approval_ids(ctx, item),
-    do: ctx |> raise_approvals(item, 2) |> Enum.map(& &1.id) |> Enum.sort()
+  defp approval_ids(item), do: item |> raise_approvals(2) |> Enum.map(& &1.id) |> Enum.sort()
 
-  defp raise_approvals(ctx, item, count) do
-    runner = runner(ctx.runtime, item)
+  defp raise_approvals(item, count) do
+    runner = runner(item)
 
     for _ <- 1..count do
       attrs = %{
@@ -671,9 +665,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     end
   end
 
-  defp report_waiting(ctx, item) do
+  defp report_waiting(item) do
     assert {:ok, %{actual: actual}} =
-             report_actual(ctx.runtime, item, %{
+             report_actual(item, %{
                "value" => "waiting",
                "waiting_for" => "dependency",
                "reason" => "Waiting for input",

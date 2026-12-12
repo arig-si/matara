@@ -24,15 +24,11 @@ defmodule MataraWeb.AppTopBarLiveTest do
                "name" => "build"
              })
 
-    assert {:ok, %{token: token}} = Accounts.issue_runtime_token(owner.email)
-    assert {:ok, runtime} = CrossContext.authenticate_token(token)
-
     %{
       projections: WorkProjections.start(),
       conn: log_in_user(conn, owner),
       viewer: viewer,
-      floor: floor,
-      runtime: runtime
+      floor: floor
     }
   end
 
@@ -62,14 +58,14 @@ defmodule MataraWeb.AppTopBarLiveTest do
     refute has_element?(bar, "[aria-label^='Needs you']")
 
     order = submit(ctx, "Delivery awaiting approval")
-    raise_approval(runner(ctx, order), order)
+    raise_approval(runner(order), order)
 
     assert render(bar) =~ ~s(aria-label="Needs you: 1")
   end
 
   test "the count shows on a page that does not load Work Orders", ctx do
     order = submit(ctx, "Delivery awaiting approval")
-    raise_approval(runner(ctx, order), order)
+    raise_approval(runner(order), order)
 
     {:ok, view, html} = live(ctx.conn, ~p"/users/settings")
 
@@ -101,8 +97,8 @@ defmodule MataraWeb.AppTopBarLiveTest do
     %{root_item_id: to_string(order.root_work_item_id)}
   end
 
-  defp runner(ctx, %{root_item_id: root}) do
-    assert {:ok, %{token: token}} = Work.mint_runner_token(ctx.runtime, root, %{"run" => 1})
+  defp runner(%{root_item_id: root}) do
+    assert {:ok, %{token: token}} = Work.mint_runner_token(root, %{"run" => 1})
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
   end

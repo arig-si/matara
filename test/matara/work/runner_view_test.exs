@@ -4,7 +4,6 @@ defmodule Matara.Work.RunnerViewTest do
   import Ecto.Query
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Access.Tokens
   alias Matara.Accounts
   alias Matara.ByID
@@ -17,7 +16,6 @@ defmodule Matara.Work.RunnerViewTest do
   alias Matara.Work.Projections
   alias Matara.Work.Views.WorkItem
 
-  @runtime %Scope{kind: :runtime}
   @identifier "com.example.tickets"
   @station_data %{"queues" => ["billing"]}
 
@@ -162,8 +160,6 @@ defmodule Matara.Work.RunnerViewTest do
       assert message ==
                "Only the Worker of Work Item #{ctx.root} can read the runner's view of it."
 
-      assert {:error, {:forbidden, _}} = Work.get_runner_view(@runtime, ctx.root)
-
       assert {:error, :not_found} =
                Work.get_runner_view(ctx.packer_runner, missing_work_item_id())
 
@@ -235,7 +231,7 @@ defmodule Matara.Work.RunnerViewTest do
 
   describe "refresh_scope/1 for a runner" do
     setup ctx do
-      {:ok, %{token: raw}} = Work.mint_runner_token(@runtime, ctx.root, %{"run" => 2})
+      {:ok, %{token: raw}} = Work.mint_runner_token(ctx.root, %{"run" => 2})
       {:ok, token} = Tokens.fetch_by_raw(raw)
       {:ok, scope} = Work.authenticate_runner_token(token)
       %{scope: scope, token: token}

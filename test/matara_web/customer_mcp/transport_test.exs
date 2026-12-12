@@ -8,7 +8,8 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
       user_token: 1,
       resource: 3,
       resource: 4,
-      runtime_fixture: 1
+      runtime_fixture: 1,
+      runtime_resource: 4
     ]
 
   @path "/mcp"
@@ -519,7 +520,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
       })
 
     %{"token" => runner_token} =
-      resource(runtime_fixture(owner), :post, "/items/#{item}/runner-token", %{"run" => 1})
+      runtime_resource(runtime_fixture(owner), :post, "/items/#{item}/runner-token", %{"run" => 1})
 
     {runner_token, "/work_items/#{item}/mcp", order, item}
   end

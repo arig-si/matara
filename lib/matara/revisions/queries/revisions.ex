@@ -12,7 +12,7 @@ defmodule Matara.Revisions.Queries.Revisions do
 
   def revisions, do: from(rev in Revision)
 
-  def visible_revisions(%Scope{kind: kind}) when kind in [:user, :runtime, :system], do: Revision
+  def visible_revisions(%Scope{kind: kind}) when kind in [:user, :system], do: Revision
 
   def visible_revisions(%Scope{kind: :runner, station_id: id}) do
     revisions = from station in Station, where: station.id == ^id, select: station.revision_id
@@ -29,8 +29,7 @@ defmodule Matara.Revisions.Queries.Revisions do
   defp revision_visible_on?(%Scope{kind: :runner} = scope, floor_id),
     do: Repo.exists?(from rev in visible_revisions(scope), where: rev.floor_id == ^floor_id)
 
-  defp revision_visible_on?(%Scope{kind: kind}, _floor_id)
-       when kind in [:user, :runtime, :system], do: true
+  defp revision_visible_on?(%Scope{kind: kind}, _floor_id) when kind in [:user, :system], do: true
 
   def visible_floor_ids(scope), do: from(rev in visible_revisions(scope), select: rev.floor_id)
 

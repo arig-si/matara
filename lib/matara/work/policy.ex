@@ -67,7 +67,6 @@ defmodule Matara.Work.Policy do
     :floor_work_order_stats,
     :list_approval_requests
   ]
-  @runtime_actions [:report_heartbeats, :report_actual, :list_runs, :mint_runner_token]
 
   @impl true
   def authorize(:submit_work_order, scope, _params) when is_member(scope), do: true
@@ -75,13 +74,11 @@ defmodule Matara.Work.Policy do
   def authorize(:list_work_orders, %Scope{kind: :user}, _params), do: true
   def authorize(:list_work_orders, %Scope{principal: %{}}, _params), do: true
 
-  def authorize(:assign_worker, %Scope{kind: kind}, _item) when kind in [:runtime, :system],
-    do: true
+  def authorize(:assign_worker, %Scope{kind: :system}, _item), do: true
 
   def authorize(:raise_blocker, %Scope{kind: :system}, _item), do: true
 
   def authorize(action, %Scope{kind: :user}, _params) when action in @user_actions, do: true
-  def authorize(action, %Scope{kind: :runtime}, _params) when action in @runtime_actions, do: true
   def authorize(:revoke_runner_token, scope, _params) when is_admin(scope), do: true
 
   def authorize(action, scope, item) when is_map_key(@item_reads, action) do

@@ -53,7 +53,10 @@ defmodule MataraWeb.Extension.ForwardTest do
       })
 
     runtime = runtime_fixture(user)
-    %{"token" => runner} = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
+
+    %{"token" => runner} =
+      runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
+
     %{"key" => key} = resource(owner, :put, registry, %{"address" => address})
 
     context = %{
@@ -131,14 +134,14 @@ defmodule MataraWeb.Extension.ForwardTest do
     assert_receive {:upstream, "GET", "/api/session", "run=99", "", first}
     assert decoded(first, "x-matara-context") == ctx.context
 
-    resource(ctx.runtime, :put, actual_path, %{"value" => "running", "run" => 1})
-    %{"token" => replacement} = resource(ctx.runtime, :post, token_path, %{"run" => 2})
+    runtime_resource(ctx.runtime, :put, actual_path, %{"value" => "running", "run" => 1})
+    %{"token" => replacement} = runtime_resource(ctx.runtime, :post, token_path, %{"run" => 2})
 
     assert raw_request(proxy, replacement, "GET", path, headers) =~ "HTTP/1.1 307"
     assert_receive {:upstream, "GET", "/api/session", "run=99", "", next}
     assert decoded(next, "x-matara-context") == %{ctx.context | "run" => 2}
 
-    resource(ctx.runtime, :put, actual_path, %{"value" => "running", "run" => 2})
+    runtime_resource(ctx.runtime, :put, actual_path, %{"value" => "running", "run" => 2})
 
     assert raw_request(proxy, ctx.runner, "GET", path, headers) =~ "HTTP/1.1 403"
     refute_receive {:upstream, _, _, _, _, _}

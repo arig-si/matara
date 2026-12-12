@@ -32,8 +32,11 @@ defmodule MataraWeb.OrderApprovalsTest do
       })
 
     item = "/items/#{item_id}"
-    %{"token" => runner} = resource(runtime, :post, item <> "/runner-token", %{"run" => 1})
-    resource(runtime, :put, item <> "/actual", %{"value" => "running", "run" => 1})
+
+    %{"token" => runner} =
+      runtime_resource(runtime, :post, item <> "/runner-token", %{"run" => 1})
+
+    runtime_resource(runtime, :put, item <> "/actual", %{"value" => "running", "run" => 1})
     WorkProjections.settle(projections)
 
     %{
@@ -84,7 +87,7 @@ defmodule MataraWeb.OrderApprovalsTest do
 
     assert item_id == ctx.item_id
 
-    resource(ctx.runtime, :put, ctx.item <> "/actual", %{"value" => "running", "run" => 2})
+    runtime_resource(ctx.runtime, :put, ctx.item <> "/actual", %{"value" => "running", "run" => 2})
 
     assert %{"errors" => %{"detail" => "Approval run ended"}} =
              ctx.runner |> request(:put, path, body) |> json_response(409)

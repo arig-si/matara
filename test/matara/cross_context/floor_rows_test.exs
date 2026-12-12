@@ -15,10 +15,7 @@ defmodule Matara.CrossContext.FloorRowsTest do
     owner = AcceptanceFixtures.user(:owner)
     scope = Accounts.scope_for_user(owner)
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
-    assert {:ok, %{token: token}} = Accounts.issue_runtime_token(owner.email)
-    assert {:ok, runtime} = CrossContext.authenticate_token(token)
-
-    %{projections: WorkProjections.start(), scope: scope, member: member, runtime: runtime}
+    %{projections: WorkProjections.start(), scope: scope, member: member}
   end
 
   test "lists Floors by name with the counts of the default Revision", ctx do
@@ -55,7 +52,7 @@ defmodule Matara.CrossContext.FloorRowsTest do
     assert {:ok, _} = Work.act(ctx.scope, cancelled.root_item_id, "cancel", %{})
 
     assert {:ok, %{token: token}} =
-             Work.mint_runner_token(ctx.runtime, asked.root_item_id, %{"run" => 1})
+             Work.mint_runner_token(asked.root_item_id, %{"run" => 1})
 
     assert {:ok, runner} = CrossContext.authenticate_token(token)
 
@@ -82,19 +79,12 @@ defmodule Matara.CrossContext.FloorRowsTest do
     assert Enum.map(rows, & &1.name) == ["A", "B", "C"]
   end
 
-  test "only a user lists the Floor rows", ctx do
-    assert {:error, :forbidden} = CrossContext.list_floor_rows(ctx.runtime, 10)
-    assert {:error, :forbidden} = Work.floor_work_order_stats(ctx.runtime, [])
-    assert {:error, :forbidden} = Matara.Floors.list_floors_by_name(ctx.runtime, 10)
-  end
-
   test "gets a Floor only as a user", ctx do
     floor = floor(ctx.scope, "Alpha")
 
     assert %{name: "Alpha"} = Matara.Floors.get_floor!(ctx.scope, floor.id)
 
     for {scope, id} <- [
-          {ctx.runtime, floor.id},
           {ctx.scope, Ecto.UUID.generate()},
           {ctx.scope, "not-a-floor"}
         ] do

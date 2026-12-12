@@ -23,14 +23,10 @@ defmodule Matara.WorkOrderPageFixtures do
         })
     end
 
-    {:ok, %{token: token}} = Accounts.issue_runtime_token(customer.user.email)
-    {:ok, runtime} = CrossContext.authenticate_token(token)
-
     %{
       owner: owner,
       customer: customer,
       floor: floor,
-      runtime: runtime,
       projections: projections
     }
   end
@@ -55,8 +51,8 @@ defmodule Matara.WorkOrderPageFixtures do
 
   def settle(%{projections: projections}), do: WorkProjections.settle(projections)
 
-  def runner(%{runtime: runtime}, item_id) do
-    {:ok, %{token: token}} = Work.mint_runner_token(runtime, item_id, %{"run" => 1})
+  def runner(_ctx, item_id) do
+    {:ok, %{token: token}} = Work.mint_runner_token(item_id, %{"run" => 1})
     {:ok, runner} = CrossContext.authenticate_token(token)
     runner
   end
@@ -66,8 +62,8 @@ defmodule Matara.WorkOrderPageFixtures do
     :ok
   end
 
-  def work(%{runtime: runtime}, runner, item_id) do
-    {:ok, _} = Work.report_actual(runtime, item_id, %{"value" => "running", "run" => 1})
+  def work(_ctx, runner, item_id) do
+    {:ok, _} = Work.report_actual(item_id, %{"value" => "running", "run" => 1})
     {:ok, _} = Work.report_session(runner, item_id, %{"status" => "working", "run" => 1})
   end
 

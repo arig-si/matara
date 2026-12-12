@@ -1,7 +1,8 @@
 defmodule MataraWeb.Rest.Controller do
   @moduledoc """
   What the REST controllers share. Each action receives the connection, the
-  caller's scope and the parsed path parameters merged into the query.
+  caller's scope and the parsed path parameters merged into the query. With
+  `scope: false`, as in the Runtime API, an action receives no scope.
   """
 
   import Phoenix.Controller, only: [action_name: 1, controller_module: 1, json: 2]
@@ -12,7 +13,9 @@ defmodule MataraWeb.Rest.Controller do
 
   @work_id ~r/\A(wo|wi|ask)_[0-7][0-9a-hjkmnp-tv-z]{25}\z/
 
-  defmacro __using__(_opts) do
+  defmacro __using__(opts) do
+    scope? = Keyword.get(opts, :scope, true)
+
     quote do
       use MataraWeb, :controller
 
@@ -27,17 +30,19 @@ defmodule MataraWeb.Rest.Controller do
 
       action_fallback MataraWeb.Rest.V1.FallbackController
 
-      def action(conn, _opts), do: MataraWeb.Rest.Controller.dispatch(conn, __MODULE__)
+      def action(conn, _opts),
+        do: MataraWeb.Rest.Controller.dispatch(conn, __MODULE__, unquote(scope?))
 
       defoverridable action: 2
     end
   end
 
-  def dispatch(conn, controller) do
+  def dispatch(conn, controller, scope?) do
     case path_params(conn.path_params) do
       {:ok, path} ->
         params = Map.merge(conn.query_params, path)
-        apply(controller, action_name(conn), [conn, conn.assigns.current_scope, params])
+        caller = if scope?, do: [conn.assigns.current_scope], else: []
+        apply(controller, action_name(conn), [conn | caller] ++ [params])
 
       {:error, field} ->
         Errors.invalid(conn, %{field => ["is invalid"]})

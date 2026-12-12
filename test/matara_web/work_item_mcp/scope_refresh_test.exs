@@ -2,7 +2,13 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
   use MataraWeb.ConnCase, async: false
 
   import Matara.AcceptanceFixtures,
-    only: [owner_fixture: 0, resource: 3, resource: 4, runtime_fixture: 1]
+    only: [
+      owner_fixture: 0,
+      resource: 3,
+      resource: 4,
+      runtime_fixture: 1,
+      runtime_resource: 4
+    ]
 
   alias Anubis.Server.Frame
   alias Matara.Accounts
@@ -29,7 +35,10 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
       })
 
     runtime = runtime_fixture(user)
-    runner = resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})["token"]
+
+    runner =
+      runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})["token"]
+
     {:ok, scope} = CrossContext.authenticate_token(runner)
 
     %{item: item, runner: runner, scope: scope, owner: Accounts.scope_for_user(user)}

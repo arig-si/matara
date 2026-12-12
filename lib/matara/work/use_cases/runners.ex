@@ -21,9 +21,7 @@ defmodule Matara.Work.UseCases.Runners do
   alias Matara.Work.RunnerReport
   alias Matara.Work.RunnerStream
   alias Matara.Work.UseCases
-  alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkItemRunner
-  alias Matara.Work.Views.WorkOrder
   alias Matara.Work.WorkItemState
 
   @ended_states WorkItemState.ended_strings()
@@ -55,18 +53,8 @@ defmodule Matara.Work.UseCases.Runners do
          do: store_heartbeat(item, run)
   end
 
-  def report_heartbeats(scope, floor_id, attrs) do
+  def list_runs(floor_id, page) do
     with {:ok, floor_id} <- existing_floor(floor_id),
-         :ok <- Bodyguard.permit(Work, :report_heartbeats, scope),
-         {:ok, beats} <- RunnerReport.heartbeats(attrs) do
-      store_reported_heartbeats(floor_id, beats)
-      {:ok, %{}}
-    end
-  end
-
-  def list_runs(scope, floor_id, page) do
-    with {:ok, floor_id} <- existing_floor(floor_id),
-         :ok <- Bodyguard.permit(Work, :list_runs, scope),
          {:ok, page} <-
            floor_id
            |> Queries.Runners.runs()
@@ -84,9 +72,8 @@ defmodule Matara.Work.UseCases.Runners do
     with {:ok, item} <- authorize_runner(scope, :clear_parked, work_item_id), do: unpark(item)
   end
 
-  def report_actual(scope, work_item_id, attrs) do
+  def report_actual(work_item_id, attrs) do
     with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
-         :ok <- Bodyguard.permit(Work, :report_actual, scope, item),
          {:ok, facts} <- RunnerReport.actual(attrs),
          {:ok, row} <- store_actual(item, facts),
          {:ok, _runner} <-
@@ -139,9 +126,8 @@ defmodule Matara.Work.UseCases.Runners do
     end
   end
 
-  def mint_runner_token(scope, work_item_id, attrs) do
+  def mint_runner_token(work_item_id, attrs) do
     with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
-         :ok <- Bodyguard.permit(Work, :mint_runner_token, scope, item),
          {:ok, %{run: run}} <- Input.parse_input(attrs, run: :positive),
          do: mint_token(item, run)
   end
@@ -299,29 +285,7 @@ defmodule Matara.Work.UseCases.Runners do
   defp store_heartbeat(%{state: state} = item, _run) when state in @ended_states,
     do: {:ok, Queries.Runners.runner(item)}
 
-  defp store_heartbeat(item, run),
-    do: write(item, [heard: heard(run, now()), direct_heartbeat: true], run)
-
-  defp store_reported_heartbeats(floor_id, beats) do
-    ids = Map.keys(beats)
-
-    runs =
-      from(runner in WorkItemRunner,
-        where: runner.id in ^ids,
-        select: {type(runner.id, Ecto.UUID), runner.run}
-      )
-      |> Repo.all()
-      |> Map.new()
-
-    at = now()
-
-    rows =
-      for {id, reported} <- beats,
-          {:ok, run} <- [accepted_run(reported, Map.get(runs, id, 0))],
-          do: %{id: id, heard: heard(run, at)}
-
-    store_heartbeats(floor_id, rows)
-  end
+  defp store_heartbeat(item, run), do: write(item, [heard: heard(run, now())], run)
 
   defp park(%{state: state} = item) when state in @ended_states,
     do: {:ok, Queries.Runners.runner(item)}
@@ -409,41 +373,6 @@ defmodule Matara.Work.UseCases.Runners do
          ) do
       {1, [runner]} -> {:ok, runner}
       {0, []} -> {:error, :conflict}
-    end
-  end
-
-  defp store_heartbeats(_floor_id, []), do: :ok
-
-  defp store_heartbeats(floor_id, rows) do
-    beats =
-      from beat in values(rows, %{id: Ecto.UUID, heard: :map}),
-        join: item in WorkItem,
-        on: type(item.id, Ecto.UUID) == beat.id,
-        join: work_order in WorkOrder,
-        on: work_order.id == item.work_order_id,
-        where: work_order.floor_id == ^floor_id and item.state not in ^@ended_states,
-        select: %{id: item.id, work_order_id: item.work_order_id, heard: beat.heard}
-
-    Repo.insert_all(WorkItemRunner, beats,
-      on_conflict:
-        from(runner in WorkItemRunner,
-          where: not runner.direct_heartbeat,
-          where:
-            fragment(
-              "(EXCLUDED.heard->>'run') IS NULL OR ? <= (EXCLUDED.heard->>'run')::bigint",
-              runner.run
-            ),
-          update: [set: [heard: fragment("EXCLUDED.heard")]]
-        ),
-      conflict_target: :id
-    )
-  end
-
-  defp accepted_run(reported, current) do
-    case Enum.filter(reported, &(&1 == :unknown or &1 >= current)) do
-      [] -> :error
-      [:unknown | _] -> {:ok, nil}
-      [run | _] -> {:ok, run}
     end
   end
 
