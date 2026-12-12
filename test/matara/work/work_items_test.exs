@@ -9,11 +9,9 @@ defmodule Matara.Work.WorkItemsTest do
   alias Matara.CrossContext
   alias Matara.Revisions
   alias Matara.Work
-  alias Matara.Work.Projections
   alias Matara.Work.RunnerWatch
   alias Matara.Work.Text
   alias Matara.Work.Views
-  alias Matara.WorkProjections
 
   @runtime %Scope{kind: :runtime}
 
