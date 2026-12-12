@@ -4,6 +4,10 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- Add a Volt asset pipeline with LiveSvelte and bring in the Ducktory design system (#187)
+
 ### Changed
 
 - **Upgrade matara-docker with Matara.** Give the Runtime its own API under /runtime/v1 (#183)
