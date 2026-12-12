@@ -297,9 +297,7 @@ defmodule Matara.Work.WorkItemsTest do
     end
 
     test "lists a runner found not responding", ctx do
-      projections = WorkProjections.start([Projections.Wanted])
       {:ok, _} = Work.report_actual(@runtime, ctx.root, %{"value" => "running", "run" => 0})
-      WorkProjections.settle(projections)
 
       {:ok, since, 0} =
         DateTime.from_iso8601(Repo.get(Views.WorkItemRunner, ctx.root).actual["since"])

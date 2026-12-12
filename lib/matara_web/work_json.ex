@@ -44,7 +44,6 @@ defmodule MataraWeb.WorkJson do
 
   def work_item(item) do
     runner = loaded(item.runner)
-    wanted = loaded(item.wanted)
 
     %{
       id: id(item.id),
@@ -67,7 +66,6 @@ defmodule MataraWeb.WorkJson do
       attachments: attachments(item, "input", 1),
       returned_attachments: attachments(item, "returned", item.returned_attempt),
       blockers: blockers(item),
-      wanted: wanted && Work.work_item_wanted(wanted),
       actual: runner && runner.actual,
       session: runner && runner.session,
       heard: runner && runner.heard,

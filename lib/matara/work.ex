@@ -119,6 +119,5 @@ defmodule Matara.Work do
 
   defdelegate parse_work_item_id(id), to: Ids
   defdelegate parse_ask_id(id), to: Ids
-  defdelegate work_item_wanted(row), to: Views.WorkItemWanted, as: :wanted
   defdelegate setup_output(runner), to: Views.WorkItemRunner
 end

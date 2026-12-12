@@ -16,7 +16,7 @@ sequenceDiagram
     note over User,Runner: Provisioning
     User->>Web: submit Work Order
     Web->>Work: submit
-    Work-->>RT: event: Work Item created, Wanted running
+    Work-->>RT: event: Work Item created
     note over RT: wi_x should have Run 1
     Docker->>Web: list the Floor's Runs
     Web->>RT: list Runs
@@ -37,15 +37,15 @@ sequenceDiagram
     Web->>RT: authenticate: principal runner wi_x/1
     Web->>Work: read as runner wi_x/1
     Work->>Work: is runner wi_x/1 the assigned Worker?
-    Work-->>Runner: the Work Item, with Wanted
+    Work-->>Runner: the Work Item, with its state
     Runner->>Web: Heartbeat, Session
     Web->>RT: record for Run 1
     Runner->>Web: Ask, return, spend
     Web->>Work: act as runner wi_x/1, the assigned Worker
     Runner->>Web: Approval Request, Transcript part
     Web->>RT: record for Run 1
-    Work-->>Runner: wake: Wanted idle (budget)
-    note over Runner: no new Turn until Wanted is running
+    Work-->>Runner: wake: state paused
+    note over Runner: no new Turn while the Work Item is paused
     end
 
     rect rgba(216,90,48,0.12)

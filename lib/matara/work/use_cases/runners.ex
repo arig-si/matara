@@ -23,7 +23,6 @@ defmodule Matara.Work.UseCases.Runners do
   alias Matara.Work.UseCases
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkItemRunner
-  alias Matara.Work.Views.WorkItemWanted
   alias Matara.Work.Views.WorkOrder
   alias Matara.Work.WorkItemState
 
@@ -183,22 +182,22 @@ defmodule Matara.Work.UseCases.Runners do
          supplying_station_id: row.supplying_station_id,
          station_name: row.station_name,
          profile: profile,
-         wanted: runtime_wanted(row.wanted, row.runner),
+         wanted: runtime_wanted(row, row.runner),
          actual: row.actual,
          image: row.image
        }}
     end
   end
 
-  defp runtime_wanted(wanted, runner) do
+  defp runtime_wanted(row, runner) do
     run = (runner && runner.run) || 0
+    {value, reason} = WorkItemState.runner_wanted(row.state)
 
     case runner && runner.blocker do
       %{"reason" => reason, "detail" => detail, "since" => since}
-      when wanted.value != "stopped" ->
+      when value != "stopped" ->
         %{
           "value" => "idle",
-          "ask_id" => nil,
           "reason" => "held_" <> reason,
           "detail" => detail,
           "since" => since,
@@ -206,7 +205,13 @@ defmodule Matara.Work.UseCases.Runners do
         }
 
       _ ->
-        wanted |> WorkItemWanted.wanted() |> Map.merge(%{"detail" => nil, "run" => run})
+        %{
+          "value" => value,
+          "reason" => reason,
+          "detail" => nil,
+          "since" => DateTime.to_iso8601(row.state_changed_at),
+          "run" => run
+        }
     end
   end
 

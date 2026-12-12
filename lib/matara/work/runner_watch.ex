@@ -10,7 +10,6 @@ defmodule Matara.Work.RunnerWatch do
   alias Matara.Work.RunnerStream
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkItemRunner
-  alias Matara.Work.Views.WorkItemWanted
   alias Matara.Work.WorkItemState
 
   @batch_size 500
@@ -56,8 +55,6 @@ defmodule Matara.Work.RunnerWatch do
     from runner in WorkItemRunner,
       join: item in WorkItem,
       on: item.id == runner.id,
-      left_join: wanted in WorkItemWanted,
-      on: wanted.id == runner.id,
       where: is_nil(runner.blocker) and fragment("?->>'value' = 'running'", runner.actual),
       where: item.state not in @ended_states,
       where:
@@ -76,7 +73,6 @@ defmodule Matara.Work.RunnerWatch do
       select: %{
         id: runner.id,
         state: item.state,
-        wanted: wanted.value,
         actual: runner.actual,
         heard: runner.heard
       }
@@ -87,7 +83,7 @@ defmodule Matara.Work.RunnerWatch do
       run: row.actual["run"],
       running_since: timestamp(row.actual["since"]),
       heard_at: heard_at(row.heard, row.actual["run"]),
-      wanted_running: row.wanted == "running",
+      wanted_running: WorkItemState.runner_wanted(row.state) == {"running", nil},
       silent_after_ms: silence,
       work_item_state: row.state,
       at: now

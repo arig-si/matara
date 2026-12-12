@@ -144,9 +144,6 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     assert [%{"id" => ^ask, "item_id" => ^child_id, "text" => "Child Ask"}] =
              resource(worker, :get, "/orders/#{order_id}/asks?limit=1")
 
-    assert %{"wanted" => %{"reason" => "ask", "ask_id" => ^ask}} =
-             resource(worker, :get, "/items/#{child_id}")
-
     assert [%{"work_item_id" => ^child_id, "kind" => "ask_asked"}] =
              resource(worker, :get, "/orders/#{order_id}/history?after=#{child_seq}")
 

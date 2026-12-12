@@ -17,7 +17,6 @@ defmodule Matara.Work.Queries.Runners do
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkItemAttachment
   alias Matara.Work.Views.WorkItemRunner
-  alias Matara.Work.Views.WorkItemWanted
   alias Matara.Work.Views.WorkOrder
   alias Matara.Work.WorkItemState
 
@@ -50,7 +49,6 @@ defmodule Matara.Work.Queries.Runners do
            spent_nano: item.spent_nano,
            attachments: attachments(config.floor_id, item.id),
            unread: unread(item.id),
-           wanted: wanted(item.id),
            actual: runner && runner.actual,
            session: runner && runner.session,
            station: config.station,
@@ -93,16 +91,8 @@ defmodule Matara.Work.Queries.Runners do
       work_order_id: item.work_order_id,
       state: item.state,
       unread: unread(item.id),
-      wanted: wanted(item.id),
       ended: work_item_ended?(item)
     }
-  end
-
-  defp wanted(work_item_id) do
-    case Repo.get(WorkItemWanted, work_item_id) do
-      nil -> nil
-      row -> WorkItemWanted.wanted(row)
-    end
   end
 
   def runner_command_allowed(%Scope{kind: :runner, subject_id: subject_id}) do
@@ -137,27 +127,23 @@ defmodule Matara.Work.Queries.Runners do
   end
 
   def runs(floor_id) do
-    from wanted in WorkItemWanted,
-      join: item in WorkItem,
-      on: item.id == wanted.id,
+    from item in WorkItem,
       join: work_order in WorkOrder,
-      on: work_order.id == wanted.work_order_id,
+      on: work_order.id == item.work_order_id,
       join: revision in ^Revisions.revisions(),
       on: revision.id == work_order.revision_id,
       join: station in ^Revisions.stations(),
       on: station.id == item.station_id,
       left_join: runner in WorkItemRunner,
-      on: runner.id == wanted.id,
+      on: runner.id == item.id,
       where: work_order.floor_id == ^floor_id,
       where:
-        fragment(
-          "(?, ?->>'value') IS DISTINCT FROM ('stopped', 'stopped')",
-          wanted.value,
-          runner.actual
-        ),
+        item.state not in ^WorkItemState.ended_strings() or
+          fragment("?->>'value' IS DISTINCT FROM 'stopped'", runner.actual),
       select: %{
-        id: wanted.id,
-        wanted: wanted,
+        id: item.id,
+        state: item.state,
+        state_changed_at: coalesce(item.state_changed_at, item.created_at),
         runner: runner,
         actual: runner.actual,
         supplying_station_id: station.id,

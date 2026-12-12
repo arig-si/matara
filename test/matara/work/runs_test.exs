@@ -81,7 +81,6 @@ defmodule Matara.Work.RunsTest do
 
     projections =
       for projection <- [
-            Projections.Wanted.projection(),
             Projections.Inbox.projection(),
             Projections.RunnerBlockers.projection()
           ] do
@@ -132,10 +131,10 @@ defmodule Matara.Work.RunsTest do
     Map.new(runs, &{&1.work_item_id, &1})
   end
 
-  defp wanted(runs, id), do: Map.take(runs[id].wanted, ~w(value ask_id reason detail))
+  defp wanted(runs, id), do: Map.take(runs[id].wanted, ~w(value reason detail))
 
-  defp running, do: %{"value" => "running", "ask_id" => nil, "reason" => nil, "detail" => nil}
-  defp budget, do: %{"value" => "idle", "ask_id" => nil, "reason" => "budget", "detail" => nil}
+  defp running, do: %{"value" => "running", "reason" => nil, "detail" => nil}
+  defp budget, do: %{"value" => "idle", "reason" => "budget", "detail" => nil}
 
   defp crash(id, crashes),
     do:
@@ -183,13 +182,13 @@ defmodule Matara.Work.RunsTest do
     assert {:error, :not_found} = Work.list_runs(@runtime, Ecto.UUID.generate(), %{})
   end
 
-  test "a paused Work Item stops the work below it, which may still be cancelled", ctx do
+  test "a paused Work Item holds only its own runner", ctx do
     {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
     {:ok, _} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 40})
     runs = runs(ctx)
 
     assert wanted(runs, ctx.child) == budget()
-    assert wanted(runs, ctx.grandchild) == budget()
+    assert wanted(runs, ctx.grandchild) == running()
     assert wanted(runs, ctx.root) == running()
 
     {:ok, _} =
@@ -209,7 +208,6 @@ defmodule Matara.Work.RunsTest do
 
     assert wanted(runs, ctx.child) == %{
              "value" => "idle",
-             "ask_id" => nil,
              "reason" => "held_crashes",
              "detail" => "crashed 3 times in a row"
            }
@@ -222,8 +220,7 @@ defmodule Matara.Work.RunsTest do
 
     {:ok, _} = Work.retry_runner(ctx.owner, ctx.child, %{"reason" => "Fixed"})
 
-    assert %{"value" => "idle", "reason" => "ask", "ask_id" => "ask_" <> _} =
-             wanted(runs(ctx), ctx.child)
+    assert wanted(runs(ctx), ctx.child) == running()
 
     {:ok, _} = Work.mark_entries_read(ctx.supplier, ctx.root, blocked.position)
     assert {:ok, %{entries: []}} = Work.list_unread_entries(ctx.supplier, ctx.root)
