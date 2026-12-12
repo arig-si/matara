@@ -8,12 +8,6 @@ defmodule Matara.Work.Codec do
   alias Matara.Work.Events.AskClosed
   alias Matara.Work.Events.BlockerCleared
   alias Matara.Work.Events.BlockerRaised
-  alias Matara.Work.Events.RunnerBlocked
-  alias Matara.Work.Events.RunnerCrashesCounted
-  alias Matara.Work.Events.RunnerNotResponding
-  alias Matara.Work.Events.RunnerRunDecided
-  alias Matara.Work.Events.RunnerSilencesForgotten
-  alias Matara.Work.Events.RunnerUnblocked
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemAmended
   alias Matara.Work.Events.WorkItemBudgetChanged
@@ -52,13 +46,7 @@ defmodule Matara.Work.Codec do
     "ask.answered" => AskAnswered,
     "ask.closed" => AskClosed,
     "blocker.raised" => BlockerRaised,
-    "blocker.cleared" => BlockerCleared,
-    "runner.blocked" => RunnerBlocked,
-    "runner.unblocked" => RunnerUnblocked,
-    "runner.crashes_counted" => RunnerCrashesCounted,
-    "runner.not_responding" => RunnerNotResponding,
-    "runner.silences_forgotten" => RunnerSilencesForgotten,
-    "runner.run_decided" => RunnerRunDecided
+    "blocker.cleared" => BlockerCleared
   }
   @types Map.new(@modules, fn {type, module} -> {module, type} end)
 

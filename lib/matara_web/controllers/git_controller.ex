@@ -34,7 +34,7 @@ defmodule MataraWeb.GitController do
     with [name, ""] when name != "" <- String.split(repo, ".git"),
          {:ok, repository} <- CrossContext.access_repository(scope, id, name, service),
          :ok <-
-           if(service == "receive-pack", do: Work.runner_command_allowed(scope), else: :ok) do
+           if(service == "receive-pack", do: Work.worker_command_allowed(scope), else: :ok) do
       Repositories.serve(conn, repository, service, mode)
     else
       {:error, reason} -> error(conn, reason)

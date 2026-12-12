@@ -8,6 +8,7 @@ defmodule Matara.Floors.UseCaseRulesTest do
   alias Matara.CrossContext
   alias Matara.Floors
   alias Matara.Revisions
+  alias Matara.Runtime
   alias Matara.Work
 
   @moduletag :tmp_dir
@@ -44,7 +45,7 @@ defmodule Matara.Floors.UseCaseRulesTest do
     {:ok, runtime} =
       CrossContext.authenticate_token(AcceptanceFixtures.runtime_fixture(owner.user))
 
-    {:ok, %{token: token}} = Work.mint_runner_token(runtime, to_string(item), %{"run" => 1})
+    {:ok, %{token: token}} = Runtime.mint_runner_token(runtime, to_string(item), %{"run" => 1})
     {:ok, runner} = CrossContext.authenticate_token(token)
 
     %{

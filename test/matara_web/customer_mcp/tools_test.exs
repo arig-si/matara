@@ -8,6 +8,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   alias Matara.Files.File
   alias Matara.Floors.FloorFile
   alias Matara.Revisions
+  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Ids
   alias Matara.WorkProjections
@@ -611,7 +612,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   defp get_item(scope, id) do
-    {:ok, WorkJson.work_item_detail({Work.get_work_item!(scope, id), false}, scope)}
+    {:ok, WorkJson.work_item_detail(CrossContext.get_item!(scope, id), scope)}
   end
 
   defp act(scope, id, action, attrs) do
@@ -633,7 +634,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
              |> AcceptanceFixtures.runtime_fixture()
              |> CrossContext.authenticate_token()
 
-    assert {:ok, %{token: token}} = Work.mint_runner_token(runtime, item_id, %{"run" => 1})
+    assert {:ok, %{token: token}} = Runtime.mint_runner_token(runtime, item_id, %{"run" => 1})
     assert {:ok, runner} = CrossContext.authenticate_token(token)
     runner
   end
@@ -732,7 +733,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
   defp assert_history(projections, user, order, kind, key, value) do
     WorkProjections.settle(projections)
-    assert {:ok, %{data: events}} = Work.list_history(user, order.id, %{"kind" => kind})
+    assert {:ok, %{data: events}} = CrossContext.list_history(user, order.id, %{"kind" => kind})
     events = Enum.map(events, &WorkJson.history_entry/1)
     root_id = order.root_item_id
     assert %{detail: %{^key => ^value}} = Enum.find(events, &(&1.work_item_id == root_id))

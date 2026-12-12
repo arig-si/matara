@@ -59,7 +59,7 @@ defmodule MataraWeb.Router do
         get "/floors/:id/runs", RunController, :index
         post "/floors/:id/heartbeat", RunController, :heartbeat
         post "/items/:id/runner-token", RunnerController, :mint_token
-        put "/items/:id/actual", RunController, :report_actual
+        put "/items/:id/run/state", RunController, :report_state
 
         get "/extensions", ExtensionController, :index
         put "/extensions/:identifier", ExtensionController, :update

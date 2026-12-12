@@ -1,0 +1,345 @@
+defmodule Matara.Runtime.ApprovalAnswersTest do
+  use Matara.DataCase, async: true
+
+  alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
+  alias Matara.Access.Tokens
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
+  alias Matara.EventStore.Subscriber
+  alias Matara.Revisions
+  alias Matara.Runtime
+  alias Matara.Work
+
+  @runtime %Scope{kind: :runtime}
+
+  setup do
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    stranger = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Approvals"})
+    {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
+
+    station = fn name ->
+      {:ok, station} =
+        ByID.create_station(owner, floor.default_revision_id, %{
+          "group_id" => group.id,
+          "name" => name
+        })
+
+      station
+    end
+
+    {lead, packer} = {station.("lead"), station.("packer")}
+
+    {:ok, submitted} =
+      Work.submit_work_order(member, %{
+        "floor_id" => floor.id,
+        "title" => "Delivery",
+        "request" => "Deliver",
+        "budget_nano" => 100
+      })
+
+    root = to_string(submitted.root_work_item_id)
+    supplier = worker_scope(root, lead.id)
+
+    {:ok, work_order} =
+      Work.create_child_work_item(supplier, root, %{
+        "title" => "Packing",
+        "request" => "Pack it",
+        "budget_nano" => 40,
+        "supplier" => "packer"
+      })
+
+    child = to_string(hd(work_order.work_items[submitted.root_work_item_id].child_ids))
+
+    %{
+      owner: owner,
+      member: member,
+      stranger: stranger,
+      work_order_id: to_string(submitted.id),
+      root: root,
+      child: child,
+      supplier: supplier,
+      packer: worker_scope(child, packer.id)
+    }
+  end
+
+  defp raise_request(runner) do
+    {:ok, :created, request} =
+      Runtime.raise_approval_request(runner, runner.subject_id, %{
+        "request_id" => Ecto.UUID.generate(),
+        "tool_name" => "Bash",
+        "title" => "Run the tests",
+        "offered_actions" => ["allow_once", "reject"],
+        "arguments" => %{"command" => "mix test"}
+      })
+
+    request
+  end
+
+  defp read(ctx, request), do: {:ok, Runtime.get_approval_request!(ctx.owner, request.id)}
+
+  defp settle(ctx) do
+    {:ok, events} = EventStore.read(ctx.work_order_id)
+    :ok = EventStore.await_subscriber(ctx.projection, ctx.work_order_id, length(events))
+  end
+
+  defp history(kind),
+    do:
+      Repo.all(
+        from entry in Matara.Runtime.Views.ApprovalHistoryEntry, where: entry.kind == ^kind
+      )
+
+  describe "a user" do
+    test "lists the waiting requests in pages, newest last", ctx do
+      first = raise_request(ctx.supplier)
+      second = raise_request(ctx.packer)
+
+      assert {:ok, %{data: [%{id: id}], next_after: cursor}} =
+               Runtime.list_approval_requests(ctx.member, %{"limit" => "1"})
+
+      assert id == first.id
+
+      assert {:ok, %{data: [%{id: id}], next_after: nil}} =
+               Runtime.list_approval_requests(ctx.member, %{"limit" => "1", "after" => cursor})
+
+      assert id == second.id
+    end
+
+    test "lists the waiting requests of one Work Order", ctx do
+      raise_request(ctx.supplier)
+
+      assert {:ok, %{data: [_]}} =
+               Runtime.list_approval_requests(ctx.member, %{"work_order_id" => ctx.work_order_id})
+
+      assert {:ok, %{data: []}} =
+               Runtime.list_approval_requests(ctx.member, %{
+                 "work_order_id" => to_string(Matara.Work.Ids.new_work_order_id())
+               })
+    end
+
+    test "does not list a request that left waiting", ctx do
+      request = raise_request(ctx.supplier)
+      {:ok, _} = Runtime.answer_approval_request(ctx.member, request.id, %{"action" => "reject"})
+
+      assert {:ok, %{data: []}} = Runtime.list_approval_requests(ctx.member, %{})
+    end
+
+    test "reads one", ctx do
+      request = raise_request(ctx.supplier)
+      assert read = Runtime.get_approval_request!(ctx.member, request.id)
+      assert Map.drop(read, [:station_id, :station_name]) == request
+      assert read.station_name == "lead"
+
+      assert_raise Ecto.NoResultsError, fn ->
+        Runtime.get_approval_request!(ctx.member, "nope")
+      end
+    end
+
+    test "answers with an offered action, which writes a History entry", ctx do
+      CrossContext.subscribe_history(ctx.member, ctx.work_order_id)
+      request = raise_request(ctx.supplier)
+
+      assert {:ok, %{state: "answered", action: "allow_once", answered_by_user_id: user_id}} =
+               Runtime.answer_approval_request(ctx.member, request.id, %{"action" => "allow_once"})
+
+      assert user_id == ctx.member.subject_id
+
+      assert [entry] = history("approval_request_answered")
+      assert entry.actor["kind"] == "user"
+      assert entry.detail["action"] == "allow_once"
+      assert entry.detail["approval_request_id"] == request.id
+
+      id = ctx.work_order_id
+      assert_receive {:work_order_history, ^id}
+      assert {:ok, 1} = Runtime.approval_revision(ctx.supplier, ctx.root)
+    end
+
+    test "may not answer with an action the request does not offer", ctx do
+      request = raise_request(ctx.supplier)
+
+      assert {:error, %Ecto.Changeset{}} =
+               Runtime.answer_approval_request(ctx.member, request.id, %{
+                 "action" => "allow_for_work_item"
+               })
+
+      assert {:ok, %{state: "waiting"}} = read(ctx, request)
+    end
+  end
+
+  describe "only one answer or close wins:" do
+    test "a request answered once is not answered again", ctx do
+      request = raise_request(ctx.supplier)
+      {:ok, _} = Runtime.answer_approval_request(ctx.member, request.id, %{"action" => "reject"})
+
+      assert {:error, {:rule, "ApprovalRequest was already answered"}} =
+               Runtime.answer_approval_request(ctx.owner, request.id, %{"action" => "allow_once"})
+
+      assert [_] = history("approval_request_answered")
+    end
+
+    test "a closed request is not answered", ctx do
+      request = raise_request(ctx.supplier)
+      {:ok, _} = Runtime.close_approval_request(ctx.supplier, ctx.root, request.id)
+
+      assert {:error, {:rule, "ApprovalRequest closed: callback lost"}} =
+               Runtime.answer_approval_request(ctx.member, request.id, %{"action" => "reject"})
+    end
+
+    test "an answered request is not closed", ctx do
+      request = raise_request(ctx.supplier)
+      {:ok, _} = Runtime.answer_approval_request(ctx.member, request.id, %{"action" => "reject"})
+
+      assert {:ok, %{state: "answered"}} =
+               Runtime.close_approval_request(ctx.supplier, ctx.root, request.id)
+
+      assert [] = history("approval_request_closed")
+    end
+  end
+
+  describe "a waiting request is closed in the background when" do
+    setup do
+      projection = %{
+        Matara.Runtime.Subscribers.ApprovalClosing.subscriber()
+        | name: "work_item_approval_closing_#{System.unique_integer([:positive])}"
+      }
+
+      start_supervised!({Subscriber, {projection, callers: [self()]}})
+      %{projection: projection}
+    end
+
+    test "its Work Item ended", ctx do
+      CrossContext.subscribe_history(ctx.member, ctx.work_order_id)
+      request = raise_request(ctx.packer)
+      root_request = raise_request(ctx.supplier)
+      {:ok, _} = Work.cancel_work_item(ctx.supplier, ctx.child, %{"reason" => "Late"})
+      settle(ctx)
+
+      assert {:ok, %{state: "closed", close_reason: "item_ended"}} = read(ctx, request)
+      assert {:ok, %{state: "waiting"}} = read(ctx, root_request)
+      assert [entry] = history("approval_request_closed")
+      assert entry.actor["kind"] == "system"
+      assert entry.detail["close_reason"] == "item_ended"
+
+      id = ctx.work_order_id
+      assert_receive {:work_order_history, ^id}
+    end
+
+    test "its Work Order ended by cancelling", ctx do
+      request = raise_request(ctx.packer)
+      root_request = raise_request(ctx.supplier)
+      {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+      settle(ctx)
+
+      for closed <- [request, root_request],
+          do: assert({:ok, %{state: "closed", close_reason: "order_ended"}} = read(ctx, closed))
+
+      assert [_, _] = history("approval_request_closed")
+    end
+
+    test "its Work Order ended by accepting the root", ctx do
+      request = raise_request(ctx.packer)
+      {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
+      {:ok, _} = Work.return_work_item(ctx.supplier, ctx.root, %{"result" => "Done"})
+      {:ok, _} = Work.accept_work_item(ctx.member, ctx.root, %{})
+      settle(ctx)
+
+      assert {:ok, %{state: "closed", close_reason: "order_ended"}} = read(ctx, request)
+    end
+  end
+
+  test "a request of an ended Work Item that is still waiting is not answered", ctx do
+    request = raise_request(ctx.packer)
+    {:ok, _} = Work.cancel_work_item(ctx.supplier, ctx.child, %{"reason" => "Late"})
+
+    assert {:ok, %{state: "waiting"}} = read(ctx, request)
+
+    assert {:error, {:rule, "Work Item ended"}} =
+             Runtime.answer_approval_request(ctx.member, request.id, %{"action" => "reject"})
+  end
+
+  describe "a waiting request is closed when" do
+    test "a newer Run of its Work Item got its runner token", ctx do
+      request = raise_request(ctx.supplier)
+      other_item = raise_request(ctx.packer)
+      CrossContext.subscribe_history(ctx.member, ctx.work_order_id)
+      {:ok, _} = Runtime.mint_runner_token(@runtime, ctx.root, %{"run" => 2})
+
+      assert {:ok, %{state: "closed", close_reason: "session_lost"}} = read(ctx, request)
+      assert {:ok, %{state: "waiting"}} = read(ctx, other_item)
+      assert [entry] = history("approval_request_closed")
+      assert entry.actor["kind"] == "system"
+
+      id = ctx.work_order_id
+      assert_receive {:work_order_history, ^id}
+    end
+
+    test "the runner token of its Run was revoked", ctx do
+      request = raise_request(ctx.supplier)
+      other_item = raise_request(ctx.packer)
+
+      {:ok, %{token: raw}} = Runtime.mint_runner_token(@runtime, ctx.root, %{"run" => 1})
+      {:ok, token} = Tokens.fetch_by_raw(raw)
+      {:ok, _} = Runtime.revoke_runner_token(ctx.owner, token)
+
+      assert {:ok, %{state: "closed", close_reason: "session_lost"}} = read(ctx, request)
+      assert {:ok, %{state: "waiting"}} = read(ctx, other_item)
+    end
+  end
+
+  describe "who may" do
+    test "a user answers the requests of the Work Orders they are the customer of", ctx do
+      request = raise_request(ctx.supplier)
+
+      assert {:ok, %{data: []}} = Runtime.list_approval_requests(ctx.stranger, %{})
+
+      assert_raise Ecto.NoResultsError, fn ->
+        Runtime.get_approval_request!(ctx.stranger, request.id)
+      end
+
+      assert {:error, {:forbidden, message}} =
+               Runtime.answer_approval_request(ctx.stranger, request.id, %{"action" => "reject"})
+
+      assert message ==
+               "Only the customer of Work Order #{request.work_order_id} or an owner can " <>
+                 "answer Approval Request #{request.id}."
+
+      missing = Ecto.UUID.generate()
+
+      for id <- [missing, "nope"] do
+        assert_raise Ecto.NoResultsError, fn ->
+          Runtime.get_approval_request!(ctx.stranger, id)
+        end
+      end
+
+      assert {:error, :not_found} =
+               Runtime.answer_approval_request(ctx.owner, missing, %{"action" => "reject"})
+
+      assert {:ok, %{data: [_]}} = Runtime.list_approval_requests(ctx.owner, %{})
+
+      assert {:ok, _} =
+               Runtime.answer_approval_request(ctx.owner, request.id, %{"action" => "reject"})
+    end
+
+    test "no runner or runtime reads or answers them", ctx do
+      request = raise_request(ctx.supplier)
+
+      for scope <- [ctx.supplier, @runtime] do
+        assert {:error, :forbidden} = Runtime.list_approval_requests(scope, %{})
+
+        assert_raise Ecto.NoResultsError, fn ->
+          Runtime.get_approval_request!(scope, request.id)
+        end
+
+        assert {:error, :forbidden} =
+                 Runtime.answer_approval_request(scope, request.id, %{"action" => "reject"})
+
+        assert {:error, :forbidden} =
+                 Runtime.list_waiting_approval_requests(scope, request.work_order_id, %{})
+      end
+    end
+  end
+end

@@ -4,6 +4,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
   import Matara.WorkOrderPageFixtures
   import Phoenix.LiveViewTest
 
+  alias Matara.Runtime
   alias Matara.Work
 
   setup %{conn: conn} do
@@ -135,7 +136,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     work(ctx, child_runner, child.id)
 
     {:ok, _} =
-      Work.report_session(child_runner, child.id, %{
+      Runtime.report_session(child_runner, child.id, %{
         "status" => "gave_up",
         "run" => 1,
         "reason" => "Station setup failed (exit status 7)."
@@ -283,7 +284,7 @@ defmodule MataraWeb.Work.WorkOrderLiveTest do
     work(ctx, child_runner, child.id)
 
     {:ok, _} =
-      Work.report_session(child_runner, child.id, %{
+      Runtime.report_session(child_runner, child.id, %{
         "status" => "gave_up",
         "run" => 1,
         "reason" => "Station setup failed (exit status 7)."

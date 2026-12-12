@@ -9,6 +9,7 @@ defmodule MataraWeb.FloorsLiveTest do
   alias Matara.CrossContext
   alias Matara.Repo
   alias Matara.Revisions
+  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views
   alias Matara.WorkProjections
@@ -69,7 +70,7 @@ defmodule MataraWeb.FloorsLiveTest do
     order = submit(member, floor, "Customer Ask")
     assert {:ok, %{token: token}} = Accounts.issue_runtime_token(ctx.owner.email)
     assert {:ok, runtime} = CrossContext.authenticate_token(token)
-    assert {:ok, %{token: token}} = Work.mint_runner_token(runtime, order, %{"run" => 1})
+    assert {:ok, %{token: token}} = Runtime.mint_runner_token(runtime, order, %{"run" => 1})
     assert {:ok, runner} = CrossContext.authenticate_token(token)
     assert {:ok, _} = Work.post_ask(runner, order, %{"text" => "Which release?"})
     WorkProjections.settle(ctx.projections)

@@ -6,8 +6,8 @@ defmodule MataraWeb.Rest.SetupFailureTest do
 
   alias Matara.CrossContext
   alias Matara.Repo
-  alias Matara.Work
-  alias Matara.Work.Views.WorkItemRunner
+  alias Matara.Runtime
+  alias Matara.Runtime.Views.CurrentRun
   alias Matara.WorkProjections
   alias MataraWeb.WorkItemMcp.Reads
 
@@ -87,7 +87,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
              resource(runner, :get, item <> "/agent")
 
     {:ok, supplier_scope} = CrossContext.authenticate_token(runner)
-    assert {:ok, view} = Work.get_runner_view(supplier_scope, child)
+    assert {:ok, view} = Runtime.get_runner_view(supplier_scope, child)
     refute Map.has_key?(view.station, :setup)
 
     for tool <- ["work_item", "stations"] do
@@ -111,7 +111,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
       runner: runner
     } = context
 
-    resource(runtime, :put, item <> "/actual", %{"value" => "running", "run" => 1})
+    resource(runtime, :put, item <> "/run/state", %{"value" => "running", "run" => 1})
     report_path = item <> "/session"
     report = %{"status" => "gave_up", "run" => 1, "reason" => @reason, "setup_output" => @tail}
 
@@ -152,7 +152,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
       refute Map.has_key?(params, "setup_output")
     end
 
-    ciphertext = Repo.get!(WorkItemRunner, child).setup_output_ciphertext
+    ciphertext = Repo.get!(CurrentRun, child).setup_output_ciphertext
     assert is_binary(ciphertext)
     refute ciphertext =~ "setup-output-marker"
     assert resource(runner, :put, report_path, report) == receipt
@@ -195,14 +195,14 @@ defmodule MataraWeb.Rest.SetupFailureTest do
 
   test "a setup output that cannot be decrypted reads as nil",
        %{owner: owner, runtime: runtime, runner: runner, child: child, item: item} do
-    resource(runtime, :put, item <> "/actual", %{"value" => "running", "run" => 1})
+    resource(runtime, :put, item <> "/run/state", %{"value" => "running", "run" => 1})
     report = %{"status" => "gave_up", "run" => 1, "reason" => @reason, "setup_output" => @tail}
     resource(runner, :put, item <> "/session", report)
     assert %{"setup_output" => @tail} = resource(owner, :get, item)
 
     ciphertext = Phoenix.Token.encrypt(MataraWeb.Endpoint, "work item setup output", @tail)
 
-    WorkItemRunner
+    CurrentRun
     |> Repo.get!(child)
     |> Ecto.Changeset.change(setup_output_ciphertext: ciphertext)
     |> Repo.update!()

@@ -6,7 +6,6 @@ defmodule MataraWeb.Floors.FloorsLive do
 
   alias Matara.CrossContext
   alias Matara.Floors
-  alias Matara.Work
   alias MataraWeb.Components.Layouts.ListPage
   alias MataraWeb.Components.MishkaTable
   alias MataraWeb.Components.Molecules.ListTable
@@ -18,7 +17,7 @@ defmodule MataraWeb.Floors.FloorsLive do
   def mount(_params, _session, socket) do
     if connected?(socket) do
       Floors.subscribe()
-      Work.subscribe_work_orders()
+      CrossContext.subscribe_orders()
     end
 
     {:ok, socket |> assign(page_title: "Floors", limit: @page_size) |> load()}

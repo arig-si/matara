@@ -4,7 +4,6 @@ defmodule MataraWeb.Floors.FloorLive do
 
   alias Matara.CrossContext
   alias Matara.Floors
-  alias Matara.Work
   alias MataraWeb.Components.Layouts.PageContainer
   alias MataraWeb.Floors.FloorLive.Components.EditModal
   alias MataraWeb.Floors.FloorLive.Components.Layout
@@ -22,7 +21,7 @@ defmodule MataraWeb.Floors.FloorLive do
   def mount(_params, _session, socket) do
     if connected?(socket) do
       Floors.subscribe()
-      Work.subscribe_work_orders()
+      CrossContext.subscribe_orders()
     end
 
     {:ok,

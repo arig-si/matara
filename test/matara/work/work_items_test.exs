@@ -8,8 +8,9 @@ defmodule Matara.Work.WorkItemsTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
+  alias Matara.Runtime
+  alias Matara.Runtime.Watch
   alias Matara.Work
-  alias Matara.Work.RunnerWatch
   alias Matara.Work.Text
   alias Matara.Work.Views
 
@@ -259,78 +260,78 @@ defmodule Matara.Work.WorkItemsTest do
   end
 
   describe "list_troubled_work_items/3" do
-    test "lists open Work Items with an open Blocker or whose runner crashed, waits or is silent",
+    test "lists open Work Items with an open Blocker or whose Run crashed, waits or is not responding",
          ctx do
       {:ok, _} =
-        Work.report_actual(@runtime, ctx.packing, %{
+        Runtime.report_state(@runtime, ctx.packing, %{
           "value" => "crashed",
           "crashes" => 1,
           "run" => 0
         })
 
-      {:ok, _} = Work.report_actual(@runtime, ctx.root, %{"value" => "running", "run" => 0})
+      {:ok, _} = Runtime.report_state(@runtime, ctx.root, %{"value" => "running", "run" => 0})
 
       {:ok, _} =
-        Work.report_actual(@runtime, ctx.wrapping, %{
+        Runtime.report_state(@runtime, ctx.wrapping, %{
           "value" => "waiting",
           "waiting_for" => "image",
           "run" => 0
         })
 
-      assert {:ok, page} = Work.list_troubled_work_items(ctx.member, ctx.work_order_id, %{})
+      assert {:ok, page} = CrossContext.list_troubled_items(ctx.member, ctx.work_order_id, %{})
       assert ids(page) == [ctx.packing, ctx.wrapping]
 
-      assert [%{title: "Packing", blockers: [], runner: %{actual: %{"value" => "crashed"}}} | _] =
+      assert [%{title: "Packing", blockers: [], run: %{state: %{"value" => "crashed"}}} | _] =
                page.data
 
       {:ok, blocker} = Work.raise_blocker(ctx.supplier, ctx.root, %{"reason" => "needs_access"})
-      assert {:ok, page} = Work.list_troubled_work_items(ctx.member, ctx.work_order_id, %{})
+      assert {:ok, page} = CrossContext.list_troubled_items(ctx.member, ctx.work_order_id, %{})
       assert ids(page) == [ctx.root, ctx.packing, ctx.wrapping]
-      assert [%{blockers: [^blocker], runner: %{silences: 0}} | _] = page.data
+      assert [%{blockers: [^blocker], run: %{not_responding_count: 0}} | _] = page.data
       {:ok, _} = Work.clear_blocker(ctx.member, ctx.root, to_string(blocker.id), %{})
 
       {:ok, _} = Work.cancel_work_item(ctx.supplier, ctx.wrapping, %{"reason" => "No"})
-      assert {:ok, page} = Work.list_troubled_work_items(ctx.member, ctx.work_order_id, %{})
+      assert {:ok, page} = CrossContext.list_troubled_items(ctx.member, ctx.work_order_id, %{})
       assert ids(page) == [ctx.packing]
     end
 
     test "lists a runner found not responding", ctx do
-      {:ok, _} = Work.report_actual(@runtime, ctx.root, %{"value" => "running", "run" => 0})
+      {:ok, _} = Runtime.report_state(@runtime, ctx.root, %{"value" => "running", "run" => 0})
 
       {:ok, since, 0} =
-        DateTime.from_iso8601(Repo.get(Views.WorkItemRunner, ctx.root).actual["since"])
+        DateTime.from_iso8601(Repo.get(Matara.Runtime.Views.CurrentRun, ctx.root).state["since"])
 
-      :ok = RunnerWatch.sweep(DateTime.shift(since, second: 61), 60_000)
+      :ok = Watch.sweep(DateTime.shift(since, second: 61), 60_000)
 
-      assert {:ok, %{data: [%{runner: %{silences: 1}}]}} =
-               Work.list_troubled_work_items(ctx.member, ctx.work_order_id, %{})
+      assert {:ok, %{data: [%{run: %{not_responding_count: 1}}]}} =
+               CrossContext.list_troubled_items(ctx.member, ctx.work_order_id, %{})
     end
 
     test "lists for a runner only its own Work Item", ctx do
       {:ok, _} =
-        Work.report_actual(@runtime, ctx.packing, %{
+        Runtime.report_state(@runtime, ctx.packing, %{
           "value" => "crashed",
           "crashes" => 1,
           "run" => 0
         })
 
       assert {:ok, %{data: []}} =
-               Work.list_troubled_work_items(ctx.supplier, ctx.work_order_id, %{})
+               CrossContext.list_troubled_items(ctx.supplier, ctx.work_order_id, %{})
 
       assert {:error, {:forbidden, _}} =
-               Work.list_troubled_work_items(@runtime, ctx.work_order_id, %{})
+               CrossContext.list_troubled_items(@runtime, ctx.work_order_id, %{})
     end
 
     test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
       stranger = stranger()
 
       assert {:error, {:forbidden, message}} =
-               Work.list_troubled_work_items(stranger, ctx.work_order_id, %{})
+               CrossContext.list_troubled_items(stranger, ctx.work_order_id, %{})
 
       assert message =~ "can list the troubled Work Items of it."
 
       assert {:error, :not_found} =
-               Work.list_troubled_work_items(ctx.member, missing_work_order_id(), %{})
+               CrossContext.list_troubled_items(ctx.member, missing_work_order_id(), %{})
     end
   end
 

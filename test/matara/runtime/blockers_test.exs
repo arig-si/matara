@@ -1,0 +1,266 @@
+defmodule Matara.Runtime.BlockersTest do
+  use Matara.DataCase, async: true
+
+  alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
+  alias Matara.Revisions
+  alias Matara.Runtime
+  alias Matara.Runtime.RunStream
+  alias Matara.Runtime.Views.CurrentRun
+  alias Matara.Runtime.Watch
+  alias Matara.Runtime.WorkItemRuns
+  alias Matara.Work
+  alias Matara.Work.Views.Blocker
+  alias Matara.Work.Views.WorkItem
+  alias Matara.WorkProjections
+
+  @runtime %Scope{kind: :runtime}
+  @silence 60_000
+
+  setup do
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Runners"})
+    {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
+
+    {:ok, station} =
+      ByID.create_station(owner, floor.default_revision_id, %{
+        "group_id" => group.id,
+        "name" => "lead"
+      })
+
+    {:ok, work_order} =
+      Work.submit_work_order(member, %{
+        "floor_id" => floor.id,
+        "title" => "Delivery",
+        "request" => "Deliver",
+        "budget_nano" => 100
+      })
+
+    root = to_string(work_order.root_work_item_id)
+
+    %{
+      projections: WorkProjections.start(),
+      owner: owner,
+      member: member,
+      work_order: work_order,
+      root: root,
+      supplier: worker_scope(root, station.id)
+    }
+  end
+
+  defp row(ctx), do: Repo.get(CurrentRun, ctx.root)
+
+  defp stream_version(id) do
+    {:ok, recorded} = EventStore.read(to_string(id))
+    length(recorded)
+  end
+
+  defp report(ctx, attrs), do: Runtime.report_state(@runtime, ctx.root, attrs)
+
+  defp running(ctx, run), do: report(ctx, %{"value" => "running", "run" => run})
+
+  defp since(ctx, seconds) do
+    {:ok, at, 0} = DateTime.from_iso8601(row(ctx).state["since"])
+    DateTime.shift(at, second: seconds)
+  end
+
+  defp settle(ctx), do: WorkProjections.settle(ctx.projections)
+
+  defp open_blockers(ctx), do: Repo.all(Blocker.open(where(Blocker, work_item_id: ^ctx.root)))
+
+  test "a runner that crashed three times in a row raises a Blocker as its Worker", ctx do
+    before = stream_version(ctx.work_order.id)
+
+    for crashes <- 1..3 do
+      assert {:ok, _} = report(ctx, %{"value" => "crashed", "crashes" => crashes, "run" => 0})
+    end
+
+    assert %CurrentRun{blocker: %{"reason" => "crashes", "id" => blocker_id}} = row(ctx)
+
+    assert %WorkItemRuns{blocker: %{reason: :crashes}} =
+             RunStream.rebuild(ctx.work_order.root_work_item_id)
+
+    assert stream_version(ctx.work_order.id) == before
+    settle(ctx)
+
+    assert [%Blocker{reason: "crashes", raised_by: raised_by} = blocker] = open_blockers(ctx)
+    assert to_string(blocker.id) == blocker_id
+    assert raised_by == "runner:#{ctx.root}/1"
+    assert stream_version(ctx.work_order.id) == before + 1
+  end
+
+  test "a runner with no Worker assigned raises its Blocker as its Run without assigning one",
+       ctx do
+    {:ok, work_order} =
+      Work.submit_work_order(ctx.member, %{
+        "floor_id" => ctx.work_order.floor_id,
+        "title" => "Unassigned",
+        "request" => "Deliver",
+        "budget_nano" => 100
+      })
+
+    id = to_string(work_order.root_work_item_id)
+
+    {:ok, _} =
+      Runtime.report_state(@runtime, id, %{
+        "value" => "image_incompatible",
+        "run" => 2,
+        "reason" => "no arm64"
+      })
+
+    before = stream_version(work_order.id)
+    settle(ctx)
+
+    assert [%Blocker{raised_by: raised_by}] =
+             Repo.all(Blocker.open(where(Blocker, work_item_id: ^id)))
+
+    assert raised_by == "runner:#{id}/2"
+    assert Repo.get!(WorkItem, id).worker == nil
+    assert stream_version(work_order.id) == before + 1
+  end
+
+  test "a Blocker of a Work Item that ended before it was raised in Work unblocks the runner",
+       ctx do
+    {:ok, _} =
+      report(ctx, %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"})
+
+    {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Not needed"})
+    settle(ctx)
+
+    assert open_blockers(ctx) == []
+    assert %CurrentRun{blocker: nil} = row(ctx)
+  end
+
+  test "a session that gave up raises a Blocker", ctx do
+    assert {:ok, %CurrentRun{blocker: %{"reason" => "gave_up", "detail" => "stuck"}}} =
+             Runtime.report_session(ctx.supplier, ctx.root, %{
+               "status" => "gave_up",
+               "reason" => "stuck",
+               "run" => 0
+             })
+
+    settle(ctx)
+    assert [%Blocker{reason: "gave_up", detail: "stuck"}] = open_blockers(ctx)
+  end
+
+  test "a retry after an incompatible image clears the Blocker and starts a new Run", ctx do
+    assert {:ok, %CurrentRun{blocker: %{"reason" => "image_incompatible"}}} =
+             report(ctx, %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"})
+
+    settle(ctx)
+
+    assert {:error, {:forbidden, _}} =
+             Runtime.retry_runner(stranger_scope(ctx.root, nil, 2), ctx.root, %{})
+
+    assert {:ok, %CurrentRun{}} =
+             Runtime.retry_runner(ctx.member, ctx.root, %{"reason" => "Rebuilt the image"})
+
+    settle(ctx)
+
+    assert open_blockers(ctx) == []
+    assert %CurrentRun{blocker: nil, run: 2} = row(ctx)
+
+    assert %WorkItemRuns{blocker: nil, run: 2} =
+             RunStream.rebuild(ctx.work_order.root_work_item_id)
+
+    assert {:error, :conflict} = Runtime.report_heartbeat(ctx.supplier, ctx.root, %{"run" => 1})
+
+    assert {:error, {:rule, "Work Item #{ctx.root} has no Blocker from the Runtime to retry."}} ==
+             Runtime.retry_runner(ctx.owner, ctx.root, %{})
+  end
+
+  test "the Worker clears the Runtime's Blocker through Work, and the Runtime learns of it",
+       ctx do
+    {:ok, _} =
+      Runtime.report_session(ctx.supplier, ctx.root, %{
+        "status" => "gave_up",
+        "reason" => "stuck",
+        "run" => 0
+      })
+
+    settle(ctx)
+    [blocker] = open_blockers(ctx)
+
+    assert {:ok, %Blocker{cleared_by: cleared_by}} =
+             Work.clear_blocker(ctx.supplier, ctx.root, to_string(blocker.id), %{})
+
+    assert cleared_by == "runner:#{ctx.root}/1"
+
+    assert {:error, {:rule, message}} =
+             Work.clear_blocker(ctx.owner, ctx.root, to_string(blocker.id), %{})
+
+    assert message == "Blocker #{blocker.id} is already cleared."
+
+    settle(ctx)
+    assert %CurrentRun{blocker: nil} = row(ctx)
+  end
+
+  test "the Worker raises and clears a Blocker of its own, which the Runtime ignores", ctx do
+    assert {:ok, %Blocker{reason: "needs_access", detail: "No key"} = blocker} =
+             Work.raise_blocker(ctx.supplier, ctx.root, %{
+               "reason" => "needs_access",
+               "detail" => "No key"
+             })
+
+    assert {:ok, ^blocker} =
+             Work.raise_blocker(ctx.supplier, ctx.root, %{
+               "id" => to_string(blocker.id),
+               "reason" => "needs_access",
+               "detail" => "No key"
+             })
+
+    assert {:error, {:forbidden, message}} =
+             Work.raise_blocker(ctx.member, ctx.root, %{"reason" => "needs_access"})
+
+    assert message == "Only the Worker of Work Item #{ctx.root} can raise a Blocker on it."
+
+    assert {:error, {:forbidden, _}} =
+             Work.clear_blocker(
+               stranger_scope(ctx.root, nil, 2),
+               ctx.root,
+               to_string(blocker.id),
+               %{}
+             )
+
+    assert {:ok, %Blocker{cleared_at: %DateTime{}}} =
+             Work.clear_blocker(ctx.supplier, ctx.root, to_string(blocker.id), %{})
+
+    settle(ctx)
+    assert row(ctx) == nil
+  end
+
+  test "a Runner not responding is found, its Run replaced, and blocked after three findings",
+       ctx do
+    assert {:ok, _} = running(ctx, 0)
+    settle(ctx)
+    assert :ok = Watch.sweep(since(ctx, 30), @silence)
+    assert %CurrentRun{not_responding_count: 0, run: 0} = row(ctx)
+
+    assert :ok = Watch.sweep(since(ctx, 61), @silence)
+    assert %CurrentRun{not_responding_count: 1, run: 1, blocker: nil} = row(ctx)
+    assert {:error, :conflict} = Runtime.report_heartbeat(ctx.supplier, ctx.root, %{"run" => 0})
+
+    for run <- 1..2 do
+      assert {:ok, _} = running(ctx, run)
+      assert :ok = Watch.sweep(since(ctx, 61), @silence)
+    end
+
+    assert %CurrentRun{not_responding_count: 3, run: 3, blocker: %{"reason" => "not_responding"}} =
+             row(ctx)
+  end
+
+  test "a runner whose Work Item is paused is not found", ctx do
+    assert {:ok, _} = running(ctx, 0)
+    assert {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
+    assert {:ok, _} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 100})
+
+    settle(ctx)
+    assert :ok = Watch.sweep(since(ctx, 3_600), @silence)
+    assert %CurrentRun{not_responding_count: 0, run: 0} = row(ctx)
+  end
+end

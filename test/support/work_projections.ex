@@ -19,13 +19,14 @@ defmodule Matara.WorkProjections do
   @modules [
     Projections.Inbox,
     Projections.History,
-    Projections.ApprovalClosing,
-    Projections.RunnerBlockers
+    Matara.Runtime.Subscribers.ApprovalClosing,
+    Matara.Runtime.Subscribers.RaisedBlockers,
+    Matara.Runtime.Subscribers.ClearedBlockers
   ]
 
   def start(modules \\ @modules) do
     for module <- modules do
-      projection = module.projection()
+      projection = subscriber(module)
 
       projection = %{
         projection
@@ -39,6 +40,14 @@ defmodule Matara.WorkProjections do
 
       projection
     end
+  end
+
+  defp subscriber(module) do
+    Code.ensure_loaded!(module)
+
+    if function_exported?(module, :subscriber, 0),
+      do: module.subscriber(),
+      else: module.projection()
   end
 
   def settle(projections) do

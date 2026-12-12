@@ -7,6 +7,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
+  alias Matara.Runtime
   alias Matara.Work
 
   setup do
@@ -73,7 +74,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
 
   defp raise_request(runner) do
     {:ok, :created, _request} =
-      Work.raise_approval_request(runner, runner.subject_id, %{
+      Runtime.raise_approval_request(runner, runner.subject_id, %{
         "request_id" => Ecto.UUID.generate(),
         "tool_name" => "Bash",
         "title" => "Run the tests",
@@ -83,7 +84,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
   end
 
   defp titles(scope, limit) do
-    {:ok, %{data: data, more?: more?}} = Work.list_screen_work_orders(scope, limit)
+    {:ok, %{data: data, more?: more?}} = CrossContext.list_screen_orders(scope, limit)
     {Enum.map(data, & &1.title), more?}
   end
 
@@ -107,7 +108,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
   end
 
   test "gives each Work Order what the screen shows", ctx do
-    {:ok, %{data: rows}} = Work.list_screen_work_orders(ctx.member, 10)
+    {:ok, %{data: rows}} = CrossContext.list_screen_orders(ctx.member, 10)
     rows = Map.new(rows, &{&1.title, &1})
     floor_id = ctx.floor.id
 
@@ -130,7 +131,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
     assert %{state: "cancelled", ended_at: %DateTime{}} = rows["cancelled"]
     assert rows["b"].id == ctx.orders.b.id
 
-    {:ok, %{data: rows}} = Work.list_screen_work_orders(ctx.stranger, 10)
+    {:ok, %{data: rows}} = CrossContext.list_screen_orders(ctx.stranger, 10)
     assert Enum.all?(rows, &(&1.ask_count == 0 and &1.approval_count == 0))
   end
 
@@ -138,6 +139,6 @@ defmodule Matara.Work.WorkOrdersScreenTest do
     runner = worker_scope(to_string(ctx.orders.b.root))
 
     for scope <- [runner, %Scope{kind: :runtime}],
-        do: assert({:error, :forbidden} = Work.list_screen_work_orders(scope, 10))
+        do: assert({:error, :forbidden} = CrossContext.list_screen_orders(scope, 10))
   end
 end

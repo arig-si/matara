@@ -6,6 +6,7 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
+  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views.WorkItemInbox
   alias Matara.WorkProjections
@@ -37,7 +38,7 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
       Accounts.issue_runtime_token(customer.user.email)
 
     {:ok, runtime} = CrossContext.authenticate_token(runtime_token)
-    {:ok, %{token: token}} = Work.mint_runner_token(runtime, id, %{"run" => 1})
+    {:ok, %{token: token}} = Runtime.mint_runner_token(runtime, id, %{"run" => 1})
     {:ok, runner} = CrossContext.authenticate_token(token)
     {:ok, ask} = Work.post_ask(runner, id, %{"text" => "Which input?"})
     {:ok, _ask} = Work.post_answer(customer, to_string(ask.id), %{"answer" => "The brief."})
