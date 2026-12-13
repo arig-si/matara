@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  import type { Moment } from '../../design-system'
+
   export interface Floor {
     id: string
     href: string
@@ -8,7 +10,7 @@
     stations: number
     open: number
     needsYou: number
-    lastSubmitted: { datetime: string; label: string; exact: string } | null
+    lastSubmitted: Moment | null
   }
 </script>
 
@@ -21,8 +23,6 @@
     Table,
     TableBody,
     TableCell,
-    TableHead,
-    TableHeaderCell,
     TableRow,
     Timestamp,
   } from '../../design-system'
@@ -41,6 +41,15 @@
   const firstFloorPrompt =
     'Help me build my first ducktory.ai floor. Read about Ducktory at `https://ducktory.ai/llms.txt`. Use your memory and knowledge about me to guide me through the process.'
 
+  const columns = [
+    { label: 'Floor', class: 'w-[30%]' },
+    { label: 'Default Revision', align: 'right' as const, class: 'whitespace-nowrap' },
+    { label: 'Revisions', align: 'right' as const },
+    { label: 'Stations', align: 'right' as const },
+    { label: 'Open Work Orders', class: 'whitespace-nowrap' },
+    { label: 'Last Work Order', class: 'whitespace-nowrap' },
+  ]
+
   keepFocus(() => floors.map((floor) => floor.id).join())
 </script>
 
@@ -54,22 +63,12 @@
       <PromptForUserAgent opening="Create your first floor" prompt={firstFloorPrompt} />
     </EmptyState>
   {:else}
-    <Table label="Floors" class="min-w-3xl">
-      <TableHead>
-        <TableRow>
-          <TableHeaderCell class="w-[30%]">Floor</TableHeaderCell>
-          <TableHeaderCell align="right" class="whitespace-nowrap">Default Revision</TableHeaderCell>
-          <TableHeaderCell align="right">Revisions</TableHeaderCell>
-          <TableHeaderCell align="right">Stations</TableHeaderCell>
-          <TableHeaderCell class="whitespace-nowrap">Open Work Orders</TableHeaderCell>
-          <TableHeaderCell class="whitespace-nowrap">Last Work Order</TableHeaderCell>
-        </TableRow>
-      </TableHead>
+    <Table label="Floors" {columns} class="min-w-3xl">
       <TableBody>
         {#each floors as floor (floor.id)}
-          <TableRow>
+          <TableRow id="floor-{floor.id}">
             <TableCell class="wrap-break-word">
-              <a {...navigate(floor.href)} class="font-semibold underline decoration-brand decoration-2 underline-offset-4 hover:decoration-ink">{floor.name}</a>
+              <a id="floor-link-{floor.id}" {...navigate(floor.href)} class="font-semibold underline decoration-brand decoration-2 underline-offset-4 hover:decoration-ink">{floor.name}</a>
             </TableCell>
             <TableCell align="right">{floor.defaultRevision ?? ''}</TableCell>
             <TableCell align="right">{floor.revisions}</TableCell>
@@ -81,7 +80,7 @@
               {/if}
             </TableCell>
             <TableCell class="whitespace-nowrap">
-              {#if floor.lastSubmitted}<Timestamp {...floor.lastSubmitted} />{/if}
+              {#if floor.lastSubmitted}<Timestamp id="floor-submitted-{floor.id}" {...floor.lastSubmitted} />{/if}
             </TableCell>
           </TableRow>
         {/each}

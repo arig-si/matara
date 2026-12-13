@@ -11,7 +11,7 @@ The components are the exports of [`assets/ducktory/design-system/index.ts`](../
 | Tokens | Values, not components: colour, type, radius, shadow. | `tokens.css`, `theme.css` |
 | Atoms | One control or mark that cannot be split into smaller components of ours. | Button, Badge, Input, Select, DuckIcon |
 | Molecules | A few atoms composed to do one job, used inside a section. | Field, Card, Dialog, Menu, Tabs, Logo |
-| Organisms | A section of a page that stands on its own. | Gantt; later Table, TopBar, PageHeader |
+| Organisms | A section of a page that stands on its own. | Gantt, Table, TopBar, PageHeader |
 | Templates | Page layouts that say where sections go, with slots and no data. | Page shell, list page, detail page |
 | Views | A real page: a template filled with organisms and real data. | |
 

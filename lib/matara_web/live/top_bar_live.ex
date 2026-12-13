@@ -10,12 +10,9 @@ defmodule MataraWeb.TopBarLive do
 
   on_mount {MataraWeb.UserAuth, :mount_current_scope}
 
-  @sections ["orders", "floors"]
-
   @impl true
   def mount(_params, session, socket) do
-    section = if session["section"] in @sections, do: session["section"]
-    socket = assign(socket, section: section, needs_you_count: 0)
+    socket = assign(socket, section: session["section"], needs_you_count: 0)
 
     {:ok, if(user?(socket), do: track_needs_you(socket), else: socket), layout: false}
   end
@@ -30,10 +27,26 @@ defmodule MataraWeb.TopBarLive do
     <LiveSvelte.svelte
       name="AppTopBar"
       id="app-top-bar-view"
-      props={%{section: @section, needsYou: @needs_you_count, email: email(@current_scope)}}
+      props={
+        %{links: links(@current_scope, @section, @needs_you_count), email: email(@current_scope)}
+      }
       socket={@socket}
     />
     """
+  end
+
+  defp links(%{user: %{}}, section, needs_you_count) do
+    for {key, label, href} <- sections() do
+      count = if key == "orders", do: needs_you_count, else: 0
+
+      %{label: label, href: href, current: key == section, count: count}
+    end
+  end
+
+  defp links(_scope, _section, _needs_you_count), do: []
+
+  defp sections do
+    [{"orders", "Work Orders", ~p"/orders"}, {"floors", "Floors", ~p"/floors"}]
   end
 
   defp email(%{user: %{email: email}}), do: email
