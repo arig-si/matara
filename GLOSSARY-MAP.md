@@ -10,11 +10,11 @@
 - [Floors](./lib/matara/floors/GLOSSARY.md)
 - [Revisions](./lib/matara/revisions/GLOSSARY.md)
 - [Work](./lib/matara/work/GLOSSARY.md): hands *Work Items* of a *Work Order* to *Workers* and follows them to the end
-- [Runtime](./lib/matara/runtime/GLOSSARY.md): keeps track of the *Runs* that complete *Work Items*: which *Run* is wanted, and what is reported about each
+- [Runtime](./lib/matara/runtime/GLOSSARY.md): keeps track of the *Runs* that complete *Work Items*: which *Run* is current, and what is reported about each
 
 ## Relationships
 
-- **Work → Runtime**: the Runtime reads from Work's events what Work wants of each *Work Item*'s *Worker*
+- **Work → Runtime**: the Runtime reads each *Work Item*'s state from Work and derives from it the desired state of its *Run*
 - **Runtime → Work**: the Runtime assigns a *Runner* as the *Worker* of its *Work Item* and acts through Work as that *Worker*, raising and clearing *Blockers*
 
 [`.reach.exs`](./.reach.exs) defines the architecture's layers and which may depend on which; `mix matara.arch.check` enforces it.
