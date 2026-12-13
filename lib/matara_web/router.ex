@@ -26,11 +26,11 @@ defmodule MataraWeb.Router do
   end
 
   pipeline :runtime_bearer do
-    plug MataraWeb.RuntimeApi.Auth
+    plug MataraWeb.Plugs.RuntimeApiAuth
   end
 
   pipeline :runner_bearer do
-    plug MataraWeb.RuntimeApi.RunnerAuth
+    plug MataraWeb.Plugs.RuntimeApiRunnerAuth
   end
 
   scope "/", MataraWeb, log: false do

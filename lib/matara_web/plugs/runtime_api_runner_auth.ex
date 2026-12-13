@@ -1,4 +1,4 @@
-defmodule MataraWeb.RuntimeApi.RunnerAuth do
+defmodule MataraWeb.Plugs.RuntimeApiRunnerAuth do
   @moduledoc false
   @behaviour Plug
 
