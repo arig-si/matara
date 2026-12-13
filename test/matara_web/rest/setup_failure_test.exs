@@ -6,7 +6,6 @@ defmodule MataraWeb.Rest.SetupFailureTest do
 
   alias Matara.CrossContext
   alias Matara.Repo
-  alias Matara.Runtime
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
   alias Matara.WorkProjections
