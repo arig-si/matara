@@ -24,7 +24,7 @@ defmodule MataraWeb.Router do
   end
 
   pipeline :runtime_api do
-    plug PutApiSpec, module: MataraWeb.RuntimeApi.ApiSpec
+    plug PutApiSpec, module: MataraWeb.Rest.RuntimeApiSpec
     plug :accept_rest_json
   end
 

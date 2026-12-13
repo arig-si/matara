@@ -6,7 +6,7 @@ if Code.ensure_loaded?(YAML) do
     Writes the OpenAPI document of each API to its file:
 
       * `MataraWeb.Rest.ApiSpec`, the user API, to `docs/openapi.yaml`
-      * `MataraWeb.RuntimeApi.ApiSpec`, the Runtime API, to `docs/runtime-openapi.yaml`
+      * `MataraWeb.Rest.RuntimeApiSpec`, the Runtime API, to `docs/runtime-openapi.yaml`
 
         mix matara.openapi
         mix matara.openapi --check
@@ -28,7 +28,7 @@ if Code.ensure_loaded?(YAML) do
 
     @documents [
       {MataraWeb.Rest.ApiSpec, "docs/openapi.yaml"},
-      {MataraWeb.RuntimeApi.ApiSpec, "docs/runtime-openapi.yaml"}
+      {MataraWeb.Rest.RuntimeApiSpec, "docs/runtime-openapi.yaml"}
     ]
     @top_level ~w(openapi info servers security tags paths components externalDocs)
 

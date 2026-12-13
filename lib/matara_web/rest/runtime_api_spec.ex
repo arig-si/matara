@@ -1,4 +1,4 @@
-defmodule MataraWeb.RuntimeApi.ApiSpec do
+defmodule MataraWeb.Rest.RuntimeApiSpec do
   @moduledoc false
   @behaviour OpenApiSpex.OpenApi
 
