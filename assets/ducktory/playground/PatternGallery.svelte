@@ -7,7 +7,6 @@
     Page,
     PageHeader,
     Table,
-    TableBody,
     TableCell,
     TableRow,
     TableSection,
