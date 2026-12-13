@@ -3,18 +3,50 @@ defmodule MataraWeb.PlaygroundLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias MataraWeb.PlaygroundLive
+  defp props(view, name \\ "Playground"), do: LiveSvelte.Test.get_svelte(view, name: name).props
 
-  test "completing and cancelling update the work orders the component receives", %{conn: conn} do
-    {:ok, view, _html} = live_isolated(conn, PlaygroundLive)
+  defp ids(view, rows), do: Enum.map(props(view)[rows], & &1["id"])
 
-    render_hook(view, "complete", %{"id" => "WO-1042"})
-    render_hook(view, "cancel", %{"id" => "WO-1043"})
+  test "load more reads the next page until there is none", %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/dev/playground?tab=views&page=orders")
 
-    assert %{events: ["cancel WO-1043", "complete WO-1042"], work_orders: orders} =
-             :sys.get_state(view.pid).socket.assigns
+    assert length(props(view)["orders"]) == 6
+    assert props(view)["more"]
 
-    assert %{"WO-1042" => "done", "WO-1043" => "cancelled"} =
-             Map.new(orders, &{&1.id, &1.status})
+    render_hook(view, "more", %{})
+
+    assert length(props(view)["orders"]) == 9
+    refute props(view)["more"]
+  end
+
+  test "the URL picks the view and its state", %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/dev/playground?tab=views&page=floors")
+
+    assert [%{"name" => "Census", "href" => href} | _] = props(view)["floors"]
+    assert href == "/dev/playground?opened=floor-1&page=floors&tab=views"
+
+    render_patch(view, href)
+    assert props(view)["opened"] == "floor-1"
+
+    render_patch(view, "/dev/playground?tab=views&page=floors&state=empty")
+    assert %{"floors" => [], "more" => false, "empty" => true} = props(view)
+  end
+
+  test "a change that moves rows keeps the same rows", %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/dev/playground?tab=views")
+    render_hook(view, "more", %{})
+    before = ids(view, "orders")
+
+    render_hook(view, "reorder", %{})
+
+    assert ids(view, "orders") == Enum.reverse(before)
+  end
+
+  test "a flash reaches the notices component", %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/dev/playground?tab=views")
+
+    render_hook(view, "flash", %{"kind" => "error"})
+
+    assert props(view, "PageNotices")["flash"] == %{"error" => "The pond is closed."}
   end
 end
