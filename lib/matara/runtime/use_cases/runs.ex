@@ -232,7 +232,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   defp revoke_token(token) do
     with {:ok, %RunnerPrincipal{item_id: item_id}} <-
            RunnerPrincipal.from_principal(token.principal),
-         {:item, {:ok, _item}} <- {:item, Work.fetch_work_item(item_id)},
+         {:item, {:ok, _item}} <- {:item, Work.find_work_item(item_id)},
          {:delete, {:ok, closed}} <-
            {:delete,
             Repo.transact(fn ->

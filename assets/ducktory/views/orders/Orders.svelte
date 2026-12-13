@@ -22,6 +22,7 @@
   import {
     Button,
     EmptyState,
+    Link,
     Page,
     PageHeader,
     Table,
@@ -88,9 +89,9 @@
           {#each section.orders as order (order.id)}
             <TableRow class={cn(order.section === 'ended' && 'text-muted-foreground')}>
               <TableCell class="wrap-break-word">
-                <a id="order-link-{order.id}" {...navigate(order.href)} class={cn('underline decoration-brand decoration-2 underline-offset-4 hover:decoration-ink', order.section !== 'ended' && 'font-semibold')}>
+                <Link id="order-link-{order.id}" {...navigate(order.href)} class={cn(order.section === 'ended' && 'font-normal')}>
                   {order.title}
-                </a>
+                </Link>
               </TableCell>
               <TableCell class="text-muted-foreground wrap-break-word">{order.floorName}</TableCell>
               <TableCell>

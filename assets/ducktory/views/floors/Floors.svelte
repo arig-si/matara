@@ -18,6 +18,7 @@
   import {
     Button,
     EmptyState,
+    Link,
     Page,
     PageHeader,
     Table,
@@ -68,7 +69,7 @@
         {#each floors as floor (floor.id)}
           <TableRow id="floor-{floor.id}">
             <TableCell class="wrap-break-word">
-              <a id="floor-link-{floor.id}" {...navigate(floor.href)} class="font-semibold underline decoration-brand decoration-2 underline-offset-4 hover:decoration-ink">{floor.name}</a>
+              <Link id="floor-link-{floor.id}" {...navigate(floor.href)}>{floor.name}</Link>
             </TableCell>
             <TableCell align="right">{floor.defaultRevision ?? ''}</TableCell>
             <TableCell align="right">{floor.revisions}</TableCell>

@@ -38,7 +38,7 @@
   {#snippet end()}
     {#if email}
       <Menu>
-        <MenuTrigger aria-label="Account" class={buttonVariants({ variant: 'outline', size: 'icon-sm', class: 'rounded-full' })}>
+        <MenuTrigger aria-label="Account" class={buttonVariants({ variant: 'outline', size: 'icon-sm', class: 'rounded-full text-base' })}>
           {email.charAt(0).toUpperCase()}
         </MenuTrigger>
         <MenuContent class="max-w-72">

@@ -11,7 +11,7 @@
   let { class: className, children, ...rest }: Props = $props()
 </script>
 
-<label class="inline-flex cursor-pointer items-center gap-2.5 text-[0.9375rem] has-data-disabled:cursor-not-allowed has-data-disabled:opacity-60">
+<label class="inline-flex cursor-pointer items-center gap-2.5 text-body has-data-disabled:cursor-not-allowed has-data-disabled:opacity-60">
   <Base
     class={cn(
       'grid size-5 shrink-0 cursor-pointer place-items-center rounded-full border-2 border-ink bg-popover transition-colors',

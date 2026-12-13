@@ -23,7 +23,7 @@
   <TooltipContent
     {side}
     sideOffset={8}
-    class="z-50 max-w-64 rounded-md bg-ink px-2.5 py-1.5 text-[0.8125rem] font-medium text-paper shadow-md transition-[opacity,scale] duration-100 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none"
+    class="z-50 max-w-64 rounded-md bg-ink px-2.5 py-1.5 text-caption font-medium text-paper shadow-md transition-[opacity,scale] duration-100 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none"
   >
     {content}
   </TooltipContent>

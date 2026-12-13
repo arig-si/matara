@@ -29,7 +29,7 @@
 <Base items={options} bind:value {...rest}>
   <SelectTrigger
     class={cn(
-      'inline-flex h-10 w-full min-w-40 cursor-pointer items-center justify-between gap-2 rounded-md border-2 border-input bg-popover px-3 text-left text-[0.9375rem]',
+      'inline-flex h-10 w-full min-w-40 cursor-pointer items-center justify-between gap-2 rounded-md border-2 border-input bg-popover px-3 text-left text-body',
       'transition-[border-color,box-shadow] hover:border-sand-700 data-open:border-ink',
       'focus-visible:border-ink focus-visible:ring-4 focus-visible:ring-duck-200 focus-visible:outline-none',
       'data-disabled:cursor-not-allowed data-disabled:opacity-50 data-invalid:border-destructive',
@@ -50,7 +50,7 @@
       <SelectItem
         value={option.value}
         disabled={option.disabled}
-        class="relative flex cursor-pointer items-center justify-between gap-6 rounded-md py-2 pr-2 pl-3 text-[0.9375rem] outline-none select-none data-disabled:cursor-not-allowed data-disabled:opacity-40 data-highlighted:bg-brand-soft data-selected:font-semibold"
+        class="relative flex cursor-pointer items-center justify-between gap-6 rounded-md py-2 pr-2 pl-3 text-body outline-none select-none data-disabled:cursor-not-allowed data-disabled:opacity-40 data-highlighted:bg-brand-soft data-selected:font-semibold"
       >
         {option.label}
         <SelectItemIndicator class="text-brand-strong">
