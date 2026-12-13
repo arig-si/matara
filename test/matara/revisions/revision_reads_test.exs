@@ -5,8 +5,10 @@ defmodule Matara.Revisions.RevisionReadsTest do
 
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
+  alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
+  alias Matara.Work.Ids
 
   setup do
     scope = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -21,7 +23,7 @@ defmodule Matara.Revisions.RevisionReadsTest do
   end
 
   test "a Runner is refused the Revision", ctx do
-    runner = stranger_scope(Matara.Work.Ids.new_work_item_id())
+    runner = stranger_scope(Ids.new_work_item_id())
 
     error =
       assert_raise Bodyguard.NotAuthorizedError, fn ->
@@ -29,5 +31,29 @@ defmodule Matara.Revisions.RevisionReadsTest do
       end
 
     assert error.reason == {:error, {:forbidden, "Only a user can read a Revision."}}
+  end
+
+  test "a Runner is refused a Station and a Station Group", ctx do
+    {:ok, %{data: [group]}} = Revisions.list_groups(ctx.scope, ctx.revision.id, %{})
+
+    {:ok, station} =
+      ByID.create_station(ctx.scope, ctx.revision.id, %{"group_id" => group.id, "name" => "lead"})
+
+    runner = stranger_scope(Ids.new_work_item_id())
+
+    station_error =
+      assert_raise Bodyguard.NotAuthorizedError, fn ->
+        Revisions.get_station!(runner, station.id)
+      end
+
+    group_error =
+      assert_raise Bodyguard.NotAuthorizedError, fn ->
+        Revisions.get_group!(runner, group.id)
+      end
+
+    assert station_error.reason == {:error, {:forbidden, "Only a user can read a Station."}}
+
+    assert group_error.reason ==
+             {:error, {:forbidden, "Only a user can read a Station Group."}}
   end
 end
