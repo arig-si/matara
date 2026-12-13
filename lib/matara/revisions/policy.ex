@@ -40,6 +40,12 @@ defmodule Matara.Revisions.Policy do
   def authorize(action, %Scope{kind: kind}, _params)
       when action in @user_reads and kind in [:user, :system], do: true
 
+  def authorize(:get_station, _scope, _params),
+    do: {:error, {:forbidden, "Only a user can read a Station."}}
+
+  def authorize(:get_group, _scope, _params),
+    do: {:error, {:forbidden, "Only a user can read a Station Group."}}
+
   def authorize(action, %Scope{kind: :user}, _params) when action in @reference_reads, do: true
 
   def authorize(:get_skill, scope, _params) when is_admin(scope), do: true
