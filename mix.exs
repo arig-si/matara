@@ -63,7 +63,7 @@ defmodule Matara.MixProject do
       {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
       {:tailwind, "~> 0.5", runtime: Mix.env() == :dev},
       {:volt,
-       git: "https://github.com/neerfri/volt.git", ref: "c3fe33565de0d4b595424ceb6f95878cc830f548"},
+       git: "https://github.com/neerfri/volt.git", ref: "90da9d4a9f73345ffd60121b54a5b90a4fb7427f"},
       {:live_svelte, "~> 0.18.0"},
       {:quickbeam, "~> 0.11.3"},
       {:heroicons,
