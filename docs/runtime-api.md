@@ -14,9 +14,11 @@ writes the bearer token to a new private file. Send it as
 `Authorization: Bearer <runtime-token>` on every call below. Paths use
 `/runtime/v1`. Send `Content-Type: application/json` with JSON bodies.
 
-The Runtime API serves only a Runtime token: a user or runner token receives
+These routes serve only a Runtime token: a user or runner token receives
 403, and an invalid token 401. A Runtime token receives 403 on the REST API
-under `/rest/v1`, on the MCP and Extension routes and on the Git routes.
+under `/rest/v1`, on the MCP and Extension routes, on the Git routes and on the
+runner's own routes under `/runtime/v1/runner`, which serve only a runner token.
+See [Run reports](runner-api.md#run-reports).
 
 Both lists return `{data, next_after}`, ordered by ascending ID. The default
 page size is 50. Pass `next_after` as `?after=...` until it is null.

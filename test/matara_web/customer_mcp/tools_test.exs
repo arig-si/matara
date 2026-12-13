@@ -2,6 +2,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -627,7 +628,9 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   defp runner(item_id) do
-    assert {:ok, %{token: token}} = Runtime.mint_runner_token(item_id, %{"run" => 1})
+    assert {:ok, %{token: token}} =
+             Runtime.mint_runner_token(Scope.system(), item_id, %{"run" => 1})
+
     assert {:ok, runner} = CrossContext.authenticate_token(token)
     runner
   end

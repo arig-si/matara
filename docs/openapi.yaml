@@ -2929,113 +2929,6 @@ paths:
           description: Invalid request fields
       summary: Create child
       tags: []
-  /rest/v1/items/{id}/heartbeat:
-    put:
-      callbacks: {}
-      deprecated: false
-      operationId: runner_heartbeat
-      parameters:
-        - description: Resource identifier
-          in: path
-          name: id
-          required: true
-          schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              additionalProperties: false
-              properties:
-                run:
-                  minimum: 0
-                  type: integer
-              required:
-                - run
-              type: object
-        description: Request attributes
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                additionalProperties: false
-                properties:
-                  data:
-                    $ref: "#/components/schemas/Runner"
-                required:
-                  - data
-                type: object
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Malformed request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Missing or invalid bearer credential
-          headers:
-            WWW-Authenticate:
-              schema:
-                enum:
-                  - Bearer
-                type: string
-              style: simple
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation forbidden for this principal
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Resource absent or outside this principal's scope
-        "406":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Only application/json is available
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation conflicts with current state
-        "413":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Request body too large
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationError"
-          description: Invalid request fields
-      summary: Runner heartbeat
-      tags: []
   /rest/v1/items/{id}/inbox:
     post:
       callbacks: {}
@@ -3129,335 +3022,6 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
           description: Invalid request fields
       summary: Read inbox
-      tags: []
-  /rest/v1/items/{id}/parked:
-    put:
-      callbacks: {}
-      deprecated: false
-      operationId: park_runner
-      parameters:
-        - description: Resource identifier
-          in: path
-          name: id
-          required: true
-          schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
-      responses:
-        "204":
-          description: No Content
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Malformed request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Missing or invalid bearer credential
-          headers:
-            WWW-Authenticate:
-              schema:
-                enum:
-                  - Bearer
-                type: string
-              style: simple
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation forbidden for this principal
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Resource absent or outside this principal's scope
-        "406":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Only application/json is available
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation conflicts with current state
-        "413":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Request body too large
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationError"
-          description: Invalid request fields
-      summary: Park runner
-      tags: []
-  /rest/v1/items/{id}/session:
-    put:
-      callbacks: {}
-      deprecated: false
-      operationId: report_session
-      parameters:
-        - description: Resource identifier
-          in: path
-          name: id
-          required: true
-          schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              oneOf:
-                - additionalProperties: false
-                  properties:
-                    run:
-                      minimum: 0
-                      type: integer
-                    status:
-                      enum:
-                        - working
-                      type: string
-                    turn:
-                      minimum: 1
-                      type: integer
-                  required:
-                    - run
-                    - status
-                  type: object
-                - additionalProperties: false
-                  properties:
-                    reason:
-                      maxLength: 2000
-                      nullable: true
-                      type: string
-                    run:
-                      minimum: 0
-                      type: integer
-                    status:
-                      enum:
-                        - idle
-                      type: string
-                  required:
-                    - run
-                    - status
-                  type: object
-                - additionalProperties: false
-                  properties:
-                    reason:
-                      maxLength: 2000
-                      nullable: true
-                      type: string
-                    run:
-                      minimum: 0
-                      type: integer
-                    status:
-                      enum:
-                        - waiting
-                      type: string
-                    turn:
-                      minimum: 1
-                      type: integer
-                    until:
-                      format: date-time
-                      type: string
-                    waiting_for:
-                      maxLength: 200
-                      minLength: 1
-                      not:
-                        enum:
-                          - approval
-                        type: string
-                      type: string
-                  required:
-                    - run
-                    - status
-                    - waiting_for
-                  type: object
-                - additionalProperties: false
-                  properties:
-                    run:
-                      minimum: 0
-                      type: integer
-                    status:
-                      enum:
-                        - waiting
-                      type: string
-                    turn:
-                      minimum: 1
-                      type: integer
-                    waiting_for:
-                      enum:
-                        - approval
-                      type: string
-                  required:
-                    - run
-                    - status
-                    - turn
-                    - waiting_for
-                  type: object
-                - additionalProperties: false
-                  properties:
-                    reason:
-                      maxLength: 2000
-                      nullable: true
-                      type: string
-                    retries:
-                      description: Must be at least retry.
-                      minimum: 1
-                      type: integer
-                    retry:
-                      minimum: 1
-                      type: integer
-                    run:
-                      minimum: 0
-                      type: integer
-                    status:
-                      enum:
-                        - retrying
-                      type: string
-                    turn:
-                      minimum: 1
-                      type: integer
-                    until:
-                      format: date-time
-                      type: string
-                  required:
-                    - retries
-                    - retry
-                    - run
-                    - status
-                    - until
-                  type: object
-                - additionalProperties: false
-                  properties:
-                    reason:
-                      maxLength: 2000
-                      minLength: 1
-                      type: string
-                    run:
-                      minimum: 0
-                      type: integer
-                    setup_output:
-                      description: Private output tail for Work Order viewers.
-                      maxLength: 2000
-                      type: string
-                    status:
-                      enum:
-                        - gave_up
-                      type: string
-                    turn:
-                      minimum: 1
-                      type: integer
-                  required:
-                    - reason
-                    - run
-                    - status
-                  type: object
-              type: object
-        description: Request attributes
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                additionalProperties: false
-                properties:
-                  data:
-                    $ref: "#/components/schemas/Runner"
-                required:
-                  - data
-                type: object
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Malformed request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Missing or invalid bearer credential
-          headers:
-            WWW-Authenticate:
-              schema:
-                enum:
-                  - Bearer
-                type: string
-              style: simple
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation forbidden for this principal
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Resource absent or outside this principal's scope
-        "406":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Only application/json is available
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation conflicts with current state
-        "413":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Request body too large
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationError"
-          description: Invalid request fields
-      summary: Report session
       tags: []
   /rest/v1/items/{id}/spend:
     post:
@@ -3680,165 +3244,6 @@ paths:
           description: Invalid request fields
       summary: Read transcript
       tags: []
-    post:
-      callbacks: {}
-      deprecated: false
-      operationId: append_transcript
-      parameters:
-        - description: Resource identifier
-          in: path
-          name: id
-          required: true
-          schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              additionalProperties: false
-              properties:
-                attempt:
-                  description: Defaults to the current attempt when out of range
-                  type: integer
-                file:
-                  description: Dedupe file ID, paired with from
-                  format: uuid
-                  type: string
-                from:
-                  format: int64
-                  maximum: 9223372036854775807
-                  minimum: 0
-                  type: integer
-                jsonl:
-                  description: Transcript bytes as a string, at most 1,048,576 bytes
-                  maxLength: 1048576
-                  minLength: 1
-                  type: string
-                turn:
-                  maximum: 2147483647
-                  minimum: 0
-                  type: integer
-              required:
-                - jsonl
-                - turn
-              type: object
-        description: Transcript part
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                additionalProperties: false
-                properties:
-                  data:
-                    additionalProperties: false
-                    properties:
-                      attempt:
-                        minimum: 1
-                        type: integer
-                      created_at:
-                        format: date-time
-                        type: string
-                      id:
-                        format: uuid
-                        nullable: true
-                        type: string
-                      seq:
-                        format: int64
-                        maximum: 9223372036854775807
-                        minimum: 0
-                        type: integer
-                      size:
-                        minimum: 0
-                        type: integer
-                      turn:
-                        minimum: 0
-                        type: integer
-                      work_item_id:
-                        format: uuid
-                        type: string
-                    required:
-                      - attempt
-                      - created_at
-                      - id
-                      - seq
-                      - size
-                      - turn
-                      - work_item_id
-                    type: object
-                required:
-                  - data
-                type: object
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Malformed request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Missing or invalid bearer credential
-          headers:
-            WWW-Authenticate:
-              schema:
-                enum:
-                  - Bearer
-                type: string
-              style: simple
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation forbidden for this principal
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Resource absent or outside this principal's scope
-        "406":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Only application/json is available
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation conflicts with current state
-        "413":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Request body too large
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationError"
-          description: Invalid request fields
-      summary: Append transcript
-      tags: []
   /rest/v1/items/{id}/wake:
     get:
       callbacks: {}
@@ -3897,536 +3302,6 @@ paths:
                 $ref: "#/components/schemas/Error"
           description: Item not found
       summary: Stream Work Item wakes
-      tags: []
-  /rest/v1/items/{item_id}/approval-diagnostics/{request_id}:
-    put:
-      callbacks: {}
-      deprecated: false
-      description: Item bearer. Send the current Run. Record an untranslatable permission in Work Item history. Use a stable request UUID per callback.
-      operationId: record_approval_diagnostic
-      parameters:
-        - description: Resource identifier
-          in: path
-          name: item_id
-          required: true
-          schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
-        - description: Resource identifier
-          in: path
-          name: request_id
-          required: true
-          schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              additionalProperties: false
-              properties:
-                run:
-                  format: int64
-                  maximum: 9223372036854775807
-                  minimum: 0
-                  type: integer
-                tool_name:
-                  minLength: 1
-                  type: string
-              required:
-                - run
-                - tool_name
-              type: object
-        description: Request attributes
-        required: true
-      responses:
-        "204":
-          description: Diagnostic recorded or identical retry
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Malformed request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Missing or invalid bearer credential
-          headers:
-            WWW-Authenticate:
-              schema:
-                enum:
-                  - Bearer
-                type: string
-              style: simple
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation forbidden for this principal
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Resource absent or outside this principal's scope
-        "406":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Only application/json is available
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: The run is not the Run the Runtime recorded, or the Work Item ended
-        "413":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Request body too large
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationError"
-          description: Invalid request fields
-      summary: Record approval diagnostic
-      tags: []
-  /rest/v1/items/{item_id}/approval-requests:
-    post:
-      callbacks: {}
-      deprecated: false
-      description: Item bearer. Send the current Run. Use a stable request ID per callback. An identical retry returns the original record.
-      operationId: raise_approval_request
-      parameters:
-        - description: Resource identifier
-          in: path
-          name: item_id
-          required: true
-          schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              additionalProperties: false
-              properties:
-                arguments:
-                  description: Any JSON value. Null indicates unavailable tool input.
-                  nullable: true
-                offered_actions:
-                  description: Must contain reject and at least one supported allow.
-                  items:
-                    enum:
-                      - allow_once
-                      - reject
-                      - allow_for_work_item
-                    type: string
-                  maxItems: 3
-                  minItems: 2
-                  not:
-                    items:
-                      enum:
-                        - allow_once
-                        - allow_for_work_item
-                      type: string
-                    type: array
-                  type: array
-                  uniqueItems: true
-                reason:
-                  nullable: true
-                  type: string
-                request_id:
-                  format: uuid
-                  type: string
-                run:
-                  format: int64
-                  maximum: 9223372036854775807
-                  minimum: 0
-                  type: integer
-                title:
-                  minLength: 1
-                  type: string
-                tool_name:
-                  minLength: 1
-                  type: string
-              required:
-                - arguments
-                - offered_actions
-                - reason
-                - request_id
-                - run
-                - title
-                - tool_name
-              type: object
-        description: Request attributes
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                additionalProperties: false
-                properties:
-                  data:
-                    $ref: "#/components/schemas/ApprovalRequest"
-                required:
-                  - data
-                type: object
-          description: Identical retry
-        "201":
-          content:
-            application/json:
-              schema:
-                additionalProperties: false
-                properties:
-                  data:
-                    $ref: "#/components/schemas/ApprovalRequest"
-                required:
-                  - data
-                type: object
-          description: Created
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Malformed request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Missing or invalid bearer credential
-          headers:
-            WWW-Authenticate:
-              schema:
-                enum:
-                  - Bearer
-                type: string
-              style: simple
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation forbidden for this principal
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Resource absent or outside this principal's scope
-        "406":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Only application/json is available
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation conflicts with current state
-        "413":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Request body too large
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationError"
-          description: Invalid request fields
-      summary: Raise approval request
-      tags: []
-  /rest/v1/items/{item_id}/approval-requests/{id}:
-    get:
-      callbacks: {}
-      deprecated: false
-      description: Item bearer. Send the current Run. Reads a request of that Run before delivering a callback decision.
-      operationId: get_runner_approval_request
-      parameters:
-        - description: Resource identifier
-          in: path
-          name: item_id
-          required: true
-          schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
-        - description: Resource identifier
-          in: path
-          name: id
-          required: true
-          schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
-        - description: Run of the Runner
-          in: query
-          name: run
-          required: true
-          schema:
-            format: int64
-            maximum: 9223372036854775807
-            minimum: 0
-            type: integer
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                additionalProperties: false
-                properties:
-                  data:
-                    $ref: "#/components/schemas/ApprovalRequest"
-                required:
-                  - data
-                type: object
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Malformed request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Missing or invalid bearer credential
-          headers:
-            WWW-Authenticate:
-              schema:
-                enum:
-                  - Bearer
-                type: string
-              style: simple
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation forbidden for this principal
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Resource absent or outside this principal's scope
-        "406":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Only application/json is available
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation conflicts with current state
-        "413":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Request body too large
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationError"
-          description: Invalid request fields
-      summary: Get runner approval request
-      tags: []
-  /rest/v1/items/{item_id}/approval-requests/{id}/close:
-    put:
-      callbacks: {}
-      deprecated: false
-      description: Item bearer. Send the current Run. Withdraws a lost callback of that Run and preserves any recorded answer.
-      operationId: close_approval_request
-      parameters:
-        - description: Resource identifier
-          in: path
-          name: item_id
-          required: true
-          schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
-        - description: Resource identifier
-          in: path
-          name: id
-          required: true
-          schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              additionalProperties: false
-              properties:
-                run:
-                  format: int64
-                  maximum: 9223372036854775807
-                  minimum: 0
-                  type: integer
-              required:
-                - run
-              type: object
-        description: Request attributes
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                additionalProperties: false
-                properties:
-                  data:
-                    $ref: "#/components/schemas/ApprovalRequest"
-                required:
-                  - data
-                type: object
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Malformed request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Missing or invalid bearer credential
-          headers:
-            WWW-Authenticate:
-              schema:
-                enum:
-                  - Bearer
-                type: string
-              style: simple
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation forbidden for this principal
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Resource absent or outside this principal's scope
-        "406":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Only application/json is available
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation conflicts with current state
-        "413":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Request body too large
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationError"
-          description: Invalid request fields
-      summary: Close approval request
       tags: []
   /rest/v1/items/{item_id}/blockers:
     post:
@@ -8311,6 +7186,996 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
           description: Invalid request fields
       summary: Mint runner token
+      tags: []
+  /runtime/v1/runner/approval-diagnostics/{request_id}:
+    put:
+      callbacks: {}
+      deprecated: false
+      description: Runner token. Send the current Run. Record an untranslatable permission in Work Item history. Use a stable request UUID per callback.
+      operationId: record_approval_diagnostic
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: request_id
+          required: true
+          schema:
+            anyOf:
+              - format: uuid
+                type: string
+              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                run:
+                  format: int64
+                  maximum: 9223372036854775807
+                  minimum: 0
+                  type: integer
+                tool_name:
+                  minLength: 1
+                  type: string
+              required:
+                - run
+                - tool_name
+              type: object
+        description: Request attributes
+        required: true
+      responses:
+        "204":
+          description: Diagnostic recorded or identical retry
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: The run is not the Run the Runtime recorded, or the Work Item ended
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Record approval diagnostic
+      tags: []
+  /runtime/v1/runner/approval-requests:
+    post:
+      callbacks: {}
+      deprecated: false
+      description: Runner token. Send the current Run. Use a stable request ID per callback. An identical retry returns the original record.
+      operationId: raise_approval_request
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                arguments:
+                  description: Any JSON value. Null indicates unavailable tool input.
+                  nullable: true
+                offered_actions:
+                  description: Must contain reject and at least one supported allow.
+                  items:
+                    enum:
+                      - allow_once
+                      - reject
+                      - allow_for_work_item
+                    type: string
+                  maxItems: 3
+                  minItems: 2
+                  not:
+                    items:
+                      enum:
+                        - allow_once
+                        - allow_for_work_item
+                      type: string
+                    type: array
+                  type: array
+                  uniqueItems: true
+                reason:
+                  nullable: true
+                  type: string
+                request_id:
+                  format: uuid
+                  type: string
+                run:
+                  format: int64
+                  maximum: 9223372036854775807
+                  minimum: 0
+                  type: integer
+                title:
+                  minLength: 1
+                  type: string
+                tool_name:
+                  minLength: 1
+                  type: string
+              required:
+                - arguments
+                - offered_actions
+                - reason
+                - request_id
+                - run
+                - title
+                - tool_name
+              type: object
+        description: Request attributes
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ApprovalRequest"
+                required:
+                  - data
+                type: object
+          description: Identical retry
+        "201":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ApprovalRequest"
+                required:
+                  - data
+                type: object
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Raise approval request
+      tags: []
+  /runtime/v1/runner/approval-requests/{id}:
+    get:
+      callbacks: {}
+      deprecated: false
+      description: Runner token. Send the current Run. Reads a request of that Run before delivering a callback decision.
+      operationId: get_runner_approval_request
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            anyOf:
+              - format: uuid
+                type: string
+              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+        - description: Run of the Runner
+          in: query
+          name: run
+          required: true
+          schema:
+            format: int64
+            maximum: 9223372036854775807
+            minimum: 0
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ApprovalRequest"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Get runner approval request
+      tags: []
+  /runtime/v1/runner/approval-requests/{id}/close:
+    put:
+      callbacks: {}
+      deprecated: false
+      description: Runner token. Send the current Run. Withdraws a lost callback of that Run and preserves any recorded answer.
+      operationId: close_approval_request
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            anyOf:
+              - format: uuid
+                type: string
+              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                run:
+                  format: int64
+                  maximum: 9223372036854775807
+                  minimum: 0
+                  type: integer
+              required:
+                - run
+              type: object
+        description: Request attributes
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ApprovalRequest"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Close approval request
+      tags: []
+  /runtime/v1/runner/heartbeat:
+    put:
+      callbacks: {}
+      deprecated: false
+      operationId: runner_heartbeat
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                run:
+                  minimum: 0
+                  type: integer
+              required:
+                - run
+              type: object
+        description: Request attributes
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Runner"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Runner heartbeat
+      tags: []
+  /runtime/v1/runner/parked:
+    put:
+      callbacks: {}
+      deprecated: false
+      operationId: park_runner
+      parameters: []
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Park runner
+      tags: []
+  /runtime/v1/runner/session:
+    put:
+      callbacks: {}
+      deprecated: false
+      operationId: report_session
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - additionalProperties: false
+                  properties:
+                    run:
+                      minimum: 0
+                      type: integer
+                    status:
+                      enum:
+                        - working
+                      type: string
+                    turn:
+                      minimum: 1
+                      type: integer
+                  required:
+                    - run
+                    - status
+                  type: object
+                - additionalProperties: false
+                  properties:
+                    reason:
+                      maxLength: 2000
+                      nullable: true
+                      type: string
+                    run:
+                      minimum: 0
+                      type: integer
+                    status:
+                      enum:
+                        - idle
+                      type: string
+                  required:
+                    - run
+                    - status
+                  type: object
+                - additionalProperties: false
+                  properties:
+                    reason:
+                      maxLength: 2000
+                      nullable: true
+                      type: string
+                    run:
+                      minimum: 0
+                      type: integer
+                    status:
+                      enum:
+                        - waiting
+                      type: string
+                    turn:
+                      minimum: 1
+                      type: integer
+                    until:
+                      format: date-time
+                      type: string
+                    waiting_for:
+                      maxLength: 200
+                      minLength: 1
+                      not:
+                        enum:
+                          - approval
+                        type: string
+                      type: string
+                  required:
+                    - run
+                    - status
+                    - waiting_for
+                  type: object
+                - additionalProperties: false
+                  properties:
+                    run:
+                      minimum: 0
+                      type: integer
+                    status:
+                      enum:
+                        - waiting
+                      type: string
+                    turn:
+                      minimum: 1
+                      type: integer
+                    waiting_for:
+                      enum:
+                        - approval
+                      type: string
+                  required:
+                    - run
+                    - status
+                    - turn
+                    - waiting_for
+                  type: object
+                - additionalProperties: false
+                  properties:
+                    reason:
+                      maxLength: 2000
+                      nullable: true
+                      type: string
+                    retries:
+                      description: Must be at least retry.
+                      minimum: 1
+                      type: integer
+                    retry:
+                      minimum: 1
+                      type: integer
+                    run:
+                      minimum: 0
+                      type: integer
+                    status:
+                      enum:
+                        - retrying
+                      type: string
+                    turn:
+                      minimum: 1
+                      type: integer
+                    until:
+                      format: date-time
+                      type: string
+                  required:
+                    - retries
+                    - retry
+                    - run
+                    - status
+                    - until
+                  type: object
+                - additionalProperties: false
+                  properties:
+                    reason:
+                      maxLength: 2000
+                      minLength: 1
+                      type: string
+                    run:
+                      minimum: 0
+                      type: integer
+                    setup_output:
+                      description: Private output tail for Work Order viewers.
+                      maxLength: 2000
+                      type: string
+                    status:
+                      enum:
+                        - gave_up
+                      type: string
+                    turn:
+                      minimum: 1
+                      type: integer
+                  required:
+                    - reason
+                    - run
+                    - status
+                  type: object
+              type: object
+        description: Request attributes
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Runner"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Report session
+      tags: []
+  /runtime/v1/runner/transcript:
+    post:
+      callbacks: {}
+      deprecated: false
+      operationId: append_transcript
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                attempt:
+                  description: Defaults to the current attempt when out of range
+                  type: integer
+                file:
+                  description: Dedupe file ID, paired with from
+                  format: uuid
+                  type: string
+                from:
+                  format: int64
+                  maximum: 9223372036854775807
+                  minimum: 0
+                  type: integer
+                jsonl:
+                  description: Transcript bytes as a string, at most 1,048,576 bytes
+                  maxLength: 1048576
+                  minLength: 1
+                  type: string
+                turn:
+                  maximum: 2147483647
+                  minimum: 0
+                  type: integer
+              required:
+                - jsonl
+                - turn
+              type: object
+        description: Transcript part
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    additionalProperties: false
+                    properties:
+                      attempt:
+                        minimum: 1
+                        type: integer
+                      created_at:
+                        format: date-time
+                        type: string
+                      id:
+                        format: uuid
+                        nullable: true
+                        type: string
+                      seq:
+                        format: int64
+                        maximum: 9223372036854775807
+                        minimum: 0
+                        type: integer
+                      size:
+                        minimum: 0
+                        type: integer
+                      turn:
+                        minimum: 0
+                        type: integer
+                      work_item_id:
+                        format: uuid
+                        type: string
+                    required:
+                      - attempt
+                      - created_at
+                      - id
+                      - seq
+                      - size
+                      - turn
+                      - work_item_id
+                    type: object
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Append transcript
       tags: []
 components:
   schemas:

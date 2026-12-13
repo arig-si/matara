@@ -4,6 +4,7 @@ defmodule MataraWeb.OrdersLiveTest do
   import Phoenix.LiveViewTest
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -87,7 +88,9 @@ defmodule MataraWeb.OrdersLiveTest do
     assert {:ok, view, html} = live(ctx.conn, ~p"/orders")
     assert titles(html) == [plain.title, waiting.title]
 
-    raise_approval(runner(waiting), waiting)
+    runner(waiting)
+
+    raise_approval(waiting)
 
     html = render(view)
     assert titles(html) == [waiting.title, plain.title]
@@ -149,15 +152,15 @@ defmodule MataraWeb.OrdersLiveTest do
 
   defp runner(%{root_item_id: root}) do
     assert {:ok, %{token: token}} =
-             Runtime.mint_runner_token(root, %{"run" => 1})
+             Runtime.mint_runner_token(Scope.system(), root, %{"run" => 1})
 
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
   end
 
-  defp raise_approval(runner, %{root_item_id: item}) do
+  defp raise_approval(%{root_item_id: item}) do
     assert {:ok, :created, _} =
-             Runtime.raise_approval_request(runner, item, %{
+             Runtime.raise_approval_request(Scope.system(), item, %{
                "run" => 1,
                "request_id" => Ecto.UUID.generate(),
                "tool_name" => "record",

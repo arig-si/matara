@@ -113,15 +113,15 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     } = context
 
     runtime_resource(runtime, :put, item <> "/run/state", %{"value" => "running", "run" => 1})
-    report_path = item <> "/session"
+    report_path = "/runner/session"
     report = %{"status" => "gave_up", "run" => 1, "reason" => @reason, "setup_output" => @tail}
 
-    assert response(request(runner, :put, report_path, %{report | "run" => 0}), 409)
+    assert response(runtime_request(runner, :put, report_path, %{report | "run" => 0}), 409)
 
     for bad <- [nil, 7, String.duplicate("é", 2_001)] do
       assert %{"errors" => %{"setup_output" => [_]}} =
                runner
-               |> request(:put, report_path, %{report | "setup_output" => bad})
+               |> runtime_request(:put, report_path, %{report | "setup_output" => bad})
                |> json_response(422)
     end
 
@@ -130,14 +130,14 @@ defmodule MataraWeb.Rest.SetupFailureTest do
           %{"status" => "waiting", "waiting_for" => "approval", "run" => 1, "setup_output" => ""}
         ] do
       assert %{"errors" => %{"setup_output" => [_]}} =
-               runner |> request(:put, report_path, body) |> json_response(422)
+               runner |> runtime_request(:put, report_path, body) |> json_response(422)
     end
 
     WorkProjections.settle(projections)
-    watch_session_telemetry(child)
+    watch_session_telemetry()
 
     assert %{"blocker" => %{"reason" => "gave_up"}} =
-             receipt = resource(runner, :put, report_path, report)
+             receipt = runtime_resource(runner, :put, report_path, report)
 
     WorkProjections.settle(projections)
 
@@ -156,7 +156,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     ciphertext = Repo.get!(CurrentRun, child).setup_output_ciphertext
     assert is_binary(ciphertext)
     refute ciphertext =~ "setup-output-marker"
-    assert resource(runner, :put, report_path, report) == receipt
+    assert runtime_resource(runner, :put, report_path, report) == receipt
 
     viewer = :viewer |> user() |> user_token() |> Map.fetch!(:token)
     assert %{"setup_output" => @tail} = resource(viewer, :get, item)
@@ -183,14 +183,14 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     assert inbox =~ @reason
     refute inbox =~ "setup-output-marker"
 
-    resource(runner, :put, report_path, Map.delete(report, "setup_output"))
+    runtime_resource(runner, :put, report_path, Map.delete(report, "setup_output"))
     assert %{"setup_output" => nil} = resource(owner, :get, item)
 
-    resource(runner, :put, report_path, %{report | "setup_output" => ""})
+    runtime_resource(runner, :put, report_path, %{report | "setup_output" => ""})
     assert %{"setup_output" => ""} = resource(owner, :get, item)
     resource(lead_runner, :post, item <> "/actions/retry")
     WorkProjections.settle(projections)
-    resource(runner, :put, report_path, %{report | "setup_output" => ""})
+    runtime_resource(runner, :put, report_path, %{report | "setup_output" => ""})
     assert %{"setup_output" => nil} = resource(owner, :get, item)
   end
 
@@ -198,7 +198,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
        %{owner: owner, runtime: runtime, runner: runner, child: child, item: item} do
     runtime_resource(runtime, :put, item <> "/run/state", %{"value" => "running", "run" => 1})
     report = %{"status" => "gave_up", "run" => 1, "reason" => @reason, "setup_output" => @tail}
-    resource(runner, :put, item <> "/session", report)
+    runtime_resource(runner, :put, "/runner/session", report)
     assert %{"setup_output" => @tail} = resource(owner, :get, item)
 
     ciphertext = Phoenix.Token.encrypt(MataraWeb.Endpoint, "work item setup output", @tail)
@@ -217,7 +217,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     assert %{"state" => "in_work", "blocked" => false} = resource(ctx.owner, :get, path)
     assert [%{"state" => "in_work", "blocked" => false}] = resource(ctx.owner, :get, "/orders")
 
-    resource(ctx.lead_runner, :put, "/items/#{ctx.root}/session", %{
+    runtime_resource(ctx.lead_runner, :put, "/runner/session", %{
       "status" => "gave_up",
       "run" => 1,
       "reason" => @reason
@@ -237,16 +237,16 @@ defmodule MataraWeb.Rest.SetupFailureTest do
              json_response(list, 200)
   end
 
-  defp watch_session_telemetry(item_id) do
+  defp watch_session_telemetry do
     id = {__MODULE__, self()}
     events = for phase <- [:start, :stop], do: [:phoenix, :router_dispatch, phase]
 
-    :ok = :telemetry.attach_many(id, events, &__MODULE__.receive_params/4, {self(), item_id})
+    :ok = :telemetry.attach_many(id, events, &__MODULE__.receive_params/4, self())
     on_exit(fn -> :telemetry.detach(id) end)
   end
 
-  def receive_params([:phoenix, :router_dispatch, phase], _, %{conn: conn}, {test, id}) do
-    if conn.path_info == ["rest", "v1", "items", id, "session"] do
+  def receive_params([:phoenix, :router_dispatch, phase], _, %{conn: conn}, test) do
+    if conn.path_info == ["runtime", "v1", "runner", "session"] do
       send(test, {:router_params, phase, conn.body_params, conn.params})
     end
   end
