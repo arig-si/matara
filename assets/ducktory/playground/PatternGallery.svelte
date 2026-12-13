@@ -9,10 +9,8 @@
     Table,
     TableBody,
     TableCell,
-    TableHead,
-    TableHeaderCell,
     TableRow,
-    TableSectionRow,
+    TableSection,
     Timestamp,
     TopBar,
     buttonVariants,
@@ -54,21 +52,16 @@
   </Panel>
 
   <Panel label="Table" class="lg:col-span-2">
-    <Table label="Ducks by pond">
-      <TableHead>
-        <TableRow>
-          <TableHeaderCell>Duck</TableHeaderCell>
-          <TableHeaderCell>Role</TableHeaderCell>
-          <TableHeaderCell align="right">Loaves</TableHeaderCell>
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        <TableSectionRow columns={3}>North pond</TableSectionRow>
+    <Table label="Ducks by pond" columns={[{ label: 'Duck' }, { label: 'Role' }, { label: 'Loaves', align: 'right' }]}>
+      <TableSection>
+        {#snippet heading()}North pond{/snippet}
         <TableRow><TableCell>Puddles</TableCell><TableCell>Drainer</TableCell><TableCell align="right">4</TableCell></TableRow>
         <TableRow><TableCell>Waddles</TableCell><TableCell>Gardener</TableCell><TableCell align="right">12</TableCell></TableRow>
-        <TableSectionRow columns={3}>South pond</TableSectionRow>
+      </TableSection>
+      <TableSection>
+        {#snippet heading()}South pond{/snippet}
         <TableRow><TableCell>Bill</TableCell><TableCell>Painter</TableCell><TableCell align="right">1</TableCell></TableRow>
-      </TableBody>
+      </TableSection>
     </Table>
   </Panel>
 

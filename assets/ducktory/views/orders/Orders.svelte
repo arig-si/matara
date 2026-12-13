@@ -1,11 +1,6 @@
 <script lang="ts" module>
+  import type { Moment } from '../../design-system'
   import type { OrderState } from './StateBadge.svelte'
-
-  export interface Moment {
-    datetime: string
-    label: string
-    exact: string
-  }
 
   export interface Order {
     id: string
@@ -32,10 +27,8 @@
     Table,
     TableBody,
     TableCell,
-    TableHead,
-    TableHeaderCell,
     TableRow,
-    TableSectionRow,
+    TableSection,
     Timestamp,
     cn,
   } from '../../design-system'
@@ -65,6 +58,15 @@
       .filter((section) => section.orders.length > 0),
   )
 
+  const columns = [
+    { label: 'Work Order', class: 'w-[36%]' },
+    { label: 'Floor', class: 'w-[16%]' },
+    { label: 'State' },
+    { label: 'Submitted' },
+    { label: 'Ended' },
+    { label: 'Spend / Budget', align: 'right' as const, class: 'whitespace-nowrap' },
+  ]
+
   const waiting = (count: number, one: string, many: string) => `Needs you · ${count} ${count === 1 ? one : many}`
 </script>
 
@@ -78,26 +80,16 @@
       <PromptForUserAgent opening="Submit your first Work Order" prompt={firstWorkOrderPrompt} />
     </EmptyState>
   {:else}
-    <Table label="Work Orders" class="min-w-3xl">
-      <TableHead>
-        <TableRow>
-          <TableHeaderCell class="w-[36%]">Work Order</TableHeaderCell>
-          <TableHeaderCell class="w-[16%]">Floor</TableHeaderCell>
-          <TableHeaderCell>State</TableHeaderCell>
-          <TableHeaderCell>Submitted</TableHeaderCell>
-          <TableHeaderCell>Ended</TableHeaderCell>
-          <TableHeaderCell align="right" class="whitespace-nowrap">Spend / Budget</TableHeaderCell>
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        {#each sections as section (section.key)}
-          <TableSectionRow columns={6}>
+    <Table label="Work Orders" {columns} class="min-w-3xl">
+      {#each sections as section (section.key)}
+        <TableSection>
+          {#snippet heading()}
             <span class={section.key === 'needs-you' ? 'text-brand-strong' : 'text-muted-foreground'}>{section.label}</span>
-          </TableSectionRow>
+          {/snippet}
           {#each section.orders as order (order.id)}
             <TableRow class={cn(order.section === 'ended' && 'text-muted-foreground')}>
               <TableCell class="wrap-break-word">
-                <a {...navigate(order.href)} class={cn('underline decoration-brand decoration-2 underline-offset-4 hover:decoration-ink', order.section !== 'ended' && 'font-semibold')}>
+                <a id="order-link-{order.id}" {...navigate(order.href)} class={cn('underline decoration-brand decoration-2 underline-offset-4 hover:decoration-ink', order.section !== 'ended' && 'font-semibold')}>
                   {order.title}
                 </a>
               </TableCell>
@@ -116,16 +108,16 @@
                 {/if}
               </TableCell>
               <TableCell class="whitespace-nowrap">
-                {#if order.created}<Timestamp {...order.created} />{/if}
+                {#if order.created}<Timestamp id="order-submitted-{order.id}" {...order.created} />{/if}
               </TableCell>
               <TableCell class="whitespace-nowrap">
-                {#if order.ended}<Timestamp {...order.ended} />{/if}
+                {#if order.ended}<Timestamp id="order-ended-{order.id}" {...order.ended} />{/if}
               </TableCell>
               <TableCell align="right" class="whitespace-nowrap">{order.spent} / {order.budget}</TableCell>
             </TableRow>
           {/each}
-        {/each}
-      </TableBody>
+        </TableSection>
+      {/each}
     </Table>
   {/if}
 

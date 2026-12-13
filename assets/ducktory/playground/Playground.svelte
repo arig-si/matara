@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { useLiveNavigation, type Live } from 'live_svelte'
+  import type { Live } from 'live_svelte'
   import type { ComponentProps } from 'svelte'
-  import { Logo, Tabs, TabsList, TabsPanel, TabsTab } from '../design-system'
+  import { Logo, buttonVariants } from '../design-system'
+  import { patch } from '../views/shared/links'
   import BrandBoard from './BrandBoard.svelte'
   import ComponentGallery from './ComponentGallery.svelte'
   import PatternGallery from './PatternGallery.svelte'
@@ -16,32 +17,38 @@
 
   let { tab, live, ...views }: Props = $props()
 
-  const { patch } = useLiveNavigation()
-  const showTab = (value: string | null) => patch(`/dev/playground?tab=${value}`)
+  const tabs = [
+    { value: 'brand', label: 'Brand' },
+    { value: 'components', label: 'Components' },
+    { value: 'views', label: 'Views' },
+  ]
 </script>
 
 <div class="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-8">
-  <Tabs bind:value={() => tab, showTab} class="gap-6">
-    <header class="flex flex-wrap items-center justify-between gap-4">
-      <Logo class="text-[1.75rem]" />
-      <TabsList aria-label="Playground">
-        <TabsTab value="brand">Brand</TabsTab>
-        <TabsTab value="components">Components</TabsTab>
-        <TabsTab value="views">Views</TabsTab>
-      </TabsList>
-    </header>
-    <TabsPanel value="brand"><BrandBoard /></TabsPanel>
-    <TabsPanel value="components" class="flex flex-col gap-4">
-      <ComponentGallery />
-      <PatternGallery />
-    </TabsPanel>
-    <TabsPanel value="views">
-      <ViewGallery
-        {...views}
-        onLoadMore={() => live?.pushEvent('more', {})}
-        onReorder={() => live?.pushEvent('reorder', {})}
-        onFlash={(kind) => live?.pushEvent('flash', { kind })}
-      />
-    </TabsPanel>
-  </Tabs>
+  <header class="flex flex-wrap items-center justify-between gap-4">
+    <Logo class="text-[1.75rem]" />
+    <nav aria-label="Playground" class="flex gap-2">
+      {#each tabs as entry (entry.value)}
+        <a
+          {...patch(`/dev/playground?tab=${entry.value}`)}
+          aria-current={tab === entry.value ? 'page' : undefined}
+          class={buttonVariants({ variant: tab === entry.value ? 'primary' : 'outline', size: 'sm' })}>{entry.label}</a
+        >
+      {/each}
+    </nav>
+  </header>
+
+  {#if tab === 'brand'}
+    <BrandBoard />
+  {:else if tab === 'components'}
+    <ComponentGallery />
+    <PatternGallery />
+  {:else}
+    <ViewGallery
+      {...views}
+      onLoadMore={() => live?.pushEvent('more', {})}
+      onReorder={() => live?.pushEvent('reorder', {})}
+      onFlash={(kind) => live?.pushEvent('flash', { kind })}
+    />
+  {/if}
 </div>
