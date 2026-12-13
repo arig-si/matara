@@ -105,11 +105,11 @@ defmodule Matara.MixProject do
       "assets.setup": [
         "tailwind.install --if-missing",
         "esbuild.install --if-missing",
-        "matara.npm.ci"
+        "matara.assets.install_npm"
       ],
       "assets.build": ["compile", "tailwind matara", "esbuild matara", "matara.volt.build"],
       "assets.deploy": [
-        "matara.npm.ci",
+        "matara.assets.install_npm",
         "tailwind matara --minify",
         "esbuild matara --minify",
         "matara.volt.build",

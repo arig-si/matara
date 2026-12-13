@@ -1,4 +1,4 @@
-defmodule Mix.Tasks.Matara.Npm.Ci do
+defmodule Mix.Tasks.Matara.Assets.InstallNpm do
   @shortdoc "Installs the npm packages in assets/ from the lockfile, without Node.js"
   @moduledoc false
 
