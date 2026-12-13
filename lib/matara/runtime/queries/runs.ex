@@ -42,7 +42,7 @@ defmodule Matara.Runtime.Queries.Runs do
 
   def authenticate_runner_token(%AccessToken{} = token) do
     with {:ok, runner} <- RunnerPrincipal.from_principal(token.principal),
-         {:item, {:ok, item}} <- {:item, Work.fetch_work_item(runner.item_id)},
+         {:item, {:ok, item}} <- {:item, Work.find_work_item(runner.item_id)},
          :ok <- check_lifetime(item) do
       {:ok, runner_scope(token, runner)}
     else
