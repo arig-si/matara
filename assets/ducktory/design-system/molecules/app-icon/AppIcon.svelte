@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements'
-  import { cn } from '../utils'
-  import DuckIcon, { type DuckMood } from './DuckIcon.svelte'
+  import { cn } from '../../utils'
+  import DuckIcon, { type DuckMood } from '../../atoms/duck-icon/DuckIcon.svelte'
 
   interface Props extends HTMLAttributes<HTMLSpanElement> {
     mood?: DuckMood

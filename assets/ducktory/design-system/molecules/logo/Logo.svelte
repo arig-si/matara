@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements'
-  import { cn } from '../utils'
-  import DuckIcon, { type DuckMood } from './DuckIcon.svelte'
-  import Wordmark from './Wordmark.svelte'
+  import { cn } from '../../utils'
+  import DuckIcon, { type DuckMood } from '../../atoms/duck-icon/DuckIcon.svelte'
+  import Wordmark from '../../atoms/wordmark/Wordmark.svelte'
 
   interface Props extends HTMLAttributes<HTMLSpanElement> {
     /** horizontal: duck left of the wordmark. stacked: duck above it. */

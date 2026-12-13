@@ -1,5 +1,0 @@
-export { default as DuckIcon, type DuckMood, type DuckVariant } from './DuckIcon.svelte'
-export { default as Wordmark } from './Wordmark.svelte'
-export { default as Logo } from './Logo.svelte'
-export { default as AppIcon } from './AppIcon.svelte'
-export { default as DuckLoader } from './DuckLoader.svelte'

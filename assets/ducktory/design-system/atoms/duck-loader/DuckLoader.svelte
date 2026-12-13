@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements'
-  import { cn } from '../utils'
+  import { cn } from '../../utils'
   import { DUCK_LOADER_FRAMES, duckLoaderSprite } from './duck-loader-sprite'
 
   interface Props extends HTMLAttributes<HTMLSpanElement> {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements'
-  import DuckIcon from '../../brand/DuckIcon.svelte'
-  import Tooltip from '../tooltip/Tooltip.svelte'
+  import DuckIcon from '../../atoms/duck-icon/DuckIcon.svelte'
+  import Tooltip from '../../atoms/tooltip/Tooltip.svelte'
   import { cn } from '../../utils'
   import {
     formatClock,

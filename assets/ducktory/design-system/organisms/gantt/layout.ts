@@ -1,4 +1,4 @@
-import type { DuckMood } from '../../brand/DuckIcon.svelte'
+import type { DuckMood } from '../../atoms/duck-icon/DuckIcon.svelte'
 
 export type GanttStatus = 'todo' | 'doing' | 'done'
 

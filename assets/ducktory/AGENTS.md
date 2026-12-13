@@ -34,8 +34,10 @@ assets/
       tokens.css     raw brand values (--dt-*)
       theme.css      semantic tokens (shadcn names) + Tailwind @theme mapping
       styles.css     the one global stylesheet: layer.css, Tailwind, font, tokens, theme
-      brand/         DuckIcon (4 moods), Wordmark, Logo lockups, AppIcon, DuckLoader
-      components/    one folder per component, each with an index.ts
+      atoms/         one folder per component, each with an index.ts
+      molecules/
+      organisms/
+      templates/     created with the first template
       index.ts       public entry: import everything from here
     views/           portable application views (props in, callbacks out)
     playground/      mock data and galleries, in development builds only
@@ -44,6 +46,48 @@ assets/
     server.js        server rendering entry
     app.css          Tailwind entry
 ```
+
+## Levels
+
+- **Tokens**: values, not components.
+- **Atoms**: one control or mark that cannot be split into smaller components of ours.
+- **Molecules**: a few atoms composed to do one job, used inside a section.
+- **Organisms**: a section of a page that stands on its own.
+- **Templates**: page layouts with slots and no data.
+- **Views**: a real page, a template filled with organisms and real data.
+
+Imports only go downward; nothing imports from a level above. Atoms to templates
+know nothing about the product's domain (Work Orders, Floors, Stations) or about
+LiveView. Only views receive `live` and domain data. Domain-specific components
+live beside their view under `views/<page>/`, or `views/shared/` when a second
+page needs one.
+
+Classify by what a component is for the page, not by how it is built or how big it
+is. A compound component (`Card` and its parts) is one unit in one folder.
+
+| Component | Level |
+| --- | --- |
+| Badge | atom |
+| Button | atom |
+| Checkbox | atom |
+| DuckIcon | atom |
+| DuckLoader | atom |
+| Input | atom |
+| Radio | atom |
+| Select | atom |
+| Separator | atom |
+| Switch | atom |
+| Textarea | atom |
+| Tooltip | atom |
+| Wordmark | atom |
+| AppIcon | molecule |
+| Card | molecule |
+| Dialog | molecule |
+| Field | molecule |
+| Logo | molecule |
+| Menu | molecule |
+| Tabs | molecule |
+| Gantt | organism |
 
 A new component rendered from LiveView is added to `components.js`. The
 development build uses `playground/components.js`, which adds the playground to it.
@@ -58,7 +102,7 @@ development build uses `playground/components.js`, which adds the playground to 
   backgrounds; use `text-brand-strong` when text must read as orange.
 - Focus rings are Ink (`--ring`). Orange fails 3:1 on paper.
 - Contrast: 4.5:1 for text, 3:1 for control edges, focus rings and state fills.
-- Wrap UI SDK parts in `src/design-system/components/<name>/`, typed with
+- Wrap UI SDK parts in `design-system/<level>/<name>/`, typed with
   `ComponentProps<typeof Base>`. Use `Without<T, K>` from `utils.ts` instead
   of `Omit`, which drops known keys from types with an index signature.
 - Forward bindable state (`value`, `checked`, `open`) with `$bindable()` and `bind:`.
