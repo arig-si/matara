@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Add the components the views were styling by hand (#203)
 - Show the new Work Order and Floor page summaries at dev routes (#196)
 - Name the design system's type scale and add a Link atom (#199)
 - Show the new Work Orders and Floors lists with real data at dev routes (#192)
