@@ -24,6 +24,19 @@ importing one.
 - Avoid Vite-specific APIs (`import.meta.glob`, `import.meta.env`, `?raw` imports) inside `design-system/` and `views/`.
 - Import icons by name from `@lucide/svelte` with a named import. The build replaces the barrel with the icons these files name, so `import * as` and re-exports of it do not work.
 
+## Talking to LiveView
+
+One way for each need. The playground shows them working.
+
+- Links: spread `navigate(href)` or `patch(href)` from `views/shared/links.ts` onto an anchor. The LiveView sends the `href` of each row.
+- State in the URL: the LiveView reads it in `handle_params` and passes it as a prop.
+- HTTP requests that need the session and CSRF token (log out): `views/shared/HttpForm.svelte`.
+- Flash, the lost-connection notice and the top bar: `MataraWeb.Layouts.shell`. A view never renders them.
+- Times: pass `MataraWeb.Moment.props(at, now)` and show it with `Timestamp`. Money: pass `Matara.Money.format/1`.
+- A list that reorders while the user is on it: `keepFocus` from `views/shared/keepFocus.svelte.ts`.
+
+Components are rendered on the server in QuickBEAM, which has no `Intl`.
+
 ## UI SDK
 
 Read `../node_modules/@ui-sdk/svelte/docs/llms.txt`, then only the component pages

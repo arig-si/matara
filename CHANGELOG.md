@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Add the orders and floors list views to the new Ducktory UI (#190)
 - Add a Volt asset pipeline with LiveSvelte and bring in the new design system (#187)
 
 ### Changed

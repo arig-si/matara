@@ -1,0 +1,25 @@
+<script lang="ts">
+  import { onMount, type Snippet } from 'svelte'
+  import type { HTMLFormAttributes } from 'svelte/elements'
+
+  interface Props extends Omit<HTMLFormAttributes, 'method' | 'action'> {
+    action: string
+    method?: 'post' | 'put' | 'patch' | 'delete'
+    element?: HTMLFormElement
+    children?: Snippet
+  }
+
+  let { action, method = 'post', element = $bindable(), children, ...rest }: Props = $props()
+
+  let token = $state('')
+
+  onMount(() => {
+    token = document.querySelector("meta[name='csrf-token']")?.getAttribute('content') ?? ''
+  })
+</script>
+
+<form bind:this={element} {action} method="post" {...rest}>
+  <input type="hidden" name="_csrf_token" value={token} />
+  {#if method !== 'post'}<input type="hidden" name="_method" value={method} />{/if}
+  <fieldset class="contents" disabled={!token}>{@render children?.()}</fieldset>
+</form>

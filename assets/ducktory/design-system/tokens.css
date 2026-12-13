@@ -43,6 +43,9 @@
   --dt-green-100: #dcf1e3;
   --dt-green-600: #1f8a4c;
   --dt-green-700: #176b3a;
+  --dt-amber-100: #fbefc0;
+  --dt-amber-600: #8a6a00;
+  --dt-amber-800: #5e4800;
 
   /* Type */
   --dt-font-sans: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;

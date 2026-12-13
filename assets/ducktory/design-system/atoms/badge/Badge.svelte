@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type BadgeVariant = 'neutral' | 'ink' | 'brand' | 'success' | 'destructive' | 'outline'
+  export type BadgeVariant = 'neutral' | 'ink' | 'brand' | 'success' | 'warning' | 'destructive' | 'outline'
 </script>
 
 <script lang="ts">
@@ -17,6 +17,7 @@
     ink: 'bg-ink text-paper',
     brand: 'bg-brand text-brand-foreground',
     success: 'bg-success-soft text-[var(--dt-green-700)]',
+    warning: 'bg-warning-soft text-warning-strong',
     destructive: 'bg-destructive-soft text-[var(--dt-red-700)]',
     outline: 'border-2 border-ink text-foreground',
   }
