@@ -4,6 +4,7 @@ defmodule MataraWeb.AppTopBarLiveTest do
   import Phoenix.LiveViewTest
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -59,14 +60,16 @@ defmodule MataraWeb.AppTopBarLiveTest do
     refute has_element?(bar, "[aria-label^='Needs you']")
 
     order = submit(ctx, "Delivery awaiting approval")
-    raise_approval(runner(order), order)
+    runner(order)
+    raise_approval(order)
 
     assert render(bar) =~ ~s(aria-label="Needs you: 1")
   end
 
   test "the count shows on a page that does not load Work Orders", ctx do
     order = submit(ctx, "Delivery awaiting approval")
-    raise_approval(runner(order), order)
+    runner(order)
+    raise_approval(order)
 
     {:ok, view, html} = live(ctx.conn, ~p"/users/settings")
 
@@ -99,14 +102,14 @@ defmodule MataraWeb.AppTopBarLiveTest do
   end
 
   defp runner(%{root_item_id: root}) do
-    assert {:ok, %{token: token}} = Runtime.mint_runner_token(root, %{"run" => 1})
+    assert {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), root, %{"run" => 1})
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
   end
 
-  defp raise_approval(runner, %{root_item_id: item}) do
+  defp raise_approval(%{root_item_id: item}) do
     assert {:ok, :created, _} =
-             Runtime.raise_approval_request(runner, item, %{
+             Runtime.raise_approval_request(Scope.system(), item, %{
                "run" => 1,
                "request_id" => Ecto.UUID.generate(),
                "tool_name" => "record",

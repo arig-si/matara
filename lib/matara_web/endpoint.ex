@@ -118,16 +118,14 @@ defmodule MataraWeb.Endpoint do
   @doc false
   def parse_private_rest_body(conn), do: parse_request(conn, [])
 
-  defp private_body_route?(%Plug.Conn{method: method, path_info: ["rest", "v1" | path]}) do
-    case {method, Enum.map(path, &URI.decode/1)} do
-      {"PUT", ["items", _id, "session"]} -> true
-      {"POST", ["revisions", _id, "stations"]} -> true
-      {"PATCH", ["stations", _id]} -> true
+  defp private_body_route?(%Plug.Conn{method: method, path_info: path_info}) do
+    case {method, Enum.map(path_info, &URI.decode/1)} do
+      {"PUT", ["runtime", "v1", "runner", "session"]} -> true
+      {"POST", ["rest", "v1", "revisions", _id, "stations"]} -> true
+      {"PATCH", ["rest", "v1", "stations", _id]} -> true
       _ -> false
     end
   end
-
-  defp private_body_route?(_conn), do: false
 
   defp secret_write_path?([rest, version, floors, _id, secrets, _name]) do
     Enum.map([rest, version, floors, secrets], &URI.decode/1) == [

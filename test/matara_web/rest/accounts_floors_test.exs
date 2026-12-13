@@ -309,9 +309,11 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
              })
 
     assert %{"heard" => %{"run" => 1}} =
-             resource(runner, :put, item <> "/heartbeat", %{"run" => 1})
+             runtime_resource(runner, :put, "/runner/heartbeat", %{"run" => 1})
 
-    assert runner |> request(:put, item <> "/heartbeat", %{"run" => 0}) |> json_response(409)
+    assert runner
+           |> runtime_request(:put, "/runner/heartbeat", %{"run" => 0})
+           |> json_response(409)
 
     assert runtime |> request(:get, item) |> json_response(403)
   end

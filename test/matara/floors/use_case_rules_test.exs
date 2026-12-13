@@ -42,7 +42,9 @@ defmodule Matara.Floors.UseCaseRulesTest do
 
     {:ok, %{root_work_item_id: item}} = Work.submit_work_order(member, order)
 
-    {:ok, %{token: token}} = Runtime.mint_runner_token(to_string(item), %{"run" => 1})
+    {:ok, %{token: token}} =
+      Runtime.mint_runner_token(Scope.system(), to_string(item), %{"run" => 1})
+
     {:ok, runner} = CrossContext.authenticate_token(token)
 
     %{

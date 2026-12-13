@@ -20,7 +20,7 @@ defmodule Matara.Floors.UseCases.Floors do
          do: paginate_floors(listed, page)
   end
 
-  def list_all_floors(page), do: paginate_floors(Queries.Floors.floors(), page)
+  def list_all_floors(%Scope{}, page), do: paginate_floors(Queries.Floors.floors(), page)
 
   defp paginate_floors(floors, page) do
     query =

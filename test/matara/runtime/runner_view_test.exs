@@ -4,6 +4,7 @@ defmodule Matara.Runtime.RunnerViewTest do
   import Ecto.Query
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Access.Tokens
   alias Matara.Accounts
   alias Matara.ByID
@@ -105,7 +106,7 @@ defmodule Matara.Runtime.RunnerViewTest do
       {:ok, _} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 7})
 
       {:ok, _} =
-        Runtime.report_session(ctx.supplier, ctx.root, %{"status" => "working", "run" => 0})
+        Runtime.report_session(Scope.system(), ctx.root, %{"status" => "working", "run" => 0})
 
       settle(ctx)
 
@@ -186,7 +187,7 @@ defmodule Matara.Runtime.RunnerViewTest do
 
   describe "extension_for_runner/3" do
     test "gives the extension with its context and the Runtime's current Run", ctx do
-      {:ok, _token} = Runtime.mint_runner_token(ctx.root, %{"run" => 1})
+      {:ok, _token} = Runtime.mint_runner_token(Scope.system(), ctx.root, %{"run" => 1})
 
       assert {:ok, %{context: context, station_data: @station_data}} =
                Runtime.extension_for_runner(ctx.supplier, ctx.root, @identifier)
@@ -236,7 +237,7 @@ defmodule Matara.Runtime.RunnerViewTest do
 
   describe "refresh_scope/1 for a runner" do
     setup ctx do
-      {:ok, %{token: raw}} = Runtime.mint_runner_token(ctx.root, %{"run" => 2})
+      {:ok, %{token: raw}} = Runtime.mint_runner_token(Scope.system(), ctx.root, %{"run" => 2})
       {:ok, token} = Tokens.fetch_by_raw(raw)
       {:ok, scope} = Runtime.authenticate_runner_token(token)
       %{scope: scope, token: token}

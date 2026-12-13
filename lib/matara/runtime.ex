@@ -15,13 +15,13 @@ defmodule Matara.Runtime do
   defdelegate get_runner_bootstrap(scope, work_item_id), to: UseCases.Runs
   defdelegate extension_for_runner(scope, work_item_id, identifier), to: UseCases.Runs
   defdelegate report_heartbeat(scope, work_item_id, attrs), to: UseCases.Runs
-  defdelegate list_runs(floor_id, page), to: UseCases.Runs
+  defdelegate list_runs(scope, floor_id, page), to: UseCases.Runs
   defdelegate park_runner(scope, work_item_id), to: UseCases.Runs
   defdelegate clear_parked(scope, work_item_id), to: UseCases.Runs
-  defdelegate report_state(work_item_id, attrs), to: UseCases.Runs
+  defdelegate report_state(scope, work_item_id, attrs), to: UseCases.Runs
   defdelegate report_session(scope, work_item_id, attrs), to: UseCases.Runs
   defdelegate retry_runner(scope, work_item_id, attrs), to: UseCases.Runs
-  defdelegate mint_runner_token(work_item_id, attrs), to: UseCases.Runs
+  defdelegate mint_runner_token(scope, work_item_id, attrs), to: UseCases.Runs
   defdelegate revoke_runner_token(scope, token), to: UseCases.Runs
 
   defdelegate authenticate_runner_token(token), to: Queries.Runs

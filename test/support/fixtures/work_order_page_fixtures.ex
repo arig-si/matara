@@ -1,6 +1,7 @@
 defmodule Matara.WorkOrderPageFixtures do
   @moduledoc false
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -53,7 +54,7 @@ defmodule Matara.WorkOrderPageFixtures do
   def settle(%{projections: projections}), do: WorkProjections.settle(projections)
 
   def runner(_ctx, item_id) do
-    {:ok, %{token: token}} = Runtime.mint_runner_token(item_id, %{"run" => 1})
+    {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), item_id, %{"run" => 1})
     {:ok, runner} = CrossContext.authenticate_token(token)
     runner
   end
@@ -63,9 +64,11 @@ defmodule Matara.WorkOrderPageFixtures do
     :ok
   end
 
-  def work(_ctx, runner, item_id) do
-    {:ok, _} = Runtime.report_state(item_id, %{"value" => "running", "run" => 1})
-    {:ok, _} = Runtime.report_session(runner, item_id, %{"status" => "working", "run" => 1})
+  def work(_ctx, _runner, item_id) do
+    {:ok, _} = Runtime.report_state(Scope.system(), item_id, %{"value" => "running", "run" => 1})
+
+    {:ok, _} =
+      Runtime.report_session(Scope.system(), item_id, %{"status" => "working", "run" => 1})
   end
 
   def child(runner, parent_id, attrs \\ %{}) do
