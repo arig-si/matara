@@ -28,8 +28,7 @@ defmodule Matara.Work.UseCases.WorkItems do
     "accept" => {__MODULE__, :accept_work_item},
     "reject" => {__MODULE__, :reject_work_item},
     "cancel" => {__MODULE__, :cancel_work_item},
-    "change_budget" => {__MODULE__, :change_budget},
-    "change_profile" => {__MODULE__, :change_profile}
+    "change_budget" => {__MODULE__, :change_budget}
   }
 
   def get_work_item!(scope, id) do
@@ -190,15 +189,6 @@ defmodule Matara.Work.UseCases.WorkItems do
         |> Text.refer(parent.work_order_id, [:request, :acceptance])
 
       append(parent.work_order_id, &WorkOrder.create_child_work_item(&1, params), texts, opts)
-    end
-  end
-
-  def change_profile(scope, work_item_id, attrs, opts \\ []) do
-    with {:ok, %{profile: name}} <- Params.change_profile(attrs),
-         {:ok, item, revision} <- authorize_with_revision(scope, :change_profile, work_item_id),
-         {:ok, profile} <- Revisions.select_profile(revision.id, item.station_id, name) do
-      params = %{work_item_id: item.id, profile: profile, changed_by_user_id: user_id(scope)}
-      append(item.work_order_id, &WorkOrder.change_profile(&1, params), %{}, opts)
     end
   end
 

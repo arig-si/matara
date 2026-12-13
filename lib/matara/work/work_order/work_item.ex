@@ -216,7 +216,6 @@ defmodule Matara.Work.WorkOrder.WorkItem do
     do: require_state(item, "add_budget", @open_states)
 
   def check(item, :return), do: require_state(item, "return_result", [:in_work])
-  def check(item, :change_profile), do: require_state(item, "change the profile", @open_states)
   def check(item, :assign_worker), do: require_state(item, "assign a Worker", @open_states)
   def check(item, :raise_blocker), do: require_state(item, "raise a Blocker", @open_states)
   def check(_item, _action), do: :ok
