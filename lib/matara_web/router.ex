@@ -239,7 +239,9 @@ defmodule MataraWeb.Router do
         root_layout: {MataraWeb.Layouts, :svelte_root},
         on_mount: [{MataraWeb.UserAuth, :require_authenticated}] do
         live "/orders", OrdersLive
+        live "/orders/:id", OrderLive
         live "/floors", FloorsLive
+        live "/floors/:id", FloorLive
       end
     end
   end

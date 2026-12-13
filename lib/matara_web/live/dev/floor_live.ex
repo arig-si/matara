@@ -1,0 +1,170 @@
+defmodule MataraWeb.Dev.FloorLive do
+  @moduledoc """
+  The Floor page of the new UI, at a development route until it takes over the real one.
+  It shows the summary and editing the Floor; the Revision's contents are not here yet.
+  """
+
+  use MataraWeb, :live_view
+
+  alias Matara.CrossContext
+  alias Matara.Floors
+  alias MataraWeb.Floors.FloorLive.Data
+  alias MataraWeb.Floors.FloorNotFoundError
+  alias MataraWeb.Floors.RevisionNotFoundError
+
+  @tabs_read 20
+
+  @impl true
+  def mount(_params, _session, socket) do
+    if connected?(socket) do
+      Floors.subscribe()
+      CrossContext.subscribe_orders()
+    end
+
+    {:ok, assign(socket, floor_id: nil, number: nil, edit: nil)}
+  end
+
+  @impl true
+  def handle_params(%{"id" => id} = params, _uri, socket) do
+    socket = assign(socket, floor_id: id, number: revision_number(params))
+
+    case read(socket) do
+      {:ok, slices} -> {:noreply, assign_slices(socket, slices)}
+      {:error, :floor_not_found} -> raise FloorNotFoundError
+      {:error, :revision_not_found} -> raise RevisionNotFoundError
+    end
+  end
+
+  @impl true
+  def handle_event("open_edit", _params, socket) do
+    case Data.Edit.open(socket.assigns.current_scope, socket.assigns.floor_id) do
+      {:ok, edit} -> {:noreply, assign(socket, edit: edit)}
+      {:error, _reason} -> {:noreply, socket}
+    end
+  end
+
+  def handle_event("close_edit", _params, socket), do: {:noreply, assign(socket, edit: nil)}
+
+  def handle_event(_event, _params, %{assigns: %{edit: nil}} = socket), do: {:noreply, socket}
+
+  def handle_event("change_floor", %{"floor" => params}, socket),
+    do: {:noreply, update(socket, :edit, &Data.Edit.draft(&1, params))}
+
+  def handle_event("save_floor", %{"floor" => params}, socket) do
+    %{current_scope: scope, floor_id: id} = socket.assigns
+    edit = Data.Edit.draft(socket.assigns.edit, params)
+    attrs = Data.Edit.attrs(edit)
+
+    case with_floor(scope, id, &CrossContext.update_floor(scope, &1, attrs)) do
+      {:ok, _floor} -> {:noreply, socket |> assign(edit: nil) |> refresh()}
+      {:error, reason} -> {:noreply, assign(socket, edit: Data.Edit.not_saved(edit, reason))}
+    end
+  end
+
+  def handle_event("ask_delete", _params, socket),
+    do: {:noreply, update(socket, :edit, &%{&1 | confirming?: true, error: nil})}
+
+  def handle_event("keep_floor", _params, socket),
+    do: {:noreply, update(socket, :edit, &%{&1 | confirming?: false})}
+
+  def handle_event("delete_floor", _params, socket) do
+    %{current_scope: scope, floor_id: id} = socket.assigns
+
+    case with_floor(scope, id, &CrossContext.delete_floor(scope, &1)) do
+      {:ok, _floor} ->
+        {:noreply, push_navigate(socket, to: "/dev/floors")}
+
+      {:error, reason} ->
+        {:noreply, update(socket, :edit, &Data.Edit.not_deleted(&1, reason))}
+    end
+  end
+
+  @impl true
+  def handle_info(message, socket) when message in [:floors_changed, :work_orders_changed],
+    do: {:noreply, refresh(socket)}
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <Layouts.shell flash={@flash} socket={@socket} section={:floors}>
+      <LiveSvelte.svelte
+        name="FloorSummary"
+        id="floor-summary"
+        props={
+          %{
+            floor: props(@summary, @revision, @current_scope, @floor_id, @number),
+            edit: edit_props(@edit)
+          }
+        }
+        socket={@socket}
+      />
+    </Layouts.shell>
+    """
+  end
+
+  defp with_floor(scope, id, write) do
+    write.(Floors.get_floor!(scope, id))
+  rescue
+    Ecto.NoResultsError -> {:error, :not_found}
+  end
+
+  defp revision_number(%{"revision" => value}) do
+    case Integer.parse(to_string(value)) do
+      {number, ""} when number > 0 -> number
+      _ -> :invalid
+    end
+  end
+
+  defp revision_number(_params), do: nil
+
+  defp read(%{assigns: %{number: :invalid}}), do: {:error, :revision_not_found}
+
+  defp read(%{assigns: assigns}),
+    do: Data.Read.read(assigns.current_scope, assigns.floor_id, assigns.number, @tabs_read, nil)
+
+  defp refresh(socket) do
+    case read(socket) do
+      {:ok, slices} -> assign_slices(socket, slices)
+      {:error, _reason} -> socket
+    end
+  end
+
+  defp assign_slices(socket, %{summary: summary, switch: switch}),
+    do: assign(socket, summary: summary, revision: switch.selected, page_title: summary.name)
+
+  defp props(summary, revision, scope, floor_id, number) do
+    query = if number, do: "?revision=#{number}", else: ""
+
+    %{
+      name: summary.name,
+      defaultRevision: summary.default_revision_number,
+      revision: revision,
+      revisions: summary.revisions,
+      stations: summary.stations,
+      open: summary.open,
+      needsYou: summary.needs_you,
+      editable: Bodyguard.permit?(Floors, :update_floor, scope),
+      todayHref: "/floors/#{floor_id}" <> query
+    }
+  end
+
+  defp edit_props(nil), do: nil
+
+  defp edit_props(edit) do
+    %{
+      floorName: edit.floor_name,
+      name: edit.name,
+      revisionId: to_string(edit.revision_id),
+      revisions:
+        for revision <- edit.revisions do
+          frozen = if revision.frozen, do: " (frozen)", else: ""
+
+          %{value: to_string(revision.id), label: "Revision #{revision.number}#{frozen}"}
+        end,
+      nameError: List.first(edit.name_errors),
+      revisionError: List.first(edit.revision_errors),
+      error: edit.error,
+      confirming: edit.confirming?
+    }
+  end
+end

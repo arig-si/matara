@@ -2,10 +2,19 @@
   import {
     Alert,
     Badge,
+    Breadcrumb,
     Button,
     EmptyState,
+    Fact,
+    Facts,
+    Field,
+    FieldLabel,
+    FormDialog,
+    Input,
     Page,
     PageHeader,
+    Progress,
+    StepLine,
     Table,
     TableCell,
     TableRow,
@@ -18,9 +27,40 @@
   import Panel from './Panel.svelte'
 
   const link = { href: '#' }
+  let dialogOpen = $state(false)
+  let dialogError = $state<string | null>(null)
 </script>
 
 <div class="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+  <Panel label="Breadcrumb and step line">
+    <div class="flex flex-col gap-4">
+      <Breadcrumb items={[{ label: 'Floors', link }, { label: 'Pond maintenance' }]} />
+      <StepLine label="Progress of the order" current="Delivered" next="Accepted" number={4} total={5} />
+      <StepLine label="Finished order" current="Cancelled" />
+    </div>
+  </Panel>
+
+  <Panel label="Facts and progress">
+    <Facts>
+      <Fact label="Spent" value="$4.20 of $10.00" class="min-w-44"><Progress label="Budget spent" value={42} /></Fact>
+      <Fact label="Budget" value="$5.00 of $5.00" note="Over budget" flagged class="min-w-44"><Progress label="Budget used up" value={100} tone="warning" /></Fact>
+    </Facts>
+  </Panel>
+
+  <Panel label="Form dialog">
+    <Button variant="outline" onclick={() => { dialogOpen = true; dialogError = null }}>Rename pond</Button>
+    <FormDialog
+      open={dialogOpen}
+      title="Rename the pond"
+      error={dialogError}
+      submitLabel="Save"
+      onSubmit={() => { dialogError = 'That name is taken.' }}
+      onClose={() => (dialogOpen = false)}
+    >
+      <Field><FieldLabel>Name</FieldLabel><Input defaultValue="North pond" /></Field>
+    </FormDialog>
+  </Panel>
+
   <Panel label="Badge: warning">
     <div class="flex flex-wrap gap-2"><Badge variant="warning">On hold</Badge><Badge variant="warning">Paused</Badge></div>
   </Panel>
