@@ -19,12 +19,27 @@ defmodule MataraWeb.Volt.Build do
     end
   end
 
-  defp build_server_bundle do
+  def build_server_bundle do
+    staging = Path.join(@outdir, "next")
+
+    with {:ok, bundle} <- build_server_bundle_in(staging),
+         :ok <-
+           File.rename(Path.join(staging, "server.js"), Path.join(@outdir, "server.js")) do
+      File.rm_rf!(staging)
+      {:ok, bundle}
+    end
+  end
+
+  defp component_css do
+    if Application.get_env(:matara, :volt_dev_server, false), do: "injected", else: "external"
+  end
+
+  defp build_server_bundle_in(outdir) do
     config = Volt.Config.build()
 
     Volt.Builder.build(
       entry: "assets/ducktory/server.js",
-      outdir: @outdir,
+      outdir: outdir,
       name: "server",
       format: :iife,
       hash: false,
@@ -38,7 +53,7 @@ defmodule MataraWeb.Volt.Build do
       plugins: [
         LucideIcons,
         ServerResolve,
-        {Volt.Plugin.Svelte, generate: :server},
+        {Volt.Plugin.Svelte, generate: :server, css: component_css()},
         {SvelteModules, generate: :server}
       ]
     )
