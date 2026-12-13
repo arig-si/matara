@@ -184,6 +184,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Pass nil props to server-rendered Svelte as null, not the text "null" (#0)
 - Fix two tests that fail now and then (#156)
 - Fix two authorization rules in Matara.Floors (#94)
 - Fix a race in the removed-person LiveView test (#48)
