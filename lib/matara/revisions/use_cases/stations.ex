@@ -74,12 +74,9 @@ defmodule Matara.Revisions.UseCases.Stations do
   end
 
   def get_station!(scope, id) do
-    visible =
-      if Bodyguard.permit?(Revisions, :get_station, scope),
-        do: Station,
-        else: where(Station, false)
-
-    Repo.get_uuid!(visible, id)
+    if Bodyguard.permit?(Revisions, :get_station, scope),
+      do: Repo.get_uuid!(Station, id),
+      else: raise(Ecto.NoResultsError, queryable: Station)
   end
 
   def create_station(scope, attrs) do

@@ -15,12 +15,8 @@ defmodule Matara.Revisions.UseCases.Revisions do
   @frozen "is frozen"
 
   def get_revision!(scope, id) do
-    visible =
-      if Bodyguard.permit?(Revisions, :get_revision, scope),
-        do: Revision,
-        else: where(Revision, false)
-
-    Repo.get_uuid!(visible, id)
+    Bodyguard.permit!(Revisions, :get_revision, scope)
+    Repo.get_uuid!(Revision, id)
   end
 
   def handoff_rounds(%Scope{}, revision_id),
