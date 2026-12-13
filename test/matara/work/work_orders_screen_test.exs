@@ -17,7 +17,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Screen"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
-    {:ok, lead} =
+    {:ok, _} =
       ByID.create_station(owner, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "lead"
@@ -37,7 +37,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
       %{
         id: submitted.id,
         root: root,
-        supplier: worker_scope(root, lead.id)
+        supplier: worker_scope(root)
       }
     end
 

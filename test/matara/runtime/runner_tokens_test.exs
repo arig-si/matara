@@ -46,8 +46,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
       admin: admin,
       member: member,
       work_order: work_order,
-      root: root,
-      station_id: Repo.get!(WorkItem, root).station_id
+      root: root
     }
   end
 
@@ -68,7 +67,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
   end
 
   defp accept(ctx) do
-    supplier = worker_scope(ctx.root, ctx.station_id)
+    supplier = worker_scope(ctx.root)
     {:ok, _} = Work.commit_work_item(supplier, ctx.root, %{"understanding" => "I will"})
     {:ok, _} = Work.return_work_item(supplier, ctx.root, %{"result" => "Delivered"})
     {:ok, _} = Work.accept_work_item(ctx.member, ctx.root, %{})
@@ -165,7 +164,6 @@ defmodule Matara.Runtime.RunnerTokensTest do
                 %Scope{
                   kind: :runner,
                   subject_id: ctx.root,
-                  station_id: ctx.station_id,
                   token_id: token.id,
                   principal: %Principal{kind: "runner", id: ctx.root}
                 }}

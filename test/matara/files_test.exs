@@ -29,8 +29,7 @@ defmodule Matara.FilesTest do
   test "refuses a runner scope" do
     scope = %Scope{
       kind: :runner,
-      subject_id: Ecto.UUID.generate(),
-      station_id: Ecto.UUID.generate()
+      subject_id: Ecto.UUID.generate()
     }
 
     for call <- calls(scope), do: assert(call.() == {:error, :forbidden})

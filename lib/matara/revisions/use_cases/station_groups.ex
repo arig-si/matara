@@ -3,19 +3,20 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   import Ecto.Changeset
   import Ecto.Query
   import Matara.Repo, only: [fetch: 2]
-  import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, visible_revisions: 1]
+  import Matara.Revisions.Queries.Revisions, only: [in_revision: 2]
 
   alias Matara.Input
   alias Matara.Page
   alias Matara.Repo
   alias Matara.Revisions
+  alias Matara.Revisions.Revision
   alias Matara.Revisions.Station
   alias Matara.Revisions.StationGroup
   alias Matara.Revisions.UseCases
 
   def list_groups(scope, revision_id, page) do
     with :ok <- Bodyguard.permit(Revisions, :list_groups, scope),
-         {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
+         {:ok, revision} <- fetch(Revision, revision_id) do
       StationGroup
       |> in_revision(revision.id)
       |> Page.paginate_siblings(:parent_group_id, page, &Function.identity/1)
@@ -24,10 +25,10 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   end
 
   def get_group!(scope, id) do
-    groups = visible_groups(scope)
-
     visible =
-      if Bodyguard.permit?(Revisions, :get_group, scope), do: groups, else: where(groups, false)
+      if Bodyguard.permit?(Revisions, :get_group, scope),
+        do: StationGroup,
+        else: where(StationGroup, false)
 
     Repo.get_uuid!(visible, id)
   end
@@ -62,11 +63,6 @@ defmodule Matara.Revisions.UseCases.StationGroups do
         with :ok <- group_deletable(group), do: Repo.delete(group)
       end)
     end
-  end
-
-  defp visible_groups(scope) do
-    revisions = from rev in visible_revisions(scope), select: rev.id
-    from group in StationGroup, where: group.revision_id in subquery(revisions)
   end
 
   defp group_deletable(%StationGroup{parent_group_id: nil} = group),

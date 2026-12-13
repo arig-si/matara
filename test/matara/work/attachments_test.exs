@@ -70,7 +70,7 @@ defmodule Matara.Work.AttachmentsTest do
     sha256
   end
 
-  defp runner(work_item_id, station), do: worker_scope(to_string(work_item_id), station.id)
+  defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
 
   defp stored_events(work_order) do
     {:ok, recorded} = EventStore.read(to_string(work_order.id))
@@ -92,7 +92,7 @@ defmodule Matara.Work.AttachmentsTest do
   defp submit(ctx) do
     {:ok, work_order} = Work.submit_work_order(ctx.member, ctx.attrs)
     root = work_order.root_work_item_id
-    {work_order, root, runner(root, ctx.lead)}
+    {work_order, root, runner(root)}
   end
 
   defp readable?(scope, floor_id, sha256),
@@ -137,7 +137,7 @@ defmodule Matara.Work.AttachmentsTest do
   describe "reading Files through Work Items" do
     test "a runner reads the Files of its own Work Item", ctx do
       {_work_order, _root, supplier} = submit(ctx)
-      stranger = stranger_scope(Matara.Work.Ids.new_work_item_id(), ctx.lead.id)
+      stranger = stranger_scope(Matara.Work.Ids.new_work_item_id())
 
       assert readable?(supplier, ctx.floor.id, ctx.input)
       refute readable?(supplier, ctx.floor.id, ctx.other)
@@ -212,7 +212,7 @@ defmodule Matara.Work.AttachmentsTest do
       [child_id] = work_order.work_items[root].child_ids
       assert attachment_rows(child_id) == [{"input", 1, "Address", nil, ctx.input}]
 
-      child_supplier = runner(child_id, ctx.packer)
+      child_supplier = runner(child_id)
       assert {:ok, %{sha256: _}} = Work.get_input_file(child_supplier, child_id, ctx.input)
     end
 

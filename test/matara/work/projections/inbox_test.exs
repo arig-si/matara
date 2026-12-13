@@ -27,7 +27,7 @@ defmodule Matara.Work.Projections.InboxTest do
       station
     end
 
-    {lead, packer} = {station.("lead"), station.("packer")}
+    Enum.each(["lead", "packer"], station)
 
     {:ok, submitted} =
       Work.submit_work_order(member, %{
@@ -38,7 +38,7 @@ defmodule Matara.Work.Projections.InboxTest do
       })
 
     root = submitted.root_work_item_id
-    supplier = %{runner(root) | station_id: lead.id}
+    supplier = runner(root)
 
     {:ok, work_order} =
       Work.create_child_work_item(supplier, root, %{
@@ -64,7 +64,7 @@ defmodule Matara.Work.Projections.InboxTest do
       root: root,
       child: child,
       supplier: supplier,
-      packer: %{runner(child) | station_id: packer.id}
+      packer: runner(child)
     }
   end
 

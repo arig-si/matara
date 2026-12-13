@@ -44,7 +44,7 @@ defmodule Matara.Work.WaitingTest do
       })
 
     root = to_string(submitted.root_work_item_id)
-    supplier = worker_scope(root, lead.id)
+    supplier = worker_scope(root)
 
     {:ok, work_order} =
       Work.create_child_work_item(supplier, root, %{
@@ -69,7 +69,7 @@ defmodule Matara.Work.WaitingTest do
       root: root,
       child: child,
       supplier: supplier,
-      packer: worker_scope(child, packer.id)
+      packer: worker_scope(child)
     }
   end
 

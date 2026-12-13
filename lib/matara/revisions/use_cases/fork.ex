@@ -18,7 +18,7 @@ defmodule Matara.Revisions.UseCases.Fork do
   @station_write_options [log: false, telemetry_event: nil]
 
   def fork_revision(scope, id) do
-    with {:ok, source} <- Repo.fetch(Queries.Revisions.visible_revisions(scope), id),
+    with {:ok, source} <- Repo.fetch(Revision, id),
          :ok <- Bodyguard.permit(Revisions, :fork_revision, scope, source) do
       copy(source.id)
     end

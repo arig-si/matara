@@ -49,7 +49,7 @@ defmodule Matara.Runtime.Queries.Runs do
     with {:ok, runner} <- RunnerPrincipal.from_principal(token.principal),
          {:item, {:ok, item}} <- {:item, Work.fetch_work_item(runner.item_id)},
          :ok <- check_lifetime(item) do
-      {:ok, runner_scope(token, runner, item)}
+      {:ok, runner_scope(token, runner)}
     else
       {:item, {:error, :not_found}} -> {:error, :work_item_not_found}
       error -> error
@@ -78,11 +78,10 @@ defmodule Matara.Runtime.Queries.Runs do
     end
   end
 
-  defp runner_scope(token, runner, item) do
+  defp runner_scope(token, runner) do
     %Scope{
       kind: :runner,
       subject_id: to_string(runner.item_id),
-      station_id: item.station_id,
       token_id: token.id,
       principal: token.principal
     }

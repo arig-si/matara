@@ -2,7 +2,6 @@ defmodule Matara.Revisions.Queries.Revisions do
   @moduledoc false
   import Ecto.Query
 
-  alias Matara.Access.Scope
   alias Matara.Floors
   alias Matara.Repo
   alias Matara.Revisions.Revision
@@ -11,15 +10,8 @@ defmodule Matara.Revisions.Queries.Revisions do
 
   def revisions, do: from(rev in Revision)
 
-  def visible_revisions(%Scope{kind: kind}) when kind in [:user, :system], do: Revision
-
-  def visible_revisions(%Scope{kind: :runner, station_id: id}) do
-    revisions = from station in Station, where: station.id == ^id, select: station.revision_id
-    from rev in Revision, where: rev.id in subquery(revisions)
-  end
-
-  def fetch_floor_revision_by_number(scope, floor_id, number) do
-    query = from rev in visible_revisions(scope), where: rev.floor_id == ^floor_id
+  def fetch_floor_revision_by_number(floor_id, number) do
+    query = from rev in Revision, where: rev.floor_id == ^floor_id
 
     case Repo.one(from rev in query, where: rev.number == ^number) do
       nil -> {:error, :not_found}
@@ -27,9 +19,9 @@ defmodule Matara.Revisions.Queries.Revisions do
     end
   end
 
-  def floor_revision_tabs(scope, floor_id, selected_number, limit) do
+  def floor_revision_tabs(floor_id, selected_number, limit) do
     query =
-      from rev in visible_revisions(scope),
+      from rev in Revision,
         where: rev.floor_id == ^floor_id,
         select: %{id: rev.id, number: rev.number, frozen: rev.frozen}
 

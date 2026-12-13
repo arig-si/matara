@@ -7,7 +7,7 @@ defmodule Matara.Revisions.UseCases.Stations do
   import Ecto.Changeset
   import Ecto.Query
   import Matara.Repo, only: [fetch: 2]
-  import Matara.Revisions.Queries.Revisions, only: [in_revision: 2, visible_revisions: 1]
+  import Matara.Revisions.Queries.Revisions, only: [in_revision: 2]
 
   alias Matara.Access.Scope
   alias Matara.Configuration
@@ -28,7 +28,7 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   def list_stations(scope, revision_id, page) do
     with :ok <- Bodyguard.permit(Revisions, :list_stations, scope),
-         {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
+         {:ok, revision} <- fetch(Revision, revision_id) do
       Station
       |> in_revision(revision.id)
       |> Page.paginate_siblings(:group_id, page, &Function.identity/1)
@@ -38,7 +38,7 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   def list_extension_references(scope, revision_id, page) do
     with :ok <- Bodyguard.permit(Revisions, :list_extension_references, scope),
-         {:ok, revision} <- fetch(visible_revisions(scope), revision_id) do
+         {:ok, revision} <- fetch(Revision, revision_id) do
       references = Queries.Stations.extension_references(revision.id)
 
       identifiers =
@@ -61,7 +61,7 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   def list_secret_references(scope, revision_id, page) do
     with :ok <- Bodyguard.permit(Revisions, :list_secret_references, scope),
-         {:ok, revision} <- fetch(visible_revisions(scope), revision_id),
+         {:ok, revision} <- fetch(Revision, revision_id),
          {:ok, page} <-
            Page.paginate_list(
              secret_reference_names(revision.id),
@@ -74,12 +74,10 @@ defmodule Matara.Revisions.UseCases.Stations do
   end
 
   def get_station!(scope, id) do
-    stations = visible_stations(scope)
-
     visible =
       if Bodyguard.permit?(Revisions, :get_station, scope),
-        do: stations,
-        else: where(stations, false)
+        do: Station,
+        else: where(Station, false)
 
     Repo.get_uuid!(visible, id)
   end
@@ -174,11 +172,6 @@ defmodule Matara.Revisions.UseCases.Stations do
     station
     |> Map.take([:id, :name, :title, :job, :prompt])
     |> Map.put(:mcp_servers, servers)
-  end
-
-  defp visible_stations(scope) do
-    revisions = from rev in visible_revisions(scope), select: rev.id
-    from station in Station, where: station.revision_id in subquery(revisions)
   end
 
   defp remove_root(station, revision) do

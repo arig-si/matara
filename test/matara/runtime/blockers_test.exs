@@ -26,7 +26,7 @@ defmodule Matara.Runtime.BlockersTest do
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Runners"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
-    {:ok, station} =
+    {:ok, _} =
       ByID.create_station(owner, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "lead"
@@ -48,7 +48,7 @@ defmodule Matara.Runtime.BlockersTest do
       member: member,
       work_order: work_order,
       root: root,
-      supplier: worker_scope(root, station.id)
+      supplier: worker_scope(root)
     }
   end
 

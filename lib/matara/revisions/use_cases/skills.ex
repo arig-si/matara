@@ -13,7 +13,6 @@ defmodule Matara.Revisions.UseCases.Skills do
   alias Matara.Page
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Revisions.Queries
   alias Matara.Revisions.Revision
   alias Matara.Revisions.Skill
   alias Matara.Revisions.Station
@@ -131,10 +130,8 @@ defmodule Matara.Revisions.UseCases.Skills do
   end
 
   defp skill_read_query(scope, revision_id) do
-    revisions = Queries.Revisions.visible_revisions(scope)
-
     with :ok <- Bodyguard.permit(Revisions, :get_revision, scope),
-         {:ok, revision} <- Repo.fetch(revisions, revision_id),
+         {:ok, revision} <- Repo.fetch(Revision, revision_id),
          true <- Bodyguard.permit?(Revisions, :list_skills, scope) || {:error, :not_found} do
       {:ok, skills(revision.id)}
     end
