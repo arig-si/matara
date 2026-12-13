@@ -25,7 +25,7 @@
 </script>
 
 <div class="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-8">
-  <header class="flex flex-wrap items-center justify-between gap-4">
+  <header class="flex flex-wrap items-center justify-between gap-4 text-base">
     <Logo class="text-[1.75rem]" />
     <nav aria-label="Playground" class="flex gap-2">
       {#each tabs as entry (entry.value)}

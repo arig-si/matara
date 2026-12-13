@@ -103,6 +103,9 @@
   --font-display: var(--dt-font-display);
   --font-mono: var(--dt-font-mono);
 
+  --text-body: var(--dt-text-body);
+  --text-caption: var(--dt-text-caption);
+
   --radius-sm: var(--dt-radius-sm);
   --radius-md: var(--dt-radius-md);
   --radius-lg: var(--dt-radius-lg);
@@ -118,6 +121,10 @@
   ::before,
   ::after {
     border-color: var(--border);
+  }
+
+  body {
+    font-size: var(--dt-text-body);
   }
 
   html {

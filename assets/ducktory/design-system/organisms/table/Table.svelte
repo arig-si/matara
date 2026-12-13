@@ -22,7 +22,7 @@
 </script>
 
 <div role="region" aria-label={label} tabindex="0" class="max-w-full overflow-x-auto rounded-xl border-2 border-sand-200 bg-background">
-  <table class={cn('w-full border-collapse text-left text-[0.9375rem]', className)} {...rest}>
+  <table class={cn('w-full border-collapse text-left text-body', className)} {...rest}>
     <thead class="bg-card">
       <tr>
         {#each columns as column (column.label)}

@@ -6,4 +6,4 @@
   let { class: className, ...rest }: ComponentProps<typeof Base> = $props()
 </script>
 
-<Base class={cn('text-[0.8125rem] font-medium text-destructive', className as string)} {...rest} />
+<Base class={cn('text-caption font-medium text-destructive', className as string)} {...rest} />

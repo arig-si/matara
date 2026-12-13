@@ -4,6 +4,7 @@
     Badge,
     Button,
     EmptyState,
+    Link,
     Page,
     PageHeader,
     Table,
@@ -77,5 +78,9 @@
         {/snippet}
       </Page>
     </div>
+  </Panel>
+
+  <Panel label="Link" class="lg:col-span-2">
+    <p>Read the <Link href="#top">pond rules</Link> before you swim.</p>
   </Panel>
 </div>

@@ -206,7 +206,7 @@
           </div>
         </div>
       </CardHeader>
-      <CardContent class="text-[0.9375rem]">Twelve ducks, three work orders, zero problems.</CardContent>
+      <CardContent class="text-body">Twelve ducks, three work orders, zero problems.</CardContent>
       <CardFooter>
         <Dialog>
           <DialogTrigger class={buttonVariants({ variant: 'destructive', size: 'sm' })}>Drain pond</DialogTrigger>
