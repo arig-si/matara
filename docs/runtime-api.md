@@ -13,6 +13,8 @@ to the release database. The email must identify an existing owner. The command
 writes the bearer token to a new private file. Send it as
 `Authorization: Bearer <runtime-token>` on every call below. Paths use
 `/runtime/v1`. Send `Content-Type: application/json` with JSON bodies.
+The [Runtime OpenAPI document](runtime-openapi.yaml), also served at
+`/runtime/v1/openapi.json`, describes these routes.
 
 These routes serve only a Runtime token: a user or runner token receives
 403, and an invalid token 401. A Runtime token receives 403 on the REST API
