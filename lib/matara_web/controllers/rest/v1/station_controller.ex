@@ -6,7 +6,6 @@ defmodule MataraWeb.Rest.V1.StationController do
   alias Matara.Revisions
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
-  alias OpenApiSpex.Schema
 
   plug :require_json_object when action not in [:create, :update]
 
@@ -40,7 +39,7 @@ defmodule MataraWeb.Rest.V1.StationController do
   end
 
   def open_api_operation(:index) do
-    station = %Schema{oneOf: [Schemas.ref("Station"), Schemas.ref("RunnerStationTopology")]}
+    station = Schemas.ref("Station")
 
     parameters =
       Operations.path_parameters([:id]) ++ Operations.pagination_parameters(Schemas.id())

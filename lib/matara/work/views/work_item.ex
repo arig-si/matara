@@ -47,7 +47,6 @@ defmodule Matara.Work.Views.WorkItem do
     field :ended_at, :utc_datetime_usec
     field :created_at, :utc_datetime_usec
     field :state_changed_at, :utc_datetime_usec
-    field :allocation, :map, virtual: true
 
     has_many :attachments, WorkItemAttachment, foreign_key: :work_item_id
 

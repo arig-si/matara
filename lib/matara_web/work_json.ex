@@ -80,14 +80,9 @@ defmodule MataraWeb.WorkJson do
     }
   end
 
-  def work_item_for(item, run, %{kind: :user}),
-    do: Map.put(work_item(item, run), :setup_output, setup_output(item, run))
-
-  def work_item_for(item, run, _scope), do: work_item(item, run)
-
-  def work_item_list_entry(%{item: item, run: run, approval_waiting: approval_waiting}, scope) do
+  def work_item_list_entry(%{item: item, run: run, approval_waiting: approval_waiting}) do
     item
-    |> work_item_for(run, scope)
+    |> work_item_with_setup_output(run)
     |> Map.merge(%{
       created_at: item.created_at,
       state_changed_at: item.state_changed_at,
@@ -95,17 +90,14 @@ defmodule MataraWeb.WorkJson do
     })
   end
 
-  def work_item_detail(%{item: item, run: run, approval_waiting: approval_waiting}, scope) do
-    detail =
-      item
-      |> work_item_for(run, scope)
-      |> Map.merge(%{request: body(item.request_text), approval_waiting: approval_waiting})
-
-    case item.allocation do
-      nil -> detail
-      allocation -> Map.merge(detail, Map.take(allocation, [:held_nano, :unallocated_nano]))
-    end
+  def work_item_detail(%{item: item, run: run, approval_waiting: approval_waiting}) do
+    item
+    |> work_item_with_setup_output(run)
+    |> Map.merge(%{request: body(item.request_text), approval_waiting: approval_waiting})
   end
+
+  defp work_item_with_setup_output(item, run),
+    do: Map.put(work_item(item, run), :setup_output, setup_output(item, run))
 
   def child(item) do
     %{

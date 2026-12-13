@@ -24,7 +24,7 @@ defmodule Matara.Floors do
   defdelegate stored_secret_names(floor_id, names), to: Queries.Secrets
 
   defdelegate notify_change, to: UseCases.Floors
-  defdelegate list_floors(scope, page, runner_floor_ids), to: UseCases.Floors
+  defdelegate list_floors(scope, page), to: UseCases.Floors
   defdelegate list_all_floors(scope, page), to: UseCases.Floors
   defdelegate list_floors_by_name(scope, limit), to: UseCases.Floors
   defdelegate get_floor!(scope, id), to: UseCases.Floors

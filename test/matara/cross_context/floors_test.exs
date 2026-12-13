@@ -6,14 +6,11 @@ defmodule Matara.CrossContext.FloorsTest do
   import Matara.ByID, only: [rename_floor: 3]
   import Matara.CrossContext, only: [create_floor: 2, list_floors: 2]
 
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.Floors
   alias Matara.Floors.Floor
   alias Matara.Repo
-  alias Matara.Revisions
   alias Matara.Revisions.Revision
-  alias Matara.Revisions.Station
   alias Matara.Revisions.StationGroup
 
   setup do
@@ -112,49 +109,5 @@ defmodule Matara.CrossContext.FloorsTest do
 
     assert {:ok, %{data: floors, next_after: nil}} = list_floors(scope, %{})
     assert [first, second] |> Enum.sort_by(& &1.id) |> Enum.map(&row/1) == floors
-  end
-
-  test "a runner lists only the Floor of its Revision, without a default it cannot see", %{
-    scope: scope
-  } do
-    {:ok, floor} = create_floor(scope, %{"name" => "Runner Floor"})
-    {:ok, _other} = create_floor(scope, %{"name" => "Other Floor"})
-    {:ok, fork} = Revisions.fork_revision(scope, floor.default_revision_id)
-
-    on_default = runner(floor.default_revision_id)
-    on_fork = runner(fork.id)
-
-    assert {:ok, %{data: [listed]}} = list_floors(on_default, %{})
-    assert listed == Map.put(row(floor), :revision_id, floor.default_revision_id)
-
-    assert {:ok, %{data: [listed]}} = list_floors(on_fork, %{})
-
-    assert listed == %{
-             id: floor.id,
-             name: floor.name,
-             top_group_name: floor.top_group_name,
-             revision_id: fork.id
-           }
-  end
-
-  test "a runner without the Floor restriction gets no Floors", %{scope: scope} do
-    {:ok, floor} = create_floor(scope, %{"name" => "Runner Floor"})
-
-    assert {:error, :forbidden} =
-             Floors.list_floors(runner(floor.default_revision_id), %{}, nil)
-  end
-
-  defp runner(revision_id) do
-    group = Repo.one!(from g in StationGroup, where: g.revision_id == ^revision_id)
-
-    station =
-      Repo.insert!(%Station{
-        revision_id: revision_id,
-        group_id: group.id,
-        name: "worker",
-        title: "Worker"
-      })
-
-    %Scope{kind: :runner, subject_id: Ecto.UUID.generate(), station_id: station.id}
   end
 end

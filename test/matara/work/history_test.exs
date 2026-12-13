@@ -180,26 +180,16 @@ defmodule Matara.Work.HistoryTest do
              CrossContext.list_history(ctx.member, ctx.work_order_id, %{"kind" => "nope"})
   end
 
-  test "a runner sees the entries of its own Work Item only", ctx do
-    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
-
-    assert [{child, "created"}, {child, "committed"}] = kinds(history(ctx.packer, ctx))
-    assert child == ctx.child
-    assert [{root, "submitted"}] = kinds(history(ctx.supplier, ctx))
-    assert root == ctx.root
-  end
-
-  test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
+  test "refuses a runner, and is not found for a missing one", ctx do
     stranger = stranger_scope(missing_work_item_id(), ctx.supplier.station_id)
 
     assert {:error, {:forbidden, message}} =
              CrossContext.list_history(stranger, ctx.work_order_id, %{})
 
-    assert message ==
-             "Only a user or the Worker of a Work Item of Work Order #{ctx.work_order_id} " <>
-               "can read the History of it."
+    assert message == "Only a user can read the History of Work Order #{ctx.work_order_id}."
 
     assert {:error, {:forbidden, _}} = CrossContext.subscribe_history(stranger, ctx.work_order_id)
+    assert :ok = CrossContext.subscribe_history(ctx.packer, ctx.work_order_id)
 
     assert {:error, :not_found} =
              CrossContext.list_history(ctx.member, missing_work_order_id(), %{})

@@ -60,13 +60,10 @@ defmodule Matara.Floors.UseCaseRulesTest do
   end
 
   describe "Floors" do
-    test "everyone but an unscoped runner lists floors", ctx do
-      assert {:ok, %{data: [_]}} = Floors.list_floors(ctx.viewer, %{}, nil)
-      assert {:ok, %{data: [_]}} = Floors.list_floors(ctx.system, %{}, nil)
-
-      floor_ids = Revisions.visible_floor_ids(ctx.runner)
-      assert {:ok, %{data: [_]}} = Floors.list_floors(ctx.runner, %{}, floor_ids)
-      assert {:error, :forbidden} = Floors.list_floors(ctx.runner, %{}, nil)
+    test "users and the system list floors, a runner does not", ctx do
+      assert {:ok, %{data: [_]}} = Floors.list_floors(ctx.viewer, %{})
+      assert {:ok, %{data: [_]}} = Floors.list_floors(ctx.system, %{})
+      assert {:error, :forbidden} = Floors.list_floors(ctx.runner, %{})
     end
 
     test "admins create, rename and delete floors", ctx do

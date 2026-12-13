@@ -39,13 +39,16 @@ defmodule Matara.Work.Policy do
 
   @order_reads %{
     get_work_order: "read",
-    list_history: "read the History of",
     subscribe_history: "follow the History of",
+    fetch_repository: "fetch from the Repositories of"
+  }
+
+  @order_user_reads %{
+    list_history: "read the History of",
     list_work_items: "list the Work Items of",
     list_troubled_work_items: "list the troubled Work Items of",
     list_asks: "list the Asks of",
-    list_addressed_open_asks: "list the open Asks of",
-    fetch_repository: "fetch from the Repositories of"
+    list_addressed_open_asks: "list the open Asks of"
   }
 
   @user_actions [
@@ -58,7 +61,6 @@ defmodule Matara.Work.Policy do
   def authorize(:submit_work_order, scope, _params) when is_member(scope), do: true
 
   def authorize(:list_work_orders, %Scope{kind: :user}, _params), do: true
-  def authorize(:list_work_orders, %Scope{principal: %{}}, _params), do: true
 
   def authorize(:assign_worker, %Scope{kind: :system}, _item), do: true
 
@@ -109,6 +111,12 @@ defmodule Matara.Work.Policy do
           "Repositories."
       )
   end
+
+  def authorize(action, %Scope{kind: :user}, _work_order)
+      when is_map_key(@order_user_reads, action), do: true
+
+  def authorize(action, _scope, work_order) when is_map_key(@order_user_reads, action),
+    do: forbidden("Only a user can #{@order_user_reads[action]} Work Order #{work_order.id}.")
 
   def authorize(action, scope, work_order) when is_map_key(@order_reads, action),
     do: order_reader(scope, work_order, @order_reads[action])

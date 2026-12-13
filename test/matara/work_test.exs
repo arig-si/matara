@@ -174,10 +174,7 @@ defmodule Matara.Work.WorkTest do
       end
 
       assert {:error, {:forbidden, message}} = CrossContext.list_history(runner, other.id, %{})
-
-      assert message ==
-               "Only a user or the Worker of a Work Item of Work Order #{other.id} can " <>
-                 "read the History of it."
+      assert message == "Only a user can read the History of Work Order #{other.id}."
     end
 
     test "is not found for an id that is not a visible Work Order", ctx do
@@ -254,10 +251,9 @@ defmodule Matara.Work.WorkTest do
                Work.list_work_orders(ctx.owner, %{"after" => Ecto.UUID.generate()})
     end
 
-    test "lists for a runner only the Work Order its Work Item is the root of", ctx do
+    test "refuses a runner", ctx do
       runner = runner(ctx.first.root_work_item_id)
-      assert {:ok, page} = Work.list_work_orders(runner, %{})
-      assert ids(page) == [ctx.first.id]
+      assert {:error, :forbidden} = Work.list_work_orders(runner, %{})
     end
   end
 
@@ -854,7 +850,7 @@ defmodule Matara.Work.WorkTest do
              ] = stored_events(ctx.submitted)
     end
 
-    test "lists a Work Order's Asks, and to a runner those about or addressed to its own Work Item",
+    test "lists a Work Order's Asks to a user, and refuses a runner",
          ctx do
       on_root = ask(ctx.supplier, ctx.root, "Door?")
       on_child = ask(ctx.supplier, ctx.child, "Size?")
@@ -879,24 +875,15 @@ defmodule Matara.Work.WorkTest do
 
       assert Enum.map([first, second, third], &to_string(&1.id)) == ids
 
-      assert {:ok, %{data: [%{id: id}, %{text: %{body: "Box?"}}]}} =
-               Work.list_asks(ctx.supplier, ctx.submitted.id, %{})
-
-      assert to_string(id) == on_root
-
-      assert {:ok, %{data: on_packer}} = Work.list_asks(ctx.packer, ctx.submitted.id, %{})
-      assert on_child in Enum.map(on_packer, &to_string(&1.id))
-      assert length(on_packer) == 2
-
-      assert {:error, {:forbidden, message}} = Work.list_asks(ctx.packer, other.id, %{})
-      assert message =~ "Work Order #{other.id} can list the Asks of it."
+      assert {:error, {:forbidden, message}} = Work.list_asks(ctx.packer, ctx.submitted.id, %{})
+      assert message == "Only a user can list the Asks of Work Order #{ctx.submitted.id}."
       assert {:error, :not_found} = Work.list_asks(ctx.packer, missing_work_order_id(), %{})
       assert {:error, :not_found} = Work.list_asks(ctx.member, "nope", %{})
 
       assert {:error, {:forbidden, message}} =
-               Work.list_addressed_open_asks(ctx.packer, other.id, %{})
+               Work.list_addressed_open_asks(ctx.packer, ctx.submitted.id, %{})
 
-      assert message =~ "Work Order #{other.id} can list the open Asks of it."
+      assert message =~ "Only a user can list the open Asks of Work Order"
 
       assert {:error, :not_found} =
                Work.list_addressed_open_asks(ctx.packer, missing_work_order_id(), %{})

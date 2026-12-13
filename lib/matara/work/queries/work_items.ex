@@ -3,22 +3,17 @@ defmodule Matara.Work.Queries.WorkItems do
 
   import Ecto.Query
 
-  alias Matara.Access.Scope
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Work.Ids
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkOrder
-  alias Matara.Work.Worker
 
   @texts [:request_text, :acceptance_text, :commitment_text, :result_text]
   @preloads [:attachments, :blockers | @texts]
 
   def preloads, do: @preloads
-
-  def readable(%Scope{kind: :user}), do: WorkItem
-  def readable(scope), do: Worker.work_items(scope)
 
   def fetch(id) do
     with {:ok, id} <- Ids.parse_work_item_id(id),
@@ -56,8 +51,6 @@ defmodule Matara.Work.Queries.WorkItems do
   end
 
   def children(parent_id), do: from(child in WorkItem, where: child.parent_id == ^parent_id)
-
-  def with_allocation(item), do: %{item | allocation: allocation(item)}
 
   def allocation(item) do
     held =
@@ -98,10 +91,10 @@ defmodule Matara.Work.Queries.WorkItems do
     %{allocation: allocation(item), children: children}
   end
 
-  def troubled(scope, work_order_id, other_troubled_ids) do
+  def troubled(work_order_id, other_troubled_ids) do
     blocked = from(blocker in Blocker.open(), select: blocker.work_item_id)
 
-    from item in readable(scope),
+    from item in WorkItem,
       where: item.work_order_id == ^work_order_id and is_nil(item.ended_at),
       where: item.id in subquery(blocked) or item.id in subquery(other_troubled_ids),
       select: %{

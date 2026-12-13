@@ -35,11 +35,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   def get_work_item!(scope, id) do
     with {:ok, item} <- Queries.WorkItems.fetch(id),
          true <- Bodyguard.permit?(Work, :get_work_item, scope, item) do
-      item = Repo.preload(item, Queries.WorkItems.preloads())
-
-      if Worker.worker?(item, scope),
-        do: Queries.WorkItems.with_allocation(item),
-        else: item
+      Repo.preload(item, Queries.WorkItems.preloads())
     else
       _ -> raise Ecto.NoResultsError, queryable: Views.WorkItem
     end
@@ -48,8 +44,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   def list_work_items(scope, work_order_id, page) do
     with {:ok, %{id: id}} <-
            UseCases.WorkOrders.authorize_work_order(scope, :list_work_items, work_order_id) do
-      scope
-      |> Queries.WorkItems.readable()
+      Views.WorkItem
       |> where([item], item.work_order_id == ^id)
       |> paginate_work_items(page)
     end
@@ -78,8 +73,8 @@ defmodule Matara.Work.UseCases.WorkItems do
              work_order_id
            ),
          {:ok, page} <-
-           scope
-           |> Queries.WorkItems.troubled(id, other_troubled_ids)
+           id
+           |> Queries.WorkItems.troubled(other_troubled_ids)
            |> Page.paginate(:id, page, & &1, Ids.work_item_id_format()) do
       page = Queries.WorkItems.with_blockers(page)
       {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}

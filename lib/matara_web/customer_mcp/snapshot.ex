@@ -1,7 +1,6 @@
 defmodule MataraWeb.CustomerMcp.Snapshot do
   @moduledoc false
 
-  alias Matara.Access.Scope
   alias Matara.CrossContext
   alias Matara.Repo
   alias Matara.Runtime
@@ -14,7 +13,6 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
   def get(scope, %{"work_order_id" => id} = args) do
     read_snapshot(fn ->
       with {:ok, scope} <- refresh_scope(scope),
-           :ok <- require_user(scope),
            order = order(Work.get_work_order!(scope, id)),
            {:ok, asks} <- ask_page(scope, order.work_order_id, page(args, "asks_after")),
            {:ok, approvals} <-
@@ -68,9 +66,6 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
       {:error, _reason} -> {:error, :unauthenticated}
     end
   end
-
-  defp require_user(%Scope{kind: :user}), do: :ok
-  defp require_user(%Scope{}), do: {:error, :forbidden}
 
   defp read_snapshot(read) do
     if Matara.Environment.sandbox?() do

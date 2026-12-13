@@ -181,8 +181,7 @@ defmodule Matara.Runtime.TranscriptsTest do
     for scope <- [ctx.owner, ctx.member, ctx.viewer],
         do: assert({:ok, []} = Runtime.read_transcript(scope, ctx.root, nil))
 
-    assert {:error, {:forbidden, message}} = Runtime.read_transcript(ctx.supplier, ctx.root, nil)
-    assert message == "Only a user can read the Transcript of Work Item #{ctx.root}."
+    assert {:error, :forbidden} = Runtime.read_transcript(ctx.supplier, ctx.root, nil)
 
     assert {:error, :not_found} =
              Runtime.append_transcript(Scope.system(), "nope", %{"turn" => 1, "jsonl" => "{}\n"})

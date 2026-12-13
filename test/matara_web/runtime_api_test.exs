@@ -135,7 +135,9 @@ defmodule MataraWeb.RuntimeApiTest do
   end
 
   test "refuses a runtime token outside the Runtime API", ctx do
-    detail = "Only users and runners can call this route. The Runtime calls /runtime/v1."
+    detail =
+      "Only a user can call this route. A Runner calls /runtime/v1/runner and /worker/v1, " <>
+        "and the Runtime calls /runtime/v1."
 
     for {method, path} <- [
           {:get, "/floors"},

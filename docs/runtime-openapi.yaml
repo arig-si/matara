@@ -1920,10 +1920,6 @@ components:
           maxLength: 200
           minLength: 1
           type: string
-        revision_id:
-          description: Revision visible to the runner.
-          format: uuid
-          type: string
         top_group_name:
           maxLength: 64
           minLength: 1

@@ -32,7 +32,7 @@ defmodule Matara.Revisions.UseCases.Stations do
       Station
       |> in_revision(revision.id)
       |> Page.paginate_siblings(:group_id, page, &Function.identity/1)
-      |> Page.map_page(&loaded_station(&1, scope))
+      |> Page.map_page(&loaded_station/1)
     end
   end
 
@@ -266,19 +266,10 @@ defmodule Matara.Revisions.UseCases.Stations do
     end
   end
 
-  defp loaded_station(station, %Scope{kind: :runner, station_id: station_id} = scope)
-       when station.id != station_id, do: {:ok, station_projection(station, scope)}
-
-  defp loaded_station(station, scope) do
+  defp loaded_station(station) do
     with :ok <- Queries.Profiles.validate_profiles(station.profiles),
-         do: {:ok, station_projection(station, scope)}
+         do: {:ok, station_projection(station)}
   end
-
-  defp station_projection(station, %Scope{kind: :runner, station_id: station_id})
-       when station.id != station_id, do: peer_projection(station)
-
-  defp station_projection(station, %Scope{kind: :runner}), do: station_topology(station)
-  defp station_projection(station, _scope), do: station_projection(station)
 
   defp station_projection(station) do
     station
