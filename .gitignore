@@ -43,3 +43,6 @@ npm-debug.log
 
 # Local generated analysis files.
 reach_report/
+
+# Server rendering bundle built by mix matara.volt.build.
+/priv/svelte/

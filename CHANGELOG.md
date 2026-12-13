@@ -4,6 +4,10 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+
+- Add a Volt asset pipeline with LiveSvelte and bring in the new design system (#187)
+
 ### Changed
 
 - **Upgrade matarunner with Matara.** Report on a Run under /runtime/v1/runner (#186)

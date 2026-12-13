@@ -62,6 +62,9 @@ defmodule Matara.MixProject do
       {:phoenix_live_dashboard, "~> 0.9"},
       {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
       {:tailwind, "~> 0.5", runtime: Mix.env() == :dev},
+      {:volt, "~> 0.23.0"},
+      {:live_svelte, "~> 0.18.0"},
+      {:quickbeam, "~> 0.11.3"},
       {:heroicons,
        github: "tailwindlabs/heroicons",
        tag: "v2.2.0",
@@ -99,11 +102,17 @@ defmodule Matara.MixProject do
       "ecto.setup": ["ecto.create", "ecto.migrate", "run priv/repo/seeds.exs"],
       "ecto.reset": ["ecto.drop", "ecto.setup"],
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
-      "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
-      "assets.build": ["compile", "tailwind matara", "esbuild matara"],
+      "assets.setup": [
+        "tailwind.install --if-missing",
+        "esbuild.install --if-missing",
+        "matara.assets.install_npm"
+      ],
+      "assets.build": ["compile", "tailwind matara", "esbuild matara", "matara.volt.build"],
       "assets.deploy": [
+        "matara.assets.install_npm",
         "tailwind matara --minify",
         "esbuild matara --minify",
+        "matara.volt.build",
         "phx.digest"
       ],
       precommit: [
