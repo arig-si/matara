@@ -1,14 +1,22 @@
 <script lang="ts">
   import { getContext, type Snippet } from 'svelte'
+  import { toneText, type Tone } from '../../tones'
+  import { cn } from '../../utils'
 
-  let { heading, children }: { heading: Snippet; children?: Snippet } = $props()
+  interface Props {
+    heading: Snippet
+    tone?: Tone
+    children?: Snippet
+  }
+
+  let { heading, tone, children }: Props = $props()
 
   const width = getContext<() => number>('table-width')
 </script>
 
 <tbody>
   <tr class="border-t-2 border-sand-200 bg-muted">
-    <th scope="rowgroup" colspan={width()} class="px-4 py-2 text-sm font-bold">
+    <th scope="rowgroup" colspan={width()} class={cn('px-4 py-2 text-sm font-bold', tone && toneText[tone])}>
       {@render heading()}
     </th>
   </tr>
