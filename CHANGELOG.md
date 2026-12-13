@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Show the new Work Order and Floor page summaries at dev routes (#196)
 - Name the design system's type scale and add a Link atom (#199)
 - Show the new Work Orders and Floors lists with real data at dev routes (#192)
 - Add the orders and floors list views to the new Ducktory UI (#190)

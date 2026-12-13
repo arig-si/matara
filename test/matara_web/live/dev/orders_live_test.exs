@@ -105,7 +105,7 @@ defmodule MataraWeb.Dev.OrdersLiveTest do
 
     assert [row] = rows(view)
     assert row["id"] == order.id
-    assert row["href"] == "/orders/#{order.id}"
+    assert row["href"] == "/dev/orders/#{order.id}"
     assert row["floorName"] == ctx.floor.name
     assert row["state"] == "in_handoff"
     assert row["section"] == "other-open"

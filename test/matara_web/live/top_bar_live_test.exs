@@ -50,8 +50,11 @@ defmodule MataraWeb.TopBarLiveTest do
     {:ok, view, _html} = top_bar(ctx.conn, "floors")
 
     assert %{"links" => [orders, floors], "email" => email} = props(view)
-    assert %{"label" => "Work Orders", "href" => "/orders", "current" => false} = orders
-    assert %{"label" => "Floors", "href" => "/floors", "current" => true, "count" => 0} = floors
+    assert %{"label" => "Work Orders", "href" => "/dev/orders", "current" => false} = orders
+
+    assert %{"label" => "Floors", "href" => "/dev/floors", "current" => true, "count" => 0} =
+             floors
+
     assert email == ctx.viewer.user.email
   end
 

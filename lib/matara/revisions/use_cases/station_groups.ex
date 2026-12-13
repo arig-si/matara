@@ -25,9 +25,8 @@ defmodule Matara.Revisions.UseCases.StationGroups do
   end
 
   def get_group!(scope, id) do
-    if Bodyguard.permit?(Revisions, :get_group, scope),
-      do: Repo.get_uuid!(StationGroup, id),
-      else: raise(Ecto.NoResultsError, queryable: StationGroup)
+    Bodyguard.permit!(Revisions, :get_group, scope)
+    Repo.get_uuid!(StationGroup, id)
   end
 
   def create_group(scope, attrs) do
