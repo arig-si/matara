@@ -97,6 +97,7 @@ invalid or expired one 401.
 | `GET /runner/setup` | 200 with `station_id,floor_revision_id,load_on_start[],skills[{name,sha256,size}]`. Intersect `load_on_start` with the assigned Skill names. |
 | `GET /runner/skills/{name}` | Send `Accept: */*`. 200 with the gzip bytes of a Skill of the Station, its length and a quoted digest ETag. |
 | `GET /runner/work-item` | 200 with the [Work Item view](#work-item-view-and-files). This read preserves the parked mark and inbox cursor. |
+| `GET /runner/wake` | Send `Accept: text/event-stream`. Read the response as [SSE](#wake). |
 
 ## Run reports
 
@@ -114,6 +115,20 @@ those under [Approval callbacks](#approval-callbacks).
 | `POST /runner/transcript` | Send JSON `{turn,attempt?,file?,from?,jsonl}`, with raw JSONL in the UTF-8 string. Keep complete lines at part boundaries and each part at or below 1 MiB of raw UTF-8. Pair the stable file UUID with its byte offset for retries. 200 with `id,seq,work_item_id,attempt,turn,size,created_at`. A duplicate gives the original receipt. A new part after the item cap gives `seq:0,size:0`. |
 | `PUT /runner/parked` | Empty request. 204 with no body. The first call sets `parked_since` for the desired run. Spend and authenticated MCP activity clear it. |
 
+## Worker API
+
+The Worker is whoever does the Work Item, today its runner. Paths below are
+relative to `/worker/v1`. The token names the Work Item, so no path carries its
+ID. Any other bearer receives 403, and a missing, invalid or expired one 401.
+Headers, the `data` wrapper and errors are as under [REST](#rest). The
+[Worker OpenAPI document](worker-openapi.yaml) describes these routes. The
+[MCP server](#mcp) is under the same prefix.
+
+| Call | Request and success |
+| --- | --- |
+| `GET /attachments/{sha256}` | 200 with raw input File bytes, stored media type, length and a quoted digest ETag. |
+| `POST /spend` | Send `amount_nano,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,estimate,model`. Convert USD to whole nanodollars, rounding half up. 200 with the updated item and `filed,spend_report_id,amount_nano`. Zero yields `filed:false,spend_report_id:null,amount_nano:0` and creates no record. Counts above signed 64-bit max are clamped. A lost reply is ambiguous, so skip automatic retries for spend. |
+
 ## REST
 
 The [REST OpenAPI document](openapi.yaml) describes these routes.
@@ -128,11 +143,8 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 
 | Call | Request and success |
 | --- | --- |
-| `GET /items/{id}/attachments/{sha256}` | 200 with raw input File bytes, stored media type, length and a quoted digest ETag. |
 | `GET /items/{id}` | 200 with the item detail. The item's runner bearer also gets `held_nano` and `unallocated_nano` next to `budget_nano` and `spent_nano`, all as integer nanodollars. These totals use the same allocation calculation as the `budget` tool. Spend includes descendant spend. Held is the sum of positive unspent budgets of open direct children. Unallocated can be negative. The paginated `GET /items/{id}/children` gives the direct-child allocation rows. |
 | `POST /items/{id}/inbox` | Empty request. Reads up to 100 entries for the runner's item, oldest first. A budget pause leaves the entries unread. Otherwise the read advances the cursor. 200 with `entries[{seq,text}],pending,text`. The cursor is shared with MCP. `pending` counts the entries left unread. |
-| `GET /items/{id}/wake` | Send `Accept: text/event-stream`. Read the response as SSE. |
-| `POST /items/{id}/spend` | Send `amount_nano,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,estimate,model`. Convert USD to whole nanodollars, rounding half up. 200 with the updated item and `filed,spend_report_id,amount_nano`. Zero yields `filed:false,spend_report_id:null,amount_nano:0` and creates no record. Counts above signed 64-bit max are clamped. A lost reply is ambiguous, so skip automatic retries for spend. |
 | `POST /items/{id}/blockers` | Send `reason` (at most 100 characters), `detail?` and `id?` (a `blk_` ID that makes the raise idempotent). 201 with the Blocker `id,item_id,reason,detail,raised_by,raised_at,cleared_at`. Only the Worker of the item may raise one. A child's Blocker goes to the parent's inbox. |
 | `POST /items/{id}/blockers/{blocker_id}/clear` | Send `reason?`. 200 with the cleared Blocker. The Worker, the customer and members may clear it. |
 
@@ -163,7 +175,7 @@ Work Order's pinned Revision.
   `value,waiting_for,reason,crashes,run,since`. The session has
   `status,waiting_for,until,reason,retry,retries,turn,run,since`.
 - `attachments` entries have `label,url,sha256,size,media_type`. For a File,
-  require the exact item-relative attachment path from the table, then
+  require the exact path `/worker/v1/attachments/{sha256}`, then
   request it from the configured Matara origin with the item bearer and
   redirects disabled. Check the exact size and SHA-256 before writing the
   bytes to `<MATARUNNER_HOME>/inputs/<item-id>/<sha256>`. An external link
@@ -378,12 +390,12 @@ Work Item read at 1, 2, 4, 8 and 16 seconds.
 ## MCP
 
 Configure the Streamable HTTP server `matara` at
-`<matara-origin>/work_items/<item-id>/mcp`. Keep the bearer out of prompts,
+`<matara-origin>/worker/v1/mcp`. Keep the bearer out of prompts,
 arguments and logs. A Codex configuration can reference its environment.
 
 ```toml
 [mcp_servers.matara]
-url = "http://localhost:4000/work_items/<item-id>/mcp"
+url = "http://localhost:4000/worker/v1/mcp"
 bearer_token_env_var = "MATARA_TOKEN"
 ```
 
@@ -396,9 +408,8 @@ with `MCP_PROTOCOL_NEGOTIATION=legacy`. This setup is separate from the
 session's system prompt.
 
 The server accepts an absent `Origin` or one matching the configured
-Matara origin. The bearer must belong to the item in the URL. A runner
-bearer for a different item receives 404 and a user or runtime bearer
-receives 403.
+Matara origin. The bearer names the Work Item. Any bearer that is not a
+Worker's receives 403.
 
 For a client that handles MCP directly, initialize with `2025-03-26`,
 `2025-06-18` or `2025-11-25`. POST with `Content-Type: application/json`.
@@ -438,7 +449,7 @@ explaining how the customer can restore access by adding budget. Inbox reads
 then leave the cursor in place. Read the item or inbox before repeating a
 stateful call after a lost reply.
 
-Use the REST wake connection for state and inbox signals. The MCP endpoint
+Use the [wake](#wake) connection for state and inbox signals. The MCP endpoint
 returns 405 for the optional GET stream. Tool responses travel on POST.
 
 ### Declared HTTP MCP servers

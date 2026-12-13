@@ -7,6 +7,7 @@ if Code.ensure_loaded?(YAML) do
 
       * `MataraWeb.Rest.ApiSpec`, the user API, to `docs/openapi.yaml`
       * `MataraWeb.Rest.RuntimeApiSpec`, the Runtime API, to `docs/runtime-openapi.yaml`
+      * `MataraWeb.Rest.WorkerApiSpec`, the Worker API, to `docs/worker-openapi.yaml`
 
         mix matara.openapi
         mix matara.openapi --check
@@ -28,7 +29,8 @@ if Code.ensure_loaded?(YAML) do
 
     @documents [
       {MataraWeb.Rest.ApiSpec, "docs/openapi.yaml"},
-      {MataraWeb.Rest.RuntimeApiSpec, "docs/runtime-openapi.yaml"}
+      {MataraWeb.Rest.RuntimeApiSpec, "docs/runtime-openapi.yaml"},
+      {MataraWeb.Rest.WorkerApiSpec, "docs/worker-openapi.yaml"}
     ]
     @top_level ~w(openapi info servers security tags paths components externalDocs)
 

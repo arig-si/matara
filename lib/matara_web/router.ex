@@ -28,6 +28,11 @@ defmodule MataraWeb.Router do
     plug :accept_rest_json
   end
 
+  pipeline :worker_api do
+    plug PutApiSpec, module: MataraWeb.Rest.WorkerApiSpec
+    plug :accept_rest_json
+  end
+
   pipeline :rest_bearer do
     plug MataraWeb.Plugs.BearerAuth
   end
@@ -40,6 +45,10 @@ defmodule MataraWeb.Router do
     plug MataraWeb.Plugs.RuntimeApiRunnerAuth
   end
 
+  pipeline :worker_bearer do
+    plug MataraWeb.Plugs.WorkerApiAuth
+  end
+
   pipeline :runner_work_item do
     plug MataraWeb.Plugs.RunnerWorkItem
   end
@@ -48,7 +57,6 @@ defmodule MataraWeb.Router do
     pipe_through :rest_bearer
 
     match :*, "/mcp", CustomerMcp.Transport, []
-    match :*, "/work_items/:id/mcp", WorkItemMcp.Transport, []
   end
 
   scope "/", MataraWeb, log: false do
@@ -121,7 +129,6 @@ defmodule MataraWeb.Router do
         get "/items/:id/children", ItemController, :children
         post "/items/:id/children", ItemController, :create_child
         post "/items/:id/actions/:action", ItemController, :act
-        post "/items/:id/spend", RunnerController, :report_spend
         post "/items/:item_id/blockers", BlockerController, :create
         post "/items/:item_id/blockers/:id/clear", BlockerController, :clear
         get "/orders/:id/asks", AskController, :index
@@ -138,11 +145,9 @@ defmodule MataraWeb.Router do
     scope "/", V1, log: false do
       pipe_through :rest_bearer
 
-      get "/items/:id/attachments/:sha256", AttachmentController, :show
       get "/floors/:id/files/:sha256", FileController, :show
       get "/revisions/:id/skills/:name", SkillController, :show
       get "/items/:id/transcript", TranscriptController, :show
-      get "/items/:id/wake", WakeController, :show
     end
   end
 
@@ -180,6 +185,31 @@ defmodule MataraWeb.Router do
     pipe_through :runner_bearer
 
     get "/skills/:name", SkillController, :show
+    get "/wake", WakeController, :show
+  end
+
+  scope "/worker/v1" do
+    pipe_through :worker_api
+
+    get "/openapi.json", RenderSpec, []
+  end
+
+  scope "/worker/v1", MataraWeb.WorkerApi.V1, log: false do
+    pipe_through [:worker_api, :worker_bearer]
+
+    post "/spend", SpendController, :create
+  end
+
+  scope "/worker/v1", MataraWeb.WorkerApi.V1, log: false do
+    pipe_through :worker_bearer
+
+    get "/attachments/:sha256", AttachmentController, :show
+  end
+
+  scope "/worker/v1", MataraWeb, log: false do
+    pipe_through :worker_bearer
+
+    match :*, "/mcp", WorkItemMcp.Transport, []
   end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development
@@ -199,6 +229,17 @@ defmodule MataraWeb.Router do
 
       live_session :svelte, root_layout: {MataraWeb.Layouts, :svelte_root} do
         live "/playground", MataraWeb.PlaygroundLive
+      end
+    end
+
+    scope "/dev", MataraWeb.Dev do
+      pipe_through [:browser, :require_authenticated_user]
+
+      live_session :svelte_authenticated,
+        root_layout: {MataraWeb.Layouts, :svelte_root},
+        on_mount: [{MataraWeb.UserAuth, :require_authenticated}] do
+        live "/orders", OrdersLive
+        live "/floors", FloorsLive
       end
     end
   end
