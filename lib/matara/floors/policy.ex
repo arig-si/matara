@@ -14,6 +14,10 @@ defmodule Matara.Floors.Policy do
   def authorize(action, %Scope{kind: :system}, _params) when action in @system_actions, do: true
 
   def authorize(action, %Scope{kind: :user}, _params) when action in @floor_reads, do: true
+
+  def authorize(:list_floors, _scope, _params),
+    do: {:error, {:forbidden, "Only a user can list Floors."}}
+
   def authorize(action, scope, _params) when action in @floor_writes and is_admin(scope), do: true
 
   def authorize(:read_file, %Scope{kind: kind}, _params) when kind in [:user, :runner], do: true

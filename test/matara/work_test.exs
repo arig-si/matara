@@ -253,7 +253,9 @@ defmodule Matara.Work.WorkTest do
 
     test "refuses a runner", ctx do
       runner = runner(ctx.first.root_work_item_id)
-      assert {:error, :forbidden} = Work.list_work_orders(runner, %{})
+
+      assert {:error, {:forbidden, "Only a user can list Work Orders."}} =
+               Work.list_work_orders(runner, %{})
     end
   end
 

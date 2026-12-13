@@ -2,9 +2,7 @@ defmodule Matara.Revisions.UseCases.Revisions do
   @moduledoc false
   import Ecto.Query
   import Matara.Repo, only: [fetch: 2]
-
-  import Matara.Revisions.Queries.Revisions,
-    only: [floor_visible?: 2, visible_revisions: 1]
+  import Matara.Revisions.Queries.Revisions, only: [visible_revisions: 1]
 
   alias Matara.Floors
   alias Matara.Input
@@ -29,7 +27,7 @@ defmodule Matara.Revisions.UseCases.Revisions do
 
   def list_revisions(scope, floor_id, page) do
     with :ok <- Bodyguard.permit(Revisions, :list_revisions, scope),
-         true <- floor_visible?(scope, floor_id) || {:error, :not_found} do
+         true <- Floors.floor_exists?(floor_id) || {:error, :not_found} do
       query = from rev in visible_revisions(scope), where: rev.floor_id == ^floor_id
       Page.paginate(query, :id, page, &revision_projection/1)
     end

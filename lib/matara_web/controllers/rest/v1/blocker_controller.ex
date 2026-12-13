@@ -16,7 +16,7 @@ defmodule MataraWeb.Rest.V1.BlockerController do
     schema = Schemas.object(%{reason: Schemas.nullable(Schemas.text(100_000))}, [])
 
     Operations.write(:clear_blocker, "Blocker", [:item_id, :id], schema,
-      description: "A member, the customer or the Worker of the Work Item clears a Blocker."
+      description: "A member or the customer clears a Blocker."
     )
   end
 end

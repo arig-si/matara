@@ -63,7 +63,9 @@ defmodule Matara.Floors.UseCaseRulesTest do
     test "users and the system list floors, a runner does not", ctx do
       assert {:ok, %{data: [_]}} = Floors.list_floors(ctx.viewer, %{})
       assert {:ok, %{data: [_]}} = Floors.list_floors(ctx.system, %{})
-      assert {:error, :forbidden} = Floors.list_floors(ctx.runner, %{})
+
+      assert {:error, {:forbidden, "Only a user can list Floors."}} =
+               Floors.list_floors(ctx.runner, %{})
     end
 
     test "admins create, rename and delete floors", ctx do

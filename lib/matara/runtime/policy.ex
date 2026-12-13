@@ -27,6 +27,9 @@ defmodule Matara.Runtime.Policy do
 
   def authorize(:read_transcript, %Scope{kind: :user}, _item), do: true
 
+  def authorize(:read_transcript, _scope, item),
+    do: forbidden("Only a user can read the Transcript of Work Item #{item.id}.")
+
   def authorize(action, %Scope{kind: :user} = scope, %ApprovalRequest{} = request)
       when action in [:get_approval_request, :answer_approval_request] do
     answerable?(scope, request) ||

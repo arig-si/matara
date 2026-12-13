@@ -2566,7 +2566,7 @@ paths:
     post:
       callbacks: {}
       deprecated: false
-      description: A member, the customer or the Worker of the Work Item clears a Blocker.
+      description: A member or the customer clears a Blocker.
       operationId: clear_blocker
       parameters:
         - description: Resource identifier

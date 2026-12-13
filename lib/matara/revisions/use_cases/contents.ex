@@ -12,14 +12,14 @@ defmodule Matara.Revisions.UseCases.Contents do
 
   def list_floor_revisions(scope, floor_id, selected_number, limit) do
     with :ok <- Bodyguard.permit(Revisions, :list_floor_revisions, scope),
-         :ok <- visible_floor(scope, floor_id) do
+         :ok <- existing_floor(floor_id) do
       {:ok, Queries.Revisions.floor_revision_tabs(scope, floor_id, selected_number, limit)}
     end
   end
 
   def read_revision_contents(scope, floor_id, number) do
     with :ok <- Bodyguard.permit(Revisions, :read_revision_contents, scope),
-         :ok <- visible_floor(scope, floor_id),
+         :ok <- existing_floor(floor_id),
          {:ok, revision} <-
            Queries.Revisions.fetch_floor_revision_by_number(scope, floor_id, number) do
       {:ok,
@@ -66,7 +66,7 @@ defmodule Matara.Revisions.UseCases.Contents do
     end
   end
 
-  defp visible_floor(scope, floor_id) do
-    if Queries.Revisions.floor_visible?(scope, floor_id), do: :ok, else: {:error, :not_found}
+  defp existing_floor(floor_id) do
+    if Floors.floor_exists?(floor_id), do: :ok, else: {:error, :not_found}
   end
 end

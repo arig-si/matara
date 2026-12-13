@@ -32,7 +32,7 @@ defmodule MataraWeb.UserApiAuthTest do
     %{"token" => runner} =
       runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
 
-    %{runner: runner, runtime: runtime, item: item}
+    %{runner: runner, runtime: runtime, floor: floor, item: item}
   end
 
   test "a runner token and a Runtime token are refused on /rest/v1", ctx do
@@ -41,6 +41,8 @@ defmodule MataraWeb.UserApiAuthTest do
           {:get, "/floors"},
           {:get, "/orders"},
           {:get, "/items/#{ctx.item}"},
+          {:get, "/items/#{ctx.item}/transcript"},
+          {:get, "/floors/#{ctx.floor}/files/#{String.duplicate("0", 64)}"},
           {:post, "/items/#{ctx.item}/actions/retry"}
         ] do
       assert %{"errors" => %{"detail" => @refused}} =

@@ -4,7 +4,6 @@ defmodule Matara.Revisions.Queries.Revisions do
 
   alias Matara.Access.Scope
   alias Matara.Floors
-  alias Matara.Input
   alias Matara.Repo
   alias Matara.Revisions.Revision
   alias Matara.Revisions.Station
@@ -17,13 +16,6 @@ defmodule Matara.Revisions.Queries.Revisions do
   def visible_revisions(%Scope{kind: :runner, station_id: id}) do
     revisions = from station in Station, where: station.id == ^id, select: station.revision_id
     from rev in Revision, where: rev.id in subquery(revisions)
-  end
-
-  def floor_visible?(%Scope{}, floor_id) do
-    case Input.parse_uuid(floor_id) do
-      {:ok, id} -> Floors.floor_exists?(id)
-      :error -> false
-    end
   end
 
   def fetch_floor_revision_by_number(scope, floor_id, number) do
