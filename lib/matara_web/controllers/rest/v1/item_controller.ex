@@ -123,6 +123,5 @@ defmodule MataraWeb.Rest.V1.ItemController do
     do: object(%{reason: Schemas.nullable(Schemas.text(100_000))}, [])
 
   defp action_body("change_budget"), do: object(%{delta_nano: Schemas.signed_integer()})
-  defp action_body("change_profile"), do: object(%{profile: Schemas.key()})
   defp action_body("accept"), do: object(%{})
 end
