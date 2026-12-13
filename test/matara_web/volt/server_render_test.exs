@@ -44,7 +44,17 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       frozen: true,
       isDefault: true,
       more: false,
-      choices: [],
+      choices:
+        for number <- [2, 1] do
+          %{
+            id: to_string(number),
+            number: number,
+            frozen: number == 1,
+            isDefault: number == 2,
+            current: number == 2,
+            href: "/dev/floors/f1?revision=#{number}"
+          }
+        end,
       shape: %{
         id: "g0",
         name: "top",
@@ -73,6 +83,9 @@ defmodule MataraWeb.Volt.ServerRenderTest do
 
     assert text.("#floor-revision-title") == "Revision 2"
     assert text.("#floor-revision") =~ "Switch Revision"
+    assert text.("#floor-revision header") =~ "Frozen"
+    assert text.("#floor-revision header") =~ "Default"
+    assert LazyHTML.to_tree(LazyHTML.query(page, ~s([role="menuitem"]))) == []
     assert text.(~s(ul[aria-label="Team Lead sends to"] > li)) =~ "research"
     assert text.("#floor-shape-group-g1") =~ "Builder"
     assert text.("#floor-shape-station-s1") =~ "Team Lead"

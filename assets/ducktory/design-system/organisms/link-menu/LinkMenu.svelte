@@ -11,7 +11,7 @@
 <script lang="ts" generics="Item extends LinkMenuItem">
   import type { Snippet } from 'svelte'
   import { ChevronDownIcon } from '@lucide/svelte'
-  import { Menu, MenuContent, MenuItem, MenuTrigger } from '../menu'
+  import { Menu, MenuContent, MenuItem, MenuTrigger } from '../../molecules/menu'
   import { buttonVariants } from '../../atoms/button'
 
   interface Props {

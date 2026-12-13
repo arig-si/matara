@@ -105,6 +105,8 @@
 
   --text-body: var(--dt-text-body);
   --text-caption: var(--dt-text-caption);
+  --text-title: var(--dt-text-title);
+  --text-heading: var(--dt-text-heading);
 
   --radius-sm: var(--dt-radius-sm);
   --radius-md: var(--dt-radius-md);

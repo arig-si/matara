@@ -53,8 +53,8 @@
     id={node.id}
     data-slot="tree-node"
     class={cn(
-      'flex min-h-9 items-center justify-between gap-2 rounded-md border-2 border-sand-300 bg-popover px-3 py-1.5',
-      node.link && 'hover:border-ink',
+      'flex min-h-9 items-center justify-between gap-2 rounded-md border-2 border-border bg-popover px-3 py-1.5',
+      node.link && 'hover:border-primary',
     )}
   >
     <span class="min-w-0 text-body leading-5 font-semibold">{node.label}</span>
@@ -71,7 +71,7 @@
       role="group"
       aria-labelledby="{entry.group.id}-label"
       data-slot="tree-group"
-      class="space-y-2 rounded-lg border-2 border-sand-300 bg-secondary px-2 pt-1.5 pb-2 md:w-fit md:min-w-[min(12rem,100%)]"
+      class="space-y-2 rounded-lg border-2 border-border bg-secondary px-2 pt-1.5 pb-2 md:w-fit md:min-w-[min(12rem,100%)]"
     >
       <p id="{entry.group.id}-label" class="text-caption leading-5">{entry.group.label}</p>
       {@render level(entry.group)}

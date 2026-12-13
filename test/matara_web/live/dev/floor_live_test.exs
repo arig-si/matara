@@ -79,6 +79,18 @@ defmodule MataraWeb.Dev.FloorLiveTest do
       assert "extra" in station_labels(view)
     end
 
+    test "keeps the chosen Revision when a new one arrives", ctx do
+      {:ok, _} = Revisions.fork_revision(ctx.customer, ctx.floor.default_revision_id)
+      {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?revision=1")
+
+      {:ok, _} = Revisions.fork_revision(ctx.customer, ctx.floor.default_revision_id)
+
+      assert numbers(view) == [3, 2, 1]
+      assert revision(view)["number"] == 1
+
+      assert [%{"number" => 1}] = Enum.filter(revision(view)["choices"], & &1["current"])
+    end
+
     test "keeps the chosen Revision beyond the newest ones, and loads older ones", ctx do
       Enum.reduce(1..24, ctx.floor.default_revision_id, fn _n, revision_id ->
         {:ok, fork} = Revisions.fork_revision(ctx.customer, revision_id)
