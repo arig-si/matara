@@ -167,6 +167,9 @@ defmodule MataraWeb.Router do
       live_session :svelte, root_layout: {MataraWeb.Layouts, :svelte_root} do
         live "/playground", MataraWeb.PlaygroundLive
       end
+
+      post "/playground/submissions", MataraWeb.PlaygroundController, :create
+      delete "/playground/submissions", MataraWeb.PlaygroundController, :delete
     end
   end
 

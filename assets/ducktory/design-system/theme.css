@@ -31,6 +31,9 @@
   --destructive-soft: var(--dt-red-100);
   --success: var(--dt-green-600);
   --success-soft: var(--dt-green-100);
+  --warning: var(--dt-amber-600);
+  --warning-soft: var(--dt-amber-100);
+  --warning-strong: var(--dt-amber-800);
 
   --border: var(--dt-neutral-300);
   --input: var(--dt-neutral-500);
@@ -64,6 +67,9 @@
   --color-destructive-soft: var(--destructive-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-strong: var(--warning-strong);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
