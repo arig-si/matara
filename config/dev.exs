@@ -1,5 +1,7 @@
 import Config
 
+volt_template_dirs = ["lib/matara_web"]
+
 # Do not include metadata nor timestamps in development logs
 config :logger, :default_formatter, format: "[$level] $message\n"
 
@@ -81,7 +83,7 @@ config :phoenix_live_view,
 config :swoosh, :api_client, false
 
 config :volt,
-  server: [watch_dirs: ["lib/matara_web"], reload_dirs: ["lib/matara_web"]],
+  server: [watch_dirs: volt_template_dirs, reload_dirs: volt_template_dirs],
   aliases: %{"@ducktory/components" => "assets/ducktory/playground/components.js"},
   hash: false,
   minify: false,

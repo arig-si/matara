@@ -21,11 +21,15 @@ defmodule MataraWeb.Volt.DevServer do
   def init(opts), do: opts
 
   @impl true
-  def call(%Plug.Conn{path_info: [first | _]} = conn, _opts)
+  def call(%Plug.Conn{path_info: [first | _]} = conn, opts)
       when first in ["dev-assets", "@volt", "@vendor"] do
+    config = Volt.DevServer.init(Keyword.merge(options(), opts))
+
+    if conn.request_path == script_path(), do: SourcePackages.clear_unresolved(config.session)
+
     conn
     |> Plug.Conn.register_before_send(&cache_package_module/1)
-    |> Volt.DevServer.call(Volt.DevServer.init(options()))
+    |> Volt.DevServer.call(config)
   end
 
   def call(conn, _opts), do: conn

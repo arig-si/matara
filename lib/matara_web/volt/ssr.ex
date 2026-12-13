@@ -26,10 +26,6 @@ defmodule MataraWeb.Volt.SSR do
            ]) do
       result
     else
-      {:error, {:no_bundle, _path, _reason}} ->
-        Logger.warning("#{name} was not rendered on the server: the server bundle is not built")
-        raise NotConfigured, message: "server rendering is not built"
-
       {:error, reason} ->
         Logger.error("Server rendering of #{name} failed: #{inspect(reason)}")
         raise NotConfigured, message: "server rendering failed"

@@ -1,8 +1,7 @@
 defmodule MataraWeb.Volt.ServerBundleWatcher do
   @moduledoc """
   Rebuilds the server rendering bundle in development when its sources change. The
-  old bundle is removed first, so pages loaded during the rebuild render in the
-  browser instead of showing the previous version.
+  server renders with the previous bundle until the new one is built.
   """
 
   alias MataraWeb.Volt.Build
@@ -27,7 +26,6 @@ defmodule MataraWeb.Volt.ServerBundleWatcher do
         if sources() == built do
           watch(built)
         else
-          File.rm(Build.server_bundle_path())
           settle()
           watch(rebuild())
         end
@@ -48,7 +46,6 @@ defmodule MataraWeb.Volt.ServerBundleWatcher do
 
   defp rebuild do
     built = sources()
-    File.rm(Build.server_bundle_path())
 
     case Build.build_server_bundle() do
       {:ok, _bundle} -> Logger.info("Built the server rendering bundle")
