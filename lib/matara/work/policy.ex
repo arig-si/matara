@@ -33,8 +33,7 @@ defmodule Matara.Work.Policy do
     accept: "accept",
     reject: "reject",
     cancel: "cancel",
-    change_budget: "change the budget of",
-    change_profile: "change the profile of"
+    change_budget: "change the budget of"
   }
 
   @order_reads %{

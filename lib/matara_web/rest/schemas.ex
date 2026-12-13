@@ -5,7 +5,7 @@ defmodule MataraWeb.Rest.Schemas do
   alias OpenApiSpex.Reference
   alias OpenApiSpex.Schema
 
-  @actions ~w(amend accept reject cancel change_budget change_profile retry)
+  @actions ~w(amend accept reject cancel change_budget retry)
 
   def components do
     item = item_fields()

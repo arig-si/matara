@@ -2213,7 +2213,6 @@ paths:
               - reject
               - cancel
               - change_budget
-              - change_profile
               - retry
             type: string
       requestBody:
@@ -2270,21 +2269,11 @@ paths:
                   required:
                     - delta_nano
                   type: object
-                - additionalProperties: false
-                  properties:
-                    profile:
-                      maxLength: 64
-                      minLength: 1
-                      pattern: ^[a-z][a-z0-9-]*$
-                      type: string
-                  required:
-                    - profile
-                  type: object
               type: object
         description: |
           Amend takes reply and can change title, request, and acceptance.
           Reject takes reason. Cancel and retry take an optional reason.
-          Change budget takes a signed delta_nano. Change profile takes profile.
+          Change budget takes a signed delta_nano.
           Accept takes an empty object. Note takes text.
         required: true
       responses:
