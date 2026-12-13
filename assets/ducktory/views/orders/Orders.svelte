@@ -24,13 +24,13 @@
     EmptyState,
     Link,
     Page,
+    SecondaryText,
     PageHeader,
     Table,
     TableCell,
     TableRow,
     TableSection,
     Timestamp,
-    cn,
   } from '../../design-system'
   import { keepFocus } from '../shared/keepFocus.svelte'
   import { navigate } from '../shared/links'
@@ -82,18 +82,16 @@
   {:else}
     <Table label="Work Orders" {columns} class="min-w-3xl">
       {#each sections as section (section.key)}
-        <TableSection>
-          {#snippet heading()}
-            <span class={section.key === 'needs-you' ? 'text-brand-strong' : 'text-muted-foreground'}>{section.label}</span>
-          {/snippet}
+        <TableSection tone={section.key === 'needs-you' ? 'attention' : 'secondary'}>
+          {#snippet heading()}{section.label}{/snippet}
           {#each section.orders as order (order.id)}
-            <TableRow class={cn(order.section === 'ended' && 'text-muted-foreground')}>
+            <TableRow secondary={order.section === 'ended'}>
               <TableCell class="wrap-break-word">
-                <Link id="order-link-{order.id}" {...navigate(order.href)} class={cn(order.section === 'ended' && 'font-normal')}>
+                <Link id="order-link-{order.id}" {...navigate(order.href)} secondary={order.section === 'ended'}>
                   {order.title}
                 </Link>
               </TableCell>
-              <TableCell class="text-muted-foreground wrap-break-word">{order.floorName}</TableCell>
+              <TableCell secondary class="wrap-break-word">{order.floorName}</TableCell>
               <TableCell>
                 {#if order.section === 'ended'}
                   {orderStates[order.state].label}
@@ -101,10 +99,10 @@
                   <StateBadge state={order.state} />
                 {/if}
                 {#if order.section === 'needs-you' && order.askCount > 0}
-                  <div class="mt-1 text-sm whitespace-nowrap text-muted-foreground">{waiting(order.askCount, 'open Ask', 'open Asks')}</div>
+                  <SecondaryText class="mt-1 block whitespace-nowrap">{waiting(order.askCount, 'open Ask', 'open Asks')}</SecondaryText>
                 {/if}
                 {#if order.section === 'needs-you' && order.approvalCount > 0}
-                  <div class="mt-1 text-sm whitespace-nowrap text-muted-foreground">{waiting(order.approvalCount, 'approval waiting', 'approvals waiting')}</div>
+                  <SecondaryText class="mt-1 block whitespace-nowrap">{waiting(order.approvalCount, 'approval waiting', 'approvals waiting')}</SecondaryText>
                 {/if}
               </TableCell>
               <TableCell class="whitespace-nowrap">

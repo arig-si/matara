@@ -4,11 +4,12 @@
 
   interface Props extends Omit<HTMLTdAttributes, 'align'> {
     align?: 'left' | 'right'
+    secondary?: boolean
   }
 
-  let { align = 'left', class: className, children, ...rest }: Props = $props()
+  let { align = 'left', secondary = false, class: className, children, ...rest }: Props = $props()
 </script>
 
-<td class={cn('px-4 py-3 align-top', align === 'right' && 'text-right tabular-nums', className)} {...rest}>
+<td class={cn('px-4 py-3 align-top', align === 'right' && 'text-right tabular-nums', secondary && 'text-muted-foreground', className)} {...rest}>
   {@render children?.()}
 </td>

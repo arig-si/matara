@@ -1,6 +1,6 @@
 import { cn } from '../../utils'
 
-export type ButtonVariant = 'primary' | 'brand' | 'secondary' | 'outline' | 'ghost' | 'destructive' | 'link'
+export type ButtonVariant = 'primary' | 'brand' | 'secondary' | 'outline' | 'ghost' | 'destructive' | 'destructive-quiet' | 'link'
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon' | 'icon-sm'
 
 const base =
@@ -17,6 +17,7 @@ const variants: Record<ButtonVariant, string> = {
   outline: 'border-2 border-ink bg-transparent text-foreground hover:bg-accent',
   ghost: 'bg-transparent text-foreground hover:bg-accent',
   destructive: 'bg-destructive text-destructive-foreground hover:brightness-90 shadow-sm',
+  'destructive-quiet': 'bg-transparent text-destructive hover:bg-accent',
   link: 'h-auto px-0 text-foreground underline decoration-brand decoration-2 underline-offset-4 hover:decoration-ink',
 }
 
