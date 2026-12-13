@@ -39,13 +39,9 @@ defmodule Matara.Revisions.UseCases.Skills do
   end
 
   def station_skill_file(%Scope{}, station_id, name) do
-    with {:ok, station, _revision} <- UseCases.Stations.fetch_station(station_id),
-         %Skill{} = skill <- assigned_skill(station.id, name),
-         {:ok, file} <- Files.get_file(system(), skill.file_id) do
-      {:ok, file}
-    else
+    case assigned_skill(station_id, name) do
+      %Skill{file_id: file_id} -> Files.get_file(system(), file_id)
       nil -> {:error, :not_found}
-      {:error, _} = error -> error
     end
   end
 

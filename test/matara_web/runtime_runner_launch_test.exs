@@ -71,8 +71,12 @@ defmodule MataraWeb.RuntimeRunnerLaunchTest do
       assert response(runtime_request(runner, :get, "/runner/skills/#{name}"), 404)
     end
 
-    assert_error_sent 404, fn ->
-      request(runner, :get, "/revisions/#{revision}/skills/assigned")
+    member = user_token(user(:member)).token
+
+    for token <- [runner, member] do
+      assert_error_sent 404, fn ->
+        request(token, :get, "/revisions/#{revision}/skills/assigned")
+      end
     end
 
     elsewhere = Ecto.UUID.generate()

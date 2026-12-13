@@ -1490,12 +1490,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Not found
-        "406":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Only application/json is available
         "409":
           content:
             application/json:

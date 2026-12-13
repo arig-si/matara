@@ -107,7 +107,11 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
       runtime_resource(ctx.runtime, :post, "/items/#{peer}/runner-token", %{"run" => 1})["token"]
 
     peer_path = "/work_items/#{peer}/mcp/crm"
-    assert response(proxy(ctx.runner, :get, peer_path), 403)
+
+    for method <- [:get, :post, :delete] do
+      assert response(proxy(ctx.runner, method, peer_path), 403)
+    end
+
     assert response(proxy(peer_token, :get, ctx.path), 403)
     assert response(proxy(peer_token, :get, peer_path), 404)
 

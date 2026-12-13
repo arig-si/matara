@@ -21,6 +21,10 @@ defmodule MataraWeb.RuntimeApi.V1.SkillController do
     download =
       FileOperations.download(:download_runner_skill, :name, key(), "application/gzip")
 
-    %{download | parameters: [Operations.path_parameter(:name, key(), "Skill name")]}
+    %{
+      download
+      | parameters: [Operations.path_parameter(:name, key(), "Skill name")],
+        responses: Map.delete(download.responses, 406)
+    }
   end
 end

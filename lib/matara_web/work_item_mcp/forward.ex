@@ -16,8 +16,9 @@ defmodule MataraWeb.WorkItemMcp.Forward do
 
   @impl true
   def call(conn, _opts) do
-    %{"id" => item_id, "name" => name} = conn.path_params
+    %{"name" => name} = conn.path_params
     scope = conn.assigns.current_scope
+    item_id = scope.subject_id
     conn = delete_req_header(conn, "authorization")
 
     case Runtime.mcp_server_for_runner(scope, item_id, name) do

@@ -232,6 +232,25 @@ defmodule MataraWeb.Extension.ForwardTest do
     refute_received {:upstream, _, _, _, _, _}
   end
 
+  test "refuses another Work Item's id for every method and suffix", ctx do
+    %{"root_item_id" => other} =
+      resource(ctx.owner, :post, "/orders", %{
+        "floor_id" => ctx.context["floor_id"],
+        "revision_id" => ctx.context["revision_id"],
+        "title" => "Another ticket",
+        "request" => "Read another ticket.",
+        "budget_nano" => 1_000
+      })
+
+    path = String.replace(ctx.path, ctx.item, other)
+
+    for method <- [:get, :post, :delete], suffix <- ["", "/tickets/1"] do
+      assert response(proxy(ctx.runner, method, path <> suffix), 403)
+    end
+
+    refute_received {:upstream, _, _, _, _, _}
+  end
+
   test "distinguishes call failure phases and leaves Work Order history alone", ctx do
     history_path = "/orders/#{ctx.order}/history"
     history = resource(ctx.owner, :get, history_path)
