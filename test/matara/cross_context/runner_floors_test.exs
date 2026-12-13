@@ -10,14 +10,10 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
       runtime_resource: 4
     ]
 
-  import Matara.CrossContext,
-    only: [get_floor_file: 3, list_floor_files: 3]
-
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.CrossContext
   alias Matara.Floors
-  alias Matara.Revisions
 
   @moduletag :tmp_dir
 
@@ -31,15 +27,6 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
     {:ok, runner} = CrossContext.authenticate_token(own.token)
 
     %{runner: runner, own: own, other: other, tmp_dir: tmp_dir}
-  end
-
-  test "a runner gets not found for the Revisions of another Floor", %{runner: runner} = ctx do
-    assert {:error, :not_found} = Revisions.list_revisions(runner, ctx.other.floor, %{})
-  end
-
-  test "a runner gets not found for the Files of another Floor", %{runner: runner} = ctx do
-    assert {:error, :not_found} = list_floor_files(runner, ctx.other.floor, %{})
-    assert {:error, :not_found} = get_floor_file(runner, ctx.other.floor, ctx.other.file)
   end
 
   test "a runner may not change another Floor", %{runner: runner, other: other} = ctx do

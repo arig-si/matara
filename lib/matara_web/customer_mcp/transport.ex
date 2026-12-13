@@ -23,8 +23,9 @@ defmodule MataraWeb.CustomerMcp.Transport do
 
   @impl true
   def call(conn, _opts) do
-    with %Scope{kind: :user, subject_id: user_id} = scope <- conn.assigns.current_scope,
-         true <- get_req_header(conn, "origin") in [[], [Endpoint.url()]],
+    %Scope{subject_id: user_id} = scope = conn.assigns.current_scope
+
+    with true <- get_req_header(conn, "origin") in [[], [Endpoint.url()]],
          :ok <- allow_method(conn),
          {:ok, conn} <- bind_session(conn, user_id, get_req_header(conn, @session_header)),
          {:ok, conn} <- decode_request(conn) do
@@ -33,7 +34,6 @@ defmodule MataraWeb.CustomerMcp.Transport do
       |> register_before_send(&prepare_response(&1, user_id))
       |> StreamableHTTP.call(@transport)
     else
-      %Scope{} -> Errors.context(conn, :forbidden)
       false -> Errors.context(conn, :forbidden)
       {:error, reason} -> Errors.context(conn, reason)
       {:response, conn} -> conn

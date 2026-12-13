@@ -71,7 +71,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
          do:
            answer(
              Queries.Approvals.answerable(scope),
-             user_id(scope),
+             scope.subject_id,
              request.id,
              attrs
            )
@@ -473,7 +473,4 @@ defmodule Matara.Runtime.UseCases.Approvals do
          :ok <- Bodyguard.permit(Runtime, action, scope, item),
          do: {:ok, item}
   end
-
-  defp user_id(%Scope{kind: :user, subject_id: id}), do: id
-  defp user_id(_scope), do: nil
 end

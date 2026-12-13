@@ -6,7 +6,7 @@ defmodule MataraWeb.Plugs.RuntimeApiRunnerAuth do
 
   alias Matara.Access.Scope
   alias Matara.CrossContext
-  alias MataraWeb.Plugs.BearerAuth
+  alias MataraWeb.Plugs.BearerToken
   alias MataraWeb.Rest.Errors
 
   @refused "Only the Runner of a Work Item can call this route."
@@ -18,7 +18,7 @@ defmodule MataraWeb.Plugs.RuntimeApiRunnerAuth do
   def call(conn, _opts) do
     conn = put_resp_header(conn, "cache-control", "no-store")
 
-    with {:ok, token} <- BearerAuth.bearer_token(conn),
+    with {:ok, token} <- BearerToken.fetch(conn),
          {:ok, %Scope{kind: :runner} = scope} <- CrossContext.authenticate_token(token) do
       assign(conn, :current_scope, scope)
     else

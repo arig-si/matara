@@ -73,11 +73,11 @@ defmodule MataraWeb.RuntimeRunnerLaunchTest do
 
     member = user_token(user(:member)).token
 
-    for token <- [runner, member] do
-      assert_error_sent 404, fn ->
-        request(token, :get, "/revisions/#{revision}/skills/assigned")
-      end
+    assert_error_sent 404, fn ->
+      request(member, :get, "/revisions/#{revision}/skills/assigned")
     end
+
+    assert request(runner, :get, "/revisions/#{revision}/skills/assigned").status == 403
 
     for token <- [owner, runtime] do
       assert %{"errors" => %{"detail" => @refused}} =

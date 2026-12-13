@@ -28,7 +28,7 @@ defmodule Matara.Revisions.UseCases.Skills do
 
     if Bodyguard.permit?(Revisions, :get_skill, scope) and is_binary(name) and
          Regex.match?(@key, name),
-       do: Repo.get_by!(visible_skills(scope, revision.id), name: name),
+       do: Repo.get_by!(skills(revision.id), name: name),
        else: raise(Ecto.NoResultsError, queryable: Skill)
   end
 
@@ -136,14 +136,9 @@ defmodule Matara.Revisions.UseCases.Skills do
     with :ok <- Bodyguard.permit(Revisions, :get_revision, scope),
          {:ok, revision} <- Repo.fetch(revisions, revision_id),
          true <- Bodyguard.permit?(Revisions, :list_skills, scope) || {:error, :not_found} do
-      {:ok, visible_skills(scope, revision.id)}
+      {:ok, skills(revision.id)}
     end
   end
-
-  defp visible_skills(%Scope{kind: :runner, station_id: station_id}, revision_id),
-    do: from(skill in assigned_skills(station_id), where: skill.revision_id == ^revision_id)
-
-  defp visible_skills(_scope, revision_id), do: skills(revision_id)
 
   defp assigned_skills(station_id) do
     from skill in Skill,

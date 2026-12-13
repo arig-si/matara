@@ -24,12 +24,9 @@ defmodule Matara.Revisions do
 
   defdelegate revisions, to: Queries.Revisions
   defdelegate revision_topology(revision_id), to: Queries.Revisions
-  defdelegate floor_visible?(scope, floor_id), to: Queries.Revisions
-  defdelegate visible_floor_ids(scope), to: Queries.Revisions
   defdelegate revision_numbers(revision_ids), to: Queries.Revisions
   defdelegate revision_counts(floor_ids), to: Queries.Revisions
   defdelegate station_counts(revision_ids), to: Queries.Stations
-  defdelegate visible_revision_ids(scope, floor_ids), to: Queries.Revisions
 
   defdelegate select_profile(revision_id, station_id, name), to: Queries.Profiles
   defdelegate selected_profile(profiles, name), to: Queries.Profiles

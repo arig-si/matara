@@ -223,9 +223,7 @@ defmodule MataraWeb.Rest.SecretsTest do
              |> request(:put, path <> "/crm-token", %{"value" => "Bearer fixture"})
              |> json_response(403)
 
-      if credential == runner,
-        do: assert_error_sent(404, fn -> request(runner, :delete, path <> "/crm-token") end),
-        else: assert(runtime |> request(:delete, path <> "/crm-token") |> json_response(403))
+      assert credential |> request(:delete, path <> "/crm-token") |> json_response(403)
 
       assert credential
              |> request(:get, "/revisions/#{revision}/secret-references")

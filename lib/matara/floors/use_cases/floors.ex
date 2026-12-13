@@ -14,10 +14,9 @@ defmodule Matara.Floors.UseCases.Floors do
   def notify_change,
     do: Phoenix.PubSub.broadcast(Matara.PubSub, Queries.Floors.floors_topic(), :floors_changed)
 
-  def list_floors(scope, page, runner_floor_ids) do
+  def list_floors(scope, page) do
     with :ok <- Bodyguard.permit(Floors, :list_floors, scope),
-         {:ok, listed} <- listed_floors(scope, runner_floor_ids),
-         do: paginate_floors(listed, page)
+         do: paginate_floors(Queries.Floors.floors(), page)
   end
 
   def list_all_floors(%Scope{}, page), do: paginate_floors(Queries.Floors.floors(), page)
@@ -107,14 +106,6 @@ defmodule Matara.Floors.UseCases.Floors do
       {:ok, id}
     end
   end
-
-  defp listed_floors(%Scope{kind: :runner}, %Ecto.Query{} = floor_ids),
-    do: {:ok, from(floor in Queries.Floors.floors(), where: floor.id in subquery(floor_ids))}
-
-  defp listed_floors(%Scope{kind: :runner}, _floor_ids), do: {:error, :forbidden}
-
-  defp listed_floors(%Scope{kind: kind}, _floor_ids) when kind in [:user, :system],
-    do: {:ok, Queries.Floors.floors()}
 
   defp transact_change(fun) do
     outermost? = not Repo.in_transaction?()

@@ -8,6 +8,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
   alias Matara.Repo
   alias Matara.Runtime
   alias Matara.Runtime.Views.CurrentRun
+  alias Matara.Work
   alias Matara.WorkProjections
   alias MataraWeb.WorkItemMcp.Reads
 
@@ -41,17 +42,18 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     lead_runner =
       runtime_resource(runtime, :post, "/items/#{root}/runner-token", %{"run" => 1})["token"]
 
-    resource(lead_runner, :post, "/items/#{root}/actions/commit", %{
-      "understanding" => "Ready"
-    })
+    {:ok, lead_scope} = CrossContext.authenticate_token(lead_runner)
+    {:ok, _} = Work.act(lead_scope, root, "commit", %{"understanding" => "Ready"})
 
-    %{"id" => child} =
-      resource(lead_runner, :post, "/items/#{root}/children", %{
+    {:ok, %{id: child}} =
+      Work.create_child(lead_scope, root, %{
         "supplier" => "build",
         "title" => "Configure",
         "request" => "Prepare the feature.",
         "budget_nano" => 100
       })
+
+    child = to_string(child)
 
     item = "/items/#{child}"
     runner = runtime_resource(runtime, :post, item <> "/runner-token", %{"run" => 1})["token"]
@@ -155,15 +157,6 @@ defmodule MataraWeb.Rest.SetupFailureTest do
              row["id"] == child and row["setup_output"] == @tail
            end)
 
-    refute Map.has_key?(resource(runner, :get, item), "setup_output")
-
-    refute runner
-           |> resource(:get, "/orders/#{order}/items")
-           |> hd()
-           |> Map.has_key?("setup_output")
-
-    assert_error_sent 404, fn -> request(lead_runner, :get, item) end
-
     WorkProjections.settle(projections)
     events = resource(owner, :get, "/orders/#{order}/history")
     refute JSON.encode!(events) =~ "setup-output-marker"
@@ -178,7 +171,8 @@ defmodule MataraWeb.Rest.SetupFailureTest do
 
     runtime_resource(runner, :put, report_path, %{report | "setup_output" => ""})
     assert %{"setup_output" => ""} = resource(owner, :get, item)
-    resource(lead_runner, :post, item <> "/actions/retry")
+    {:ok, lead_scope} = CrossContext.authenticate_token(lead_runner)
+    {:ok, _} = CrossContext.act_on_item(lead_scope, child, "retry", %{})
     WorkProjections.settle(projections)
     runtime_resource(runner, :put, report_path, %{report | "setup_output" => ""})
     assert %{"setup_output" => nil} = resource(owner, :get, item)

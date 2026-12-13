@@ -3,7 +3,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
 
   import Matara.Input, only: [invalid_input: 2]
 
-  alias Matara.Access.Scope
   alias Matara.Configuration
   alias Matara.CrossContext
   alias Matara.Input
@@ -158,7 +157,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
 
   def call(scope, name, args) do
     with {:ok, scope} <- refresh_scope(scope),
-         :ok <- require_user(scope),
          {:ok, schema} <- input_schema(name),
          {:ok, args} <- validate_args(args, schema) do
       dispatch(scope, name, args)
@@ -171,9 +169,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
       {:error, _reason} -> {:error, :unauthenticated}
     end
   end
-
-  defp require_user(%Scope{kind: :user}), do: :ok
-  defp require_user(%Scope{}), do: {:error, :forbidden}
 
   defp dispatch(scope, "list_floors", args), do: CrossContext.list_floors(scope, args)
 
