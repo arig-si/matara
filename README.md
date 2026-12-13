@@ -305,7 +305,7 @@ permission to create it.
   It describes the user API under `/rest/v1`.
   Order lists and detail include `blocked`, whether the root Work Item has an open Blocker, alongside its lifecycle `state`.
 - Read the [Runtime OpenAPI document](docs/runtime-openapi.yaml) offline or fetch it from a running Matara at `/runtime/v1/openapi.json`.
-  It describes the routes under `/runtime/v1`, including the Runner's reporting routes under `/runtime/v1/runner`.
+  It describes the routes under `/runtime/v1`, including the Runner's own routes under `/runtime/v1/runner`.
   Regenerate both files from the repository root with `mise exec -- mix matara.openapi`; CI runs it with `--check`.
 
 - Use the [Customer MCP guide](docs/customer-mcp.md) to submit, monitor, and review Work Orders from an MCP client.

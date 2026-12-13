@@ -38,6 +38,22 @@ defmodule Matara.Revisions.UseCases.Skills do
     file
   end
 
+  def station_skill_file(%Scope{}, station_id, name) do
+    with {:ok, station, _revision} <- UseCases.Stations.fetch_station(station_id),
+         %Skill{} = skill <- assigned_skill(station.id, name),
+         {:ok, file} <- Files.get_file(system(), skill.file_id) do
+      {:ok, file}
+    else
+      nil -> {:error, :not_found}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp assigned_skill(station_id, name) do
+    if is_binary(name) and Regex.match?(@key, name),
+      do: Repo.get_by(assigned_skills(station_id), name: name)
+  end
+
   def create_skill(scope, attrs) do
     with :ok <- Bodyguard.permit(Revisions, :create_skill, scope),
          revision_id = Map.get(attrs, "revision_id", attrs[:revision_id]),
@@ -84,9 +100,9 @@ defmodule Matara.Revisions.UseCases.Skills do
        else: :ok
   end
 
-  def station_setup(scope, station_id) do
-    with {:ok, station, revision} <- UseCases.Stations.runner_station(scope, station_id) do
-      skills = Repo.all(assigned_skills(scope))
+  def station_setup(%Scope{}, station_id) do
+    with {:ok, station, revision} <- UseCases.Stations.fetch_station(station_id) do
+      skills = Repo.all(assigned_skills(station.id))
       {:ok, files} = get_files(system(), Enum.map(skills, & &1.file_id))
 
       archives =
@@ -123,18 +139,17 @@ defmodule Matara.Revisions.UseCases.Skills do
 
     with :ok <- Bodyguard.permit(Revisions, :get_revision, scope),
          {:ok, revision} <- Repo.fetch(revisions, revision_id),
-         true <- Bodyguard.permit?(Revisions, :get_skill, scope) || {:error, :not_found} do
+         true <- Bodyguard.permit?(Revisions, :list_skills, scope) || {:error, :not_found} do
       {:ok, visible_skills(scope, revision.id)}
     end
   end
 
-  defp visible_skills(%Scope{kind: :runner} = scope, revision_id),
-    do: from(skill in assigned_skills(scope), where: skill.revision_id == ^revision_id)
+  defp visible_skills(%Scope{kind: :runner, station_id: station_id}, revision_id),
+    do: from(skill in assigned_skills(station_id), where: skill.revision_id == ^revision_id)
 
   defp visible_skills(_scope, revision_id), do: skills(revision_id)
 
-  @doc "Query of the Skills assigned to the runner's Station."
-  def assigned_skills(%Scope{station_id: station_id}) do
+  defp assigned_skills(station_id) do
     from skill in Skill,
       join: station in Station,
       on: station.revision_id == skill.revision_id and station.id == ^station_id,

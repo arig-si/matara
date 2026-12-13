@@ -1349,6 +1349,173 @@ paths:
           description: Invalid request fields
       summary: Report session
       tags: []
+  /runtime/v1/runner/setup:
+    get:
+      callbacks: {}
+      deprecated: false
+      operationId: runner_setup
+      parameters: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/StationSetup"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Runner setup
+      tags: []
+  /runtime/v1/runner/skills/{name}:
+    get:
+      callbacks: {}
+      deprecated: false
+      operationId: download_runner_skill
+      parameters:
+        - description: Skill name
+          in: path
+          name: name
+          required: true
+          schema:
+            pattern: ^[a-z][a-z0-9-]{0,63}$
+            type: string
+      responses:
+        "200":
+          content:
+            application/gzip:
+              schema:
+                format: binary
+                type: string
+          description: File bytes
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              style: simple
+            Content-Length:
+              schema:
+                type: integer
+              style: simple
+            ETag:
+              schema:
+                type: string
+              style: simple
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Authentication required
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Not found
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Conflict
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Download runner skill
+      tags: []
   /runtime/v1/runner/transcript:
     post:
       callbacks: {}
@@ -1491,6 +1658,82 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
           description: Invalid request fields
       summary: Append transcript
+      tags: []
+  /runtime/v1/runner/work-item:
+    get:
+      callbacks: {}
+      deprecated: false
+      operationId: runner_work_item
+      parameters: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/RunnerWorkItem"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Runner work item
       tags: []
 components:
   schemas:
@@ -1961,6 +2204,478 @@ components:
         - silences
         - state
         - work_item_id
+      type: object
+    RunnerWorkItem:
+      additionalProperties: false
+      properties:
+        acceptance:
+          maxLength: 100000
+          nullable: true
+          type: string
+        attachments:
+          items:
+            additionalProperties: false
+            properties:
+              label:
+                maxLength: 200
+                minLength: 1
+                type: string
+              media_type:
+                nullable: true
+                type: string
+              sha256:
+                maxLength: 64
+                nullable: true
+                type: string
+              size:
+                format: int64
+                maximum: 9223372036854775807
+                minimum: 0
+                nullable: true
+                type: integer
+              url:
+                type: string
+            required:
+              - label
+              - media_type
+              - sha256
+              - size
+              - url
+            type: object
+          type: array
+        attempt:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        budget_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        commitment:
+          maxLength: 100000
+          nullable: true
+          type: string
+        customer_id:
+          format: uuid
+          nullable: true
+          type: string
+        customer_station_name:
+          maxLength: 64
+          minLength: 1
+          nullable: true
+          pattern: ^[a-z][a-z0-9-]*$
+          type: string
+        floor_id:
+          format: uuid
+          type: string
+        floor_name:
+          type: string
+        handoff_rounds:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        kind:
+          enum:
+            - work_order
+            - work_item
+          type: string
+        order_id:
+          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        pending:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        profile:
+          additionalProperties: false
+          nullable: true
+          properties:
+            effort:
+              maxLength: 32
+              nullable: true
+              type: string
+            harness:
+              maxLength: 64
+              minLength: 1
+              type: string
+            harness_settings:
+              description: Opaque JSON object of up to 65,536 bytes.
+              type: object
+            model:
+              maxLength: 200
+              minLength: 1
+              type: string
+            name:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[a-z][a-z0-9-]*$
+              type: string
+          required:
+            - effort
+            - harness
+            - harness_settings
+            - model
+            - name
+          type: object
+        push_back_round:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        request:
+          maxLength: 100000
+          minLength: 1
+          type: string
+        result:
+          nullable: true
+          type: string
+        revision_id:
+          format: uuid
+          type: string
+        revision_number:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        run:
+          additionalProperties: false
+          nullable: true
+          properties:
+            number:
+              minimum: 0
+              type: integer
+            session:
+              additionalProperties: false
+              nullable: true
+              properties:
+                reason:
+                  maxLength: 2000
+                  nullable: true
+                  type: string
+                retries:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                retry:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                run:
+                  minimum: 0
+                  nullable: true
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+                status:
+                  enum:
+                    - working
+                    - idle
+                    - waiting
+                    - retrying
+                    - gave_up
+                  type: string
+                turn:
+                  minimum: 1
+                  nullable: true
+                  type: integer
+                until:
+                  format: date-time
+                  nullable: true
+                  type: string
+                waiting_for:
+                  maxLength: 200
+                  minLength: 1
+                  nullable: true
+                  type: string
+              required:
+                - reason
+                - retries
+                - retry
+                - run
+                - since
+                - status
+                - turn
+                - until
+                - waiting_for
+              type: object
+            state:
+              additionalProperties: false
+              nullable: true
+              properties:
+                crashes:
+                  minimum: 0
+                  type: integer
+                reason:
+                  maxLength: 2000
+                  nullable: true
+                  type: string
+                run:
+                  minimum: 0
+                  type: integer
+                since:
+                  format: date-time
+                  type: string
+                value:
+                  enum:
+                    - running
+                    - waiting
+                    - suspended
+                    - stopped
+                    - crashed
+                    - image_incompatible
+                  type: string
+                waiting_for:
+                  maxLength: 200
+                  minLength: 1
+                  nullable: true
+                  type: string
+              required:
+                - crashes
+                - reason
+                - run
+                - since
+                - value
+                - waiting_for
+              type: object
+          required:
+            - number
+            - session
+            - state
+          type: object
+        spent_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        state:
+          enum:
+            - in_handoff
+            - pushed_back
+            - in_work
+            - in_review
+            - paused
+            - accepted
+            - cancelled
+          type: string
+        station:
+          additionalProperties: false
+          properties:
+            id:
+              format: uuid
+              type: string
+            job:
+              maxLength: 500
+              nullable: true
+              type: string
+            mcp_servers:
+              items:
+                additionalProperties: false
+                properties:
+                  name:
+                    maxLength: 64
+                    minLength: 1
+                    pattern: ^[a-z][a-z0-9-]*$
+                    type: string
+                required:
+                  - name
+                type: object
+              type: array
+            name:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[a-z][a-z0-9-]*$
+              type: string
+            prompt:
+              maxLength: 10000
+              nullable: true
+              type: string
+            setup:
+              nullable: true
+              type: string
+            title:
+              maxLength: 200
+              nullable: true
+              type: string
+          required:
+            - id
+            - job
+            - mcp_servers
+            - name
+            - prompt
+            - setup
+            - title
+          type: object
+        stations:
+          items:
+            additionalProperties: false
+            properties:
+              job:
+                maxLength: 500
+                nullable: true
+                type: string
+              load:
+                format: int64
+                maximum: 9223372036854775807
+                minimum: 0
+                type: integer
+              name:
+                maxLength: 64
+                minLength: 1
+                pattern: ^[a-z][a-z0-9-]*$
+                type: string
+              profiles:
+                items:
+                  additionalProperties: false
+                  properties:
+                    cost_hint:
+                      maxLength: 200
+                      nullable: true
+                      type: string
+                    effort:
+                      maxLength: 32
+                      nullable: true
+                      type: string
+                    harness:
+                      maxLength: 64
+                      minLength: 1
+                      type: string
+                    model:
+                      maxLength: 200
+                      minLength: 1
+                      type: string
+                    name:
+                      maxLength: 64
+                      minLength: 1
+                      pattern: ^[a-z][a-z0-9-]*$
+                      type: string
+                    recommended:
+                      type: boolean
+                    when:
+                      maxLength: 500
+                      minLength: 1
+                      type: string
+                  required:
+                    - cost_hint
+                    - effort
+                    - harness
+                    - model
+                    - name
+                    - recommended
+                    - when
+                  type: object
+                type: array
+              title:
+                maxLength: 200
+                nullable: true
+                type: string
+            required:
+              - job
+              - load
+              - name
+              - profiles
+              - title
+            type: object
+          type: array
+        submitted_by:
+          additionalProperties: false
+          nullable: true
+          properties:
+            id:
+              format: uuid
+              type: string
+            kind:
+              enum:
+                - user
+              type: string
+          required:
+            - id
+            - kind
+          type: object
+        title:
+          maxLength: 1000
+          minLength: 1
+          type: string
+        work_item_id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+      required:
+        - acceptance
+        - attachments
+        - attempt
+        - budget_nano
+        - commitment
+        - customer_id
+        - customer_station_name
+        - floor_id
+        - floor_name
+        - handoff_rounds
+        - kind
+        - order_id
+        - pending
+        - profile
+        - push_back_round
+        - request
+        - result
+        - revision_id
+        - revision_number
+        - run
+        - spent_nano
+        - state
+        - station
+        - stations
+        - submitted_by
+        - title
+        - work_item_id
+      type: object
+    StationSetup:
+      additionalProperties: false
+      properties:
+        floor_revision_id:
+          format: uuid
+          type: string
+        load_on_start:
+          items:
+            maxLength: 64
+            minLength: 1
+            pattern: ^[a-z][a-z0-9-]*$
+            type: string
+          type: array
+        skills:
+          items:
+            additionalProperties: false
+            properties:
+              name:
+                maxLength: 64
+                minLength: 1
+                pattern: ^[a-z][a-z0-9-]*$
+                type: string
+              sha256:
+                maxLength: 64
+                type: string
+              size:
+                format: int64
+                maximum: 9223372036854775807
+                minimum: 0
+                type: integer
+            required:
+              - name
+              - sha256
+              - size
+            type: object
+          type: array
+        station_id:
+          format: uuid
+          type: string
+      required:
+        - floor_revision_id
+        - load_on_start
+        - skills
+        - station_id
       type: object
     ValidationError:
       additionalProperties: false

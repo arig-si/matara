@@ -12,7 +12,6 @@ defmodule Matara.Runtime.Policy do
   alias Matara.Work
 
   @runner_actions %{
-    read_extension: "read the extensions of it.",
     read_approval_revision: "read the approval revision of it."
   }
 

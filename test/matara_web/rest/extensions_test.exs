@@ -239,9 +239,6 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     refute Map.has_key?(topology, "setup")
     refute Map.has_key?(topology, "extensions")
 
-    assert {:error, {:forbidden, _}} =
-             extension_for_runner(Accounts.scope_for_user(ctx.user), item, @identifier)
-
     assert {:error, :not_found} =
              extension_for_runner(scope, Ecto.UUID.generate(), @identifier)
 
