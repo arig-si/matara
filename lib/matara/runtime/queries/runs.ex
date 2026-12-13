@@ -14,11 +14,6 @@ defmodule Matara.Runtime.Queries.Runs do
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
 
-  def with_run(view) do
-    run = Repo.get(CurrentRun, view.work_item_id)
-    Map.put(view, :run, run && %{number: run.run, state: run.state, session: run.session})
-  end
-
   def unsettled_ids do
     Repo.all(
       from run in CurrentRun,
