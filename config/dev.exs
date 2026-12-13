@@ -31,7 +31,7 @@ config :matara, MataraWeb.Endpoint,
   watchers: [
     esbuild: {Esbuild, :install_and_run, [:matara, ~w(--sourcemap=inline --watch)]},
     tailwind: {Tailwind, :install_and_run, [:matara, ~w(--watch)]},
-    volt: {MataraWeb.Volt.Watcher, :run, []}
+    volt: {MataraWeb.Volt.ServerBundleWatcher, :run, []}
   ]
 
 # ## SSL Support
@@ -60,6 +60,7 @@ config :matara, MataraWeb.Endpoint,
 # Enable dev routes for dashboard and mailbox
 config :matara, dev_routes: true
 config :matara, secrets_key: "dev-only-matara-secrets-key-0123456789abcdef"
+config :matara, volt_dev_server: true
 
 # Initialize plugs at runtime for faster development compilation
 config :phoenix, :plug_init_mode, :runtime
@@ -80,12 +81,14 @@ config :phoenix_live_view,
 config :swoosh, :api_client, false
 
 config :volt,
+  server: [watch_dirs: ["lib/matara_web"], reload_dirs: ["lib/matara_web"]],
   aliases: %{"@ducktory/components" => "assets/ducktory/playground/components.js"},
   hash: false,
   minify: false,
   tailwind: [
     css: "assets/ducktory/app.css",
     name: "tailwind",
+    dev_url: "/dev-assets/tailwind.css",
     sources: [
       %{base: "assets/ducktory/", pattern: "**/*.{svelte,ts}"},
       %{base: "lib/matara_web/", pattern: "**/*.{ex,heex}"}

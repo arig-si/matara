@@ -60,7 +60,7 @@ search `docs/core.md` by heading, and read `rendering.md` next to it.
 
 ## Commands
 
-- `mix phx.server`: rebuilds on change. The playground is at `/dev/playground`. Reload the page to see a change.
+- `mix phx.server`: the playground is at `/dev/playground`. Volt's dev server serves the sources and follows changes: CSS and Tailwind classes swap in place, anything else reloads the page. The server rendering bundle rebuilds in the background, and until it is done pages render in the browser only.
 - `mix matara.assets.install_npm`: installs the packages in `package.json` from `npm.lock`.
 - `mix matara.volt.build`: builds the browser and server rendering bundles.
 - Volt compiles with, and bundles, its own pinned Svelte. Keep `svelte` in `package.json` at that version (`Volt.Plugin.Svelte.runtime_packages()`).

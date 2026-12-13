@@ -19,7 +19,7 @@ defmodule MataraWeb.Volt.Build do
     end
   end
 
-  defp build_server_bundle do
+  def build_server_bundle do
     config = Volt.Config.build()
 
     Volt.Builder.build(

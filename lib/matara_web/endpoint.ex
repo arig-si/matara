@@ -31,6 +31,10 @@ defmodule MataraWeb.Endpoint do
     only: MataraWeb.static_paths(),
     raise_on_missing_only: code_reloading?
 
+  if Application.compile_env(:matara, :volt_dev_server, false) do
+    plug MataraWeb.Volt.DevServer
+  end
+
   # Code reloading can be explicitly enabled under the
   # :code_reloader configuration of your endpoint.
   if code_reloading? do

@@ -6,6 +6,7 @@ defmodule MataraWeb.Volt.Build.ServerResolve do
 
   @behaviour Volt.Plugin
 
+  alias MataraWeb.Volt.Build.PackageEntry
   alias NPM.Resolution.PackageResolver
   alias Volt.JS.Runtime.PackageSet
   alias Volt.Plugin.Svelte
@@ -20,14 +21,9 @@ defmodule MataraWeb.Volt.Build.ServerResolve do
 
   @impl true
   def resolve(specifier, importer) do
-    if bare?(specifier) do
-      specifier |> search_dirs(importer) |> Enum.find_value(&resolve_in(specifier, &1))
+    if PackageEntry.bare?(specifier) do
+      PackageEntry.resolve(specifier, search_dirs(specifier, importer), @conditions)
     end
-  end
-
-  defp bare?(specifier) do
-    not PackageResolver.relative?(specifier) and Path.type(specifier) == :relative and
-      not String.starts_with?(specifier, ["@ducktory/", "#", "volt:", "@oxc-project/", "node:"])
   end
 
   defp search_dirs("svelte" <> rest, _importer)
@@ -45,22 +41,5 @@ defmodule MataraWeb.Volt.Build.ServerResolve do
         Path.expand("deps"),
         PackageSet.install!(Svelte.runtime_package_set()).node_modules
       ]
-  end
-
-  defp resolve_in(specifier, node_modules) do
-    {package, subpath} = PackageResolver.split_specifier(specifier)
-    directory = Path.join(node_modules, package)
-
-    with true <- File.dir?(directory),
-         {:ok, path} <-
-           PackageResolver.resolve_entry(directory,
-             subpath: subpath || ".",
-             conditions: @conditions,
-             extensions: Volt.JS.Extensions.node_resolvable()
-           ) do
-      {:ok, path}
-    else
-      _ -> nil
-    end
   end
 end
