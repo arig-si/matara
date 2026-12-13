@@ -231,6 +231,17 @@ defmodule MataraWeb.Router do
         live "/playground", MataraWeb.PlaygroundLive
       end
     end
+
+    scope "/dev", MataraWeb.Dev do
+      pipe_through [:browser, :require_authenticated_user]
+
+      live_session :svelte_authenticated,
+        root_layout: {MataraWeb.Layouts, :svelte_root},
+        on_mount: [{MataraWeb.UserAuth, :require_authenticated}] do
+        live "/orders", OrdersLive
+        live "/floors", FloorsLive
+      end
+    end
   end
 
   scope "/", MataraWeb do

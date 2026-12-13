@@ -43,14 +43,22 @@ defmodule MataraWeb.TopBarLiveTest do
   test "a visitor has no account and nothing needing them" do
     {:ok, view, _html} = top_bar(build_conn(), "floors")
 
-    assert props(view) == %{"section" => "floors", "needsYou" => 0, "email" => nil}
+    assert props(view) == %{"links" => [], "email" => nil}
   end
 
-  test "shows the account, and ignores a section it does not know", ctx do
-    {:ok, view, _html} = top_bar(ctx.conn, "elsewhere")
+  test "marks the current section among the links beside the account", ctx do
+    {:ok, view, _html} = top_bar(ctx.conn, "floors")
 
-    assert %{"section" => nil, "needsYou" => 0, "email" => email} = props(view)
+    assert %{"links" => [orders, floors], "email" => email} = props(view)
+    assert %{"label" => "Work Orders", "href" => "/orders", "current" => false} = orders
+    assert %{"label" => "Floors", "href" => "/floors", "current" => true, "count" => 0} = floors
     assert email == ctx.viewer.user.email
+  end
+
+  test "marks no section for a page outside them", ctx do
+    {:ok, view, _html} = top_bar(ctx.conn, "")
+
+    refute Enum.any?(props(view)["links"], & &1["current"])
   end
 
   test "the count follows the Work Orders that need the user, live", ctx do
@@ -60,7 +68,7 @@ defmodule MataraWeb.TopBarLiveTest do
     runner(order)
     raise_approval(order)
 
-    assert props(view)["needsYou"] == 1
+    assert [%{"count" => 1}, %{"count" => 0}] = props(view)["links"]
   end
 
   defp submit(ctx, title) do
