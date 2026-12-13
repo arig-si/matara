@@ -38,6 +38,9 @@
 
   let { floors, more, onLoadMore }: Props = $props()
 
+  const firstFloorPrompt =
+    'Help me build my first ducktory.ai floor. Read about Ducktory at `https://ducktory.ai/llms.txt`. Use your memory and knowledge about me to guide me through the process.'
+
   keepFocus(() => floors.map((floor) => floor.id).join())
 </script>
 
@@ -48,7 +51,7 @@
 
   {#if floors.length === 0}
     <EmptyState title="No Floors yet">
-      <PromptForUserAgent task="Create your first floor" />
+      <PromptForUserAgent opening="Create your first floor" prompt={firstFloorPrompt} />
     </EmptyState>
   {:else}
     <Table label="Floors" class="min-w-3xl">

@@ -52,6 +52,9 @@
 
   let { orders, more, onLoadMore }: Props = $props()
 
+  const firstWorkOrderPrompt =
+    'Help me submit my first ducktory.ai Work Order. Read about Ducktory at `https://ducktory.ai/llms.txt`. Use your memory and knowledge about me to guide me through the process.'
+
   keepFocus(() => orders.map((order) => `${order.section}:${order.id}`).join())
 
   const labels = { 'needs-you': 'Needs you', 'other-open': 'Other open', ended: 'Ended' } as const
@@ -72,7 +75,7 @@
 
   {#if orders.length === 0}
     <EmptyState title="No Work Orders yet">
-      <PromptForUserAgent task="Submit your first Work Order" />
+      <PromptForUserAgent opening="Submit your first Work Order" prompt={firstWorkOrderPrompt} />
     </EmptyState>
   {:else}
     <Table label="Work Orders" class="min-w-3xl">
