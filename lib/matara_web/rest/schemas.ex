@@ -404,10 +404,6 @@ defmodule MataraWeb.Rest.Schemas do
     |> Map.take(shared_fields)
     |> Map.merge(%{
       work_item_id: work_item_id(),
-      run:
-        nullable(
-          object(%{number: counter(0), state: run_fields().state, session: run_fields().session})
-        ),
       floor_id: id(),
       floor_name: text(),
       revision_id: id(),
