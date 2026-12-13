@@ -7,7 +7,7 @@ defmodule MataraWeb.Volt.GanttMathTest do
   @minute 60_000
 
   setup_all do
-    outdir = Path.join(System.tmp_dir!(), "gantt_math_#{System.unique_integer([:positive])}")
+    outdir = Path.join(Mix.Project.build_path(), "gantt_math_test")
     on_exit(fn -> File.rm_rf!(outdir) end)
 
     {:ok, _} =
