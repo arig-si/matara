@@ -12,6 +12,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- **Upgrade matarunner with Matara.** Move the Worker's calls to /worker/v1 and wake to the Runner API (#193)
 - **Upgrade matarunner with Matara.** A Runner reads its launch data under /runtime/v1/runner (#191)
 - Refuse the Station MCP and Extension routes with 403 unless the runner token names the Work Item (#191)
 - Give the Runtime API its own OpenAPI document; the REST one lists only `/rest/v1` (#189)

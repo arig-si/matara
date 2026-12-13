@@ -36,7 +36,7 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
     runner =
       runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})["token"]
 
-    path = "/work_items/#{item}/mcp"
+    path = "/worker/v1/mcp"
     base = mcp_conn(runner)
     client = %{"name" => "walkthrough", "version" => "1"}
     init = %{"protocolVersion" => @protocol, "capabilities" => %{}, "clientInfo" => client}

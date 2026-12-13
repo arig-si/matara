@@ -522,7 +522,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     %{"token" => runner_token} =
       runtime_resource(runtime_fixture(owner), :post, "/items/#{item}/runner-token", %{"run" => 1})
 
-    {runner_token, "/work_items/#{item}/mcp", order, item}
+    {runner_token, "/worker/v1/mcp", order, item}
   end
 
   defp bearer(client, token),

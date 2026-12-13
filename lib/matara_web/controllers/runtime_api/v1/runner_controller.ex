@@ -17,7 +17,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
 
   def work_item(conn, scope, _params) do
     with {:ok, view} <- Runtime.get_runner_work_item(scope, scope.subject_id),
-         do: render(conn, :work_item, view: view, id: scope.subject_id)
+         do: render(conn, :work_item, view: view)
   end
 
   def setup(conn, scope, _params),

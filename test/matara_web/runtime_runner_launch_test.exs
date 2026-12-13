@@ -79,6 +79,11 @@ defmodule MataraWeb.RuntimeRunnerLaunchTest do
       end
     end
 
+    for token <- [owner, runtime] do
+      assert %{"errors" => %{"detail" => @refused}} =
+               token |> runtime_request(:get, "/runner/wake") |> json_response(403)
+    end
+
     elsewhere = Ecto.UUID.generate()
 
     for forwarded <- ["mcp/crm", "extensions/com.example.tickets"] do
