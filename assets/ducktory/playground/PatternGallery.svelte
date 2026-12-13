@@ -21,6 +21,7 @@
     PageHeader,
     Progress,
     SecondaryText,
+    SectionHeading,
     StepLine,
     Table,
     TableCell,
@@ -178,6 +179,10 @@
 
   <Panel label="Node tree" class="lg:col-span-2">
     <NodeTree tree={flock} />
+  </Panel>
+
+  <Panel label="Section heading">
+    <SectionHeading>The north pond</SectionHeading>
   </Panel>
 
   <Panel label="Code block">

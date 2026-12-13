@@ -21,7 +21,7 @@
 </script>
 
 <script lang="ts">
-  import { Card, CardTitle, LinkMenu, NodeTree, SecondaryText, Separator } from '../../design-system'
+  import { Card, CardTitle, LinkMenu, NodeTree, SecondaryText, SectionHeading, Separator } from '../../design-system'
   import { patch } from '../shared/links'
   import DefaultMark from './DefaultMark.svelte'
   import RevisionMarks from './RevisionMarks.svelte'
@@ -35,7 +35,7 @@
 <Card id="floor-revision" class="wrap-anywhere" aria-labelledby="floor-revision-title">
   <header class="flex flex-wrap items-center justify-between gap-3">
     <div class="flex flex-wrap items-center gap-2">
-      <CardTitle level={2} id="floor-revision-title">Revision {revision.number}</CardTitle>
+      <SectionHeading id="floor-revision-title">Revision {revision.number}</SectionHeading>
       <RevisionMarks frozen={revision.frozen} />
       {#if revision.isDefault}<DefaultMark />{/if}
     </div>
