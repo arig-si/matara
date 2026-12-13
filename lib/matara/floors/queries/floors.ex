@@ -12,7 +12,7 @@ defmodule Matara.Floors.Queries.Floors do
 
   def fetch_floor(id), do: fetch(floors(), id)
 
-  def floor_exists?(id), do: Repo.exists?(from floor in floors(), where: floor.id == ^id)
+  def floor_exists?(id), do: match?({:ok, _}, fetch_floor(id))
 
   def floor_deleted?(id), do: match?({:ok, _}, fetch(deleted_floors(), id))
 

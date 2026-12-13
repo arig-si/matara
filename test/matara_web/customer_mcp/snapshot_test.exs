@@ -555,11 +555,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
            }
   end
 
-  test "the entry refreshes credentials, requires a User and accepts only Order IDs", ctx do
-    %{order: order, root: root, runner: runner} = submit(ctx)
+  test "the entry refreshes credentials and accepts only Order IDs", ctx do
+    %{order: order, root: root} = submit(ctx)
     args = %{"work_order_id" => order}
-
-    assert {:error, :forbidden} = Snapshot.get(runner, args)
 
     for id <- [root, Ecto.UUID.generate()] do
       assert_raise Ecto.NoResultsError, fn ->

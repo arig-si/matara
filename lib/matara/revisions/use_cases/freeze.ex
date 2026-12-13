@@ -14,7 +14,7 @@ defmodule Matara.Revisions.UseCases.Freeze do
   end
 
   defp freeze(scope, floor_id, revision_id) do
-    with true <- Queries.Revisions.floor_visible?(scope, floor_id) || {:error, :not_found},
+    with true <- Floors.floor_exists?(floor_id) || {:error, :not_found},
          :ok <- Bodyguard.permit(Revisions, :freeze_for_order, scope),
          {:ok, floor} <- Floors.lock_floor(floor_id, :update),
          {:ok, revision} <-

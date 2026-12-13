@@ -5,6 +5,7 @@ defmodule MataraWeb.GitTest do
 
   alias Matara.CrossContext
   alias Matara.Repositories.GitStorage.Walgit
+  alias Matara.Work
 
   @moduletag :tmp_dir
   setup %{tmp_dir: dir} do
@@ -118,10 +119,9 @@ defmodule MataraWeb.GitTest do
     Application.delete_env(:matara, :runner_url)
     assert call.("repositories", %{}) =~ "Clone URL: #{public_url}#{path}"
 
-    actions = "/items/#{ctx.item}/actions"
-    resource(ctx.runner, :post, actions <> "/commit", %{"understanding" => "Ready"})
+    call.("commit_work_item", %{"understanding" => "Ready"})
     authored_result = "Cloned from #{runner_url}#{path}"
-    resource(ctx.runner, :post, actions <> "/return", %{"result" => authored_result})
+    call.("return_result", %{"result" => authored_result})
 
     assert %{"result" => ^authored_result} = resource(ctx.owner, :get, "/items/#{ctx.item}")
   end
@@ -146,11 +146,12 @@ defmodule MataraWeb.GitTest do
     assert git(copy, ["symbolic-ref", "HEAD"]) == "refs/heads/main"
     assert git(copy, ["rev-parse", "HEAD"]) == git(local, ["rev-parse", "HEAD"])
 
-    path = "/items/#{ctx.item}/actions"
-    resource(ctx.runner, :post, path <> "/commit", %{"understanding" => "Ready"})
+    {:ok, scope} = CrossContext.authenticate_token(ctx.runner)
+    {:ok, _} = Work.act(scope, ctx.item, "commit", %{"understanding" => "Ready"})
+    {:ok, _} = Work.act(scope, ctx.item, "return", %{"result" => "Built"})
 
     assert %{"returned_attachments" => [%{"label" => "app.bundle", "file_sha256" => sha}]} =
-             resource(ctx.runner, :post, path <> "/return", %{"result" => "Built"})
+             resource(ctx.owner, :get, "/items/#{ctx.item}")
 
     assert %{status: 200, body: bytes} =
              http(ctx.base, ctx.owner, :get, "/rest/v1/floors/#{ctx.floor}/files/#{sha}")

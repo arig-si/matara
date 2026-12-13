@@ -33,25 +33,32 @@ defmodule Matara.Acceptance.AllocationTest do
 
     assert {:ok, scope} = CrossContext.authenticate_token(token)
 
-    %{"id" => child} =
-      resource(token, :post, "/items/#{root}/children", %{
-        "supplying_station_id" => build,
-        "title" => "Open child",
-        "request" => "Build",
-        "budget_nano" => 6_000_000_000
-      })
+    assert {:ok, %{id: child}} =
+             Work.create_child(scope, root, %{
+               "supplying_station_id" => build,
+               "title" => "Open child",
+               "request" => "Build",
+               "budget_nano" => 6_000_000_000
+             })
 
-    assert [%{"id" => ^child, "station_id" => ^build}] =
-             resource(token, :get, "/items/#{root}/children?limit=1")
+    child = to_string(child)
+
+    assert {:ok, %{data: [%{id: listed, station_id: ^build}]}} =
+             Work.list_children(scope, root, %{"limit" => 1})
+
+    assert to_string(listed) == child
 
     assert {:ok, _} = Work.report_spend(scope, root, %{"amount_nano" => 1_000_000_000})
 
-    assert %{
-             "budget_nano" => 10_000_000_000,
-             "spent_nano" => 1_000_000_000,
-             "held_nano" => 6_000_000_000,
-             "unallocated_nano" => 3_000_000_000
-           } = resource(token, :get, "/items/#{root}")
+    assert {:ok,
+            %{
+              allocation: %{
+                budget_nano: 10_000_000_000,
+                spent_nano: 1_000_000_000,
+                held_nano: 6_000_000_000,
+                unallocated_nano: 3_000_000_000
+              }
+            }} = Work.get_budget(scope, root)
 
     args = %{"supplier" => "build", "title" => "Second", "request" => "Build", "acceptance" => ""}
 
@@ -65,8 +72,7 @@ defmodule Matara.Acceptance.AllocationTest do
     assert {:error, {:rule, "amount " <> ^refusal}} =
              Work.act(scope, child, "change_budget", %{"delta_nano" => 4_000_000_000})
 
-    assert %{"state" => "cancelled"} =
-             resource(token, :post, "/items/#{child}/actions/cancel", %{})
+    assert {:ok, %{state: "cancelled"}} = Work.act(scope, child, "cancel", %{})
 
     assert {:ok, message} =
              Allocation.call("create_work_item", scope, Map.put(args, "budget", "4"))

@@ -83,38 +83,8 @@ defmodule Matara.Work.WorkItemsTest do
                title: "Delivery",
                request_text: %Text{body: "Deliver"},
                acceptance_text: %Text{body: "Delivered"},
-               attachments: [%Views.WorkItemAttachment{label: "map", kind: "input"}],
-               allocation: nil
+               attachments: [%Views.WorkItemAttachment{label: "map", kind: "input"}]
              } = Work.get_work_item!(ctx.member, ctx.root)
-    end
-
-    test "gives a runner its own Work Item with the allocation of its budget", ctx do
-      {:ok, _} = Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 15})
-      {:ok, _} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 5})
-
-      assert %Views.WorkItem{allocation: allocation} =
-               Work.get_work_item!(ctx.supplier, ctx.root)
-
-      assert allocation == %{
-               budget_nano: 100,
-               spent_nano: 20,
-               held_nano: 45,
-               unallocated_nano: 35
-             }
-    end
-
-    test "leaves out what an ended child held", ctx do
-      {:ok, _} = Work.cancel_work_item(ctx.supplier, ctx.wrapping, %{"reason" => "No"})
-
-      assert %{allocation: %{held_nano: 40, unallocated_nano: 60}} =
-               Work.get_work_item!(ctx.supplier, ctx.root)
-    end
-
-    test "a child that spent more than its budget holds nothing", ctx do
-      {:ok, _} = Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 50})
-
-      assert %{allocation: %{spent_nano: 50, held_nano: 20, unallocated_nano: 30}} =
-               Work.get_work_item!(ctx.supplier, ctx.root)
     end
 
     test "a runner finds no other Work Item", ctx do
@@ -167,20 +137,13 @@ defmodule Matara.Work.WorkItemsTest do
       assert ids(page) == [ctx.wrapping]
     end
 
-    test "lists for a runner only its own Work Item", ctx do
-      assert {:ok, page} = Work.list_work_items(ctx.packing_supplier, ctx.work_order_id, %{})
-      assert ids(page) == [ctx.packing]
-    end
-
-    test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
+    test "refuses a runner, and is not found for a missing one", ctx do
       stranger = stranger()
 
       assert {:error, {:forbidden, message}} =
                Work.list_work_items(stranger, ctx.work_order_id, %{})
 
-      assert message ==
-               "Only a user or the Worker of a Work Item of Work Order #{ctx.work_order_id} " <>
-                 "can list the Work Items of it."
+      assert message == "Only a user can list the Work Items of Work Order #{ctx.work_order_id}."
 
       assert {:error, :not_found} = Work.list_work_items(ctx.member, missing_work_order_id(), %{})
     end
@@ -210,6 +173,34 @@ defmodule Matara.Work.WorkItemsTest do
   end
 
   describe "get_budget/2" do
+    test "gives a runner the allocation of its budget", ctx do
+      {:ok, _} = Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 15})
+      {:ok, _} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 5})
+
+      assert {:ok, %{allocation: allocation}} = Work.get_budget(ctx.supplier, ctx.root)
+
+      assert allocation == %{
+               budget_nano: 100,
+               spent_nano: 20,
+               held_nano: 45,
+               unallocated_nano: 35
+             }
+    end
+
+    test "leaves out what an ended child held", ctx do
+      {:ok, _} = Work.cancel_work_item(ctx.supplier, ctx.wrapping, %{"reason" => "No"})
+
+      assert {:ok, %{allocation: %{held_nano: 40, unallocated_nano: 60}}} =
+               Work.get_budget(ctx.supplier, ctx.root)
+    end
+
+    test "a child that spent more than its budget holds nothing", ctx do
+      {:ok, _} = Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 50})
+
+      assert {:ok, %{allocation: %{spent_nano: 50, held_nano: 20, unallocated_nano: 30}}} =
+               Work.get_budget(ctx.supplier, ctx.root)
+    end
+
     test "gives the allocation and each child with its supplier", ctx do
       {:ok, _} = Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 15})
 
@@ -299,25 +290,13 @@ defmodule Matara.Work.WorkItemsTest do
                CrossContext.list_troubled_items(ctx.member, ctx.work_order_id, %{})
     end
 
-    test "lists for a runner only its own Work Item", ctx do
-      {:ok, _} =
-        Runtime.report_state(Scope.system(), ctx.packing, %{
-          "value" => "crashed",
-          "crashes" => 1,
-          "run" => 0
-        })
-
-      assert {:ok, %{data: []}} =
-               CrossContext.list_troubled_items(ctx.supplier, ctx.work_order_id, %{})
-    end
-
     test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
       stranger = stranger()
 
       assert {:error, {:forbidden, message}} =
                CrossContext.list_troubled_items(stranger, ctx.work_order_id, %{})
 
-      assert message =~ "can list the troubled Work Items of it."
+      assert message =~ "Only a user can list the troubled Work Items of Work Order"
 
       assert {:error, :not_found} =
                CrossContext.list_troubled_items(ctx.member, missing_work_order_id(), %{})

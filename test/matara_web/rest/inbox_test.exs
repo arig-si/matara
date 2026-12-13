@@ -78,8 +78,7 @@ defmodule MataraWeb.Rest.InboxTest do
       assert %{"errors" => %{"detail" => detail}} =
                runtime |> request(method, path, %{}) |> json_response(403)
 
-      assert detail ==
-               "Only users and runners can call this route. The Runtime calls /runtime/v1."
+      assert detail =~ "Only a user can call this route."
     end
   end
 

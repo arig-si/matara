@@ -14,7 +14,6 @@ defmodule Matara.Work.Queries.WorkOrders do
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkOrder
   alias Matara.Work.Views.WorkOrderHistoryEntry
-  alias Matara.Work.Worker
   alias Matara.Work.WorkItemState
 
   @ended_states WorkItemState.ended_strings()
@@ -30,8 +29,6 @@ defmodule Matara.Work.Queries.WorkOrders do
         select: work_order.id
     )
   end
-
-  def customer_work_order_ids(_scope, _work_order_ids), do: []
 
   def fetch(id) do
     with {:ok, id} <- Ids.parse_work_order_id(id),
@@ -192,13 +189,6 @@ defmodule Matara.Work.Queries.WorkOrders do
       select: %{work_order_id: waiting.work_order_id, at: waiting.oldest_at}
   end
 
-  def listable(%Scope{kind: :user}), do: WorkOrder
-
-  def listable(scope) do
-    from work_order in WorkOrder,
-      where: work_order.root_work_item_id in subquery(Worker.work_item_ids(scope))
-  end
-
   def with_root(query) do
     from work_order in query,
       left_join: root in assoc(work_order, :root_work_item),
@@ -241,11 +231,6 @@ defmodule Matara.Work.Queries.WorkOrders do
         detail: entry.detail
       }
   end
-
-  def readable_history(query, %Scope{kind: :user}), do: query
-
-  def readable_history(query, scope),
-    do: where(query, [entry], entry.work_item_id in subquery(Worker.work_item_ids(scope)))
 
   def where_kinds(query, nil, _other_kinds), do: {:ok, query}
 

@@ -41,7 +41,7 @@ an image rejection, a give-up, repeated crashes and a Run found not responding
 too often, as the runner of the Work Item, and starts no new Run while it
 is open. The not-responding detail reports the count and the heartbeat
 threshold in seconds.
-A member, the customer or the Worker of the Work Item may clear it through
+A member or the customer may clear it through
 `POST /rest/v1/items/{id}/actions/retry`, which clears the Runtime's Blocker,
 or `POST /rest/v1/items/{id}/blockers/{blocker_id}/clear`.
 

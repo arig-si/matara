@@ -235,10 +235,6 @@ defmodule MataraWeb.Rest.ExtensionsTest do
            |> request(:get, "/revisions/#{ctx.revision}/extension-references")
            |> json_response(403)
 
-    assert [%{} = topology] = resource(runner, :get, "/revisions/#{ctx.revision}/stations")
-    refute Map.has_key?(topology, "setup")
-    refute Map.has_key?(topology, "extensions")
-
     assert {:error, :not_found} =
              extension_for_runner(scope, Ecto.UUID.generate(), @identifier)
 

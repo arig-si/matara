@@ -104,7 +104,7 @@ invalid or expired one 401.
 The runner reports on its Run through the Runtime API. Paths below are relative
 to `/runtime/v1`. The runner token names the Work Item, so no path carries its
 ID. Any other bearer receives 403, and a missing, invalid or expired one 401.
-Headers, the `data` wrapper and errors are as under [REST](#rest).
+Headers, the `data` wrapper and errors are as under [Requests and errors](#requests-and-errors).
 The [Runtime OpenAPI document](runtime-openapi.yaml) describes these routes and
 those under [Approval callbacks](#approval-callbacks).
 
@@ -120,7 +120,7 @@ those under [Approval callbacks](#approval-callbacks).
 The Worker is whoever does the Work Item, today its runner. Paths below are
 relative to `/worker/v1`. The token names the Work Item, so no path carries its
 ID. Any other bearer receives 403, and a missing, invalid or expired one 401.
-Headers, the `data` wrapper and errors are as under [REST](#rest). The
+Headers, the `data` wrapper and errors are as under [Requests and errors](#requests-and-errors). The
 [Worker OpenAPI document](worker-openapi.yaml) describes these routes. The
 [MCP server](#mcp) is under the same prefix.
 
@@ -129,24 +129,20 @@ Headers, the `data` wrapper and errors are as under [REST](#rest). The
 | `GET /attachments/{sha256}` | 200 with raw input File bytes, stored media type, length and a quoted digest ETag. |
 | `POST /spend` | Send `amount_nano,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,estimate,model`. Convert USD to whole nanodollars, rounding half up. 200 with the updated item and `filed,spend_report_id,amount_nano`. Zero yields `filed:false,spend_report_id:null,amount_nano:0` and creates no record. Counts above signed 64-bit max are clamped. A lost reply is ambiguous, so skip automatic retries for spend. |
 
-## REST
+## Requests and errors
 
-The [REST OpenAPI document](openapi.yaml) describes these routes.
-Paths below are relative to `/rest/v1`. Send `Accept: application/json`
-for JSON responses, `Accept: */*` for raw downloads, and
-`Content-Type: application/json` for JSON bodies.
 Successful JSON responses wrap the payload under `data`. Errors use
 `{"errors":{"detail":"…"}}` or field-message arrays under `errors` (422).
+Send `Accept: application/json` for JSON responses, `Accept: */*` for raw
+downloads, and `Content-Type: application/json` for JSON bodies.
 A 401 means the bearer is missing, invalid or expired. A 403 denies the
 operation. A 404 covers missing or inaccessible resources. A 409 signals a
 conflict. Bad input can return 400 and oversized requests can return 413.
 
-| Call | Request and success |
-| --- | --- |
-| `GET /items/{id}` | 200 with the item detail. The item's runner bearer also gets `held_nano` and `unallocated_nano` next to `budget_nano` and `spent_nano`, all as integer nanodollars. These totals use the same allocation calculation as the `budget` tool. Spend includes descendant spend. Held is the sum of positive unspent budgets of open direct children. Unallocated can be negative. The paginated `GET /items/{id}/children` gives the direct-child allocation rows. |
-| `POST /items/{id}/inbox` | Empty request. Reads up to 100 entries for the runner's item, oldest first. A budget pause leaves the entries unread. Otherwise the read advances the cursor. 200 with `entries[{seq,text}],pending,text`. The cursor is shared with MCP. `pending` counts the entries left unread. |
-| `POST /items/{id}/blockers` | Send `reason` (at most 100 characters), `detail?` and `id?` (a `blk_` ID that makes the raise idempotent). 201 with the Blocker `id,item_id,reason,detail,raised_by,raised_at,cleared_at`. Only the Worker of the item may raise one. A child's Blocker goes to the parent's inbox. |
-| `POST /items/{id}/blockers/{blocker_id}/clear` | Send `reason?`. 200 with the cleared Blocker. The Worker, the customer and members may clear it. |
+The user API under `/rest/v1` and the customer MCP at `/mcp` accept only a
+user's token and answer a runner token with 403.
+
+## Running the Work Item
 
 ### Work Item view and Files
 
@@ -162,9 +158,9 @@ Work Order's pinned Revision.
 - `station` has `id,name,title,job,prompt,mcp_servers`. The server list is
   an array of objects with only `name`, in declaration order, for the
   selected Codex or Claude Code Profile. With no declarations or any
-  other selected harness, it is empty. Station topology and setup
-  responses omit the list. `station.setup` is a script string or null. The
-  runner uses it on initial assignment and keeps it out of model input.
+  other selected harness, it is empty. Setup responses omit the list.
+  `station.setup` is a script string or null. The runner uses it on initial
+  assignment and keeps it out of model input.
 - The selected `profile` is null or has
   `name,harness,model,effort,harness_settings`.
 - `stations` lists allowed destinations in position and ID order.

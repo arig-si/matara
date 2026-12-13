@@ -13,6 +13,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 ### Changed
 
 - Serve the new UI's sources through Volt's dev server (#188)
+- Refuse runner tokens on /rest/v1 and /mcp and drop the Worker-only routes and actions there (#195)
 - **Upgrade matarunner with Matara.** Move the Worker's calls to /worker/v1 and wake to the Runner API (#193)
 - **Upgrade matarunner with Matara.** A Runner reads its launch data under /runtime/v1/runner (#191)
 - Refuse the Station MCP and Extension routes with 403 unless the runner token names the Work Item (#191)
