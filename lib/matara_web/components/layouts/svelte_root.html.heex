@@ -11,6 +11,12 @@
       rel="stylesheet"
       href={href}
     />
+    <script
+      :if={client = MataraWeb.Volt.Assets.client()}
+      type="module"
+      src={client}
+    >
+    </script>
     <script defer phx-track-static type="module" src={MataraWeb.Volt.Assets.script()}>
     </script>
   </head>
