@@ -13,7 +13,7 @@ defmodule Matara.Revisions.UseCases.Contents do
   def list_floor_revisions(scope, floor_id, selected_number, limit) do
     with :ok <- Bodyguard.permit(Revisions, :list_floor_revisions, scope),
          :ok <- existing_floor(floor_id) do
-      {:ok, Queries.Revisions.floor_revision_tabs(scope, floor_id, selected_number, limit)}
+      {:ok, Queries.Revisions.floor_revision_tabs(floor_id, selected_number, limit)}
     end
   end
 
@@ -21,7 +21,7 @@ defmodule Matara.Revisions.UseCases.Contents do
     with :ok <- Bodyguard.permit(Revisions, :read_revision_contents, scope),
          :ok <- existing_floor(floor_id),
          {:ok, revision} <-
-           Queries.Revisions.fetch_floor_revision_by_number(scope, floor_id, number) do
+           Queries.Revisions.fetch_floor_revision_by_number(floor_id, number) do
       {:ok,
        %{
          revision:

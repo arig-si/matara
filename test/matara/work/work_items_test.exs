@@ -20,7 +20,7 @@ defmodule Matara.Work.WorkItemsTest do
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Reads"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
-    {:ok, lead} =
+    {:ok, _} =
       ByID.create_station(owner, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "lead"
@@ -43,7 +43,7 @@ defmodule Matara.Work.WorkItemsTest do
       })
 
     root = to_string(work_order.root_work_item_id)
-    supplier = worker_scope(root, lead.id)
+    supplier = worker_scope(root)
 
     child = fn title, budget ->
       {:ok, work_order} =
@@ -70,7 +70,7 @@ defmodule Matara.Work.WorkItemsTest do
       packer: packer,
       supplier: supplier,
       packing: packing,
-      packing_supplier: worker_scope(packing, packer.id),
+      packing_supplier: worker_scope(packing),
       wrapping: wrapping
     }
   end

@@ -52,7 +52,7 @@ defmodule Matara.Runtime.RunnerViewTest do
       })
 
     root = to_string(submitted.root_work_item_id)
-    supplier = worker_scope(root, lead.id)
+    supplier = worker_scope(root)
 
     {:ok, work_order} =
       Work.create_child_work_item(supplier, root, %{
@@ -84,7 +84,7 @@ defmodule Matara.Runtime.RunnerViewTest do
       root: root,
       child: child,
       supplier: supplier,
-      packer_runner: worker_scope(child, packer.id)
+      packer_runner: worker_scope(child)
     }
   end
 
@@ -98,19 +98,16 @@ defmodule Matara.Runtime.RunnerViewTest do
     {1, _} = Repo.update_all(from(i in WorkItem, where: i.id == ^id), set: [ended_at: ended_at])
   end
 
-  describe "get_runner_view/2" do
+  describe "Work.get_worker_view/2" do
     test "gives a root Work Item's runner its view, naming the Work Order's customer", ctx do
       {:ok, _} =
         Work.commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
 
       {:ok, _} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 7})
 
-      {:ok, _} =
-        Runtime.report_session(Scope.system(), ctx.root, %{"status" => "working", "run" => 0})
-
       settle(ctx)
 
-      assert {:ok, view} = Runtime.get_runner_view(ctx.supplier, ctx.root)
+      assert {:ok, view} = Work.get_worker_view(ctx.supplier, ctx.root)
 
       assert %{
                title: "Delivery",
@@ -125,7 +122,6 @@ defmodule Matara.Runtime.RunnerViewTest do
                spent_nano: 7,
                attachments: [],
                unread: 1,
-               run: %{state: nil, session: %{"status" => "working"}},
                kind: "work_order",
                customer_id: nil,
                customer_station_name: nil
@@ -140,7 +136,7 @@ defmodule Matara.Runtime.RunnerViewTest do
     end
 
     test "names the customer Station of a child Work Item", ctx do
-      assert {:ok, view} = Runtime.get_runner_view(ctx.packer_runner, ctx.child)
+      assert {:ok, view} = Work.get_worker_view(ctx.packer_runner, ctx.child)
 
       assert %{
                title: "Packing",
@@ -155,19 +151,19 @@ defmodule Matara.Runtime.RunnerViewTest do
     end
 
     test "is only for the runner of the Work Item", ctx do
-      assert {:error, {:forbidden, _}} = Runtime.get_runner_view(ctx.member, ctx.root)
+      assert {:error, {:forbidden, _}} = Work.get_worker_view(ctx.member, ctx.root)
 
       assert {:error, {:forbidden, message}} =
-               Runtime.get_runner_view(ctx.packer_runner, ctx.root)
+               Work.get_worker_view(ctx.packer_runner, ctx.root)
 
       assert message ==
                "Only the Worker of Work Item #{ctx.root} can read the Worker's view of it."
 
       assert {:error, :not_found} =
-               Runtime.get_runner_view(ctx.packer_runner, missing_work_item_id())
+               Work.get_worker_view(ctx.packer_runner, missing_work_item_id())
 
       assert {:error, {:forbidden, _}} =
-               Runtime.get_runner_view(stranger_scope(ctx.root, ctx.lead.id), ctx.root)
+               Work.get_worker_view(stranger_scope(ctx.root), ctx.root)
     end
   end
 

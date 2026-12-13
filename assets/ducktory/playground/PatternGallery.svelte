@@ -11,6 +11,7 @@
     FieldLabel,
     FormDialog,
     Input,
+    Link,
     Page,
     PageHeader,
     Progress,
@@ -57,6 +58,7 @@
       onSubmit={() => { dialogError = 'That name is taken.' }}
       onClose={() => (dialogOpen = false)}
     >
+      {#snippet description()}Everyone on the pond sees the new name.{/snippet}
       <Field><FieldLabel>Name</FieldLabel><Input defaultValue="North pond" /></Field>
     </FormDialog>
   </Panel>
@@ -117,5 +119,9 @@
         {/snippet}
       </Page>
     </div>
+  </Panel>
+
+  <Panel label="Link" class="lg:col-span-2">
+    <p>Read the <Link href="#top">pond rules</Link> before you swim.</p>
   </Panel>
 </div>

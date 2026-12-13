@@ -23,6 +23,7 @@
     Breadcrumb,
     Button,
     Card,
+    CardDescription,
     Fact,
     Facts,
     Field,
@@ -31,6 +32,7 @@
     FieldLabel,
     FormDialog,
     Input,
+    Link,
     Page,
     PageHeader,
     Progress,
@@ -84,10 +86,10 @@
   {/snippet}
 
   <Card class="wrap-anywhere">
-    <p class="text-sm text-muted-foreground">
-      <a {...navigate(order.floor.href)} class="font-semibold underline decoration-brand decoration-2 underline-offset-4">{order.floor.name}</a>
+    <CardDescription>
+      <Link {...navigate(order.floor.href)}>{order.floor.name}</Link>
       · {order.submission}, <Timestamp {...order.submitted} />
-    </p>
+    </CardDescription>
     <StepLine label="Progress of this Work Order" {...order.step} next={order.step.next ?? undefined} number={order.step.number ?? undefined} total={order.step.total ?? undefined} />
     <Facts>
       {#snippet endedAt()}
@@ -114,7 +116,7 @@
   onSubmit={() => onCancelOrder(reason)}
   onClose={onCloseDialog}
 >
-  <p class="text-[0.9375rem]">Work stops and the Work Order ends as cancelled. This cannot be undone.</p>
+  {#snippet description()}Work stops and the Work Order ends as cancelled. This cannot be undone.{/snippet}
   <Field>
     <FieldLabel>Reason (optional)</FieldLabel>
     <Textarea bind:value={reason} oninput={clear} />

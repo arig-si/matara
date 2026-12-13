@@ -7,6 +7,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 ### Added
 
 - Show the new Work Order and Floor page summaries at dev routes (#196)
+- Name the design system's type scale and add a Link atom (#199)
 - Show the new Work Orders and Floors lists with real data at dev routes (#192)
 - Add the orders and floors list views to the new Ducktory UI (#190)
 - Add a Volt asset pipeline with LiveSvelte and bring in the new design system (#187)
@@ -182,6 +183,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Removed
 
+- Stop sending the Run in the Runner's Work Item view (#198)
 - Fix a Work Item's Profile when it is created (#185)
 - Remove the unused Floor batch heartbeat, POST /rest/v1/floors/:id/heartbeat (#183)
 - Remove the Matara.Work functions that nothing calls (#138)

@@ -54,7 +54,7 @@ defmodule Matara.Runtime.RunsTest do
       })
 
     root = to_string(submitted.root_work_item_id)
-    supplier = runner(root, lead.id)
+    supplier = runner(root)
 
     {:ok, work_order} =
       Work.create_child_work_item(supplier, root, %{
@@ -65,7 +65,7 @@ defmodule Matara.Runtime.RunsTest do
       })
 
     child = to_string(hd(work_order.work_items[submitted.root_work_item_id].child_ids))
-    packer_runner = runner(child, packer.id)
+    packer_runner = runner(child)
 
     {:ok, work_order} =
       Work.create_child_work_item(packer_runner, child, %{
@@ -104,12 +104,12 @@ defmodule Matara.Runtime.RunsTest do
       grandchild: grandchild,
       supplier: supplier,
       packer: packer_runner,
-      wrapper: runner(grandchild, wrapper.id),
+      wrapper: runner(grandchild),
       stations: %{lead: lead, packer: packer, wrapper: wrapper}
     }
   end
 
-  defp runner(work_item_id, station_id), do: worker_scope(to_string(work_item_id), station_id)
+  defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
 
   defp settle(ctx) do
     await(ctx)

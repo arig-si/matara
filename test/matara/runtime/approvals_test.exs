@@ -17,7 +17,7 @@ defmodule Matara.Runtime.ApprovalsTest do
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Approvals"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
-    {:ok, station} =
+    {:ok, _} =
       ByID.create_station(owner, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "lead"
@@ -38,7 +38,7 @@ defmodule Matara.Runtime.ApprovalsTest do
       member: member,
       work_order: work_order,
       root: root,
-      supplier: worker_scope(root, station.id)
+      supplier: worker_scope(root)
     }
   end
 
@@ -283,7 +283,7 @@ defmodule Matara.Runtime.ApprovalsTest do
   end
 
   test "only the supplier of the Work Item may read its approval revision", ctx do
-    other = stranger_scope(ctx.root, ctx.supplier.station_id)
+    other = stranger_scope(ctx.root)
 
     for scope <- [ctx.member, other] do
       assert {:error, {:forbidden, message}} = Runtime.approval_revision(scope, ctx.root)

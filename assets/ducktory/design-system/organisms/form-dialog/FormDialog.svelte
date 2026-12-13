@@ -5,12 +5,14 @@
   import Alert from '../../molecules/alert/Alert.svelte'
   import Dialog from '../../molecules/dialog/Dialog.svelte'
   import DialogContent from '../../molecules/dialog/DialogContent.svelte'
+  import DialogDescription from '../../molecules/dialog/DialogDescription.svelte'
   import DialogHeader from '../../molecules/dialog/DialogHeader.svelte'
   import DialogTitle from '../../molecules/dialog/DialogTitle.svelte'
 
   interface Props {
     open: boolean
     title: string
+    description?: Snippet
     error?: string | null
     submitLabel: string
     submitVariant?: ButtonVariant
@@ -25,6 +27,7 @@
   let {
     open,
     title,
+    description,
     error,
     submitLabel,
     submitVariant = 'primary',
@@ -60,6 +63,7 @@
   <DialogContent class="wrap-anywhere">
     <DialogHeader>
       <DialogTitle>{title}</DialogTitle>
+      {#if description}<DialogDescription>{@render description()}</DialogDescription>{/if}
     </DialogHeader>
     {#if error}<Alert tone="destructive">{error}</Alert>{/if}
     <form class="flex flex-col gap-4" autocomplete="off" onsubmit={submit}>

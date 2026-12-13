@@ -117,7 +117,7 @@
         style:height="{height}px"
       >
         <DuckIcon mood={lane.mood} class="h-5 w-auto shrink-0" />
-        <span class="truncate text-[0.8125rem] font-semibold sm:text-sm">{lane.name}</span>
+        <span class="truncate text-caption font-semibold sm:text-sm">{lane.name}</span>
       </div>
     {/each}
   </div>
@@ -201,7 +201,7 @@
                 aria-label={describe(placed, laneName)}
                 aria-pressed={selectedId === task.id}
                 class={cn(
-                  'absolute z-10 flex cursor-pointer items-center overflow-hidden rounded-md px-2.5 text-left text-[0.8125rem] font-semibold whitespace-nowrap',
+                  'absolute z-10 flex cursor-pointer items-center overflow-hidden rounded-md px-2.5 text-left text-caption font-semibold whitespace-nowrap',
                   'transition-[opacity,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                   statusClass[task.status ?? 'todo'],
                   conflicted.has(task.id) && 'ring-2 ring-destructive ring-offset-2 ring-offset-background',

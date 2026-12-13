@@ -45,7 +45,7 @@ defmodule Matara.Runtime.TranscriptsTest do
       work_order: work_order,
       root: root,
       station: station,
-      supplier: worker_scope(root, station.id)
+      supplier: worker_scope(root)
     }
   end
 

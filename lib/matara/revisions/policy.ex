@@ -31,8 +31,11 @@ defmodule Matara.Revisions.Policy do
   ]
 
   @impl true
-  def authorize(:get_revision, %Scope{kind: kind}, _params)
-      when kind in [:system, :user, :runner], do: true
+  def authorize(:get_revision, %Scope{kind: kind}, _params) when kind in [:user, :system],
+    do: true
+
+  def authorize(:get_revision, _scope, _params),
+    do: {:error, {:forbidden, "Only a user can read a Revision."}}
 
   def authorize(action, %Scope{kind: kind}, _params)
       when action in @user_reads and kind in [:user, :system], do: true

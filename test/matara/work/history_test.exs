@@ -36,7 +36,7 @@ defmodule Matara.Work.HistoryTest do
       station
     end
 
-    {lead, packer} = {station.("lead"), station.("packer")}
+    Enum.each(["lead", "packer"], station)
 
     {:ok, submitted} =
       Work.submit_work_order(member, %{
@@ -47,7 +47,7 @@ defmodule Matara.Work.HistoryTest do
       })
 
     root = to_string(submitted.root_work_item_id)
-    supplier = runner(root, lead.id)
+    supplier = runner(root)
 
     {:ok, work_order} =
       Work.create_child_work_item(supplier, root, %{
@@ -75,11 +75,11 @@ defmodule Matara.Work.HistoryTest do
       root: root,
       child: child,
       supplier: supplier,
-      packer: runner(child, packer.id)
+      packer: runner(child)
     }
   end
 
-  defp runner(work_item_id, station_id), do: worker_scope(work_item_id, station_id)
+  defp runner(work_item_id), do: worker_scope(work_item_id)
 
   defp settle(ctx) do
     for stream <- [ctx.work_order_id, ctx.root, ctx.child],
@@ -181,7 +181,7 @@ defmodule Matara.Work.HistoryTest do
   end
 
   test "refuses a runner, and is not found for a missing one", ctx do
-    stranger = stranger_scope(missing_work_item_id(), ctx.supplier.station_id)
+    stranger = stranger_scope(missing_work_item_id())
 
     assert {:error, {:forbidden, message}} =
              CrossContext.list_history(stranger, ctx.work_order_id, %{})

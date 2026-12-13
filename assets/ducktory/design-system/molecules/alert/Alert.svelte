@@ -24,7 +24,7 @@
   const Icon = $derived(icons[tone])
 </script>
 
-<div data-slot="alert" role={tone === 'destructive' ? 'alert' : 'status'} class={cn('flex gap-3 rounded-lg border-2 p-4 text-[0.9375rem] text-foreground', tones[tone], className)} {...rest}>
+<div data-slot="alert" role={tone === 'destructive' ? 'alert' : 'status'} class={cn('flex gap-3 rounded-lg border-2 p-4 text-body text-foreground', tones[tone], className)} {...rest}>
   <Icon class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
   <div class="min-w-0 flex-1">
     {#if title}<p class="font-semibold">{title}</p>{/if}

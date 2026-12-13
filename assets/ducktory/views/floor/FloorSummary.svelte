@@ -105,8 +105,11 @@
   <NotYet missing="the Revision picker, and the shape, settings, skills and references of Revision {floor.revision}" href={floor.todayHref} />
 </Page>
 
+{#snippet deleteQuestion()}Delete the Floor <strong>{edit?.floorName}</strong>? This cannot be undone.{/snippet}
+
 <FormDialog
   open={editing}
+  description={edit?.confirming ? deleteQuestion : undefined}
   title={edit?.confirming ? 'Delete Floor' : 'Edit Floor'}
   error={edit?.error}
   submitLabel={edit?.confirming ? 'Delete Floor' : 'Save'}
@@ -116,9 +119,7 @@
   {onClose}
   onCancel={edit?.confirming ? onKeep : onClose}
 >
-  {#if edit?.confirming}
-    <p class="text-[0.9375rem]">Delete the Floor <strong>{edit.floorName}</strong>? This cannot be undone.</p>
-  {:else if edit}
+  {#if edit && !edit.confirming}
     <Field invalid={edit.nameError ? true : undefined}>
       <FieldLabel>Name</FieldLabel>
       <Input bind:value={name} aria-invalid={edit.nameError ? 'true' : undefined} oninput={changed} />

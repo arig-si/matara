@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ComponentProps, Snippet } from 'svelte'
+  import { onMount, type ComponentProps, type Snippet } from 'svelte'
   import { Tooltip as Base, TooltipContent, TooltipTrigger } from '@ui-sdk/svelte/tooltip'
   import { type Without } from '../../utils'
 
@@ -12,6 +12,12 @@
   }
 
   let { content, side = 'top', children, delay = 300, ...rest }: Props = $props()
+
+  let mounted = $state(false)
+
+  onMount(() => {
+    mounted = true
+  })
 </script>
 
 <Base {delay} {...rest}>
@@ -20,11 +26,13 @@
       {@render children({ props })}
     {/snippet}
   </TooltipTrigger>
-  <TooltipContent
-    {side}
-    sideOffset={8}
-    class="z-50 max-w-64 rounded-md bg-ink px-2.5 py-1.5 text-[0.8125rem] font-medium text-paper shadow-md transition-[opacity,scale] duration-100 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none"
-  >
-    {content}
-  </TooltipContent>
+  {#if mounted}
+    <TooltipContent
+      {side}
+      sideOffset={8}
+      class="z-50 max-w-64 rounded-md bg-ink px-2.5 py-1.5 text-caption font-medium text-paper shadow-md transition-[opacity,scale] duration-100 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none"
+    >
+      {content}
+    </TooltipContent>
+  {/if}
 </Base>

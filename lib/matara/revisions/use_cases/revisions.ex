@@ -2,8 +2,8 @@ defmodule Matara.Revisions.UseCases.Revisions do
   @moduledoc false
   import Ecto.Query
   import Matara.Repo, only: [fetch: 2]
-  import Matara.Revisions.Queries.Revisions, only: [visible_revisions: 1]
 
+  alias Matara.Access.Scope
   alias Matara.Floors
   alias Matara.Input
   alias Matara.Page
@@ -15,20 +15,17 @@ defmodule Matara.Revisions.UseCases.Revisions do
   @frozen "is frozen"
 
   def get_revision!(scope, id) do
-    revisions = visible_revisions(scope)
-
-    visible =
-      if Bodyguard.permit?(Revisions, :get_revision, scope),
-        do: revisions,
-        else: where(revisions, false)
-
-    Repo.get_uuid!(visible, id)
+    Bodyguard.permit!(Revisions, :get_revision, scope)
+    Repo.get_uuid!(Revision, id)
   end
+
+  def handoff_rounds(%Scope{}, revision_id),
+    do: Repo.one!(from rev in Revision, where: rev.id == ^revision_id, select: rev.handoff_rounds)
 
   def list_revisions(scope, floor_id, page) do
     with :ok <- Bodyguard.permit(Revisions, :list_revisions, scope),
          true <- Floors.floor_exists?(floor_id) || {:error, :not_found} do
-      query = from rev in visible_revisions(scope), where: rev.floor_id == ^floor_id
+      query = from rev in Revision, where: rev.floor_id == ^floor_id
       Page.paginate(query, :id, page, &revision_projection/1)
     end
   end

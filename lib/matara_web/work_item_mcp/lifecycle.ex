@@ -2,7 +2,6 @@ defmodule MataraWeb.WorkItemMcp.Lifecycle do
   @moduledoc false
 
   alias Matara.CrossContext
-  alias Matara.Runtime
   alias Matara.Work
 
   @own_actions %{"commit_work_item" => "commit", "push_back" => "push_back"}
@@ -59,7 +58,7 @@ defmodule MataraWeb.WorkItemMcp.Lifecycle do
   end
 
   defp with_handoff_rounds(scope, "push_back", item) do
-    with {:ok, view} <- Runtime.get_runner_view(scope, item.id),
+    with {:ok, view} <- Work.get_worker_view(scope, item.id),
          do: {:ok, Map.put(item, :handoff_rounds, view.handoff_rounds)}
   end
 

@@ -30,7 +30,7 @@
 {/snippet}
 
 {#if children}
-  <label class="inline-flex cursor-pointer items-center justify-between gap-3 text-[0.9375rem] has-data-disabled:cursor-not-allowed has-data-disabled:opacity-60">
+  <label class="inline-flex cursor-pointer items-center justify-between gap-3 text-body has-data-disabled:cursor-not-allowed has-data-disabled:opacity-60">
     <span>{@render children()}</span>
     {@render control()}
   </label>
