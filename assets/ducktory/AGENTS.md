@@ -49,7 +49,7 @@ search `docs/core.md` by heading, and read `rendering.md` next to it.
 
 - `components.js`: the components LiveView can render, by name. A new one is added here. The development build uses `playground/components.js`, which adds the playground to it.
 - `app.js`, `server.js`, `app.css`: the browser, server rendering and Tailwind entries.
-- `playground/`: mock data and galleries, in development builds only.
+- `playground/`: mock data and galleries, served at `/dev/playground` in development builds only.
 - `design-system/index.ts`: the public entry. Import components from here.
 - `../package.json`: the npm packages.
 
@@ -75,7 +75,6 @@ search `docs/core.md` by heading, and read `rendering.md` next to it.
 
 ## Commands
 
-- `mix phx.server`: rebuilds on change. The playground is at `/dev/playground`. Reload the page to see a change.
 - `mix matara.assets.install_npm`: installs the packages in `package.json` from `npm.lock`.
 - `mix matara.volt.build`: builds the browser and server rendering bundles.
 - Volt compiles with, and bundles, its own pinned Svelte. Keep `svelte` in `package.json` at that version (`Volt.Plugin.Svelte.runtime_packages()`).
