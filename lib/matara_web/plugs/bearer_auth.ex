@@ -1,4 +1,4 @@
-defmodule MataraWeb.Rest.BearerAuth do
+defmodule MataraWeb.Plugs.BearerAuth do
   @moduledoc false
   @behaviour Plug
 

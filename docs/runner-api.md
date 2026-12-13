@@ -85,6 +85,20 @@ that the saved conversation is missing starts a fresh session. Other resume
 errors surface to the runner. Commands interrupted by the crash must be
 started again when still needed.
 
+## Run reports
+
+The runner reports on its Run through the Runtime API. Paths below are relative
+to `/runtime/v1`. The runner token names the Work Item, so no path carries its
+ID. Any other bearer receives 403, and a missing, invalid or expired one 401.
+Headers, the `data` wrapper and errors are as under [REST](#rest).
+
+| Call | Request and success |
+| --- | --- |
+| `PUT /runner/heartbeat` | Send `{"run":1}` for assignment run 1. 200 with the item and `heard:{at,run}` when active. |
+| `PUT /runner/session` | Send `status,run` and the status-specific fields below. 200 with the updated item. |
+| `POST /runner/transcript` | Send JSON `{turn,attempt?,file?,from?,jsonl}`, with raw JSONL in the UTF-8 string. Keep complete lines at part boundaries and each part at or below 1 MiB of raw UTF-8. Pair the stable file UUID with its byte offset for retries. 200 with `id,seq,work_item_id,attempt,turn,size,created_at`. A duplicate gives the original receipt. A new part after the item cap gives `seq:0,size:0`. |
+| `PUT /runner/parked` | Empty request. 204 with no body. The first call sets `parked_since` for the desired run. Spend and authenticated MCP activity clear it. |
+
 ## REST
 
 Paths below are relative to `/rest/v1`. Send `Accept: application/json`
@@ -105,11 +119,7 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 | `GET /items/{id}` | 200 with the item detail. The item's runner bearer also gets `held_nano` and `unallocated_nano` next to `budget_nano` and `spent_nano`, all as integer nanodollars. These totals use the same allocation calculation as the `budget` tool. Spend includes descendant spend. Held is the sum of positive unspent budgets of open direct children. Unallocated can be negative. The paginated `GET /items/{id}/children` gives the direct-child allocation rows. |
 | `POST /items/{id}/inbox` | Empty request. Reads up to 100 entries for the runner's item, oldest first. A budget pause leaves the entries unread. Otherwise the read advances the cursor. 200 with `entries[{seq,text}],pending,text`. The cursor is shared with MCP. `pending` counts the entries left unread. |
 | `GET /items/{id}/wake` | Send `Accept: text/event-stream`. Read the response as SSE. |
-| `PUT /items/{id}/heartbeat` | Send `{"run":1}` for assignment run 1. 200 with the item and `heard:{at,run}` when active. |
-| `PUT /items/{id}/session` | Send `status,run` and the status-specific fields below. 200 with the updated item. |
 | `POST /items/{id}/spend` | Send `amount_nano,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,estimate,model`. Convert USD to whole nanodollars, rounding half up. 200 with the updated item and `filed,spend_report_id,amount_nano`. Zero yields `filed:false,spend_report_id:null,amount_nano:0` and creates no record. Counts above signed 64-bit max are clamped. A lost reply is ambiguous, so skip automatic retries for spend. |
-| `POST /items/{id}/transcript` | Send JSON `{turn,attempt?,file?,from?,jsonl}`, with raw JSONL in the UTF-8 string. Keep complete lines at part boundaries and each part at or below 1 MiB of raw UTF-8. Pair the stable file UUID with its byte offset for retries. 200 with `id,seq,work_item_id,attempt,turn,size,created_at`. A duplicate gives the original receipt. A new part after the item cap gives `seq:0,size:0`. |
-| `PUT /items/{id}/parked` | Empty request. 204 with no body. The first call sets `parked_since` for the desired run. Spend and authenticated MCP activity clear it. |
 | `POST /items/{id}/blockers` | Send `reason` (at most 100 characters), `detail?` and `id?` (a `blk_` ID that makes the raise idempotent). 201 with the Blocker `id,item_id,reason,detail,raised_by,raised_at,cleared_at`. Only the Worker of the item may raise one. A child's Blocker goes to the parent's inbox. |
 | `POST /items/{id}/blockers/{blocker_id}/clear` | Send `reason?`. 200 with the cleared Blocker. The Worker, the customer and members may clear it. |
 
@@ -250,14 +260,14 @@ silence with 250 ms–10 s backoff. Keep a 60-second poll fallback while idle.
 
 Use the item bearer and `Accept: application/json`. JSON writes take a bare
 object and use `Content-Type: application/json`. Paths below are relative to
-`/rest/v1` on the configured Matara origin.
+`/runtime/v1` on the configured Matara origin.
 
 | Method and path | Request and response |
 | --- | --- |
-| `PUT /items/{item_id}/approval-diagnostics/{request_id}` | Send `run` and `tool_name`. Returns `204` on creation or an identical retry. |
-| `POST /items/{item_id}/approval-requests` | Send `run`, `request_id`, `tool_name`, `title`, `arguments`, `reason` and `offered_actions`. Returns the record under `data`, with `201` on creation or `200` on an identical retry. |
-| `GET /items/{item_id}/approval-requests/{id}?run={run}` | Returns `200` with the record under `data`. |
-| `PUT /items/{item_id}/approval-requests/{id}/close` | Send `run`. Withdraws a lost callback with `200` and the record under `data`. |
+| `PUT /runner/approval-diagnostics/{request_id}` | Send `run` and `tool_name`. Returns `204` on creation or an identical retry. |
+| `POST /runner/approval-requests` | Send `run`, `request_id`, `tool_name`, `title`, `arguments`, `reason` and `offered_actions`. Returns the record under `data`, with `201` on creation or `200` on an identical retry. |
+| `GET /runner/approval-requests/{id}?run={run}` | Returns `200` with the record under `data`. |
+| `PUT /runner/approval-requests/{id}/close` | Send `run`. Withdraws a lost callback with `200` and the record under `data`. |
 
 `run` is the runner's current generation, which the Runtime recorded when it
 reported the Run or minted the token. A generation below the recorded one returns
@@ -295,8 +305,8 @@ transient disconnects and retry transient HTTP failures with bounded request
 timeouts. Withdraw lost callbacks when the ACP connection ends.
 
 Users use a user bearer to list waiting requests at
-`GET /approval-requests`, read a record at `GET /approval-requests/{id}`,
-or answer it at `PUT /approval-requests/{id}/answer` with `{"action":"reject"}`.
+`GET /rest/v1/approval-requests`, read a record at `GET /rest/v1/approval-requests/{id}`,
+or answer it at `PUT /rest/v1/approval-requests/{id}/answer` with `{"action":"reject"}`.
 The list accepts `work_order_id`, `limit` and `after`, and returns
 `{"data":[…],"next_after":null}` on the last page.
 

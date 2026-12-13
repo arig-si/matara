@@ -2,6 +2,7 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -34,7 +35,7 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
 
     id = to_string(id)
 
-    {:ok, %{token: token}} = Runtime.mint_runner_token(id, %{"run" => 1})
+    {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), id, %{"run" => 1})
     {:ok, runner} = CrossContext.authenticate_token(token)
     {:ok, ask} = Work.post_ask(runner, id, %{"text" => "Which input?"})
     {:ok, _ask} = Work.post_answer(customer, to_string(ask.id), %{"answer" => "The brief."})

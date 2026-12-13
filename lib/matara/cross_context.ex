@@ -20,8 +20,8 @@ defmodule Matara.CrossContext do
     end
   end
 
-  def list_all_floors(page) do
-    with {:ok, page} <- Floors.list_all_floors(page),
+  def list_all_floors(%Scope{} = scope, page) do
+    with {:ok, page} <- Floors.list_all_floors(scope, page),
          do: {:ok, %{page | data: add_revision_numbers(page.data)}}
   end
 
@@ -267,7 +267,7 @@ defmodule Matara.CrossContext do
   def authenticate_token(raw) do
     with {:ok, token} <- fetch_raw_token(raw) do
       case Accounts.authenticate_runtime_token(token) do
-        :ok -> {:error, :forbidden}
+        {:ok, _scope} -> {:error, :forbidden}
         {:error, _} -> token_scope(token)
       end
     end
@@ -276,7 +276,7 @@ defmodule Matara.CrossContext do
   def authenticate_runtime_token(raw) do
     with {:ok, token} <- fetch_raw_token(raw) do
       case Accounts.authenticate_runtime_token(token) do
-        :ok -> :ok
+        {:ok, scope} -> {:ok, scope}
         {:error, _} -> with {:ok, _scope} <- token_scope(token), do: {:error, :forbidden}
       end
     end

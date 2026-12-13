@@ -13,8 +13,6 @@ defmodule MataraWeb.Rest.V1.RunnerJSON do
     %{data: %{inbox | entries: entries}}
   end
 
-  def runner(%{runner: runner}), do: %{data: WorkJson.runner(runner)}
-
   def spend(%{item: item, run: run, amount: amount}) do
     receipt =
       item
