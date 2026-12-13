@@ -56,6 +56,7 @@
   } from '@lucide/svelte'
   import Panel from './Panel.svelte'
   import { pondLanes, pondTasks } from './fixtures'
+  import { workGaps, workLanes, workNow, workTasks } from './work-fixtures'
 
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -246,5 +247,35 @@
         {/if}
       </p>
     </div>
+  </Panel>
+
+  <Panel label="Gantt: a row per item, idle time folded, on hold, now" class="lg:col-span-2">
+    <Gantt
+      label="Running work"
+      lanes={workLanes}
+      tasks={workTasks}
+      gaps={workGaps}
+      now={workNow}
+      slotMinutes={5}
+      slotWidth={100}
+      laneIcons={false}
+      cornerLabel="UTC"
+      narrowLayout="window"
+    />
+  </Panel>
+
+  <Panel label="Gantt: ended work, no now line, its own segment names" class="lg:col-span-2">
+    <Gantt
+      label="Ended work"
+      lanes={workLanes}
+      tasks={workTasks}
+      gaps={workGaps}
+      segmentLabels={{ 'on-hold': 'Blocked' }}
+      slotMinutes={5}
+      slotWidth={100}
+      laneIcons={false}
+      cornerLabel="UTC"
+      narrowLayout="window"
+    />
   </Panel>
 </div>

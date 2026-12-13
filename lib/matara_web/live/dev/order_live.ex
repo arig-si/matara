@@ -1,7 +1,7 @@
 defmodule MataraWeb.Dev.OrderLive do
   @moduledoc """
   The Work Order page of the new UI, at a development route until it takes over the real
-  one. It shows the summary and its actions; the rest of the page is not here yet.
+  one. It shows the summary, its actions and the timeline; the rest of the page is not here yet.
   """
 
   use MataraWeb, :live_view
@@ -11,6 +11,7 @@ defmodule MataraWeb.Dev.OrderLive do
   alias Matara.Work
   alias MataraWeb.Moment
   alias MataraWeb.OrderNotFoundError
+  alias MataraWeb.Work.WorkOrderLive.Data.Gantt
   alias MataraWeb.Work.WorkOrderLive.Data.Source
   alias MataraWeb.Work.WorkOrderLive.Data.Summary
 
@@ -93,7 +94,7 @@ defmodule MataraWeb.Dev.OrderLive do
       <LiveSvelte.svelte
         name="OrderSummary"
         id="order-summary"
-        props={%{order: @order, dialog: @dialog, error: @error}}
+        props={%{order: @order, timeline: @timeline, dialog: @dialog, error: @error}}
         socket={@socket}
       />
     </Layouts.shell>
@@ -135,7 +136,7 @@ defmodule MataraWeb.Dev.OrderLive do
 
   defp read(%{assigns: %{current_scope: scope, order_id: id}}) do
     with {:ok, source} <- Source.load(scope, id, nil),
-         do: {:ok, {Summary.build(source), hd(source.events).at}}
+         do: {:ok, {Summary.build(source), hd(source.events).at, Gantt.build(source)}}
   end
 
   defp refresh(socket) do
@@ -145,11 +146,12 @@ defmodule MataraWeb.Dev.OrderLive do
     end
   end
 
-  defp assign_summary(socket, {summary, submitted_at}) do
+  defp assign_summary(socket, {summary, submitted_at, gantt}) do
     socket =
       assign(socket,
         summary: summary,
         order: props(summary, submitted_at, socket.assigns.order_id),
+        timeline: timeline(gantt),
         page_title: summary.title
       )
 
@@ -205,6 +207,40 @@ defmodule MataraWeb.Dev.OrderLive do
       todayHref: "/orders/#{order_id}"
     }
   end
+
+  defp timeline(%{shown?: false}), do: nil
+
+  defp timeline(gantt) do
+    %{
+      startedAt: unix_ms(gantt.started_at),
+      now: unix_ms(gantt.now),
+      items: Enum.map(gantt.work_items, &timeline_item(&1, gantt.order_id))
+    }
+  end
+
+  defp timeline_item(item, order_id) do
+    %{
+      id: item.id,
+      title: item.title,
+      station: item.station,
+      root: item.root?,
+      blocked: item.blocked?,
+      href: "/orders/#{order_id}?item=#{item.id}",
+      startedAt: unix_ms(item.started_at),
+      endedAt: unix_ms(item.ended_at),
+      pausedAt: unix_ms(item.paused_at),
+      blockedAt: unix_ms(item.blocked_at),
+      states: for(s <- item.states, do: Map.put(interval(s.from, s.to), :state, s.state)),
+      working: for(w <- item.working, do: interval(w.from, w.to)),
+      needsYou: for({from, to} <- item.needs_you, do: interval(from, to)),
+      blocks: for(b <- item.blocks, do: interval(b.from, b.to))
+    }
+  end
+
+  defp interval(from, to), do: %{from: unix_ms(from), to: unix_ms(to)}
+
+  defp unix_ms(%DateTime{} = at), do: DateTime.to_unix(at, :millisecond)
+  defp unix_ms(_none), do: nil
 
   defp submission(summary) do
     [

@@ -24,6 +24,7 @@
     Button,
     Card,
     CardDescription,
+    CardTitle,
     Fact,
     Facts,
     Field,
@@ -31,6 +32,7 @@
     FieldError,
     FieldLabel,
     FormDialog,
+    Gantt,
     Input,
     Link,
     Page,
@@ -42,9 +44,11 @@
   } from '../../design-system'
   import { navigate } from '../shared/links'
   import NotYet from '../shared/NotYet.svelte'
+  import { timelineChart, type OrderTimelineProps } from './timeline'
 
   interface Props {
     order: OrderSummaryProps
+    timeline: OrderTimelineProps | null
     dialog: 'cancel' | 'budget' | null
     error: string | null
     onOpenDialog: (dialog: 'cancel' | 'budget') => void
@@ -54,7 +58,9 @@
     onChangeBudget: (budget: string) => Promise<unknown>
   }
 
-  let { order, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget }: Props = $props()
+  let { order, timeline, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget }: Props = $props()
+
+  const chart = $derived(timeline ? timelineChart(timeline) : null)
 
   let reason = $state('')
   let budget = $state('')
@@ -103,7 +109,23 @@
     </Facts>
   </Card>
 
-  <NotYet missing="what needs you, the outcome, the request and the timeline" href={order.todayHref} />
+  <NotYet missing="what needs you, the outcome, the request and the details of each Work Item" href={order.todayHref} />
+
+  {#if chart}
+    <Card class="min-w-0 gap-3 p-3 sm:p-6">
+      <CardTitle>Timeline</CardTitle>
+      <Gantt
+        label="Timeline of this Work Order"
+        {...chart}
+        segmentLabels={{ 'on-hold': 'Blocked' }}
+        slotMinutes={5}
+        slotWidth={100}
+        laneIcons={false}
+        cornerLabel="UTC"
+        narrowLayout="window"
+      />
+    </Card>
+  {/if}
 </Page>
 
 <FormDialog
