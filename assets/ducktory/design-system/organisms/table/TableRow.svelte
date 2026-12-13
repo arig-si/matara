@@ -1,14 +1,15 @@
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements'
+  import { toneText, type Tone } from '../../tones'
   import { cn } from '../../utils'
 
   interface Props extends HTMLAttributes<HTMLTableRowElement> {
-    secondary?: boolean
+    tone?: Tone
   }
 
-  let { secondary = false, class: className, children, ...rest }: Props = $props()
+  let { tone, class: className, children, ...rest }: Props = $props()
 </script>
 
-<tr class={cn('border-t border-sand-200 first:border-t-0', secondary && 'text-muted-foreground', className)} {...rest}>
+<tr data-tone={tone} class={cn('border-t border-sand-200 first:border-t-0', tone && toneText[tone], className)} {...rest}>
   {@render children?.()}
 </tr>

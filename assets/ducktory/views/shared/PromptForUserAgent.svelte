@@ -5,4 +5,4 @@
 </script>
 
 <p>{opening} with your everyday AI tool (ChatGPT, Claude, etc...). Here's a prompt for it:</p>
-<CodeBlock class="mt-4">{prompt}</CodeBlock>
+<CodeBlock class="mt-4" text={prompt} />

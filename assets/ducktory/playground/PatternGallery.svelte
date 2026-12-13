@@ -16,8 +16,8 @@
     Link,
     Page,
     PageHeader,
-    SecondaryText,
     Progress,
+    SecondaryText,
     StepLine,
     Table,
     TableCell,
@@ -133,22 +133,22 @@
   </Panel>
 
   <Panel label="Code block">
-    <CodeBlock>Help me build my first pond.</CodeBlock>
+    <CodeBlock text="Help me build my first pond." />
   </Panel>
 
-  <Panel label="Quiet destructive button">
-    <Button variant="destructive-quiet">Drain the pond…</Button>
+  <Panel label="Secondary destructive button">
+    <Button variant="destructive-secondary">Drain the pond…</Button>
   </Panel>
 
   <Panel label="Table: secondary content">
     <Table label="Ducks that need you" columns={[{ label: 'Duck' }, { label: 'Pond' }]}>
       <TableSection tone="attention">
         {#snippet heading()}Needs you{/snippet}
-        <TableRow><TableCell><Link href="#top">Puddles</Link></TableCell><TableCell secondary>North</TableCell></TableRow>
+        <TableRow><TableCell><Link href="#top">Puddles</Link></TableCell><TableCell tone="secondary">North</TableCell></TableRow>
       </TableSection>
       <TableSection tone="secondary">
         {#snippet heading()}Gone home{/snippet}
-        <TableRow secondary><TableCell><Link href="#top" secondary>Bill</Link></TableCell><TableCell>South</TableCell></TableRow>
+        <TableRow tone="secondary"><TableCell><Link href="#top">Bill</Link></TableCell><TableCell>South</TableCell></TableRow>
       </TableSection>
     </Table>
   </Panel>

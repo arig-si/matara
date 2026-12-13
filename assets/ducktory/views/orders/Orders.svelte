@@ -24,8 +24,8 @@
     EmptyState,
     Link,
     Page,
-    SecondaryText,
     PageHeader,
+    SecondaryText,
     Table,
     TableCell,
     TableRow,
@@ -85,13 +85,13 @@
         <TableSection tone={section.key === 'needs-you' ? 'attention' : 'secondary'}>
           {#snippet heading()}{section.label}{/snippet}
           {#each section.orders as order (order.id)}
-            <TableRow secondary={order.section === 'ended'}>
+            <TableRow tone={order.section === 'ended' ? 'secondary' : undefined}>
               <TableCell class="wrap-break-word">
-                <Link id="order-link-{order.id}" {...navigate(order.href)} secondary={order.section === 'ended'}>
+                <Link id="order-link-{order.id}" {...navigate(order.href)}>
                   {order.title}
                 </Link>
               </TableCell>
-              <TableCell secondary class="wrap-break-word">{order.floorName}</TableCell>
+              <TableCell tone="secondary" class="wrap-break-word">{order.floorName}</TableCell>
               <TableCell>
                 {#if order.section === 'ended'}
                   {orderStates[order.state].label}

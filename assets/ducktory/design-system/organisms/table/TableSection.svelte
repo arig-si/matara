@@ -1,10 +1,11 @@
 <script lang="ts">
   import { getContext, type Snippet } from 'svelte'
+  import { toneText, type Tone } from '../../tones'
   import { cn } from '../../utils'
 
   interface Props {
     heading: Snippet
-    tone?: 'attention' | 'secondary'
+    tone?: Tone
     children?: Snippet
   }
 
@@ -15,7 +16,7 @@
 
 <tbody>
   <tr class="border-t-2 border-sand-200 bg-muted">
-    <th scope="rowgroup" colspan={width()} class={cn('px-4 py-2 text-sm font-bold', tone === 'attention' && 'text-brand-strong', tone === 'secondary' && 'text-muted-foreground')}>
+    <th scope="rowgroup" colspan={width()} class={cn('px-4 py-2 text-sm font-bold', tone && toneText[tone])}>
       {@render heading()}
     </th>
   </tr>

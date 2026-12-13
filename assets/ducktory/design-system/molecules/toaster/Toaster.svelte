@@ -7,7 +7,7 @@
   <Toast class="flex items-start gap-3 rounded-lg border-2 border-ink bg-popover p-4 text-popover-foreground shadow-lg data-[type=error]:border-destructive data-[type=error]:bg-destructive-soft data-[type=success]:border-success data-[type=success]:bg-success-soft">
     <div class="min-w-0 flex-1">
       <ToastTitle class="text-body font-semibold wrap-anywhere" />
-      <ToastDescription class="text-sm text-muted-foreground" />
+      <ToastDescription class="text-caption text-muted-foreground" />
     </div>
     <ToastClose aria-label="Dismiss" class="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
       <XIcon class="size-4" aria-hidden="true" />
