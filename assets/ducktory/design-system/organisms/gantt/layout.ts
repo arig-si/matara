@@ -350,6 +350,26 @@ export function summarizeSegments(segments: PlacedSegment[], labels = segmentLab
   })
 }
 
+const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value))
+
+export function planScroll(total: number, windowWidth: number, rowsOverflow: number) {
+  const last = Math.max(0, total - (windowWidth * 11) / 12)
+  return { last, rowsOverflow, length: Math.max(last, rowsOverflow) }
+}
+
+export type ScrollPlan = ReturnType<typeof planScroll>
+
+export function atScroll({ last, rowsOverflow, length }: ScrollPlan, scrolled: number) {
+  const progress = length ? clamp(scrolled, length) / length : 0
+  return { start: progress * last, rowsOffset: progress * rowsOverflow }
+}
+
+export const scrollForStart = ({ last, length }: ScrollPlan, start: number) =>
+  last ? (clamp(start, last) / last) * length : 0
+
+export const scrollForRowsOffset = ({ rowsOverflow, length }: ScrollPlan, offset: number) =>
+  rowsOverflow ? (clamp(offset, rowsOverflow) / rowsOverflow) * length : 0
+
 export function routeLink(from: PlacedTask, to: PlacedTask, m: Metrics): string {
   const x1 = from.x + from.width
   const y1 = from.y + m.barHeight / 2
