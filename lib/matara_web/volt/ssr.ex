@@ -19,11 +19,7 @@ defmodule MataraWeb.Volt.SSR do
   def render(name, props, slots) do
     with {:ok, runtime} <- GenServer.call(__MODULE__, :runtime, 30_000),
          {:ok, result} <-
-           QuickBEAM.call(runtime, "render", [
-             name,
-             LiveSvelte.JSON.prepare(props),
-             LiveSvelte.JSON.prepare(slots)
-           ]) do
+           QuickBEAM.call(runtime, "render", [name, as_in_browser(props), as_in_browser(slots)]) do
       result
     else
       {:error, reason} ->
@@ -32,8 +28,13 @@ defmodule MataraWeb.Volt.SSR do
     end
   end
 
+  defp as_in_browser(value), do: value |> LiveSvelte.JSON.encode!() |> JSON.decode!()
+
   @impl GenServer
-  def init(_opts), do: {:ok, %{runtime: nil, built_at: nil}}
+  def init(opts) do
+    bundle_path = Keyword.get_lazy(opts, :bundle_path, &Build.server_bundle_path/0)
+    {:ok, %{runtime: nil, built_at: nil, bundle_path: bundle_path}}
+  end
 
   @impl GenServer
   def handle_call(:runtime, _from, state) do
@@ -43,22 +44,20 @@ defmodule MataraWeb.Volt.SSR do
     end
   end
 
-  defp load(state) do
-    path = Build.server_bundle_path()
-
+  defp load(%{bundle_path: path} = state) do
     case File.stat(path, time: :posix) do
       {:ok, %{mtime: mtime}} when mtime == state.built_at -> {:ok, state}
-      {:ok, %{mtime: mtime}} -> start_runtime(state, path, mtime)
+      {:ok, %{mtime: mtime}} -> start_runtime(state, mtime)
       {:error, reason} -> {:error, {:no_bundle, path, reason}}
     end
   end
 
-  defp start_runtime(state, path, mtime) do
+  defp start_runtime(%{bundle_path: path} = state, mtime) do
     if state.runtime, do: QuickBEAM.stop(state.runtime)
 
     with {:ok, runtime} <- QuickBEAM.start(max_stack_size: 16 * 1024 * 1024),
          {:ok, _} <- QuickBEAM.eval(runtime, File.read!(path)) do
-      {:ok, %{runtime: runtime, built_at: mtime}}
+      {:ok, %{state | runtime: runtime, built_at: mtime}}
     end
   end
 end
