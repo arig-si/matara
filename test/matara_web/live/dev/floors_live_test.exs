@@ -33,7 +33,12 @@ defmodule MataraWeb.Dev.FloorsLiveTest do
 
     assert {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors")
     assert names(view) == ["Alpha", "Beta"]
-    assert Enum.map(rows(view), & &1["href"]) == ["/floors/#{alpha.id}", "/floors/#{beta.id}"]
+
+    assert Enum.map(rows(view), & &1["href"]) == [
+             "/dev/floors/#{alpha.id}",
+             "/dev/floors/#{beta.id}"
+           ]
+
     assert Enum.map(rows(view), & &1["id"]) == [to_string(alpha.id), to_string(beta.id)]
   end
 

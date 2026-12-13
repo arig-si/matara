@@ -1,0 +1,218 @@
+defmodule MataraWeb.Dev.OrderLive do
+  @moduledoc """
+  The Work Order page of the new UI, at a development route until it takes over the real
+  one. It shows the summary and its actions; the rest of the page is not here yet.
+  """
+
+  use MataraWeb, :live_view
+
+  alias Matara.CrossContext
+  alias Matara.Money
+  alias Matara.Work
+  alias MataraWeb.Moment
+  alias MataraWeb.OrderNotFoundError
+  alias MataraWeb.Work.WorkOrderLive.Data.Source
+  alias MataraWeb.Work.WorkOrderLive.Data.Summary
+
+  @tick to_timeout(second: 30)
+
+  @impl true
+  def mount(_params, _session, socket) do
+    socket = assign(socket, order_id: nil, dialog: nil, error: nil, following?: false)
+
+    {:ok, attach_hook(socket, :refuse_onlookers, :handle_event, &refuse_onlookers/3)}
+  end
+
+  @impl true
+  def handle_params(%{"id" => id}, _uri, socket) do
+    socket = assign(socket, order_id: id)
+
+    case read(socket) do
+      {:ok, read} -> {:noreply, socket |> assign_summary(read) |> follow()}
+      {:error, _reason} -> raise OrderNotFoundError
+    end
+  end
+
+  @impl true
+  def handle_event("open_dialog", %{"name" => name}, socket) when name in ["cancel", "budget"] do
+    if socket.assigns.summary.ended_at,
+      do: {:noreply, socket},
+      else: {:noreply, assign(socket, dialog: name, error: nil)}
+  end
+
+  def handle_event("close_dialog", _params, socket),
+    do: {:noreply, assign(socket, dialog: nil, error: nil)}
+
+  def handle_event("clear_error", _params, socket), do: {:noreply, assign(socket, error: nil)}
+
+  def handle_event("cancel_work_order", %{"reason" => reason}, socket) do
+    attrs = if String.trim(reason) == "", do: %{}, else: %{"reason" => reason}
+
+    case act(socket, "cancel", attrs) do
+      {:ok, _item} ->
+        {:noreply, socket |> assign(dialog: nil, error: nil) |> refresh()}
+
+      {:error, {:forbidden, message}} ->
+        {:noreply, assign(socket, error: message)}
+
+      _ ->
+        {:noreply,
+         assign(socket, error: "The Work Order could not be cancelled. Please try again.")}
+    end
+  end
+
+  def handle_event("change_budget", %{"budget" => text}, socket) do
+    summary = socket.assigns.summary
+
+    with nil <- summary.ended_at,
+         {:ok, nano} <- parse_budget(text, summary.spent_nano),
+         {:ok, _item} <-
+           act(socket, "change_budget", %{"delta_nano" => nano - summary.budget_nano}) do
+      {:noreply, socket |> assign(dialog: nil, error: nil) |> refresh()}
+    else
+      {:invalid, message} ->
+        {:noreply, assign(socket, error: message)}
+
+      {:error, {:forbidden, message}} ->
+        {:noreply, assign(socket, error: message)}
+
+      _ ->
+        {:noreply, assign(socket, error: "The budget could not be changed. Please try again.")}
+    end
+  end
+
+  @impl true
+  def handle_info({:work_order_history, _order_id}, socket), do: {:noreply, refresh(socket)}
+
+  def handle_info(:tick, socket), do: {:noreply, socket |> refresh() |> tick_later()}
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <Layouts.shell flash={@flash} socket={@socket} section={:orders}>
+      <LiveSvelte.svelte
+        name="OrderSummary"
+        id="order-summary"
+        props={%{order: @order, dialog: @dialog, error: @error}}
+        socket={@socket}
+      />
+    </Layouts.shell>
+    """
+  end
+
+  defp refuse_onlookers(_event, _params, socket) do
+    %{current_scope: scope, summary: summary} = socket.assigns
+    root = %{id: summary.root_item_id, parent_id: nil}
+
+    if Bodyguard.permit?(Work, :change_budget, scope, root) do
+      {:cont, socket}
+    else
+      {:halt,
+       socket
+       |> put_flash(:error, "You can look at this Work Order but you cannot act on it.")
+       |> refresh()}
+    end
+  end
+
+  defp act(socket, action, attrs) do
+    %{current_scope: scope, summary: summary} = socket.assigns
+
+    CrossContext.act_on_item(scope, summary.root_item_id, action, attrs)
+  end
+
+  defp parse_budget(text, spent_nano) do
+    case Money.parse(text, "The new budget") do
+      {:ok, nano} when nano > spent_nano ->
+        {:ok, nano}
+
+      {:ok, _nano} ->
+        {:invalid, "The new budget must be above #{Money.format(spent_nano)}, what is spent."}
+
+      {:error, message} ->
+        {:invalid, message}
+    end
+  end
+
+  defp read(%{assigns: %{current_scope: scope, order_id: id}}) do
+    with {:ok, source} <- Source.load(scope, id, nil),
+         do: {:ok, {Summary.build(source), hd(source.events).at}}
+  end
+
+  defp refresh(socket) do
+    case read(socket) do
+      {:ok, read} -> assign_summary(socket, read)
+      {:error, _reason} -> close_dialog(socket)
+    end
+  end
+
+  defp assign_summary(socket, {summary, submitted_at}) do
+    socket =
+      assign(socket,
+        summary: summary,
+        order: props(summary, submitted_at, socket.assigns.order_id),
+        page_title: summary.title
+      )
+
+    if actionable?(summary), do: socket, else: close_dialog(socket)
+  end
+
+  defp close_dialog(socket), do: assign(socket, dialog: nil, error: nil)
+
+  defp actionable?(summary), do: summary.actionable? and is_nil(summary.ended_at)
+
+  defp follow(%{assigns: %{following?: true}} = socket), do: socket
+
+  defp follow(socket) do
+    if connected?(socket) do
+      CrossContext.subscribe_history(socket.assigns.current_scope, socket.assigns.order_id)
+      socket |> assign(following?: true) |> tick_later()
+    else
+      socket
+    end
+  end
+
+  defp tick_later(socket) do
+    if !socket.assigns.summary.ended_at, do: Process.send_after(self(), :tick, @tick)
+    socket
+  end
+
+  defp props(summary, submitted_at, order_id) do
+    phase = summary.phase
+    now = DateTime.utc_now()
+
+    %{
+      title: summary.title,
+      floor: %{name: summary.floor_name, href: "/dev/floors/#{summary.floor_id}"},
+      submission: submission(summary),
+      submitted: Moment.props(submitted_at, now),
+      step: %{current: phase.label, next: phase.next, number: phase.step, total: phase.steps},
+      state: %{
+        label: if(phase.duration, do: "#{phase.label} for", else: phase.label),
+        duration: phase.duration,
+        ended: Moment.props(summary.ended_at, now),
+        note: phase.detail
+      },
+      spent: Money.format(summary.spent_nano),
+      budget: Money.format(summary.budget_nano),
+      percentSpent: min(100, div(max(summary.spent_nano, 0) * 100, max(1, summary.budget_nano))),
+      overBudget: !!summary.paused_at,
+      items: %{
+        done: summary.items.done,
+        total: summary.items.total,
+        now: if(summary.items.now != [], do: Enum.join(summary.items.now, ", "))
+      },
+      actionable: actionable?(summary),
+      todayHref: "/orders/#{order_id}"
+    }
+  end
+
+  defp submission(summary) do
+    [
+      summary.first_sentence,
+      "Revision #{summary.revision}",
+      "submitted by #{summary.submitted_by}"
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" · ")
+  end
+end

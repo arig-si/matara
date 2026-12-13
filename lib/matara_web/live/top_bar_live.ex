@@ -46,7 +46,7 @@ defmodule MataraWeb.TopBarLive do
   defp links(_scope, _section, _needs_you_count), do: []
 
   defp sections do
-    [{"orders", "Work Orders", ~p"/orders"}, {"floors", "Floors", ~p"/floors"}]
+    [{"orders", "Work Orders", "/dev/orders"}, {"floors", "Floors", "/dev/floors"}]
   end
 
   defp email(%{user: %{email: email}}), do: email

@@ -61,7 +61,7 @@ defmodule MataraWeb.Dev.OrdersLive do
   defp row(order, now) do
     %{
       id: to_string(order.id),
-      href: ~p"/orders/#{order.id}",
+      href: "/dev/orders/#{order.id}",
       title: order.title,
       floorName: order.floor_name,
       state: display_state(order),

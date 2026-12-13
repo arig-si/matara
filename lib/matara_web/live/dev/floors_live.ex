@@ -62,7 +62,7 @@ defmodule MataraWeb.Dev.FloorsLive do
   defp row(floor, now) do
     %{
       id: to_string(floor.id),
-      href: ~p"/floors/#{floor.id}",
+      href: "/dev/floors/#{floor.id}",
       name: floor.name,
       defaultRevision: floor.default_revision_number,
       revisions: floor.revision_count,

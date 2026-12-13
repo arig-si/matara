@@ -1,0 +1,192 @@
+defmodule MataraWeb.Dev.OrderLiveTest do
+  use MataraWeb.ConnCase, async: false
+
+  import Matara.WorkOrderPageFixtures
+  import Phoenix.LiveViewTest
+
+  alias Matara.AcceptanceFixtures
+  alias Matara.Work
+
+  setup %{conn: conn} do
+    ctx = floor_with_stations()
+    order = submit(ctx)
+
+    Map.merge(ctx, %{
+      conn: log_in_user(conn, ctx.owner),
+      order: order,
+      runner: runner(ctx, order.root_item_id)
+    })
+  end
+
+  test "shows the summary of the Work Order", ctx do
+    view = open(ctx)
+
+    assert %{
+             "title" => "Ship the page",
+             "floor" => %{"name" => "Page Floor", "href" => floor_href},
+             "step" => %{"current" => "Submitted", "next" => "Committed", "number" => 1},
+             "state" => %{
+               "label" => "Submitted for",
+               "duration" => "under a minute",
+               "ended" => nil
+             },
+             "submitted" => %{"label" => "Just now", "exact" => _, "datetime" => _},
+             "spent" => "$0.00",
+             "budget" => "$1.00",
+             "percentSpent" => 0,
+             "overBudget" => false,
+             "items" => %{"done" => 0, "total" => 1, "now" => nil},
+             "actionable" => true,
+             "todayHref" => today
+           } = order(view)
+
+    assert floor_href == "/dev/floors/#{ctx.floor.id}"
+    assert today == "/orders/#{ctx.order.id}"
+    assert order(view)["submission"] =~ "Build the page. · Revision 1 · submitted by"
+  end
+
+  test "follows the Work Order live", ctx do
+    view = open(ctx)
+
+    commit(ctx.runner, ctx.order.root_item_id)
+    spend(ctx.runner, ctx.order.root_item_id, 250_000_000)
+    settle(ctx)
+
+    assert %{"step" => %{"current" => "In work"}, "spent" => "$0.25", "percentSpent" => 25} =
+             order(view)
+  end
+
+  describe "changing the budget" do
+    test "refuses a budget that is not above the spend, until it is edited", ctx do
+      spend_after_commit(ctx, 300_000_000)
+      view = open(ctx)
+
+      render_hook(view, "open_dialog", %{"name" => "budget"})
+      assert %{"dialog" => "budget", "error" => nil} = props(view)
+
+      render_hook(view, "change_budget", %{"budget" => "0.30"})
+      assert props(view)["error"] =~ "must be above $0.30"
+
+      render_hook(view, "clear_error", %{})
+      assert %{"dialog" => "budget", "error" => nil} = props(view)
+
+      render_hook(view, "change_budget", %{"budget" => "many"})
+      assert props(view)["error"]
+      assert budget(ctx) == 1_000_000_000
+    end
+
+    test "sets the new budget and closes the dialog", ctx do
+      view = open(ctx)
+
+      render_hook(view, "open_dialog", %{"name" => "budget"})
+      render_hook(view, "change_budget", %{"budget" => "5"})
+      settle(ctx)
+
+      assert budget(ctx) == 5_000_000_000
+      assert %{"dialog" => nil, "order" => %{"budget" => "$5.00"}} = props(view)
+    end
+
+    test "resumes a Work Order that is out of budget", ctx do
+      spend_after_commit(ctx, 1_010_000_000)
+      view = open(ctx)
+      assert %{"overBudget" => true, "actionable" => true} = order(view)
+
+      render_hook(view, "open_dialog", %{"name" => "budget"})
+      render_hook(view, "change_budget", %{"budget" => "5"})
+      settle(ctx)
+
+      assert %{"overBudget" => false, "budget" => "$5.00"} = order(view)
+    end
+  end
+
+  describe "cancelling" do
+    test "can be kept away", ctx do
+      view = open(ctx)
+
+      render_hook(view, "open_dialog", %{"name" => "cancel"})
+      assert props(view)["dialog"] == "cancel"
+
+      render_hook(view, "close_dialog", %{})
+      assert props(view)["dialog"] == nil
+      assert state(ctx) == "in_handoff"
+    end
+
+    test "ends the Work Order and takes the actions away", ctx do
+      view = open(ctx)
+
+      render_hook(view, "open_dialog", %{"name" => "cancel"})
+      render_hook(view, "cancel_work_order", %{"reason" => "Not needed"})
+      settle(ctx)
+
+      assert state(ctx) == "cancelled"
+      assert %{"dialog" => nil} = props(view)
+      assert %{"actionable" => false, "step" => %{"current" => "Cancelled"}} = order(view)
+
+      render_hook(view, "open_dialog", %{"name" => "cancel"})
+      render_hook(view, "open_dialog", %{"name" => "budget"})
+      assert props(view)["dialog"] == nil
+    end
+  end
+
+  for name <- ["cancel", "budget"] do
+    test "closes the #{name} dialog when the Work Order ends elsewhere", ctx do
+      view = open(ctx)
+
+      render_hook(view, "open_dialog", %{"name" => unquote(name)})
+      assert props(view)["dialog"] == unquote(name)
+
+      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
+      settle(ctx)
+
+      assert %{"dialog" => nil, "error" => nil, "order" => order} = props(view)
+      assert %{"actionable" => false, "state" => %{"ended" => %{"datetime" => _}}} = order
+    end
+  end
+
+  test "someone who may only look has no actions, and is refused", ctx do
+    conn = log_in_user(build_conn(), AcceptanceFixtures.user(:viewer))
+    settle(ctx)
+    {:ok, view, _html} = live(conn, ~p"/dev/orders/#{ctx.order.id}")
+
+    refute order(view)["actionable"]
+
+    render_hook(view, "open_dialog", %{"name" => "cancel"})
+    assert props(view)["dialog"] == nil
+
+    render_hook(view, "cancel_work_order", %{"reason" => ""})
+
+    assert LiveSvelte.Test.get_svelte(view, name: "PageNotices").props["flash"]["error"] =~
+             "you cannot act on it"
+
+    assert state(ctx) == "in_handoff"
+  end
+
+  test "answers not found for an unknown Work Order", ctx do
+    assert_error_sent 404, fn -> get(ctx.conn, ~p"/dev/orders/not-a-work-order") end
+  end
+
+  test "a visitor is sent to log in", ctx do
+    assert {:error, {:redirect, %{to: "/users/log-in"}}} =
+             live(build_conn(), ~p"/dev/orders/#{ctx.order.id}")
+  end
+
+  defp open(ctx) do
+    settle(ctx)
+    {:ok, view, _html} = live(ctx.conn, ~p"/dev/orders/#{ctx.order.id}")
+    view
+  end
+
+  defp props(view), do: LiveSvelte.Test.get_svelte(view, name: "OrderSummary").props
+
+  defp order(view), do: props(view)["order"]
+
+  defp spend_after_commit(ctx, nano) do
+    commit(ctx.runner, ctx.order.root_item_id)
+    spend(ctx.runner, ctx.order.root_item_id, nano)
+  end
+
+  defp root(ctx), do: Work.get_work_order!(ctx.customer, ctx.order.id).root_work_item
+
+  defp budget(ctx), do: root(ctx).budget_nano
+  defp state(ctx), do: root(ctx).state
+end
