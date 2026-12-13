@@ -41,6 +41,7 @@
   } from '../../design-system'
   import { keepFocus } from '../shared/keepFocus.svelte'
   import { navigate } from '../shared/links'
+  import PromptForUserAgent from '../shared/PromptForUserAgent.svelte'
   import StateBadge, { orderStates } from './StateBadge.svelte'
 
   interface Props {
@@ -71,12 +72,7 @@
 
   {#if orders.length === 0}
     <EmptyState title="No Work Orders yet">
-      <p>Submit your first Work Order from the command line with <code class="font-mono">matara wo create &lt;file&gt;</code>.</p>
-      <p class="mt-2">
-        <a class="font-semibold underline decoration-brand decoration-2 underline-offset-4" href="https://arig-si.github.io/getting-started/quickstart/#5-create-a-work-order">
-          Create a Work Order in the Ducktory quickstart
-        </a>
-      </p>
+      <PromptForUserAgent task="Submit your first Work Order" />
     </EmptyState>
   {:else}
     <Table label="Work Orders" class="min-w-3xl">
