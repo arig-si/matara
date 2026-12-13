@@ -1,5 +1,5 @@
 defmodule Mix.Tasks.Matara.Volt.Build do
-  @shortdoc "Builds the Svelte browser and server rendering bundles"
+  @shortdoc "Builds the Volt browser and server rendering bundles"
   @moduledoc false
 
   use Mix.Task
@@ -11,7 +11,7 @@ defmodule Mix.Tasks.Matara.Volt.Build do
 
     case MataraWeb.Volt.Build.build() do
       :ok -> :ok
-      {:error, reason} -> Mix.raise("Svelte asset build failed: #{inspect(reason)}")
+      {:error, reason} -> Mix.raise("Volt asset build failed: #{inspect(reason)}")
     end
   end
 end

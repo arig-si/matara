@@ -1,6 +1,6 @@
 defmodule MataraWeb.Volt.Assets do
   @moduledoc """
-  The URLs of the built Svelte bundle, read from Volt's manifest.
+  The URLs of the built browser bundle, read from Volt's manifest.
   """
 
   def script, do: url(manifest()["app.js"]["file"])

@@ -1,6 +1,6 @@
 defmodule MataraWeb.Volt.Build do
   @moduledoc """
-  Builds the Svelte bundles with Volt: the browser bundle and its Tailwind CSS, and
+  Builds the bundles with Volt: the browser bundle and its Tailwind CSS, and
   the server rendering bundle.
   """
 
