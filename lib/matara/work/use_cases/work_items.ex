@@ -165,11 +165,16 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   def create_child_work_item(scope, parent_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.create_child_work_item(attrs),
-         {:ok, parent, revision} <- authorize_with_revision(scope, :create_child, parent_id),
+         {:ok, parent} <- authorize_item(scope, :create_child, parent_id),
          {:ok, attachments} <- UseCases.Attachments.references(attachment_entries(attrs)),
          {:ok, station_id} <-
-           Revisions.find_station_id_for_handoff(revision.id, parent.station_id, target(params)),
-         {:ok, profile} <- Revisions.select_profile(revision.id, station_id, params.profile) do
+           Revisions.find_station_id_for_handoff(
+             parent.revision_id,
+             parent.station_id,
+             target(params)
+           ),
+         {:ok, profile} <-
+           Revisions.select_profile(parent.revision_id, station_id, params.profile) do
       {params, texts} =
         params
         |> Map.drop([:supplier, :supplying_station_id])
@@ -292,20 +297,19 @@ defmodule Matara.Work.UseCases.WorkItems do
          do: {:ok, item}
   end
 
-  defp authorize_with_revision(scope, action, work_item_id) do
+  defp authorize_item(scope, action, work_item_id) do
     with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
          :ok <- Bodyguard.permit(Work, action, scope, item),
-         {:ok, revision} <- {:ok, Revisions.get_revision!(scope, item.revision_id)},
-         do: {:ok, item, revision}
+         do: {:ok, item}
   end
 
   defp authorize_work_item(scope, action, work_item_id, params) do
-    with {:ok, found, revision} <- authorize_with_revision(scope, action, work_item_id) do
+    with {:ok, found} <- authorize_item(scope, action, work_item_id) do
       {:ok,
        Map.merge(params, %{
          work_item_id: found.id,
          work_order_id: found.work_order_id,
-         handoff_rounds: revision.handoff_rounds
+         handoff_rounds: Revisions.handoff_rounds(scope, found.revision_id)
        })}
     end
   end

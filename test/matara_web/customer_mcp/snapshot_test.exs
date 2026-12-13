@@ -60,7 +60,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     grandchild = child(child_runner, child, ctx.verify)
     grant = raise_approval(grandchild)
     submitter_id = ctx.submitter.subject_id
-    root_station = runner.station_id
+    root_station = station_of(root)
 
     station_ask = ask(child_runner, child, "Confirm the internal release.")
     ask_id = ask(runner, root, "Which release?\nInclude the date.")
@@ -256,7 +256,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
         work_order_id: TypeID.from_string!(order),
         parent_id: TypeID.from_string!(root),
         station_id: ctx.build,
-        customer_station_id: runner.station_id,
+        customer_station_id: station_of(root),
         title: "Healthy",
         request_text_id: request_text_id,
         state: "in_handoff",
@@ -539,7 +539,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              "budget_nano" => 10_000,
              "spent_nano" => 7,
              "root" => %{
-               "station_id" => runner.station_id,
+               "station_id" => station_of(root),
                "profile" => profile,
                "attempt" => 1,
                "commitment" => nil,
@@ -601,6 +601,8 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     root = to_string(work_order.root_work_item_id)
     %{order: to_string(work_order.id), root: root, runner: runner(root)}
   end
+
+  defp station_of(item), do: Repo.get!(WorkItem, TypeID.from_string!(item)).station_id
 
   defp runner(item) do
     assert {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), item, %{"run" => 1})

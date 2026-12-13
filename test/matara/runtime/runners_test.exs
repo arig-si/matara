@@ -42,13 +42,13 @@ defmodule Matara.Runtime.RunnersTest do
       work_order: work_order,
       root: to_string(work_order.root_work_item_id),
       other_root: to_string(other.root_work_item_id),
-      supplier: supplier(work_order.root_work_item_id, station.id),
-      other_supplier: supplier(other.root_work_item_id, station.id),
+      supplier: supplier(work_order.root_work_item_id),
+      other_supplier: supplier(other.root_work_item_id),
       station: station
     }
   end
 
-  defp supplier(work_item_id, station_id), do: worker_scope(to_string(work_item_id), station_id)
+  defp supplier(work_item_id), do: worker_scope(to_string(work_item_id))
 
   defp row(id), do: Repo.get(CurrentRun, id)
 

@@ -52,7 +52,7 @@ defmodule Matara.Runtime.RunnerViewTest do
       })
 
     root = to_string(submitted.root_work_item_id)
-    supplier = worker_scope(root, lead.id)
+    supplier = worker_scope(root)
 
     {:ok, work_order} =
       Work.create_child_work_item(supplier, root, %{
@@ -84,7 +84,7 @@ defmodule Matara.Runtime.RunnerViewTest do
       root: root,
       child: child,
       supplier: supplier,
-      packer_runner: worker_scope(child, packer.id)
+      packer_runner: worker_scope(child)
     }
   end
 
@@ -167,7 +167,7 @@ defmodule Matara.Runtime.RunnerViewTest do
                Runtime.get_runner_view(ctx.packer_runner, missing_work_item_id())
 
       assert {:error, {:forbidden, _}} =
-               Runtime.get_runner_view(stranger_scope(ctx.root, ctx.lead.id), ctx.root)
+               Runtime.get_runner_view(stranger_scope(ctx.root), ctx.root)
     end
   end
 

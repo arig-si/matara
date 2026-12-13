@@ -30,7 +30,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
       station
     end
 
-    {lead, packer} = {station.("lead"), station.("packer")}
+    Enum.each(["lead", "packer"], station)
 
     {:ok, submitted} =
       Work.submit_work_order(member, %{
@@ -41,7 +41,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
       })
 
     root = to_string(submitted.root_work_item_id)
-    supplier = worker_scope(root, lead.id)
+    supplier = worker_scope(root)
 
     {:ok, work_order} =
       Work.create_child_work_item(supplier, root, %{
@@ -61,7 +61,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
       root: root,
       child: child,
       supplier: supplier,
-      packer: worker_scope(child, packer.id)
+      packer: worker_scope(child)
     }
   end
 

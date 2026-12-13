@@ -2,10 +2,10 @@ defmodule Matara.Access.Scope do
   @moduledoc """
   The authenticated caller for an Accounts, Floors, or Work operation.
 
-  A Runtime Implementation has no subject. For a runner, the subject is the Work Item, and the Station is derived from it.
+  A Runtime Implementation has no subject. For a runner, the subject is the Work Item.
   """
 
-  defstruct [:kind, :subject_id, :role, :user, :token_id, :station_id, :principal]
+  defstruct [:kind, :subject_id, :role, :user, :token_id, :principal]
 
   def system, do: %__MODULE__{kind: :system}
 

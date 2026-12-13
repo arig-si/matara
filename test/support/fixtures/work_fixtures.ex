@@ -14,11 +14,9 @@ defmodule Matara.WorkFixtures do
   alias Matara.Work.Ids
   alias Matara.Work.Views.WorkItem
 
-  def worker_scope(work_item_id, station_id \\ nil),
-    do: assign(runner_scope(work_item_id, station_id, work_item_id))
+  def worker_scope(work_item_id), do: assign(runner_scope(work_item_id, work_item_id))
 
-  def stranger_scope(work_item_id, station_id \\ nil),
-    do: runner_scope(work_item_id, station_id, Ids.new_work_item_id())
+  def stranger_scope(work_item_id), do: runner_scope(work_item_id, Ids.new_work_item_id())
 
   def record_run(work_item_id, run \\ 1) do
     item = Repo.get!(WorkItem, work_item_id)
@@ -34,11 +32,10 @@ defmodule Matara.WorkFixtures do
     scope
   end
 
-  defp runner_scope(work_item_id, station_id, runner_of) do
+  defp runner_scope(work_item_id, runner_of) do
     %Scope{
       kind: :runner,
       subject_id: to_string(work_item_id),
-      station_id: station_id,
       principal: %Principal{kind: "runner", id: to_string(runner_of)}
     }
   end

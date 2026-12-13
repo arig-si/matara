@@ -19,7 +19,7 @@ defmodule Matara.Work.ConflictTest do
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Conflicts"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
-    {:ok, station} =
+    {:ok, _} =
       ByID.create_station(owner, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "lead"
@@ -35,7 +35,7 @@ defmodule Matara.Work.ConflictTest do
 
     root = work_order.root_work_item_id
 
-    supplier = worker_scope(root, station.id)
+    supplier = worker_scope(root)
 
     %{work_order_id: work_order.id, root: root, supplier: supplier}
   end

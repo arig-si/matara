@@ -33,7 +33,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Repositories"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
-    [lead, packer] =
+    [_, packer] =
       for name <- ["lead", "packer"] do
         {:ok, station} =
           ByID.create_station(owner, floor.default_revision_id, %{
@@ -61,11 +61,11 @@ defmodule Matara.CrossContext.RepositoriesTest do
       packer: packer,
       work_order: work_order,
       root: root,
-      supplier: runner(root, lead)
+      supplier: runner(root)
     }
   end
 
-  defp runner(work_item_id, station), do: worker_scope(to_string(work_item_id), station.id)
+  defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
 
   defp create(ctx, attrs), do: CrossContext.create_repository(ctx.supplier, ctx.root, attrs)
 
@@ -129,7 +129,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
 
       assert {:error, {:forbidden, _}} =
                CrossContext.create_repository(
-                 stranger_scope(ctx.root, ctx.packer.id),
+                 stranger_scope(ctx.root),
                  ctx.root,
                  %{"name" => "app"}
                )
@@ -167,7 +167,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
       assert {:ok, %{data: [%{name: "app"}]}} =
                CrossContext.list_repositories(ctx.supplier, id, %{"deliverable" => "true"})
 
-      stranger = stranger_scope(Ids.new_work_item_id(), ctx.packer.id)
+      stranger = stranger_scope(Ids.new_work_item_id())
       assert {:error, {:forbidden, _}} = CrossContext.list_repositories(stranger, id, %{})
 
       assert {:error, :not_found} =
@@ -195,7 +195,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
 
     test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
       id = to_string(ctx.work_order.id)
-      stranger = stranger_scope(Ids.new_work_item_id(), ctx.packer.id)
+      stranger = stranger_scope(Ids.new_work_item_id())
 
       assert {:error, {:forbidden, message}} =
                CrossContext.access_repository(stranger, id, "app", "receive-pack")
@@ -267,7 +267,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
         })
 
       [child] = work_order.work_items[ctx.root].child_ids
-      child_supplier = runner(child, ctx.packer)
+      child_supplier = runner(child)
       {:ok, _} = Work.commit_work_item(child_supplier, child, %{"understanding" => "I will"})
       {:ok, _} = Work.return_work_item(child_supplier, child, %{"result" => "Packed"})
 

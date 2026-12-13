@@ -267,7 +267,7 @@ defmodule Matara.Work.WorkTest do
       %{
         submitted: submitted,
         root: root,
-        supplier: %{runner(root) | station_id: ctx.station.id}
+        supplier: runner(root)
       }
     end
 
@@ -380,7 +380,7 @@ defmodule Matara.Work.WorkTest do
       %{
         submitted: submitted,
         root: root,
-        supplier: %{runner(root) | station_id: ctx.station.id}
+        supplier: runner(root)
       }
     end
 
@@ -504,7 +504,7 @@ defmodule Matara.Work.WorkTest do
         packer: packer,
         submitted: submitted,
         root: root,
-        supplier: %{runner(root) | station_id: ctx.station.id}
+        supplier: runner(root)
       }
     end
 
@@ -582,7 +582,7 @@ defmodule Matara.Work.WorkTest do
         )
 
       child = only_child(work_order, ctx.root)
-      child_supplier = %{runner(child.id) | station_id: ctx.packer.id}
+      child_supplier = runner(child.id)
 
       assert {:ok, _} =
                Work.commit_work_item(child_supplier, child.id, %{"understanding" => "OK"})
@@ -634,7 +634,7 @@ defmodule Matara.Work.WorkTest do
 
   describe "spend and budget" do
     setup ctx do
-      {:ok, packer} =
+      {:ok, _} =
         ByID.create_station(ctx.owner, ctx.floor.default_revision_id, %{
           "group_id" => ctx.station.group_id,
           "name" => "packer"
@@ -642,7 +642,7 @@ defmodule Matara.Work.WorkTest do
 
       {:ok, submitted} = Work.submit_work_order(ctx.member, ctx.attrs)
       root = submitted.root_work_item_id
-      supplier = %{runner(root) | station_id: ctx.station.id}
+      supplier = runner(root)
 
       {:ok, work_order} =
         Work.create_child_work_item(supplier, root, %{
@@ -659,7 +659,7 @@ defmodule Matara.Work.WorkTest do
         root: root,
         child: child,
         supplier: supplier,
-        packer: %{runner(child) | station_id: packer.id}
+        packer: runner(child)
       }
     end
 
@@ -714,7 +714,7 @@ defmodule Matara.Work.WorkTest do
 
   describe "asks" do
     setup ctx do
-      {:ok, packer} =
+      {:ok, _} =
         ByID.create_station(ctx.owner, ctx.floor.default_revision_id, %{
           "group_id" => ctx.station.group_id,
           "name" => "packer"
@@ -722,7 +722,7 @@ defmodule Matara.Work.WorkTest do
 
       {:ok, submitted} = Work.submit_work_order(ctx.member, ctx.attrs)
       root = submitted.root_work_item_id
-      supplier = %{runner(root) | station_id: ctx.station.id}
+      supplier = runner(root)
 
       {:ok, work_order} =
         Work.create_child_work_item(supplier, root, %{
@@ -739,7 +739,7 @@ defmodule Matara.Work.WorkTest do
         root: root,
         child: child,
         supplier: supplier,
-        packer: %{runner(child) | station_id: packer.id}
+        packer: runner(child)
       }
     end
 
@@ -859,7 +859,7 @@ defmodule Matara.Work.WorkTest do
       box = ask(ctx.packer, ctx.child, "Box?")
       ids = [on_root, on_child, box]
       {:ok, other} = Work.submit_work_order(ctx.member, ctx.attrs)
-      other_supplier = %{runner(other.root_work_item_id) | station_id: ctx.station.id}
+      other_supplier = runner(other.root_work_item_id)
       {:ok, _} = Work.post_ask(other_supplier, other.root_work_item_id, %{"text" => "Elsewhere"})
 
       assert {:ok, %{data: asks, next_after: nil}} =
