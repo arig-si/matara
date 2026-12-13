@@ -2,6 +2,8 @@
 
 The new UI is built from Svelte components under `assets/ducktory/`, organized by level. This is the only place the levels are defined.
 
+The components are the exports of [`assets/ducktory/design-system/index.ts`](../assets/ducktory/design-system/index.ts), where each export's path shows its level.
+
 ## Levels
 
 | Level | What it is | Examples |
@@ -22,7 +24,7 @@ The new UI is built from Svelte components under `assets/ducktory/`, organized b
 
 - Classify by what a component is for the page, not by how it is built or how big it is. Select is an atom even though it is built from several UI SDK parts. Gantt is an organism even though it composes almost nothing.
 - A compound component is one unit: Card with its header, title and footer lives in one folder at one level.
-- When a component is borderline, decide once and record it in the table below.
+- When a component is borderline, decide once; the folder the component sits in records the decision.
 - No level exists for its own sake.
 
 ## Domain-specific components
@@ -49,29 +51,3 @@ assets/ducktory/
 ```
 
 A folder appears with its first component.
-
-## Components
-
-| Component | Level |
-| --- | --- |
-| Badge | atom |
-| Button | atom |
-| Checkbox | atom |
-| DuckIcon | atom |
-| DuckLoader | atom |
-| Input | atom |
-| Radio | atom |
-| Select | atom |
-| Separator | atom |
-| Switch | atom |
-| Textarea | atom |
-| Tooltip | atom |
-| Wordmark | atom |
-| AppIcon | molecule |
-| Card | molecule |
-| Dialog | molecule |
-| Field | molecule |
-| Logo | molecule |
-| Menu | molecule |
-| Tabs | molecule |
-| Gantt | organism |

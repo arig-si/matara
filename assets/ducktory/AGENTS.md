@@ -2,8 +2,9 @@
 
 The design system and views of the new UI: Svelte 5, TypeScript, UI SDK
 (`@ui-sdk/svelte`) and Tailwind CSS 4, rendered from Phoenix LiveView through
-LiveSvelte. Volt builds it; nothing here uses Node.js. Pages move to it one at a
-time, and a page loads either this bundle or the old one, chosen by its root layout.
+LiveSvelte. Volt builds it; nothing here uses Node.js. A page loads
+either this bundle or the old one, chosen by its root layout, until a single
+cutover moves every page here and deletes the old one.
 
 ## Organization
 
