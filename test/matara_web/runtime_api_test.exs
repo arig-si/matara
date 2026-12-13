@@ -16,6 +16,12 @@ defmodule MataraWeb.RuntimeApiTest do
     %{owner: owner, runtime: runtime_fixture(user)}
   end
 
+  test "serves its OpenAPI document without a token" do
+    document = build_conn() |> get("/runtime/v1/openapi.json") |> json_response(200)
+    assert %{"info" => %{"title" => "Matara Runtime API"}} = document
+    assert Enum.all?(Map.keys(document["paths"]), &String.starts_with?(&1, "/runtime/v1/"))
+  end
+
   test "serves only a runtime token", ctx do
     id = Ecto.UUID.generate()
     %{"id" => floor} = resource(ctx.owner, :post, "/floors", %{"name" => "Runtime"})
