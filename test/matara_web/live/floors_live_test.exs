@@ -4,6 +4,7 @@ defmodule MataraWeb.FloorsLiveTest do
   import Phoenix.LiveViewTest
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -68,7 +69,10 @@ defmodule MataraWeb.FloorsLiveTest do
     station(ctx.scope, floor.default_revision_id, "build")
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     order = submit(member, floor, "Customer Ask")
-    assert {:ok, %{token: token}} = Runtime.mint_runner_token(order, %{"run" => 1})
+
+    assert {:ok, %{token: token}} =
+             Runtime.mint_runner_token(Scope.system(), order, %{"run" => 1})
+
     assert {:ok, runner} = CrossContext.authenticate_token(token)
     assert {:ok, _} = Work.post_ask(runner, order, %{"text" => "Which release?"})
     WorkProjections.settle(ctx.projections)

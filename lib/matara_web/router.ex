@@ -5,6 +5,8 @@ defmodule MataraWeb.Router do
 
   alias MataraWeb.Rest.Errors
   alias MataraWeb.Rest.V1
+  alias OpenApiSpex.Plug.PutApiSpec
+  alias OpenApiSpex.Plug.RenderSpec
 
   pipeline :browser do
     plug :accepts, ["html"]
@@ -17,23 +19,49 @@ defmodule MataraWeb.Router do
   end
 
   pipeline :api do
-    plug OpenApiSpex.Plug.PutApiSpec, module: MataraWeb.Rest.ApiSpec
+    plug PutApiSpec, module: MataraWeb.Rest.ApiSpec
+    plug :accept_rest_json
+  end
+
+  pipeline :runtime_api do
+    plug PutApiSpec, module: MataraWeb.Rest.RuntimeApiSpec
+    plug :accept_rest_json
+  end
+
+  pipeline :worker_api do
+    plug PutApiSpec, module: MataraWeb.Rest.WorkerApiSpec
     plug :accept_rest_json
   end
 
   pipeline :rest_bearer do
-    plug MataraWeb.Rest.BearerAuth
+    plug MataraWeb.Plugs.BearerAuth
   end
 
   pipeline :runtime_bearer do
-    plug MataraWeb.RuntimeApi.Auth
+    plug MataraWeb.Plugs.RuntimeApiAuth
+  end
+
+  pipeline :runner_bearer do
+    plug MataraWeb.Plugs.RuntimeApiRunnerAuth
+  end
+
+  pipeline :worker_bearer do
+    plug MataraWeb.Plugs.WorkerApiAuth
+  end
+
+  pipeline :runner_work_item do
+    plug MataraWeb.Plugs.RunnerWorkItem
   end
 
   scope "/", MataraWeb, log: false do
     pipe_through :rest_bearer
 
     match :*, "/mcp", CustomerMcp.Transport, []
-    match :*, "/work_items/:id/mcp", WorkItemMcp.Transport, []
+  end
+
+  scope "/", MataraWeb, log: false do
+    pipe_through [:runner_bearer, :runner_work_item]
+
     match :*, "/work_items/:id/mcp/:name", WorkItemMcp.Forward, []
     match :*, "/work_items/:id/extensions/:identifier", Extension.Forward, []
     match :*, "/work_items/:id/extensions/:identifier/*suffix", Extension.Forward, []
@@ -50,7 +78,7 @@ defmodule MataraWeb.Router do
     scope "/" do
       pipe_through :api
 
-      get "/openapi.json", OpenApiSpex.Plug.RenderSpec, []
+      get "/openapi.json", RenderSpec, []
 
       scope "/", V1, log: false do
         pipe_through :rest_bearer
@@ -83,7 +111,6 @@ defmodule MataraWeb.Router do
         delete "/groups/:id", GroupController, :delete
         get "/revisions/:id/stations", StationController, :index
         post "/revisions/:id/stations", StationController, :create
-        get "/stations/:id/setup", StationController, :setup
         patch "/stations/:id", StationController, :update
         delete "/stations/:id", StationController, :delete
 
@@ -98,16 +125,10 @@ defmodule MataraWeb.Router do
         get "/orders/:id", OrderController, :show
         get "/orders/:id/items", ItemController, :index
         get "/items/:id", ItemController, :show
-        get "/items/:id/agent", RunnerController, :show
         post "/items/:id/inbox", RunnerController, :read_inbox
-        put "/items/:id/heartbeat", RunnerController, :heartbeat
-        put "/items/:id/parked", RunnerController, :park
-        post "/items/:id/transcript", TranscriptController, :create
         get "/items/:id/children", ItemController, :children
         post "/items/:id/children", ItemController, :create_child
         post "/items/:id/actions/:action", ItemController, :act
-        put "/items/:id/session", RunnerController, :report_session
-        post "/items/:id/spend", RunnerController, :report_spend
         post "/items/:item_id/blockers", BlockerController, :create
         post "/items/:item_id/blockers/:id/clear", BlockerController, :clear
         get "/orders/:id/asks", AskController, :index
@@ -117,14 +138,6 @@ defmodule MataraWeb.Router do
         get "/approval-requests", ApprovalRequestController, :index
         get "/approval-requests/:id", ApprovalRequestController, :show
         put "/approval-requests/:id/answer", ApprovalRequestController, :answer
-
-        put "/items/:item_id/approval-diagnostics/:request_id",
-            ApprovalRequestController,
-            :record_diagnostic
-
-        post "/items/:item_id/approval-requests", ApprovalRequestController, :create
-        get "/items/:item_id/approval-requests/:id", ApprovalRequestController, :runner_show
-        put "/items/:item_id/approval-requests/:id/close", ApprovalRequestController, :close
       end
     end
 
@@ -132,21 +145,71 @@ defmodule MataraWeb.Router do
     scope "/", V1, log: false do
       pipe_through :rest_bearer
 
-      get "/items/:id/attachments/:sha256", AttachmentController, :show
       get "/floors/:id/files/:sha256", FileController, :show
       get "/revisions/:id/skills/:name", SkillController, :show
       get "/items/:id/transcript", TranscriptController, :show
-      get "/items/:id/wake", WakeController, :show
     end
   end
 
+  scope "/runtime/v1" do
+    pipe_through :runtime_api
+
+    get "/openapi.json", RenderSpec, []
+  end
+
   scope "/runtime/v1", MataraWeb.RuntimeApi.V1, log: false do
-    pipe_through [:api, :runtime_bearer]
+    pipe_through [:runtime_api, :runtime_bearer]
 
     get "/floors", FloorController, :index
     get "/floors/:id/runs", RunController, :index
     post "/items/:id/runner-token", RunController, :mint_token
     put "/items/:id/run/state", RunController, :report_state
+  end
+
+  scope "/runtime/v1/runner", MataraWeb.RuntimeApi.V1, log: false do
+    pipe_through [:runtime_api, :runner_bearer]
+
+    get "/work-item", RunnerController, :work_item
+    get "/setup", RunnerController, :setup
+    put "/heartbeat", RunnerController, :heartbeat
+    put "/parked", RunnerController, :park
+    put "/session", RunnerController, :report_session
+    post "/transcript", TranscriptController, :create
+    post "/approval-requests", ApprovalRequestController, :create
+    get "/approval-requests/:id", ApprovalRequestController, :show
+    put "/approval-requests/:id/close", ApprovalRequestController, :close
+    put "/approval-diagnostics/:request_id", ApprovalRequestController, :record_diagnostic
+  end
+
+  scope "/runtime/v1/runner", MataraWeb.RuntimeApi.V1, log: false do
+    pipe_through :runner_bearer
+
+    get "/skills/:name", SkillController, :show
+    get "/wake", WakeController, :show
+  end
+
+  scope "/worker/v1" do
+    pipe_through :worker_api
+
+    get "/openapi.json", RenderSpec, []
+  end
+
+  scope "/worker/v1", MataraWeb.WorkerApi.V1, log: false do
+    pipe_through [:worker_api, :worker_bearer]
+
+    post "/spend", SpendController, :create
+  end
+
+  scope "/worker/v1", MataraWeb.WorkerApi.V1, log: false do
+    pipe_through :worker_bearer
+
+    get "/attachments/:sha256", AttachmentController, :show
+  end
+
+  scope "/worker/v1", MataraWeb, log: false do
+    pipe_through :worker_bearer
+
+    match :*, "/mcp", WorkItemMcp.Transport, []
   end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development
@@ -163,6 +226,21 @@ defmodule MataraWeb.Router do
 
       live_dashboard "/dashboard", metrics: MataraWeb.Telemetry
       forward "/mailbox", Plug.Swoosh.MailboxPreview
+
+      live_session :svelte, root_layout: {MataraWeb.Layouts, :svelte_root} do
+        live "/playground", MataraWeb.PlaygroundLive
+      end
+    end
+
+    scope "/dev", MataraWeb.Dev do
+      pipe_through [:browser, :require_authenticated_user]
+
+      live_session :svelte_authenticated,
+        root_layout: {MataraWeb.Layouts, :svelte_root},
+        on_mount: [{MataraWeb.UserAuth, :require_authenticated}] do
+        live "/orders", OrdersLive
+        live "/floors", FloorsLive
+      end
     end
   end
 

@@ -9,8 +9,8 @@
 2. Use `Authorization: Bearer <runner-token>` on every call to Matara, including
    downloads, wake and MCP. Start the heartbeat and open wake as soon
    as the assignment is known. Use its run for heartbeat and Session reports.
-3. Read the early Station Skills bootstrap and download its Skills in order. Validate size,
-   SHA-256 and archive contents before unpacking. Read the agent view, check
+3. Read the Station's setup and download its Skills in order. Validate size,
+   SHA-256 and archive contents before unpacking. Read the Work Item, check
    its Station ID, and download attached Files into the runner before passing
    local paths to the agent.
 4. Run the assigned Station's script once for this launch after getting the
@@ -21,9 +21,9 @@
    its item-bound Matara address. For `remote-acp`, authenticate the
    relay's upstream MCP requests and maintain a session in Matara.
 5. Report Session changes and file transcript parts and spend. Report parked
-   at idle points. Refresh the agent view when wake signals work and poll
+   at idle points. Refresh the Work Item when wake signals work and poll
    while idle as a fallback.
-6. On acceptance, refresh the agent view and exit. On cancellation, stop the
+6. On acceptance, refresh the Work Item and exit. On cancellation, stop the
    active turn, file final reports, and exit.
 
 ## Launch assignment
@@ -85,8 +85,53 @@ that the saved conversation is missing starts a fresh session. Other resume
 errors surface to the runner. Commands interrupted by the crash must be
 started again when still needed.
 
+## Launch reads
+
+The runner reads what it launches with through the Runtime API. Paths below are
+relative to `/runtime/v1`. The runner token names the Work Item, so no path
+carries its ID or its Station's. Any other bearer receives 403, and a missing,
+invalid or expired one 401.
+
+| Call | Request and success |
+| --- | --- |
+| `GET /runner/setup` | 200 with `station_id,floor_revision_id,load_on_start[],skills[{name,sha256,size}]`. Intersect `load_on_start` with the assigned Skill names. |
+| `GET /runner/skills/{name}` | Send `Accept: */*`. 200 with the gzip bytes of a Skill of the Station, its length and a quoted digest ETag. |
+| `GET /runner/work-item` | 200 with the [Work Item view](#work-item-view-and-files). This read preserves the parked mark and inbox cursor. |
+| `GET /runner/wake` | Send `Accept: text/event-stream`. Read the response as [SSE](#wake). |
+
+## Run reports
+
+The runner reports on its Run through the Runtime API. Paths below are relative
+to `/runtime/v1`. The runner token names the Work Item, so no path carries its
+ID. Any other bearer receives 403, and a missing, invalid or expired one 401.
+Headers, the `data` wrapper and errors are as under [REST](#rest).
+The [Runtime OpenAPI document](runtime-openapi.yaml) describes these routes and
+those under [Approval callbacks](#approval-callbacks).
+
+| Call | Request and success |
+| --- | --- |
+| `PUT /runner/heartbeat` | Send `{"run":1}` for assignment run 1. 200 with the item and `heard:{at,run}` when active. |
+| `PUT /runner/session` | Send `status,run` and the status-specific fields below. 200 with the updated item. |
+| `POST /runner/transcript` | Send JSON `{turn,attempt?,file?,from?,jsonl}`, with raw JSONL in the UTF-8 string. Keep complete lines at part boundaries and each part at or below 1 MiB of raw UTF-8. Pair the stable file UUID with its byte offset for retries. 200 with `id,seq,work_item_id,attempt,turn,size,created_at`. A duplicate gives the original receipt. A new part after the item cap gives `seq:0,size:0`. |
+| `PUT /runner/parked` | Empty request. 204 with no body. The first call sets `parked_since` for the desired run. Spend and authenticated MCP activity clear it. |
+
+## Worker API
+
+The Worker is whoever does the Work Item, today its runner. Paths below are
+relative to `/worker/v1`. The token names the Work Item, so no path carries its
+ID. Any other bearer receives 403, and a missing, invalid or expired one 401.
+Headers, the `data` wrapper and errors are as under [REST](#rest). The
+[Worker OpenAPI document](worker-openapi.yaml) describes these routes. The
+[MCP server](#mcp) is under the same prefix.
+
+| Call | Request and success |
+| --- | --- |
+| `GET /attachments/{sha256}` | 200 with raw input File bytes, stored media type, length and a quoted digest ETag. |
+| `POST /spend` | Send `amount_nano,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,estimate,model`. Convert USD to whole nanodollars, rounding half up. 200 with the updated item and `filed,spend_report_id,amount_nano`. Zero yields `filed:false,spend_report_id:null,amount_nano:0` and creates no record. Counts above signed 64-bit max are clamped. A lost reply is ambiguous, so skip automatic retries for spend. |
+
 ## REST
 
+The [REST OpenAPI document](openapi.yaml) describes these routes.
 Paths below are relative to `/rest/v1`. Send `Accept: application/json`
 for JSON responses, `Accept: */*` for raw downloads, and
 `Content-Type: application/json` for JSON bodies.
@@ -98,24 +143,14 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 
 | Call | Request and success |
 | --- | --- |
-| `GET /stations/{sid}/setup` | 200 with `station_id,floor_revision_id,load_on_start[],skills[{name,sha256,size}]`. Intersect `load_on_start` with the assigned Skill names. |
-| `GET /revisions/{floor_revision_id}/skills/{name}` | 200 with gzip bytes, length and a quoted digest ETag. |
-| `GET /items/{id}/agent` | 200 with the agent view described below. This read preserves the parked mark and inbox cursor. |
-| `GET /items/{id}/attachments/{sha256}` | 200 with raw input File bytes, stored media type, length and a quoted digest ETag. |
 | `GET /items/{id}` | 200 with the item detail. The item's runner bearer also gets `held_nano` and `unallocated_nano` next to `budget_nano` and `spent_nano`, all as integer nanodollars. These totals use the same allocation calculation as the `budget` tool. Spend includes descendant spend. Held is the sum of positive unspent budgets of open direct children. Unallocated can be negative. The paginated `GET /items/{id}/children` gives the direct-child allocation rows. |
 | `POST /items/{id}/inbox` | Empty request. Reads up to 100 entries for the runner's item, oldest first. A budget pause leaves the entries unread. Otherwise the read advances the cursor. 200 with `entries[{seq,text}],pending,text`. The cursor is shared with MCP. `pending` counts the entries left unread. |
-| `GET /items/{id}/wake` | Send `Accept: text/event-stream`. Read the response as SSE. |
-| `PUT /items/{id}/heartbeat` | Send `{"run":1}` for assignment run 1. 200 with the item and `heard:{at,run}` when active. |
-| `PUT /items/{id}/session` | Send `status,run` and the status-specific fields below. 200 with the updated item. |
-| `POST /items/{id}/spend` | Send `amount_nano,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,estimate,model`. Convert USD to whole nanodollars, rounding half up. 200 with the updated item and `filed,spend_report_id,amount_nano`. Zero yields `filed:false,spend_report_id:null,amount_nano:0` and creates no record. Counts above signed 64-bit max are clamped. A lost reply is ambiguous, so skip automatic retries for spend. |
-| `POST /items/{id}/transcript` | Send JSON `{turn,attempt?,file?,from?,jsonl}`, with raw JSONL in the UTF-8 string. Keep complete lines at part boundaries and each part at or below 1 MiB of raw UTF-8. Pair the stable file UUID with its byte offset for retries. 200 with `id,seq,work_item_id,attempt,turn,size,created_at`. A duplicate gives the original receipt. A new part after the item cap gives `seq:0,size:0`. |
-| `PUT /items/{id}/parked` | Empty request. 204 with no body. The first call sets `parked_since` for the desired run. Spend and authenticated MCP activity clear it. |
 | `POST /items/{id}/blockers` | Send `reason` (at most 100 characters), `detail?` and `id?` (a `blk_` ID that makes the raise idempotent). 201 with the Blocker `id,item_id,reason,detail,raised_by,raised_at,cleared_at`. Only the Worker of the item may raise one. A child's Blocker goes to the parent's inbox. |
 | `POST /items/{id}/blockers/{blocker_id}/clear` | Send `reason?`. 200 with the cleared Blocker. The Worker, the customer and members may clear it. |
 
-### Agent view and Files
+### Work Item view and Files
 
-The supplier-bearer agent view includes `work_item_id,order_id,floor_id,floor_name,revision_id,revision_number,kind,title,request,attempt,
+The Work Item view includes `work_item_id,order_id,floor_id,floor_name,revision_id,revision_number,kind,title,request,attempt,
 acceptance,state,pending,handoff_rounds,push_back_round,commitment,result,
 budget_nano,spent_nano,customer_id,submitted_by,customer_station_name,
 attachments,station,profile,stations,run`. The item states are
@@ -140,7 +175,7 @@ Work Order's pinned Revision.
   `value,waiting_for,reason,crashes,run,since`. The session has
   `status,waiting_for,until,reason,retry,retries,turn,run,since`.
 - `attachments` entries have `label,url,sha256,size,media_type`. For a File,
-  require the exact item-relative attachment path from the table, then
+  require the exact path `/worker/v1/attachments/{sha256}`, then
   request it from the configured Matara origin with the item bearer and
   redirects disabled. Check the exact size and SHA-256 before writing the
   bytes to `<MATARUNNER_HOME>/inputs/<item-id>/<sha256>`. An external link
@@ -171,14 +206,14 @@ receive these values. These values take precedence over Profile environment.
 | Variable | Source |
 | --- | --- |
 | `MATARA_URL` | Runner-side HTTP(S) origin without a trailing slash |
-| `MATARA_FLOOR_NAME` | Agent view `floor_name` |
-| `MATARA_FLOOR_ID` | Agent view `floor_id` |
-| `MATARA_REVISION_ID` | Agent view `revision_id` |
-| `MATARA_REVISION` | Agent view `revision_number` as a decimal string |
-| `MATARA_STATION_NAME` | Agent view `station.name` |
-| `MATARA_STATION_ID` | Agent view `station.id`, checked against launch config |
-| `MATARA_WORK_ORDER_ID` | Agent view `order_id` |
-| `MATARA_WORK_ITEM_ID` | Agent view `work_item_id`, checked against assignment |
+| `MATARA_FLOOR_NAME` | Work Item view `floor_name` |
+| `MATARA_FLOOR_ID` | Work Item view `floor_id` |
+| `MATARA_REVISION_ID` | Work Item view `revision_id` |
+| `MATARA_REVISION` | Work Item view `revision_number` as a decimal string |
+| `MATARA_STATION_NAME` | Work Item view `station.name` |
+| `MATARA_STATION_ID` | Work Item view `station.id`, checked against launch config |
+| `MATARA_WORK_ORDER_ID` | Work Item view `order_id` |
+| `MATARA_WORK_ITEM_ID` | Work Item view `work_item_id`, checked against assignment |
 | `MATARA_RUN` | Assigned launch generation as decimal |
 | `MATARA_TOKEN` | Work Item bearer from the configured token file |
 
@@ -250,14 +285,14 @@ silence with 250 ms–10 s backoff. Keep a 60-second poll fallback while idle.
 
 Use the item bearer and `Accept: application/json`. JSON writes take a bare
 object and use `Content-Type: application/json`. Paths below are relative to
-`/rest/v1` on the configured Matara origin.
+`/runtime/v1` on the configured Matara origin.
 
 | Method and path | Request and response |
 | --- | --- |
-| `PUT /items/{item_id}/approval-diagnostics/{request_id}` | Send `run` and `tool_name`. Returns `204` on creation or an identical retry. |
-| `POST /items/{item_id}/approval-requests` | Send `run`, `request_id`, `tool_name`, `title`, `arguments`, `reason` and `offered_actions`. Returns the record under `data`, with `201` on creation or `200` on an identical retry. |
-| `GET /items/{item_id}/approval-requests/{id}?run={run}` | Returns `200` with the record under `data`. |
-| `PUT /items/{item_id}/approval-requests/{id}/close` | Send `run`. Withdraws a lost callback with `200` and the record under `data`. |
+| `PUT /runner/approval-diagnostics/{request_id}` | Send `run` and `tool_name`. Returns `204` on creation or an identical retry. |
+| `POST /runner/approval-requests` | Send `run`, `request_id`, `tool_name`, `title`, `arguments`, `reason` and `offered_actions`. Returns the record under `data`, with `201` on creation or `200` on an identical retry. |
+| `GET /runner/approval-requests/{id}?run={run}` | Returns `200` with the record under `data`. |
+| `PUT /runner/approval-requests/{id}/close` | Send `run`. Withdraws a lost callback with `200` and the record under `data`. |
 
 `run` is the runner's current generation, which the Runtime recorded when it
 reported the Run or minted the token. A generation below the recorded one returns
@@ -295,8 +330,8 @@ transient disconnects and retry transient HTTP failures with bounded request
 timeouts. Withdraw lost callbacks when the ACP connection ends.
 
 Users use a user bearer to list waiting requests at
-`GET /approval-requests`, read a record at `GET /approval-requests/{id}`,
-or answer it at `PUT /approval-requests/{id}/answer` with `{"action":"reject"}`.
+`GET /rest/v1/approval-requests`, read a record at `GET /rest/v1/approval-requests/{id}`,
+or answer it at `PUT /rest/v1/approval-requests/{id}/answer` with `{"action":"reject"}`.
 The list accepts `work_order_id`, `limit` and `after`, and returns
 `{"data":[…],"next_after":null}` on the last page.
 
@@ -348,19 +383,19 @@ Retry the same unacknowledged transcript part on those failures. Drop
 permanently refused parts (400, 404, 413, 422) and treat 403 as denied.
 
 Use a 10-second connect timeout. Request timeouts in seconds are setup 60,
-Skill and File downloads 600, agent 60, heartbeat 5, Session 40, spend 60,
+Skill and File downloads 600, Work Item 60, heartbeat 5, Session 40, spend 60,
 transcript 30 and parked 10. Startup read failures end the runner. After a turn, retry the
-agent view at 1, 2, 4, 8 and 16 seconds.
+Work Item read at 1, 2, 4, 8 and 16 seconds.
 
 ## MCP
 
 Configure the Streamable HTTP server `matara` at
-`<matara-origin>/work_items/<item-id>/mcp`. Keep the bearer out of prompts,
+`<matara-origin>/worker/v1/mcp`. Keep the bearer out of prompts,
 arguments and logs. A Codex configuration can reference its environment.
 
 ```toml
 [mcp_servers.matara]
-url = "http://localhost:4000/work_items/<item-id>/mcp"
+url = "http://localhost:4000/worker/v1/mcp"
 bearer_token_env_var = "MATARA_TOKEN"
 ```
 
@@ -373,9 +408,8 @@ with `MCP_PROTOCOL_NEGOTIATION=legacy`. This setup is separate from the
 session's system prompt.
 
 The server accepts an absent `Origin` or one matching the configured
-Matara origin. The bearer must belong to the item in the URL. A runner
-bearer for a different item receives 404 and a user or runtime bearer
-receives 403.
+Matara origin. The bearer names the Work Item. Any bearer that is not a
+Worker's receives 403.
 
 For a client that handles MCP directly, initialize with `2025-03-26`,
 `2025-06-18` or `2025-11-25`. POST with `Content-Type: application/json`.
@@ -415,7 +449,7 @@ explaining how the customer can restore access by adding budget. Inbox reads
 then leave the cursor in place. Read the item or inbox before repeating a
 stateful call after a lost reply.
 
-Use the REST wake connection for state and inbox signals. The MCP endpoint
+Use the [wake](#wake) connection for state and inbox signals. The MCP endpoint
 returns 405 for the optional GET stream. Tool responses travel on POST.
 
 ### Declared HTTP MCP servers
@@ -431,7 +465,7 @@ mcp_servers:
       X-Tenant: acme
 ```
 
-For an agent view with `"mcp_servers":[{"name":"crm"}]`, give the
+For a Work Item view with `"mcp_servers":[{"name":"crm"}]`, give the
 harness a separate server named `crm` at
 `<matara-origin>/work_items/<item-id>/mcp/crm`. Derive the address from
 the configured Matara origin, the assigned item ID and the declared name.
@@ -483,9 +517,9 @@ end-to-end headers (including MCP session headers) and body. The proxy
 drops hop-by-hop headers, trailers and informational responses and
 rejects protocol upgrades.
 
-An invalid bearer receives 401, a user or Runtime bearer receives
-403, and an item mismatch or undeclared server receives 404. A method
-outside GET, POST and DELETE receives 405. An upstream path with an exact
+An invalid bearer receives 401. A user bearer, a Runtime bearer and the
+runner token of another Work Item receive 403. An undeclared server receives
+404. A method outside GET, POST and DELETE receives 405. An upstream path with an exact
 `.` or `..` segment, including one exposed by percent decoding, receives 400
 before dispatch. A missing Floor secret
 receives 409 with the server and secret names. If a secret cannot be read

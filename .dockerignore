@@ -11,3 +11,4 @@
 /priv/static/assets/
 /priv/static/cache_manifest.json
 erl_crash.dump
+/priv/svelte/

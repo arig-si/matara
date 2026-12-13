@@ -14,7 +14,8 @@ defmodule MataraWeb.Extension.Forward do
 
   @impl true
   def call(conn, _opts) do
-    %{"id" => item_id, "identifier" => identifier} = conn.path_params
+    %{"identifier" => identifier} = conn.path_params
+    item_id = conn.assigns.current_scope.subject_id
     conn = delete_req_header(conn, "authorization")
 
     cond do

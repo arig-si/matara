@@ -206,7 +206,7 @@ defmodule MataraWeb.WorkJson do
 
   defp history_detail(detail), do: detail
 
-  def agent_view(view) do
+  def runner_work_item(view) do
     view
     |> Map.drop([:work_order_id, :unread])
     |> Map.merge(%{

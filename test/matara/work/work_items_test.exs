@@ -253,16 +253,17 @@ defmodule Matara.Work.WorkItemsTest do
     test "lists open Work Items with an open Blocker or whose Run crashed, waits or is not responding",
          ctx do
       {:ok, _} =
-        Runtime.report_state(ctx.packing, %{
+        Runtime.report_state(Scope.system(), ctx.packing, %{
           "value" => "crashed",
           "crashes" => 1,
           "run" => 0
         })
 
-      {:ok, _} = Runtime.report_state(ctx.root, %{"value" => "running", "run" => 0})
+      {:ok, _} =
+        Runtime.report_state(Scope.system(), ctx.root, %{"value" => "running", "run" => 0})
 
       {:ok, _} =
-        Runtime.report_state(ctx.wrapping, %{
+        Runtime.report_state(Scope.system(), ctx.wrapping, %{
           "value" => "waiting",
           "waiting_for" => "image",
           "run" => 0
@@ -286,7 +287,8 @@ defmodule Matara.Work.WorkItemsTest do
     end
 
     test "lists a runner found not responding", ctx do
-      {:ok, _} = Runtime.report_state(ctx.root, %{"value" => "running", "run" => 0})
+      {:ok, _} =
+        Runtime.report_state(Scope.system(), ctx.root, %{"value" => "running", "run" => 0})
 
       {:ok, since, 0} =
         DateTime.from_iso8601(Repo.get(Matara.Runtime.Views.CurrentRun, ctx.root).state["since"])
@@ -299,7 +301,7 @@ defmodule Matara.Work.WorkItemsTest do
 
     test "lists for a runner only its own Work Item", ctx do
       {:ok, _} =
-        Runtime.report_state(ctx.packing, %{
+        Runtime.report_state(Scope.system(), ctx.packing, %{
           "value" => "crashed",
           "crashes" => 1,
           "run" => 0

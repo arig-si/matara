@@ -1,0 +1,139 @@
+/*
+ * Semantic tokens, using shadcn/ui's names so registry components drop in.
+ * shadcn's "accent" is a subtle hover fill, not a brand color, so Duck Orange
+ * lives in its own "brand" token. Otherwise registry hovers would turn orange.
+ */
+:root {
+  --background: var(--dt-neutral-50);
+  --foreground: var(--dt-ink);
+
+  --card: var(--dt-paper);
+  --card-foreground: var(--dt-ink);
+  --popover: var(--dt-neutral-0);
+  --popover-foreground: var(--dt-ink);
+
+  --primary: var(--dt-ink);
+  --primary-foreground: var(--dt-paper);
+  --secondary: var(--dt-neutral-200);
+  --secondary-foreground: var(--dt-ink);
+  --muted: var(--dt-neutral-100);
+  --muted-foreground: var(--dt-neutral-600);
+  --accent: var(--dt-neutral-200);
+  --accent-foreground: var(--dt-ink);
+
+  --brand: var(--dt-orange-500);
+  --brand-foreground: var(--dt-ink);
+  --brand-soft: var(--dt-orange-50);
+  --brand-strong: var(--dt-orange-700);
+
+  --destructive: var(--dt-red-600);
+  --destructive-foreground: var(--dt-neutral-0);
+  --destructive-soft: var(--dt-red-100);
+  --success: var(--dt-green-600);
+  --success-soft: var(--dt-green-100);
+  --warning: var(--dt-amber-600);
+  --warning-soft: var(--dt-amber-100);
+  --warning-strong: var(--dt-amber-800);
+
+  --border: var(--dt-neutral-300);
+  --input: var(--dt-neutral-500);
+  /* Ink, not orange: orange is 2.2:1 on paper, below the 3:1 a focus ring needs. */
+  --ring: var(--dt-ink);
+
+  --radius: var(--dt-radius-md);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-strong: var(--brand-strong);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-strong: var(--warning-strong);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-ink: var(--dt-ink);
+  --color-paper: var(--dt-paper);
+  --color-duck: var(--dt-orange-500);
+  --color-sand-50: var(--dt-neutral-50);
+  --color-sand-100: var(--dt-neutral-100);
+  --color-sand-200: var(--dt-neutral-200);
+  --color-sand-300: var(--dt-neutral-300);
+  --color-sand-400: var(--dt-neutral-400);
+  --color-sand-500: var(--dt-neutral-500);
+  --color-sand-550: var(--dt-neutral-550);
+  --color-sand-600: var(--dt-neutral-600);
+  --color-sand-700: var(--dt-neutral-700);
+  --color-sand-800: var(--dt-neutral-800);
+  --color-sand-900: var(--dt-neutral-900);
+  --color-duck-50: var(--dt-orange-50);
+  --color-duck-100: var(--dt-orange-100);
+  --color-duck-200: var(--dt-orange-200);
+  --color-duck-300: var(--dt-orange-300);
+  --color-duck-400: var(--dt-orange-400);
+  --color-duck-500: var(--dt-orange-500);
+  --color-duck-600: var(--dt-orange-600);
+  --color-duck-700: var(--dt-orange-700);
+  --color-duck-800: var(--dt-orange-800);
+  --color-duck-900: var(--dt-orange-900);
+
+  --font-sans: var(--dt-font-sans);
+  --font-display: var(--dt-font-display);
+  --font-mono: var(--dt-font-mono);
+
+  --radius-sm: var(--dt-radius-sm);
+  --radius-md: var(--dt-radius-md);
+  --radius-lg: var(--dt-radius-lg);
+  --radius-xl: var(--dt-radius-xl);
+
+  --shadow-sm: var(--dt-shadow-sm);
+  --shadow-md: var(--dt-shadow-md);
+  --shadow-lg: var(--dt-shadow-lg);
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--dt-orange-200);
+    color: var(--dt-ink);
+  }
+}

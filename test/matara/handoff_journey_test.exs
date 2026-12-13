@@ -3,6 +3,7 @@ defmodule Matara.HandoffJourneyTest do
 
   import Matara.CrossContext, only: [authenticate_token: 1]
 
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.AccountsFixtures
   alias Matara.ByID
@@ -41,7 +42,7 @@ defmodule Matara.HandoffJourneyTest do
     root = to_string(order.root_work_item_id)
     order_id = to_string(order.id)
 
-    assert {:ok, %{token: token}} = Runtime.mint_runner_token(root, %{"run" => 1})
+    assert {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), root, %{"run" => 1})
     assert {:ok, runner} = authenticate_token(token)
 
     assert {:error, {:forbidden, _}} =
@@ -81,7 +82,7 @@ defmodule Matara.HandoffJourneyTest do
              Work.act(customer, root, "change_budget", %{"delta_nano" => 1})
 
     assert {:ok, %{session: %{"status" => "gave_up"}}} =
-             Runtime.report_session(runner, root, %{
+             Runtime.report_session(Scope.system(), root, %{
                "status" => "gave_up",
                "reason" => "Stuck",
                "run" => 1
@@ -146,14 +147,17 @@ defmodule Matara.HandoffJourneyTest do
       Work.submit_work_order(owner, Map.put(attrs, "floor_id", floor.id))
 
     root = to_string(root)
-    {:ok, %{token: parent_token}} = Runtime.mint_runner_token(root, %{"run" => 1})
+    {:ok, %{token: parent_token}} = Runtime.mint_runner_token(Scope.system(), root, %{"run" => 1})
     {:ok, parent} = authenticate_token(parent_token)
 
     {:ok, child} =
       Work.create_child(parent, root, Map.put(attrs, "supplying_station_id", build.id))
 
     assert {:ok, %{blocker: %{"reason" => "crashes"}}} =
-             Runtime.report_state(child.id, %{"value" => "crashed", "crashes" => 3})
+             Runtime.report_state(Scope.system(), child.id, %{
+               "value" => "crashed",
+               "crashes" => 3
+             })
 
     WorkProjections.settle(projections)
     assert %{blockers: [%{reason: "crashes"}]} = item(owner, child.id)

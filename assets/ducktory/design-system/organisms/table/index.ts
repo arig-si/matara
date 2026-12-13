@@ -1,0 +1,6 @@
+export { default as Table } from './Table.svelte'
+export { default as TableBody } from './TableBody.svelte'
+export { default as TableSection } from './TableSection.svelte'
+export { default as TableRow } from './TableRow.svelte'
+export { default as TableCell } from './TableCell.svelte'
+export type { TableColumn } from './Table.svelte'

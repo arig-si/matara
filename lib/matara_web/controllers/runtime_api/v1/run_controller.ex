@@ -1,5 +1,5 @@
 defmodule MataraWeb.RuntimeApi.V1.RunController do
-  use MataraWeb.Rest.Controller, scope: false
+  use MataraWeb.Rest.Controller
 
   import MataraWeb.Rest.Schemas, only: [counter: 1, enum: 1, object: 1, object: 2]
 
@@ -11,14 +11,14 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
 
   plug :require_json_object
 
-  def index(conn, %{id: id} = params),
-    do: respond(conn, Runtime.list_runs(id, page_params(params)))
+  def index(conn, scope, %{id: id} = params),
+    do: respond(conn, Runtime.list_runs(scope, id, page_params(params)))
 
-  def mint_token(conn, %{id: id}),
-    do: respond(conn, Runtime.mint_runner_token(id, conn.body_params), :created)
+  def mint_token(conn, scope, %{id: id}),
+    do: respond(conn, Runtime.mint_runner_token(scope, id, conn.body_params), :created)
 
-  def report_state(conn, %{id: id}) do
-    with {:ok, current_run} <- Runtime.report_state(id, conn.body_params),
+  def report_state(conn, scope, %{id: id}) do
+    with {:ok, current_run} <- Runtime.report_state(scope, id, conn.body_params),
          do: respond(conn, {:ok, WorkJson.runner(current_run)})
   end
 

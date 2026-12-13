@@ -88,9 +88,9 @@ defmodule Matara.Runtime.Queries.Runs do
     }
   end
 
-  def extension(scope, item, identifier) do
+  def extension(item, identifier) do
     with true <- Extension.identifier?(identifier),
-         {:ok, station} <- extension_station(item, scope.station_id),
+         {:ok, station} <- extension_station(item),
          {:ok, station_data} <- extension_declaration(station, identifier),
          {:ok, context} <- extension_context(item, station, current_run_for(item).run),
          {:ok, registration} <- Extensions.resolve(identifier) do
@@ -101,7 +101,7 @@ defmodule Matara.Runtime.Queries.Runs do
     end
   end
 
-  defp extension_station(%{station_id: station_id} = item, station_id) do
+  defp extension_station(%{station_id: station_id} = item) do
     case Revisions.station_launch_details([station_id]) do
       %{^station_id => station} ->
         if Work.work_item_ended?(item), do: {:error, :item_ended}, else: {:ok, station}
@@ -110,8 +110,6 @@ defmodule Matara.Runtime.Queries.Runs do
         {:error, :not_found}
     end
   end
-
-  defp extension_station(_item, _station_id), do: {:error, :not_found}
 
   defp extension_declaration(station, identifier) do
     case Map.fetch(station.extensions, identifier) do

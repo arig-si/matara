@@ -2,6 +2,7 @@ defmodule Matara.Runtime.RunsTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -131,7 +132,7 @@ defmodule Matara.Runtime.RunsTest do
 
   defp runs(ctx) do
     settle(ctx)
-    {:ok, %{data: runs}} = Runtime.list_runs(ctx.floor.id, %{})
+    {:ok, %{data: runs}} = Runtime.list_runs(Scope.system(), ctx.floor.id, %{})
     Map.new(runs, &{&1.work_item_id, &1})
   end
 
@@ -141,10 +142,17 @@ defmodule Matara.Runtime.RunsTest do
   defp budget, do: %{"value" => "idle", "reason" => "budget", "detail" => nil}
 
   defp crash(id, crashes),
-    do: Runtime.report_state(id, %{"value" => "crashed", "crashes" => crashes, "run" => 0})
+    do:
+      Runtime.report_state(Scope.system(), id, %{
+        "value" => "crashed",
+        "crashes" => crashes,
+        "run" => 0
+      })
 
   test "lists the Runs of a Floor with their desired state and state", ctx do
-    {:ok, _} = Runtime.report_state(ctx.child, %{"value" => "running", "run" => 0})
+    {:ok, _} =
+      Runtime.report_state(Scope.system(), ctx.child, %{"value" => "running", "run" => 0})
+
     runs = runs(ctx)
 
     assert runs |> Map.keys() |> Enum.sort() == Enum.sort([ctx.root, ctx.child, ctx.grandchild])
@@ -163,7 +171,7 @@ defmodule Matara.Runtime.RunsTest do
     assert runs[ctx.root].state == nil
 
     {:ok, other} = CrossContext.create_floor(ctx.owner, %{"name" => "Elsewhere"})
-    assert {:ok, %{data: [], next_after: nil}} = Runtime.list_runs(other.id, %{})
+    assert {:ok, %{data: [], next_after: nil}} = Runtime.list_runs(Scope.system(), other.id, %{})
   end
 
   test "pages the Runs by Work Item", ctx do
@@ -171,16 +179,16 @@ defmodule Matara.Runtime.RunsTest do
     ids = Enum.sort([ctx.root, ctx.child, ctx.grandchild])
 
     assert {:ok, %{data: [first, second], next_after: after_id}} =
-             Runtime.list_runs(ctx.floor.id, %{"limit" => 2})
+             Runtime.list_runs(Scope.system(), ctx.floor.id, %{"limit" => 2})
 
     assert {:ok, %{data: [third], next_after: nil}} =
-             Runtime.list_runs(ctx.floor.id, %{"limit" => 2, "after" => after_id})
+             Runtime.list_runs(Scope.system(), ctx.floor.id, %{"limit" => 2, "after" => after_id})
 
     assert Enum.map([first, second, third], & &1.work_item_id) == ids
   end
 
   test "lists the Runs only of a Floor that exists" do
-    assert {:error, :not_found} = Runtime.list_runs(Ecto.UUID.generate(), %{})
+    assert {:error, :not_found} = Runtime.list_runs(Scope.system(), Ecto.UUID.generate(), %{})
   end
 
   test "a paused Work Item holds only its own runner", ctx do
@@ -193,7 +201,7 @@ defmodule Matara.Runtime.RunsTest do
     assert desired_state(runs, ctx.root) == running()
 
     {:ok, _} =
-      Runtime.report_state(ctx.grandchild, %{"value" => "running", "run" => 0})
+      Runtime.report_state(Scope.system(), ctx.grandchild, %{"value" => "running", "run" => 0})
 
     {:ok, _} =
       Work.cancel_work_item(ctx.packer, ctx.grandchild, %{"reason" => "Not needed"})

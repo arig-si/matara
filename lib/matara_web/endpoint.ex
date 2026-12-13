@@ -80,7 +80,7 @@ defmodule MataraWeb.Endpoint do
 
   # Let the REST parser handle malformed query strings for the API.
   defp dashboard_request_logger(%Plug.Conn{path_info: [api, "v1" | _]} = conn, _opts)
-       when api in ["rest", "runtime"], do: conn
+       when api in ["rest", "runtime", "worker"], do: conn
 
   defp dashboard_request_logger(
          %Plug.Conn{path_info: ["work_orders", _, "git" | _]} = conn,
@@ -99,7 +99,8 @@ defmodule MataraWeb.Endpoint do
   @doc false
   def read_json_body(conn, opts) do
     case Plug.Conn.read_body(conn, opts) do
-      {:ok, "", %Plug.Conn{path_info: [api, "v1" | _]} = conn} when api in ["rest", "runtime"] ->
+      {:ok, "", %Plug.Conn{path_info: [api, "v1" | _]} = conn}
+      when api in ["rest", "runtime", "worker"] ->
         {:ok, "", Plug.Conn.put_private(conn, :rest_empty_json_body, true)}
 
       result ->
@@ -118,16 +119,14 @@ defmodule MataraWeb.Endpoint do
   @doc false
   def parse_private_rest_body(conn), do: parse_request(conn, [])
 
-  defp private_body_route?(%Plug.Conn{method: method, path_info: ["rest", "v1" | path]}) do
-    case {method, Enum.map(path, &URI.decode/1)} do
-      {"PUT", ["items", _id, "session"]} -> true
-      {"POST", ["revisions", _id, "stations"]} -> true
-      {"PATCH", ["stations", _id]} -> true
+  defp private_body_route?(%Plug.Conn{method: method, path_info: path_info}) do
+    case {method, Enum.map(path_info, &URI.decode/1)} do
+      {"PUT", ["runtime", "v1", "runner", "session"]} -> true
+      {"POST", ["rest", "v1", "revisions", _id, "stations"]} -> true
+      {"PATCH", ["rest", "v1", "stations", _id]} -> true
       _ -> false
     end
   end
-
-  defp private_body_route?(_conn), do: false
 
   defp secret_write_path?([rest, version, floors, _id, secrets, _name]) do
     Enum.map([rest, version, floors, secrets], &URI.decode/1) == [
@@ -147,6 +146,8 @@ defmodule MataraWeb.Endpoint do
       conn |> Errors.bad_request() |> Plug.Conn.halt()
   end
 
+  defp parse_request(%Plug.Conn{path_info: ["worker", "v1", "mcp"]} = conn, _opts), do: conn
+
   # Parsing runs before the router can negotiate a format for the REST API.
   # Upload routes parse multipart after Bearer authentication, with their own ceiling.
   defp parse_request(
@@ -157,7 +158,7 @@ defmodule MataraWeb.Endpoint do
        do: fetch_rest_query(conn)
 
   defp parse_request(%Plug.Conn{path_info: [api, "v1" | _]} = conn, _opts)
-       when api in ["rest", "runtime"] do
+       when api in ["rest", "runtime", "worker"] do
     Plug.Parsers.call(conn, @request_parsers)
   rescue
     _error in [Plug.Parsers.ParseError, InvalidQueryError] ->
@@ -166,8 +167,6 @@ defmodule MataraWeb.Endpoint do
     _error in Plug.Parsers.RequestTooLargeError ->
       conn |> Errors.request_too_large() |> Plug.Conn.halt()
   end
-
-  defp parse_request(%Plug.Conn{path_info: ["work_items", _id, "mcp"]} = conn, _opts), do: conn
 
   defp parse_request(%Plug.Conn{path_info: ["work_orders", _, "git" | _]} = conn, _opts), do: conn
 

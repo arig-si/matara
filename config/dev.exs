@@ -30,7 +30,8 @@ config :matara, MataraWeb.Endpoint,
   secret_key_base: "3cVkfjkfcXHefVEmF9ClA7hS7hUBnr5vuKo5/Rlx3m4jydNI6YPI/pjix7Hk3Afb",
   watchers: [
     esbuild: {Esbuild, :install_and_run, [:matara, ~w(--sourcemap=inline --watch)]},
-    tailwind: {Tailwind, :install_and_run, [:matara, ~w(--watch)]}
+    tailwind: {Tailwind, :install_and_run, [:matara, ~w(--watch)]},
+    volt: {MataraWeb.Volt.Watcher, :run, []}
   ]
 
 # ## SSL Support
@@ -77,3 +78,16 @@ config :phoenix_live_view,
 
 # Disable swoosh api client as it is only required for production adapters.
 config :swoosh, :api_client, false
+
+config :volt,
+  aliases: %{"@ducktory/components" => "assets/ducktory/playground/components.js"},
+  hash: false,
+  minify: false,
+  tailwind: [
+    css: "assets/ducktory/app.css",
+    name: "tailwind",
+    sources: [
+      %{base: "assets/ducktory/", pattern: "**/*.{svelte,ts}"},
+      %{base: "lib/matara_web/", pattern: "**/*.{ex,heex}"}
+    ]
+  ]

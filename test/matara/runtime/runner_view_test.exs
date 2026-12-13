@@ -4,6 +4,7 @@ defmodule Matara.Runtime.RunnerViewTest do
   import Ecto.Query
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Access.Tokens
   alias Matara.Accounts
   alias Matara.ByID
@@ -105,7 +106,7 @@ defmodule Matara.Runtime.RunnerViewTest do
       {:ok, _} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 7})
 
       {:ok, _} =
-        Runtime.report_session(ctx.supplier, ctx.root, %{"status" => "working", "run" => 0})
+        Runtime.report_session(Scope.system(), ctx.root, %{"status" => "working", "run" => 0})
 
       settle(ctx)
 
@@ -170,23 +171,23 @@ defmodule Matara.Runtime.RunnerViewTest do
     end
   end
 
-  describe "get_runner_bootstrap/2" do
+  describe "get_runner_work_item/2" do
     test "adds the Floor, the Revision and the Station's setup", ctx do
-      assert {:ok, bootstrap} = Runtime.get_runner_bootstrap(ctx.supplier, ctx.root)
+      assert {:ok, work_item} = Runtime.get_runner_work_item(ctx.supplier, ctx.root)
 
       assert %{floor_id: floor_id, floor_name: "Runner view", revision_number: number} =
-               bootstrap
+               work_item
 
       assert floor_id == ctx.floor.id
       assert is_integer(number)
-      assert Map.has_key?(bootstrap.station, :setup)
-      assert bootstrap.title == "Delivery"
+      assert Map.has_key?(work_item.station, :setup)
+      assert work_item.title == "Delivery"
     end
   end
 
   describe "extension_for_runner/3" do
     test "gives the extension with its context and the Runtime's current Run", ctx do
-      {:ok, _token} = Runtime.mint_runner_token(ctx.root, %{"run" => 1})
+      {:ok, _token} = Runtime.mint_runner_token(Scope.system(), ctx.root, %{"run" => 1})
 
       assert {:ok, %{context: context, station_data: @station_data}} =
                Runtime.extension_for_runner(ctx.supplier, ctx.root, @identifier)
@@ -213,22 +214,9 @@ defmodule Matara.Runtime.RunnerViewTest do
                Runtime.extension_for_runner(ctx.supplier, ctx.root, @identifier)
     end
 
-    test "is only for the runner of the Work Item", ctx do
-      assert {:error, {:forbidden, _}} =
-               Runtime.extension_for_runner(ctx.member, ctx.root, @identifier)
-
-      assert {:error, {:forbidden, message}} =
-               Runtime.extension_for_runner(ctx.packer_runner, ctx.root, @identifier)
-
-      assert message ==
-               "Only the Runner of Work Item #{ctx.root} can read the extensions of it."
-
+    test "refuses a Work Item or an identifier that does not exist", ctx do
       assert {:error, :not_found} =
-               Runtime.extension_for_runner(
-                 ctx.packer_runner,
-                 missing_work_item_id(),
-                 @identifier
-               )
+               Runtime.extension_for_runner(ctx.supplier, missing_work_item_id(), @identifier)
 
       assert {:error, :not_found} = Runtime.extension_for_runner(ctx.supplier, ctx.root, "nope")
     end
@@ -236,7 +224,7 @@ defmodule Matara.Runtime.RunnerViewTest do
 
   describe "refresh_scope/1 for a runner" do
     setup ctx do
-      {:ok, %{token: raw}} = Runtime.mint_runner_token(ctx.root, %{"run" => 2})
+      {:ok, %{token: raw}} = Runtime.mint_runner_token(Scope.system(), ctx.root, %{"run" => 2})
       {:ok, token} = Tokens.fetch_by_raw(raw)
       {:ok, scope} = Runtime.authenticate_runner_token(token)
       %{scope: scope, token: token}

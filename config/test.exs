@@ -30,6 +30,8 @@ database_config =
 # Only in tests, remove the complexity from the password hashing algorithm
 config :bcrypt_elixir, :log_rounds, 1
 
+config :live_svelte, ssr: false, enable_props_diff: false
+
 # Print only warnings and errors during test
 config :logger, level: :warning
 
@@ -52,6 +54,7 @@ config :matara, MataraWeb.Endpoint,
 
 # Oban runs no jobs on its own in tests.
 config :matara, Oban, testing: :manual
+config :matara, dev_routes: true
 config :matara, secrets_key: "test-only-matara-secrets-key-0123456789abcdef"
 
 # Initialize plugs at runtime for faster test compilation

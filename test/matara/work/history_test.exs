@@ -2,6 +2,7 @@ defmodule Matara.Work.HistoryTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -217,7 +218,7 @@ defmodule Matara.Work.HistoryTest do
     {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
     {:ok, _} =
-      Runtime.report_state(ctx.child, %{
+      Runtime.report_state(Scope.system(), ctx.child, %{
         "value" => "image_incompatible",
         "run" => 1,
         "reason" => "no arm64"

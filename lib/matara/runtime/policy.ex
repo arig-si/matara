@@ -12,17 +12,7 @@ defmodule Matara.Runtime.Policy do
   alias Matara.Work
 
   @runner_actions %{
-    report_heartbeat: "report a heartbeat for it.",
-    park: "park the Runner of it.",
-    clear_parked: "clear the parked mark of it.",
-    report_session: "report the state of its Run.",
-    read_extension: "read the extensions of it.",
-    raise_approval_request: "raise an Approval Request on it.",
-    read_approval_request: "read the Approval Requests of it.",
-    close_approval_request: "close an Approval Request of it.",
-    record_untranslatable_permission: "record an untranslatable permission on it.",
-    read_approval_revision: "read the approval revision of it.",
-    append_transcript: "append to the Transcript of it."
+    read_approval_revision: "read the approval revision of it."
   }
 
   @impl true

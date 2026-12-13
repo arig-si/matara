@@ -45,7 +45,7 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
   end
 
   test "an open session refuses the next tool call after its runner token is revoked", ctx do
-    path = "/work_items/#{ctx.item}/mcp"
+    path = "/worker/v1/mcp"
     client = %{"name" => "scope-refresh", "version" => "1"}
     init = %{"protocolVersion" => @protocol, "capabilities" => %{}, "clientInfo" => client}
     initialized = rpc(mcp_conn(ctx.runner), path, "initialize", init)

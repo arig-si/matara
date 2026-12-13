@@ -1,0 +1,114 @@
+defmodule MataraWeb.RuntimeApi.V1.RunnerController do
+  use MataraWeb.Rest.Controller
+
+  import MataraWeb.Rest.Operations, only: [write: 4]
+
+  import MataraWeb.Rest.Schemas,
+    only: [counter: 1, enum: 1, nullable: 1, object: 1, object: 2, text: 1]
+
+  alias Matara.Runtime
+  alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
+  alias MataraWeb.WorkJson
+  alias OpenApiSpex.Response
+  alias OpenApiSpex.Schema
+
+  plug :require_json_object when action != :report_session
+
+  def work_item(conn, scope, _params) do
+    with {:ok, view} <- Runtime.get_runner_work_item(scope, scope.subject_id),
+         do: render(conn, :work_item, view: view)
+  end
+
+  def setup(conn, scope, _params),
+    do: respond(conn, Runtime.get_runner_setup(scope, scope.subject_id))
+
+  def heartbeat(conn, scope, _params) do
+    with {:ok, current_run} <-
+           Runtime.report_heartbeat(scope, scope.subject_id, conn.body_params),
+         do: respond(conn, {:ok, WorkJson.runner(current_run)})
+  end
+
+  def park(conn, scope, _params) do
+    with {:ok, _current_run} <- Runtime.park_runner(scope, scope.subject_id),
+         do: send_resp(conn, 204, "")
+  end
+
+  def report_session(conn, scope, _params) do
+    with_private_body(conn, fn conn, attrs ->
+      with {:ok, current_run} <- Runtime.report_session(scope, scope.subject_id, attrs),
+           do: respond(conn, {:ok, WorkJson.runner(current_run)})
+    end)
+  end
+
+  def open_api_operation(:work_item), do: Operations.read(:runner_work_item, "RunnerWorkItem", [])
+
+  def open_api_operation(:setup), do: Operations.read(:runner_setup, "StationSetup", [])
+
+  def open_api_operation(:heartbeat),
+    do: write(:runner_heartbeat, "Runner", [], object(%{run: counter(0)}))
+
+  def open_api_operation(:park) do
+    response = %Response{description: "No Content"}
+    Operations.build_operation(:park_runner, [], 204, response)
+  end
+
+  def open_api_operation(:report_session) do
+    reason = nullable(text(2_000))
+    retry = counter(1)
+    retries = %{counter(1) | description: "Must be at least retry."}
+
+    schema = %Schema{
+      type: :object,
+      oneOf: [
+        session_body("working", %{turn: counter(1)}),
+        session_body("idle", %{reason: reason}),
+        session_body(
+          "waiting",
+          %{
+            waiting_for: %{Schemas.required_text(200) | not: enum(["approval"])},
+            until: Schemas.timestamp(),
+            reason: reason,
+            turn: counter(1)
+          },
+          [:waiting_for]
+        ),
+        session_body(
+          "waiting",
+          %{waiting_for: enum(["approval"]), turn: counter(1)},
+          [:waiting_for, :turn]
+        ),
+        session_body(
+          "retrying",
+          %{
+            until: Schemas.timestamp(),
+            retry: retry,
+            retries: retries,
+            reason: reason,
+            turn: counter(1)
+          },
+          [:until, :retry, :retries]
+        ),
+        session_body(
+          "gave_up",
+          %{
+            reason: Schemas.required_text(2_000),
+            turn: counter(1),
+            setup_output: %{
+              text(2_000)
+              | description: "Private output tail for Work Order viewers."
+            }
+          },
+          [:reason]
+        )
+      ]
+    }
+
+    write(:report_session, "Runner", [], schema)
+  end
+
+  defp session_body(status, fields, required \\ []) do
+    fields = Map.merge(fields, %{status: enum([status]), run: counter(0)})
+    object(fields, [:status, :run | required])
+  end
+end

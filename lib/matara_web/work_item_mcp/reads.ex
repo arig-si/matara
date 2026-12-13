@@ -72,18 +72,17 @@ defmodule MataraWeb.WorkItemMcp.Reads do
 
   defp attachments(%{attachments: []}), do: ""
 
-  defp attachments(%{attachments: attachments, work_item_id: id}) do
-    "\n\nAttachments (inputs):" <> Enum.map_join(attachments, "", &attachment(&1, id))
+  defp attachments(%{attachments: attachments}) do
+    "\n\nAttachments (inputs):" <> Enum.map_join(attachments, "", &attachment/1)
   end
 
-  defp attachment(%{label: label, file: file}, id) do
-    url =
-      Endpoint.runner_url() <> Endpoint.path("/rest/v1/items/#{id}/attachments/#{file.sha256}")
+  defp attachment(%{label: label, file: file}) do
+    url = Endpoint.runner_url() <> Endpoint.path("/worker/v1/attachments/#{file.sha256}")
 
     "\n- #{label} (#{file.size} bytes, File SHA-256 #{file.sha256}): #{url}"
   end
 
-  defp attachment(%{label: label, url: url}, _id), do: "\n- #{label}: #{url}"
+  defp attachment(%{label: label, url: url}), do: "\n- #{label}: #{url}"
 
   defp station(station) do
     "\n- #{station.name} \"#{station.title}\": #{station.job}\n  Now working: #{station.load}" <>

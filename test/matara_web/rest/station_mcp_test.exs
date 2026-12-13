@@ -3,7 +3,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
 
   import Matara.AcceptanceFixtures
   import Matara.CrossContext, only: [authenticate_token: 1]
-  import Matara.Revisions, only: [mcp_server_for_runner: 3]
+  import Matara.Runtime, only: [mcp_server_for_runner: 3]
   import OpenApiSpex.TestAssertions
 
   alias Matara.CrossContext
@@ -207,7 +207,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
     assert Revisions.mcp_secret_references(fork) == refs
   end
 
-  test "only the assigned agent view receives names, and the resolver is item-bound", ctx do
+  test "only the assigned Work Item view receives names, and the resolver is item-bound", ctx do
     crm = put_in(@crm, ["headers"], %{"X-Tenant" => "acme"})
 
     assert %{"id" => station} =
@@ -244,15 +244,15 @@ defmodule MataraWeb.Rest.StationMCPTest do
     %{"token" => runner} =
       runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
 
-    setup = resource(runner, :get, "/stations/#{station}/setup")
+    setup = runtime_resource(runner, :get, "/runner/setup")
     refute Map.has_key?(setup, "mcp_servers")
 
-    response = request(runner, :get, "/items/#{item}/agent")
+    response = runtime_request(runner, :get, "/runner/work-item")
 
     assert %{"data" => %{"station" => assigned, "profile" => profile, "stations" => [peer]}} =
              json_response(response, 200)
 
-    assert_operation_response(response, "agent_view")
+    assert_operation_response(response, "runner_work_item")
     assert [%{"name" => "crm"}] == assigned["mcp_servers"]
     assert %{"mode" => "agent"} == profile["harness_settings"]
     assert %{"name" => "peer"} = peer
@@ -275,7 +275,6 @@ defmodule MataraWeb.Rest.StationMCPTest do
     assert {:error, :not_found} = mcp_server_for_runner(scope, station, "crm")
     assert {:error, :not_found} = mcp_server_for_runner(scope, item, "unknown")
     assert {:ok, owner_scope} = authenticate_token(ctx.owner)
-    assert {:error, :forbidden} = mcp_server_for_runner(owner_scope, item, "crm")
 
     assert {:ok, _} = CrossContext.revoke_token(owner_scope, scope.token_id)
 
@@ -341,7 +340,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
 
     response = runtime_request(runtime, :get, "/floors/#{ctx.floor}/runs")
     assert_unsupported_setting(response)
-    assert_unsupported_setting(request(runner, :get, "/items/#{item}/agent"))
+    assert_unsupported_setting(runtime_request(runner, :get, "/runner/work-item"))
   end
 
   defp assert_unsupported_setting(conn) do

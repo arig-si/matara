@@ -28,7 +28,7 @@ defmodule Matara.Runtime.UseCases.Runs do
          do: {:ok, Queries.Runs.with_run(view)}
   end
 
-  def get_runner_bootstrap(scope, work_item_id) do
+  def get_runner_work_item(scope, work_item_id) do
     with {:ok, view} <- Work.get_worker_view(scope, work_item_id),
          {:ok, item} <- Work.find_work_item(work_item_id) do
       station = Map.fetch!(Revisions.station_launch_details([item.station_id]), item.station_id)
@@ -46,19 +46,33 @@ defmodule Matara.Runtime.UseCases.Runs do
     end
   end
 
-  def extension_for_runner(scope, work_item_id, identifier) do
+  def get_runner_setup(scope, work_item_id) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
-         :ok <- Bodyguard.permit(Runtime, :read_extension, scope, item),
-         do: Queries.Runs.extension(scope, item, identifier)
+         do: Revisions.station_setup(scope, item.station_id)
   end
 
-  def report_heartbeat(scope, work_item_id, attrs) do
-    with {:ok, item} <- authorize_runner(scope, :report_heartbeat, work_item_id),
+  def get_runner_skill_file(scope, work_item_id, name) do
+    with {:ok, item} <- Work.find_work_item(work_item_id),
+         do: Revisions.station_skill_file(scope, item.station_id, name)
+  end
+
+  def mcp_server_for_runner(scope, work_item_id, name) do
+    with {:ok, item} <- Work.find_work_item(work_item_id),
+         do: Revisions.station_mcp_server(scope, item.station_id, name)
+  end
+
+  def extension_for_runner(%Scope{}, work_item_id, identifier) do
+    with {:ok, item} <- Work.find_work_item(work_item_id),
+         do: Queries.Runs.extension(item, identifier)
+  end
+
+  def report_heartbeat(%Scope{}, work_item_id, attrs) do
+    with {:ok, item} <- Work.find_work_item(work_item_id),
          {:ok, run} <- RunReport.heartbeat(attrs),
          do: store_heartbeat(item, run)
   end
 
-  def list_runs(floor_id, page) do
+  def list_runs(%Scope{}, floor_id, page) do
     with {:ok, floor_id} <- existing_floor(floor_id),
          {:ok, page} <-
            Work.list_work_item_states_on_floor(floor_id, Queries.Runs.unsettled_ids(), page) do
@@ -70,15 +84,15 @@ defmodule Matara.Runtime.UseCases.Runs do
     end
   end
 
-  def park_runner(scope, work_item_id) do
-    with {:ok, item} <- authorize_runner(scope, :park, work_item_id), do: park(item)
+  def park_runner(%Scope{}, work_item_id) do
+    with {:ok, item} <- Work.find_work_item(work_item_id), do: park(item)
   end
 
-  def clear_parked(scope, work_item_id) do
-    with {:ok, item} <- authorize_runner(scope, :clear_parked, work_item_id), do: unpark(item)
+  def clear_parked(%Scope{}, work_item_id) do
+    with {:ok, item} <- Work.find_work_item(work_item_id), do: unpark(item)
   end
 
-  def report_state(work_item_id, attrs) do
+  def report_state(%Scope{}, work_item_id, attrs) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
          {:ok, facts} <- RunReport.state(attrs),
          {:ok, row} <- store_state(item, facts),
@@ -87,8 +101,8 @@ defmodule Matara.Runtime.UseCases.Runs do
          do: {:ok, Queries.Runs.current_run_for(item)}
   end
 
-  def report_session(scope, work_item_id, attrs) do
-    with {:ok, item} <- authorize_runner(scope, :report_session, work_item_id),
+  def report_session(%Scope{}, work_item_id, attrs) do
+    with {:ok, item} <- Work.find_work_item(work_item_id),
          {:ok, facts, output} <- RunReport.session(attrs),
          {:ok, row} <- store_session(item, facts, output),
          {:ok, _runs} <-
@@ -134,7 +148,7 @@ defmodule Matara.Runtime.UseCases.Runs do
     end
   end
 
-  def mint_runner_token(work_item_id, attrs) do
+  def mint_runner_token(%Scope{}, work_item_id, attrs) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
          {:ok, %{run: run}} <- Input.parse_input(attrs, run: :positive),
          do: mint_token(item, run)
@@ -145,12 +159,6 @@ defmodule Matara.Runtime.UseCases.Runs do
       :ok -> revoke_token(token)
       {:error, :forbidden} -> {:error, :token_not_found}
     end
-  end
-
-  defp authorize_runner(scope, action, work_item_id) do
-    with {:ok, item} <- Work.find_work_item(work_item_id),
-         :ok <- Bodyguard.permit(Runtime, action, scope, item),
-         do: {:ok, item}
   end
 
   defp existing_floor(floor_id) do

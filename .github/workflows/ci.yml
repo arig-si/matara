@@ -66,6 +66,11 @@ jobs:
 
       - run: mix compile --warnings-as-errors
 
+      - name: Check that the production build compiles
+        env:
+          MIX_ENV: prod
+        run: mix compile --warnings-as-errors
+
       - run: mix reach.check --arch
 
       - run: mix matara.arch.check

@@ -117,7 +117,7 @@ defmodule MataraWeb.Rest.Schemas do
           load_on_start: array(key()),
           skills: array(object(%{name: key(), sha256: text(64), size: integer(0)}))
         }),
-      "AgentView" => agent_view(item),
+      "RunnerWorkItem" => runner_work_item(item),
       "Inbox" =>
         object(%{
           entries: array(object(%{seq: integer(1), text: text()})),
@@ -401,7 +401,7 @@ defmodule MataraWeb.Rest.Schemas do
     |> nullable()
   end
 
-  defp agent_view(item) do
+  defp runner_work_item(item) do
     station = station_fields()
     station_fields = Map.take(station, [:name, :title, :job])
     peer_profile = profile_fields() |> Map.delete(:harness_settings) |> object()

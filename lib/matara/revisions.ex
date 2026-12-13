@@ -59,9 +59,8 @@ defmodule Matara.Revisions do
   defdelegate delete_station(scope, station), to: UseCases.Stations
   defdelegate list_extension_references(scope, revision_id, page), to: UseCases.Stations
   defdelegate list_secret_references(scope, revision_id, page), to: UseCases.Stations
-  defdelegate runner_station(scope, id), to: UseCases.Stations
   defdelegate agent_configuration(scope, station_id, profile_name), to: UseCases.Stations
-  defdelegate mcp_server_for_runner(scope, item_id, name), to: UseCases.Stations
+  defdelegate station_mcp_server(scope, station_id, name), to: UseCases.Stations
 
   defdelegate get_skill!(scope, revision_id, name), to: UseCases.Skills
   defdelegate get_skill_file!(scope, skill), to: UseCases.Skills
@@ -69,5 +68,6 @@ defmodule Matara.Revisions do
   defdelegate delete_skill(scope, skill), to: UseCases.Skills
   defdelegate list_skills(scope, revision_id, page), to: UseCases.Skills
   defdelegate station_setup(scope, station_id), to: UseCases.Skills
+  defdelegate station_skill_file(scope, station_id, name), to: UseCases.Skills
   defdelegate delete_floor_skills(scope, floor_id), to: UseCases.Skills
 end
