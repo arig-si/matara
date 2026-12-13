@@ -1,9 +1,9 @@
-defmodule MataraWeb.Ducktory.PlaygroundLiveTest do
+defmodule MataraWeb.PlaygroundLiveTest do
   use MataraWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
 
-  alias MataraWeb.Ducktory.PlaygroundLive
+  alias MataraWeb.PlaygroundLive
 
   test "completing and cancelling update the work orders the component receives", %{conn: conn} do
     {:ok, view, _html} = live_isolated(conn, PlaygroundLive)

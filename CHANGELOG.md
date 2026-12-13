@@ -6,7 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
-- Add a Volt asset pipeline with LiveSvelte and bring in the Ducktory design system (#187)
+- Add a Volt asset pipeline with LiveSvelte and bring in the new design system (#187)
 
 ### Changed
 

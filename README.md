@@ -221,7 +221,7 @@ mise exec -- mix phx.server
 
 `mix assets.build` builds two bundles: the one today's pages use, and the new UI's,
 which [Volt](https://hex.pm/packages/volt) builds without Node.js. See
-[assets/ducktory/AGENTS.md](assets/ducktory/AGENTS.md).
+[assets/svelte/AGENTS.md](assets/svelte/AGENTS.md).
 
 Use the printed password to sign in at
 [http://localhost:4000/users/log-in](http://localhost:4000/users/log-in).

@@ -1,4 +1,4 @@
-defmodule MataraWeb.Ducktory.Build.SvelteModules do
+defmodule MataraWeb.Volt.Build.SvelteModules do
   @moduledoc """
   Compiles `.svelte.js` and `.svelte.ts` modules, which use runes outside a component.
   Volt's Svelte plugin only compiles `.svelte` files.

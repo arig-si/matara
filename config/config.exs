@@ -22,7 +22,7 @@ config :esbuild,
     env: %{"NODE_PATH" => [Path.expand("../deps", __DIR__), Mix.Project.build_path()]}
   ]
 
-config :live_svelte, ssr_module: MataraWeb.Ducktory.SSR
+config :live_svelte, ssr_module: MataraWeb.Volt.SSR
 
 # Configure Elixir's Logger
 config :logger, :default_formatter,
@@ -103,24 +103,24 @@ config :tailwind,
   ]
 
 config :volt,
-  root: "assets/ducktory",
-  entry: "assets/ducktory/app.js",
-  outdir: "priv/static/assets/ducktory",
-  asset_url_prefix: "/assets/ducktory",
+  root: "assets/svelte",
+  entry: "assets/svelte/app.js",
+  outdir: "priv/static/assets/svelte",
+  asset_url_prefix: "/assets/svelte",
   sources: ["**/*.{js,ts,svelte}"],
   resolve_dirs: ["deps"],
-  aliases: %{"@ducktory/components" => "assets/ducktory/components.js"},
-  plugins: [MataraWeb.Ducktory.Build.LucideIcons, MataraWeb.Ducktory.Build.SvelteModules],
+  aliases: %{"@app/components" => "assets/svelte/components.js"},
+  plugins: [MataraWeb.Volt.Build.LucideIcons, MataraWeb.Volt.Build.SvelteModules],
   target: :es2022,
   sourcemap: false,
   code_splitting: false,
   tailwind: [
-    css: "assets/ducktory/app.css",
+    css: "assets/svelte/app.css",
     name: "tailwind",
     sources: [
-      %{base: "assets/ducktory/design-system/", pattern: "**/*.{svelte,ts}"},
-      %{base: "assets/ducktory/views/", pattern: "**/*.{svelte,ts}"},
-      %{base: "lib/matara_web/ducktory/", pattern: "**/*.{ex,heex}"}
+      %{base: "assets/svelte/design-system/", pattern: "**/*.{svelte,ts}"},
+      %{base: "assets/svelte/views/", pattern: "**/*.{svelte,ts}"},
+      %{base: "lib/matara_web/", pattern: "**/*.{ex,heex}"}
     ]
   ]
 

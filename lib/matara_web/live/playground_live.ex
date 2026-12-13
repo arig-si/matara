@@ -1,6 +1,6 @@
-defmodule MataraWeb.Ducktory.PlaygroundLive do
+defmodule MataraWeb.PlaygroundLive do
   @moduledoc """
-  Development page for the Ducktory design system. The work orders are sample data.
+  Development page for the design system. The work orders are sample data.
   """
 
   use MataraWeb, :live_view

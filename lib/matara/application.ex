@@ -22,7 +22,7 @@ defmodule Matara.Application do
       {Oban, oban_opts()},
       Matara.Work.Supervisor,
       Matara.Runtime.Supervisor,
-      MataraWeb.Ducktory.SSR,
+      MataraWeb.Volt.SSR,
       MataraWeb.Endpoint
     ]
 

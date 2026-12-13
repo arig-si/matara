@@ -1,4 +1,4 @@
-defmodule MataraWeb.Ducktory.Build.LucideIcons do
+defmodule MataraWeb.Volt.Build.LucideIcons do
   @moduledoc """
   Replaces the `@lucide/svelte` barrel with a module exporting the icons the sources
   import. Volt compiles every module a barrel re-exports, here over 2000 components.
@@ -34,7 +34,7 @@ defmodule MataraWeb.Ducktory.Build.LucideIcons do
   def load(_path), do: nil
 
   defp imported_names do
-    "assets/ducktory/**/*.{svelte,ts,js}"
+    "assets/svelte/**/*.{svelte,ts,js}"
     |> Path.wildcard()
     |> Enum.flat_map(fn path ->
       ~r/import\s*\{([^}]*)\}\s*from\s*['"]@lucide\/svelte['"]/

@@ -1,12 +1,12 @@
-defmodule MataraWeb.Ducktory.Build do
+defmodule MataraWeb.Volt.Build do
   @moduledoc """
-  Builds the Ducktory bundles with Volt: the browser bundle and its Tailwind CSS, and
+  Builds the Svelte bundles with Volt: the browser bundle and its Tailwind CSS, and
   the server rendering bundle.
   """
 
-  alias MataraWeb.Ducktory.Build.LucideIcons
-  alias MataraWeb.Ducktory.Build.ServerResolve
-  alias MataraWeb.Ducktory.Build.SvelteModules
+  alias MataraWeb.Volt.Build.LucideIcons
+  alias MataraWeb.Volt.Build.ServerResolve
+  alias MataraWeb.Volt.Build.SvelteModules
 
   @outdir "priv/svelte"
 
@@ -23,7 +23,7 @@ defmodule MataraWeb.Ducktory.Build do
     config = Volt.Config.build()
 
     Volt.Builder.build(
-      entry: "assets/ducktory/server.js",
+      entry: "assets/svelte/server.js",
       outdir: @outdir,
       name: "server",
       format: :iife,

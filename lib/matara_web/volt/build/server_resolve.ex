@@ -1,4 +1,4 @@
-defmodule MataraWeb.Ducktory.Build.ServerResolve do
+defmodule MataraWeb.Volt.Build.ServerResolve do
   @moduledoc """
   Resolves packages for the server rendering bundle. Volt resolves every bare import
   with browser conditions, which would bundle Svelte's client runtime.
@@ -27,7 +27,7 @@ defmodule MataraWeb.Ducktory.Build.ServerResolve do
 
   defp bare?(specifier) do
     not PackageResolver.relative?(specifier) and Path.type(specifier) == :relative and
-      not String.starts_with?(specifier, ["@ducktory/", "#", "volt:", "@oxc-project/", "node:"])
+      not String.starts_with?(specifier, ["@app/", "#", "volt:", "@oxc-project/", "node:"])
   end
 
   defp search_dirs("svelte" <> rest, _importer)

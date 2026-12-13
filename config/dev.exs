@@ -31,7 +31,7 @@ config :matara, MataraWeb.Endpoint,
   watchers: [
     esbuild: {Esbuild, :install_and_run, [:matara, ~w(--sourcemap=inline --watch)]},
     tailwind: {Tailwind, :install_and_run, [:matara, ~w(--watch)]},
-    ducktory: {MataraWeb.Ducktory.Watcher, :run, []}
+    volt: {MataraWeb.Volt.Watcher, :run, []}
   ]
 
 # ## SSL Support
@@ -80,14 +80,14 @@ config :phoenix_live_view,
 config :swoosh, :api_client, false
 
 config :volt,
-  aliases: %{"@ducktory/components" => "assets/ducktory/playground/components.js"},
+  aliases: %{"@app/components" => "assets/svelte/playground/components.js"},
   hash: false,
   minify: false,
   tailwind: [
-    css: "assets/ducktory/app.css",
+    css: "assets/svelte/app.css",
     name: "tailwind",
     sources: [
-      %{base: "assets/ducktory/", pattern: "**/*.{svelte,ts}"},
-      %{base: "lib/matara_web/ducktory/", pattern: "**/*.{ex,heex}"}
+      %{base: "assets/svelte/", pattern: "**/*.{svelte,ts}"},
+      %{base: "lib/matara_web/", pattern: "**/*.{ex,heex}"}
     ]
   ]

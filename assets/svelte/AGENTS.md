@@ -1,4 +1,4 @@
-# Ducktory design system
+# Design system
 
 The design system and views of the new UI: Svelte 5, TypeScript, UI SDK
 (`@ui-sdk/svelte`) and Tailwind CSS 4, rendered from Phoenix LiveView through
@@ -29,7 +29,7 @@ search `docs/core.md` by heading, and read `rendering.md` next to it.
 ```
 assets/
   package.json       npm packages, installed by `mix matara.npm.ci`
-  ducktory/
+  svelte/
     design-system/   portable, production-ready
       tokens.css     raw brand values (--dt-*)
       theme.css      semantic tokens (shadcn names) + Tailwind @theme mapping
@@ -72,7 +72,7 @@ development build uses `playground/components.js`, which adds the playground to 
 
 - `mix phx.server`: rebuilds on change. The playground is at `/dev/playground`. Reload the page to see a change.
 - `mix matara.npm.ci`: installs the packages in `package.json` from `npm.lock`.
-- `mix matara.ducktory.build`: builds the browser and server rendering bundles.
+- `mix matara.volt.build`: builds the browser and server rendering bundles.
 - Volt compiles with, and bundles, its own pinned Svelte. Keep `svelte` in `package.json` at that version (`Volt.Plugin.Svelte.runtime_packages()`).
 - To change packages, edit `package.json` and run `mix run --no-start -e 'Application.ensure_all_started(:req); File.cd!("assets", fn -> NPM.install() end)'`.
 

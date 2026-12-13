@@ -164,8 +164,8 @@ defmodule MataraWeb.Router do
       live_dashboard "/dashboard", metrics: MataraWeb.Telemetry
       forward "/mailbox", Plug.Swoosh.MailboxPreview
 
-      live_session :ducktory, root_layout: {MataraWeb.Layouts, :ducktory_root} do
-        live "/playground", MataraWeb.Ducktory.PlaygroundLive
+      live_session :svelte, root_layout: {MataraWeb.Layouts, :svelte_root} do
+        live "/playground", MataraWeb.PlaygroundLive
       end
     end
   end

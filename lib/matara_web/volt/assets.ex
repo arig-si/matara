@@ -1,6 +1,6 @@
-defmodule MataraWeb.Ducktory.Assets do
+defmodule MataraWeb.Volt.Assets do
   @moduledoc """
-  The URLs of the built Ducktory bundle, read from Volt's manifest.
+  The URLs of the built Svelte bundle, read from Volt's manifest.
   """
 
   def script, do: url(manifest()["app.js"]["file"])
@@ -14,10 +14,10 @@ defmodule MataraWeb.Ducktory.Assets do
   end
 
   defp url(nil), do: nil
-  defp url(file), do: MataraWeb.Endpoint.static_path("/assets/ducktory/" <> file)
+  defp url(file), do: MataraWeb.Endpoint.static_path("/assets/svelte/" <> file)
 
   defp manifest do
-    case File.read(Application.app_dir(:matara, "priv/static/assets/ducktory/manifest.json")) do
+    case File.read(Application.app_dir(:matara, "priv/static/assets/svelte/manifest.json")) do
       {:ok, json} -> Jason.decode!(json)
       {:error, _} -> %{}
     end

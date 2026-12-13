@@ -1,4 +1,4 @@
-defmodule MataraWeb.Ducktory.SSR do
+defmodule MataraWeb.Volt.SSR do
   @moduledoc """
   Renders Svelte components on the server in QuickBEAM, a JavaScript runtime inside
   the BEAM. The bundle is loaded again when it is rebuilt.
@@ -9,7 +9,7 @@ defmodule MataraWeb.Ducktory.SSR do
   use GenServer
 
   alias LiveSvelte.SSR.NotConfigured
-  alias MataraWeb.Ducktory.Build
+  alias MataraWeb.Volt.Build
 
   require Logger
 

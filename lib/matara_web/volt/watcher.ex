@@ -1,20 +1,20 @@
-defmodule MataraWeb.Ducktory.Watcher do
+defmodule MataraWeb.Volt.Watcher do
   @moduledoc """
-  Rebuilds the Ducktory bundles in development when their sources change. Volt's dev
+  Rebuilds the Svelte bundles in development when their sources change. Volt's dev
   server is not used: it cannot serve npm packages that ship `.svelte` files.
   """
 
-  alias MataraWeb.Ducktory.Build
+  alias MataraWeb.Volt.Build
 
   require Logger
 
-  @directories ["assets/ducktory", "lib/matara_web/ducktory"]
+  @directories ["assets/svelte", "lib/matara_web"]
   @extensions ~w(.css .ex .heex .js .svelte .ts)
 
   def run do
     case FileSystem.start_link(dirs: Enum.map(@directories, &Path.expand/1)) do
       {:ok, watcher} -> FileSystem.subscribe(watcher)
-      other -> Logger.warning("Ducktory assets will not rebuild on change: #{inspect(other)}")
+      other -> Logger.warning("Svelte assets will not rebuild on change: #{inspect(other)}")
     end
 
     build()
@@ -43,8 +43,8 @@ defmodule MataraWeb.Ducktory.Watcher do
 
   defp build do
     case Build.build() do
-      :ok -> Logger.info("Built the Ducktory assets")
-      {:error, reason} -> Logger.error("Ducktory asset build failed: #{inspect(reason)}")
+      :ok -> Logger.info("Built the Svelte assets")
+      {:error, reason} -> Logger.error("Svelte asset build failed: #{inspect(reason)}")
     end
   rescue
     error -> Logger.error(Exception.format(:error, error, __STACKTRACE__))
