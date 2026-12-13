@@ -22,7 +22,7 @@ defmodule MataraWeb.Router do
   end
 
   pipeline :rest_bearer do
-    plug MataraWeb.Rest.BearerAuth
+    plug MataraWeb.Plugs.BearerAuth
   end
 
   pipeline :runtime_bearer do

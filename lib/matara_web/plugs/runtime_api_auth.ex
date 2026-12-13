@@ -5,7 +5,7 @@ defmodule MataraWeb.Plugs.RuntimeApiAuth do
   import Plug.Conn
 
   alias Matara.CrossContext
-  alias MataraWeb.Rest.BearerAuth
+  alias MataraWeb.Plugs.BearerAuth
   alias MataraWeb.Rest.Errors
 
   @impl true

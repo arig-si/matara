@@ -6,7 +6,7 @@ defmodule MataraWeb.Plugs.RuntimeApiRunnerAuth do
 
   alias Matara.Access.Scope
   alias Matara.CrossContext
-  alias MataraWeb.Rest.BearerAuth
+  alias MataraWeb.Plugs.BearerAuth
   alias MataraWeb.Rest.Errors
 
   @refused "Only the Runner of a Work Item can call /runtime/v1/runner."

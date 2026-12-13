@@ -5,7 +5,7 @@ defmodule MataraWeb.GitController do
   alias Matara.Repositories
   alias Matara.Work
   alias MataraWeb.Endpoint
-  alias MataraWeb.Rest.BearerAuth
+  alias MataraWeb.Plugs.BearerAuth
   alias MataraWeb.Rest.Errors
 
   plug BearerAuth, :text when action != :not_found
