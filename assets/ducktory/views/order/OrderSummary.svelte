@@ -122,7 +122,6 @@
         slotWidth={100}
         laneIcons={false}
         cornerLabel="UTC"
-        narrowLayout="window"
       />
     </Card>
   {/if}

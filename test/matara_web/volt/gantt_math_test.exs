@@ -152,48 +152,7 @@ defmodule MataraWeb.Volt.GanttMathTest do
       assert ["23:55", "Dec 3 00:00"] = Enum.map(ticks, & &1["label"])
       assert ["Wed, Dec 2", "Thu, Dec 3"] = Enum.map(days, & &1["label"])
     end
-
-    test "reads the time at a position, stepping over folded time", ctx do
-      tasks = [task("a", 0, 5), task("b", 20, 25)]
-      gaps = [gap(5, 20)]
-
-      assert time_at(ctx, tasks, gaps, 40, "start") == "10:02"
-      assert time_at(ctx, tasks, gaps, 136, "start") == "10:20"
-      assert time_at(ctx, tasks, gaps, 136, "end") == "10:05"
-    end
   end
-
-  describe "scrolling a narrow window through time" do
-    test "moves one unit of time for each pixel scrolled", ctx do
-      for scrolled <- [0, 1, 500, 1725] do
-        assert %{"length" => 1725, "start" => start, "back" => back, "rowsOffset" => 0} =
-                 scroll(ctx, 2000, 0, scrolled)
-
-        assert_in_delta start, scrolled, 0.001
-        assert_in_delta back, scrolled, 0.001
-      end
-    end
-
-    test "stops at both ends", ctx do
-      assert %{"start" => 0, "rowsOffset" => 0} = scroll(ctx, 2000, 100, -50)
-      assert %{"start" => 1725, "rowsOffset" => 100} = scroll(ctx, 2000, 100, 9000)
-    end
-
-    test "pans rows that do not fit over the same scroll as the time", ctx do
-      assert %{"length" => 1725, "rowsOffset" => 50} = scroll(ctx, 2000, 100, 862.5)
-    end
-
-    test "scrolls far enough for every row when the time span is short", ctx do
-      assert %{"length" => 400, "start" => 50, "rowsOffset" => 200} = scroll(ctx, 375, 400, 200)
-    end
-
-    test "has nothing to scroll when the time and the rows fit", ctx do
-      assert %{"length" => 0, "start" => 0, "rowsOffset" => 0} = scroll(ctx, 100, 0, 10)
-    end
-  end
-
-  defp scroll(ctx, total, overflow, scrolled),
-    do: call(ctx, "scroll", [total, overflow, scrolled])
 
   defp at_ms(minutes), do: @start + round(minutes * @minute)
 
@@ -256,11 +215,6 @@ defmodule MataraWeb.Volt.GanttMathTest do
   defp layout(ctx, tasks, opts \\ []) do
     gaps = for {from, to} <- Keyword.get(opts, :gaps, []), do: gap(from, to)
     call(ctx, "layout", [lanes(tasks), tasks, nil, gaps])
-  end
-
-  defp time_at(ctx, tasks, gaps, position, edge) do
-    {:ok, time} = QuickBEAM.call(ctx.js, "timeAt", [lanes(tasks), tasks, gaps, position, edge])
-    time
   end
 
   defp call(ctx, name, args) do

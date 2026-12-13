@@ -111,7 +111,7 @@ const MIN_ON_HOLD = 8
 const TICK_SPACING = 90
 const TICK_LABEL_ROOM = 40
 const DAY_TICK_LABEL_ROOM = 84
-const NOW_FLAG_ROOM = 88
+export const NOW_FLAG_ROOM = 88
 const TICK_MINUTES = [1, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440]
 const DAY = 1440
 const labelWidth = (name: string) => name.length * 7.4 + 20
@@ -305,16 +305,6 @@ export function layoutGantt(
     }
   }
 
-  const timeAt = (position: number, edge: 'start' | 'end') => {
-    const piece = pieces.find((p) => position <= p.x + p.width) ?? pieces[pieces.length - 1]
-    const t = isGap(piece)
-      ? edge === 'start'
-        ? piece.to
-        : piece.from
-      : piece.from + Math.max(0, position - piece.x) / pxPerMinute
-    return dayOf(t) === dayOf(first) ? formatClock(t) : `${formatShortDate(t)} ${formatClock(t)}`
-  }
-
   return {
     days,
     ticks,
@@ -325,12 +315,10 @@ export function layoutGantt(
     tasks: [...placed.values()],
     links,
     width,
-    timeWidth,
     height: y,
     pxPerMinute,
     hourWidth: 60 * pxPerMinute,
     now: placedNow,
-    timeAt,
   }
 }
 
@@ -349,26 +337,6 @@ export function summarizeSegments(segments: PlacedSegment[], labels = segmentLab
     return `${labels[kind]} ${formatDuration(own.reduce((sum, s) => sum + s.end - s.start, 0))}`
   })
 }
-
-const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value))
-
-export function planScroll(total: number, windowWidth: number, rowsOverflow: number) {
-  const last = Math.max(0, total - (windowWidth * 11) / 12)
-  return { last, rowsOverflow, length: Math.max(last, rowsOverflow) }
-}
-
-export type ScrollPlan = ReturnType<typeof planScroll>
-
-export function atScroll({ last, rowsOverflow, length }: ScrollPlan, scrolled: number) {
-  const progress = length ? clamp(scrolled, length) / length : 0
-  return { start: progress * last, rowsOffset: progress * rowsOverflow }
-}
-
-export const scrollForStart = ({ last, length }: ScrollPlan, start: number) =>
-  last ? (clamp(start, last) / last) * length : 0
-
-export const scrollForRowsOffset = ({ rowsOverflow, length }: ScrollPlan, offset: number) =>
-  rowsOverflow ? (clamp(offset, rowsOverflow) / rowsOverflow) * length : 0
 
 export function routeLink(from: PlacedTask, to: PlacedTask, m: Metrics): string {
   const x1 = from.x + from.width

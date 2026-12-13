@@ -260,7 +260,6 @@
       slotWidth={100}
       laneIcons={false}
       cornerLabel="UTC"
-      narrowLayout="window"
     />
   </Panel>
 
@@ -275,7 +274,6 @@
       slotWidth={100}
       laneIcons={false}
       cornerLabel="UTC"
-      narrowLayout="window"
     />
   </Panel>
 </div>

@@ -4,12 +4,12 @@
   import DuckIcon from '../../atoms/duck-icon/DuckIcon.svelte'
   import Tooltip from '../../atoms/tooltip/Tooltip.svelte'
   import { cn } from '../../utils'
-  import GanttNarrow from './GanttNarrow.svelte'
   import GanttSegments from './GanttSegments.svelte'
   import {
     formatClock,
     formatDate,
     layoutGantt,
+    NOW_FLAG_ROOM,
     segmentLabel,
     summarizeSegments,
     type GanttGap,
@@ -32,8 +32,6 @@
     slotWidth?: number
     laneIcons?: boolean
     cornerLabel?: string
-    narrowLayout?: 'scroll' | 'window'
-    windowMinutes?: number
     segmentLabels?: Partial<Record<GanttSegmentKind, string>>
     onTaskSelect?: (task: GanttTask) => void
   }
@@ -51,8 +49,6 @@
     slotWidth = 28,
     laneIcons = true,
     cornerLabel,
-    narrowLayout = 'scroll',
-    windowMinutes = 15,
     segmentLabels,
     onTaskSelect,
     class: className,
@@ -72,7 +68,8 @@
 
   $effect(() => {
     if (!scroller || scrolledToNow || !layout.now || !scroller.clientWidth) return
-    const lead = Math.min(layout.hourWidth, scroller.clientWidth * 0.75)
+    const room = scroller.clientWidth
+    const lead = Math.max(0, Math.min(layout.hourWidth, room * 0.75, room - NOW_FLAG_ROOM))
     scroller.scrollLeft = Math.max(0, layout.now.x - lead)
     scrolledToNow = true
   })
@@ -162,7 +159,7 @@
     </ul>
   {/if}
 
-  <div class={cn('flex min-w-0', narrowLayout === 'window' && 'max-sm:hidden')}>
+  <div class="flex min-w-0">
     <div class={cn('shrink-0 border-r-2 border-sand-200 bg-card', detailed ? 'w-40 sm:w-64 lg:w-80' : 'w-28 sm:w-44')}>
       <div class="flex h-14 items-end border-b-2 border-sand-200 px-3 pb-1 text-xs font-semibold text-muted-foreground">
         {cornerLabel}
@@ -192,17 +189,27 @@
         >
           {#if laneIcons}<DuckIcon mood={lane.mood} class="h-5 w-auto shrink-0" />{/if}
           <span class="flex min-w-0 flex-1 flex-col leading-tight">
-            <span class={cn('truncate text-caption font-semibold sm:text-sm', lane.selected && 'font-bold')}>
+            <span
+              class={cn(
+                'line-clamp-2 text-xs leading-3.5 font-semibold [overflow-wrap:anywhere] sm:line-clamp-1 sm:text-sm sm:leading-tight',
+                lane.selected && 'font-bold',
+              )}
+            >
               {lane.name}
             </span>
-            {#if lane.detail}<span class="truncate text-xs text-muted-foreground">{lane.detail}</span>{/if}
+            {#if lane.detail || lane.mark}
+              <span class="truncate text-xs leading-3.5 text-muted-foreground sm:leading-tight">
+                {lane.detail}
+                {#if lane.mark}<b class="text-foreground sm:hidden">{lane.detail ? '· ' : ''}{lane.mark}</b>{/if}
+              </span>
+            {/if}
           </span>
-          {#if lane.mark}<Badge variant="outline" class="shrink-0">{lane.mark}</Badge>{/if}
+          {#if lane.mark}<Badge variant="outline" class="shrink-0 max-sm:hidden">{lane.mark}</Badge>{/if}
         </svelte:element>
       {/each}
     </div>
 
-    <div bind:this={scroller} class="min-w-0 flex-1 overflow-x-auto focus-visible:-outline-offset-2" tabindex="0" role="region" aria-label="{label}, scrolls sideways">
+    <div bind:this={scroller} class="min-w-0 flex-1 overflow-x-auto overscroll-x-contain focus-visible:-outline-offset-2" tabindex="0" role="region" aria-label="{label}, scrolls sideways">
       <div class="relative" style:width="{layout.width}px">
         <div class="relative h-14 border-b-2 border-sand-200">
           {#each layout.days as day (day.x)}
@@ -387,19 +394,6 @@
     </div>
   </div>
 
-  {#if narrowLayout === 'window'}
-    <div class="sm:hidden">
-      <GanttNarrow
-        {layout}
-        {selectedId}
-        {laneIcons}
-        {windowMinutes}
-        {describe}
-        {describeLane}
-        {onTaskSelect}
-      />
-    </div>
-  {/if}
 </figure>
 
 <style>
