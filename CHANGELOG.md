@@ -6,11 +6,13 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Add the orders and floors list views to the new Ducktory UI (#190)
 - Add a Volt asset pipeline with LiveSvelte and bring in the new design system (#187)
 
 ### Changed
 
 - Serve the new UI's sources through Volt's dev server (#188)
+- Give the Runtime API its own OpenAPI document; the REST one lists only `/rest/v1` (#189)
 - **Upgrade matarunner with Matara.** Report on a Run under /runtime/v1/runner (#186)
 - **Upgrade matarunner: old tokens fail, approvals need `run`.** Name the Runner in its token (#184)
 - **Upgrade matara-docker with Matara.** Give the Runtime its own API under /runtime/v1 (#183)

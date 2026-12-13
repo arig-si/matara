@@ -1,62 +1,74 @@
-defmodule Mix.Tasks.Matara.Openapi do
-  @shortdoc "Writes the REST OpenAPI document to docs/openapi.yaml"
+if Code.ensure_loaded?(YAML) do
+  defmodule Mix.Tasks.Matara.Openapi do
+    @shortdoc "Writes the OpenAPI documents to docs/"
 
-  @moduledoc """
-  Writes the REST OpenAPI document of `MataraWeb.Rest.ApiSpec` to `docs/openapi.yaml`.
+    @moduledoc """
+    Writes the OpenAPI document of each API to its file:
 
-      mix matara.openapi
-      mix matara.openapi --check
+      * `MataraWeb.Rest.ApiSpec`, the user API, to `docs/openapi.yaml`
+      * `MataraWeb.Rest.RuntimeApiSpec`, the Runtime API, to `docs/runtime-openapi.yaml`
 
-  The top-level keys keep the order OpenAPI documents usually have; every other mapping is
-  sorted by key, so the file changes only where the API does.
+        mix matara.openapi
+        mix matara.openapi --check
 
-  With `--check` nothing is written: the task fails when `docs/openapi.yaml` differs from
-  what it would write.
-  """
+    The top-level keys keep the order OpenAPI documents usually have; every other mapping is
+    sorted by key, so the file changes only where the API does.
 
-  use Mix.Task
+    With `--check` nothing is written: the task fails when a file differs from what it would
+    write.
+    """
 
-  alias OpenApiSpex.OpenApi
-  alias YAML.AST.Document
-  alias YAML.AST.List
-  alias YAML.AST.Mapping
-  alias YAML.AST.Scalar
+    use Mix.Task
 
-  @path "docs/openapi.yaml"
-  @top_level ~w(openapi info servers security tags paths components externalDocs)
+    alias OpenApiSpex.OpenApi
+    alias YAML.AST.Document
+    alias YAML.AST.List
+    alias YAML.AST.Mapping
+    alias YAML.AST.Scalar
 
-  @impl Mix.Task
-  def run(args) do
-    Mix.Task.run("app.config", ["--preload-modules"])
+    @documents [
+      {MataraWeb.Rest.ApiSpec, "docs/openapi.yaml"},
+      {MataraWeb.Rest.RuntimeApiSpec, "docs/runtime-openapi.yaml"}
+    ]
+    @top_level ~w(openapi info servers security tags paths components externalDocs)
 
-    yaml =
-      MataraWeb.Rest.ApiSpec.spec()
-      |> OpenApi.to_map()
-      |> document()
-      |> YAML.encode!()
+    @impl Mix.Task
+    def run(args) do
+      Mix.Task.run("app.config", ["--preload-modules"])
 
-    cond do
-      "--check" not in args -> File.write!(@path, yaml)
-      File.read(@path) == {:ok, yaml} -> :ok
-      true -> Mix.raise("#{@path} is out of date, run `mix matara.openapi`")
+      Enum.each(@documents, fn {api_spec, path} -> write(api_spec, path, "--check" in args) end)
     end
+
+    defp write(api_spec, path, check?) do
+      yaml =
+        api_spec.spec()
+        |> OpenApi.to_map()
+        |> document()
+        |> YAML.encode!()
+
+      cond do
+        not check? -> File.write!(path, yaml)
+        File.read(path) == {:ok, yaml} -> :ok
+        true -> Mix.raise("#{path} is out of date, run `mix matara.openapi`")
+      end
+    end
+
+    defp document(spec), do: %Document{root: mapping(spec, &top_level_order/1)}
+
+    defp mapping(map, order \\ & &1) do
+      pairs =
+        map
+        |> Enum.sort_by(fn {key, _value} -> order.(key) end)
+        |> Enum.map(fn {key, value} -> {%Scalar{value: key}, yaml_node(value)} end)
+
+      %Mapping{pairs: pairs}
+    end
+
+    defp yaml_node(map) when is_map(map), do: mapping(map)
+    defp yaml_node(list) when is_list(list), do: %List{items: Enum.map(list, &yaml_node/1)}
+    defp yaml_node(value), do: %Scalar{value: value}
+
+    defp top_level_order(key),
+      do: {Enum.find_index(@top_level, &(&1 == key)) || length(@top_level), key}
   end
-
-  defp document(spec), do: %Document{root: mapping(spec, &top_level_order/1)}
-
-  defp mapping(map, order \\ & &1) do
-    pairs =
-      map
-      |> Enum.sort_by(fn {key, _value} -> order.(key) end)
-      |> Enum.map(fn {key, value} -> {%Scalar{value: key}, yaml_node(value)} end)
-
-    %Mapping{pairs: pairs}
-  end
-
-  defp yaml_node(map) when is_map(map), do: mapping(map)
-  defp yaml_node(list) when is_list(list), do: %List{items: Enum.map(list, &yaml_node/1)}
-  defp yaml_node(value), do: %Scalar{value: value}
-
-  defp top_level_order(key),
-    do: {Enum.find_index(@top_level, &(&1 == key)) || length(@top_level), key}
 end

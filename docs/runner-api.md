@@ -91,6 +91,8 @@ The runner reports on its Run through the Runtime API. Paths below are relative
 to `/runtime/v1`. The runner token names the Work Item, so no path carries its
 ID. Any other bearer receives 403, and a missing, invalid or expired one 401.
 Headers, the `data` wrapper and errors are as under [REST](#rest).
+The [Runtime OpenAPI document](runtime-openapi.yaml) describes these routes and
+those under [Approval callbacks](#approval-callbacks).
 
 | Call | Request and success |
 | --- | --- |
@@ -101,6 +103,7 @@ Headers, the `data` wrapper and errors are as under [REST](#rest).
 
 ## REST
 
+The [REST OpenAPI document](openapi.yaml) describes these routes.
 Paths below are relative to `/rest/v1`. Send `Accept: application/json`
 for JSON responses, `Accept: */*` for raw downloads, and
 `Content-Type: application/json` for JSON bodies.

@@ -54,6 +54,7 @@ config :matara, MataraWeb.Endpoint,
 
 # Oban runs no jobs on its own in tests.
 config :matara, Oban, testing: :manual
+config :matara, dev_routes: true
 config :matara, secrets_key: "test-only-matara-secrets-key-0123456789abcdef"
 
 # Initialize plugs at runtime for faster test compilation

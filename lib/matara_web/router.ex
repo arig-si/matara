@@ -5,6 +5,8 @@ defmodule MataraWeb.Router do
 
   alias MataraWeb.Rest.Errors
   alias MataraWeb.Rest.V1
+  alias OpenApiSpex.Plug.PutApiSpec
+  alias OpenApiSpex.Plug.RenderSpec
 
   pipeline :browser do
     plug :accepts, ["html"]
@@ -17,7 +19,12 @@ defmodule MataraWeb.Router do
   end
 
   pipeline :api do
-    plug OpenApiSpex.Plug.PutApiSpec, module: MataraWeb.Rest.ApiSpec
+    plug PutApiSpec, module: MataraWeb.Rest.ApiSpec
+    plug :accept_rest_json
+  end
+
+  pipeline :runtime_api do
+    plug PutApiSpec, module: MataraWeb.Rest.RuntimeApiSpec
     plug :accept_rest_json
   end
 
@@ -54,7 +61,7 @@ defmodule MataraWeb.Router do
     scope "/" do
       pipe_through :api
 
-      get "/openapi.json", OpenApiSpex.Plug.RenderSpec, []
+      get "/openapi.json", RenderSpec, []
 
       scope "/", V1, log: false do
         pipe_through :rest_bearer
@@ -132,8 +139,14 @@ defmodule MataraWeb.Router do
     end
   end
 
+  scope "/runtime/v1" do
+    pipe_through :runtime_api
+
+    get "/openapi.json", RenderSpec, []
+  end
+
   scope "/runtime/v1", MataraWeb.RuntimeApi.V1, log: false do
-    pipe_through [:api, :runtime_bearer]
+    pipe_through [:runtime_api, :runtime_bearer]
 
     get "/floors", FloorController, :index
     get "/floors/:id/runs", RunController, :index
@@ -142,7 +155,7 @@ defmodule MataraWeb.Router do
   end
 
   scope "/runtime/v1/runner", MataraWeb.RuntimeApi.V1, log: false do
-    pipe_through [:api, :runner_bearer]
+    pipe_through [:runtime_api, :runner_bearer]
 
     put "/heartbeat", RunnerController, :heartbeat
     put "/parked", RunnerController, :park
