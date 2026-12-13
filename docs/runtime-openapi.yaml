@@ -1697,12 +1697,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
           description: Runner token required
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Item not found
       summary: Stream Work Item wakes
       tags: []
   /runtime/v1/runner/work-item:

@@ -65,8 +65,7 @@ defmodule MataraWeb.RuntimeApi.V1.WakeController do
               ~s(event: state\ndata: {"state":"in_work"}\n\nevent: approval_changed\ndata: {"revision":0}\n\nevent: inbox\ndata: {"pending":1}\n\n)
           }),
         401 => Operation.response("Authentication required", "application/json", ref("Error")),
-        403 => Operation.response("Runner token required", "application/json", ref("Error")),
-        404 => Operation.response("Item not found", "application/json", ref("Error"))
+        403 => Operation.response("Runner token required", "application/json", ref("Error"))
       }
     }
   end

@@ -36,7 +36,6 @@ defmodule MataraWeb.WorkItemMcp.Transport do
   defp empty_accepted_response(%{status: 202} = conn), do: %{conn | resp_body: ""}
   defp empty_accepted_response(conn), do: conn
 
-  # Tool responses travel on POST. Runner wake notifications use the Runtime API.
   defp allow_method(%{method: method}) when method in ["POST", "DELETE"], do: :ok
 
   defp allow_method(conn) do
