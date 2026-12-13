@@ -52,6 +52,9 @@
   --dt-font-display: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;
   --dt-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
+  --dt-text-body: 0.9375rem;
+  --dt-text-caption: 0.8125rem;
+
   /* Shape: chunky and soft, like the duck */
   --dt-radius-sm: 8px;
   --dt-radius-md: 12px;
