@@ -1,7 +1,7 @@
 defmodule MataraWeb.Dev.FloorLive do
   @moduledoc """
   The Floor page of the new UI, at a development route until it takes over the real one.
-  It shows the summary and editing the Floor; the Revision's contents are not here yet.
+  It shows the summary, editing the Floor, and the chosen Revision's shape.
   """
 
   use MataraWeb, :live_view
@@ -12,7 +12,7 @@ defmodule MataraWeb.Dev.FloorLive do
   alias MataraWeb.Floors.FloorNotFoundError
   alias MataraWeb.Floors.RevisionNotFoundError
 
-  @tabs_read 20
+  @page_size 20
 
   @impl true
   def mount(_params, _session, socket) do
@@ -21,7 +21,7 @@ defmodule MataraWeb.Dev.FloorLive do
       CrossContext.subscribe_orders()
     end
 
-    {:ok, assign(socket, floor_id: nil, number: nil, edit: nil)}
+    {:ok, assign(socket, floor_id: nil, number: nil, limit: @page_size, edit: nil)}
   end
 
   @impl true
@@ -36,6 +36,9 @@ defmodule MataraWeb.Dev.FloorLive do
   end
 
   @impl true
+  def handle_event("more_revisions", _params, socket),
+    do: {:noreply, socket |> update(:limit, &(&1 + @page_size)) |> refresh()}
+
   def handle_event("open_edit", _params, socket) do
     case Data.Edit.open(socket.assigns.current_scope, socket.assigns.floor_id) do
       {:ok, edit} -> {:noreply, assign(socket, edit: edit)}
@@ -92,7 +95,8 @@ defmodule MataraWeb.Dev.FloorLive do
         id="floor-summary"
         props={
           %{
-            floor: props(@summary, @revision, @current_scope, @floor_id, @number),
+            floor: props(@summary, @current_scope, @floor_id, @number),
+            revision: revision_props(@switch, @shape, @floor_id, @number),
             edit: edit_props(@edit)
           }
         }
@@ -120,7 +124,8 @@ defmodule MataraWeb.Dev.FloorLive do
   defp read(%{assigns: %{number: :invalid}}), do: {:error, :revision_not_found}
 
   defp read(%{assigns: assigns}),
-    do: Data.Read.read(assigns.current_scope, assigns.floor_id, assigns.number, @tabs_read, nil)
+    do:
+      Data.Read.read(assigns.current_scope, assigns.floor_id, assigns.number, assigns.limit, nil)
 
   defp refresh(socket) do
     case read(socket) do
@@ -135,16 +140,69 @@ defmodule MataraWeb.Dev.FloorLive do
   defp close_edit_of_deleted_floor(socket),
     do: socket |> assign(edit: nil) |> put_flash(:error, "This Floor no longer exists.")
 
-  defp assign_slices(socket, %{summary: summary, switch: switch}),
-    do: assign(socket, summary: summary, revision: switch.selected, page_title: summary.name)
+  defp assign_slices(socket, %{summary: summary, switch: switch, contents: contents}),
+    do:
+      assign(socket,
+        summary: summary,
+        switch: switch,
+        shape: contents.shape,
+        page_title: summary.name
+      )
 
-  defp props(summary, revision, scope, floor_id, number) do
+  defp revision_props(switch, shape, floor_id, number) do
+    current = Enum.find(switch.items, &(&1.number == switch.selected))
+
+    %{
+      number: current.number,
+      frozen: current.frozen?,
+      isDefault: current.default?,
+      more: switch.more?,
+      choices:
+        for item <- switch.items do
+          %{
+            id: to_string(item.number),
+            number: item.number,
+            frozen: item.frozen?,
+            isDefault: item.default?,
+            current: item.number == switch.selected,
+            href: "/dev/floors/#{floor_id}?revision=#{item.number}"
+          }
+        end,
+      shape: shape && group_props(shape, &station_href(floor_id, number, &1))
+    }
+  end
+
+  defp group_props(group, href) do
+    %{
+      id: group.id,
+      name: group.name,
+      root: group.root && station_props(group.root, href),
+      sends: Enum.map(group.sends, &branch_props(&1, href)),
+      loose: Enum.map(group.loose, &branch_props(&1, href))
+    }
+  end
+
+  defp branch_props({:station, station}, href),
+    do: %{id: station.id, station: station_props(station, href)}
+
+  defp branch_props({:group, group}, href), do: %{id: group.id, group: group_props(group, href)}
+
+  defp station_props(station, href),
+    do: %{id: station.id, label: station.title || station.name, href: href.(station.id)}
+
+  defp station_href(floor_id, number, station_id) do
+    query =
+      Enum.reject([revision: number, station: station_id], fn {_, value} -> is_nil(value) end)
+
+    ~p"/floors/#{floor_id}?#{query}"
+  end
+
+  defp props(summary, scope, floor_id, number) do
     query = if number, do: "?revision=#{number}", else: ""
 
     %{
       name: summary.name,
       defaultRevision: summary.default_revision_number,
-      revision: revision,
       revisions: summary.revisions,
       stations: summary.stations,
       open: summary.open,

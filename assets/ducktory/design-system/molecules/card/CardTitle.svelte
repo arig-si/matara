@@ -2,9 +2,13 @@
   import type { HTMLAttributes } from 'svelte/elements'
   import { cn } from '../../utils'
 
-  let { class: className, children, ...rest }: HTMLAttributes<HTMLElement> = $props()
+  interface Props extends HTMLAttributes<HTMLHeadingElement> {
+    level?: 2 | 3
+  }
+
+  let { level = 3, class: className, children, ...rest }: Props = $props()
 </script>
 
-<h3 data-slot="card-title" class={cn('font-display text-lg leading-tight font-bold', className)} {...rest}>
+<svelte:element this={`h${level}`} data-slot="card-title" class={cn('font-display leading-tight font-bold', level === 2 ? 'text-2xl' : 'text-lg', className)} {...rest}>
   {@render children?.()}
-</h3>
+</svelte:element>

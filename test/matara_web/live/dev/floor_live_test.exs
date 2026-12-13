@@ -8,7 +8,9 @@ defmodule MataraWeb.Dev.FloorLiveTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Floors
+  alias Matara.Repo
   alias Matara.Revisions
+  alias MataraWeb.SvelteClient
 
   setup %{conn: conn} do
     ctx = floor_with_stations()
@@ -23,7 +25,6 @@ defmodule MataraWeb.Dev.FloorLiveTest do
     assert %{
              "name" => "Page Floor",
              "defaultRevision" => 1,
-             "revision" => 1,
              "revisions" => 1,
              "stations" => 2,
              "open" => 1,
@@ -39,11 +40,139 @@ defmodule MataraWeb.Dev.FloorLiveTest do
     {:ok, _} = Revisions.fork_revision(ctx.customer, ctx.floor.default_revision_id)
     {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?revision=2")
 
-    assert %{"revision" => 2, "defaultRevision" => 1, "todayHref" => today} = shown(view)
+    assert %{"defaultRevision" => 1, "todayHref" => today} = shown(view)
     assert today == "/floors/#{ctx.floor.id}?revision=2"
+    assert revision(view)["number"] == 2
 
     render_patch(view, ~p"/dev/floors/#{ctx.floor.id}")
-    assert shown(view)["revision"] == 1
+    assert revision(view)["number"] == 1
+  end
+
+  describe "the Revision picker" do
+    test "lists the Revisions, newest first, and marks the default and the frozen ones", ctx do
+      submit(ctx)
+      settle(ctx)
+      {:ok, _} = Revisions.fork_revision(ctx.customer, ctx.floor.default_revision_id)
+      view = open(ctx)
+
+      assert %{"number" => 1, "isDefault" => true, "frozen" => true, "more" => false} =
+               revision(view)
+
+      assert [
+               %{"number" => 2, "isDefault" => false, "frozen" => false, "current" => false},
+               %{"number" => 1, "isDefault" => true, "frozen" => true, "current" => true} = one
+             ] = revision(view)["choices"]
+
+      assert one["href"] == "/dev/floors/#{ctx.floor.id}?revision=1"
+    end
+
+    test "switching shows the chosen Revision's shape", ctx do
+      {:ok, fork} = Revisions.fork_revision(ctx.customer, ctx.floor.default_revision_id)
+      station(ctx, fork.id, top_group(ctx, fork.id), "extra")
+      view = open(ctx)
+      refute "extra" in station_labels(view)
+
+      [%{"href" => href} | _] = revision(view)["choices"]
+      render_patch(view, href)
+
+      assert revision(view)["number"] == 2
+      assert "extra" in station_labels(view)
+    end
+
+    test "keeps the chosen Revision beyond the newest ones, and loads older ones", ctx do
+      Enum.reduce(1..24, ctx.floor.default_revision_id, fn _n, revision_id ->
+        {:ok, fork} = Revisions.fork_revision(ctx.customer, revision_id)
+        fork.id
+      end)
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?revision=2")
+      assert revision(view)["more"]
+      assert 2 in numbers(view)
+      refute 3 in numbers(view)
+
+      render_hook(view, "more_revisions", %{})
+
+      refute revision(view)["more"]
+      assert numbers(view) == Enum.to_list(25..1//-1)
+    end
+  end
+
+  describe "the shape" do
+    test "has each root with what it sends to, and a group for each one below the top", ctx do
+      {:ok, floor} = CrossContext.create_floor(ctx.customer, %{"name" => "Nested"})
+      ctx = %{ctx | floor: floor}
+      id = floor.default_revision_id
+      top = top_group(ctx, id)
+      lead = station(ctx, id, top, "lead", %{"title" => "Team Lead"})
+      research = station(ctx, id, top, "research")
+      build = group(ctx, id, "build", top)
+      builder = station(ctx, id, build.id, "builder", %{"title" => "Builder"})
+      release = group(ctx, id, "release", build.id)
+      packager = station(ctx, id, release.id, "packager")
+      docs = group(ctx, id, "docs", top)
+      view = open(ctx)
+
+      shape = revision(view)["shape"]
+      assert %{"label" => "Team Lead", "href" => href} = shape["root"]
+      assert href == "/floors/#{floor.id}?station=#{lead.id}"
+      assert shape["loose"] == [shape_group(shape["loose"], docs.id)]
+
+      assert [%{"station" => %{"id" => research_id, "label" => "research"}}, %{"group" => built}] =
+               shape["sends"]
+
+      assert research_id == research.id
+      assert %{"name" => "build", "root" => %{"id" => builder_id}, "loose" => []} = built
+      assert builder_id == builder.id
+
+      assert [%{"group" => %{"name" => "release", "root" => %{"id" => packager_id}}}] =
+               built["sends"]
+
+      assert packager_id == packager.id
+    end
+
+    test "links to today's page with the Station opened in the same Revision", ctx do
+      {:ok, _} = Revisions.fork_revision(ctx.customer, ctx.floor.default_revision_id)
+      {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?revision=2")
+
+      %{"root" => %{"id" => id, "href" => href}} = revision(view)["shape"]
+
+      assert href == "/floors/#{ctx.floor.id}?revision=2&station=#{id}"
+    end
+
+    test "has no lines in a group whose root is not set", ctx do
+      top = top_group(ctx, ctx.floor.default_revision_id)
+
+      Matara.Revisions.StationGroup
+      |> Repo.get!(top)
+      |> Ecto.Changeset.change(root_station_id: nil)
+      |> Repo.update!()
+
+      assert %{"root" => nil, "sends" => [], "loose" => [_, _]} =
+               revision(open(ctx))["shape"]
+    end
+
+    test "is absent when the Revision has no Stations", ctx do
+      {:ok, floor} = CrossContext.create_floor(ctx.customer, %{"name" => "Bare"})
+
+      assert revision(open(%{ctx | floor: floor}))["shape"] == nil
+    end
+
+    test "follows the Stations live, as a patch the client can apply", ctx do
+      previous = Application.get_env(:live_svelte, :enable_props_diff)
+      Application.put_env(:live_svelte, :enable_props_diff, true)
+      on_exit(fn -> Application.put_env(:live_svelte, :enable_props_diff, previous) end)
+
+      view = open(ctx)
+      before = SvelteClient.watch(view, "FloorSummary")
+
+      id = ctx.floor.default_revision_id
+      station(ctx, id, group(ctx, id, "late", top_group(ctx, id)).id, "latecomer")
+
+      patched = SvelteClient.patch(before, view)
+
+      assert patched["revision"] == revision(open(ctx))
+      assert "latecomer" in station_labels(view)
+    end
   end
 
   test "answers not found for an unknown Revision or Floor", ctx do
@@ -203,4 +332,45 @@ defmodule MataraWeb.Dev.FloorLiveTest do
   defp shown(view), do: props(view)["floor"]
 
   defp edit(view), do: props(view)["edit"]
+
+  defp revision(view), do: props(view)["revision"]
+
+  defp numbers(view), do: Enum.map(revision(view)["choices"], & &1["number"])
+
+  defp station_labels(view), do: labels(revision(view)["shape"])
+
+  defp labels(nil), do: []
+
+  defp labels(group) do
+    own = if group["root"], do: [group["root"]["label"]], else: []
+
+    own ++
+      Enum.flat_map(group["sends"] ++ group["loose"], fn
+        %{"station" => station} -> [station["label"]]
+        %{"group" => below} -> labels(below)
+      end)
+  end
+
+  defp shape_group(branches, id), do: Enum.find(branches, &(&1["id"] == id))
+
+  defp top_group(ctx, revision_id) do
+    {:ok, %{data: [group | _]}} = Revisions.list_groups(ctx.customer, revision_id, %{})
+    group.id
+  end
+
+  defp group(ctx, revision_id, name, parent_id) do
+    {:ok, group} =
+      ByID.create_group(ctx.customer, revision_id, %{
+        "name" => name,
+        "parent_group_id" => parent_id
+      })
+
+    group
+  end
+
+  defp station(ctx, revision_id, group_id, name, extra \\ %{}) do
+    attrs = Map.merge(%{"group_id" => group_id, "name" => name}, extra)
+    {:ok, station} = ByID.create_station(ctx.customer, revision_id, attrs)
+    station
+  end
 end

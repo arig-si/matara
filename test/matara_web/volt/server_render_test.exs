@@ -27,4 +27,57 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ "Just now"
     refute html =~ "tooltip-content"
   end
+
+  test "the Floor page reads its Revision and shape before JavaScript loads" do
+    station = fn id, label -> %{id: id, label: label, href: "/floors/f1?station=#{id}"} end
+
+    group = %{
+      id: "g1",
+      name: "build",
+      root: station.("s3", "Builder"),
+      sends: [],
+      loose: []
+    }
+
+    revision = %{
+      number: 2,
+      frozen: true,
+      isDefault: true,
+      more: false,
+      choices: [],
+      shape: %{
+        id: "g0",
+        name: "top",
+        root: station.("s1", "Team Lead"),
+        sends: [%{id: "s2", station: station.("s2", "research")}, %{id: "g1", group: group}],
+        loose: []
+      }
+    }
+
+    floor = %{
+      name: "Pond",
+      defaultRevision: 2,
+      revisions: 2,
+      stations: 3,
+      open: 0,
+      needsYou: 0,
+      editable: false,
+      todayHref: "/floors/f1"
+    }
+
+    html =
+      SSR.render("FloorSummary", %{floor: floor, revision: revision, edit: nil}, %{})["html"]
+
+    page = LazyHTML.from_fragment(html)
+    text = fn selector -> page |> LazyHTML.query(selector) |> LazyHTML.text() end
+
+    assert text.("#floor-revision-title") == "Revision 2"
+    assert text.("#floor-revision") =~ "Switch Revision"
+    assert text.(~s(ul[aria-label="Team Lead sends to"] > li)) =~ "research"
+    assert text.("#floor-shape-group-g1") =~ "Builder"
+    assert text.("#floor-shape-station-s1") =~ "Team Lead"
+
+    assert LazyHTML.attribute(LazyHTML.query(page, "a#floor-shape-station-s2"), "href") ==
+             ["/floors/f1?station=s2"]
+  end
 end
