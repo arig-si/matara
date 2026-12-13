@@ -38,42 +38,15 @@ defmodule Matara.Work.WorkOrder.ProfileTest do
   defp rebuild(work_order, events),
     do: Enum.reduce(events, work_order, &WorkOrder.apply_event(&2, &1))
 
-  defp change(work_order, root, user_id),
-    do:
-      WorkOrder.change_profile(work_order, %{
-        work_item_id: root,
-        profile: "large",
-        changed_by_user_id: user_id
-      })
+  test "still applies a Profile change stored before changes were removed", ctx do
+    event = %WorkItemProfileChanged{
+      work_item_id: ctx.root,
+      work_order_id: ctx.work_order.id,
+      old_profile: "default",
+      profile: "large",
+      changed_by_user_id: ctx.user_id
+    }
 
-  test "changes the profile of a Work Item", %{work_order: work_order, root: root} = ctx do
-    user_id = ctx.user_id
-
-    assert {:ok,
-            [
-              %WorkItemProfileChanged{
-                work_item_id: ^root,
-                old_profile: "default",
-                profile: "large",
-                changed_by_user_id: ^user_id
-              }
-            ] = events} = change(work_order, root, user_id)
-
-    assert rebuild(work_order, events).work_items[root].profile == "large"
-  end
-
-  test "refuses to change the profile of an ended Work Item", %{work_order: work_order} = ctx do
-    {:ok, events} =
-      WorkOrder.cancel_work_item(work_order, %{
-        work_item_id: ctx.root,
-        reason_text_id: nil,
-        cancelled_by_user_id: nil
-      })
-
-    assert {:error, {:rule, message}} = change(rebuild(work_order, events), ctx.root, ctx.user_id)
-
-    assert message ==
-             "Work Item #{ctx.root} is cancelled. You can only change the profile while it is " <>
-               "in_handoff or pushed_back or in_work or paused or in_review."
+    assert rebuild(ctx.work_order, [event]).work_items[ctx.root].profile == "large"
   end
 end

@@ -2216,7 +2216,6 @@ paths:
               - reject
               - cancel
               - change_budget
-              - change_profile
               - retry
             type: string
       requestBody:
@@ -2345,16 +2344,6 @@ paths:
                       type: integer
                   required:
                     - delta_nano
-                  type: object
-                - additionalProperties: false
-                  properties:
-                    profile:
-                      maxLength: 64
-                      minLength: 1
-                      pattern: ^[a-z][a-z0-9-]*$
-                      type: string
-                  required:
-                    - profile
                   type: object
               type: object
         description: |

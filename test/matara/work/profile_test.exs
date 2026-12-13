@@ -15,7 +15,7 @@ defmodule Matara.Work.ProfileTest do
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Profiles"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
-    {:ok, station} =
+    {:ok, _station} =
       ByID.create_station(owner, floor.default_revision_id, %{
         "group_id" => group.id,
         "name" => "lead",
@@ -32,11 +32,7 @@ defmodule Matara.Work.ProfileTest do
 
     root = work_order.root_work_item_id
 
-    %{
-      member: member,
-      root: root,
-      supplier: worker_scope(to_string(root), station.id)
-    }
+    %{member: member, root: root, floor_id: floor.id}
   end
 
   defp profile(name, recommended?) do
@@ -49,26 +45,32 @@ defmodule Matara.Work.ProfileTest do
     }
   end
 
-  test "the customer changes the profile of a Work Item to an available one", ctx do
+  test "a Work Item gets the recommended Profile when none is named", ctx do
     assert %{profile: "default"} = Repo.get!(Views.WorkItem, ctx.root)
-
-    assert {:ok, work_order} =
-             Work.change_profile(ctx.member, to_string(ctx.root), %{"profile" => "large"})
-
-    assert work_order.work_items[ctx.root].profile == "large"
-    assert %{profile: "large"} = Repo.get!(Views.WorkItem, ctx.root)
   end
 
-  test "refuses a profile the Station does not have, and anyone but the customer", ctx do
+  test "a Work Item gets the Profile named when it is created, and keeps it", ctx do
+    assert {:ok, work_order} = submit(ctx, %{"profile" => "large"})
+    assert %{profile: "large"} = Repo.get!(Views.WorkItem, work_order.root_work_item_id)
+  end
+
+  test "refuses a Profile the Station does not have", ctx do
     assert {:error, {:rule, "profile must name an available Profile" <> _}} =
-             Work.change_profile(ctx.member, ctx.root, %{"profile" => "missing"})
+             submit(ctx, %{"profile" => "missing"})
+  end
 
-    assert {:error, changeset} = Work.change_profile(ctx.member, ctx.root, %{})
-    assert %{profile: ["can't be blank"]} = errors_on(changeset)
-
-    assert {:error, {:forbidden, _}} =
-             Work.change_profile(ctx.supplier, ctx.root, %{"profile" => "large"})
-
-    assert %{profile: "default"} = Repo.get!(Views.WorkItem, ctx.root)
+  defp submit(ctx, attrs) do
+    Work.submit_work_order(
+      ctx.member,
+      Map.merge(
+        %{
+          "floor_id" => ctx.floor_id,
+          "title" => "Delivery",
+          "request" => "Prepare the delivery",
+          "budget_nano" => 100
+        },
+        attrs
+      )
+    )
   end
 end

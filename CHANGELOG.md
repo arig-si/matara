@@ -180,6 +180,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Removed
 
+- Fix a Work Item's Profile when it is created (#185)
 - Remove the unused Floor batch heartbeat, POST /rest/v1/floors/:id/heartbeat (#183)
 - Remove the Matara.Work functions that nothing calls (#138)
 - Remove the old Work (#135). Its tables are dropped, so upgrade onto an empty database.
