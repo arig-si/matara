@@ -59,6 +59,7 @@ search `docs/core.md` by heading, and read `rendering.md` next to it.
   `border-input`), never raw `--dt-*` values or hex codes.
 - Token names follow shadcn/ui, so registry components drop in. shadcn's
   `accent` is a subtle hover fill. Duck Orange is `brand` (`bg-brand`, `text-brand-foreground`).
+- Text that is less important or needs the user takes a `tone` (`secondary`, `attention`) from `design-system/tones.ts`, the one source of those colors. A `Link` inside a secondary tone drops its emphasis by itself.
 - Text on Duck Orange is always Ink. Orange is never used for text on light
   backgrounds; use `text-brand-strong` when text must read as orange.
 - Focus rings are Ink (`--ring`). Orange fails 3:1 on paper.

@@ -16,6 +16,7 @@
 
 <script lang="ts">
   import {
+    AttentionText,
     Button,
     EmptyState,
     Link,
@@ -77,7 +78,7 @@
             <TableCell class="whitespace-nowrap">
               {floor.open}
               {#if floor.needsYou > 0}
-                <span class="text-sm font-semibold text-brand-strong">· {floor.needsYou} need you</span>
+                <AttentionText>· {floor.needsYou} need you</AttentionText>
               {/if}
             </TableCell>
             <TableCell class="whitespace-nowrap">

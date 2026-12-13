@@ -24,7 +24,7 @@
   --brand: var(--dt-orange-500);
   --brand-foreground: var(--dt-ink);
   --brand-soft: var(--dt-orange-50);
-  --brand-strong: var(--dt-orange-700);
+  --brand-strong: var(--dt-orange-800);
 
   --destructive: var(--dt-red-600);
   --destructive-foreground: var(--dt-neutral-0);

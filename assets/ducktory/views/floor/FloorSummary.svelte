@@ -135,7 +135,7 @@
   {#snippet footer()}
     {#if edit && !edit.confirming}
       <Separator />
-      <Button variant="ghost" class="self-start text-destructive" onclick={onAskDelete}>Delete Floor…</Button>
+      <Button variant="destructive-secondary" class="self-start" onclick={onAskDelete}>Delete Floor…</Button>
     {/if}
   {/snippet}
 </FormDialog>
