@@ -15,7 +15,7 @@ if Mix.env() == :dev do
     alias Matara.Work.Views.WorkItem
     alias Matara.Work.Views.WorkOrder
 
-    @email "owner@example.com"
+    @email "quack@pond.example"
     @password "matara-screen-preview"
     @floor "Product Development"
     @title "Prepare a documentation website"
