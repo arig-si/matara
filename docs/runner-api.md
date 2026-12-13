@@ -149,7 +149,7 @@ user's token and answer a runner token with 403.
 The Work Item view includes `work_item_id,order_id,floor_id,floor_name,revision_id,revision_number,kind,title,request,attempt,
 acceptance,state,pending,handoff_rounds,push_back_round,commitment,result,
 budget_nano,spent_nano,customer_id,submitted_by,customer_station_name,
-attachments,station,profile,stations,run`. The item states are
+attachments,station,profile,stations`. The item states are
 `in_handoff,pushed_back,in_work,paused,in_review,accepted,cancelled`.
 Subtract `push_back_round` from `handoff_rounds` for rounds remaining.
 The Floor name is current. The JSON integer `revision_number` comes from the

@@ -23,20 +23,13 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Runtime.WorkItemRuns
   alias Matara.Work
 
-  def get_runner_view(scope, work_item_id) do
-    with {:ok, view} <- Work.get_worker_view(scope, work_item_id),
-         do: {:ok, Queries.Runs.with_run(view)}
-  end
-
   def get_runner_work_item(scope, work_item_id) do
     with {:ok, view} <- Work.get_worker_view(scope, work_item_id),
          {:ok, item} <- Work.find_work_item(work_item_id) do
       station = Map.fetch!(Revisions.station_launch_details([item.station_id]), item.station_id)
 
       {:ok,
-       view
-       |> Queries.Runs.with_run()
-       |> Map.merge(%{
+       Map.merge(view, %{
          floor_id: station.floor_id,
          floor_name: Map.fetch!(Floors.floor_names([station.floor_id]), station.floor_id),
          revision_id: station.revision_id,

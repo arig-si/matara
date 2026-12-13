@@ -6,7 +6,6 @@ defmodule MataraWeb.Rest.SetupFailureTest do
 
   alias Matara.CrossContext
   alias Matara.Repo
-  alias Matara.Runtime
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
   alias Matara.WorkProjections
@@ -80,7 +79,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
              runtime_resource(runner, :get, "/runner/work-item")
 
     {:ok, supplier_scope} = CrossContext.authenticate_token(runner)
-    assert {:ok, view} = Runtime.get_runner_view(supplier_scope, child)
+    assert {:ok, view} = Work.get_worker_view(supplier_scope, child)
     refute Map.has_key?(view.station, :setup)
 
     for tool <- ["work_item", "stations"] do
