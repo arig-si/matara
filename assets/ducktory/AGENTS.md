@@ -5,11 +5,16 @@ The design system and views of the new UI: Svelte 5, TypeScript, UI SDK
 LiveSvelte. Volt builds it; nothing here uses Node.js. Pages move to it one at a
 time, and a page loads either this bundle or the old one, chosen by its root layout.
 
+## Organization
+
+Components are organized by atomic design level. Read
+[docs/ui-atomic-design.md](../../docs/ui-atomic-design.md) before adding, moving or
+importing one.
+
 ## Architecture constraints
 
 - Do not use SvelteKit or SvelteKit-specific APIs (`$app/*`, `$lib`, `+page`, load functions).
-- Keep reusable components independent of application infrastructure.
-- Application views receive domain data through props and communicate business actions through callback props.
+- Views take data as props and report actions through callback props.
 - LiveView cannot pass functions. A component rendered from LiveView is a wrapper that takes the `live` prop and turns the view's callbacks into `live.pushEvent` calls, as `playground/Playground.svelte` does.
 - Keep purely visual and interaction state local to components.
 - Do not implement backend services, API clients, authentication logic or global domain state management.
@@ -24,73 +29,13 @@ Read `../node_modules/@ui-sdk/svelte/docs/llms.txt`, then only the component pag
 you need, such as `docs/components/select.md`. To build a new component, also
 search `docs/core.md` by heading, and read `rendering.md` next to it.
 
-## Layout
+## Entry points
 
-```
-assets/
-  package.json       npm packages, installed by `mix matara.npm.ci`
-  ducktory/
-    design-system/   portable, production-ready
-      tokens.css     raw brand values (--dt-*)
-      theme.css      semantic tokens (shadcn names) + Tailwind @theme mapping
-      styles.css     the one global stylesheet: layer.css, Tailwind, font, tokens, theme
-      atoms/         one folder per component, each with an index.ts
-      molecules/
-      organisms/
-      templates/     created with the first template
-      index.ts       public entry: import everything from here
-    views/           portable application views (props in, callbacks out)
-    playground/      mock data and galleries, in development builds only
-    components.js    the components LiveView can render, by name
-    app.js           browser entry
-    server.js        server rendering entry
-    app.css          Tailwind entry
-```
-
-## Levels
-
-- **Tokens**: values, not components.
-- **Atoms**: one control or mark that cannot be split into smaller components of ours.
-- **Molecules**: a few atoms composed to do one job, used inside a section.
-- **Organisms**: a section of a page that stands on its own.
-- **Templates**: page layouts with slots and no data.
-- **Views**: a real page, a template filled with organisms and real data.
-
-Imports only go downward; nothing imports from a level above. Atoms to templates
-know nothing about the product's domain (Work Orders, Floors, Stations) or about
-LiveView. Only views receive `live` and domain data. Domain-specific components
-live beside their view under `views/<page>/`, or `views/shared/` when a second
-page needs one.
-
-Classify by what a component is for the page, not by how it is built or how big it
-is. A compound component (`Card` and its parts) is one unit in one folder.
-
-| Component | Level |
-| --- | --- |
-| Badge | atom |
-| Button | atom |
-| Checkbox | atom |
-| DuckIcon | atom |
-| DuckLoader | atom |
-| Input | atom |
-| Radio | atom |
-| Select | atom |
-| Separator | atom |
-| Switch | atom |
-| Textarea | atom |
-| Tooltip | atom |
-| Wordmark | atom |
-| AppIcon | molecule |
-| Card | molecule |
-| Dialog | molecule |
-| Field | molecule |
-| Logo | molecule |
-| Menu | molecule |
-| Tabs | molecule |
-| Gantt | organism |
-
-A new component rendered from LiveView is added to `components.js`. The
-development build uses `playground/components.js`, which adds the playground to it.
+- `components.js`: the components LiveView can render, by name. A new one is added here. The development build uses `playground/components.js`, which adds the playground to it.
+- `app.js`, `server.js`, `app.css`: the browser, server rendering and Tailwind entries.
+- `playground/`: mock data and galleries, in development builds only.
+- `design-system/index.ts`: the public entry. Import components from here.
+- `../package.json`: the npm packages.
 
 ## Design rules
 
