@@ -62,7 +62,7 @@ defmodule MataraWeb.GitTest do
     end)
 
     Application.put_env(:matara, :runner_url, runner_url)
-    mcp = "/work_items/#{ctx.item}/mcp"
+    mcp = "/worker/v1/mcp"
     protocol = "2025-11-25"
 
     init = %{
