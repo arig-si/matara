@@ -9,8 +9,8 @@
 2. Use `Authorization: Bearer <runner-token>` on every call to Matara, including
    downloads, wake and MCP. Start the heartbeat and open wake as soon
    as the assignment is known. Use its run for heartbeat and Session reports.
-3. Read the early Station Skills bootstrap and download its Skills in order. Validate size,
-   SHA-256 and archive contents before unpacking. Read the agent view, check
+3. Read the Station's setup and download its Skills in order. Validate size,
+   SHA-256 and archive contents before unpacking. Read the Work Item, check
    its Station ID, and download attached Files into the runner before passing
    local paths to the agent.
 4. Run the assigned Station's script once for this launch after getting the
@@ -21,9 +21,9 @@
    its item-bound Matara address. For `remote-acp`, authenticate the
    relay's upstream MCP requests and maintain a session in Matara.
 5. Report Session changes and file transcript parts and spend. Report parked
-   at idle points. Refresh the agent view when wake signals work and poll
+   at idle points. Refresh the Work Item when wake signals work and poll
    while idle as a fallback.
-6. On acceptance, refresh the agent view and exit. On cancellation, stop the
+6. On acceptance, refresh the Work Item and exit. On cancellation, stop the
    active turn, file final reports, and exit.
 
 ## Launch assignment
@@ -85,6 +85,19 @@ that the saved conversation is missing starts a fresh session. Other resume
 errors surface to the runner. Commands interrupted by the crash must be
 started again when still needed.
 
+## Launch reads
+
+The runner reads what it launches with through the Runtime API. Paths below are
+relative to `/runtime/v1`. The runner token names the Work Item, so no path
+carries its ID or its Station's. Any other bearer receives 403, and a missing,
+invalid or expired one 401.
+
+| Call | Request and success |
+| --- | --- |
+| `GET /runner/setup` | 200 with `station_id,floor_revision_id,load_on_start[],skills[{name,sha256,size}]`. Intersect `load_on_start` with the assigned Skill names. |
+| `GET /runner/skills/{name}` | Send `Accept: */*`. 200 with the gzip bytes of a Skill of the Station, its length and a quoted digest ETag. |
+| `GET /runner/work-item` | 200 with the [Work Item view](#work-item-view-and-files). This read preserves the parked mark and inbox cursor. |
+
 ## Run reports
 
 The runner reports on its Run through the Runtime API. Paths below are relative
@@ -115,9 +128,6 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 
 | Call | Request and success |
 | --- | --- |
-| `GET /stations/{sid}/setup` | 200 with `station_id,floor_revision_id,load_on_start[],skills[{name,sha256,size}]`. Intersect `load_on_start` with the assigned Skill names. |
-| `GET /revisions/{floor_revision_id}/skills/{name}` | 200 with gzip bytes, length and a quoted digest ETag. |
-| `GET /items/{id}/agent` | 200 with the agent view described below. This read preserves the parked mark and inbox cursor. |
 | `GET /items/{id}/attachments/{sha256}` | 200 with raw input File bytes, stored media type, length and a quoted digest ETag. |
 | `GET /items/{id}` | 200 with the item detail. The item's runner bearer also gets `held_nano` and `unallocated_nano` next to `budget_nano` and `spent_nano`, all as integer nanodollars. These totals use the same allocation calculation as the `budget` tool. Spend includes descendant spend. Held is the sum of positive unspent budgets of open direct children. Unallocated can be negative. The paginated `GET /items/{id}/children` gives the direct-child allocation rows. |
 | `POST /items/{id}/inbox` | Empty request. Reads up to 100 entries for the runner's item, oldest first. A budget pause leaves the entries unread. Otherwise the read advances the cursor. 200 with `entries[{seq,text}],pending,text`. The cursor is shared with MCP. `pending` counts the entries left unread. |
@@ -126,9 +136,9 @@ conflict. Bad input can return 400 and oversized requests can return 413.
 | `POST /items/{id}/blockers` | Send `reason` (at most 100 characters), `detail?` and `id?` (a `blk_` ID that makes the raise idempotent). 201 with the Blocker `id,item_id,reason,detail,raised_by,raised_at,cleared_at`. Only the Worker of the item may raise one. A child's Blocker goes to the parent's inbox. |
 | `POST /items/{id}/blockers/{blocker_id}/clear` | Send `reason?`. 200 with the cleared Blocker. The Worker, the customer and members may clear it. |
 
-### Agent view and Files
+### Work Item view and Files
 
-The supplier-bearer agent view includes `work_item_id,order_id,floor_id,floor_name,revision_id,revision_number,kind,title,request,attempt,
+The Work Item view includes `work_item_id,order_id,floor_id,floor_name,revision_id,revision_number,kind,title,request,attempt,
 acceptance,state,pending,handoff_rounds,push_back_round,commitment,result,
 budget_nano,spent_nano,customer_id,submitted_by,customer_station_name,
 attachments,station,profile,stations,run`. The item states are
@@ -184,14 +194,14 @@ receive these values. These values take precedence over Profile environment.
 | Variable | Source |
 | --- | --- |
 | `MATARA_URL` | Runner-side HTTP(S) origin without a trailing slash |
-| `MATARA_FLOOR_NAME` | Agent view `floor_name` |
-| `MATARA_FLOOR_ID` | Agent view `floor_id` |
-| `MATARA_REVISION_ID` | Agent view `revision_id` |
-| `MATARA_REVISION` | Agent view `revision_number` as a decimal string |
-| `MATARA_STATION_NAME` | Agent view `station.name` |
-| `MATARA_STATION_ID` | Agent view `station.id`, checked against launch config |
-| `MATARA_WORK_ORDER_ID` | Agent view `order_id` |
-| `MATARA_WORK_ITEM_ID` | Agent view `work_item_id`, checked against assignment |
+| `MATARA_FLOOR_NAME` | Work Item view `floor_name` |
+| `MATARA_FLOOR_ID` | Work Item view `floor_id` |
+| `MATARA_REVISION_ID` | Work Item view `revision_id` |
+| `MATARA_REVISION` | Work Item view `revision_number` as a decimal string |
+| `MATARA_STATION_NAME` | Work Item view `station.name` |
+| `MATARA_STATION_ID` | Work Item view `station.id`, checked against launch config |
+| `MATARA_WORK_ORDER_ID` | Work Item view `order_id` |
+| `MATARA_WORK_ITEM_ID` | Work Item view `work_item_id`, checked against assignment |
 | `MATARA_RUN` | Assigned launch generation as decimal |
 | `MATARA_TOKEN` | Work Item bearer from the configured token file |
 
@@ -361,9 +371,9 @@ Retry the same unacknowledged transcript part on those failures. Drop
 permanently refused parts (400, 404, 413, 422) and treat 403 as denied.
 
 Use a 10-second connect timeout. Request timeouts in seconds are setup 60,
-Skill and File downloads 600, agent 60, heartbeat 5, Session 40, spend 60,
+Skill and File downloads 600, Work Item 60, heartbeat 5, Session 40, spend 60,
 transcript 30 and parked 10. Startup read failures end the runner. After a turn, retry the
-agent view at 1, 2, 4, 8 and 16 seconds.
+Work Item read at 1, 2, 4, 8 and 16 seconds.
 
 ## MCP
 
@@ -444,7 +454,7 @@ mcp_servers:
       X-Tenant: acme
 ```
 
-For an agent view with `"mcp_servers":[{"name":"crm"}]`, give the
+For a Work Item view with `"mcp_servers":[{"name":"crm"}]`, give the
 harness a separate server named `crm` at
 `<matara-origin>/work_items/<item-id>/mcp/crm`. Derive the address from
 the configured Matara origin, the assigned item ID and the declared name.
@@ -496,9 +506,9 @@ end-to-end headers (including MCP session headers) and body. The proxy
 drops hop-by-hop headers, trailers and informational responses and
 rejects protocol upgrades.
 
-An invalid bearer receives 401, a user or Runtime bearer receives
-403, and an item mismatch or undeclared server receives 404. A method
-outside GET, POST and DELETE receives 405. An upstream path with an exact
+An invalid bearer receives 401. A user bearer, a Runtime bearer and the
+runner token of another Work Item receive 403. An undeclared server receives
+404. A method outside GET, POST and DELETE receives 405. An upstream path with an exact
 `.` or `..` segment, including one exposed by percent decoding, receives 400
 before dispatch. A missing Floor secret
 receives 409 with the server and secret names. If a secret cannot be read

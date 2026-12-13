@@ -9,7 +9,7 @@ defmodule MataraWeb.RuntimeApiTest do
   alias Matara.Work.Views.WorkItem
 
   @refused "Only a Runtime Implementation can call this route."
-  @runner_refused "Only the Runner of a Work Item can call /runtime/v1/runner."
+  @runner_refused "Only the Runner of a Work Item can call this route."
 
   setup do
     {user, owner} = owner_fixture()
@@ -46,6 +46,9 @@ defmodule MataraWeb.RuntimeApiTest do
     id = Ecto.UUID.generate()
 
     for {method, path} <- [
+          {:get, "/runner/work-item"},
+          {:get, "/runner/setup"},
+          {:get, "/runner/skills/review"},
           {:put, "/runner/heartbeat"},
           {:put, "/runner/parked"},
           {:put, "/runner/session"},

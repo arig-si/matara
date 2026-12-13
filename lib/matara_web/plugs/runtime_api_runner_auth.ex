@@ -9,7 +9,7 @@ defmodule MataraWeb.Plugs.RuntimeApiRunnerAuth do
   alias MataraWeb.Plugs.BearerAuth
   alias MataraWeb.Rest.Errors
 
-  @refused "Only the Runner of a Work Item can call /runtime/v1/runner."
+  @refused "Only the Runner of a Work Item can call this route."
 
   @impl true
   def init(opts), do: opts

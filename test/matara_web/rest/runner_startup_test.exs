@@ -53,7 +53,7 @@ defmodule MataraWeb.Rest.RunnerStartupTest do
              "floor_revision_id" => ^revision,
              "load_on_start" => [],
              "skills" => []
-           } = resource(runner, :get, "/stations/#{station}/setup")
+           } = runtime_resource(runner, :get, "/runner/setup")
 
     assert %{
              "work_item_id" => ^item_id,
@@ -72,7 +72,7 @@ defmodule MataraWeb.Rest.RunnerStartupTest do
                "mcp_servers" => []
              },
              "profile" => %{"name" => "default", "harness_settings" => %{}}
-           } = resource(runner, :get, item <> "/agent")
+           } = runtime_resource(runner, :get, "/runner/work-item")
 
     assert %{"heard" => %{"run" => 1, "at" => heard_at}} =
              runtime_resource(runner, :put, "/runner/heartbeat", %{"run" => 1})

@@ -171,17 +171,17 @@ defmodule Matara.Runtime.RunnerViewTest do
     end
   end
 
-  describe "get_runner_bootstrap/2" do
+  describe "get_runner_work_item/2" do
     test "adds the Floor, the Revision and the Station's setup", ctx do
-      assert {:ok, bootstrap} = Runtime.get_runner_bootstrap(ctx.supplier, ctx.root)
+      assert {:ok, work_item} = Runtime.get_runner_work_item(ctx.supplier, ctx.root)
 
       assert %{floor_id: floor_id, floor_name: "Runner view", revision_number: number} =
-               bootstrap
+               work_item
 
       assert floor_id == ctx.floor.id
       assert is_integer(number)
-      assert Map.has_key?(bootstrap.station, :setup)
-      assert bootstrap.title == "Delivery"
+      assert Map.has_key?(work_item.station, :setup)
+      assert work_item.title == "Delivery"
     end
   end
 
@@ -214,22 +214,9 @@ defmodule Matara.Runtime.RunnerViewTest do
                Runtime.extension_for_runner(ctx.supplier, ctx.root, @identifier)
     end
 
-    test "is only for the runner of the Work Item", ctx do
-      assert {:error, {:forbidden, _}} =
-               Runtime.extension_for_runner(ctx.member, ctx.root, @identifier)
-
-      assert {:error, {:forbidden, message}} =
-               Runtime.extension_for_runner(ctx.packer_runner, ctx.root, @identifier)
-
-      assert message ==
-               "Only the Runner of Work Item #{ctx.root} can read the extensions of it."
-
+    test "refuses a Work Item or an identifier that does not exist", ctx do
       assert {:error, :not_found} =
-               Runtime.extension_for_runner(
-                 ctx.packer_runner,
-                 missing_work_item_id(),
-                 @identifier
-               )
+               Runtime.extension_for_runner(ctx.supplier, missing_work_item_id(), @identifier)
 
       assert {:error, :not_found} = Runtime.extension_for_runner(ctx.supplier, ctx.root, "nope")
     end

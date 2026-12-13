@@ -15,6 +15,14 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
 
   plug :require_json_object when action != :report_session
 
+  def work_item(conn, scope, _params) do
+    with {:ok, view} <- Runtime.get_runner_work_item(scope, scope.subject_id),
+         do: render(conn, :work_item, view: view, id: scope.subject_id)
+  end
+
+  def setup(conn, scope, _params),
+    do: respond(conn, Runtime.get_runner_setup(scope, scope.subject_id))
+
   def heartbeat(conn, scope, _params) do
     with {:ok, current_run} <-
            Runtime.report_heartbeat(scope, scope.subject_id, conn.body_params),
@@ -32,6 +40,10 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
            do: respond(conn, {:ok, WorkJson.runner(current_run)})
     end)
   end
+
+  def open_api_operation(:work_item), do: Operations.read(:runner_work_item, "RunnerWorkItem", [])
+
+  def open_api_operation(:setup), do: Operations.read(:runner_setup, "StationSetup", [])
 
   def open_api_operation(:heartbeat),
     do: write(:runner_heartbeat, "Runner", [], object(%{run: counter(0)}))

@@ -6,19 +6,10 @@ defmodule MataraWeb.Rest.V1.RunnerController do
 
   alias Matara.Runtime
   alias Matara.Work
-  alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
   alias OpenApiSpex.Schema
 
   plug :require_json_object
-
-  def show(conn, scope, %{id: id}) do
-    with {:ok, view} <- Runtime.get_runner_bootstrap(scope, id) do
-      conn
-      |> put_resp_header("cache-control", "no-store")
-      |> render(:show, view: view, id: id)
-    end
-  end
 
   def read_inbox(conn, scope, %{id: id}) do
     with {:ok, inbox} <- Work.read_inbox(scope, id), do: render(conn, :inbox, inbox: inbox)
@@ -35,8 +26,6 @@ defmodule MataraWeb.Rest.V1.RunnerController do
       )
     end
   end
-
-  def open_api_operation(:show), do: Operations.read(:agent_view, "AgentView", [:id])
 
   def open_api_operation(:read_inbox) do
     write(:read_inbox, "Inbox", [:id], nil,
