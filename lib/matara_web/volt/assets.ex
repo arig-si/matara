@@ -14,10 +14,10 @@ defmodule MataraWeb.Volt.Assets do
   end
 
   defp url(nil), do: nil
-  defp url(file), do: MataraWeb.Endpoint.static_path("/assets/svelte/" <> file)
+  defp url(file), do: MataraWeb.Endpoint.static_path("/assets/ducktory/" <> file)
 
   defp manifest do
-    case File.read(Application.app_dir(:matara, "priv/static/assets/svelte/manifest.json")) do
+    case File.read(Application.app_dir(:matara, "priv/static/assets/ducktory/manifest.json")) do
       {:ok, json} -> Jason.decode!(json)
       {:error, _} -> %{}
     end

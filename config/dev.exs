@@ -80,14 +80,14 @@ config :phoenix_live_view,
 config :swoosh, :api_client, false
 
 config :volt,
-  aliases: %{"@app/components" => "assets/svelte/playground/components.js"},
+  aliases: %{"@ducktory/components" => "assets/ducktory/playground/components.js"},
   hash: false,
   minify: false,
   tailwind: [
-    css: "assets/svelte/app.css",
+    css: "assets/ducktory/app.css",
     name: "tailwind",
     sources: [
-      %{base: "assets/svelte/", pattern: "**/*.{svelte,ts}"},
+      %{base: "assets/ducktory/", pattern: "**/*.{svelte,ts}"},
       %{base: "lib/matara_web/", pattern: "**/*.{ex,heex}"}
     ]
   ]

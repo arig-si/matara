@@ -8,7 +8,7 @@ defmodule MataraWeb.Volt.Watcher do
 
   require Logger
 
-  @directories ["assets/svelte", "lib/matara_web"]
+  @directories ["assets/ducktory", "lib/matara_web"]
   @extensions ~w(.css .ex .heex .js .svelte .ts)
 
   def run do

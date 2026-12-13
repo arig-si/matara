@@ -34,7 +34,7 @@ defmodule MataraWeb.Volt.Build.LucideIcons do
   def load(_path), do: nil
 
   defp imported_names do
-    "assets/svelte/**/*.{svelte,ts,js}"
+    "assets/ducktory/**/*.{svelte,ts,js}"
     |> Path.wildcard()
     |> Enum.flat_map(fn path ->
       ~r/import\s*\{([^}]*)\}\s*from\s*['"]@lucide\/svelte['"]/

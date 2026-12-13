@@ -103,23 +103,23 @@ config :tailwind,
   ]
 
 config :volt,
-  root: "assets/svelte",
-  entry: "assets/svelte/app.js",
-  outdir: "priv/static/assets/svelte",
-  asset_url_prefix: "/assets/svelte",
+  root: "assets/ducktory",
+  entry: "assets/ducktory/app.js",
+  outdir: "priv/static/assets/ducktory",
+  asset_url_prefix: "/assets/ducktory",
   sources: ["**/*.{js,ts,svelte}"],
   resolve_dirs: ["deps"],
-  aliases: %{"@app/components" => "assets/svelte/components.js"},
+  aliases: %{"@ducktory/components" => "assets/ducktory/components.js"},
   plugins: [MataraWeb.Volt.Build.LucideIcons, MataraWeb.Volt.Build.SvelteModules],
   target: :es2022,
   sourcemap: false,
   code_splitting: false,
   tailwind: [
-    css: "assets/svelte/app.css",
+    css: "assets/ducktory/app.css",
     name: "tailwind",
     sources: [
-      %{base: "assets/svelte/design-system/", pattern: "**/*.{svelte,ts}"},
-      %{base: "assets/svelte/views/", pattern: "**/*.{svelte,ts}"},
+      %{base: "assets/ducktory/design-system/", pattern: "**/*.{svelte,ts}"},
+      %{base: "assets/ducktory/views/", pattern: "**/*.{svelte,ts}"},
       %{base: "lib/matara_web/", pattern: "**/*.{ex,heex}"}
     ]
   ]

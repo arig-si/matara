@@ -1,4 +1,4 @@
-# Design system
+# Ducktory design system
 
 The design system and views of the new UI: Svelte 5, TypeScript, UI SDK
 (`@ui-sdk/svelte`) and Tailwind CSS 4, rendered from Phoenix LiveView through
@@ -29,7 +29,7 @@ search `docs/core.md` by heading, and read `rendering.md` next to it.
 ```
 assets/
   package.json       npm packages, installed by `mix matara.npm.ci`
-  svelte/
+  ducktory/
     design-system/   portable, production-ready
       tokens.css     raw brand values (--dt-*)
       theme.css      semantic tokens (shadcn names) + Tailwind @theme mapping

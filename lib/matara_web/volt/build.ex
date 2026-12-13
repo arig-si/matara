@@ -23,7 +23,7 @@ defmodule MataraWeb.Volt.Build do
     config = Volt.Config.build()
 
     Volt.Builder.build(
-      entry: "assets/svelte/server.js",
+      entry: "assets/ducktory/server.js",
       outdir: @outdir,
       name: "server",
       format: :iife,
