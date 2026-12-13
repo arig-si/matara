@@ -4,6 +4,8 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
 
+  alias Matara.CrossContext
+  alias Matara.Work
   alias MataraWeb.WorkItemMcp.Reads
 
   @kind "image_incompatible"
@@ -33,24 +35,24 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     lead_runner =
       runtime_resource(runtime, :post, "/items/#{root}/runner-token", %{"run" => 1})["token"]
 
-    resource(lead_runner, :post, "/items/#{root}/actions/commit", %{"understanding" => "Ready"})
+    {:ok, customer} = CrossContext.authenticate_token(lead_runner)
+    {:ok, _} = Work.act(customer, root, "commit", %{"understanding" => "Ready"})
 
-    %{"id" => child} =
-      resource(lead_runner, :post, "/items/#{root}/children", %{
+    {:ok, %{id: child}} =
+      Work.create_child(customer, root, %{
         "supplier" => "build",
         "title" => "Build",
         "request" => "Build the feature.",
         "budget_nano" => 100
       })
 
-    {:ok, customer} = Matara.CrossContext.authenticate_token(lead_runner)
+    child = to_string(child)
 
     %{
       projections: projections,
       user: user,
       owner: owner,
       runtime: runtime,
-      lead_runner: lead_runner,
       customer: customer,
       floor: floor,
       order: order,
@@ -135,7 +137,9 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     assert inbox =~ @reason
     assert inbox =~ "is blocked (image_incompatible)"
 
-    assert %{"blockers" => []} = resource(ctx.lead_runner, :post, ctx.item <> "/actions/retry")
+    assert {:ok, %{blockers: []}} =
+             CrossContext.act_on_item(ctx.customer, ctx.child, "retry", %{})
+
     assert %{"blockers" => []} = settled_item(ctx)
     assert %{"desired_state" => %{"value" => "running", "run" => 4}} = run(ctx)
 
@@ -154,7 +158,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     assert {:ok, inbox} = Reads.call("inbox", ctx.customer, %{})
     assert inbox =~ new_reason
 
-    resource(ctx.lead_runner, :post, ctx.item <> "/actions/cancel")
+    {:ok, _} = CrossContext.act_on_item(ctx.customer, ctx.child, "cancel", %{})
     assert %{"state" => "cancelled"} = settled_item(ctx)
     assert %{"desired_state" => %{"value" => "stopped", "run" => 4}} = run(ctx)
 

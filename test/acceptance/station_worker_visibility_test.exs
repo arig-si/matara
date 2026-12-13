@@ -7,7 +7,6 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
       user: 1,
       user_token: 1,
       request: 3,
-      request: 4,
       resource: 3,
       resource: 4,
       runtime_fixture: 1,
@@ -23,7 +22,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
   alias Matara.WorkProjections
 
   @tag :tmp_dir
-  test "a child runner sees its own work across REST, storage and History",
+  test "a child Worker reads only its own input Files, and Asks its customer",
        %{tmp_dir: tmp_dir} do
     projections = WorkProjections.start()
     {owner_user, owner} = owner_fixture()
@@ -57,7 +56,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
 
     resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => first})
 
-    %{"id" => order_id, "root_item_id" => root} =
+    %{"root_item_id" => root} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor_id,
         "revision_id" => revision,
@@ -77,101 +76,47 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
 
     viewer = user_token(user(:viewer)).token
 
-    root_item = "/items/#{root}"
-    resource(first_worker, :post, root_item <> "/actions/commit", %{"understanding" => "Ready"})
+    assert {:ok, first_scope} = CrossContext.authenticate_token(first_worker)
+    assert {:ok, _} = Work.act(first_scope, root, "commit", %{"understanding" => "Ready"})
 
-    %{"id" => child_id} =
-      resource(first_worker, :post, root_item <> "/children", %{
-        "supplying_station_id" => second,
-        "title" => "Child",
-        "request" => "Prepare the child work",
-        "budget_nano" => 10,
-        "attachments" => [%{"label" => "Child", "file_sha256" => visible}]
-      })
+    assert {:ok, %{id: child_id}} =
+             Work.create_child(first_scope, root, %{
+               "supplying_station_id" => second,
+               "title" => "Child",
+               "request" => "Prepare the child work",
+               "budget_nano" => 10,
+               "attachments" => [%{"label" => "Child", "file_sha256" => visible}]
+             })
+
+    child_id = to_string(child_id)
 
     worker =
       runtime_resource(runtime, :post, "/items/#{child_id}/runner-token", %{"run" => 1})["token"]
 
-    assert resource(worker, :get, "/orders/#{order_id}")["id"] == order_id
-    assert resource(worker, :get, "/orders") == []
-
-    assert %{"data" => [%{"id" => ^child_id}], "next_after" => nil} =
-             worker
-             |> request(:get, "/orders/#{order_id}/items?limit=1")
-             |> json_response(200)
-
-    assert %{"id" => ^child_id} = resource(worker, :get, "/items/#{child_id}")
-
-    assert_error_sent 404, fn -> request(worker, :get, "/items/#{root}") end
-
-    assert_error_sent 404, fn -> request(first_worker, :get, "/items/#{child_id}") end
-
-    assert [
-             %{"id" => ^first} = peer,
-             %{"id" => ^second, "prompt" => "Supplier prompt"}
-           ] = resource(worker, :get, stations)
-
-    for key <- ["prompt", "setup", "extensions", "mcp_servers"],
-        do: refute(Map.has_key?(peer, key))
+    assert worker |> attachment(visible) |> response(200) == "child attachment"
+    assert worker |> attachment(hidden) |> response(404)
+    assert worker |> attachment(archive) |> response(404)
 
     assert [%{"id" => ^first, "prompt" => "Customer prompt"}, _] =
              resource(viewer, :get, stations)
 
-    assert worker |> request(:get, files <> "/#{hidden}") |> response(404)
-    assert worker |> request(:get, files <> "/#{visible}") |> response(200) == "child attachment"
-
-    assert Enum.map(resource(worker, :get, files), & &1["sha256"]) == [visible]
-    assert worker |> request(:get, files <> "/#{archive}") |> response(404)
-
-    assert [%{"name" => "assigned", "file_sha256" => ^archive}] = resource(worker, :get, skills)
-    assert resource(first_worker, :get, skills) == []
-    assert_error_sent 404, fn -> request(first_worker, :get, skills <> "/assigned") end
     assert_error_sent 404, fn -> request(viewer, :get, skills <> "/assigned") end
     assert viewer |> request(:get, files <> "/#{archive}") |> response(404)
     assert viewer |> request(:get, files <> "/#{hidden}") |> response(200) == "root attachment"
 
-    assert {:ok, first_scope} = CrossContext.authenticate_token(first_worker)
     assert {:ok, worker_scope} = CrossContext.authenticate_token(worker)
-    assert {:ok, _} = Work.post_ask(first_scope, root, %{"text" => "Private root Ask"})
-    WorkProjections.settle(projections)
-
-    assert [%{"seq" => child_seq, "work_item_id" => ^child_id}] =
-             resource(worker, :get, "/orders/#{order_id}/history?limit=1")
-
-    assert {:ok, _} =
-             Work.post_ask(first_scope, root, %{"text" => "Another private root Ask"})
-
     ask_attrs = %{"text" => "Child Ask", "wait" => true}
     assert {:ok, %{id: ask}} = Work.post_ask(worker_scope, child_id, ask_attrs)
-    ask = to_string(ask)
     WorkProjections.settle(projections)
 
-    assert [%{"id" => ^ask, "item_id" => ^child_id, "text" => "Child Ask"}] =
-             resource(worker, :get, "/orders/#{order_id}/asks?limit=1")
+    assert {:ok, %{state: :answered}} =
+             Work.post_answer(first_scope, to_string(ask), %{"answer" => "Yes"})
+  end
 
-    assert [%{"work_item_id" => ^child_id, "kind" => "ask_asked"}] =
-             resource(worker, :get, "/orders/#{order_id}/history?after=#{child_seq}")
-
-    assert %{"data" => [%{"id" => ^ask, "regarding_id" => nil}], "next_after" => nil} =
-             first_worker
-             |> request(:get, "/orders/#{order_id}/asks?state=open&addressed_to=me&limit=1")
-             |> json_response(200)
-
-    assert [] =
-             resource(
-               first_worker,
-               :get,
-               "/orders/#{order_id}/asks?state=open&addressed_to=me&after=#{ask}&limit=1"
-             )
-
-    assert first_worker |> request(:get, "/orders/#{order_id}/questions") |> response(404)
-
-    assert first_worker
-           |> request(:put, "/questions/#{ask}/answer", %{"answer" => "Yes"})
-           |> response(404)
-
-    assert %{"id" => ^ask, "answer" => "Yes", "state" => "answered", "regarding_id" => nil} =
-             resource(first_worker, :put, "/asks/#{ask}/answer", %{"answer" => "Yes"})
+  defp attachment(token, sha256) do
+    build_conn()
+    |> put_req_header("authorization", "Bearer #{token}")
+    |> get("/worker/v1/attachments/#{sha256}")
   end
 
   defp upload_skill(scope, revision, tmp_dir) do

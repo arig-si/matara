@@ -33,8 +33,8 @@ defmodule MataraWeb.Router do
     plug :accept_rest_json
   end
 
-  pipeline :rest_bearer do
-    plug MataraWeb.Plugs.BearerAuth
+  pipeline :user_bearer do
+    plug MataraWeb.Plugs.UserApiAuth
   end
 
   pipeline :runtime_bearer do
@@ -54,7 +54,7 @@ defmodule MataraWeb.Router do
   end
 
   scope "/", MataraWeb, log: false do
-    pipe_through :rest_bearer
+    pipe_through :user_bearer
 
     match :*, "/mcp", CustomerMcp.Transport, []
   end
@@ -81,7 +81,7 @@ defmodule MataraWeb.Router do
       get "/openapi.json", RenderSpec, []
 
       scope "/", V1, log: false do
-        pipe_through :rest_bearer
+        pipe_through :user_bearer
 
         get "/extensions", ExtensionController, :index
         put "/extensions/:identifier", ExtensionController, :update
@@ -125,11 +125,8 @@ defmodule MataraWeb.Router do
         get "/orders/:id", OrderController, :show
         get "/orders/:id/items", ItemController, :index
         get "/items/:id", ItemController, :show
-        post "/items/:id/inbox", RunnerController, :read_inbox
         get "/items/:id/children", ItemController, :children
-        post "/items/:id/children", ItemController, :create_child
         post "/items/:id/actions/:action", ItemController, :act
-        post "/items/:item_id/blockers", BlockerController, :create
         post "/items/:item_id/blockers/:id/clear", BlockerController, :clear
         get "/orders/:id/asks", AskController, :index
         put "/asks/:id/answer", AskController, :answer
@@ -143,7 +140,7 @@ defmodule MataraWeb.Router do
 
     # Downloads and wake streams use their own response content types.
     scope "/", V1, log: false do
-      pipe_through :rest_bearer
+      pipe_through :user_bearer
 
       get "/floors/:id/files/:sha256", FileController, :show
       get "/revisions/:id/skills/:name", SkillController, :show

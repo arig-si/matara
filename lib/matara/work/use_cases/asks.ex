@@ -26,8 +26,7 @@ defmodule Matara.Work.UseCases.Asks do
              [:state, :addressed_to]
            ),
          {:ok, page} <-
-           scope
-           |> Queries.Asks.listable()
+           Views.Ask
            |> where([ask], ask.work_order_id == ^id)
            |> where_state(filters[:state])
            |> where_addressed(filters[:addressed_to], scope)

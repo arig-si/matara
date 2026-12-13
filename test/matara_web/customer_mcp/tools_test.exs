@@ -611,7 +611,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   defp get_item(scope, id) do
-    {:ok, WorkJson.work_item_detail(CrossContext.get_item!(scope, id), scope)}
+    {:ok, WorkJson.work_item_detail(CrossContext.get_item!(scope, id))}
   end
 
   defp act(scope, id, action, attrs) do

@@ -5,7 +5,7 @@ defmodule MataraWeb.Rest.Schemas do
   alias OpenApiSpex.Reference
   alias OpenApiSpex.Schema
 
-  @actions ~w(commit push_back amend return accept reject cancel change_budget retry)
+  @actions ~w(amend accept reject cancel change_budget retry)
 
   def components do
     item = item_fields()
@@ -70,7 +70,6 @@ defmodule MataraWeb.Rest.Schemas do
           %{
             id: id(),
             name: required_text(200),
-            revision_id: %{id() | description: "Revision visible to the runner."},
             default_revision_id: id(),
             default_revision_number: integer(1),
             top_group_name: key()
@@ -107,8 +106,7 @@ defmodule MataraWeb.Rest.Schemas do
           })
         ),
       "Group" => object(Map.merge(group_fields(), %{id: id(), revision_id: id()})),
-      "Station" => station_response(:definition),
-      "RunnerStationTopology" => station_response(:runner),
+      "Station" => station_response(),
       "Profile" => object(profile_fields(), Map.keys(profile_fields()) -- [:harness_settings]),
       "StationSetup" =>
         object(%{
@@ -118,12 +116,6 @@ defmodule MataraWeb.Rest.Schemas do
           skills: array(object(%{name: key(), sha256: text(64), size: integer(0)}))
         }),
       "RunnerWorkItem" => runner_work_item(item),
-      "Inbox" =>
-        object(%{
-          entries: array(object(%{seq: integer(1), text: text()})),
-          pending: integer(0),
-          text: text()
-        }),
       "SpendReceipt" =>
         object(
           Map.merge(item, %{
@@ -149,7 +141,6 @@ defmodule MataraWeb.Rest.Schemas do
           }),
           Map.keys(item) ++ [:created_at, :state_changed_at, :approval_waiting]
         ),
-      "PushBackItem" => object(Map.put(item, :handoff_rounds, integer(0))),
       "ChildAllocation" =>
         item
         |> Map.take([:id, :parent_id, :station_id, :title, :state, :budget_nano, :spent_nano])
@@ -459,18 +450,14 @@ defmodule MataraWeb.Rest.Schemas do
 
   defp item_detail(item) do
     fields = Map.merge(item, %{request: required_text(100_000), approval_waiting: boolean()})
-    allocation = %{held_nano: integer(0), unallocated_nano: %Schema{type: :integer}}
 
-    object(
-      Map.merge(fields, Map.put(allocation, :setup_output, setup_output())),
-      Map.keys(fields)
-    )
+    object(Map.put(fields, :setup_output, setup_output()), Map.keys(fields))
   end
 
   defp setup_output do
     %{
       nullable(text(2_000))
-      | description: "User only. Null unless the Runtime raised a gave_up Blocker."
+      | description: "Null unless the Runtime raised a gave_up Blocker."
     }
   end
 
@@ -570,19 +557,14 @@ defmodule MataraWeb.Rest.Schemas do
     object(%{data: array(ref(resource)), next_after: nullable(extension_identifier())})
   end
 
-  defp station_response(kind) do
+  defp station_response do
     fields =
       Map.merge(station_fields(), %{
         id: id(),
         revision_id: id(),
-        profiles: array(ref("Profile"))
+        profiles: array(ref("Profile")),
+        mcp_servers: array(mcp_server([:name, :url, :headers]))
       })
-
-    fields =
-      case kind do
-        :definition -> Map.put(fields, :mcp_servers, array(mcp_server([:name, :url, :headers])))
-        :runner -> Map.drop(fields, [:mcp_servers, :extensions, :setup])
-      end
 
     object(fields, Map.keys(fields) -- [:prompt])
   end

@@ -6,9 +6,11 @@ defmodule Matara.AskTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
+  alias Matara.Work.Views
   alias Matara.WorkProjections
 
   test "submitter and other Owners can answer customer Asks while Stations answer their own" do
@@ -67,8 +69,7 @@ defmodule Matara.AskTest do
     assert {:ok, %{data: [_, _]}} = Work.list_asks(other_member, order, %{})
     assert {:error, {:forbidden, _}} = Work.answer_ask(other_member, customer_ask, reply)
 
-    assert {:ok, %{data: [%{id: ^internal_ask}]}} =
-             Work.list_asks(lead_runner, order, open_for_me)
+    assert Work.ask_addressed_to?(Repo.get!(Views.Ask, internal_ask), lead_runner)
 
     assert {:error, {:forbidden, _}} = Work.answer_ask(build_runner, internal_ask, reply)
     assert {:error, {:forbidden, _}} = Work.answer_ask(lead_runner, customer_ask, reply)

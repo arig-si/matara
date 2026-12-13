@@ -134,16 +134,10 @@ defmodule Matara.Work.WaitingTest do
       assert {:ok, %{data: []}} =
                Work.list_addressed_open_asks(ctx.stranger, ctx.work_order_id, %{})
 
-      assert {:ok, page} = Work.list_addressed_open_asks(ctx.supplier, ctx.work_order_id, %{})
-      assert ids(page) == [ctx.to_lead]
-
       {:ok, _} = Work.answer_ask(ctx.member, ctx.to_member, %{"answer" => "Back"})
 
       assert {:ok, %{data: []}} =
                Work.list_addressed_open_asks(ctx.member, ctx.work_order_id, %{})
-
-      assert {:ok, page} = Work.list_addressed_open_asks(ctx.packer, ctx.work_order_id, %{})
-      assert ids(page) == [ctx.to_packer]
 
       assert {:error, :not_found} =
                Work.list_addressed_open_asks(ctx.member, "wo_nope", %{})
@@ -159,7 +153,6 @@ defmodule Matara.Work.WaitingTest do
 
       assert oldest_at == member_ask.asked_at
       assert [] = Repo.all(Asks.open_addressed_by_work_order(ctx.stranger))
-      assert [] = Repo.all(Asks.open_addressed_by_work_order(ctx.supplier))
     end
   end
 

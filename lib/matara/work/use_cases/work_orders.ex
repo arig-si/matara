@@ -43,8 +43,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
          {:ok, filters} <-
            Input.parse_input(page, [floor_id: :id, order: ~w(asc desc)], [:floor_id, :order]),
          {:ok, page} <-
-           scope
-           |> Queries.WorkOrders.listable()
+           Views.WorkOrder
            |> Queries.WorkOrders.with_root()
            |> where_floor(filters[:floor_id])
            |> Page.paginate(:id, page, & &1, Ids.work_order_id_format(), direction(filters)) do
@@ -97,7 +96,6 @@ defmodule Matara.Work.UseCases.WorkOrders do
          {:ok, query} <-
            other.entries
            |> Queries.WorkOrders.history()
-           |> Queries.WorkOrders.readable_history(scope)
            |> Queries.WorkOrders.where_kinds(page["kind"], other.kinds),
          {:ok, page} <-
            query

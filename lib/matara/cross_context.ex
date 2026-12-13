@@ -15,8 +15,8 @@ defmodule Matara.CrossContext do
   alias Matara.Work
 
   def list_floors(scope, page) do
-    with {:ok, page} <- Floors.list_floors(scope, page, Revisions.visible_floor_ids(scope)) do
-      {:ok, %{page | data: add_revisions(scope, page.data)}}
+    with {:ok, page} <- Floors.list_floors(scope, page) do
+      {:ok, %{page | data: add_revision_numbers(page.data)}}
     end
   end
 
@@ -25,29 +25,10 @@ defmodule Matara.CrossContext do
          do: {:ok, %{page | data: add_revision_numbers(page.data)}}
   end
 
-  defp add_revisions(scope, floors),
-    do: floors |> add_revision_numbers() |> add_visible_revisions(scope)
-
   defp add_revision_numbers(floors) do
     numbers = floors |> Enum.map(& &1.default_revision_id) |> Revisions.revision_numbers()
     Enum.map(floors, &Map.put(&1, :default_revision_number, numbers[&1.default_revision_id]))
   end
-
-  defp add_visible_revisions(floors, %Scope{kind: :runner} = scope) do
-    visible = Revisions.visible_revision_ids(scope, Enum.map(floors, & &1.id))
-
-    Enum.map(floors, fn floor ->
-      floor |> Map.put(:revision_id, visible[floor.id]) |> drop_hidden_default()
-    end)
-  end
-
-  defp add_visible_revisions(floors, _scope), do: floors
-
-  defp drop_hidden_default(%{default_revision_id: default, revision_id: visible} = floor)
-       when default != visible,
-       do: Map.drop(floor, [:default_revision_id, :default_revision_number])
-
-  defp drop_hidden_default(floor), do: floor
 
   def list_floor_rows(scope, limit) do
     with {:ok, %{data: floors, more?: more?}} <- Floors.list_floors_by_name(scope, limit),
@@ -151,17 +132,11 @@ defmodule Matara.CrossContext do
     end
   end
 
-  def list_floor_files(scope, floor_id, page) do
-    if Revisions.floor_visible?(scope, floor_id),
-      do: Floors.list_files(scope, floor_id, page, Work.attached_files(scope)),
-      else: {:error, :not_found}
-  end
+  def list_floor_files(scope, floor_id, page),
+    do: Floors.list_files(scope, floor_id, page, Work.attached_files(scope))
 
-  def get_floor_file(scope, floor_id, sha256) do
-    if Revisions.floor_visible?(scope, floor_id),
-      do: Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope)),
-      else: {:error, :not_found}
-  end
+  def get_floor_file(scope, floor_id, sha256),
+    do: Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope))
 
   def create_repository(scope, work_item_id, attrs) do
     with {:ok, work_order} <- Work.authorize_repository_creation(scope, work_item_id),
