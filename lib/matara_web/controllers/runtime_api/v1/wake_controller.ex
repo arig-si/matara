@@ -1,4 +1,4 @@
-defmodule MataraWeb.Rest.V1.WakeController do
+defmodule MataraWeb.RuntimeApi.V1.WakeController do
   use MataraWeb, :controller
 
   import MataraWeb.Rest.Schemas, only: [ref: 1]
@@ -8,7 +8,6 @@ defmodule MataraWeb.Rest.V1.WakeController do
   alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Rest.Errors
-  alias MataraWeb.Rest.Schemas
   alias OpenApiSpex.Operation
   alias OpenApiSpex.Schema
 
@@ -20,8 +19,9 @@ defmodule MataraWeb.Rest.V1.WakeController do
     defstruct [:scope, :item_id, :wake, :revision]
   end
 
-  def show(conn, %{"id" => id}) do
+  def show(conn, _params) do
     scope = conn.assigns.current_scope
+    id = scope.subject_id
 
     with :ok <- Work.subscribe_inbox(scope, id),
          {:ok, %{work_order_id: work_order_id}} <- Work.get_worker_wake(scope, id),
@@ -48,7 +48,7 @@ defmodule MataraWeb.Rest.V1.WakeController do
       operationId: "wake",
       summary: "Stream Work Item wakes",
       description: """
-      Requires the runner bearer for this item. Each connection starts with a state
+      Requires the runner bearer, which names the Work Item. Each connection starts with a state
       snapshot followed by `approval_changed`, which carries `{"revision":n}`.
       The revision is the latest answer or closure History sequence for the item,
       or zero, and later increases produce another hint. Each SSE event has one
@@ -57,7 +57,6 @@ defmodule MataraWeb.Rest.V1.WakeController do
       connection. `accepted` and `cancelled` carry their state and end the stream.
       A keep-alive comment is sent after five seconds without a History notification.
       """,
-      parameters: [Operation.parameter(:id, :path, Schemas.id(), "Work Item ID", required: true)],
       responses: %{
         200 =>
           Operation.response("Wake stream", "text/event-stream", %Schema{

@@ -1653,6 +1653,58 @@ paths:
           description: Invalid request fields
       summary: Append transcript
       tags: []
+  /runtime/v1/runner/wake:
+    get:
+      callbacks: {}
+      deprecated: false
+      description: |
+        Requires the runner bearer, which names the Work Item. Each connection starts with a state
+        snapshot followed by `approval_changed`, which carries `{"revision":n}`.
+        The revision is the latest answer or closure History sequence for the item,
+        or zero, and later increases produce another hint. Each SSE event has one
+        JSON data line. State changes carry `{"state":"<state>"}`. The `inbox` event
+        carries `{"pending":n}` when the count changes to a positive integer, including on
+        connection. `accepted` and `cancelled` carry their state and end the stream.
+        A keep-alive comment is sent after five seconds without a History notification.
+      operationId: wake
+      parameters: []
+      responses:
+        "200":
+          content:
+            text/event-stream:
+              schema:
+                example: |+
+                  event: state
+                  data: {"state":"in_work"}
+
+                  event: approval_changed
+                  data: {"revision":0}
+
+                  event: inbox
+                  data: {"pending":1}
+
+                type: string
+          description: Wake stream
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Authentication required
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Runner token required
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Item not found
+      summary: Stream Work Item wakes
+      tags: []
   /runtime/v1/runner/work-item:
     get:
       callbacks: {}

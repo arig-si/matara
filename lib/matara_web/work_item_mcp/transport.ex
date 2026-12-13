@@ -5,7 +5,6 @@ defmodule MataraWeb.WorkItemMcp.Transport do
 
   alias Anubis.MCP.Error
   alias Anubis.Server.Transport.StreamableHTTP.Plug, as: StreamableHTTP
-  alias Matara.Access.Scope
   alias Matara.Runtime
   alias MataraWeb.Endpoint
   alias MataraWeb.Rest.Errors
@@ -15,10 +14,9 @@ defmodule MataraWeb.WorkItemMcp.Transport do
   @transport StreamableHTTP.init(server: MataraWeb.WorkItemMcp.Server)
 
   def call(conn, _opts) do
-    id = conn.path_params["id"]
+    %{subject_id: id} = scope = conn.assigns.current_scope
 
-    with %Scope{kind: :runner, subject_id: ^id} = scope <- conn.assigns.current_scope,
-         true <- get_req_header(conn, "origin") in [[], [Endpoint.url()]],
+    with true <- get_req_header(conn, "origin") in [[], [Endpoint.url()]],
          :ok <- allow_method(conn),
          {:ok, conn} <- bind_session(conn, id, get_req_header(conn, @session_header)),
          {:ok, conn} <- decode_request(conn),
@@ -27,8 +25,6 @@ defmodule MataraWeb.WorkItemMcp.Transport do
       |> register_before_send(&empty_accepted_response/1)
       |> StreamableHTTP.call(@transport)
     else
-      %Scope{kind: :runner} -> Errors.context(conn, :not_found)
-      %Scope{} -> Errors.context(conn, :forbidden)
       false -> Errors.context(conn, :forbidden)
       {:error, reason} -> Errors.context(conn, reason)
       {:response, conn} -> conn
@@ -40,7 +36,7 @@ defmodule MataraWeb.WorkItemMcp.Transport do
   defp empty_accepted_response(%{status: 202} = conn), do: %{conn | resp_body: ""}
   defp empty_accepted_response(conn), do: conn
 
-  # Tool responses travel on POST. Runner wake notifications use the wake endpoint.
+  # Tool responses travel on POST. Runner wake notifications use the Runtime API.
   defp allow_method(%{method: method}) when method in ["POST", "DELETE"], do: :ok
 
   defp allow_method(conn) do

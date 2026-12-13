@@ -109,11 +109,10 @@ defmodule MataraWeb.Rest.InboxTest do
     act = fn scope, action, attrs -> act(ctx, scope, action, attrs) end
     server = start_supervised!({Bandit, plug: MataraWeb.Endpoint, port: 0, startup_log: false})
     {:ok, {_address, port}} = ThousandIsland.listener_info(server)
-    url = "http://127.0.0.1:#{port}/rest/v1/items"
+    url = "http://127.0.0.1:#{port}/runtime/v1/runner/wake"
     headers = [authorization: "Bearer #{token}", accept: "text/event-stream"]
-    assert Req.get!("#{url}/#{Ecto.UUID.generate()}/wake", headers: headers).status == 404
 
-    stream = Req.get!("#{url}/#{id}/wake", headers: headers, into: :self)
+    stream = Req.get!(url, headers: headers, into: :self)
     assert stream.status == 200
     assert ["text/event-stream" <> _] = Req.Response.get_header(stream, "content-type")
     baseline = frame("approval_changed", %{revision: 0})
@@ -142,7 +141,7 @@ defmodule MataraWeb.Rest.InboxTest do
     await_frames(stream, terminal)
     assert next_chunk(stream) == [:done]
 
-    body = Req.get!("#{url}/#{id}/wake", headers: headers).body
+    body = Req.get!(url, headers: headers).body
 
     assert body ==
              frame("state", %{state: "cancelled"}) <>
@@ -150,10 +149,10 @@ defmodule MataraWeb.Rest.InboxTest do
   end
 
   test "wake ends the stream when its runner token is gone without a revocation notice", ctx do
-    %{runner: runner, item_id: id, token: token} = ctx
+    %{runner: runner, token: token} = ctx
     server = start_supervised!({Bandit, plug: MataraWeb.Endpoint, port: 0, startup_log: false})
     {:ok, {_address, port}} = ThousandIsland.listener_info(server)
-    url = "http://127.0.0.1:#{port}/rest/v1/items/#{id}/wake"
+    url = "http://127.0.0.1:#{port}/runtime/v1/runner/wake"
     headers = [authorization: "Bearer #{token}", accept: "text/event-stream"]
 
     stream = Req.get!(url, headers: headers, into: :self)
@@ -182,7 +181,7 @@ defmodule MataraWeb.Rest.InboxTest do
 
     server = start_supervised!({Bandit, plug: MataraWeb.Endpoint, port: 0, startup_log: false})
     {:ok, {_address, port}} = ThousandIsland.listener_info(server)
-    url = "http://127.0.0.1:#{port}/rest/v1#{item_path}/wake"
+    url = "http://127.0.0.1:#{port}/runtime/v1/runner/wake"
     headers = [authorization: "Bearer #{runner}", accept: "text/event-stream"]
     stream = Req.get!(url, headers: headers, into: :self)
     initial_state = frame("state", %{state: "in_handoff"})
