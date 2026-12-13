@@ -60,7 +60,7 @@
 
   let { order, timeline, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget }: Props = $props()
 
-  const chart = $derived(timeline ? timelineChart(timeline) : null)
+  const chart = $derived(timeline ? timelineChart(timeline, order.todayHref) : null)
 
   let reason = $state('')
   let budget = $state('')

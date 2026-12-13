@@ -38,12 +38,11 @@ defmodule MataraWeb.Volt.ServerRenderTest do
           station: nil,
           root: false,
           blocked: false,
-          href: "/orders/o1?item=#{attrs.id}",
           startedAt: start,
           endedAt: nil,
           pausedAt: nil,
           blockedAt: nil,
-          states: [],
+          inWork: nil,
           working: [],
           needsYou: [],
           blocks: []
@@ -55,27 +54,33 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     timeline = %{
       startedAt: start,
       now: minute.(65),
+      rootStates: [
+        %{state: "in_work", from: start, to: minute.(5)},
+        %{state: "paused", from: minute.(5), to: nil}
+      ],
       items: [
         item.(%{
           id: "root",
           title: "Ship it",
           station: "builder",
           root: true,
-          states: [
-            %{state: "in_work", from: start, to: minute.(5)},
-            %{state: "in_review", from: minute.(5), to: minute.(60)},
-            %{state: "in_work", from: minute.(60), to: nil}
-          ],
-          working: [%{from: start, to: minute.(5)}, %{from: minute.(60), to: nil}]
+          pausedAt: minute.(5),
+          inWork: [%{from: start, to: minute.(5)}]
         }),
         item.(%{
           id: "child",
           title: "Check it",
           station: "tester",
           blocked: true,
-          blockedAt: minute.(4),
-          working: [%{from: minute.(2), to: minute.(4)}],
-          blocks: [%{from: minute.(4), to: minute.(5)}]
+          blockedAt: minute.(2),
+          blocks: [%{from: minute.(2), to: minute.(5)}]
+        }),
+        item.(%{
+          id: "late",
+          title: "Retry it",
+          station: "tester",
+          inWork: [%{from: minute.(60), to: nil}],
+          working: [%{from: minute.(60), to: nil}]
         })
       ]
     }
@@ -102,7 +107,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ ~s(href="/orders/o1?item=child")
     assert html =~ "builder"
     assert html =~ "Check it, tester, Blocked"
-    assert html =~ "delivered, waiting for you"
+    assert html =~ "paused, out of budget"
     assert html =~ "55 min"
     assert html =~ "Now 11:05"
   end

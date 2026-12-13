@@ -71,8 +71,11 @@ defmodule MataraWeb.Dev.OrderLiveTest do
       work(ctx, ctx.runner, root_id)
       settle(ctx)
 
-      assert %{"now" => now, "items" => [%{"root" => true, "working" => [_], "blocks" => []}]} =
-               timeline(view)
+      assert %{
+               "now" => now,
+               "rootStates" => [%{"state" => "in_handoff"}, %{"state" => "in_work", "to" => nil}],
+               "items" => [%{"root" => true, "working" => [_], "inWork" => [_], "blocks" => []}]
+             } = timeline(view)
 
       assert is_integer(now)
 
@@ -98,12 +101,10 @@ defmodule MataraWeb.Dev.OrderLiveTest do
                "root" => false,
                "blocked" => true,
                "blocks" => [%{"to" => nil}],
-               "blockedAt" => blocked_at,
-               "href" => href
+               "blockedAt" => blocked_at
              } = item
 
       assert is_integer(blocked_at)
-      assert href == "/orders/#{ctx.order.id}?item=#{child.id}"
 
       {:ok, _} = Work.act(ctx.customer, root_id, "cancel", %{})
       settle(ctx)

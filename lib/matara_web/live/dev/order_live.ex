@@ -204,7 +204,7 @@ defmodule MataraWeb.Dev.OrderLive do
         now: if(summary.items.now != [], do: Enum.join(summary.items.now, ", "))
       },
       actionable: actionable?(summary),
-      todayHref: "/orders/#{order_id}"
+      todayHref: ~p"/orders/#{order_id}"
     }
   end
 
@@ -214,28 +214,37 @@ defmodule MataraWeb.Dev.OrderLive do
     %{
       startedAt: unix_ms(gantt.started_at),
       now: unix_ms(gantt.now),
-      items: Enum.map(gantt.work_items, &timeline_item(&1, gantt.order_id))
+      rootStates: Enum.flat_map(gantt.work_items, &root_states/1),
+      items: Enum.map(gantt.work_items, &timeline_item/1)
     }
   end
 
-  defp timeline_item(item, order_id) do
+  defp root_states(%{root?: true, states: states}),
+    do: for(s <- states, do: Map.put(interval(s.from, s.to), :state, s.state))
+
+  defp root_states(_item), do: []
+
+  defp timeline_item(item) do
     %{
       id: item.id,
       title: item.title,
       station: item.station,
       root: item.root?,
       blocked: item.blocked?,
-      href: "/orders/#{order_id}?item=#{item.id}",
       startedAt: unix_ms(item.started_at),
       endedAt: unix_ms(item.ended_at),
       pausedAt: unix_ms(item.paused_at),
       blockedAt: unix_ms(item.blocked_at),
-      states: for(s <- item.states, do: Map.put(interval(s.from, s.to), :state, s.state)),
+      inWork: in_work(item.states),
       working: for(w <- item.working, do: interval(w.from, w.to)),
       needsYou: for({from, to} <- item.needs_you, do: interval(from, to)),
       blocks: for(b <- item.blocks, do: interval(b.from, b.to))
     }
   end
+
+  defp in_work([]), do: nil
+
+  defp in_work(states), do: for(%{state: "in_work"} = s <- states, do: interval(s.from, s.to))
 
   defp interval(from, to), do: %{from: unix_ms(from), to: unix_ms(to)}
 

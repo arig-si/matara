@@ -64,7 +64,7 @@
     const tops = rows.map((row) => row.getBoundingClientRect().top + window.scrollY)
     let running = 0
     const starts = rows.map((row) => (running = Math.max(running, Number(row.dataset.from))))
-    const pin = (parseFloat(getComputedStyle(head!).top) || 0) + head!.offsetHeight
+    const pin = head!.offsetHeight
     const first = tops[0] ?? 0
     const final = tops[tops.length - 1] ?? 0
     const maxScroll = document.documentElement.scrollHeight - window.innerHeight
@@ -161,7 +161,7 @@
 </script>
 
 <div bind:this={root} style:--gantt-window-start={start}>
-  <div bind:this={head} class="sticky top-[var(--gantt-pin-top,0px)] z-20 border-b-2 border-sand-200 bg-card px-2 pt-2 pb-2.5">
+  <div bind:this={head} class="sticky top-0 z-20 border-b-2 border-sand-200 bg-card px-2 pt-2 pb-2.5">
     <div class="flex justify-between pb-1.5 text-xs tabular-nums">
       <b>{layout.timeAt(start, 'start')}</b>
       <span class="text-muted-foreground">{windowMinutes} min window</span>

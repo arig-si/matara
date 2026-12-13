@@ -1,3 +1,4 @@
+import { navigate } from '../shared/links'
 import type { GanttGap, GanttLane, GanttSegment, GanttSegmentKind, GanttTask } from '../../design-system'
 
 interface Interval {
@@ -11,12 +12,11 @@ export interface TimelineItem {
   station: string | null
   root: boolean
   blocked: boolean
-  href: string
   startedAt: number
   endedAt: number | null
   pausedAt: number | null
   blockedAt: number | null
-  states: (Interval & { state: string })[]
+  inWork: Interval[] | null
   working: Interval[]
   needsYou: Interval[]
   blocks: Interval[]
@@ -25,6 +25,7 @@ export interface TimelineItem {
 export interface OrderTimelineProps {
   startedAt: number
   now: number | null
+  rootStates: (Interval & { state: string })[]
   items: TimelineItem[]
 }
 
@@ -38,11 +39,8 @@ const until = (intervals: Interval[], end: number): Span[] => intervals.map(({ f
 
 function workSpans(item: TimelineItem, end: number): Span[] {
   const working = until(item.working, end)
-  if (!item.states.length) return working
-  const inWork = until(
-    item.states.filter((s) => s.state === 'in_work'),
-    end,
-  )
+  if (!item.inWork) return working
+  const inWork = until(item.inWork, end)
   return working.flatMap(([from, to]) =>
     inWork
       .map(([start, stop]): Span => [Math.max(from, start), Math.min(to, stop)])
@@ -68,8 +66,8 @@ function merged(spans: Span[]): Span[] {
   return result
 }
 
-function reasonAt(root: TimelineItem | undefined, time: number): string {
-  const state = root?.states.find((s) => s.from <= time && time <= (s.to ?? time))?.state
+function reasonAt(rootStates: OrderTimelineProps['rootStates'], time: number): string {
+  const state = rootStates.find((s) => s.from <= time && time <= (s.to ?? time))?.state
   if (state === 'in_handoff') return 'waiting for the Floor to commit'
   if (state === 'paused') return 'paused, out of budget'
   if (state === 'in_review') return 'delivered, waiting for you'
@@ -79,16 +77,15 @@ function reasonAt(root: TimelineItem | undefined, time: number): string {
 function idleGaps(timeline: OrderTimelineProps, active: Span[], end: number): GanttGap[] {
   if (!active.length) return []
   const edges = [timeline.startedAt, ...merged(active).flat(), end]
-  const root = timeline.items.find((item) => item.root)
   const gaps: GanttGap[] = []
   for (let i = 0; i + 1 < edges.length; i += 2) {
     const [from, to] = [edges[i], edges[i + 1]]
-    if (to - from >= SHORTEST_GAP) gaps.push({ start: at(from), end: at(to), reason: reasonAt(root, (from + to) / 2) })
+    if (to - from >= SHORTEST_GAP) gaps.push({ start: at(from), end: at(to), reason: reasonAt(timeline.rootStates, (from + to) / 2) })
   }
   return gaps
 }
 
-export function timelineChart(timeline: OrderTimelineProps) {
+export function timelineChart(timeline: OrderTimelineProps, orderHref: string) {
   const last = Math.max(
     timeline.startedAt,
     ...timeline.items.flatMap((item) => [item.endedAt, ...item.working.map((w) => w.to)].map((t) => t ?? 0)),
@@ -106,7 +103,7 @@ export function timelineChart(timeline: OrderTimelineProps) {
       name,
       detail: item.root ? undefined : (item.station ?? undefined),
       mark: item.blocked ? 'Blocked' : undefined,
-      link: { href: item.href },
+      link: navigate(`${orderHref}?item=${item.id}`),
     })
 
     const spans = spansOf(item, end)
