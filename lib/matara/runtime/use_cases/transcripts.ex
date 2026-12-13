@@ -4,6 +4,7 @@ defmodule Matara.Runtime.UseCases.Transcripts do
   import Ecto.Query
   import Matara.Input, only: [parse_input: 3, parse_counter: 2, invalid_input: 2]
 
+  alias Matara.Access.Scope
   alias Matara.Repo
   alias Matara.Runtime
   alias Matara.Runtime.TranscriptPart
@@ -15,7 +16,7 @@ defmodule Matara.Runtime.UseCases.Transcripts do
   @cut ~s({"kind":"cut","reason":"transcript over 64 MB"}\n)
   @receipt ~w(id seq work_item_id attempt turn size created_at)a
 
-  def append_transcript(work_item_id, attrs) do
+  def append_transcript(%Scope{}, work_item_id, attrs) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
          do: append(item, attrs)
   end

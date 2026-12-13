@@ -2,6 +2,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Access.Tokens
   alias Matara.Accounts
   alias Matara.ByID
@@ -68,7 +69,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
     record_run(runner.subject_id)
 
     {:ok, :created, request} =
-      Runtime.raise_approval_request(runner.subject_id, %{
+      Runtime.raise_approval_request(Scope.system(), runner.subject_id, %{
         "run" => 1,
         "request_id" => Ecto.UUID.generate(),
         "tool_name" => "Bash",
@@ -183,7 +184,9 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
 
     test "a closed request is not answered", ctx do
       request = raise_request(ctx.supplier)
-      {:ok, _} = Runtime.close_approval_request(ctx.root, request.id, %{"run" => 1})
+
+      {:ok, _} =
+        Runtime.close_approval_request(Scope.system(), ctx.root, request.id, %{"run" => 1})
 
       assert {:error, {:rule, "ApprovalRequest closed: callback lost"}} =
                Runtime.answer_approval_request(ctx.member, request.id, %{"action" => "reject"})
@@ -194,7 +197,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
       {:ok, _} = Runtime.answer_approval_request(ctx.member, request.id, %{"action" => "reject"})
 
       assert {:ok, %{state: "answered"}} =
-               Runtime.close_approval_request(ctx.root, request.id, %{"run" => 1})
+               Runtime.close_approval_request(Scope.system(), ctx.root, request.id, %{"run" => 1})
 
       assert [] = history("approval_request_closed")
     end
@@ -266,7 +269,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
       request = raise_request(ctx.supplier)
       other_item = raise_request(ctx.packer)
       CrossContext.subscribe_history(ctx.member, ctx.work_order_id)
-      {:ok, _} = Runtime.mint_runner_token(ctx.root, %{"run" => 2})
+      {:ok, _} = Runtime.mint_runner_token(Scope.system(), ctx.root, %{"run" => 2})
 
       assert {:ok, %{state: "closed", close_reason: "session_lost"}} = read(ctx, request)
       assert {:ok, %{state: "waiting"}} = read(ctx, other_item)
@@ -281,7 +284,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
       request = raise_request(ctx.supplier)
       other_item = raise_request(ctx.packer)
 
-      {:ok, %{token: raw}} = Runtime.mint_runner_token(ctx.root, %{"run" => 1})
+      {:ok, %{token: raw}} = Runtime.mint_runner_token(Scope.system(), ctx.root, %{"run" => 1})
       {:ok, token} = Tokens.fetch_by_raw(raw)
       {:ok, _} = Runtime.revoke_runner_token(ctx.owner, token)
 

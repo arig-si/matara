@@ -23,8 +23,9 @@ defmodule Matara.Accounts do
 
   def authenticate_token(%AccessToken{} = token), do: token_scope(token)
 
-  def authenticate_runtime_token(%AccessToken{principal: principal}) do
-    with {:ok, %RuntimePrincipal{}} <- RuntimePrincipal.from_principal(principal), do: :ok
+  def authenticate_runtime_token(%AccessToken{id: token_id, principal: principal}) do
+    with {:ok, %RuntimePrincipal{}} <- RuntimePrincipal.from_principal(principal),
+         do: {:ok, %Scope{kind: :runtime, token_id: token_id}}
   end
 
   def scope_for_user(%User{} = user) do

@@ -1,5 +1,5 @@
 defmodule MataraWeb.RuntimeApi.V1.TranscriptController do
-  use MataraWeb.Rest.Controller, scope: false
+  use MataraWeb.Rest.Controller
 
   import MataraWeb.Rest.Schemas, only: [counter: 1]
 
@@ -10,8 +10,8 @@ defmodule MataraWeb.RuntimeApi.V1.TranscriptController do
 
   plug :require_json_object
 
-  def create(conn, _params),
-    do: respond(conn, Runtime.append_transcript(conn.assigns.work_item_id, conn.body_params))
+  def create(conn, scope, _params),
+    do: respond(conn, Runtime.append_transcript(scope, scope.subject_id, conn.body_params))
 
   def open_api_operation(:create) do
     fields = %{

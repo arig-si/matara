@@ -4,6 +4,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   import Matara.CrossContext, only: [authenticate_token: 1]
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
@@ -604,7 +605,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   end
 
   defp runner(item) do
-    assert {:ok, %{token: token}} = Runtime.mint_runner_token(item, %{"run" => 1})
+    assert {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), item, %{"run" => 1})
     assert {:ok, scope} = authenticate_token(token)
     scope
   end
@@ -634,12 +635,12 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   end
 
   defp report_state(item, attrs) do
-    with {:ok, runner} <- Runtime.report_state(item, attrs),
+    with {:ok, runner} <- Runtime.report_state(Scope.system(), item, attrs),
          do: {:ok, WorkJson.runner(runner)}
   end
 
   defp report_session(item, attrs) do
-    with {:ok, runner} <- Runtime.report_session(item, attrs),
+    with {:ok, runner} <- Runtime.report_session(Scope.system(), item, attrs),
          do: {:ok, WorkJson.runner(runner)}
   end
 
@@ -668,7 +669,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
         "arguments" => %{"private" => "Do not expose"}
       }
 
-      assert {:ok, :created, approval} = Runtime.raise_approval_request(item, attrs)
+      assert {:ok, :created, approval} =
+               Runtime.raise_approval_request(Scope.system(), item, attrs)
+
       approval
     end
   end

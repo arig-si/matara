@@ -24,23 +24,23 @@ defmodule Matara.Runtime.UseCases.Approvals do
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
 
-  def raise_approval_request(work_item_id, attrs) do
+  def raise_approval_request(%Scope{}, work_item_id, attrs) do
     with {:ok, item} <- Work.find_work_item(work_item_id), do: raise_request(item, attrs)
   end
 
-  def get_runner_approval_request(work_item_id, id, attrs) do
+  def get_runner_approval_request(%Scope{}, work_item_id, id, attrs) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
          {:ok, run} <- query_run(attrs["run"]),
          do: get_request(item, id, run)
   end
 
-  def close_approval_request(work_item_id, id, attrs) do
+  def close_approval_request(%Scope{}, work_item_id, id, attrs) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
          {:ok, %{run: run}} <- parse_input(attrs, run: :integer),
          do: close_request(item, id, run)
   end
 
-  def record_untranslatable_permission(work_item_id, attrs) do
+  def record_untranslatable_permission(%Scope{}, work_item_id, attrs) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
          do: record_untranslatable(item, attrs)
   end

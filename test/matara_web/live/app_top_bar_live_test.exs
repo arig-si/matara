@@ -4,6 +4,7 @@ defmodule MataraWeb.AppTopBarLiveTest do
   import Phoenix.LiveViewTest
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -101,14 +102,14 @@ defmodule MataraWeb.AppTopBarLiveTest do
   end
 
   defp runner(%{root_item_id: root}) do
-    assert {:ok, %{token: token}} = Runtime.mint_runner_token(root, %{"run" => 1})
+    assert {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), root, %{"run" => 1})
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
   end
 
   defp raise_approval(%{root_item_id: item}) do
     assert {:ok, :created, _} =
-             Runtime.raise_approval_request(item, %{
+             Runtime.raise_approval_request(Scope.system(), item, %{
                "run" => 1,
                "request_id" => Ecto.UUID.generate(),
                "tool_name" => "record",

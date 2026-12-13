@@ -1,5 +1,5 @@
 defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
-  use MataraWeb.Rest.Controller, scope: false
+  use MataraWeb.Rest.Controller
 
   import MataraWeb.Rest.Operations, only: [write: 5]
   import MataraWeb.Rest.Schemas, only: [object: 1]
@@ -12,28 +12,29 @@ defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
 
   plug :require_json_object
 
-  def create(conn, _params) do
-    case Runtime.raise_approval_request(conn.assigns.work_item_id, conn.body_params) do
+  def create(conn, scope, _params) do
+    case Runtime.raise_approval_request(scope, scope.subject_id, conn.body_params) do
       {:ok, :created, record} -> respond(conn, {:ok, record}, :created)
       {:ok, :existing, record} -> respond(conn, {:ok, record})
       {:error, _} = error -> error
     end
   end
 
-  def show(conn, %{id: id}) do
-    item_id = conn.assigns.work_item_id
-    respond(conn, Runtime.get_runner_approval_request(item_id, id, conn.query_params))
+  def show(conn, scope, %{id: id}) do
+    item_id = scope.subject_id
+    respond(conn, Runtime.get_runner_approval_request(scope, item_id, id, conn.query_params))
   end
 
-  def close(conn, %{id: id}) do
-    item_id = conn.assigns.work_item_id
-    respond(conn, Runtime.close_approval_request(item_id, id, conn.body_params))
+  def close(conn, scope, %{id: id}) do
+    item_id = scope.subject_id
+    respond(conn, Runtime.close_approval_request(scope, item_id, id, conn.body_params))
   end
 
-  def record_diagnostic(conn, %{request_id: request_id}) do
+  def record_diagnostic(conn, scope, %{request_id: request_id}) do
+    item_id = scope.subject_id
     attrs = Map.put(conn.body_params, "request_id", request_id)
 
-    with :ok <- Runtime.record_untranslatable_permission(conn.assigns.work_item_id, attrs) do
+    with :ok <- Runtime.record_untranslatable_permission(scope, item_id, attrs) do
       send_resp(conn, :no_content, "")
     end
   end

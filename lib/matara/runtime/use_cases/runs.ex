@@ -52,13 +52,13 @@ defmodule Matara.Runtime.UseCases.Runs do
          do: Queries.Runs.extension(scope, item, identifier)
   end
 
-  def report_heartbeat(work_item_id, attrs) do
+  def report_heartbeat(%Scope{}, work_item_id, attrs) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
          {:ok, run} <- RunReport.heartbeat(attrs),
          do: store_heartbeat(item, run)
   end
 
-  def list_runs(floor_id, page) do
+  def list_runs(%Scope{}, floor_id, page) do
     with {:ok, floor_id} <- existing_floor(floor_id),
          {:ok, page} <-
            Work.list_work_item_states_on_floor(floor_id, Queries.Runs.unsettled_ids(), page) do
@@ -70,15 +70,15 @@ defmodule Matara.Runtime.UseCases.Runs do
     end
   end
 
-  def park_runner(work_item_id) do
+  def park_runner(%Scope{}, work_item_id) do
     with {:ok, item} <- Work.find_work_item(work_item_id), do: park(item)
   end
 
-  def clear_parked(work_item_id) do
+  def clear_parked(%Scope{}, work_item_id) do
     with {:ok, item} <- Work.find_work_item(work_item_id), do: unpark(item)
   end
 
-  def report_state(work_item_id, attrs) do
+  def report_state(%Scope{}, work_item_id, attrs) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
          {:ok, facts} <- RunReport.state(attrs),
          {:ok, row} <- store_state(item, facts),
@@ -87,7 +87,7 @@ defmodule Matara.Runtime.UseCases.Runs do
          do: {:ok, Queries.Runs.current_run_for(item)}
   end
 
-  def report_session(work_item_id, attrs) do
+  def report_session(%Scope{}, work_item_id, attrs) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
          {:ok, facts, output} <- RunReport.session(attrs),
          {:ok, row} <- store_session(item, facts, output),
@@ -134,7 +134,7 @@ defmodule Matara.Runtime.UseCases.Runs do
     end
   end
 
-  def mint_runner_token(work_item_id, attrs) do
+  def mint_runner_token(%Scope{}, work_item_id, attrs) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
          {:ok, %{run: run}} <- Input.parse_input(attrs, run: :positive),
          do: mint_token(item, run)

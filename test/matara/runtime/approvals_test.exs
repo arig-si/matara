@@ -2,6 +2,7 @@ defmodule Matara.Runtime.ApprovalsTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -42,15 +43,20 @@ defmodule Matara.Runtime.ApprovalsTest do
   end
 
   setup ctx do
-    {:ok, _current_run} = Runtime.report_state(ctx.root, %{"value" => "running", "run" => 1})
+    {:ok, _current_run} =
+      Runtime.report_state(Scope.system(), ctx.root, %{"value" => "running", "run" => 1})
+
     :ok
   end
 
   defp report_running(ctx, run),
-    do: {:ok, _} = Runtime.report_state(ctx.root, %{"value" => "running", "run" => run})
+    do:
+      {:ok, _} =
+        Runtime.report_state(Scope.system(), ctx.root, %{"value" => "running", "run" => run})
 
   defp raise_request(ctx, extra \\ %{}) do
     Runtime.raise_approval_request(
+      Scope.system(),
       ctx.root,
       Map.merge(
         %{
@@ -96,15 +102,15 @@ defmodule Matara.Runtime.ApprovalsTest do
       assert ^fenced = raise_request(ctx, %{"request_id" => Ecto.UUID.generate()})
 
       assert ^fenced =
-               Runtime.get_runner_approval_request(ctx.root, older.id, %{
+               Runtime.get_runner_approval_request(Scope.system(), ctx.root, older.id, %{
                  "run" => "1"
                })
 
       assert ^fenced =
-               Runtime.close_approval_request(ctx.root, older.id, %{"run" => 1})
+               Runtime.close_approval_request(Scope.system(), ctx.root, older.id, %{"run" => 1})
 
       assert ^fenced =
-               Runtime.record_untranslatable_permission(ctx.root, %{
+               Runtime.record_untranslatable_permission(Scope.system(), ctx.root, %{
                  "run" => 1,
                  "request_id" => Ecto.UUID.generate(),
                  "tool_name" => "Bash"
@@ -126,10 +132,10 @@ defmodule Matara.Runtime.ApprovalsTest do
       assert ^early = raise_request(ctx, huge)
 
       assert ^early =
-               Runtime.close_approval_request(ctx.root, older.id, %{"run" => 2})
+               Runtime.close_approval_request(Scope.system(), ctx.root, older.id, %{"run" => 2})
 
       assert ^early =
-               Runtime.get_runner_approval_request(ctx.root, older.id, %{
+               Runtime.get_runner_approval_request(Scope.system(), ctx.root, older.id, %{
                  "run" => "2"
                })
 
@@ -144,7 +150,7 @@ defmodule Matara.Runtime.ApprovalsTest do
 
     test "closes the waiting requests of older Runs when its token is minted", ctx do
       {:ok, :created, older} = raise_request(ctx)
-      assert {:ok, _token} = Runtime.mint_runner_token(ctx.root, %{"run" => 2})
+      assert {:ok, _token} = Runtime.mint_runner_token(Scope.system(), ctx.root, %{"run" => 2})
 
       assert %{state: "closed", close_reason: "session_lost"} =
                Repo.get!(ApprovalRequest, older.id)
@@ -158,7 +164,7 @@ defmodule Matara.Runtime.ApprovalsTest do
       report_running(ctx, 2)
 
       assert {:error, :not_found} =
-               Runtime.get_runner_approval_request(ctx.root, older.id, %{
+               Runtime.get_runner_approval_request(Scope.system(), ctx.root, older.id, %{
                  "run" => "2"
                })
     end
@@ -205,12 +211,13 @@ defmodule Matara.Runtime.ApprovalsTest do
       {:ok, :created, request} = raise_request(ctx)
 
       assert {:ok, ^request} =
-               Runtime.get_runner_approval_request(ctx.root, request.id, %{
+               Runtime.get_runner_approval_request(Scope.system(), ctx.root, request.id, %{
                  "run" => "1"
                })
 
       assert {:error, :not_found} =
                Runtime.get_runner_approval_request(
+                 Scope.system(),
                  ctx.root,
                  Ecto.UUID.generate(),
                  %{"run" => "1"}
@@ -222,10 +229,10 @@ defmodule Matara.Runtime.ApprovalsTest do
       assert {:ok, 0} = Runtime.approval_revision(ctx.supplier, ctx.root)
 
       assert {:ok, %{state: "closed", close_reason: "callback_lost"}} =
-               Runtime.close_approval_request(ctx.root, request.id, %{"run" => 1})
+               Runtime.close_approval_request(Scope.system(), ctx.root, request.id, %{"run" => 1})
 
       assert {:ok, %{state: "closed"}} =
-               Runtime.close_approval_request(ctx.root, request.id, %{"run" => 1})
+               Runtime.close_approval_request(Scope.system(), ctx.root, request.id, %{"run" => 1})
 
       assert [entry] = history("approval_request_closed")
       assert entry.detail["close_reason"] == "callback_lost"
@@ -240,7 +247,7 @@ defmodule Matara.Runtime.ApprovalsTest do
       )
 
       assert {:ok, %{state: "answered"}} =
-               Runtime.close_approval_request(ctx.root, request.id, %{"run" => 1})
+               Runtime.close_approval_request(Scope.system(), ctx.root, request.id, %{"run" => 1})
 
       assert [] = history("approval_request_closed")
     end
@@ -248,7 +255,7 @@ defmodule Matara.Runtime.ApprovalsTest do
 
   test "an untranslatable permission writes a History entry", ctx do
     assert :ok =
-             Runtime.record_untranslatable_permission(ctx.root, %{
+             Runtime.record_untranslatable_permission(Scope.system(), ctx.root, %{
                "run" => 1,
                "request_id" => Ecto.UUID.generate(),
                "tool_name" => "Bash"
@@ -265,12 +272,12 @@ defmodule Matara.Runtime.ApprovalsTest do
     assert ^ended = raise_request(ctx, %{"request_id" => Ecto.UUID.generate()})
 
     assert ^ended =
-             Runtime.get_runner_approval_request(ctx.root, request.id, %{
+             Runtime.get_runner_approval_request(Scope.system(), ctx.root, request.id, %{
                "run" => "1"
              })
 
     assert ^ended =
-             Runtime.close_approval_request(ctx.root, request.id, %{"run" => 1})
+             Runtime.close_approval_request(Scope.system(), ctx.root, request.id, %{"run" => 1})
 
     assert ^ended = Runtime.approval_revision(ctx.supplier, ctx.root)
   end

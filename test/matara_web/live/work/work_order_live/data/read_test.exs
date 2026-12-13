@@ -3,6 +3,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
   import Matara.WorkOrderPageFixtures
 
+  alias Matara.Access.Scope
   alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Work.WorkOrderLive.Data.Read
@@ -249,7 +250,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       work(ctx, child_runner, child.id)
 
       {:ok, _} =
-        Runtime.report_session(child.id, %{
+        Runtime.report_session(Scope.system(), child.id, %{
           "status" => "gave_up",
           "run" => 1,
           "reason" => "Station setup failed (exit status 7)."

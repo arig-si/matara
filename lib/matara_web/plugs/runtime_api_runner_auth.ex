@@ -19,8 +19,8 @@ defmodule MataraWeb.Plugs.RuntimeApiRunnerAuth do
     conn = put_resp_header(conn, "cache-control", "no-store")
 
     with {:ok, token} <- BearerAuth.bearer_token(conn),
-         {:ok, %Scope{kind: :runner, subject_id: id}} <- CrossContext.authenticate_token(token) do
-      assign(conn, :work_item_id, id)
+         {:ok, %Scope{kind: :runner} = scope} <- CrossContext.authenticate_token(token) do
+      assign(conn, :current_scope, scope)
     else
       {:ok, %Scope{}} -> refuse(conn)
       {:error, :forbidden} -> refuse(conn)

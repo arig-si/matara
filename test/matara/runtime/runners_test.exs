@@ -2,6 +2,7 @@ defmodule Matara.Runtime.RunnersTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -57,14 +58,14 @@ defmodule Matara.Runtime.RunnersTest do
   end
 
   defp running(ctx, run),
-    do: Runtime.report_state(ctx.root, %{"value" => "running", "run" => run})
+    do: Runtime.report_state(Scope.system(), ctx.root, %{"value" => "running", "run" => run})
 
   describe "report_heartbeat/3" do
     test "keeps the heartbeat in the Work Item's row and appends no event", ctx do
       before = version(ctx.work_order)
 
       assert {:ok, %CurrentRun{heard: %{"run" => 0, "at" => at}}} =
-               Runtime.report_heartbeat(ctx.root, %{"run" => 0})
+               Runtime.report_heartbeat(Scope.system(), ctx.root, %{"run" => 0})
 
       assert {:ok, _at, 0} = DateTime.from_iso8601(at)
       assert version(ctx.work_order) == before
@@ -74,18 +75,19 @@ defmodule Matara.Runtime.RunnersTest do
       assert {:ok, _} = running(ctx, 2)
 
       assert {:error, :conflict} =
-               Runtime.report_heartbeat(ctx.root, %{"run" => 1})
+               Runtime.report_heartbeat(Scope.system(), ctx.root, %{"run" => 1})
 
       assert %{heard: nil} = row(ctx.root)
 
       assert {:ok, %{heard: %{"run" => 3}}} =
-               Runtime.report_heartbeat(ctx.root, %{"run" => 3})
+               Runtime.report_heartbeat(Scope.system(), ctx.root, %{"run" => 3})
     end
 
     test "needs a valid report", ctx do
-      assert {:error, :not_found} = Runtime.report_heartbeat("nope", %{"run" => 0})
+      assert {:error, :not_found} =
+               Runtime.report_heartbeat(Scope.system(), "nope", %{"run" => 0})
 
-      assert {:error, %Ecto.Changeset{}} = Runtime.report_heartbeat(ctx.root, %{})
+      assert {:error, %Ecto.Changeset{}} = Runtime.report_heartbeat(Scope.system(), ctx.root, %{})
       assert row(ctx.root) == nil
     end
 
@@ -93,7 +95,7 @@ defmodule Matara.Runtime.RunnersTest do
       assert {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
 
       assert {:ok, %CurrentRun{heard: nil}} =
-               Runtime.report_heartbeat(ctx.root, %{"run" => 0})
+               Runtime.report_heartbeat(Scope.system(), ctx.root, %{"run" => 0})
 
       assert row(ctx.root) == nil
     end
@@ -102,29 +104,31 @@ defmodule Matara.Runtime.RunnersTest do
   describe "park_runner/2 and clear_parked/2" do
     test "marks the runner parked in its Run until it asks for anything", ctx do
       assert {:ok, %{parked: %{"run" => 0, "since" => since}} = parked} =
-               Runtime.park_runner(ctx.root)
+               Runtime.park_runner(Scope.system(), ctx.root)
 
       assert CurrentRun.parked_since(parked) == since
-      assert {:ok, %{parked: %{"since" => ^since}}} = Runtime.park_runner(ctx.root)
+
+      assert {:ok, %{parked: %{"since" => ^since}}} =
+               Runtime.park_runner(Scope.system(), ctx.root)
 
       assert {:ok, moved_on} = running(ctx, 1)
       assert CurrentRun.parked_since(moved_on) == nil
 
-      assert {:ok, %{parked: %{"run" => 1}}} = Runtime.park_runner(ctx.root)
-      assert {:ok, %{parked: nil}} = Runtime.clear_parked(ctx.root)
-      assert {:ok, %{parked: nil}} = Runtime.clear_parked(ctx.root)
+      assert {:ok, %{parked: %{"run" => 1}}} = Runtime.park_runner(Scope.system(), ctx.root)
+      assert {:ok, %{parked: nil}} = Runtime.clear_parked(Scope.system(), ctx.root)
+      assert {:ok, %{parked: nil}} = Runtime.clear_parked(Scope.system(), ctx.root)
     end
 
     test "keeps a paused Work Item's runner parked", ctx do
-      assert {:ok, _} = Runtime.park_runner(ctx.root)
+      assert {:ok, _} = Runtime.park_runner(Scope.system(), ctx.root)
       Repo.update_all(where(WorkItem, id: ^ctx.root), set: [state: "paused"])
 
-      assert {:ok, %{parked: %{"run" => 0}}} = Runtime.clear_parked(ctx.root)
+      assert {:ok, %{parked: %{"run" => 0}}} = Runtime.clear_parked(Scope.system(), ctx.root)
     end
 
     test "leaves an ended Work Item unparked", ctx do
       assert {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
-      assert {:ok, %{parked: nil}} = Runtime.park_runner(ctx.root)
+      assert {:ok, %{parked: nil}} = Runtime.park_runner(Scope.system(), ctx.root)
     end
   end
 
@@ -138,20 +142,20 @@ defmodule Matara.Runtime.RunnersTest do
       assert %{"run" => 1, "crashes" => 0, "waiting_for" => nil, "reason" => nil} = actual
 
       assert {:ok, %{state: %{"since" => ^since, "crashes" => 2}}} =
-               Runtime.report_state(ctx.root, %{
+               Runtime.report_state(Scope.system(), ctx.root, %{
                  "value" => "running",
                  "run" => 1,
                  "crashes" => 2
                })
 
       assert {:ok, %{state: %{"since" => ^since, "crashes" => 2, "run" => 1}}} =
-               Runtime.report_state(ctx.root, %{"value" => "running"})
+               Runtime.report_state(Scope.system(), ctx.root, %{"value" => "running"})
 
       assert {:ok, %{run: 2, state: %{"since" => later}}} = running(ctx, 2)
       assert later != since
 
       assert {:ok, %{state: %{"value" => "image_incompatible", "reason" => "Too old"}}} =
-               Runtime.report_state(ctx.root, %{
+               Runtime.report_state(Scope.system(), ctx.root, %{
                  "value" => "image_incompatible",
                  "run" => 2,
                  "reason" => " Too old "
@@ -167,18 +171,20 @@ defmodule Matara.Runtime.RunnersTest do
     end
 
     test "keeps a minted Run when a report has none", ctx do
-      {:ok, _token} = Runtime.mint_runner_token(ctx.root, %{"run" => 2})
+      {:ok, _token} = Runtime.mint_runner_token(Scope.system(), ctx.root, %{"run" => 2})
 
-      assert {:ok, %{run: 2}} = Runtime.report_state(ctx.root, %{"value" => "running"})
+      assert {:ok, %{run: 2}} =
+               Runtime.report_state(Scope.system(), ctx.root, %{"value" => "running"})
+
       assert {:error, :conflict} = running(ctx, 1)
     end
 
     test "needs a Work Item and a valid report", ctx do
       assert {:error, :not_found} =
-               Runtime.report_state("nope", %{"value" => "running"})
+               Runtime.report_state(Scope.system(), "nope", %{"value" => "running"})
 
       assert {:error, %Ecto.Changeset{} = changeset} =
-               Runtime.report_state(ctx.root, %{"value" => "waiting"})
+               Runtime.report_state(Scope.system(), ctx.root, %{"value" => "waiting"})
 
       assert %{waiting_for: [_]} = errors_on(changeset)
     end
@@ -189,20 +195,20 @@ defmodule Matara.Runtime.RunnersTest do
       report = %{"status" => "working", "run" => 0, "turn" => 1}
 
       assert {:ok, %{session: %{"status" => "working", "turn" => 1, "since" => since}}} =
-               Runtime.report_session(ctx.root, report)
+               Runtime.report_session(Scope.system(), ctx.root, report)
 
       assert {:ok, %{session: %{"since" => ^since}}} =
-               Runtime.report_session(ctx.root, report)
+               Runtime.report_session(Scope.system(), ctx.root, report)
 
       assert {:ok, %{session: %{"turn" => 2, "since" => later}}} =
-               Runtime.report_session(ctx.root, %{report | "turn" => 2})
+               Runtime.report_session(Scope.system(), ctx.root, %{report | "turn" => 2})
 
       assert later != since
     end
 
     test "keeps the setup output of a runner that gave up", ctx do
       assert {:ok, runner} =
-               Runtime.report_session(ctx.root, %{
+               Runtime.report_session(Scope.system(), ctx.root, %{
                  "status" => "gave_up",
                  "run" => 0,
                  "reason" => "Setup failed",
@@ -213,7 +219,7 @@ defmodule Matara.Runtime.RunnersTest do
       refute runner.setup_output_ciphertext =~ "npm"
 
       assert {:ok, runner} =
-               Runtime.report_session(ctx.root, %{"status" => "idle", "run" => 0})
+               Runtime.report_session(Scope.system(), ctx.root, %{"status" => "idle", "run" => 0})
 
       assert CurrentRun.setup_output(runner) == nil
     end
@@ -222,7 +228,7 @@ defmodule Matara.Runtime.RunnersTest do
       assert {:ok, _} = running(ctx, 2)
 
       assert {:error, :conflict} =
-               Runtime.report_session(ctx.root, %{"status" => "idle", "run" => 1})
+               Runtime.report_session(Scope.system(), ctx.root, %{"status" => "idle", "run" => 1})
     end
 
     test "needs a valid report", ctx do
@@ -230,6 +236,7 @@ defmodule Matara.Runtime.RunnersTest do
 
       assert {:error, %Ecto.Changeset{} = changeset} =
                Runtime.report_session(
+                 Scope.system(),
                  ctx.root,
                  Map.put(report, "setup_output", "x")
                )

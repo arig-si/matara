@@ -1,5 +1,5 @@
 defmodule MataraWeb.RuntimeApi.V1.RunnerController do
-  use MataraWeb.Rest.Controller, scope: false
+  use MataraWeb.Rest.Controller
 
   import MataraWeb.Rest.Operations, only: [write: 4]
 
@@ -15,20 +15,20 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
 
   plug :require_json_object when action != :report_session
 
-  def heartbeat(conn, _params) do
+  def heartbeat(conn, scope, _params) do
     with {:ok, current_run} <-
-           Runtime.report_heartbeat(conn.assigns.work_item_id, conn.body_params),
+           Runtime.report_heartbeat(scope, scope.subject_id, conn.body_params),
          do: respond(conn, {:ok, WorkJson.runner(current_run)})
   end
 
-  def park(conn, _params) do
-    with {:ok, _current_run} <- Runtime.park_runner(conn.assigns.work_item_id),
+  def park(conn, scope, _params) do
+    with {:ok, _current_run} <- Runtime.park_runner(scope, scope.subject_id),
          do: send_resp(conn, 204, "")
   end
 
-  def report_session(conn, _params) do
+  def report_session(conn, scope, _params) do
     with_private_body(conn, fn conn, attrs ->
-      with {:ok, current_run} <- Runtime.report_session(conn.assigns.work_item_id, attrs),
+      with {:ok, current_run} <- Runtime.report_session(scope, scope.subject_id, attrs),
            do: respond(conn, {:ok, WorkJson.runner(current_run)})
     end)
   end

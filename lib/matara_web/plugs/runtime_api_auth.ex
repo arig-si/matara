@@ -16,8 +16,8 @@ defmodule MataraWeb.Plugs.RuntimeApiAuth do
     conn = put_resp_header(conn, "cache-control", "no-store")
 
     with {:ok, token} <- BearerAuth.bearer_token(conn),
-         :ok <- CrossContext.authenticate_runtime_token(token) do
-      conn
+         {:ok, scope} <- CrossContext.authenticate_runtime_token(token) do
+      assign(conn, :current_scope, scope)
     else
       {:error, :forbidden} ->
         conn
