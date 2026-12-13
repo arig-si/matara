@@ -39,8 +39,6 @@ defmodule MataraWeb.Rest.V1.StationController do
          do: render(conn, :show, station: station)
   end
 
-  def setup(conn, scope, %{id: id}), do: respond(conn, Revisions.station_setup(scope, id))
-
   def open_api_operation(:index) do
     station = %Schema{oneOf: [Schemas.ref("Station"), Schemas.ref("RunnerStationTopology")]}
 
@@ -70,6 +68,4 @@ defmodule MataraWeb.Rest.V1.StationController do
         "Deletes a Station in an editable Revision subject to Root Station restrictions."
     )
   end
-
-  def open_api_operation(:setup), do: Operations.read(:station_setup, "StationSetup", [:id])
 end

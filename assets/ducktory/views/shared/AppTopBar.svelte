@@ -15,32 +15,26 @@
   import { navigate } from './links'
 
   interface Props {
-    section: 'orders' | 'floors' | null
-    needsYou: number
+    links: { label: string; href: string; current: boolean; count: number }[]
     email: string | null
   }
 
-  let { section, needsYou, email }: Props = $props()
+  let { links, email }: Props = $props()
 
   let logout = $state<HTMLFormElement>()
 
-  const links = $derived(
-    email
-      ? [
-          {
-            label: 'Work Orders',
-            link: navigate('/orders'),
-            current: section === 'orders',
-            count: needsYou,
-            countLabel: `Needs you: ${needsYou}`,
-          },
-          { label: 'Floors', link: navigate('/floors'), current: section === 'floors' },
-        ]
-      : [],
+  const topBarLinks = $derived(
+    links.map(({ label, href, current, count }) => ({
+      label,
+      link: navigate(href),
+      current,
+      count,
+      countLabel: `Needs you: ${count}`,
+    })),
   )
 </script>
 
-<TopBar home={navigate('/')} {links}>
+<TopBar home={navigate('/')} links={topBarLinks}>
   {#snippet end()}
     {#if email}
       <Menu>

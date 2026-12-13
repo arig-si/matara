@@ -121,14 +121,8 @@ defmodule Matara.Revisions.UseCases.Stations do
     end
   end
 
-  def runner_station(scope, id) do
-    with :ok <- Bodyguard.permit(Revisions, :runner_station, scope),
-         do: fetch_runner_station(scope, id)
-  end
-
-  def agent_configuration(scope, station_id, profile_name) do
-    with :ok <- Bodyguard.permit(Revisions, :agent_configuration, scope),
-         {:ok, station, revision} <- fetch_runner_station(scope, station_id),
+  def agent_configuration(%Scope{}, station_id, profile_name) do
+    with {:ok, station, revision} <- fetch_station(station_id),
          {:ok, group} <- fetch(in_revision(StationGroup, revision.id), station.group_id),
          {:ok, profile} <- Queries.Profiles.selected_profile(station.profiles, profile_name) do
       peers = Queries.Stations.handoff_destinations(station, group)
@@ -139,16 +133,13 @@ defmodule Matara.Revisions.UseCases.Stations do
          handoff_rounds: revision.handoff_rounds,
          station: assigned_station(station, profile),
          profile: profile,
-         stations: Enum.map(Repo.all(peers), &station_projection(&1, scope))
+         stations: Enum.map(Repo.all(peers), &peer_projection/1)
        }}
     end
   end
 
-  def mcp_server_for_runner(scope, item_id, name) do
-    with :ok <- Bodyguard.permit(Revisions, :resolve_mcp_server, scope),
-         %Scope{subject_id: ^item_id} <- scope,
-         {:ok, station, %Revision{frozen: true} = revision} <-
-           fetch_runner_station(scope, scope.station_id),
+  def station_mcp_server(%Scope{}, station_id, name) do
+    with {:ok, station, %Revision{frozen: true} = revision} <- fetch_station(station_id),
          %{"url" => url, "headers" => headers} <-
            Enum.find(station.mcp_servers, &(&1["name"] == name)) do
       {:ok, %{floor_id: revision.floor_id, url: url, headers: headers}}
@@ -158,23 +149,18 @@ defmodule Matara.Revisions.UseCases.Stations do
     end
   end
 
+  def fetch_station(id) do
+    with {:ok, station} <- fetch(Station, id),
+         {:ok, revision} <- fetch(Revision, station.revision_id),
+         do: {:ok, station, revision}
+  end
+
   defp secret_reference_names(revision_id) do
     revision_id
     |> Queries.Stations.mcp_secret_references()
     |> Enum.map(&elem(&1, 1))
     |> Enum.uniq()
     |> Enum.sort()
-  end
-
-  defp fetch_runner_station(scope, id) do
-    with %Scope{station_id: ^id} <- scope,
-         {:ok, station} <- fetch(Station, id),
-         {:ok, revision} <- fetch(visible_revisions(scope), station.revision_id) do
-      {:ok, station, revision}
-    else
-      %Scope{} -> {:error, :not_found}
-      {:error, _} = error -> error
-    end
   end
 
   defp assigned_station(station, profile) do
@@ -289,14 +275,7 @@ defmodule Matara.Revisions.UseCases.Stations do
   end
 
   defp station_projection(station, %Scope{kind: :runner, station_id: station_id})
-       when station.id != station_id do
-    station
-    |> station_topology()
-    |> Map.delete(:prompt)
-    |> Map.update!(:profiles, fn profiles ->
-      Enum.map(profiles, &Map.delete(&1, :harness_settings))
-    end)
-  end
+       when station.id != station_id, do: peer_projection(station)
 
   defp station_projection(station, %Scope{kind: :runner}), do: station_topology(station)
   defp station_projection(station, _scope), do: station_projection(station)
@@ -305,6 +284,15 @@ defmodule Matara.Revisions.UseCases.Stations do
     station
     |> station_topology()
     |> Map.merge(Map.take(station, [:mcp_servers, :extensions, :setup]))
+  end
+
+  defp peer_projection(station) do
+    station
+    |> station_topology()
+    |> Map.delete(:prompt)
+    |> Map.update!(:profiles, fn profiles ->
+      Enum.map(profiles, &Map.delete(&1, :harness_settings))
+    end)
   end
 
   defp station_topology(station) do

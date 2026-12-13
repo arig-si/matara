@@ -28,7 +28,7 @@ defmodule Matara.Runtime.UseCases.Runs do
          do: {:ok, Queries.Runs.with_run(view)}
   end
 
-  def get_runner_bootstrap(scope, work_item_id) do
+  def get_runner_work_item(scope, work_item_id) do
     with {:ok, view} <- Work.get_worker_view(scope, work_item_id),
          {:ok, item} <- Work.find_work_item(work_item_id) do
       station = Map.fetch!(Revisions.station_launch_details([item.station_id]), item.station_id)
@@ -46,10 +46,24 @@ defmodule Matara.Runtime.UseCases.Runs do
     end
   end
 
-  def extension_for_runner(scope, work_item_id, identifier) do
+  def get_runner_setup(scope, work_item_id) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
-         :ok <- Bodyguard.permit(Runtime, :read_extension, scope, item),
-         do: Queries.Runs.extension(scope, item, identifier)
+         do: Revisions.station_setup(scope, item.station_id)
+  end
+
+  def get_runner_skill_file(scope, work_item_id, name) do
+    with {:ok, item} <- Work.find_work_item(work_item_id),
+         do: Revisions.station_skill_file(scope, item.station_id, name)
+  end
+
+  def mcp_server_for_runner(scope, work_item_id, name) do
+    with {:ok, item} <- Work.find_work_item(work_item_id),
+         do: Revisions.station_mcp_server(scope, item.station_id, name)
+  end
+
+  def extension_for_runner(%Scope{}, work_item_id, identifier) do
+    with {:ok, item} <- Work.find_work_item(work_item_id),
+         do: Queries.Runs.extension(item, identifier)
   end
 
   def report_heartbeat(%Scope{}, work_item_id, attrs) do

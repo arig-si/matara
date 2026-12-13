@@ -28,7 +28,8 @@ importing one.
 
 One way for each need. The playground shows them working.
 
-- Links: spread `navigate(href)` or `patch(href)` from `views/shared/links.ts` onto an anchor. The LiveView sends the `href` of each row.
+- Navigation is always an anchor: spread `navigate(href)` or `patch(href)` from `views/shared/links.ts` onto it. The LiveView sends the `href` of each row.
+- A view is rendered through a `<View>Page.svelte` wrapper beside it, registered in `components.js`.
 - State in the URL: the LiveView reads it in `handle_params` and passes it as a prop.
 - HTTP requests that need the session and CSRF token (log out): `views/shared/HttpForm.svelte`.
 - Flash, the lost-connection notice and the top bar: `MataraWeb.Layouts.shell`. A view never renders them.

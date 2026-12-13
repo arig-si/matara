@@ -71,21 +71,11 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     }
   end
 
-  test "only the assigned runner bootstrap contains the Station script", context do
-    %{
-      child: child,
-      station: station,
-      item: item,
-      runner: runner,
-      lead_runner: lead_runner,
-      root: root
-    } =
-      context
-
-    assert response(request(lead_runner, :get, item <> "/agent"), 403)
+  test "only the Runner of the Work Item reads the Station script", context do
+    %{child: child, station: station, runner: runner, lead_runner: lead_runner} = context
 
     assert %{"station" => %{"id" => ^station, "setup" => @script}} =
-             resource(runner, :get, item <> "/agent")
+             runtime_resource(runner, :get, "/runner/work-item")
 
     {:ok, supplier_scope} = CrossContext.authenticate_token(runner)
     assert {:ok, view} = Runtime.get_runner_view(supplier_scope, child)
@@ -96,7 +86,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
       refute text =~ @script
     end
 
-    refute JSON.encode!(resource(lead_runner, :get, "/items/#{root}/agent")) =~ @script
+    refute JSON.encode!(runtime_resource(lead_runner, :get, "/runner/work-item")) =~ @script
   end
 
   test "a setup give-up tail stays private to Work Order viewers and clears with the Blocker",
