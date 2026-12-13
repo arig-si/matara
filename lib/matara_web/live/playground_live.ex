@@ -80,7 +80,8 @@ defmodule MataraWeb.PlaygroundLive do
   defp all("orders", now), do: Fixtures.orders(&opened("orders", &1), now)
   defp all("floors", now), do: Fixtures.floors(&opened("floors", &1), now)
 
-  defp opened(page, id), do: ~p"/dev/playground?#{[tab: "views", page: page, opened: id]}"
+  defp opened(page, id),
+    do: "/dev/playground?" <> URI.encode_query(opened: id, page: page, tab: "views")
 
   defp one_of(value, [default | _] = allowed), do: if(value in allowed, do: value, else: default)
 end
