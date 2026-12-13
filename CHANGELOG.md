@@ -10,6 +10,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Serve the new UI's sources through Volt's dev server (#188)
 - **Upgrade matarunner: old tokens fail, approvals need `run`.** Name the Runner in its token (#184)
 - **Upgrade matara-docker with Matara.** Give the Runtime its own API under /runtime/v1 (#183)
 - Move the runner into a Runtime context (#177)
