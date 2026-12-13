@@ -1,0 +1,8 @@
+/* The one global stylesheet. Import it once from the app entry. */
+@import "@ui-sdk/core/layer.css";
+@import "tailwindcss";
+@import "@fontsource-variable/outfit";
+@import "./tokens.css";
+@import "./theme.css";
+
+@source "./";
