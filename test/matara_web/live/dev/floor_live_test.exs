@@ -157,6 +157,19 @@ defmodule MataraWeb.Dev.FloorLiveTest do
     end
   end
 
+  test "closes the edit dialog when the Floor is deleted elsewhere", ctx do
+    {:ok, floor} = CrossContext.create_floor(ctx.customer, %{"name" => "Vanishing"})
+    {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{floor.id}")
+    render_hook(view, "open_edit", %{})
+
+    {:ok, _} = CrossContext.delete_floor(ctx.customer, Floors.get_floor!(ctx.customer, floor.id))
+
+    assert edit(view) == nil
+
+    assert LiveSvelte.Test.get_svelte(view, name: "PageNotices").props["flash"]["error"] ==
+             "This Floor no longer exists."
+  end
+
   test "answers not found for a deleted Floor", ctx do
     {:ok, floor} = CrossContext.create_floor(ctx.customer, %{"name" => "Gone"})
     {:ok, _} = ByID.mark_floor_deleted(ctx.customer, floor.id)

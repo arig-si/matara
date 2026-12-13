@@ -1,10 +1,13 @@
 <script lang="ts" module>
+  import type { Moment } from '../../design-system'
+
   export interface OrderSummaryProps {
     title: string
     floor: { name: string; href: string }
     submission: string
+    submitted: Moment
     step: { current: string; next: string | null; number: number | null; total: number | null }
-    state: { label: string; value: string; note: string | null }
+    state: { label: string; duration: string | null; ended: Moment | null; note: string | null }
     spent: string
     budget: string
     percentSpent: number
@@ -33,6 +36,7 @@
     Progress,
     StepLine,
     Textarea,
+    Timestamp,
   } from '../../design-system'
   import { navigate } from '../shared/links'
   import NotYet from '../shared/NotYet.svelte'
@@ -82,11 +86,14 @@
   <Card class="wrap-anywhere">
     <p class="text-sm text-muted-foreground">
       <a {...navigate(order.floor.href)} class="font-semibold underline decoration-brand decoration-2 underline-offset-4">{order.floor.name}</a>
-      · {order.submission}
+      · {order.submission}, <Timestamp {...order.submitted} />
     </p>
     <StepLine label="Progress of this Work Order" {...order.step} next={order.step.next ?? undefined} number={order.step.number ?? undefined} total={order.step.total ?? undefined} />
     <Facts>
-      <Fact label={order.state.label} value={order.state.value} note={order.state.note ?? undefined} />
+      {#snippet endedAt()}
+        {#if order.state.ended}<Timestamp {...order.state.ended} />{/if}
+      {/snippet}
+      <Fact label={order.state.label} value={order.state.duration ?? endedAt} note={order.state.note ?? undefined} />
       <Fact label="Spent" value="{order.spent} of {order.budget}" note={order.overBudget ? 'Over budget' : undefined} flagged={order.overBudget} class="min-w-44">
         <Progress label="Budget spent" value={order.percentSpent} valueText="{order.spent} of {order.budget}" tone={order.overBudget ? 'warning' : 'brand'} />
       </Fact>

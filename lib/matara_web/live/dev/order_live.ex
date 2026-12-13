@@ -9,6 +9,7 @@ defmodule MataraWeb.Dev.OrderLive do
   alias Matara.CrossContext
   alias Matara.Money
   alias Matara.Work
+  alias MataraWeb.Moment
   alias MataraWeb.OrderNotFoundError
   alias MataraWeb.Work.WorkOrderLive.Data.Source
   alias MataraWeb.Work.WorkOrderLive.Data.Summary
@@ -27,7 +28,7 @@ defmodule MataraWeb.Dev.OrderLive do
     socket = assign(socket, order_id: id)
 
     case read(socket) do
-      {:ok, summary} -> {:noreply, socket |> assign_summary(summary) |> follow()}
+      {:ok, read} -> {:noreply, socket |> assign_summary(read) |> follow()}
       {:error, _reason} -> raise OrderNotFoundError
     end
   end
@@ -92,7 +93,7 @@ defmodule MataraWeb.Dev.OrderLive do
       <LiveSvelte.svelte
         name="OrderSummary"
         id="order-summary"
-        props={%{order: props(@summary, @order_id), dialog: @dialog, error: @error}}
+        props={%{order: @order, dialog: @dialog, error: @error}}
         socket={@socket}
       />
     </Layouts.shell>
@@ -133,18 +134,31 @@ defmodule MataraWeb.Dev.OrderLive do
   end
 
   defp read(%{assigns: %{current_scope: scope, order_id: id}}) do
-    with {:ok, source} <- Source.load(scope, id, nil), do: {:ok, Summary.build(source)}
+    with {:ok, source} <- Source.load(scope, id, nil),
+         do: {:ok, {Summary.build(source), hd(source.events).at}}
   end
 
   defp refresh(socket) do
     case read(socket) do
-      {:ok, summary} -> assign_summary(socket, summary)
-      {:error, _reason} -> socket
+      {:ok, read} -> assign_summary(socket, read)
+      {:error, _reason} -> close_dialog(socket)
     end
   end
 
-  defp assign_summary(socket, summary),
-    do: assign(socket, summary: summary, page_title: summary.title)
+  defp assign_summary(socket, {summary, submitted_at}) do
+    socket =
+      assign(socket,
+        summary: summary,
+        order: props(summary, submitted_at, socket.assigns.order_id),
+        page_title: summary.title
+      )
+
+    if actionable?(summary), do: socket, else: close_dialog(socket)
+  end
+
+  defp close_dialog(socket), do: assign(socket, dialog: nil, error: nil)
+
+  defp actionable?(summary), do: summary.actionable? and is_nil(summary.ended_at)
 
   defp follow(%{assigns: %{following?: true}} = socket), do: socket
 
@@ -162,17 +176,20 @@ defmodule MataraWeb.Dev.OrderLive do
     socket
   end
 
-  defp props(summary, order_id) do
+  defp props(summary, submitted_at, order_id) do
     phase = summary.phase
+    now = DateTime.utc_now()
 
     %{
       title: summary.title,
       floor: %{name: summary.floor_name, href: "/dev/floors/#{summary.floor_id}"},
       submission: submission(summary),
+      submitted: Moment.props(submitted_at, now),
       step: %{current: phase.label, next: phase.next, number: phase.step, total: phase.steps},
       state: %{
         label: if(phase.duration, do: "#{phase.label} for", else: phase.label),
-        value: phase.duration || phase.at,
+        duration: phase.duration,
+        ended: Moment.props(summary.ended_at, now),
         note: phase.detail
       },
       spent: Money.format(summary.spent_nano),
@@ -184,7 +201,7 @@ defmodule MataraWeb.Dev.OrderLive do
         total: summary.items.total,
         now: if(summary.items.now != [], do: Enum.join(summary.items.now, ", "))
       },
-      actionable: summary.actionable? and is_nil(summary.ended_at),
+      actionable: actionable?(summary),
       todayHref: "/orders/#{order_id}"
     }
   end
@@ -193,7 +210,7 @@ defmodule MataraWeb.Dev.OrderLive do
     [
       summary.first_sentence,
       "Revision #{summary.revision}",
-      "submitted by #{summary.submitted_by}, #{summary.submitted_at}"
+      "submitted by #{summary.submitted_by}"
     ]
     |> Enum.reject(&is_nil/1)
     |> Enum.join(" · ")

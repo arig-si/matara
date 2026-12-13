@@ -72,7 +72,7 @@ defmodule MataraWeb.Dev.FloorLive do
 
     case with_floor(scope, id, &CrossContext.delete_floor(scope, &1)) do
       {:ok, _floor} ->
-        {:noreply, push_navigate(socket, to: "/dev/floors")}
+        {:noreply, socket |> assign(edit: nil) |> push_navigate(to: "/dev/floors")}
 
       {:error, reason} ->
         {:noreply, update(socket, :edit, &Data.Edit.not_deleted(&1, reason))}
@@ -125,9 +125,15 @@ defmodule MataraWeb.Dev.FloorLive do
   defp refresh(socket) do
     case read(socket) do
       {:ok, slices} -> assign_slices(socket, slices)
+      {:error, :floor_not_found} -> close_edit_of_deleted_floor(socket)
       {:error, _reason} -> socket
     end
   end
+
+  defp close_edit_of_deleted_floor(%{assigns: %{edit: nil}} = socket), do: socket
+
+  defp close_edit_of_deleted_floor(socket),
+    do: socket |> assign(edit: nil) |> put_flash(:error, "This Floor no longer exists.")
 
   defp assign_slices(socket, %{summary: summary, switch: switch}),
     do: assign(socket, summary: summary, revision: switch.selected, page_title: summary.name)

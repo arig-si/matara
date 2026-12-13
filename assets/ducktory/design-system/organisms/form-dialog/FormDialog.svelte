@@ -2,11 +2,11 @@
   import type { Snippet } from 'svelte'
   import Button from '../../atoms/button/Button.svelte'
   import type { ButtonVariant } from '../../atoms/button/variants'
-  import Alert from '../alert/Alert.svelte'
-  import Dialog from '../dialog/Dialog.svelte'
-  import DialogContent from '../dialog/DialogContent.svelte'
-  import DialogHeader from '../dialog/DialogHeader.svelte'
-  import DialogTitle from '../dialog/DialogTitle.svelte'
+  import Alert from '../../molecules/alert/Alert.svelte'
+  import Dialog from '../../molecules/dialog/Dialog.svelte'
+  import DialogContent from '../../molecules/dialog/DialogContent.svelte'
+  import DialogHeader from '../../molecules/dialog/DialogHeader.svelte'
+  import DialogTitle from '../../molecules/dialog/DialogTitle.svelte'
 
   interface Props {
     open: boolean

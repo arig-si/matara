@@ -25,7 +25,12 @@ defmodule MataraWeb.Dev.OrderLiveTest do
              "title" => "Ship the page",
              "floor" => %{"name" => "Page Floor", "href" => floor_href},
              "step" => %{"current" => "Submitted", "next" => "Committed", "number" => 1},
-             "state" => %{"label" => "Submitted for", "value" => "under a minute"},
+             "state" => %{
+               "label" => "Submitted for",
+               "duration" => "under a minute",
+               "ended" => nil
+             },
+             "submitted" => %{"label" => "Just now", "exact" => _, "datetime" => _},
              "spent" => "$0.00",
              "budget" => "$1.00",
              "percentSpent" => 0,
@@ -120,6 +125,21 @@ defmodule MataraWeb.Dev.OrderLiveTest do
       render_hook(view, "open_dialog", %{"name" => "cancel"})
       render_hook(view, "open_dialog", %{"name" => "budget"})
       assert props(view)["dialog"] == nil
+    end
+  end
+
+  for name <- ["cancel", "budget"] do
+    test "closes the #{name} dialog when the Work Order ends elsewhere", ctx do
+      view = open(ctx)
+
+      render_hook(view, "open_dialog", %{"name" => unquote(name)})
+      assert props(view)["dialog"] == unquote(name)
+
+      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
+      settle(ctx)
+
+      assert %{"dialog" => nil, "error" => nil, "order" => order} = props(view)
+      assert %{"actionable" => false, "state" => %{"ended" => %{"datetime" => _}}} = order
     end
   end
 
