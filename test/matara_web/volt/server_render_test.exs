@@ -479,4 +479,27 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ "55 min"
     assert html =~ "Now 11:05"
   end
+
+  test "the account settings forms read before JavaScript loads" do
+    form = fn values -> %{name: "user", values: values, errors: %{}} end
+
+    props = %{
+      currentEmail: "duck@pond.example",
+      email: form.(%{email: "duck@pond.example"}),
+      password: form.(%{password: "", password_confirmation: ""}),
+      submitPassword: false
+    }
+
+    page = LazyHTML.from_fragment(SSR.render("AccountSettings", props, %{})["html"])
+    attribute = &LazyHTML.attribute(LazyHTML.query(page, &1), &2)
+
+    assert attribute.("#password_form", "action") == ["/users/update-password"]
+
+    assert attribute.(~s(input[name="user[email]"][type="email"]), "value") == [
+             "duck@pond.example"
+           ]
+
+    assert attribute.(~s(input[type="password"]), "name") ==
+             ["user[password]", "user[password_confirmation]"]
+  end
 end

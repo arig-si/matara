@@ -46,7 +46,7 @@
             <MenuGroupLabel variant="email">{email}</MenuGroupLabel>
             <MenuItem value="settings">
               {#snippet render({ props })}
-                <a {...props} {...navigate('/users/settings')}><SettingsIcon /> Settings</a>
+                <a {...props} {...navigate('/dev/users/settings')}><SettingsIcon /> Settings</a>
               {/snippet}
             </MenuItem>
           </MenuGroup>

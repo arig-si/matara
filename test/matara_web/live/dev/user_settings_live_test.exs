@@ -1,0 +1,135 @@
+defmodule MataraWeb.Dev.UserSettingsLiveTest do
+  use MataraWeb.ConnCase, async: true
+
+  import Matara.AccountsFixtures
+  import Phoenix.LiveViewTest
+  import Swoosh.TestAssertions
+
+  alias Matara.Accounts
+
+  @password "a long enough pond password"
+
+  setup %{conn: conn} do
+    user = user_fixture()
+    %{conn: log_in_user(conn, user), user: user}
+  end
+
+  test "shows the current email, and never the password hash", ctx do
+    view = open(ctx)
+
+    assert %{"currentEmail" => email, "submitPassword" => false} = props(view)
+    assert email == ctx.user.email
+    assert props(view)["email"]["values"] == %{"email" => ctx.user.email}
+    assert props(view)["password"]["values"] == %{"password" => "", "password_confirmation" => ""}
+    refute inspect(props(view), limit: :infinity, printable_limit: :infinity) =~ "hashed_password"
+  end
+
+  test "says what is wrong with a new email beside its field", ctx do
+    view = open(ctx)
+
+    render_hook(view, "validate_email", %{"user" => %{"email" => "with spaces"}})
+
+    assert [_ | _] = errors(view, "email", "email")
+  end
+
+  test "refuses the same email and sends nothing", ctx do
+    view = open(ctx)
+
+    render_hook(view, "update_email", %{"user" => %{"email" => ctx.user.email}})
+
+    assert errors(view, "email", "email") == ["did not change"]
+    assert_no_email_sent()
+  end
+
+  test "sends a confirmation link to the new address, on this page", ctx do
+    view = open(ctx)
+    new_email = unique_user_email()
+
+    render_hook(view, "update_email", %{"user" => %{"email" => new_email}})
+
+    assert flash(view)["info"] =~ "A link to confirm your email change"
+
+    assert_email_sent(fn email ->
+      assert email.to == [{"", new_email}]
+      assert email.text_body =~ "/dev/users/settings/confirm-email/"
+    end)
+
+    assert Accounts.get_user_by_email(ctx.user.email)
+  end
+
+  test "changes the email from the link, once", ctx do
+    new_email = unique_user_email()
+
+    Accounts.deliver_user_update_email_instructions(
+      %{ctx.user | email: new_email},
+      ctx.user.email,
+      fn token ->
+        send(self(), {:token, token})
+        token
+      end
+    )
+
+    assert_received {:token, token}
+
+    assert {:error, {:live_redirect, %{to: "/dev/users/settings", flash: flash}}} =
+             live(ctx.conn, ~p"/dev/users/settings/confirm-email/#{token}")
+
+    assert %{"info" => "Email changed successfully."} = flash
+    assert Accounts.get_user_by_email(new_email)
+
+    assert {:error, {:live_redirect, %{flash: flash}}} =
+             live(ctx.conn, ~p"/dev/users/settings/confirm-email/#{token}")
+
+    assert %{"error" => "Email change link is invalid or it has expired."} = flash
+  end
+
+  test "checks the new password, and posts it only when it is valid", ctx do
+    view = open(ctx)
+    short = %{"user" => %{"password" => "short", "password_confirmation" => "other"}}
+
+    render_hook(view, "validate_password", short)
+    assert [_ | _] = errors(view, "password", "password")
+    assert [_ | _] = errors(view, "password", "password_confirmation")
+
+    render_hook(view, "update_password", short)
+    refute props(view)["submitPassword"]
+
+    render_hook(view, "update_password", %{
+      "user" => %{
+        "password" => @password,
+        "password_confirmation" => @password
+      }
+    })
+
+    assert props(view)["submitPassword"]
+    refute inspect(props(view), limit: :infinity) =~ @password
+  end
+
+  test "asks to re-authenticate when the sign-in is old", ctx do
+    conn =
+      log_in_user(build_conn(), ctx.user,
+        token_authenticated_at: DateTime.shift(DateTime.utc_now(:second), minute: -11)
+      )
+
+    assert {:error, {:redirect, %{to: "/users/log-in", flash: flash}}} =
+             live(conn, ~p"/dev/users/settings")
+
+    assert flash["error"] == "You must re-authenticate to access this page."
+  end
+
+  test "a visitor is sent to log in" do
+    assert {:error, {:redirect, %{to: "/users/log-in"}}} =
+             live(build_conn(), ~p"/dev/users/settings")
+  end
+
+  defp open(ctx) do
+    {:ok, view, _html} = live(ctx.conn, ~p"/dev/users/settings")
+    view
+  end
+
+  defp props(view), do: LiveSvelte.Test.get_svelte(view, name: "AccountSettings").props
+
+  defp errors(view, form, field), do: props(view)[form]["errors"][field]
+
+  defp flash(view), do: LiveSvelte.Test.get_svelte(view, name: "PageNotices").props["flash"]
+end
