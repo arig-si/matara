@@ -9,37 +9,45 @@ defmodule MataraWeb.Volt.Build do
   alias MataraWeb.Volt.Build.SvelteModules
 
   @outdir "priv/svelte"
+  @staging Path.join(@outdir, "next")
 
   def server_bundle_path, do: Application.app_dir(:matara, Path.join(@outdir, "server.js"))
 
   def build do
-    with {:ok, _browser} <- Volt.build(),
-         {:ok, _server} <- build_server_bundle() do
-      :ok
+    browser = Task.async(&Volt.build/0)
+    server_result = stage_server_bundle()
+
+    with {:ok, _browser} <- Task.await(browser, :infinity),
+         {:ok, _server} <- server_result do
+      publish_server_bundle()
     end
+  after
+    File.rm_rf!(@staging)
   end
 
   def build_server_bundle do
-    staging = Path.join(@outdir, "next")
-
-    with {:ok, bundle} <- build_server_bundle_in(staging),
-         :ok <-
-           File.rename(Path.join(staging, "server.js"), Path.join(@outdir, "server.js")) do
-      File.rm_rf!(staging)
+    with {:ok, bundle} <- stage_server_bundle(),
+         :ok <- publish_server_bundle() do
       {:ok, bundle}
     end
+  after
+    File.rm_rf!(@staging)
+  end
+
+  defp publish_server_bundle do
+    File.rename(Path.join(@staging, "server.js"), Path.join(@outdir, "server.js"))
   end
 
   defp component_css do
     if Application.get_env(:matara, :volt_dev_server, false), do: "injected", else: "external"
   end
 
-  defp build_server_bundle_in(outdir) do
+  defp stage_server_bundle do
     config = Volt.Config.build()
 
     Volt.Builder.build(
       entry: "assets/ducktory/server.js",
-      outdir: outdir,
+      outdir: @staging,
       name: "server",
       format: :iife,
       hash: false,
