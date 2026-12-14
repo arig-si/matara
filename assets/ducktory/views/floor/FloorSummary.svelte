@@ -47,12 +47,15 @@
   import { navigate } from '../shared/links'
   import NotYet from '../shared/NotYet.svelte'
   import RevisionCard, { type RevisionCardProps } from './RevisionCard.svelte'
+  import StationDrawer, { type Station } from './StationDrawer.svelte'
 
   interface Props {
     floor: FloorSummaryProps
     revision: RevisionCardProps
+    station: Station | null
     edit: FloorEdit | null
     onMoreRevisions: () => void
+    onCloseStation: () => void
     onEdit: () => void
     onClose: () => void
     onChange: (values: FloorValues) => void
@@ -62,7 +65,7 @@
     onDelete: () => Promise<unknown>
   }
 
-  let { floor, revision, edit, onMoreRevisions, onEdit, onClose, onChange, onSave, onAskDelete, onKeep, onDelete }: Props = $props()
+  let { floor, revision, station, edit, onMoreRevisions, onCloseStation, onEdit, onClose, onChange, onSave, onAskDelete, onKeep, onDelete }: Props = $props()
 
   let name = $state('')
   let revisionId = $state<string | null>(null)
@@ -103,10 +106,12 @@
     </Facts>
   </Card>
 
-  <RevisionCard {revision} onMore={onMoreRevisions} />
+  <RevisionCard {revision} openStationId={station?.id ?? null} onMore={onMoreRevisions} />
 
-  <NotYet missing="the Station details, and the settings, skills and references of Revision {revision.number}" href={floor.todayHref} />
+  <NotYet missing="the settings, skills and references of Revision {revision.number}" href={floor.todayHref} />
 </Page>
+
+<StationDrawer {station} onClose={onCloseStation} />
 
 {#snippet deleteQuestion()}Delete the Floor <strong>{edit?.floorName}</strong>? This cannot be undone.{/snippet}
 

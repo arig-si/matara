@@ -125,7 +125,7 @@ defmodule MataraWeb.Dev.FloorLiveTest do
 
       shape = revision(view)["shape"]
       assert %{"label" => "Team Lead", "href" => href} = shape["root"]
-      assert href == "/floors/#{floor.id}?station=#{lead.id}"
+      assert href == "/dev/floors/#{floor.id}?station=#{lead.id}"
       assert shape["loose"] == [shape_group(shape["loose"], docs.id)]
 
       assert [%{"station" => %{"id" => research_id, "label" => "research"}}, %{"group" => built}] =
@@ -141,13 +141,13 @@ defmodule MataraWeb.Dev.FloorLiveTest do
       assert packager_id == packager.id
     end
 
-    test "links to today's page with the Station opened in the same Revision", ctx do
+    test "links each Station to this page with it opened in the same Revision", ctx do
       {:ok, _} = Revisions.fork_revision(ctx.customer, ctx.floor.default_revision_id)
       {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?revision=2")
 
       %{"root" => %{"id" => id, "href" => href}} = revision(view)["shape"]
 
-      assert href == "/floors/#{ctx.floor.id}?revision=2&station=#{id}"
+      assert href == "/dev/floors/#{ctx.floor.id}?revision=2&station=#{id}"
     end
 
     test "has no lines in a group whose root is not set", ctx do
@@ -175,6 +175,88 @@ defmodule MataraWeb.Dev.FloorLiveTest do
       station(ctx, id, group(ctx, id, "late", top_group(ctx, id)).id, "latecomer")
 
       assert "latecomer" in station_labels(view)
+    end
+  end
+
+  describe "an opened Station" do
+    test "is named in the address, with its details, and closes", ctx do
+      id = ctx.floor.default_revision_id
+      top = top_group(ctx, id)
+
+      lead =
+        station(ctx, id, top, "lead", %{
+          "title" => "Team Lead",
+          "job" => "Plan the delivery.\nThen check it.",
+          "prompt" => "Never show this prompt",
+          "profiles" => [
+            %{
+              "name" => "default",
+              "harness" => "codex",
+              "model" => "gpt-6.2-sol",
+              "when" => "Default",
+              "recommended" => true
+            }
+          ]
+        })
+
+      view = open(ctx)
+      assert opened(view) == nil
+
+      render_patch(view, ~p"/dev/floors/#{ctx.floor.id}?station=#{lead.id}")
+
+      assert %{
+               "name" => "lead",
+               "title" => "Team Lead",
+               "job" => "Plan the delivery.\nThen check it.",
+               "root" => false,
+               "skills" => [],
+               "profiles" => [profile]
+             } = opened(view)
+
+      assert profile == %{"name" => "default", "harness" => "codex", "model" => "gpt-6.2-sol"}
+      refute inspect(props(view)) =~ "Never show this prompt"
+
+      render_hook(view, "close_station", %{})
+
+      assert_patch(view, ~p"/dev/floors/#{ctx.floor.id}")
+      assert opened(view) == nil
+    end
+
+    test "opens from the address, and keeps the Revision when it closes", ctx do
+      {:ok, fork} = Revisions.fork_revision(ctx.customer, ctx.floor.default_revision_id)
+      station = station(ctx, fork.id, top_group(ctx, fork.id), "extra")
+
+      {:ok, view, _html} =
+        live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?revision=2&station=#{station.id}")
+
+      assert opened(view)["name"] == "extra"
+
+      render_hook(view, "close_station", %{})
+      assert_patch(view, ~p"/dev/floors/#{ctx.floor.id}?revision=2")
+
+      for unknown <- [Ecto.UUID.generate(), "abc", ""] do
+        assert_error_sent 404, fn ->
+          get(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?station=#{unknown}")
+        end
+      end
+
+      assert_error_sent 404, fn ->
+        get(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?station=#{station.id}")
+      end
+    end
+
+    test "follows the Station live and closes when it is deleted", ctx do
+      id = ctx.floor.default_revision_id
+      added = station(ctx, id, top_group(ctx, id), "temporary")
+
+      {:ok, view, _html} =
+        live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?station=#{added.id}")
+
+      {:ok, _} = ByID.update_station(ctx.customer, added.id, %{"title" => "Renamed"})
+      assert opened(view)["title"] == "Renamed"
+
+      {:ok, _} = ByID.delete_station(ctx.customer, added.id)
+      assert opened(view) == nil
     end
   end
 
@@ -337,6 +419,8 @@ defmodule MataraWeb.Dev.FloorLiveTest do
   defp edit(view), do: props(view)["edit"]
 
   defp revision(view), do: props(view)["revision"]
+
+  defp opened(view), do: props(view)["station"]
 
   defp numbers(view), do: Enum.map(revision(view)["choices"], & &1["number"])
 
