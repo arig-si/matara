@@ -1,11 +1,7 @@
 <script lang="ts" module>
   import type { Moment, SanitizedHtml } from '../../design-system'
   import type { OrderState } from '../shared/StateBadge.svelte'
-
-  export interface AttachmentProps {
-    label: string
-    href: string
-  }
+  import type { AttachmentProps } from './Attachments.svelte'
 
   export interface WorkItemProps {
     id: string
@@ -30,7 +26,6 @@
 </script>
 
 <script lang="ts">
-  import { PaperclipIcon } from '@lucide/svelte'
   import {
     Alert,
     BlockStack,
@@ -41,7 +36,6 @@
     Expandable,
     Fact,
     Facts,
-    InlineStack,
     Link,
     Prose,
     SecondaryText,
@@ -50,6 +44,7 @@
     Timestamp,
   } from '../../design-system'
   import StateBadge from '../shared/StateBadge.svelte'
+  import Attachments from './Attachments.svelte'
 
   let { item, onClose }: { item: WorkItemProps | null; onClose: () => void } = $props()
 
@@ -59,22 +54,6 @@
   })
   const shown = $derived(item ?? kept)
 </script>
-
-{#snippet attachmentList(label: string, attachments: AttachmentProps[])}
-  {#if attachments.length}
-    <BlockStack element="section" gap="small">
-      <SectionHeading variant="minor">{label}</SectionHeading>
-      <BlockStack element="ul" gap="tight">
-        {#each attachments as attachment (attachment.href + attachment.label)}
-          <InlineStack element="li" gap="small">
-            <PaperclipIcon class="size-4 shrink-0" aria-hidden="true" />
-            <Link href={attachment.href}>{attachment.label}</Link>
-          </InlineStack>
-        {/each}
-      </BlockStack>
-    </BlockStack>
-  {/if}
-{/snippet}
 
 {#snippet text(label: string, sanitizedHtml: SanitizedHtml | null, missing: string, more: string)}
   <BlockStack element="section" gap="small">
@@ -117,8 +96,8 @@
 
           {@render text('Request', shown.requestSanitizedHtml, 'No request was written.', 'Show the full request')}
           {@render text('Result', shown.resultSanitizedHtml, 'No result yet.', 'Show the full result')}
-          {@render attachmentList('Attachments', shown.attachments)}
-          {@render attachmentList('Returned attachments', shown.returnedAttachments)}
+          <Attachments label="Attachments" attachments={shown.attachments} />
+          <Attachments label="Returned attachments" attachments={shown.returnedAttachments} />
 
           {#if shown.happenings.length}
             <BlockStack element="section" gap="medium">

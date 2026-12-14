@@ -175,6 +175,12 @@
     <p>Pond maintenance <SecondaryText>· 2 open Asks</SecondaryText> <AttentionText>· 1 needs you</AttentionText></p>
   </Panel>
 
+  <Panel label="Card that needs you">
+    <Card title="The pond is out of bread" tone="attention">
+      <p>Feeding has stopped until someone buys more.</p>
+    </Card>
+  </Panel>
+
   <Panel label="Icon marks and link menu">
     <InlineStack>
       <IconMark icon={LockIcon} label="Locked" />
