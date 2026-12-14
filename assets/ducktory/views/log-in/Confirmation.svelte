@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Alert, BlockStack, Button, Card, Page, PageHeader } from '../../design-system'
   import HttpForm from '../shared/HttpForm.svelte'
+  import { focusWhenEnabled } from './focus'
 
   interface Props {
     email: string
@@ -32,6 +33,7 @@
       id={confirmed ? 'login_form' : 'confirmation_form'}
       action={confirmed ? '/users/log-in' : '/users/log-in?_action=confirmed'}
       onsubmit={startSubmitting}
+      {@attach focusWhenEnabled}
     >
       <input type="hidden" name="user[token]" value={token} />
       <BlockStack gap="small">

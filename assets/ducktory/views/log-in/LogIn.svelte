@@ -10,10 +10,12 @@
     Link,
     Page,
     PageHeader,
+    PasswordInput,
     SecondaryText,
     Separator,
   } from '../../design-system'
   import HttpForm from '../shared/HttpForm.svelte'
+  import { focusWhenEnabled } from './focus'
 
   interface Props {
     email: string
@@ -39,7 +41,7 @@
       />
     </div>
 
-    <HttpForm action="/users/log-in" id="login_form_password">
+    <HttpForm action="/users/log-in" id="login_form_password" {@attach focusWhenEnabled}>
       <BlockStack>
         <Field>
           <FieldLabel>Email</FieldLabel>
@@ -47,7 +49,7 @@
         </Field>
         <Field>
           <FieldLabel>Password</FieldLabel>
-          <Input type="password" name="user[password]" autocomplete="current-password" spellcheck="false" required />
+          <PasswordInput name="user[password]" autocomplete="current-password" required />
         </Field>
         <Button type="submit" name="user[remember_me]" value="true" class="w-full">
           Log in and stay logged in <span aria-hidden="true">→</span>
