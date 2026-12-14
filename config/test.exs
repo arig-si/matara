@@ -56,6 +56,7 @@ config :matara, MataraWeb.Endpoint,
 config :matara, Oban, testing: :manual
 config :matara, dev_routes: true
 config :matara, secrets_key: "test-only-matara-secrets-key-0123456789abcdef"
+config :matara, wake_scope_refresh_ms: 50
 
 # Initialize plugs at runtime for faster test compilation
 config :phoenix, :plug_init_mode, :runtime
