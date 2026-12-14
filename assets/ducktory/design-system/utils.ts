@@ -3,7 +3,7 @@ import { extendTailwindMerge } from 'tailwind-merge'
 import { gapClasses } from './spacing'
 
 const twMerge = extendTailwindMerge({
-  extend: { theme: { text: ['body', 'caption', 'title', 'heading'], spacing: Object.keys(gapClasses) } },
+  extend: { theme: { text: ['body', 'caption', 'heading'], spacing: Object.keys(gapClasses) } },
 })
 
 export function cn(...inputs: ClassValue[]) {

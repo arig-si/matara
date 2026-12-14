@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { StarMark } from '../../design-system'
+  import { StarIcon } from '@lucide/svelte'
+  import { IconMark } from '../../design-system'
 </script>
 
-<StarMark label="Default" />
+<IconMark icon={StarIcon} label="Default" filled />

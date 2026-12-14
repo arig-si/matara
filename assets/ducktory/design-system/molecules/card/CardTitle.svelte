@@ -5,6 +5,6 @@
   let { class: className, children, ...rest }: HTMLAttributes<HTMLElement> = $props()
 </script>
 
-<h3 data-slot="card-title" class={cn('font-display text-title leading-tight font-bold', className)} {...rest}>
+<h3 data-slot="card-title" class={cn('font-display text-lg leading-tight font-bold', className)} {...rest}>
   {@render children?.()}
 </h3>

@@ -21,7 +21,7 @@
 </script>
 
 <script lang="ts">
-  import { Card, CardSection, LinkMenu, NodeTree, SecondaryText, SectionHeading } from '../../design-system'
+  import { Card, CardSection, InlineStack, LinkMenu, NodeTree, SecondaryText, SectionHeading } from '../../design-system'
   import { patch } from '../shared/links'
   import DefaultMark from './DefaultMark.svelte'
   import RevisionMarks from './RevisionMarks.svelte'
@@ -33,25 +33,24 @@
 </script>
 
 <Card id="floor-revision">
-  <SectionHeading title="Revision {revision.number}" titleId="floor-revision-title">
-    {#snippet marks()}
+  <InlineStack element="header" justify="between">
+    <InlineStack gap="small">
+      <SectionHeading id="floor-revision-title">Revision {revision.number}</SectionHeading>
       <RevisionMarks frozen={revision.frozen} />
       {#if revision.isDefault}<DefaultMark />{/if}
-    {/snippet}
-    {#snippet actions()}
-      <LinkMenu
-        label="Switch Revision"
-        items={choices}
-        more={revision.more ? { label: 'Show older Revisions', onSelect: onMore } : undefined}
-      >
-        {#snippet item(choice)}
-          <RevisionMarks frozen={choice.frozen} />
-          <span>{choice.number}</span>
-          {#if choice.isDefault}<DefaultMark />{/if}
-        {/snippet}
-      </LinkMenu>
-    {/snippet}
-  </SectionHeading>
+    </InlineStack>
+    <LinkMenu
+      label="Switch Revision"
+      items={choices}
+      more={revision.more ? { label: 'Show older Revisions', onSelect: onMore } : undefined}
+    >
+      {#snippet item(choice)}
+        <RevisionMarks frozen={choice.frozen} />
+        <span>{choice.number}</span>
+        {#if choice.isDefault}<DefaultMark />{/if}
+      {/snippet}
+    </LinkMenu>
+  </InlineStack>
 
   <CardSection title="Shape">
     {#if revision.shape}

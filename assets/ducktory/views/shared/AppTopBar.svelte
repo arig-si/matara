@@ -1,13 +1,13 @@
 <script lang="ts">
   import { SettingsIcon, LogOutIcon } from '@lucide/svelte'
   import {
-    AvatarMenuTrigger,
     ButtonLink,
     Menu,
     MenuContent,
     MenuGroup,
     MenuGroupLabel,
     MenuItem,
+    MenuTrigger,
     MenuSeparator,
     TopBar,
   } from '../../design-system'
@@ -38,7 +38,9 @@
   {#snippet end()}
     {#if email}
       <Menu>
-        <AvatarMenuTrigger label="Account" name={email} />
+        <MenuTrigger aria-label="Account" variant="avatar">
+          {email.charAt(0).toUpperCase()}
+        </MenuTrigger>
         <MenuContent>
           <MenuGroup>
             <MenuGroupLabel variant="email">{email}</MenuGroupLabel>

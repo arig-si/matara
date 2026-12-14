@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
     Alert,
-    AvatarMenuTrigger,
     AttentionText,
     Badge,
     BlockStack,
@@ -11,7 +10,6 @@
     Card,
     CardSection,
     CodeBlock,
-    DetailLine,
     EmptyState,
     Fact,
     Facts,
@@ -35,7 +33,6 @@
     Progress,
     SecondaryText,
     SectionHeading,
-    StarMark,
     StepLine,
     Surface,
     Table,
@@ -48,7 +45,7 @@
     toast,
     type TreeLevel,
   } from '../design-system'
-  import { LockIcon } from '@lucide/svelte'
+  import { LockIcon, StarIcon } from '@lucide/svelte'
   import Panel from './Panel.svelte'
 
   const link = { href: '#' }
@@ -181,7 +178,7 @@
   <Panel label="Icon marks and link menu">
     <InlineStack>
       <IconMark icon={LockIcon} label="Locked" />
-      <StarMark label="Favorite" />
+      <IconMark icon={StarIcon} label="Favorite" filled />
       <LinkMenu
         label="Switch pond"
         items={ponds}
@@ -197,10 +194,7 @@
   </Panel>
 
   <Panel label="Section heading">
-    <SectionHeading title="The north pond">
-      {#snippet marks()}<StarMark label="Favorite" />{/snippet}
-      {#snippet actions()}<Button variant="outline" size="sm">Rename pond</Button>{/snippet}
-    </SectionHeading>
+    <SectionHeading>The north pond</SectionHeading>
   </Panel>
 
   <Panel label="Code block">
@@ -256,15 +250,10 @@
     </InlineStack>
   </Panel>
 
-  <Panel label="Detail line">
-    <p>In handoff</p>
-    <DetailLine>Needs you · 1 open Ask</DetailLine>
-  </Panel>
-
   <Panel label="Account menu">
     <InlineStack>
       <Menu>
-        <AvatarMenuTrigger label="Sample account" name="puddles@pond.example" />
+        <MenuTrigger aria-label="Sample account" variant="avatar">P</MenuTrigger>
         <MenuContent>
           <MenuGroup>
             <MenuGroupLabel variant="email">puddles@pond.example</MenuGroupLabel>
