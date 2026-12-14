@@ -3,6 +3,14 @@ defmodule MataraWeb.Volt.ServerRenderTest do
 
   alias MataraWeb.Volt.SSR
 
+  test "a form that needs the CSRF token is disabled before the page has it" do
+    html = SSR.render("AppTopBar", %{links: [], email: "duck@pond.example"}, %{})["html"]
+    fieldset = html |> LazyHTML.from_fragment() |> LazyHTML.query("form fieldset")
+
+    assert LazyHTML.attribute(fieldset, "disabled") != []
+    assert LazyHTML.attribute(fieldset, "data-slot") != []
+  end
+
   test "a tooltip's content is left out until the browser can hide it" do
     moment = %{
       datetime: "2026-03-10T12:00:00Z",
