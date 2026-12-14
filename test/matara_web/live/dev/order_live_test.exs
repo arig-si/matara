@@ -242,13 +242,18 @@ defmodule MataraWeb.Dev.OrderLiveTest do
       view = open(ctx)
 
       render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "The **next** one"})
-      settle(ctx)
 
       assert %{"asks" => [%{"answerSanitizedHtml" => answer, "error" => nil}]} = needs_you(view)
       assert answer =~ "<strong>next</strong>"
       assert {:ok, %{data: [%{answer_text: %{body: "The **next** one"}}]}} = asks(ctx)
 
-      spend(ctx.runner, ctx.order.root_item_id, 1_000_000)
+      settle(ctx)
+      send(view.pid, :tick)
+      render(view)
+
+      assert %{"asks" => [%{"answerSanitizedHtml" => ^answer}]} = needs_you(view)
+
+      child(ctx.runner, ctx.order.root_item_id)
       settle(ctx)
 
       assert %{"asks" => []} = needs_you(view)

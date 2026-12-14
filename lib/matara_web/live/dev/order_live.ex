@@ -163,7 +163,7 @@ defmodule MataraWeb.Dev.OrderLive do
 
     with %{} <- card,
          {:ok, _ask} <- Work.answer_ask(scope, id, %{"answer" => text}) do
-      answered = Map.put(socket.assigns.answered, id, %{card: card, answer: text, seq: nil})
+      answered = Map.put(socket.assigns.answered, id, %{card: card, answer: text})
 
       socket
       |> assign(answered: answered, ask_errors: Map.delete(socket.assigns.ask_errors, id))
@@ -202,9 +202,16 @@ defmodule MataraWeb.Dev.OrderLive do
          gantt: Gantt.build(source),
          work_item: WorkItem.build(source),
          needs_you: NeedsYou.build(source),
+         answered_at: answered_at(source.events),
          outcome: Outcome.build(source)
        }}
     end
+  end
+
+  defp answered_at(events) do
+    for %{kind: "ask_answered", detail: %{"ask_id" => id}, seq: seq} <- events,
+        into: %{},
+        do: {id, seq}
   end
 
   defp refresh(socket) do
@@ -224,19 +231,18 @@ defmodule MataraWeb.Dev.OrderLive do
         item: item(read.work_item),
         page_title: summary.title
       )
-      |> keep_answered(read.needs_you)
+      |> keep_answered(read.needs_you, read.answered_at)
       |> assign(outcome: read.outcome)
       |> assign_needs()
 
     if actionable?(summary), do: socket, else: close_dialog(socket)
   end
 
-  defp keep_answered(socket, needs) do
+  defp keep_answered(socket, needs, answered_at) do
     answered =
-      for {id, entry} <- socket.assigns.answered,
-          is_nil(entry.seq) or entry.seq >= needs.last_seq,
-          into: %{},
-          do: {id, %{entry | seq: entry.seq || needs.last_seq}}
+      Map.filter(socket.assigns.answered, fn {id, _entry} ->
+        is_nil(answered_at[id]) or answered_at[id] >= needs.last_seq
+      end)
 
     open_ids = MapSet.new(needs.asks, & &1.id)
 
