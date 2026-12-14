@@ -289,6 +289,12 @@ Run `mise exec -- mix test` or `mise exec -- mix precommit` with PostgreSQL
 running. Mix creates and migrates the test database. The database role needs
 permission to create it.
 
+The default suite excludes tests tagged with `@tag :slow` to keep development
+velocity high. Do not run slow tests as part of your normal development workflow.
+
+When you need to run slow tests, use `mise exec -- mix test --only slow` to run
+just those tests or `mise exec -- mix test --include slow` to run the full suite.
+
 | Variable | Test database setting |
 | --- | --- |
 | `DATABASE_URL` | When set and non-empty, takes precedence over the `PG*` settings below. |

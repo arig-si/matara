@@ -1,5 +1,5 @@
 defmodule Matara.Floors.SoftDeleteTest do
-  use MataraWeb.ConnCase, async: false
+  use MataraWeb.ConnCase, async: true
   use Oban.Testing, repo: Matara.Repo
 
   import Ecto.Query

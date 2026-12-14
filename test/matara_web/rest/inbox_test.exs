@@ -170,6 +170,7 @@ defmodule MataraWeb.Rest.InboxTest do
   test "REST approvals notify wake clients on answer and supply the revision on reconnect", %{
     customer: customer,
     item_id: item_id,
+    runner: %{token_id: token_id},
     runtime: runtime,
     token: runner
   } do
@@ -259,8 +260,9 @@ defmodule MataraWeb.Rest.InboxTest do
              |> runtime_request(:get, "#{requests_path}/#{id}?run=1", %{})
              |> json_response(409)
 
-    Req.cancel_async_response(stream)
-    Req.cancel_async_response(reconnect)
+    assert {:ok, _} = CrossContext.revoke_token(customer, token_id)
+    assert next_chunk(stream) == [:done]
+    assert next_chunk(reconnect) == [:done]
   end
 
   defp act(ctx, scope, action, attrs) do
