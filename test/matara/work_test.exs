@@ -194,11 +194,10 @@ defmodule Matara.Work.WorkTest do
 
   describe "list_work_orders/2" do
     setup ctx do
-      {:ok, other_floor} = CrossContext.create_floor(ctx.owner, %{"name" => "Other"})
       {:ok, one} = Work.submit_work_order(ctx.member, ctx.attrs)
       {:ok, two} = Work.submit_work_order(ctx.member, ctx.attrs)
       [first, second] = Enum.sort_by([one, two], &TypeID.uuid_bytes(&1.id))
-      %{first: first, second: second, other_floor: other_floor}
+      %{first: first, second: second}
     end
 
     defp ids(%{data: data}), do: Enum.map(data, & &1.id)
@@ -227,8 +226,11 @@ defmodule Matara.Work.WorkTest do
     end
 
     test "filters by floor", ctx do
+      {:ok, other_floor} =
+        CrossContext.create_floor(ctx.owner, %{"name" => "Work without orders"})
+
       assert {:ok, %{data: []}} =
-               Work.list_work_orders(ctx.owner, %{"floor_id" => ctx.other_floor.id})
+               Work.list_work_orders(ctx.owner, %{"floor_id" => other_floor.id})
     end
 
     test "pages after a cursor", ctx do
