@@ -426,7 +426,15 @@ defmodule MataraWeb.Volt.ServerRenderTest do
         }
       ],
       outOfBudget: %{spent: "$1.01", budget: "$1.00", paused: nil, stopped: ["builder"]},
-      delivery: nil,
+      delivery: %{
+        station: "builder",
+        attempt: 1,
+        returned: %{datetime: "2026-12-02T11:00:00Z", label: "Just now", exact: "Dec 2"},
+        resultSanitizedHtml: "<p>All done.</p>",
+        attachments: [],
+        acceptError: nil,
+        rejectError: "Say what should change before rejecting it."
+      },
       pushedBack: nil
     }
 
@@ -445,6 +453,8 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ "<strong>all</strong>"
     assert html =~ "The agent gave up."
     assert html =~ "tester asks"
+    assert html =~ "Delivered. Review the result."
+    assert html =~ "Say what should change before rejecting it."
     assert html =~ "<em>pond</em>"
     assert html =~ "Stopped until you answer: Check it"
     assert html =~ "Write an answer before sending it."

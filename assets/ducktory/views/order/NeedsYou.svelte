@@ -19,6 +19,8 @@
       returned: Moment
       resultSanitizedHtml: SanitizedHtml | null
       attachments: AttachmentProps[]
+      acceptError: string | null
+      rejectError: string | null
     } | null
     pushedBack: { station: string | null; pushed: Moment; round: number; rounds: number; textSanitizedHtml: SanitizedHtml } | null
   }
@@ -50,16 +52,43 @@
     onCancelOrder: () => void
     onAnswerAsk: (id: string, answer: string) => Promise<{ sent: boolean } | undefined>
     onClearAskError: (id: string) => void
+    onAcceptDelivery: () => Promise<{ sent: boolean } | undefined>
+    onRejectDelivery: (reason: string) => Promise<{ sent: boolean } | undefined>
+    onClearRejectError: () => void
   }
 
-  let { needs, onRaiseBudget, onCancelOrder, onAnswerAsk, onClearAskError }: Props = $props()
+  let { needs, onRaiseBudget, onCancelOrder, onAnswerAsk, onClearAskError, onAcceptDelivery, onRejectDelivery, onClearRejectError }: Props = $props()
 
   let drafts = $state<Record<string, string>>({})
   let sending = $state<Record<string, boolean>>({})
+  let deciding = $state(false)
+
+  const rejectKey = $derived(needs?.delivery ? `reject-${needs.delivery.attempt}` : null)
+
+  async function decide(send: (key: string) => Promise<{ sent: boolean } | undefined>) {
+    const key = rejectKey
+    if (deciding || !key) return
+    deciding = true
+    sending[key] = true
+    try {
+      const response = await send(key)
+      if (response?.sent) delete drafts[key]
+    } finally {
+      sending[key] = false
+      deciding = false
+    }
+  }
+
+  const accept = () => decide(() => onAcceptDelivery())
+
+  function reject(event: SubmitEvent) {
+    event.preventDefault()
+    decide((key) => onRejectDelivery(drafts[key] ?? ''))
+  }
 
   keepFocus(() => (needs?.asks ?? []).map((ask) => ask.id).join())
 
-  const onPage = $derived(new Set((needs?.asks ?? []).map((ask) => ask.id)))
+  const onPage = $derived(new Set([...(needs?.asks ?? []).map((ask) => ask.id), rejectKey]))
   const lost = $derived(Object.entries(drafts).filter(([key, text]) => text?.trim() && !onPage.has(key) && !sending[key]))
 
   async function send(event: SubmitEvent, id: string) {
@@ -78,9 +107,11 @@
 </script>
 
 {#each lost as [key, text] (key)}
-  <Alert tone="warning" title="Your answer was not sent">
+  <Alert tone="warning" title={key.startsWith('reject-') ? 'Your rejection was not sent' : 'Your answer was not sent'}>
     <BlockStack gap="small" align="start">
-      <p>The Ask was answered or closed while you were writing. What you wrote:</p>
+      <p>
+        {key.startsWith('reject-') ? 'The delivery was decided' : 'The Ask was answered or closed'} while you were writing. What you wrote:
+      </p>
       <p class="whitespace-pre-wrap">{text}</p>
       <Button size="sm" variant="outline" onclick={() => delete drafts[key]}>Dismiss</Button>
     </BlockStack>
@@ -119,6 +150,25 @@
         <SecondaryText>No result was written.</SecondaryText>
       {/if}
       <Attachments label="Attachments" attachments={delivery.attachments} />
+      <BlockStack gap="small" align="start">
+        {#if delivery.acceptError}<Alert tone="destructive">{delivery.acceptError}</Alert>{/if}
+        <Button size="sm" disabled={deciding} onclick={accept}>Accept</Button>
+      </BlockStack>
+      <form autocomplete="off" onsubmit={reject}>
+        <BlockStack gap="small" align="start">
+          <Field class="w-full" invalid={delivery.rejectError ? true : undefined}>
+            <FieldLabel>What should change?</FieldLabel>
+            <Textarea
+              id="reject-reason"
+              bind:value={drafts[`reject-${delivery.attempt}`]}
+              aria-invalid={delivery.rejectError ? 'true' : undefined}
+              oninput={() => delivery.rejectError && onClearRejectError()}
+            />
+            <FieldError match={!!delivery.rejectError}>{delivery.rejectError}</FieldError>
+          </Field>
+          <Button type="submit" size="sm" variant="outline" disabled={deciding}>Reject</Button>
+        </BlockStack>
+      </form>
     </Card>
   {/if}
 

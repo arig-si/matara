@@ -36,4 +36,7 @@
   onCloseItem={() => patch(order.href)}
   onAnswerAsk={(ask_id, answer) => reply(live, 'answer_ask', { ask_id, answer })}
   onClearAskError={(ask_id) => live?.pushEvent('clear_ask_error', { ask_id })}
+  onAcceptDelivery={() => reply(live, 'accept_delivery')}
+  onRejectDelivery={(reason) => reply(live, 'reject_delivery', { reason })}
+  onClearRejectError={() => live?.pushEvent('clear_reject_error', {})}
 />
