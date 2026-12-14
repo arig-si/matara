@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Add layout, card, surface and menu pieces to the design system (#209)
 - Show the Work Order timeline on the new Work Order page (#204)
 - Add the components the views were styling by hand (#203)
 - Show the new Work Order and Floor page summaries at dev routes (#196)
