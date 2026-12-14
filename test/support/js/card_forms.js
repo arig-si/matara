@@ -1,12 +1,14 @@
 import { createCardForms } from '../../../assets/ducktory/views/order/cardForms.svelte.ts'
 
-const form = { id: 'f1', title: 'Not sent', why: 'It closed' }
+const card = { id: 'f1', title: 'Not sent', why: 'It closed' }
 
 globalThis.run = async (steps) => {
   const forms = createCardForms()
   const out = []
   let release
+  let form = card
   for (const [step, ...args] of steps) {
+    if (step === 'card') form = { ...card, id: args[0] }
     if (step === 'write') forms.write(form, ...args)
     if (step === 'value') out.push(forms.value(form, ...args))
     if (step === 'lost') out.push(forms.lost(args[0]))

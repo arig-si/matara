@@ -21,7 +21,7 @@
 </script>
 
 <script lang="ts">
-  import { Badge, BlockStack, Card, Expandable, InlineStack, Prose, SecondaryText, SectionHeading, Separator, Timestamp } from '../../design-system'
+  import { Badge, BlockStack, Card, CardSection, Expandable, InlineStack, Prose, SecondaryText, SectionHeading, Separator, Timestamp } from '../../design-system'
   import Attachments from './Attachments.svelte'
 
   let { outcome }: { outcome: OutcomeProps } = $props()
@@ -42,7 +42,7 @@
   <Expandable moreLabel="Show the full result"><Prose {sanitizedHtml} /></Expandable>
 {/snippet}
 
-<Card id="outcome" title="Outcome" {marks} class="scroll-mt-20">
+<Card id="outcome" title="Outcome" {marks} tabindex={-1} class="scroll-mt-20">
   {#if nothing}
     <SecondaryText>Nothing has been delivered yet.</SecondaryText>
   {/if}
@@ -64,14 +64,9 @@
   {/if}
 
   {#if outcome.status === 'cancelled'}
-    <BlockStack element="section" gap="small">
-      <SectionHeading variant="minor">Why it was cancelled</SectionHeading>
-      {#if outcome.cancelReason}
-        <p class="whitespace-pre-wrap">{outcome.cancelReason}</p>
-      {:else}
-        <SecondaryText>No reason was recorded.</SecondaryText>
-      {/if}
-    </BlockStack>
+    <CardSection variant="minor" title="Why it was cancelled" text={outcome.cancelReason ?? undefined}>
+      {#if !outcome.cancelReason}<SecondaryText>No reason was recorded.</SecondaryText>{/if}
+    </CardSection>
   {/if}
 
   {#each outcome.rejected as delivery (delivery.attempt)}
@@ -87,8 +82,7 @@
       </InlineStack>
       {#if delivery.resultSanitizedHtml}{@render result(delivery.resultSanitizedHtml)}{/if}
       {#if delivery.reason}
-        <SectionHeading variant="minor">Why you rejected it</SectionHeading>
-        <p class="whitespace-pre-wrap">{delivery.reason}</p>
+        <CardSection variant="minor" title="Why you rejected it" text={delivery.reason} />
       {/if}
     </BlockStack>
   {/each}

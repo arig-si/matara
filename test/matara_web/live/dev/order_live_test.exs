@@ -282,6 +282,25 @@ defmodule MataraWeb.Dev.OrderLiveTest do
     end
   end
 
+  describe "an ended Work Order" do
+    test "keeps the outcome and the request, with nothing left that needs you", ctx do
+      root_id = ctx.order.root_item_id
+      commit(ctx.runner, root_id)
+      deliver(ctx.runner, root_id, "All done")
+      view = open(ctx)
+
+      render_hook(view, "accept_delivery", %{})
+      settle(ctx)
+
+      assert needs_you(view) == nil
+
+      assert %{"status" => "accepted", "resultSanitizedHtml" => "<p>All done</p>" <> _} =
+               outcome(view)
+
+      assert %{"requestSanitizedHtml" => "<p>Build the page.</p>" <> _} = request(view)
+    end
+  end
+
   describe "the request" do
     test "is rendered from markdown, with no understanding or rounds yet", ctx do
       assert %{
