@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import {
     Alert,
     BlockStack,
@@ -6,6 +7,7 @@
     Card,
     Field,
     FieldLabel,
+    FieldSet,
     Input,
     Link,
     Page,
@@ -23,6 +25,12 @@
   }
 
   let { email, signedIn, mailbox, onSendLink }: Props = $props()
+
+  let ready = $state(false)
+
+  onMount(() => {
+    ready = true
+  })
 
   function sendLink(event: SubmitEvent) {
     event.preventDefault()
@@ -60,13 +68,15 @@
     <Separator label="or" />
 
     <form id="login_form_magic" onsubmit={sendLink}>
-      <BlockStack>
-        <Field>
-          <FieldLabel>Email</FieldLabel>
-          <Input type="email" name="user[email]" defaultValue={email} readonly={signedIn} autocomplete="username" spellcheck="false" required />
-        </Field>
-        <Button type="submit" class="w-full">Log in with email {@render arrow()}</Button>
-      </BlockStack>
+      <FieldSet disabled={!ready}>
+        <BlockStack>
+          <Field>
+            <FieldLabel>Email</FieldLabel>
+            <Input type="email" name="user[email]" defaultValue={email} readonly={signedIn} autocomplete="username" spellcheck="false" required />
+          </Field>
+          <Button type="submit" class="w-full">Log in with email {@render arrow()}</Button>
+        </BlockStack>
+      </FieldSet>
     </form>
 
     {#if mailbox}

@@ -18,6 +18,22 @@ defmodule MataraWeb.Dev.SignInFormsTest do
     assert html =~ ~s(<meta name="csrf-token" content=")
   end
 
+  test "nothing can be typed or sent before the page's script runs", %{conn: conn} do
+    for {path, view_name} <- [
+          {~p"/dev/users/log-in", "LogIn"},
+          {~p"/dev/users/log-in/#{link_token(user_fixture())}", "LogInConfirmation"}
+        ] do
+      document = rendered(conn, path, view_name)
+
+      controls = "input:not([type=hidden]), button[type=submit]"
+      inside = LazyHTML.query(document, "fieldset[disabled] :is(#{controls})")
+      all = LazyHTML.query(document, "form :is(#{controls})")
+
+      assert Enum.count(all) > 0
+      assert Enum.count(inside) == Enum.count(all)
+    end
+  end
+
   describe "the password form" do
     test "posts the fields today's controller reads", %{conn: conn} do
       form = log_in_form(conn)
@@ -115,15 +131,7 @@ defmodule MataraWeb.Dev.SignInFormsTest do
     do: form(conn, ~p"/dev/users/log-in/#{token}", "LogInConfirmation", "form")
 
   defp form(conn, path, view_name, selector) do
-    {:ok, view, _html} = live(conn, path)
-    props = LiveSvelte.Test.get_svelte(view, name: view_name).props
-
-    form =
-      view_name
-      |> SSR.render(props, %{})
-      |> Map.fetch!("html")
-      |> LazyHTML.from_fragment()
-      |> LazyHTML.query(selector)
+    form = conn |> rendered(path, view_name) |> LazyHTML.query(selector)
 
     %{
       action: attribute(form, "action"),
@@ -145,6 +153,13 @@ defmodule MataraWeb.Dev.SignInFormsTest do
           }
         end
     }
+  end
+
+  defp rendered(conn, path, view_name) do
+    {:ok, view, _html} = live(conn, path)
+    props = LiveSvelte.Test.get_svelte(view, name: view_name).props
+
+    view_name |> SSR.render(props, %{}) |> Map.fetch!("html") |> LazyHTML.from_fragment()
   end
 
   defp attribute(element, name), do: element |> LazyHTML.attribute(name) |> List.first()
