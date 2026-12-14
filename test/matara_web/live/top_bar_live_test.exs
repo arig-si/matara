@@ -43,7 +43,14 @@ defmodule MataraWeb.TopBarLiveTest do
   test "a visitor has no account and nothing needing them" do
     {:ok, view, _html} = top_bar(build_conn(), "floors")
 
-    assert props(view) == %{"links" => [], "email" => nil}
+    assert props(view) == %{
+             "links" => [],
+             "email" => nil,
+             "homeHref" => "/dev/home",
+             "settingsHref" => "/dev/users/settings",
+             "logInHref" => "/dev/users/log-in",
+             "logOutAction" => "/users/log-out"
+           }
   end
 
   test "marks the current section among the links beside the account", ctx do

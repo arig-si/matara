@@ -15,7 +15,14 @@ defmodule MataraWeb.Dev.HomeLive do
       <LiveSvelte.svelte
         name="Home"
         id="home"
-        props={%{signedIn: !!@current_scope}}
+        props={
+          %{
+            signedIn: !!@current_scope,
+            floorsHref: "/dev/floors",
+            ordersHref: "/dev/orders",
+            logInHref: "/dev/users/log-in"
+          }
+        }
         socket={@socket}
       />
     </Layouts.shell>

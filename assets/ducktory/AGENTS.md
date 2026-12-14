@@ -29,6 +29,7 @@ importing one.
 One way for each need. The playground shows them working.
 
 - Navigation is always an anchor: spread `navigate(href)` or `patch(href)` from `views/shared/links.ts` onto it. The LiveView sends the `href` of each row.
+- A view writes no path: every `href` and form action arrives from the LiveView as a prop.
 - A view is rendered through a `<View>Page.svelte` wrapper beside it, registered in `components.js`.
 - State in the URL: the LiveView reads it in `handle_params` and passes it as a prop.
 - Dialogs that change something: the LiveView holds which dialog is open and its error; the fields stay in the view. Use `FormDialog`, and `reply` from `views/shared/reply.ts` so the button waits for the server.

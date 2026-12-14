@@ -107,7 +107,8 @@ defmodule MataraWeb.Dev.UserSettingsLive do
             email: FormProps.build(@email_form, [:email], echo: [:email]),
             password: FormProps.build(@password_form, [:password, :password_confirmation]),
             passwordRules: @password_rules,
-            submitPassword: @submit_password
+            submitPassword: @submit_password,
+            updatePasswordAction: ~p"/users/update-password"
           }
         }
         socket={@socket}

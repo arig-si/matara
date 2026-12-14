@@ -387,7 +387,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
         now: if(summary.items.now != [], do: Enum.join(summary.items.now, ", "))
       },
       actionable: actionable?(summary),
-      href: "/dev/orders/#{order_id}"
+      href: "/dev/orders/#{order_id}",
+      ordersHref: "/dev/orders"
     }
   end
 

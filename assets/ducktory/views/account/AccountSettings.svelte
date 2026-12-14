@@ -22,12 +22,13 @@
     password: FormProps
     passwordRules: PasswordRules
     submitPassword: boolean
+    updatePasswordAction: string
     onEmailChange: (values: Record<string, string>) => void
     onEmailSubmit: (values: Record<string, string>) => Promise<unknown>
     onPasswordSubmit: (values: Record<string, string>) => Promise<unknown>
   }
 
-  let { currentEmail, email, password, passwordRules, submitPassword, onEmailChange, onEmailSubmit, onPasswordSubmit }: Props = $props()
+  let { currentEmail, email, password, passwordRules, submitPassword, updatePasswordAction, onEmailChange, onEmailSubmit, onPasswordSubmit }: Props = $props()
 
   let changingEmail = $state(false)
   let savingPassword = $state(false)
@@ -78,7 +79,7 @@
 
     <Separator />
 
-    <HttpForm id="password_form" action="/users/update-password" submitNow={submitPassword} onsubmit={passwordForm.submit}>
+    <HttpForm id="password_form" action={updatePasswordAction} submitNow={submitPassword} onsubmit={passwordForm.submit}>
       <BlockStack>
         <input type="hidden" name="user[email]" value={currentEmail} />
         <Field invalid={passwordForm.error('password') ? true : undefined}>

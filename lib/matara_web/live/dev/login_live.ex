@@ -44,7 +44,14 @@ defmodule MataraWeb.Dev.LoginLive do
       <LiveSvelte.svelte
         name="LogIn"
         id="log-in"
-        props={%{email: @email, signedIn: !!@current_scope, mailbox: mailbox_available?()}}
+        props={
+          %{
+            email: @email,
+            signedIn: !!@current_scope,
+            logInAction: ~p"/users/log-in",
+            mailboxHref: if(mailbox_available?(), do: "/dev/mailbox")
+          }
+        }
         socket={@socket}
       />
     </Layouts.shell>

@@ -5,11 +5,12 @@
   interface Props {
     email: string
     signedIn: boolean
-    mailbox: boolean
+    logInAction: string
+    mailboxHref: string | null
     live?: Live
   }
 
-  let { email, signedIn, mailbox, live }: Props = $props()
+  let { email, signedIn, logInAction, mailboxHref, live }: Props = $props()
 </script>
 
-<LogIn {email} {signedIn} {mailbox} onSendLink={(email) => live?.pushEvent('send-link', { email })} />
+<LogIn {email} {signedIn} {logInAction} {mailboxHref} onSendLink={(email) => live?.pushEvent('send-link', { email })} />

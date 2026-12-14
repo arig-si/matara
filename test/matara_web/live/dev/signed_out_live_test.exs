@@ -12,13 +12,18 @@ defmodule MataraWeb.Dev.SignedOutLiveTest do
     test "offers a visitor to log in", %{conn: conn} do
       assert {:ok, view, _html} = live(conn, ~p"/dev/home")
 
-      assert props(view, "Home") == %{"signedIn" => false}
+      assert props(view, "Home") == %{
+               "signedIn" => false,
+               "floorsHref" => "/dev/floors",
+               "ordersHref" => "/dev/orders",
+               "logInHref" => "/dev/users/log-in"
+             }
     end
 
     test "knows a signed-in user", %{conn: conn} do
       assert {:ok, view, _html} = live(log_in_user(conn, user_fixture()), ~p"/dev/home")
 
-      assert props(view, "Home") == %{"signedIn" => true}
+      assert %{"signedIn" => true} = props(view, "Home")
     end
   end
 
@@ -26,7 +31,12 @@ defmodule MataraWeb.Dev.SignedOutLiveTest do
     test "starts with an empty email", %{conn: conn} do
       assert {:ok, view, _html} = live(conn, ~p"/dev/users/log-in")
 
-      assert props(view, "LogIn") == %{"email" => "", "signedIn" => false, "mailbox" => false}
+      assert props(view, "LogIn") == %{
+               "email" => "",
+               "signedIn" => false,
+               "logInAction" => "/users/log-in",
+               "mailboxHref" => nil
+             }
     end
 
     test "asks a signed-in user to log in again with their email", %{conn: conn} do
@@ -87,7 +97,8 @@ defmodule MataraWeb.Dev.SignedOutLiveTest do
                "email" => user.email,
                "token" => token,
                "confirmed" => true,
-               "signedIn" => false
+               "signedIn" => false,
+               "logInAction" => "/users/log-in"
              }
     end
 
