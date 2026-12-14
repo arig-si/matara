@@ -417,6 +417,105 @@ defmodule MataraWeb.Dev.OrderLiveTest do
     end
   end
 
+  describe "amending a pushed-back request" do
+    setup ctx do
+      {:ok, _} =
+        Work.act(ctx.runner, ctx.order.root_item_id, "push_back", %{"reasons" => "Which one?"})
+
+      :ok
+    end
+
+    test "sends the reply back to the Floor", ctx do
+      view = open(ctx)
+
+      assert %{
+               "pushedBack" => %{
+                 "title" => "Ship the page",
+                 "request" => "Build the page.",
+                 "error" => nil
+               }
+             } = needs_you(view)
+
+      render_hook(view, "amend_request", %{"reply" => "The new one"})
+      assert_reply view, %{sent: true}
+      settle(ctx)
+
+      assert state(ctx) == "in_handoff"
+      assert %{"pushedBack" => nil} = needs_you(view)
+      assert root(ctx).title == "Ship the page"
+    end
+
+    test "changes the title and request when they were edited", ctx do
+      view = open(ctx)
+
+      render_hook(view, "amend_request", %{
+        "reply" => "Better now",
+        "title" => "Ship the new page",
+        "request" => "   "
+      })
+
+      settle(ctx)
+
+      assert root(ctx).title == "Ship the new page"
+      assert {:ok, %{data: [item]}} = Work.list_work_items(ctx.customer, ctx.order.id, %{})
+      assert item.request_text.body == "Build the page."
+    end
+
+    test "refuses a blank reply, until it is edited", ctx do
+      view = open(ctx)
+
+      render_hook(view, "amend_request", %{"reply" => " "})
+
+      assert %{"pushedBack" => %{"error" => "Write a reply before sending it back."}} =
+               needs_you(view)
+
+      render_hook(view, "clear_amend_error", %{})
+
+      assert %{"pushedBack" => %{"error" => nil}} = needs_you(view)
+      assert state(ctx) == "pushed_back"
+    end
+
+    test "says so on the card when it was amended elsewhere while still on screen", ctx do
+      view = open(ctx)
+
+      {:ok, _} =
+        Work.act(ctx.customer, ctx.order.root_item_id, "amend", %{"reply" => "Already"})
+
+      render_hook(view, "amend_request", %{"reply" => "Mine"})
+
+      assert %{"pushedBack" => %{"error" => "That could not be sent. Please try again."}} =
+               needs_you(view)
+    end
+
+    test "leaves no error behind when it is sent twice", ctx do
+      view = open(ctx)
+
+      render_hook(view, "amend_request", %{"reply" => "Once"})
+      assert_reply view, %{sent: true}
+
+      render_hook(view, "amend_request", %{"reply" => "Twice"})
+      assert_reply view, %{sent: false}
+      settle(ctx)
+
+      {:ok, _} =
+        Work.act(ctx.runner, ctx.order.root_item_id, "push_back", %{"reasons" => "Still?"})
+
+      settle(ctx)
+
+      assert %{"pushedBack" => %{"round" => 2, "error" => nil}} = needs_you(view)
+    end
+
+    test "is refused to someone who may only look", ctx do
+      conn = log_in_user(build_conn(), AcceptanceFixtures.user(:viewer))
+      settle(ctx)
+      {:ok, view, _html} = live(conn, ~p"/dev/orders/#{ctx.order.id}")
+
+      render_hook(view, "amend_request", %{"reply" => "Mine"})
+
+      assert state(ctx) == "pushed_back"
+    end
+  end
+
   describe "the Work Item drawer" do
     test "is closed until the URL names a Work Item of this Work Order", ctx do
       assert props(open(ctx))["item"] == nil

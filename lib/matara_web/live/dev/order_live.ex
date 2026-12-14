@@ -77,19 +77,35 @@ defmodule MataraWeb.Dev.OrderLive do
     {:noreply, assign_needs(socket)}
   end
 
-  def handle_event("accept_delivery", _params, socket), do: decide(socket, "accept", %{})
+  def handle_event("accept_delivery", _params, socket),
+    do: decide(socket, :delivery, "accept", %{})
 
   def handle_event("reject_delivery", %{"reason" => reason}, socket) do
     if String.trim(reason) == "" do
       message = "Say what should change before rejecting it."
       {:reply, %{sent: false}, put_card_error(socket, "reject", message)}
     else
-      decide(socket, "reject", %{"reason" => reason})
+      decide(socket, :delivery, "reject", %{"reason" => reason})
     end
   end
 
   def handle_event("clear_reject_error", _params, socket) do
     socket = assign(socket, card_errors: Map.delete(socket.assigns.card_errors, "reject"))
+
+    {:noreply, assign_needs(socket)}
+  end
+
+  def handle_event("amend_request", %{"reply" => reply} = params, socket) do
+    if String.trim(reply) == "" do
+      message = "Write a reply before sending it back."
+      {:reply, %{sent: false}, put_card_error(socket, "amend", message)}
+    else
+      decide(socket, :pushed_back, "amend", amendment(socket.assigns.needs.pushed_back, params))
+    end
+  end
+
+  def handle_event("clear_amend_error", _params, socket) do
+    socket = assign(socket, card_errors: Map.delete(socket.assigns.card_errors, "amend"))
 
     {:noreply, assign_needs(socket)}
   end
@@ -200,10 +216,24 @@ defmodule MataraWeb.Dev.OrderLive do
     end
   end
 
-  defp decide(socket, action, attrs) do
-    with %{} <- socket.assigns.needs.delivery,
+  defp amendment(nil, %{"reply" => reply}), do: %{"reply" => reply}
+
+  defp amendment(pushed_back, %{"reply" => reply} = params) do
+    %{"reply" => reply}
+    |> put_edit("title", params["title"], pushed_back.title)
+    |> put_edit("request", params["request"], pushed_back.request)
+  end
+
+  defp put_edit(attrs, field, value, current) do
+    if is_binary(value) and String.trim(value) != "" and value != current,
+      do: Map.put(attrs, field, value),
+      else: attrs
+  end
+
+  defp decide(socket, card, action, attrs) do
+    with %{} <- socket.assigns.needs[card],
          {:ok, _item} <- act(socket, action, attrs) do
-      errors = Map.drop(socket.assigns.card_errors, ["accept", "reject"])
+      errors = Map.drop(socket.assigns.card_errors, ["accept", "reject", "amend"])
 
       {:reply, %{sent: true}, socket |> assign(card_errors: errors) |> refresh()}
     else
@@ -367,7 +397,7 @@ defmodule MataraWeb.Dev.OrderLive do
         end,
       outOfBudget: out_of_budget(needs.out_of_budget, now),
       delivery: delivery(needs.delivery, outcome, errors, now),
-      pushedBack: pushed_back(needs.pushed_back, now)
+      pushedBack: pushed_back(needs.pushed_back, errors, now)
     }
   end
 
@@ -396,15 +426,18 @@ defmodule MataraWeb.Dev.OrderLive do
     }
   end
 
-  defp pushed_back(nil, _now), do: nil
+  defp pushed_back(nil, _errors, _now), do: nil
 
-  defp pushed_back(round, now) do
+  defp pushed_back(round, errors, now) do
     %{
       station: round.station,
       pushed: Moment.props(round.at, now),
       round: round.round,
       rounds: round.rounds,
-      textSanitizedHtml: sanitized_html(round.text || "")
+      textSanitizedHtml: sanitized_html(round.text || ""),
+      title: round.title,
+      request: round.request || "",
+      error: errors["amend"]
     }
   end
 

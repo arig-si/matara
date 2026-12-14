@@ -39,4 +39,6 @@
   onAcceptDelivery={() => reply(live, 'accept_delivery')}
   onRejectDelivery={(reason) => reply(live, 'reject_delivery', { reason })}
   onClearRejectError={() => live?.pushEvent('clear_reject_error', {})}
+  onAmendRequest={(amendment) => reply(live, 'amend_request', amendment)}
+  onClearAmendError={() => live?.pushEvent('clear_amend_error', {})}
 />
