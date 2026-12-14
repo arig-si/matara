@@ -40,6 +40,12 @@ defmodule MataraWeb.Volt.PasswordErrorsTest do
     assert check.(long, long) == %{}
     assert check.(long <> "a", long <> "a") == %{"password" => "long"}
     assert check.(ducks, ducks) == %{}
+
+    assert check.(String.duplicate("🦆", 11), String.duplicate("🦆", 11)) == %{
+             "password" => "short"
+           }
+
+    assert check.(String.duplicate("🇮🇱", 6), String.duplicate("🇮🇱", 6)) == %{}
     assert check.("twelve chars", "") == %{"password_confirmation" => "no"}
   end
 end

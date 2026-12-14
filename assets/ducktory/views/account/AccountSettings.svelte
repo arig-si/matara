@@ -6,7 +6,6 @@
     Field,
     FieldError,
     FieldLabel,
-    InlineStack,
     Input,
     Page,
     PageHeader,
@@ -32,9 +31,11 @@
 
   let changingEmail = $state(false)
   let savingPassword = $state(false)
+  const passwordBusy = $derived(savingPassword || submitPassword)
 
   const emailForm = createForm(() => email, {
     onChange: (values) => onEmailChange(values),
+    sendsOnChange: ['email'],
     onSubmit: (values) => {
       changingEmail = true
       onEmailSubmit(values).finally(() => (changingEmail = false))
@@ -67,14 +68,11 @@
             spellcheck="false"
             required
             value={emailForm.values.email}
-            aria-invalid={emailForm.error('email') ? 'true' : undefined}
             oninput={(event) => emailForm.set('email', event.currentTarget.value)}
           />
           <FieldError match={!!emailForm.error('email')}>{emailForm.error('email')}</FieldError>
         </Field>
-        <InlineStack>
-          <Button type="submit" disabled={changingEmail}>{changingEmail ? 'Changing…' : 'Change Email'}</Button>
-        </InlineStack>
+        <Button type="submit" class="self-start" disabled={changingEmail}>{changingEmail ? 'Changing…' : 'Change Email'}</Button>
       </BlockStack>
     </form>
 
@@ -106,9 +104,7 @@
           />
           <FieldError match={!!passwordForm.error('password_confirmation')}>{passwordForm.error('password_confirmation')}</FieldError>
         </Field>
-        <InlineStack>
-          <Button type="submit" disabled={savingPassword}>{savingPassword ? 'Saving…' : 'Save Password'}</Button>
-        </InlineStack>
+        <Button type="submit" class="self-start" disabled={passwordBusy}>{passwordBusy ? 'Saving…' : 'Save Password'}</Button>
       </BlockStack>
     </HttpForm>
   </Card>

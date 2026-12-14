@@ -1,5 +1,3 @@
-import { onDestroy } from 'svelte'
-
 export interface FormProps {
   values: Record<string, string>
   errors: Record<string, string[]>
@@ -7,6 +5,7 @@ export interface FormProps {
 
 interface Callbacks {
   onChange?: (values: Record<string, string>) => void
+  sendsOnChange?: string[]
   onSubmit: (values: Record<string, string>) => void
   check?: (values: Record<string, string>) => Record<string, string | undefined>
 }
@@ -20,21 +19,25 @@ export function createForm(props: () => FormProps, callbacks: Callbacks) {
   let sent = $state<Record<string, string>>({})
   let timer: ReturnType<typeof setTimeout> | undefined
 
-  onDestroy(() => clearTimeout(timer))
+  $effect(() => () => clearTimeout(timer))
+
+  const sends = callbacks.sendsOnChange ?? []
+  const picked = () => Object.fromEntries(sends.map((field) => [field, values[field]]))
 
   return {
     values,
     set(field: string, value: string) {
       values[field] = value
       touched[field] = true
+      if (!sends.includes(field)) return
       clearTimeout(timer)
-      timer = setTimeout(() => callbacks.onChange?.({ ...values }), changeDelayMs)
+      timer = setTimeout(() => callbacks.onChange?.(picked()), changeDelayMs)
     },
     error(field: string): string | undefined {
       if (!submitted && !touched[field]) return undefined
       const found = callbacks.check?.(values)[field]
       if (found) return found
-      if (!callbacks.onChange && sent[field] !== values[field]) return undefined
+      if (!sends.includes(field) && sent[field] !== values[field]) return undefined
       return props().errors[field]?.[0]
     },
     submit(event: SubmitEvent) {

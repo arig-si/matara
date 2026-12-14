@@ -85,10 +85,11 @@ defmodule MataraWeb.Dev.UserSettingsLive do
 
     case Accounts.change_user_password(user, user_params) do
       %{valid?: true} = changeset ->
-        {:reply, %{}, assign(socket, submit_password: true, password_form: to_form(changeset))}
+        {:reply, %{},
+         assign(socket, submit_password: true, password_form: errors_only(changeset))}
 
       changeset ->
-        {:reply, %{}, assign(socket, password_form: to_form(changeset, action: :insert))}
+        {:reply, %{}, assign(socket, password_form: errors_only(changeset))}
     end
   end
 
@@ -113,6 +114,9 @@ defmodule MataraWeb.Dev.UserSettingsLive do
     </Layouts.shell>
     """
   end
+
+  defp errors_only(changeset),
+    do: to_form(%{changeset | params: %{}, changes: %{}}, action: :insert)
 
   defp password_rules(user) do
     change = &Accounts.change_user_password(user, &1, hash_password: false)

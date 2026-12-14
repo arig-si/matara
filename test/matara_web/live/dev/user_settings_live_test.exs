@@ -112,6 +112,52 @@ defmodule MataraWeb.Dev.UserSettingsLiveTest do
     refute inspect(props(view), limit: :infinity) =~ @password
   end
 
+  test "leaves the byte limit to the server, which says so beside the field", ctx do
+    view = open(ctx)
+    ducks = String.duplicate("🦆", 20)
+
+    render_hook(view, "update_password", %{
+      "user" => %{"password" => ducks, "password_confirmation" => ducks}
+    })
+
+    assert errors(view, "password", "password") == ["should be at most 72 byte(s)"]
+    refute props(view)["submitPassword"]
+  end
+
+  test "keeps no submitted password in the LiveView", ctx do
+    view = open(ctx)
+
+    for confirmation <- ["does not match", @password] do
+      render_hook(view, "update_password", %{
+        "user" => %{"password" => @password, "password_confirmation" => confirmation}
+      })
+
+      assigns = :sys.get_state(view.pid).socket.assigns
+
+      assert assigns.password_form.source.changes == %{}
+      refute inspect(assigns, limit: :infinity, printable_limit: :infinity) =~ @password
+    end
+  end
+
+  test "refuses both submits once sudo mode has run out on an open page", ctx do
+    Process.flag(:trap_exit, true)
+    new_email = unique_user_email()
+
+    for {event, params} <- [
+          {"update_email", %{"email" => new_email}},
+          {"update_password", %{"password" => @password, "password_confirmation" => @password}}
+        ] do
+      view = open(ctx)
+      sign_in_long_ago(view)
+
+      assert {{{:badmatch, false}, _}, _} =
+               catch_exit(render_hook(view, event, %{"user" => params}))
+    end
+
+    assert_no_email_sent()
+    refute Accounts.get_user_by_email_and_password(ctx.user.email, @password)
+  end
+
   test "asks to re-authenticate when the sign-in is old", ctx do
     conn =
       log_in_user(build_conn(), ctx.user,
@@ -135,6 +181,14 @@ defmodule MataraWeb.Dev.UserSettingsLiveTest do
   end
 
   defp props(view), do: LiveSvelte.Test.get_svelte(view, name: "AccountSettings").props
+
+  defp sign_in_long_ago(view) do
+    :sys.replace_state(view.pid, fn state ->
+      update_in(state.socket.assigns.current_scope.user, fn user ->
+        %{user | authenticated_at: DateTime.shift(DateTime.utc_now(:second), minute: -30)}
+      end)
+    end)
+  end
 
   defp errors(view, form, field), do: props(view)[form]["errors"][field]
 
