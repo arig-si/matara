@@ -1,4 +1,4 @@
-defmodule MataraWeb.Floors.FloorLiveIndexTest do
+defmodule MataraWeb.Floors.FloorLive.IndexTest do
   use MataraWeb.ConnCase, async: false
 
   import Phoenix.LiveViewTest

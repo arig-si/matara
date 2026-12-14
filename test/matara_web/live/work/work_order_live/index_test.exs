@@ -1,4 +1,4 @@
-defmodule MataraWeb.Work.WorkOrderLiveIndexTest do
+defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
   use MataraWeb.ConnCase, async: false
 
   import Phoenix.LiveViewTest
