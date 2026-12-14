@@ -77,13 +77,13 @@
 
   const rejectKey = $derived(needs?.delivery ? `reject-${needs.delivery.attempt}` : null)
 
-  async function decide(send: (reason: string) => Promise<{ sent: boolean } | undefined>) {
+  async function decide(send: (key: string) => Promise<{ sent: boolean } | undefined>) {
     const key = rejectKey
     if (deciding || !key) return
     deciding = true
     sending[key] = true
     try {
-      const response = await send(drafts[key] ?? '')
+      const response = await send(key)
       if (response?.sent) delete drafts[key]
     } finally {
       sending[key] = false
@@ -91,7 +91,9 @@
     }
   }
 
-  let editing = $state(false)
+  const accept = () => decide(() => onAcceptDelivery())
+
+  let editingRound = $state<number | null>(null)
   let amending = $state(false)
 
   async function amend(event: SubmitEvent) {
@@ -126,7 +128,7 @@
 
   function reject(event: SubmitEvent) {
     event.preventDefault()
-    decide(onRejectDelivery)
+    decide((key) => onRejectDelivery(drafts[key] ?? ''))
   }
 
   keepFocus(() => (needs?.asks ?? []).map((ask) => ask.id).join())
@@ -188,8 +190,8 @@
             />
             <FieldError match={!!pushedBack.error}>{pushedBack.error}</FieldError>
           </Field>
-          <Button variant="link" aria-expanded={editing} onclick={() => (editing = !editing)}>Edit the request</Button>
-          {#if editing}
+          <Button variant="link" aria-expanded={editingRound === pushedBack.round} onclick={() => (editingRound = editingRound === pushedBack.round ? null : pushedBack.round)}>Edit the request</Button>
+          {#if editingRound === pushedBack.round}
             <Field class="w-full">
               <FieldLabel>Title</FieldLabel>
               <Input
@@ -227,7 +229,7 @@
       <Attachments label="Attachments" attachments={delivery.attachments} />
       <BlockStack gap="small" align="start">
         {#if delivery.acceptError}<Alert tone="destructive">{delivery.acceptError}</Alert>{/if}
-        <Button size="sm" disabled={deciding} onclick={() => decide(() => onAcceptDelivery())}>Accept</Button>
+        <Button size="sm" disabled={deciding} onclick={accept}>Accept</Button>
       </BlockStack>
       <form autocomplete="off" onsubmit={reject}>
         <BlockStack gap="small" align="start">

@@ -83,14 +83,15 @@ defmodule MataraWeb.Dev.OrderLive do
   def handle_event("reject_delivery", %{"reason" => reason}, socket) do
     if String.trim(reason) == "" do
       message = "Say what should change before rejecting it."
-      {:reply, %{sent: false}, put_card_error(socket, "reject", message)}
+      {:reply, %{sent: false}, put_decision_error(socket, :delivery, "reject", message)}
     else
       decide(socket, :delivery, "reject", %{"reason" => reason})
     end
   end
 
   def handle_event("clear_reject_error", _params, socket) do
-    socket = assign(socket, card_errors: Map.delete(socket.assigns.card_errors, "reject"))
+    key = decision_error_key(socket, :delivery, "reject")
+    socket = assign(socket, card_errors: Map.delete(socket.assigns.card_errors, key))
 
     {:noreply, assign_needs(socket)}
   end
@@ -98,14 +99,15 @@ defmodule MataraWeb.Dev.OrderLive do
   def handle_event("amend_request", %{"reply" => reply} = params, socket) do
     if String.trim(reply) == "" do
       message = "Write a reply before sending it back."
-      {:reply, %{sent: false}, put_card_error(socket, "amend", message)}
+      {:reply, %{sent: false}, put_decision_error(socket, :pushed_back, "amend", message)}
     else
       decide(socket, :pushed_back, "amend", amendment(socket.assigns.needs.pushed_back, params))
     end
   end
 
   def handle_event("clear_amend_error", _params, socket) do
-    socket = assign(socket, card_errors: Map.delete(socket.assigns.card_errors, "amend"))
+    key = decision_error_key(socket, :pushed_back, "amend")
+    socket = assign(socket, card_errors: Map.delete(socket.assigns.card_errors, key))
 
     {:noreply, assign_needs(socket)}
   end
@@ -233,7 +235,7 @@ defmodule MataraWeb.Dev.OrderLive do
   defp decide(socket, card, action, attrs) do
     with %{} <- socket.assigns.needs[card],
          {:ok, _item} <- act(socket, action, attrs) do
-      errors = Map.drop(socket.assigns.card_errors, ["accept", "reject", "amend"])
+      errors = Map.reject(socket.assigns.card_errors, &match?({{_, _}, _}, &1))
 
       {:reply, %{sent: true}, socket |> assign(card_errors: errors) |> refresh()}
     else
@@ -241,13 +243,23 @@ defmodule MataraWeb.Dev.OrderLive do
         {:reply, %{sent: false}, socket}
 
       {:error, {:forbidden, message}} ->
-        {:reply, %{sent: false}, put_card_error(socket, action, message)}
+        {:reply, %{sent: false}, put_decision_error(socket, card, action, message)}
 
       _ ->
         message = "That could not be sent. Please try again."
-        {:reply, %{sent: false}, put_card_error(socket, action, message)}
+        {:reply, %{sent: false}, put_decision_error(socket, card, action, message)}
     end
   end
+
+  defp put_decision_error(socket, card, action, message),
+    do: put_card_error(socket, decision_error_key(socket, card, action), message)
+
+  defp decision_error_key(socket, card, action),
+    do: {action, decision_number(card, socket.assigns.needs[card])}
+
+  defp decision_number(_card, nil), do: nil
+  defp decision_number(:delivery, delivery), do: delivery.attempt
+  defp decision_number(:pushed_back, pushed_back), do: pushed_back.round
 
   defp put_card_error(socket, id, message) do
     socket
@@ -421,8 +433,8 @@ defmodule MataraWeb.Dev.OrderLive do
       returned: Moment.props(delivery.returned_at, now),
       resultSanitizedHtml: sanitized_html(outcome.result),
       attachments: outcome.attachments,
-      acceptError: errors["accept"],
-      rejectError: errors["reject"]
+      acceptError: errors[{"accept", delivery.attempt}],
+      rejectError: errors[{"reject", delivery.attempt}]
     }
   end
 
@@ -437,7 +449,7 @@ defmodule MataraWeb.Dev.OrderLive do
       textSanitizedHtml: sanitized_html(round.text || ""),
       title: round.title,
       request: round.request || "",
-      error: errors["amend"]
+      error: errors[{"amend", round.round}]
     }
   end
 
