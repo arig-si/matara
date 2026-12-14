@@ -4,13 +4,18 @@
   import { XIcon } from '@lucide/svelte'
   import { surfaceClasses } from '../../atoms/surface/roles'
   import { cn, type Without } from '../../utils'
+  import { getDrawerBlocksPage } from './context'
 
   type Props = Without<ComponentProps<typeof Base>, 'children'> & { children?: Snippet }
 
   let { class: className, children, ...rest }: Props = $props()
+
+  const blocksPage = getDrawerBlocksPage()
 </script>
 
-<DrawerBackdrop class="fixed inset-0 bg-ink/40" />
+{#if blocksPage()}
+  <DrawerBackdrop class="fixed inset-0 bg-ink/40" />
+{/if}
 <Base
   class={cn(
     surfaceClasses.popup,
@@ -28,7 +33,7 @@
   </div>
   <DrawerClose
     aria-label="Close"
-    class="absolute top-4 right-4 grid size-8 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+    class="absolute top-4 right-4 grid size-8 cursor-pointer place-items-center rounded-full bg-popover text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
   >
     <XIcon class="size-4" aria-hidden="true" />
   </DrawerClose>

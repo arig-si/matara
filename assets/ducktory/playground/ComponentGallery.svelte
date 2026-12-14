@@ -72,9 +72,12 @@
   let plan = $state<string | null>('pond')
   let drawerOpen = $state(false)
   let drawerSide = $state<'right' | 'bottom'>('right')
+  let drawerModal = $state(true)
+  let clicksBehind = $state(0)
 
-  function openDrawer(side: 'right' | 'bottom') {
+  function openDrawer(side: 'right' | 'bottom', modal = true) {
     drawerSide = side
+    drawerModal = modal
     drawerOpen = true
   }
 </script>
@@ -244,11 +247,13 @@
     <div class="flex flex-wrap gap-3">
       <Button variant="outline" size="sm" onclick={() => openDrawer('right')}>Open from the right</Button>
       <Button variant="outline" size="sm" onclick={() => openDrawer('bottom')}>Open from below</Button>
+      <Button variant="outline" size="sm" onclick={() => openDrawer('right', false)}>Open beside the page</Button>
+      <Button variant="ghost" size="sm" onclick={() => (clicksBehind += 1)}>Behind the drawer: {clicksBehind}</Button>
     </div>
-    <Drawer open={drawerOpen} side={drawerSide} onOpenChange={(open) => (drawerOpen = open)}>
+    <Drawer open={drawerOpen} side={drawerSide} modal={drawerModal} onOpenChange={(open) => (drawerOpen = open)}>
       <DrawerContent>
         <DrawerTitle>Pond 4</DrawerTitle>
-        <DrawerDescription>Press Escape, the close button or outside, or drag it away.</DrawerDescription>
+        <DrawerDescription>Press Escape, use the close button or drag it away.</DrawerDescription>
         {#each pondTasks as task (task.id)}
           <p class="pt-4 text-body">{task.name}</p>
         {/each}
