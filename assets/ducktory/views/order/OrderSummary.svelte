@@ -15,7 +15,6 @@
     items: { done: number; total: number; now: string | null }
     actionable: boolean
     href: string
-    todayHref: string
   }
 </script>
 
@@ -43,8 +42,9 @@
     Timestamp,
   } from '../../design-system'
   import { navigate } from '../shared/links'
-  import NotYet from '../shared/NotYet.svelte'
   import NeedsYou, { type NeedsYouProps } from './NeedsYou.svelte'
+  import Outcome, { type OutcomeProps } from './Outcome.svelte'
+  import Request, { type RequestProps } from './Request.svelte'
   import { timelineChart, type OrderTimelineProps } from './timeline'
   import WorkItemDrawer, { type WorkItemProps } from './WorkItemDrawer.svelte'
 
@@ -52,6 +52,8 @@
     order: OrderSummaryProps
     timeline: OrderTimelineProps | null
     needsYou: NeedsYouProps | null
+    outcome: OutcomeProps
+    request: RequestProps
     item: WorkItemProps | null
     dialog: 'cancel' | 'budget' | null
     error: string | null
@@ -70,7 +72,7 @@
     onClearAmendError: () => void
   }
 
-  let { order, timeline, needsYou, item, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget, onCloseItem, onAnswerAsk, onClearAskError, onAcceptDelivery, onRejectDelivery, onClearRejectError, onAmendRequest, onClearAmendError }: Props = $props()
+  let { order, timeline, needsYou, outcome, request, item, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget, onCloseItem, onAnswerAsk, onClearAskError, onAcceptDelivery, onRejectDelivery, onClearRejectError, onAmendRequest, onClearAmendError }: Props = $props()
 
   const chart = $derived(timeline ? timelineChart(timeline, order.href, item?.id ?? null) : null)
 
@@ -134,7 +136,9 @@
     {onClearAmendError}
   />
 
-  <NotYet missing="the outcome and the request" href={order.todayHref} />
+  <Outcome {outcome} />
+
+  <Request {request} />
 
   {#if chart}
     <Card title="Timeline" class="min-w-0 gap-medium p-3 sm:p-6">

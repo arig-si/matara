@@ -5,18 +5,22 @@
   import type { OrderTimelineProps } from './timeline'
   import type { WorkItemProps } from './WorkItemDrawer.svelte'
   import type { NeedsYouProps } from './NeedsYou.svelte'
+  import type { OutcomeProps } from './Outcome.svelte'
+  import type { RequestProps } from './Request.svelte'
 
   interface Props {
     order: OrderSummaryProps
     timeline: OrderTimelineProps | null
     needsYou: NeedsYouProps | null
+    outcome: OutcomeProps
+    request: RequestProps
     item: WorkItemProps | null
     dialog: 'cancel' | 'budget' | null
     error: string | null
     live?: Live
   }
 
-  let { order, timeline, needsYou, item, dialog, error, live }: Props = $props()
+  let { order, timeline, needsYou, outcome, request, item, dialog, error, live }: Props = $props()
 
   const { patch } = useLiveNavigation()
 </script>
@@ -25,6 +29,8 @@
   {order}
   {timeline}
   {needsYou}
+  {outcome}
+  {request}
   {item}
   {dialog}
   {error}

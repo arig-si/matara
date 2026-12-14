@@ -38,12 +38,10 @@ defmodule MataraWeb.Dev.OrderLiveTest do
              "percentSpent" => 0,
              "overBudget" => false,
              "items" => %{"done" => 0, "total" => 1, "now" => nil},
-             "actionable" => true,
-             "todayHref" => today
+             "actionable" => true
            } = order(view)
 
     assert floor_href == "/dev/floors/#{ctx.floor.id}"
-    assert today == "/orders/#{ctx.order.id}"
     assert order(view)["submission"] =~ "Build the page. · Revision 1 · submitted by"
   end
 
@@ -172,7 +170,7 @@ defmodule MataraWeb.Dev.OrderLiveTest do
              } = needs_you(open(ctx))
     end
 
-    test "shows a delivery with its result and attachments", ctx do
+    test "shows a delivery, and leaves its result to the outcome", ctx do
       root_id = ctx.order.root_item_id
       commit(ctx.runner, root_id)
 
@@ -182,14 +180,17 @@ defmodule MataraWeb.Dev.OrderLiveTest do
           "attachments" => [%{"label" => "Notes", "url" => "https://example.com/notes"}]
         })
 
+      view = open(ctx)
+
+      assert %{"delivery" => %{"station" => "builder", "attempt" => 1}} = needs_you(view)
+
       assert %{
-               "delivery" => %{
-                 "station" => "builder",
-                 "attempt" => 1,
-                 "resultSanitizedHtml" => "<h3>Done</h3>" <> _,
-                 "attachments" => [%{"label" => "Notes", "href" => "https://example.com/notes"}]
-               }
-             } = needs_you(open(ctx))
+               "status" => "delivered",
+               "attempt" => 1,
+               "delivered" => %{"datetime" => _},
+               "resultSanitizedHtml" => "<h3>Done</h3>" <> _,
+               "attachments" => [%{"label" => "Notes", "href" => "https://example.com/notes"}]
+             } = outcome(view)
     end
 
     test "shows what was pushed back", ctx do
@@ -222,6 +223,119 @@ defmodule MataraWeb.Dev.OrderLiveTest do
       settle(ctx)
 
       assert needs_you(view) == nil
+    end
+  end
+
+  describe "the outcome" do
+    test "is empty until something is delivered", ctx do
+      assert %{"status" => "none", "rejected" => [], "resultSanitizedHtml" => nil} =
+               outcome(open(ctx))
+    end
+
+    test "keeps a rejected delivery, and shows the accepted one", ctx do
+      root_id = ctx.order.root_item_id
+      commit(ctx.runner, root_id)
+      deliver(ctx.runner, root_id, "First **try**")
+      view = open(ctx)
+
+      render_hook(view, "reject_delivery", %{"reason" => "Add the links"})
+      settle(ctx)
+
+      assert %{
+               "status" => "none",
+               "rejected" => [
+                 %{
+                   "attempt" => 1,
+                   "delivered" => %{"datetime" => _},
+                   "decided" => %{"datetime" => _},
+                   "resultSanitizedHtml" => first,
+                   "reason" => "Add the links"
+                 }
+               ]
+             } = outcome(view)
+
+      assert first =~ "<strong>try</strong>"
+
+      deliver(ctx.runner, root_id, "Second try")
+      settle(ctx)
+      render_hook(view, "accept_delivery", %{})
+      settle(ctx)
+
+      assert %{
+               "status" => "accepted",
+               "attempt" => 2,
+               "decided" => %{"datetime" => _},
+               "resultSanitizedHtml" => "<p>Second try</p>" <> _,
+               "rejected" => [%{"attempt" => 1}]
+             } = outcome(view)
+    end
+
+    test "says why it was cancelled", ctx do
+      view = open(ctx)
+
+      {:ok, _} =
+        Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{"reason" => "Not needed"})
+
+      settle(ctx)
+
+      assert %{"status" => "cancelled", "cancelReason" => "Not needed"} = outcome(view)
+    end
+  end
+
+  describe "an ended Work Order" do
+    test "keeps the outcome and the request, with nothing left that needs you", ctx do
+      root_id = ctx.order.root_item_id
+      commit(ctx.runner, root_id)
+      deliver(ctx.runner, root_id, "All done")
+      view = open(ctx)
+
+      render_hook(view, "accept_delivery", %{})
+      settle(ctx)
+
+      assert needs_you(view) == nil
+
+      assert %{"status" => "accepted", "resultSanitizedHtml" => "<p>All done</p>" <> _} =
+               outcome(view)
+
+      assert %{"requestSanitizedHtml" => "<p>Build the page.</p>" <> _} = request(view)
+    end
+  end
+
+  describe "the request" do
+    test "is rendered from markdown, with no understanding or rounds yet", ctx do
+      assert %{
+               "requestSanitizedHtml" => "<p>Build the page.</p>" <> _,
+               "understandingSanitizedHtml" => nil,
+               "rounds" => []
+             } = request(open(ctx))
+    end
+
+    test "shows the understanding and the earlier rounds", ctx do
+      root_id = ctx.order.root_item_id
+      {:ok, _} = Work.act(ctx.runner, root_id, "push_back", %{"reasons" => "Which **one**?"})
+      view = open(ctx)
+
+      assert %{"rounds" => []} = request(view)
+
+      render_hook(view, "amend_request", %{"reply" => "The new one"})
+      settle(ctx)
+      commit(ctx.runner, root_id)
+      settle(ctx)
+
+      assert %{
+               "understandingSanitizedHtml" => "<p>Ready</p>" <> _,
+               "rounds" => [
+                 %{
+                   "round" => 1,
+                   "pushed" => %{"datetime" => _},
+                   "textSanitizedHtml" => asked,
+                   "replied" => %{"datetime" => _},
+                   "replySanitizedHtml" => "<p>The new one</p>" <> _
+                 }
+               ]
+             } = request(view)
+
+      assert asked =~ "<strong>one</strong>"
     end
   end
 
@@ -801,6 +915,10 @@ defmodule MataraWeb.Dev.OrderLiveTest do
   defp item(view), do: props(view)["item"]
 
   defp needs_you(view), do: props(view)["needsYou"]
+
+  defp outcome(view), do: props(view)["outcome"]
+
+  defp request(view), do: props(view)["request"]
 
   defp asks(ctx), do: Work.list_asks(ctx.customer, ctx.order.id, %{})
 
