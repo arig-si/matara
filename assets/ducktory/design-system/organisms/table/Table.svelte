@@ -32,7 +32,7 @@
         {#each columns as column (column.label)}
           <th
             scope="col"
-            class={cn('border-b-2 border-sand-200 px-4 py-2.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase whitespace-nowrap', column.align === 'right' && 'text-right', column.class)}
+            class={cn('border-b-2 border-sand-200 px-4 py-2.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase', column.align === 'right' && 'text-right', column.holds === 'value' && 'whitespace-nowrap', column.class)}
           >
             {column.label}
           </th>
