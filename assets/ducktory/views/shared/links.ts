@@ -8,8 +8,8 @@ export const navigate = (href: string): LinkAttributes => ({
   'data-phx-link-state': 'push',
 })
 
-export const patch = (href: string): LinkAttributes => ({
+export const patch = (href: string, history: 'push' | 'replace' = 'push'): LinkAttributes => ({
   href,
   'data-phx-link': 'patch',
-  'data-phx-link-state': 'push',
+  'data-phx-link-state': history,
 })
