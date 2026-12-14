@@ -44,7 +44,6 @@
     Page,
     PageHeader,
     Select,
-    Separator,
   } from '../../design-system'
   import { navigate } from '../shared/links'
   import NotYet from '../shared/NotYet.svelte'
@@ -94,7 +93,7 @@
     </PageHeader>
   {/snippet}
 
-  <Card class="wrap-anywhere">
+  <Card>
     <Facts>
       <Fact label="Revisions" value={String(floor.revisions)} />
       <Fact label="Stations in the default Revision" value={String(floor.stations)} />
@@ -107,8 +106,13 @@
 
 {#snippet deleteQuestion()}Delete the Floor <strong>{edit?.floorName}</strong>? This cannot be undone.{/snippet}
 
+{#snippet deleteFloor()}
+  <Button variant="destructive-secondary" onclick={onAskDelete}>Delete Floor…</Button>
+{/snippet}
+
 <FormDialog
   open={editing}
+  secondaryAction={edit && !edit.confirming ? deleteFloor : undefined}
   description={edit?.confirming ? deleteQuestion : undefined}
   title={edit?.confirming ? 'Delete Floor' : 'Edit Floor'}
   error={edit?.error}
@@ -132,10 +136,4 @@
     </Field>
   {/if}
 
-  {#snippet footer()}
-    {#if edit && !edit.confirming}
-      <Separator />
-      <Button variant="destructive-secondary" class="self-start" onclick={onAskDelete}>Delete Floor…</Button>
-    {/if}
-  {/snippet}
 </FormDialog>

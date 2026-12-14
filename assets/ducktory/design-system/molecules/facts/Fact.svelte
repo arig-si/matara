@@ -19,6 +19,6 @@
   <dd class="font-display text-xl font-bold tabular-nums wrap-anywhere">
     {#if typeof value === 'string'}{value}{:else}{@render value()}{/if}
   </dd>
-  {#if note}<dd class={cn('text-[0.8125rem]', flagged ? 'font-semibold text-warning-strong' : 'text-muted-foreground')}>{note}</dd>{/if}
+  {#if note}<dd class={cn('text-caption', flagged ? 'font-semibold text-warning-strong' : 'text-muted-foreground')}>{note}</dd>{/if}
   {#if children}<dd>{@render children()}</dd>{/if}
 </div>
