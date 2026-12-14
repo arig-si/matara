@@ -33,7 +33,7 @@
   </div>
   <DrawerClose
     aria-label="Close"
-    class="absolute top-4 right-4 grid size-8 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+    class="absolute top-4 right-4 grid size-8 cursor-pointer place-items-center rounded-full bg-popover text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
   >
     <XIcon class="size-4" aria-hidden="true" />
   </DrawerClose>
