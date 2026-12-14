@@ -83,22 +83,29 @@ defmodule MataraWeb.Dev.UserSettingsLiveTest do
     assert %{"error" => "Email change link is invalid or it has expired."} = flash
   end
 
-  test "checks the new password, and posts it only when it is valid", ctx do
-    view = open(ctx)
-    short = %{"user" => %{"password" => "short", "password_confirmation" => "other"}}
+  test "gives the view the server's password rules", ctx do
+    assert %{
+             "min" => 12,
+             "max" => 72,
+             "tooShort" => "should be at least 12 character(s)",
+             "tooLong" => "should be at most 72 character(s)",
+             "mismatch" => "does not match password"
+           } = props(open(ctx))["passwordRules"]
+  end
 
-    render_hook(view, "validate_password", short)
+  test "checks the submitted password, and posts it only when it is valid", ctx do
+    view = open(ctx)
+
+    render_hook(view, "update_password", %{
+      "user" => %{"password" => "short", "password_confirmation" => "other"}
+    })
+
     assert [_ | _] = errors(view, "password", "password")
     assert [_ | _] = errors(view, "password", "password_confirmation")
-
-    render_hook(view, "update_password", short)
     refute props(view)["submitPassword"]
 
     render_hook(view, "update_password", %{
-      "user" => %{
-        "password" => @password,
-        "password_confirmation" => @password
-      }
+      "user" => %{"password" => @password, "password_confirmation" => @password}
     })
 
     assert props(view)["submitPassword"]

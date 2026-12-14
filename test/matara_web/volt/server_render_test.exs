@@ -487,6 +487,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       currentEmail: "duck@pond.example",
       email: form.(%{email: "duck@pond.example"}),
       password: form.(%{password: "", password_confirmation: ""}),
+      passwordRules: %{min: 12, max: 72, tooShort: "short", tooLong: "long", mismatch: "no"},
       submitPassword: false
     }
 

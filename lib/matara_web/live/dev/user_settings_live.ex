@@ -7,6 +7,7 @@ defmodule MataraWeb.Dev.UserSettingsLive do
   use MataraWeb, :live_view
 
   alias Matara.Accounts
+  alias MataraWeb.CoreComponents
   alias MataraWeb.FormProps
 
   on_mount {MataraWeb.UserAuth, :require_sudo_mode}
@@ -38,6 +39,7 @@ defmodule MataraWeb.Dev.UserSettingsLive do
        current_email: user.email,
        email_form: to_form(email_changeset),
        password_form: to_form(password_changeset),
+       password_rules: password_rules(user),
        submit_password: false
      )}
   end
@@ -77,16 +79,6 @@ defmodule MataraWeb.Dev.UserSettingsLive do
     end
   end
 
-  def handle_event("validate_password", %{"user" => user_params}, socket) do
-    password_form =
-      socket.assigns.current_scope.user
-      |> Accounts.change_user_password(user_params, hash_password: false)
-      |> Map.put(:action, :validate)
-      |> to_form()
-
-    {:noreply, assign(socket, password_form: password_form)}
-  end
-
   def handle_event("update_password", %{"user" => user_params}, socket) do
     user = socket.assigns.current_scope.user
     true = Accounts.sudo_mode?(user)
@@ -112,6 +104,7 @@ defmodule MataraWeb.Dev.UserSettingsLive do
             currentEmail: @current_email,
             email: FormProps.build(@email_form, [:email], echo: [:email]),
             password: FormProps.build(@password_form, [:password, :password_confirmation]),
+            passwordRules: @password_rules,
             submitPassword: @submit_password
           }
         }
@@ -119,5 +112,21 @@ defmodule MataraWeb.Dev.UserSettingsLive do
       />
     </Layouts.shell>
     """
+  end
+
+  defp password_rules(user) do
+    change = &Accounts.change_user_password(user, &1, hash_password: false)
+    error = fn attrs, field -> CoreComponents.translate_error(change.(attrs).errors[field]) end
+
+    {:length, length} = Ecto.Changeset.validations(change.(%{}))[:password]
+
+    %{
+      min: length[:min],
+      max: length[:max],
+      tooShort: error.(%{"password" => String.duplicate("a", length[:min] - 1)}, :password),
+      tooLong: error.(%{"password" => String.duplicate("a", length[:max] + 1)}, :password),
+      mismatch:
+        error.(%{"password" => "a", "password_confirmation" => "b"}, :password_confirmation)
+    }
   end
 end

@@ -15,19 +15,20 @@
   } from '../../design-system'
   import { createForm, type FormProps } from '../shared/form.svelte'
   import HttpForm from '../shared/HttpForm.svelte'
+  import { passwordErrors, type PasswordRules } from './passwordErrors'
 
   interface Props {
     currentEmail: string
     email: FormProps
     password: FormProps
+    passwordRules: PasswordRules
     submitPassword: boolean
     onEmailChange: (values: Record<string, string>) => void
     onEmailSubmit: (values: Record<string, string>) => Promise<unknown>
-    onPasswordChange: (values: Record<string, string>) => void
     onPasswordSubmit: (values: Record<string, string>) => Promise<unknown>
   }
 
-  let { currentEmail, email, password, submitPassword, onEmailChange, onEmailSubmit, onPasswordChange, onPasswordSubmit }: Props = $props()
+  let { currentEmail, email, password, passwordRules, submitPassword, onEmailChange, onEmailSubmit, onPasswordSubmit }: Props = $props()
 
   let changingEmail = $state(false)
   let savingPassword = $state(false)
@@ -41,7 +42,7 @@
   })
 
   const passwordForm = createForm(() => password, {
-    onChange: (values) => onPasswordChange(values),
+    check: (values) => passwordErrors(passwordRules, values),
     onSubmit: (values) => {
       savingPassword = true
       onPasswordSubmit(values).finally(() => (savingPassword = false))
