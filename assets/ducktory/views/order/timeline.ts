@@ -103,7 +103,7 @@ export function timelineChart(timeline: OrderTimelineProps, orderHref: string, s
       name,
       detail: item.root ? undefined : (item.station ?? undefined),
       mark: item.blocked ? 'Blocked' : undefined,
-      link: patch(`${orderHref}?item=${item.id}`),
+      link: patch(`${orderHref}?item=${item.id}`, selectedId ? 'replace' : 'push'),
       selected: item.id === selectedId,
     })
 

@@ -196,6 +196,8 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ "<strong>all</strong>"
     assert html =~ "The agent gave up."
     assert html =~ "lucide-paperclip"
+    refute html =~ "drawer-backdrop"
+    assert html =~ ~s(data-phx-link-state="replace")
     assert html =~ "builder"
     assert html =~ "Check it, tester, Blocked"
     assert html =~ "paused, out of budget"
