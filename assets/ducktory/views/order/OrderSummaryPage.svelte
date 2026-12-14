@@ -1,23 +1,28 @@
 <script lang="ts">
-  import type { Live } from 'live_svelte'
+  import { useLiveNavigation, type Live } from 'live_svelte'
   import { reply } from '../shared/reply'
   import OrderSummary, { type OrderSummaryProps } from './OrderSummary.svelte'
   import type { OrderTimelineProps } from './timeline'
+  import type { WorkItemProps } from './WorkItemDrawer.svelte'
 
   interface Props {
     order: OrderSummaryProps
     timeline: OrderTimelineProps | null
+    item: WorkItemProps | null
     dialog: 'cancel' | 'budget' | null
     error: string | null
     live?: Live
   }
 
-  let { order, timeline, dialog, error, live }: Props = $props()
+  let { order, timeline, item, dialog, error, live }: Props = $props()
+
+  const { patch } = useLiveNavigation()
 </script>
 
 <OrderSummary
   {order}
   {timeline}
+  {item}
   {dialog}
   {error}
   onOpenDialog={(name) => live?.pushEvent('open_dialog', { name })}
@@ -25,4 +30,5 @@
   onClearError={() => live?.pushEvent('clear_error', {})}
   onCancelOrder={(reason) => reply(live, 'cancel_work_order', { reason })}
   onChangeBudget={(budget) => reply(live, 'change_budget', { budget })}
+  onCloseItem={() => patch(order.href)}
 />
