@@ -20,7 +20,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
 
     floor = %{
       id: "f1",
-      href: "/dev/floors/f1",
+      href: "/floors/f1",
       name: "Pond",
       defaultRevision: 1,
       revisions: 1,
@@ -82,7 +82,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
   end
 
   test "a tile switches Stations without adding history, and the open one is marked" do
-    station = fn id -> %{id: id, label: id, href: "/dev/floors/f1?station=#{id}"} end
+    station = fn id -> %{id: id, label: id, href: "/floors/f1?station=#{id}"} end
 
     shape = %{id: "g0", name: "top", root: station.("s1"), sends: [], loose: []}
 
@@ -281,7 +281,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
             frozen: number == 1,
             isDefault: number == 2,
             current: number == 2,
-            href: "/dev/floors/f1?revision=#{number}"
+            href: "/floors/f1?revision=#{number}"
           }
         end,
       shape: %{
@@ -385,7 +385,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
 
     order = %{
       title: "Ship it",
-      floor: %{name: "Pond", href: "/dev/floors/f1"},
+      floor: %{name: "Pond", href: "/floors/f1"},
       submission: "Revision 1",
       submitted: %{datetime: "2026-12-02T10:00:00Z", label: "Just now", exact: "Dec 2"},
       step: %{current: "In work", next: "Delivered", number: 3, total: 5},
@@ -396,7 +396,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       overBudget: false,
       items: %{done: 0, total: 2, now: nil},
       actionable: false,
-      href: "/dev/orders/o1"
+      href: "/orders/o1"
     }
 
     drawer = %{
@@ -501,7 +501,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
 
     html = SSR.render("OrderSummary", props, %{})["html"]
 
-    assert html =~ ~s(href="/dev/orders/o1?item=child")
+    assert html =~ ~s(href="/orders/o1?item=child")
     assert html =~ "<strong>all</strong>"
     assert html =~ "The agent gave up."
     assert html =~ "tester asks"
@@ -571,7 +571,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
 
     order = %{
       title: "Ship it",
-      floor: %{name: "Pond", href: "/dev/floors/f1"},
+      floor: %{name: "Pond", href: "/floors/f1"},
       submission: "Revision 1",
       submitted: moment,
       step: %{current: "Delivered", next: "Accepted", number: 4, total: 5},
@@ -582,7 +582,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       overBudget: false,
       items: %{done: 0, total: 1, now: nil},
       actionable: false,
-      href: "/dev/orders/o1"
+      href: "/orders/o1"
     }
 
     empty_outcome = %{

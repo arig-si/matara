@@ -1,7 +1,6 @@
 defmodule MataraWeb.Work.WorkOrderLive.Index do
   @moduledoc """
-  The Work Orders list of the new UI, at a development route until it takes over the
-  real one.
+  The Work Orders list.
   """
 
   use MataraWeb, :live_view
@@ -61,7 +60,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Index do
   defp row(order, now) do
     %{
       id: to_string(order.id),
-      href: "/dev/orders/#{order.id}",
+      href: ~p"/orders/#{order.id}",
       title: order.title,
       floorName: order.floor_name,
       state: display_state(order),

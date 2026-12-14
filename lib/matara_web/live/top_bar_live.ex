@@ -31,9 +31,9 @@ defmodule MataraWeb.TopBarLive do
         %{
           links: links(@current_scope, @section, @needs_you_count),
           email: email(@current_scope),
-          homeHref: "/dev/home",
-          settingsHref: "/dev/users/settings",
-          logInHref: "/dev/users/log-in",
+          homeHref: ~p"/",
+          settingsHref: ~p"/users/settings",
+          logInHref: ~p"/users/log-in",
           logOutAction: ~p"/users/log-out"
         }
       }
@@ -53,7 +53,7 @@ defmodule MataraWeb.TopBarLive do
   defp links(_scope, _section, _needs_you_count), do: []
 
   defp sections do
-    [{"orders", "Work Orders", "/dev/orders"}, {"floors", "Floors", "/dev/floors"}]
+    [{"orders", "Work Orders", ~p"/orders"}, {"floors", "Floors", ~p"/floors"}]
   end
 
   defp email(%{user: %{email: email}}), do: email

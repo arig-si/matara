@@ -1,4 +1,4 @@
-defmodule MataraWeb.Dev.PropsDiffTest do
+defmodule MataraWeb.PropsDiffTest do
   use MataraWeb.ConnCase, async: false
 
   import Matara.WorkOrderPageFixtures
@@ -26,7 +26,7 @@ defmodule MataraWeb.Dev.PropsDiffTest do
     plain = submit(ctx, %{"title" => "Plain"})
     settle(ctx)
 
-    {:ok, view, _html} = live(ctx.conn, ~p"/dev/orders")
+    {:ok, view, _html} = live(ctx.conn, ~p"/orders")
     before = SvelteClient.watch(view, "Orders")
     assert [%{"title" => "Plain"}, %{"title" => "Waits for approval"}] = before["orders"]
 
@@ -41,14 +41,14 @@ defmodule MataraWeb.Dev.PropsDiffTest do
            ] = patched["orders"]
 
     assert first == waiting.id
-    assert patched == mounted(ctx, ~p"/dev/orders", "Orders")
+    assert patched == mounted(ctx, ~p"/orders", "Orders")
   end
 
   test "a change to a Work Order reaches its page as a patch", ctx do
     order = submit(ctx)
     settle(ctx)
 
-    {:ok, view, _html} = live(ctx.conn, ~p"/dev/orders/#{order.id}")
+    {:ok, view, _html} = live(ctx.conn, ~p"/orders/#{order.id}")
     before = SvelteClient.watch(view, "OrderSummary")
     assert before["order"]["actionable"]
 
@@ -58,7 +58,7 @@ defmodule MataraWeb.Dev.PropsDiffTest do
     patched = SvelteClient.patch(before, view)
     assert patched["order"]["step"]["current"] == "Cancelled"
     refute patched["order"]["actionable"]
-    assert patched == mounted(ctx, ~p"/dev/orders/#{order.id}", "OrderSummary")
+    assert patched == mounted(ctx, ~p"/orders/#{order.id}", "OrderSummary")
   end
 
   test "a timeline that ends reaches the Work Order page as a patch", ctx do
@@ -76,7 +76,7 @@ defmodule MataraWeb.Dev.PropsDiffTest do
 
     settle(ctx)
 
-    {:ok, view, _html} = live(ctx.conn, ~p"/dev/orders/#{order.id}")
+    {:ok, view, _html} = live(ctx.conn, ~p"/orders/#{order.id}")
     before = SvelteClient.watch(view, "OrderSummary")
     assert [%{"endedAt" => nil}] = before["timeline"]["items"]
 
@@ -86,22 +86,22 @@ defmodule MataraWeb.Dev.PropsDiffTest do
     patched = SvelteClient.patch(before, view)
     assert [%{"endedAt" => ended_at}] = patched["timeline"]["items"]
     assert is_integer(ended_at)
-    assert patched == mounted(ctx, ~p"/dev/orders/#{order.id}", "OrderSummary")
+    assert patched == mounted(ctx, ~p"/orders/#{order.id}", "OrderSummary")
   end
 
   test "a renamed Floor reaches its page as a patch", ctx do
-    {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}")
+    {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{ctx.floor.id}")
     before = SvelteClient.watch(view, "FloorSummary")
 
     {:ok, _} = CrossContext.update_floor(ctx.customer, ctx.floor, %{"name" => "Renamed"})
 
     patched = SvelteClient.patch(before, view)
     assert patched["floor"]["name"] == "Renamed"
-    assert patched == mounted(ctx, ~p"/dev/floors/#{ctx.floor.id}", "FloorSummary")
+    assert patched == mounted(ctx, ~p"/floors/#{ctx.floor.id}", "FloorSummary")
   end
 
   test "a new Station group reaches the Floor page as a patch", ctx do
-    {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}")
+    {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{ctx.floor.id}")
     before = SvelteClient.watch(view, "FloorSummary")
 
     id = ctx.floor.default_revision_id
@@ -118,7 +118,7 @@ defmodule MataraWeb.Dev.PropsDiffTest do
     assert [%{"group" => %{"name" => "late", "root" => %{"label" => "latecomer"}}}] =
              Enum.filter(patched["revision"]["shape"]["sends"], & &1["group"])
 
-    assert patched == mounted(ctx, ~p"/dev/floors/#{ctx.floor.id}", "FloorSummary")
+    assert patched == mounted(ctx, ~p"/floors/#{ctx.floor.id}", "FloorSummary")
   end
 
   defp mounted(ctx, path, name) do

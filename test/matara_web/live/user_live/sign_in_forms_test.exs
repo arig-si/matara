@@ -1,4 +1,4 @@
-defmodule MataraWeb.Dev.SignInFormsTest do
+defmodule MataraWeb.UserLive.SignInFormsTest do
   use MataraWeb.ConnCase, async: false
 
   import Matara.AccountsFixtures
@@ -13,15 +13,15 @@ defmodule MataraWeb.Dev.SignInFormsTest do
   @remember_me_cookie "_matara_web_user_remember_me"
 
   test "the page carries the CSRF token the forms send", %{conn: conn} do
-    html = conn |> get(~p"/dev/users/log-in") |> html_response(200)
+    html = conn |> get(~p"/users/log-in") |> html_response(200)
 
     assert html =~ ~s(<meta name="csrf-token" content=")
   end
 
   test "nothing can be typed or sent before the page's script runs", %{conn: conn} do
     for {path, view_name} <- [
-          {~p"/dev/users/log-in", "LogIn"},
-          {~p"/dev/users/log-in/#{link_token(user_fixture())}", "LogInConfirmation"}
+          {~p"/users/log-in", "LogIn"},
+          {~p"/users/log-in/#{link_token(user_fixture())}", "LogInConfirmation"}
         ] do
       document = rendered(conn, path, view_name)
 
@@ -119,16 +119,16 @@ defmodule MataraWeb.Dev.SignInFormsTest do
     test "does not keep the link's token in the page's state", %{conn: conn} do
       token = link_token(user_fixture())
 
-      assert {:ok, view, _html} = live(conn, ~p"/dev/users/log-in/#{token}")
+      assert {:ok, view, _html} = live(conn, ~p"/users/log-in/#{token}")
 
       assert :sys.get_state(view.pid).socket.assigns.token == nil
     end
   end
 
-  defp log_in_form(conn), do: form(conn, ~p"/dev/users/log-in", "LogIn", "#login_form_password")
+  defp log_in_form(conn), do: form(conn, ~p"/users/log-in", "LogIn", "#login_form_password")
 
   defp confirmation_form(conn, token),
-    do: form(conn, ~p"/dev/users/log-in/#{token}", "LogInConfirmation", "form")
+    do: form(conn, ~p"/users/log-in/#{token}", "LogInConfirmation", "form")
 
   defp form(conn, path, view_name, selector) do
     form = conn |> rendered(path, view_name) |> LazyHTML.query(selector)

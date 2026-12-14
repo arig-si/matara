@@ -46,9 +46,9 @@ defmodule MataraWeb.TopBarLiveTest do
     assert props(view) == %{
              "links" => [],
              "email" => nil,
-             "homeHref" => "/dev/home",
-             "settingsHref" => "/dev/users/settings",
-             "logInHref" => "/dev/users/log-in",
+             "homeHref" => "/",
+             "settingsHref" => "/users/settings",
+             "logInHref" => "/users/log-in",
              "logOutAction" => "/users/log-out"
            }
   end
@@ -57,9 +57,9 @@ defmodule MataraWeb.TopBarLiveTest do
     {:ok, view, _html} = top_bar(ctx.conn, "floors")
 
     assert %{"links" => [orders, floors], "email" => email} = props(view)
-    assert %{"label" => "Work Orders", "href" => "/dev/orders", "current" => false} = orders
+    assert %{"label" => "Work Orders", "href" => "/orders", "current" => false} = orders
 
-    assert %{"label" => "Floors", "href" => "/dev/floors", "current" => true, "count" => 0} =
+    assert %{"label" => "Floors", "href" => "/floors", "current" => true, "count" => 0} =
              floors
 
     assert email == ctx.viewer.user.email

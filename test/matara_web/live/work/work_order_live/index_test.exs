@@ -63,7 +63,7 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
       )
 
     WorkProjections.settle(ctx.projections)
-    assert {:ok, view, _html} = live(ctx.conn, ~p"/dev/orders")
+    assert {:ok, view, _html} = live(ctx.conn, ~p"/orders")
     assert titles(view) == [ask.title, review.title] ++ open_titles
     refute Enum.any?(rows(view), &(&1["section"] == "ended"))
     assert props(view)["more"]
@@ -88,7 +88,7 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
     waiting = submit(ctx, ctx.viewer, "Delivery awaiting approval")
     plain = submit(ctx, ctx.viewer, "Plain delivery")
 
-    assert {:ok, view, _html} = live(ctx.conn, ~p"/dev/orders")
+    assert {:ok, view, _html} = live(ctx.conn, ~p"/orders")
     assert titles(view) == [plain.title, waiting.title]
 
     runner(waiting)
@@ -101,11 +101,11 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
   test "sends each order what the view shows, linking to its page", ctx do
     order = submit(ctx, ctx.viewer, "Ship the release notes")
 
-    assert {:ok, view, _html} = live(ctx.conn, ~p"/dev/orders")
+    assert {:ok, view, _html} = live(ctx.conn, ~p"/orders")
 
     assert [row] = rows(view)
     assert row["id"] == order.id
-    assert row["href"] == "/dev/orders/#{order.id}"
+    assert row["href"] == "/orders/#{order.id}"
     assert row["floorName"] == ctx.floor.name
     assert row["state"] == "in_handoff"
     assert row["section"] == "other-open"
@@ -119,18 +119,18 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
     assert {:ok, _} = ByID.mark_floor_deleted(ctx.viewer, ctx.floor.id)
     WorkProjections.settle(ctx.projections)
 
-    assert {:ok, view, _html} = live(ctx.conn, ~p"/dev/orders")
+    assert {:ok, view, _html} = live(ctx.conn, ~p"/orders")
     assert [%{"floorName" => name}] = rows(view)
     assert name == ctx.floor.name
   end
 
   test "sends no rows when there are no Work Orders", ctx do
-    assert {:ok, view, _html} = live(ctx.conn, ~p"/dev/orders")
+    assert {:ok, view, _html} = live(ctx.conn, ~p"/orders")
     assert %{"orders" => [], "more" => false} = props(view)
   end
 
   test "a visitor is sent to log in" do
-    assert {:error, {:redirect, %{to: "/users/log-in"}}} = live(build_conn(), ~p"/dev/orders")
+    assert {:error, {:redirect, %{to: "/users/log-in"}}} = live(build_conn(), ~p"/orders")
   end
 
   defp props(view), do: LiveSvelte.Test.get_svelte(view, name: "Orders").props

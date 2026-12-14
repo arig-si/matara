@@ -219,8 +219,8 @@ mise exec -- mix matara.bootstrap owner@example.com
 mise exec -- mix phx.server
 ```
 
-`mix assets.build` builds two bundles: the one today's pages use, and the new UI's,
-which [Volt](https://hex.pm/packages/volt) builds without Node.js. See
+[Volt](https://hex.pm/packages/volt) builds the web interface's bundle without
+Node.js, as part of `mix assets.build`. See
 [assets/ducktory/AGENTS.md](assets/ducktory/AGENTS.md).
 
 Use the printed password to sign in at
@@ -327,4 +327,4 @@ Answer with `PUT /rest/v1/asks/{id}/answer` and an `answer` string in the
 JSON body. The response contains the updated Ask in `data`.
 
 See the [glossary](GLOSSARY.md) for more terms used by Matara and the
-[theme guide](docs/themes.md) for UI development.
+[design system guide](assets/ducktory/AGENTS.md) for UI development.

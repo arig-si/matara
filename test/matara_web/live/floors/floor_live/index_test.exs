@@ -31,12 +31,12 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
     beta = floor(ctx.scope, "Beta")
     alpha = floor(ctx.scope, "Alpha")
 
-    assert {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors")
+    assert {:ok, view, _html} = live(ctx.conn, ~p"/floors")
     assert names(view) == ["Alpha", "Beta"]
 
     assert Enum.map(rows(view), & &1["href"]) == [
-             "/dev/floors/#{alpha.id}",
-             "/dev/floors/#{beta.id}"
+             "/floors/#{alpha.id}",
+             "/floors/#{beta.id}"
            ]
 
     assert Enum.map(rows(view), & &1["id"]) == [to_string(alpha.id), to_string(beta.id)]
@@ -48,7 +48,7 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
     station(ctx.scope, floor.default_revision_id, "review")
     submit(ctx.scope, floor, "Ship the notes")
 
-    assert {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors")
+    assert {:ok, view, _html} = live(ctx.conn, ~p"/floors")
 
     assert [
              %{
@@ -76,25 +76,25 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
     assert {:ok, _} = Work.post_ask(runner, order, %{"text" => "Which release?"})
     WorkProjections.settle(ctx.projections)
 
-    assert {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors")
+    assert {:ok, view, _html} = live(ctx.conn, ~p"/floors")
     assert [%{"needsYou" => 1}] = rows(view)
   end
 
   test "a Floor without Work Orders shows no submission time", ctx do
     floor(ctx.scope, "Quiet")
-    assert {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors")
+    assert {:ok, view, _html} = live(ctx.conn, ~p"/floors")
     assert [%{"open" => 0, "lastSubmitted" => nil}] = rows(view)
   end
 
   test "sends no rows when there are no Floors", ctx do
-    assert {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors")
+    assert {:ok, view, _html} = live(ctx.conn, ~p"/floors")
     assert %{"floors" => [], "more" => false} = props(view)
   end
 
   test "loads more Floors", ctx do
     for n <- 1..51, do: floor(ctx.scope, "Floor #{String.pad_leading("#{n}", 2, "0")}")
 
-    assert {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors")
+    assert {:ok, view, _html} = live(ctx.conn, ~p"/floors")
     assert length(names(view)) == 50
     refute "Floor 51" in names(view)
     assert props(view)["more"]
@@ -106,7 +106,7 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
   end
 
   test "updates when a Floor is created or a Work Order is submitted", ctx do
-    assert {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors")
+    assert {:ok, view, _html} = live(ctx.conn, ~p"/floors")
     assert rows(view) == []
 
     floor = floor(ctx.scope, "Fresh")
@@ -119,7 +119,7 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
   end
 
   test "a visitor is sent to log in" do
-    assert {:error, {:redirect, %{to: "/users/log-in"}}} = live(build_conn(), ~p"/dev/floors")
+    assert {:error, {:redirect, %{to: "/users/log-in"}}} = live(build_conn(), ~p"/floors")
   end
 
   defp props(view), do: LiveSvelte.Test.get_svelte(view, name: "Floors").props

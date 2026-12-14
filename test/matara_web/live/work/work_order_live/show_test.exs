@@ -6,6 +6,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
+  alias Matara.Repo
   alias Matara.Runtime
   alias Matara.Work
 
@@ -41,8 +42,8 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
              "actionable" => true
            } = order(view)
 
-    assert floor_href == "/dev/floors/#{ctx.floor.id}"
-    assert order(view)["ordersHref"] == "/dev/orders"
+    assert floor_href == "/floors/#{ctx.floor.id}"
+    assert order(view)["ordersHref"] == "/orders"
     assert order(view)["submission"] =~ "Build the page. · Revision 1 · submitted by"
   end
 
@@ -212,7 +213,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       spend_after_commit(ctx, 1_010_000_000)
       settle(ctx)
 
-      {:ok, view, _html} = live(conn, ~p"/dev/orders/#{ctx.order.id}")
+      {:ok, view, _html} = live(conn, ~p"/orders/#{ctx.order.id}")
 
       assert props(view)["needsYou"] == nil
     end
@@ -353,6 +354,13 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       %{ask_id: to_string(ask.id)}
     end
 
+    test "is not offered to a member who is not asked", ctx do
+      member = log_in_user(build_conn(), AcceptanceFixtures.user(:member))
+
+      assert %{"asks" => [_]} = needs_you(open(ctx))
+      assert %{"asks" => []} = needs_you(open(%{ctx | conn: member}))
+    end
+
     test "sends the answer and keeps it on the card until something else changes", ctx do
       view = open(ctx)
 
@@ -429,7 +437,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
     test "is refused to someone who may only look", ctx do
       conn = log_in_user(build_conn(), AcceptanceFixtures.user(:viewer))
       settle(ctx)
-      {:ok, view, _html} = live(conn, ~p"/dev/orders/#{ctx.order.id}")
+      {:ok, view, _html} = live(conn, ~p"/orders/#{ctx.order.id}")
 
       render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "Mine"})
 
@@ -552,7 +560,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
     test "is refused to someone who may only look", ctx do
       conn = log_in_user(build_conn(), AcceptanceFixtures.user(:viewer))
       settle(ctx)
-      {:ok, view, _html} = live(conn, ~p"/dev/orders/#{ctx.order.id}")
+      {:ok, view, _html} = live(conn, ~p"/orders/#{ctx.order.id}")
 
       render_hook(view, "accept_delivery", %{})
       render_hook(view, "reject_delivery", %{"reason" => "No"})
@@ -681,7 +689,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
     test "is refused to someone who may only look", ctx do
       conn = log_in_user(build_conn(), AcceptanceFixtures.user(:viewer))
       settle(ctx)
-      {:ok, view, _html} = live(conn, ~p"/dev/orders/#{ctx.order.id}")
+      {:ok, view, _html} = live(conn, ~p"/orders/#{ctx.order.id}")
 
       render_hook(view, "amend_request", %{"reply" => "Mine"})
 
@@ -693,7 +701,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
     test "is closed until the URL names a Work Item of this Work Order", ctx do
       assert props(open(ctx))["item"] == nil
 
-      {:ok, view, _html} = live(ctx.conn, ~p"/dev/orders/#{ctx.order.id}?item=wi_unknown")
+      {:ok, view, _html} = live(ctx.conn, ~p"/orders/#{ctx.order.id}?item=wi_unknown")
       assert props(view)["item"] == nil
     end
 
@@ -702,7 +710,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       settle(ctx)
 
       {:ok, view, _html} =
-        live(ctx.conn, ~p"/dev/orders/#{ctx.order.id}?item=#{other.root_item_id}")
+        live(ctx.conn, ~p"/orders/#{ctx.order.id}?item=#{other.root_item_id}")
 
       assert props(view)["item"] == nil
     end
@@ -717,7 +725,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
         Work.post_ask(ctx.runner, root_id, %{"text" => "Which release?", "wait" => false})
 
       view = open(ctx)
-      render_patch(view, ~p"/dev/orders/#{ctx.order.id}?item=#{child.id}")
+      render_patch(view, ~p"/orders/#{ctx.order.id}?item=#{child.id}")
 
       assert %{
                "id" => id,
@@ -736,7 +744,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       refute request =~ "<script>"
       assert transcript == "/items/#{child.id}/transcript"
 
-      render_patch(view, ~p"/dev/orders/#{ctx.order.id}?item=#{root_id}")
+      render_patch(view, ~p"/orders/#{ctx.order.id}?item=#{root_id}")
 
       assert %{
                "happenings" => [
@@ -748,14 +756,14 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
                ]
              } = item(view)
 
-      render_patch(view, ~p"/dev/orders/#{ctx.order.id}")
+      render_patch(view, ~p"/orders/#{ctx.order.id}")
       assert item(view) == nil
     end
 
     test "follows the Work Item live", ctx do
       root_id = ctx.order.root_item_id
       settle(ctx)
-      {:ok, view, _html} = live(ctx.conn, ~p"/dev/orders/#{ctx.order.id}?item=#{root_id}")
+      {:ok, view, _html} = live(ctx.conn, ~p"/orders/#{ctx.order.id}?item=#{root_id}")
       assert %{"state" => "in_handoff", "blocker" => nil} = item(view)
 
       commit(ctx.runner, root_id)
@@ -781,7 +789,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       settle(ctx)
 
       {:ok, view, _html} =
-        live(conn, ~p"/dev/orders/#{ctx.order.id}?item=#{ctx.order.root_item_id}")
+        live(conn, ~p"/orders/#{ctx.order.id}?item=#{ctx.order.root_item_id}")
 
       assert %{"title" => "Ship the page"} = item(view)
     end
@@ -877,7 +885,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   test "someone who may only look has no actions, and is refused", ctx do
     conn = log_in_user(build_conn(), AcceptanceFixtures.user(:viewer))
     settle(ctx)
-    {:ok, view, _html} = live(conn, ~p"/dev/orders/#{ctx.order.id}")
+    {:ok, view, _html} = live(conn, ~p"/orders/#{ctx.order.id}")
 
     refute order(view)["actionable"]
 
@@ -892,18 +900,30 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
     assert state(ctx) == "in_handoff"
   end
 
+  test "a role lowered while the page is open takes effect on the next event", ctx do
+    view = open(ctx)
+    assert order(view)["actionable"]
+
+    ctx.owner |> Ecto.Changeset.change(role: :viewer) |> Repo.update!()
+    render_hook(view, "open_dialog", %{"name" => "cancel"})
+
+    assert props(view)["dialog"] == nil
+    refute order(view)["actionable"]
+    assert state(ctx) == "in_handoff"
+  end
+
   test "answers not found for an unknown Work Order", ctx do
-    assert_error_sent 404, fn -> get(ctx.conn, ~p"/dev/orders/not-a-work-order") end
+    assert_error_sent 404, fn -> get(ctx.conn, ~p"/orders/not-a-work-order") end
   end
 
   test "a visitor is sent to log in", ctx do
     assert {:error, {:redirect, %{to: "/users/log-in"}}} =
-             live(build_conn(), ~p"/dev/orders/#{ctx.order.id}")
+             live(build_conn(), ~p"/orders/#{ctx.order.id}")
   end
 
   defp open(ctx) do
     settle(ctx)
-    {:ok, view, _html} = live(ctx.conn, ~p"/dev/orders/#{ctx.order.id}")
+    {:ok, view, _html} = live(ctx.conn, ~p"/orders/#{ctx.order.id}")
     view
   end
 

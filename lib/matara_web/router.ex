@@ -224,35 +224,8 @@ defmodule MataraWeb.Router do
       live_dashboard "/dashboard", metrics: MataraWeb.Telemetry
       forward "/mailbox", Plug.Swoosh.MailboxPreview
 
-      live_session :svelte, root_layout: {MataraWeb.Layouts, :svelte_root} do
+      live_session :svelte do
         live "/playground", MataraWeb.PlaygroundLive
-      end
-    end
-
-    scope "/dev", MataraWeb.Dev do
-      pipe_through :browser
-
-      live_session :svelte_current_user,
-        root_layout: {MataraWeb.Layouts, :svelte_root},
-        on_mount: [{MataraWeb.UserAuth, :mount_current_scope}] do
-        live "/home", HomeLive
-        live "/users/log-in", LoginLive
-        live "/users/log-in/:token", ConfirmationLive
-      end
-    end
-
-    scope "/dev", MataraWeb do
-      pipe_through [:browser, :require_authenticated_user]
-
-      live_session :svelte_authenticated,
-        root_layout: {MataraWeb.Layouts, :svelte_root},
-        on_mount: [{MataraWeb.UserAuth, :require_authenticated}] do
-        live "/orders", Work.WorkOrderLive.Index
-        live "/orders/:id", Work.WorkOrderLive.Show
-        live "/floors", Floors.FloorLive.Index
-        live "/floors/:id", Floors.FloorLive.Show
-        live "/users/settings", Dev.UserSettingsLive
-        live "/users/settings/confirm-email/:token", Dev.UserSettingsLive
       end
     end
   end
@@ -262,10 +235,10 @@ defmodule MataraWeb.Router do
 
     live_session :require_authenticated_user,
       on_mount: [{MataraWeb.UserAuth, :require_authenticated}] do
-      live "/floors", Floors.FloorsLive, :index
-      live "/floors/:id", Floors.FloorLive, :show
-      live "/orders", OrdersLive, :index
-      live "/orders/:id", Work.WorkOrderLive, :show
+      live "/floors", Floors.FloorLive.Index, :index
+      live "/floors/:id", Floors.FloorLive.Show, :show
+      live "/orders", Work.WorkOrderLive.Index, :index
+      live "/orders/:id", Work.WorkOrderLive.Show, :show
       live "/users/settings", UserLive.Settings, :edit
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
     end

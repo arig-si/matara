@@ -1,7 +1,6 @@
 defmodule MataraWeb.Work.WorkOrderLive.Show do
   @moduledoc """
-  The Work Order page of the new UI, at a development route until it takes over the real
-  one. It shows the summary, its actions, what needs you, the outcome, the request, the
+  The Work Order page. It shows the summary, its actions, what needs you, the outcome, the request, the
   timeline and, for the Work Item the URL names, a drawer with its details.
   """
 
@@ -367,7 +366,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
 
     %{
       title: summary.title,
-      floor: %{name: summary.floor_name, href: "/dev/floors/#{summary.floor_id}"},
+      floor: %{name: summary.floor_name, href: ~p"/floors/#{summary.floor_id}"},
       submission: submission(summary),
       submitted: Moment.props(submitted_at, now),
       step: %{current: phase.label, next: phase.next, number: phase.step, total: phase.steps},
@@ -387,8 +386,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
         now: if(summary.items.now != [], do: Enum.join(summary.items.now, ", "))
       },
       actionable: actionable?(summary),
-      href: "/dev/orders/#{order_id}",
-      ordersHref: "/dev/orders"
+      href: ~p"/orders/#{order_id}",
+      ordersHref: ~p"/orders"
     }
   end
 
