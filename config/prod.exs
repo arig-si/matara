@@ -21,7 +21,11 @@ config :matara, MataraWeb.Endpoint,
 
 config :matara, :email_enabled, false
 
-config :swoosh, api_client: false, local: false
+# Configure Swoosh API Client
+config :swoosh, api_client: Swoosh.ApiClient.Req
+
+# Disable Swoosh Local Memory Storage
+config :swoosh, local: false
 
 # Runtime production configuration, including reading
 # of environment variables, is done on config/runtime.exs.
