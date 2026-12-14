@@ -1,15 +1,16 @@
 export interface FormProps {
-  name: string
   values: Record<string, string>
   errors: Record<string, string[]>
 }
 
 interface Callbacks {
   onChange?: (values: Record<string, string>) => void
-  onSubmit?: (values: Record<string, string>) => void
+  onSubmit: (values: Record<string, string>) => void
 }
 
-export function createForm(props: () => FormProps, callbacks: Callbacks, delay = 300) {
+const changeDelayMs = 300
+
+export function createForm(props: () => FormProps, callbacks: Callbacks) {
   const values = $state({ ...props().values })
   const touched = $state<Record<string, boolean>>({})
   let submitted = $state(false)
@@ -21,7 +22,7 @@ export function createForm(props: () => FormProps, callbacks: Callbacks, delay =
       values[field] = value
       touched[field] = true
       clearTimeout(timer)
-      timer = setTimeout(() => callbacks.onChange?.({ ...values }), delay)
+      timer = setTimeout(() => callbacks.onChange?.({ ...values }), changeDelayMs)
     },
     error(field: string): string | undefined {
       return submitted || touched[field] ? props().errors[field]?.[0] : undefined
@@ -30,7 +31,7 @@ export function createForm(props: () => FormProps, callbacks: Callbacks, delay =
       event.preventDefault()
       clearTimeout(timer)
       submitted = true
-      callbacks.onSubmit?.({ ...values })
+      callbacks.onSubmit({ ...values })
     },
   }
 }

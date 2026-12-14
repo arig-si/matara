@@ -11,7 +11,6 @@ defmodule MataraWeb.FormPropsTest do
       |> Phoenix.Component.to_form()
 
     assert FormProps.build(form, [:email]) == %{
-             name: "user",
              values: %{email: "duck@pond.example"},
              errors: %{email: []}
            }

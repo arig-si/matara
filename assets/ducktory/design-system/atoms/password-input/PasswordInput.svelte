@@ -1,44 +1,25 @@
 <script lang="ts">
-  import { PasswordInput, PasswordInputControl, PasswordInputToggle } from '@ui-sdk/svelte/password-input'
+  import type { ComponentProps } from 'svelte'
+  import { PasswordInput as Base, PasswordInputControl, PasswordInputToggle } from '@ui-sdk/svelte/password-input'
   import { EyeIcon, EyeOffIcon } from '@lucide/svelte'
   import { cn } from '../../utils'
+  import { buttonVariants } from '../button/variants'
+  import { inputClasses } from '../input/classes'
 
-  interface Props {
+  type Props = Pick<ComponentProps<typeof Base>, 'name' | 'required' | 'onValueChange'> & {
     value?: string
-    name?: string
-    autocomplete?: 'current-password' | 'new-password'
-    required?: boolean
+    autocomplete: 'current-password' | 'new-password'
     invalid?: boolean
-    class?: string
-    onValueChange?: (value: string) => void
-    onblur?: () => void
   }
 
-  let {
-    value = $bindable(''),
-    name,
-    autocomplete = 'current-password',
-    required,
-    invalid = false,
-    class: className,
-    onValueChange,
-    onblur,
-  }: Props = $props()
+  let { value = $bindable(''), name, autocomplete, required, invalid = false, onValueChange }: Props = $props()
 
   let visible = $state(false)
 </script>
 
-<PasswordInput bind:value bind:visible {name} {required} autoComplete={autocomplete} {onValueChange} class={cn('relative flex w-full items-center', className)}>
-  <PasswordInputControl
-    {onblur}
-    aria-invalid={invalid ? 'true' : undefined}
-    spellcheck="false"
-    class="h-10 w-full min-w-0 rounded-md border-2 border-input bg-popover pr-11 pl-3 text-body text-foreground outline-none hover:border-sand-700 focus-visible:border-ink focus-visible:ring-4 focus-visible:ring-duck-200 aria-invalid:border-destructive data-invalid:border-destructive"
-  />
-  <PasswordInputToggle
-    aria-label="Show password"
-    class="absolute right-1 grid size-8 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-  >
-    {#if visible}<EyeOffIcon class="size-4" aria-hidden="true" />{:else}<EyeIcon class="size-4" aria-hidden="true" />{/if}
+<Base bind:value bind:visible {name} {required} autoComplete={autocomplete} {onValueChange} class="relative flex w-full items-center">
+  <PasswordInputControl aria-invalid={invalid ? 'true' : undefined} spellcheck="false" class={cn(inputClasses, 'pr-11')} />
+  <PasswordInputToggle aria-label="Show password" class={buttonVariants({ variant: 'ghost', size: 'icon-sm', class: 'absolute right-1 text-muted-foreground' })}>
+    {#if visible}<EyeOffIcon aria-hidden="true" />{:else}<EyeIcon aria-hidden="true" />{/if}
   </PasswordInputToggle>
-</PasswordInput>
+</Base>

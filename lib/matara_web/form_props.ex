@@ -13,7 +13,6 @@ defmodule MataraWeb.FormProps do
     secret = Keyword.get(opts, :secret, [])
 
     %{
-      name: form.name,
       values: Map.new(fields, &{&1, if(&1 in secret, do: "", else: value(form, &1))}),
       errors: Map.new(fields, &{&1, errors(form, &1)})
     }
