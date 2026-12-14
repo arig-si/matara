@@ -51,7 +51,7 @@
 
   {#if needs.pushedBack}
     {@const pushedBack = needs.pushedBack}
-    <Card title="Pushed back. The Floor needs more from you.">
+    <Card tone="attention" title="Pushed back. The Floor needs more from you.">
       <SecondaryText>
         {pushedBack.station ?? 'The Floor'} pushed this back · <Timestamp {...pushedBack.pushed} /> · round {pushedBack.round} of {pushedBack.rounds}
       </SecondaryText>
@@ -61,7 +61,7 @@
 
   {#if needs.delivery}
     {@const delivery = needs.delivery}
-    <Card title="Delivered. Review the result.">
+    <Card tone="attention" title="Delivered. Review the result.">
       <SecondaryText>
         {delivery.station ?? 'The Floor'} delivered attempt {delivery.attempt} · <Timestamp {...delivery.returned} />
       </SecondaryText>
@@ -78,7 +78,7 @@
 
   {#if needs.outOfBudget}
     {@const budget = needs.outOfBudget}
-    <Card title="Out of budget, work has stopped.">
+    <Card tone="attention" title="Out of budget, work has stopped.">
       <SecondaryText>
         {budget.spent} spent of a {budget.budget} budget{#if budget.paused}&nbsp;· since <Timestamp {...budget.paused} />{/if}
       </SecondaryText>
@@ -93,7 +93,7 @@
   {/if}
 
   {#each needs.asks as ask (ask.id)}
-    <Card title="{ask.station ?? 'Someone'} asks">
+    <Card tone="attention" title="{ask.station ?? 'Someone'} asks">
       <SecondaryText><Timestamp {...ask.asked} /></SecondaryText>
       <Prose sanitizedHtml={ask.textSanitizedHtml} />
       {#if ask.stoppedTitle}
