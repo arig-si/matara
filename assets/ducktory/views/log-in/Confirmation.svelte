@@ -8,9 +8,10 @@
     token: string
     confirmed: boolean
     signedIn: boolean
+    logInAction: string
   }
 
-  let { email, token, confirmed, signedIn }: Props = $props()
+  let { email, token, confirmed, signedIn, logInAction }: Props = $props()
 
   const linkToken = untrack(() => token)
   let submitting = $state(false)
@@ -30,7 +31,7 @@
 
     <HttpForm
       id={confirmed ? 'login_form' : 'confirmation_form'}
-      action={confirmed ? '/users/log-in' : '/users/log-in?_action=confirmed'}
+      action={confirmed ? logInAction : `${logInAction}?_action=confirmed`}
       onsubmit={startSubmitting}
     >
       <input type="hidden" name="user[token]" value={linkToken} />

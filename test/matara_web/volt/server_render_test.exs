@@ -536,7 +536,8 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       email: form.(%{email: "duck@pond.example"}),
       password: form.(%{password: "", password_confirmation: ""}),
       passwordRules: %{min: 12, max: 72, tooShort: "short", tooLong: "long", mismatch: "no"},
-      submitPassword: false
+      submitPassword: false,
+      updatePasswordAction: "/users/update-password"
     }
 
     page = LazyHTML.from_fragment(SSR.render("AccountSettings", props, %{})["html"])

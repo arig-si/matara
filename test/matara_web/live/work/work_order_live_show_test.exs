@@ -42,6 +42,7 @@ defmodule MataraWeb.Work.WorkOrderLiveShowTest do
            } = order(view)
 
     assert floor_href == "/dev/floors/#{ctx.floor.id}"
+    assert order(view)["ordersHref"] == "/dev/orders"
     assert order(view)["submission"] =~ "Build the page. · Revision 1 · submitted by"
   end
 

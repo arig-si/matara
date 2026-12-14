@@ -7,6 +7,7 @@
     open: number
     needsYou: number
     editable: boolean
+    floorsHref: string
   }
 
   export interface FloorEdit {
@@ -88,7 +89,7 @@
   {#snippet header()}
     <PageHeader title={floor.name} description="Default Revision {floor.defaultRevision}">
       {#snippet above()}
-        <Breadcrumb items={[{ label: 'Floors', link: navigate('/dev/floors') }, { label: floor.name }]} />
+        <Breadcrumb items={[{ label: 'Floors', link: navigate(floor.floorsHref) }, { label: floor.name }]} />
       {/snippet}
       {#snippet actions()}
         {#if floor.editable}<Button variant="outline" size="sm" onclick={onEdit}>Edit</Button>{/if}

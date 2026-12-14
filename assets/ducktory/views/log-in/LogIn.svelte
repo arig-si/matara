@@ -20,11 +20,12 @@
   interface Props {
     email: string
     signedIn: boolean
-    mailbox: boolean
+    logInAction: string
+    mailboxHref: string | null
     onSendLink: (email: string) => void
   }
 
-  let { email, signedIn, mailbox, onSendLink }: Props = $props()
+  let { email, signedIn, logInAction, mailboxHref, onSendLink }: Props = $props()
 
   let ready = $state(false)
 
@@ -48,7 +49,7 @@
       centered
     />
 
-    <HttpForm action="/users/log-in" id="login_form_password">
+    <HttpForm action={logInAction} id="login_form_password">
       <BlockStack>
         <Field>
           <FieldLabel>Email</FieldLabel>
@@ -79,9 +80,9 @@
       </FieldSet>
     </form>
 
-    {#if mailbox}
+    {#if mailboxHref}
       <Alert title="Development mailbox">
-        <Link href="/dev/mailbox">View sign-in emails</Link>
+        <Link href={mailboxHref}>View sign-in emails</Link>
       </Alert>
     {/if}
   </Card>

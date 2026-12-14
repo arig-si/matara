@@ -15,6 +15,7 @@
     items: { done: number; total: number; now: string | null }
     actionable: boolean
     href: string
+    ordersHref: string
   }
 </script>
 
@@ -94,7 +95,7 @@
   {#snippet header()}
     <PageHeader title={order.title}>
       {#snippet above()}
-        <Breadcrumb items={[{ label: 'Work Orders', link: navigate('/dev/orders') }, { label: order.title }]} />
+        <Breadcrumb items={[{ label: 'Work Orders', link: navigate(order.ordersHref) }, { label: order.title }]} />
       {/snippet}
       {#snippet actions()}
         {#if order.actionable}

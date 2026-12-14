@@ -28,7 +28,8 @@ defmodule MataraWeb.Floors.FloorLiveShowTest do
              "stations" => 2,
              "open" => 1,
              "needsYou" => 0,
-             "editable" => true
+             "editable" => true,
+             "floorsHref" => "/dev/floors"
            } = shown(view)
   end
 

@@ -6,9 +6,10 @@
     token: string
     confirmed: boolean
     signedIn: boolean
+    logInAction: string
   }
 
-  let { email, token, confirmed, signedIn }: Props = $props()
+  let { email, token, confirmed, signedIn, logInAction }: Props = $props()
 </script>
 
-<Confirmation {email} {token} {confirmed} {signedIn} />
+<Confirmation {email} {token} {confirmed} {signedIn} {logInAction} />

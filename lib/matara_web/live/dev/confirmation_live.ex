@@ -33,7 +33,15 @@ defmodule MataraWeb.Dev.ConfirmationLive do
       <LiveSvelte.svelte
         name="LogInConfirmation"
         id="log-in-confirmation"
-        props={%{email: @email, token: @token, confirmed: @confirmed?, signedIn: !!@current_scope}}
+        props={
+          %{
+            email: @email,
+            token: @token,
+            confirmed: @confirmed?,
+            signedIn: !!@current_scope,
+            logInAction: ~p"/users/log-in"
+          }
+        }
         socket={@socket}
       />
     </Layouts.shell>

@@ -17,9 +17,13 @@
   interface Props {
     links: { label: string; href: string; current: boolean; count: number }[]
     email: string | null
+    homeHref: string
+    settingsHref: string
+    logInHref: string
+    logOutAction: string
   }
 
-  let { links, email }: Props = $props()
+  let { links, email, homeHref, settingsHref, logInHref, logOutAction }: Props = $props()
 
   let logout = $state<HTMLFormElement>()
 
@@ -34,7 +38,7 @@
   )
 </script>
 
-<TopBar home={navigate('/dev/home')} links={topBarLinks}>
+<TopBar home={navigate(homeHref)} links={topBarLinks}>
   {#snippet end()}
     {#if email}
       <Menu>
@@ -46,7 +50,7 @@
             <MenuGroupLabel variant="email">{email}</MenuGroupLabel>
             <MenuItem value="settings">
               {#snippet render({ props })}
-                <a {...props} {...navigate('/dev/users/settings')}><SettingsIcon /> Settings</a>
+                <a {...props} {...navigate(settingsHref)}><SettingsIcon /> Settings</a>
               {/snippet}
             </MenuItem>
           </MenuGroup>
@@ -54,9 +58,9 @@
           <MenuItem value="log-out" onSelect={() => logout?.requestSubmit()}><LogOutIcon /> Log out</MenuItem>
         </MenuContent>
       </Menu>
-      <HttpForm action="/users/log-out" method="delete" bind:element={logout} hidden />
+      <HttpForm action={logOutAction} method="delete" bind:element={logout} hidden />
     {:else}
-      <ButtonLink {...navigate('/dev/users/log-in')} variant="outline" size="sm">Log in</ButtonLink>
+      <ButtonLink {...navigate(logInHref)} variant="outline" size="sm">Log in</ButtonLink>
     {/if}
   {/snippet}
 </TopBar>

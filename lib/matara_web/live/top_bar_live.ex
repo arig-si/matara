@@ -28,7 +28,14 @@ defmodule MataraWeb.TopBarLive do
       name="AppTopBar"
       id="app-top-bar-view"
       props={
-        %{links: links(@current_scope, @section, @needs_you_count), email: email(@current_scope)}
+        %{
+          links: links(@current_scope, @section, @needs_you_count),
+          email: email(@current_scope),
+          homeHref: "/dev/home",
+          settingsHref: "/dev/users/settings",
+          logInHref: "/dev/users/log-in",
+          logOutAction: ~p"/users/log-out"
+        }
       }
       socket={@socket}
     />
