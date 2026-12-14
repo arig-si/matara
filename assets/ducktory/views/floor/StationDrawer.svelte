@@ -22,9 +22,24 @@
   $effect.pre(() => {
     if (station) shown = station
   })
+
+  const openChanged = (open: boolean, details: { reason: string; event?: Event; cancel: () => void }) => {
+    if (open) return
+    if (details.reason === 'outside-press' && (details.event?.target as Element | null)?.closest('[data-slot="tree-node"]')) {
+      details.cancel()
+      return
+    }
+    onClose()
+  }
+
+  const escapeFromPage = (event: KeyboardEvent) => {
+    if (station && event.key === 'Escape' && !event.defaultPrevented) onClose()
+  }
 </script>
 
-<Drawer open={station !== null} onOpenChange={(open) => !open && onClose()}>
+<svelte:window onkeydown={escapeFromPage} />
+
+<Drawer modal={false} closeOnOutsidePress open={station !== null} onOpenChange={openChanged}>
   <DrawerContent>
     {#if shown}
       <BlockStack gap="large" class="wrap-anywhere">
