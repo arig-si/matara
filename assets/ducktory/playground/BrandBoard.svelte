@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { AppIcon, DuckIcon, DuckLoader, Logo, Wordmark, type DuckMood } from '../design-system'
+  import { AppIcon, BrandPanel, DuckIcon, DuckLoader, Logo, Wordmark, type DuckMood } from '../design-system'
   import Panel from './Panel.svelte'
 
   const moods: DuckMood[] = ['default', 'wink', 'sleepy', 'happy']
@@ -24,6 +24,10 @@
   </Panel>
   <Panel label="Lockup (primary)" class="lg:col-span-2">
     <div class="grid h-full place-items-center py-4"><Logo layout="stacked" class="text-[2.5rem]" /></div>
+  </Panel>
+
+  <Panel label="Brand panel" class="lg:col-span-6">
+    <BrandPanel tagline="Coordinate work across agents." />
   </Panel>
 
   <Panel label="Icon variations" class="lg:col-span-4">

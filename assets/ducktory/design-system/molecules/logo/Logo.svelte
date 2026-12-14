@@ -8,9 +8,10 @@
     /** horizontal: duck left of the wordmark. stacked: duck above it. */
     layout?: 'horizontal' | 'stacked'
     mood?: DuckMood
+    tone?: 'default' | 'inverted'
   }
 
-  let { layout = 'horizontal', mood = 'default', class: className, ...rest }: Props = $props()
+  let { layout = 'horizontal', mood = 'default', tone = 'default', class: className, ...rest }: Props = $props()
 </script>
 
 <span
@@ -23,6 +24,6 @@
   )}
   {...rest}
 >
-  <DuckIcon {mood} class={layout === 'horizontal' ? 'h-[1.45em] w-auto' : 'h-[1.6em] w-auto'} />
-  <Wordmark aria-hidden="true" role="presentation" aria-label={undefined} class="text-[1em]" />
+  <DuckIcon {mood} variant={tone === 'default' ? 'outline' : 'inverted'} class={layout === 'horizontal' ? 'h-[1.45em] w-auto' : 'h-[1.6em] w-auto'} />
+  <Wordmark {tone} aria-hidden="true" role="presentation" aria-label={undefined} class="text-[1em]" />
 </span>

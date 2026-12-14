@@ -32,6 +32,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Give the home and log in pages a Ducktory front door (#246)
 - Turn email off in the release and give added users a generated password (#244)
 - Make the new UI the app's UI and drop the Office/Factory theme toggle (#242)
 - Serve the new UI's sources through Volt's dev server (#188)
