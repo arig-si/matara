@@ -28,6 +28,48 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     refute html =~ "tooltip-content"
   end
 
+  test "a Station with nothing set still shows every section, and says it is empty" do
+    floor = %{
+      name: "Pond",
+      defaultRevision: 1,
+      revisions: 1,
+      stations: 1,
+      open: 0,
+      needsYou: 0,
+      editable: false,
+      todayHref: "/floors/f1"
+    }
+
+    revision = %{
+      number: 1,
+      frozen: false,
+      isDefault: true,
+      more: false,
+      choices: [],
+      shape: nil
+    }
+
+    station = %{
+      id: "s1",
+      name: "planner",
+      title: nil,
+      job: nil,
+      root: false,
+      group: "pond",
+      profiles: [],
+      skills: []
+    }
+
+    props = %{floor: floor, revision: revision, station: station, edit: nil}
+    html = SSR.render("FloorSummary", props, %{})["html"]
+    dialog = html |> LazyHTML.from_fragment() |> LazyHTML.query(~s([role="dialog"]))
+    text = LazyHTML.text(dialog)
+
+    for shown <- ["Group", "Job", "No job", "Profiles", "No Profiles", "Skills", "No Skills"] do
+      assert text =~ shown
+    end
+  end
+
   test "a tile switches Stations without adding history, and the open one is marked" do
     station = fn id -> %{id: id, label: id, href: "/dev/floors/f1?station=#{id}"} end
 

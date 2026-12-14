@@ -44,39 +44,43 @@
     {#if shown}
       <BlockStack gap="large" class="wrap-anywhere">
         <BlockStack gap="tight" align="start">
-          <DrawerTitle aria-live="polite">{shown.title ?? shown.name}</DrawerTitle>
+          <InlineStack gap="small" class="pr-10">
+            <DrawerTitle aria-live="polite" class="pr-0">{shown.title ?? shown.name}</DrawerTitle>
+            {#if shown.root}<Badge variant="outline">Root of its group</Badge>{/if}
+          </InlineStack>
           {#if shown.title}<SecondaryText>{shown.name}</SecondaryText>{/if}
-          {#if shown.root}<Badge variant="outline">Root of its group</Badge>{/if}
         </BlockStack>
 
         <CardSection title="Group" text={shown.group} />
 
-        {#if shown.job}
-          <CardSection title="Job" text={shown.job} />
-        {/if}
+        <CardSection title="Job" text={shown.job ?? undefined}>
+          {#if !shown.job}<SecondaryText>No job</SecondaryText>{/if}
+        </CardSection>
 
-        {#if shown.profiles.length}
-          <CardSection title="Profiles">
-            {#each shown.profiles as profile (profile.name)}
-              <Card title={profile.name}>
-                <Facts>
-                  <Fact label="Harness" value={profile.harness} />
-                  <Fact label="Model" value={profile.model} />
-                </Facts>
-              </Card>
-            {/each}
-          </CardSection>
-        {/if}
+        <CardSection title="Profiles">
+          {#each shown.profiles as profile (profile.name)}
+            <Card title={profile.name}>
+              <Facts>
+                <Fact label="Harness" value={profile.harness} />
+                <Fact label="Model" value={profile.model} />
+              </Facts>
+            </Card>
+          {:else}
+            <SecondaryText>No Profiles</SecondaryText>
+          {/each}
+        </CardSection>
 
-        {#if shown.skills.length}
-          <CardSection title="Skills">
+        <CardSection title="Skills">
+          {#if shown.skills.length}
             <InlineStack gap="small">
               {#each shown.skills as skill (skill)}
                 <Badge variant="outline">{skill}</Badge>
               {/each}
             </InlineStack>
-          </CardSection>
-        {/if}
+          {:else}
+            <SecondaryText>No Skills</SecondaryText>
+          {/if}
+        </CardSection>
       </BlockStack>
     {/if}
   </DrawerContent>
