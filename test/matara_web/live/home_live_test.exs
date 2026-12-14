@@ -22,13 +22,10 @@ defmodule MataraWeb.HomeLiveTest do
                LiveSvelte.Test.get_svelte(view, name: "PageNotices").props["flash"]
     end
 
-    test "links a signed-in user to Floors and Work Orders", %{conn: conn} do
+    test "shows a signed-in user an empty page", %{conn: conn} do
       assert {:ok, view, _html} = live(log_in_user(conn, user_fixture()), ~p"/")
 
-      assert LiveSvelte.Test.get_svelte(view, name: "Home").props == %{
-               "floorsHref" => "/floors",
-               "ordersHref" => "/orders"
-             }
+      assert LiveSvelte.Test.get_svelte(view, name: "Home").props == %{}
     end
   end
 end

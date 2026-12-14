@@ -15,12 +15,7 @@ defmodule MataraWeb.HomeLive do
   def render(assigns) do
     ~H"""
     <Layouts.shell flash={@flash} socket={@socket}>
-      <LiveSvelte.svelte
-        name="Home"
-        id="home"
-        props={%{floorsHref: ~p"/floors", ordersHref: ~p"/orders"}}
-        socket={@socket}
-      />
+      <LiveSvelte.svelte name="Home" id="home" socket={@socket} />
     </Layouts.shell>
     """
   end
