@@ -82,14 +82,15 @@ defmodule MataraWeb.Dev.OrderLive do
   def handle_event("reject_delivery", %{"reason" => reason}, socket) do
     if String.trim(reason) == "" do
       message = "Say what should change before rejecting it."
-      {:reply, %{sent: false}, put_card_error(socket, "reject", message)}
+      {:reply, %{sent: false}, put_delivery_error(socket, "reject", message)}
     else
       decide(socket, "reject", %{"reason" => reason})
     end
   end
 
   def handle_event("clear_reject_error", _params, socket) do
-    socket = assign(socket, card_errors: Map.delete(socket.assigns.card_errors, "reject"))
+    key = delivery_error_key(socket, "reject")
+    socket = assign(socket, card_errors: Map.delete(socket.assigns.card_errors, key))
 
     {:noreply, assign_needs(socket)}
   end
@@ -203,7 +204,7 @@ defmodule MataraWeb.Dev.OrderLive do
   defp decide(socket, action, attrs) do
     with %{} <- socket.assigns.needs.delivery,
          {:ok, _item} <- act(socket, action, attrs) do
-      errors = Map.drop(socket.assigns.card_errors, ["accept", "reject"])
+      errors = Map.reject(socket.assigns.card_errors, &match?({{_, _}, _}, &1))
 
       {:reply, %{sent: true}, socket |> assign(card_errors: errors) |> refresh()}
     else
@@ -211,13 +212,19 @@ defmodule MataraWeb.Dev.OrderLive do
         {:reply, %{sent: false}, socket}
 
       {:error, {:forbidden, message}} ->
-        {:reply, %{sent: false}, put_card_error(socket, action, message)}
+        {:reply, %{sent: false}, put_delivery_error(socket, action, message)}
 
       _ ->
         message = "That could not be sent. Please try again."
-        {:reply, %{sent: false}, put_card_error(socket, action, message)}
+        {:reply, %{sent: false}, put_delivery_error(socket, action, message)}
     end
   end
+
+  defp put_delivery_error(socket, action, message),
+    do: put_card_error(socket, delivery_error_key(socket, action), message)
+
+  defp delivery_error_key(socket, action),
+    do: {action, socket.assigns.needs.delivery && socket.assigns.needs.delivery.attempt}
 
   defp put_card_error(socket, id, message) do
     socket
@@ -391,8 +398,8 @@ defmodule MataraWeb.Dev.OrderLive do
       returned: Moment.props(delivery.returned_at, now),
       resultSanitizedHtml: sanitized_html(outcome.result),
       attachments: outcome.attachments,
-      acceptError: errors["accept"],
-      rejectError: errors["reject"]
+      acceptError: errors[{"accept", delivery.attempt}],
+      rejectError: errors[{"reject", delivery.attempt}]
     }
   end
 

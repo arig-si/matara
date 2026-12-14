@@ -389,6 +389,35 @@ defmodule MataraWeb.Dev.OrderLiveTest do
       assert state(ctx) == "in_work"
     end
 
+    test "does not carry an error over to the next attempt", ctx do
+      view = open(ctx)
+
+      render_hook(view, "reject_delivery", %{"reason" => " "})
+      assert %{"delivery" => %{"rejectError" => "Say what" <> _}} = needs_you(view)
+
+      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "reject", %{"reason" => "No"})
+      settle(ctx)
+      deliver(ctx.runner, ctx.order.root_item_id)
+      settle(ctx)
+
+      assert %{"delivery" => %{"attempt" => 2, "rejectError" => nil, "acceptError" => nil}} =
+               needs_you(view)
+    end
+
+    test "is refused once the Work Order has been cancelled", ctx do
+      view = open(ctx)
+      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
+
+      render_hook(view, "accept_delivery", %{})
+      assert_reply view, %{sent: false}
+      render_hook(view, "reject_delivery", %{"reason" => "Too late"})
+      assert_reply view, %{sent: false}
+      settle(ctx)
+
+      assert state(ctx) == "cancelled"
+      assert needs_you(view) == nil
+    end
+
     test "leaves no error behind when a rejection is sent twice", ctx do
       view = open(ctx)
 
