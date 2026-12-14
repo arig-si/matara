@@ -1,7 +1,6 @@
 defmodule MataraWeb.Floors.FloorLive.Index do
   @moduledoc """
-  The Floors list of the new UI, at a development route until it takes over the real
-  one.
+  The Floors list.
   """
 
   use MataraWeb, :live_view
@@ -62,7 +61,7 @@ defmodule MataraWeb.Floors.FloorLive.Index do
   defp row(floor, now) do
     %{
       id: to_string(floor.id),
-      href: "/dev/floors/#{floor.id}",
+      href: ~p"/floors/#{floor.id}",
       name: floor.name,
       defaultRevision: floor.default_revision_number,
       revisions: floor.revision_count,

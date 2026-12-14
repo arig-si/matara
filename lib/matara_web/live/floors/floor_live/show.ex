@@ -1,7 +1,6 @@
 defmodule MataraWeb.Floors.FloorLive.Show do
   @moduledoc """
-  The Floor page of the new UI, at a development route until it takes over the real one.
-  It shows the summary, editing the Floor, and the chosen Revision's contents.
+  The Floor page. It shows the summary, editing the Floor, and the chosen Revision's contents.
   """
 
   use MataraWeb, :live_view
@@ -84,7 +83,7 @@ defmodule MataraWeb.Floors.FloorLive.Show do
 
     case with_floor(scope, id, &CrossContext.delete_floor(scope, &1)) do
       {:ok, _floor} ->
-        {:noreply, socket |> assign(edit: nil) |> push_navigate(to: "/dev/floors")}
+        {:noreply, socket |> assign(edit: nil) |> push_navigate(to: ~p"/floors")}
 
       {:error, reason} ->
         {:noreply, update(socket, :edit, &Data.Edit.not_deleted(&1, reason))}
@@ -182,7 +181,7 @@ defmodule MataraWeb.Floors.FloorLive.Show do
             frozen: item.frozen?,
             isDefault: item.default?,
             current: item.number == switch.selected,
-            href: "/dev/floors/#{floor_id}?revision=#{item.number}"
+            href: ~p"/floors/#{floor_id}?revision=#{item.number}"
           }
         end,
       shape: contents.shape && group_props(contents.shape, &page_path(floor_id, number, &1)),
@@ -236,12 +235,9 @@ defmodule MataraWeb.Floors.FloorLive.Show do
 
   defp page_path(floor_id, number, station_id \\ nil) do
     query =
-      [revision: number, station: station_id]
-      |> Enum.reject(fn {_, value} -> is_nil(value) end)
-      |> URI.encode_query()
+      Enum.reject([revision: number, station: station_id], fn {_, value} -> is_nil(value) end)
 
-    path = "/dev/floors/#{floor_id}"
-    if query == "", do: path, else: "#{path}?#{query}"
+    ~p"/floors/#{floor_id}?#{query}"
   end
 
   defp props(summary, scope) do
@@ -252,7 +248,7 @@ defmodule MataraWeb.Floors.FloorLive.Show do
       stations: summary.stations,
       open: summary.open,
       needsYou: summary.needs_you,
-      floorsHref: "/dev/floors",
+      floorsHref: ~p"/floors",
       editable: Bodyguard.permit?(Floors, :update_floor, scope)
     }
   end

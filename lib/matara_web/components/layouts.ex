@@ -56,7 +56,7 @@ defmodule MataraWeb.Layouts do
 
   @doc """
   The layout of a page of the new UI: the top bar, the flash as toasts and the page's
-  content. Its LiveView sets the `svelte_root` root layout.
+  content.
   """
   attr :flash, :map, required: true
   attr :socket, :any, required: true

@@ -29,18 +29,18 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
              "open" => 1,
              "needsYou" => 0,
              "editable" => true,
-             "floorsHref" => "/dev/floors"
+             "floorsHref" => "/floors"
            } = shown(view)
   end
 
   test "keeps the Revision named in the address", ctx do
     {:ok, _} = Revisions.fork_revision(ctx.customer, ctx.floor.default_revision_id)
-    {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?revision=2")
+    {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{ctx.floor.id}?revision=2")
 
     assert shown(view)["defaultRevision"] == 1
     assert revision(view)["number"] == 2
 
-    render_patch(view, ~p"/dev/floors/#{ctx.floor.id}")
+    render_patch(view, ~p"/floors/#{ctx.floor.id}")
     assert revision(view)["number"] == 1
   end
 
@@ -59,7 +59,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
                %{"number" => 1, "isDefault" => true, "frozen" => true, "current" => true} = one
              ] = revision(view)["choices"]
 
-      assert one["href"] == "/dev/floors/#{ctx.floor.id}?revision=1"
+      assert one["href"] == "/floors/#{ctx.floor.id}?revision=1"
     end
 
     test "switching shows the chosen Revision's shape", ctx do
@@ -77,7 +77,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
 
     test "keeps the chosen Revision when a new one arrives", ctx do
       {:ok, _} = Revisions.fork_revision(ctx.customer, ctx.floor.default_revision_id)
-      {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?revision=1")
+      {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{ctx.floor.id}?revision=1")
 
       {:ok, _} = Revisions.fork_revision(ctx.customer, ctx.floor.default_revision_id)
 
@@ -93,7 +93,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
         fork.id
       end)
 
-      {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?revision=2")
+      {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{ctx.floor.id}?revision=2")
       assert revision(view)["more"]
       assert 2 in numbers(view)
       refute 3 in numbers(view)
@@ -122,7 +122,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
 
       shape = revision(view)["shape"]
       assert %{"label" => "Team Lead", "href" => href} = shape["root"]
-      assert href == "/dev/floors/#{floor.id}?station=#{lead.id}"
+      assert href == "/floors/#{floor.id}?station=#{lead.id}"
       assert shape["loose"] == [shape_group(shape["loose"], docs.id)]
 
       assert [%{"station" => %{"id" => research_id, "label" => "research"}}, %{"group" => built}] =
@@ -140,11 +140,11 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
 
     test "links each Station to this page with it opened in the same Revision", ctx do
       {:ok, _} = Revisions.fork_revision(ctx.customer, ctx.floor.default_revision_id)
-      {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?revision=2")
+      {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{ctx.floor.id}?revision=2")
 
       %{"root" => %{"id" => id, "href" => href}} = revision(view)["shape"]
 
-      assert href == "/dev/floors/#{ctx.floor.id}?revision=2&station=#{id}"
+      assert href == "/floors/#{ctx.floor.id}?revision=2&station=#{id}"
     end
 
     test "has no lines in a group whose root is not set", ctx do
@@ -219,7 +219,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
              } = revision(view)
 
       {:ok, _} = Floors.set_secret(ctx.customer, ctx.floor.id, "crm-token", "s3cr3t")
-      render_patch(view, ~p"/dev/floors/#{ctx.floor.id}")
+      render_patch(view, ~p"/floors/#{ctx.floor.id}")
       assert [%{"set" => true}] = revision(view)["secrets"]
 
       for hidden <- ["echo never-show-setup", "crm.example", "s3cr3t"] do
@@ -263,7 +263,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
       view = open(ctx)
       assert opened(view) == nil
 
-      render_patch(view, ~p"/dev/floors/#{ctx.floor.id}?station=#{lead.id}")
+      render_patch(view, ~p"/floors/#{ctx.floor.id}?station=#{lead.id}")
 
       assert %{
                "name" => "lead",
@@ -279,7 +279,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
 
       render_hook(view, "close_station", %{})
 
-      assert_patch(view, ~p"/dev/floors/#{ctx.floor.id}")
+      assert_patch(view, ~p"/floors/#{ctx.floor.id}")
       assert opened(view) == nil
     end
 
@@ -288,21 +288,21 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
       station = station(ctx, fork.id, top_group(ctx, fork.id), "extra")
 
       {:ok, view, _html} =
-        live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?revision=2&station=#{station.id}")
+        live(ctx.conn, ~p"/floors/#{ctx.floor.id}?revision=2&station=#{station.id}")
 
       assert opened(view)["name"] == "extra"
 
       render_hook(view, "close_station", %{})
-      assert_patch(view, ~p"/dev/floors/#{ctx.floor.id}?revision=2")
+      assert_patch(view, ~p"/floors/#{ctx.floor.id}?revision=2")
 
       for unknown <- [Ecto.UUID.generate(), "abc", ""] do
         assert_error_sent 404, fn ->
-          get(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?station=#{unknown}")
+          get(ctx.conn, ~p"/floors/#{ctx.floor.id}?station=#{unknown}")
         end
       end
 
       assert_error_sent 404, fn ->
-        get(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?station=#{station.id}")
+        get(ctx.conn, ~p"/floors/#{ctx.floor.id}?station=#{station.id}")
       end
     end
 
@@ -311,7 +311,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
       added = station(ctx, id, top_group(ctx, id), "temporary")
 
       {:ok, view, _html} =
-        live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?station=#{added.id}")
+        live(ctx.conn, ~p"/floors/#{ctx.floor.id}?station=#{added.id}")
 
       {:ok, _} = ByID.update_station(ctx.customer, added.id, %{"title" => "Renamed"})
       assert opened(view)["title"] == "Renamed"
@@ -322,9 +322,9 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
   end
 
   test "answers not found for an unknown Revision or Floor", ctx do
-    assert_error_sent 404, fn -> get(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?revision=9") end
-    assert_error_sent 404, fn -> get(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?revision=x") end
-    assert_error_sent 404, fn -> get(ctx.conn, ~p"/dev/floors/not-a-floor") end
+    assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{ctx.floor.id}?revision=9") end
+    assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{ctx.floor.id}?revision=x") end
+    assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/not-a-floor") end
   end
 
   test "follows the Floor live", ctx do
@@ -376,7 +376,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
     test "says why a Revision cannot be the default", ctx do
       {:ok, floor} = CrossContext.create_floor(ctx.customer, %{"name" => "Bare"})
       {:ok, second} = Revisions.fork_revision(ctx.customer, floor.default_revision_id)
-      {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{floor.id}")
+      {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
       render_hook(view, "open_edit", %{})
 
       render_hook(view, "save_floor", %{
@@ -389,7 +389,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
 
     test "is not offered to a member, and is refused if they ask anyway", ctx do
       conn = log_in_user(build_conn(), AcceptanceFixtures.user(:member))
-      {:ok, view, _html} = live(conn, ~p"/dev/floors/#{ctx.floor.id}")
+      {:ok, view, _html} = live(conn, ~p"/floors/#{ctx.floor.id}")
       refute shown(view)["editable"]
 
       render_hook(view, "open_edit", %{})
@@ -403,7 +403,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
   describe "deleting" do
     test "asks first, then deletes and goes to the Floors list", ctx do
       {:ok, floor} = CrossContext.create_floor(ctx.customer, %{"name" => "Doomed"})
-      {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{floor.id}")
+      {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
       render_hook(view, "open_edit", %{})
 
       render_hook(view, "ask_delete", %{})
@@ -415,7 +415,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
       render_hook(view, "ask_delete", %{})
       render_hook(view, "delete_floor", %{})
 
-      assert_redirect(view, "/dev/floors")
+      assert_redirect(view, "/floors")
       assert_raise Ecto.NoResultsError, fn -> Floors.get_floor!(ctx.customer, floor.id) end
     end
 
@@ -434,7 +434,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
 
   test "closes the edit dialog when the Floor is deleted elsewhere", ctx do
     {:ok, floor} = CrossContext.create_floor(ctx.customer, %{"name" => "Vanishing"})
-    {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{floor.id}")
+    {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
     render_hook(view, "open_edit", %{})
 
     {:ok, _} = CrossContext.delete_floor(ctx.customer, Floors.get_floor!(ctx.customer, floor.id))
@@ -449,16 +449,16 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
     {:ok, floor} = CrossContext.create_floor(ctx.customer, %{"name" => "Gone"})
     {:ok, _} = ByID.mark_floor_deleted(ctx.customer, floor.id)
 
-    assert_error_sent 404, fn -> get(ctx.conn, ~p"/dev/floors/#{floor.id}") end
+    assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{floor.id}") end
   end
 
   test "a visitor is sent to log in", ctx do
     assert {:error, {:redirect, %{to: "/users/log-in"}}} =
-             live(build_conn(), ~p"/dev/floors/#{ctx.floor.id}")
+             live(build_conn(), ~p"/floors/#{ctx.floor.id}")
   end
 
   defp open(ctx) do
-    {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}")
+    {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{ctx.floor.id}")
     view
   end
 

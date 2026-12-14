@@ -1,4 +1,4 @@
-defmodule MataraWeb.Dev.UserSettingsLiveTest do
+defmodule MataraWeb.UserLive.SettingsTest do
   use MataraWeb.ConnCase, async: true
 
   import Matara.AccountsFixtures
@@ -51,7 +51,7 @@ defmodule MataraWeb.Dev.UserSettingsLiveTest do
 
     assert_email_sent(fn email ->
       assert email.to == [{"", new_email}]
-      assert email.text_body =~ "/dev/users/settings/confirm-email/"
+      assert email.text_body =~ "/users/settings/confirm-email/"
     end)
 
     assert Accounts.get_user_by_email(ctx.user.email)
@@ -71,14 +71,14 @@ defmodule MataraWeb.Dev.UserSettingsLiveTest do
 
     assert_received {:token, token}
 
-    assert {:error, {:live_redirect, %{to: "/dev/users/settings", flash: flash}}} =
-             live(ctx.conn, ~p"/dev/users/settings/confirm-email/#{token}")
+    assert {:error, {:live_redirect, %{to: "/users/settings", flash: flash}}} =
+             live(ctx.conn, ~p"/users/settings/confirm-email/#{token}")
 
     assert %{"info" => "Email changed successfully."} = flash
     assert Accounts.get_user_by_email(new_email)
 
     assert {:error, {:live_redirect, %{flash: flash}}} =
-             live(ctx.conn, ~p"/dev/users/settings/confirm-email/#{token}")
+             live(ctx.conn, ~p"/users/settings/confirm-email/#{token}")
 
     assert %{"error" => "Email change link is invalid or it has expired."} = flash
   end
@@ -165,18 +165,23 @@ defmodule MataraWeb.Dev.UserSettingsLiveTest do
       )
 
     assert {:error, {:redirect, %{to: "/users/log-in", flash: flash}}} =
-             live(conn, ~p"/dev/users/settings")
+             live(conn, ~p"/users/settings")
 
     assert flash["error"] == "You must re-authenticate to access this page."
   end
 
   test "a visitor is sent to log in" do
     assert {:error, {:redirect, %{to: "/users/log-in"}}} =
-             live(build_conn(), ~p"/dev/users/settings")
+             live(build_conn(), ~p"/users/settings")
+  end
+
+  test "a visitor opening an email change link is sent to log in" do
+    assert {:error, {:redirect, %{to: "/users/log-in"}}} =
+             live(build_conn(), ~p"/users/settings/confirm-email/some-token")
   end
 
   defp open(ctx) do
-    {:ok, view, _html} = live(ctx.conn, ~p"/dev/users/settings")
+    {:ok, view, _html} = live(ctx.conn, ~p"/users/settings")
     view
   end
 
