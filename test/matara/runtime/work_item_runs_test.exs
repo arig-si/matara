@@ -144,11 +144,14 @@ defmodule Matara.Runtime.WorkItemRunsTest do
     runner = runner |> not_responding(3) |> blocked(:not_responding)
     blocker_id = runner.blocker.id
 
-    assert {:ok, [%RunsUnblocked{blocker_id: ^blocker_id} = unblocked]} =
-             WorkItemRuns.unblock(runner, unblock(runner))
+    assert {:ok,
+            [
+              %RunsUnblocked{blocker_id: ^blocker_id},
+              %RunDecided{run: 2, cause: :retried}
+            ] = events} = WorkItemRuns.unblock(runner, unblock(runner))
 
-    assert %WorkItemRuns{blocker: nil, not_responding_count: 0, unblocked_at: at} =
-             rebuild(runner, [unblocked])
+    assert %WorkItemRuns{blocker: nil, not_responding_count: 0, run: 2, unblocked_at: at} =
+             rebuild(runner, events)
 
     assert at == at(30)
   end
@@ -163,11 +166,27 @@ defmodule Matara.Runtime.WorkItemRunsTest do
              WorkItemRuns.unblock(runner, %{blocker_id: Ids.new_blocker_id(), at: at(30)})
   end
 
-  test "unblocking after an incompatible image starts a new Run", %{runner: runner} do
+  test "unblocking starts a new Run whatever the reason", %{runner: runner} do
+    for reason <- [:gave_up, :crashes, :not_responding, :image_incompatible] do
+      runner = blocked(runner, reason)
+
+      assert {:ok, [%RunsUnblocked{}, %RunDecided{run: 1, cause: :retried}]} =
+               WorkItemRuns.unblock(runner, unblock(runner))
+    end
+  end
+
+  test "the new Run follows the Run that was blocked", %{runner: runner} do
     runner =
       act!(runner, :report_state, actual(%{value: "image_incompatible", reason: "x", run: 4}))
 
     assert {:ok, [%RunsUnblocked{}, %RunDecided{run: 5, cause: :retried}]} =
+             WorkItemRuns.unblock(runner, unblock(runner))
+  end
+
+  test "the new Run follows a Run decided after the blocked one", %{runner: runner} do
+    runner = runner |> not_responding(1) |> blocked(:crashes)
+
+    assert {:ok, [%RunsUnblocked{}, %RunDecided{run: 2}]} =
              WorkItemRuns.unblock(runner, unblock(runner))
   end
 

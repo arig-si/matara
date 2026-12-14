@@ -508,6 +508,13 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
            } = snapshot(ctx.submitter, order)
 
     assert %{"needs_you" => %{"root" => nil}} = snapshot(viewer, order)
+
+    assert %{blockers: []} = act(ctx.owner, root, "retry", %{})
+
+    assert %{"trouble" => @empty_page} = snapshot(ctx.submitter, order)
+
+    assert {:ok, %{data: [%{work_item_id: ^root, desired_state: %{"run" => 2}} | _]}} =
+             Runtime.list_runs(Scope.system(), ctx.floor, %{})
   end
 
   test "the base uses the root aggregate and returns the exact compact projection", ctx do

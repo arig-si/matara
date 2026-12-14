@@ -173,6 +173,28 @@ defmodule Matara.Runtime.BlockersTest do
              Runtime.retry_runner(ctx.owner, ctx.root, %{})
   end
 
+  test "a retry after a runner gave up starts a new Run that reports of the old one cannot change",
+       ctx do
+    report = %{"status" => "gave_up", "reason" => "stuck", "run" => 1}
+    assert {:ok, _} = running(ctx, 1)
+    assert {:ok, _} = Runtime.report_session(Scope.system(), ctx.root, report)
+    settle(ctx)
+
+    assert {:ok, %CurrentRun{}} = Runtime.retry_runner(ctx.member, ctx.root, %{})
+    settle(ctx)
+
+    assert %CurrentRun{blocker: nil, run: 2, state: %{"run" => 1}, session: %{"run" => 1}} =
+             retried = row(ctx)
+
+    assert {:error, :conflict} = Runtime.report_session(Scope.system(), ctx.root, report)
+    assert {:error, :conflict} = running(ctx, 1)
+    assert {:error, :conflict} = Runtime.report_heartbeat(Scope.system(), ctx.root, %{"run" => 1})
+
+    settle(ctx)
+    assert row(ctx) == retried
+    assert open_blockers(ctx) == []
+  end
+
   test "the Worker clears the Runtime's Blocker through Work, and the Runtime learns of it",
        ctx do
     {:ok, _} =
@@ -196,7 +218,7 @@ defmodule Matara.Runtime.BlockersTest do
     assert message == "Blocker #{blocker.id} is already cleared."
 
     settle(ctx)
-    assert %CurrentRun{blocker: nil} = row(ctx)
+    assert %CurrentRun{blocker: nil, run: 1} = row(ctx)
   end
 
   test "the Worker raises and clears a Blocker of its own, which the Runtime ignores", ctx do
