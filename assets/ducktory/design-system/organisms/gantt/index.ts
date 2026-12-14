@@ -1,2 +1,2 @@
 export { default as Gantt } from './Gantt.svelte'
-export type { GanttLane, GanttTask, GanttStatus } from './layout'
+export type { GanttGap, GanttLane, GanttSegment, GanttSegmentKind, GanttStatus, GanttTask } from './layout'

@@ -5,6 +5,8 @@ defmodule MataraWeb.Dev.OrderLiveTest do
   import Phoenix.LiveViewTest
 
   alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
+  alias Matara.Runtime
   alias Matara.Work
 
   setup %{conn: conn} do
@@ -54,6 +56,73 @@ defmodule MataraWeb.Dev.OrderLiveTest do
 
     assert %{"step" => %{"current" => "In work"}, "spent" => "$0.25", "percentSpent" => 25} =
              order(view)
+  end
+
+  describe "the timeline" do
+    test "is left out until something ran", ctx do
+      assert props(open(ctx))["timeline"] == nil
+    end
+
+    test "follows the Work Order live", ctx do
+      view = open(ctx)
+      root_id = ctx.order.root_item_id
+
+      commit(ctx.runner, root_id)
+      work(ctx, ctx.runner, root_id)
+      settle(ctx)
+
+      assert %{
+               "now" => now,
+               "rootStates" => [%{"state" => "in_handoff"}, %{"state" => "in_work", "to" => nil}],
+               "items" => [%{"root" => true, "working" => [_], "inWork" => [_], "blocks" => []}]
+             } = timeline(view)
+
+      assert is_integer(now)
+
+      child = child(ctx.runner, root_id)
+      child_runner = runner(ctx, child.id)
+      commit(child_runner, child.id)
+      work(ctx, child_runner, child.id)
+
+      {:ok, _} =
+        Runtime.report_session(Scope.system(), child.id, %{
+          "status" => "gave_up",
+          "run" => 1,
+          "reason" => "Station setup failed (exit status 7)."
+        })
+
+      settle(ctx)
+
+      assert %{"items" => [%{"id" => ^root_id}, item]} = timeline(view)
+
+      assert %{
+               "title" => "Check it",
+               "station" => "tester",
+               "root" => false,
+               "blocked" => true,
+               "blocks" => [%{"to" => nil}],
+               "blockedAt" => blocked_at
+             } = item
+
+      assert is_integer(blocked_at)
+
+      {:ok, _} = Work.act(ctx.customer, root_id, "cancel", %{})
+      settle(ctx)
+
+      assert %{"now" => nil, "items" => [%{"endedAt" => ended_at} | _]} = timeline(view)
+      assert is_integer(ended_at)
+    end
+
+    test "shows a pause as time that waits for you", ctx do
+      commit(ctx.runner, ctx.order.root_item_id)
+      work(ctx, ctx.runner, ctx.order.root_item_id)
+      spend(ctx.runner, ctx.order.root_item_id, 1_010_000_000)
+
+      assert %{"items" => [%{"pausedAt" => paused_at, "needsYou" => [%{"to" => nil}]}]} =
+               timeline(open(ctx))
+
+      assert is_integer(paused_at)
+    end
   end
 
   describe "changing the budget" do
@@ -179,6 +248,8 @@ defmodule MataraWeb.Dev.OrderLiveTest do
   defp props(view), do: LiveSvelte.Test.get_svelte(view, name: "OrderSummary").props
 
   defp order(view), do: props(view)["order"]
+
+  defp timeline(view), do: props(view)["timeline"]
 
   defp spend_after_commit(ctx, nano) do
     commit(ctx.runner, ctx.order.root_item_id)
