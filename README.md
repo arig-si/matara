@@ -289,13 +289,11 @@ Run `mise exec -- mix test` or `mise exec -- mix precommit` with PostgreSQL
 running. Mix creates and migrates the test database. The database role needs
 permission to create it.
 
-The default suite excludes tests tagged with `@tag :slow`. Run
-`mise exec -- mix test --only slow` to run just those tests or
-`mise exec -- mix test --include slow` to run the full suite.
+The default suite excludes tests tagged with `@tag :slow` to keep development
+velocity high. Do not run slow tests as part of your normal development workflow.
 
-The slow MCP forwarding test pauses for 15.5 seconds before the response
-headers and again midway through the body. The default suite checks streaming
-without the pauses.
+When you need to run slow tests, use `mise exec -- mix test --only slow` to run
+just those tests or `mise exec -- mix test --include slow` to run the full suite.
 
 | Variable | Test database setting |
 | --- | --- |
