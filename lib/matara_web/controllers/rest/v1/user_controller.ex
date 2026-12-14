@@ -12,7 +12,7 @@ defmodule MataraWeb.Rest.V1.UserController do
 
   def create(conn, scope, _params) do
     with {:ok, user} <- Accounts.create_user(scope, conn.body_params),
-         do: conn |> put_status(:created) |> render(:show, user: user)
+         do: conn |> put_status(:created) |> render(:created, user: user)
   end
 
   def show(conn, scope, %{id: id}), do: render(conn, :show, user: Accounts.get_user!(scope, id))
@@ -23,14 +23,16 @@ defmodule MataraWeb.Rest.V1.UserController do
   def open_api_operation(:create) do
     Operations.write(
       :create_user,
-      "User",
+      "CreatedUser",
       [],
       Schemas.object(
         %{email: Schemas.text(160), role: %{Schemas.user_role() | default: "viewer"}},
         [:email]
       ),
       status: 201,
-      description: "Owner only. Creates a user with the Viewer role by default."
+      description:
+        "Owner only. Creates a confirmed user with the Viewer role by default. " <>
+          "The generated password is returned only in this response."
     )
   end
 

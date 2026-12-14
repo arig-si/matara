@@ -21,11 +21,12 @@
     email: string
     signedIn: boolean
     logInAction: string
+    emailLogIn: boolean
     mailboxHref: string | null
     onSendLink: (email: string) => void
   }
 
-  let { email, signedIn, logInAction, mailboxHref, onSendLink }: Props = $props()
+  let { email, signedIn, logInAction, emailLogIn, mailboxHref, onSendLink }: Props = $props()
 
   let ready = $state(false)
 
@@ -66,19 +67,21 @@
       </BlockStack>
     </HttpForm>
 
-    <Separator label="or" />
+    {#if emailLogIn}
+      <Separator label="or" />
 
-    <form id="login_form_magic" onsubmit={sendLink}>
-      <FieldSet disabled={!ready}>
-        <BlockStack>
-          <Field>
-            <FieldLabel>Email</FieldLabel>
-            <Input type="email" name="user[email]" defaultValue={email} readonly={signedIn} autocomplete="username" spellcheck="false" required />
-          </Field>
-          <Button type="submit" class="w-full">Log in with email {@render arrow()}</Button>
-        </BlockStack>
-      </FieldSet>
-    </form>
+      <form id="login_form_magic" onsubmit={sendLink}>
+        <FieldSet disabled={!ready}>
+          <BlockStack>
+            <Field>
+              <FieldLabel>Email</FieldLabel>
+              <Input type="email" name="user[email]" defaultValue={email} readonly={signedIn} autocomplete="username" spellcheck="false" required />
+            </Field>
+            <Button type="submit" class="w-full">Log in with email {@render arrow()}</Button>
+          </BlockStack>
+        </FieldSet>
+      </form>
+    {/if}
 
     {#if mailboxHref}
       <Alert title="Development mailbox">

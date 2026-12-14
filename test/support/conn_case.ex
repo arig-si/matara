@@ -73,6 +73,11 @@ defmodule MataraWeb.ConnCase do
     |> Plug.Conn.put_session(:user_token, token)
   end
 
+  def turn_email_off(_context) do
+    Application.put_env(:matara, :email_enabled, false)
+    on_exit(fn -> Application.put_env(:matara, :email_enabled, true) end)
+  end
+
   defp maybe_set_token_authenticated_at(_token, nil), do: nil
 
   defp maybe_set_token_authenticated_at(token, authenticated_at) do

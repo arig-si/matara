@@ -10,6 +10,7 @@
     Page,
     PageHeader,
     PasswordInput,
+    SecondaryText,
     Separator,
   } from '../../design-system'
   import { createForm, type FormProps } from '../shared/form.svelte'
@@ -18,6 +19,7 @@
 
   interface Props {
     currentEmail: string
+    emailEnabled: boolean
     email: FormProps
     password: FormProps
     passwordRules: PasswordRules
@@ -28,7 +30,7 @@
     onPasswordSubmit: (values: Record<string, string>) => Promise<unknown>
   }
 
-  let { currentEmail, email, password, passwordRules, submitPassword, updatePasswordAction, onEmailChange, onEmailSubmit, onPasswordSubmit }: Props = $props()
+  let { currentEmail, emailEnabled, email, password, passwordRules, submitPassword, updatePasswordAction, onEmailChange, onEmailSubmit, onPasswordSubmit }: Props = $props()
 
   let changingEmail = $state(false)
   let savingPassword = $state(false)
@@ -73,7 +75,10 @@
           />
           <FieldError match={!!emailForm.error('email')}>{emailForm.error('email')}</FieldError>
         </Field>
-        <Button type="submit" class="self-start" disabled={changingEmail}>{changingEmail ? 'Changing…' : 'Change Email'}</Button>
+        <Button type="submit" class="self-start" disabled={!emailEnabled || changingEmail}>{changingEmail ? 'Changing…' : 'Change Email'}</Button>
+        {#if !emailEnabled}
+          <SecondaryText>Email sending is off on this installation.</SecondaryText>
+        {/if}
       </BlockStack>
     </form>
 

@@ -5,6 +5,9 @@ defmodule MataraWeb.UserLive.LoginTest do
   import Phoenix.LiveViewTest
   import Swoosh.TestAssertions
 
+  alias Matara.Accounts.UserToken
+  alias Matara.Repo
+
   describe "log in" do
     test "starts with an empty email", %{conn: conn} do
       assert {:ok, view, _html} = live(conn, ~p"/users/log-in")
@@ -13,6 +16,7 @@ defmodule MataraWeb.UserLive.LoginTest do
                "email" => "",
                "signedIn" => false,
                "logInAction" => "/users/log-in",
+               "emailLogIn" => true,
                "mailboxHref" => nil
              }
     end
@@ -59,6 +63,28 @@ defmodule MataraWeb.UserLive.LoginTest do
       render_hook(view, "send-link", %{"email" => "nobody@pond.example"})
 
       assert_no_email_sent()
+      flash = assert_redirect(view, ~p"/users/log-in")
+      assert flash["info"] =~ "If your email is in our system"
+    end
+  end
+
+  describe "log in with email off" do
+    setup :turn_email_off
+
+    test "does not offer a link by email", %{conn: conn} do
+      assert {:ok, view, _html} = live(conn, ~p"/users/log-in")
+
+      assert %{"emailLogIn" => false, "logInAction" => "/users/log-in"} = props(view, "LogIn")
+    end
+
+    test "answers as usual and makes no link", %{conn: conn} do
+      user = user_fixture()
+      assert {:ok, view, _html} = live(conn, ~p"/users/log-in")
+
+      render_hook(view, "send-link", %{"email" => user.email})
+
+      assert_no_email_sent()
+      refute Repo.get_by(UserToken, user_id: user.id, context: "login")
       flash = assert_redirect(view, ~p"/users/log-in")
       assert flash["info"] =~ "If your email is in our system"
     end

@@ -34,6 +34,8 @@ config :matara, MataraWeb.Endpoint,
     volt: {MataraWeb.Volt.ServerBundleWatcher, :run, []}
   ]
 
+config :matara, :email_enabled, true
+
 # ## SSL Support
 #
 # In order to use HTTPS in development, a self-signed
