@@ -44,8 +44,14 @@ defmodule Matara.Accounts do
 
   def refresh_scope(%Scope{kind: :system} = scope), do: {:ok, scope}
 
-  def refresh_scope(%Scope{kind: :user, token_id: nil, subject_id: id, user: %User{id: id}}) do
-    with {:ok, user} <- fetch_user(id), do: {:ok, scope_for_user(user)}
+  def refresh_scope(%Scope{
+        kind: :user,
+        token_id: nil,
+        subject_id: id,
+        user: %User{id: id} = kept
+      }) do
+    with {:ok, user} <- fetch_user(id),
+         do: {:ok, scope_for_user(%{user | authenticated_at: kept.authenticated_at})}
   end
 
   def refresh_scope(%Scope{}), do: {:error, :no_token}
