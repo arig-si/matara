@@ -106,6 +106,12 @@
   --text-body: var(--dt-text-body);
   --text-caption: var(--dt-text-caption);
 
+  --spacing-tight: var(--dt-space-tight);
+  --spacing-small: var(--dt-space-small);
+  --spacing-medium: var(--dt-space-medium);
+  --spacing-large: var(--dt-space-large);
+  --spacing-loose: var(--dt-space-loose);
+
   --radius-sm: var(--dt-radius-sm);
   --radius-md: var(--dt-radius-md);
   --radius-lg: var(--dt-radius-lg);

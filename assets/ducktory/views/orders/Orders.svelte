@@ -22,6 +22,7 @@
   import {
     Button,
     EmptyState,
+    InlineStack,
     Link,
     Page,
     PageHeader,
@@ -59,12 +60,12 @@
   )
 
   const columns = [
-    { label: 'Work Order', class: 'w-[36%]' },
-    { label: 'Floor', class: 'w-[16%]' },
+    { label: 'Work Order', width: 36 },
+    { label: 'Floor', width: 16 },
     { label: 'State' },
     { label: 'Submitted' },
     { label: 'Ended' },
-    { label: 'Spend / Budget', align: 'right' as const, class: 'whitespace-nowrap' },
+    { label: 'Spend / Budget', align: 'right' as const, singleLine: true },
   ]
 
   const waiting = (count: number, one: string, many: string) => `Needs you · ${count} ${count === 1 ? one : many}`
@@ -80,18 +81,18 @@
       <PromptForUserAgent opening="Submit your first Work Order" prompt={firstWorkOrderPrompt} />
     </EmptyState>
   {:else}
-    <Table label="Work Orders" {columns} class="min-w-3xl">
+    <Table label="Work Orders" {columns} scrollsWhenNarrow>
       {#each sections as section (section.key)}
         <TableSection tone={section.key === 'needs-you' ? 'attention' : 'secondary'}>
           {#snippet heading()}{section.label}{/snippet}
           {#each section.orders as order (order.id)}
             <TableRow tone={order.section === 'ended' ? 'secondary' : undefined}>
-              <TableCell class="wrap-break-word">
+              <TableCell breakWords>
                 <Link id="order-link-{order.id}" {...navigate(order.href)}>
                   {order.title}
                 </Link>
               </TableCell>
-              <TableCell tone="secondary" class="wrap-break-word">{order.floorName}</TableCell>
+              <TableCell tone="secondary" breakWords>{order.floorName}</TableCell>
               <TableCell>
                 {#if order.section === 'ended'}
                   {orderStates[order.state].label}
@@ -99,19 +100,19 @@
                   <StateBadge state={order.state} />
                 {/if}
                 {#if order.section === 'needs-you' && order.askCount > 0}
-                  <SecondaryText class="mt-1 block whitespace-nowrap">{waiting(order.askCount, 'open Ask', 'open Asks')}</SecondaryText>
+                  <SecondaryText ownLine>{waiting(order.askCount, 'open Ask', 'open Asks')}</SecondaryText>
                 {/if}
                 {#if order.section === 'needs-you' && order.approvalCount > 0}
-                  <SecondaryText class="mt-1 block whitespace-nowrap">{waiting(order.approvalCount, 'approval waiting', 'approvals waiting')}</SecondaryText>
+                  <SecondaryText ownLine>{waiting(order.approvalCount, 'approval waiting', 'approvals waiting')}</SecondaryText>
                 {/if}
               </TableCell>
-              <TableCell class="whitespace-nowrap">
+              <TableCell singleLine>
                 {#if order.created}<Timestamp id="order-submitted-{order.id}" {...order.created} />{/if}
               </TableCell>
-              <TableCell class="whitespace-nowrap">
+              <TableCell singleLine>
                 {#if order.ended}<Timestamp id="order-ended-{order.id}" {...order.ended} />{/if}
               </TableCell>
-              <TableCell align="right" class="whitespace-nowrap">{order.spent} / {order.budget}</TableCell>
+              <TableCell align="right" singleLine>{order.spent} / {order.budget}</TableCell>
             </TableRow>
           {/each}
         </TableSection>
@@ -120,6 +121,8 @@
   {/if}
 
   {#if more}
-    <Button variant="outline" size="sm" class="self-start" onclick={onLoadMore}>Load more Work Orders</Button>
+    <InlineStack>
+      <Button variant="outline" size="sm" onclick={onLoadMore}>Load more Work Orders</Button>
+    </InlineStack>
   {/if}
 </Page>

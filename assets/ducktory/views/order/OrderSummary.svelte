@@ -85,7 +85,7 @@
     </PageHeader>
   {/snippet}
 
-  <Card class="wrap-anywhere">
+  <Card>
     <CardDescription>
       <Link {...navigate(order.floor.href)}>{order.floor.name}</Link>
       · {order.submission}, <Timestamp {...order.submitted} />
@@ -96,7 +96,7 @@
         {#if order.state.ended}<Timestamp {...order.state.ended} />{/if}
       {/snippet}
       <Fact label={order.state.label} value={order.state.duration ?? endedAt} note={order.state.note ?? undefined} />
-      <Fact label="Spent" value="{order.spent} of {order.budget}" note={order.overBudget ? 'Over budget' : undefined} flagged={order.overBudget} class="min-w-44">
+      <Fact label="Spent" value="{order.spent} of {order.budget}" note={order.overBudget ? 'Over budget' : undefined} flagged={order.overBudget}>
         <Progress label="Budget spent" value={order.percentSpent} valueText="{order.spent} of {order.budget}" tone={order.overBudget ? 'warning' : 'brand'} />
       </Fact>
       <Fact label="Work Items" value="{order.items.done} of {order.items.total} done" note={order.items.now ? `Now: ${order.items.now}` : undefined} />

@@ -19,6 +19,7 @@
     AttentionText,
     Button,
     EmptyState,
+    InlineStack,
     Link,
     Page,
     PageHeader,
@@ -44,12 +45,12 @@
     'Help me build my first ducktory.ai floor. Read about Ducktory at `https://ducktory.ai/llms.txt`. Use your memory and knowledge about me to guide me through the process.'
 
   const columns = [
-    { label: 'Floor', class: 'w-[30%]' },
-    { label: 'Default Revision', align: 'right' as const, class: 'whitespace-nowrap' },
+    { label: 'Floor', width: 30 },
+    { label: 'Default Revision', align: 'right' as const, singleLine: true },
     { label: 'Revisions', align: 'right' as const },
     { label: 'Stations', align: 'right' as const },
-    { label: 'Open Work Orders', class: 'whitespace-nowrap' },
-    { label: 'Last Work Order', class: 'whitespace-nowrap' },
+    { label: 'Open Work Orders', singleLine: true },
+    { label: 'Last Work Order', singleLine: true },
   ]
 
   keepFocus(() => floors.map((floor) => floor.id).join())
@@ -65,23 +66,23 @@
       <PromptForUserAgent opening="Create your first floor" prompt={firstFloorPrompt} />
     </EmptyState>
   {:else}
-    <Table label="Floors" {columns} class="min-w-3xl">
+    <Table label="Floors" {columns} scrollsWhenNarrow>
       <TableBody>
         {#each floors as floor (floor.id)}
           <TableRow id="floor-{floor.id}">
-            <TableCell class="wrap-break-word">
+            <TableCell breakWords>
               <Link id="floor-link-{floor.id}" {...navigate(floor.href)}>{floor.name}</Link>
             </TableCell>
             <TableCell align="right">{floor.defaultRevision ?? ''}</TableCell>
             <TableCell align="right">{floor.revisions}</TableCell>
             <TableCell align="right">{floor.stations}</TableCell>
-            <TableCell class="whitespace-nowrap">
+            <TableCell singleLine>
               {floor.open}
               {#if floor.needsYou > 0}
                 <AttentionText>· {floor.needsYou} need you</AttentionText>
               {/if}
             </TableCell>
-            <TableCell class="whitespace-nowrap">
+            <TableCell singleLine>
               {#if floor.lastSubmitted}<Timestamp id="floor-submitted-{floor.id}" {...floor.lastSubmitted} />{/if}
             </TableCell>
           </TableRow>
@@ -91,6 +92,8 @@
   {/if}
 
   {#if more}
-    <Button variant="outline" size="sm" class="self-start" onclick={onLoadMore}>Load more Floors</Button>
+    <InlineStack>
+      <Button variant="outline" size="sm" onclick={onLoadMore}>Load more Floors</Button>
+    </InlineStack>
   {/if}
 </Page>

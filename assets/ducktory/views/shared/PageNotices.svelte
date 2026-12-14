@@ -25,6 +25,6 @@
 </script>
 
 {#if !connection.connected}
-  <Alert tone="warning" title="Connection lost" class="fixed bottom-4 left-4 z-50 max-w-sm">Reconnecting…</Alert>
+  <Alert tone="warning" title="Connection lost" pinned>Reconnecting…</Alert>
 {/if}
 <Toaster />

@@ -26,7 +26,9 @@ The components are the exports of [`assets/ducktory/design-system/index.ts`](../
 - A compound component is one unit: Card with its header, title and footer lives in one folder at one level.
 - When a component is borderline, decide once; the folder the component sits in records the decision.
 - No level exists for its own sake.
-- A view that needs a utility class for type or color is a sign of a missing token or atom.
+- Views use no `class` attributes, only design system components. A view that needs one is a sign of a missing token or component.
+- Organisms may use classes to arrange their parts. Surfaces, borders, type and color come from atoms and tokens.
+- Space between parts comes from `BlockStack` and `InlineStack`, with a gap from the named scale in the theme.
 
 ## Domain-specific components
 

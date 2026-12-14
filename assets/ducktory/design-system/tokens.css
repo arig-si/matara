@@ -55,6 +55,12 @@
   --dt-text-body: 0.9375rem;
   --dt-text-caption: 0.8125rem;
 
+  --dt-space-tight: 0.25rem;
+  --dt-space-small: 0.5rem;
+  --dt-space-medium: 0.75rem;
+  --dt-space-large: 1rem;
+  --dt-space-loose: 1.5rem;
+
   /* Shape: chunky and soft, like the duck */
   --dt-radius-sm: 8px;
   --dt-radius-md: 12px;

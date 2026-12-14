@@ -40,6 +40,7 @@
     FieldError,
     FieldLabel,
     FormDialog,
+    InlineStack,
     Input,
     Page,
     PageHeader,
@@ -94,7 +95,7 @@
     </PageHeader>
   {/snippet}
 
-  <Card class="wrap-anywhere">
+  <Card>
     <Facts>
       <Fact label="Revisions" value={String(floor.revisions)} />
       <Fact label="Stations in the default Revision" value={String(floor.stations)} />
@@ -135,7 +136,9 @@
   {#snippet footer()}
     {#if edit && !edit.confirming}
       <Separator />
-      <Button variant="destructive-secondary" class="self-start" onclick={onAskDelete}>Delete Floor…</Button>
+      <InlineStack>
+        <Button variant="destructive-secondary" onclick={onAskDelete}>Delete Floor…</Button>
+      </InlineStack>
     {/if}
   {/snippet}
 </FormDialog>

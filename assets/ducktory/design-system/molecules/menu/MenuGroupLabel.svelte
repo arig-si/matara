@@ -3,7 +3,9 @@
   import { MenuGroupLabel as Base } from '@ui-sdk/svelte/menu'
   import { cn } from '../../utils'
 
-  let { class: className, ...rest }: ComponentProps<typeof Base> = $props()
+  type Props = ComponentProps<typeof Base> & { verbatim?: boolean }
+
+  let { verbatim = false, class: className, ...rest }: Props = $props()
 </script>
 
-<Base class={cn('px-2.5 pt-2 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase', className as string)} {...rest} />
+<Base class={cn('px-2.5 pt-2 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase', verbatim && 'tracking-normal normal-case wrap-anywhere', className as string)} {...rest} />

@@ -3,22 +3,33 @@
     Alert,
     AttentionText,
     Badge,
+    BlockStack,
     Breadcrumb,
     Button,
+    ButtonLink,
+    Card,
+    CardSection,
     CodeBlock,
+    DisableGroup,
     EmptyState,
     Fact,
     Facts,
     Field,
     FieldLabel,
     FormDialog,
+    InlineStack,
     Input,
     Link,
+    Menu,
+    MenuContent,
+    MenuItem,
+    MenuTrigger,
     Page,
     PageHeader,
     Progress,
     SecondaryText,
     StepLine,
+    Surface,
     Table,
     TableCell,
     TableRow,
@@ -151,5 +162,51 @@
         <TableRow tone="secondary"><TableCell><Link href="#top">Bill</Link></TableCell><TableCell>South</TableCell></TableRow>
       </TableSection>
     </Table>
+  </Panel>
+
+  <Panel label="Block stack and inline stack" class="lg:col-span-2">
+    <BlockStack gap="large">
+      {#each ['tight', 'small', 'medium', 'large', 'loose'] as const as gap (gap)}
+        <InlineStack {gap}><Badge>{gap}</Badge><Badge variant="outline">{gap}</Badge><Badge variant="ink">{gap}</Badge></InlineStack>
+      {/each}
+      <InlineStack justify="between"><Badge>Start</Badge><Badge>End</Badge></InlineStack>
+      <BlockStack gap="tight" align="start"><Badge>Stacked</Badge><Badge>Vertically</Badge></BlockStack>
+    </BlockStack>
+  </Panel>
+
+  <Panel label="Surface">
+    <BlockStack>
+      {#each ['raised', 'inset', 'frame', 'placeholder', 'overlay'] as const as surface (surface)}
+        <Surface {surface}><InlineStack justify="between"><Badge variant="outline">{surface}</Badge></InlineStack></Surface>
+      {/each}
+    </BlockStack>
+  </Panel>
+
+  <Panel label="Card with header and section">
+    <Card title="Revision 3">
+      {#snippet marks()}<Badge variant="success">Default</Badge>{/snippet}
+      {#snippet actions()}<Button variant="outline" size="sm">Switch</Button>{/snippet}
+      <CardSection title="Skills"><p>Drain, refill, repaint.</p></CardSection>
+    </Card>
+  </Panel>
+
+  <Panel label="Button link and disabled group">
+    <InlineStack gap="medium">
+      <ButtonLink href="#top" variant="outline" size="sm">Go to the pond</ButtonLink>
+      <DisableGroup disabled><Button size="sm">Waiting</Button></DisableGroup>
+    </InlineStack>
+  </Panel>
+
+  <Panel label="Menu: current and link items">
+    <InlineStack>
+      <Menu>
+        <MenuTrigger variant="outline" size="sm">Revisions</MenuTrigger>
+        <MenuContent>
+          <MenuItem value="3" current>Revision 3</MenuItem>
+          <MenuItem value="2">Revision 2</MenuItem>
+          <MenuItem value="more" looksLikeLink>Show older Revisions</MenuItem>
+        </MenuContent>
+      </Menu>
+    </InlineStack>
   </Panel>
 </div>
