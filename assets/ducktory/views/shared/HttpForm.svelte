@@ -17,6 +17,25 @@
   onMount(() => {
     token = document.querySelector("meta[name='csrf-token']")?.getAttribute('content') ?? ''
   })
+
+  $effect(() => {
+    const form = element
+    if (!form) return
+
+    const observer = new MutationObserver(focusAutofocus)
+
+    function focusAutofocus() {
+      const control = form!.querySelector<HTMLElement>('[autofocus]:enabled')
+      if (!control) return
+      observer.disconnect()
+      control.focus()
+    }
+
+    observer.observe(form, { subtree: true, attributes: true, attributeFilter: ['disabled'] })
+    focusAutofocus()
+
+    return () => observer.disconnect()
+  })
 </script>
 
 <form bind:this={element} {action} method="post" {...rest}>

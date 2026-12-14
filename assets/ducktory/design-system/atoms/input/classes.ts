@@ -1,0 +1,2 @@
+export const inputClasses =
+  'h-10 w-full min-w-0 rounded-md border-2 border-input bg-popover px-3 text-body text-foreground placeholder:text-sand-550 transition-[border-color,box-shadow] outline-none hover:border-sand-700 focus-visible:border-ink focus-visible:ring-4 focus-visible:ring-duck-200 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive data-invalid:border-destructive aria-invalid:focus-visible:ring-destructive-soft'

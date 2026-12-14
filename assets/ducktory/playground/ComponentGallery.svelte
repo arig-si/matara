@@ -40,6 +40,7 @@
     MenuItem,
     MenuSeparator,
     MenuTrigger,
+    PasswordInput,
     Radio,
     RadioGroup,
     Select,
@@ -153,6 +154,10 @@
         <FieldLabel>Pond name</FieldLabel>
         <Input bind:value={pondName} placeholder="Name your pond" />
         <FieldDescription>Shown to everyone in your flock.</FieldDescription>
+      </Field>
+      <Field>
+        <FieldLabel>New password</FieldLabel>
+        <PasswordInput autocomplete="new-password" />
       </Field>
       <Field invalid>
         <FieldLabel>Email</FieldLabel>
