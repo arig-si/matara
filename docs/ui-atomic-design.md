@@ -27,7 +27,7 @@ The components are the exports of [`assets/ducktory/design-system/index.ts`](../
 - When a component is borderline, decide once; the folder the component sits in records the decision.
 - No level exists for its own sake.
 - A view says what a thing is; the design system decides how it looks. A view uses no utility classes, and no prop that mirrors one (`nowrap`, `pinned`, `round`).
-- When a view needs something the design system lacks, add or extend a component, named for what the thing is. If that is out of scope for the change, use a layout class and say so in the pull request. Type, color and surfaces are never set in a view.
+- When a view needs something the design system lacks, add or extend a component, named for what the thing is. If that is out of scope for the change, use a layout class and report it when you hand over the work. Type, color and surfaces are never set in a view.
 - Organisms may use classes to arrange their parts. Surfaces, borders, type and color come from atoms and tokens.
 - Space between parts comes from `BlockStack` and `InlineStack`, with a gap from the named scale in the theme.
 - A bordered surface is a `Surface` with the role of what it is: `card`, `code`, `table`, `placeholder` or `popup`.
