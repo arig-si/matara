@@ -42,6 +42,18 @@ defmodule Matara.IdentitiesTest do
     assert {:ok, %Scope{role: :member}} = authenticate_token(second)
   end
 
+  test "refreshing a signed-in user's scope keeps when they signed in" do
+    signed_in_at = DateTime.shift(DateTime.utc_now(:second), minute: -30)
+    user = %{user_fixture() | authenticated_at: signed_in_at}
+    scope = Accounts.scope_for_user(user)
+
+    user |> change(role: :admin) |> Repo.update!()
+
+    assert {:ok, %Scope{role: :admin, user: refreshed}} = CrossContext.refresh_scope(scope)
+    assert refreshed.authenticated_at == signed_in_at
+    refute Accounts.sudo_mode?(refreshed)
+  end
+
   test "a token whose principal kind has no owner does not authenticate" do
     principal = %Principal{kind: "robot", id: "r2"}
     {:ok, %{id: id, token: raw}} = Tokens.create(%AccessToken{principal: principal})
