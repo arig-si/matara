@@ -1,8 +1,8 @@
 defmodule MataraWeb.Dev.OrderLive do
   @moduledoc """
   The Work Order page of the new UI, at a development route until it takes over the real
-  one. It shows the summary, its actions, what needs you, the timeline and, for the Work Item
-  the URL names, a drawer with its details; the rest of the page is not here yet.
+  one. It shows the summary, its actions, what needs you, the outcome, the request, the
+  timeline and, for the Work Item the URL names, a drawer with its details.
   """
 
   use MataraWeb, :live_view
@@ -17,6 +17,7 @@ defmodule MataraWeb.Dev.OrderLive do
   alias MataraWeb.Work.WorkOrderLive.Data.Gantt
   alias MataraWeb.Work.WorkOrderLive.Data.NeedsYou
   alias MataraWeb.Work.WorkOrderLive.Data.Outcome
+  alias MataraWeb.Work.WorkOrderLive.Data.Request
   alias MataraWeb.Work.WorkOrderLive.Data.Source
   alias MataraWeb.Work.WorkOrderLive.Data.Summary
   alias MataraWeb.Work.WorkOrderLive.Data.WorkItem
@@ -170,6 +171,8 @@ defmodule MataraWeb.Dev.OrderLive do
             order: @order,
             timeline: @timeline,
             needsYou: @needs_you,
+            outcome: @outcome,
+            request: @request,
             item: @item,
             dialog: @dialog,
             error: @error
@@ -290,7 +293,8 @@ defmodule MataraWeb.Dev.OrderLive do
          work_item: WorkItem.build(source),
          needs_you: NeedsYou.build(source),
          answered_at: answered_at(source.events),
-         outcome: Outcome.build(source)
+         outcome: Outcome.build(source),
+         request: Request.build(source)
        }}
     end
   end
@@ -319,7 +323,7 @@ defmodule MataraWeb.Dev.OrderLive do
         page_title: summary.title
       )
       |> keep_answered(read.needs_you, read.answered_at)
-      |> assign(outcome: read.outcome)
+      |> assign(outcome: outcome(read.outcome), request: request(read.request))
       |> assign_needs()
 
     if actionable?(summary), do: socket, else: close_dialog(socket)
@@ -332,9 +336,9 @@ defmodule MataraWeb.Dev.OrderLive do
   end
 
   defp assign_needs(socket) do
-    %{summary: summary, needs: needs, outcome: outcome, card_errors: errors} = socket.assigns
+    %{summary: summary, needs: needs, card_errors: errors} = socket.assigns
 
-    assign(socket, needs_you: needs_you(summary, needs, outcome, errors))
+    assign(socket, needs_you: needs_you(summary, needs, errors))
   end
 
   defp close_dialog(socket), do: assign(socket, dialog: nil, error: nil)
@@ -383,15 +387,14 @@ defmodule MataraWeb.Dev.OrderLive do
         now: if(summary.items.now != [], do: Enum.join(summary.items.now, ", "))
       },
       actionable: actionable?(summary),
-      href: "/dev/orders/#{order_id}",
-      todayHref: ~p"/orders/#{order_id}"
+      href: "/dev/orders/#{order_id}"
     }
   end
 
-  defp needs_you(%{actionable?: false}, _needs, _outcome, _errors), do: nil
-  defp needs_you(%{ended_at: %DateTime{}}, _needs, _outcome, _errors), do: nil
+  defp needs_you(%{actionable?: false}, _needs, _errors), do: nil
+  defp needs_you(%{ended_at: %DateTime{}}, _needs, _errors), do: nil
 
-  defp needs_you(_summary, needs, outcome, errors) do
+  defp needs_you(_summary, needs, errors) do
     now = DateTime.utc_now()
 
     %{
@@ -408,7 +411,7 @@ defmodule MataraWeb.Dev.OrderLive do
           }
         end,
       outOfBudget: out_of_budget(needs.out_of_budget, now),
-      delivery: delivery(needs.delivery, outcome, errors, now),
+      delivery: delivery(needs.delivery, errors, now),
       pushedBack: pushed_back(needs.pushed_back, errors, now)
     }
   end
@@ -424,15 +427,13 @@ defmodule MataraWeb.Dev.OrderLive do
     }
   end
 
-  defp delivery(nil, _outcome, _errors, _now), do: nil
+  defp delivery(nil, _errors, _now), do: nil
 
-  defp delivery(delivery, outcome, errors, now) do
+  defp delivery(delivery, errors, now) do
     %{
       station: delivery.station,
       attempt: delivery.attempt,
       returned: Moment.props(delivery.returned_at, now),
-      resultSanitizedHtml: sanitized_html(outcome.result),
-      attachments: outcome.attachments,
       acceptError: errors[{"accept", delivery.attempt}],
       rejectError: errors[{"reject", delivery.attempt}]
     }
@@ -450,6 +451,50 @@ defmodule MataraWeb.Dev.OrderLive do
       title: round.title,
       request: round.request || "",
       error: errors[{"amend", round.round}]
+    }
+  end
+
+  defp outcome(outcome) do
+    now = DateTime.utc_now()
+
+    %{
+      status: outcome.status,
+      attempt: outcome.attempt,
+      delivered: Moment.props(outcome.delivered_at, now),
+      decided: Moment.props(outcome.decided_at, now),
+      resultSanitizedHtml: sanitized_html(outcome.result),
+      attachments: outcome.attachments,
+      cancelReason: outcome.cancel_reason,
+      rejected:
+        for delivery <- outcome.rejected do
+          %{
+            attempt: delivery.attempt,
+            delivered: Moment.props(delivery.at, now),
+            decided: Moment.props(delivery.decision.at, now),
+            resultSanitizedHtml: sanitized_html(delivery.result),
+            reason: delivery.decision.reason
+          }
+        end
+    }
+  end
+
+  defp request(request) do
+    now = DateTime.utc_now()
+
+    %{
+      requestSanitizedHtml: sanitized_html(request.text),
+      understandingSanitizedHtml: sanitized_html(request.understanding),
+      rounds:
+        for round <- request.rounds do
+          %{
+            round: round.round,
+            rounds: round.rounds,
+            pushed: Moment.props(round.at, now),
+            textSanitizedHtml: sanitized_html(round.text || ""),
+            replied: Moment.props(round.reply.at, now),
+            replySanitizedHtml: sanitized_html(round.reply.text || "")
+          }
+        end
     }
   end
 

@@ -1,6 +1,5 @@
 <script lang="ts" module>
   import type { Moment, SanitizedHtml } from '../../design-system'
-  import type { AttachmentProps } from './Attachments.svelte'
 
   export interface NeedsYouProps {
     asks: {
@@ -17,8 +16,6 @@
       station: string | null
       attempt: number
       returned: Moment
-      resultSanitizedHtml: SanitizedHtml | null
-      attachments: AttachmentProps[]
       acceptError: string | null
       rejectError: string | null
     } | null
@@ -41,12 +38,16 @@
     BlockStack,
     Button,
     Card,
-    Expandable,
+    CardSection,
+    Collapsible,
+    CollapsiblePanel,
+    CollapsibleTrigger,
     Field,
     FieldError,
     FieldLabel,
     InlineStack,
     Input,
+    Link,
     Prose,
     SecondaryText,
     SectionHeading,
@@ -54,7 +55,6 @@
     Timestamp,
   } from '../../design-system'
   import { keepFocus } from '../shared/keepFocus.svelte'
-  import Attachments from './Attachments.svelte'
   import { createCardForms } from './cardForms.svelte'
 
   interface Props {
@@ -90,8 +90,6 @@
 
   keepFocus(() => (needs?.asks ?? []).map((ask) => ask.id).join())
 
-  let editingRound = $state<number | null>(null)
-
   function answer(event: SubmitEvent, ask: Ask) {
     event.preventDefault()
     const form = answerForm(ask)
@@ -126,10 +124,7 @@
     <BlockStack gap="small" align="start">
       <p>{notice.why} while you were writing. What you wrote:</p>
       {#each notice.fields as field (field.label)}
-        <BlockStack gap="tight">
-          <SecondaryText>{field.label}</SecondaryText>
-          <p class="whitespace-pre-wrap">{field.text}</p>
-        </BlockStack>
+        <CardSection variant="minor" title={field.label} text={field.text} />
       {/each}
       <Button size="sm" variant="outline" onclick={() => forms.discard(notice.id)}>Dismiss</Button>
     </BlockStack>
@@ -164,23 +159,27 @@
             />
             <FieldError match={!!pushedBack.error}>{pushedBack.error}</FieldError>
           </Field>
-          <Button variant="link" aria-expanded={editingRound === pushedBack.round} onclick={() => (editingRound = editingRound === pushedBack.round ? null : pushedBack.round)}>Edit the request</Button>
-          {#if editingRound === pushedBack.round}
-            <Field class="w-full">
-              <FieldLabel>Title</FieldLabel>
-              <Input
-                id="amend-title"
-                bind:value={() => forms.value(form, 'title', pushedBack.title), (text) => forms.write(form, 'title', 'Title', text)}
-              />
-            </Field>
-            <Field class="w-full">
-              <FieldLabel>Request</FieldLabel>
-              <Textarea
-                id="amend-request"
-                bind:value={() => forms.value(form, 'request', pushedBack.request), (text) => forms.write(form, 'request', 'Request', text)}
-              />
-            </Field>
-          {/if}
+          {#key pushedBack.round}
+            <Collapsible>
+              <CollapsibleTrigger>Edit the request</CollapsibleTrigger>
+              <CollapsiblePanel>
+                <Field class="w-full">
+                  <FieldLabel>Title</FieldLabel>
+                  <Input
+                    id="amend-title"
+                    bind:value={() => forms.value(form, 'title', pushedBack.title), (text) => forms.write(form, 'title', 'Title', text)}
+                  />
+                </Field>
+                <Field class="w-full">
+                  <FieldLabel>Request</FieldLabel>
+                  <Textarea
+                    id="amend-request"
+                    bind:value={() => forms.value(form, 'request', pushedBack.request), (text) => forms.write(form, 'request', 'Request', text)}
+                  />
+                </Field>
+              </CollapsiblePanel>
+            </Collapsible>
+          {/key}
           <Button type="submit" size="sm" disabled={forms.busy(form)}>Send back to the Floor</Button>
         </BlockStack>
       </form>
@@ -192,16 +191,8 @@
     {@const form = deliveryForm(delivery)}
     <Card tone="attention" title="Delivered. Review the result.">
       <SecondaryText>
-        {delivery.station ?? 'The Floor'} delivered attempt {delivery.attempt} · <Timestamp {...delivery.returned} />
+        {delivery.station ?? 'The Floor'} delivered attempt {delivery.attempt} · <Timestamp {...delivery.returned} /> · <Link href="#outcome">The result is below</Link>
       </SecondaryText>
-      {#if delivery.resultSanitizedHtml}
-        <Expandable moreLabel="Show the full result">
-          <Prose sanitizedHtml={delivery.resultSanitizedHtml} />
-        </Expandable>
-      {:else}
-        <SecondaryText>No result was written.</SecondaryText>
-      {/if}
-      <Attachments label="Attachments" attachments={delivery.attachments} />
       <BlockStack gap="small" align="start">
         {#if delivery.acceptError}<Alert tone="destructive">{delivery.acceptError}</Alert>{/if}
         <Button size="sm" disabled={forms.busy(form)} onclick={() => accept(delivery)}>Accept</Button>
