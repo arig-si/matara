@@ -17,6 +17,10 @@
     DialogHeader,
     DialogTitle,
     DialogTrigger,
+    Drawer,
+    DrawerContent,
+    DrawerDescription,
+    DrawerTitle,
     DuckIcon,
     Field,
     FieldDescription,
@@ -64,6 +68,13 @@
   let notifications = $state(true)
   let selectedTask = $state<GanttTask | null>(null)
   let plan = $state<string | null>('pond')
+  let drawerOpen = $state(false)
+  let drawerSide = $state<'right' | 'bottom'>('right')
+
+  function openDrawer(side: 'right' | 'bottom') {
+    drawerSide = side
+    drawerOpen = true
+  }
 </script>
 
 <div class="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
@@ -225,6 +236,22 @@
         <Button size="sm" variant="ghost">Open</Button>
       </CardFooter>
     </Card>
+  </Panel>
+
+  <Panel label="Drawer">
+    <div class="flex flex-wrap gap-3">
+      <Button variant="outline" size="sm" onclick={() => openDrawer('right')}>Open from the right</Button>
+      <Button variant="outline" size="sm" onclick={() => openDrawer('bottom')}>Open from below</Button>
+    </div>
+    <Drawer open={drawerOpen} side={drawerSide} onOpenChange={(open) => (drawerOpen = open)}>
+      <DrawerContent>
+        <DrawerTitle>Pond 4</DrawerTitle>
+        <DrawerDescription>Press Escape, the close button or outside, or drag it away.</DrawerDescription>
+        {#each pondTasks as task (task.id)}
+          <p class="pt-4 text-body">{task.name}</p>
+        {/each}
+      </DrawerContent>
+    </Drawer>
   </Panel>
 
   <Panel label="Gantt" class="lg:col-span-2">
