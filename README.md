@@ -289,6 +289,10 @@ Run `mise exec -- mix test` or `mise exec -- mix precommit` with PostgreSQL
 running. Mix creates and migrates the test database. The database role needs
 permission to create it.
 
+Run `mise exec -- mix test --only mcp_timeout` to check that MCP forwarding
+survives two 15.5-second pauses, one before the response headers and one
+midway through the body. The default suite checks streaming without the pauses.
+
 | Variable | Test database setting |
 | --- | --- |
 | `DATABASE_URL` | When set and non-empty, takes precedence over the `PG*` settings below. |
