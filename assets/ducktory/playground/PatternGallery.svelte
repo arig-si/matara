@@ -61,7 +61,7 @@
     root: { id: 'pond-lead', label: 'Head duck', link },
     branchesLabel: 'Head duck sends to',
     branches: [
-      { id: 'drainer', node: { id: 'pond-drainer', label: 'Drainer', link } },
+      { id: 'drainer', node: { id: 'pond-drainer', label: 'Drainer', link, current: true } },
       {
         id: 'gardeners',
         group: {

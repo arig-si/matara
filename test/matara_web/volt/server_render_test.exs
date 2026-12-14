@@ -28,6 +28,48 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     refute html =~ "tooltip-content"
   end
 
+  test "a shared link to a Station reads it before JavaScript loads" do
+    floor = %{
+      name: "Pond",
+      defaultRevision: 1,
+      revisions: 1,
+      stations: 1,
+      open: 0,
+      needsYou: 0,
+      editable: false,
+      todayHref: "/floors/f1"
+    }
+
+    revision = %{
+      number: 1,
+      frozen: false,
+      isDefault: true,
+      more: false,
+      choices: [],
+      shape: nil
+    }
+
+    station = %{
+      id: "s1",
+      name: "lead",
+      title: "Team Lead",
+      job: "Plan the delivery.",
+      root: true,
+      group: "pond",
+      profiles: [%{name: "default", harness: "codex", model: "gpt-6.2-sol"}],
+      skills: ["playbook"]
+    }
+
+    props = %{floor: floor, revision: revision, station: station, edit: nil}
+    html = SSR.render("FloorSummary", props, %{})["html"]
+    dialog = html |> LazyHTML.from_fragment() |> LazyHTML.query(~s([role="dialog"]))
+    text = LazyHTML.text(dialog)
+
+    for shown <- ["Team Lead", "Plan the delivery.", "codex", "gpt-6.2-sol", "playbook"] do
+      assert text =~ shown
+    end
+  end
+
   test "the Floor page reads its Revision and shape before JavaScript loads" do
     station = fn id, label -> %{id: id, label: label, href: "/floors/f1?station=#{id}"} end
 
@@ -76,7 +118,11 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     }
 
     html =
-      SSR.render("FloorSummary", %{floor: floor, revision: revision, station: nil, edit: nil}, %{})["html"]
+      SSR.render(
+        "FloorSummary",
+        %{floor: floor, revision: revision, station: nil, edit: nil},
+        %{}
+      )["html"]
 
     page = LazyHTML.from_fragment(html)
     text = fn selector -> page |> LazyHTML.query(selector) |> LazyHTML.text() end
