@@ -24,7 +24,7 @@
     Menu,
     MenuContent,
     MenuGroup,
-    MenuIdentity,
+    MenuGroupLabel,
     MenuItem,
     MenuTrigger,
     Page,
@@ -210,7 +210,7 @@
         <AvatarMenuTrigger label="Sample account" name="puddles@pond.example" />
         <MenuContent>
           <MenuGroup>
-            <MenuIdentity name="puddles@pond.example" />
+            <MenuGroupLabel variant="email">puddles@pond.example</MenuGroupLabel>
             <MenuItem value="settings">Settings</MenuItem>
           </MenuGroup>
         </MenuContent>

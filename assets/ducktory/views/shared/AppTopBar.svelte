@@ -6,7 +6,7 @@
     Menu,
     MenuContent,
     MenuGroup,
-    MenuIdentity,
+    MenuGroupLabel,
     MenuItem,
     MenuSeparator,
     TopBar,
@@ -41,7 +41,7 @@
         <AvatarMenuTrigger label="Account" name={email} />
         <MenuContent>
           <MenuGroup>
-            <MenuIdentity name={email} />
+            <MenuGroupLabel variant="email">{email}</MenuGroupLabel>
             <MenuItem value="settings">
               {#snippet render({ props })}
                 <a {...props} {...navigate('/users/settings')}><SettingsIcon /> Settings</a>
