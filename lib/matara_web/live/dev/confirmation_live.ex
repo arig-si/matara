@@ -17,7 +17,7 @@ defmodule MataraWeb.Dev.ConfirmationLive do
          email: user.email,
          token: token,
          confirmed?: !!user.confirmed_at
-       )}
+       ), temporary_assigns: [token: nil]}
     else
       {:ok,
        socket

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { Alert, BlockStack, Button, Card, Page, PageHeader } from '../../design-system'
   import HttpForm from '../shared/HttpForm.svelte'
   import { focusWhenEnabled } from './focus'
@@ -12,6 +13,7 @@
 
   let { email, token, confirmed, signedIn }: Props = $props()
 
+  const linkToken = untrack(() => token)
   let submitting = $state(false)
 
   const offerRememberMe = $derived(!confirmed || !signedIn)
@@ -25,9 +27,7 @@
 
 <Page>
   <Card class="mx-auto w-full max-w-sm">
-    <div class="text-center">
-      <PageHeader title="Welcome {email}" />
-    </div>
+    <PageHeader title="Welcome {email}" centered />
 
     <HttpForm
       id={confirmed ? 'login_form' : 'confirmation_form'}
@@ -35,7 +35,7 @@
       onsubmit={startSubmitting}
       {@attach focusWhenEnabled}
     >
-      <input type="hidden" name="user[token]" value={token} />
+      <input type="hidden" name="user[token]" value={linkToken} />
       <BlockStack gap="small">
         <Button
           type="submit"

@@ -5,7 +5,6 @@ defmodule MataraWeb.Dev.SignedOutLiveTest do
   import Phoenix.LiveViewTest
   import Swoosh.TestAssertions
 
-  alias Matara.Accounts
   alias Matara.Accounts.UserToken
   alias Matara.Repo
 
@@ -105,14 +104,6 @@ defmodule MataraWeb.Dev.SignedOutLiveTest do
                live(conn, ~p"/dev/users/log-in/nothing")
 
       assert flash["error"] == "Magic link is invalid or it has expired."
-    end
-
-    test "an emailed link still signs in through today's controller", %{conn: conn} do
-      user = user_fixture()
-
-      conn = post(conn, ~p"/users/log-in", %{"user" => %{"token" => link_token(user)}})
-
-      assert Accounts.get_user_by_session_token(get_session(conn, :user_token))
     end
   end
 

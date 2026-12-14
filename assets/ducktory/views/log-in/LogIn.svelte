@@ -11,7 +11,6 @@
     Page,
     PageHeader,
     PasswordInput,
-    SecondaryText,
     Separator,
   } from '../../design-system'
   import HttpForm from '../shared/HttpForm.svelte'
@@ -32,14 +31,15 @@
   }
 </script>
 
+{#snippet arrow()}<span aria-hidden="true">→</span>{/snippet}
+
 <Page>
   <Card class="mx-auto w-full max-w-sm">
-    <div class="text-center">
-      <PageHeader
-        title="Log in"
-        description={signedIn ? 'You need to reauthenticate to perform sensitive actions on your account.' : undefined}
-      />
-    </div>
+    <PageHeader
+      title="Log in"
+      description={signedIn ? 'You need to reauthenticate to perform sensitive actions on your account.' : undefined}
+      centered
+    />
 
     <HttpForm action="/users/log-in" id="login_form_password" {@attach focusWhenEnabled}>
       <BlockStack>
@@ -52,17 +52,13 @@
           <PasswordInput name="user[password]" autocomplete="current-password" required />
         </Field>
         <Button type="submit" name="user[remember_me]" value="true" class="w-full">
-          Log in and stay logged in <span aria-hidden="true">→</span>
+          Log in and stay logged in {@render arrow()}
         </Button>
         <Button type="submit" variant="outline" class="w-full">Log in only this time</Button>
       </BlockStack>
     </HttpForm>
 
-    <div class="flex items-center gap-medium">
-      <Separator class="flex-1" />
-      <SecondaryText>or</SecondaryText>
-      <Separator class="flex-1" />
-    </div>
+    <Separator label="or" />
 
     <form id="login_form_magic" onsubmit={sendLink}>
       <BlockStack>
@@ -70,7 +66,7 @@
           <FieldLabel>Email</FieldLabel>
           <Input type="email" name="user[email]" defaultValue={email} readonly={signedIn} autocomplete="username" spellcheck="false" required />
         </Field>
-        <Button type="submit" class="w-full">Log in with email <span aria-hidden="true">→</span></Button>
+        <Button type="submit" class="w-full">Log in with email {@render arrow()}</Button>
       </BlockStack>
     </form>
 
