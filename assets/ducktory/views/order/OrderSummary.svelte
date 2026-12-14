@@ -61,10 +61,10 @@
     onCancelOrder: (reason: string) => Promise<unknown>
     onChangeBudget: (budget: string) => Promise<unknown>
     onCloseItem: () => void
-    onAnswerAsk: (id: string, answer: string) => Promise<unknown>
+    onAnswerAsk: (id: string, answer: string) => Promise<{ sent: boolean } | undefined>
     onClearAskError: (id: string) => void
-    onAcceptDelivery: () => Promise<unknown>
-    onRejectDelivery: (reason: string) => Promise<unknown>
+    onAcceptDelivery: () => Promise<{ sent: boolean } | undefined>
+    onRejectDelivery: (reason: string) => Promise<{ sent: boolean } | undefined>
     onClearRejectError: () => void
   }
 
@@ -119,18 +119,16 @@
     </Facts>
   </Card>
 
-  {#if needsYou}
-    <NeedsYou
-      needs={needsYou}
-      onRaiseBudget={() => open('budget')}
-      onCancelOrder={() => open('cancel')}
-      {onAnswerAsk}
-      {onClearAskError}
-      {onAcceptDelivery}
-      {onRejectDelivery}
-      {onClearRejectError}
-    />
-  {/if}
+  <NeedsYou
+    needs={needsYou}
+    onRaiseBudget={() => open('budget')}
+    onCancelOrder={() => open('cancel')}
+    {onAnswerAsk}
+    {onClearAskError}
+    {onAcceptDelivery}
+    {onRejectDelivery}
+    {onClearRejectError}
+  />
 
   <NotYet missing="amending, the outcome and the request" href={order.todayHref} />
 

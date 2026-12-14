@@ -10,6 +10,7 @@ defmodule MataraWeb.Dev.OrderLive do
   alias Matara.CrossContext
   alias Matara.Money
   alias Matara.Work
+  alias MataraWeb.Dev.AnsweredAsks
   alias MataraWeb.Markdown
   alias MataraWeb.Moment
   alias MataraWeb.OrderNotFoundError
@@ -57,9 +58,17 @@ defmodule MataraWeb.Dev.OrderLive do
   end
 
   def handle_event("answer_ask", %{"ask_id" => id, "answer" => text}, socket) do
-    if String.trim(text) == "",
-      do: {:noreply, put_card_error(socket, id, "Write an answer before sending it.")},
-      else: {:noreply, answer(socket, id, text)}
+    cond do
+      Map.has_key?(socket.assigns.answered, id) ->
+        {:reply, %{sent: true}, socket}
+
+      String.trim(text) == "" ->
+        {:reply, %{sent: false}, put_card_error(socket, id, "Write an answer before sending it.")}
+
+      true ->
+        socket = answer(socket, id, text)
+        {:reply, %{sent: Map.has_key?(socket.assigns.answered, id)}, socket}
+    end
   end
 
   def handle_event("clear_ask_error", %{"ask_id" => id}, socket) do
@@ -68,15 +77,15 @@ defmodule MataraWeb.Dev.OrderLive do
     {:noreply, assign_needs(socket)}
   end
 
-  def handle_event("accept_delivery", _params, socket),
-    do: {:noreply, decide(socket, "accept", %{})}
+  def handle_event("accept_delivery", _params, socket), do: decide(socket, "accept", %{})
 
   def handle_event("reject_delivery", %{"reason" => reason}, socket) do
-    if String.trim(reason) == "",
-      do:
-        {:noreply,
-         put_card_error(socket, "reject", "Say what should change before rejecting it.")},
-      else: {:noreply, decide(socket, "reject", %{"reason" => reason})}
+    if String.trim(reason) == "" do
+      message = "Say what should change before rejecting it."
+      {:reply, %{sent: false}, put_card_error(socket, "reject", message)}
+    else
+      decide(socket, "reject", %{"reason" => reason})
+    end
   end
 
   def handle_event("clear_reject_error", _params, socket) do
@@ -194,12 +203,19 @@ defmodule MataraWeb.Dev.OrderLive do
   defp decide(socket, action, attrs) do
     with %{} <- socket.assigns.needs.delivery,
          {:ok, _item} <- act(socket, action, attrs) do
-      socket
-      |> assign(card_errors: Map.drop(socket.assigns.card_errors, ["accept", "reject"]))
-      |> refresh()
+      errors = Map.drop(socket.assigns.card_errors, ["accept", "reject"])
+
+      {:reply, %{sent: true}, socket |> assign(card_errors: errors) |> refresh()}
     else
-      {:error, {:forbidden, message}} -> put_card_error(socket, action, message)
-      _ -> put_card_error(socket, action, "That could not be sent. Please try again.")
+      nil ->
+        {:reply, %{sent: false}, socket}
+
+      {:error, {:forbidden, message}} ->
+        {:reply, %{sent: false}, put_card_error(socket, action, message)}
+
+      _ ->
+        message = "That could not be sent. Please try again."
+        {:reply, %{sent: false}, put_card_error(socket, action, message)}
     end
   end
 
@@ -268,19 +284,9 @@ defmodule MataraWeb.Dev.OrderLive do
   end
 
   defp keep_answered(socket, needs, answered_at) do
-    answered =
-      Map.filter(socket.assigns.answered, fn {id, _entry} ->
-        is_nil(answered_at[id]) or answered_at[id] >= needs.last_seq
-      end)
+    {answered, needs} = AnsweredAsks.keep(socket.assigns.answered, needs, answered_at)
 
-    open_ids = MapSet.new(needs.asks, & &1.id)
-
-    kept =
-      for {id, %{card: card, answer: text}} <- answered, not MapSet.member?(open_ids, id) do
-        %{card | answer: text}
-      end
-
-    assign(socket, answered: answered, needs: %{needs | asks: NeedsYou.sort(needs.asks ++ kept)})
+    assign(socket, answered: answered, needs: needs)
   end
 
   defp assign_needs(socket) do

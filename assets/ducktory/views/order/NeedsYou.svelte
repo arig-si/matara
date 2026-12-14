@@ -47,13 +47,13 @@
   import Attachments from './Attachments.svelte'
 
   interface Props {
-    needs: NeedsYouProps
+    needs: NeedsYouProps | null
     onRaiseBudget: () => void
     onCancelOrder: () => void
-    onAnswerAsk: (id: string, answer: string) => Promise<unknown>
+    onAnswerAsk: (id: string, answer: string) => Promise<{ sent: boolean } | undefined>
     onClearAskError: (id: string) => void
-    onAcceptDelivery: () => Promise<unknown>
-    onRejectDelivery: (reason: string) => Promise<unknown>
+    onAcceptDelivery: () => Promise<{ sent: boolean } | undefined>
+    onRejectDelivery: (reason: string) => Promise<{ sent: boolean } | undefined>
     onClearRejectError: () => void
   }
 
@@ -61,42 +61,62 @@
 
   let drafts = $state<Record<string, string>>({})
   let sending = $state<Record<string, boolean>>({})
-  let reason = $state('')
   let deciding = $state(false)
 
-  $effect(() => {
-    if (!needs.delivery) reason = ''
-  })
+  const rejectKey = $derived(needs?.delivery ? `reject-${needs.delivery.attempt}` : null)
 
-  async function decide(send: () => Promise<unknown>) {
+  async function decide(send: (reason: string) => Promise<{ sent: boolean } | undefined>) {
+    const key = rejectKey
+    if (deciding || !key) return
     deciding = true
+    sending[key] = true
     try {
-      await send()
+      const response = await send(drafts[key] ?? '')
+      if (response?.sent) delete drafts[key]
     } finally {
+      sending[key] = false
       deciding = false
     }
   }
 
   function reject(event: SubmitEvent) {
     event.preventDefault()
-    decide(() => onRejectDelivery(reason))
+    decide(onRejectDelivery)
   }
 
-  keepFocus(() => needs.asks.map((ask) => ask.id).join())
+  keepFocus(() => (needs?.asks ?? []).map((ask) => ask.id).join())
+
+  const onPage = $derived(new Set([...(needs?.asks ?? []).map((ask) => ask.id), rejectKey]))
+  const lost = $derived(Object.entries(drafts).filter(([key, text]) => text?.trim() && !onPage.has(key) && !sending[key]))
 
   async function send(event: SubmitEvent, id: string) {
     event.preventDefault()
+    if (sending[id]) return
     sending[id] = true
     try {
-      await onAnswerAsk(id, drafts[id] ?? '')
+      const response = await onAnswerAsk(id, drafts[id] ?? '')
+      if (response?.sent) delete drafts[id]
     } finally {
       sending[id] = false
     }
   }
 
-  const nothing = $derived(!needs.asks.length && !needs.outOfBudget && !needs.delivery && !needs.pushedBack)
+  const nothing = $derived(!!needs && !needs.asks.length && !needs.outOfBudget && !needs.delivery && !needs.pushedBack)
 </script>
 
+{#each lost as [key, text] (key)}
+  <Alert tone="warning" title={key.startsWith('reject-') ? 'Your rejection was not sent' : 'Your answer was not sent'}>
+    <BlockStack gap="small" align="start">
+      <p>
+        {key.startsWith('reject-') ? 'The delivery was decided' : 'The Ask was answered or closed'} while you were writing. What you wrote:
+      </p>
+      <p class="whitespace-pre-wrap">{text}</p>
+      <Button size="sm" variant="outline" onclick={() => delete drafts[key]}>Dismiss</Button>
+    </BlockStack>
+  </Alert>
+{/each}
+
+{#if needs}
 <BlockStack element="section" gap="medium" aria-labelledby="needs-you-title">
   <SectionHeading id="needs-you-title">Needs you</SectionHeading>
 
@@ -130,7 +150,7 @@
       <Attachments label="Attachments" attachments={delivery.attachments} />
       <BlockStack gap="small" align="start">
         {#if delivery.acceptError}<Alert tone="destructive">{delivery.acceptError}</Alert>{/if}
-        <Button size="sm" disabled={deciding} onclick={() => decide(onAcceptDelivery)}>Accept</Button>
+        <Button size="sm" disabled={deciding} onclick={() => decide(() => onAcceptDelivery())}>Accept</Button>
       </BlockStack>
       <form autocomplete="off" onsubmit={reject}>
         <BlockStack gap="small" align="start">
@@ -138,7 +158,7 @@
             <FieldLabel>What should change?</FieldLabel>
             <Textarea
               id="reject-reason"
-              bind:value={reason}
+              bind:value={drafts[`reject-${delivery.attempt}`]}
               aria-invalid={delivery.rejectError ? 'true' : undefined}
               oninput={() => delivery.rejectError && onClearRejectError()}
             />
@@ -153,9 +173,12 @@
   {#if needs.outOfBudget}
     {@const budget = needs.outOfBudget}
     <Card tone="attention" title="Out of budget, work has stopped.">
-      <SecondaryText>
-        {budget.spent} spent of a {budget.budget} budget{#if budget.paused}&nbsp;· since <Timestamp {...budget.paused} />{/if}
-      </SecondaryText>
+      <InlineStack gap="tight">
+        <SecondaryText>{budget.spent} spent of a {budget.budget} budget</SecondaryText>
+        {#if budget.paused}
+          <SecondaryText>· since <Timestamp {...budget.paused} /></SecondaryText>
+        {/if}
+      </InlineStack>
       {#if budget.stopped.length}
         <Alert tone="warning">Stopped unfinished: {budget.stopped.join(', ')}</Alert>
       {/if}
@@ -200,3 +223,4 @@
     </Card>
   {/each}
 </BlockStack>
+{/if}
