@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Add the Station shape and Revision picker to the new Floor page (#208)
 - Add layout, card, surface and menu pieces to the design system (#209)
 - Show the Work Order timeline on the new Work Order page (#204)
 - Add the components the views were styling by hand (#203)

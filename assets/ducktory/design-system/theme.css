@@ -105,6 +105,7 @@
 
   --text-body: var(--dt-text-body);
   --text-caption: var(--dt-text-caption);
+  --text-heading: var(--dt-text-heading);
 
   --spacing-tight: var(--dt-space-tight);
   --spacing-small: var(--dt-space-small);

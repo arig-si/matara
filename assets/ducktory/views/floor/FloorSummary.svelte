@@ -2,7 +2,6 @@
   export interface FloorSummaryProps {
     name: string
     defaultRevision: number
-    revision: number
     revisions: number
     stations: number
     open: number
@@ -47,10 +46,13 @@
   } from '../../design-system'
   import { navigate } from '../shared/links'
   import NotYet from '../shared/NotYet.svelte'
+  import RevisionCard, { type RevisionCardProps } from './RevisionCard.svelte'
 
   interface Props {
     floor: FloorSummaryProps
+    revision: RevisionCardProps
     edit: FloorEdit | null
+    onMoreRevisions: () => void
     onEdit: () => void
     onClose: () => void
     onChange: (values: FloorValues) => void
@@ -60,7 +62,7 @@
     onDelete: () => Promise<unknown>
   }
 
-  let { floor, edit, onEdit, onClose, onChange, onSave, onAskDelete, onKeep, onDelete }: Props = $props()
+  let { floor, revision, edit, onMoreRevisions, onEdit, onClose, onChange, onSave, onAskDelete, onKeep, onDelete }: Props = $props()
 
   let name = $state('')
   let revisionId = $state<string | null>(null)
@@ -101,7 +103,9 @@
     </Facts>
   </Card>
 
-  <NotYet missing="the Revision picker, and the shape, settings, skills and references of Revision {floor.revision}" href={floor.todayHref} />
+  <RevisionCard {revision} onMore={onMoreRevisions} />
+
+  <NotYet missing="the Station details, and the settings, skills and references of Revision {revision.number}" href={floor.todayHref} />
 </Page>
 
 {#snippet deleteQuestion()}Delete the Floor <strong>{edit?.floorName}</strong>? This cannot be undone.{/snippet}
