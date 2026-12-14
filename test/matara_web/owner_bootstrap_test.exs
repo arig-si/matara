@@ -1,5 +1,5 @@
 defmodule MataraWeb.OwnerBootstrapTest do
-  use MataraWeb.ConnCase, async: false
+  use MataraWeb.ConnCase, async: true
 
   import ExUnit.CaptureIO
 

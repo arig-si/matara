@@ -1,5 +1,5 @@
 defmodule Matara.EventStoreTest do
-  use Matara.DataCase, async: false
+  use Matara.DataCase, async: true
 
   alias Ecto.Multi
   alias Matara.EventStore
