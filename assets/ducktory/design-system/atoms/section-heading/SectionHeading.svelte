@@ -15,6 +15,12 @@
   }
 </script>
 
-<svelte:element this={variant === 'minor' ? 'h3' : 'h2'} class={cn(variants[variant], className)} {...rest} data-slot="section-heading">
+{#snippet content()}
   {@render children?.()}
-</svelte:element>
+{/snippet}
+
+{#if variant === 'minor'}
+  <h3 class={cn(variants.minor, className)} {...rest} data-slot="section-heading">{@render content()}</h3>
+{:else}
+  <h2 class={cn(variants.section, className)} {...rest} data-slot="section-heading">{@render content()}</h2>
+{/if}

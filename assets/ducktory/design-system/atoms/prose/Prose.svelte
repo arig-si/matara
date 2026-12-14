@@ -1,16 +1,17 @@
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements'
   import { cn } from '../../utils'
+  import type { SanitizedHtml } from './types'
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
-    html: string
+    sanitizedHtml: SanitizedHtml
   }
 
-  let { html, class: className, ...rest }: Props = $props()
+  let { sanitizedHtml, class: className, ...rest }: Props = $props()
 </script>
 
 <div data-slot="prose" class={cn('prose-block min-w-0 text-body leading-relaxed wrap-anywhere', className)} {...rest}>
-  {@html html}
+  {@html sanitizedHtml}
 </div>
 
 <style>

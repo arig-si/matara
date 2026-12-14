@@ -13,6 +13,7 @@
   let { moreLabel = 'Show more', lessLabel = 'Show less', children }: Props = $props()
 
   const collapsedHeight = 224
+  const smallestCutWorthFolding = 24
   const id = $props.id()
   let body = $state<HTMLDivElement>()
   let tall = $state(false)
@@ -21,7 +22,7 @@
   $effect(() => {
     if (!body) return
     const node = body
-    const measure = () => (tall = node.scrollHeight > collapsedHeight + 24)
+    const measure = () => (tall = node.scrollHeight > collapsedHeight + smallestCutWorthFolding)
     const observer = new ResizeObserver(measure)
     observer.observe(node)
     for (const child of node.children) observer.observe(child)

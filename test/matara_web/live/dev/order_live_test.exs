@@ -133,6 +133,16 @@ defmodule MataraWeb.Dev.OrderLiveTest do
       assert props(view)["item"] == nil
     end
 
+    test "stays closed for a Work Item of another Work Order", ctx do
+      other = submit(ctx, %{"title" => "Another order"})
+      settle(ctx)
+
+      {:ok, view, _html} =
+        live(ctx.conn, ~p"/dev/orders/#{ctx.order.id}?item=#{other.root_item_id}")
+
+      assert props(view)["item"] == nil
+    end
+
     test "shows the Work Item the URL names, with its markdown rendered", ctx do
       root_id = ctx.order.root_item_id
 
@@ -151,8 +161,8 @@ defmodule MataraWeb.Dev.OrderLiveTest do
                "station" => "tester",
                "state" => "in_handoff",
                "blocker" => nil,
-               "request" => request,
-               "result" => nil,
+               "requestSanitizedHtml" => request,
+               "resultSanitizedHtml" => nil,
                "budget" => "$0.10",
                "transcriptHref" => transcript
              } = item(view)
@@ -168,7 +178,7 @@ defmodule MataraWeb.Dev.OrderLiveTest do
                "happenings" => [
                  %{
                    "heading" => "builder asked you",
-                   "html" => "<p>Which release?</p>" <> _,
+                   "sanitizedHtml" => "<p>Which release?</p>" <> _,
                    "at" => %{"datetime" => _}
                  }
                ]

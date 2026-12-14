@@ -181,8 +181,8 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       spent: "$0.00",
       budget: "$0.10",
       outOfBudget: false,
-      request: "<p>Check <strong>all</strong> of it.</p>",
-      result: nil,
+      requestSanitizedHtml: "<p>Check <strong>all</strong> of it.</p>",
+      resultSanitizedHtml: nil,
       attachments: [%{label: "Notes", href: "/floors/f1/files/abc"}],
       returnedAttachments: [],
       happenings: [],
@@ -195,6 +195,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ ~s(href="/dev/orders/o1?item=child")
     assert html =~ "<strong>all</strong>"
     assert html =~ "The agent gave up."
+    assert html =~ "lucide-paperclip"
     assert html =~ "builder"
     assert html =~ "Check it, tester, Blocked"
     assert html =~ "paused, out of budget"

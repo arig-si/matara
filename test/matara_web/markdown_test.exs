@@ -10,4 +10,8 @@ defmodule MataraWeb.MarkdownTest do
     refute html =~ "<script>"
     assert html =~ ~s(<a target="_blank" href="https://example.com")
   end
+
+  test "escapes text the parser cannot read" do
+    assert Markdown.to_html("<b>bold</b>" <> <<255>>) == "&lt;b&gt;bold&lt;/b&gt;" <> <<255>>
+  end
 end

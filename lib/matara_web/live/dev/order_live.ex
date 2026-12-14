@@ -235,8 +235,8 @@ defmodule MataraWeb.Dev.OrderLive do
       spent: Money.format(item.spent_nano),
       budget: Money.format(item.budget_nano),
       outOfBudget: item.state == "paused",
-      request: html(item.request),
-      result: html(item.result),
+      requestSanitizedHtml: sanitized_html(item.request),
+      resultSanitizedHtml: sanitized_html(item.result),
       attachments: item.attachments,
       returnedAttachments: item.returned_attachments,
       happenings:
@@ -245,7 +245,7 @@ defmodule MataraWeb.Dev.OrderLive do
             id: index,
             heading: heading(happening),
             at: Moment.props(happening.at, now),
-            html: html(happening.text)
+            sanitizedHtml: sanitized_html(happening.text)
           }
         end,
       transcriptHref: ~p"/items/#{item.id}/transcript"
@@ -257,8 +257,8 @@ defmodule MataraWeb.Dev.OrderLive do
   defp blocker(blocker, now),
     do: %{since: Moment.props(blocker.since, now), reason: blocker.kind, detail: blocker.detail}
 
-  defp html(nil), do: nil
-  defp html(text), do: Markdown.to_html(text)
+  defp sanitized_html(nil), do: nil
+  defp sanitized_html(markdown), do: Markdown.to_html(markdown)
 
   defp heading(%{kind: :asked, by: by, to: to}), do: "#{by || "Someone"} asked #{to || "someone"}"
   defp heading(%{kind: :answered, by: by}), do: "#{by || "Someone"} answered"

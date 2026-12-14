@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { Moment } from '../../design-system'
+  import type { Moment, SanitizedHtml } from '../../design-system'
   import type { OrderState } from '../shared/StateBadge.svelte'
 
   export interface AttachmentProps {
@@ -20,16 +20,17 @@
     spent: string
     budget: string
     outOfBudget: boolean
-    request: string | null
-    result: string | null
+    requestSanitizedHtml: SanitizedHtml | null
+    resultSanitizedHtml: SanitizedHtml | null
     attachments: AttachmentProps[]
     returnedAttachments: AttachmentProps[]
-    happenings: { id: number; heading: string; at: Moment; html: string | null }[]
+    happenings: { id: number; heading: string; at: Moment; sanitizedHtml: SanitizedHtml | null }[]
     transcriptHref: string
   }
 </script>
 
 <script lang="ts">
+  import { PaperclipIcon } from '@lucide/svelte'
   import {
     Alert,
     BlockStack,
@@ -40,6 +41,7 @@
     Expandable,
     Fact,
     Facts,
+    InlineStack,
     Link,
     Prose,
     SecondaryText,
@@ -51,8 +53,11 @@
 
   let { item, onClose }: { item: WorkItemProps | null; onClose: () => void } = $props()
 
-  let last: WorkItemProps | null = null
-  const shown = $derived(item ? (last = item) : last)
+  let kept = $state.raw<WorkItemProps | null>(null)
+  $effect(() => {
+    if (item) kept = item
+  })
+  const shown = $derived(item ?? kept)
 </script>
 
 {#snippet attachmentList(label: string, attachments: AttachmentProps[])}
@@ -61,18 +66,21 @@
       <SectionHeading variant="minor">{label}</SectionHeading>
       <BlockStack element="ul" gap="tight">
         {#each attachments as attachment (attachment.href + attachment.label)}
-          <li><Link href={attachment.href}>{attachment.label}</Link></li>
+          <InlineStack element="li" gap="small">
+            <PaperclipIcon class="size-4 shrink-0" aria-hidden="true" />
+            <Link href={attachment.href}>{attachment.label}</Link>
+          </InlineStack>
         {/each}
       </BlockStack>
     </BlockStack>
   {/if}
 {/snippet}
 
-{#snippet text(label: string, html: string | null, missing: string, more: string)}
+{#snippet text(label: string, sanitizedHtml: SanitizedHtml | null, missing: string, more: string)}
   <BlockStack element="section" gap="small">
     <SectionHeading variant="minor">{label}</SectionHeading>
-    {#if html}
-      <Expandable moreLabel={more}><Prose {html} /></Expandable>
+    {#if sanitizedHtml}
+      <Expandable moreLabel={more}><Prose {sanitizedHtml} /></Expandable>
     {:else}
       <SecondaryText>{missing}</SecondaryText>
     {/if}
@@ -83,7 +91,7 @@
   <DrawerContent>
     {#if shown}
       {#key shown.id}
-        <BlockStack gap="large">
+        <BlockStack gap="large" class="scroll-mt-6" {@attach (node) => node.scrollIntoView({ block: 'start' })}>
           <BlockStack gap="small" align="start">
             <StateBadge state={shown.state} />
             <DrawerTitle>{shown.title}</DrawerTitle>
@@ -107,8 +115,8 @@
             <Fact label="Spent" value="{shown.spent} of {shown.budget}" note={shown.outOfBudget ? 'Paused, out of budget' : undefined} flagged={shown.outOfBudget} />
           </Facts>
 
-          {@render text('Request', shown.request, 'No request was written.', 'Show the full request')}
-          {@render text('Result', shown.result, 'No result yet.', 'Show the full result')}
+          {@render text('Request', shown.requestSanitizedHtml, 'No request was written.', 'Show the full request')}
+          {@render text('Result', shown.resultSanitizedHtml, 'No result yet.', 'Show the full result')}
           {@render attachmentList('Attachments', shown.attachments)}
           {@render attachmentList('Returned attachments', shown.returnedAttachments)}
 
@@ -120,7 +128,7 @@
                 <BlockStack gap="tight">
                   <p>{happening.heading}</p>
                   <SecondaryText><Timestamp {...happening.at} /></SecondaryText>
-                  {#if happening.html}<Prose html={happening.html} />{/if}
+                  {#if happening.sanitizedHtml}<Prose sanitizedHtml={happening.sanitizedHtml} />{/if}
                 </BlockStack>
               {/each}
             </BlockStack>
