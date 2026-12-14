@@ -24,7 +24,6 @@
     Button,
     Card,
     CardDescription,
-    CardTitle,
     Fact,
     Facts,
     Field,
@@ -32,7 +31,6 @@
     FieldError,
     FieldLabel,
     FormDialog,
-    Gantt,
     Input,
     Link,
     Page,
@@ -41,6 +39,7 @@
     StepLine,
     Textarea,
     Timestamp,
+    TimelineCard,
   } from '../../design-system'
   import { navigate } from '../shared/links'
   import NotYet from '../shared/NotYet.svelte'
@@ -112,18 +111,16 @@
   <NotYet missing="what needs you, the outcome, the request and the details of each Work Item" href={order.todayHref} />
 
   {#if chart}
-    <Card class="min-w-0 gap-3 p-3 sm:p-6">
-      <CardTitle>Timeline</CardTitle>
-      <Gantt
-        label="Timeline of this Work Order"
-        {...chart}
-        segmentLabels={{ 'on-hold': 'Blocked' }}
-        slotMinutes={5}
-        slotWidth={100}
-        laneIcons={false}
-        cornerLabel="UTC"
-      />
-    </Card>
+    <TimelineCard
+      title="Timeline"
+      label="Timeline of this Work Order"
+      {...chart}
+      segmentLabels={{ 'on-hold': 'Blocked' }}
+      slotMinutes={5}
+      slotWidth={100}
+      laneIcons={false}
+      cornerLabel="UTC"
+    />
   {/if}
 </Page>
 
