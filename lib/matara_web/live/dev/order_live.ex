@@ -26,7 +26,15 @@ defmodule MataraWeb.Dev.OrderLive do
   @impl true
   def mount(_params, _session, socket) do
     socket =
-      assign(socket, order_id: nil, item_id: nil, dialog: nil, error: nil, following?: false)
+      assign(socket,
+        order_id: nil,
+        item_id: nil,
+        dialog: nil,
+        error: nil,
+        following?: false,
+        answered: %{},
+        ask_errors: %{}
+      )
 
     {:ok, attach_hook(socket, :refuse_onlookers, :handle_event, &refuse_onlookers/3)}
   end
@@ -46,6 +54,18 @@ defmodule MataraWeb.Dev.OrderLive do
     if socket.assigns.summary.ended_at,
       do: {:noreply, socket},
       else: {:noreply, assign(socket, dialog: name, error: nil)}
+  end
+
+  def handle_event("answer_ask", %{"ask_id" => id, "answer" => text}, socket) do
+    if String.trim(text) == "",
+      do: {:noreply, put_ask_error(socket, id, "Write an answer before sending it.")},
+      else: {:noreply, answer(socket, id, text)}
+  end
+
+  def handle_event("clear_ask_error", %{"ask_id" => id}, socket) do
+    socket = assign(socket, ask_errors: Map.delete(socket.assigns.ask_errors, id))
+
+    {:noreply, assign_needs(socket)}
   end
 
   def handle_event("close_dialog", _params, socket),
@@ -137,6 +157,29 @@ defmodule MataraWeb.Dev.OrderLive do
     CrossContext.act_on_item(scope, summary.root_item_id, action, attrs)
   end
 
+  defp answer(socket, id, text) do
+    %{current_scope: scope, needs: needs} = socket.assigns
+    card = Enum.find(needs.asks, &(&1.id == id and is_nil(&1.answer)))
+
+    with %{} <- card,
+         {:ok, _ask} <- Work.answer_ask(scope, id, %{"answer" => text}) do
+      answered = Map.put(socket.assigns.answered, id, %{card: card, answer: text, seq: nil})
+
+      socket
+      |> assign(answered: answered, ask_errors: Map.delete(socket.assigns.ask_errors, id))
+      |> refresh()
+    else
+      {:error, {:forbidden, message}} -> put_ask_error(socket, id, message)
+      _ -> put_ask_error(socket, id, "The answer could not be sent. Please try again.")
+    end
+  end
+
+  defp put_ask_error(socket, id, message) do
+    socket
+    |> assign(ask_errors: Map.put(socket.assigns.ask_errors, id, message))
+    |> assign_needs()
+  end
+
   defp parse_budget(text, spent_nano) do
     case Money.parse(text, "The new budget") do
       {:ok, nano} when nano > spent_nano ->
@@ -173,16 +216,42 @@ defmodule MataraWeb.Dev.OrderLive do
 
   defp assign_summary(socket, %{summary: summary} = read) do
     socket =
-      assign(socket,
+      socket
+      |> assign(
         summary: summary,
         order: props(summary, read.submitted_at, socket.assigns.order_id),
         timeline: timeline(read.gantt),
-        needs_you: needs_you(summary, read.needs_you, read.outcome),
         item: item(read.work_item),
         page_title: summary.title
       )
+      |> keep_answered(read.needs_you)
+      |> assign(outcome: read.outcome)
+      |> assign_needs()
 
     if actionable?(summary), do: socket, else: close_dialog(socket)
+  end
+
+  defp keep_answered(socket, needs) do
+    answered =
+      for {id, entry} <- socket.assigns.answered,
+          is_nil(entry.seq) or entry.seq >= needs.last_seq,
+          into: %{},
+          do: {id, %{entry | seq: entry.seq || needs.last_seq}}
+
+    open_ids = MapSet.new(needs.asks, & &1.id)
+
+    kept =
+      for {id, %{card: card, answer: text}} <- answered, not MapSet.member?(open_ids, id) do
+        %{card | answer: text}
+      end
+
+    assign(socket, answered: answered, needs: %{needs | asks: NeedsYou.sort(needs.asks ++ kept)})
+  end
+
+  defp assign_needs(socket) do
+    %{summary: summary, needs: needs, outcome: outcome, ask_errors: errors} = socket.assigns
+
+    assign(socket, needs_you: needs_you(summary, needs, outcome, errors))
   end
 
   defp close_dialog(socket), do: assign(socket, dialog: nil, error: nil)
@@ -236,10 +305,10 @@ defmodule MataraWeb.Dev.OrderLive do
     }
   end
 
-  defp needs_you(%{actionable?: false}, _needs, _outcome), do: nil
-  defp needs_you(%{ended_at: %DateTime{}}, _needs, _outcome), do: nil
+  defp needs_you(%{actionable?: false}, _needs, _outcome, _errors), do: nil
+  defp needs_you(%{ended_at: %DateTime{}}, _needs, _outcome, _errors), do: nil
 
-  defp needs_you(_summary, needs, outcome) do
+  defp needs_you(_summary, needs, outcome, errors) do
     now = DateTime.utc_now()
 
     %{
@@ -250,7 +319,9 @@ defmodule MataraWeb.Dev.OrderLive do
             station: ask.station,
             asked: Moment.props(ask.asked_at, now),
             textSanitizedHtml: sanitized_html(ask.text),
-            stoppedTitle: ask.stopped_title
+            stoppedTitle: ask.stopped_title,
+            answerSanitizedHtml: sanitized_html(ask.answer),
+            error: errors[ask.id]
           }
         end,
       outOfBudget: out_of_budget(needs.out_of_budget, now),

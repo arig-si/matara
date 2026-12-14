@@ -225,6 +225,70 @@ defmodule MataraWeb.Dev.OrderLiveTest do
     end
   end
 
+  describe "answering an Ask" do
+    setup ctx do
+      commit(ctx.runner, ctx.order.root_item_id)
+
+      {:ok, ask} =
+        Work.post_ask(ctx.runner, ctx.order.root_item_id, %{
+          "text" => "Which release?",
+          "wait" => true
+        })
+
+      %{ask_id: to_string(ask.id)}
+    end
+
+    test "sends the answer and keeps it on the card until something else changes", ctx do
+      view = open(ctx)
+
+      render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "The **next** one"})
+      settle(ctx)
+
+      assert %{"asks" => [%{"answerSanitizedHtml" => answer, "error" => nil}]} = needs_you(view)
+      assert answer =~ "<strong>next</strong>"
+      assert {:ok, %{data: [%{answer_text: %{body: "The **next** one"}}]}} = asks(ctx)
+
+      spend(ctx.runner, ctx.order.root_item_id, 1_000_000)
+      settle(ctx)
+
+      assert %{"asks" => []} = needs_you(view)
+    end
+
+    test "refuses a blank answer, until it is edited", ctx do
+      view = open(ctx)
+
+      render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "  "})
+
+      assert %{"asks" => [%{"error" => "Write an answer before sending it."}]} = needs_you(view)
+
+      render_hook(view, "clear_ask_error", %{"ask_id" => ctx.ask_id})
+
+      assert %{"asks" => [%{"error" => nil, "answerSanitizedHtml" => nil}]} = needs_you(view)
+    end
+
+    test "says so when the Ask was answered elsewhere", ctx do
+      view = open(ctx)
+
+      {:ok, _} = Work.answer_ask(ctx.customer, ctx.ask_id, %{"answer" => "Already"})
+      settle(ctx)
+
+      render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "Mine"})
+
+      assert %{"asks" => []} = needs_you(view)
+      assert {:ok, %{data: [%{answer_text: %{body: "Already"}}]}} = asks(ctx)
+    end
+
+    test "is refused to someone who may only look", ctx do
+      conn = log_in_user(build_conn(), AcceptanceFixtures.user(:viewer))
+      settle(ctx)
+      {:ok, view, _html} = live(conn, ~p"/dev/orders/#{ctx.order.id}")
+
+      render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "Mine"})
+
+      assert {:ok, %{data: [%{answer_text: nil}]}} = asks(ctx)
+    end
+  end
+
   describe "the Work Item drawer" do
     test "is closed until the URL names a Work Item of this Work Order", ctx do
       assert props(open(ctx))["item"] == nil
@@ -452,6 +516,8 @@ defmodule MataraWeb.Dev.OrderLiveTest do
   defp item(view), do: props(view)["item"]
 
   defp needs_you(view), do: props(view)["needsYou"]
+
+  defp asks(ctx), do: Work.list_asks(ctx.customer, ctx.order.id, %{})
 
   defp spend_after_commit(ctx, nano) do
     commit(ctx.runner, ctx.order.root_item_id)
