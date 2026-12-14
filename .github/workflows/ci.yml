@@ -50,7 +50,6 @@ jobs:
           elixir-version: "1.20.5"
           version-type: strict
 
-      # Each job builds different Mix environments. Keep their caches separate.
       - &mix-cache
         uses: actions/cache@v4
         with:
@@ -65,7 +64,6 @@ jobs:
       - run: mix deps.get
       - run: mix compile --warnings-as-errors
 
-      # The Volt tests need the npm packages and the server rendering bundle.
       - name: Build assets
         run: |
           mix assets.setup
@@ -109,8 +107,6 @@ jobs:
           HEX_OFFLINE: "1"
         run: mix matara.chelekom.regen --check
 
-  # Branch protection requires "check". Report failures even if a dependency
-  # failed or was skipped, and only publish images after both jobs succeed.
   check:
     needs: [test, static]
     if: always()
