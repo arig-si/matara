@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
+  test:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -38,25 +38,50 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
     steps:
-      - uses: actions/checkout@v5
+      - &checkout
+        uses: actions/checkout@v5
         with:
           fetch-depth: 2
 
-      - uses: erlef/setup-beam@v1
+      - &beam
+        uses: erlef/setup-beam@v1
         with:
           otp-version: "29.1.2"
           elixir-version: "1.20.5"
           version-type: strict
 
-      - uses: actions/cache@v4
+      # Each job builds different Mix environments. Keep their caches separate.
+      - &mix-cache
+        uses: actions/cache@v4
         with:
           path: |
             deps
             _build
-          key: mix-${{ runner.os }}-29.1.2-1.20.5-${{ hashFiles('mix.lock') }}
+          key: mix-${{ runner.os }}-29.1.2-1.20.5-${{ github.job }}-${{ hashFiles('mix.lock') }}
           restore-keys: |
+            mix-${{ runner.os }}-29.1.2-1.20.5-${{ github.job }}-
             mix-${{ runner.os }}-29.1.2-1.20.5-
 
+      - run: mix deps.get
+      - run: mix compile --warnings-as-errors
+
+      # The Volt tests need the npm packages and the server rendering bundle.
+      - name: Build assets
+        run: |
+          mix assets.setup
+          mix assets.build
+
+      - run: mix test --warnings-as-errors
+
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MIX_ENV: test
+    steps:
+      - *checkout
+      - *beam
+      - *mix-cache
       - run: mix deps.get
       - run: mix format --check-formatted
 
@@ -78,18 +103,24 @@ jobs:
       - name: Check the generated OpenAPI document
         run: mix matara.openapi --check
 
-      - name: Build assets
-        run: |
-          mix assets.setup
-          mix assets.build
-
       - name: Check the generated Chelekom components
         env:
           MIX_ENV: dev
           HEX_OFFLINE: "1"
         run: mix matara.chelekom.regen --check
 
-      - run: mix test --warnings-as-errors
+  # Branch protection requires "check". Report failures even if a dependency
+  # failed or was skipped, and only publish images after both jobs succeed.
+  check:
+    needs: [test, static]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require both jobs to pass
+        run: |
+          test "${{ needs.test.result }}" = success
+          test "${{ needs.static.result }}" = success
 
   # Every commit on main gets an image tagged with its full SHA, once check has
   # passed. Each platform builds on its own architecture and is pushed without a
