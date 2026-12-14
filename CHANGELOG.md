@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Answer an Ask on the new Work Order page (#229)
 - Show settings, Skills and references on the new Floor page (#227)
 - Show what needs you on the new Work Order page (#228)
 - Show a Work Item's drawer on the new Work Order page (#223)

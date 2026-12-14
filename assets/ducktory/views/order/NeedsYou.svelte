@@ -3,7 +3,15 @@
   import type { AttachmentProps } from './Attachments.svelte'
 
   export interface NeedsYouProps {
-    asks: { id: string; station: string | null; asked: Moment; textSanitizedHtml: SanitizedHtml; stoppedTitle: string | null }[]
+    asks: {
+      id: string
+      station: string | null
+      asked: Moment
+      textSanitizedHtml: SanitizedHtml
+      stoppedTitle: string | null
+      answerSanitizedHtml: SanitizedHtml | null
+      error: string | null
+    }[]
     outOfBudget: { spent: string; budget: string; paused: Moment | null; stopped: string[] } | null
     delivery: {
       station: string | null
@@ -23,25 +31,63 @@
     Button,
     Card,
     Expandable,
+    Field,
+    FieldError,
+    FieldLabel,
     InlineStack,
     Prose,
     SecondaryText,
     SectionHeading,
+    Textarea,
     Timestamp,
   } from '../../design-system'
+  import { keepFocus } from '../shared/keepFocus.svelte'
   import Attachments from './Attachments.svelte'
 
   interface Props {
-    needs: NeedsYouProps
+    needs: NeedsYouProps | null
     onRaiseBudget: () => void
     onCancelOrder: () => void
+    onAnswerAsk: (id: string, answer: string) => Promise<{ sent: boolean } | undefined>
+    onClearAskError: (id: string) => void
   }
 
-  let { needs, onRaiseBudget, onCancelOrder }: Props = $props()
+  let { needs, onRaiseBudget, onCancelOrder, onAnswerAsk, onClearAskError }: Props = $props()
 
-  const nothing = $derived(!needs.asks.length && !needs.outOfBudget && !needs.delivery && !needs.pushedBack)
+  let drafts = $state<Record<string, string>>({})
+  let sending = $state<Record<string, boolean>>({})
+
+  keepFocus(() => (needs?.asks ?? []).map((ask) => ask.id).join())
+
+  const onPage = $derived(new Set((needs?.asks ?? []).map((ask) => ask.id)))
+  const lost = $derived(Object.entries(drafts).filter(([key, text]) => text?.trim() && !onPage.has(key) && !sending[key]))
+
+  async function send(event: SubmitEvent, id: string) {
+    event.preventDefault()
+    if (sending[id]) return
+    sending[id] = true
+    try {
+      const response = await onAnswerAsk(id, drafts[id] ?? '')
+      if (response?.sent) delete drafts[id]
+    } finally {
+      sending[id] = false
+    }
+  }
+
+  const nothing = $derived(!!needs && !needs.asks.length && !needs.outOfBudget && !needs.delivery && !needs.pushedBack)
 </script>
 
+{#each lost as [key, text] (key)}
+  <Alert tone="warning" title="Your answer was not sent">
+    <BlockStack gap="small" align="start">
+      <p>The Ask was answered or closed while you were writing. What you wrote:</p>
+      <p class="whitespace-pre-wrap">{text}</p>
+      <Button size="sm" variant="outline" onclick={() => delete drafts[key]}>Dismiss</Button>
+    </BlockStack>
+  </Alert>
+{/each}
+
+{#if needs}
 <BlockStack element="section" gap="medium" aria-labelledby="needs-you-title">
   <SectionHeading id="needs-you-title">Needs you</SectionHeading>
 
@@ -99,11 +145,34 @@
     <Card tone="attention" title="{ask.station ?? 'Someone'} asks">
       <SecondaryText><Timestamp {...ask.asked} /></SecondaryText>
       <Prose sanitizedHtml={ask.textSanitizedHtml} />
-      {#if ask.stoppedTitle}
-        <Alert tone="warning">Stopped until you answer: {ask.stoppedTitle}</Alert>
+      {#if ask.answerSanitizedHtml}
+        <BlockStack element="section" gap="small">
+          <SectionHeading variant="minor">Your answer</SectionHeading>
+          <Prose sanitizedHtml={ask.answerSanitizedHtml} />
+        </BlockStack>
       {:else}
-        <SecondaryText>No work stops while this waits.</SecondaryText>
+        {#if ask.stoppedTitle}
+          <Alert tone="warning">Stopped until you answer: {ask.stoppedTitle}</Alert>
+        {:else}
+          <SecondaryText>No work stops while this waits.</SecondaryText>
+        {/if}
+        <form autocomplete="off" onsubmit={(event) => send(event, ask.id)}>
+          <BlockStack gap="small" align="start">
+            <Field class="w-full" invalid={ask.error ? true : undefined}>
+              <FieldLabel>Your answer</FieldLabel>
+              <Textarea
+                id="answer-{ask.id}"
+                bind:value={drafts[ask.id]}
+                aria-invalid={ask.error ? 'true' : undefined}
+                oninput={() => ask.error && onClearAskError(ask.id)}
+              />
+              <FieldError match={!!ask.error}>{ask.error}</FieldError>
+            </Field>
+            <Button type="submit" size="sm" disabled={sending[ask.id]}>Answer</Button>
+          </BlockStack>
+        </form>
       {/if}
     </Card>
   {/each}
 </BlockStack>
+{/if}

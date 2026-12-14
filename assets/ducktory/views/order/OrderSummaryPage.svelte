@@ -34,4 +34,6 @@
   onCancelOrder={(reason) => reply(live, 'cancel_work_order', { reason })}
   onChangeBudget={(budget) => reply(live, 'change_budget', { budget })}
   onCloseItem={() => patch(order.href)}
+  onAnswerAsk={(ask_id, answer) => reply(live, 'answer_ask', { ask_id, answer })}
+  onClearAskError={(ask_id) => live?.pushEvent('clear_ask_error', { ask_id })}
 />
