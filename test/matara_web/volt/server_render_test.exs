@@ -396,8 +396,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       overBudget: false,
       items: %{done: 0, total: 2, now: nil},
       actionable: false,
-      href: "/dev/orders/o1",
-      todayHref: "/orders/o1"
+      href: "/dev/orders/o1"
     }
 
     drawer = %{
@@ -438,8 +437,6 @@ defmodule MataraWeb.Volt.ServerRenderTest do
         station: "builder",
         attempt: 1,
         returned: %{datetime: "2026-12-02T11:00:00Z", label: "Just now", exact: "Dec 2"},
-        resultSanitizedHtml: "<p>All done.</p>",
-        attachments: [],
         acceptError: nil,
         rejectError: "Say what should change before rejecting it."
       },
@@ -455,10 +452,48 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       }
     }
 
+    moment = %{datetime: "2026-12-02T11:00:00Z", label: "Just now", exact: "Dec 2"}
+
+    outcome = %{
+      status: "delivered",
+      attempt: 2,
+      delivered: moment,
+      decided: nil,
+      resultSanitizedHtml: "<p>All done.</p>",
+      attachments: [],
+      cancelReason: nil,
+      rejected: [
+        %{
+          attempt: 1,
+          delivered: moment,
+          decided: moment,
+          resultSanitizedHtml: "<p>Half done.</p>",
+          reason: "Add the links"
+        }
+      ]
+    }
+
+    request = %{
+      requestSanitizedHtml: "<p>Build the thing.</p>",
+      understandingSanitizedHtml: "<p>A page.</p>",
+      rounds: [
+        %{
+          round: 1,
+          rounds: 5,
+          pushed: moment,
+          textSanitizedHtml: "<p>Which port?</p>",
+          replied: moment,
+          replySanitizedHtml: "<p>Port 80.</p>"
+        }
+      ]
+    }
+
     props = %{
       order: order,
       timeline: timeline,
       needsYou: needs_you,
+      outcome: outcome,
+      request: request,
       item: drawer,
       dialog: nil,
       error: nil
@@ -473,6 +508,11 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ "Which hostname?"
     assert html =~ "Send back to the Floor"
     assert html =~ "Delivered. Review the result."
+    assert html =~ ~s(href="#outcome")
+    assert html =~ "All done."
+    assert html =~ "Why you rejected it"
+    assert html =~ "Build the thing."
+    assert html =~ "Earlier round with the Floor"
     assert html =~ "Say what should change before rejecting it."
     assert html =~ "<em>pond</em>"
     assert html =~ "Stopped until you answer: Check it"
@@ -486,5 +526,63 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ "paused, out of budget"
     assert html =~ "55 min"
     assert html =~ "Now 11:05"
+  end
+
+  test "a delivery with nothing written says so, for the result and for the request" do
+    html = render_order(%{status: "delivered", attempt: 1}, %{})
+
+    assert html =~ "No result was written."
+    assert html =~ "No request was written."
+    refute html =~ "Nothing has been delivered yet."
+  end
+
+  test "an outcome with nothing delivered says so" do
+    assert render_order(%{}, %{}) =~ "Nothing has been delivered yet."
+  end
+
+  defp render_order(outcome, request) do
+    moment = %{datetime: "2026-12-02T10:00:00Z", label: "Just now", exact: "Dec 2"}
+
+    order = %{
+      title: "Ship it",
+      floor: %{name: "Pond", href: "/dev/floors/f1"},
+      submission: "Revision 1",
+      submitted: moment,
+      step: %{current: "Delivered", next: "Accepted", number: 4, total: 5},
+      state: %{label: "Delivered for", duration: "1 h", ended: nil, note: nil},
+      spent: "$0.00",
+      budget: "$1.00",
+      percentSpent: 0,
+      overBudget: false,
+      items: %{done: 0, total: 1, now: nil},
+      actionable: false,
+      href: "/dev/orders/o1"
+    }
+
+    empty_outcome = %{
+      status: "none",
+      attempt: nil,
+      delivered: nil,
+      decided: nil,
+      resultSanitizedHtml: nil,
+      attachments: [],
+      cancelReason: nil,
+      rejected: []
+    }
+
+    empty_request = %{requestSanitizedHtml: nil, understandingSanitizedHtml: nil, rounds: []}
+
+    props = %{
+      order: order,
+      timeline: nil,
+      needsYou: nil,
+      item: nil,
+      dialog: nil,
+      error: nil,
+      outcome: Map.merge(empty_outcome, outcome),
+      request: Map.merge(empty_request, request)
+    }
+
+    SSR.render("OrderSummary", props, %{})["html"]
   end
 end
