@@ -8,6 +8,7 @@
       "Matara.Encryption",
       "Matara.Repo",
       "Matara.Mailer",
+      "Matara.Swoosh.NullAdapter",
       "Matara.Schema",
       "Matara.Text",
       "Matara.Input",

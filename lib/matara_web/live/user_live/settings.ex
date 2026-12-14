@@ -8,6 +8,7 @@ defmodule MataraWeb.UserLive.Settings do
   import MataraWeb.ErrorMessages, only: [translate_error: 1]
 
   alias Matara.Accounts
+  alias Matara.Mailer
   alias MataraWeb.FormProps
 
   on_mount {MataraWeb.UserAuth, :require_sudo_mode}
@@ -35,6 +36,7 @@ defmodule MataraWeb.UserLive.Settings do
      assign(socket,
        page_title: "Account Settings",
        current_email: user.email,
+       email_enabled: Mailer.enabled?(),
        email_form: to_form(email_changeset),
        password_form: to_form(password_changeset),
        password_rules: password_rules(user),
@@ -57,24 +59,9 @@ defmodule MataraWeb.UserLive.Settings do
     user = socket.assigns.current_scope.user
     true = Accounts.sudo_mode?(user)
 
-    case Accounts.change_user_email(user, user_params) do
-      %{valid?: true} = changeset ->
-        Accounts.deliver_user_update_email_instructions(
-          Ecto.Changeset.apply_action!(changeset, :insert),
-          user.email,
-          &url(~p"/users/settings/confirm-email/#{&1}")
-        )
-
-        info = "A link to confirm your email change has been sent to the new address."
-
-        {:reply, %{},
-         socket
-         |> assign(email_form: to_form(changeset))
-         |> put_flash(:info, info)}
-
-      changeset ->
-        {:reply, %{}, assign(socket, :email_form, to_form(changeset, action: :insert))}
-    end
+    if Mailer.enabled?(),
+      do: request_email_change(socket, user, user_params),
+      else: {:reply, %{}, put_flash(socket, :error, "Email sending is off on this installation.")}
   end
 
   def handle_event("update_password", %{"user" => user_params}, socket) do
@@ -101,6 +88,7 @@ defmodule MataraWeb.UserLive.Settings do
         props={
           %{
             currentEmail: @current_email,
+            emailEnabled: @email_enabled,
             email: FormProps.build(@email_form, [:email], echo: [:email]),
             password: FormProps.build(@password_form, [:password, :password_confirmation]),
             passwordRules: @password_rules,
@@ -112,6 +100,27 @@ defmodule MataraWeb.UserLive.Settings do
       />
     </Layouts.shell>
     """
+  end
+
+  defp request_email_change(socket, user, user_params) do
+    case Accounts.change_user_email(user, user_params) do
+      %{valid?: true} = changeset ->
+        Accounts.deliver_user_update_email_instructions(
+          Ecto.Changeset.apply_action!(changeset, :insert),
+          user.email,
+          &url(~p"/users/settings/confirm-email/#{&1}")
+        )
+
+        info = "A link to confirm your email change has been sent to the new address."
+
+        {:reply, %{},
+         socket
+         |> assign(email_form: to_form(changeset))
+         |> put_flash(:info, info)}
+
+      changeset ->
+        {:reply, %{}, assign(socket, :email_form, to_form(changeset, action: :insert))}
+    end
   end
 
   defp errors_only(changeset),

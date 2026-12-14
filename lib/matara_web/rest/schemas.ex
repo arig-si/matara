@@ -48,6 +48,7 @@ defmodule MataraWeb.Rest.Schemas do
           }
         }),
       "User" => object(%{id: id(), email: text(160), role: user_role()}),
+      "CreatedUser" => object(%{id: id(), email: text(160), role: user_role(), password: text()}),
       "Token" =>
         object(
           %{

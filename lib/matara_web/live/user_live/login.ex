@@ -6,6 +6,8 @@ defmodule MataraWeb.UserLive.Login do
   use MataraWeb, :live_view
 
   alias Matara.Accounts
+  alias Matara.Accounts.User
+  alias Matara.Mailer
 
   @dev_routes Application.compile_env(:matara, :dev_routes)
 
@@ -20,7 +22,8 @@ defmodule MataraWeb.UserLive.Login do
 
   @impl true
   def handle_event("send-link", %{"email" => email}, socket) do
-    if user = Accounts.get_user_by_email(email) do
+    with true <- Mailer.enabled?(),
+         %User{} = user <- Accounts.get_user_by_email(email) do
       Accounts.deliver_login_instructions(
         user,
         &url(~p"/users/log-in/#{&1}")
@@ -48,6 +51,7 @@ defmodule MataraWeb.UserLive.Login do
             email: @email,
             signedIn: !!@current_scope,
             logInAction: ~p"/users/log-in",
+            emailLogIn: Mailer.enabled?(),
             mailboxHref: if(mailbox_available?(), do: "/dev/mailbox")
           }
         }
@@ -59,6 +63,6 @@ defmodule MataraWeb.UserLive.Login do
 
   defp mailbox_available? do
     @dev_routes &&
-      Application.get_env(:matara, Matara.Mailer)[:adapter] == Swoosh.Adapters.Local
+      Application.get_env(:matara, Mailer)[:adapter] == Swoosh.Adapters.Local
   end
 end

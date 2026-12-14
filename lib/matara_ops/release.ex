@@ -27,7 +27,7 @@ defmodule MataraOps.Release do
     run_command(fn _repo ->
       case Accounts.add_user(%{email: email, role: role}) do
         {:ok, user} ->
-          {:ok, "Email: #{user.email}\nRole: #{user.role}"}
+          {:ok, "Email: #{user.email}\nRole: #{user.role}\nPassword: #{user.password}"}
 
         {:error, %Ecto.Changeset{errors: errors}} ->
           {:error,
@@ -88,7 +88,7 @@ defmodule MataraOps.Release do
 
   @doc false
   def bootstrap_owner(email) do
-    password = 24 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
+    password = Accounts.generate_password()
 
     case Accounts.bootstrap_owner(email, password) do
       {:ok, %{email: email, token: token}} ->

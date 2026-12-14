@@ -17,7 +17,9 @@ defmodule MataraWeb.UserLive.SettingsTest do
   test "shows the current email, and never the password hash", ctx do
     view = open(ctx)
 
-    assert %{"currentEmail" => email, "submitPassword" => false} = props(view)
+    assert %{"currentEmail" => email, "emailEnabled" => true, "submitPassword" => false} =
+             props(view)
+
     assert email == ctx.user.email
     assert props(view)["email"]["values"] == %{"email" => ctx.user.email}
     assert props(view)["password"]["values"] == %{"password" => "", "password_confirmation" => ""}
@@ -198,4 +200,38 @@ defmodule MataraWeb.UserLive.SettingsTest do
   defp errors(view, form, field), do: props(view)[form]["errors"][field]
 
   defp flash(view), do: LiveSvelte.Test.get_svelte(view, name: "PageNotices").props["flash"]
+end
+
+defmodule MataraWeb.UserLive.SettingsEmailOffTest do
+  use MataraWeb.ConnCase, async: false
+
+  import Matara.AccountsFixtures
+  import Phoenix.LiveViewTest
+  import Swoosh.TestAssertions
+
+  alias Matara.Accounts.UserToken
+  alias Matara.Repo
+
+  setup :turn_email_off
+
+  setup %{conn: conn} do
+    user = user_fixture()
+    {:ok, view, _html} = live(log_in_user(conn, user), ~p"/users/settings")
+    %{view: view, user: user}
+  end
+
+  test "tells the view email is off", %{view: view} do
+    assert %{"emailEnabled" => false} =
+             LiveSvelte.Test.get_svelte(view, name: "AccountSettings").props
+  end
+
+  test "refuses an email change and makes no link", %{view: view, user: user} do
+    render_hook(view, "update_email", %{"user" => %{"email" => unique_user_email()}})
+
+    assert LiveSvelte.Test.get_svelte(view, name: "PageNotices").props["flash"]["error"] ==
+             "Email sending is off on this installation."
+
+    assert_no_email_sent()
+    refute Repo.get_by(UserToken, user_id: user.id, context: "change:#{user.email}")
+  end
 end

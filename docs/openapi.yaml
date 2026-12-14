@@ -5540,7 +5540,7 @@ paths:
     post:
       callbacks: {}
       deprecated: false
-      description: Owner only. Creates a user with the Viewer role by default.
+      description: Owner only. Creates a confirmed user with the Viewer role by default. The generated password is returned only in this response.
       operationId: create_user
       parameters: []
       requestBody:
@@ -5573,7 +5573,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/User"
+                    $ref: "#/components/schemas/CreatedUser"
                 required:
                   - data
                 type: object
@@ -6008,6 +6008,30 @@ components:
         - state
         - station_id
         - title
+      type: object
+    CreatedUser:
+      additionalProperties: false
+      properties:
+        email:
+          maxLength: 160
+          type: string
+        id:
+          format: uuid
+          type: string
+        password:
+          type: string
+        role:
+          enum:
+            - owner
+            - admin
+            - member
+            - viewer
+          type: string
+      required:
+        - email
+        - id
+        - password
+        - role
       type: object
     Error:
       additionalProperties: false
