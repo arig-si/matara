@@ -3275,7 +3275,6 @@ paths:
                 - paused
                 - resumed
                 - budget_changed
-                - profile_changed
                 - ask_asked
                 - ask_answered
                 - ask_closed
@@ -6089,7 +6088,6 @@ components:
             - paused
             - resumed
             - budget_changed
-            - profile_changed
             - ask_asked
             - ask_answered
             - ask_closed

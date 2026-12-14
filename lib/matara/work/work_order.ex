@@ -15,7 +15,6 @@ defmodule Matara.Work.WorkOrder do
   alias Matara.Work.Events.WorkItemCommitted
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkItemPaused
-  alias Matara.Work.Events.WorkItemProfileChanged
   alias Matara.Work.Events.WorkItemPushedBack
   alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemResumed
@@ -34,7 +33,6 @@ defmodule Matara.Work.WorkOrder do
     WorkItemCancelled,
     WorkItemCommitted,
     WorkItemPaused,
-    WorkItemProfileChanged,
     WorkItemPushedBack,
     WorkItemRejected,
     WorkItemResumed,

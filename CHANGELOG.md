@@ -184,6 +184,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Removed
 
+- Drop the Work Item Profile change event (#206)
 - Stop sending the Run in the Runner's Work Item view (#198)
 - Fix a Work Item's Profile when it is created (#185)
 - Remove the unused Floor batch heartbeat, POST /rest/v1/floors/:id/heartbeat (#183)
