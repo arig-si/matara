@@ -38,6 +38,9 @@
     BlockStack,
     Button,
     Card,
+    Collapsible,
+    CollapsiblePanel,
+    CollapsibleTrigger,
     Field,
     FieldError,
     FieldLabel,
@@ -85,8 +88,6 @@
   ])
 
   keepFocus(() => (needs?.asks ?? []).map((ask) => ask.id).join())
-
-  let editingRound = $state<number | null>(null)
 
   function answer(event: SubmitEvent, ask: Ask) {
     event.preventDefault()
@@ -160,23 +161,27 @@
             />
             <FieldError match={!!pushedBack.error}>{pushedBack.error}</FieldError>
           </Field>
-          <Button variant="link" aria-expanded={editingRound === pushedBack.round} onclick={() => (editingRound = editingRound === pushedBack.round ? null : pushedBack.round)}>Edit the request</Button>
-          {#if editingRound === pushedBack.round}
-            <Field class="w-full">
-              <FieldLabel>Title</FieldLabel>
-              <Input
-                id="amend-title"
-                bind:value={() => forms.value(form, 'title', pushedBack.title), (text) => forms.write(form, 'title', 'Title', text)}
-              />
-            </Field>
-            <Field class="w-full">
-              <FieldLabel>Request</FieldLabel>
-              <Textarea
-                id="amend-request"
-                bind:value={() => forms.value(form, 'request', pushedBack.request), (text) => forms.write(form, 'request', 'Request', text)}
-              />
-            </Field>
-          {/if}
+          {#key pushedBack.round}
+            <Collapsible>
+              <CollapsibleTrigger>Edit the request</CollapsibleTrigger>
+              <CollapsiblePanel>
+                <Field class="w-full">
+                  <FieldLabel>Title</FieldLabel>
+                  <Input
+                    id="amend-title"
+                    bind:value={() => forms.value(form, 'title', pushedBack.title), (text) => forms.write(form, 'title', 'Title', text)}
+                  />
+                </Field>
+                <Field class="w-full">
+                  <FieldLabel>Request</FieldLabel>
+                  <Textarea
+                    id="amend-request"
+                    bind:value={() => forms.value(form, 'request', pushedBack.request), (text) => forms.write(form, 'request', 'Request', text)}
+                  />
+                </Field>
+              </CollapsiblePanel>
+            </Collapsible>
+          {/key}
           <Button type="submit" size="sm" disabled={forms.busy(form)}>Send back to the Floor</Button>
         </BlockStack>
       </form>

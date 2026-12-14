@@ -23,6 +23,9 @@
     DrawerTitle,
     DuckIcon,
     Expandable,
+    Collapsible,
+    CollapsiblePanel,
+    CollapsibleTrigger,
     Prose,
     Field,
     FieldDescription,
@@ -261,6 +264,15 @@
         {/each}
       </DrawerContent>
     </Drawer>
+  </Panel>
+
+  <Panel label="Collapsible">
+    <Collapsible>
+      <CollapsibleTrigger>What the ducks said</CollapsibleTrigger>
+      <CollapsiblePanel>
+        <p class="text-body">Quack, mostly. One of them asked about bread.</p>
+      </CollapsiblePanel>
+    </Collapsible>
   </Panel>
 
   <Panel label="Expandable prose">
