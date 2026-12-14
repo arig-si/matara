@@ -63,11 +63,27 @@ jobs:
 
       - run: mix deps.get
       - run: mix compile --warnings-as-errors
+      - run: mix matara.assets.install_npm
+
+      - name: Hash asset inputs
+        id: asset-inputs
+        shell: bash
+        run: |
+          hash=$(git ls-tree HEAD -- .github/workflows/ci.yml assets config \
+            lib/matara_web lib/matara_web.ex lib/mix mix.exs mix.lock | git hash-object --stdin)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        id: assets
+        with:
+          path: |
+            priv/static/assets
+            priv/svelte/server.js
+          key: assets-${{ runner.os }}-${{ steps.asset-inputs.outputs.hash }}
 
       - name: Build assets
-        run: |
-          mix assets.setup
-          mix assets.build
+        if: steps.assets.outputs.cache-hit != 'true'
+        run: mix 'do' tailwind.install --if-missing + esbuild.install --if-missing + assets.build
 
       - run: mix test --warnings-as-errors
 
