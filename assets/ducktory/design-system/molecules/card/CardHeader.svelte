@@ -15,7 +15,7 @@
   let { title, titleId, marks, actions, class: className, children, ...rest }: Props = $props()
 </script>
 
-<div data-slot="card-header" class={cn('flex flex-col gap-1.5', className)} {...rest}>
+<div class={cn('flex flex-col gap-1.5', className)} {...rest} data-slot="card-header">
   {#if title}
     <InlineStack justify="between">
       <InlineStack gap="small">

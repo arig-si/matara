@@ -9,7 +9,7 @@
   const titleId = $props.id()
 </script>
 
-<BlockStack element="section" data-slot="card-section" aria-labelledby={titleId}>
+<BlockStack element="section" data-name="card-section" aria-labelledby={titleId}>
   <Separator />
   <CardTitle id={titleId}>{title}</CardTitle>
   {@render children?.()}

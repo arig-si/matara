@@ -13,6 +13,6 @@
   let { gap = 'medium', align = 'stretch', justify = 'start', element = 'div', class: className, children, ...rest }: Props = $props()
 </script>
 
-<svelte:element this={element} data-slot="block-stack" class={cn('flex min-w-0 flex-col', gapClasses[gap], alignClasses[align], justifyClasses[justify], className)} {...rest}>
+<svelte:element this={element} class={cn('flex min-w-0 flex-col', gapClasses[gap], alignClasses[align], justifyClasses[justify], className)} {...rest} data-slot="block-stack">
   {@render children?.()}
 </svelte:element>

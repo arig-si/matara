@@ -6,6 +6,6 @@
   let { class: className, children, ...rest }: HTMLAttributes<HTMLSpanElement> = $props()
 </script>
 
-<span data-slot="detail-line" data-tone="secondary" class={cn('mt-tight block text-caption whitespace-nowrap', toneText.secondary, className)} {...rest}>
+<span class={cn('mt-tight block text-caption whitespace-nowrap', toneText.secondary, className)} {...rest} data-slot="detail-line" data-tone="secondary">
   {@render children?.()}
 </span>
