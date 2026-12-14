@@ -479,4 +479,29 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ "55 min"
     assert html =~ "Now 11:05"
   end
+
+  test "the sign-in forms post what today's controller reads" do
+    props = %{email: "puddles@pond.example", signedIn: false, mailbox: false}
+
+    html = SSR.render("LogIn", props, %{})["html"]
+
+    assert html =~ ~s(action="/users/log-in")
+
+    for name <- ["_csrf_token", "user[email]", "user[password]", "user[remember_me]"] do
+      assert html =~ ~s(name="#{name}")
+    end
+
+    assert html =~ ~s(value="puddles@pond.example")
+  end
+
+  test "the confirmation form posts the token, and says when it confirms the user" do
+    props = %{email: "puddles@pond.example", token: "abc", confirmed: false, signedIn: false}
+
+    html = SSR.render("LogInConfirmation", props, %{})["html"]
+
+    assert html =~ ~s(action="/users/log-in?_action=confirmed")
+    assert html =~ ~s(name="user[token]")
+    assert html =~ ~s(value="abc")
+    assert html =~ "Confirm and stay logged in"
+  end
 end
