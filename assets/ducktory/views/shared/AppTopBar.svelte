@@ -34,7 +34,7 @@
   )
 </script>
 
-<TopBar home={navigate('/')} links={topBarLinks}>
+<TopBar home={navigate('/dev/home')} links={topBarLinks}>
   {#snippet end()}
     {#if email}
       <Menu>
@@ -56,7 +56,7 @@
       </Menu>
       <HttpForm action="/users/log-out" method="delete" bind:element={logout} hidden />
     {:else}
-      <ButtonLink {...navigate('/users/log-in')} variant="outline" size="sm">Log in</ButtonLink>
+      <ButtonLink {...navigate('/dev/users/log-in')} variant="outline" size="sm">Log in</ButtonLink>
     {/if}
   {/snippet}
 </TopBar>
