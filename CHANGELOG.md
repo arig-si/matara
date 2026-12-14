@@ -72,6 +72,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Move the Work Order, Work Item and Ask commands into Matara.Work.UseCases (#144)
 
 ### Added
+
 - Show the shape of a Revision on the Floor page (#162)
 - Edit and delete a Floor from the Floor page (#160)
 - Read a Floor's Revisions on the Floor page (#153)
