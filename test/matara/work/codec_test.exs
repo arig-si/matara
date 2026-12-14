@@ -15,7 +15,6 @@ defmodule Matara.Work.CodecTest do
   alias Matara.Work.Events.WorkItemCommitted
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkItemPaused
-  alias Matara.Work.Events.WorkItemProfileChanged
   alias Matara.Work.Events.WorkItemPushedBack
   alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemResumed
@@ -177,12 +176,6 @@ defmodule Matara.Work.CodecTest do
          result_text_id: Ecto.UUID.generate(),
          attempt: 1,
          attachments: attachments
-       }},
-      {"work_item.profile_changed",
-       %WorkItemProfileChanged{
-         old_profile: "default",
-         profile: "large",
-         changed_by_user_id: Ecto.UUID.generate()
        }}
     ]
 

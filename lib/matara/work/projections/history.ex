@@ -18,7 +18,6 @@ defmodule Matara.Work.Projections.History do
   alias Matara.Work.Events.WorkItemCommitted
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkItemPaused
-  alias Matara.Work.Events.WorkItemProfileChanged
   alias Matara.Work.Events.WorkItemPushedBack
   alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemResumed
@@ -39,7 +38,6 @@ defmodule Matara.Work.Projections.History do
     WorkItemPaused => "paused",
     WorkItemResumed => "resumed",
     WorkItemBudgetChanged => "budget_changed",
-    WorkItemProfileChanged => "profile_changed",
     AskAsked => "ask_asked",
     AskAnswered => "ask_answered",
     AskClosed => "ask_closed",
@@ -110,9 +108,8 @@ defmodule Matara.Work.Projections.History do
   defp actor(_repo, item, %WorkItemRejected{} = event),
     do: user_or(event.rejected_by_user_id, item.customer_station_id)
 
-  defp actor(_repo, item, %type{} = event)
-       when type in [WorkItemBudgetChanged, WorkItemProfileChanged],
-       do: user_or(event.changed_by_user_id, item.customer_station_id)
+  defp actor(_repo, item, %WorkItemBudgetChanged{} = event),
+    do: user_or(event.changed_by_user_id, item.customer_station_id)
 
   defp actor(repo, _item, %WorkItemCancelled{} = event) do
     cancelled_with = repo.get!(Views.WorkItem, event.cancelled_with)

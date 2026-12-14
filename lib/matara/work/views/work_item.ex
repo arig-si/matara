@@ -12,7 +12,6 @@ defmodule Matara.Work.Views.WorkItem do
   alias Matara.Work.Events.WorkItemCommitted
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkItemPaused
-  alias Matara.Work.Events.WorkItemProfileChanged
   alias Matara.Work.Events.WorkItemPushedBack
   alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemResumed
@@ -157,9 +156,6 @@ defmodule Matara.Work.Views.WorkItem do
 
   def project(multi, %WorkItemResumed{} = event),
     do: set(multi, event, :resumed, state: to_string(event.state))
-
-  def project(multi, %WorkItemProfileChanged{} = event),
-    do: set(multi, event, :profile_changed, profile: event.profile)
 
   def project(multi, %WorkItemWorkerAssigned{} = event),
     do: set(multi, event, :worker_assigned, worker: event.worker)
