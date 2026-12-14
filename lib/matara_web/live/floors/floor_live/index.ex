@@ -1,4 +1,4 @@
-defmodule MataraWeb.Dev.FloorsLive do
+defmodule MataraWeb.Floors.FloorLive.Index do
   @moduledoc """
   The Floors list of the new UI, at a development route until it takes over the real
   one.

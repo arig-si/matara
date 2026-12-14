@@ -82,9 +82,6 @@ defmodule MataraWeb do
       # Translation
       use Gettext, backend: MataraWeb.Gettext
 
-      # Core UI components
-      import MataraWeb.CoreComponents
-
       # HTML escaping functionality
       import Phoenix.HTML
 

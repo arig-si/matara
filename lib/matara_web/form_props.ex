@@ -8,7 +8,8 @@ defmodule MataraWeb.FormProps do
   action.
   """
 
-  alias MataraWeb.CoreComponents
+  import MataraWeb.ErrorMessages, only: [translate_error: 1]
+
   alias Phoenix.HTML.Form
 
   def build(%Form{} = form, fields, opts \\ []) do
@@ -22,6 +23,5 @@ defmodule MataraWeb.FormProps do
 
   defp value(form, field), do: to_string(Form.input_value(form, field) || "")
 
-  defp errors(form, field),
-    do: for({^field, error} <- form.errors, do: CoreComponents.translate_error(error))
+  defp errors(form, field), do: for({^field, error} <- form.errors, do: translate_error(error))
 end

@@ -1,7 +1,7 @@
-defmodule MataraWeb.Dev.AnsweredAsksTest do
+defmodule MataraWeb.Work.WorkOrderLive.AnsweredAsksTest do
   use ExUnit.Case, async: true
 
-  alias MataraWeb.Dev.AnsweredAsks
+  alias MataraWeb.Work.WorkOrderLive.AnsweredAsks
 
   @card %{id: "a1", stopped_title: nil, asked_at: ~U[2026-12-02 10:00:00Z], answer: nil}
   @answered %{"a1" => %{card: @card, answer: "Yes"}}

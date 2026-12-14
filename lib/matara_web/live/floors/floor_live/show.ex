@@ -1,4 +1,4 @@
-defmodule MataraWeb.Dev.FloorLive do
+defmodule MataraWeb.Floors.FloorLive.Show do
   @moduledoc """
   The Floor page of the new UI, at a development route until it takes over the real one.
   It shows the summary, editing the Floor, and the chosen Revision's contents.

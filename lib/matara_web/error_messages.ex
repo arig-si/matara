@@ -1,9 +1,7 @@
-defmodule MataraWeb.CoreComponents do
+defmodule MataraWeb.ErrorMessages do
   @moduledoc """
-  Helpers shared by the web layer. The UI components are the generated Mishka ones in
-  `lib/matara_web/components/mishka/`.
+  The messages the user reads for a changeset or form error.
   """
-  use Gettext, backend: MataraWeb.Gettext
 
   @doc """
   Translates an error message using gettext.
