@@ -8,7 +8,6 @@
     /** horizontal: duck left of the wordmark. stacked: duck above it. */
     layout?: 'horizontal' | 'stacked'
     mood?: DuckMood
-    /** inverted: paper lines and letters, for dark grounds. */
     tone?: 'default' | 'inverted'
   }
 

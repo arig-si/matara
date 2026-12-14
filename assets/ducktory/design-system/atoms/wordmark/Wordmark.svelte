@@ -3,7 +3,6 @@
   import { cn } from '../../utils'
 
   interface Props extends HTMLAttributes<HTMLSpanElement> {
-    /** inverted: paper letters, for dark grounds. */
     tone?: 'default' | 'inverted'
   }
 

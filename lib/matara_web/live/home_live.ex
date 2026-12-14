@@ -1,6 +1,6 @@
 defmodule MataraWeb.HomeLive do
   @moduledoc """
-  The home page. A visitor is sent to the log in page.
+  The home page.
   """
 
   use MataraWeb, :live_view
