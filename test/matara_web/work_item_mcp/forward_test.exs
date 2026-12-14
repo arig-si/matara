@@ -409,7 +409,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
     assert_json_stream(ctx, 0)
   end
 
-  @tag :mcp_timeout
+  @tag :slow
   test "waits more than 15 seconds for both upstream headers and the rest of the body", ctx do
     assert_json_stream(ctx, 15_500)
   end
