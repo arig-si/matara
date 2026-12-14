@@ -16,19 +16,23 @@
     Field,
     FieldLabel,
     FormDialog,
+    IconMark,
     InlineStack,
     Input,
     Link,
+    LinkMenu,
     Menu,
     MenuContent,
     MenuGroup,
     MenuGroupLabel,
     MenuItem,
     MenuTrigger,
+    NodeTree,
     Page,
     PageHeader,
     Progress,
     SecondaryText,
+    SectionHeading,
     StepLine,
     Surface,
     Table,
@@ -39,12 +43,39 @@
     TopBar,
     buttonVariants,
     toast,
+    type TreeLevel,
   } from '../design-system'
+  import { LockIcon, StarIcon } from '@lucide/svelte'
   import Panel from './Panel.svelte'
 
   const link = { href: '#' }
   let dialogOpen = $state(false)
   let dialogError = $state<string | null>(null)
+
+  let older = $state(false)
+  const ponds = $derived(
+    (older ? [3, 2, 1] : [3, 2]).map((n) => ({ id: String(n), number: n, link, current: n === 3 })),
+  )
+
+  const flock: TreeLevel = {
+    root: { id: 'pond-lead', label: 'Head duck', link },
+    branchesLabel: 'Head duck sends to',
+    branches: [
+      { id: 'drainer', node: { id: 'pond-drainer', label: 'Drainer', link } },
+      {
+        id: 'gardeners',
+        group: {
+          id: 'pond-gardeners',
+          label: 'Gardeners',
+          root: { id: 'pond-planter', label: 'Planter', link },
+          branchesLabel: 'Planter sends to',
+          branches: [{ id: 'weeder', node: { id: 'pond-weeder', label: 'Weeder' } }],
+          loose: [],
+        },
+      },
+    ],
+    loose: [{ id: 'visitor', node: { id: 'pond-visitor', label: 'Visiting goose' } }],
+  }
 </script>
 
 <div class="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
@@ -142,6 +173,28 @@
 
   <Panel label="Secondary and attention text">
     <p>Pond maintenance <SecondaryText>· 2 open Asks</SecondaryText> <AttentionText>· 1 needs you</AttentionText></p>
+  </Panel>
+
+  <Panel label="Icon marks and link menu">
+    <InlineStack>
+      <IconMark icon={LockIcon} label="Locked" />
+      <IconMark icon={StarIcon} label="Favorite" filled />
+      <LinkMenu
+        label="Switch pond"
+        items={ponds}
+        more={older ? undefined : { label: 'Show older ponds', onSelect: () => (older = true) }}
+      >
+        {#snippet item(pond)}Pond {pond.number}{/snippet}
+      </LinkMenu>
+    </InlineStack>
+  </Panel>
+
+  <Panel label="Node tree" class="lg:col-span-2">
+    <NodeTree tree={flock} />
+  </Panel>
+
+  <Panel label="Section heading">
+    <SectionHeading>The north pond</SectionHeading>
   </Panel>
 
   <Panel label="Code block">

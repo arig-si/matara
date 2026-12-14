@@ -31,7 +31,7 @@ The components are the exports of [`assets/ducktory/design-system/index.ts`](../
 - A component earns its place by a second use, or by being a thing with a name of its own. A one-off is a variant of an existing component, or stays in the view.
 - Organisms may use classes to arrange their parts. Surfaces, borders, type and color come from atoms and tokens.
 - Space between parts comes from `BlockStack` and `InlineStack`, with a gap from the named scale in the theme.
-- A bordered surface is a `Surface` with the role of what it is: `card`, `code`, `table`, `placeholder` or `popup`.
+- A bordered surface is a `Surface` with the role of what it is: `card`, `code`, `table`, `placeholder`, `popup`, `node` or `node-group`.
 
 ## Domain-specific components
 
