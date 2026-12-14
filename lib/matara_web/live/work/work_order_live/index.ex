@@ -5,8 +5,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Index do
 
   use MataraWeb, :live_view
 
-  import MataraWeb.OrderComponents, only: [display_state: 1]
-
   alias Matara.CrossContext
   alias Matara.Money
   alias MataraWeb.Moment
@@ -56,6 +54,11 @@ defmodule MataraWeb.Work.WorkOrderLive.Index do
 
     assign(socket, orders: Enum.map(orders, &row(&1, now)), more?: more?)
   end
+
+  defp display_state(%{state: state, blocked: true}) when state in ["in_handoff", "in_work"],
+    do: "blocked"
+
+  defp display_state(order), do: order.state
 
   defp row(order, now) do
     %{

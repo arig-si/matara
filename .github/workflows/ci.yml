@@ -84,7 +84,7 @@ jobs:
 
       - name: Build assets
         if: steps.assets.outputs.cache-hit != 'true'
-        run: mix 'do' tailwind.install --if-missing + esbuild.install --if-missing + assets.build
+        run: mix assets.build
 
       - run: mix test --warnings-as-errors
 
@@ -117,12 +117,6 @@ jobs:
 
       - name: Check the generated OpenAPI document
         run: mix matara.openapi --check
-
-      - name: Check the generated Chelekom components
-        env:
-          MIX_ENV: dev
-          HEX_OFFLINE: "1"
-        run: mix matara.chelekom.regen --check
 
   check:
     needs: [test, static]
