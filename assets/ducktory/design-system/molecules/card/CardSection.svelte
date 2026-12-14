@@ -24,6 +24,6 @@
     <Separator />
     <CardTitle id={titleId}>{title}</CardTitle>
   {/if}
-  {#if text}<p class="whitespace-pre-line">{text}</p>{/if}
+  {#if text}<p class="whitespace-pre-wrap">{text}</p>{/if}
   {@render children?.()}
 </BlockStack>

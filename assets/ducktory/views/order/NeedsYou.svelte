@@ -38,6 +38,7 @@
     BlockStack,
     Button,
     Card,
+    CardSection,
     Collapsible,
     CollapsiblePanel,
     CollapsibleTrigger,
@@ -123,10 +124,7 @@
     <BlockStack gap="small" align="start">
       <p>{notice.why} while you were writing. What you wrote:</p>
       {#each notice.fields as field (field.label)}
-        <BlockStack gap="tight">
-          <SecondaryText>{field.label}</SecondaryText>
-          <p class="whitespace-pre-wrap">{field.text}</p>
-        </BlockStack>
+        <CardSection variant="minor" title={field.label} text={field.text} />
       {/each}
       <Button size="sm" variant="outline" onclick={() => forms.discard(notice.id)}>Dismiss</Button>
     </BlockStack>
