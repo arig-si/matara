@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  import type { ExtensionReference, SecretReference } from './RevisionReferences.svelte'
+  import type { Settings } from './RevisionSettings.svelte'
   import type { ShapeGroup } from './shape'
 
   export interface RevisionChoice {
@@ -17,14 +19,20 @@
     choices: RevisionChoice[]
     more: boolean
     shape: ShapeGroup | null
+    settings: Settings
+    skills: string[]
+    secrets: SecretReference[]
+    extensions: ExtensionReference[]
   }
 </script>
 
 <script lang="ts">
-  import { Card, CardSection, InlineStack, LinkMenu, NodeTree, SecondaryText, SectionHeading } from '../../design-system'
+  import { Badge, Card, CardSection, InlineStack, LinkMenu, NodeTree, SecondaryText, SectionHeading } from '../../design-system'
   import { patch } from '../shared/links'
   import DefaultMark from './DefaultMark.svelte'
   import RevisionMarks from './RevisionMarks.svelte'
+  import RevisionReferences from './RevisionReferences.svelte'
+  import RevisionSettings from './RevisionSettings.svelte'
   import { toTree } from './shape'
 
   let { revision, openStationId, onMore }: { revision: RevisionCardProps; openStationId: string | null; onMore: () => void } = $props()
@@ -52,6 +60,8 @@
     </LinkMenu>
   </InlineStack>
 
+  <RevisionSettings settings={revision.settings} frozen={revision.frozen} />
+
   <CardSection title="Shape">
     {#if revision.shape}
       <NodeTree tree={toTree(revision.shape, openStationId)} />
@@ -59,4 +69,18 @@
       <SecondaryText>This Revision has no Stations.</SecondaryText>
     {/if}
   </CardSection>
+
+  <CardSection title="Skills">
+    {#if revision.skills.length}
+      <InlineStack gap="small">
+        {#each revision.skills as skill (skill)}
+          <Badge variant="outline">{skill}</Badge>
+        {/each}
+      </InlineStack>
+    {:else}
+      <SecondaryText>This Revision has no Skills.</SecondaryText>
+    {/if}
+  </CardSection>
+
+  <RevisionReferences secrets={revision.secrets} extensions={revision.extensions} />
 </Card>

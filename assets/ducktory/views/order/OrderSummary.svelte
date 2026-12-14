@@ -44,12 +44,14 @@
   } from '../../design-system'
   import { navigate } from '../shared/links'
   import NotYet from '../shared/NotYet.svelte'
+  import NeedsYou, { type NeedsYouProps } from './NeedsYou.svelte'
   import { timelineChart, type OrderTimelineProps } from './timeline'
   import WorkItemDrawer, { type WorkItemProps } from './WorkItemDrawer.svelte'
 
   interface Props {
     order: OrderSummaryProps
     timeline: OrderTimelineProps | null
+    needsYou: NeedsYouProps | null
     item: WorkItemProps | null
     dialog: 'cancel' | 'budget' | null
     error: string | null
@@ -59,9 +61,14 @@
     onCancelOrder: (reason: string) => Promise<unknown>
     onChangeBudget: (budget: string) => Promise<unknown>
     onCloseItem: () => void
+    onAnswerAsk: (id: string, answer: string) => Promise<{ sent: boolean } | undefined>
+    onClearAskError: (id: string) => void
+    onAcceptDelivery: () => Promise<{ sent: boolean } | undefined>
+    onRejectDelivery: (reason: string) => Promise<{ sent: boolean } | undefined>
+    onClearRejectError: () => void
   }
 
-  let { order, timeline, item, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget, onCloseItem }: Props = $props()
+  let { order, timeline, needsYou, item, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget, onCloseItem, onAnswerAsk, onClearAskError, onAcceptDelivery, onRejectDelivery, onClearRejectError }: Props = $props()
 
   const chart = $derived(timeline ? timelineChart(timeline, order.href, item?.id ?? null) : null)
 
@@ -112,7 +119,18 @@
     </Facts>
   </Card>
 
-  <NotYet missing="what needs you, the outcome and the request" href={order.todayHref} />
+  <NeedsYou
+    needs={needsYou}
+    onRaiseBudget={() => open('budget')}
+    onCancelOrder={() => open('cancel')}
+    {onAnswerAsk}
+    {onClearAskError}
+    {onAcceptDelivery}
+    {onRejectDelivery}
+    {onClearRejectError}
+  />
+
+  <NotYet missing="amending, the outcome and the request" href={order.todayHref} />
 
   {#if chart}
     <Card title="Timeline" class="min-w-0 gap-medium p-3 sm:p-6">

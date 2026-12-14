@@ -36,14 +36,17 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       stations: 1,
       open: 0,
       needsYou: 0,
-      editable: false,
-      todayHref: "/floors/f1"
+      editable: false
     }
 
     revision = %{
       number: 1,
       frozen: false,
       isDefault: true,
+      settings: %{handoffRounds: 3, runtime: [], loadOnStart: []},
+      skills: [],
+      secrets: [],
+      extensions: [],
       more: false,
       choices: [],
       shape: nil
@@ -79,6 +82,10 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       number: 1,
       frozen: false,
       isDefault: true,
+      settings: %{handoffRounds: 3, runtime: [], loadOnStart: []},
+      skills: [],
+      secrets: [],
+      extensions: [],
       more: false,
       choices: [],
       shape: %{shape | sends: [%{id: "s2", station: station.("s2")}]}
@@ -91,8 +98,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       stations: 2,
       open: 0,
       needsYou: 0,
-      editable: false,
-      todayHref: "/floors/f1"
+      editable: false
     }
 
     opened = %{
@@ -122,6 +128,78 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert tiles.(opened) == [{["replace"], []}, {["replace"], ["true"]}]
   end
 
+  test "the Floor page reads a Revision's settings, Skills and references" do
+    floor = %{
+      name: "Pond",
+      defaultRevision: 1,
+      revisions: 1,
+      stations: 0,
+      open: 0,
+      needsYou: 0,
+      editable: false
+    }
+
+    revision = %{
+      number: 1,
+      frozen: true,
+      isDefault: true,
+      more: false,
+      choices: [],
+      shape: nil,
+      settings: %{
+        handoffRounds: 7,
+        runtime: [%{key: "docker.image", value: "example/station:1"}],
+        loadOnStart: ["playbook"]
+      },
+      skills: ["playbook"],
+      secrets: [%{name: "crm-token", stations: ["lead", "tester"], set: false}],
+      extensions: [%{identifier: "com.example.tickets", registered: true}]
+    }
+
+    empty = %{
+      revision
+      | settings: %{handoffRounds: 3, runtime: [], loadOnStart: []},
+        skills: [],
+        secrets: [],
+        extensions: []
+    }
+
+    text = fn revision ->
+      props = %{floor: floor, revision: revision, station: nil, edit: nil}
+
+      SSR.render("FloorSummary", props, %{})["html"]
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#floor-revision")
+      |> LazyHTML.text()
+    end
+
+    full = text.(revision)
+
+    for shown <- [
+          "A Work Order uses it",
+          "docker.image",
+          "example/station:1",
+          "crm-token",
+          "used by lead, tester",
+          "Not set",
+          "com.example.tickets",
+          "Registered"
+        ] do
+      assert full =~ shown
+    end
+
+    bare = text.(empty)
+
+    for shown <- [
+          "No runtime settings.",
+          "Nothing is loaded on start.",
+          "This Revision has no Skills.",
+          "This Revision refers to no secrets and no Extensions."
+        ] do
+      assert bare =~ shown
+    end
+  end
+
   test "a shared link to a Station reads it before JavaScript loads" do
     floor = %{
       name: "Pond",
@@ -130,14 +208,17 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       stations: 1,
       open: 0,
       needsYou: 0,
-      editable: false,
-      todayHref: "/floors/f1"
+      editable: false
     }
 
     revision = %{
       number: 1,
       frozen: false,
       isDefault: true,
+      settings: %{handoffRounds: 3, runtime: [], loadOnStart: []},
+      skills: [],
+      secrets: [],
+      extensions: [],
       more: false,
       choices: [],
       shape: nil
@@ -179,6 +260,10 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       number: 2,
       frozen: true,
       isDefault: true,
+      settings: %{handoffRounds: 3, runtime: [], loadOnStart: []},
+      skills: [],
+      secrets: [],
+      extensions: [],
       more: false,
       choices:
         for number <- [2, 1] do
@@ -207,8 +292,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       stations: 3,
       open: 0,
       needsYou: 0,
-      editable: false,
-      todayHref: "/floors/f1"
+      editable: false
     }
 
     html =
@@ -329,12 +413,52 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       transcriptHref: "/items/child/transcript"
     }
 
-    props = %{order: order, timeline: timeline, item: drawer, dialog: nil, error: nil}
+    needs_you = %{
+      asks: [
+        %{
+          id: "ask1",
+          station: "tester",
+          asked: %{datetime: "2026-12-02T11:00:00Z", label: "Just now", exact: "Dec 2"},
+          textSanitizedHtml: "<p>Which <em>pond</em>?</p>",
+          stoppedTitle: "Check it",
+          answerSanitizedHtml: nil,
+          error: "Write an answer before sending it."
+        }
+      ],
+      outOfBudget: %{spent: "$1.01", budget: "$1.00", paused: nil, stopped: ["builder"]},
+      delivery: %{
+        station: "builder",
+        attempt: 1,
+        returned: %{datetime: "2026-12-02T11:00:00Z", label: "Just now", exact: "Dec 2"},
+        resultSanitizedHtml: "<p>All done.</p>",
+        attachments: [],
+        acceptError: nil,
+        rejectError: "Say what should change before rejecting it."
+      },
+      pushedBack: nil
+    }
+
+    props = %{
+      order: order,
+      timeline: timeline,
+      needsYou: needs_you,
+      item: drawer,
+      dialog: nil,
+      error: nil
+    }
+
     html = SSR.render("OrderSummary", props, %{})["html"]
 
     assert html =~ ~s(href="/dev/orders/o1?item=child")
     assert html =~ "<strong>all</strong>"
     assert html =~ "The agent gave up."
+    assert html =~ "tester asks"
+    assert html =~ "Delivered. Review the result."
+    assert html =~ "Say what should change before rejecting it."
+    assert html =~ "<em>pond</em>"
+    assert html =~ "Stopped until you answer: Check it"
+    assert html =~ "Write an answer before sending it."
+    assert html =~ "Stopped unfinished: builder"
     assert html =~ "lucide-paperclip"
     refute html =~ "drawer-backdrop"
     assert html =~ ~s(data-phx-link-state="replace")

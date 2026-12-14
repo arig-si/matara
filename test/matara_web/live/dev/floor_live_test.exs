@@ -28,19 +28,15 @@ defmodule MataraWeb.Dev.FloorLiveTest do
              "stations" => 2,
              "open" => 1,
              "needsYou" => 0,
-             "editable" => true,
-             "todayHref" => today
+             "editable" => true
            } = shown(view)
-
-    assert today == "/floors/#{ctx.floor.id}"
   end
 
   test "keeps the Revision named in the address", ctx do
     {:ok, _} = Revisions.fork_revision(ctx.customer, ctx.floor.default_revision_id)
     {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}?revision=2")
 
-    assert %{"defaultRevision" => 1, "todayHref" => today} = shown(view)
-    assert today == "/floors/#{ctx.floor.id}?revision=2"
+    assert shown(view)["defaultRevision"] == 1
     assert revision(view)["number"] == 2
 
     render_patch(view, ~p"/dev/floors/#{ctx.floor.id}")
@@ -175,6 +171,70 @@ defmodule MataraWeb.Dev.FloorLiveTest do
       station(ctx, id, group(ctx, id, "late", top_group(ctx, id)).id, "latecomer")
 
       assert "latecomer" in station_labels(view)
+    end
+  end
+
+  describe "the contents of a Revision" do
+    @describetag :tmp_dir
+
+    test "has its settings, Skills and references, and nothing secret", ctx do
+      id = ctx.floor.default_revision_id
+      top = top_group(ctx, id)
+
+      {:ok, _} =
+        ByID.update_revision(ctx.customer, id, %{
+          "handoff_rounds" => 7,
+          "runtime" => %{"docker" => %{"image" => "example/station:1"}},
+          "load_on_start" => ["playbook"]
+        })
+
+      {:ok, _} = ByID.put_skill(ctx.customer, id, "playbook", skill_upload(ctx.tmp_dir))
+
+      station(ctx, id, top, "lead", %{
+        "setup" => "echo never-show-setup",
+        "extensions" => %{"com.example.tickets" => %{}},
+        "mcp_servers" => [
+          %{
+            "name" => "crm",
+            "url" => "http://crm.example/mcp",
+            "headers" => %{"Authorization" => %{"secret" => "crm-token"}}
+          }
+        ]
+      })
+
+      view = open(ctx)
+
+      assert %{
+               "settings" => %{
+                 "handoffRounds" => 7,
+                 "runtime" => [%{"key" => "docker.image", "value" => "example/station:1"}],
+                 "loadOnStart" => ["playbook"]
+               },
+               "skills" => ["playbook"],
+               "secrets" => [%{"name" => "crm-token", "stations" => ["lead"], "set" => false}],
+               "extensions" => [
+                 %{"identifier" => "com.example.tickets", "registered" => false}
+               ]
+             } = revision(view)
+
+      {:ok, _} = Floors.set_secret(ctx.customer, ctx.floor.id, "crm-token", "s3cr3t")
+      render_patch(view, ~p"/dev/floors/#{ctx.floor.id}")
+      assert [%{"set" => true}] = revision(view)["secrets"]
+
+      for hidden <- ["echo never-show-setup", "crm.example", "s3cr3t"] do
+        refute inspect(props(view), limit: :infinity, printable_limit: :infinity) =~ hidden
+      end
+    end
+
+    test "is empty in every part for a Revision with nothing set", ctx do
+      {:ok, floor} = CrossContext.create_floor(ctx.customer, %{"name" => "Bare"})
+
+      assert %{
+               "settings" => %{"runtime" => [], "loadOnStart" => []},
+               "skills" => [],
+               "secrets" => [],
+               "extensions" => []
+             } = revision(open(%{ctx | floor: floor}))
     end
   end
 
@@ -453,6 +513,15 @@ defmodule MataraWeb.Dev.FloorLiveTest do
       })
 
     group
+  end
+
+  defp skill_upload(dir) do
+    path = Path.join(dir, "playbook.tar.gz")
+
+    :ok =
+      :erl_tar.create(String.to_charlist(path), [{~c"SKILL.md", "# playbook\n"}], [:compressed])
+
+    %Plug.Upload{path: path, filename: "playbook.tar.gz", content_type: "application/gzip"}
   end
 
   defp station(ctx, revision_id, group_id, name, extra \\ %{}) do

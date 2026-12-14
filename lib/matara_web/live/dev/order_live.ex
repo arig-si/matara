@@ -1,8 +1,8 @@
 defmodule MataraWeb.Dev.OrderLive do
   @moduledoc """
   The Work Order page of the new UI, at a development route until it takes over the real
-  one. It shows the summary, its actions, the timeline and, for the Work Item the URL names, a
-  drawer with its details; the rest of the page is not here yet.
+  one. It shows the summary, its actions, what needs you, the timeline and, for the Work Item
+  the URL names, a drawer with its details; the rest of the page is not here yet.
   """
 
   use MataraWeb, :live_view
@@ -10,10 +10,13 @@ defmodule MataraWeb.Dev.OrderLive do
   alias Matara.CrossContext
   alias Matara.Money
   alias Matara.Work
+  alias MataraWeb.Dev.AnsweredAsks
   alias MataraWeb.Markdown
   alias MataraWeb.Moment
   alias MataraWeb.OrderNotFoundError
   alias MataraWeb.Work.WorkOrderLive.Data.Gantt
+  alias MataraWeb.Work.WorkOrderLive.Data.NeedsYou
+  alias MataraWeb.Work.WorkOrderLive.Data.Outcome
   alias MataraWeb.Work.WorkOrderLive.Data.Source
   alias MataraWeb.Work.WorkOrderLive.Data.Summary
   alias MataraWeb.Work.WorkOrderLive.Data.WorkItem
@@ -24,7 +27,15 @@ defmodule MataraWeb.Dev.OrderLive do
   @impl true
   def mount(_params, _session, socket) do
     socket =
-      assign(socket, order_id: nil, item_id: nil, dialog: nil, error: nil, following?: false)
+      assign(socket,
+        order_id: nil,
+        item_id: nil,
+        dialog: nil,
+        error: nil,
+        following?: false,
+        answered: %{},
+        card_errors: %{}
+      )
 
     {:ok, attach_hook(socket, :refuse_onlookers, :handle_event, &refuse_onlookers/3)}
   end
@@ -44,6 +55,44 @@ defmodule MataraWeb.Dev.OrderLive do
     if socket.assigns.summary.ended_at,
       do: {:noreply, socket},
       else: {:noreply, assign(socket, dialog: name, error: nil)}
+  end
+
+  def handle_event("answer_ask", %{"ask_id" => id, "answer" => text}, socket) do
+    cond do
+      Map.has_key?(socket.assigns.answered, id) ->
+        {:reply, %{sent: true}, socket}
+
+      String.trim(text) == "" ->
+        {:reply, %{sent: false}, put_card_error(socket, id, "Write an answer before sending it.")}
+
+      true ->
+        socket = answer(socket, id, text)
+        {:reply, %{sent: Map.has_key?(socket.assigns.answered, id)}, socket}
+    end
+  end
+
+  def handle_event("clear_ask_error", %{"ask_id" => id}, socket) do
+    socket = assign(socket, card_errors: Map.delete(socket.assigns.card_errors, id))
+
+    {:noreply, assign_needs(socket)}
+  end
+
+  def handle_event("accept_delivery", _params, socket), do: decide(socket, "accept", %{})
+
+  def handle_event("reject_delivery", %{"reason" => reason}, socket) do
+    if String.trim(reason) == "" do
+      message = "Say what should change before rejecting it."
+      {:reply, %{sent: false}, put_delivery_error(socket, "reject", message)}
+    else
+      decide(socket, "reject", %{"reason" => reason})
+    end
+  end
+
+  def handle_event("clear_reject_error", _params, socket) do
+    key = delivery_error_key(socket, "reject")
+    socket = assign(socket, card_errors: Map.delete(socket.assigns.card_errors, key))
+
+    {:noreply, assign_needs(socket)}
   end
 
   def handle_event("close_dialog", _params, socket),
@@ -99,7 +148,16 @@ defmodule MataraWeb.Dev.OrderLive do
       <LiveSvelte.svelte
         name="OrderSummary"
         id="order-summary"
-        props={%{order: @order, timeline: @timeline, item: @item, dialog: @dialog, error: @error}}
+        props={
+          %{
+            order: @order,
+            timeline: @timeline,
+            needsYou: @needs_you,
+            item: @item,
+            dialog: @dialog,
+            error: @error
+          }
+        }
         socket={@socket}
       />
     </Layouts.shell>
@@ -126,6 +184,54 @@ defmodule MataraWeb.Dev.OrderLive do
     CrossContext.act_on_item(scope, summary.root_item_id, action, attrs)
   end
 
+  defp answer(socket, id, text) do
+    %{current_scope: scope, needs: needs} = socket.assigns
+    card = Enum.find(needs.asks, &(&1.id == id and is_nil(&1.answer)))
+
+    with %{} <- card,
+         {:ok, _ask} <- Work.answer_ask(scope, id, %{"answer" => text}) do
+      answered = Map.put(socket.assigns.answered, id, %{card: card, answer: text})
+
+      socket
+      |> assign(answered: answered, card_errors: Map.delete(socket.assigns.card_errors, id))
+      |> refresh()
+    else
+      {:error, {:forbidden, message}} -> put_card_error(socket, id, message)
+      _ -> put_card_error(socket, id, "The answer could not be sent. Please try again.")
+    end
+  end
+
+  defp decide(socket, action, attrs) do
+    with %{} <- socket.assigns.needs.delivery,
+         {:ok, _item} <- act(socket, action, attrs) do
+      errors = Map.reject(socket.assigns.card_errors, &match?({{_, _}, _}, &1))
+
+      {:reply, %{sent: true}, socket |> assign(card_errors: errors) |> refresh()}
+    else
+      nil ->
+        {:reply, %{sent: false}, socket}
+
+      {:error, {:forbidden, message}} ->
+        {:reply, %{sent: false}, put_delivery_error(socket, action, message)}
+
+      _ ->
+        message = "That could not be sent. Please try again."
+        {:reply, %{sent: false}, put_delivery_error(socket, action, message)}
+    end
+  end
+
+  defp put_delivery_error(socket, action, message),
+    do: put_card_error(socket, delivery_error_key(socket, action), message)
+
+  defp delivery_error_key(socket, action),
+    do: {action, socket.assigns.needs.delivery && socket.assigns.needs.delivery.attempt}
+
+  defp put_card_error(socket, id, message) do
+    socket
+    |> assign(card_errors: Map.put(socket.assigns.card_errors, id, message))
+    |> assign_needs()
+  end
+
   defp parse_budget(text, spent_nano) do
     case Money.parse(text, "The new budget") do
       {:ok, nano} when nano > spent_nano ->
@@ -142,8 +248,22 @@ defmodule MataraWeb.Dev.OrderLive do
   defp read(%{assigns: %{current_scope: scope, order_id: id, item_id: item_id}}) do
     with {:ok, source} <- Source.load(scope, id, item_id) do
       {:ok,
-       {Summary.build(source), hd(source.events).at, Gantt.build(source), WorkItem.build(source)}}
+       %{
+         summary: Summary.build(source),
+         submitted_at: hd(source.events).at,
+         gantt: Gantt.build(source),
+         work_item: WorkItem.build(source),
+         needs_you: NeedsYou.build(source),
+         answered_at: answered_at(source.events),
+         outcome: Outcome.build(source)
+       }}
     end
+  end
+
+  defp answered_at(events) do
+    for %{kind: "ask_answered", detail: %{"ask_id" => id}, seq: seq} <- events,
+        into: %{},
+        do: {id, seq}
   end
 
   defp refresh(socket) do
@@ -153,17 +273,33 @@ defmodule MataraWeb.Dev.OrderLive do
     end
   end
 
-  defp assign_summary(socket, {summary, submitted_at, gantt, work_item}) do
+  defp assign_summary(socket, %{summary: summary} = read) do
     socket =
-      assign(socket,
+      socket
+      |> assign(
         summary: summary,
-        order: props(summary, submitted_at, socket.assigns.order_id),
-        timeline: timeline(gantt),
-        item: item(work_item),
+        order: props(summary, read.submitted_at, socket.assigns.order_id),
+        timeline: timeline(read.gantt),
+        item: item(read.work_item),
         page_title: summary.title
       )
+      |> keep_answered(read.needs_you, read.answered_at)
+      |> assign(outcome: read.outcome)
+      |> assign_needs()
 
     if actionable?(summary), do: socket, else: close_dialog(socket)
+  end
+
+  defp keep_answered(socket, needs, answered_at) do
+    {answered, needs} = AnsweredAsks.keep(socket.assigns.answered, needs, answered_at)
+
+    assign(socket, answered: answered, needs: needs)
+  end
+
+  defp assign_needs(socket) do
+    %{summary: summary, needs: needs, outcome: outcome, card_errors: errors} = socket.assigns
+
+    assign(socket, needs_you: needs_you(summary, needs, outcome, errors))
   end
 
   defp close_dialog(socket), do: assign(socket, dialog: nil, error: nil)
@@ -214,6 +350,68 @@ defmodule MataraWeb.Dev.OrderLive do
       actionable: actionable?(summary),
       href: "/dev/orders/#{order_id}",
       todayHref: ~p"/orders/#{order_id}"
+    }
+  end
+
+  defp needs_you(%{actionable?: false}, _needs, _outcome, _errors), do: nil
+  defp needs_you(%{ended_at: %DateTime{}}, _needs, _outcome, _errors), do: nil
+
+  defp needs_you(_summary, needs, outcome, errors) do
+    now = DateTime.utc_now()
+
+    %{
+      asks:
+        for ask <- needs.asks do
+          %{
+            id: ask.id,
+            station: ask.station,
+            asked: Moment.props(ask.asked_at, now),
+            textSanitizedHtml: sanitized_html(ask.text),
+            stoppedTitle: ask.stopped_title,
+            answerSanitizedHtml: sanitized_html(ask.answer),
+            error: errors[ask.id]
+          }
+        end,
+      outOfBudget: out_of_budget(needs.out_of_budget, now),
+      delivery: delivery(needs.delivery, outcome, errors, now),
+      pushedBack: pushed_back(needs.pushed_back, now)
+    }
+  end
+
+  defp out_of_budget(nil, _now), do: nil
+
+  defp out_of_budget(budget, now) do
+    %{
+      spent: Money.format(budget.spent_nano),
+      budget: Money.format(budget.budget_nano),
+      paused: Moment.props(budget.paused_at, now),
+      stopped: budget.stopped
+    }
+  end
+
+  defp delivery(nil, _outcome, _errors, _now), do: nil
+
+  defp delivery(delivery, outcome, errors, now) do
+    %{
+      station: delivery.station,
+      attempt: delivery.attempt,
+      returned: Moment.props(delivery.returned_at, now),
+      resultSanitizedHtml: sanitized_html(outcome.result),
+      attachments: outcome.attachments,
+      acceptError: errors[{"accept", delivery.attempt}],
+      rejectError: errors[{"reject", delivery.attempt}]
+    }
+  end
+
+  defp pushed_back(nil, _now), do: nil
+
+  defp pushed_back(round, now) do
+    %{
+      station: round.station,
+      pushed: Moment.props(round.at, now),
+      round: round.round,
+      rounds: round.rounds,
+      textSanitizedHtml: sanitized_html(round.text || "")
     }
   end
 
