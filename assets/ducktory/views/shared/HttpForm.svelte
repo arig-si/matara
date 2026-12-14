@@ -6,16 +6,21 @@
   interface Props extends Omit<HTMLFormAttributes, 'method' | 'action'> {
     action: string
     method?: 'post' | 'put' | 'patch' | 'delete'
+    submitNow?: boolean
     element?: HTMLFormElement
     children?: Snippet
   }
 
-  let { action, method = 'post', element = $bindable(), children, ...rest }: Props = $props()
+  let { action, method = 'post', submitNow = false, element = $bindable(), children, ...rest }: Props = $props()
 
   let token = $state('')
 
   onMount(() => {
     token = document.querySelector("meta[name='csrf-token']")?.getAttribute('content') ?? ''
+  })
+
+  $effect(() => {
+    if (submitNow && token) element?.submit()
   })
 </script>
 

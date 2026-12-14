@@ -32,7 +32,8 @@ One way for each need. The playground shows them working.
 - A view is rendered through a `<View>Page.svelte` wrapper beside it, registered in `components.js`.
 - State in the URL: the LiveView reads it in `handle_params` and passes it as a prop.
 - Dialogs that change something: the LiveView holds which dialog is open and its error; the fields stay in the view. Use `FormDialog`, and `reply` from `views/shared/reply.ts` so the button waits for the server.
-- HTTP requests that need the session and CSRF token (log out): `views/shared/HttpForm.svelte`.
+- Forms: the LiveView passes `MataraWeb.FormProps.build(form, fields)`, never the form itself, and the view uses `createForm` from `views/shared/form.svelte.ts`.
+- HTTP requests that need the session and CSRF token (log out): `views/shared/HttpForm.svelte`. Set `submitNow` when the LiveView has to approve the values first.
 - Flash, the lost-connection notice and the top bar: `MataraWeb.Layouts.shell`. A view never renders them.
 - Times: pass `MataraWeb.Moment.props(at, now)` and show it with `Timestamp`. Money: pass `Matara.Money.format/1`.
 - A list that reorders while the user is on it: `keepFocus` from `views/shared/keepFocus.svelte.ts`.
