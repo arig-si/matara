@@ -271,16 +271,44 @@ defmodule MataraWeb.Dev.OrderLiveTest do
       assert %{"asks" => [%{"error" => nil, "answerSanitizedHtml" => nil}]} = needs_you(view)
     end
 
-    test "says so when the Ask was answered elsewhere", ctx do
+    test "says so on the card when the Ask was answered elsewhere", ctx do
       view = open(ctx)
-
       {:ok, _} = Work.answer_ask(ctx.customer, ctx.ask_id, %{"answer" => "Already"})
-      settle(ctx)
 
       render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "Mine"})
 
+      assert %{"asks" => [%{"error" => "The answer could not be sent. Please try again."}]} =
+               needs_you(view)
+
+      settle(ctx)
+      send(view.pid, :tick)
+      render(view)
+
       assert %{"asks" => []} = needs_you(view)
       assert {:ok, %{data: [%{answer_text: %{body: "Already"}}]}} = asks(ctx)
+    end
+
+    test "sends one answer when it is sent twice", ctx do
+      view = open(ctx)
+
+      render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "First"})
+      assert_reply view, %{sent: true}
+
+      render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "Second"})
+      assert_reply view, %{sent: true}
+
+      assert %{"asks" => [%{"error" => nil}]} = needs_you(view)
+      assert {:ok, %{data: [%{answer_text: %{body: "First"}}]}} = asks(ctx)
+    end
+
+    test "is refused once the Work Order has ended", ctx do
+      view = open(ctx)
+      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
+
+      render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "Mine"})
+
+      assert_reply view, %{sent: false}
+      assert {:ok, %{data: [%{answer_text: nil}]}} = asks(ctx)
     end
 
     test "is refused to someone who may only look", ctx do

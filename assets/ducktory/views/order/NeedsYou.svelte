@@ -45,10 +45,10 @@
   import Attachments from './Attachments.svelte'
 
   interface Props {
-    needs: NeedsYouProps
+    needs: NeedsYouProps | null
     onRaiseBudget: () => void
     onCancelOrder: () => void
-    onAnswerAsk: (id: string, answer: string) => Promise<unknown>
+    onAnswerAsk: (id: string, answer: string) => Promise<{ sent: boolean } | undefined>
     onClearAskError: (id: string) => void
   }
 
@@ -57,21 +57,37 @@
   let drafts = $state<Record<string, string>>({})
   let sending = $state<Record<string, boolean>>({})
 
-  keepFocus(() => needs.asks.map((ask) => ask.id).join())
+  keepFocus(() => (needs?.asks ?? []).map((ask) => ask.id).join())
+
+  const onPage = $derived(new Set((needs?.asks ?? []).map((ask) => ask.id)))
+  const lost = $derived(Object.entries(drafts).filter(([key, text]) => text?.trim() && !onPage.has(key) && !sending[key]))
 
   async function send(event: SubmitEvent, id: string) {
     event.preventDefault()
+    if (sending[id]) return
     sending[id] = true
     try {
-      await onAnswerAsk(id, drafts[id] ?? '')
+      const response = await onAnswerAsk(id, drafts[id] ?? '')
+      if (response?.sent) delete drafts[id]
     } finally {
       sending[id] = false
     }
   }
 
-  const nothing = $derived(!needs.asks.length && !needs.outOfBudget && !needs.delivery && !needs.pushedBack)
+  const nothing = $derived(!!needs && !needs.asks.length && !needs.outOfBudget && !needs.delivery && !needs.pushedBack)
 </script>
 
+{#each lost as [key, text] (key)}
+  <Alert tone="warning" title="Your answer was not sent">
+    <BlockStack gap="small" align="start">
+      <p>The Ask was answered or closed while you were writing. What you wrote:</p>
+      <p class="whitespace-pre-wrap">{text}</p>
+      <Button size="sm" variant="outline" onclick={() => delete drafts[key]}>Dismiss</Button>
+    </BlockStack>
+  </Alert>
+{/each}
+
+{#if needs}
 <BlockStack element="section" gap="medium" aria-labelledby="needs-you-title">
   <SectionHeading id="needs-you-title">Needs you</SectionHeading>
 
@@ -159,3 +175,4 @@
     </Card>
   {/each}
 </BlockStack>
+{/if}

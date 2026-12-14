@@ -10,6 +10,7 @@ defmodule MataraWeb.Dev.OrderLive do
   alias Matara.CrossContext
   alias Matara.Money
   alias Matara.Work
+  alias MataraWeb.Dev.AnsweredAsks
   alias MataraWeb.Markdown
   alias MataraWeb.Moment
   alias MataraWeb.OrderNotFoundError
@@ -57,9 +58,17 @@ defmodule MataraWeb.Dev.OrderLive do
   end
 
   def handle_event("answer_ask", %{"ask_id" => id, "answer" => text}, socket) do
-    if String.trim(text) == "",
-      do: {:noreply, put_ask_error(socket, id, "Write an answer before sending it.")},
-      else: {:noreply, answer(socket, id, text)}
+    cond do
+      Map.has_key?(socket.assigns.answered, id) ->
+        {:reply, %{sent: true}, socket}
+
+      String.trim(text) == "" ->
+        {:reply, %{sent: false}, put_ask_error(socket, id, "Write an answer before sending it.")}
+
+      true ->
+        socket = answer(socket, id, text)
+        {:reply, %{sent: Map.has_key?(socket.assigns.answered, id)}, socket}
+    end
   end
 
   def handle_event("clear_ask_error", %{"ask_id" => id}, socket) do
@@ -239,19 +248,9 @@ defmodule MataraWeb.Dev.OrderLive do
   end
 
   defp keep_answered(socket, needs, answered_at) do
-    answered =
-      Map.filter(socket.assigns.answered, fn {id, _entry} ->
-        is_nil(answered_at[id]) or answered_at[id] >= needs.last_seq
-      end)
+    {answered, needs} = AnsweredAsks.keep(socket.assigns.answered, needs, answered_at)
 
-    open_ids = MapSet.new(needs.asks, & &1.id)
-
-    kept =
-      for {id, %{card: card, answer: text}} <- answered, not MapSet.member?(open_ids, id) do
-        %{card | answer: text}
-      end
-
-    assign(socket, answered: answered, needs: %{needs | asks: NeedsYou.sort(needs.asks ++ kept)})
+    assign(socket, answered: answered, needs: needs)
   end
 
   defp assign_needs(socket) do
