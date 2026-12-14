@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick, type Snippet } from 'svelte'
+  import { onMount, type Snippet } from 'svelte'
   import type { HTMLFormAttributes } from 'svelte/elements'
   import { FieldSet } from '../../design-system'
 
@@ -19,7 +19,22 @@
   })
 
   $effect(() => {
-    if (token) tick().then(() => element?.querySelector<HTMLElement>('[autofocus]')?.focus())
+    const form = element
+    if (!form) return
+
+    const observer = new MutationObserver(focusAutofocus)
+
+    function focusAutofocus() {
+      const control = form!.querySelector<HTMLElement>('[autofocus]:enabled')
+      if (!control) return
+      observer.disconnect()
+      control.focus()
+    }
+
+    observer.observe(form, { subtree: true, attributes: true, attributeFilter: ['disabled'] })
+    focusAutofocus()
+
+    return () => observer.disconnect()
   })
 </script>
 
