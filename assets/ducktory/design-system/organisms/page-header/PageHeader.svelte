@@ -1,17 +1,20 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
 
+  import { cn } from '../../utils'
+
   interface Props {
     title: string
     description?: string
+    centered?: boolean
     above?: Snippet
     actions?: Snippet
   }
 
-  let { title, description, above, actions }: Props = $props()
+  let { title, description, centered = false, above, actions }: Props = $props()
 </script>
 
-<header class="flex flex-col gap-2">
+<header class={cn('flex flex-col gap-2', centered && 'text-center')}>
   {@render above?.()}
   <div class="flex flex-wrap items-start justify-between gap-4">
     <div class="min-w-0 flex-1 basis-60">

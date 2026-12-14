@@ -230,6 +230,18 @@ defmodule MataraWeb.Router do
     end
 
     scope "/dev", MataraWeb.Dev do
+      pipe_through :browser
+
+      live_session :svelte_current_user,
+        root_layout: {MataraWeb.Layouts, :svelte_root},
+        on_mount: [{MataraWeb.UserAuth, :mount_current_scope}] do
+        live "/home", HomeLive
+        live "/users/log-in", LoginLive
+        live "/users/log-in/:token", ConfirmationLive
+      end
+    end
+
+    scope "/dev", MataraWeb.Dev do
       pipe_through [:browser, :require_authenticated_user]
 
       live_session :svelte_authenticated,
