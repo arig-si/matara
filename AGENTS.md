@@ -1,6 +1,7 @@
 # Working in matara
 
 - Write US English everywhere: identifiers, comments, UI copy, docs, changelog entries, commit messages and pull request text. The domain term `cancelled` keeps its spelling.
+- Write no comments, and no `@moduledoc` or `@doc` that says what the code already says. A moduledoc, where one exists, says what the module is; it does not describe behavior or a change.
 - A new migration SHOULD be generated with `mix ecto.gen.migration <name>`, so its file name carries the time it was made. Do not write the timestamp by hand.
 - Prefer the simple, idiomatic solution over the exact one. Existing behavior is a guide, not a specification. When matching it exactly needs a SQL fragment, a guard against a race, bookkeeping that takes a paragraph to explain, or work in a command's transaction that could run later, choose the simpler behavior instead and name the difference in the reviewer notes.
 - Manual testing uses email addresses at `pond.example`, a reserved domain that never delivers mail. The default owner is `quack@pond.example`; give other people in a test their own addresses there.
