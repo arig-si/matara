@@ -209,6 +209,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Keep the sign-in time when a live page refreshes the user (#238)
 - Pass nil props to server-rendered Svelte as null, not the text "null" (#194)
 - Fix two tests that fail now and then (#156)
 - Fix two authorization rules in Matara.Floors (#94)
