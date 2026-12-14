@@ -22,7 +22,16 @@
       acceptError: string | null
       rejectError: string | null
     } | null
-    pushedBack: { station: string | null; pushed: Moment; round: number; rounds: number; textSanitizedHtml: SanitizedHtml } | null
+    pushedBack: {
+      station: string | null
+      pushed: Moment
+      round: number
+      rounds: number
+      textSanitizedHtml: SanitizedHtml
+      title: string
+      request: string
+      error: string | null
+    } | null
   }
 </script>
 
@@ -37,6 +46,7 @@
     FieldError,
     FieldLabel,
     InlineStack,
+    Input,
     Prose,
     SecondaryText,
     SectionHeading,
@@ -55,9 +65,11 @@
     onAcceptDelivery: () => Promise<{ sent: boolean } | undefined>
     onRejectDelivery: (reason: string) => Promise<{ sent: boolean } | undefined>
     onClearRejectError: () => void
+    onAmendRequest: (amendment: { reply: string; title: string; request: string }) => Promise<{ sent: boolean } | undefined>
+    onClearAmendError: () => void
   }
 
-  let { needs, onRaiseBudget, onCancelOrder, onAnswerAsk, onClearAskError, onAcceptDelivery, onRejectDelivery, onClearRejectError }: Props = $props()
+  let { needs, onRaiseBudget, onCancelOrder, onAnswerAsk, onClearAskError, onAcceptDelivery, onRejectDelivery, onClearRejectError, onAmendRequest, onClearAmendError }: Props = $props()
 
   let drafts = $state<Record<string, string>>({})
   let sending = $state<Record<string, boolean>>({})
@@ -81,6 +93,39 @@
 
   const accept = () => decide(() => onAcceptDelivery())
 
+  let editingRound = $state<number | null>(null)
+  let amending = $state(false)
+
+  async function amend(event: SubmitEvent) {
+    event.preventDefault()
+    const pushedBack = needs?.pushedBack
+    const key = amendKey
+    if (amending || !key || !pushedBack) return
+    const keys = [`${key}-reply`, `${key}-title`, `${key}-request`]
+    amending = true
+    for (const entry of keys) sending[entry] = true
+    try {
+      const response = await onAmendRequest({
+        reply: drafts[keys[0]] ?? '',
+        title: drafts[keys[1]] ?? pushedBack.title,
+        request: drafts[keys[2]] ?? pushedBack.request,
+      })
+      if (response?.sent) for (const entry of keys) delete drafts[entry]
+    } finally {
+      for (const entry of keys) sending[entry] = false
+      amending = false
+    }
+  }
+
+  function notSent(key: string) {
+    if (key.startsWith('reject-')) return { title: 'Your rejection was not sent', why: 'The delivery was decided' }
+    if (key.startsWith('amend-')) {
+      const what = key.endsWith('-title') ? 'Your new title' : key.endsWith('-request') ? 'Your edited request' : 'Your reply'
+      return { title: `${what} was not sent`, why: 'The request was amended or closed' }
+    }
+    return { title: 'Your answer was not sent', why: 'The Ask was answered or closed' }
+  }
+
   function reject(event: SubmitEvent) {
     event.preventDefault()
     decide((key) => onRejectDelivery(drafts[key] ?? ''))
@@ -88,7 +133,9 @@
 
   keepFocus(() => (needs?.asks ?? []).map((ask) => ask.id).join())
 
-  const onPage = $derived(new Set([...(needs?.asks ?? []).map((ask) => ask.id), rejectKey]))
+  const amendKey = $derived(needs?.pushedBack ? `amend-${needs.pushedBack.round}` : null)
+  const amendKeys = $derived(amendKey ? [`${amendKey}-reply`, `${amendKey}-title`, `${amendKey}-request`] : [])
+  const onPage = $derived(new Set([...(needs?.asks ?? []).map((ask) => ask.id), rejectKey, ...amendKeys]))
   const lost = $derived(Object.entries(drafts).filter(([key, text]) => text?.trim() && !onPage.has(key) && !sending[key]))
 
   async function send(event: SubmitEvent, id: string) {
@@ -107,11 +154,9 @@
 </script>
 
 {#each lost as [key, text] (key)}
-  <Alert tone="warning" title={key.startsWith('reject-') ? 'Your rejection was not sent' : 'Your answer was not sent'}>
+  <Alert tone="warning" title={notSent(key).title}>
     <BlockStack gap="small" align="start">
-      <p>
-        {key.startsWith('reject-') ? 'The delivery was decided' : 'The Ask was answered or closed'} while you were writing. What you wrote:
-      </p>
+      <p>{notSent(key).why} while you were writing. What you wrote:</p>
       <p class="whitespace-pre-wrap">{text}</p>
       <Button size="sm" variant="outline" onclick={() => delete drafts[key]}>Dismiss</Button>
     </BlockStack>
@@ -133,6 +178,38 @@
         {pushedBack.station ?? 'The Floor'} pushed this back · <Timestamp {...pushedBack.pushed} /> · round {pushedBack.round} of {pushedBack.rounds}
       </SecondaryText>
       <Prose sanitizedHtml={pushedBack.textSanitizedHtml} />
+      <form autocomplete="off" onsubmit={amend}>
+        <BlockStack gap="small" align="start">
+          <Field class="w-full" invalid={pushedBack.error ? true : undefined}>
+            <FieldLabel>Your reply</FieldLabel>
+            <Textarea
+              id="amend-reply"
+              bind:value={drafts[`amend-${pushedBack.round}-reply`]}
+              aria-invalid={pushedBack.error ? 'true' : undefined}
+              oninput={() => pushedBack.error && onClearAmendError()}
+            />
+            <FieldError match={!!pushedBack.error}>{pushedBack.error}</FieldError>
+          </Field>
+          <Button variant="link" aria-expanded={editingRound === pushedBack.round} onclick={() => (editingRound = editingRound === pushedBack.round ? null : pushedBack.round)}>Edit the request</Button>
+          {#if editingRound === pushedBack.round}
+            <Field class="w-full">
+              <FieldLabel>Title</FieldLabel>
+              <Input
+                id="amend-title"
+                bind:value={() => drafts[`amend-${pushedBack.round}-title`] ?? pushedBack.title, (value) => (drafts[`amend-${pushedBack.round}-title`] = value)}
+              />
+            </Field>
+            <Field class="w-full">
+              <FieldLabel>Request</FieldLabel>
+              <Textarea
+                id="amend-request"
+                bind:value={() => drafts[`amend-${pushedBack.round}-request`] ?? pushedBack.request, (value) => (drafts[`amend-${pushedBack.round}-request`] = value)}
+              />
+            </Field>
+          {/if}
+          <Button type="submit" size="sm" disabled={amending}>Send back to the Floor</Button>
+        </BlockStack>
+      </form>
     </Card>
   {/if}
 

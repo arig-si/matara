@@ -435,7 +435,16 @@ defmodule MataraWeb.Volt.ServerRenderTest do
         acceptError: nil,
         rejectError: "Say what should change before rejecting it."
       },
-      pushedBack: nil
+      pushedBack: %{
+        station: "builder",
+        pushed: %{datetime: "2026-12-02T11:00:00Z", label: "Just now", exact: "Dec 2"},
+        round: 1,
+        rounds: 5,
+        textSanitizedHtml: "<p>Which hostname?</p>",
+        title: "Ship it",
+        request: "Build it.",
+        error: nil
+      }
     }
 
     props = %{
@@ -453,6 +462,8 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ "<strong>all</strong>"
     assert html =~ "The agent gave up."
     assert html =~ "tester asks"
+    assert html =~ "Which hostname?"
+    assert html =~ "Send back to the Floor"
     assert html =~ "Delivered. Review the result."
     assert html =~ "Say what should change before rejecting it."
     assert html =~ "<em>pond</em>"

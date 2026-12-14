@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Amend a pushed-back request on the new Work Order page (#231)
 - Accept or reject a delivery on the new Work Order page (#230)
 - Answer an Ask on the new Work Order page (#229)
 - Show settings, Skills and references on the new Floor page (#227)
