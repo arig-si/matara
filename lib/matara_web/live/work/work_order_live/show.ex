@@ -11,7 +11,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
   alias Matara.Work
   alias MataraWeb.Markdown
   alias MataraWeb.Moment
-  alias MataraWeb.OrderNotFoundError
+  alias MataraWeb.Work.OrderNotFoundError
   alias MataraWeb.Work.WorkOrderLive.AnsweredAsks
   alias MataraWeb.Work.WorkOrderLive.Data.Gantt
   alias MataraWeb.Work.WorkOrderLive.Data.NeedsYou

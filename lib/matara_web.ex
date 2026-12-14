@@ -17,7 +17,7 @@ defmodule MataraWeb do
   those modules here.
   """
 
-  def static_paths, do: ~w(assets fonts images favicon.ico robots.txt)
+  def static_paths, do: ~w(assets fonts favicon.ico robots.txt)
 
   def router do
     quote do
@@ -82,13 +82,7 @@ defmodule MataraWeb do
       # Translation
       use Gettext, backend: MataraWeb.Gettext
 
-      # HTML escaping functionality
-      import Phoenix.HTML
-
       alias MataraWeb.Layouts
-
-      # Common modules used in templates
-      alias Phoenix.LiveView.JS
 
       # Routes generation with the ~p sigil
       unquote(verified_routes())

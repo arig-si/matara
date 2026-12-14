@@ -31,8 +31,6 @@ config :matara, MataraWeb.Endpoint,
   debug_errors: true,
   secret_key_base: "3cVkfjkfcXHefVEmF9ClA7hS7hUBnr5vuKo5/Rlx3m4jydNI6YPI/pjix7Hk3Afb",
   watchers: [
-    esbuild: {Esbuild, :install_and_run, [:matara, ~w(--sourcemap=inline --watch)]},
-    tailwind: {Tailwind, :install_and_run, [:matara, ~w(--watch)]},
     volt: {MataraWeb.Volt.ServerBundleWatcher, :run, []}
   ]
 
