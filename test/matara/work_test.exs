@@ -857,7 +857,7 @@ defmodule Matara.Work.WorkTest do
       on_root = ask(ctx.supplier, ctx.root, "Door?")
       on_child = ask(ctx.supplier, ctx.child, "Size?")
       box = ask(ctx.packer, ctx.child, "Box?")
-      ids = [on_root, on_child, box]
+      ids = Enum.sort([on_root, on_child, box])
       {:ok, other} = Work.submit_work_order(ctx.member, ctx.attrs)
       other_supplier = runner(other.root_work_item_id)
       {:ok, _} = Work.post_ask(other_supplier, other.root_work_item_id, %{"text" => "Elsewhere"})
