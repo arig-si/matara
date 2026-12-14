@@ -66,9 +66,11 @@
     onAcceptDelivery: () => Promise<{ sent: boolean } | undefined>
     onRejectDelivery: (reason: string) => Promise<{ sent: boolean } | undefined>
     onClearRejectError: () => void
+    onAmendRequest: (amendment: { reply: string; title: string; request: string }) => Promise<{ sent: boolean } | undefined>
+    onClearAmendError: () => void
   }
 
-  let { order, timeline, needsYou, item, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget, onCloseItem, onAnswerAsk, onClearAskError, onAcceptDelivery, onRejectDelivery, onClearRejectError }: Props = $props()
+  let { order, timeline, needsYou, item, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget, onCloseItem, onAnswerAsk, onClearAskError, onAcceptDelivery, onRejectDelivery, onClearRejectError, onAmendRequest, onClearAmendError }: Props = $props()
 
   const chart = $derived(timeline ? timelineChart(timeline, order.href, item?.id ?? null) : null)
 
@@ -128,9 +130,11 @@
     {onAcceptDelivery}
     {onRejectDelivery}
     {onClearRejectError}
+    {onAmendRequest}
+    {onClearAmendError}
   />
 
-  <NotYet missing="amending, the outcome and the request" href={order.todayHref} />
+  <NotYet missing="the outcome and the request" href={order.todayHref} />
 
   {#if chart}
     <Card title="Timeline" class="min-w-0 gap-medium p-3 sm:p-6">

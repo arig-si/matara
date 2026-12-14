@@ -22,7 +22,16 @@
       acceptError: string | null
       rejectError: string | null
     } | null
-    pushedBack: { station: string | null; pushed: Moment; round: number; rounds: number; textSanitizedHtml: SanitizedHtml } | null
+    pushedBack: {
+      station: string | null
+      pushed: Moment
+      round: number
+      rounds: number
+      textSanitizedHtml: SanitizedHtml
+      title: string
+      request: string
+      error: string | null
+    } | null
   }
 </script>
 
@@ -37,6 +46,7 @@
     FieldError,
     FieldLabel,
     InlineStack,
+    Input,
     Prose,
     SecondaryText,
     SectionHeading,
@@ -45,6 +55,7 @@
   } from '../../design-system'
   import { keepFocus } from '../shared/keepFocus.svelte'
   import Attachments from './Attachments.svelte'
+  import { createCardForms } from './cardForms.svelte'
 
   interface Props {
     needs: NeedsYouProps | null
@@ -55,65 +66,72 @@
     onAcceptDelivery: () => Promise<{ sent: boolean } | undefined>
     onRejectDelivery: (reason: string) => Promise<{ sent: boolean } | undefined>
     onClearRejectError: () => void
+    onAmendRequest: (amendment: { reply: string; title: string; request: string }) => Promise<{ sent: boolean } | undefined>
+    onClearAmendError: () => void
   }
 
-  let { needs, onRaiseBudget, onCancelOrder, onAnswerAsk, onClearAskError, onAcceptDelivery, onRejectDelivery, onClearRejectError }: Props = $props()
+  let { needs, onRaiseBudget, onCancelOrder, onAnswerAsk, onClearAskError, onAcceptDelivery, onRejectDelivery, onClearRejectError, onAmendRequest, onClearAmendError }: Props = $props()
 
-  let drafts = $state<Record<string, string>>({})
-  let sending = $state<Record<string, boolean>>({})
-  let deciding = $state(false)
+  const forms = createCardForms()
 
-  const rejectKey = $derived(needs?.delivery ? `reject-${needs.delivery.attempt}` : null)
+  type Ask = NeedsYouProps['asks'][number]
+  type Delivery = NonNullable<NeedsYouProps['delivery']>
+  type PushedBack = NonNullable<NeedsYouProps['pushedBack']>
 
-  async function decide(send: (key: string) => Promise<{ sent: boolean } | undefined>) {
-    const key = rejectKey
-    if (deciding || !key) return
-    deciding = true
-    sending[key] = true
-    try {
-      const response = await send(key)
-      if (response?.sent) delete drafts[key]
-    } finally {
-      sending[key] = false
-      deciding = false
-    }
-  }
+  const answerForm = (ask: Ask) => ({ id: ask.id, title: 'Your answer was not sent', why: 'The Ask was answered or closed' })
+  const deliveryForm = (delivery: Delivery) => ({ id: `delivery-${delivery.attempt}`, title: 'Your rejection was not sent', why: 'The delivery was decided' })
+  const amendForm = (pushedBack: PushedBack) => ({ id: `pushed-back-${pushedBack.round}`, title: 'Your amendment was not sent', why: 'The request was amended or closed' })
 
-  const accept = () => decide(() => onAcceptDelivery())
-
-  function reject(event: SubmitEvent) {
-    event.preventDefault()
-    decide((key) => onRejectDelivery(drafts[key] ?? ''))
-  }
+  const onPage = $derived([
+    ...(needs?.asks ?? []).map((ask) => answerForm(ask).id),
+    ...(needs?.delivery ? [deliveryForm(needs.delivery).id] : []),
+    ...(needs?.pushedBack ? [amendForm(needs.pushedBack).id] : []),
+  ])
 
   keepFocus(() => (needs?.asks ?? []).map((ask) => ask.id).join())
 
-  const onPage = $derived(new Set([...(needs?.asks ?? []).map((ask) => ask.id), rejectKey]))
-  const lost = $derived(Object.entries(drafts).filter(([key, text]) => text?.trim() && !onPage.has(key) && !sending[key]))
+  let editingRound = $state<number | null>(null)
 
-  async function send(event: SubmitEvent, id: string) {
+  function answer(event: SubmitEvent, ask: Ask) {
     event.preventDefault()
-    if (sending[id]) return
-    sending[id] = true
-    try {
-      const response = await onAnswerAsk(id, drafts[id] ?? '')
-      if (response?.sent) delete drafts[id]
-    } finally {
-      sending[id] = false
-    }
+    const form = answerForm(ask)
+    forms.submit(form, () => onAnswerAsk(ask.id, forms.value(form, 'answer')))
+  }
+
+  const accept = (delivery: Delivery) => forms.submit(deliveryForm(delivery), () => onAcceptDelivery())
+
+  function reject(event: SubmitEvent, delivery: Delivery) {
+    event.preventDefault()
+    const form = deliveryForm(delivery)
+    forms.submit(form, () => onRejectDelivery(forms.value(form, 'reason')))
+  }
+
+  function amend(event: SubmitEvent, pushedBack: PushedBack) {
+    event.preventDefault()
+    const form = amendForm(pushedBack)
+    forms.submit(form, () =>
+      onAmendRequest({
+        reply: forms.value(form, 'reply'),
+        title: forms.value(form, 'title', pushedBack.title),
+        request: forms.value(form, 'request', pushedBack.request),
+      }),
+    )
   }
 
   const nothing = $derived(!!needs && !needs.asks.length && !needs.outOfBudget && !needs.delivery && !needs.pushedBack)
 </script>
 
-{#each lost as [key, text] (key)}
-  <Alert tone="warning" title={key.startsWith('reject-') ? 'Your rejection was not sent' : 'Your answer was not sent'}>
+{#each forms.lost(onPage) as notice (notice.id)}
+  <Alert tone="warning" title={notice.title}>
     <BlockStack gap="small" align="start">
-      <p>
-        {key.startsWith('reject-') ? 'The delivery was decided' : 'The Ask was answered or closed'} while you were writing. What you wrote:
-      </p>
-      <p class="whitespace-pre-wrap">{text}</p>
-      <Button size="sm" variant="outline" onclick={() => delete drafts[key]}>Dismiss</Button>
+      <p>{notice.why} while you were writing. What you wrote:</p>
+      {#each notice.fields as field (field.label)}
+        <BlockStack gap="tight">
+          <SecondaryText>{field.label}</SecondaryText>
+          <p class="whitespace-pre-wrap">{field.text}</p>
+        </BlockStack>
+      {/each}
+      <Button size="sm" variant="outline" onclick={() => forms.discard(notice.id)}>Dismiss</Button>
     </BlockStack>
   </Alert>
 {/each}
@@ -128,16 +146,50 @@
 
   {#if needs.pushedBack}
     {@const pushedBack = needs.pushedBack}
+    {@const form = amendForm(pushedBack)}
     <Card tone="attention" title="Pushed back. The Floor needs more from you.">
       <SecondaryText>
         {pushedBack.station ?? 'The Floor'} pushed this back · <Timestamp {...pushedBack.pushed} /> · round {pushedBack.round} of {pushedBack.rounds}
       </SecondaryText>
       <Prose sanitizedHtml={pushedBack.textSanitizedHtml} />
+      <form autocomplete="off" onsubmit={(event) => amend(event, pushedBack)}>
+        <BlockStack gap="small" align="start">
+          <Field class="w-full" invalid={pushedBack.error ? true : undefined}>
+            <FieldLabel>Your reply</FieldLabel>
+            <Textarea
+              id="amend-reply"
+              bind:value={() => forms.value(form, 'reply'), (text) => forms.write(form, 'reply', 'Your reply', text)}
+              aria-invalid={pushedBack.error ? 'true' : undefined}
+              oninput={() => pushedBack.error && onClearAmendError()}
+            />
+            <FieldError match={!!pushedBack.error}>{pushedBack.error}</FieldError>
+          </Field>
+          <Button variant="link" aria-expanded={editingRound === pushedBack.round} onclick={() => (editingRound = editingRound === pushedBack.round ? null : pushedBack.round)}>Edit the request</Button>
+          {#if editingRound === pushedBack.round}
+            <Field class="w-full">
+              <FieldLabel>Title</FieldLabel>
+              <Input
+                id="amend-title"
+                bind:value={() => forms.value(form, 'title', pushedBack.title), (text) => forms.write(form, 'title', 'Title', text)}
+              />
+            </Field>
+            <Field class="w-full">
+              <FieldLabel>Request</FieldLabel>
+              <Textarea
+                id="amend-request"
+                bind:value={() => forms.value(form, 'request', pushedBack.request), (text) => forms.write(form, 'request', 'Request', text)}
+              />
+            </Field>
+          {/if}
+          <Button type="submit" size="sm" disabled={forms.busy(form)}>Send back to the Floor</Button>
+        </BlockStack>
+      </form>
     </Card>
   {/if}
 
   {#if needs.delivery}
     {@const delivery = needs.delivery}
+    {@const form = deliveryForm(delivery)}
     <Card tone="attention" title="Delivered. Review the result.">
       <SecondaryText>
         {delivery.station ?? 'The Floor'} delivered attempt {delivery.attempt} · <Timestamp {...delivery.returned} />
@@ -152,21 +204,21 @@
       <Attachments label="Attachments" attachments={delivery.attachments} />
       <BlockStack gap="small" align="start">
         {#if delivery.acceptError}<Alert tone="destructive">{delivery.acceptError}</Alert>{/if}
-        <Button size="sm" disabled={deciding} onclick={accept}>Accept</Button>
+        <Button size="sm" disabled={forms.busy(form)} onclick={() => accept(delivery)}>Accept</Button>
       </BlockStack>
-      <form autocomplete="off" onsubmit={reject}>
+      <form autocomplete="off" onsubmit={(event) => reject(event, delivery)}>
         <BlockStack gap="small" align="start">
           <Field class="w-full" invalid={delivery.rejectError ? true : undefined}>
             <FieldLabel>What should change?</FieldLabel>
             <Textarea
               id="reject-reason"
-              bind:value={drafts[`reject-${delivery.attempt}`]}
+              bind:value={() => forms.value(form, 'reason'), (text) => forms.write(form, 'reason', 'What should change?', text)}
               aria-invalid={delivery.rejectError ? 'true' : undefined}
               oninput={() => delivery.rejectError && onClearRejectError()}
             />
             <FieldError match={!!delivery.rejectError}>{delivery.rejectError}</FieldError>
           </Field>
-          <Button type="submit" size="sm" variant="outline" disabled={deciding}>Reject</Button>
+          <Button type="submit" size="sm" variant="outline" disabled={forms.busy(form)}>Reject</Button>
         </BlockStack>
       </form>
     </Card>
@@ -192,6 +244,7 @@
   {/if}
 
   {#each needs.asks as ask (ask.id)}
+    {@const form = answerForm(ask)}
     <Card tone="attention" title="{ask.station ?? 'Someone'} asks">
       <SecondaryText><Timestamp {...ask.asked} /></SecondaryText>
       <Prose sanitizedHtml={ask.textSanitizedHtml} />
@@ -206,19 +259,19 @@
         {:else}
           <SecondaryText>No work stops while this waits.</SecondaryText>
         {/if}
-        <form autocomplete="off" onsubmit={(event) => send(event, ask.id)}>
+        <form autocomplete="off" onsubmit={(event) => answer(event, ask)}>
           <BlockStack gap="small" align="start">
             <Field class="w-full" invalid={ask.error ? true : undefined}>
               <FieldLabel>Your answer</FieldLabel>
               <Textarea
                 id="answer-{ask.id}"
-                bind:value={drafts[ask.id]}
+                bind:value={() => forms.value(form, 'answer'), (text) => forms.write(form, 'answer', 'Your answer', text)}
                 aria-invalid={ask.error ? 'true' : undefined}
                 oninput={() => ask.error && onClearAskError(ask.id)}
               />
               <FieldError match={!!ask.error}>{ask.error}</FieldError>
             </Field>
-            <Button type="submit" size="sm" disabled={sending[ask.id]}>Answer</Button>
+            <Button type="submit" size="sm" disabled={forms.busy(form)}>Answer</Button>
           </BlockStack>
         </form>
       {/if}
