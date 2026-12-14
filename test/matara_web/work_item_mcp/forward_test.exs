@@ -454,12 +454,15 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
             "HTTP/1.1 413 Content Too Large\r\nContent-Length: 22\r\n\r\nCRM refused the upload"
           )
 
-        # Do not drain the request body or close while the relay receives 413.
+        ref = Process.monitor(test)
+
         receive do
+          {:DOWN, ^ref, :process, ^test, _reason} -> :ok
         after
-          4_000 -> ThousandIsland.Socket.close(socket)
+          4_000 -> :ok
         end
 
+        ThousandIsland.Socket.close(socket)
         %{conn | state: :sent}
 
       "reset-upload=yes" ->
