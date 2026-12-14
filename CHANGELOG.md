@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Show account settings on a development page (#239)
 - Add the signed-out pages of the new UI at development routes (#236)
 - Add the password input to the new UI (#237)
 - Show the request and the outcome on the new Work Order page (#234)

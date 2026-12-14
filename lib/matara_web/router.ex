@@ -251,6 +251,8 @@ defmodule MataraWeb.Router do
         live "/orders/:id", OrderLive
         live "/floors", FloorsLive
         live "/floors/:id", FloorLive
+        live "/users/settings", UserSettingsLive
+        live "/users/settings/confirm-email/:token", UserSettingsLive
       end
     end
   end

@@ -528,6 +528,31 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ "Now 11:05"
   end
 
+  test "the account settings forms read before JavaScript loads" do
+    form = fn values -> %{name: "user", values: values, errors: %{}} end
+
+    props = %{
+      currentEmail: "duck@pond.example",
+      email: form.(%{email: "duck@pond.example"}),
+      password: form.(%{password: "", password_confirmation: ""}),
+      passwordRules: %{min: 12, max: 72, tooShort: "short", tooLong: "long", mismatch: "no"},
+      submitPassword: false
+    }
+
+    page = LazyHTML.from_fragment(SSR.render("AccountSettings", props, %{})["html"])
+    attribute = &LazyHTML.attribute(LazyHTML.query(page, &1), &2)
+
+    assert attribute.("#password_form", "action") == ["/users/update-password"]
+    assert attribute.("#password_form fieldset", "disabled") != []
+
+    assert attribute.(~s(input[name="user[email]"][type="email"]), "value") == [
+             "duck@pond.example"
+           ]
+
+    assert attribute.(~s(input[type="password"]), "name") ==
+             ["user[password]", "user[password_confirmation]"]
+  end
+
   test "a delivery with nothing written says so, for the result and for the request" do
     html = render_order(%{status: "delivered", attempt: 1}, %{})
 
