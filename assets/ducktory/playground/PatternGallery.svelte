@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
     Alert,
-    AvatarMenuTrigger,
     AttentionText,
     Badge,
     BlockStack,
@@ -11,7 +10,6 @@
     Card,
     CardSection,
     CodeBlock,
-    DetailLine,
     EmptyState,
     Fact,
     Facts,
@@ -199,15 +197,10 @@
     </InlineStack>
   </Panel>
 
-  <Panel label="Detail line">
-    <p>In handoff</p>
-    <DetailLine>Needs you · 1 open Ask</DetailLine>
-  </Panel>
-
   <Panel label="Account menu">
     <InlineStack>
       <Menu>
-        <AvatarMenuTrigger label="Sample account" name="puddles@pond.example" />
+        <MenuTrigger aria-label="Sample account" variant="avatar">P</MenuTrigger>
         <MenuContent>
           <MenuGroup>
             <MenuGroupLabel variant="email">puddles@pond.example</MenuGroupLabel>
