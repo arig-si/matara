@@ -175,6 +175,11 @@ defmodule MataraWeb.UserLive.SettingsTest do
              live(build_conn(), ~p"/users/settings")
   end
 
+  test "a visitor opening an email change link is sent to log in" do
+    assert {:error, {:redirect, %{to: "/users/log-in"}}} =
+             live(build_conn(), ~p"/users/settings/confirm-email/some-token")
+  end
+
   defp open(ctx) do
     {:ok, view, _html} = live(ctx.conn, ~p"/users/settings")
     view
