@@ -76,7 +76,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     }
 
     html =
-      SSR.render("FloorSummary", %{floor: floor, revision: revision, edit: nil}, %{})["html"]
+      SSR.render("FloorSummary", %{floor: floor, revision: revision, station: nil, edit: nil}, %{})["html"]
 
     page = LazyHTML.from_fragment(html)
     text = fn selector -> page |> LazyHTML.query(selector) |> LazyHTML.text() end

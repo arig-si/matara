@@ -5,6 +5,7 @@
     id: string
     label: string
     link?: HTMLAnchorAttributes
+    current?: boolean
   }
 
   export interface TreeLevel {
@@ -57,7 +58,7 @@
 
 {#snippet tile(node: TreeNode)}
   {#if node.link}
-    <a {...node.link} id={node.id} class={cn(tileClasses, 'hover:border-primary')} data-slot="tree-node">
+    <a {...node.link} id={node.id} class={cn(tileClasses, 'hover:border-primary', node.current && 'border-primary ring-1 ring-primary')} aria-current={node.current ? 'true' : undefined} data-slot="tree-node">
       {@render tileContent(node)}
     </a>
   {:else}
