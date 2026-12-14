@@ -14,6 +14,7 @@
     overBudget: boolean
     items: { done: number; total: number; now: string | null }
     actionable: boolean
+    href: string
     todayHref: string
   }
 </script>
@@ -44,10 +45,12 @@
   import { navigate } from '../shared/links'
   import NotYet from '../shared/NotYet.svelte'
   import { timelineChart, type OrderTimelineProps } from './timeline'
+  import WorkItemDrawer, { type WorkItemProps } from './WorkItemDrawer.svelte'
 
   interface Props {
     order: OrderSummaryProps
     timeline: OrderTimelineProps | null
+    item: WorkItemProps | null
     dialog: 'cancel' | 'budget' | null
     error: string | null
     onOpenDialog: (dialog: 'cancel' | 'budget') => void
@@ -55,11 +58,12 @@
     onClearError: () => void
     onCancelOrder: (reason: string) => Promise<unknown>
     onChangeBudget: (budget: string) => Promise<unknown>
+    onCloseItem: () => void
   }
 
-  let { order, timeline, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget }: Props = $props()
+  let { order, timeline, item, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget, onCloseItem }: Props = $props()
 
-  const chart = $derived(timeline ? timelineChart(timeline, order.todayHref) : null)
+  const chart = $derived(timeline ? timelineChart(timeline, order.href, item?.id ?? null) : null)
 
   let reason = $state('')
   let budget = $state('')
@@ -108,7 +112,7 @@
     </Facts>
   </Card>
 
-  <NotYet missing="what needs you, the outcome, the request and the details of each Work Item" href={order.todayHref} />
+  <NotYet missing="what needs you, the outcome and the request" href={order.todayHref} />
 
   {#if chart}
     <Card title="Timeline" class="min-w-0 gap-medium p-3 sm:p-6">
@@ -124,6 +128,8 @@
     </Card>
   {/if}
 </Page>
+
+<WorkItemDrawer {item} onClose={onCloseItem} />
 
 <FormDialog
   open={dialog === 'cancel'}

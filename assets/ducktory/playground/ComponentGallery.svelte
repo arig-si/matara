@@ -22,6 +22,8 @@
     DrawerDescription,
     DrawerTitle,
     DuckIcon,
+    Expandable,
+    Prose,
     Field,
     FieldDescription,
     FieldError,
@@ -252,6 +254,14 @@
         {/each}
       </DrawerContent>
     </Drawer>
+  </Panel>
+
+  <Panel label="Expandable prose">
+    <Expandable>
+      <Prose
+        html="<h3>Pond rules</h3><p>Feed the ducks <strong>before</strong> noon.</p><ul><li>No bread</li><li>No shouting</li></ul><p>Read <a href='#'>the long version</a> for the rest.</p><pre><code>quack --loud</code></pre><p>The pond closes at dusk.</p><p>Visitors sign in at the gate.</p>"
+      />
+    </Expandable>
   </Panel>
 
   <Panel label="Gantt" class="lg:col-span-2">

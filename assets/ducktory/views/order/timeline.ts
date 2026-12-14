@@ -1,4 +1,4 @@
-import { navigate } from '../shared/links'
+import { patch } from '../shared/links'
 import type { GanttGap, GanttLane, GanttSegment, GanttSegmentKind, GanttTask } from '../../design-system'
 
 interface Interval {
@@ -85,7 +85,7 @@ function idleGaps(timeline: OrderTimelineProps, active: Span[], end: number): Ga
   return gaps
 }
 
-export function timelineChart(timeline: OrderTimelineProps, orderHref: string) {
+export function timelineChart(timeline: OrderTimelineProps, orderHref: string, selectedId: string | null = null) {
   const last = Math.max(
     timeline.startedAt,
     ...timeline.items.flatMap((item) => [item.endedAt, ...item.working.map((w) => w.to)].map((t) => t ?? 0)),
@@ -103,7 +103,8 @@ export function timelineChart(timeline: OrderTimelineProps, orderHref: string) {
       name,
       detail: item.root ? undefined : (item.station ?? undefined),
       mark: item.blocked ? 'Blocked' : undefined,
-      link: navigate(`${orderHref}?item=${item.id}`),
+      link: patch(`${orderHref}?item=${item.id}`),
+      selected: item.id === selectedId,
     })
 
     const spans = spansOf(item, end)

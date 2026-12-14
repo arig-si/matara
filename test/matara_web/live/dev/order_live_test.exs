@@ -125,6 +125,94 @@ defmodule MataraWeb.Dev.OrderLiveTest do
     end
   end
 
+  describe "the Work Item drawer" do
+    test "is closed until the URL names a Work Item of this Work Order", ctx do
+      assert props(open(ctx))["item"] == nil
+
+      {:ok, view, _html} = live(ctx.conn, ~p"/dev/orders/#{ctx.order.id}?item=wi_unknown")
+      assert props(view)["item"] == nil
+    end
+
+    test "shows the Work Item the URL names, with its markdown rendered", ctx do
+      root_id = ctx.order.root_item_id
+
+      child =
+        child(ctx.runner, root_id, %{"request" => "Check **all** of it.<script>x()</script>"})
+
+      {:ok, _} =
+        Work.post_ask(ctx.runner, root_id, %{"text" => "Which release?", "wait" => false})
+
+      view = open(ctx)
+      render_patch(view, ~p"/dev/orders/#{ctx.order.id}?item=#{child.id}")
+
+      assert %{
+               "id" => id,
+               "title" => "Check it",
+               "station" => "tester",
+               "state" => "in_handoff",
+               "blocker" => nil,
+               "request" => request,
+               "result" => nil,
+               "budget" => "$0.10",
+               "transcriptHref" => transcript
+             } = item(view)
+
+      assert id == child.id
+      assert request =~ "<strong>all</strong>"
+      refute request =~ "<script>"
+      assert transcript == "/items/#{child.id}/transcript"
+
+      render_patch(view, ~p"/dev/orders/#{ctx.order.id}?item=#{root_id}")
+
+      assert %{
+               "happenings" => [
+                 %{
+                   "heading" => "builder asked you",
+                   "html" => "<p>Which release?</p>" <> _,
+                   "at" => %{"datetime" => _}
+                 }
+               ]
+             } = item(view)
+
+      render_patch(view, ~p"/dev/orders/#{ctx.order.id}")
+      assert item(view) == nil
+    end
+
+    test "follows the Work Item live", ctx do
+      root_id = ctx.order.root_item_id
+      settle(ctx)
+      {:ok, view, _html} = live(ctx.conn, ~p"/dev/orders/#{ctx.order.id}?item=#{root_id}")
+      assert %{"state" => "in_handoff", "blocker" => nil} = item(view)
+
+      commit(ctx.runner, root_id)
+      work(ctx, ctx.runner, root_id)
+
+      {:ok, _} =
+        Runtime.report_session(Scope.system(), root_id, %{
+          "status" => "gave_up",
+          "run" => 1,
+          "reason" => "Station setup failed."
+        })
+
+      settle(ctx)
+
+      assert %{
+               "state" => "in_work",
+               "blocker" => %{"reason" => "gave up", "detail" => "Station setup failed."}
+             } = item(view)
+    end
+
+    test "opens for someone who may only look", ctx do
+      conn = log_in_user(build_conn(), AcceptanceFixtures.user(:viewer))
+      settle(ctx)
+
+      {:ok, view, _html} =
+        live(conn, ~p"/dev/orders/#{ctx.order.id}?item=#{ctx.order.root_item_id}")
+
+      assert %{"title" => "Ship the page"} = item(view)
+    end
+  end
+
   describe "changing the budget" do
     test "refuses a budget that is not above the spend, until it is edited", ctx do
       spend_after_commit(ctx, 300_000_000)
@@ -250,6 +338,8 @@ defmodule MataraWeb.Dev.OrderLiveTest do
   defp order(view), do: props(view)["order"]
 
   defp timeline(view), do: props(view)["timeline"]
+
+  defp item(view), do: props(view)["item"]
 
   defp spend_after_commit(ctx, nano) do
     commit(ctx.runner, ctx.order.root_item_id)

@@ -1,7 +1,8 @@
 defmodule MataraWeb.Dev.OrderLive do
   @moduledoc """
   The Work Order page of the new UI, at a development route until it takes over the real
-  one. It shows the summary, its actions and the timeline; the rest of the page is not here yet.
+  one. It shows the summary, its actions, the timeline and, for the Work Item the URL names, a
+  drawer with its details; the rest of the page is not here yet.
   """
 
   use MataraWeb, :live_view
@@ -9,24 +10,28 @@ defmodule MataraWeb.Dev.OrderLive do
   alias Matara.CrossContext
   alias Matara.Money
   alias Matara.Work
+  alias MataraWeb.Markdown
   alias MataraWeb.Moment
   alias MataraWeb.OrderNotFoundError
   alias MataraWeb.Work.WorkOrderLive.Data.Gantt
   alias MataraWeb.Work.WorkOrderLive.Data.Source
   alias MataraWeb.Work.WorkOrderLive.Data.Summary
+  alias MataraWeb.Work.WorkOrderLive.Data.WorkItem
+  alias MataraWeb.Work.WorkOrderLive.Format
 
   @tick to_timeout(second: 30)
 
   @impl true
   def mount(_params, _session, socket) do
-    socket = assign(socket, order_id: nil, dialog: nil, error: nil, following?: false)
+    socket =
+      assign(socket, order_id: nil, item_id: nil, dialog: nil, error: nil, following?: false)
 
     {:ok, attach_hook(socket, :refuse_onlookers, :handle_event, &refuse_onlookers/3)}
   end
 
   @impl true
-  def handle_params(%{"id" => id}, _uri, socket) do
-    socket = assign(socket, order_id: id)
+  def handle_params(%{"id" => id} = params, _uri, socket) do
+    socket = assign(socket, order_id: id, item_id: params["item"])
 
     case read(socket) do
       {:ok, read} -> {:noreply, socket |> assign_summary(read) |> follow()}
@@ -94,7 +99,7 @@ defmodule MataraWeb.Dev.OrderLive do
       <LiveSvelte.svelte
         name="OrderSummary"
         id="order-summary"
-        props={%{order: @order, timeline: @timeline, dialog: @dialog, error: @error}}
+        props={%{order: @order, timeline: @timeline, item: @item, dialog: @dialog, error: @error}}
         socket={@socket}
       />
     </Layouts.shell>
@@ -134,9 +139,11 @@ defmodule MataraWeb.Dev.OrderLive do
     end
   end
 
-  defp read(%{assigns: %{current_scope: scope, order_id: id}}) do
-    with {:ok, source} <- Source.load(scope, id, nil),
-         do: {:ok, {Summary.build(source), hd(source.events).at, Gantt.build(source)}}
+  defp read(%{assigns: %{current_scope: scope, order_id: id, item_id: item_id}}) do
+    with {:ok, source} <- Source.load(scope, id, item_id) do
+      {:ok,
+       {Summary.build(source), hd(source.events).at, Gantt.build(source), WorkItem.build(source)}}
+    end
   end
 
   defp refresh(socket) do
@@ -146,12 +153,13 @@ defmodule MataraWeb.Dev.OrderLive do
     end
   end
 
-  defp assign_summary(socket, {summary, submitted_at, gantt}) do
+  defp assign_summary(socket, {summary, submitted_at, gantt, work_item}) do
     socket =
       assign(socket,
         summary: summary,
         order: props(summary, submitted_at, socket.assigns.order_id),
         timeline: timeline(gantt),
+        item: item(work_item),
         page_title: summary.title
       )
 
@@ -204,9 +212,58 @@ defmodule MataraWeb.Dev.OrderLive do
         now: if(summary.items.now != [], do: Enum.join(summary.items.now, ", "))
       },
       actionable: actionable?(summary),
+      href: "/dev/orders/#{order_id}",
       todayHref: ~p"/orders/#{order_id}"
     }
   end
+
+  defp item(nil), do: nil
+
+  defp item(item) do
+    now = DateTime.utc_now()
+
+    %{
+      id: item.id,
+      title: item.title,
+      state: item.state,
+      station: item.station,
+      blocker: blocker(item.blocker, now),
+      took: Format.duration(item.took_seconds),
+      worked: Format.duration(item.worked_seconds),
+      waitedToStart: Format.duration(item.waited_to_start_seconds),
+      waitedForReview: Format.duration(item.waited_for_review_seconds),
+      spent: Money.format(item.spent_nano),
+      budget: Money.format(item.budget_nano),
+      outOfBudget: item.state == "paused",
+      request: html(item.request),
+      result: html(item.result),
+      attachments: item.attachments,
+      returnedAttachments: item.returned_attachments,
+      happenings:
+        for {happening, index} <- Enum.with_index(item.happenings) do
+          %{
+            id: index,
+            heading: heading(happening),
+            at: Moment.props(happening.at, now),
+            html: html(happening.text)
+          }
+        end,
+      transcriptHref: ~p"/items/#{item.id}/transcript"
+    }
+  end
+
+  defp blocker(nil, _now), do: nil
+
+  defp blocker(blocker, now),
+    do: %{since: Moment.props(blocker.since, now), reason: blocker.kind, detail: blocker.detail}
+
+  defp html(nil), do: nil
+  defp html(text), do: Markdown.to_html(text)
+
+  defp heading(%{kind: :asked, by: by, to: to}), do: "#{by || "Someone"} asked #{to || "someone"}"
+  defp heading(%{kind: :answered, by: by}), do: "#{by || "Someone"} answered"
+  defp heading(%{kind: :closed, by: by}), do: "#{by || "Someone"} closed the Ask unanswered"
+  defp heading(%{kind: :send_back, by: by}), do: "#{by || "Someone"} sent it back"
 
   defp timeline(%{shown?: false}), do: nil
 

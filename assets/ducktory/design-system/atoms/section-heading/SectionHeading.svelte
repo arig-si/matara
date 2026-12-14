@@ -1,10 +1,20 @@
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements'
+  import { toneText } from '../../tones'
   import { cn } from '../../utils'
 
-  let { class: className, children, ...rest }: HTMLAttributes<HTMLHeadingElement> = $props()
+  interface Props extends HTMLAttributes<HTMLHeadingElement> {
+    variant?: 'section' | 'minor'
+  }
+
+  let { variant = 'section', class: className, children, ...rest }: Props = $props()
+
+  const variants = {
+    section: 'font-display text-heading leading-tight font-bold',
+    minor: cn('text-caption font-semibold', toneText.secondary),
+  }
 </script>
 
-<h2 class={cn('font-display text-heading leading-tight font-bold', className)} {...rest} data-slot="section-heading">
+<svelte:element this={variant === 'minor' ? 'h3' : 'h2'} class={cn(variants[variant], className)} {...rest} data-slot="section-heading">
   {@render children?.()}
-</h2>
+</svelte:element>

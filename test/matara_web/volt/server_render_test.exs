@@ -164,13 +164,37 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       overBudget: false,
       items: %{done: 0, total: 2, now: nil},
       actionable: false,
+      href: "/dev/orders/o1",
       todayHref: "/orders/o1"
     }
 
-    props = %{order: order, timeline: timeline, dialog: nil, error: nil}
+    drawer = %{
+      id: "child",
+      title: "Check it",
+      state: "in_work",
+      station: "tester",
+      blocker: %{since: nil, reason: "gave up", detail: nil},
+      took: "1 h",
+      worked: "2 min",
+      waitedToStart: "under a minute",
+      waitedForReview: "under a minute",
+      spent: "$0.00",
+      budget: "$0.10",
+      outOfBudget: false,
+      request: "<p>Check <strong>all</strong> of it.</p>",
+      result: nil,
+      attachments: [%{label: "Notes", href: "/floors/f1/files/abc"}],
+      returnedAttachments: [],
+      happenings: [],
+      transcriptHref: "/items/child/transcript"
+    }
+
+    props = %{order: order, timeline: timeline, item: drawer, dialog: nil, error: nil}
     html = SSR.render("OrderSummary", props, %{})["html"]
 
-    assert html =~ ~s(href="/orders/o1?item=child")
+    assert html =~ ~s(href="/dev/orders/o1?item=child")
+    assert html =~ "<strong>all</strong>"
+    assert html =~ "The agent gave up."
     assert html =~ "builder"
     assert html =~ "Check it, tester, Blocked"
     assert html =~ "paused, out of budget"

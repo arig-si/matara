@@ -1,6 +1,6 @@
 <script lang="ts" module>
   import type { Moment } from '../../design-system'
-  import type { OrderState } from './StateBadge.svelte'
+  import type { OrderState } from '../shared/StateBadge.svelte'
 
   export interface Order {
     id: string
@@ -35,7 +35,7 @@
   import { keepFocus } from '../shared/keepFocus.svelte'
   import { navigate } from '../shared/links'
   import PromptForUserAgent from '../shared/PromptForUserAgent.svelte'
-  import StateBadge, { orderStates } from './StateBadge.svelte'
+  import StateBadge, { orderStates } from '../shared/StateBadge.svelte'
 
   interface Props {
     orders: Order[]
