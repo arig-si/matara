@@ -1,5 +1,5 @@
 defmodule MataraWeb.ScopeRefreshTest do
-  use MataraWeb.ConnCase, async: true
+  use MataraWeb.ConnCase, async: false
 
   import Phoenix.LiveViewTest
 

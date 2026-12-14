@@ -1,5 +1,5 @@
 defmodule MataraWeb.Work.WorkOrderLiveTest do
-  use MataraWeb.ConnCase, async: true
+  use MataraWeb.ConnCase, async: false
 
   import Matara.WorkOrderPageFixtures
   import Phoenix.LiveViewTest
