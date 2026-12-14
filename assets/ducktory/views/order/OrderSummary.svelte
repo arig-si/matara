@@ -44,12 +44,14 @@
   } from '../../design-system'
   import { navigate } from '../shared/links'
   import NotYet from '../shared/NotYet.svelte'
+  import NeedsYou, { type NeedsYouProps } from './NeedsYou.svelte'
   import { timelineChart, type OrderTimelineProps } from './timeline'
   import WorkItemDrawer, { type WorkItemProps } from './WorkItemDrawer.svelte'
 
   interface Props {
     order: OrderSummaryProps
     timeline: OrderTimelineProps | null
+    needsYou: NeedsYouProps | null
     item: WorkItemProps | null
     dialog: 'cancel' | 'budget' | null
     error: string | null
@@ -61,7 +63,7 @@
     onCloseItem: () => void
   }
 
-  let { order, timeline, item, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget, onCloseItem }: Props = $props()
+  let { order, timeline, needsYou, item, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget, onCloseItem }: Props = $props()
 
   const chart = $derived(timeline ? timelineChart(timeline, order.href, item?.id ?? null) : null)
 
@@ -112,7 +114,11 @@
     </Facts>
   </Card>
 
-  <NotYet missing="what needs you, the outcome and the request" href={order.todayHref} />
+  {#if needsYou}
+    <NeedsYou needs={needsYou} onRaiseBudget={() => open('budget')} onCancelOrder={() => open('cancel')} />
+  {/if}
+
+  <NotYet missing="answering, reviewing and amending, the outcome and the request" href={order.todayHref} />
 
   {#if chart}
     <Card title="Timeline" class="min-w-0 gap-medium p-3 sm:p-6">

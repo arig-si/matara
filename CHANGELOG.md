@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Show what needs you on the new Work Order page (#228)
 - Show a Work Item's drawer on the new Work Order page (#223)
 - Show a Station in a drawer on the new Floor page (#222)
 - Let a Drawer open beside the page (#224)

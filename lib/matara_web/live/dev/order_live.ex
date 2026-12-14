@@ -1,8 +1,8 @@
 defmodule MataraWeb.Dev.OrderLive do
   @moduledoc """
   The Work Order page of the new UI, at a development route until it takes over the real
-  one. It shows the summary, its actions, the timeline and, for the Work Item the URL names, a
-  drawer with its details; the rest of the page is not here yet.
+  one. It shows the summary, its actions, what needs you, the timeline and, for the Work Item
+  the URL names, a drawer with its details; the rest of the page is not here yet.
   """
 
   use MataraWeb, :live_view
@@ -14,6 +14,8 @@ defmodule MataraWeb.Dev.OrderLive do
   alias MataraWeb.Moment
   alias MataraWeb.OrderNotFoundError
   alias MataraWeb.Work.WorkOrderLive.Data.Gantt
+  alias MataraWeb.Work.WorkOrderLive.Data.NeedsYou
+  alias MataraWeb.Work.WorkOrderLive.Data.Outcome
   alias MataraWeb.Work.WorkOrderLive.Data.Source
   alias MataraWeb.Work.WorkOrderLive.Data.Summary
   alias MataraWeb.Work.WorkOrderLive.Data.WorkItem
@@ -99,7 +101,16 @@ defmodule MataraWeb.Dev.OrderLive do
       <LiveSvelte.svelte
         name="OrderSummary"
         id="order-summary"
-        props={%{order: @order, timeline: @timeline, item: @item, dialog: @dialog, error: @error}}
+        props={
+          %{
+            order: @order,
+            timeline: @timeline,
+            needsYou: @needs_you,
+            item: @item,
+            dialog: @dialog,
+            error: @error
+          }
+        }
         socket={@socket}
       />
     </Layouts.shell>
@@ -142,7 +153,14 @@ defmodule MataraWeb.Dev.OrderLive do
   defp read(%{assigns: %{current_scope: scope, order_id: id, item_id: item_id}}) do
     with {:ok, source} <- Source.load(scope, id, item_id) do
       {:ok,
-       {Summary.build(source), hd(source.events).at, Gantt.build(source), WorkItem.build(source)}}
+       %{
+         summary: Summary.build(source),
+         submitted_at: hd(source.events).at,
+         gantt: Gantt.build(source),
+         work_item: WorkItem.build(source),
+         needs_you: NeedsYou.build(source),
+         outcome: Outcome.build(source)
+       }}
     end
   end
 
@@ -153,13 +171,14 @@ defmodule MataraWeb.Dev.OrderLive do
     end
   end
 
-  defp assign_summary(socket, {summary, submitted_at, gantt, work_item}) do
+  defp assign_summary(socket, %{summary: summary} = read) do
     socket =
       assign(socket,
         summary: summary,
-        order: props(summary, submitted_at, socket.assigns.order_id),
-        timeline: timeline(gantt),
-        item: item(work_item),
+        order: props(summary, read.submitted_at, socket.assigns.order_id),
+        timeline: timeline(read.gantt),
+        needs_you: needs_you(summary, read.needs_you, read.outcome),
+        item: item(read.work_item),
         page_title: summary.title
       )
 
@@ -214,6 +233,64 @@ defmodule MataraWeb.Dev.OrderLive do
       actionable: actionable?(summary),
       href: "/dev/orders/#{order_id}",
       todayHref: ~p"/orders/#{order_id}"
+    }
+  end
+
+  defp needs_you(%{actionable?: false}, _needs, _outcome), do: nil
+  defp needs_you(%{ended_at: %DateTime{}}, _needs, _outcome), do: nil
+
+  defp needs_you(_summary, needs, outcome) do
+    now = DateTime.utc_now()
+
+    %{
+      asks:
+        for ask <- needs.asks do
+          %{
+            id: ask.id,
+            station: ask.station,
+            asked: Moment.props(ask.asked_at, now),
+            textSanitizedHtml: sanitized_html(ask.text),
+            stoppedTitle: ask.stopped_title
+          }
+        end,
+      outOfBudget: out_of_budget(needs.out_of_budget, now),
+      delivery: delivery(needs.delivery, outcome, now),
+      pushedBack: pushed_back(needs.pushed_back, now)
+    }
+  end
+
+  defp out_of_budget(nil, _now), do: nil
+
+  defp out_of_budget(budget, now) do
+    %{
+      spent: Money.format(budget.spent_nano),
+      budget: Money.format(budget.budget_nano),
+      paused: Moment.props(budget.paused_at, now),
+      stopped: budget.stopped
+    }
+  end
+
+  defp delivery(nil, _outcome, _now), do: nil
+
+  defp delivery(delivery, outcome, now) do
+    %{
+      station: delivery.station,
+      attempt: delivery.attempt,
+      returned: Moment.props(delivery.returned_at, now),
+      resultSanitizedHtml: sanitized_html(outcome.result),
+      attachments: outcome.attachments
+    }
+  end
+
+  defp pushed_back(nil, _now), do: nil
+
+  defp pushed_back(round, now) do
+    %{
+      station: round.station,
+      pushed: Moment.props(round.at, now),
+      round: round.round,
+      rounds: round.rounds,
+      textSanitizedHtml: sanitized_html(round.text || "")
     }
   end
 
