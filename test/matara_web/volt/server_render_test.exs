@@ -388,8 +388,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       overBudget: false,
       items: %{done: 0, total: 2, now: nil},
       actionable: false,
-      href: "/dev/orders/o1",
-      todayHref: "/orders/o1"
+      href: "/dev/orders/o1"
     }
 
     drawer = %{
@@ -430,8 +429,6 @@ defmodule MataraWeb.Volt.ServerRenderTest do
         station: "builder",
         attempt: 1,
         returned: %{datetime: "2026-12-02T11:00:00Z", label: "Just now", exact: "Dec 2"},
-        resultSanitizedHtml: "<p>All done.</p>",
-        attachments: [],
         acceptError: nil,
         rejectError: "Say what should change before rejecting it."
       },
@@ -447,10 +444,48 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       }
     }
 
+    moment = %{datetime: "2026-12-02T11:00:00Z", label: "Just now", exact: "Dec 2"}
+
+    outcome = %{
+      status: "delivered",
+      attempt: 2,
+      delivered: moment,
+      decided: nil,
+      resultSanitizedHtml: "<p>All done.</p>",
+      attachments: [],
+      cancelReason: nil,
+      rejected: [
+        %{
+          attempt: 1,
+          delivered: moment,
+          decided: moment,
+          resultSanitizedHtml: "<p>Half done.</p>",
+          reason: "Add the links"
+        }
+      ]
+    }
+
+    request = %{
+      requestSanitizedHtml: "<p>Build the thing.</p>",
+      understandingSanitizedHtml: "<p>A page.</p>",
+      rounds: [
+        %{
+          round: 1,
+          rounds: 5,
+          pushed: moment,
+          textSanitizedHtml: "<p>Which port?</p>",
+          replied: moment,
+          replySanitizedHtml: "<p>Port 80.</p>"
+        }
+      ]
+    }
+
     props = %{
       order: order,
       timeline: timeline,
       needsYou: needs_you,
+      outcome: outcome,
+      request: request,
       item: drawer,
       dialog: nil,
       error: nil
@@ -465,6 +500,11 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ "Which hostname?"
     assert html =~ "Send back to the Floor"
     assert html =~ "Delivered. Review the result."
+    assert html =~ ~s(href="#outcome")
+    assert html =~ "All done."
+    assert html =~ "Why you rejected it"
+    assert html =~ "Build the thing."
+    assert html =~ "Earlier round with the Floor"
     assert html =~ "Say what should change before rejecting it."
     assert html =~ "<em>pond</em>"
     assert html =~ "Stopped until you answer: Check it"

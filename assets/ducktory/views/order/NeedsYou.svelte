@@ -1,6 +1,5 @@
 <script lang="ts" module>
   import type { Moment, SanitizedHtml } from '../../design-system'
-  import type { AttachmentProps } from './Attachments.svelte'
 
   export interface NeedsYouProps {
     asks: {
@@ -17,8 +16,6 @@
       station: string | null
       attempt: number
       returned: Moment
-      resultSanitizedHtml: SanitizedHtml | null
-      attachments: AttachmentProps[]
       acceptError: string | null
       rejectError: string | null
     } | null
@@ -41,12 +38,12 @@
     BlockStack,
     Button,
     Card,
-    Expandable,
     Field,
     FieldError,
     FieldLabel,
     InlineStack,
     Input,
+    Link,
     Prose,
     SecondaryText,
     SectionHeading,
@@ -54,7 +51,6 @@
     Timestamp,
   } from '../../design-system'
   import { keepFocus } from '../shared/keepFocus.svelte'
-  import Attachments from './Attachments.svelte'
   import { createCardForms } from './cardForms.svelte'
 
   interface Props {
@@ -192,16 +188,8 @@
     {@const form = deliveryForm(delivery)}
     <Card tone="attention" title="Delivered. Review the result.">
       <SecondaryText>
-        {delivery.station ?? 'The Floor'} delivered attempt {delivery.attempt} · <Timestamp {...delivery.returned} />
+        {delivery.station ?? 'The Floor'} delivered attempt {delivery.attempt} · <Timestamp {...delivery.returned} /> · <Link href="#outcome">The result is below</Link>
       </SecondaryText>
-      {#if delivery.resultSanitizedHtml}
-        <Expandable moreLabel="Show the full result">
-          <Prose sanitizedHtml={delivery.resultSanitizedHtml} />
-        </Expandable>
-      {:else}
-        <SecondaryText>No result was written.</SecondaryText>
-      {/if}
-      <Attachments label="Attachments" attachments={delivery.attachments} />
       <BlockStack gap="small" align="start">
         {#if delivery.acceptError}<Alert tone="destructive">{delivery.acceptError}</Alert>{/if}
         <Button size="sm" disabled={forms.busy(form)} onclick={() => accept(delivery)}>Accept</Button>
