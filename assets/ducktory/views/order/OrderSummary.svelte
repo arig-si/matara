@@ -63,9 +63,12 @@
     onCloseItem: () => void
     onAnswerAsk: (id: string, answer: string) => Promise<unknown>
     onClearAskError: (id: string) => void
+    onAcceptDelivery: () => Promise<unknown>
+    onRejectDelivery: (reason: string) => Promise<unknown>
+    onClearRejectError: () => void
   }
 
-  let { order, timeline, needsYou, item, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget, onCloseItem, onAnswerAsk, onClearAskError }: Props = $props()
+  let { order, timeline, needsYou, item, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget, onCloseItem, onAnswerAsk, onClearAskError, onAcceptDelivery, onRejectDelivery, onClearRejectError }: Props = $props()
 
   const chart = $derived(timeline ? timelineChart(timeline, order.href, item?.id ?? null) : null)
 
@@ -123,10 +126,13 @@
       onCancelOrder={() => open('cancel')}
       {onAnswerAsk}
       {onClearAskError}
+      {onAcceptDelivery}
+      {onRejectDelivery}
+      {onClearRejectError}
     />
   {/if}
 
-  <NotYet missing="reviewing and amending, the outcome and the request" href={order.todayHref} />
+  <NotYet missing="amending, the outcome and the request" href={order.todayHref} />
 
   {#if chart}
     <Card title="Timeline" class="min-w-0 gap-medium p-3 sm:p-6">

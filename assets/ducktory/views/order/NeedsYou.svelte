@@ -19,6 +19,8 @@
       returned: Moment
       resultSanitizedHtml: SanitizedHtml | null
       attachments: AttachmentProps[]
+      acceptError: string | null
+      rejectError: string | null
     } | null
     pushedBack: { station: string | null; pushed: Moment; round: number; rounds: number; textSanitizedHtml: SanitizedHtml } | null
   }
@@ -50,12 +52,35 @@
     onCancelOrder: () => void
     onAnswerAsk: (id: string, answer: string) => Promise<unknown>
     onClearAskError: (id: string) => void
+    onAcceptDelivery: () => Promise<unknown>
+    onRejectDelivery: (reason: string) => Promise<unknown>
+    onClearRejectError: () => void
   }
 
-  let { needs, onRaiseBudget, onCancelOrder, onAnswerAsk, onClearAskError }: Props = $props()
+  let { needs, onRaiseBudget, onCancelOrder, onAnswerAsk, onClearAskError, onAcceptDelivery, onRejectDelivery, onClearRejectError }: Props = $props()
 
   let drafts = $state<Record<string, string>>({})
   let sending = $state<Record<string, boolean>>({})
+  let reason = $state('')
+  let deciding = $state(false)
+
+  $effect(() => {
+    if (!needs.delivery) reason = ''
+  })
+
+  async function decide(send: () => Promise<unknown>) {
+    deciding = true
+    try {
+      await send()
+    } finally {
+      deciding = false
+    }
+  }
+
+  function reject(event: SubmitEvent) {
+    event.preventDefault()
+    decide(() => onRejectDelivery(reason))
+  }
 
   keepFocus(() => needs.asks.map((ask) => ask.id).join())
 
@@ -103,6 +128,25 @@
         <SecondaryText>No result was written.</SecondaryText>
       {/if}
       <Attachments label="Attachments" attachments={delivery.attachments} />
+      <BlockStack gap="small" align="start">
+        {#if delivery.acceptError}<Alert tone="destructive">{delivery.acceptError}</Alert>{/if}
+        <Button size="sm" disabled={deciding} onclick={() => decide(onAcceptDelivery)}>Accept</Button>
+      </BlockStack>
+      <form autocomplete="off" onsubmit={reject}>
+        <BlockStack gap="small" align="start">
+          <Field class="w-full" invalid={delivery.rejectError ? true : undefined}>
+            <FieldLabel>What should change?</FieldLabel>
+            <Textarea
+              id="reject-reason"
+              bind:value={reason}
+              aria-invalid={delivery.rejectError ? 'true' : undefined}
+              oninput={() => delivery.rejectError && onClearRejectError()}
+            />
+            <FieldError match={!!delivery.rejectError}>{delivery.rejectError}</FieldError>
+          </Field>
+          <Button type="submit" size="sm" variant="outline" disabled={deciding}>Reject</Button>
+        </BlockStack>
+      </form>
     </Card>
   {/if}
 

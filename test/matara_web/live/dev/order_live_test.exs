@@ -294,6 +294,72 @@ defmodule MataraWeb.Dev.OrderLiveTest do
     end
   end
 
+  describe "reviewing a delivery" do
+    setup ctx do
+      commit(ctx.runner, ctx.order.root_item_id)
+      deliver(ctx.runner, ctx.order.root_item_id)
+      :ok
+    end
+
+    test "accepting ends the Work Order", ctx do
+      view = open(ctx)
+      assert %{"delivery" => %{"acceptError" => nil, "rejectError" => nil}} = needs_you(view)
+
+      render_hook(view, "accept_delivery", %{})
+      settle(ctx)
+
+      assert state(ctx) == "accepted"
+      assert needs_you(view) == nil
+    end
+
+    test "rejecting sends it back with the reason", ctx do
+      view = open(ctx)
+
+      render_hook(view, "reject_delivery", %{"reason" => "Add the links"})
+      settle(ctx)
+
+      assert state(ctx) == "in_work"
+      assert %{"delivery" => nil} = needs_you(view)
+    end
+
+    test "refuses a rejection without a reason, until it is edited", ctx do
+      view = open(ctx)
+
+      render_hook(view, "reject_delivery", %{"reason" => " "})
+
+      assert %{"delivery" => %{"rejectError" => "Say what should change before rejecting it."}} =
+               needs_you(view)
+
+      render_hook(view, "clear_reject_error", %{})
+
+      assert %{"delivery" => %{"rejectError" => nil}} = needs_you(view)
+      assert state(ctx) == "in_review"
+    end
+
+    test "sends nothing when the delivery was already decided", ctx do
+      view = open(ctx)
+
+      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "reject", %{"reason" => "No"})
+      settle(ctx)
+
+      render_hook(view, "accept_delivery", %{})
+
+      assert state(ctx) == "in_work"
+      assert %{"delivery" => nil} = needs_you(view)
+    end
+
+    test "is refused to someone who may only look", ctx do
+      conn = log_in_user(build_conn(), AcceptanceFixtures.user(:viewer))
+      settle(ctx)
+      {:ok, view, _html} = live(conn, ~p"/dev/orders/#{ctx.order.id}")
+
+      render_hook(view, "accept_delivery", %{})
+      render_hook(view, "reject_delivery", %{"reason" => "No"})
+
+      assert state(ctx) == "in_review"
+    end
+  end
+
   describe "the Work Item drawer" do
     test "is closed until the URL names a Work Item of this Work Order", ctx do
       assert props(open(ctx))["item"] == nil
