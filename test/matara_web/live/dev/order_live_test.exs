@@ -125,6 +125,106 @@ defmodule MataraWeb.Dev.OrderLiveTest do
     end
   end
 
+  describe "what needs you" do
+    test "is empty when nothing waits", ctx do
+      assert %{
+               "asks" => [],
+               "outOfBudget" => nil,
+               "delivery" => nil,
+               "pushedBack" => nil
+             } = needs_you(open(ctx))
+    end
+
+    test "shows an open Ask live, with its markdown rendered", ctx do
+      root_id = ctx.order.root_item_id
+      commit(ctx.runner, root_id)
+      view = open(ctx)
+
+      {:ok, _} =
+        Work.post_ask(ctx.runner, root_id, %{"text" => "Which **release**?", "wait" => true})
+
+      settle(ctx)
+
+      assert %{
+               "asks" => [
+                 %{
+                   "station" => "builder",
+                   "textSanitizedHtml" => text,
+                   "stoppedTitle" => "Ship the page",
+                   "asked" => %{"datetime" => _}
+                 }
+               ]
+             } = needs_you(view)
+
+      assert text =~ "<strong>release</strong>"
+    end
+
+    test "shows that the budget is spent", ctx do
+      spend_after_commit(ctx, 1_010_000_000)
+
+      assert %{
+               "outOfBudget" => %{
+                 "spent" => "$1.01",
+                 "budget" => "$1.00",
+                 "stopped" => ["builder"],
+                 "paused" => %{"datetime" => _}
+               }
+             } = needs_you(open(ctx))
+    end
+
+    test "shows a delivery with its result and attachments", ctx do
+      root_id = ctx.order.root_item_id
+      commit(ctx.runner, root_id)
+
+      {:ok, _} =
+        Work.act(ctx.runner, root_id, "return", %{
+          "result" => "# Done",
+          "attachments" => [%{"label" => "Notes", "url" => "https://example.com/notes"}]
+        })
+
+      assert %{
+               "delivery" => %{
+                 "station" => "builder",
+                 "attempt" => 1,
+                 "resultSanitizedHtml" => "<h3>Done</h3>" <> _,
+                 "attachments" => [%{"label" => "Notes", "href" => "https://example.com/notes"}]
+               }
+             } = needs_you(open(ctx))
+    end
+
+    test "shows what was pushed back", ctx do
+      {:ok, _} =
+        Work.act(ctx.runner, ctx.order.root_item_id, "push_back", %{"reasons" => "Which one?"})
+
+      assert %{
+               "pushedBack" => %{
+                 "station" => "builder",
+                 "round" => 1,
+                 "textSanitizedHtml" => "<p>Which one?</p>" <> _
+               }
+             } = needs_you(open(ctx))
+    end
+
+    test "is left out for someone who may only look", ctx do
+      conn = log_in_user(build_conn(), AcceptanceFixtures.user(:viewer))
+      spend_after_commit(ctx, 1_010_000_000)
+      settle(ctx)
+
+      {:ok, view, _html} = live(conn, ~p"/dev/orders/#{ctx.order.id}")
+
+      assert props(view)["needsYou"] == nil
+    end
+
+    test "is left out once the Work Order has ended", ctx do
+      view = open(ctx)
+
+      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
+      settle(ctx)
+
+      assert needs_you(view) == nil
+    end
+  end
+
   describe "the Work Item drawer" do
     test "is closed until the URL names a Work Item of this Work Order", ctx do
       assert props(open(ctx))["item"] == nil
@@ -350,6 +450,8 @@ defmodule MataraWeb.Dev.OrderLiveTest do
   defp timeline(view), do: props(view)["timeline"]
 
   defp item(view), do: props(view)["item"]
+
+  defp needs_you(view), do: props(view)["needsYou"]
 
   defp spend_after_commit(ctx, nano) do
     commit(ctx.runner, ctx.order.root_item_id)

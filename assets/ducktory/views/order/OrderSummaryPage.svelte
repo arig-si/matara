@@ -4,17 +4,19 @@
   import OrderSummary, { type OrderSummaryProps } from './OrderSummary.svelte'
   import type { OrderTimelineProps } from './timeline'
   import type { WorkItemProps } from './WorkItemDrawer.svelte'
+  import type { NeedsYouProps } from './NeedsYou.svelte'
 
   interface Props {
     order: OrderSummaryProps
     timeline: OrderTimelineProps | null
+    needsYou: NeedsYouProps | null
     item: WorkItemProps | null
     dialog: 'cancel' | 'budget' | null
     error: string | null
     live?: Live
   }
 
-  let { order, timeline, item, dialog, error, live }: Props = $props()
+  let { order, timeline, needsYou, item, dialog, error, live }: Props = $props()
 
   const { patch } = useLiveNavigation()
 </script>
@@ -22,6 +24,7 @@
 <OrderSummary
   {order}
   {timeline}
+  {needsYou}
   {item}
   {dialog}
   {error}

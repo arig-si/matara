@@ -329,12 +329,39 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       transcriptHref: "/items/child/transcript"
     }
 
-    props = %{order: order, timeline: timeline, item: drawer, dialog: nil, error: nil}
+    needs_you = %{
+      asks: [
+        %{
+          id: "ask1",
+          station: "tester",
+          asked: %{datetime: "2026-12-02T11:00:00Z", label: "Just now", exact: "Dec 2"},
+          textSanitizedHtml: "<p>Which <em>pond</em>?</p>",
+          stoppedTitle: "Check it"
+        }
+      ],
+      outOfBudget: %{spent: "$1.01", budget: "$1.00", paused: nil, stopped: ["builder"]},
+      delivery: nil,
+      pushedBack: nil
+    }
+
+    props = %{
+      order: order,
+      timeline: timeline,
+      needsYou: needs_you,
+      item: drawer,
+      dialog: nil,
+      error: nil
+    }
+
     html = SSR.render("OrderSummary", props, %{})["html"]
 
     assert html =~ ~s(href="/dev/orders/o1?item=child")
     assert html =~ "<strong>all</strong>"
     assert html =~ "The agent gave up."
+    assert html =~ "tester asks"
+    assert html =~ "<em>pond</em>"
+    assert html =~ "Stopped until you answer: Check it"
+    assert html =~ "Stopped unfinished: builder"
     assert html =~ "lucide-paperclip"
     refute html =~ "drawer-backdrop"
     assert html =~ ~s(data-phx-link-state="replace")
