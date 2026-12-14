@@ -1,11 +1,14 @@
 defmodule MataraWeb.HomeLive do
   @moduledoc """
-  The home page.
+  The home page. A visitor is sent to the log in page.
   """
 
   use MataraWeb, :live_view
 
   @impl true
+  def mount(_params, _session, %{assigns: %{current_scope: nil}} = socket),
+    do: {:ok, push_navigate(socket, to: ~p"/users/log-in")}
+
   def mount(_params, _session, socket), do: {:ok, socket}
 
   @impl true
@@ -15,14 +18,7 @@ defmodule MataraWeb.HomeLive do
       <LiveSvelte.svelte
         name="Home"
         id="home"
-        props={
-          %{
-            signedIn: !!@current_scope,
-            floorsHref: ~p"/floors",
-            ordersHref: ~p"/orders",
-            logInHref: ~p"/users/log-in"
-          }
-        }
+        props={%{floorsHref: ~p"/floors", ordersHref: ~p"/orders"}}
         socket={@socket}
       />
     </Layouts.shell>

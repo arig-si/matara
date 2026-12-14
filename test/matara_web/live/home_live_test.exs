@@ -5,23 +5,30 @@ defmodule MataraWeb.HomeLiveTest do
   import Phoenix.LiveViewTest
 
   describe "home" do
-    test "offers a visitor to log in", %{conn: conn} do
-      assert {:ok, view, _html} = live(conn, ~p"/")
-
-      assert props(view, "Home") == %{
-               "signedIn" => false,
-               "floorsHref" => "/floors",
-               "ordersHref" => "/orders",
-               "logInHref" => "/users/log-in"
-             }
+    test "sends a visitor to log in", %{conn: conn} do
+      assert {:error, {:live_redirect, %{to: "/users/log-in"}}} = live(conn, ~p"/")
     end
 
-    test "knows a signed-in user", %{conn: conn} do
+    test "keeps the log out notice on the way there", %{conn: conn} do
+      conn = conn |> log_in_user(user_fixture()) |> delete(~p"/users/log-out")
+      assert redirected_to(conn) == ~p"/"
+
+      conn = get(recycle(conn), ~p"/")
+      assert redirected_to(conn) == ~p"/users/log-in"
+
+      assert {:ok, view, _html} = live(recycle(conn), ~p"/users/log-in")
+
+      assert %{"info" => "Logged out successfully."} =
+               LiveSvelte.Test.get_svelte(view, name: "PageNotices").props["flash"]
+    end
+
+    test "links a signed-in user to Floors and Work Orders", %{conn: conn} do
       assert {:ok, view, _html} = live(log_in_user(conn, user_fixture()), ~p"/")
 
-      assert %{"signedIn" => true} = props(view, "Home")
+      assert LiveSvelte.Test.get_svelte(view, name: "Home").props == %{
+               "floorsHref" => "/floors",
+               "ordersHref" => "/orders"
+             }
     end
   end
-
-  defp props(view, name), do: LiveSvelte.Test.get_svelte(view, name: name).props
 end
