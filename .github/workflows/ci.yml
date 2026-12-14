@@ -63,8 +63,7 @@ jobs:
 
       - run: mix deps.get
       - run: mix compile --warnings-as-errors
-
-      - run: mix assets.setup
+      - run: mix matara.assets.install_npm
 
       - name: Hash asset inputs
         id: asset-inputs
@@ -82,8 +81,9 @@ jobs:
             priv/svelte/server.js
           key: assets-${{ runner.os }}-${{ steps.asset-inputs.outputs.hash }}
 
-      - run: mix assets.build
+      - name: Build assets
         if: steps.assets.outputs.cache-hit != 'true'
+        run: mix 'do' tailwind.install --if-missing + esbuild.install --if-missing + assets.build
 
       - run: mix test --warnings-as-errors
 
