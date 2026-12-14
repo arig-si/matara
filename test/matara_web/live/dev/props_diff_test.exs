@@ -4,7 +4,9 @@ defmodule MataraWeb.Dev.PropsDiffTest do
   import Matara.WorkOrderPageFixtures
   import Phoenix.LiveViewTest
 
+  alias Matara.Access.Scope
   alias Matara.CrossContext
+  alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.SvelteClient
 
@@ -54,6 +56,34 @@ defmodule MataraWeb.Dev.PropsDiffTest do
     patched = SvelteClient.patch(before, view)
     assert patched["order"]["step"]["current"] == "Cancelled"
     refute patched["order"]["actionable"]
+    assert patched == mounted(ctx, ~p"/dev/orders/#{order.id}", "OrderSummary")
+  end
+
+  test "a timeline that ends reaches the Work Order page as a patch", ctx do
+    order = submit(ctx)
+    runner = runner(ctx, order.root_item_id)
+    commit(runner, order.root_item_id)
+    work(ctx, runner, order.root_item_id)
+
+    {:ok, _} =
+      Runtime.report_session(Scope.system(), order.root_item_id, %{
+        "status" => "gave_up",
+        "run" => 1,
+        "reason" => "Station setup failed."
+      })
+
+    settle(ctx)
+
+    {:ok, view, _html} = live(ctx.conn, ~p"/dev/orders/#{order.id}")
+    before = SvelteClient.watch(view, "OrderSummary")
+    assert [%{"endedAt" => nil}] = before["timeline"]["items"]
+
+    {:ok, _} = Work.act(ctx.customer, order.root_item_id, "cancel", %{})
+    settle(ctx)
+
+    patched = SvelteClient.patch(before, view)
+    assert [%{"endedAt" => ended_at}] = patched["timeline"]["items"]
+    assert is_integer(ended_at)
     assert patched == mounted(ctx, ~p"/dev/orders/#{order.id}", "OrderSummary")
   end
 
