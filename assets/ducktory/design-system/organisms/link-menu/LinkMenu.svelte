@@ -12,7 +12,6 @@
   import type { Snippet } from 'svelte'
   import { ChevronDownIcon } from '@lucide/svelte'
   import { Menu, MenuContent, MenuItem, MenuTrigger } from '../../molecules/menu'
-  import { buttonVariants } from '../../atoms/button'
 
   interface Props {
     label: string
@@ -25,17 +24,17 @@
 </script>
 
 <Menu>
-  <MenuTrigger class={buttonVariants({ variant: 'outline', size: 'sm' })}>{label} <ChevronDownIcon aria-hidden="true" /></MenuTrigger>
+  <MenuTrigger variant="outline" size="sm">{label} <ChevronDownIcon aria-hidden="true" /></MenuTrigger>
   <MenuContent class="max-h-80 min-w-32 overflow-y-auto">
     {#each items as entry (entry.id)}
-      <MenuItem value={entry.id} class="whitespace-nowrap aria-[current=page]:font-bold">
+      <MenuItem value={entry.id} current={entry.current} class="whitespace-nowrap">
         {#snippet render({ props })}
-          <a {...props} {...entry.link} aria-current={entry.current ? 'page' : undefined}>{@render item(entry)}</a>
+          <a {...entry.link} {...props}>{@render item(entry)}</a>
         {/snippet}
       </MenuItem>
     {/each}
     {#if more}
-      <MenuItem value="more" closeOnSelect={false} class="font-semibold underline decoration-brand decoration-2 underline-offset-4" onSelect={more.onSelect}>
+      <MenuItem value="more" closeOnSelect={false} looksLikeLink onSelect={more.onSelect}>
         {more.label}
       </MenuItem>
     {/if}

@@ -12,7 +12,6 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   alias Matara.Work.Events.WorkItemCommitted
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkItemPaused
-  alias Matara.Work.Events.WorkItemProfileChanged
   alias Matara.Work.Events.WorkItemPushedBack
   alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemResumed
@@ -113,9 +112,6 @@ defmodule Matara.Work.WorkOrder.WorkItem do
 
   def apply_event(%__MODULE__{} = item, %WorkItemResumed{} = event),
     do: update(item, state: event.state)
-
-  def apply_event(%__MODULE__{} = item, %WorkItemProfileChanged{} = event),
-    do: update(item, profile: event.profile)
 
   def apply_event(%__MODULE__{} = item, %WorkItemWorkerAssigned{} = event),
     do: update(item, worker: event.worker)

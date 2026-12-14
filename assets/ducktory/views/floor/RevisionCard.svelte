@@ -21,7 +21,7 @@
 </script>
 
 <script lang="ts">
-  import { Card, CardTitle, LinkMenu, NodeTree, SecondaryText, SectionHeading, Separator } from '../../design-system'
+  import { Card, CardSection, LinkMenu, NodeTree, SecondaryText, SectionHeading } from '../../design-system'
   import { patch } from '../shared/links'
   import DefaultMark from './DefaultMark.svelte'
   import RevisionMarks from './RevisionMarks.svelte'
@@ -32,14 +32,13 @@
   const choices = $derived(revision.choices.map((choice) => ({ ...choice, link: patch(choice.href) })))
 </script>
 
-<Card id="floor-revision" class="wrap-anywhere" aria-labelledby="floor-revision-title">
-  <header class="flex flex-wrap items-center justify-between gap-3">
-    <div class="flex flex-wrap items-center gap-2">
-      <SectionHeading id="floor-revision-title">Revision {revision.number}</SectionHeading>
+<Card id="floor-revision">
+  <SectionHeading title="Revision {revision.number}" titleId="floor-revision-title">
+    {#snippet marks()}
       <RevisionMarks frozen={revision.frozen} />
       {#if revision.isDefault}<DefaultMark />{/if}
-    </div>
-    <nav aria-label="Revisions">
+    {/snippet}
+    {#snippet actions()}
       <LinkMenu
         label="Switch Revision"
         items={choices}
@@ -51,16 +50,14 @@
           {#if choice.isDefault}<DefaultMark />{/if}
         {/snippet}
       </LinkMenu>
-    </nav>
-  </header>
+    {/snippet}
+  </SectionHeading>
 
-  <section id="floor-shape" aria-labelledby="floor-shape-title" class="flex flex-col gap-3">
-    <Separator />
-    <CardTitle id="floor-shape-title">Shape</CardTitle>
+  <CardSection title="Shape">
     {#if revision.shape}
       <NodeTree tree={toTree(revision.shape)} />
     {:else}
-      <SecondaryText id="floor-stations-none">This Revision has no Stations.</SecondaryText>
+      <SecondaryText>This Revision has no Stations.</SecondaryText>
     {/if}
-  </section>
+  </CardSection>
 </Card>

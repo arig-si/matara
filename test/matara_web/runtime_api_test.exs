@@ -1,5 +1,5 @@
 defmodule MataraWeb.RuntimeApiTest do
-  use MataraWeb.ConnCase, async: false
+  use MataraWeb.ConnCase, async: true
 
   import Ecto.Query
   import Matara.AcceptanceFixtures

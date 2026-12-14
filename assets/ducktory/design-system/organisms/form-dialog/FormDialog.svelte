@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import Button from '../../atoms/button/Button.svelte'
+  import InlineStack from '../../atoms/inline-stack/InlineStack.svelte'
+  import Separator from '../../atoms/separator/Separator.svelte'
   import type { ButtonVariant } from '../../atoms/button/variants'
   import Alert from '../../molecules/alert/Alert.svelte'
   import Dialog from '../../molecules/dialog/Dialog.svelte'
@@ -21,7 +23,7 @@
     onClose: () => void
     onCancel?: () => void
     children?: Snippet
-    footer?: Snippet
+    secondaryAction?: Snippet
   }
 
   let {
@@ -36,7 +38,7 @@
     onClose,
     onCancel = onClose,
     children,
-    footer,
+    secondaryAction,
   }: Props = $props()
 
   let busy = $state(false)
@@ -66,13 +68,16 @@
       {#if description}<DialogDescription>{@render description()}</DialogDescription>{/if}
     </DialogHeader>
     {#if error}<Alert tone="destructive">{error}</Alert>{/if}
-    <form class="flex flex-col gap-4" autocomplete="off" onsubmit={submit}>
+    <form class="flex flex-col gap-large" autocomplete="off" onsubmit={submit}>
       {@render children?.()}
-      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div class="flex flex-col-reverse gap-small sm:flex-row sm:justify-end">
         <Button variant="outline" onclick={onCancel}>{cancelLabel}</Button>
         <Button type="submit" variant={submitVariant} disabled={busy}>{submitLabel}</Button>
       </div>
     </form>
-    {@render footer?.()}
+    {#if secondaryAction}
+      <Separator />
+      <InlineStack>{@render secondaryAction()}</InlineStack>
+    {/if}
   </DialogContent>
 </Dialog>

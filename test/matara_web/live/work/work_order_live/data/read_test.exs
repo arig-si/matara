@@ -1,5 +1,5 @@
 defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
-  use Matara.DataCase, async: false
+  use Matara.DataCase, async: true
 
   import Matara.WorkOrderPageFixtures
 

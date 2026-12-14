@@ -39,12 +39,15 @@
     StepLine,
     Textarea,
     Timestamp,
+    TimelineCard,
   } from '../../design-system'
   import { navigate } from '../shared/links'
   import NotYet from '../shared/NotYet.svelte'
+  import { timelineChart, type OrderTimelineProps } from './timeline'
 
   interface Props {
     order: OrderSummaryProps
+    timeline: OrderTimelineProps | null
     dialog: 'cancel' | 'budget' | null
     error: string | null
     onOpenDialog: (dialog: 'cancel' | 'budget') => void
@@ -54,7 +57,9 @@
     onChangeBudget: (budget: string) => Promise<unknown>
   }
 
-  let { order, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget }: Props = $props()
+  let { order, timeline, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget }: Props = $props()
+
+  const chart = $derived(timeline ? timelineChart(timeline, order.todayHref) : null)
 
   let reason = $state('')
   let budget = $state('')
@@ -85,7 +90,7 @@
     </PageHeader>
   {/snippet}
 
-  <Card class="wrap-anywhere">
+  <Card>
     <CardDescription>
       <Link {...navigate(order.floor.href)}>{order.floor.name}</Link>
       · {order.submission}, <Timestamp {...order.submitted} />
@@ -96,14 +101,27 @@
         {#if order.state.ended}<Timestamp {...order.state.ended} />{/if}
       {/snippet}
       <Fact label={order.state.label} value={order.state.duration ?? endedAt} note={order.state.note ?? undefined} />
-      <Fact label="Spent" value="{order.spent} of {order.budget}" note={order.overBudget ? 'Over budget' : undefined} flagged={order.overBudget} class="min-w-44">
+      <Fact label="Spent" value="{order.spent} of {order.budget}" note={order.overBudget ? 'Over budget' : undefined} flagged={order.overBudget}>
         <Progress label="Budget spent" value={order.percentSpent} valueText="{order.spent} of {order.budget}" tone={order.overBudget ? 'warning' : 'brand'} />
       </Fact>
       <Fact label="Work Items" value="{order.items.done} of {order.items.total} done" note={order.items.now ? `Now: ${order.items.now}` : undefined} />
     </Facts>
   </Card>
 
-  <NotYet missing="what needs you, the outcome, the request and the timeline" href={order.todayHref} />
+  <NotYet missing="what needs you, the outcome, the request and the details of each Work Item" href={order.todayHref} />
+
+  {#if chart}
+    <TimelineCard
+      title="Timeline"
+      label="Timeline of this Work Order"
+      {...chart}
+      segmentLabels={{ 'on-hold': 'Blocked' }}
+      slotMinutes={5}
+      slotWidth={100}
+      laneIcons={false}
+      cornerLabel="UTC"
+    />
+  {/if}
 </Page>
 
 <FormDialog
