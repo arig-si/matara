@@ -21,7 +21,6 @@
 <script lang="ts">
   import {
     Button,
-    DetailLine,
     EmptyState,
     Link,
     Page,
@@ -31,6 +30,7 @@
     TableRow,
     TableSection,
     Timestamp,
+    SecondaryText,
   } from '../../design-system'
   import { keepFocus } from '../shared/keepFocus.svelte'
   import { navigate } from '../shared/links'
@@ -103,10 +103,10 @@
                   <StateBadge state={order.state} />
                 {/if}
                 {#if order.section === 'needs-you' && order.askCount > 0}
-                  <DetailLine>{waiting(order.askCount, 'open Ask', 'open Asks')}</DetailLine>
+                  <SecondaryText class="mt-1 block whitespace-nowrap">{waiting(order.askCount, 'open Ask', 'open Asks')}</SecondaryText>
                 {/if}
                 {#if order.section === 'needs-you' && order.approvalCount > 0}
-                  <DetailLine>{waiting(order.approvalCount, 'approval waiting', 'approvals waiting')}</DetailLine>
+                  <SecondaryText class="mt-1 block whitespace-nowrap">{waiting(order.approvalCount, 'approval waiting', 'approvals waiting')}</SecondaryText>
                 {/if}
               </TableCell>
               <TableCell>

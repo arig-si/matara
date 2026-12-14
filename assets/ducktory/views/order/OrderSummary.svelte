@@ -31,6 +31,7 @@
     FieldError,
     FieldLabel,
     FormDialog,
+    Gantt,
     Input,
     Link,
     Page,
@@ -39,7 +40,6 @@
     StepLine,
     Textarea,
     Timestamp,
-    TimelineCard,
   } from '../../design-system'
   import { navigate } from '../shared/links'
   import NotYet from '../shared/NotYet.svelte'
@@ -101,7 +101,7 @@
         {#if order.state.ended}<Timestamp {...order.state.ended} />{/if}
       {/snippet}
       <Fact label={order.state.label} value={order.state.duration ?? endedAt} note={order.state.note ?? undefined} />
-      <Fact label="Spent" value="{order.spent} of {order.budget}" note={order.overBudget ? 'Over budget' : undefined} flagged={order.overBudget}>
+      <Fact label="Spent" value="{order.spent} of {order.budget}" note={order.overBudget ? 'Over budget' : undefined} flagged={order.overBudget} class="min-w-44">
         <Progress label="Budget spent" value={order.percentSpent} valueText="{order.spent} of {order.budget}" tone={order.overBudget ? 'warning' : 'brand'} />
       </Fact>
       <Fact label="Work Items" value="{order.items.done} of {order.items.total} done" note={order.items.now ? `Now: ${order.items.now}` : undefined} />
@@ -111,16 +111,17 @@
   <NotYet missing="what needs you, the outcome, the request and the details of each Work Item" href={order.todayHref} />
 
   {#if chart}
-    <TimelineCard
-      title="Timeline"
-      label="Timeline of this Work Order"
-      {...chart}
-      segmentLabels={{ 'on-hold': 'Blocked' }}
-      slotMinutes={5}
-      slotWidth={100}
-      laneIcons={false}
-      cornerLabel="UTC"
-    />
+    <Card title="Timeline" class="min-w-0 gap-3 p-3 sm:p-6">
+      <Gantt
+        label="Timeline of this Work Order"
+        {...chart}
+        segmentLabels={{ 'on-hold': 'Blocked' }}
+        slotMinutes={5}
+        slotWidth={100}
+        laneIcons={false}
+        cornerLabel="UTC"
+      />
+    </Card>
   {/if}
 </Page>
 
