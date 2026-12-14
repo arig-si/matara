@@ -61,7 +61,7 @@
     root: { id: 'pond-lead', label: 'Head duck', link },
     branchesLabel: 'Head duck sends to',
     branches: [
-      { id: 'drainer', node: { id: 'pond-drainer', label: 'Drainer', link } },
+      { id: 'drainer', node: { id: 'pond-drainer', label: 'Drainer', link, current: true } },
       {
         id: 'gardeners',
         group: {
@@ -241,6 +241,7 @@
       {#snippet marks()}<Badge variant="success">Default</Badge>{/snippet}
       {#snippet actions()}<Button variant="outline" size="sm">Switch</Button>{/snippet}
       <CardSection title="Skills"><p>Drain, refill, repaint.</p></CardSection>
+      <CardSection title="Notes" text={'Feed the ducks at noon.\nThen count them.'} />
     </Card>
   </Panel>
 

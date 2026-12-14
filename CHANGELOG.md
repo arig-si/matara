@@ -7,6 +7,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 ### Added
 
 - Show a Work Item's drawer on the new Work Order page (#223)
+- Show a Station in a drawer on the new Floor page (#222)
 - Let a Drawer open beside the page (#224)
 - Add a Drawer to the design system (#221)
 - Add the Station shape and Revision picker to the new Floor page (#208)

@@ -27,7 +27,7 @@
   import RevisionMarks from './RevisionMarks.svelte'
   import { toTree } from './shape'
 
-  let { revision, onMore }: { revision: RevisionCardProps; onMore: () => void } = $props()
+  let { revision, openStationId, onMore }: { revision: RevisionCardProps; openStationId: string | null; onMore: () => void } = $props()
 
   const choices = $derived(revision.choices.map((choice) => ({ ...choice, link: patch(choice.href) })))
 </script>
@@ -54,7 +54,7 @@
 
   <CardSection title="Shape">
     {#if revision.shape}
-      <NodeTree tree={toTree(revision.shape)} />
+      <NodeTree tree={toTree(revision.shape, openStationId)} />
     {:else}
       <SecondaryText>This Revision has no Stations.</SecondaryText>
     {/if}

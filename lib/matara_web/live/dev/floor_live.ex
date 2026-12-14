@@ -1,7 +1,7 @@
 defmodule MataraWeb.Dev.FloorLive do
   @moduledoc """
   The Floor page of the new UI, at a development route until it takes over the real one.
-  It shows the summary, editing the Floor, and the chosen Revision's shape.
+  It shows the summary, editing the Floor, the chosen Revision's shape and its Stations.
   """
 
   use MataraWeb, :live_view
@@ -11,6 +11,7 @@ defmodule MataraWeb.Dev.FloorLive do
   alias MataraWeb.Floors.FloorLive.Data
   alias MataraWeb.Floors.FloorNotFoundError
   alias MataraWeb.Floors.RevisionNotFoundError
+  alias MataraWeb.Floors.StationNotFoundError
 
   @page_size 20
 
@@ -21,14 +22,17 @@ defmodule MataraWeb.Dev.FloorLive do
       CrossContext.subscribe_orders()
     end
 
-    {:ok, assign(socket, floor_id: nil, number: nil, limit: @page_size, edit: nil)}
+    {:ok,
+     assign(socket, floor_id: nil, number: nil, station_id: nil, limit: @page_size, edit: nil)}
   end
 
   @impl true
   def handle_params(%{"id" => id} = params, _uri, socket) do
-    socket = assign(socket, floor_id: id, number: revision_number(params))
+    socket =
+      assign(socket, floor_id: id, number: revision_number(params), station_id: params["station"])
 
     case read(socket) do
+      {:ok, %{station: nil}} when is_map_key(params, "station") -> raise StationNotFoundError
       {:ok, slices} -> {:noreply, assign_slices(socket, slices)}
       {:error, :floor_not_found} -> raise FloorNotFoundError
       {:error, :revision_not_found} -> raise RevisionNotFoundError
@@ -38,6 +42,11 @@ defmodule MataraWeb.Dev.FloorLive do
   @impl true
   def handle_event("more_revisions", _params, socket),
     do: {:noreply, socket |> update(:limit, &(&1 + @page_size)) |> refresh()}
+
+  def handle_event("close_station", _params, socket) do
+    %{floor_id: id, number: number} = socket.assigns
+    {:noreply, push_patch(socket, to: page_path(id, number))}
+  end
 
   def handle_event("open_edit", _params, socket) do
     case Data.Edit.open(socket.assigns.current_scope, socket.assigns.floor_id) do
@@ -97,6 +106,7 @@ defmodule MataraWeb.Dev.FloorLive do
           %{
             floor: props(@summary, @current_scope, @floor_id, @number),
             revision: revision_props(@switch, @shape, @floor_id, @number),
+            station: drawer_props(@station),
             edit: edit_props(@edit)
           }
         }
@@ -125,7 +135,13 @@ defmodule MataraWeb.Dev.FloorLive do
 
   defp read(%{assigns: assigns}),
     do:
-      Data.Read.read(assigns.current_scope, assigns.floor_id, assigns.number, assigns.limit, nil)
+      Data.Read.read(
+        assigns.current_scope,
+        assigns.floor_id,
+        assigns.number,
+        assigns.limit,
+        assigns.station_id
+      )
 
   defp refresh(socket) do
     case read(socket) do
@@ -140,13 +156,14 @@ defmodule MataraWeb.Dev.FloorLive do
   defp close_edit_of_deleted_floor(socket),
     do: socket |> assign(edit: nil) |> put_flash(:error, "This Floor no longer exists.")
 
-  defp assign_slices(socket, %{summary: summary, switch: switch, contents: contents}),
+  defp assign_slices(socket, slices),
     do:
       assign(socket,
-        summary: summary,
-        switch: switch,
-        shape: contents.shape,
-        page_title: summary.name
+        summary: slices.summary,
+        switch: slices.switch,
+        shape: slices.contents.shape,
+        station: slices.station,
+        page_title: slices.summary.name
       )
 
   defp revision_props(switch, shape, floor_id, number) do
@@ -168,7 +185,7 @@ defmodule MataraWeb.Dev.FloorLive do
             href: "/dev/floors/#{floor_id}?revision=#{item.number}"
           }
         end,
-      shape: shape && group_props(shape, &station_href(floor_id, number, &1))
+      shape: shape && group_props(shape, &page_path(floor_id, number, &1))
     }
   end
 
@@ -190,11 +207,29 @@ defmodule MataraWeb.Dev.FloorLive do
   defp station_props(station, href),
     do: %{id: station.id, label: station.title || station.name, href: href.(station.id)}
 
-  defp station_href(floor_id, number, station_id) do
-    query =
-      Enum.reject([revision: number, station: station_id], fn {_, value} -> is_nil(value) end)
+  defp drawer_props(nil), do: nil
 
-    ~p"/floors/#{floor_id}?#{query}"
+  defp drawer_props(station) do
+    %{
+      id: station.id,
+      name: station.name,
+      title: station.title,
+      job: station.job,
+      root: station.root?,
+      group: station.group,
+      profiles: Enum.map(station.profiles, &Map.take(&1, [:name, :harness, :model])),
+      skills: station.skills
+    }
+  end
+
+  defp page_path(floor_id, number, station_id \\ nil) do
+    query =
+      [revision: number, station: station_id]
+      |> Enum.reject(fn {_, value} -> is_nil(value) end)
+      |> URI.encode_query()
+
+    path = "/dev/floors/#{floor_id}"
+    if query == "", do: path, else: "#{path}?#{query}"
   end
 
   defp props(summary, scope, floor_id, number) do
