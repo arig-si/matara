@@ -1,6 +1,6 @@
 <script lang="ts">
   import { useLiveConnection, type Live } from 'live_svelte'
-  import { Alert, Toaster, toast } from '../../design-system'
+  import { ScreenNotice, Toaster, toast } from '../../design-system'
 
   interface Props {
     flash: { info?: string; error?: string }
@@ -25,6 +25,6 @@
 </script>
 
 {#if !connection.connected}
-  <Alert tone="warning" title="Connection lost" pinned>Reconnecting…</Alert>
+  <ScreenNotice tone="warning" title="Connection lost">Reconnecting…</ScreenNotice>
 {/if}
 <Toaster />

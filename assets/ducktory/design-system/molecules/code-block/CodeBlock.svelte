@@ -28,7 +28,7 @@
 </script>
 
 <div data-slot="code-block" class={cn('relative text-left', className)}>
-  <pre class={cn('p-4 pr-14 font-mono text-sm whitespace-pre-wrap text-foreground wrap-break-word', surfaceClasses.inset)}>{text}</pre>
+  <pre class={cn('p-4 pr-14 font-mono text-sm whitespace-pre-wrap text-foreground wrap-break-word', surfaceClasses.code)}>{text}</pre>
   <Button variant="ghost" size="icon-sm" class="absolute top-2.5 right-2.5" aria-label="Copy to clipboard" onclick={copy}>
     {#if outcome === 'copied'}<CheckIcon aria-hidden="true" />{:else}<CopyIcon aria-hidden="true" />{/if}
   </Button>

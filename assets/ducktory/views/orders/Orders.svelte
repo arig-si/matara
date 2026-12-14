@@ -21,12 +21,11 @@
 <script lang="ts">
   import {
     Button,
+    DetailLine,
     EmptyState,
-    InlineStack,
     Link,
     Page,
     PageHeader,
-    SecondaryText,
     Table,
     TableCell,
     TableRow,
@@ -60,18 +59,22 @@
   )
 
   const columns = [
-    { label: 'Work Order', width: 36 },
-    { label: 'Floor', width: 16 },
+    { label: 'Work Order', class: 'w-[36%]' },
+    { label: 'Floor', class: 'w-[16%]' },
     { label: 'State' },
-    { label: 'Submitted' },
-    { label: 'Ended' },
-    { label: 'Spend / Budget', align: 'right' as const, singleLine: true },
+    { label: 'Submitted', holds: 'value' as const },
+    { label: 'Ended', holds: 'value' as const },
+    { label: 'Spend / Budget', align: 'right' as const, holds: 'value' as const },
   ]
 
   const waiting = (count: number, one: string, many: string) => `Needs you · ${count} ${count === 1 ? one : many}`
 </script>
 
-<Page width="wide">
+{#snippet loadMore()}
+  <Button variant="outline" size="sm" onclick={onLoadMore}>Load more Work Orders</Button>
+{/snippet}
+
+<Page width="wide" actions={more ? loadMore : undefined}>
   {#snippet header()}
     <PageHeader title="Work Orders" />
   {/snippet}
@@ -81,18 +84,18 @@
       <PromptForUserAgent opening="Submit your first Work Order" prompt={firstWorkOrderPrompt} />
     </EmptyState>
   {:else}
-    <Table label="Work Orders" {columns} scrollsWhenNarrow>
+    <Table label="Work Orders" {columns}>
       {#each sections as section (section.key)}
         <TableSection tone={section.key === 'needs-you' ? 'attention' : 'secondary'}>
           {#snippet heading()}{section.label}{/snippet}
           {#each section.orders as order (order.id)}
             <TableRow tone={order.section === 'ended' ? 'secondary' : undefined}>
-              <TableCell breakWords>
+              <TableCell>
                 <Link id="order-link-{order.id}" {...navigate(order.href)}>
                   {order.title}
                 </Link>
               </TableCell>
-              <TableCell tone="secondary" breakWords>{order.floorName}</TableCell>
+              <TableCell tone="secondary">{order.floorName}</TableCell>
               <TableCell>
                 {#if order.section === 'ended'}
                   {orderStates[order.state].label}
@@ -100,19 +103,19 @@
                   <StateBadge state={order.state} />
                 {/if}
                 {#if order.section === 'needs-you' && order.askCount > 0}
-                  <SecondaryText ownLine>{waiting(order.askCount, 'open Ask', 'open Asks')}</SecondaryText>
+                  <DetailLine>{waiting(order.askCount, 'open Ask', 'open Asks')}</DetailLine>
                 {/if}
                 {#if order.section === 'needs-you' && order.approvalCount > 0}
-                  <SecondaryText ownLine>{waiting(order.approvalCount, 'approval waiting', 'approvals waiting')}</SecondaryText>
+                  <DetailLine>{waiting(order.approvalCount, 'approval waiting', 'approvals waiting')}</DetailLine>
                 {/if}
               </TableCell>
-              <TableCell singleLine>
+              <TableCell>
                 {#if order.created}<Timestamp id="order-submitted-{order.id}" {...order.created} />{/if}
               </TableCell>
-              <TableCell singleLine>
+              <TableCell>
                 {#if order.ended}<Timestamp id="order-ended-{order.id}" {...order.ended} />{/if}
               </TableCell>
-              <TableCell align="right" singleLine>{order.spent} / {order.budget}</TableCell>
+              <TableCell>{order.spent} / {order.budget}</TableCell>
             </TableRow>
           {/each}
         </TableSection>
@@ -120,9 +123,4 @@
     </Table>
   {/if}
 
-  {#if more}
-    <InlineStack>
-      <Button variant="outline" size="sm" onclick={onLoadMore}>Load more Work Orders</Button>
-    </InlineStack>
-  {/if}
 </Page>

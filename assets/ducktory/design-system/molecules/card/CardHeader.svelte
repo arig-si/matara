@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import type { HTMLAttributes } from 'svelte/elements'
+  import InlineStack from '../../atoms/inline-stack/InlineStack.svelte'
   import { cn } from '../../utils'
   import CardTitle from './CardTitle.svelte'
 
@@ -16,13 +17,13 @@
 
 <div data-slot="card-header" class={cn('flex flex-col gap-1.5', className)} {...rest}>
   {#if title}
-    <div class="flex flex-wrap items-center justify-between gap-medium">
-      <div class="flex flex-wrap items-center gap-small">
+    <InlineStack justify="between">
+      <InlineStack gap="small">
         <CardTitle id={titleId}>{title}</CardTitle>
         {@render marks?.()}
-      </div>
-      {#if actions}<div class="flex flex-wrap items-center gap-small">{@render actions()}</div>{/if}
-    </div>
+      </InlineStack>
+      {#if actions}<InlineStack gap="small">{@render actions()}</InlineStack>{/if}
+    </InlineStack>
   {/if}
   {@render children?.()}
 </div>

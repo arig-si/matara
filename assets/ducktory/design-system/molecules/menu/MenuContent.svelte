@@ -10,8 +10,8 @@
 <Base
   {sideOffset}
   class={cn(
-    'z-50 min-w-48 max-w-72 p-1 outline-none',
-    surfaceClasses.overlay,
+    'z-50 min-w-48 p-1 outline-none',
+    surfaceClasses.popup,
     'origin-(--transform-origin) transition-[opacity,scale] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none',
     className as string,
   )}

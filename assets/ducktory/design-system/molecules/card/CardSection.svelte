@@ -1,14 +1,16 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
+  import BlockStack from '../../atoms/block-stack/BlockStack.svelte'
   import Separator from '../../atoms/separator/Separator.svelte'
+  import CardTitle from './CardTitle.svelte'
 
   let { title, children }: { title: string; children?: Snippet } = $props()
 
   const titleId = $props.id()
 </script>
 
-<section data-slot="card-section" aria-labelledby={titleId} class="flex flex-col gap-medium">
+<BlockStack element="section" data-slot="card-section" aria-labelledby={titleId}>
   <Separator />
-  <h4 id={titleId} class="font-display text-base leading-tight font-bold">{title}</h4>
+  <CardTitle id={titleId}>{title}</CardTitle>
   {@render children?.()}
-</section>
+</BlockStack>

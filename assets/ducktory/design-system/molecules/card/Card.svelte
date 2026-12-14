@@ -18,6 +18,7 @@
 
 <Surface
   data-slot="card"
+  surface="card"
   element={title ? 'section' : 'div'}
   aria-labelledby={title ? titleId : undefined}
   class={cn('flex flex-col gap-5 p-6 wrap-anywhere', className as string)}

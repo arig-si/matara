@@ -10,10 +10,9 @@
   interface Props extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
     tone?: AlertTone
     title?: string
-    pinned?: boolean
   }
 
-  let { tone = 'info', title, pinned = false, class: className, children, ...rest }: Props = $props()
+  let { tone = 'info', title, class: className, children, ...rest }: Props = $props()
 
   const tones: Record<AlertTone, string> = {
     info: 'border-sand-300 bg-muted',
@@ -25,7 +24,7 @@
   const Icon = $derived(icons[tone])
 </script>
 
-<div data-slot="alert" role={tone === 'destructive' ? 'alert' : 'status'} class={cn('flex gap-3 rounded-lg border-2 p-4 text-body text-foreground', tones[tone], pinned && 'fixed bottom-4 left-4 z-50 max-w-sm', className)} {...rest}>
+<div data-slot="alert" role={tone === 'destructive' ? 'alert' : 'status'} class={cn('flex gap-medium rounded-lg border-2 p-4 text-body text-foreground', tones[tone], className)} {...rest}>
   <Icon class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
   <div class="min-w-0 flex-1">
     {#if title}<p class="font-semibold">{title}</p>{/if}

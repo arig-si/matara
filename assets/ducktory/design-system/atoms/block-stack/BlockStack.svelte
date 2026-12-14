@@ -1,18 +1,18 @@
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements'
-  import { gapClasses, type Gap } from '../../spacing'
+  import { alignClasses, gapClasses, justifyClasses, type Align, type Gap, type Justify, type StackElement } from '../../spacing'
   import { cn } from '../../utils'
 
-  interface Props extends HTMLAttributes<HTMLDivElement> {
+  interface Props extends HTMLAttributes<HTMLElement> {
     gap?: Gap
-    align?: 'stretch' | 'start' | 'center'
+    align?: Align
+    justify?: Justify
+    element?: StackElement
   }
 
-  let { gap = 'medium', align = 'stretch', class: className, children, ...rest }: Props = $props()
-
-  const alignments = { stretch: 'items-stretch', start: 'items-start', center: 'items-center' }
+  let { gap = 'medium', align = 'stretch', justify = 'start', element = 'div', class: className, children, ...rest }: Props = $props()
 </script>
 
-<div data-slot="block-stack" class={cn('flex min-w-0 flex-col', gapClasses[gap], alignments[align], className)} {...rest}>
+<svelte:element this={element} data-slot="block-stack" class={cn('flex min-w-0 flex-col', gapClasses[gap], alignClasses[align], justifyClasses[justify], className)} {...rest}>
   {@render children?.()}
-</div>
+</svelte:element>

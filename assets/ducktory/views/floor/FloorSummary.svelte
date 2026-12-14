@@ -40,12 +40,10 @@
     FieldError,
     FieldLabel,
     FormDialog,
-    InlineStack,
     Input,
     Page,
     PageHeader,
     Select,
-    Separator,
   } from '../../design-system'
   import { navigate } from '../shared/links'
   import NotYet from '../shared/NotYet.svelte'
@@ -108,8 +106,13 @@
 
 {#snippet deleteQuestion()}Delete the Floor <strong>{edit?.floorName}</strong>? This cannot be undone.{/snippet}
 
+{#snippet deleteFloor()}
+  <Button variant="destructive-secondary" onclick={onAskDelete}>Delete Floor…</Button>
+{/snippet}
+
 <FormDialog
   open={editing}
+  secondaryAction={edit && !edit.confirming ? deleteFloor : undefined}
   description={edit?.confirming ? deleteQuestion : undefined}
   title={edit?.confirming ? 'Delete Floor' : 'Edit Floor'}
   error={edit?.error}
@@ -133,12 +136,4 @@
     </Field>
   {/if}
 
-  {#snippet footer()}
-    {#if edit && !edit.confirming}
-      <Separator />
-      <InlineStack>
-        <Button variant="destructive-secondary" onclick={onAskDelete}>Delete Floor…</Button>
-      </InlineStack>
-    {/if}
-  {/snippet}
 </FormDialog>

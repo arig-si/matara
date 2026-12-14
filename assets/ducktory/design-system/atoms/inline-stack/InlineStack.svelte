@@ -1,20 +1,18 @@
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements'
-  import { gapClasses, type Gap } from '../../spacing'
+  import { alignClasses, gapClasses, justifyClasses, type Align, type Gap, type Justify, type StackElement } from '../../spacing'
   import { cn } from '../../utils'
 
-  interface Props extends HTMLAttributes<HTMLDivElement> {
+  interface Props extends HTMLAttributes<HTMLElement> {
     gap?: Gap
-    align?: 'start' | 'center' | 'baseline'
-    justify?: 'start' | 'between' | 'end'
+    align?: Align
+    justify?: Justify
+    element?: StackElement
   }
 
-  let { gap = 'small', align = 'center', justify = 'start', class: className, children, ...rest }: Props = $props()
-
-  const alignments = { start: 'items-start', center: 'items-center', baseline: 'items-baseline' }
-  const justifications = { start: 'justify-start', between: 'justify-between', end: 'justify-end' }
+  let { gap = 'medium', align = 'center', justify = 'start', element = 'div', class: className, children, ...rest }: Props = $props()
 </script>
 
-<div data-slot="inline-stack" class={cn('flex min-w-0 flex-wrap', gapClasses[gap], alignments[align], justifications[justify], className)} {...rest}>
+<svelte:element this={element} data-slot="inline-stack" class={cn('flex min-w-0 flex-wrap', gapClasses[gap], alignClasses[align], justifyClasses[justify], className)} {...rest}>
   {@render children?.()}
-</div>
+</svelte:element>

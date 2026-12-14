@@ -30,7 +30,7 @@
 <Base items={options} bind:value {...rest}>
   <SelectTrigger
     class={cn(
-      'inline-flex h-10 w-full min-w-40 cursor-pointer items-center justify-between gap-2 rounded-md border-2 border-input bg-popover px-3 text-left text-body',
+      'inline-flex h-10 w-full min-w-40 cursor-pointer items-center justify-between gap-small rounded-md border-2 border-input bg-popover px-3 text-left text-body',
       'transition-[border-color,box-shadow] hover:border-sand-700 data-open:border-ink',
       'focus-visible:border-ink focus-visible:ring-4 focus-visible:ring-duck-200 focus-visible:outline-none',
       'data-disabled:cursor-not-allowed data-disabled:opacity-50 data-invalid:border-destructive',
@@ -43,7 +43,7 @@
   <SelectContent
     class={cn(
       'z-50 max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto p-1',
-      surfaceClasses.overlay,
+      surfaceClasses.popup,
       'origin-(--transform-origin) transition-[opacity,scale] duration-150',
       'data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none',
     )}

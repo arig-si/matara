@@ -1,14 +1,14 @@
 <script lang="ts">
   import { SettingsIcon, LogOutIcon } from '@lucide/svelte'
   import {
+    AvatarMenuTrigger,
     ButtonLink,
     Menu,
     MenuContent,
     MenuGroup,
-    MenuGroupLabel,
+    MenuIdentity,
     MenuItem,
     MenuSeparator,
-    MenuTrigger,
     TopBar,
   } from '../../design-system'
   import HttpForm from './HttpForm.svelte'
@@ -38,12 +38,10 @@
   {#snippet end()}
     {#if email}
       <Menu>
-        <MenuTrigger aria-label="Account" variant="outline" size="icon-sm" round>
-          {email.charAt(0).toUpperCase()}
-        </MenuTrigger>
+        <AvatarMenuTrigger label="Account" name={email} />
         <MenuContent>
           <MenuGroup>
-            <MenuGroupLabel verbatim>{email}</MenuGroupLabel>
+            <MenuIdentity name={email} />
             <MenuItem value="settings">
               {#snippet render({ props })}
                 <a {...props} {...navigate('/users/settings')}><SettingsIcon /> Settings</a>

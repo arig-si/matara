@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     Alert,
+    AvatarMenuTrigger,
     AttentionText,
     Badge,
     BlockStack,
@@ -10,7 +11,7 @@
     Card,
     CardSection,
     CodeBlock,
-    DisableGroup,
+    DetailLine,
     EmptyState,
     Fact,
     Facts,
@@ -22,6 +23,8 @@
     Link,
     Menu,
     MenuContent,
+    MenuGroup,
+    MenuIdentity,
     MenuItem,
     MenuTrigger,
     Page,
@@ -110,12 +113,12 @@
     <Table label="Ducks by pond" columns={[{ label: 'Duck' }, { label: 'Role' }, { label: 'Loaves', align: 'right' }]}>
       <TableSection>
         {#snippet heading()}North pond{/snippet}
-        <TableRow><TableCell>Puddles</TableCell><TableCell>Drainer</TableCell><TableCell align="right">4</TableCell></TableRow>
-        <TableRow><TableCell>Waddles</TableCell><TableCell>Gardener</TableCell><TableCell align="right">12</TableCell></TableRow>
+        <TableRow><TableCell>Puddles</TableCell><TableCell>Drainer</TableCell><TableCell>4</TableCell></TableRow>
+        <TableRow><TableCell>Waddles</TableCell><TableCell>Gardener</TableCell><TableCell>12</TableCell></TableRow>
       </TableSection>
       <TableSection>
         {#snippet heading()}South pond{/snippet}
-        <TableRow><TableCell>Bill</TableCell><TableCell>Painter</TableCell><TableCell align="right">1</TableCell></TableRow>
+        <TableRow><TableCell>Bill</TableCell><TableCell>Painter</TableCell><TableCell>1</TableCell></TableRow>
       </TableSection>
     </Table>
   </Panel>
@@ -176,7 +179,7 @@
 
   <Panel label="Surface">
     <BlockStack>
-      {#each ['raised', 'inset', 'frame', 'placeholder', 'overlay'] as const as surface (surface)}
+      {#each ['card', 'code', 'table', 'placeholder', 'popup'] as const as surface (surface)}
         <Surface {surface}><InlineStack justify="between"><Badge variant="outline">{surface}</Badge></InlineStack></Surface>
       {/each}
     </BlockStack>
@@ -190,10 +193,28 @@
     </Card>
   </Panel>
 
-  <Panel label="Button link and disabled group">
+  <Panel label="Button link">
     <InlineStack gap="medium">
       <ButtonLink href="#top" variant="outline" size="sm">Go to the pond</ButtonLink>
-      <DisableGroup disabled><Button size="sm">Waiting</Button></DisableGroup>
+    </InlineStack>
+  </Panel>
+
+  <Panel label="Detail line">
+    <p>In handoff</p>
+    <DetailLine>Needs you · 1 open Ask</DetailLine>
+  </Panel>
+
+  <Panel label="Account menu">
+    <InlineStack>
+      <Menu>
+        <AvatarMenuTrigger label="Sample account" name="puddles@pond.example" />
+        <MenuContent>
+          <MenuGroup>
+            <MenuIdentity name="puddles@pond.example" />
+            <MenuItem value="settings">Settings</MenuItem>
+          </MenuGroup>
+        </MenuContent>
+      </Menu>
     </InlineStack>
   </Panel>
 
