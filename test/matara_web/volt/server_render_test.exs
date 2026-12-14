@@ -495,6 +495,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     attribute = &LazyHTML.attribute(LazyHTML.query(page, &1), &2)
 
     assert attribute.("#password_form", "action") == ["/users/update-password"]
+    assert attribute.("#password_form fieldset", "disabled") != []
 
     assert attribute.(~s(input[name="user[email]"][type="email"]), "value") == [
              "duck@pond.example"
