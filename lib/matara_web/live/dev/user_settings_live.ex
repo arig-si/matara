@@ -110,11 +110,8 @@ defmodule MataraWeb.Dev.UserSettingsLive do
         props={
           %{
             currentEmail: @current_email,
-            email: FormProps.build(@email_form, [:email]),
-            password:
-              FormProps.build(@password_form, [:password, :password_confirmation],
-                secret: [:password, :password_confirmation]
-              ),
+            email: FormProps.build(@email_form, [:email], echo: [:email]),
+            password: FormProps.build(@password_form, [:password, :password_confirmation]),
             submitPassword: @submit_password
           }
         }

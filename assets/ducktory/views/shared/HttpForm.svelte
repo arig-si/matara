@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, type Snippet } from 'svelte'
+  import { onMount, tick, type Snippet } from 'svelte'
   import type { HTMLFormAttributes } from 'svelte/elements'
   import { FieldSet } from '../../design-system'
 
@@ -17,6 +17,10 @@
 
   onMount(() => {
     token = document.querySelector("meta[name='csrf-token']")?.getAttribute('content') ?? ''
+  })
+
+  $effect(() => {
+    if (token) tick().then(() => element?.querySelector<HTMLElement>('[autofocus]')?.focus())
   })
 
   $effect(() => {

@@ -1,3 +1,5 @@
+import { onDestroy } from 'svelte'
+
 export interface FormProps {
   values: Record<string, string>
   errors: Record<string, string[]>
@@ -15,6 +17,8 @@ export function createForm(props: () => FormProps, callbacks: Callbacks) {
   const touched = $state<Record<string, boolean>>({})
   let submitted = $state(false)
   let timer: ReturnType<typeof setTimeout> | undefined
+
+  onDestroy(() => clearTimeout(timer))
 
   return {
     values,

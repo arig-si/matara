@@ -3,17 +3,19 @@ defmodule MataraWeb.FormProps do
   The part of a form that a Svelte view receives: the named fields' values and errors.
 
   A form built from a changeset carries the whole struct behind it, so only the fields
-  named here leave the server. Errors appear once the form has an action.
+  named here leave the server. A field's value is blank unless `echo` names it, so a
+  password is not sent back by leaving an option out. Errors appear once the form has an
+  action.
   """
 
   alias MataraWeb.CoreComponents
   alias Phoenix.HTML.Form
 
   def build(%Form{} = form, fields, opts \\ []) do
-    secret = Keyword.get(opts, :secret, [])
+    echo = Keyword.get(opts, :echo, [])
 
     %{
-      values: Map.new(fields, &{&1, if(&1 in secret, do: "", else: value(form, &1))}),
+      values: Map.new(fields, &{&1, if(&1 in echo, do: value(form, &1), else: "")}),
       errors: Map.new(fields, &{&1, errors(form, &1)})
     }
   end
