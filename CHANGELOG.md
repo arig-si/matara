@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Let a Drawer open beside the page (#224)
 - Add a Drawer to the design system (#221)
 - Add the Station shape and Revision picker to the new Floor page (#208)
 - Add layout, card, surface and menu pieces to the design system (#209)
