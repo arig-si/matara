@@ -10,7 +10,6 @@ defmodule MataraWeb.Dev.FloorLiveTest do
   alias Matara.Floors
   alias Matara.Repo
   alias Matara.Revisions
-  alias MataraWeb.SvelteClient
 
   setup %{conn: conn} do
     ctx = floor_with_stations()
@@ -169,20 +168,12 @@ defmodule MataraWeb.Dev.FloorLiveTest do
       assert revision(open(%{ctx | floor: floor}))["shape"] == nil
     end
 
-    test "follows the Stations live, as a patch the client can apply", ctx do
-      previous = Application.get_env(:live_svelte, :enable_props_diff)
-      Application.put_env(:live_svelte, :enable_props_diff, true)
-      on_exit(fn -> Application.put_env(:live_svelte, :enable_props_diff, previous) end)
-
+    test "follows the Stations live", ctx do
       view = open(ctx)
-      before = SvelteClient.watch(view, "FloorSummary")
 
       id = ctx.floor.default_revision_id
       station(ctx, id, group(ctx, id, "late", top_group(ctx, id)).id, "latecomer")
 
-      patched = SvelteClient.patch(before, view)
-
-      assert patched["revision"] == revision(open(ctx))
       assert "latecomer" in station_labels(view)
     end
   end

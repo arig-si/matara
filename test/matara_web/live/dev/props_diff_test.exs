@@ -5,7 +5,9 @@ defmodule MataraWeb.Dev.PropsDiffTest do
   import Phoenix.LiveViewTest
 
   alias Matara.Access.Scope
+  alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.SvelteClient
@@ -95,6 +97,27 @@ defmodule MataraWeb.Dev.PropsDiffTest do
 
     patched = SvelteClient.patch(before, view)
     assert patched["floor"]["name"] == "Renamed"
+    assert patched == mounted(ctx, ~p"/dev/floors/#{ctx.floor.id}", "FloorSummary")
+  end
+
+  test "a new Station group reaches the Floor page as a patch", ctx do
+    {:ok, view, _html} = live(ctx.conn, ~p"/dev/floors/#{ctx.floor.id}")
+    before = SvelteClient.watch(view, "FloorSummary")
+
+    id = ctx.floor.default_revision_id
+    {:ok, %{data: [top]}} = Revisions.list_groups(ctx.customer, id, %{})
+
+    {:ok, group} =
+      ByID.create_group(ctx.customer, id, %{"name" => "late", "parent_group_id" => top.id})
+
+    {:ok, _} =
+      ByID.create_station(ctx.customer, id, %{"group_id" => group.id, "name" => "latecomer"})
+
+    patched = SvelteClient.patch(before, view)
+
+    assert [%{"group" => %{"name" => "late", "root" => %{"label" => "latecomer"}}}] =
+             Enum.filter(patched["revision"]["shape"]["sends"], & &1["group"])
+
     assert patched == mounted(ctx, ~p"/dev/floors/#{ctx.floor.id}", "FloorSummary")
   end
 
