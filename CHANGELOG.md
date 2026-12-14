@@ -32,6 +32,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Give the home and log in pages a Ducktory front door (#246)
 - Make the new UI the app's UI and drop the Office/Factory theme toggle (#242)
 - Serve the new UI's sources through Volt's dev server (#188)
 - Refuse runner tokens on /rest/v1 and /mcp and drop the Worker-only routes and actions there (#195)
@@ -71,7 +72,6 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Move the Work Order, Work Item and Ask commands into Matara.Work.UseCases (#144)
 
 ### Added
-
 - Show the shape of a Revision on the Floor page (#162)
 - Edit and delete a Floor from the Floor page (#160)
 - Read a Floor's Revisions on the Floor page (#153)
