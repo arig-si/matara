@@ -14,7 +14,6 @@
     Separator,
   } from '../../design-system'
   import HttpForm from '../shared/HttpForm.svelte'
-  import { focusWhenEnabled } from './focus'
 
   interface Props {
     email: string
@@ -41,7 +40,7 @@
       centered
     />
 
-    <HttpForm action="/users/log-in" id="login_form_password" {@attach focusWhenEnabled}>
+    <HttpForm action="/users/log-in" id="login_form_password">
       <BlockStack>
         <Field>
           <FieldLabel>Email</FieldLabel>

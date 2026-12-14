@@ -7,7 +7,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 ### Added
 
 - Add the signed-out pages of the new UI at development routes (#236)
-- Add the password input and form pieces to the new UI (#237)
+- Add the password input to the new UI (#237)
 - Show one not-sent notice for each needs-you form on the new Work Order page (#232)
 - Amend a pushed-back request on the new Work Order page (#231)
 - Accept or reject a delivery on the new Work Order page (#230)

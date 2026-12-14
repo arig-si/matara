@@ -1,17 +1,16 @@
 <script lang="ts">
-  import { onMount, type Snippet } from 'svelte'
+  import { onMount, tick, type Snippet } from 'svelte'
   import type { HTMLFormAttributes } from 'svelte/elements'
   import { FieldSet } from '../../design-system'
 
   interface Props extends Omit<HTMLFormAttributes, 'method' | 'action'> {
     action: string
     method?: 'post' | 'put' | 'patch' | 'delete'
-    submitNow?: boolean
     element?: HTMLFormElement
     children?: Snippet
   }
 
-  let { action, method = 'post', submitNow = false, element = $bindable(), children, ...rest }: Props = $props()
+  let { action, method = 'post', element = $bindable(), children, ...rest }: Props = $props()
 
   let token = $state('')
 
@@ -20,7 +19,7 @@
   })
 
   $effect(() => {
-    if (submitNow && token) element?.submit()
+    if (token) tick().then(() => element?.querySelector<HTMLElement>('[autofocus]')?.focus())
   })
 </script>
 
