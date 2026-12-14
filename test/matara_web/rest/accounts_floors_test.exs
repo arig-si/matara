@@ -79,10 +79,14 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
 
     created = request(owner, :post, "/users", attrs)
 
-    assert %{"data" => %{"id" => id, "email" => ^email, "role" => "member"} = user} =
+    assert %{"data" => %{"id" => id, "email" => ^email, "role" => "member"} = data} =
              json_response(created, 201)
 
     assert_operation_response(created, "create_user")
+    {password, user} = Map.pop!(data, "password")
+
+    assert %{id: ^id, confirmed_at: %DateTime{}} =
+             Matara.Accounts.get_user_by_email_and_password(email, password)
 
     page = request(owner, :get, "/users?limit=1")
 

@@ -533,6 +533,7 @@ defmodule MataraWeb.Volt.ServerRenderTest do
 
     props = %{
       currentEmail: "duck@pond.example",
+      emailEnabled: true,
       email: form.(%{email: "duck@pond.example"}),
       password: form.(%{password: "", password_confirmation: ""}),
       passwordRules: %{min: 12, max: 72, tooShort: "short", tooLong: "long", mismatch: "no"},
@@ -552,6 +553,31 @@ defmodule MataraWeb.Volt.ServerRenderTest do
 
     assert attribute.(~s(input[type="password"]), "name") ==
              ["user[password]", "user[password_confirmation]"]
+
+    assert attribute.("#email_form button[type=submit]", "data-disabled") == []
+
+    off = SSR.render("AccountSettings", %{props | emailEnabled: false}, %{})["html"]
+    button = off |> LazyHTML.from_fragment() |> LazyHTML.query("#email_form button[type=submit]")
+
+    assert LazyHTML.attribute(button, "data-disabled") != []
+    assert off =~ "Email sending is off on this installation."
+  end
+
+  test "the log in page offers a link by email only when email is on" do
+    props = %{
+      email: "",
+      signedIn: false,
+      logInAction: "/users/log-in",
+      emailLogIn: true,
+      mailboxHref: nil
+    }
+
+    on = SSR.render("LogIn", props, %{})["html"]
+    off = SSR.render("LogIn", %{props | emailLogIn: false}, %{})["html"]
+
+    assert on =~ "Log in with email"
+    refute off =~ "Log in with email"
+    assert off =~ "login_form_password"
   end
 
   test "a delivery with nothing written says so, for the result and for the request" do

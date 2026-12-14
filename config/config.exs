@@ -23,9 +23,6 @@ config :logger, :default_formatter,
 #
 # By default it uses the "Local" adapter which stores the emails
 # locally. You can see the emails in your browser, at "/dev/mailbox".
-#
-# For production it's recommended to configure a different adapter
-# at the `config/runtime.exs`.
 config :matara, Matara.Mailer, adapter: Swoosh.Adapters.Local
 
 config :matara, Matara.Repo,

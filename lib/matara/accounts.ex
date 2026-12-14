@@ -62,13 +62,17 @@ defmodule Matara.Accounts do
     end
   end
 
+  def generate_password,
+    do: 24 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
+
   def create_user(scope, attrs) do
     with :ok <- Bodyguard.permit(__MODULE__, :create_user, scope), do: insert_user(attrs)
   end
 
   @doc "Adds a user from a trusted local process."
   def add_user(attrs) do
-    with {:ok, user} <- insert_user(attrs), do: {:ok, user_metadata(user)}
+    with {:ok, user} <- insert_user(attrs),
+         do: {:ok, Map.put(user_metadata(user), :password, user.password)}
   end
 
   def get_user!(scope, id) do
@@ -211,7 +215,17 @@ defmodule Matara.Accounts do
   defp create_token(%RuntimePrincipal{} = principal),
     do: Tokens.create(%AccessToken{principal: RuntimePrincipal.to_principal(principal)})
 
-  defp insert_user(attrs), do: %User{} |> User.user_changeset(attrs) |> Repo.insert()
+  defp insert_user(attrs) do
+    password = generate_password()
+
+    changeset =
+      %User{}
+      |> User.user_changeset(attrs)
+      |> User.password_changeset(%{password: password})
+      |> User.confirm_changeset()
+
+    with {:ok, user} <- Repo.insert(changeset), do: {:ok, %{user | password: password}}
+  end
 
   defp user_metadata(user), do: Map.take(user, [:id, :email, :role])
 

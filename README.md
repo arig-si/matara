@@ -234,6 +234,16 @@ The socket directory defaults to the system temporary directory. Set
 `PGHOST` to your PostgreSQL socket directory, and set `PGUSER` or `PGPASSWORD`
 as needed. The username falls back to `USER`, then `matarunner`.
 
+## Signing in
+
+A release has email sending off: people sign in with their email and password.
+Add a user with `bin/add-user EMAIL [ROLE]`, which prints a generated password
+once, or with `POST /rest/v1/users`, which returns it only in the create
+response. A signed-in user can change the password in Account Settings.
+
+Development and test have email on, so the log in page also offers a link by
+email. In development, read those messages at `/dev/mailbox`.
+
 ## Matara settings
 
 For a standalone release, set `DATABASE_URL`, `SECRET_KEY_BASE` and `MATARA_SECRETS_KEY` before

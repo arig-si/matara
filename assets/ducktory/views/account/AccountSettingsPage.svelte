@@ -5,11 +5,12 @@
   import AccountSettings from './AccountSettings.svelte'
   import type { PasswordRules } from './passwordErrors'
 
-  let { currentEmail, email, password, passwordRules, submitPassword, updatePasswordAction, live }: { currentEmail: string; email: FormProps; password: FormProps; passwordRules: PasswordRules; submitPassword: boolean; updatePasswordAction: string; live?: Live } = $props()
+  let { currentEmail, emailEnabled, email, password, passwordRules, submitPassword, updatePasswordAction, live }: { currentEmail: string; emailEnabled: boolean; email: FormProps; password: FormProps; passwordRules: PasswordRules; submitPassword: boolean; updatePasswordAction: string; live?: Live } = $props()
 </script>
 
 <AccountSettings
   {currentEmail}
+  {emailEnabled}
   {email}
   {password}
   {passwordRules}
