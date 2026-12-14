@@ -61,4 +61,5 @@ defmodule Matara.Runtime do
   defdelegate current_runs(work_item_ids), to: Queries.Runs
   defdelegate troubled_work_item_ids, to: Queries.Runs
   defdelegate setup_output(current_run), to: Views.CurrentRun
+  defdelegate parked_since(current_run), to: Views.CurrentRun
 end

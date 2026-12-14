@@ -144,14 +144,11 @@ defmodule Matara.Runtime.WorkItemRunsTest do
     runner = runner |> not_responding(3) |> blocked(:not_responding)
     blocker_id = runner.blocker.id
 
-    assert {:ok,
-            [
-              %RunsUnblocked{blocker_id: ^blocker_id},
-              %RunDecided{run: 2, cause: :retried}
-            ] = events} = WorkItemRuns.unblock(runner, unblock(runner))
+    assert {:ok, [%RunsUnblocked{blocker_id: ^blocker_id} = unblocked]} =
+             WorkItemRuns.unblock(runner, unblock(runner))
 
-    assert %WorkItemRuns{blocker: nil, not_responding_count: 0, run: 2, unblocked_at: at} =
-             rebuild(runner, events)
+    assert %WorkItemRuns{blocker: nil, not_responding_count: 0, run: 1, unblocked_at: at} =
+             rebuild(runner, [unblocked])
 
     assert at == at(30)
   end
@@ -183,11 +180,10 @@ defmodule Matara.Runtime.WorkItemRunsTest do
              WorkItemRuns.unblock(runner, unblock(runner))
   end
 
-  test "the new Run follows a Run decided after the blocked one", %{runner: runner} do
+  test "unblocking keeps a Run decided after the blocked one", %{runner: runner} do
     runner = runner |> not_responding(1) |> blocked(:crashes)
 
-    assert {:ok, [%RunsUnblocked{}, %RunDecided{run: 2}]} =
-             WorkItemRuns.unblock(runner, unblock(runner))
+    assert {:ok, [%RunsUnblocked{}]} = WorkItemRuns.unblock(runner, unblock(runner))
   end
 
   test "a Run not heard for too long is found not responding", %{runner: runner} do
@@ -210,7 +206,7 @@ defmodule Matara.Runtime.WorkItemRunsTest do
             [
               %NotResponding{not_responding_count: 3},
               %RunDecided{run: 2},
-              %RunsBlocked{reason: :not_responding, detail: detail}
+              %RunsBlocked{reason: :not_responding, detail: detail, run: 1}
             ]} = WorkItemRuns.watch(runner, watch(%{run: 1}))
 
     assert detail == "the runner did not respond 3 times in a row, each time for 60 s or more"

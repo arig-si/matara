@@ -123,13 +123,14 @@ defmodule Matara.Runtime.WorkItemRuns do
 
   defp unblocked(runs, params),
     do: [
-      %RunsUnblocked{
-        work_item_id: runs.work_item_id,
-        blocker_id: params.blocker_id,
-        at: params.at
-      },
-      run_decided(runs, max(runs.run, runs.blocker.run) + 1, :retried)
+      %RunsUnblocked{work_item_id: runs.work_item_id, blocker_id: runs.blocker.id, at: params.at}
+      | new_run_unless_decided(runs)
     ]
+
+  defp new_run_unless_decided(%{run: run, blocker: %{run: blocked_run}} = runs)
+       when run <= blocked_run, do: [run_decided(runs, blocked_run + 1, :retried)]
+
+  defp new_run_unless_decided(_runs), do: []
 
   defp find_not_responding(runs, params) do
     if blockable?(runs, params) and params.desired_running and params.run >= runs.run and
@@ -160,7 +161,7 @@ defmodule Matara.Runtime.WorkItemRuns do
           runs,
           :not_responding,
           not_responding_detail(runs.not_responding_count, params),
-          runs.run
+          runs.not_responding_run
         )
       ],
       else: []
