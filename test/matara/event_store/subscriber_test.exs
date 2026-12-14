@@ -1,5 +1,5 @@
 defmodule Matara.EventStore.SubscriberTest do
-  use Matara.DataCase, async: false
+  use Matara.DataCase, async: true
 
   import ExUnit.CaptureLog
 
@@ -7,6 +7,9 @@ defmodule Matara.EventStore.SubscriberTest do
   alias Matara.EventStore
   alias Matara.EventStore.EventData
   alias Matara.EventStore.Subscriber
+
+  @counter "subscriber-counter-1"
+  @other_counter "subscriber-counter-2"
 
   setup do
     Repo.query!("""
@@ -20,6 +23,10 @@ defmodule Matara.EventStore.SubscriberTest do
     {:ok, partition_id} = EventStore.create_partition("projection-test")
     {:ok, other_id} = EventStore.create_partition("projection-test-other")
     %{opts: [partition_id: partition_id], other_opts: [partition_id: other_id]}
+  end
+
+  defp subscriber(projection, opts \\ []) do
+    {Subscriber, {projection, Keyword.put(opts, :callers, [self()])}}
   end
 
   defp totals(fail_on \\ nil) do
@@ -83,11 +90,11 @@ defmodule Matara.EventStore.SubscriberTest do
       end
     }
 
-    {:ok, 2} = append("counter-1", [1, 2], opts)
-    {:ok, 1} = append("counter-2", [3], opts)
-    start_supervised!({Subscriber, {projection, batch_size: 2}})
+    {:ok, 2} = append(@counter, [1, 2], opts)
+    {:ok, 1} = append(@other_counter, [3], opts)
+    start_supervised!(subscriber(projection, batch_size: 2))
 
-    assert :ok = EventStore.await_subscriber(projection, "counter-2", 1)
+    assert :ok = EventStore.await_subscriber(projection, @other_counter, 1)
 
     assert {:messages, [{:handled, 1}, {:handled, 2}, {:handled, 3}]} =
              Process.info(self(), :messages)
@@ -97,102 +104,103 @@ defmodule Matara.EventStore.SubscriberTest do
 
   test "waits for an event appended after it started", %{opts: opts} do
     projection = totals()
-    start_supervised!({Subscriber, projection})
+    start_supervised!(subscriber(projection))
 
-    {:ok, 2} = append("counter-1", [1, 2], opts)
-    assert :ok = EventStore.await_subscriber(projection, "counter-1", 2)
-    assert rows() == [["counter-1", 3, 2]]
+    {:ok, 2} = append(@counter, [1, 2], opts)
+    assert :ok = EventStore.await_subscriber(projection, @counter, 2)
+    assert rows() == [[@counter, 3, 2]]
   end
 
   test "follows only its own partition", %{opts: opts, other_opts: other_opts} do
     projection = totals()
-    start_supervised!({Subscriber, projection})
+    start_supervised!(subscriber(projection))
 
-    {:ok, 1} = append("counter-1", [1], other_opts)
-    {:ok, 1} = append("counter-2", [2], opts)
+    {:ok, 1} = append(@counter, [1], other_opts)
+    {:ok, 1} = append(@other_counter, [2], opts)
 
-    assert {:error, :event_not_found} = EventStore.await_subscriber(projection, "counter-1", 1)
-    assert :ok = EventStore.await_subscriber(projection, "counter-2", 1)
-    assert rows() == [["counter-2", 2, 1]]
+    assert {:error, :event_not_found} = EventStore.await_subscriber(projection, @counter, 1)
+    assert :ok = EventStore.await_subscriber(projection, @other_counter, 1)
+    assert rows() == [[@other_counter, 2, 1]]
   end
 
   test "continues after a restart from where it stopped", %{opts: opts} do
     projection = totals()
-    start_supervised!({Subscriber, projection})
-    {:ok, 2} = append("counter-1", [1, 2], opts)
-    :ok = EventStore.await_subscriber(projection, "counter-1", 2)
+    start_supervised!(subscriber(projection))
+    {:ok, 2} = append(@counter, [1, 2], opts)
+    :ok = EventStore.await_subscriber(projection, @counter, 2)
     stop_supervised!({Subscriber, "projection-test", "totals"})
 
-    {:ok, 3} = append("counter-1", [3], opts)
-    start_supervised!({Subscriber, projection})
+    {:ok, 3} = append(@counter, [3], opts)
+    start_supervised!(subscriber(projection))
 
-    assert :ok = EventStore.await_subscriber(projection, "counter-1", 3)
-    assert rows() == [["counter-1", 6, 3]]
+    assert :ok = EventStore.await_subscriber(projection, @counter, 3)
+    assert rows() == [[@counter, 6, 3]]
     assert last_seen("totals") == 3
   end
 
   test "rolls a failed batch back and retries it, applying each event once", %{opts: opts} do
     failures = start_supervised!({Agent, fn -> 2 end})
     projection = totals(failures)
-    {:ok, 4} = append("counter-1", [1, 2, 3, 4], opts)
+    {:ok, 4} = append(@counter, [1, 2, 3, 4], opts)
 
     log =
       capture_log(fn ->
-        start_supervised!({Subscriber, {projection, batch_size: 4}})
-        assert :ok = EventStore.await_subscriber(projection, "counter-1", 4)
+        start_supervised!(subscriber(projection, batch_size: 4))
+        assert :ok = EventStore.await_subscriber(projection, @counter, 4)
       end)
 
     assert log =~ "Subscriber totals of partition projection-test failed on events 1..4"
     assert log =~ "cannot add 3"
     assert Agent.get(failures, & &1) == 0
-    assert rows() == [["counter-1", 10, 4]]
+    assert rows() == [[@counter, 10, 4]]
   end
 
   test "skips events another runner already applied", %{opts: opts} do
     projection = totals()
-    start_supervised!({Subscriber, projection})
-    {:ok, 1} = append("counter-1", [1], opts)
-    :ok = EventStore.await_subscriber(projection, "counter-1", 1)
+    start_supervised!(subscriber(projection))
+    {:ok, 1} = append(@counter, [1], opts)
+    :ok = EventStore.await_subscriber(projection, @counter, 1)
 
-    {:ok, 3} = append("counter-1", [2, 3], opts)
+    {:ok, 3} = append(@counter, [2, 3], opts)
     Repo.query!("UPDATE event_store_subscriptions SET last_seen = 2 WHERE name = 'totals'")
 
-    assert :ok = EventStore.await_subscriber(projection, "counter-1", 3)
-    assert rows() == [["counter-1", 4, 2]]
+    assert :ok = EventStore.await_subscriber(projection, @counter, 3)
+    assert rows() == [[@counter, 4, 2]]
   end
 
   test "rolls a failed batch back and then handles its events one by one", %{opts: opts} do
     projection = refusing(2)
-    {:ok, 2} = append("counter-1", [1, 2], opts)
+    {:ok, 2} = append(@counter, [1, 2], opts)
 
     log =
       capture_log(fn ->
-        start_supervised!({Subscriber, projection})
-        assert :ok = EventStore.await_subscriber(projection, "counter-1", 1)
-        assert {:error, :timeout} = EventStore.await_subscriber(projection, "counter-1", 2, 300)
+        start_supervised!(subscriber(projection))
+        assert :ok = EventStore.await_subscriber(projection, @counter, 1)
+        assert {:error, :timeout} = EventStore.await_subscriber(projection, @counter, 2, 300)
+        stop_supervised!({Subscriber, projection.partition, projection.name})
       end)
 
     assert log =~
              "failed on events 1..2: step {:event_store, :subscriber, 2}: {:refuse, :refused}"
 
     assert log =~ "failed on events 2..2"
-    assert rows() == [["counter-1", 1, 1]]
+    assert rows() == [[@counter, 1, 1]]
     assert last_seen("refusing") == 1
     assert EventStore.skipped_events(projection) == []
   end
 
   test "skips an event after max_failures and goes on", %{opts: opts} do
     projection = %{refusing(2) | max_failures: 3}
-    {:ok, 3} = append("counter-1", [1, 2, 3], opts)
+    {:ok, 3} = append(@counter, [1, 2, 3], opts)
 
     log =
       capture_log(fn ->
-        start_supervised!({Subscriber, projection})
-        assert :ok = EventStore.await_subscriber(projection, "counter-1", 3)
+        start_supervised!(subscriber(projection))
+        assert :ok = EventStore.await_subscriber(projection, @counter, 3)
       end)
 
     assert log =~ "skipped event 2 after 3 failures: step {:event_store, :subscriber, 2}"
-    assert rows() == [["counter-1", 4, 2]]
+    assert rows() == [[@counter, 4, 2]]
     assert last_seen("refusing") == 3
 
     assert [%{event_number: 2, failures: 3, error: error}] = EventStore.skipped_events(projection)
@@ -201,29 +209,29 @@ defmodule Matara.EventStore.SubscriberTest do
 
   test "retries a skipped event and forgets it once it is handled", %{opts: opts} do
     projection = %{refusing(2) | max_failures: 1}
-    {:ok, 2} = append("counter-1", [1, 2], opts)
+    {:ok, 2} = append(@counter, [1, 2], opts)
 
     capture_log(fn ->
-      start_supervised!({Subscriber, projection})
-      assert :ok = EventStore.await_subscriber(projection, "counter-1", 2)
+      start_supervised!(subscriber(projection))
+      assert :ok = EventStore.await_subscriber(projection, @counter, 2)
     end)
 
     assert {:error, {:refuse, :refused}} = EventStore.retry_skipped_event(projection, 2)
     assert [%{event_number: 2}] = EventStore.skipped_events(projection)
 
     assert :ok = EventStore.retry_skipped_event(%{totals() | name: "refusing"}, 2)
-    assert rows() == [["counter-1", 3, 2]]
+    assert rows() == [[@counter, 3, 2]]
     assert EventStore.skipped_events(projection) == []
     assert {:error, :not_found} = EventStore.retry_skipped_event(projection, 2)
   end
 
   test "discards a skipped event without handling it", %{opts: opts} do
     projection = %{refusing(1) | max_failures: 1}
-    {:ok, 1} = append("counter-1", [1], opts)
+    {:ok, 1} = append(@counter, [1], opts)
 
     capture_log(fn ->
-      start_supervised!({Subscriber, projection})
-      assert :ok = EventStore.await_subscriber(projection, "counter-1", 1)
+      start_supervised!(subscriber(projection))
+      assert :ok = EventStore.await_subscriber(projection, @counter, 1)
     end)
 
     assert :ok = EventStore.discard_skipped_event(projection, 1)
@@ -234,13 +242,13 @@ defmodule Matara.EventStore.SubscriberTest do
 
   test "starts a new subscription after the current events with start_from :current",
        %{opts: opts} do
-    {:ok, 1} = append("counter-1", [1], opts)
+    {:ok, 1} = append(@counter, [1], opts)
     projection = %{totals() | start_from: :current}
-    start_supervised!({Subscriber, projection})
+    start_supervised!(subscriber(projection))
 
-    {:ok, 2} = append("counter-1", [2], opts)
-    assert :ok = EventStore.await_subscriber(projection, "counter-1", 2)
-    assert rows() == [["counter-1", 2, 1]]
+    {:ok, 2} = append(@counter, [2], opts)
+    assert :ok = EventStore.await_subscriber(projection, @counter, 2)
+    assert rows() == [[@counter, 2, 1]]
   end
 
   defp refusing(refused) do
@@ -261,7 +269,7 @@ defmodule Matara.EventStore.SubscriberTest do
     missing = %{totals() | partition: "projection-test-missing"}
 
     assert {:error, {{:partition_not_found, "projection-test-missing"}, _child}} =
-             start_supervised({Subscriber, missing})
+             start_supervised(subscriber(missing))
 
     assert {:error, :partition_not_found} =
              Matara.EventStore.Streams.partition_id("projection-test-missing")
@@ -269,6 +277,6 @@ defmodule Matara.EventStore.SubscriberTest do
 
   test "reports a projection that is not running" do
     assert {:error, :subscriber_not_running} =
-             EventStore.await_subscriber(totals(), "counter-1", 1)
+             EventStore.await_subscriber(totals(), @counter, 1)
   end
 end
