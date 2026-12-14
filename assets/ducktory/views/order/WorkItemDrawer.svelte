@@ -87,7 +87,7 @@
   </BlockStack>
 {/snippet}
 
-<Drawer modal={false} open={item !== null} onOpenChange={(open) => { if (!open) onClose() }}>
+<Drawer modal={false} closeOnOutsidePress open={item !== null} onOpenChange={(open) => { if (!open) onClose() }}>
   <DrawerContent>
     {#if shown}
       {#key shown.id}
