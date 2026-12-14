@@ -1,7 +1,7 @@
 defmodule MataraWeb.Floors.FloorLive.Data.Edit do
   @moduledoc false
 
-  import MataraWeb.CoreComponents, only: [translate_error: 1]
+  import MataraWeb.ErrorMessages, only: [translate_error: 1]
 
   alias Matara.Floors
   alias Matara.Revisions

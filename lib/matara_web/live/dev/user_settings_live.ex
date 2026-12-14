@@ -6,8 +6,9 @@ defmodule MataraWeb.Dev.UserSettingsLive do
 
   use MataraWeb, :live_view
 
+  import MataraWeb.ErrorMessages, only: [translate_error: 1]
+
   alias Matara.Accounts
-  alias MataraWeb.CoreComponents
   alias MataraWeb.FormProps
 
   on_mount {MataraWeb.UserAuth, :require_sudo_mode}
@@ -120,7 +121,7 @@ defmodule MataraWeb.Dev.UserSettingsLive do
 
   defp password_rules(user) do
     change = &Accounts.change_user_password(user, &1, hash_password: false)
-    error = fn attrs, field -> CoreComponents.translate_error(change.(attrs).errors[field]) end
+    error = fn attrs, field -> translate_error(change.(attrs).errors[field]) end
 
     {:length, length} = Ecto.Changeset.validations(change.(%{}))[:password]
 

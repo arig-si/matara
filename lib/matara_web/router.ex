@@ -241,18 +241,18 @@ defmodule MataraWeb.Router do
       end
     end
 
-    scope "/dev", MataraWeb.Dev do
+    scope "/dev", MataraWeb do
       pipe_through [:browser, :require_authenticated_user]
 
       live_session :svelte_authenticated,
         root_layout: {MataraWeb.Layouts, :svelte_root},
         on_mount: [{MataraWeb.UserAuth, :require_authenticated}] do
-        live "/orders", OrdersLive
-        live "/orders/:id", OrderLive
-        live "/floors", FloorsLive
-        live "/floors/:id", FloorLive
-        live "/users/settings", UserSettingsLive
-        live "/users/settings/confirm-email/:token", UserSettingsLive
+        live "/orders", Work.WorkOrderLive.Index
+        live "/orders/:id", Work.WorkOrderLive.Show
+        live "/floors", Floors.FloorLive.Index
+        live "/floors/:id", Floors.FloorLive.Show
+        live "/users/settings", Dev.UserSettingsLive
+        live "/users/settings/confirm-email/:token", Dev.UserSettingsLive
       end
     end
   end

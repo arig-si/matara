@@ -1,4 +1,4 @@
-defmodule MataraWeb.Dev.AnsweredAsks do
+defmodule MataraWeb.Work.WorkOrderLive.AnsweredAsks do
   @moduledoc """
   Keeps the card of an Ask the user just answered on the page. The Ask stops being open
   before the history records the answer, so the card stays until the history has an entry

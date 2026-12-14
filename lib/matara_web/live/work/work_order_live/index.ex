@@ -1,4 +1,4 @@
-defmodule MataraWeb.Dev.OrdersLive do
+defmodule MataraWeb.Work.WorkOrderLive.Index do
   @moduledoc """
   The Work Orders list of the new UI, at a development route until it takes over the
   real one.

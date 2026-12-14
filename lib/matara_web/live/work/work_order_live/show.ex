@@ -1,4 +1,4 @@
-defmodule MataraWeb.Dev.OrderLive do
+defmodule MataraWeb.Work.WorkOrderLive.Show do
   @moduledoc """
   The Work Order page of the new UI, at a development route until it takes over the real
   one. It shows the summary, its actions, what needs you, the outcome, the request, the
@@ -10,10 +10,10 @@ defmodule MataraWeb.Dev.OrderLive do
   alias Matara.CrossContext
   alias Matara.Money
   alias Matara.Work
-  alias MataraWeb.Dev.AnsweredAsks
   alias MataraWeb.Markdown
   alias MataraWeb.Moment
   alias MataraWeb.OrderNotFoundError
+  alias MataraWeb.Work.WorkOrderLive.AnsweredAsks
   alias MataraWeb.Work.WorkOrderLive.Data.Gantt
   alias MataraWeb.Work.WorkOrderLive.Data.NeedsYou
   alias MataraWeb.Work.WorkOrderLive.Data.Outcome

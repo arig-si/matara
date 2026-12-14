@@ -1,4 +1,4 @@
-defmodule MataraWeb.Dev.OrderLiveTest do
+defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   use MataraWeb.ConnCase, async: true
 
   import Matara.WorkOrderPageFixtures

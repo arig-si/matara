@@ -1,4 +1,4 @@
-defmodule MataraWeb.Dev.FloorLiveTest do
+defmodule MataraWeb.Floors.FloorLive.ShowTest do
   use MataraWeb.ConnCase, async: true
 
   import Matara.WorkOrderPageFixtures
