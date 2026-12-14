@@ -103,10 +103,10 @@
                   <StateBadge state={order.state} />
                 {/if}
                 {#if order.section === 'needs-you' && order.askCount > 0}
-                  <SecondaryText class="mt-1 block whitespace-nowrap">{waiting(order.askCount, 'open Ask', 'open Asks')}</SecondaryText>
+                  <SecondaryText class="mt-tight block whitespace-nowrap">{waiting(order.askCount, 'open Ask', 'open Asks')}</SecondaryText>
                 {/if}
                 {#if order.section === 'needs-you' && order.approvalCount > 0}
-                  <SecondaryText class="mt-1 block whitespace-nowrap">{waiting(order.approvalCount, 'approval waiting', 'approvals waiting')}</SecondaryText>
+                  <SecondaryText class="mt-tight block whitespace-nowrap">{waiting(order.approvalCount, 'approval waiting', 'approvals waiting')}</SecondaryText>
                 {/if}
               </TableCell>
               <TableCell>

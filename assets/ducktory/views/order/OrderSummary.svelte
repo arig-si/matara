@@ -111,7 +111,7 @@
   <NotYet missing="what needs you, the outcome, the request and the details of each Work Item" href={order.todayHref} />
 
   {#if chart}
-    <Card title="Timeline" class="min-w-0 gap-3 p-3 sm:p-6">
+    <Card title="Timeline" class="min-w-0 gap-medium p-3 sm:p-6">
       <Gantt
         label="Timeline of this Work Order"
         {...chart}
