@@ -109,9 +109,12 @@
   {#if needs.outOfBudget}
     {@const budget = needs.outOfBudget}
     <Card tone="attention" title="Out of budget, work has stopped.">
-      <SecondaryText>
-        {budget.spent} spent of a {budget.budget} budget{#if budget.paused}&nbsp;· since <Timestamp {...budget.paused} />{/if}
-      </SecondaryText>
+      <InlineStack gap="tight">
+        <SecondaryText>{budget.spent} spent of a {budget.budget} budget</SecondaryText>
+        {#if budget.paused}
+          <SecondaryText>· since <Timestamp {...budget.paused} /></SecondaryText>
+        {/if}
+      </InlineStack>
       {#if budget.stopped.length}
         <Alert tone="warning">Stopped unfinished: {budget.stopped.join(', ')}</Alert>
       {/if}
