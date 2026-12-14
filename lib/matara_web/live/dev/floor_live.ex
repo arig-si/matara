@@ -1,7 +1,7 @@
 defmodule MataraWeb.Dev.FloorLive do
   @moduledoc """
   The Floor page of the new UI, at a development route until it takes over the real one.
-  It shows the summary, editing the Floor, the chosen Revision's shape and its Stations.
+  It shows the summary, editing the Floor, and the chosen Revision's contents.
   """
 
   use MataraWeb, :live_view
@@ -104,8 +104,8 @@ defmodule MataraWeb.Dev.FloorLive do
         id="floor-summary"
         props={
           %{
-            floor: props(@summary, @current_scope, @floor_id, @number),
-            revision: revision_props(@switch, @shape, @floor_id, @number),
+            floor: props(@summary, @current_scope),
+            revision: revision_props(@switch, @contents, @floor_id, @number),
             station: drawer_props(@station),
             edit: edit_props(@edit)
           }
@@ -161,12 +161,12 @@ defmodule MataraWeb.Dev.FloorLive do
       assign(socket,
         summary: slices.summary,
         switch: slices.switch,
-        shape: slices.contents.shape,
+        contents: slices.contents,
         station: slices.station,
         page_title: slices.summary.name
       )
 
-  defp revision_props(switch, shape, floor_id, number) do
+  defp revision_props(switch, contents, floor_id, number) do
     current = Enum.find(switch.items, &(&1.number == switch.selected))
 
     %{
@@ -185,7 +185,19 @@ defmodule MataraWeb.Dev.FloorLive do
             href: "/dev/floors/#{floor_id}?revision=#{item.number}"
           }
         end,
-      shape: shape && group_props(shape, &page_path(floor_id, number, &1))
+      shape: contents.shape && group_props(contents.shape, &page_path(floor_id, number, &1)),
+      settings: settings_props(contents.settings),
+      skills: contents.skills,
+      secrets: contents.secrets,
+      extensions: contents.extensions
+    }
+  end
+
+  defp settings_props(settings) do
+    %{
+      handoffRounds: settings.handoff_rounds,
+      runtime: for({key, value} <- settings.runtime, do: %{key: key, value: value}),
+      loadOnStart: settings.load_on_start
     }
   end
 
@@ -232,9 +244,7 @@ defmodule MataraWeb.Dev.FloorLive do
     if query == "", do: path, else: "#{path}?#{query}"
   end
 
-  defp props(summary, scope, floor_id, number) do
-    query = if number, do: "?revision=#{number}", else: ""
-
+  defp props(summary, scope) do
     %{
       name: summary.name,
       defaultRevision: summary.default_revision_number,
@@ -242,8 +252,7 @@ defmodule MataraWeb.Dev.FloorLive do
       stations: summary.stations,
       open: summary.open,
       needsYou: summary.needs_you,
-      editable: Bodyguard.permit?(Floors, :update_floor, scope),
-      todayHref: "/floors/#{floor_id}" <> query
+      editable: Bodyguard.permit?(Floors, :update_floor, scope)
     }
   end
 

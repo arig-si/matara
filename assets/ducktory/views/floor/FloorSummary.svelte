@@ -7,7 +7,6 @@
     open: number
     needsYou: number
     editable: boolean
-    todayHref: string
   }
 
   export interface FloorEdit {
@@ -45,7 +44,6 @@
     Select,
   } from '../../design-system'
   import { navigate } from '../shared/links'
-  import NotYet from '../shared/NotYet.svelte'
   import RevisionCard, { type RevisionCardProps } from './RevisionCard.svelte'
   import StationDrawer, { type Station } from './StationDrawer.svelte'
 
@@ -107,8 +105,6 @@
   </Card>
 
   <RevisionCard {revision} openStationId={station?.id ?? null} onMore={onMoreRevisions} />
-
-  <NotYet missing="the settings, skills and references of Revision {revision.number}" href={floor.todayHref} />
 </Page>
 
 <StationDrawer {station} onClose={onCloseStation} />
