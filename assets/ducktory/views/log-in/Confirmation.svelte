@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { Alert, BlockStack, Button, Card, Page, PageHeader } from '../../design-system'
+  import { Alert, BlockStack, Button, Card, PageHeader } from '../../design-system'
+  import FrontDoor from '../shared/FrontDoor.svelte'
   import HttpForm from '../shared/HttpForm.svelte'
 
   interface Props {
@@ -25,9 +26,9 @@
   const startSubmitting = () => setTimeout(() => (submitting = true))
 </script>
 
-<Page>
+<FrontDoor>
   <Card class="mx-auto w-full max-w-sm">
-    <PageHeader title="Welcome {email}" centered />
+    <PageHeader title="Welcome" description={email} centered />
 
     <HttpForm
       id={confirmed ? 'login_form' : 'confirmation_form'}
@@ -58,4 +59,4 @@
       <Alert>You can set a password in your account settings.</Alert>
     {/if}
   </Card>
-</Page>
+</FrontDoor>

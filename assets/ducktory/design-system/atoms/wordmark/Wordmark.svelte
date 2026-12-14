@@ -2,7 +2,12 @@
   import type { HTMLAttributes } from 'svelte/elements'
   import { cn } from '../../utils'
 
-  let { class: className, ...rest }: HTMLAttributes<HTMLSpanElement> = $props()
+  interface Props extends HTMLAttributes<HTMLSpanElement> {
+    /** inverted: paper letters, for dark grounds. */
+    tone?: 'default' | 'inverted'
+  }
+
+  let { tone = 'default', class: className, ...rest }: Props = $props()
 </script>
 
 <!--
@@ -14,7 +19,11 @@
 <span
   role="img"
   aria-label="Ducktory"
-  class={cn('inline-block font-display text-[3rem] leading-none font-black tracking-[-0.02em] text-ink select-none', className)}
+  class={cn(
+    'inline-block font-display text-[3rem] leading-none font-black tracking-[-0.02em] select-none',
+    tone === 'default' ? 'text-ink' : 'text-paper',
+    className,
+  )}
   {...rest}
 ><span aria-hidden="true">DUC<span class="k">K<span class="leg">K</span></span>TORY</span></span>
 

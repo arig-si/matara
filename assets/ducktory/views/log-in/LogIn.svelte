@@ -10,11 +10,11 @@
     FieldSet,
     Input,
     Link,
-    Page,
     PageHeader,
     PasswordInput,
     Separator,
   } from '../../design-system'
+  import FrontDoor from '../shared/FrontDoor.svelte'
   import HttpForm from '../shared/HttpForm.svelte'
 
   interface Props {
@@ -41,7 +41,7 @@
 
 {#snippet arrow()}<span aria-hidden="true">→</span>{/snippet}
 
-<Page>
+<FrontDoor>
   <Card class="mx-auto w-full max-w-sm">
     <PageHeader
       title="Log in"
@@ -86,4 +86,4 @@
       </Alert>
     {/if}
   </Card>
-</Page>
+</FrontDoor>
