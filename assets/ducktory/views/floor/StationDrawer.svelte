@@ -25,7 +25,7 @@
 
   const openChanged = (open: boolean, details: { reason: string; event?: Event; cancel: () => void }) => {
     if (open) return
-    if (details.reason === 'outside-press' && (details.event?.target as Element | null)?.closest('[data-slot="tree-node"]')) {
+    if (details.reason === 'outside-press' && (details.event?.target as Element | null)?.closest('a')) {
       details.cancel()
       return
     }
@@ -44,15 +44,15 @@
     {#if shown}
       <BlockStack gap="large" class="wrap-anywhere">
         <BlockStack gap="tight" align="start">
-          <DrawerTitle>{shown.title ?? shown.name}</DrawerTitle>
+          <DrawerTitle aria-live="polite">{shown.title ?? shown.name}</DrawerTitle>
           {#if shown.title}<SecondaryText>{shown.name}</SecondaryText>{/if}
           {#if shown.root}<Badge variant="outline">Root of its group</Badge>{/if}
         </BlockStack>
 
-        <CardSection title="Group"><p>{shown.group}</p></CardSection>
+        <CardSection title="Group" text={shown.group} />
 
         {#if shown.job}
-          <CardSection title="Job"><p class="whitespace-pre-line">{shown.job}</p></CardSection>
+          <CardSection title="Job" text={shown.job} />
         {/if}
 
         {#if shown.profiles.length}

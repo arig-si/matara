@@ -28,6 +28,58 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     refute html =~ "tooltip-content"
   end
 
+  test "a tile switches Stations without adding history, and the open one is marked" do
+    station = fn id -> %{id: id, label: id, href: "/dev/floors/f1?station=#{id}"} end
+
+    shape = %{id: "g0", name: "top", root: station.("s1"), sends: [], loose: []}
+
+    revision = %{
+      number: 1,
+      frozen: false,
+      isDefault: true,
+      more: false,
+      choices: [],
+      shape: %{shape | sends: [%{id: "s2", station: station.("s2")}]}
+    }
+
+    floor = %{
+      name: "Pond",
+      defaultRevision: 1,
+      revisions: 1,
+      stations: 2,
+      open: 0,
+      needsYou: 0,
+      editable: false,
+      todayHref: "/floors/f1"
+    }
+
+    opened = %{
+      id: "s2",
+      name: "s2",
+      title: nil,
+      job: nil,
+      root: false,
+      group: "pond",
+      profiles: [],
+      skills: []
+    }
+
+    tiles = fn open ->
+      props = %{floor: floor, revision: revision, station: open, edit: nil}
+      page = LazyHTML.from_fragment(SSR.render("FloorSummary", props, %{})["html"])
+
+      for id <- ["s1", "s2"] do
+        tile = LazyHTML.query(page, "a#floor-shape-station-#{id}")
+
+        {LazyHTML.attribute(tile, "data-phx-link-state"),
+         LazyHTML.attribute(tile, "aria-current")}
+      end
+    end
+
+    assert tiles.(nil) == [{["push"], []}, {["push"], []}]
+    assert tiles.(opened) == [{["replace"], []}, {["replace"], ["true"]}]
+  end
+
   test "a shared link to a Station reads it before JavaScript loads" do
     floor = %{
       name: "Pond",
