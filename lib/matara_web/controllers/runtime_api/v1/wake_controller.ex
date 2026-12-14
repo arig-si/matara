@@ -12,7 +12,7 @@ defmodule MataraWeb.RuntimeApi.V1.WakeController do
   alias OpenApiSpex.Schema
 
   @keep_alive_ms 5_000
-  @scope_refresh_ms 1_000
+  @scope_refresh_ms Application.compile_env(:matara, :wake_scope_refresh_ms, 1_000)
 
   defmodule State do
     @moduledoc false
