@@ -1,24 +1,38 @@
 <script lang="ts">
   import {
     Alert,
+    AvatarMenuTrigger,
     AttentionText,
     Badge,
+    BlockStack,
     Breadcrumb,
     Button,
+    ButtonLink,
+    Card,
+    CardSection,
     CodeBlock,
+    DetailLine,
     EmptyState,
     Fact,
     Facts,
     Field,
     FieldLabel,
     FormDialog,
+    InlineStack,
     Input,
     Link,
+    Menu,
+    MenuContent,
+    MenuGroup,
+    MenuGroupLabel,
+    MenuItem,
+    MenuTrigger,
     Page,
     PageHeader,
     Progress,
     SecondaryText,
     StepLine,
+    Surface,
     Table,
     TableCell,
     TableRow,
@@ -99,12 +113,12 @@
     <Table label="Ducks by pond" columns={[{ label: 'Duck' }, { label: 'Role' }, { label: 'Loaves', align: 'right' }]}>
       <TableSection>
         {#snippet heading()}North pond{/snippet}
-        <TableRow><TableCell>Puddles</TableCell><TableCell>Drainer</TableCell><TableCell align="right">4</TableCell></TableRow>
-        <TableRow><TableCell>Waddles</TableCell><TableCell>Gardener</TableCell><TableCell align="right">12</TableCell></TableRow>
+        <TableRow><TableCell>Puddles</TableCell><TableCell>Drainer</TableCell><TableCell>4</TableCell></TableRow>
+        <TableRow><TableCell>Waddles</TableCell><TableCell>Gardener</TableCell><TableCell>12</TableCell></TableRow>
       </TableSection>
       <TableSection>
         {#snippet heading()}South pond{/snippet}
-        <TableRow><TableCell>Bill</TableCell><TableCell>Painter</TableCell><TableCell align="right">1</TableCell></TableRow>
+        <TableRow><TableCell>Bill</TableCell><TableCell>Painter</TableCell><TableCell>1</TableCell></TableRow>
       </TableSection>
     </Table>
   </Panel>
@@ -151,5 +165,69 @@
         <TableRow tone="secondary"><TableCell><Link href="#top">Bill</Link></TableCell><TableCell>South</TableCell></TableRow>
       </TableSection>
     </Table>
+  </Panel>
+
+  <Panel label="Block stack and inline stack" class="lg:col-span-2">
+    <BlockStack gap="large">
+      {#each ['tight', 'small', 'medium', 'large', 'loose'] as const as gap (gap)}
+        <InlineStack {gap}><Badge>{gap}</Badge><Badge variant="outline">{gap}</Badge><Badge variant="ink">{gap}</Badge></InlineStack>
+      {/each}
+      <InlineStack justify="between"><Badge>Start</Badge><Badge>End</Badge></InlineStack>
+      <BlockStack gap="tight" align="start"><Badge>Stacked</Badge><Badge>Vertically</Badge></BlockStack>
+    </BlockStack>
+  </Panel>
+
+  <Panel label="Surface">
+    <BlockStack>
+      {#each ['card', 'code', 'table', 'placeholder', 'popup'] as const as surface (surface)}
+        <Surface {surface}><InlineStack justify="between"><Badge variant="outline">{surface}</Badge></InlineStack></Surface>
+      {/each}
+    </BlockStack>
+  </Panel>
+
+  <Panel label="Card with header and section">
+    <Card title="Revision 3">
+      {#snippet marks()}<Badge variant="success">Default</Badge>{/snippet}
+      {#snippet actions()}<Button variant="outline" size="sm">Switch</Button>{/snippet}
+      <CardSection title="Skills"><p>Drain, refill, repaint.</p></CardSection>
+    </Card>
+  </Panel>
+
+  <Panel label="Button link">
+    <InlineStack gap="medium">
+      <ButtonLink href="#top" variant="outline" size="sm">Go to the pond</ButtonLink>
+    </InlineStack>
+  </Panel>
+
+  <Panel label="Detail line">
+    <p>In handoff</p>
+    <DetailLine>Needs you · 1 open Ask</DetailLine>
+  </Panel>
+
+  <Panel label="Account menu">
+    <InlineStack>
+      <Menu>
+        <AvatarMenuTrigger label="Sample account" name="puddles@pond.example" />
+        <MenuContent>
+          <MenuGroup>
+            <MenuGroupLabel variant="email">puddles@pond.example</MenuGroupLabel>
+            <MenuItem value="settings">Settings</MenuItem>
+          </MenuGroup>
+        </MenuContent>
+      </Menu>
+    </InlineStack>
+  </Panel>
+
+  <Panel label="Menu: current and link items">
+    <InlineStack>
+      <Menu>
+        <MenuTrigger variant="outline" size="sm">Revisions</MenuTrigger>
+        <MenuContent>
+          <MenuItem value="3" current>Revision 3</MenuItem>
+          <MenuItem value="2">Revision 2</MenuItem>
+          <MenuItem value="more" looksLikeLink>Show older Revisions</MenuItem>
+        </MenuContent>
+      </Menu>
+    </InlineStack>
   </Panel>
 </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte'
   import type { HTMLFormAttributes } from 'svelte/elements'
+  import { FieldSet } from '../../design-system'
 
   interface Props extends Omit<HTMLFormAttributes, 'method' | 'action'> {
     action: string
@@ -21,5 +22,5 @@
 <form bind:this={element} {action} method="post" {...rest}>
   <input type="hidden" name="_csrf_token" value={token} />
   {#if method !== 'post'}<input type="hidden" name="_method" value={method} />{/if}
-  <fieldset class="contents" disabled={!token}>{@render children?.()}</fieldset>
+  <FieldSet disabled={!token}>{@render children?.()}</FieldSet>
 </form>
