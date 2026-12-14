@@ -47,6 +47,19 @@ defmodule MataraWeb.Volt.CardFormsTest do
              ])
   end
 
+  test "keeps a draft for its own round, and starts the next round clean", ctx do
+    assert ["New", "Ship it", "New"] =
+             run(ctx, [
+               ["card", "pushed-back-1"],
+               ["write", "title", "Title", "New"],
+               ["value", "title", "Ship it"],
+               ["card", "pushed-back-2"],
+               ["value", "title", "Ship it"],
+               ["card", "pushed-back-1"],
+               ["value", "title", "Ship it"]
+             ])
+  end
+
   test "gives one notice with every written field once the card is gone", ctx do
     assert [[notice], []] =
              run(ctx, [
