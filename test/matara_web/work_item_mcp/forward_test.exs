@@ -405,13 +405,23 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
     end
   end
 
-  test "relays delayed headers and delayed plain JSON bytes using only Content-Length", ctx do
-    client = open_stream(ctx, "slow=yes")
+  test "streams plain JSON using only Content-Length before the upstream finishes", ctx do
+    assert_json_stream(ctx, 0)
+  end
+
+  @tag :slow
+  test "waits more than 15 seconds for both upstream headers and the rest of the body", ctx do
+    assert_json_stream(ctx, 15_500)
+  end
+
+  defp assert_json_stream(ctx, pause) do
+    client = open_stream(ctx, "json=yes")
 
     try do
-      assert_receive :slow_request_received, 2_000
-      wire = read_to_close(client, "", 20_000)
-      assert [headers, ~s({"result":"done"})] = String.split(wire, "\r\n\r\n", parts: 2)
+      assert_receive {:json_waiting, upstream}, 2_000
+      assert {:error, :timeout} = :gen_tcp.recv(client, 0, pause)
+      send(upstream, :headers)
+      headers = read_json_prefix(client, "")
       assert headers =~ "HTTP/1.1 200 "
       assert headers =~ "content-type: application/json"
 
@@ -421,6 +431,10 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
              ) == ["content-length: 17"]
 
       refute headers =~ ~r/^transfer-encoding:/mi
+
+      assert {:error, :timeout} = :gen_tcp.recv(client, 0, pause)
+      send(upstream, :finish)
+      assert read_to_close(client, "") == ~s("done"})
     after
       :gen_tcp.close(client)
     end
@@ -524,9 +538,9 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
         send(test, {:upstream_disconnect, ThousandIsland.Socket.recv(socket(conn), 0, 4_000)})
         %{conn | state: :sent}
 
-      String.ends_with?(conn.query_string, "slow=yes") ->
-        send(test, :slow_request_received)
-        Process.sleep(15_500)
+      String.ends_with?(conn.query_string, "json=yes") ->
+        send(test, {:json_waiting, self()})
+        assert_receive :headers, 20_000
 
         conn =
           conn
@@ -535,7 +549,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
           |> send_chunked(200)
 
         {:ok, conn} = chunk(conn, ~s({"result":))
-        Process.sleep(15_500)
+        assert_receive :finish, 20_000
         {:ok, conn} = chunk(conn, ~s("done"}))
         conn
 
@@ -600,10 +614,20 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
     client
   end
 
-  defp read_to_close(client, data, timeout \\ 1_000) do
-    case :gen_tcp.recv(client, 0, timeout) do
+  defp read_json_prefix(client, data) do
+    assert {:ok, chunk} = :gen_tcp.recv(client, 0, 1_000)
+    data = data <> chunk
+
+    case String.split(data, "\r\n\r\n", parts: 2) do
+      [headers, ~s({"result":)] -> headers
+      _ -> read_json_prefix(client, data)
+    end
+  end
+
+  defp read_to_close(client, data) do
+    case :gen_tcp.recv(client, 0, 1_000) do
       {:ok, chunk} ->
-        read_to_close(client, data <> chunk, timeout)
+        read_to_close(client, data <> chunk)
 
       {:error, :closed} ->
         data
