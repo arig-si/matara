@@ -29,6 +29,7 @@
     FieldError,
     FieldLabel,
     Input,
+    Link,
     Menu,
     MenuContent,
     MenuGroup,
@@ -249,8 +250,9 @@
       <Button variant="outline" size="sm" onclick={() => openDrawer('bottom')}>Open from below</Button>
       <Button variant="outline" size="sm" onclick={() => openDrawer('right', false)}>Open beside the page</Button>
       <Button variant="ghost" size="sm" onclick={() => (clicksBehind += 1)}>Behind the drawer: {clicksBehind}</Button>
+      <Link href="#behind-the-drawer">A link behind the drawer</Link>
     </div>
-    <Drawer open={drawerOpen} side={drawerSide} modal={drawerModal} onOpenChange={(open) => (drawerOpen = open)}>
+    <Drawer open={drawerOpen} side={drawerSide} modal={drawerModal} closeOnOutsidePress={drawerModal ? undefined : true} onOpenChange={(open) => (drawerOpen = open)}>
       <DrawerContent>
         <DrawerTitle>Pond 4</DrawerTitle>
         <DrawerDescription>Press Escape, use the close button or drag it away.</DrawerDescription>
