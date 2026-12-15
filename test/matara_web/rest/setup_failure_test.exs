@@ -8,7 +8,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
   alias Matara.Repo
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
   alias MataraWeb.WorkItemMcp.Reads
 
   @script "printf setup-script-marker"
@@ -16,7 +16,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
   @reason "Station setup failed (exit status 7)."
 
   setup do
-    projections = WorkProjections.start()
+    subscribers = WorkSubscribers.start()
     {user, owner} = owner_fixture()
     runtime = runtime_fixture(user)
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Setup Floor"})
@@ -58,7 +58,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     runner = runtime_resource(runtime, :post, item <> "/runner-token", %{"run" => 1})["token"]
 
     %{
-      projections: projections,
+      subscribers: subscribers,
       user: user,
       owner: owner,
       runtime: runtime,
@@ -93,7 +93,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
   test "a setup give-up tail stays private to Work Order viewers and clears with the Blocker",
        context do
     %{
-      projections: projections,
+      subscribers: subscribers,
       owner: owner,
       runtime: runtime,
       order: order,
@@ -124,13 +124,13 @@ defmodule MataraWeb.Rest.SetupFailureTest do
                runner |> runtime_request(:put, report_path, body) |> json_response(422)
     end
 
-    WorkProjections.settle(projections)
+    WorkSubscribers.settle(subscribers)
     watch_session_telemetry()
 
     assert %{"blocker" => %{"reason" => "gave_up"}} =
              receipt = runtime_resource(runner, :put, report_path, report)
 
-    WorkProjections.settle(projections)
+    WorkSubscribers.settle(subscribers)
 
     assert %{"blockers" => [%{"reason" => "gave_up", "detail" => @reason}]} =
              resource(owner, :get, item)
@@ -156,7 +156,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
              row["id"] == child and row["setup_output"] == @tail
            end)
 
-    WorkProjections.settle(projections)
+    WorkSubscribers.settle(subscribers)
     events = resource(owner, :get, "/orders/#{order}/history")
     refute JSON.encode!(events) =~ "setup-output-marker"
     assert response(request(viewer, :get, item <> "/transcript"), 200) == ""
@@ -172,7 +172,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     assert %{"setup_output" => ""} = resource(owner, :get, item)
     {:ok, lead_scope} = CrossContext.authenticate_token(lead_runner)
     {:ok, _} = CrossContext.act_on_item(lead_scope, child, "retry", %{})
-    WorkProjections.settle(projections)
+    WorkSubscribers.settle(subscribers)
 
     assert response(
              runtime_request(runner, :put, report_path, %{report | "setup_output" => ""}),
@@ -215,7 +215,7 @@ defmodule MataraWeb.Rest.SetupFailureTest do
       "reason" => @reason
     })
 
-    WorkProjections.settle(ctx.projections)
+    WorkSubscribers.settle(ctx.subscribers)
     detail = request(ctx.owner, :get, path)
     assert_operation_response(detail, "get_order")
 

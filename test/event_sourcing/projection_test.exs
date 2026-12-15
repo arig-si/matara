@@ -1,4 +1,4 @@
-defmodule EventSourcing.SubscriberTest do
+defmodule EventSourcing.ProjectionTest do
   use EventStoreCase, async: true
 
   import ExUnit.CaptureLog
@@ -12,8 +12,8 @@ defmodule EventSourcing.SubscriberTest do
     use EventSourcing.EventStore, repo: Repo
   end
 
-  @counter "subscriber-counter-1"
-  @other_counter "subscriber-counter-2"
+  @counter "projection-counter-1"
+  @other_counter "projection-counter-2"
 
   setup do
     Repo.query!("""
@@ -29,7 +29,7 @@ defmodule EventSourcing.SubscriberTest do
     %{opts: [partition_id: partition_id], other_opts: [partition_id: other_id]}
   end
 
-  defp subscriber(projection, opts \\ []) do
+  defp projection_spec(projection, opts \\ []) do
     EventStore.subscriber_spec(projection, Keyword.put(opts, :callers, [self()]))
   end
 
@@ -96,7 +96,7 @@ defmodule EventSourcing.SubscriberTest do
 
     {:ok, 2} = append(@counter, [1, 2], opts)
     {:ok, 1} = append(@other_counter, [3], opts)
-    start_supervised!(subscriber(projection, batch_size: 2))
+    start_supervised!(projection_spec(projection, batch_size: 2))
 
     assert :ok = EventStore.await_subscriber(projection, @other_counter, 1)
 
@@ -108,7 +108,7 @@ defmodule EventSourcing.SubscriberTest do
 
   test "waits for an event appended after it started", %{opts: opts} do
     projection = totals()
-    start_supervised!(subscriber(projection))
+    start_supervised!(projection_spec(projection))
 
     {:ok, 2} = append(@counter, [1, 2], opts)
     assert :ok = EventStore.await_subscriber(projection, @counter, 2)
@@ -129,7 +129,7 @@ defmodule EventSourcing.SubscriberTest do
 
   test "follows only its own partition", %{opts: opts, other_opts: other_opts} do
     projection = totals()
-    start_supervised!(subscriber(projection))
+    start_supervised!(projection_spec(projection))
 
     {:ok, 1} = append(@counter, [1], other_opts)
     {:ok, 1} = append(@other_counter, [2], opts)
@@ -141,13 +141,13 @@ defmodule EventSourcing.SubscriberTest do
 
   test "continues after a restart from where it stopped", %{opts: opts} do
     projection = totals()
-    start_supervised!(subscriber(projection))
+    start_supervised!(projection_spec(projection))
     {:ok, 2} = append(@counter, [1, 2], opts)
     :ok = EventStore.await_subscriber(projection, @counter, 2)
     stop_supervised!({EventStore, "projection-test", "totals"})
 
     {:ok, 3} = append(@counter, [3], opts)
-    start_supervised!(subscriber(projection))
+    start_supervised!(projection_spec(projection))
 
     assert :ok = EventStore.await_subscriber(projection, @counter, 3)
     assert rows() == [[@counter, 6, 3]]
@@ -161,7 +161,7 @@ defmodule EventSourcing.SubscriberTest do
 
     log =
       capture_log(fn ->
-        start_supervised!(subscriber(projection, batch_size: 4))
+        start_supervised!(projection_spec(projection, batch_size: 4))
         assert :ok = EventStore.await_subscriber(projection, @counter, 4)
       end)
 
@@ -173,7 +173,7 @@ defmodule EventSourcing.SubscriberTest do
 
   test "skips events another runner already applied", %{opts: opts} do
     projection = totals()
-    start_supervised!(subscriber(projection))
+    start_supervised!(projection_spec(projection))
     {:ok, 1} = append(@counter, [1], opts)
     :ok = EventStore.await_subscriber(projection, @counter, 1)
 
@@ -190,14 +190,14 @@ defmodule EventSourcing.SubscriberTest do
 
     log =
       capture_log(fn ->
-        start_supervised!(subscriber(projection))
+        start_supervised!(projection_spec(projection))
         assert :ok = EventStore.await_subscriber(projection, @counter, 1)
         assert {:error, :timeout} = EventStore.await_subscriber(projection, @counter, 2, 300)
         stop_supervised!({EventStore, projection.partition, projection.name})
       end)
 
     assert log =~
-             "failed on events 1..2: step {:event_store, :subscriber, 2}: {:refuse, :refused}"
+             "failed on events 1..2: step {:event_store, :projection, 2}: {:refuse, :refused}"
 
     assert log =~ "failed on events 2..2"
     assert rows() == [[@counter, 1, 1]]
@@ -211,11 +211,11 @@ defmodule EventSourcing.SubscriberTest do
 
     log =
       capture_log(fn ->
-        start_supervised!(subscriber(projection))
+        start_supervised!(projection_spec(projection))
         assert :ok = EventStore.await_subscriber(projection, @counter, 3)
       end)
 
-    assert log =~ "skipped event 2 after 3 failures: step {:event_store, :subscriber, 2}"
+    assert log =~ "skipped event 2 after 3 failures: step {:event_store, :projection, 2}"
     assert rows() == [[@counter, 4, 2]]
     assert last_seen("refusing") == 3
 
@@ -230,7 +230,7 @@ defmodule EventSourcing.SubscriberTest do
     {:ok, 2} = append(@counter, [1, 2], opts)
 
     capture_log(fn ->
-      start_supervised!(subscriber(projection))
+      start_supervised!(projection_spec(projection))
       assert :ok = EventStore.await_subscriber(projection, @counter, 2)
     end)
 
@@ -248,7 +248,7 @@ defmodule EventSourcing.SubscriberTest do
     {:ok, 1} = append(@counter, [1], opts)
 
     capture_log(fn ->
-      start_supervised!(subscriber(projection))
+      start_supervised!(projection_spec(projection))
       assert :ok = EventStore.await_subscriber(projection, @counter, 1)
     end)
 
@@ -262,7 +262,7 @@ defmodule EventSourcing.SubscriberTest do
        %{opts: opts} do
     {:ok, 1} = append(@counter, [1], opts)
     projection = %{totals() | start_from: :current}
-    start_supervised!(subscriber(projection))
+    start_supervised!(projection_spec(projection))
 
     {:ok, 2} = append(@counter, [2], opts)
     assert :ok = EventStore.await_subscriber(projection, @counter, 2)
@@ -287,7 +287,7 @@ defmodule EventSourcing.SubscriberTest do
     missing = %{totals() | partition: "projection-test-missing"}
 
     assert {:error, {{:partition_not_found, "projection-test-missing"}, _child}} =
-             start_supervised(subscriber(missing))
+             start_supervised(projection_spec(missing))
 
     assert {:error, :partition_not_found} =
              EventSourcing.Streams.partition_id(Repo, "projection-test-missing")

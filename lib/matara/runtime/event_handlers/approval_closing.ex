@@ -1,11 +1,11 @@
-defmodule Matara.Runtime.Subscribers.ApprovalClosing do
+defmodule Matara.Runtime.EventHandlers.ApprovalClosing do
   @moduledoc false
 
   alias EventSourcing.EventHandler
   alias Matara.Runtime.UseCases
   alias Matara.Work
 
-  def subscriber do
+  def event_handler do
     %EventHandler{
       name: "work_item_approval_closing",
       partition: Work.partition_name(),

@@ -172,19 +172,19 @@ defmodule EventSourcing.SubscriberServer do
   defp catch_up_from_checkpoint(state), do: state |> acknowledged(last_seen(state)) |> read()
 
   defp commit(state, events) do
-    %{subscriber: subscriber, subscription_id: subscription_id, last_seen: last_seen} = state
+    %{subscriber: projection, subscription_id: subscription_id, last_seen: last_seen} = state
     last = List.last(events).event_number
 
     events
     |> Enum.reduce(move_position(subscription_id, last_seen, last), fn event, multi ->
-      Multi.run(multi, {:event_store, :subscriber, event.event_number}, fn repo, _changes ->
-        Projection.project(repo, subscriber, event)
+      Multi.run(multi, {:event_store, :projection, event.event_number}, fn repo, _changes ->
+        Projection.project(repo, projection, event)
       end)
     end)
     |> state.repo.transaction()
     |> case do
       {:ok, changes} ->
-        {:ok, last, Enum.map(events, &changes[{:event_store, :subscriber, &1.event_number}])}
+        {:ok, last, Enum.map(events, &changes[{:event_store, :projection, &1.event_number}])}
 
       {:error, {:event_store, :subscriber, :position}, :moved, _changes} ->
         {:error, :moved}

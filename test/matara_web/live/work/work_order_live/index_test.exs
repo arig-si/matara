@@ -13,7 +13,7 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
   alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
 
   setup %{conn: conn} do
     owner = AcceptanceFixtures.user(:owner)
@@ -30,7 +30,7 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
              })
 
     %{
-      projections: WorkProjections.start(),
+      subscribers: WorkSubscribers.start(),
       conn: log_in_user(conn, owner),
       viewer: viewer,
       member: member,
@@ -62,7 +62,7 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
         & &1.title
       )
 
-    WorkProjections.settle(ctx.projections)
+    WorkSubscribers.settle(ctx.subscribers)
     assert {:ok, view, _html} = live(ctx.conn, ~p"/orders")
     assert titles(view) == [ask.title, review.title] ++ open_titles
     refute Enum.any?(rows(view), &(&1["section"] == "ended"))
@@ -75,7 +75,7 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
                open_titles ++ [other_customer.title, cancelled.title]
 
     assert {:ok, _} = Work.act(ctx.viewer, review.root_item_id, "accept", %{})
-    WorkProjections.settle(ctx.projections)
+    WorkSubscribers.settle(ctx.subscribers)
 
     assert titles(view) ==
              [ask.title] ++
@@ -117,7 +117,7 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
   test "an order on a deleted Floor still shows its Floor", ctx do
     submit(ctx, ctx.viewer, "Ship from a deleted Floor")
     assert {:ok, _} = ByID.mark_floor_deleted(ctx.viewer, ctx.floor.id)
-    WorkProjections.settle(ctx.projections)
+    WorkSubscribers.settle(ctx.subscribers)
 
     assert {:ok, view, _html} = live(ctx.conn, ~p"/orders")
     assert [%{"floorName" => name}] = rows(view)

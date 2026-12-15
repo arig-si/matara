@@ -13,7 +13,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   alias Matara.Work
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkOrderHistoryEntry
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
   alias MataraWeb.CustomerMcp.Snapshot
   alias MataraWeb.WorkJson
 
@@ -21,7 +21,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   @empty_page %{"data" => [], "next_after" => nil}
 
   setup do
-    Process.put(:projections, WorkProjections.start())
+    Process.put(:subscribers, WorkSubscribers.start())
     owner = user(:owner)
     submitter = user(:member)
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Customer snapshot"})
@@ -577,7 +577,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   end
 
   defp snapshot(scope, order, args \\ %{}) do
-    WorkProjections.settle(Process.get(:projections))
+    WorkSubscribers.settle(Process.get(:subscribers))
     assert {:ok, payload} = Snapshot.get(scope, Map.put(args, "work_order_id", order))
     payload |> JSON.encode!() |> JSON.decode!()
   end
@@ -708,7 +708,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   end
 
   defp event(item, kind) do
-    WorkProjections.settle(Process.get(:projections))
+    WorkSubscribers.settle(Process.get(:subscribers))
     item = TypeID.from_string!(item)
 
     Repo.one!(

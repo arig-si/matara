@@ -11,7 +11,7 @@ defmodule MataraWeb.TopBarLiveTest do
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
   alias MataraWeb.TopBarLive
 
   setup %{conn: conn} do
@@ -28,7 +28,7 @@ defmodule MataraWeb.TopBarLiveTest do
              })
 
     %{
-      projections: WorkProjections.start(),
+      subscribers: WorkSubscribers.start(),
       conn: log_in_user(conn, owner),
       viewer: viewer,
       floor: floor

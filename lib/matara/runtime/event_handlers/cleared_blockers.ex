@@ -1,4 +1,4 @@
-defmodule Matara.Runtime.Subscribers.ClearedBlockers do
+defmodule Matara.Runtime.EventHandlers.ClearedBlockers do
   @moduledoc false
 
   alias EventSourcing.EventHandler
@@ -6,7 +6,7 @@ defmodule Matara.Runtime.Subscribers.ClearedBlockers do
   alias Matara.Work
   alias Matara.Work.Events.BlockerCleared
 
-  def subscriber do
+  def event_handler do
     %EventHandler{
       name: "runtime_cleared_blockers",
       partition: Work.partition_name(),

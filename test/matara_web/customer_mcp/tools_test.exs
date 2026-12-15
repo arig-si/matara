@@ -12,7 +12,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Ids
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
   alias MataraWeb.CustomerMcp.Tools
   alias MataraWeb.WorkJson
 
@@ -214,7 +214,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
         viewer: viewer,
         floor: floor,
         helper: helper,
-        projections: WorkProjections.start()
+        subscribers: WorkSubscribers.start()
       }
     end
 
@@ -445,7 +445,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
            member: submitter,
            viewer: viewer,
            floor: floor,
-           projections: projections
+           subscribers: subscribers
          } do
       member = user(:member)
       order = submit(submitter, floor, %{"customer_id" => viewer.subject_id})
@@ -460,7 +460,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       assert_receipt(member, order, "amend_work_order", amend, "in_handoff", 1, 100, 0)
       assert {:ok, updated} = get_item(submitter, root)
       assert updated.request == amend["request"]
-      assert_history(projections, member, order, "amended", "reply", amend["reply"])
+      assert_history(subscribers, member, order, "amended", "reply", amend["reply"])
 
       commit(runner, root)
 
@@ -478,7 +478,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       reject = %{"reason" => "Revise the first section."}
       assert_viewer_denied(viewer, order, "reject_work_order", "reject", reject)
       assert_receipt(member, order, "reject_work_order", reject, "in_work", 2, 109, 100)
-      assert_history(projections, member, order, "rejected", "reason", reject["reason"])
+      assert_history(subscribers, member, order, "rejected", "reason", reject["reason"])
 
       assert {:ok, %{attempt: 2, returned_attempt: 1, result: "Ready for review."}} =
                get_item(member, root)
@@ -548,7 +548,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
            viewer: viewer,
            floor: floor,
            helper: station,
-           projections: projections
+           subscribers: subscribers
          } do
       order = submit(submitter, floor)
       root = order.root_item_id
@@ -573,7 +573,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       assert_viewer_denied(viewer, order, "cancel_work_order", "cancel", args)
       assert_receipt(member, order, "cancel_work_order", args, "cancelled", 1, 100, 0)
       assert {:ok, %{state: "cancelled"}} = get_item(submitter, child.id)
-      assert_history(projections, member, order, "cancelled", "reason", args["reason"])
+      assert_history(subscribers, member, order, "cancelled", "reason", args["reason"])
     end
   end
 
@@ -727,8 +727,8 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
              get_item(user, order.root_item_id)
   end
 
-  defp assert_history(projections, user, order, kind, key, value) do
-    WorkProjections.settle(projections)
+  defp assert_history(subscribers, user, order, kind, key, value) do
+    WorkSubscribers.settle(subscribers)
     assert {:ok, %{data: events}} = CrossContext.list_history(user, order.id, %{"kind" => kind})
     events = Enum.map(events, &WorkJson.history_entry/1)
     root_id = order.root_item_id

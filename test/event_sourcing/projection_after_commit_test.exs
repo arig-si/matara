@@ -1,4 +1,4 @@
-defmodule EventSourcing.SubscriberAfterCommitTest do
+defmodule EventSourcing.ProjectionAfterCommitTest do
   use EventStoreCase, async: true
 
   import ExUnit.CaptureLog
