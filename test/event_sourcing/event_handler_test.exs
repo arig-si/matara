@@ -1,0 +1,109 @@
+defmodule EventSourcing.EventHandlerTest do
+  use EventStoreCase, async: true
+
+  import ExUnit.CaptureLog
+
+  alias EventSourcing.EventData
+  alias EventSourcing.EventHandler
+  alias EventSourcing.Subscription
+
+  @partition "handler-test"
+  @stream "handler-counter"
+  @name "count"
+
+  setup do
+    {:ok, id} = EventStore.create_partition(@partition)
+    events = for n <- 1..3, do: %EventData{event_type: "added", data: %{"n" => n}}
+    {:ok, 3} = EventStore.append(@stream, :no_stream, events, partition_id: id)
+    :ok
+  end
+
+  defp handler(fun) do
+    %EventHandler{name: @name, partition: @partition, decode: & &1.data["n"], handle: fun}
+  end
+
+  defp start(handler) do
+    start_supervised!(EventStore.subscriber_spec(handler, callers: [self()], listen: false))
+  end
+
+  defp position, do: Repo.get_by!(Subscription, name: @name).last_seen
+
+  test "acknowledges each success and redelivers a failed command outside the transaction" do
+    test = self()
+    attempts = start_supervised!({Agent, fn -> 0 end})
+
+    handler =
+      handler(fn n ->
+        send(test, {:handled, n, position(), Repo.in_transaction?()})
+
+        if n == 2 and Agent.get_and_update(attempts, &{&1, &1 + 1}) == 0,
+          do: raise("interrupted after the command"),
+          else: :ok
+      end)
+
+    capture_log(fn ->
+      start(handler)
+      assert :ok = EventStore.await_subscriber(handler, @stream, 3)
+    end)
+
+    assert {:messages,
+            [
+              {:handled, 1, 0, false},
+              {:handled, 2, 1, false},
+              {:handled, 2, 1, false},
+              {:handled, 3, 2, false}
+            ]} = Process.info(self(), :messages)
+
+    assert position() == 3
+  end
+
+  test "keeps a skipped event until its handler succeeds on retry" do
+    handler =
+      handler(fn
+        2 -> {:error, :refused}
+        n -> {:ok, n}
+      end)
+
+    handler = %{handler | max_failures: 2}
+
+    capture_log(fn ->
+      start(handler)
+      assert :ok = EventStore.await_subscriber(handler, @stream, 3)
+    end)
+
+    assert position() == 3
+    assert [%{event_number: 2, failures: 2}] = EventStore.skipped_events(handler)
+    assert {:error, :refused} = EventStore.retry_skipped_event(handler, 2)
+
+    retry =
+      handler(fn 2 ->
+        refute Repo.in_transaction?()
+        assert [%{event_number: 2}] = EventStore.skipped_events(handler)
+        :ok
+      end)
+
+    assert :ok = EventStore.retry_skipped_event(retry, 2)
+    assert [] = EventStore.skipped_events(handler)
+    assert position() == 3
+  end
+
+  test "resumes a subscription at its existing checkpoint" do
+    test = self()
+
+    handler =
+      handler(fn n ->
+        send(test, {:handled, n})
+        :ok
+      end)
+
+    start(handler)
+    assert :ok = EventStore.await_subscriber(handler, @stream, 3)
+    stop_supervised!({EventStore, @partition, @name})
+
+    start(handler)
+    assert :ok = EventStore.await_subscriber(handler, @stream, 3)
+
+    assert {:messages, [{:handled, 1}, {:handled, 2}, {:handled, 3}]} =
+             Process.info(self(), :messages)
+  end
+end

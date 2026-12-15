@@ -266,14 +266,18 @@ defmodule Matara.Runtime.UseCases.Approvals do
 
   def close_ended(event) do
     case Work.work_item_ended_by(event) do
-      {:work_order, id} ->
-        close_all(where(ApprovalRequest, work_order_id: ^id), "order_ended", :system)
+      {:work_order, id} -> close_ended(where(ApprovalRequest, work_order_id: ^id), "order_ended")
+      {:work_item, id} -> close_ended(where(ApprovalRequest, work_item_id: ^id), "item_ended")
+      nil -> :ok
+    end
+  end
 
-      {:work_item, id} ->
-        close_all(where(ApprovalRequest, work_item_id: ^id), "item_ended", :system)
-
-      nil ->
-        []
+  defp close_ended(requests, reason) do
+    with {:ok, closed} <- Repo.transact(fn -> {:ok, close_all(requests, reason, :system)} end) do
+      closed
+      |> Enum.map(& &1.work_order_id)
+      |> Enum.uniq()
+      |> Enum.each(&ApprovalHistory.notify/1)
     end
   end
 

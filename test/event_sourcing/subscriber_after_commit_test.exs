@@ -5,18 +5,18 @@ defmodule EventSourcing.SubscriberAfterCommitTest do
 
   alias Ecto.Multi
   alias EventSourcing.EventData
-  alias EventSourcing.Subscriber
+  alias EventSourcing.Projection
 
   setup do
     partition = "after-commit-#{System.unique_integer([:positive])}"
     {:ok, partition_id} = EventStore.create_partition(partition)
     test = self()
 
-    projection = %Subscriber{
+    projection = %Projection{
       name: "told",
       partition: partition,
       decode: & &1.data["n"],
-      handle: fn multi, n ->
+      project: fn multi, n ->
         multi
         |> Multi.put(:n, n)
         |> Multi.run(:refuse, fn _repo, _changes ->

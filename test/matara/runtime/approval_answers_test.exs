@@ -10,6 +10,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
   alias Matara.EventStore
   alias Matara.Revisions
   alias Matara.Runtime
+  alias Matara.Runtime.Subscribers.ApprovalClosing
   alias Matara.Work
 
   setup do
@@ -205,7 +206,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
   describe "a waiting request is closed in the background when" do
     setup do
       projection = %{
-        Matara.Runtime.Subscribers.ApprovalClosing.subscriber()
+        ApprovalClosing.subscriber()
         | name: "work_item_approval_closing_#{System.unique_integer([:positive])}"
       }
 
@@ -238,6 +239,12 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
 
       for closed <- [request, root_request],
           do: assert({:ok, %{state: "closed", close_reason: "order_ended"}} = read(ctx, closed))
+
+      assert [_, _] = history("approval_request_closed")
+
+      [ApprovalClosing]
+      |> Matara.WorkProjections.start()
+      |> Matara.WorkProjections.settle()
 
       assert [_, _] = history("approval_request_closed")
     end

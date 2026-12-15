@@ -3,37 +3,49 @@ defmodule EventSourcing.SkippedEvents do
   import Ecto.Query
 
   alias Ecto.Multi
+  alias EventSourcing.EventHandler
+  alias EventSourcing.Projection
   alias EventSourcing.SkippedEvent
   alias EventSourcing.Stream, as: StoredStream
   alias EventSourcing.Streams
-  alias EventSourcing.Subscriber
   alias EventSourcing.Subscription
 
-  def list(repo, %Subscriber{} = subscriber),
+  def list(repo, subscriber),
     do: repo.all(from(skipped in of(subscriber), order_by: skipped.event_number))
 
-  def retry(repo, %Subscriber{} = subscriber, event_number) do
+  def retry(repo, subscriber, event_number) do
     with {:ok, skipped, partition_id} <- fetch(repo, subscriber, event_number) do
       [event] = Streams.read_partition(repo, partition_id, event_number, 1)
 
-      Multi.new()
-      |> Multi.delete(:skipped, skipped)
-      |> Multi.run(:handled, fn repo, _changes ->
-        Subscriber.handle_event(repo, subscriber, event)
-      end)
-      |> repo.transaction()
-      |> case do
-        {:ok, %{handled: changes}} ->
-          Subscriber.after_commit(subscriber, [changes])
-          :ok
-
-        {:error, _step, reason, _changes} ->
-          {:error, reason}
-      end
+      retry(repo, subscriber, skipped, event)
     end
   end
 
-  def discard(repo, %Subscriber{} = subscriber, event_number) do
+  defp retry(repo, %EventHandler{} = handler, skipped, event) do
+    with :ok <- EventHandler.handle(handler, event) do
+      repo.delete!(skipped)
+      :ok
+    end
+  end
+
+  defp retry(repo, %Projection{} = projection, skipped, event) do
+    Multi.new()
+    |> Multi.delete(:skipped, skipped)
+    |> Multi.run(:handled, fn repo, _changes ->
+      Projection.project(repo, projection, event)
+    end)
+    |> repo.transaction()
+    |> case do
+      {:ok, %{handled: changes}} ->
+        Projection.after_commit(projection, [changes])
+        :ok
+
+      {:error, _step, reason, _changes} ->
+        {:error, reason}
+    end
+  end
+
+  def discard(repo, subscriber, event_number) do
     case repo.delete_all(
            from(skipped in of(subscriber), where: skipped.event_number == ^event_number)
          ) do

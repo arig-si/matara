@@ -5,7 +5,7 @@ defmodule EventSourcing.SubscriberTest do
 
   alias Ecto.Multi
   alias EventSourcing.EventData
-  alias EventSourcing.Subscriber
+  alias EventSourcing.Projection
 
   defmodule OtherStore do
     @moduledoc false
@@ -34,11 +34,11 @@ defmodule EventSourcing.SubscriberTest do
   end
 
   defp totals(fail_on \\ nil) do
-    %Subscriber{
+    %Projection{
       name: "totals",
       partition: "projection-test",
       decode: &decode/1,
-      handle: fn multi, {:added, counter, n} ->
+      project: fn multi, {:added, counter, n} ->
         multi
         |> Multi.run({:fail, counter}, fn _repo, _changes -> fail(fail_on, n) end)
         |> Multi.insert_all(
@@ -84,11 +84,11 @@ defmodule EventSourcing.SubscriberTest do
   test "handles the partition's events in order and waits for an event", %{opts: opts} do
     seen = self()
 
-    projection = %Subscriber{
+    projection = %Projection{
       name: "order",
       partition: "projection-test",
       decode: &decode/1,
-      handle: fn multi, {:added, _counter, n} ->
+      project: fn multi, {:added, _counter, n} ->
         send(seen, {:handled, n})
         multi
       end
@@ -273,9 +273,9 @@ defmodule EventSourcing.SubscriberTest do
     %{
       totals()
       | name: "refusing",
-        handle: fn multi, {:added, counter, n} ->
+        project: fn multi, {:added, counter, n} ->
           multi
-          |> totals().handle.({:added, counter, n})
+          |> totals().project.({:added, counter, n})
           |> Multi.run(:refuse, fn _repo, _changes ->
             if n == refused, do: {:error, :refused}, else: {:ok, nil}
           end)
