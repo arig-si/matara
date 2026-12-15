@@ -1,9 +1,9 @@
-defmodule Matara.EventStore.Subscriber do
+defmodule EventSourcing.Subscriber do
   @moduledoc """
   Describes a subscriber: a process that runs in the background, follows one
   partition and handles each of its events once. `name` names it within its
   partition, `partition` is the partition's name, such as `"billing"`, `decode`
-  turns a `RecordedEvent` into an event, as in `Matara.EventStore.Aggregate`,
+  turns a `RecordedEvent` into an event, as in `EventSourcing.Aggregate`,
   and `handle` is a function `(Ecto.Multi.t(), event) -> Ecto.Multi.t()` that
   adds the writes for one decoded event to the Multi, the same shape as
   `execute/4`'s `:projections`. Each event gets a Multi of its own, so step
@@ -21,8 +21,8 @@ defmodule Matara.EventStore.Subscriber do
   subscriber tries an event before it skips it. After a batch fails, the
   subscriber handles the events of that batch one by one, so it knows which
   event failed. A skipped event is recorded as a
-  `Matara.EventStore.SkippedEvent` with its last error, in the same transaction
-  that moves the position past it. `Matara.EventStore.skipped_events/1` lists
+  `EventSourcing.SkippedEvent` with its last error, in the same transaction
+  that moves the position past it. `EventSourcing.skipped_events/1` lists
   them, `retry_skipped_event/2` hands one to the subscriber again and forgets
   it when that commits, and `discard_skipped_event/2` forgets it.
 
@@ -31,7 +31,7 @@ defmodule Matara.EventStore.Subscriber do
 
   The partition must exist: a subscriber that starts before it stops with
   `{:partition_not_found, partition}`. The subscriber keeps its place in a
-  `Matara.EventStore.Subscription`, known by its partition and name, which it
+  `EventSourcing.Subscription`, known by its partition and name, which it
   creates the first time it starts. Each batch's writes and the subscription's
   position commit in one transaction, which first moves the position from the
   value it read to the batch's last event and stops when the position had
@@ -42,8 +42,8 @@ defmodule Matara.EventStore.Subscriber do
   and retried with backoff, unless the subscriber skips the event.
 
   Start one under the application's supervision tree with
-  `{Matara.EventStore.Subscriber, subscriber}`, or
-  `{Matara.EventStore.Subscriber, {subscriber, opts}}`. The options are
+  `{EventSourcing.Subscriber, subscriber}`, or
+  `{EventSourcing.Subscriber, {subscriber, opts}}`. The options are
   `:batch_size`, the most events handled in one transaction (100),
   `:poll_interval`, how often it looks for events in milliseconds when it hears
   no notification (5000) or `:infinity`, `:listen`, whether it wakes on the
@@ -56,9 +56,9 @@ defmodule Matara.EventStore.Subscriber do
   """
 
   alias Ecto.Multi
-  alias Matara.EventStore.SubscriberServer
+  alias EventSourcing.SubscriberServer
 
-  @registry Matara.EventStore.Registry
+  @registry EventSourcing.Registry
 
   @enforce_keys [:name, :partition, :decode, :handle]
   defstruct @enforce_keys ++ [after_commit: nil, start_from: :origin, max_failures: :infinity]

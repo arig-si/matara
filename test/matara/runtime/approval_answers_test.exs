@@ -1,14 +1,13 @@
 defmodule Matara.Runtime.ApprovalAnswersTest do
   use Matara.DataCase, async: true
 
+  alias EventSourcing.Subscriber
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
   alias Matara.Access.Tokens
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.EventStore
-  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
@@ -84,8 +83,8 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
   defp read(ctx, request), do: {:ok, Runtime.get_approval_request!(ctx.owner, request.id)}
 
   defp settle(ctx) do
-    {:ok, events} = EventStore.read(ctx.work_order_id)
-    :ok = EventStore.await_subscriber(ctx.projection, ctx.work_order_id, length(events))
+    {:ok, events} = EventSourcing.read(ctx.work_order_id)
+    :ok = EventSourcing.await_subscriber(ctx.projection, ctx.work_order_id, length(events))
   end
 
   defp history(kind),

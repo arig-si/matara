@@ -8,7 +8,6 @@ defmodule Matara.HandoffJourneyTest do
   alias Matara.AccountsFixtures
   alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.EventStore
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Runtime
@@ -172,7 +171,7 @@ defmodule Matara.HandoffJourneyTest do
   end
 
   defp events(stream) do
-    {:ok, recorded} = EventStore.read(stream)
+    {:ok, recorded} = EventSourcing.read(stream)
     Enum.map(recorded, &Codec.decode/1)
   end
 

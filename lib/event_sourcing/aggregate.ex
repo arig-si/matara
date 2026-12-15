@@ -1,4 +1,4 @@
-defmodule Matara.EventStore.Aggregate do
+defmodule EventSourcing.Aggregate do
   @moduledoc """
   Builds an aggregate on a stream. `initial` is its state before any event,
   `apply` folds one event into the state, `encode` turns an event into
@@ -20,7 +20,7 @@ defmodule Matara.EventStore.Aggregate do
   """
 
   alias Ecto.Multi
-  alias Matara.EventStore.Streams
+  alias EventSourcing.Streams
   alias Matara.Repo
 
   @enforce_keys [:initial, :apply, :encode, :decode]

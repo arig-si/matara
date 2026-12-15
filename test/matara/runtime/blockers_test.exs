@@ -6,7 +6,6 @@ defmodule Matara.Runtime.BlockersTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.EventStore
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Runtime.RunStream
@@ -55,7 +54,7 @@ defmodule Matara.Runtime.BlockersTest do
   defp row(ctx), do: Repo.get(CurrentRun, ctx.root)
 
   defp stream_version(id) do
-    {:ok, recorded} = EventStore.read(to_string(id))
+    {:ok, recorded} = EventSourcing.read(to_string(id))
     length(recorded)
   end
 

@@ -1,13 +1,13 @@
-defmodule Matara.EventStore.Streams do
+defmodule EventSourcing.Streams do
   @moduledoc false
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Matara.EventStore.Event
-  alias Matara.EventStore.EventData
-  alias Matara.EventStore.RecordedEvent
-  alias Matara.EventStore.Stream, as: StoredStream
-  alias Matara.EventStore.StreamEvent
+  alias EventSourcing.Event
+  alias EventSourcing.EventData
+  alias EventSourcing.RecordedEvent
+  alias EventSourcing.Stream, as: StoredStream
+  alias EventSourcing.StreamEvent
   alias Matara.Repo
 
   @channel "event_store"

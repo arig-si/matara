@@ -5,7 +5,6 @@ defmodule Matara.Work.AttachmentsTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.EventStore
   alias Matara.Floors
   alias Matara.Revisions
   alias Matara.Revisions.Revision
@@ -73,7 +72,7 @@ defmodule Matara.Work.AttachmentsTest do
   defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
 
   defp stored_events(work_order) do
-    {:ok, recorded} = EventStore.read(to_string(work_order.id))
+    {:ok, recorded} = EventSourcing.read(to_string(work_order.id))
 
     recorded
     |> Enum.map(&Codec.decode/1)

@@ -1,8 +1,8 @@
-defmodule Matara.EventStore.Supervisor do
+defmodule EventSourcing.Supervisor do
   @moduledoc false
   use Supervisor
 
-  alias Matara.EventStore.Subscriber
+  alias EventSourcing.Subscriber
 
   def start_link(opts), do: Supervisor.start_link(__MODULE__, opts, name: __MODULE__)
 
@@ -12,7 +12,7 @@ defmodule Matara.EventStore.Supervisor do
       {Registry, keys: :unique, name: Subscriber.registry()},
       {Postgrex.Notifications,
        Keyword.merge(Matara.Repo.config(),
-         name: Matara.EventStore.Notifications,
+         name: EventSourcing.Notifications,
          auto_reconnect: true
        )}
     ]

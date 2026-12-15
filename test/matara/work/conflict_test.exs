@@ -5,7 +5,6 @@ defmodule Matara.Work.ConflictTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.EventStore
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Codec
@@ -91,7 +90,7 @@ defmodule Matara.Work.ConflictTest do
   end
 
   defp events(ctx) do
-    {:ok, recorded} = EventStore.read(to_string(ctx.work_order_id))
+    {:ok, recorded} = EventSourcing.read(to_string(ctx.work_order_id))
     Enum.map(recorded, &Codec.decode/1)
   end
 

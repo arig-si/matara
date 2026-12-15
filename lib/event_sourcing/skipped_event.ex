@@ -1,4 +1,4 @@
-defmodule Matara.EventStore.SkippedEvent do
+defmodule EventSourcing.SkippedEvent do
   @moduledoc false
   use Ecto.Schema
 

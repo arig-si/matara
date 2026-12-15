@@ -1,12 +1,11 @@
 defmodule Matara.Work.Projections.InboxTest do
   use Matara.DataCase, async: true
 
+  alias EventSourcing.Subscriber
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.EventStore
-  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Projections
@@ -71,8 +70,8 @@ defmodule Matara.Work.Projections.InboxTest do
   defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
 
   defp settle(ctx) do
-    {:ok, events} = EventStore.read(ctx.stream)
-    :ok = EventStore.await_subscriber(ctx.projection, ctx.stream, length(events))
+    {:ok, events} = EventSourcing.read(ctx.stream)
+    :ok = EventSourcing.await_subscriber(ctx.projection, ctx.stream, length(events))
     length(events)
   end
 
@@ -138,7 +137,7 @@ defmodule Matara.Work.Projections.InboxTest do
     {:ok, %{entries: [entry]}} = Work.list_unread_entries(ctx.supplier, ctx.root)
     {:ok, _} = Work.mark_entries_read(ctx.supplier, ctx.root, entry.position)
 
-    {:ok, events} = EventStore.read(ctx.stream)
+    {:ok, events} = EventSourcing.read(ctx.stream)
     assert length(events) == version
   end
 

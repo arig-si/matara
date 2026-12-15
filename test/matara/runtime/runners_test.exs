@@ -6,7 +6,6 @@ defmodule Matara.Runtime.RunnersTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.EventStore
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Runtime.Views.CurrentRun
@@ -53,7 +52,7 @@ defmodule Matara.Runtime.RunnersTest do
   defp row(id), do: Repo.get(CurrentRun, id)
 
   defp version(work_order) do
-    {:ok, recorded} = EventStore.read(to_string(work_order.id))
+    {:ok, recorded} = EventSourcing.read(to_string(work_order.id))
     length(recorded)
   end
 

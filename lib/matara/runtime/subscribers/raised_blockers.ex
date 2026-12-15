@@ -2,9 +2,9 @@ defmodule Matara.Runtime.Subscribers.RaisedBlockers do
   @moduledoc false
 
   alias Ecto.Multi
+  alias EventSourcing.Subscriber
   alias Matara.Access.Principal
   alias Matara.Access.Scope
-  alias Matara.EventStore.Subscriber
   alias Matara.Runtime.Codec
   alias Matara.Runtime.Events.RunsBlocked
   alias Matara.Runtime.Partition

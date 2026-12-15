@@ -10,9 +10,8 @@ defmodule Matara.WorkProjections do
   import Ecto.Query
   import ExUnit.Callbacks, only: [start_supervised!: 2]
 
-  alias Matara.EventStore
-  alias Matara.EventStore.Stream
-  alias Matara.EventStore.Subscriber
+  alias EventSourcing.Stream
+  alias EventSourcing.Subscriber
   alias Matara.Repo
   alias Matara.Work.Projections
 
@@ -67,7 +66,7 @@ defmodule Matara.WorkProjections do
         {name, version} <- streams,
         do:
           true =
-            EventStore.await_subscriber(projection, name, version) in [
+            EventSourcing.await_subscriber(projection, name, version) in [
               :ok,
               {:error, :event_not_found}
             ]

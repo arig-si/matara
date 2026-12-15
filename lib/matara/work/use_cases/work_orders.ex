@@ -3,9 +3,8 @@ defmodule Matara.Work.UseCases.WorkOrders do
 
   import Ecto.Query
 
+  alias EventSourcing.Aggregate
   alias Matara.Accounts
-  alias Matara.EventStore
-  alias Matara.EventStore.Aggregate
   alias Matara.Input
   alias Matara.Page
   alias Matara.Repo
@@ -151,7 +150,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
         ]
       )
 
-    EventStore.execute(to_string(id), work_order(id), action, opts)
+    EventSourcing.execute(to_string(id), work_order(id), action, opts)
   end
 
   defp work_order(id) do

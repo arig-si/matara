@@ -1,13 +1,12 @@
 defmodule Matara.Work.HistoryTest do
   use Matara.DataCase, async: true
 
+  alias EventSourcing.Subscriber
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.EventStore
-  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
@@ -83,10 +82,10 @@ defmodule Matara.Work.HistoryTest do
 
   defp settle(ctx) do
     for stream <- [ctx.work_order_id, ctx.root, ctx.child],
-        {:ok, [_ | _] = events} <- [EventStore.read(stream)],
+        {:ok, [_ | _] = events} <- [EventSourcing.read(stream)],
         do:
           true =
-            EventStore.await_subscriber(ctx.projection, stream, length(events)) in [
+            EventSourcing.await_subscriber(ctx.projection, stream, length(events)) in [
               :ok,
               {:error, :event_not_found}
             ]

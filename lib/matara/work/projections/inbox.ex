@@ -4,8 +4,8 @@ defmodule Matara.Work.Projections.Inbox do
   import Ecto.Query
 
   alias Ecto.Multi
+  alias EventSourcing.Subscriber
   alias Matara.Accounts
-  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Work.Codec
   alias Matara.Work.Inbox

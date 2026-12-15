@@ -1,4 +1,4 @@
-defmodule Matara.EventStore.EventData do
+defmodule EventSourcing.EventData do
   @moduledoc """
   `event_type` is a stable name such as `"order.placed"`. `event_version` is the
   schema version of `data`.

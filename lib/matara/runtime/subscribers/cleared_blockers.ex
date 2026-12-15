@@ -2,7 +2,7 @@ defmodule Matara.Runtime.Subscribers.ClearedBlockers do
   @moduledoc false
 
   alias Ecto.Multi
-  alias Matara.EventStore.Subscriber
+  alias EventSourcing.Subscriber
   alias Matara.Runtime.UseCases
   alias Matara.Work
   alias Matara.Work.Events.BlockerCleared

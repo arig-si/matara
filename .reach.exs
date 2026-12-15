@@ -14,8 +14,8 @@
       "Matara.Input",
       "Matara.Page",
       "Matara.RateLimit",
-      "Matara.EventStore",
-      "Matara.EventStore.*"
+      "EventSourcing",
+      "EventSourcing.*"
     ],
     access: [
       "Matara.Access.*"

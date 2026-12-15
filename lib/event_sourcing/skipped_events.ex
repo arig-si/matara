@@ -1,13 +1,13 @@
-defmodule Matara.EventStore.SkippedEvents do
+defmodule EventSourcing.SkippedEvents do
   @moduledoc false
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Matara.EventStore.SkippedEvent
-  alias Matara.EventStore.Stream, as: StoredStream
-  alias Matara.EventStore.Streams
-  alias Matara.EventStore.Subscriber
-  alias Matara.EventStore.Subscription
+  alias EventSourcing.SkippedEvent
+  alias EventSourcing.Stream, as: StoredStream
+  alias EventSourcing.Streams
+  alias EventSourcing.Subscriber
+  alias EventSourcing.Subscription
   alias Matara.Repo
 
   def list(%Subscriber{} = subscriber),

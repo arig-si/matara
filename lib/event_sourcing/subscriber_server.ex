@@ -1,19 +1,19 @@
-defmodule Matara.EventStore.SubscriberServer do
+defmodule EventSourcing.SubscriberServer do
   @moduledoc false
   use GenServer
 
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Matara.EventStore.SkippedEvent
-  alias Matara.EventStore.Streams
-  alias Matara.EventStore.Subscriber
-  alias Matara.EventStore.Subscription
+  alias EventSourcing.SkippedEvent
+  alias EventSourcing.Streams
+  alias EventSourcing.Subscriber
+  alias EventSourcing.Subscription
   alias Matara.Repo
 
   require Logger
 
-  @notifications Matara.EventStore.Notifications
+  @notifications EventSourcing.Notifications
   @max_backoff 30_000
 
   def start_link({%Subscriber{} = subscriber, opts}),

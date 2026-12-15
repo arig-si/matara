@@ -1,4 +1,4 @@
-defmodule Matara.EventStore do
+defmodule EventSourcing do
   @moduledoc """
   Every stream belongs to one partition, a bounded context such as `"billing"`.
   A context gets its partition's id once from `create_partition/1` and passes it
@@ -15,24 +15,24 @@ defmodule Matara.EventStore do
   taken last and held briefly.
 
   `rebuild/2` and `execute/4` build an aggregate on a stream, as
-  `Matara.EventStore.Aggregate` describes. `execute/4` writes the projections
+  `EventSourcing.Aggregate` describes. `execute/4` writes the projections
   it is given and the append in one transaction, with the append last. On a
   version conflict it decides again on the rebuilt aggregate, up to the
   `:attempts` it is given.
 
   A subscriber follows a partition in the background and handles each of its
   events once, keeping its place in a subscription. It is described by a
-  `Matara.EventStore.Subscriber` and started under the application's
+  `EventSourcing.Subscriber` and started under the application's
   supervision tree. A projection that runs in the background is a subscriber.
   `await_subscriber/4` waits until it has handled an event. A subscriber may
   skip an event it keeps failing on; `skipped_events/1`,
   `retry_skipped_event/2` and `discard_skipped_event/2` deal with those.
   """
 
-  alias Matara.EventStore.Aggregate
-  alias Matara.EventStore.SkippedEvents
-  alias Matara.EventStore.Streams
-  alias Matara.EventStore.Subscriber
+  alias EventSourcing.Aggregate
+  alias EventSourcing.SkippedEvents
+  alias EventSourcing.Streams
+  alias EventSourcing.Subscriber
 
   defdelegate create_partition(partition), to: Streams
   defdelegate append(stream_name, expected, events, opts), to: Streams
