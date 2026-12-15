@@ -1,8 +1,5 @@
 defmodule EventSourcing.EventData do
-  @moduledoc """
-  `event_type` is a stable name such as `"order.placed"`. `event_version` is the
-  schema version of `data`.
-  """
+  @moduledoc "An encoded event with a stable type name and a payload schema version."
 
   @enforce_keys [:event_type, :data]
   defstruct [

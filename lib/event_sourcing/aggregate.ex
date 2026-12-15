@@ -1,23 +1,5 @@
 defmodule EventSourcing.Aggregate do
-  @moduledoc """
-  Builds an aggregate on a stream. `initial` is its state before any event,
-  `apply` folds one event into the state, `encode` turns an event into
-  `EventData` and `decode` turns a `RecordedEvent` back into an event.
-
-  `rebuild/2` folds the stream into `{state, version}`. `execute/4` rebuilds,
-  calls the action with the state and appends the events it returns at the
-  version it read. When a concurrent append moved the stream, it rebuilds the
-  aggregate and calls the action again on the fresh state, up to `:attempts`
-  calls in all (1 by default). After the last one it returns
-  `{:error, :wrong_expected_version}`.
-
-  `execute/4` takes `:projections`, a list of functions `(Ecto.Multi.t(), event)
-  -> Ecto.Multi.t()`. Each is called with every new event, in order, and adds
-  its writes to the Multi. The append is added last and everything commits in
-  one transaction, so a refused append rolls the projections' writes back. Step
-  names must be unique in the Multi; the store's own steps start with
-  `:event_store`.
-  """
+  @moduledoc "The initial state, event reducer, and codec for a single stream."
 
   alias Ecto.Multi
   alias EventSourcing.Streams

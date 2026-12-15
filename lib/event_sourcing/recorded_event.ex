@@ -1,9 +1,5 @@
 defmodule EventSourcing.RecordedEvent do
-  @moduledoc """
-  `stream_name` and `stream_version` name the stream the event was first written
-  to. `event_number` is its position in the stream that was read, the version a
-  subscriber acknowledges.
-  """
+  @moduledoc "A stored event with positions in both its original stream and the stream being read."
 
   defstruct [
     :event_id,
