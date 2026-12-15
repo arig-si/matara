@@ -172,6 +172,28 @@ defmodule Matara.Runtime.BlockersTest do
              Runtime.retry_runner(ctx.owner, ctx.root, %{})
   end
 
+  test "a retry after a runner gave up starts a new Run that reports of the old one cannot change",
+       ctx do
+    report = %{"status" => "gave_up", "reason" => "stuck", "run" => 1}
+    assert {:ok, _} = running(ctx, 1)
+    assert {:ok, _} = Runtime.report_session(Scope.system(), ctx.root, report)
+    settle(ctx)
+
+    assert {:ok, %CurrentRun{}} = Runtime.retry_runner(ctx.member, ctx.root, %{})
+    settle(ctx)
+
+    assert %CurrentRun{blocker: nil, run: 2, state: %{"run" => 1}, session: %{"run" => 1}} =
+             retried = row(ctx)
+
+    assert {:error, :conflict} = Runtime.report_session(Scope.system(), ctx.root, report)
+    assert {:error, :conflict} = running(ctx, 1)
+    assert {:error, :conflict} = Runtime.report_heartbeat(Scope.system(), ctx.root, %{"run" => 1})
+
+    settle(ctx)
+    assert row(ctx) == retried
+    assert open_blockers(ctx) == []
+  end
+
   test "the Worker clears the Runtime's Blocker through Work, and the Runtime learns of it",
        ctx do
     {:ok, _} =
@@ -195,7 +217,7 @@ defmodule Matara.Runtime.BlockersTest do
     assert message == "Blocker #{blocker.id} is already cleared."
 
     settle(ctx)
-    assert %CurrentRun{blocker: nil} = row(ctx)
+    assert %CurrentRun{blocker: nil, run: 1} = row(ctx)
   end
 
   test "the Worker raises and clears a Blocker of its own, which the Runtime ignores", ctx do
@@ -234,22 +256,31 @@ defmodule Matara.Runtime.BlockersTest do
 
   test "a Runner not responding is found, its Run replaced, and blocked after three findings",
        ctx do
-    assert {:ok, _} = running(ctx, 0)
+    assert {:ok, _} = running(ctx, 1)
     settle(ctx)
     assert :ok = Watch.sweep(since(ctx, 30), @silence)
-    assert %CurrentRun{not_responding_count: 0, run: 0} = row(ctx)
+    assert %CurrentRun{not_responding_count: 0, run: 1} = row(ctx)
 
     assert :ok = Watch.sweep(since(ctx, 61), @silence)
-    assert %CurrentRun{not_responding_count: 1, run: 1, blocker: nil} = row(ctx)
-    assert {:error, :conflict} = Runtime.report_heartbeat(Scope.system(), ctx.root, %{"run" => 0})
+    assert %CurrentRun{not_responding_count: 1, run: 2, blocker: nil} = row(ctx)
+    assert {:error, :conflict} = Runtime.report_heartbeat(Scope.system(), ctx.root, %{"run" => 1})
 
-    for run <- 1..2 do
+    for run <- 2..3 do
       assert {:ok, _} = running(ctx, run)
       assert :ok = Watch.sweep(since(ctx, 61), @silence)
     end
 
-    assert %CurrentRun{not_responding_count: 3, run: 3, blocker: %{"reason" => "not_responding"}} =
-             row(ctx)
+    assert %CurrentRun{
+             not_responding_count: 3,
+             run: 4,
+             blocker: %{"reason" => "not_responding", "run" => 3}
+           } = row(ctx)
+
+    settle(ctx)
+    assert {:ok, _} = Runtime.retry_runner(ctx.member, ctx.root, %{})
+    settle(ctx)
+    assert %CurrentRun{not_responding_count: 0, run: 4, blocker: nil} = row(ctx)
+    assert %WorkItemRuns{run: 4} = RunStream.rebuild(ctx.work_order.root_work_item_id)
   end
 
   test "a runner whose Work Item is paused is not found", ctx do

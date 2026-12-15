@@ -173,8 +173,17 @@ defmodule MataraWeb.Rest.SetupFailureTest do
     {:ok, lead_scope} = CrossContext.authenticate_token(lead_runner)
     {:ok, _} = CrossContext.act_on_item(lead_scope, child, "retry", %{})
     WorkProjections.settle(projections)
-    runtime_resource(runner, :put, report_path, %{report | "setup_output" => ""})
-    assert %{"setup_output" => nil} = resource(owner, :get, item)
+
+    assert response(
+             runtime_request(runner, :put, report_path, %{report | "setup_output" => ""}),
+             409
+           )
+
+    assert %{
+             "setup_output" => nil,
+             "blockers" => [],
+             "run" => %{"number" => 2, "state" => %{"run" => 1}, "session" => %{"run" => 1}}
+           } = resource(owner, :get, item)
   end
 
   test "a setup output that cannot be decrypted reads as nil",

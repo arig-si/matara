@@ -16,7 +16,6 @@ defmodule Matara.Runtime.WorkItemRuns do
   defstruct [
     :work_item_id,
     :blocker,
-    :released,
     :unblocked_at,
     :not_responding_run,
     run: 0,
@@ -39,7 +38,7 @@ defmodule Matara.Runtime.WorkItemRuns do
   end
 
   def unblock(%__MODULE__{blocker: %{id: id}} = runs, %{blocker_id: id} = params),
-    do: decide(runs, params, [&unblocked/2, &new_run_after_image_incompatible/2])
+    do: decide(runs, params, [&unblocked/2])
 
   def unblock(%__MODULE__{}, _params), do: {:ok, []}
 
@@ -59,7 +58,6 @@ defmodule Matara.Runtime.WorkItemRuns do
     %{
       runs
       | blocker: nil,
-        released: runs.blocker,
         unblocked_at: event.at,
         crash_baseline: runs.crashes,
         not_responding_count: 0
@@ -126,15 +124,13 @@ defmodule Matara.Runtime.WorkItemRuns do
   defp unblocked(runs, params),
     do: [
       %RunsUnblocked{work_item_id: runs.work_item_id, blocker_id: runs.blocker.id, at: params.at}
+      | new_run_unless_decided(runs)
     ]
 
-  defp new_run_after_image_incompatible(
-         %{released: %{reason: :image_incompatible, run: run}} = runs,
-         _params
-       )
-       when runs.run <= run, do: [run_decided(runs, run + 1, :retried)]
+  defp new_run_unless_decided(%{run: run, blocker: %{run: blocked_run}} = runs)
+       when run <= blocked_run, do: [run_decided(runs, blocked_run + 1, :retried)]
 
-  defp new_run_after_image_incompatible(_runs, _params), do: []
+  defp new_run_unless_decided(_runs), do: []
 
   defp find_not_responding(runs, params) do
     if blockable?(runs, params) and params.desired_running and params.run >= runs.run and
@@ -165,7 +161,7 @@ defmodule Matara.Runtime.WorkItemRuns do
           runs,
           :not_responding,
           not_responding_detail(runs.not_responding_count, params),
-          runs.run
+          runs.not_responding_run
         )
       ],
       else: []

@@ -190,7 +190,7 @@ the desired state is idle or stopped. While the Blocker is open, late launch rep
 cannot replace the typed state. Report `stopped` normally for terminal
 cleanup.
 
-Clearing the Blocker raises `desired_state.run` past the rejected generation. A
-delayed copy of the rejection now returns 409. The next launch checks the
-image again with a fresh generation and keeps the item's home and work
-volumes.
+Clearing any runner Blocker leaves `desired_state.run` above the Run that was
+blocked, so heartbeats and reports naming that Run or an older one return 409.
+After a rejected image, the next launch checks the image again with a fresh
+generation and keeps the item's home and work volumes.
