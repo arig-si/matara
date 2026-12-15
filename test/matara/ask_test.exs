@@ -11,10 +11,10 @@ defmodule Matara.AskTest do
   alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
 
   test "submitter and other Owners can answer customer Asks while Stations answer their own" do
-    projections = WorkProjections.start()
+    subscribers = WorkSubscribers.start()
     submitter = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     other_member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
@@ -85,7 +85,7 @@ defmodule Matara.AskTest do
     assert {:ok, %{data: [%{id: ^customer_ask, answered_by_user_id: ^owner_id}]}} =
              Work.list_asks(owner, order, %{"state" => "answered", "addressed_to" => "me"})
 
-    WorkProjections.settle(projections)
+    WorkSubscribers.settle(subscribers)
     customer_ask_id = to_string(customer_ask)
 
     assert {:ok,

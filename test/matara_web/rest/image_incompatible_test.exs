@@ -13,7 +13,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
   @reason "The Station image cannot execute /bin/sh."
 
   setup do
-    projections = Matara.WorkProjections.start()
+    subscribers = Matara.WorkSubscribers.start()
     {user, owner} = owner_fixture()
     runtime = runtime_fixture(user)
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Image Floor"})
@@ -49,7 +49,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     child = to_string(child)
 
     %{
-      projections: projections,
+      subscribers: subscribers,
       user: user,
       owner: owner,
       runtime: runtime,
@@ -130,7 +130,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     assert runtime_resource(ctx.runtime, :put, ctx.state_path, %{ctx.report | "reason" => @reason}) ==
              receipt
 
-    Matara.WorkProjections.settle(ctx.projections)
+    Matara.WorkSubscribers.settle(ctx.subscribers)
     assert resource(ctx.owner, :get, history_path) == events
 
     assert {:ok, inbox} = Reads.call("inbox", ctx.customer, %{})
@@ -154,7 +154,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
                  "reason" => new_reason
              })
 
-    Matara.WorkProjections.settle(ctx.projections)
+    Matara.WorkSubscribers.settle(ctx.subscribers)
     assert {:ok, inbox} = Reads.call("inbox", ctx.customer, %{})
     assert inbox =~ new_reason
 
@@ -177,7 +177,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
   end
 
   defp settled_item(ctx) do
-    Matara.WorkProjections.settle(ctx.projections)
+    Matara.WorkSubscribers.settle(ctx.subscribers)
     resource(ctx.owner, :get, ctx.item)
   end
 end

@@ -4,7 +4,7 @@ defmodule Matara.Work.Projections.Inbox do
   import Ecto.Query
 
   alias Ecto.Multi
-  alias EventSourcing.Subscriber
+  alias EventSourcing.Projection
   alias Matara.Accounts
   alias Matara.Revisions
   alias Matara.Work.Codec
@@ -18,11 +18,11 @@ defmodule Matara.Work.Projections.Inbox do
   alias Matara.Work.WorkItemState
 
   def projection do
-    %Subscriber{
+    %Projection{
       name: "work_item_inbox",
       partition: Partition.name(),
       decode: &{&1.event_number, Codec.decode(&1)},
-      handle: &handle/2,
+      project: &project/2,
       after_commit: &after_commit/1
     }
   end
@@ -32,7 +32,7 @@ defmodule Matara.Work.Projections.Inbox do
   def topic(work_item_id), do: "work_item_inbox:#{work_item_id}"
   def ended_topic(work_item_id), do: "work_item_ended:#{work_item_id}"
 
-  defp handle(multi, {position, event}) do
+  defp project(multi, {position, event}) do
     Multi.run(multi, :inbox, fn repo, _changes ->
       changes = Inbox.receive_event(event, &lookup(repo, &1))
       entries = for {:entry, _id, entry} <- changes, do: entry

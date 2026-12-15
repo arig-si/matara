@@ -10,6 +10,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
   alias Matara.EventStore
   alias Matara.Revisions
   alias Matara.Runtime
+  alias Matara.Runtime.EventHandlers.ApprovalClosing
   alias Matara.Work
 
   setup do
@@ -84,7 +85,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
 
   defp settle(ctx) do
     {:ok, events} = EventStore.read(ctx.work_order_id)
-    :ok = EventStore.await_subscriber(ctx.projection, ctx.work_order_id, length(events))
+    :ok = EventStore.await_subscriber(ctx.handler, ctx.work_order_id, length(events))
   end
 
   defp history(kind),
@@ -204,13 +205,13 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
 
   describe "a waiting request is closed in the background when" do
     setup do
-      projection = %{
-        Matara.Runtime.Subscribers.ApprovalClosing.subscriber()
+      handler = %{
+        ApprovalClosing.event_handler()
         | name: "work_item_approval_closing_#{System.unique_integer([:positive])}"
       }
 
-      start_supervised!(EventStore.subscriber_spec(projection, callers: [self()]))
-      %{projection: projection}
+      start_supervised!(EventStore.subscriber_spec(handler, callers: [self()]))
+      %{handler: handler}
     end
 
     test "its Work Item ended", ctx do
@@ -238,6 +239,12 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
 
       for closed <- [request, root_request],
           do: assert({:ok, %{state: "closed", close_reason: "order_ended"}} = read(ctx, closed))
+
+      assert [_, _] = history("approval_request_closed")
+
+      [ApprovalClosing.event_handler()]
+      |> Matara.WorkSubscribers.start()
+      |> Matara.WorkSubscribers.settle()
 
       assert [_, _] = history("approval_request_closed")
     end

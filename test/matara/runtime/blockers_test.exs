@@ -16,7 +16,7 @@ defmodule Matara.Runtime.BlockersTest do
   alias Matara.Work
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItem
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
 
   @silence 60_000
 
@@ -43,7 +43,7 @@ defmodule Matara.Runtime.BlockersTest do
     root = to_string(work_order.root_work_item_id)
 
     %{
-      projections: WorkProjections.start(),
+      subscribers: WorkSubscribers.start(),
       owner: owner,
       member: member,
       work_order: work_order,
@@ -68,7 +68,7 @@ defmodule Matara.Runtime.BlockersTest do
     DateTime.shift(at, second: seconds)
   end
 
-  defp settle(ctx), do: WorkProjections.settle(ctx.projections)
+  defp settle(ctx), do: WorkSubscribers.settle(ctx.subscribers)
 
   defp open_blockers(ctx), do: Repo.all(Blocker.open(where(Blocker, work_item_id: ^ctx.root)))
 
@@ -135,6 +135,23 @@ defmodule Matara.Runtime.BlockersTest do
     assert %CurrentRun{blocker: nil} = row(ctx)
   end
 
+  test "redelivering a raised Blocker after the Work Item ends does not unblock the Run", ctx do
+    {:ok, _} = report(ctx, %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"})
+    settle(ctx)
+    assert [%Blocker{}] = open_blockers(ctx)
+    {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Not needed"})
+
+    version = stream_version(ctx.root)
+    order_version = stream_version(ctx.work_order.id)
+
+    [Matara.Runtime.EventHandlers.RaisedBlockers.event_handler()]
+    |> WorkSubscribers.start()
+    |> WorkSubscribers.settle()
+
+    assert stream_version(ctx.root) == version
+    assert stream_version(ctx.work_order.id) == order_version
+  end
+
   test "a session that gave up raises a Blocker", ctx do
     assert {:ok, %CurrentRun{blocker: %{"reason" => "gave_up", "detail" => "stuck"}}} =
              Runtime.report_session(Scope.system(), ctx.root, %{
@@ -163,6 +180,14 @@ defmodule Matara.Runtime.BlockersTest do
 
     assert open_blockers(ctx) == []
     assert %CurrentRun{blocker: nil, run: 2} = row(ctx)
+
+    version = stream_version(ctx.root)
+
+    [Matara.Runtime.EventHandlers.ClearedBlockers.event_handler()]
+    |> WorkSubscribers.start()
+    |> WorkSubscribers.settle()
+
+    assert stream_version(ctx.root) == version
 
     assert %WorkItemRuns{blocker: nil, run: 2} =
              RunStream.rebuild(ctx.work_order.root_work_item_id)

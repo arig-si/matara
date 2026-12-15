@@ -24,6 +24,8 @@ defmodule Matara.Work.Queries.WorkItems do
     end
   end
 
+  def blocker_raised?(id), do: Repo.exists?(where(Blocker, id: ^id))
+
   def find_item(work_item_id) do
     with {:ok, id} <- Ids.parse_work_item_id(work_item_id),
          %{} = item <-

@@ -4,7 +4,6 @@ defmodule EventSourcing.EventStore do
   alias EventSourcing.Aggregate
   alias EventSourcing.SkippedEvents
   alias EventSourcing.Streams
-  alias EventSourcing.Subscriber
   alias EventSourcing.SubscriberServer
 
   defmacro __using__(opts) do
@@ -40,7 +39,7 @@ defmodule EventSourcing.EventStore do
         do: Aggregate.execute(repo(), stream_name, aggregate, action, opts)
 
       def subscriber_spec(subscriber, opts \\ []),
-        do: Subscriber.child_spec(__MODULE__, subscriber, opts)
+        do: SubscriberServer.child_spec(__MODULE__, subscriber, opts)
 
       def await_subscriber(subscriber, stream_name, stream_version, timeout \\ 5_000),
         do: SubscriberServer.await(__MODULE__, subscriber, stream_name, stream_version, timeout)

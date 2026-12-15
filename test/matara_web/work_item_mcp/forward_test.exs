@@ -12,7 +12,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
 
   setup tags do
     test = self()
-    projections = Matara.WorkProjections.start()
+    subscribers = Matara.WorkSubscribers.start()
 
     upstream =
       start_server(:crm_upstream, {__MODULE__, test}, http_options: [compress: false])
@@ -82,7 +82,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
       owner: owner,
       order: order,
       secret_path: secret_path,
-      projections: projections
+      subscribers: subscribers
     }
   end
 
@@ -366,7 +366,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
     try do
       assert_receive :waiting_for_disconnect, 2_000
       resource(ctx.owner, :post, "/items/#{ctx.id}/actions/cancel", %{})
-      Matara.WorkProjections.settle(ctx.projections)
+      Matara.WorkSubscribers.settle(ctx.subscribers)
 
       assert_receive {:upstream_disconnect, {:error, :closed}}, 2_000
       assert [headers, body] = String.split(read_to_close(client, ""), "\r\n\r\n", parts: 2)
@@ -396,7 +396,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
       assert_receive :waiting_for_disconnect, 2_000
       {:ok, _} = Work.act(scope, ctx.id, "return", %{"result" => "Done"})
       resource(ctx.owner, :post, "/items/#{ctx.id}/actions/accept", %{})
-      Matara.WorkProjections.settle(ctx.projections)
+      Matara.WorkSubscribers.settle(ctx.subscribers)
 
       assert_receive {:upstream_disconnect, {:error, :closed}}, 2_000
       refute read_to_close(client, "") =~ "0\r\n\r\n"

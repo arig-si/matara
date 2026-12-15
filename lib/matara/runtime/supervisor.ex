@@ -4,13 +4,13 @@ defmodule Matara.Runtime.Supervisor do
 
   alias Matara.Environment
   alias Matara.EventStore
-  alias Matara.Runtime.Subscribers
+  alias Matara.Runtime.EventHandlers
 
   def start_link(opts), do: Supervisor.start_link(__MODULE__, opts, name: __MODULE__)
 
   @impl true
   def init(_opts) do
-    children = [Matara.Runtime.Partition] ++ watch() ++ subscribers()
+    children = [Matara.Runtime.Partition] ++ watch() ++ event_handlers()
     Supervisor.init(children, strategy: :one_for_one)
   end
 
@@ -18,14 +18,14 @@ defmodule Matara.Runtime.Supervisor do
     if Environment.sandbox?(), do: [], else: [Matara.Runtime.Watch]
   end
 
-  defp subscribers do
+  defp event_handlers do
     if Environment.sandbox?() or Environment.iex?() do
       []
     else
       [
-        EventStore.subscriber_spec(Subscribers.ApprovalClosing.subscriber()),
-        EventStore.subscriber_spec(Subscribers.RaisedBlockers.subscriber()),
-        EventStore.subscriber_spec(Subscribers.ClearedBlockers.subscriber())
+        EventStore.subscriber_spec(EventHandlers.ApprovalClosing.event_handler()),
+        EventStore.subscriber_spec(EventHandlers.RaisedBlockers.event_handler()),
+        EventStore.subscriber_spec(EventHandlers.ClearedBlockers.event_handler())
       ]
     end
   end

@@ -10,11 +10,11 @@ defmodule Matara.Work.Supervisor do
 
   @impl true
   def init(_opts) do
-    children = [Matara.Work.Partition] ++ subscribers()
+    children = [Matara.Work.Partition] ++ projections()
     Supervisor.init(children, strategy: :one_for_one)
   end
 
-  defp subscribers do
+  defp projections do
     if Environment.sandbox?() or Environment.iex?() do
       []
     else
