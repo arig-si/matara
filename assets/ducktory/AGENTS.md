@@ -7,6 +7,9 @@ bundle.
 
 ## Organization
 
+`design-system` is a symbolic link to the sibling `ducktory-design-system` repository's
+`src/` directory. Make shared changes on a branch there and keep Matara views here.
+
 Components are organized by atomic design level. Read
 [docs/ui-atomic-design.md](../../docs/ui-atomic-design.md) before adding, moving or
 importing one.

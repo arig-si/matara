@@ -18,6 +18,8 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      design-revision: ${{ steps.design.outputs.revision }}
     services:
       postgres:
         image: postgres:18-bookworm
@@ -42,6 +44,14 @@ jobs:
         uses: actions/checkout@v5
         with:
           fetch-depth: 2
+
+      - &design
+        name: Check out the Ducktory design system
+        id: design
+        run: |
+          git clone --depth 1 --branch main https://github.com/arig-si/ducktory-design-system.git ../ducktory-design-system
+          revision=$(git -C ../ducktory-design-system rev-parse HEAD)
+          echo "revision=$revision" | tee -a "$GITHUB_OUTPUT"
 
       - &beam
         id: beam
@@ -80,7 +90,7 @@ jobs:
           path: |
             priv/static/assets
             priv/svelte/server.js
-          key: assets-${{ runner.os }}-${{ steps.asset-inputs.outputs.hash }}
+          key: assets-${{ runner.os }}-${{ steps.asset-inputs.outputs.hash }}-${{ steps.design.outputs.revision }}
 
       - name: Build assets
         if: steps.assets.outputs.cache-hit != 'true'
@@ -95,6 +105,7 @@ jobs:
       MIX_ENV: test
     steps:
       - *checkout
+      - *design
       - *beam
       - *mix-cache
       - run: mix deps.get
@@ -134,7 +145,7 @@ jobs:
   # tag; the image job then tags the two together. Version tags and "latest"
   # belong to release.yml.
   image-build:
-    needs: check
+    needs: [check, test]
     if: github.event_name == 'push'
     strategy:
       matrix:
@@ -173,12 +184,14 @@ jobs:
             org.opencontainers.image.source=https://github.com/arig-si/matara
             org.opencontainers.image.licenses=Apache-2.0
             org.opencontainers.image.vendor=Engineering Freedom Ltd
+            si.arig.ducktory-design-system.revision=${{ needs.test.outputs.design-revision }}
 
       - name: Build and push by digest
         id: build
         uses: docker/build-push-action@v6
         with:
           context: .
+          build-contexts: design-system=https://github.com/arig-si/ducktory-design-system.git#${{ needs.test.outputs.design-revision }}
           platforms: linux/${{ matrix.arch }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=ghcr.io/arig-si/matara,push-by-digest=true,name-canonical=true,push=true

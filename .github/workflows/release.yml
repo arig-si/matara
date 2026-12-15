@@ -39,6 +39,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Check out the Ducktory design system
+        id: design
+        run: |
+          git clone --depth 1 --branch main https://github.com/arig-si/ducktory-design-system.git ../ducktory-design-system
+          revision=$(git -C ../ducktory-design-system rev-parse HEAD)
+          echo "revision=$revision" | tee -a "$GITHUB_OUTPUT"
+
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -61,11 +68,13 @@ jobs:
             org.opencontainers.image.source=https://github.com/arig-si/matara
             org.opencontainers.image.licenses=Apache-2.0
             org.opencontainers.image.vendor=Engineering Freedom Ltd
+            si.arig.ducktory-design-system.revision=${{ steps.design.outputs.revision }}
 
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
+          build-contexts: design-system=../ducktory-design-system
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}

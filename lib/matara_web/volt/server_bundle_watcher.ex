@@ -8,11 +8,11 @@ defmodule MataraWeb.Volt.ServerBundleWatcher do
 
   require Logger
 
-  @directory "assets/ducktory"
+  @directories ["assets/ducktory", "../ducktory-design-system/src"]
   @sources "assets/ducktory/**/*.{js,svelte,ts}"
 
   def run do
-    case FileSystem.start_link(dirs: [Path.expand(@directory)]) do
+    case FileSystem.start_link(dirs: Enum.map(@directories, &Path.expand/1)) do
       {:ok, watcher} -> FileSystem.subscribe(watcher)
       other -> Logger.warning("The server bundle will not rebuild on change: #{inspect(other)}")
     end
