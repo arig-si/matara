@@ -2,7 +2,7 @@ defmodule Matara.Runtime.Subscribers.ApprovalClosing do
   @moduledoc false
 
   alias Ecto.Multi
-  alias Matara.EventStore.Subscriber
+  alias EventSourcing.Subscriber
   alias Matara.Runtime.ApprovalHistory
   alias Matara.Runtime.UseCases
   alias Matara.Work

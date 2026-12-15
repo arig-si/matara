@@ -3,9 +3,9 @@ defmodule Matara.Work.UseCases.WorkOrders do
 
   import Ecto.Query
 
+  alias EventSourcing.Aggregate
   alias Matara.Accounts
   alias Matara.EventStore
-  alias Matara.EventStore.Aggregate
   alias Matara.Input
   alias Matara.Page
   alias Matara.Repo

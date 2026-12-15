@@ -7,7 +7,6 @@ defmodule Matara.Runtime.RunsTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
-  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
@@ -89,7 +88,10 @@ defmodule Matara.Runtime.RunsTest do
           | name: "#{projection.name}_#{System.unique_integer([:positive])}"
         }
 
-        start_supervised!({Subscriber, {projection, callers: [self()]}}, id: projection.name)
+        start_supervised!(EventStore.subscriber_spec(projection, callers: [self()]),
+          id: projection.name
+        )
+
         projection
       end
 

@@ -1,4 +1,4 @@
-defmodule Matara.EventStore.StreamEvent do
+defmodule EventSourcing.StreamEvent do
   @moduledoc false
   use Ecto.Schema
 

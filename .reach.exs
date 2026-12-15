@@ -1,6 +1,7 @@
 # See deps/reach/guides/overview.md and deps/reach/guides/configuration.md
 [
   layers: [
+    event_sourcing: ["EventSourcing", "EventSourcing.*"],
     platform: [
       "Matara",
       "Matara.Configuration",
@@ -14,8 +15,7 @@
       "Matara.Input",
       "Matara.Page",
       "Matara.RateLimit",
-      "Matara.EventStore",
-      "Matara.EventStore.*"
+      "Matara.EventStore"
     ],
     access: [
       "Matara.Access.*"
@@ -91,6 +91,19 @@
   ],
   deps: [
     forbidden: [
+      {:event_sourcing, :platform},
+      {:event_sourcing, :access},
+      {:event_sourcing, :accounts},
+      {:event_sourcing, :storage},
+      {:event_sourcing, :repositories},
+      {:event_sourcing, :extensions},
+      {:event_sourcing, :floors},
+      {:event_sourcing, :revisions},
+      {:event_sourcing, :work},
+      {:event_sourcing, :runtime},
+      {:event_sourcing, :cross_context},
+      {:event_sourcing, :web},
+      {:event_sourcing, :ops},
       {:platform, :access},
       {:platform, :accounts},
       {:platform, :storage},

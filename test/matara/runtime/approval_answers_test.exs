@@ -8,7 +8,6 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
-  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
@@ -210,7 +209,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
         | name: "work_item_approval_closing_#{System.unique_integer([:positive])}"
       }
 
-      start_supervised!({Subscriber, {projection, callers: [self()]}})
+      start_supervised!(EventStore.subscriber_spec(projection, callers: [self()]))
       %{projection: projection}
     end
 

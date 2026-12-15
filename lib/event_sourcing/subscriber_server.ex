@@ -1,46 +1,50 @@
-defmodule Matara.EventStore.SubscriberServer do
+defmodule EventSourcing.SubscriberServer do
   @moduledoc false
   use GenServer
 
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Matara.EventStore.SkippedEvent
-  alias Matara.EventStore.Streams
-  alias Matara.EventStore.Subscriber
-  alias Matara.EventStore.Subscription
-  alias Matara.Repo
+  alias EventSourcing.SkippedEvent
+  alias EventSourcing.Streams
+  alias EventSourcing.Subscriber
+  alias EventSourcing.Subscription
+  alias EventSourcing.Supervisor, as: StoreSupervisor
 
   require Logger
 
-  @notifications Matara.EventStore.Notifications
   @max_backoff 30_000
 
-  def start_link({%Subscriber{} = subscriber, opts}),
-    do: GenServer.start_link(__MODULE__, {subscriber, opts}, name: name(subscriber))
+  def start_link(store, %Subscriber{} = subscriber, opts),
+    do: GenServer.start_link(__MODULE__, {store, subscriber, opts}, name: name(store, subscriber))
 
-  def await(%Subscriber{} = subscriber, stream_name, stream_version, timeout \\ 5_000) do
-    GenServer.call(name(subscriber), {:await, stream_name, stream_version}, timeout)
+  def await(store, %Subscriber{} = subscriber, stream_name, stream_version, timeout) do
+    GenServer.call(name(store, subscriber), {:await, stream_name, stream_version}, timeout)
   catch
     :exit, {:noproc, _call} -> {:error, :subscriber_not_running}
     :exit, {:timeout, _call} -> {:error, :timeout}
   end
 
-  defp name(subscriber),
-    do: {:via, Registry, {Subscriber.registry(), {subscriber.partition, subscriber.name}}}
+  defp name(store, subscriber) do
+    key = {subscriber.partition, subscriber.name}
+    {:via, Registry, {StoreSupervisor.registry(store), key}}
+  end
 
   @impl true
-  def init({subscriber, opts}) do
+  def init({store, subscriber, opts}) do
+    repo = store.repo()
     if callers = opts[:callers], do: Process.put(:"$callers", callers)
 
-    case Streams.partition_id(subscriber.partition) do
+    case Streams.partition_id(repo, subscriber.partition) do
       {:ok, partition_id} ->
-        subscription = subscription(subscriber, partition_id)
+        subscription = subscription(repo, subscriber, partition_id)
 
-        if Keyword.get(opts, :listen, true),
-          do: Postgrex.Notifications.listen(@notifications, Streams.channel())
+        if Keyword.get(opts, :listen, true) do
+          Postgrex.Notifications.listen(StoreSupervisor.notifications(store), Streams.channel())
+        end
 
         state = %{
+          repo: repo,
           subscriber: subscriber,
           partition_id: partition_id,
           subscription_id: subscription.id,
@@ -60,38 +64,38 @@ defmodule Matara.EventStore.SubscriberServer do
     end
   end
 
-  defp subscription(subscriber, partition_id) do
-    case Repo.get_by(Subscription, partition_stream_id: partition_id, name: subscriber.name) do
+  defp subscription(repo, subscriber, partition_id) do
+    case repo.get_by(Subscription, partition_stream_id: partition_id, name: subscriber.name) do
       nil ->
-        Repo.insert_all(
+        repo.insert_all(
           Subscription,
           [
             %{
               partition_stream_id: partition_id,
               name: subscriber.name,
-              last_seen: start(subscriber.start_from, partition_id)
+              last_seen: start(repo, subscriber.start_from, partition_id)
             }
           ],
           on_conflict: :nothing,
           conflict_target: [:partition_stream_id, :name]
         )
 
-        Repo.get_by!(Subscription, partition_stream_id: partition_id, name: subscriber.name)
+        repo.get_by!(Subscription, partition_stream_id: partition_id, name: subscriber.name)
 
       subscription ->
         subscription
     end
   end
 
-  defp start(:origin, _partition_id), do: 0
-  defp start(:current, partition_id), do: Streams.partition_version(partition_id)
+  defp start(_repo, :origin, _partition_id), do: 0
+  defp start(repo, :current, partition_id), do: Streams.partition_version(repo, partition_id)
 
   @impl true
   def handle_continue(:catch_up, state), do: {:noreply, catch_up(state)}
 
   @impl true
   def handle_call({:await, stream_name, stream_version}, from, state) do
-    case Streams.partition_position(state.partition_id, stream_name, stream_version) do
+    case Streams.partition_position(state.repo, state.partition_id, stream_name, stream_version) do
       nil ->
         {:reply, {:error, :event_not_found}, state}
 
@@ -115,7 +119,7 @@ defmodule Matara.EventStore.SubscriberServer do
 
   defp read(state) do
     limit = if state.last_seen < state.one_by_one_until, do: 1, else: state.batch_size
-    events = Streams.read_partition(state.partition_id, state.last_seen + 1, limit)
+    events = Streams.read_partition(state.repo, state.partition_id, state.last_seen + 1, limit)
 
     case events do
       [] ->
@@ -153,7 +157,7 @@ defmodule Matara.EventStore.SubscriberServer do
         Subscriber.handle_event(repo, subscriber, event)
       end)
     end)
-    |> Repo.transaction()
+    |> state.repo.transaction()
     |> case do
       {:ok, changes} ->
         {:ok, last, Enum.map(events, &changes[{:event_store, :subscriber, &1.event_number}])}
@@ -184,7 +188,7 @@ defmodule Matara.EventStore.SubscriberServer do
   end
 
   defp last_seen(state) do
-    Repo.one!(
+    state.repo.one!(
       from(subscription in Subscription,
         where: subscription.id == ^state.subscription_id,
         select: subscription.last_seen
@@ -221,7 +225,7 @@ defmodule Matara.EventStore.SubscriberServer do
       error: reason,
       failures: failures
     })
-    |> Repo.transaction()
+    |> state.repo.transaction()
     |> case do
       {:ok, _changes} ->
         Logger.error(

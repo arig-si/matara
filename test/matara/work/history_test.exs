@@ -7,7 +7,6 @@ defmodule Matara.Work.HistoryTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
-  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
@@ -64,7 +63,7 @@ defmodule Matara.Work.HistoryTest do
       | name: "work_order_history_#{System.unique_integer([:positive])}"
     }
 
-    start_supervised!({Subscriber, {projection, callers: [self()]}})
+    start_supervised!(EventStore.subscriber_spec(projection, callers: [self()]))
 
     %{
       owner: owner,

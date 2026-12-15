@@ -1,4 +1,4 @@
-defmodule Matara.EventStore.Subscription do
+defmodule EventSourcing.Subscription do
   @moduledoc false
   use Ecto.Schema
 

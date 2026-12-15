@@ -1,8 +1,8 @@
 defmodule Matara.Work.Codec do
   @moduledoc false
 
-  alias Matara.EventStore.EventData
-  alias Matara.EventStore.RecordedEvent
+  alias EventSourcing.EventData
+  alias EventSourcing.RecordedEvent
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.AskClosed

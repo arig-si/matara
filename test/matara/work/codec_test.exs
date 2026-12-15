@@ -1,8 +1,8 @@
 defmodule Matara.Work.CodecTest do
   use ExUnit.Case, async: true
 
-  alias Matara.EventStore.EventData
-  alias Matara.EventStore.RecordedEvent
+  alias EventSourcing.EventData
+  alias EventSourcing.RecordedEvent
   alias Matara.Work.Codec
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked

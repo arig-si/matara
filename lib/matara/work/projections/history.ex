@@ -4,7 +4,7 @@ defmodule Matara.Work.Projections.History do
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Matara.EventStore.Subscriber
+  alias EventSourcing.Subscriber
   alias Matara.Work.Codec
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked

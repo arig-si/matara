@@ -32,6 +32,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Extract event sourcing infrastructure and configure Matara.EventStore with Matara.Repo (#250)
 - Build Matara with the shared Ducktory design system (#249)
 - Give the home and log in pages a Ducktory front door (#246)
 - Turn email off in the release and give added users a generated password (#244)
