@@ -2,6 +2,9 @@ ARG ELIXIR_VERSION=1.20.5
 ARG OTP_VERSION=29.1.2
 ARG DEBIAN_VERSION=trixie-20261123-slim
 
+FROM scratch AS design-system
+ADD https://github.com/arig-si/ducktory-design-system.git#main /
+
 # Build on the target platform so ERTS, native dependencies, and asset tools match.
 FROM hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-debian-${DEBIAN_VERSION} AS builder
 
@@ -23,6 +26,7 @@ RUN mix deps.compile
 COPY priv priv
 COPY lib lib
 COPY assets assets
+COPY --from=design-system /src /ducktory-design-system/src
 RUN mix compile && mix assets.deploy
 
 COPY config/runtime.exs config/

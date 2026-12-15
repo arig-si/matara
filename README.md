@@ -203,6 +203,22 @@ Matara URL the runtime can reach.
 
 Use this setup if you're developing Matara with a local Elixir toolchain.
 
+Matara reads shared components and styles through a symbolic link to
+`../ducktory-design-system/src`. In [Matara CE](https://github.com/arig-si/matara-ce),
+run `task components` from the CE root. For a standalone checkout, run this once
+from the Matara root before building assets or running tests.
+
+```sh
+git clone --branch main https://github.com/arig-si/ducktory-design-system.git ../ducktory-design-system
+```
+
+Local edits take effect in development. Use `task fetch` in CE or
+`git -C ../ducktory-design-system pull --ff-only` on a clean standalone `main`.
+Docker builds fetch the design system's `main` by default. To build with local edits,
+run `docker build --build-context design-system=../ducktory-design-system .`.
+CI and release images record the resolved commit in the
+`si.arig.ducktory-design-system.revision` label.
+
 Install mise, PostgreSQL 18 or newer, Git, and a C build toolchain. Start
 PostgreSQL and ensure your database role can create databases. From the
 repository root, install the pinned Erlang/OTP and Elixir versions, build the
