@@ -2,7 +2,7 @@
 
 The new UI is built from Svelte components under `assets/ducktory/`, organized by level. This is the only place the levels are defined.
 
-The components are the exports of [`assets/ducktory/design-system/index.ts`](../assets/ducktory/design-system/index.ts), where each export's path shows its level.
+`assets/ducktory/design-system` links to the sibling [Ducktory design system](https://github.com/arig-si/ducktory-design-system/tree/main/src). Each export in [`src/index.ts`](https://github.com/arig-si/ducktory-design-system/blob/main/src/index.ts) shows the component's level.
 
 ## Levels
 

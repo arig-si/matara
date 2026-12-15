@@ -93,6 +93,7 @@ config :volt,
     dev_url: "/dev-assets/tailwind.css",
     sources: [
       %{base: "assets/ducktory/", pattern: "**/*.{svelte,ts}"},
+      %{base: "assets/ducktory/design-system/", pattern: "**/*.{svelte,ts}"},
       %{base: "lib/matara_web/", pattern: "**/*.{ex,heex}"}
     ]
   ]
