@@ -2,6 +2,7 @@ defmodule Matara.Runtime.RunStream do
   @moduledoc false
 
   alias EventSourcing.Aggregate
+  alias Matara.EventStore
   alias Matara.Runtime.Codec
   alias Matara.Runtime.Partition
   alias Matara.Runtime.Views.CurrentRun
@@ -15,11 +16,11 @@ defmodule Matara.Runtime.RunStream do
       projections: projections ++ [&CurrentRun.project/2]
     ]
 
-    EventSourcing.execute(to_string(work_item_id), aggregate(work_item_id), action, opts)
+    EventStore.execute(to_string(work_item_id), aggregate(work_item_id), action, opts)
   end
 
   def rebuild(work_item_id) do
-    {runs, _version} = EventSourcing.rebuild(to_string(work_item_id), aggregate(work_item_id))
+    {runs, _version} = EventStore.rebuild(to_string(work_item_id), aggregate(work_item_id))
     runs
   end
 

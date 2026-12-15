@@ -1,5 +1,5 @@
 defmodule EventSourcing.SubscriberAfterCommitTest do
-  use Matara.DataCase, async: true
+  use EventStoreCase, async: true
 
   import ExUnit.CaptureLog
 
@@ -9,7 +9,7 @@ defmodule EventSourcing.SubscriberAfterCommitTest do
 
   setup do
     partition = "after-commit-#{System.unique_integer([:positive])}"
-    {:ok, partition_id} = EventSourcing.create_partition(partition)
+    {:ok, partition_id} = EventStore.create_partition(partition)
     test = self()
 
     projection = %Subscriber{
@@ -36,13 +36,13 @@ defmodule EventSourcing.SubscriberAfterCommitTest do
 
   defp append(numbers, opts) do
     events = Enum.map(numbers, &%EventData{event_type: "test.added", data: %{"n" => &1}})
-    EventSourcing.append("counter", :any, events, opts)
+    EventStore.append("counter", :any, events, opts)
   end
 
   test "is called with each event's changes, in order, once the batch commits", ctx do
     {:ok, 2} = append([1, 2], ctx.opts)
-    start_supervised!({Subscriber, {ctx.projection, callers: [self()]}})
-    :ok = EventSourcing.await_subscriber(ctx.projection, "counter", 2)
+    start_supervised!(EventStore.subscriber_spec(ctx.projection, callers: [self()]))
+    :ok = EventStore.await_subscriber(ctx.projection, "counter", 2)
 
     assert {:messages, [{:committed, 1}, {:committed, 2}]} = Process.info(self(), :messages)
   end
@@ -51,7 +51,7 @@ defmodule EventSourcing.SubscriberAfterCommitTest do
     {:ok, 2} = append([1, 13], ctx.opts)
 
     capture_log(fn ->
-      pid = start_supervised!({Subscriber, {ctx.projection, callers: [self()]}})
+      pid = start_supervised!(EventStore.subscriber_spec(ctx.projection, callers: [self()]))
       :sys.get_state(pid)
       assert_received :refused
     end)

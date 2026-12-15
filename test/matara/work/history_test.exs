@@ -1,12 +1,12 @@
 defmodule Matara.Work.HistoryTest do
   use Matara.DataCase, async: true
 
-  alias EventSourcing.Subscriber
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
@@ -63,7 +63,7 @@ defmodule Matara.Work.HistoryTest do
       | name: "work_order_history_#{System.unique_integer([:positive])}"
     }
 
-    start_supervised!({Subscriber, {projection, callers: [self()]}})
+    start_supervised!(EventStore.subscriber_spec(projection, callers: [self()]))
 
     %{
       owner: owner,
@@ -82,10 +82,10 @@ defmodule Matara.Work.HistoryTest do
 
   defp settle(ctx) do
     for stream <- [ctx.work_order_id, ctx.root, ctx.child],
-        {:ok, [_ | _] = events} <- [EventSourcing.read(stream)],
+        {:ok, [_ | _] = events} <- [EventStore.read(stream)],
         do:
           true =
-            EventSourcing.await_subscriber(ctx.projection, stream, length(events)) in [
+            EventStore.await_subscriber(ctx.projection, stream, length(events)) in [
               :ok,
               {:error, :event_not_found}
             ]

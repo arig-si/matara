@@ -5,6 +5,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.Files.Storage
   alias Matara.Floors
   alias Matara.Revisions
@@ -86,7 +87,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
   end
 
   defp stored_events(work_order) do
-    {:ok, recorded} = EventSourcing.read(to_string(work_order.id))
+    {:ok, recorded} = EventStore.read(to_string(work_order.id))
 
     recorded
     |> Enum.map(&Codec.decode/1)

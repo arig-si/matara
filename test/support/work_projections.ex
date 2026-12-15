@@ -11,7 +11,7 @@ defmodule Matara.WorkProjections do
   import ExUnit.Callbacks, only: [start_supervised!: 2]
 
   alias EventSourcing.Stream
-  alias EventSourcing.Subscriber
+  alias Matara.EventStore
   alias Matara.Repo
   alias Matara.Work.Projections
 
@@ -33,7 +33,11 @@ defmodule Matara.WorkProjections do
       }
 
       start_supervised!(
-        {Subscriber, {projection, callers: [self()], listen: false, poll_interval: :infinity}},
+        EventStore.subscriber_spec(projection,
+          callers: [self()],
+          listen: false,
+          poll_interval: :infinity
+        ),
         id: projection.name
       )
 
@@ -66,7 +70,7 @@ defmodule Matara.WorkProjections do
         {name, version} <- streams,
         do:
           true =
-            EventSourcing.await_subscriber(projection, name, version) in [
+            EventStore.await_subscriber(projection, name, version) in [
               :ok,
               {:error, :event_not_found}
             ]

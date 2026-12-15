@@ -2,17 +2,18 @@ defmodule EventSourcing.Supervisor do
   @moduledoc false
   use Supervisor
 
-  alias EventSourcing.Subscriber
+  def registry(store), do: Module.concat(store, Registry)
+  def notifications(store), do: Module.concat(store, Notifications)
 
-  def start_link(opts), do: Supervisor.start_link(__MODULE__, opts, name: __MODULE__)
+  def start_link(store), do: Supervisor.start_link(__MODULE__, store, name: store)
 
   @impl true
-  def init(_opts) do
+  def init(store) do
     children = [
-      {Registry, keys: :unique, name: Subscriber.registry()},
+      {Registry, keys: :unique, name: registry(store)},
       {Postgrex.Notifications,
-       Keyword.merge(Matara.Repo.config(),
-         name: EventSourcing.Notifications,
+       Keyword.merge(store.repo().config(),
+         name: notifications(store),
          auto_reconnect: true
        )}
     ]

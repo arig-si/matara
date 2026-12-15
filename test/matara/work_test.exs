@@ -5,6 +5,7 @@ defmodule Matara.Work.WorkTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.Revisions
   alias Matara.Revisions.Revision
   alias Matara.Work
@@ -55,7 +56,7 @@ defmodule Matara.Work.WorkTest do
   end
 
   defp rebuild(work_order) do
-    {:ok, recorded} = EventSourcing.read(to_string(work_order.id))
+    {:ok, recorded} = EventStore.read(to_string(work_order.id))
 
     recorded
     |> Enum.map(&Codec.decode/1)
@@ -63,7 +64,7 @@ defmodule Matara.Work.WorkTest do
   end
 
   defp stored_events(work_order) do
-    {:ok, recorded} = EventSourcing.read(to_string(work_order.id))
+    {:ok, recorded} = EventStore.read(to_string(work_order.id))
 
     recorded
     |> Enum.map(&Codec.decode/1)
@@ -392,7 +393,7 @@ defmodule Matara.Work.WorkTest do
         )
 
     defp raw_events(work_order) do
-      {:ok, recorded} = EventSourcing.read(to_string(work_order.id))
+      {:ok, recorded} = EventStore.read(to_string(work_order.id))
       Enum.map(recorded, & &1.data)
     end
 

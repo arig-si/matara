@@ -8,21 +8,20 @@ defmodule EventSourcing.SkippedEvents do
   alias EventSourcing.Streams
   alias EventSourcing.Subscriber
   alias EventSourcing.Subscription
-  alias Matara.Repo
 
-  def list(%Subscriber{} = subscriber),
-    do: Repo.all(from(skipped in of(subscriber), order_by: skipped.event_number))
+  def list(repo, %Subscriber{} = subscriber),
+    do: repo.all(from(skipped in of(subscriber), order_by: skipped.event_number))
 
-  def retry(%Subscriber{} = subscriber, event_number) do
-    with {:ok, skipped, partition_id} <- fetch(subscriber, event_number) do
-      [event] = Streams.read_partition(partition_id, event_number, 1)
+  def retry(repo, %Subscriber{} = subscriber, event_number) do
+    with {:ok, skipped, partition_id} <- fetch(repo, subscriber, event_number) do
+      [event] = Streams.read_partition(repo, partition_id, event_number, 1)
 
       Multi.new()
       |> Multi.delete(:skipped, skipped)
       |> Multi.run(:handled, fn repo, _changes ->
         Subscriber.handle_event(repo, subscriber, event)
       end)
-      |> Repo.transaction()
+      |> repo.transaction()
       |> case do
         {:ok, %{handled: changes}} ->
           Subscriber.after_commit(subscriber, [changes])
@@ -34,8 +33,8 @@ defmodule EventSourcing.SkippedEvents do
     end
   end
 
-  def discard(%Subscriber{} = subscriber, event_number) do
-    case Repo.delete_all(
+  def discard(repo, %Subscriber{} = subscriber, event_number) do
+    case repo.delete_all(
            from(skipped in of(subscriber), where: skipped.event_number == ^event_number)
          ) do
       {1, _} -> :ok
@@ -43,14 +42,14 @@ defmodule EventSourcing.SkippedEvents do
     end
   end
 
-  defp fetch(subscriber, event_number) do
+  defp fetch(repo, subscriber, event_number) do
     from(skipped in of(subscriber),
       join: subscription in Subscription,
       on: subscription.id == skipped.subscription_id,
       where: skipped.event_number == ^event_number,
       select: {skipped, subscription.partition_stream_id}
     )
-    |> Repo.one()
+    |> repo.one()
     |> case do
       {skipped, partition_id} -> {:ok, skipped, partition_id}
       nil -> {:error, :not_found}

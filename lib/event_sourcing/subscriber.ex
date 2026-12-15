@@ -22,7 +22,7 @@ defmodule EventSourcing.Subscriber do
   subscriber handles the events of that batch one by one, so it knows which
   event failed. A skipped event is recorded as a
   `EventSourcing.SkippedEvent` with its last error, in the same transaction
-  that moves the position past it. `EventSourcing.skipped_events/1` lists
+  that moves the position past it. `skipped_events/1` lists
   them, `retry_skipped_event/2` hands one to the subscriber again and forgets
   it when that commits, and `discard_skipped_event/2` forgets it.
 
@@ -42,8 +42,7 @@ defmodule EventSourcing.Subscriber do
   and retried with backoff, unless the subscriber skips the event.
 
   Start one under the application's supervision tree with
-  `{EventSourcing.Subscriber, subscriber}`, or
-  `{EventSourcing.Subscriber, {subscriber, opts}}`. The options are
+  `MyApp.EventStore.subscriber_spec(subscriber, opts)`. The options are
   `:batch_size`, the most events handled in one transaction (100),
   `:poll_interval`, how often it looks for events in milliseconds when it hears
   no notification (5000) or `:infinity`, `:listen`, whether it wakes on the
@@ -51,31 +50,22 @@ defmodule EventSourcing.Subscriber do
   subscriber runs on behalf of, put in its `$callers` as a `Task` has them, so
   that a test's SQL sandbox reaches it.
 
-  `await/4` returns once the subscriber has handled the event at
+  `await_subscriber/4` returns once the subscriber has handled the event at
   `stream_version` of `stream_name`, the stream it was appended to.
   """
 
   alias Ecto.Multi
   alias EventSourcing.SubscriberServer
 
-  @registry EventSourcing.Registry
-
   @enforce_keys [:name, :partition, :decode, :handle]
   defstruct @enforce_keys ++ [after_commit: nil, start_from: :origin, max_failures: :infinity]
 
-  def registry, do: @registry
-
-  def child_spec(%__MODULE__{} = subscriber), do: child_spec({subscriber, []})
-
-  def child_spec({%__MODULE__{} = subscriber, opts}) do
+  def child_spec(store, %__MODULE__{} = subscriber, opts) do
     %{
-      id: {__MODULE__, subscriber.partition, subscriber.name},
-      start: {SubscriberServer, :start_link, [{subscriber, opts}]}
+      id: {store, subscriber.partition, subscriber.name},
+      start: {SubscriberServer, :start_link, [store, subscriber, opts]}
     }
   end
-
-  defdelegate await(subscriber, stream_name, stream_version, timeout \\ 5_000),
-    to: SubscriberServer
 
   @doc false
   def handle_event(repo, subscriber, event) do

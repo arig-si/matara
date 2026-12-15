@@ -5,6 +5,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
 
   alias EventSourcing.Aggregate
   alias Matara.Accounts
+  alias Matara.EventStore
   alias Matara.Input
   alias Matara.Page
   alias Matara.Repo
@@ -150,7 +151,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
         ]
       )
 
-    EventSourcing.execute(to_string(id), work_order(id), action, opts)
+    EventStore.execute(to_string(id), work_order(id), action, opts)
   end
 
   defp work_order(id) do

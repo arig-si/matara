@@ -21,46 +21,45 @@ defmodule EventSourcing.Aggregate do
 
   alias Ecto.Multi
   alias EventSourcing.Streams
-  alias Matara.Repo
 
   @enforce_keys [:initial, :apply, :encode, :decode]
   defstruct @enforce_keys
 
-  def rebuild(stream_name, %__MODULE__{} = aggregate) do
-    stream_name
-    |> Streams.stream()
+  def rebuild(repo, stream_name, %__MODULE__{} = aggregate) do
+    repo
+    |> Streams.stream(stream_name)
     |> Enum.reduce({aggregate.initial, 0}, fn recorded, {state, _version} ->
       {aggregate.apply.(state, aggregate.decode.(recorded)), recorded.event_number}
     end)
   end
 
-  def execute(stream_name, %__MODULE__{} = aggregate, action, opts) do
+  def execute(repo, stream_name, %__MODULE__{} = aggregate, action, opts) do
     {attempts, opts} = Keyword.pop(opts, :attempts, 1)
-    decide(stream_name, aggregate, action, opts, attempts)
+    decide(repo, stream_name, aggregate, action, opts, attempts)
   end
 
-  defp decide(stream_name, aggregate, action, opts, attempts_left) do
-    case decide_once(stream_name, aggregate, action, opts) do
+  defp decide(repo, stream_name, aggregate, action, opts, attempts_left) do
+    case decide_once(repo, stream_name, aggregate, action, opts) do
       {:error, :wrong_expected_version} when attempts_left > 1 ->
-        decide(stream_name, aggregate, action, opts, attempts_left - 1)
+        decide(repo, stream_name, aggregate, action, opts, attempts_left - 1)
 
       result ->
         result
     end
   end
 
-  defp decide_once(stream_name, aggregate, action, opts) do
-    {state, version} = rebuild(stream_name, aggregate)
+  defp decide_once(repo, stream_name, aggregate, action, opts) do
+    {state, version} = rebuild(repo, stream_name, aggregate)
 
     with {:ok, events} <- action.(state),
-         :ok <- commit(stream_name, version, events, aggregate, opts) do
+         :ok <- commit(repo, stream_name, version, events, aggregate, opts) do
       {:ok, Enum.reduce(events, state, &aggregate.apply.(&2, &1))}
     end
   end
 
-  defp commit(_stream_name, _version, [], _aggregate, _opts), do: :ok
+  defp commit(_repo, _stream_name, _version, [], _aggregate, _opts), do: :ok
 
-  defp commit(stream_name, version, events, aggregate, opts) do
+  defp commit(repo, stream_name, version, events, aggregate, opts) do
     {projections, opts} = Keyword.pop(opts, :projections, [])
 
     events
@@ -68,7 +67,7 @@ defmodule EventSourcing.Aggregate do
       Enum.reduce(projections, multi, & &1.(&2, event))
     end)
     |> Streams.append_multi(stream_name, version, Enum.map(events, aggregate.encode), opts)
-    |> Repo.transaction()
+    |> repo.transaction()
     |> case do
       {:ok, _changes} -> :ok
       {:error, _step, reason, _changes} -> {:error, reason}

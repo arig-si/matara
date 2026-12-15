@@ -2,8 +2,8 @@ defmodule Matara.Work.Supervisor do
   @moduledoc false
   use Supervisor
 
-  alias EventSourcing.Subscriber
   alias Matara.Environment
+  alias Matara.EventStore
   alias Matara.Work.Projections
 
   def start_link(opts), do: Supervisor.start_link(__MODULE__, opts, name: __MODULE__)
@@ -19,8 +19,8 @@ defmodule Matara.Work.Supervisor do
       []
     else
       [
-        {Subscriber, Projections.Inbox.projection()},
-        {Subscriber, Projections.History.projection()}
+        EventStore.subscriber_spec(Projections.Inbox.projection()),
+        EventStore.subscriber_spec(Projections.History.projection())
       ]
     end
   end

@@ -1,12 +1,12 @@
 defmodule Matara.Runtime.RunsTest do
   use Matara.DataCase, async: true
 
-  alias EventSourcing.Subscriber
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
@@ -88,7 +88,10 @@ defmodule Matara.Runtime.RunsTest do
           | name: "#{projection.name}_#{System.unique_integer([:positive])}"
         }
 
-        start_supervised!({Subscriber, {projection, callers: [self()]}}, id: projection.name)
+        start_supervised!(EventStore.subscriber_spec(projection, callers: [self()]),
+          id: projection.name
+        )
+
         projection
       end
 
@@ -116,11 +119,11 @@ defmodule Matara.Runtime.RunsTest do
   end
 
   defp await(ctx) do
-    for stream <- ctx.streams, {:ok, [_ | _] = events} <- [EventSourcing.read(stream)] do
+    for stream <- ctx.streams, {:ok, [_ | _] = events} <- [EventStore.read(stream)] do
       for projection <- ctx.projections,
           do:
             true =
-              EventSourcing.await_subscriber(projection, stream, length(events)) in [
+              EventStore.await_subscriber(projection, stream, length(events)) in [
                 :ok,
                 {:error, :event_not_found}
               ]

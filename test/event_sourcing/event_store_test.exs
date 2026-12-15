@@ -1,16 +1,16 @@
-defmodule EventSourcingTest do
-  use Matara.DataCase, async: true
+defmodule EventSourcing.EventStoreTest do
+  use EventStoreCase, async: true
 
   alias Ecto.Multi
   alias EventSourcing.EventData
 
   defp billing do
-    {:ok, partition_id} = EventSourcing.create_partition("billing")
+    {:ok, partition_id} = EventStore.create_partition("billing")
     [partition_id: partition_id]
   end
 
   defp inventory do
-    {:ok, partition_id} = EventSourcing.create_partition("inventory")
+    {:ok, partition_id} = EventStore.create_partition("inventory")
     [partition_id: partition_id]
   end
 
@@ -18,10 +18,10 @@ defmodule EventSourcingTest do
   defp events(range), do: Enum.map(range, &event/1)
 
   defp append(stream_name, expected, events, opts \\ billing()),
-    do: EventSourcing.append(stream_name, expected, events, opts)
+    do: EventStore.append(stream_name, expected, events, opts)
 
   defp numbers(stream_name) do
-    {:ok, events} = EventSourcing.read(stream_name)
+    {:ok, events} = EventStore.read(stream_name)
     Enum.map(events, & &1.data["n"])
   end
 
@@ -53,14 +53,14 @@ defmodule EventSourcingTest do
       {:ok, _} = append("stock-1", :no_stream, [event(3)], inventory())
       {:ok, _} = append("order-2", :no_stream, [event(4)])
 
-      {:ok, billing} = EventSourcing.read("$all:billing")
+      {:ok, billing} = EventStore.read("$all:billing")
       assert Enum.map(billing, & &1.event_number) == [1, 2, 3]
 
       assert Enum.map(billing, &{&1.stream_name, &1.stream_version}) ==
                [{"order-1", 1}, {"order-1", 2}, {"order-2", 1}]
 
       assert {:ok, [%{event_number: 1, data: %{"n" => 3}}]} =
-               EventSourcing.read("$all:inventory")
+               EventStore.read("$all:inventory")
     end
 
     test "keeps a stream in the partition it was created in" do
@@ -92,7 +92,7 @@ defmodule EventSourcingTest do
           }
         ])
 
-      assert {:ok, [recorded]} = EventSourcing.read("order-1")
+      assert {:ok, [recorded]} = EventStore.read("order-1")
       assert recorded.event_type == "order.placed"
       assert recorded.event_version == 2
       assert recorded.data == %{"total" => 10}
@@ -120,7 +120,7 @@ defmodule EventSourcingTest do
         |> Multi.run(:projection, fn repo, _ ->
           {:ok, repo.query!("SELECT 1")}
         end)
-        |> EventSourcing.append_multi("order-1", :no_stream, [event(1)], billing())
+        |> EventStore.append_multi("order-1", :no_stream, [event(1)], billing())
         |> Repo.transaction()
 
       assert {:ok, %{{:event_store, "order-1", :stream} => %{version: 1}}} = result
@@ -134,7 +134,7 @@ defmodule EventSourcingTest do
         |> Multi.insert_all(:projection, "event_store_subscriptions", [
           %{name: "projection", partition_stream_id: billing()[:partition_id]}
         ])
-        |> EventSourcing.append_multi("order-1", 0, [event(2)], billing())
+        |> EventStore.append_multi("order-1", 0, [event(2)], billing())
         |> Repo.transaction()
 
       assert {:error, {:event_store, "order-1", :stream}, :wrong_expected_version, _} = result
@@ -148,8 +148,8 @@ defmodule EventSourcingTest do
     test "appends to several streams of one partition in one transaction" do
       assert {:ok, _} =
                Multi.new()
-               |> EventSourcing.append_multi("order-1", :no_stream, [event(1)], billing())
-               |> EventSourcing.append_multi("order-2", :no_stream, [event(2)], billing())
+               |> EventStore.append_multi("order-1", :no_stream, [event(1)], billing())
+               |> EventStore.append_multi("order-2", :no_stream, [event(2)], billing())
                |> Repo.transaction()
 
       assert numbers("$all:billing") == [1, 2]
@@ -158,8 +158,8 @@ defmodule EventSourcingTest do
     test "refuses to append to two partitions in one transaction" do
       result =
         Multi.new()
-        |> EventSourcing.append_multi("order-1", :no_stream, [event(1)], billing())
-        |> EventSourcing.append_multi("stock-1", :no_stream, [event(2)], inventory())
+        |> EventStore.append_multi("order-1", :no_stream, [event(1)], billing())
+        |> EventStore.append_multi("stock-1", :no_stream, [event(2)], inventory())
         |> Repo.transaction()
 
       assert {:error, {:event_store, "stock-1", :stream}, :cross_partition, _} = result
@@ -170,12 +170,12 @@ defmodule EventSourcingTest do
   describe "link/4" do
     test "links events into another stream without copying them" do
       {:ok, _} = append("order-1", :no_stream, events(1..2))
-      {:ok, [first, second]} = EventSourcing.read("order-1")
+      {:ok, [first, second]} = EventStore.read("order-1")
 
       assert {:ok, 2} =
-               EventSourcing.link("vip", :no_stream, [second.event_id, first.event_id], billing())
+               EventStore.link("vip", :no_stream, [second.event_id, first.event_id], billing())
 
-      assert {:ok, [a, b]} = EventSourcing.read("vip")
+      assert {:ok, [a, b]} = EventStore.read("vip")
       assert {a.event_number, a.stream_name, a.stream_version} == {1, "order-1", 2}
       assert {b.event_number, b.stream_name, b.stream_version} == {2, "order-1", 1}
       assert a.event_id == second.event_id
@@ -184,13 +184,13 @@ defmodule EventSourcingTest do
 
     test "refuses unknown and already linked events" do
       {:ok, _} = append("order-1", :no_stream, [event(1)])
-      {:ok, [recorded]} = EventSourcing.read("order-1")
+      {:ok, [recorded]} = EventStore.read("order-1")
 
       assert {:error, :event_not_found} =
-               EventSourcing.link("vip", :any, [Ecto.UUID.generate()], billing())
+               EventStore.link("vip", :any, [Ecto.UUID.generate()], billing())
 
       assert {:error, :already_linked} =
-               EventSourcing.link("order-1", :any, [recorded.event_id], billing())
+               EventStore.link("order-1", :any, [recorded.event_id], billing())
     end
   end
 
@@ -198,15 +198,15 @@ defmodule EventSourcingTest do
     test "reads from a version, a count at a time" do
       {:ok, _} = append("order-1", :no_stream, events(1..5))
 
-      assert {:ok, events} = EventSourcing.read("order-1", 2, 2)
+      assert {:ok, events} = EventStore.read("order-1", 2, 2)
       assert Enum.map(events, & &1.event_number) == [2, 3]
-      assert {:ok, []} = EventSourcing.read("missing")
+      assert {:ok, []} = EventStore.read("missing")
     end
 
     test "streams every event lazily in batches" do
       {:ok, _} = append("order-1", :no_stream, events(1..5))
 
-      assert "order-1" |> EventSourcing.stream(0, 2) |> Enum.map(& &1.data["n"]) == [
+      assert "order-1" |> EventStore.stream(0, 2) |> Enum.map(& &1.data["n"]) == [
                1,
                2,
                3,
@@ -214,7 +214,7 @@ defmodule EventSourcingTest do
                5
              ]
 
-      assert "order-1" |> EventSourcing.stream(4, 2) |> Enum.map(& &1.data["n"]) == [4, 5]
+      assert "order-1" |> EventStore.stream(4, 2) |> Enum.map(& &1.data["n"]) == [4, 5]
     end
   end
 
@@ -222,9 +222,9 @@ defmodule EventSourcingTest do
     test "soft-deletes a stream and keeps its events in its partition" do
       {:ok, 1} = append("order-1", :no_stream, [event(1)])
 
-      assert {:error, :wrong_expected_version} = EventSourcing.delete_stream("order-1", 0)
-      assert :ok = EventSourcing.delete_stream("order-1", 1)
-      assert {:ok, []} = EventSourcing.read("order-1")
+      assert {:error, :wrong_expected_version} = EventStore.delete_stream("order-1", 0)
+      assert :ok = EventStore.delete_stream("order-1", 1)
+      assert {:ok, []} = EventStore.read("order-1")
       assert numbers("$all:billing") == [1]
       assert {:error, :wrong_expected_version} = append("order-1", :any, [event(2)])
     end

@@ -2,12 +2,14 @@ defmodule Matara.Work.Partition do
   @moduledoc false
   use Agent
 
+  alias Matara.EventStore
+
   @partition "work"
 
   def start_link(_opts) do
     Agent.start_link(
       fn ->
-        {:ok, id} = EventSourcing.create_partition(@partition)
+        {:ok, id} = EventStore.create_partition(@partition)
         id
       end,
       name: __MODULE__

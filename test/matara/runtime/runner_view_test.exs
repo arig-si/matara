@@ -3,13 +3,13 @@ defmodule Matara.Runtime.RunnerViewTest do
 
   import Ecto.Query
 
-  alias EventSourcing.Subscriber
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
   alias Matara.Access.Tokens
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.Extensions
   alias Matara.Revisions
   alias Matara.Runtime
@@ -69,7 +69,7 @@ defmodule Matara.Runtime.RunnerViewTest do
       | name: "work_item_inbox_#{System.unique_integer([:positive])}"
     }
 
-    start_supervised!({Subscriber, {projection, callers: [self()]}})
+    start_supervised!(EventStore.subscriber_spec(projection, callers: [self()]))
 
     %{
       owner: owner,
@@ -88,8 +88,8 @@ defmodule Matara.Runtime.RunnerViewTest do
   end
 
   defp settle(ctx) do
-    {:ok, events} = EventSourcing.read(ctx.stream)
-    :ok = EventSourcing.await_subscriber(ctx.projection, ctx.stream, length(events))
+    {:ok, events} = EventStore.read(ctx.stream)
+    :ok = EventStore.await_subscriber(ctx.projection, ctx.stream, length(events))
   end
 
   defp ended_ago(id, seconds) do
