@@ -1,6 +1,7 @@
 # See deps/reach/guides/overview.md and deps/reach/guides/configuration.md
 [
   layers: [
+    acp: ["ACP", "ACP.*"],
     platform: [
       "Matara",
       "Matara.Configuration",
@@ -89,8 +90,38 @@
       "Matara.Application"
     ]
   ],
+  source: [
+    forbidden_modules: ["Matara.ACP", "Matara.ACP.*"],
+    forbidden_files: ["lib/matara/acp.ex", "lib/matara/acp/**"]
+  ],
   deps: [
     forbidden: [
+      {:acp, :platform},
+      {:acp, :access},
+      {:acp, :accounts},
+      {:acp, :storage},
+      {:acp, :repositories},
+      {:acp, :extensions},
+      {:acp, :floors},
+      {:acp, :revisions},
+      {:acp, :work},
+      {:acp, :runtime},
+      {:acp, :cross_context},
+      {:acp, :web},
+      {:acp, :ops},
+      {:platform, :acp},
+      {:access, :acp},
+      {:accounts, :acp},
+      {:storage, :acp},
+      {:repositories, :acp},
+      {:extensions, :acp},
+      {:floors, :acp},
+      {:revisions, :acp},
+      {:work, :acp},
+      {:runtime, :acp},
+      {:cross_context, :acp},
+      {:web, :acp},
+      {:ops, :acp},
       {:platform, :access},
       {:platform, :accounts},
       {:platform, :storage},
