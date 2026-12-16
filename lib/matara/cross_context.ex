@@ -271,20 +271,19 @@ defmodule Matara.CrossContext do
   end
 
   def revoke_token(scope, id) do
-    with {:ok, token} <- fetch_token(id), do: revoke_fetched_token(scope, token)
-  end
+    with {:ok, token} <- fetch_token(id) do
+      case token.principal.kind do
+        "workbench_provider" ->
+          WorkbenchProviders.revoke_workbench_provider_token(scope, token)
 
-  defp revoke_fetched_token(
-         scope,
-         %AccessToken{principal: %Principal{kind: "workbench_provider"}} = token
-       ), do: WorkbenchProviders.revoke_workbench_provider_token(scope, token)
-
-  defp revoke_fetched_token(scope, token) do
-    to_owner(
-      token,
-      &Accounts.delete_access_token(scope, &1),
-      &Runtime.revoke_runner_token(scope, &1)
-    )
+        _ ->
+          to_owner(
+            token,
+            &Accounts.delete_access_token(scope, &1),
+            &Runtime.revoke_runner_token(scope, &1)
+          )
+      end
+    end
   end
 
   defp fetch_raw_token(raw) do
