@@ -20,10 +20,14 @@ defmodule EventSourcing.AggregateSupervisorTest do
     @behaviour EventSourcing.AggregateRegistry
 
     @impl true
-    def child_specs(_store), do: []
+    def child_specs(_store), do: [{DynamicSupervisor, name: __MODULE__, strategy: :one_for_one}]
 
     @impl true
     def name(store, stream_name), do: {:global, {store, stream_name}}
+
+    @impl true
+    def start_child(_store, _stream_name, spec),
+      do: DynamicSupervisor.start_child(__MODULE__, spec)
   end
 
   defmodule GlobalStore do
@@ -85,9 +89,10 @@ defmodule EventSourcing.AggregateSupervisorTest do
     assert replacement != pid
   end
 
-  test "the configured adapter supplies the name for registration and lookup" do
+  test "the configured adapter chooses the supervisor and registered name" do
     start_supervised!(GlobalStore)
     assert {:ok, pid} = counter(GlobalStore, "a")
+    assert [{:undefined, ^pid, :worker, _}] = DynamicSupervisor.which_children(GlobalRegistry)
     assert GenServer.whereis({:global, {GlobalStore, "a"}}) == pid
     assert {:ok, ^pid} = counter(GlobalStore, "a")
   end
