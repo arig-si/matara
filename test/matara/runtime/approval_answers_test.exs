@@ -253,6 +253,10 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
       request = raise_request(ctx.packer)
       {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
       {:ok, _} = Work.return_work_item(ctx.supplier, ctx.root, %{"result" => "Done"})
+      settle(ctx)
+
+      assert {:ok, %{state: "waiting"}} = read(ctx, request)
+
       {:ok, _} = Work.accept_work_item(ctx.member, ctx.root, %{})
       settle(ctx)
 

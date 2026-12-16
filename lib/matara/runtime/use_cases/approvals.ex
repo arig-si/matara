@@ -23,6 +23,8 @@ defmodule Matara.Runtime.UseCases.Approvals do
   alias Matara.Runtime.Queries
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
+  alias Matara.Work.Events.WorkItemAccepted
+  alias Matara.Work.Events.WorkItemCancelled
 
   def raise_approval_request(%Scope{}, work_item_id, attrs) do
     with {:ok, item} <- Work.find_work_item(work_item_id), do: raise_request(item, attrs)
@@ -264,18 +266,17 @@ defmodule Matara.Runtime.UseCases.Approvals do
     end
   end
 
-  def close_ended(event) do
-    case Work.work_item_ended_by(event) do
-      {:work_order, id} ->
-        close_and_notify(where(ApprovalRequest, work_order_id: ^id), "order_ended")
+  def close_ended(%type{} = event) when type in [WorkItemAccepted, WorkItemCancelled] do
+    {requests, reason} =
+      case Work.work_item_ended_by(event) do
+        {:work_order, id} -> {where(ApprovalRequest, work_order_id: ^id), "order_ended"}
+        {:work_item, id} -> {where(ApprovalRequest, work_item_id: ^id), "item_ended"}
+      end
 
-      {:work_item, id} ->
-        close_and_notify(where(ApprovalRequest, work_item_id: ^id), "item_ended")
-
-      nil ->
-        :ok
-    end
+    close_and_notify(requests, reason)
   end
+
+  def close_ended(_event), do: :ok
 
   defp close_and_notify(requests, reason) do
     with {:ok, closed} <- Repo.transact(fn -> {:ok, close_all(requests, reason, :system)} end) do
