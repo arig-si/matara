@@ -16,15 +16,26 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.Floors
   alias Matara.Revisions
   alias Matara.Work
+  alias Matara.Work.Projections
   alias Matara.WorkSubscribers
 
   @tag :tmp_dir
   test "a child Worker reads only its own input Files, and Asks its customer",
        %{tmp_dir: tmp_dir} do
     subscribers = WorkSubscribers.start()
+
+    start_supervised!(
+      EventStore.subscriber_spec(Projections.Attachments.projection(),
+        callers: [self()],
+        listen: false,
+        poll_interval: :infinity
+      )
+    )
+
     {owner_user, owner} = owner_fixture()
     scope = Accounts.scope_for_user(owner_user)
     %{"id" => floor_id} = resource(owner, :post, "/floors", %{"name" => "Worker visibility"})

@@ -55,11 +55,13 @@ defmodule Matara.Work.UseCases.Asks do
 
   def post_ask(scope, work_item_id, attrs) do
     id = Ids.new_ask_id()
-    with {:ok, _work_order} <- ask(scope, work_item_id, attrs, id), do: {:ok, read_ask(id)}
+
+    with {:ok, _work_order, _version} <- ask(scope, work_item_id, attrs, id),
+         do: {:ok, read_ask(id)}
   end
 
   def post_answer(scope, ask_id, attrs) do
-    with {:ok, _work_order} <- answer_ask(scope, ask_id, attrs),
+    with {:ok, _work_order, _version} <- answer_ask(scope, ask_id, attrs),
          {:ok, id} <- Ids.parse_ask_id(ask_id),
          do: {:ok, read_ask(id)}
   end

@@ -23,7 +23,7 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
         "name" => "supplier"
       })
 
-    {:ok, %{root_work_item_id: id}} =
+    {:ok, %{root_work_item_id: id}, _version} =
       Work.submit_work_order(customer, %{
         "floor_id" => floor.id,
         "title" => "Delivery",

@@ -44,7 +44,7 @@ defmodule Matara.Runtime.RunsTest do
         "position" => 1
       })
 
-    {:ok, submitted} =
+    {:ok, submitted, _version} =
       Work.submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
@@ -55,7 +55,7 @@ defmodule Matara.Runtime.RunsTest do
     root = to_string(submitted.root_work_item_id)
     supplier = runner(root)
 
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.create_child_work_item(supplier, root, %{
         "title" => "Packing",
         "request" => "Pack it",
@@ -66,7 +66,7 @@ defmodule Matara.Runtime.RunsTest do
     child = to_string(hd(work_order.work_items[submitted.root_work_item_id].child_ids))
     packer_runner = runner(child)
 
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.create_child_work_item(packer_runner, child, %{
         "title" => "Wrapping",
         "request" => "Wrap it",
@@ -194,8 +194,8 @@ defmodule Matara.Runtime.RunsTest do
   end
 
   test "a paused Work Item holds only its own runner", ctx do
-    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
-    {:ok, _} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 40})
+    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 40})
     runs = runs(ctx)
 
     assert desired_state(runs, ctx.child) == budget()
@@ -205,13 +205,13 @@ defmodule Matara.Runtime.RunsTest do
     {:ok, _} =
       Runtime.report_state(Scope.system(), ctx.grandchild, %{"value" => "running", "run" => 0})
 
-    {:ok, _} =
+    {:ok, _, _version} =
       Work.cancel_work_item(ctx.packer, ctx.grandchild, %{"reason" => "Not needed"})
 
     runs = runs(ctx)
     assert runs[ctx.grandchild].desired_state["value"] == "stopped"
 
-    {:ok, _} = Work.change_budget(ctx.supplier, ctx.child, %{"delta_nano" => 10})
+    {:ok, _, _version} = Work.change_budget(ctx.supplier, ctx.child, %{"delta_nano" => 10})
     assert desired_state(runs(ctx), ctx.child) == running()
   end
 

@@ -25,7 +25,7 @@ defmodule Matara.WorkFixtures do
   end
 
   def work_order_fixture(submitter) do
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.submit_work_order(submitter, %{
         "floor_id" => floor_fixture().id,
         "title" => "Delivery",
@@ -61,7 +61,10 @@ defmodule Matara.WorkFixtures do
 
   defp assign(scope) do
     {:ok, worker} = Principal.dump(scope.principal)
-    {:ok, _work_order} = Work.assign_worker(%Scope{kind: :runtime}, scope.subject_id, worker)
+
+    {:ok, _work_order, _version} =
+      Work.assign_worker(%Scope{kind: :runtime}, scope.subject_id, worker)
+
     scope
   end
 

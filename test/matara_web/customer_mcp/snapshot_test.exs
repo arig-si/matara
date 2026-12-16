@@ -180,7 +180,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              }
            } = snapshot(ctx.submitter, order, %{limit: 1})
 
-    assert {:ok, _} =
+    assert {:ok, _, _version} =
              Work.answer_ask(ctx.submitter, first_ask, %{"answer" => "First answered"})
 
     act(ctx.submitter, root, "change_budget", %{"delta_nano" => 5})
@@ -607,7 +607,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
     }
 
     attrs = if customer, do: Map.put(attrs, "customer_id", customer.subject_id), else: attrs
-    assert {:ok, work_order} = Work.submit_work_order(ctx.submitter, attrs)
+    assert {:ok, work_order, _version} = Work.submit_work_order(ctx.submitter, attrs)
     root = to_string(work_order.root_work_item_id)
     %{order: to_string(work_order.id), root: root, runner: runner(root)}
   end
@@ -638,7 +638,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   end
 
   defp report_spend(runner, item, attrs) do
-    with {:ok, _state} <- Work.report_spend(runner, item, attrs),
+    with {:ok, _state, _version} <- Work.report_spend(runner, item, attrs),
          do:
            {:ok,
             runner |> CrossContext.get_item!(item) |> then(&WorkJson.work_item(&1.item, &1.run))}

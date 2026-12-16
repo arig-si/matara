@@ -37,7 +37,7 @@ defmodule Matara.Work.HistoryTest do
 
     Enum.each(["lead", "packer"], station)
 
-    {:ok, submitted} =
+    {:ok, submitted, _version} =
       Work.submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
@@ -48,7 +48,7 @@ defmodule Matara.Work.HistoryTest do
     root = to_string(submitted.root_work_item_id)
     supplier = runner(root)
 
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.create_child_work_item(supplier, root, %{
         "title" => "Packing",
         "request" => "Pack it",
@@ -102,10 +102,12 @@ defmodule Matara.Work.HistoryTest do
   defp kinds(page), do: Enum.map(page.data, &{to_string(&1.work_item_id), &1.kind})
 
   test "writes an entry for each event a user should see, oldest first", ctx do
-    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
-    {:ok, _} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 5})
-    {:ok, _} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
-    {:ok, _} = Work.reject_work_item(ctx.supplier, ctx.child, %{"reason" => "Wrong box"})
+    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 5})
+    {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+
+    {:ok, _, _version} =
+      Work.reject_work_item(ctx.supplier, ctx.child, %{"reason" => "Wrong box"})
 
     %{data: [submitted, created, committed, returned, rejected], next_after: nil} =
       history(ctx.member, ctx)
@@ -158,8 +160,8 @@ defmodule Matara.Work.HistoryTest do
   end
 
   test "lists newest first, in pages, and only the kinds asked for", ctx do
-    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
-    {:ok, _} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
 
     page = history(ctx.member, ctx, %{"order" => "desc", "limit" => "2"})
     assert [{_, "returned"}, {_, "committed"}] = kinds(page)
@@ -204,7 +206,7 @@ defmodule Matara.Work.HistoryTest do
         Matara.Runtime.EventHandlers.ClearedBlockers.event_handler()
       ])
 
-    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
     {:ok, _} =
       Runtime.report_state(Scope.system(), ctx.child, %{
@@ -236,7 +238,7 @@ defmodule Matara.Work.HistoryTest do
 
   test "tells subscribers when the History changes", ctx do
     :ok = CrossContext.subscribe_history(ctx.member, ctx.work_order_id)
-    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
     settle(ctx)
 
     work_order_id = ctx.work_order_id
@@ -245,7 +247,7 @@ defmodule Matara.Work.HistoryTest do
 
   test "tells subscribers of the Work Orders when one changes", ctx do
     :ok = CrossContext.subscribe_orders()
-    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
     settle(ctx)
 
     assert_receive :work_orders_changed
@@ -254,10 +256,17 @@ defmodule Matara.Work.HistoryTest do
   test "gives the last push back of the root Work Item with its reasons and round", ctx do
     assert Work.root_push_back(ctx.work_order_id) == nil
 
-    {:ok, _} = Work.push_back_work_item(ctx.packer, ctx.child, %{"reasons" => "Which box?"})
-    {:ok, _} = Work.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "Which door?"})
-    {:ok, _} = Work.amend_work_item(ctx.member, ctx.root, %{"reply" => "Front"})
-    {:ok, _} = Work.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "Which floor?"})
+    {:ok, _, _version} =
+      Work.push_back_work_item(ctx.packer, ctx.child, %{"reasons" => "Which box?"})
+
+    {:ok, _, _version} =
+      Work.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "Which door?"})
+
+    {:ok, _, _version} = Work.amend_work_item(ctx.member, ctx.root, %{"reply" => "Front"})
+
+    {:ok, _, _version} =
+      Work.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "Which floor?"})
+
     settle(ctx)
 
     assert %{reasons: "Which floor?", round: 2} = Work.root_push_back(ctx.work_order_id)

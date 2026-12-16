@@ -12,6 +12,7 @@ defmodule Matara.WorkSubscribers do
 
   def start do
     start([
+      Projections.Attachments.projection(),
       Projections.Inbox.projection(),
       Projections.History.projection(),
       EventHandlers.ApprovalClosing.event_handler(),

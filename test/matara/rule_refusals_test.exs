@@ -76,7 +76,7 @@ defmodule Matara.RuleRefusalsTest do
     test "a Floor with Work Orders is not deleted", ctx do
       station(ctx, "lead", ctx.top)
 
-      {:ok, _order} =
+      {:ok, _order, _version} =
         Matara.Work.submit_work_order(ctx.scope, %{
           "title" => "Ship it",
           "request" => "Do the work.",

@@ -82,7 +82,7 @@ defmodule MataraWeb.TopBarLiveTest do
   end
 
   defp submit(ctx, title) do
-    assert {:ok, order} =
+    assert {:ok, order, _version} =
              Work.submit_work_order(ctx.viewer, %{
                "floor_id" => ctx.floor.id,
                "title" => title,

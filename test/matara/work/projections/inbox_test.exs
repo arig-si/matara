@@ -28,7 +28,7 @@ defmodule Matara.Work.Projections.InboxTest do
 
     Enum.each(["lead", "packer"], station)
 
-    {:ok, submitted} =
+    {:ok, submitted, _version} =
       Work.submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
@@ -39,7 +39,7 @@ defmodule Matara.Work.Projections.InboxTest do
     root = submitted.root_work_item_id
     supplier = runner(root)
 
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.create_child_work_item(supplier, root, %{
         "title" => "Packing",
         "request" => "Pack it",
@@ -81,9 +81,12 @@ defmodule Matara.Work.Projections.InboxTest do
   end
 
   test "writes the entries of a Work Item's inbox as the projection reaches them", ctx do
-    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
-    {:ok, _} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
-    {:ok, _} = Work.reject_work_item(ctx.supplier, ctx.child, %{"reason" => "Wrong box"})
+    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+
+    {:ok, _, _version} =
+      Work.reject_work_item(ctx.supplier, ctx.child, %{"reason" => "Wrong box"})
+
     settle(ctx)
 
     assert {:ok, %{entries: [committed, returned], pending: 0}} =
@@ -102,8 +105,8 @@ defmodule Matara.Work.Projections.InboxTest do
   end
 
   test "marks entries read up to a position, never back and never past the newest", ctx do
-    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
-    {:ok, _} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
     settle(ctx)
 
     {:ok, %{entries: [first, second]}} = Work.list_unread_entries(ctx.supplier, ctx.root)
@@ -119,8 +122,12 @@ defmodule Matara.Work.Projections.InboxTest do
     assert {:ok, second.position} ==
              Work.mark_entries_read(ctx.supplier, ctx.root, second.position + 1_000)
 
-    {:ok, _} = Work.reject_work_item(ctx.supplier, ctx.child, %{"reason" => "Wrong box"})
-    {:ok, _} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed again"})
+    {:ok, _, _version} =
+      Work.reject_work_item(ctx.supplier, ctx.child, %{"reason" => "Wrong box"})
+
+    {:ok, _, _version} =
+      Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed again"})
+
     settle(ctx)
 
     assert [text] = texts(ctx.supplier, ctx.root)
@@ -131,7 +138,7 @@ defmodule Matara.Work.Projections.InboxTest do
   end
 
   test "reads and marks without touching the Work Order's stream", ctx do
-    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
     version = settle(ctx)
 
     {:ok, %{entries: [entry]}} = Work.list_unread_entries(ctx.supplier, ctx.root)
@@ -159,8 +166,8 @@ defmodule Matara.Work.Projections.InboxTest do
     :ok = Work.subscribe_inbox(ctx.supplier, ctx.root)
     {root, child} = {to_string(ctx.root), to_string(ctx.child)}
 
-    {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
-    {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
+    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
     settle(ctx)
 
     assert_received {:work_item_inbox, ^root, {:entry, %{position: position, text: text}}}
@@ -173,7 +180,7 @@ defmodule Matara.Work.Projections.InboxTest do
     refute_received {:work_item_inbox, ^root, _message}
 
     :ok = Work.unsubscribe_inbox(ctx.root)
-    {:ok, _} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+    {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
     settle(ctx)
 
     refute_received {:work_item_inbox, _id, _message}

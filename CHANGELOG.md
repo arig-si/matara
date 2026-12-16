@@ -37,6 +37,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 - Declare the Station Group's API schema on its Ecto schema (#267)
 - Make the Customer MCP's answer an Anubis tool component (#266)
+- Project Work Item attachments in the background; minting a runner token waits for them (#264)
 - Make the Customer MCP's get_work_order an Anubis tool component (#263)
 - Make the Customer MCP's list_floors an Anubis tool component (#262)
 - Return the stream version with successful aggregate commands (#260)

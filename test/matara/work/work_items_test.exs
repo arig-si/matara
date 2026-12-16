@@ -11,8 +11,10 @@ defmodule Matara.Work.WorkItemsTest do
   alias Matara.Runtime
   alias Matara.Runtime.Watch
   alias Matara.Work
+  alias Matara.Work.Projections
   alias Matara.Work.Text
   alias Matara.Work.Views
+  alias Matara.WorkSubscribers
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -32,7 +34,7 @@ defmodule Matara.Work.WorkItemsTest do
         "name" => "packer"
       })
 
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
@@ -46,7 +48,7 @@ defmodule Matara.Work.WorkItemsTest do
     supplier = worker_scope(root)
 
     child = fn title, budget ->
-      {:ok, work_order} =
+      {:ok, work_order, _version} =
         Work.create_child_work_item(supplier, root, %{
           "title" => title,
           "request" => "Pack it",
@@ -79,6 +81,10 @@ defmodule Matara.Work.WorkItemsTest do
 
   describe "get_work_item/2" do
     test "gives a user the Work Item with its texts and attachments", ctx do
+      [Projections.Attachments.projection()]
+      |> WorkSubscribers.start()
+      |> WorkSubscribers.settle()
+
       assert %Views.WorkItem{
                title: "Delivery",
                request_text: %Text{body: "Deliver"},
@@ -113,11 +119,13 @@ defmodule Matara.Work.WorkItemsTest do
       assert %DateTime{} = root.created_at
       assert root.state_changed_at == root.created_at
 
-      {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
+
       {:ok, %{data: [root | _]}} = Work.list_work_items(ctx.member, ctx.work_order_id, %{})
       assert DateTime.after?(root.state_changed_at, root.created_at)
 
-      {:ok, _} = Work.change_budget(ctx.member, ctx.root, %{"delta_nano" => 10})
+      {:ok, _, _version} = Work.change_budget(ctx.member, ctx.root, %{"delta_nano" => 10})
 
       {:ok, %{data: [after_budget | _]}} =
         Work.list_work_items(ctx.member, ctx.work_order_id, %{})
@@ -174,8 +182,10 @@ defmodule Matara.Work.WorkItemsTest do
 
   describe "get_budget/2" do
     test "gives a runner the allocation of its budget", ctx do
-      {:ok, _} = Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 15})
-      {:ok, _} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 5})
+      {:ok, _, _version} =
+        Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 15})
+
+      {:ok, _, _version} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 5})
 
       assert {:ok, %{allocation: allocation}} = Work.get_budget(ctx.supplier, ctx.root)
 
@@ -188,23 +198,25 @@ defmodule Matara.Work.WorkItemsTest do
     end
 
     test "leaves out what an ended child held", ctx do
-      {:ok, _} = Work.cancel_work_item(ctx.supplier, ctx.wrapping, %{"reason" => "No"})
+      {:ok, _, _version} = Work.cancel_work_item(ctx.supplier, ctx.wrapping, %{"reason" => "No"})
 
       assert {:ok, %{allocation: %{held_nano: 40, unallocated_nano: 60}}} =
                Work.get_budget(ctx.supplier, ctx.root)
     end
 
     test "a child that spent more than its budget holds nothing", ctx do
-      {:ok, _} = Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 50})
+      {:ok, _, _version} =
+        Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 50})
 
       assert {:ok, %{allocation: %{spent_nano: 50, held_nano: 20, unallocated_nano: 30}}} =
                Work.get_budget(ctx.supplier, ctx.root)
     end
 
     test "gives the allocation and each child with its supplier", ctx do
-      {:ok, _} = Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 15})
+      {:ok, _, _version} =
+        Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 15})
 
-      {:ok, _} =
+      {:ok, _, _version} =
         Work.commit_work_item(ctx.packing_supplier, ctx.packing, %{"understanding" => "Ok"})
 
       assert {:ok, %{allocation: allocation, children: [packing, wrapping]}} =
@@ -272,7 +284,7 @@ defmodule Matara.Work.WorkItemsTest do
       assert [%{blockers: [^blocker], run: %{not_responding_count: 0}} | _] = page.data
       {:ok, _} = Work.clear_blocker(ctx.member, ctx.root, to_string(blocker.id), %{})
 
-      {:ok, _} = Work.cancel_work_item(ctx.supplier, ctx.wrapping, %{"reason" => "No"})
+      {:ok, _, _version} = Work.cancel_work_item(ctx.supplier, ctx.wrapping, %{"reason" => "No"})
       assert {:ok, page} = CrossContext.list_troubled_items(ctx.member, ctx.work_order_id, %{})
       assert ids(page) == [ctx.packing]
     end

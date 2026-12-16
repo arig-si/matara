@@ -22,7 +22,7 @@ defmodule Matara.Work.ProfileTest do
         "profiles" => [profile("default", true), profile("large", false)]
       })
 
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
@@ -50,7 +50,7 @@ defmodule Matara.Work.ProfileTest do
   end
 
   test "a Work Item gets the Profile named when it is created, and keeps it", ctx do
-    assert {:ok, work_order} = submit(ctx, %{"profile" => "large"})
+    assert {:ok, work_order, _version} = submit(ctx, %{"profile" => "large"})
     assert %{profile: "large"} = Repo.get!(Views.WorkItem, work_order.root_work_item_id)
   end
 

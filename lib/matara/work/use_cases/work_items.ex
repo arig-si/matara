@@ -155,7 +155,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   end
 
   def create_child(scope, parent_id, attrs) do
-    with {:ok, work_order} <- create_child_work_item(scope, parent_id, attrs),
+    with {:ok, work_order, _version} <- create_child_work_item(scope, parent_id, attrs),
          {:ok, parent_id} <- Ids.parse_work_item_id(parent_id) do
       child_id = List.last(work_order.work_items[parent_id].child_ids)
       {:ok, Views.WorkItem |> Repo.get!(child_id) |> Repo.preload(Queries.WorkItems.preloads())}
@@ -211,7 +211,7 @@ defmodule Matara.Work.UseCases.WorkItems do
         raised_by: Worker.principal(scope)
       }
 
-      with {:ok, _work_order} <-
+      with {:ok, _work_order, _version} <-
              append(item.work_order_id, &WorkOrder.raise_blocker(&1, params), %{}, []),
            do: {:ok, Repo.get!(Views.Blocker, params.blocker_id)}
     end
@@ -232,7 +232,7 @@ defmodule Matara.Work.UseCases.WorkItems do
         })
         |> Text.refer(item.work_order_id, [:reason])
 
-      with {:ok, _work_order} <-
+      with {:ok, _work_order, _version} <-
              append(item.work_order_id, &WorkOrder.clear_blocker(&1, params), texts, []),
            do: {:ok, Repo.get!(Views.Blocker, blocker_id)}
     end
@@ -256,7 +256,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   def act(scope, work_item_id, action, attrs) when is_map_key(@actions, action) do
     {module, function} = @actions[action]
 
-    with {:ok, _state} <- apply(module, function, [scope, work_item_id, attrs]),
+    with {:ok, _state, _version} <- apply(module, function, [scope, work_item_id, attrs]),
          do: acted_work_item(work_item_id)
   end
 

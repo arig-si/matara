@@ -30,7 +30,7 @@ defmodule Matara.HandoffJourneyTest do
     _supplier = station(customer, floor.default_revision_id, group.id, "supplier")
     helper = station(customer, floor.default_revision_id, group.id, "helper")
 
-    assert {:ok, order} =
+    assert {:ok, order, _version} =
              Work.submit_work_order(customer, %{
                "floor_id" => floor.id,
                "title" => "Delivery",
@@ -64,7 +64,7 @@ defmodule Matara.HandoffJourneyTest do
 
     assert {:ok, _} = Work.act(runner, root, "commit", %{"understanding" => "Ready"})
 
-    assert {:ok, _} =
+    assert {:ok, _, _version} =
              Work.report_spend(runner, root, %{
                "amount_nano" => 100,
                "input_tokens" => 3,
@@ -103,6 +103,8 @@ defmodule Matara.HandoffJourneyTest do
                "result" => "Delivered",
                "attachments" => [attachment]
              })
+
+    WorkSubscribers.settle(subscribers)
 
     assert %{state: "in_review", returned_attempt: 1, returned_attachments: [returned]} =
              item(customer, root)
@@ -143,7 +145,7 @@ defmodule Matara.HandoffJourneyTest do
 
     attrs = %{"title" => "Build", "request" => "Build", "budget_nano" => 100}
 
-    {:ok, %{root_work_item_id: root}} =
+    {:ok, %{root_work_item_id: root}, _version} =
       Work.submit_work_order(owner, Map.put(attrs, "floor_id", floor.id))
 
     root = to_string(root)

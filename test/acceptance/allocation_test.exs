@@ -48,7 +48,7 @@ defmodule Matara.Acceptance.AllocationTest do
 
     assert to_string(listed) == child
 
-    assert {:ok, _} = Work.report_spend(scope, root, %{"amount_nano" => 1_000_000_000})
+    assert {:ok, _, _version} = Work.report_spend(scope, root, %{"amount_nano" => 1_000_000_000})
 
     assert {:ok,
             %{

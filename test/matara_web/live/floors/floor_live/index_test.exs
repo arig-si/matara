@@ -142,7 +142,7 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
   end
 
   defp submit(scope, floor, title) do
-    assert {:ok, work_order} =
+    assert {:ok, work_order, _version} =
              Work.submit_work_order(scope, %{
                "floor_id" => floor.id,
                "title" => title,

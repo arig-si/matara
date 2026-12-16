@@ -191,7 +191,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     end
 
     test "create saves a delegated order on the default Revision with exact nano and request text",
-         %{member: submitter, viewer: customer, floor: floor} do
+         %{member: submitter, viewer: customer, floor: floor, subscribers: subscribers} do
       digest = String.duplicate("a", 64)
       file = Repo.insert!(%File{sha256: digest, media_type: "text/plain", size: 7})
       Repo.insert!(%FloorFile{floor_id: floor.id, file_id: file.id, sha256: digest})
@@ -228,6 +228,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       assert order.customer_id == customer.subject_id
       assert order.due_on == ~D[2027-01-02]
 
+      WorkSubscribers.settle(subscribers)
       assert {:ok, root} = get_item(customer, root_id)
       assert root.request == attrs["request"]
       assert json_keys(root.attachments) == attrs["attachments"]
@@ -477,7 +478,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   defp submit(user, floor, extra \\ %{}) do
-    assert {:ok, work_order} =
+    assert {:ok, work_order, _version} =
              Work.submit_work_order(user, Map.merge(order_attrs(floor), extra))
 
     %{id: to_string(work_order.id), root_item_id: to_string(work_order.root_work_item_id)}
@@ -496,7 +497,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   defp report_spend(runner, id, attrs) do
-    with {:ok, _state} <- Work.report_spend(runner, id, attrs), do: get_item(runner, id)
+    with {:ok, _state, _version} <- Work.report_spend(runner, id, attrs), do: get_item(runner, id)
   end
 
   defp runner(item_id) do

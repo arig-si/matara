@@ -34,7 +34,7 @@ defmodule Matara.WorkOrderPageFixtures do
   end
 
   def submit(%{customer: customer, floor: floor}, attrs \\ %{}) do
-    {:ok, order} =
+    {:ok, order, _version} =
       Work.submit_work_order(
         customer,
         Map.merge(
@@ -91,7 +91,9 @@ defmodule Matara.WorkOrderPageFixtures do
   end
 
   def spend(runner, item_id, nano) do
-    {:ok, _} = Work.report_spend(runner, item_id, %{"amount_nano" => nano, "model" => "qa"})
+    {:ok, _, _version} =
+      Work.report_spend(runner, item_id, %{"amount_nano" => nano, "model" => "qa"})
+
     :ok
   end
 

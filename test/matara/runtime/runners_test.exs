@@ -32,8 +32,8 @@ defmodule Matara.Runtime.RunnersTest do
       "budget_nano" => 100
     }
 
-    {:ok, work_order} = Work.submit_work_order(member, attrs)
-    {:ok, other} = Work.submit_work_order(member, attrs)
+    {:ok, work_order, _version} = Work.submit_work_order(member, attrs)
+    {:ok, other, _version} = Work.submit_work_order(member, attrs)
 
     %{
       owner: owner,
@@ -92,7 +92,8 @@ defmodule Matara.Runtime.RunnersTest do
     end
 
     test "leaves an ended Work Item as it was", ctx do
-      assert {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+      assert {:ok, _, _version} =
+               Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
 
       assert {:ok, %CurrentRun{heard: nil}} =
                Runtime.report_heartbeat(Scope.system(), ctx.root, %{"run" => 0})
@@ -127,7 +128,9 @@ defmodule Matara.Runtime.RunnersTest do
     end
 
     test "leaves an ended Work Item unparked", ctx do
-      assert {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+      assert {:ok, _, _version} =
+               Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+
       assert {:ok, %{parked: nil}} = Runtime.park_runner(Scope.system(), ctx.root)
     end
   end

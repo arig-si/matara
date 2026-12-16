@@ -37,7 +37,7 @@ defmodule MataraWeb.Rest.InboxTest do
         "name" => "supplier"
       })
 
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.submit_work_order(customer, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
@@ -85,7 +85,10 @@ defmodule MataraWeb.Rest.InboxTest do
     assert {:ok, ask} = Work.post_ask(runner, id, %{"text" => "Which input?"})
     WorkSubscribers.settle(subscribers)
     assert {:ok, %{entries: [], pending: 0}} = list_unread_entries(runner, id)
-    assert {:ok, _} = Work.answer_ask(customer, to_string(ask.id), %{"answer" => "The brief."})
+
+    assert {:ok, _, _version} =
+             Work.answer_ask(customer, to_string(ask.id), %{"answer" => "The brief."})
+
     WorkSubscribers.settle(subscribers)
     assert {:ok, %{entries: [_]}} = list_unread_entries(runner, id)
 

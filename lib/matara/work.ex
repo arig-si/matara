@@ -95,6 +95,7 @@ defmodule Matara.Work do
 
   defdelegate get_input_file(scope, work_item_id, sha256), to: UseCases.Attachments
   defdelegate attached_files(scope), to: Queries.Attachments
+  defdelegate await_attachments(work_order_id, version), to: UseCases.Attachments
   defdelegate validate_attachment_input(entries), to: AttachmentInput, as: :validate_input
 
   defdelegate authorize_repository_creation(scope, work_item_id), to: UseCases.Repositories
