@@ -1,6 +1,7 @@
 # See deps/reach/guides/overview.md and deps/reach/guides/configuration.md
 [
   layers: [
+    acp: ["ACP", "ACP.*"],
     event_sourcing: ["EventSourcing", "EventSourcing.*"],
     platform: [
       "Matara",
@@ -109,8 +110,46 @@
       "Matara.Application"
     ]
   ],
+  source: [
+    forbidden_modules: ["Matara.ACP", "Matara.ACP.*"],
+    forbidden_files: ["lib/matara/acp.ex", "lib/matara/acp/**"]
+  ],
   deps: [
     forbidden: [
+      {:acp, :event_sourcing},
+      {:acp, :platform},
+      {:acp, :event_store},
+      {:acp, :access},
+      {:acp, :accounts},
+      {:acp, :storage},
+      {:acp, :repositories},
+      {:acp, :extensions},
+      {:acp, :floors},
+      {:acp, :revisions},
+      {:acp, :work_commands},
+      {:acp, :work_projections},
+      {:acp, :work},
+      {:acp, :runtime},
+      {:acp, :cross_context},
+      {:acp, :web},
+      {:acp, :ops},
+      {:event_sourcing, :acp},
+      {:platform, :acp},
+      {:event_store, :acp},
+      {:access, :acp},
+      {:accounts, :acp},
+      {:storage, :acp},
+      {:repositories, :acp},
+      {:extensions, :acp},
+      {:floors, :acp},
+      {:revisions, :acp},
+      {:work_commands, :acp},
+      {:work_projections, :acp},
+      {:work, :acp},
+      {:runtime, :acp},
+      {:cross_context, :acp},
+      {:web, :acp},
+      {:ops, :acp},
       {:event_sourcing, :platform},
       {:event_sourcing, :event_store},
       {:event_sourcing, :access},
