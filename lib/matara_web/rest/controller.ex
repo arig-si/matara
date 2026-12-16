@@ -1,16 +1,13 @@
 defmodule MataraWeb.Rest.Controller do
   @moduledoc """
   What the REST controllers share. Each action receives the connection, the
-  caller's scope and the parsed path parameters merged into the query.
+  caller's scope and the path parameters merged into the query.
   """
 
   import Phoenix.Controller, only: [action_name: 1, controller_module: 1, json: 2]
   import Plug.Conn
 
-  alias Matara.Input
   alias MataraWeb.Rest.Errors
-
-  @work_id ~r/\A(wo|wi|ask|blk)_[0-7][0-9a-hjkmnp-tv-z]{25}\z/
 
   defmacro __using__(_opts) do
     quote do
@@ -34,14 +31,8 @@ defmodule MataraWeb.Rest.Controller do
   end
 
   def dispatch(conn, controller) do
-    case path_params(conn.path_params) do
-      {:ok, path} ->
-        params = Map.merge(conn.query_params, path)
-        apply(controller, action_name(conn), [conn, conn.assigns.current_scope, params])
-
-      {:error, field} ->
-        Errors.invalid(conn, %{field => ["is invalid"]})
-    end
+    params = Map.merge(conn.query_params, path_params(conn.path_params))
+    apply(controller, action_name(conn), [conn, conn.assigns.current_scope, params])
   end
 
   def respond(conn, result, status \\ :ok)
@@ -90,34 +81,10 @@ defmodule MataraWeb.Rest.Controller do
   defp invalid_json_object(conn),
     do: conn |> Errors.invalid(%{request: ["requires a JSON object"]}) |> halt()
 
-  defp path_params(%{"item_id" => text} = params) do
-    with {:ok, item_id} <- path_id(text, :item_id),
-         {:ok, other} <- path_params(Map.delete(params, "item_id")) do
-      {:ok, Map.put(other, :item_id, item_id)}
-    end
-  end
-
-  defp path_params(%{"request_id" => text}) do
-    with {:ok, request_id} <- path_id(text, :request_id) do
-      {:ok, %{request_id: request_id}}
-    end
-  end
-
-  defp path_params(%{"id" => text} = params) do
-    with {:ok, id} <- path_id(text, :id) do
-      {:ok, %{id: id, action: params["action"]}}
-    end
-  end
-
-  defp path_params(_params), do: {:ok, %{}}
-
-  defp path_id(text, field) do
-    case Input.parse_uuid(text) do
-      {:ok, id} ->
-        {:ok, id}
-
-      :error ->
-        if Regex.match?(@work_id, text), do: {:ok, text}, else: {:error, field}
-    end
+  defp path_params(params) do
+    for key <- [:id, :item_id, :request_id, :action],
+        value = params[Atom.to_string(key)],
+        into: %{},
+        do: {key, value}
   end
 end
