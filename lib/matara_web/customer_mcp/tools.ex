@@ -41,14 +41,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
       |> Map.put(:default, 50)
 
     [
-      tool(
-        "list_floors",
-        "Find the Floor for a new Work Order. Choose a row by name and use its id as create_work_order.floor_id. Follow next_after with after until null if needed.",
-        [],
-        limit: limit,
-        after:
-          nullable(uuid("Floor UUID from next_after. Returns rows strictly after this UUID."))
-      ),
       "create_work_order"
       |> tool(
         "Submit title, request, floor_id and a positive budget_nano. Omit revision_id for the Floor default. Keep the returned work_order_id for get_work_order and review actions. To delegate, give customer_id or customer_email. Root Asks still go to the submitter. Approvals go to the designated customer.",
@@ -169,8 +161,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
       {:error, _reason} -> {:error, :unauthenticated}
     end
   end
-
-  defp dispatch(scope, "list_floors", args), do: CrossContext.list_floors(scope, args)
 
   defp dispatch(scope, "create_work_order", args) do
     with {:ok, submitted} <- Work.submit_work_order(scope, args) do

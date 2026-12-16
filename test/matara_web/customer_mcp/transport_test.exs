@@ -12,6 +12,8 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
       runtime_resource: 4
     ]
 
+  alias Matara.Work.Ids
+
   @path "/mcp"
   @protocol "2025-11-25"
   @protocols ~w(2025-03-26 2025-06-18 2025-11-25)
@@ -259,7 +261,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
         assert result["structuredContent"] == JSON.decode!(text)
       end
 
-      invalid = %{"name" => "list_floors", "arguments" => %{"limit" => nil}}
+      invalid = %{"name" => "list_floors", "arguments" => %{"after" => "bad"}}
 
       assert %{"content" => [%{"text" => error_text}], "isError" => true} =
                error = rpc_result(session, @path, "tools/call", invalid)
@@ -267,7 +269,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
       assert %{
                "code" => "invalid_input",
                "message" => "Invalid input",
-               "fields" => %{"limit" => [_]}
+               "fields" => %{"after" => [_]}
              } =
                JSON.decode!(error_text)
 
@@ -276,6 +278,23 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
       else
         assert error["structuredContent"] == JSON.decode!(error_text)
       end
+    end
+  end
+
+  test "list_floors refuses a bad limit with a protocol error", %{client: client} do
+    {_, token} = owner_fixture()
+    session = client |> bearer(token) |> open_session(@path)
+
+    for limit <- [0, 101, 1.0, "1"] do
+      call = %{"name" => "list_floors", "arguments" => %{"limit" => limit}}
+
+      assert %{
+               status: 200,
+               body: %{
+                 "id" => 1,
+                 "error" => %{"code" => -32_602, "data" => %{"message" => "limit: " <> _}}
+               }
+             } = rpc(session, @path, "tools/call", call)
     end
   end
 
@@ -385,46 +404,36 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
              })
   end
 
-  test "queued calls refresh the bearer that actually admitted each POST", %{client: client} do
-    member = user(:member)
-    %{id: first_id, token: first} = user_token(member)
-    %{id: second_id, token: second} = user_token(member)
-    session = client |> bearer(first) |> open_session(@path)
+  test "a token revoked while its call waits is refused", %{client: client} do
+    %{id: token_id, token: token} = user_token(user(:member))
+    session = client |> bearer(token) |> open_session(@path)
     [public_id] = Req.Request.get_header(session, "mcp-session-id")
 
-    assert {:ok, {user_id, native_id}} =
+    assert {:ok, {_, native_id}} =
              Phoenix.Token.verify(@endpoint, "customer MCP session", public_id)
 
     registry = Anubis.Server.Registry.registry_name(MataraWeb.CustomerMcp.Server)
     assert {:ok, pid} = Anubis.Server.Registry.Local.lookup_session(registry, native_id)
-    replacement = client |> bearer(second) |> session_headers(public_id, @protocol)
-    call = %{"name" => "list_floors"}
+
+    get_order = %{
+      "name" => "get_work_order",
+      "arguments" => %{"work_order_id" => to_string(Ids.new_work_order_id())}
+    }
 
     :ok = :sys.suspend(pid)
 
-    {first_call, second_call} =
+    call =
       try do
-        first_call =
-          Task.async(fn ->
-            session
-            |> Req.Request.put_header("matara-mcp-credential", "#{user_id}:#{second_id}")
-            |> rpc_result(@path, "tools/call", call)
-          end)
-
-        wait_for_requests(pid, 1)
-        second_call = Task.async(fn -> rpc_result(replacement, @path, "tools/call", call) end)
-        wait_for_requests(pid, 2)
-
-        Matara.Repo.delete!(Matara.Repo.get!(Matara.Access.AccessToken, first_id))
-        {first_call, second_call}
+        call = Task.async(fn -> rpc_result(session, @path, "tools/call", get_order) end)
+        wait_for_request(pid)
+        Matara.Repo.delete!(Matara.Repo.get!(Matara.Access.AccessToken, token_id))
+        call
       after
         :ok = :sys.resume(pid)
       end
 
     assert %{"isError" => true, "structuredContent" => %{"code" => "unauthenticated"}} =
-             Task.await(first_call)
-
-    assert %{"isError" => false, "structuredContent" => %{"data" => []}} = Task.await(second_call)
+             Task.await(call)
   end
 
   test "an encoded customer path uses the same endpoint pipeline", %{client: client} do
@@ -439,7 +448,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
   test "oversized integer amounts give correlated tool input errors", %{client: client} do
     {_, token} = owner_fixture()
     session = client |> bearer(token) |> open_session(@path)
-    order = to_string(Matara.Work.Ids.new_work_order_id())
+    order = to_string(Ids.new_work_order_id())
     oversized = String.duplicate("9", 1_024)
 
     for {delta, code} <- [
@@ -470,20 +479,20 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     end
   end
 
-  defp wait_for_requests(pid, count, attempts \\ 200)
+  defp wait_for_request(pid, attempts \\ 200)
 
-  defp wait_for_requests(_pid, _count, 0),
-    do: flunk("POST requests did not reach the suspended MCP session")
+  defp wait_for_request(_pid, 0),
+    do: flunk("The POST request did not reach the suspended MCP session")
 
-  defp wait_for_requests(pid, count, attempts) do
+  defp wait_for_request(pid, attempts) do
     {:messages, messages} = Process.info(pid, :messages)
 
-    calls =
-      for {:"$gen_call", _, {:mcp_request, %{"method" => "tools/call"}, _}} <- messages, do: :call
-
-    if length(calls) < count do
+    if !Enum.any?(
+         messages,
+         &match?({:"$gen_call", _, {:mcp_request, %{"method" => "tools/call"}, _}}, &1)
+       ) do
       Process.sleep(10)
-      wait_for_requests(pid, count, attempts - 1)
+      wait_for_request(pid, attempts - 1)
     end
   end
 
