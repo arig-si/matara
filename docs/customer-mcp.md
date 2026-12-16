@@ -64,4 +64,6 @@ A recognized tool's argument or domain failure has `isError: true`. For example:
 }
 ```
 
+`list_floors` validates `limit` against its input schema first. A bad `limit` is a JSON-RPC error with code `-32602` and the reason in `error.data.message`, a null `limit` means the default, and unknown arguments are ignored.
+
 Domain errors such as `forbidden`, `not_found`, or `rule` have `fields: null`. Read the error message and inspect current Work Order state before retrying a write.
