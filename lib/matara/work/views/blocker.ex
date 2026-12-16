@@ -26,7 +26,7 @@ defmodule Matara.Work.Views.Blocker do
 
   def open(query \\ __MODULE__), do: where(query, [blocker], is_nil(blocker.cleared_at))
 
-  def project(multi, %BlockerRaised{} = event) do
+  def project(multi, {at, %BlockerRaised{} = event}) do
     Multi.insert(
       multi,
       {__MODULE__, event.blocker_id, :raised},
@@ -37,14 +37,14 @@ defmodule Matara.Work.Views.Blocker do
         reason: event.reason,
         detail: event.detail,
         raised_by: event.raised_by,
-        raised_at: DateTime.utc_now()
+        raised_at: at
       },
       on_conflict: :nothing,
       conflict_target: :id
     )
   end
 
-  def project(multi, %BlockerCleared{} = event) do
+  def project(multi, {at, %BlockerCleared{} = event}) do
     Multi.update_all(
       multi,
       {__MODULE__, event.blocker_id, :cleared},
@@ -53,7 +53,7 @@ defmodule Matara.Work.Views.Blocker do
         cleared_by_user_id: event.cleared_by_user_id,
         cleared_by: event.cleared_by,
         clear_reason_text_id: event.reason_text_id,
-        cleared_at: DateTime.utc_now()
+        cleared_at: at
       ]
     )
   end

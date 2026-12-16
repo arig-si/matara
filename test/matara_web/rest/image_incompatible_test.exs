@@ -137,8 +137,7 @@ defmodule MataraWeb.Rest.ImageIncompatibleTest do
     assert inbox =~ @reason
     assert inbox =~ "is blocked (image_incompatible)"
 
-    assert {:ok, %{blockers: []}} =
-             CrossContext.act_on_item(ctx.customer, ctx.child, "retry", %{})
+    assert {:ok, _} = CrossContext.act_on_item(ctx.customer, ctx.child, "retry", %{})
 
     assert %{"blockers" => []} = settled_item(ctx)
     assert %{"desired_state" => %{"value" => "running", "run" => 4}} = run(ctx)

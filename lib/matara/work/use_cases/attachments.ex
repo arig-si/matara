@@ -3,14 +3,11 @@ defmodule Matara.Work.UseCases.Attachments do
 
   import Ecto.Query
 
-  alias Matara.Environment
-  alias Matara.EventStore
   alias Matara.Floors
   alias Matara.Repo
   alias Matara.Work
   alias Matara.Work.AttachmentInput
   alias Matara.Work.Events.Attachment
-  alias Matara.Work.Projections
   alias Matara.Work.Queries
   alias Matara.Work.Views
 
@@ -30,18 +27,6 @@ defmodule Matara.Work.UseCases.Attachments do
   end
 
   def get_input_file(_scope, _work_item_id, _sha256), do: {:error, :not_found}
-
-  def await_attachments(work_order_id, version) do
-    projection = Projections.Attachments.projection()
-
-    case EventStore.await_subscriber(projection, to_string(work_order_id), version) do
-      {:error, :subscriber_not_running} = error ->
-        if Environment.sandbox?() or Environment.iex?(), do: :ok, else: error
-
-      result ->
-        result
-    end
-  end
 
   def references(entries) do
     with :ok <- AttachmentInput.validate_input(entries),

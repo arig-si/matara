@@ -32,16 +32,24 @@ defmodule Matara.Runtime.EventHandlers.RaisedBlockers do
           UseCases.Runs.unblock(event)
 
         true ->
-          Work.raise_blocker(raiser(item), id, %{
-            id: to_string(event.blocker_id),
-            reason: to_string(event.reason),
-            detail: event.detail
-          })
+          raise_blocker(item, event)
       end
     end
   end
 
   defp handle(_event), do: :ok
+
+  defp raise_blocker(item, event) do
+    attrs = %{
+      id: to_string(event.blocker_id),
+      reason: to_string(event.reason),
+      detail: event.detail
+    }
+
+    with {:ok, _work_order, _version} <-
+           Work.raise_blocker(raiser(item), to_string(item.id), attrs),
+         do: :ok
+  end
 
   defp raiser(%{worker: worker} = item) when is_binary(worker) do
     case Principal.load(worker) do

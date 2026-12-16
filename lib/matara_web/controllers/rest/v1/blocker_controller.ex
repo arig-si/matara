@@ -8,7 +8,10 @@ defmodule MataraWeb.Rest.V1.BlockerController do
   plug :require_json_object
 
   def clear(conn, scope, %{item_id: item_id, id: id}) do
-    with {:ok, blocker} <- Work.clear_blocker(scope, item_id, id, conn.body_params),
+    with {:ok, work_order, version} <-
+           Work.clear_blocker(scope, item_id, id, conn.body_params),
+         :ok <- Work.await_blockers(work_order.id, version),
+         {:ok, blocker} <- Work.get_blocker(scope, item_id, id),
          do: render(conn, :show, blocker: blocker)
   end
 

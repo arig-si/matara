@@ -10,7 +10,7 @@ defmodule MataraWeb.Rest.Controller do
   alias Matara.Input
   alias MataraWeb.Rest.Errors
 
-  @work_id ~r/\A(wo|wi|ask)_[0-7][0-9a-hjkmnp-tv-z]{25}\z/
+  @work_id ~r/\A(wo|wi|ask|blk)_[0-7][0-9a-hjkmnp-tv-z]{25}\z/
 
   defmacro __using__(_opts) do
     quote do

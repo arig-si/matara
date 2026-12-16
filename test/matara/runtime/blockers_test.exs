@@ -14,6 +14,7 @@ defmodule Matara.Runtime.BlockersTest do
   alias Matara.Runtime.Watch
   alias Matara.Runtime.WorkItemRuns
   alias Matara.Work
+  alias Matara.Work.Projections
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItem
   alias Matara.WorkSubscribers
@@ -173,7 +174,7 @@ defmodule Matara.Runtime.BlockersTest do
     assert {:error, {:forbidden, _}} =
              Runtime.retry_runner(stranger_scope(ctx.root), ctx.root, %{})
 
-    assert {:ok, %CurrentRun{}} =
+    assert {:ok, _, _version} =
              Runtime.retry_runner(ctx.member, ctx.root, %{"reason" => "Rebuilt the image"})
 
     settle(ctx)
@@ -205,7 +206,7 @@ defmodule Matara.Runtime.BlockersTest do
     assert {:ok, _} = Runtime.report_session(Scope.system(), ctx.root, report)
     settle(ctx)
 
-    assert {:ok, %CurrentRun{}} = Runtime.retry_runner(ctx.member, ctx.root, %{})
+    assert {:ok, _, _version} = Runtime.retry_runner(ctx.member, ctx.root, %{})
     settle(ctx)
 
     assert %CurrentRun{blocker: nil, run: 2, state: %{"run" => 1}, session: %{"run" => 1}} =
@@ -232,10 +233,8 @@ defmodule Matara.Runtime.BlockersTest do
     settle(ctx)
     [blocker] = open_blockers(ctx)
 
-    assert {:ok, %Blocker{cleared_by: cleared_by}} =
+    assert {:ok, _, _version} =
              Work.clear_blocker(ctx.supplier, ctx.root, to_string(blocker.id), %{})
-
-    assert cleared_by == "runner:#{ctx.root}"
 
     assert {:error, {:rule, message}} =
              Work.clear_blocker(ctx.owner, ctx.root, to_string(blocker.id), %{})
@@ -243,22 +242,22 @@ defmodule Matara.Runtime.BlockersTest do
     assert message == "Blocker #{blocker.id} is already cleared."
 
     settle(ctx)
+    assert Repo.reload!(blocker).cleared_by == "runner:#{ctx.root}"
     assert %CurrentRun{blocker: nil, run: 1} = row(ctx)
   end
 
   test "the Worker raises and clears a Blocker of its own, which the Runtime ignores", ctx do
-    assert {:ok, %Blocker{reason: "needs_access", detail: "No key"} = blocker} =
-             Work.raise_blocker(ctx.supplier, ctx.root, %{
-               "reason" => "needs_access",
-               "detail" => "No key"
-             })
+    attrs = %{"reason" => "needs_access", "detail" => "No key"}
+    assert {:ok, _, version} = Work.raise_blocker(ctx.supplier, ctx.root, attrs)
+    settle(ctx)
+    assert [%Blocker{reason: "needs_access", detail: "No key"} = blocker] = open_blockers(ctx)
 
-    assert {:ok, ^blocker} =
-             Work.raise_blocker(ctx.supplier, ctx.root, %{
-               "id" => to_string(blocker.id),
-               "reason" => "needs_access",
-               "detail" => "No key"
-             })
+    assert {:ok, _, ^version} =
+             Work.raise_blocker(
+               ctx.supplier,
+               ctx.root,
+               Map.put(attrs, "id", to_string(blocker.id))
+             )
 
     assert {:error, {:forbidden, message}} =
              Work.raise_blocker(ctx.member, ctx.root, %{"reason" => "needs_access"})
@@ -273,11 +272,47 @@ defmodule Matara.Runtime.BlockersTest do
                %{}
              )
 
-    assert {:ok, %Blocker{cleared_at: %DateTime{}}} =
+    assert {:ok, _, _version} =
              Work.clear_blocker(ctx.supplier, ctx.root, to_string(blocker.id), %{})
 
     settle(ctx)
+    assert %Blocker{cleared_at: %DateTime{}} = Repo.reload!(blocker)
     assert row(ctx) == nil
+  end
+
+  test "replaying the Blockers projection keeps when each was raised and cleared", ctx do
+    {:ok, _, _version} =
+      Work.raise_blocker(ctx.supplier, ctx.root, %{"reason" => "needs_access"})
+
+    settle(ctx)
+    [blocker] = open_blockers(ctx)
+
+    {:ok, _, _version} =
+      Work.clear_blocker(ctx.supplier, ctx.root, to_string(blocker.id), %{})
+
+    settle(ctx)
+    cleared = Repo.reload!(blocker)
+
+    [Projections.Blockers.projection()] |> WorkSubscribers.start() |> WorkSubscribers.settle()
+
+    assert Repo.reload!(blocker) == cleared
+  end
+
+  test "its customer and Worker read a Blocker and others do not", ctx do
+    {:ok, _, _version} =
+      Work.raise_blocker(ctx.supplier, ctx.root, %{"reason" => "needs_access"})
+
+    settle(ctx)
+    [%{id: id} = blocker] = open_blockers(ctx)
+
+    for scope <- [ctx.member, ctx.supplier],
+        do: assert({:ok, ^blocker} = Work.get_blocker(scope, ctx.root, to_string(id)))
+
+    assert {:error, {:forbidden, _}} =
+             Work.get_blocker(stranger_scope(ctx.root), ctx.root, to_string(id))
+
+    assert {:error, :not_found} =
+             Work.get_blocker(ctx.member, ctx.root, to_string(Work.new_blocker_id()))
   end
 
   test "a Runner not responding is found, its Run replaced, and blocked after three findings",
@@ -303,7 +338,7 @@ defmodule Matara.Runtime.BlockersTest do
            } = row(ctx)
 
     settle(ctx)
-    assert {:ok, _} = Runtime.retry_runner(ctx.member, ctx.root, %{})
+    assert {:ok, _, _version} = Runtime.retry_runner(ctx.member, ctx.root, %{})
     settle(ctx)
     assert %CurrentRun{not_responding_count: 0, run: 4, blocker: nil} = row(ctx)
     assert %WorkItemRuns{run: 4} = RunStream.rebuild(ctx.work_order.root_work_item_id)

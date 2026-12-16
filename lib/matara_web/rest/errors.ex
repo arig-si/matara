@@ -22,7 +22,7 @@ defmodule MataraWeb.Rest.Errors do
   def context(conn, {:rule, _} = reason), do: detail(conn, 409, message(reason))
 
   def context(conn, reason) when reason in [:timeout, :subscriber_not_running],
-    do: detail(conn, 503, "Not ready yet. Try again.")
+    do: detail(conn, 503, message(reason))
 
   def context(conn, %Ecto.Changeset{} = changeset), do: invalid(conn, changeset_fields(changeset))
 
@@ -30,6 +30,10 @@ defmodule MataraWeb.Rest.Errors do
   def message(:forbidden), do: "Forbidden"
   def message(:not_found), do: "Not found"
   def message(:conflict), do: "Conflict"
+
+  def message(reason) when reason in [:timeout, :subscriber_not_running],
+    do: "Not ready yet. Try again."
+
   def message({:forbidden, message}) when is_binary(message), do: message
   def message({:rule, message}) when is_binary(message), do: message
   def message(message) when is_binary(message), do: message

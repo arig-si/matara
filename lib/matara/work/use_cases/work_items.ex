@@ -211,9 +211,7 @@ defmodule Matara.Work.UseCases.WorkItems do
         raised_by: Worker.principal(scope)
       }
 
-      with {:ok, _work_order, _version} <-
-             append(item.work_order_id, &WorkOrder.raise_blocker(&1, params), %{}, []),
-           do: {:ok, Repo.get!(Views.Blocker, params.blocker_id)}
+      append(item.work_order_id, &WorkOrder.raise_blocker(&1, params), %{}, [])
     end
   end
 
@@ -232,9 +230,19 @@ defmodule Matara.Work.UseCases.WorkItems do
         })
         |> Text.refer(item.work_order_id, [:reason])
 
-      with {:ok, _work_order, _version} <-
-             append(item.work_order_id, &WorkOrder.clear_blocker(&1, params), texts, []),
-           do: {:ok, Repo.get!(Views.Blocker, blocker_id)}
+      append(item.work_order_id, &WorkOrder.clear_blocker(&1, params), texts, [])
+    end
+  end
+
+  def get_blocker(scope, work_item_id, blocker_id) do
+    with {:ok, item} <- authorize_item(scope, :get_blocker, work_item_id),
+         {:ok, blocker_id} <- find_blocker_id(blocker_id),
+         %Views.Blocker{} = blocker <-
+           Repo.get_by(Views.Blocker, id: blocker_id, work_item_id: item.id) do
+      {:ok, blocker}
+    else
+      nil -> {:error, :not_found}
+      error -> error
     end
   end
 
