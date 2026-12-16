@@ -286,6 +286,7 @@
       {:workbench_providers, :storage},
       {:workbench_providers, :repositories},
       {:workbench_providers, :extensions},
+      {:workbench_providers, :floors},
       {:workbench_providers, :revisions},
       {:workbench_providers, :work_commands},
       {:workbench_providers, :work_projections},
@@ -338,7 +339,6 @@
          "Matara.Work.*.*",
          "Matara.Runtime.*.*"
        ]},
-      {["Matara.WorkbenchProviders", "Matara.WorkbenchProviders.*"], ["Matara.Floors.*.*"]},
       {["Matara.Runtime", "Matara.Runtime.*"],
        [
          "Matara.Work.*.*",

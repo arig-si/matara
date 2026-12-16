@@ -1,83 +1,60 @@
 defmodule Matara.WorkbenchProviders do
-  @moduledoc "Registered Workbench Providers, their credentials and Floor grants."
+  @moduledoc "Registered Workbench Providers and their Floor grants."
   @behaviour Bodyguard.Policy
 
+  import Ecto.Query
   import Matara.Access.Scope, only: [is_owner: 1]
 
-  alias Matara.Configuration
-  alias Matara.Floors
-  alias Matara.Input
   alias Matara.Repo
-  alias Matara.WorkbenchProviders.FloorGrant
-  alias Matara.WorkbenchProviders.Queries
+  alias Matara.WorkbenchProviders.Credentials
   alias Matara.WorkbenchProviders.WorkbenchProvider
 
   @impl true
-  def authorize(:manage_providers, scope, _) when is_owner(scope), do: true
+  def authorize(:manage_workbench_providers, scope, _) when is_owner(scope), do: true
   def authorize(_, _, _), do: false
 
-  def list(scope) do
-    with :ok <- authorize_owner(scope), do: {:ok, Queries.list_providers()}
-  end
-
-  def register(scope, attrs) do
-    with :ok <- authorize_owner(scope), do: issue_key(WorkbenchProvider.registration(attrs))
-  end
-
-  def rotate_key(scope, id) do
-    with :ok <- authorize_owner(scope),
-         {:ok, provider} <- Repo.fetch(WorkbenchProvider, id),
-         do: issue_key(provider)
-  end
-
-  def revoke(scope, id) do
-    with :ok <- authorize_owner(scope),
-         {:ok, provider} <- Repo.fetch(WorkbenchProvider, id),
-         {:ok, _} <- Repo.delete(provider),
-         do: :ok
-  end
-
-  def grant_floor_access(scope, provider_id, floor_id) do
-    with :ok <- authorize_owner(scope),
-         grant = FloorGrant.changeset(provider_id, floor_id),
-         {:ok, _} <- Repo.insert(grant, on_conflict: :nothing),
-         do: :ok
-  end
-
-  def revoke_floor_access(scope, provider_id, floor_id) do
-    with :ok <- authorize_owner(scope),
-         {:ok, provider_id} <- Input.parse_uuid(provider_id),
-         {:ok, floor_id} <- Input.parse_uuid(floor_id) do
-      Repo.delete_all(Queries.floor_grant(provider_id, floor_id))
-      :ok
-    else
-      :error -> {:error, :not_found}
-      error -> error
+  def list_workbench_providers(scope) do
+    with :ok <- authorize_owner(scope) do
+      {:ok,
+       Repo.all(
+         from provider in WorkbenchProvider, order_by: provider.name, preload: [:floor_grants]
+       )}
     end
   end
 
-  def authenticate(name, key) when is_binary(key) and byte_size(key) == 43 do
-    with true <- Configuration.key?(name),
-         id when not is_nil(id) <- Queries.credential_id(name, WorkbenchProvider.digest(key)) do
-      {:ok, id}
-    else
-      _ -> :error
+  def register_workbench_provider(scope, attrs) do
+    with :ok <- authorize_owner(scope) do
+      Repo.transact(fn ->
+        changeset = WorkbenchProvider.changeset(%WorkbenchProvider{}, attrs)
+
+        with {:ok, provider} <- Repo.insert(changeset),
+             {:ok, token} <- Credentials.issue(provider) do
+          {:ok, %{workbench_provider: provider, access_token: token}}
+        end
+      end)
     end
   end
 
-  def authenticate(_, _), do: :error
-
-  def floor_access?(credential_id, floor_id) do
-    Queries.granted?(credential_id, floor_id) and Floors.floor_exists?(floor_id)
-  end
-
-  defp authorize_owner(scope), do: Bodyguard.permit(__MODULE__, :manage_providers, scope)
-
-  defp issue_key(provider) do
-    {changeset, key} = WorkbenchProvider.issue_key(provider)
-
-    with {:ok, saved} <- Repo.insert_or_update(changeset) do
-      {:ok, %{id: saved.id, name: saved.name, key: key}}
+  def update_workbench_provider(scope, %WorkbenchProvider{} = provider, attrs) do
+    with :ok <- authorize_owner(scope) do
+      provider
+      |> Repo.preload(:floor_grants)
+      |> WorkbenchProvider.changeset(attrs)
+      |> Repo.update()
     end
   end
+
+  def rotate_workbench_provider_token(scope, %WorkbenchProvider{} = provider) do
+    with :ok <- authorize_owner(scope), do: Credentials.rotate(provider)
+  end
+
+  def delete_workbench_provider(scope, %WorkbenchProvider{} = provider) do
+    with :ok <- authorize_owner(scope), do: Credentials.revoke_and_delete(provider)
+  end
+
+  defdelegate authenticate_workbench_provider(name, token), to: Credentials, as: :authenticate
+  defdelegate floor_access?(token_id, floor_id), to: Credentials
+
+  defp authorize_owner(scope),
+    do: Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope)
 end
