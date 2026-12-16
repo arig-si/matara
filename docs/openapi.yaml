@@ -1047,7 +1047,7 @@ paths:
       deprecated: false
       operationId: list_files
       parameters:
-        - description: Floor or Revision ID
+        - description: Floor ID
           in: path
           name: id
           required: true
@@ -1172,7 +1172,7 @@ paths:
       deprecated: false
       operationId: put_file
       parameters:
-        - description: Floor or Revision ID
+        - description: Floor ID
           in: path
           name: id
           required: true
@@ -1289,7 +1289,7 @@ paths:
       deprecated: false
       operationId: download_file
       parameters:
-        - description: Floor or Revision ID
+        - description: Floor ID
           in: path
           name: id
           required: true
@@ -3895,7 +3895,7 @@ paths:
       deprecated: false
       operationId: list_skills
       parameters:
-        - description: Floor or Revision ID
+        - description: Revision ID
           in: path
           name: id
           required: true
@@ -4016,7 +4016,7 @@ paths:
       description: Adds a tar.gz Skill with a top-level SKILL.md, at most 1,000 entries and 32 MiB decompressed.
       operationId: put_skill
       parameters:
-        - description: Floor or Revision ID
+        - description: Revision ID
           in: path
           name: id
           required: true
@@ -4133,7 +4133,7 @@ paths:
       description: Deletes an unused Skill from an editable Revision.
       operationId: delete_skill
       parameters:
-        - description: Floor or Revision ID
+        - description: Revision ID
           in: path
           name: id
           required: true
@@ -4237,7 +4237,7 @@ paths:
       deprecated: false
       operationId: download_skill
       parameters:
-        - description: Floor or Revision ID
+        - description: Revision ID
           in: path
           name: id
           required: true
