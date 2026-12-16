@@ -88,7 +88,7 @@ defmodule Matara.Work.ConflictTest do
 
     {:ok, params} = WorkOrder.Params.report_spend(%{"amount_nano" => 80})
     params = Map.put(params, :work_item_id, ctx.root)
-    {:ok, _} = compete(ctx, &WorkOrder.report_spend(&1, params))
+    {:ok, _, _} = compete(ctx, &WorkOrder.report_spend(&1, params))
 
     assert {:ok, work_order} = report_spend(ctx, 30)
     assert %{state: :paused, spent_nano: 110} = work_order.work_items[ctx.root]
@@ -100,7 +100,7 @@ defmodule Matara.Work.ConflictTest do
   test "returns the rejection of the fresh Work Order", ctx do
     {params, texts} = Text.refer(%{reasons: "Which door?"}, ctx.work_order_id, [:reasons])
     params = Map.merge(params, %{work_item_id: ctx.root, handoff_rounds: 3})
-    {:ok, _} = compete(ctx, &WorkOrder.push_back_work_item(&1, params), texts)
+    {:ok, _, _} = compete(ctx, &WorkOrder.push_back_work_item(&1, params), texts)
 
     assert {:error, {:rule, "Your push back on Work Item " <> _}} = commit(ctx)
     refute Enum.any?(events(ctx), &match?(%WorkItemCommitted{}, &1))
