@@ -34,9 +34,12 @@ defmodule Matara.Work.UseCases.Attachments do
   def await_attachments(work_order_id, version) do
     projection = Projections.Attachments.projection()
 
-    with {:error, :subscriber_not_running} = error <-
-           EventStore.await_subscriber(projection, to_string(work_order_id), version) do
-      if Environment.sandbox?() or Environment.iex?(), do: :ok, else: error
+    case EventStore.await_subscriber(projection, to_string(work_order_id), version) do
+      {:error, :subscriber_not_running} = error ->
+        if Environment.sandbox?() or Environment.iex?(), do: :ok, else: error
+
+      result ->
+        result
     end
   end
 
