@@ -32,10 +32,14 @@ defmodule MataraWeb.Rest.V1.ItemController do
          do: render(conn, :item, item: item, run: Runtime.current_run(item.id))
   end
 
-  def open_api_operation(:index), do: Operations.page(:list_items, "ItemListEntry", [:id])
-  def open_api_operation(:show), do: Operations.read(:get_item, "ItemDetail", [:id])
+  def open_api_operation(:index),
+    do: Operations.page(:list_items, "ItemListEntry", id: Schemas.work_order_id())
 
-  def open_api_operation(:children), do: Operations.page(:list_children, "ChildAllocation", [:id])
+  def open_api_operation(:show),
+    do: Operations.read(:get_item, "ItemDetail", id: Schemas.work_item_id())
+
+  def open_api_operation(:children),
+    do: Operations.page(:list_children, "ChildAllocation", id: Schemas.work_item_id())
 
   def open_api_operation(:act) do
     action =
@@ -55,7 +59,13 @@ defmodule MataraWeb.Rest.V1.ItemController do
 
     response = Schemas.data_schema(Schemas.ref("Item"))
 
-    Operations.build(:act, Operations.path_parameters([:id]) ++ [action], response, 200, body)
+    Operations.build(
+      :act,
+      Operations.path_parameters(id: Schemas.work_item_id()) ++ [action],
+      response,
+      200,
+      body
+    )
   end
 
   defp action_body("amend") do

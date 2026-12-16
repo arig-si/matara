@@ -14,8 +14,9 @@ defmodule MataraWeb.Rest.V1.BlockerController do
 
   def open_api_operation(:clear) do
     schema = Schemas.object(%{reason: Schemas.nullable(Schemas.text(100_000))}, [])
+    path = [item_id: Schemas.work_item_id(), id: Schemas.work_id("blk")]
 
-    Operations.write(:clear_blocker, "Blocker", [:item_id, :id], schema,
+    Operations.write(:clear_blocker, "Blocker", path, schema,
       description: "A member or the customer clears a Blocker."
     )
   end

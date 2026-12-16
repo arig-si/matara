@@ -227,6 +227,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Say which ID each path parameter takes in the OpenAPI specs (#269)
 - Release the S3 upload connection before returning a Work Item (#254)
 - Start a new Run when any Runtime Blocker is cleared (#248)
 - Keep the sign-in time when a live page refreshes the user (#238)

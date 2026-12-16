@@ -41,7 +41,7 @@ defmodule MataraWeb.Rest.FileOperations do
   end
 
   def build(action, parameters, status, response, body \\ nil) do
-    scoped_id = Operations.path_parameter(:id, id(), "Floor, Revision or Work Item ID")
+    scoped_id = Operations.path_parameter(:id, id(), "Floor or Revision ID")
     parameters = [scoped_id | parameters]
     Operations.build_operation(action, parameters, status, response, body, @error_descriptions)
   end
