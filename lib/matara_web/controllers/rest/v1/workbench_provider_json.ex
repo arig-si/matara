@@ -2,7 +2,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderJSON do
   def index(%{workbench_providers: providers}), do: %{data: Enum.map(providers, &data/1)}
   def show(%{workbench_provider: provider}), do: %{data: data(provider)}
 
-  def data(provider) do
+  defp data(provider) do
     %{
       id: provider.id,
       name: provider.name,

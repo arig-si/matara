@@ -41,7 +41,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
              initialize(authenticated, @path, "2026-07-28")
   end
 
-  test "a User can list the immediate tools and read a Floor", %{client: client} do
+  test "a User can list the nine immediate tools and read a Floor", %{client: client} do
     {_, token} = owner_fixture()
 
     %{"name" => name} =
@@ -52,35 +52,12 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     assert %{"tools" => tools} = rpc_result(session, @path, "tools/list")
 
     assert Enum.sort(Enum.map(tools, &Map.fetch!(&1, "name"))) ==
-             ~w(accept_work_order add_budget amend_work_order answer cancel_work_order create_work_order create_workbench_provider delete_workbench_provider get_work_order get_workbench_provider list_floors list_workbench_providers reject_work_order update_workbench_provider)
+             ~w(accept_work_order add_budget amend_work_order answer cancel_work_order create_work_order get_work_order list_floors reject_work_order)
 
     call = %{"name" => "list_floors", "arguments" => %{}}
     assert %{"content" => content} = result = rpc_result(session, @path, "tools/call", call)
     refute result["isError"] == true
     assert JSON.encode!([content, result["structuredContent"]]) =~ name
-  end
-
-  test "Workbench Provider refusals and missing records are tool errors", %{client: client} do
-    {_, owner_token} = owner_fixture()
-    member_token = user_token(user(:member)).token
-
-    %{"id" => id} =
-      resource(owner_token, :post, "/workbench-providers", %{"name" => "Studio"})
-
-    for {token, id, code} <- [
-          {member_token, id, "forbidden"},
-          {owner_token, Ecto.UUID.generate(), "not_found"}
-        ] do
-      session = client |> bearer(token) |> open_session(@path)
-
-      params = %{
-        "name" => "delete_workbench_provider",
-        "arguments" => %{"workbench_provider_id" => id}
-      }
-
-      assert %{"isError" => true, "structuredContent" => %{"code" => ^code}} =
-               rpc_result(session, @path, "tools/call", params)
-    end
   end
 
   test "origin handling matches the runner binding", %{client: client} do

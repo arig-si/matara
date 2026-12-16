@@ -57,7 +57,7 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
     assert %{"tools" => ^tools} = authenticated |> legacy_session() |> legacy_result("tools/list")
 
     assert Enum.sort(Enum.map(tools, & &1["name"])) ==
-             ~w(accept_work_order add_budget amend_work_order answer cancel_work_order create_work_order create_workbench_provider delete_workbench_provider get_work_order get_workbench_provider list_floors list_workbench_providers reject_work_order update_workbench_provider)
+             ~w(accept_work_order add_budget amend_work_order answer cancel_work_order create_work_order get_work_order list_floors reject_work_order)
   end
 
   test "tool results and errors match 2025-11-25 over JSON and SSE", %{client: client} do

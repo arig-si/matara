@@ -26,16 +26,10 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     {"add_budget", ~w(work_order_id delta_nano), [], ["nanodollars", "spent_nano"]},
     {"accept_work_order", ~w(work_order_id), [], ["in_review", "root.result"]},
     {"reject_work_order", ~w(work_order_id reason), [], ["in_review", "reason"]},
-    {"cancel_work_order", ~w(work_order_id), ~w(reason), ["descendants"]},
-    {"list_workbench_providers", [], [], ["Owner only", "floor_grants"]},
-    {"get_workbench_provider", ~w(workbench_provider_id), [], ["Owner only"]},
-    {"create_workbench_provider", ~w(name), ~w(floor_grants), ["Owner only"]},
-    {"update_workbench_provider", ~w(workbench_provider_id), ~w(name floor_grants),
-     ["Owner only", "unchanged"]},
-    {"delete_workbench_provider", ~w(workbench_provider_id), [], ["Owner only"]}
+    {"cancel_work_order", ~w(work_order_id), ~w(reason), ["descendants"]}
   ]
 
-  test "discovery exposes the tools in catalog order with a guide and closed input schema" do
+  test "discovery exposes the nine tools in catalog order with a guide and closed input schema" do
     definitions = json_keys(Tools.definitions())
     assert Enum.map(definitions, &Map.fetch!(&1, "name")) == Enum.map(@catalog, &elem(&1, 0))
 
@@ -94,31 +88,6 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
     assert {:ok, %{"data" => [], "next_after" => nil}} =
              call(viewer, "list_floors", %{"after" => last.id})
-  end
-
-  test "an Owner creates, lists, inspects, updates and deletes a Workbench Provider" do
-    owner = user(:owner)
-    floor_id = floor(owner, "Studio").id
-    grants = [%{"floor_id" => floor_id}]
-
-    assert {:ok, %{"id" => id, "name" => "Studio", "floor_grants" => ^grants} = provider} =
-             call(owner, "create_workbench_provider", %{
-               "name" => "Studio",
-               "floor_grants" => grants
-             })
-
-    args = %{"workbench_provider_id" => id}
-    assert call(owner, "list_workbench_providers", %{}) == {:ok, %{"data" => [provider]}}
-    assert call(owner, "get_workbench_provider", args) == {:ok, provider}
-
-    assert {:ok, %{"name" => "Home GPU", "floor_grants" => ^grants}} =
-             call(owner, "update_workbench_provider", Map.put(args, "name", "Home GPU"))
-
-    assert {:ok, %{"name" => "Home GPU", "floor_grants" => []} = cleared} =
-             call(owner, "update_workbench_provider", Map.put(args, "floor_grants", []))
-
-    assert call(owner, "delete_workbench_provider", args) == {:ok, cleared}
-    assert call(owner, "list_workbench_providers", %{}) == {:ok, %{"data" => []}}
   end
 
   test "invalid inputs return field errors before looking up Floors, Work Orders or Asks" do

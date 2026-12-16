@@ -36,7 +36,6 @@ defmodule MataraWeb.CustomerMcp.Server do
         end
       rescue
         Ecto.NoResultsError -> {:error, :not_found}
-        Bodyguard.NotAuthorizedError -> {:error, :forbidden}
       end
 
     {:reply, tool_response(result, frame.context.protocol_version), frame}

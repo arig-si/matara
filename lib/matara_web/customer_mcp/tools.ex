@@ -7,9 +7,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
   alias Matara.CrossContext
   alias Matara.Input
   alias Matara.Work
-  alias Matara.WorkbenchProviders
   alias MataraWeb.CustomerMcp.Snapshot
-  alias MataraWeb.Rest.V1.WorkbenchProviderJSON
   alias MataraWeb.WorkJson
 
   @max_bigint Input.max_bigint()
@@ -36,8 +34,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
     title = text("Work Order title.", 1_000, 1)
     request = text("Full text of the request.", 100_000, 1)
     acceptance = text("Criteria for accepting the result.", 100_000)
-    provider_id = uuid("Workbench Provider UUID from list_workbench_providers.data[].id.")
-    provider_name = text("Unique Workbench Provider name.", 200, 1)
 
     limit =
       "Number of entries per page, from 1 to 100. Defaults to 50."
@@ -155,34 +151,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
               100_000
             )
           )
-      ),
-      tool(
-        "list_workbench_providers",
-        "Owner only. List every Workbench Provider with its floor_grants, ordered by name.",
-        []
-      ),
-      tool(
-        "get_workbench_provider",
-        "Owner only. Inspect one Workbench Provider and its floor_grants.",
-        workbench_provider_id: provider_id
-      ),
-      tool(
-        "create_workbench_provider",
-        "Owner only. Add a Workbench Provider, optionally granting Floors the use of it.",
-        [name: provider_name],
-        floor_grants: nullable(floor_grants())
-      ),
-      tool(
-        "update_workbench_provider",
-        "Owner only. Change the name or the Floor grants of a Workbench Provider. Omitted values stay unchanged.",
-        [workbench_provider_id: provider_id],
-        name: nullable(provider_name),
-        floor_grants: nullable(floor_grants())
-      ),
-      tool(
-        "delete_workbench_provider",
-        "Owner only. Remove a Workbench Provider and its Floor grants.",
-        workbench_provider_id: provider_id
       )
     ]
   end
@@ -227,35 +195,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
          answered_at: ask.answered_at && DateTime.to_iso8601(ask.answered_at)
        }}
     end
-  end
-
-  defp dispatch(scope, "list_workbench_providers", _args) do
-    with providers when is_list(providers) <- WorkbenchProviders.list_workbench_providers(scope),
-         do: {:ok, WorkbenchProviderJSON.index(%{workbench_providers: providers})}
-  end
-
-  defp dispatch(scope, "get_workbench_provider", %{"workbench_provider_id" => id}),
-    do: {:ok, WorkbenchProviderJSON.data(WorkbenchProviders.get_workbench_provider!(scope, id))}
-
-  defp dispatch(scope, "create_workbench_provider", args) do
-    with {:ok, provider} <- WorkbenchProviders.create_workbench_provider(scope, args),
-         do: {:ok, WorkbenchProviderJSON.data(provider)}
-  end
-
-  defp dispatch(scope, "update_workbench_provider", %{"workbench_provider_id" => id} = args) do
-    provider = WorkbenchProviders.get_workbench_provider!(scope, id)
-    attrs = Map.delete(args, "workbench_provider_id")
-
-    with {:ok, provider} <-
-           WorkbenchProviders.update_workbench_provider(scope, provider, attrs),
-         do: {:ok, WorkbenchProviderJSON.data(provider)}
-  end
-
-  defp dispatch(scope, "delete_workbench_provider", %{"workbench_provider_id" => id}) do
-    provider = WorkbenchProviders.get_workbench_provider!(scope, id)
-
-    with {:ok, provider} <- WorkbenchProviders.delete_workbench_provider(scope, provider),
-         do: {:ok, WorkbenchProviderJSON.data(provider)}
   end
 
   defp dispatch(scope, tool, %{"work_order_id" => id} = args)
@@ -378,8 +317,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
   defp validate_value(:attachments, value, %{type: "array"}),
     do: Work.validate_attachment_input(value)
 
-  defp validate_value(:floor_grants, _value, %{type: "array"}), do: :ok
-
   defp text_rule(%{nonblank: true}), do: :nonblank_string
   defp text_rule(%{minLength: 1}), do: :nonempty_string
   defp text_rule(_property), do: :string
@@ -431,14 +368,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
 
   defp integer(description, min, max) do
     %{type: "integer", description: description, minimum: min, maximum: max}
-  end
-
-  defp floor_grants do
-    %{
-      type: "array",
-      description: "The Floors that may use the Workbench Provider. Replaces all Floor grants.",
-      items: object([:floor_id], %{floor_id: uuid("Floor UUID from list_floors.data[].id.")})
-    }
   end
 
   defp attachments do
