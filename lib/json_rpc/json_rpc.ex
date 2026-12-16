@@ -20,12 +20,15 @@ defmodule JSONRPC do
   def parse(%{"jsonrpc" => @version, "method" => method} = message)
       when is_binary(method) and not is_map_key(message, "result") and
              not is_map_key(message, "error") do
-    params = Map.get(message, "params", %{})
+    case {Map.fetch(message, "id"), read_params(message)} do
+      {:error, {:ok, params}} ->
+        {:ok, %Notification{method: method, params: params}}
 
-    case Map.fetch(message, "id") do
-      :error -> {:ok, %Notification{method: method, params: params}}
-      {:ok, id} when is_id(id) -> {:ok, %Request{id: id, method: method, params: params}}
-      {:ok, _} -> invalid_request(message)
+      {{:ok, id}, {:ok, params}} when is_id(id) ->
+        {:ok, %Request{id: id, method: method, params: params}}
+
+      _ ->
+        invalid_request(message)
     end
   end
 
@@ -46,6 +49,13 @@ defmodule JSONRPC do
   def parse(message), do: invalid_request(message)
 
   def encode(message), do: message |> to_map() |> Map.put(:jsonrpc, @version) |> JSON.encode!()
+
+  defp read_params(%{"params" => params}) when is_map(params) or is_list(params),
+    do: {:ok, params}
+
+  defp read_params(%{"params" => nil}), do: {:ok, %{}}
+  defp read_params(%{"params" => _}), do: :error
+  defp read_params(_), do: {:ok, %{}}
 
   defp invalid_request(%{"id" => id}) when is_id(id),
     do: {:error, Error.new(id, :invalid_request)}

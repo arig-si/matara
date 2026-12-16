@@ -31,6 +31,16 @@ defmodule JSONRPCTest do
     assert params == %{}
   end
 
+  test "accepts an object or an array as params and reads null as an empty map" do
+    for {sent, read} <- [{%{"a" => 1}, %{"a" => 1}}, {[1], [1]}, {nil, %{}}] do
+      assert {:ok, %Request{params: ^read}} =
+               JSONRPC.parse(message(%{"id" => 1, "method" => "m", "params" => sent}))
+
+      assert {:ok, %Notification{params: ^read}} =
+               JSONRPC.parse(message(%{"method" => "m", "params" => sent}))
+    end
+  end
+
   test "parses results and errors" do
     assert {:ok, %Result{id: 1, result: nil}} =
              JSONRPC.parse(message(%{"id" => 1, "result" => nil}))
@@ -60,6 +70,9 @@ defmodule JSONRPCTest do
           {message(%{"id" => 1}), 1},
           {message(%{"id" => nil, "method" => "m"}), nil},
           {message(%{"id" => 1.5, "method" => "m"}), nil},
+          {message(%{"id" => 1, "method" => "m", "params" => "p"}), 1},
+          {message(%{"id" => "one", "method" => "m", "params" => false}), "one"},
+          {message(%{"method" => "m", "params" => 1}), nil},
           {%{}, nil},
           {[message(%{"id" => 1, "method" => "m"})], nil},
           {"m", nil}
