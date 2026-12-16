@@ -4,9 +4,8 @@ defmodule EventSourcing.ProjectionAfterCommitTest do
   import ExUnit.CaptureLog
 
   alias Ecto.Multi
-  alias EventSourcing.EventData
   alias EventSourcing.Projection
-  alias EventSourcing.Streams
+  alias EventStoreCase.Counter
 
   setup do
     partition = "after-commit-#{System.unique_integer([:positive])}"
@@ -35,13 +34,8 @@ defmodule EventSourcing.ProjectionAfterCommitTest do
     %{projection: projection, opts: [partition_id: partition_id]}
   end
 
-  defp append(numbers, opts) do
-    events = Enum.map(numbers, &%EventData{event_type: "test.added", data: %{"n" => &1}})
-    Streams.append(Repo, "counter", :any, events, opts)
-  end
-
   test "is called with each event's changes, in order, once the batch commits", ctx do
-    {:ok, 2} = append([1, 2], ctx.opts)
+    {:ok, _} = Counter.add("counter", [1, 2], ctx.opts)
     start_supervised!(EventStore.subscriber_spec(ctx.projection, callers: [self()]))
     :ok = EventStore.await_subscriber(ctx.projection, "counter", 2)
 
@@ -49,7 +43,7 @@ defmodule EventSourcing.ProjectionAfterCommitTest do
   end
 
   test "is not called for a batch that was rolled back", ctx do
-    {:ok, 2} = append([1, 13], ctx.opts)
+    {:ok, _} = Counter.add("counter", [1, 13], ctx.opts)
 
     capture_log(fn ->
       pid = start_supervised!(EventStore.subscriber_spec(ctx.projection, callers: [self()]))
