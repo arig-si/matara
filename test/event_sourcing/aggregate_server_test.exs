@@ -121,7 +121,7 @@ defmodule EventSourcing.AggregateServerTest do
 
       limited = Keyword.put(opts, :attempts, 3)
 
-      assert {:error, :wrong_expected_version} =
+      assert {:error, {:event_store, :stream}, :wrong_expected_version, %{}} =
                EventStore.execute("counter-2", @counter, always_racing, limited)
 
       assert {3, 3} = EventStore.rebuild("counter-2", @counter)
@@ -163,14 +163,16 @@ defmodule EventSourcing.AggregateServerTest do
       {:ok, 0} = Counter.add(EventStore, "counter-1", [], opts)
       {:ok, 5} = Counter.add(OtherStore, "counter-1", [5], opts)
 
-      assert {:error, :wrong_expected_version} = Counter.add(EventStore, "counter-1", [1], opts)
+      assert {:error, {:event_store, :stream}, :wrong_expected_version,
+              %{{:counter_view, 1} => 1}} =
+               Counter.add(EventStore, "counter-1", [1], opts)
 
       assert seen() == [5]
       assert {5, 1} = EventStore.rebuild("counter-1", @counter)
     end
 
-    test "appends nothing when a projection fails", %{opts: opts} do
-      assert {:error, :negative} =
+    test "returns the failed step and earlier results after rollback", %{opts: opts} do
+      assert {:error, {:counter_view, -1}, :negative, %{{:counter_view, 1} => 1}} =
                Counter.add(EventStore, "counter-1", [1, -1], opts)
 
       assert seen() == []

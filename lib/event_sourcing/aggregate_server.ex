@@ -66,24 +66,24 @@ defmodule EventSourcing.AggregateServer do
 
   defp execute_command(server, action, opts, attempts_left) do
     with {:ok, events, state} <- Aggregate.execute(server.aggregate, server.state, action),
-         :ok <- commit(server, events, opts) do
+         {:ok, _changes} <- commit(server, events, opts) do
       {{:ok, state}, %{server | state: state, version: server.version + length(events)}}
     else
-      :version_conflict ->
+      {:error, {:event_store, :stream}, :wrong_expected_version, _changes} = error ->
         server = catch_up(server)
 
         if attempts_left > 1 do
           execute_command(server, action, opts, attempts_left - 1)
         else
-          {{:error, :wrong_expected_version}, server}
+          {error, server}
         end
 
-      {:error, _reason} = error ->
+      error ->
         {error, server}
     end
   end
 
-  defp commit(_server, [], _opts), do: :ok
+  defp commit(_server, [], _opts), do: {:ok, %{}}
 
   defp commit(server, events, opts) do
     {projections, opts} = Keyword.pop(opts, :projections, [])
@@ -96,10 +96,5 @@ defmodule EventSourcing.AggregateServer do
     end)
     |> Multi.append(Streams.append(server.stream_name, server.version, encoded, opts))
     |> repo.transaction()
-    |> case do
-      {:ok, _changes} -> :ok
-      {:error, {:event_store, :stream}, :wrong_expected_version, _changes} -> :version_conflict
-      {:error, _step, reason, _changes} -> {:error, reason}
-    end
   end
 end

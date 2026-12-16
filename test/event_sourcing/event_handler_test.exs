@@ -86,6 +86,28 @@ defmodule EventSourcing.EventHandlerTest do
     assert position() == 3
   end
 
+  test "returns the full command failure on retry and records only the step and reason" do
+    failure = {:error, :project, :refused, %{previous: 1}}
+
+    handler =
+      handler(fn
+        2 -> failure
+        n -> {:ok, n}
+      end)
+
+    handler = %{handler | max_failures: 1}
+
+    capture_log(fn ->
+      start(handler)
+      assert :ok = EventStore.await_subscriber(handler, @stream, 3)
+    end)
+
+    assert [%{event_number: 2, error: "step :project: :refused"}] =
+             EventStore.skipped_events(handler)
+
+    assert ^failure = EventStore.retry_skipped_event(handler, 2)
+  end
+
   test "resumes a subscription at its existing checkpoint" do
     test = self()
 
