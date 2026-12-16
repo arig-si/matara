@@ -127,18 +127,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "200":
           content:
@@ -221,18 +211,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       requestBody:
         content:
           application/json:
@@ -331,18 +311,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
       requestBody:
         content:
           application/json:
@@ -900,18 +870,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "200":
           content:
@@ -993,18 +953,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       requestBody:
         content:
           application/json:
@@ -1097,7 +1047,7 @@ paths:
       deprecated: false
       operationId: list_files
       parameters:
-        - description: Floor, Revision or Work Item ID
+        - description: Floor ID
           in: path
           name: id
           required: true
@@ -1222,7 +1172,7 @@ paths:
       deprecated: false
       operationId: put_file
       parameters:
-        - description: Floor, Revision or Work Item ID
+        - description: Floor ID
           in: path
           name: id
           required: true
@@ -1339,7 +1289,7 @@ paths:
       deprecated: false
       operationId: download_file
       parameters:
-        - description: Floor, Revision or Work Item ID
+        - description: Floor ID
           in: path
           name: id
           required: true
@@ -1442,18 +1392,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -1558,18 +1498,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -1678,18 +1608,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Secret name
           in: path
           name: name
@@ -1779,18 +1699,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Secret name
           in: path
           name: name
@@ -1889,18 +1799,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "200":
           content:
@@ -1982,18 +1882,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       requestBody:
         content:
           application/json:
@@ -2097,18 +1987,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
       responses:
         "200":
           content:
@@ -2190,18 +2070,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
         - description: Work Item action
           in: path
           name: action
@@ -2357,18 +2227,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -2473,18 +2333,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
         - description: Return only this attempt without marker lines
           in: query
           name: attempt
@@ -2563,35 +2413,15 @@ paths:
           name: item_id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
         - description: Resource identifier
           in: path
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
       requestBody:
         content:
           application/json:
@@ -2978,18 +2808,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
       responses:
         "200":
           content:
@@ -3071,18 +2891,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -3205,18 +3015,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -3384,18 +3184,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -3501,18 +3291,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       requestBody:
         content:
           application/json:
@@ -3621,18 +3401,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -3724,18 +3494,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "201":
           content:
@@ -3817,18 +3577,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -3932,18 +3682,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       requestBody:
         content:
           application/json:
@@ -4050,18 +3790,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -4165,7 +3895,7 @@ paths:
       deprecated: false
       operationId: list_skills
       parameters:
-        - description: Floor, Revision or Work Item ID
+        - description: Revision ID
           in: path
           name: id
           required: true
@@ -4286,7 +4016,7 @@ paths:
       description: Adds a tar.gz Skill with a top-level SKILL.md, at most 1,000 entries and 32 MiB decompressed.
       operationId: put_skill
       parameters:
-        - description: Floor, Revision or Work Item ID
+        - description: Revision ID
           in: path
           name: id
           required: true
@@ -4403,7 +4133,7 @@ paths:
       description: Deletes an unused Skill from an editable Revision.
       operationId: delete_skill
       parameters:
-        - description: Floor, Revision or Work Item ID
+        - description: Revision ID
           in: path
           name: id
           required: true
@@ -4507,7 +4237,7 @@ paths:
       deprecated: false
       operationId: download_skill
       parameters:
-        - description: Floor, Revision or Work Item ID
+        - description: Revision ID
           in: path
           name: id
           required: true
@@ -4610,18 +4340,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -4725,18 +4445,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       requestBody:
         content:
           application/json:
@@ -4948,18 +4658,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "200":
           content:
@@ -5040,18 +4740,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       requestBody:
         content:
           application/json:
@@ -5355,18 +5045,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "200":
           content:
@@ -5647,18 +5327,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "200":
           content:
@@ -5922,18 +5592,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "200":
           content:
@@ -6015,18 +5675,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "200":
           content:
@@ -6108,18 +5758,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       requestBody:
         content:
           application/json:

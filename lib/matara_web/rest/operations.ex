@@ -1,7 +1,7 @@
 defmodule MataraWeb.Rest.Operations do
   @moduledoc false
   import MataraWeb.Rest.Schemas,
-    only: [array: 1, data_schema: 1, enum: 1, id: 0, nullable: 1, object: 1, ref: 1, work_id: 1]
+    only: [array: 1, data_schema: 1, enum: 1, id: 0, nullable: 1, object: 1, ref: 1]
 
   alias OpenApiSpex.Header
   alias OpenApiSpex.Operation
@@ -52,14 +52,11 @@ defmodule MataraWeb.Rest.Operations do
 
   def json_response(description, schema), do: Operation.response(description, @json, schema)
 
-  def path_parameters(path),
-    do: Enum.map(path, &path_parameter(&1, resource_id(), "Resource identifier"))
+  def path_parameters(path), do: Enum.map(path, &resource_parameter/1)
 
-  defp resource_id,
-    do: %Schema{
-      anyOf: [id(), work_id("wo"), work_id("wi"), work_id("ask"), work_id("blk")],
-      description: "A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker."
-    }
+  defp resource_parameter({name, schema}), do: path_parameter(name, schema, "Resource identifier")
+
+  defp resource_parameter(name), do: resource_parameter({name, id()})
 
   def path_parameter(name, schema, description),
     do: Operation.parameter(name, :path, schema, description, required: true)
