@@ -21,7 +21,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderTokenController do
     provider = WorkbenchProviders.get_workbench_provider!(scope, id)
 
     with {:ok, token} <-
-           WorkbenchProviders.issue_workbench_provider_token(scope, provider, conn.body_params),
+           WorkbenchProviders.create_workbench_provider_token(scope, provider, conn.body_params),
          do: conn |> put_status(:created) |> render(:create, token: token)
   end
 

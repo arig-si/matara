@@ -274,7 +274,7 @@ defmodule Matara.CrossContext do
     with {:ok, token} <- fetch_token(id) do
       case token.principal.kind do
         "workbench_provider" ->
-          WorkbenchProviders.revoke_workbench_provider_token(scope, token)
+          WorkbenchProviders.delete_workbench_provider_token(scope, token)
 
         "runner" ->
           Runtime.revoke_runner_token(scope, token)

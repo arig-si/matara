@@ -70,14 +70,14 @@ defmodule Matara.WorkbenchProviders do
          do: Tokens.list_for(principal(workbench_provider))
   end
 
-  def issue_workbench_provider_token(scope, %WorkbenchProvider{} = workbench_provider, attrs) do
+  def create_workbench_provider_token(scope, %WorkbenchProvider{} = workbench_provider, attrs) do
     with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope),
          {:ok, %{name: name}} <- Input.parse_input(attrs, name: {:nonempty_string, 200}) do
       Tokens.create(%AccessToken{principal: principal(workbench_provider), name: name})
     end
   end
 
-  def revoke_workbench_provider_token(scope, %AccessToken{} = token) do
+  def delete_workbench_provider_token(scope, %AccessToken{} = token) do
     with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope),
          :ok <- Tokens.delete(token.id),
          do: {:ok, token}
