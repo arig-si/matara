@@ -131,11 +131,11 @@ defmodule Matara.Work.UseCases.WorkOrders do
         })
         |> Text.refer(id, [:request, :acceptance])
 
-      execute(id, &WorkOrder.submit_work_order(&1, params), texts, opts)
+      append(id, &WorkOrder.submit_work_order(&1, params), texts, opts)
     end
   end
 
-  def execute(id, action, texts, opts) do
+  def append(id, action, texts, opts) do
     opts =
       Keyword.merge(opts,
         partition_id: Partition.id(),

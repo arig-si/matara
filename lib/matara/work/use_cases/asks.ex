@@ -75,7 +75,7 @@ defmodule Matara.Work.UseCases.Asks do
         |> Map.merge(%{ask_id: ask.id, answered_by_user_id: UseCases.WorkItems.user_id(scope)})
         |> Text.refer(ask.work_order_id, [:answer])
 
-      UseCases.WorkOrders.execute(
+      UseCases.WorkOrders.append(
         ask.work_order_id,
         &WorkOrder.answer_ask(&1, params),
         texts,
@@ -98,7 +98,7 @@ defmodule Matara.Work.UseCases.Asks do
         })
         |> Text.refer(item.work_order_id, [:text])
 
-      UseCases.WorkOrders.execute(item.work_order_id, &WorkOrder.ask(&1, params), texts, [])
+      UseCases.WorkOrders.append(item.work_order_id, &WorkOrder.ask(&1, params), texts, [])
     end
   end
 
