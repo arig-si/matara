@@ -68,7 +68,7 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
 
     for params <- [
           %{"name" => "list_floors", "arguments" => %{}},
-          %{"name" => "list_floors", "arguments" => %{"limit" => nil}},
+          %{"name" => "list_floors", "arguments" => %{"after" => "bad"}},
           %{
             "name" => "get_work_order",
             "arguments" => %{"work_order_id" => to_string(Ids.new_work_order_id())}

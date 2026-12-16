@@ -14,7 +14,6 @@ defmodule MataraWeb.CustomerMcp.Transport do
 
   @session_header "mcp-session-id"
   @session_salt "customer MCP session"
-  @credential_header "matara-mcp-credential"
   @registry Registry.registry_name(Server)
   @transport StreamableHTTP.init(server: Server)
 
@@ -23,14 +22,14 @@ defmodule MataraWeb.CustomerMcp.Transport do
 
   @impl true
   def call(conn, _opts) do
-    %Scope{subject_id: user_id} = scope = conn.assigns.current_scope
+    %Scope{subject_id: user_id} = conn.assigns.current_scope
 
     with true <- get_req_header(conn, "origin") in [[], [Endpoint.url()]],
          :ok <- allow_method(conn),
          {:ok, conn} <- bind_session(conn, user_id, get_req_header(conn, @session_header)),
          {:ok, conn} <- decode_request(conn) do
       conn
-      |> attach_credential(scope)
+      |> delete_req_header("authorization")
       |> register_before_send(&prepare_response(&1, user_id))
       |> StreamableHTTP.call(@transport)
     else
@@ -59,20 +58,6 @@ defmodule MataraWeb.CustomerMcp.Transport do
   end
 
   defp bind_session(conn, _user_id, _headers), do: {:response, Errors.bad_request(conn)}
-
-  defp attach_credential(conn, %Scope{subject_id: user_id, token_id: token_id}) do
-    # Anubis retains assigns in the session. The request header travels with the queued POST.
-    headers =
-      Enum.reject(conn.req_headers, fn {key, _} ->
-        key in ["authorization", @credential_header]
-      end)
-
-    put_req_header(
-      %{conn | req_headers: headers, assigns: Map.delete(conn.assigns, :current_scope)},
-      @credential_header,
-      user_id <> ":" <> token_id
-    )
-  end
 
   defp prepare_response(conn, user_id) do
     # Native SSE sets its own cache header before Plug sends the response.

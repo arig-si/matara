@@ -15,7 +15,6 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   alias MataraWeb.WorkJson
 
   @catalog [
-    {"list_floors", [], ~w(limit after), ~w(create_work_order.floor_id next_after)},
     {"create_work_order", ~w(floor_id title request budget_nano),
      ~w(revision_id profile acceptance due_on customer_id customer_email attachments),
      ["work_order_id", "submitter", "designated customer"]},
@@ -29,7 +28,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     {"cancel_work_order", ~w(work_order_id), ~w(reason), ["descendants"]}
   ]
 
-  test "discovery exposes the nine tools in catalog order with a guide and closed input schema" do
+  test "discovery exposes the eight tools in catalog order with a guide and closed input schema" do
     definitions = json_keys(Tools.definitions())
     assert Enum.map(definitions, &Map.fetch!(&1, "name")) == Enum.map(@catalog, &elem(&1, 0))
 
@@ -60,36 +59,6 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     end
   end
 
-  test "a Viewer lists Floors by UUID using an exclusive cursor and a null last cursor" do
-    owner = user(:owner)
-    viewer = user(:viewer)
-    floors = Enum.map(["West", "East"], &floor(owner, &1))
-    [first, last] = Enum.sort_by(floors, & &1.id)
-
-    for {args, expected_floor, cursor} <- [
-          {%{"limit" => 1}, first, first.id},
-          {%{"limit" => 1, "after" => first.id}, last, nil}
-        ] do
-      assert call(viewer, "list_floors", args) ==
-               {:ok,
-                %{
-                  "data" => [
-                    %{
-                      "id" => expected_floor.id,
-                      "name" => expected_floor.name,
-                      "top_group_name" => expected_floor.top_group_name,
-                      "default_revision_id" => expected_floor.default_revision_id,
-                      "default_revision_number" => 1
-                    }
-                  ],
-                  "next_after" => cursor
-                }}
-    end
-
-    assert {:ok, %{"data" => [], "next_after" => nil}} =
-             call(viewer, "list_floors", %{"after" => last.id})
-  end
-
   test "invalid inputs return field errors before looking up Floors, Work Orders or Asks" do
     member = user(:member)
     id = Ecto.UUID.generate()
@@ -98,12 +67,10 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     attrs = order_attrs(%{id: id})
 
     cases = [
-      {"list_floors", nil, :arguments},
-      {"list_floors", %{"unexpected" => true}, :arguments},
-      {"list_floors", %{"limit" => nil}, :limit},
-      {"list_floors", %{"limit" => 101}, :limit},
-      {"list_floors", %{"limit" => 1.0}, :limit},
-      {"list_floors", %{"after" => "bad"}, :after},
+      {"get_work_order", nil, :arguments},
+      {"get_work_order", %{"work_order_id" => order_id, "limit" => nil}, :limit},
+      {"get_work_order", %{"work_order_id" => order_id, "limit" => 101}, :limit},
+      {"get_work_order", %{"work_order_id" => order_id, "limit" => 1.0}, :limit},
       {"get_work_order", %{"work_order_id" => nil}, :work_order_id},
       {"get_work_order", %{"work_order_id" => order_id, "trouble_after" => false},
        :trouble_after},
