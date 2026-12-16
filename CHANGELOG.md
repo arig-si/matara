@@ -33,6 +33,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Serialize aggregate commands and retain state in one process per stream (#258)
 - Fix development seeds and run aggregate commands outside the setup transaction (#253)
 - Revoke previous runner tokens and close older approvals in the background (#252)
 - Separate transactional projections from at-least-once event handlers (#251)
