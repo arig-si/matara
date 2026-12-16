@@ -3,10 +3,17 @@ defmodule EventSourcing.EventStoreTest do
 
   alias EventStoreCase.Counter
 
+  test "rebuilds the stored state and version independently of a running aggregate" do
+    {:ok, id} = EventStore.create_partition("billing")
+    assert {0, 0} = EventStore.rebuild("counter", Counter.aggregate())
+    {:ok, 6} = Counter.add(EventStore, "counter", [1, 2, 3], partition_id: id)
+    assert {6, 3} = EventStore.rebuild("counter", Counter.aggregate())
+  end
+
   describe "read/3 and stream/3" do
     setup do
       {:ok, id} = EventStore.create_partition("billing")
-      {:ok, _} = Counter.add("counter", 1..5, partition_id: id)
+      {:ok, _} = Counter.add(EventStore, "counter", 1..5, partition_id: id)
       :ok
     end
 

@@ -1,6 +1,7 @@
 defmodule Matara.Work.ConflictTest do
   use Matara.DataCase, async: true
 
+  alias EventSourcing.Aggregate
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.ByID
@@ -12,9 +13,18 @@ defmodule Matara.Work.ConflictTest do
   alias Matara.Work.Events.WorkItemCommitted
   alias Matara.Work.Events.WorkItemPaused
   alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.Work.Partition
+  alias Matara.Work.Text
   alias Matara.Work.Views
+  alias Matara.Work.WorkOrder
+
+  defmodule OtherStore do
+    @moduledoc false
+    use EventSourcing.EventStore, repo: Repo
+  end
 
   setup do
+    start_supervised!(OtherStore)
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Conflicts"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
@@ -45,49 +55,18 @@ defmodule Matara.Work.ConflictTest do
   defp report_spend(ctx, amount),
     do: Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => amount})
 
-  defp racing(times, competing, command) do
-    handler_id = make_ref()
-    left = :counters.new(1, [])
-    :counters.add(left, 1, times)
+  defp compete(ctx, action, texts \\ %{}) do
+    aggregate = %Aggregate{
+      initial: %WorkOrder{id: ctx.work_order_id},
+      apply: &WorkOrder.apply_event/2,
+      encode: &Codec.encode/1,
+      decode: &Codec.decode/1
+    }
 
-    :ok =
-      :telemetry.attach(
-        handler_id,
-        [:matara, :repo, :query],
-        &__MODULE__.compete_after_stream_read/4,
-        %{test: self(), left: left, competing: competing}
-      )
-
-    try do
-      command.()
-    after
-      :telemetry.detach(handler_id)
-    end
-  end
-
-  def compete_after_stream_read(
-        _event,
-        _measurements,
-        %{source: "event_store_stream_events"},
-        %{test: test} = race
-      )
-      when self() == test do
-    if !Process.get(:competing) and :counters.get(race.left, 1) > 0 do
-      :counters.sub(race.left, 1, 1)
-      Process.put(:competing, true)
-      send(test, {:competed, race.competing.()})
-      Process.delete(:competing)
-    end
-  end
-
-  def compete_after_stream_read(_event, _measurements, _metadata, _race), do: :ok
-
-  defp competitions(results \\ []) do
-    receive do
-      {:competed, result} -> competitions([result | results])
-    after
-      0 -> Enum.reverse(results)
-    end
+    OtherStore.execute(to_string(ctx.work_order_id), aggregate, action,
+      partition_id: Partition.id(),
+      projections: [&Text.insert(&1, &2, texts), &Views.WorkItem.project/2]
+    )
   end
 
   defp events(ctx) do
@@ -103,10 +82,11 @@ defmodule Matara.Work.ConflictTest do
   test "decides again on the fresh Work Order and returns that decision", ctx do
     {:ok, _} = commit(ctx)
 
-    assert {:ok, work_order} =
-             racing(1, fn -> report_spend(ctx, 80) end, fn -> report_spend(ctx, 30) end)
+    {:ok, params} = WorkOrder.Params.report_spend(%{"amount_nano" => 80})
+    params = Map.put(params, :work_item_id, ctx.root)
+    {:ok, _} = compete(ctx, &WorkOrder.report_spend(&1, params))
 
-    assert [{:ok, _}] = competitions()
+    assert {:ok, work_order} = report_spend(ctx, 30)
     assert %{state: :paused, spent_nano: 110} = work_order.work_items[ctx.root]
     assert spends(ctx) == [80, 30]
     assert %WorkItemPaused{spent_nano: 110} = List.last(events(ctx))
@@ -114,37 +94,12 @@ defmodule Matara.Work.ConflictTest do
   end
 
   test "returns the rejection of the fresh Work Order", ctx do
-    push_back = fn ->
-      Work.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "Which door?"})
-    end
+    {params, texts} = Text.refer(%{reasons: "Which door?"}, ctx.work_order_id, [:reasons])
+    params = Map.merge(params, %{work_item_id: ctx.root, handoff_rounds: 3})
+    {:ok, _} = compete(ctx, &WorkOrder.push_back_work_item(&1, params), texts)
 
-    assert {:error, {:rule, "Your push back on Work Item " <> _}} =
-             racing(1, push_back, fn -> commit(ctx) end)
-
-    assert [{:ok, _}] = competitions()
+    assert {:error, {:rule, "Your push back on Work Item " <> _}} = commit(ctx)
     refute Enum.any?(events(ctx), &match?(%WorkItemCommitted{}, &1))
     assert %{state: "pushed_back", commitment_text_id: nil} = view(ctx)
-  end
-
-  test "succeeds on the third attempt", ctx do
-    {:ok, _} = commit(ctx)
-
-    assert {:ok, work_order} =
-             racing(2, fn -> report_spend(ctx, 1) end, fn -> report_spend(ctx, 10) end)
-
-    assert [{:ok, _}, {:ok, _}] = competitions()
-    assert %{spent_nano: 12} = work_order.work_items[ctx.root]
-    assert spends(ctx) == [1, 1, 10]
-  end
-
-  test "returns the version conflict after three attempts", ctx do
-    {:ok, _} = commit(ctx)
-
-    assert {:error, :wrong_expected_version} =
-             racing(10, fn -> report_spend(ctx, 1) end, fn -> report_spend(ctx, 10) end)
-
-    assert [{:ok, _}, {:ok, _}, {:ok, _}] = competitions()
-    assert spends(ctx) == [1, 1, 1]
-    assert %{spent_nano: 3} = view(ctx)
   end
 end

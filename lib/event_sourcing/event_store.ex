@@ -2,6 +2,7 @@ defmodule EventSourcing.EventStore do
   @moduledoc "A PostgreSQL event store backed by an Ecto repo."
 
   alias EventSourcing.Aggregate
+  alias EventSourcing.AggregateServer
   alias EventSourcing.SkippedEvents
   alias EventSourcing.Streams
   alias EventSourcing.SubscriberServer
@@ -25,10 +26,11 @@ defmodule EventSourcing.EventStore do
       def stream(stream_name, from_version \\ 0, batch_size \\ 1000),
         do: Streams.stream(repo(), stream_name, from_version, batch_size)
 
-      def rebuild(stream_name, aggregate), do: Aggregate.rebuild(repo(), stream_name, aggregate)
+      def rebuild(stream_name, aggregate),
+        do: Aggregate.replay(aggregate, stream(stream_name), {aggregate.initial, 0})
 
       def execute(stream_name, aggregate, action, opts),
-        do: Aggregate.execute(repo(), stream_name, aggregate, action, opts)
+        do: AggregateServer.execute(__MODULE__, stream_name, aggregate, action, opts)
 
       def subscriber_spec(subscriber, opts \\ []),
         do: SubscriberServer.child_spec(__MODULE__, subscriber, opts)

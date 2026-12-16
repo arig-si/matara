@@ -295,7 +295,7 @@
   ],
   calls: [
     forbidden: [
-      {"*", ["EventSourcing.Streams.*", "EventSourcing.Aggregate.execute"],
+      {"*", ["EventSourcing.Streams.*", "EventSourcing.AggregateServer.*"],
        except: ["EventSourcing.*"]},
       {"Matara.*.Projections.*", ["Matara.*.UseCases.*", "Matara.EventStore.*"]},
       {["MataraWeb", "MataraWeb.*", "Matara.CrossContext", "Matara.CrossContext.*"],

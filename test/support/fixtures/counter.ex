@@ -3,7 +3,6 @@ defmodule EventStoreCase.Counter do
 
   alias EventSourcing.Aggregate
   alias EventSourcing.EventData
-  alias Matara.EventStore
 
   def aggregate do
     %Aggregate{
@@ -14,9 +13,9 @@ defmodule EventStoreCase.Counter do
     }
   end
 
-  def add(stream, numbers, opts) do
+  def add(store, stream, numbers, opts) do
     action = fn _total -> {:ok, Enum.map(numbers, &{:added, &1})} end
-    EventStore.execute(stream, aggregate(), action, opts)
+    store.execute(stream, aggregate(), action, opts)
   end
 
   def apply_event(total, {:added, n}), do: total + n
