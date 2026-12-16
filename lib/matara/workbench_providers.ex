@@ -9,8 +9,8 @@ defmodule Matara.WorkbenchProviders do
   alias Matara.Input
   alias Matara.Repo
   alias Matara.WorkbenchProviders.FloorGrant
-  alias Matara.WorkbenchProviders.Provider
   alias Matara.WorkbenchProviders.Queries
+  alias Matara.WorkbenchProviders.WorkbenchProvider
 
   @impl true
   def authorize(:manage_providers, scope, _) when is_owner(scope), do: true
@@ -21,18 +21,18 @@ defmodule Matara.WorkbenchProviders do
   end
 
   def register(scope, attrs) do
-    with :ok <- authorize_owner(scope), do: issue_key(Provider.registration(attrs))
+    with :ok <- authorize_owner(scope), do: issue_key(WorkbenchProvider.registration(attrs))
   end
 
   def rotate_key(scope, id) do
     with :ok <- authorize_owner(scope),
-         {:ok, provider} <- Repo.fetch(Provider, id),
+         {:ok, provider} <- Repo.fetch(WorkbenchProvider, id),
          do: issue_key(provider)
   end
 
   def revoke(scope, id) do
     with :ok <- authorize_owner(scope),
-         {:ok, provider} <- Repo.fetch(Provider, id),
+         {:ok, provider} <- Repo.fetch(WorkbenchProvider, id),
          {:ok, _} <- Repo.delete(provider),
          do: :ok
   end
@@ -58,7 +58,7 @@ defmodule Matara.WorkbenchProviders do
 
   def authenticate(name, key) when is_binary(key) and byte_size(key) == 43 do
     with true <- Configuration.key?(name),
-         id when not is_nil(id) <- Queries.credential_id(name, Provider.digest(key)) do
+         id when not is_nil(id) <- Queries.credential_id(name, WorkbenchProvider.digest(key)) do
       {:ok, id}
     else
       _ -> :error
@@ -74,7 +74,7 @@ defmodule Matara.WorkbenchProviders do
   defp authorize_owner(scope), do: Bodyguard.permit(__MODULE__, :manage_providers, scope)
 
   defp issue_key(provider) do
-    {changeset, key} = Provider.issue_key(provider)
+    {changeset, key} = WorkbenchProvider.issue_key(provider)
 
     with {:ok, saved} <- Repo.insert_or_update(changeset) do
       {:ok, %{id: saved.id, name: saved.name, key: key}}

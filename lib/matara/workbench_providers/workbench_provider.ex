@@ -1,4 +1,4 @@
-defmodule Matara.WorkbenchProviders.Provider do
+defmodule Matara.WorkbenchProviders.WorkbenchProvider do
   @moduledoc false
   use Matara.Schema
 
