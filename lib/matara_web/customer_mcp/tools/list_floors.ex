@@ -4,8 +4,9 @@ defmodule MataraWeb.CustomerMcp.Tools.ListFloors do
   use Anubis.Server.Component, type: :tool
 
   import MataraWeb.CustomerMcp.ToolResponse, only: [tool_response: 2]
+  import MataraWeb.Rest.ViewHelpers, only: [as_page: 1]
 
-  alias Matara.CrossContext
+  alias Matara.Floors
 
   schema do
     field :limit, :integer,
@@ -21,7 +22,10 @@ defmodule MataraWeb.CustomerMcp.Tools.ListFloors do
 
   @impl true
   def execute(params, frame) do
-    result = CrossContext.list_floors(frame.assigns.current_scope, params)
+    result =
+      with {:ok, page} <- Floors.list_floors(frame.assigns.current_scope, params),
+           do: {:ok, as_page(page)}
+
     {:reply, tool_response(result, frame), frame}
   end
 end

@@ -38,7 +38,7 @@ defmodule MataraWeb.RuntimeApiTest do
       assert "invalid" |> runtime_request(method, path) |> json_response(401)
     end
 
-    assert [%{"id" => ^floor, "default_revision_number" => 1}] =
+    assert [%{"id" => ^floor}] =
              runtime_resource(ctx.runtime, :get, "/floors")
   end
 

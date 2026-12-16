@@ -21,18 +21,7 @@ defmodule Matara.Floors.UseCases.Floors do
 
   def list_all_floors(%Scope{}, page), do: paginate_floors(Queries.Floors.floors(), page)
 
-  defp paginate_floors(floors, page) do
-    query =
-      from floor in floors,
-        select: %{
-          id: floor.id,
-          name: floor.name,
-          top_group_name: floor.top_group_name,
-          default_revision_id: floor.default_revision_id
-        }
-
-    Page.paginate(query, :id, page, & &1)
-  end
+  defp paginate_floors(floors, page), do: Page.paginate(floors, :id, page, &Function.identity/1)
 
   def list_floors_by_name(scope, limit) do
     with :ok <- Bodyguard.permit(Floors, :list_floors_by_name, scope) do

@@ -65,8 +65,7 @@ Authorization: Bearer <runtime-token>
     "id": "019adaa0-0000-7000-8000-000000000001",
     "name": "Build",
     "top_group_name": "build",
-    "default_revision_id": "019adaa0-0000-7000-8000-000000000002",
-    "default_revision_number": 1
+    "default_revision_id": "019adaa0-0000-7000-8000-000000000002"
   }],
   "next_after": null
 }
