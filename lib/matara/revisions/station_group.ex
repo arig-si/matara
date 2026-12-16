@@ -5,6 +5,14 @@ defmodule Matara.Revisions.StationGroup do
 
   import Matara.Configuration
 
+  schema "station_groups" do
+    belongs_to :revision, Matara.Revisions.Revision
+    belongs_to :parent_group, __MODULE__, type: Ecto.UUID
+    belongs_to :root_station, Matara.Revisions.Station, type: Ecto.UUID
+    field :name, :string
+    field :position, :integer, default: 0
+  end
+
   @uuid %Schema{type: :string, format: :uuid}
 
   open_api_property(key: :id, schema: @uuid)
@@ -32,14 +40,6 @@ defmodule Matara.Revisions.StationGroup do
       maximum: 9_223_372_036_854_775_807
     }
   )
-
-  schema "station_groups" do
-    belongs_to :revision, Matara.Revisions.Revision
-    belongs_to :parent_group, __MODULE__, type: Ecto.UUID
-    belongs_to :root_station, Matara.Revisions.Station, type: Ecto.UUID
-    field :name, :string
-    field :position, :integer, default: 0
-  end
 
   open_api_schema(
     title: "Group",
