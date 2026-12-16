@@ -64,7 +64,7 @@ defmodule Matara.Work.Policy do
   def authorize(:list_work_orders, _scope, _params),
     do: forbidden("Only a user can list Work Orders.")
 
-  def authorize(:assign_worker, %Scope{kind: :system}, _item), do: true
+  def authorize(:assign_worker, %Scope{kind: :runtime}, _item), do: true
 
   def authorize(:raise_blocker, %Scope{kind: :system}, _item), do: true
 

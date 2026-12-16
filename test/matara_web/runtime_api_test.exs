@@ -68,6 +68,7 @@ defmodule MataraWeb.RuntimeApiTest do
 
   test "reports on the Work Item the runner token names", ctx do
     %{item: item, runner: runner} = launch_runner(ctx)
+    assert Repo.get!(WorkItem, item).worker == "runner:#{item}"
 
     assert %{"work_item_id" => ^item} =
              runtime_resource(runner, :put, "/runner/heartbeat", %{"run" => 1})
@@ -80,10 +81,22 @@ defmodule MataraWeb.RuntimeApiTest do
              |> json_response(200)
 
     runtime_resource(ctx.runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
+    Oban.drain_queue(queue: :default, with_safety: false)
 
     assert runner
            |> runtime_request(:put, "/runner/heartbeat", %{"run" => 1})
            |> json_response(401)
+  end
+
+  test "refuses to mint a token when the Work Item cannot be assigned", ctx do
+    %{item: item} = launch_runner(ctx)
+    resource(ctx.owner, :post, "/items/#{item}/actions/cancel", %{"reason" => "Late"})
+
+    assert ctx.runtime
+           |> runtime_request(:post, "/items/#{item}/runner-token", %{"run" => 2})
+           |> json_response(409)
+
+    assert %{run: 1} = Matara.Runtime.current_run(item)
   end
 
   test "refuses a runner token once its Work Item ended over an hour ago", ctx do

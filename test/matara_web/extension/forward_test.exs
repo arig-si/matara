@@ -141,6 +141,8 @@ defmodule MataraWeb.Extension.ForwardTest do
     assert_receive {:upstream, "GET", "/api/session", "run=99", "", next}
     assert decoded(next, "x-matara-context") == %{ctx.context | "run" => 2}
 
+    Oban.drain_queue(queue: :default, with_safety: false)
+
     assert raw_request(proxy, ctx.runner, "GET", path, headers) =~ "HTTP/1.1 401"
     refute_receive {:upstream, _, _, _, _, _}
   end

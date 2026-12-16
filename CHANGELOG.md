@@ -32,6 +32,10 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Fix development seeds and run aggregate commands outside the setup transaction (#253)
+- Revoke previous runner tokens and close older approvals in the background (#252)
+- Separate transactional projections from at-least-once event handlers (#251)
+- Extract event sourcing infrastructure and configure Matara.EventStore with Matara.Repo (#250)
 - Build Matara with the shared Ducktory design system (#249)
 - Give the home and log in pages a Ducktory front door (#246)
 - Turn email off in the release and give added users a generated password (#244)
@@ -215,6 +219,8 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Release the S3 upload connection before returning a Work Item (#254)
+- Start a new Run when any Runtime Blocker is cleared (#248)
 - Keep the sign-in time when a live page refreshes the user (#238)
 - Pass nil props to server-rendered Svelte as null, not the text "null" (#194)
 - Fix two tests that fail now and then (#156)

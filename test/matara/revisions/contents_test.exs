@@ -9,12 +9,12 @@ defmodule Matara.Revisions.ContentsTest do
   alias Matara.Floors
   alias Matara.Revisions
   alias Matara.Work
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
 
   setup do
     owner = AcceptanceFixtures.user(:owner)
     scope = Accounts.scope_for_user(owner)
-    %{scope: scope, projections: WorkProjections.start()}
+    %{scope: scope, subscribers: WorkSubscribers.start()}
   end
 
   test "lists the newest Revisions first and says whether older ones remain", ctx do

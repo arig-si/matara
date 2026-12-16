@@ -7,7 +7,6 @@ defmodule Matara.Runtime.RunsTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
-  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
@@ -78,26 +77,29 @@ defmodule Matara.Runtime.RunsTest do
     {:ok, child_id} = Matara.Work.Ids.parse_work_item_id(child)
     grandchild = to_string(hd(work_order.work_items[child_id].child_ids))
 
-    projections =
-      for projection <- [
+    subscribers =
+      for subscriber <- [
             Projections.Inbox.projection(),
-            Matara.Runtime.Subscribers.RaisedBlockers.subscriber(),
-            Matara.Runtime.Subscribers.ClearedBlockers.subscriber()
+            Matara.Runtime.EventHandlers.RaisedBlockers.event_handler(),
+            Matara.Runtime.EventHandlers.ClearedBlockers.event_handler()
           ] do
-        projection = %{
-          projection
-          | name: "#{projection.name}_#{System.unique_integer([:positive])}"
+        subscriber = %{
+          subscriber
+          | name: "#{subscriber.name}_#{System.unique_integer([:positive])}"
         }
 
-        start_supervised!({Subscriber, {projection, callers: [self()]}}, id: projection.name)
-        projection
+        start_supervised!(EventStore.subscriber_spec(subscriber, callers: [self()]),
+          id: subscriber.name
+        )
+
+        subscriber
       end
 
     %{
       owner: owner,
       member: member,
       floor: floor,
-      projections: projections,
+      subscribers: subscribers,
       streams: [to_string(submitted.id), root, child, grandchild],
       root: root,
       child: child,
@@ -118,10 +120,10 @@ defmodule Matara.Runtime.RunsTest do
 
   defp await(ctx) do
     for stream <- ctx.streams, {:ok, [_ | _] = events} <- [EventStore.read(stream)] do
-      for projection <- ctx.projections,
+      for subscriber <- ctx.subscribers,
           do:
             true =
-              EventStore.await_subscriber(projection, stream, length(events)) in [
+              EventStore.await_subscriber(subscriber, stream, length(events)) in [
                 :ok,
                 {:error, :event_not_found}
               ]

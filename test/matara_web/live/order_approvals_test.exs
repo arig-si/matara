@@ -5,10 +5,10 @@ defmodule MataraWeb.OrderApprovalsTest do
 
   alias Matara.CrossContext
   alias Matara.Runtime
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
 
   setup do
-    projections = WorkProjections.start()
+    subscribers = WorkSubscribers.start()
     {owner, user} = owner_fixture()
     runtime = runtime_fixture(owner)
     %{"id" => floor} = resource(user, :post, "/floors", %{"name" => "Approval Floor"})
@@ -37,10 +37,10 @@ defmodule MataraWeb.OrderApprovalsTest do
       runtime_resource(runtime, :post, item <> "/runner-token", %{"run" => 1})
 
     runtime_resource(runtime, :put, item <> "/run/state", %{"value" => "running", "run" => 1})
-    WorkProjections.settle(projections)
+    WorkSubscribers.settle(subscribers)
 
     %{
-      projections: projections,
+      subscribers: subscribers,
       owner: owner,
       user: user,
       runtime: runtime,

@@ -2,19 +2,17 @@ defmodule Matara.AskTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
 
   test "submitter and other Owners can answer customer Asks while Stations answer their own" do
-    projections = WorkProjections.start()
+    subscribers = WorkSubscribers.start()
     submitter = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     other_member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
@@ -85,7 +83,7 @@ defmodule Matara.AskTest do
     assert {:ok, %{data: [%{id: ^customer_ask, answered_by_user_id: ^owner_id}]}} =
              Work.list_asks(owner, order, %{"state" => "answered", "addressed_to" => "me"})
 
-    WorkProjections.settle(projections)
+    WorkSubscribers.settle(subscribers)
     customer_ask_id = to_string(customer_ask)
 
     assert {:ok,
@@ -118,7 +116,7 @@ defmodule Matara.AskTest do
   end
 
   defp runner(item) do
-    assert {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), item, %{"run" => 1})
+    assert {:ok, %{token: token}} = mint_worker_token(item)
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
   end

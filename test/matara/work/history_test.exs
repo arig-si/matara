@@ -7,7 +7,6 @@ defmodule Matara.Work.HistoryTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
-  alias Matara.EventStore.Subscriber
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
@@ -16,7 +15,7 @@ defmodule Matara.Work.HistoryTest do
   alias Matara.Work.Projections
   alias Matara.Work.Text
   alias Matara.Work.Views.WorkOrderHistoryEntry
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
 
   setup do
     owner_user = AcceptanceFixtures.user(:owner)
@@ -64,7 +63,7 @@ defmodule Matara.Work.HistoryTest do
       | name: "work_order_history_#{System.unique_integer([:positive])}"
     }
 
-    start_supervised!({Subscriber, {projection, callers: [self()]}})
+    start_supervised!(EventStore.subscriber_spec(projection, callers: [self()]))
 
     %{
       owner: owner,
@@ -199,10 +198,10 @@ defmodule Matara.Work.HistoryTest do
   end
 
   test "writes the Blockers raised and cleared on a Work Item", ctx do
-    projections =
-      WorkProjections.start([
-        Matara.Runtime.Subscribers.RaisedBlockers,
-        Matara.Runtime.Subscribers.ClearedBlockers
+    handlers =
+      WorkSubscribers.start([
+        Matara.Runtime.EventHandlers.RaisedBlockers.event_handler(),
+        Matara.Runtime.EventHandlers.ClearedBlockers.event_handler()
       ])
 
     {:ok, _} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
@@ -214,7 +213,7 @@ defmodule Matara.Work.HistoryTest do
         "reason" => "no arm64"
       })
 
-    WorkProjections.settle(projections)
+    WorkSubscribers.settle(handlers)
     {:ok, _} = Runtime.retry_runner(ctx.owner, ctx.child, %{"reason" => "Rebuilt the image"})
 
     assert [raised, cleared] =

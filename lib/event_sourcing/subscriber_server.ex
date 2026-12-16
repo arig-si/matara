@@ -1,46 +1,58 @@
-defmodule Matara.EventStore.SubscriberServer do
+defmodule EventSourcing.SubscriberServer do
   @moduledoc false
   use GenServer
 
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Matara.EventStore.SkippedEvent
-  alias Matara.EventStore.Streams
-  alias Matara.EventStore.Subscriber
-  alias Matara.EventStore.Subscription
-  alias Matara.Repo
+  alias EventSourcing.EventHandler
+  alias EventSourcing.Projection
+  alias EventSourcing.SkippedEvent
+  alias EventSourcing.Streams
+  alias EventSourcing.Subscription
+  alias EventSourcing.Supervisor, as: StoreSupervisor
 
   require Logger
 
-  @notifications Matara.EventStore.Notifications
   @max_backoff 30_000
 
-  def start_link({%Subscriber{} = subscriber, opts}),
-    do: GenServer.start_link(__MODULE__, {subscriber, opts}, name: name(subscriber))
+  def child_spec(store, %type{} = subscriber, opts) when type in [Projection, EventHandler] do
+    %{
+      id: {store, subscriber.partition, subscriber.name},
+      start: {__MODULE__, :start_link, [store, subscriber, opts]}
+    }
+  end
 
-  def await(%Subscriber{} = subscriber, stream_name, stream_version, timeout \\ 5_000) do
-    GenServer.call(name(subscriber), {:await, stream_name, stream_version}, timeout)
+  def start_link(store, subscriber, opts),
+    do: GenServer.start_link(__MODULE__, {store, subscriber, opts}, name: name(store, subscriber))
+
+  def await(store, subscriber, stream_name, stream_version, timeout) do
+    GenServer.call(name(store, subscriber), {:await, stream_name, stream_version}, timeout)
   catch
     :exit, {:noproc, _call} -> {:error, :subscriber_not_running}
     :exit, {:timeout, _call} -> {:error, :timeout}
   end
 
-  defp name(subscriber),
-    do: {:via, Registry, {Subscriber.registry(), {subscriber.partition, subscriber.name}}}
+  defp name(store, subscriber) do
+    key = {subscriber.partition, subscriber.name}
+    {:via, Registry, {StoreSupervisor.registry(store), key}}
+  end
 
   @impl true
-  def init({subscriber, opts}) do
+  def init({store, subscriber, opts}) do
+    repo = store.repo()
     if callers = opts[:callers], do: Process.put(:"$callers", callers)
 
-    case Streams.partition_id(subscriber.partition) do
+    case Streams.partition_id(repo, subscriber.partition) do
       {:ok, partition_id} ->
-        subscription = subscription(subscriber, partition_id)
+        subscription = subscription(repo, subscriber, partition_id)
 
-        if Keyword.get(opts, :listen, true),
-          do: Postgrex.Notifications.listen(@notifications, Streams.channel())
+        if Keyword.get(opts, :listen, true) do
+          Postgrex.Notifications.listen(StoreSupervisor.notifications(store), Streams.channel())
+        end
 
         state = %{
+          repo: repo,
           subscriber: subscriber,
           partition_id: partition_id,
           subscription_id: subscription.id,
@@ -60,38 +72,38 @@ defmodule Matara.EventStore.SubscriberServer do
     end
   end
 
-  defp subscription(subscriber, partition_id) do
-    case Repo.get_by(Subscription, partition_stream_id: partition_id, name: subscriber.name) do
+  defp subscription(repo, subscriber, partition_id) do
+    case repo.get_by(Subscription, partition_stream_id: partition_id, name: subscriber.name) do
       nil ->
-        Repo.insert_all(
+        repo.insert_all(
           Subscription,
           [
             %{
               partition_stream_id: partition_id,
               name: subscriber.name,
-              last_seen: start(subscriber.start_from, partition_id)
+              last_seen: start(repo, subscriber.start_from, partition_id)
             }
           ],
           on_conflict: :nothing,
           conflict_target: [:partition_stream_id, :name]
         )
 
-        Repo.get_by!(Subscription, partition_stream_id: partition_id, name: subscriber.name)
+        repo.get_by!(Subscription, partition_stream_id: partition_id, name: subscriber.name)
 
       subscription ->
         subscription
     end
   end
 
-  defp start(:origin, _partition_id), do: 0
-  defp start(:current, partition_id), do: Streams.partition_version(partition_id)
+  defp start(_repo, :origin, _partition_id), do: 0
+  defp start(repo, :current, partition_id), do: Streams.partition_version(repo, partition_id)
 
   @impl true
   def handle_continue(:catch_up, state), do: {:noreply, catch_up(state)}
 
   @impl true
   def handle_call({:await, stream_name, stream_version}, from, state) do
-    case Streams.partition_position(state.partition_id, stream_name, stream_version) do
+    case Streams.partition_position(state.repo, state.partition_id, stream_name, stream_version) do
       nil ->
         {:reply, {:error, :event_not_found}, state}
 
@@ -115,51 +127,67 @@ defmodule Matara.EventStore.SubscriberServer do
 
   defp read(state) do
     limit = if state.last_seen < state.one_by_one_until, do: 1, else: state.batch_size
-    events = Streams.read_partition(state.partition_id, state.last_seen + 1, limit)
+    events = Streams.read_partition(state.repo, state.partition_id, state.last_seen + 1, limit)
 
-    case events do
-      [] ->
-        schedule(state, state.poll_interval)
+    deliver(state, events, events != [] and length(events) == limit)
+  end
 
-      events ->
-        case commit(state, events) do
-          {:ok, last_seen, handled} ->
-            after_commit(state.subscriber, handled)
+  defp deliver(state, [], false), do: schedule(state, state.poll_interval)
+  defp deliver(state, [], true), do: read(state)
 
-            %{state | last_seen: last_seen, failures: 0}
-            |> reply_waiters()
-            |> read_more(length(events), limit)
-
-          {:moved, last_seen} ->
-            %{state | last_seen: last_seen, failures: 0} |> reply_waiters() |> read()
-
-          {:error, reason} ->
-            fail(state, events, reason)
-        end
+  defp deliver(%{subscriber: %EventHandler{}} = state, [event | rest], more?) do
+    case handle_event(state, event) do
+      {:ok, position} -> state |> acknowledged(position) |> deliver(rest, more?)
+      {:error, :moved} -> catch_up_from_checkpoint(state)
+      {:error, reason} -> fail(state, [event], reason)
     end
   end
 
-  defp read_more(state, count, limit) when count < limit, do: schedule(state, state.poll_interval)
+  defp deliver(%{subscriber: %Projection{} = projection} = state, events, more?) do
+    case commit(state, events) do
+      {:ok, position, handled} ->
+        Projection.after_commit(projection, handled)
+        state |> acknowledged(position) |> deliver([], more?)
 
-  defp read_more(state, _count, _limit), do: read(state)
+      {:error, :moved} ->
+        catch_up_from_checkpoint(state)
+
+      {:error, reason} ->
+        fail(state, events, reason)
+    end
+  end
+
+  defp handle_event(state, event) do
+    case EventHandler.handle(state.subscriber, event) do
+      :ok -> advance(state.repo, state.subscription_id, state.last_seen, event.event_number)
+      {:error, reason} -> {:error, inspect(reason)}
+    end
+  catch
+    kind, reason -> {:error, Exception.format(kind, reason, __STACKTRACE__)}
+  end
+
+  defp acknowledged(state, position),
+    do: reply_waiters(%{state | last_seen: position, failures: 0})
+
+  defp catch_up_from_checkpoint(state), do: state |> acknowledged(last_seen(state)) |> read()
 
   defp commit(state, events) do
-    %{subscriber: subscriber, subscription_id: subscription_id, last_seen: last_seen} = state
+    %{subscriber: projection, subscription_id: subscription_id, last_seen: last_seen} = state
     last = List.last(events).event_number
 
     events
     |> Enum.reduce(move_position(subscription_id, last_seen, last), fn event, multi ->
-      Multi.run(multi, {:event_store, :subscriber, event.event_number}, fn repo, _changes ->
-        Subscriber.handle_event(repo, subscriber, event)
+      Multi.run(multi, {:event_store, :projection, event.event_number}, fn repo, _changes ->
+        Projection.project(repo, projection, event)
       end)
     end)
-    |> Repo.transaction()
+    |> state.repo.transaction()
     |> case do
       {:ok, changes} ->
-        {:ok, last, Enum.map(events, &changes[{:event_store, :subscriber, &1.event_number}])}
+        {:ok, last, Enum.map(events, &changes[{:event_store, :projection, &1.event_number}])}
 
       {:error, {:event_store, :subscriber, :position}, :moved, _changes} ->
-        {:moved, last_seen(state)}
+        {:error, :moved}
 
       {:error, step, reason, _changes} ->
         {:error, "step #{inspect(step)}: #{inspect(reason)}"}
@@ -168,23 +196,25 @@ defmodule Matara.EventStore.SubscriberServer do
     kind, reason -> {:error, Exception.format(kind, reason, __STACKTRACE__)}
   end
 
-  defp after_commit(subscriber, handled), do: Subscriber.after_commit(subscriber, handled)
-
   defp move_position(subscription_id, from, to) do
     Multi.run(Multi.new(), {:event_store, :subscriber, :position}, fn repo, _changes ->
-      from(subscription in Subscription,
-        where: subscription.id == ^subscription_id and subscription.last_seen == ^from
-      )
-      |> repo.update_all(set: [last_seen: to])
-      |> case do
-        {1, _} -> {:ok, to}
-        {0, _} -> {:error, :moved}
-      end
+      advance(repo, subscription_id, from, to)
     end)
   end
 
+  defp advance(repo, subscription_id, from, to) do
+    from(subscription in Subscription,
+      where: subscription.id == ^subscription_id and subscription.last_seen == ^from
+    )
+    |> repo.update_all(set: [last_seen: to])
+    |> case do
+      {1, _} -> {:ok, to}
+      {0, _} -> {:error, :moved}
+    end
+  end
+
   defp last_seen(state) do
-    Repo.one!(
+    state.repo.one!(
       from(subscription in Subscription,
         where: subscription.id == ^state.subscription_id,
         select: subscription.last_seen
@@ -221,7 +251,7 @@ defmodule Matara.EventStore.SubscriberServer do
       error: reason,
       failures: failures
     })
-    |> Repo.transaction()
+    |> state.repo.transaction()
     |> case do
       {:ok, _changes} ->
         Logger.error(
@@ -229,10 +259,10 @@ defmodule Matara.EventStore.SubscriberServer do
             "#{event.event_number} after #{failures} failures: #{reason}"
         )
 
-        %{state | last_seen: event.event_number, failures: 0} |> reply_waiters() |> read()
+        state |> acknowledged(event.event_number) |> read()
 
       {:error, {:event_store, :subscriber, :position}, :moved, _changes} ->
-        %{state | last_seen: last_seen(state), failures: 0} |> reply_waiters() |> read()
+        catch_up_from_checkpoint(state)
 
       {:error, step, error, _changes} ->
         Logger.error(

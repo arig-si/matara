@@ -11,7 +11,7 @@ defmodule MataraWeb.TopBarLiveTest do
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
   alias MataraWeb.TopBarLive
 
   setup %{conn: conn} do
@@ -28,7 +28,7 @@ defmodule MataraWeb.TopBarLiveTest do
              })
 
     %{
-      projections: WorkProjections.start(),
+      subscribers: WorkSubscribers.start(),
       conn: log_in_user(conn, owner),
       viewer: viewer,
       floor: floor
@@ -94,7 +94,7 @@ defmodule MataraWeb.TopBarLiveTest do
   end
 
   defp runner(%{root_item_id: root}) do
-    assert {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), root, %{"run" => 1})
+    assert {:ok, %{token: token}} = mint_worker_token(root)
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
   end

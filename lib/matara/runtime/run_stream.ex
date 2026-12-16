@@ -1,8 +1,8 @@
 defmodule Matara.Runtime.RunStream do
   @moduledoc false
 
+  alias EventSourcing.Aggregate
   alias Matara.EventStore
-  alias Matara.EventStore.Aggregate
   alias Matara.Runtime.Codec
   alias Matara.Runtime.Partition
   alias Matara.Runtime.Views.CurrentRun

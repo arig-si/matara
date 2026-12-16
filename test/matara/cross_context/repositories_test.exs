@@ -216,7 +216,32 @@ defmodule Matara.CrossContext.RepositoriesTest do
     end
   end
 
+  def with_uploads(uploads, [root: root], record) do
+    result = Storage.Disk.with_uploads(uploads, [], record)
+    send(self(), {:finishing_upload, Repo.get!(Views.WorkItem, root).state})
+    result
+  end
+
   describe "returning the root Work Item" do
+    test "finishes uploading bundles before returning the Work Item", ctx do
+      {:ok, app} = create(ctx, %{"name" => "app", "deliverable" => true})
+      commit(ctx, app.id, "app")
+      {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
+
+      previous = Application.get_env(:matara, :file_storage)
+      Application.put_env(:matara, :file_storage, {__MODULE__, [root: ctx.root]})
+
+      on_exit(fn ->
+        if previous,
+          do: Application.put_env(:matara, :file_storage, previous),
+          else: Application.delete_env(:matara, :file_storage)
+      end)
+
+      assert {:ok, _} = Work.return_work_item(ctx.supplier, ctx.root, %{"result" => "Done"})
+      assert_received {:finishing_upload, "in_work"}
+      assert Repo.get!(Views.WorkItem, ctx.root).state == "in_review"
+    end
+
     test "attaches a bundle of each deliverable Repository with commits", ctx do
       {:ok, app} = create(ctx, %{"name" => "app", "deliverable" => true})
       {:ok, _} = create(ctx, %{"name" => "empty", "deliverable" => true})

@@ -4,16 +4,14 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
   import Phoenix.LiveViewTest
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
 
   setup %{conn: conn} do
     owner = AcceptanceFixtures.user(:owner)
@@ -23,7 +21,7 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
       conn: log_in_user(conn, owner),
       owner: owner,
       scope: scope,
-      projections: WorkProjections.start()
+      subscribers: WorkSubscribers.start()
     }
   end
 
@@ -70,11 +68,11 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
     order = submit(member, floor, "Customer Ask")
 
     assert {:ok, %{token: token}} =
-             Runtime.mint_runner_token(Scope.system(), order, %{"run" => 1})
+             mint_worker_token(order)
 
     assert {:ok, runner} = CrossContext.authenticate_token(token)
     assert {:ok, _} = Work.post_ask(runner, order, %{"text" => "Which release?"})
-    WorkProjections.settle(ctx.projections)
+    WorkSubscribers.settle(ctx.subscribers)
 
     assert {:ok, view, _html} = live(ctx.conn, ~p"/floors")
     assert [%{"needsYou" => 1}] = rows(view)
@@ -114,7 +112,7 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
 
     station(ctx.scope, floor.default_revision_id, "build")
     submit(ctx.scope, floor, "A new delivery")
-    WorkProjections.settle(ctx.projections)
+    WorkSubscribers.settle(ctx.subscribers)
     assert [%{"open" => 1}] = rows(view)
   end
 

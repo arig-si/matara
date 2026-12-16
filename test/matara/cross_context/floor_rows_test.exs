@@ -2,23 +2,21 @@ defmodule Matara.CrossContext.FloorRowsTest do
   use MataraWeb.ConnCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
 
   setup do
     owner = AcceptanceFixtures.user(:owner)
     scope = Accounts.scope_for_user(owner)
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
 
-    %{projections: WorkProjections.start(), scope: scope, member: member}
+    %{subscribers: WorkSubscribers.start(), scope: scope, member: member}
   end
 
   test "lists Floors by name with the counts of the default Revision", ctx do
@@ -55,14 +53,14 @@ defmodule Matara.CrossContext.FloorRowsTest do
     assert {:ok, _} = Work.act(ctx.scope, cancelled.root_item_id, "cancel", %{})
 
     assert {:ok, %{token: token}} =
-             Runtime.mint_runner_token(Scope.system(), asked.root_item_id, %{"run" => 1})
+             mint_worker_token(asked.root_item_id)
 
     assert {:ok, runner} = CrossContext.authenticate_token(token)
 
     assert {:ok, _} =
              Work.post_ask(runner, asked.root_item_id, %{"text" => "Which release?"})
 
-    WorkProjections.settle(ctx.projections)
+    WorkSubscribers.settle(ctx.subscribers)
 
     assert {:ok, %{data: [first, second]}} = CrossContext.list_floor_rows(ctx.scope, 10)
     assert first.id == alpha.id

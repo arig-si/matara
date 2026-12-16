@@ -1,10 +1,9 @@
-defmodule Matara.EventStore.AggregateTest do
-  use Matara.DataCase, async: true
+defmodule EventSourcing.AggregateTest do
+  use EventStoreCase, async: true
 
   alias Ecto.Multi
-  alias Matara.EventStore
-  alias Matara.EventStore.Aggregate
-  alias Matara.EventStore.EventData
+  alias EventSourcing.Aggregate
+  alias EventSourcing.EventData
 
   @counter %Aggregate{
     initial: 0,
@@ -50,7 +49,9 @@ defmodule Matara.EventStore.AggregateTest do
     test "returns the action's refusal and appends nothing", %{opts: opts} do
       refuse = fn _total -> {:error, {:conflict, "no"}} end
 
-      assert {:error, {:conflict, "no"}} = EventStore.execute("counter-1", @counter, refuse, opts)
+      assert {:error, {:conflict, "no"}} =
+               EventStore.execute("counter-1", @counter, refuse, opts)
+
       assert {0, 0} = EventStore.rebuild("counter-1", @counter)
     end
 
@@ -80,7 +81,12 @@ defmodule Matara.EventStore.AggregateTest do
       end
 
       assert {:ok, 21} =
-               EventStore.execute("counter-1", @counter, racing, Keyword.put(opts, :attempts, 3))
+               EventStore.execute(
+                 "counter-1",
+                 @counter,
+                 racing,
+                 Keyword.put(opts, :attempts, 3)
+               )
 
       assert {21, 3} = EventStore.rebuild("counter-1", @counter)
 

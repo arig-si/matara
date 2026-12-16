@@ -8,10 +8,10 @@ defmodule Matara.WorkOrderPageFixtures do
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
 
   def floor_with_stations do
-    projections = WorkProjections.start()
+    subscribers = WorkSubscribers.start()
     owner = AcceptanceFixtures.user(:owner)
     customer = Accounts.scope_for_user(owner)
     {:ok, floor} = CrossContext.create_floor(customer, %{"name" => "Page Floor"})
@@ -29,7 +29,7 @@ defmodule Matara.WorkOrderPageFixtures do
       owner: owner,
       customer: customer,
       floor: floor,
-      projections: projections
+      subscribers: subscribers
     }
   end
 
@@ -51,10 +51,10 @@ defmodule Matara.WorkOrderPageFixtures do
     %{id: to_string(order.id), root_item_id: to_string(order.root_work_item_id)}
   end
 
-  def settle(%{projections: projections}), do: WorkProjections.settle(projections)
+  def settle(%{subscribers: subscribers}), do: WorkSubscribers.settle(subscribers)
 
   def runner(_ctx, item_id) do
-    {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), item_id, %{"run" => 1})
+    {:ok, %{token: token}} = Matara.WorkFixtures.mint_worker_token(item_id)
     {:ok, runner} = CrossContext.authenticate_token(token)
     runner
   end

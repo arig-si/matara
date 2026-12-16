@@ -76,7 +76,7 @@ defmodule MataraWeb.WorkJson do
       heard: run.heard,
       not_responding: not_responding(run, item),
       silences: run.not_responding_count,
-      parked_since: run.parked && run.parked["since"]
+      parked_since: Runtime.parked_since(run)
     }
   end
 
@@ -116,7 +116,7 @@ defmodule MataraWeb.WorkJson do
       work_item_id: id(run.id),
       run: run.run,
       heard: run.heard,
-      parked_since: run.parked && run.parked["since"],
+      parked_since: Runtime.parked_since(run),
       state: run.state,
       session: run.session,
       blocker: run.blocker,

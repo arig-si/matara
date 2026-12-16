@@ -1,8 +1,8 @@
 defmodule Matara.Runtime.Codec do
   @moduledoc false
 
-  alias Matara.EventStore.EventData
-  alias Matara.EventStore.RecordedEvent
+  alias EventSourcing.EventData
+  alias EventSourcing.RecordedEvent
   alias Matara.Runtime.Events.CrashesCounted
   alias Matara.Runtime.Events.NotResponding
   alias Matara.Runtime.Events.NotRespondingForgotten

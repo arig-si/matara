@@ -1,37 +1,36 @@
-defmodule Matara.EventStore.Streams do
+defmodule EventSourcing.Streams do
   @moduledoc false
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Matara.EventStore.Event
-  alias Matara.EventStore.EventData
-  alias Matara.EventStore.RecordedEvent
-  alias Matara.EventStore.Stream, as: StoredStream
-  alias Matara.EventStore.StreamEvent
-  alias Matara.Repo
+  alias EventSourcing.Event
+  alias EventSourcing.EventData
+  alias EventSourcing.RecordedEvent
+  alias EventSourcing.Stream, as: StoredStream
+  alias EventSourcing.StreamEvent
 
   @channel "event_store"
 
   def channel, do: @channel
 
-  def create_partition(partition) do
+  def create_partition(repo, partition) do
     stream_name = StoredStream.partition_name(partition)
 
-    Repo.insert_all(StoredStream, [%{stream_name: stream_name}],
+    repo.insert_all(StoredStream, [%{stream_name: stream_name}],
       on_conflict: :nothing,
       conflict_target: :stream_name
     )
 
     {:ok,
-     Repo.one!(
+     repo.one!(
        from(stream in StoredStream, where: stream.stream_name == ^stream_name, select: stream.id)
      )}
   end
 
-  def partition_id(partition) do
+  def partition_id(repo, partition) do
     stream_name = StoredStream.partition_name(partition)
 
-    case Repo.one(
+    case repo.one(
            from(stream in StoredStream,
              where: stream.stream_name == ^stream_name,
              select: stream.id
@@ -42,10 +41,10 @@ defmodule Matara.EventStore.Streams do
     end
   end
 
-  def append(stream_name, expected, events, opts) do
+  def append(repo, stream_name, expected, events, opts) do
     Multi.new()
     |> append_multi(stream_name, expected, events, opts)
-    |> Repo.transaction()
+    |> repo.transaction()
     |> case do
       {:ok, changes} -> {:ok, changes[{:event_store, stream_name, :stream}].version}
       {:error, _step, reason, _changes} -> {:error, reason}
@@ -78,7 +77,7 @@ defmodule Matara.EventStore.Streams do
     end)
   end
 
-  def link(stream_name, expected, event_ids, opts)
+  def link(repo, stream_name, expected, event_ids, opts)
       when is_binary(stream_name) and is_list(event_ids) and event_ids != [] do
     refuse_partition!(stream_name)
     partition_id = Keyword.fetch!(opts, :partition_id)
@@ -92,41 +91,43 @@ defmodule Matara.EventStore.Streams do
     |> Multi.run(:link, fn repo, %{stream: stream, originals: originals} ->
       insert_links(repo, event_ids, originals, stream.id, stream.version - count + 1)
     end)
-    |> Repo.transaction()
+    |> repo.transaction()
     |> case do
       {:ok, %{stream: stream}} -> {:ok, stream.version}
       {:error, _step, reason, _changes} -> {:error, reason}
     end
   end
 
-  def read(stream_name, from_version \\ 0, count \\ 1000) do
+  def read(repo, stream_name, from_version, count) do
     {:ok,
      read_where(
+       repo,
        dynamic([_membership, stream], stream.stream_name == ^stream_name),
        from_version,
        count
      )}
   end
 
-  def read_partition(partition_id, from_version, count),
+  def read_partition(repo, partition_id, from_version, count),
     do:
       read_where(
+        repo,
         dynamic([membership], membership.stream_id == ^partition_id),
         from_version,
         count
       )
 
-  def partition_version(partition_id),
+  def partition_version(repo, partition_id),
     do:
-      Repo.one!(
+      repo.one!(
         from(stream in StoredStream,
           where: stream.id == ^partition_id,
           select: stream.stream_version
         )
       )
 
-  def partition_position(partition_id, stream_name, stream_version) do
-    Repo.one(
+  def partition_position(repo, partition_id, stream_name, stream_version) do
+    repo.one(
       from(membership in StreamEvent,
         join: original in StoredStream,
         on: original.id == membership.original_stream_id,
@@ -138,8 +139,8 @@ defmodule Matara.EventStore.Streams do
     )
   end
 
-  defp read_where(stream_filter, from_version, count) do
-    Repo.all(
+  defp read_where(repo, stream_filter, from_version, count) do
+    repo.all(
       from([membership] in recorded_events(),
         where: ^stream_filter,
         where: membership.stream_version >= ^from_version,
@@ -149,7 +150,7 @@ defmodule Matara.EventStore.Streams do
     )
   end
 
-  def stream(stream_name, from_version \\ 0, batch_size \\ 1000) do
+  def stream(repo, stream_name, from_version \\ 0, batch_size \\ 1000) do
     Stream.resource(
       fn -> from_version end,
       fn
@@ -157,7 +158,7 @@ defmodule Matara.EventStore.Streams do
           {:halt, :done}
 
         version ->
-          case read(stream_name, version, batch_size) do
+          case read(repo, stream_name, version, batch_size) do
             {:ok, []} -> {:halt, version}
             {:ok, events} when length(events) < batch_size -> {events, :done}
             {:ok, events} -> {events, List.last(events).event_number + 1}
@@ -167,7 +168,7 @@ defmodule Matara.EventStore.Streams do
     )
   end
 
-  def delete_stream(stream_name, expected) when is_binary(stream_name) do
+  def delete_stream(repo, stream_name, expected) when is_binary(stream_name) do
     refuse_partition!(stream_name)
 
     query =
@@ -178,7 +179,7 @@ defmodule Matara.EventStore.Streams do
         expected
       )
 
-    case Repo.update_all(query, set: [deleted_at: DateTime.utc_now(:microsecond)]) do
+    case repo.update_all(query, set: [deleted_at: DateTime.utc_now(:microsecond)]) do
       {1, _} -> :ok
       {0, _} -> {:error, :wrong_expected_version}
     end

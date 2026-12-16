@@ -110,16 +110,15 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   def return_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.return_work_item(attrs),
-         {:ok, params} <- authorize_work_item(scope, :return, work_item_id, params),
-         {:ok, attachments} <- UseCases.Attachments.references(attachment_entries(attrs)) do
-      with_bundles(params, fn bundles ->
-        {params, texts} =
-          params
-          |> Map.merge(%{attachments: attachments, bundles: bundles})
-          |> Text.refer(params.work_order_id, [:result])
+         {:ok, item} <- authorize_item(scope, :return, work_item_id),
+         {:ok, attachments} <- UseCases.Attachments.references(attachment_entries(attrs)),
+         {:ok, bundles} <- deliverable_bundles(item) do
+      {params, texts} =
+        params
+        |> Map.merge(%{work_item_id: item.id, attachments: attachments, bundles: bundles})
+        |> Text.refer(item.work_order_id, [:result])
 
-        append(params.work_order_id, &WorkOrder.return_work_item(&1, params), texts, opts)
-      end)
+      append(item.work_order_id, &WorkOrder.return_work_item(&1, params), texts, opts)
     end
   end
 
@@ -314,31 +313,19 @@ defmodule Matara.Work.UseCases.WorkItems do
     end
   end
 
-  defp with_bundles(%{work_order_id: id, work_item_id: item_id}, return) do
-    floor_id =
-      Repo.one(
-        from work_order in Views.WorkOrder,
-          join: root in Views.WorkItem,
-          on: root.id == work_order.root_work_item_id,
-          where: work_order.id == ^id and root.id == ^item_id and root.state == "in_work",
-          select: work_order.floor_id
-      )
-
-    if floor_id,
-      do:
-        Repositories.with_deliverable_bundles(
-          to_string(id),
-          &return_bundles(floor_id, &1, return)
-        ),
-      else: return.([])
+  defp deliverable_bundles(%{parent_id: nil, work_order_id: id, floor_id: floor_id}) do
+    Repositories.with_deliverable_bundles(to_string(id), &record_bundles(floor_id, &1))
   end
 
-  defp return_bundles(floor_id, batch, return) do
+  defp deliverable_bundles(_child), do: {:ok, []}
+
+  defp record_bundles(floor_id, batch) do
     with {:ok, files} <- Repo.transact(fn -> Floors.record_files(floor_id, batch) end) do
-      return.(
+      bundles =
         for {%{name: name}, file} <- files,
             do: %Attachment{label: name <> ".bundle", file_sha256: file.sha256}
-      )
+
+      {:ok, bundles}
     end
   end
 

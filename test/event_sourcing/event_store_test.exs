@@ -1,9 +1,8 @@
-defmodule Matara.EventStoreTest do
-  use Matara.DataCase, async: true
+defmodule EventSourcing.EventStoreTest do
+  use EventStoreCase, async: true
 
   alias Ecto.Multi
-  alias Matara.EventStore
-  alias Matara.EventStore.EventData
+  alias EventSourcing.EventData
 
   defp billing do
     {:ok, partition_id} = EventStore.create_partition("billing")
@@ -207,7 +206,14 @@ defmodule Matara.EventStoreTest do
     test "streams every event lazily in batches" do
       {:ok, _} = append("order-1", :no_stream, events(1..5))
 
-      assert "order-1" |> EventStore.stream(0, 2) |> Enum.map(& &1.data["n"]) == [1, 2, 3, 4, 5]
+      assert "order-1" |> EventStore.stream(0, 2) |> Enum.map(& &1.data["n"]) == [
+               1,
+               2,
+               3,
+               4,
+               5
+             ]
+
       assert "order-1" |> EventStore.stream(4, 2) |> Enum.map(& &1.data["n"]) == [4, 5]
     end
   end

@@ -15,11 +15,11 @@ defmodule Matara.HandoffJourneyTest do
   alias Matara.Work
   alias Matara.Work.Codec
   alias Matara.Work.Events.WorkItemSpendReported
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
   alias MataraWeb.WorkJson
 
   test "a customer and supplier hand off, pause, reject and finish with open descendants" do
-    projections = WorkProjections.start()
+    subscribers = WorkSubscribers.start()
 
     customer =
       AccountsFixtures.user_fixture() |> Ecto.Changeset.change(role: :owner) |> Repo.update!()
@@ -42,7 +42,7 @@ defmodule Matara.HandoffJourneyTest do
     root = to_string(order.root_work_item_id)
     order_id = to_string(order.id)
 
-    assert {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), root, %{"run" => 1})
+    assert {:ok, %{token: token}} = mint_worker_token(root)
     assert {:ok, runner} = authenticate_token(token)
 
     assert {:error, {:forbidden, _}} =
@@ -88,12 +88,12 @@ defmodule Matara.HandoffJourneyTest do
                "run" => 1
              })
 
-    WorkProjections.settle(projections)
+    WorkSubscribers.settle(subscribers)
 
     assert %{blockers: [%{reason: "gave_up"}]} = item(customer, root)
 
     assert {:ok, _} = CrossContext.act_on_item(customer, root, "retry", %{})
-    WorkProjections.settle(projections)
+    WorkSubscribers.settle(subscribers)
     assert %{blockers: []} = item(customer, root)
 
     attachment = %{"label" => "Result", "url" => "https://example.com/result"}
@@ -119,7 +119,7 @@ defmodule Matara.HandoffJourneyTest do
              commitment: "Ready"
            } = item(customer, root)
 
-    WorkProjections.settle(projections)
+    WorkSubscribers.settle(subscribers)
 
     assert {:ok, %{data: [rejection]}} =
              CrossContext.list_history(customer, order_id, %{"kind" => "rejected"})
@@ -133,7 +133,7 @@ defmodule Matara.HandoffJourneyTest do
   end
 
   test "an Owner can retry a blocked child" do
-    projections = WorkProjections.start()
+    subscribers = WorkSubscribers.start()
     owner = Accounts.scope_for_user(Matara.AcceptanceFixtures.user(:owner))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Retry blocked child"})
     revision = floor.default_revision_id
@@ -147,7 +147,7 @@ defmodule Matara.HandoffJourneyTest do
       Work.submit_work_order(owner, Map.put(attrs, "floor_id", floor.id))
 
     root = to_string(root)
-    {:ok, %{token: parent_token}} = Runtime.mint_runner_token(Scope.system(), root, %{"run" => 1})
+    {:ok, %{token: parent_token}} = mint_worker_token(root)
     {:ok, parent} = authenticate_token(parent_token)
 
     {:ok, child} =
@@ -159,10 +159,10 @@ defmodule Matara.HandoffJourneyTest do
                "crashes" => 3
              })
 
-    WorkProjections.settle(projections)
+    WorkSubscribers.settle(subscribers)
     assert %{blockers: [%{reason: "crashes"}]} = item(owner, child.id)
     assert {:ok, _} = CrossContext.act_on_item(owner, to_string(child.id), "retry", %{})
-    WorkProjections.settle(projections)
+    WorkSubscribers.settle(subscribers)
     assert %{blockers: []} = item(owner, child.id)
   end
 

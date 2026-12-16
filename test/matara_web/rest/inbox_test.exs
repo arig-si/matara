@@ -17,18 +17,16 @@ defmodule MataraWeb.Rest.InboxTest do
 
   alias Matara.AcceptanceFixtures
   alias Matara.Access.AccessToken
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views.WorkItemInbox
-  alias Matara.WorkProjections
+  alias Matara.WorkSubscribers
 
   setup do
-    projections = WorkProjections.start()
+    subscribers = WorkSubscribers.start()
     customer = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     {:ok, floor} = CrossContext.create_floor(customer, %{"name" => "Inbox fixtures"})
     {:ok, %{data: [group]}} = Revisions.list_groups(customer, floor.default_revision_id, %{})
@@ -50,11 +48,11 @@ defmodule MataraWeb.Rest.InboxTest do
     item_id = to_string(work_order.root_work_item_id)
 
     {:ok, %{token: runtime_token}} = Accounts.issue_runtime_token(customer.user.email)
-    {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), item_id, %{"run" => 1})
+    {:ok, %{token: token}} = mint_worker_token(item_id)
     {:ok, runner} = CrossContext.authenticate_token(token)
 
     %{
-      projections: projections,
+      subscribers: subscribers,
       customer: customer,
       runner: runner,
       item_id: item_id,
@@ -83,12 +81,12 @@ defmodule MataraWeb.Rest.InboxTest do
   end
 
   test "an answer becomes an ordered inbox entry and reading advances History's cursor", ctx do
-    %{customer: customer, runner: runner, item_id: id, projections: projections} = ctx
+    %{customer: customer, runner: runner, item_id: id, subscribers: subscribers} = ctx
     assert {:ok, ask} = Work.post_ask(runner, id, %{"text" => "Which input?"})
-    WorkProjections.settle(projections)
+    WorkSubscribers.settle(subscribers)
     assert {:ok, %{entries: [], pending: 0}} = list_unread_entries(runner, id)
     assert {:ok, _} = Work.answer_ask(customer, to_string(ask.id), %{"answer" => "The brief."})
-    WorkProjections.settle(projections)
+    WorkSubscribers.settle(subscribers)
     assert {:ok, %{entries: [_]}} = list_unread_entries(runner, id)
 
     assert {:ok, %{entries: [%{position: position, text: text}], pending: 0, text: batch}} =
@@ -267,7 +265,7 @@ defmodule MataraWeb.Rest.InboxTest do
 
   defp act(ctx, scope, action, attrs) do
     assert {:ok, _} = Work.act(scope, ctx.item_id, action, attrs)
-    WorkProjections.settle(ctx.projections)
+    WorkSubscribers.settle(ctx.subscribers)
   end
 
   defp frame(name, data), do: "event: #{name}\ndata: #{JSON.encode!(data)}\n\n"

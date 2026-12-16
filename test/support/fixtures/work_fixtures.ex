@@ -1,20 +1,21 @@
 defmodule Matara.WorkFixtures do
-  @moduledoc """
-  Makes the Runner of a Work Item its Worker, as minting its token does, and
-  returns the scope that Runner authenticates with. `stranger_scope/1` is the
-  Runner of another Work Item, which is not the Worker. `record_run/1` has the
-  Runtime record a Work Item's Run, as minting its token does.
-  """
+  @moduledoc false
 
   alias Matara.Access.Principal
   alias Matara.Access.Scope
   alias Matara.Repo
+  alias Matara.Runtime
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
   alias Matara.Work.Ids
   alias Matara.Work.Views.WorkItem
 
   def worker_scope(work_item_id), do: assign(runner_scope(work_item_id, work_item_id))
+
+  def mint_worker_token(work_item_id) do
+    worker_scope(work_item_id)
+    Runtime.mint_runner_token(%Scope{kind: :runtime}, work_item_id, %{"run" => 1})
+  end
 
   def stranger_scope(work_item_id), do: runner_scope(work_item_id, Ids.new_work_item_id())
 
@@ -28,7 +29,7 @@ defmodule Matara.WorkFixtures do
 
   defp assign(scope) do
     {:ok, worker} = Principal.dump(scope.principal)
-    {:ok, _work_order} = Work.assign_worker(Scope.system(), scope.subject_id, worker)
+    {:ok, _work_order} = Work.assign_worker(%Scope{kind: :runtime}, scope.subject_id, worker)
     scope
   end
 

@@ -396,7 +396,7 @@ paths:
     post:
       callbacks: {}
       deprecated: false
-      description: Send the launch generation assigned as MATARA_RUN. The token names the Runner of the Work Item and replaces its earlier tokens. A generation below the Runtime's current one, or a finished item, returns 409.
+      description: Send the launch generation assigned as MATARA_RUN. Earlier tokens for this Runner are revoked in the background. A generation below the Runtime's current one, or a finished item, returns 409.
       operationId: mint_runner_token
       parameters:
         - description: Resource identifier

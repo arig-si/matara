@@ -4,7 +4,7 @@ defmodule Matara.Work.Projections.History do
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Matara.EventStore.Subscriber
+  alias EventSourcing.Projection
   alias Matara.Work.Codec
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
@@ -48,16 +48,16 @@ defmodule Matara.Work.Projections.History do
   @omitted [:work_order_id, :work_item_id, :state]
 
   def projection do
-    %Subscriber{
+    %Projection{
       name: "work_order_history",
       partition: Partition.name(),
       decode: &{&1.created_at, Codec.decode(&1)},
-      handle: &handle/2,
+      project: &project/2,
       after_commit: &after_commit/1
     }
   end
 
-  defp handle(multi, {at, %type{} = event}) when is_map_key(@kinds, type) do
+  defp project(multi, {at, %type{} = event}) when is_map_key(@kinds, type) do
     Multi.run(multi, :history, fn repo, _changes ->
       item = repo.get!(Views.WorkItem, event.work_item_id)
 
@@ -76,7 +76,7 @@ defmodule Matara.Work.Projections.History do
     end)
   end
 
-  defp handle(multi, _event), do: multi
+  defp project(multi, _event), do: multi
 
   defp after_commit(%{history: entry}), do: History.notify(entry.work_order_id)
   defp after_commit(_changes), do: :ok

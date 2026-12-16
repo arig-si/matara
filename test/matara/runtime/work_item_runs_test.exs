@@ -147,7 +147,7 @@ defmodule Matara.Runtime.WorkItemRunsTest do
     assert {:ok, [%RunsUnblocked{blocker_id: ^blocker_id} = unblocked]} =
              WorkItemRuns.unblock(runner, unblock(runner))
 
-    assert %WorkItemRuns{blocker: nil, not_responding_count: 0, unblocked_at: at} =
+    assert %WorkItemRuns{blocker: nil, not_responding_count: 0, run: 1, unblocked_at: at} =
              rebuild(runner, [unblocked])
 
     assert at == at(30)
@@ -163,12 +163,27 @@ defmodule Matara.Runtime.WorkItemRunsTest do
              WorkItemRuns.unblock(runner, %{blocker_id: Ids.new_blocker_id(), at: at(30)})
   end
 
-  test "unblocking after an incompatible image starts a new Run", %{runner: runner} do
+  test "unblocking starts a new Run whatever the reason", %{runner: runner} do
+    for reason <- [:gave_up, :crashes, :not_responding, :image_incompatible] do
+      runner = blocked(runner, reason)
+
+      assert {:ok, [%RunsUnblocked{}, %RunDecided{run: 1, cause: :retried}]} =
+               WorkItemRuns.unblock(runner, unblock(runner))
+    end
+  end
+
+  test "the new Run follows the Run that was blocked", %{runner: runner} do
     runner =
       act!(runner, :report_state, actual(%{value: "image_incompatible", reason: "x", run: 4}))
 
     assert {:ok, [%RunsUnblocked{}, %RunDecided{run: 5, cause: :retried}]} =
              WorkItemRuns.unblock(runner, unblock(runner))
+  end
+
+  test "unblocking keeps a Run decided after the blocked one", %{runner: runner} do
+    runner = runner |> not_responding(1) |> blocked(:crashes)
+
+    assert {:ok, [%RunsUnblocked{}]} = WorkItemRuns.unblock(runner, unblock(runner))
   end
 
   test "a Run not heard for too long is found not responding", %{runner: runner} do
@@ -191,7 +206,7 @@ defmodule Matara.Runtime.WorkItemRunsTest do
             [
               %NotResponding{not_responding_count: 3},
               %RunDecided{run: 2},
-              %RunsBlocked{reason: :not_responding, detail: detail}
+              %RunsBlocked{reason: :not_responding, detail: detail, run: 1}
             ]} = WorkItemRuns.watch(runner, watch(%{run: 1}))
 
     assert detail == "the runner did not respond 3 times in a row, each time for 60 s or more"

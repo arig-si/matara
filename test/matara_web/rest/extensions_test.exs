@@ -271,6 +271,7 @@ defmodule MataraWeb.Rest.ExtensionsTest do
     })
 
     next = runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 2})["token"]
+    Oban.drain_queue(queue: :default, with_safety: false)
 
     assert {:error, :token_not_found} = CrossContext.refresh_scope(scope)
     {:ok, scope} = CrossContext.authenticate_token(next)

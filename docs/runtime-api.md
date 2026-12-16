@@ -114,9 +114,9 @@ Authorization: Bearer <runtime-token>
 
 Send the positive integer generation assigned as `MATARA_RUN`. The token names
 the runner of this Work Item and carries no generation. Minting records the
-generation, which Extension calls then carry even before a report, and revokes
-the item's earlier tokens, so minting again for the same Run replaces the earlier
-token. A generation below the recorded one, and a Work Item that is accepted or
+generation, which Extension calls then carry even before a report. A background
+job revokes the item's earlier tokens, including those for the same Run, and
+closes waiting approval requests from older Runs. A generation below the recorded one, and a Work Item that is accepted or
 cancelled, return 409.
 
 Report the Run as running before minting its token: minting raises
@@ -190,7 +190,7 @@ the desired state is idle or stopped. While the Blocker is open, late launch rep
 cannot replace the typed state. Report `stopped` normally for terminal
 cleanup.
 
-Clearing the Blocker raises `desired_state.run` past the rejected generation. A
-delayed copy of the rejection now returns 409. The next launch checks the
-image again with a fresh generation and keeps the item's home and work
-volumes.
+Clearing any runner Blocker leaves `desired_state.run` above the Run that was
+blocked, so heartbeats and reports naming that Run or an older one return 409.
+After a rejected image, the next launch checks the image again with a fresh
+generation and keeps the item's home and work volumes.

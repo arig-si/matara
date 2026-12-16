@@ -31,13 +31,15 @@ defmodule Matara.Access.Tokens do
     end
   end
 
-  def delete_all(principal) do
-    {_count, ids} =
-      Repo.delete_all(
-        from token in AccessToken, where: token.principal == ^principal, select: token.id
-      )
+  def ids_for(principal) do
+    Repo.all(from token in AccessToken, where: token.principal == ^principal, select: token.id)
+  end
 
-    ids
+  def delete_ids(ids) do
+    {_count, deleted} =
+      Repo.delete_all(from token in AccessToken, where: token.id in ^ids, select: token.id)
+
+    deleted
   end
 
   def subscribe(id), do: Phoenix.PubSub.subscribe(Matara.PubSub, topic(id))

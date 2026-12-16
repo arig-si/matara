@@ -1,10 +1,9 @@
-defmodule Matara.Runtime.Subscribers.RaisedBlockers do
+defmodule Matara.Runtime.EventHandlers.RaisedBlockers do
   @moduledoc false
 
-  alias Ecto.Multi
+  alias EventSourcing.EventHandler
   alias Matara.Access.Principal
   alias Matara.Access.Scope
-  alias Matara.EventStore.Subscriber
   alias Matara.Runtime.Codec
   alias Matara.Runtime.Events.RunsBlocked
   alias Matara.Runtime.Partition
@@ -12,34 +11,37 @@ defmodule Matara.Runtime.Subscribers.RaisedBlockers do
   alias Matara.Runtime.UseCases
   alias Matara.Work
 
-  def subscriber do
-    %Subscriber{
+  def event_handler do
+    %EventHandler{
       name: "runtime_raised_blockers",
       partition: Partition.name(),
       decode: &Codec.decode/1,
-      handle: &handle/2
+      handle: &handle/1
     }
   end
 
-  defp handle(multi, %RunsBlocked{} = event),
-    do: Multi.run(multi, :raised, fn _repo, _changes -> raise_blocker(event) end)
-
-  defp handle(multi, _event), do: multi
-
-  defp raise_blocker(event) do
+  defp handle(%RunsBlocked{} = event) do
     id = to_string(event.work_item_id)
 
     with {:ok, item} <- Work.find_work_item(id) do
-      if Work.work_item_ended?(item),
-        do: UseCases.Runs.unblock(event),
-        else:
+      cond do
+        Work.blocker_raised?(event.blocker_id) ->
+          :ok
+
+        Work.work_item_ended?(item) ->
+          UseCases.Runs.unblock(event)
+
+        true ->
           Work.raise_blocker(raiser(item), id, %{
             id: to_string(event.blocker_id),
             reason: to_string(event.reason),
             detail: event.detail
           })
+      end
     end
   end
+
+  defp handle(_event), do: :ok
 
   defp raiser(%{worker: worker} = item) when is_binary(worker) do
     case Principal.load(worker) do

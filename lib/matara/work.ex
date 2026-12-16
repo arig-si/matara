@@ -114,6 +114,7 @@ defmodule Matara.Work do
   defdelegate work_item_id_format, to: Ids
   defdelegate ended_work_item_states, to: WorkItemState, as: :ended_strings
 
+  defdelegate blocker_raised?(id), to: Queries.WorkItems
   defdelegate find_work_item(work_item_id), to: Queries.WorkItems, as: :find_item
   defdelegate fetch_work_order(work_order_id), to: Queries.WorkOrders, as: :fetch
   defdelegate unread_entry_count(work_item_id), to: UseCases.Inbox

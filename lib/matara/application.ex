@@ -13,7 +13,7 @@ defmodule Matara.Application do
       {Matara.RateLimit, [clean_period: to_timeout(minute: 1)]},
       MataraWeb.Telemetry,
       Matara.Repo,
-      Matara.EventStore.Supervisor,
+      Matara.EventStore,
       {MataraWeb.WorkItemMcp.Server, transport: {:streamable_http, start: true}},
       {MataraWeb.CustomerMcp.Server,
        transport: {:streamable_http, start: true}, session_store: false},

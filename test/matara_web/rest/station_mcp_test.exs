@@ -317,7 +317,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
   end
 
   test "stored unsupported settings prevent previously submitted items from launching", ctx do
-    projections = Matara.WorkProjections.start()
+    subscribers = Matara.WorkSubscribers.start()
 
     %{"id" => station} =
       resource(ctx.owner, :post, ctx.path, Map.put(ctx.attrs, "profiles", [codex_profile()]))
@@ -329,7 +329,7 @@ defmodule MataraWeb.Rest.StationMCPTest do
       runtime_resource(runtime, :post, "/items/#{item}/runner-token", %{"run" => 1})
 
     store_settings(station, %{"mode" => "agent", "mcp_servers" => %{}})
-    Matara.WorkProjections.settle(projections)
+    Matara.WorkSubscribers.settle(subscribers)
 
     response = runtime_request(runtime, :get, "/floors/#{ctx.floor}/runs")
     assert_unsupported_setting(response)
