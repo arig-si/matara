@@ -11,6 +11,7 @@ defmodule Matara.WorkbenchProviders do
   alias Matara.Repo
   alias Matara.WorkbenchProviders.WorkbenchProvider
   alias Matara.WorkbenchProviders.WorkbenchProviderPrincipal
+  alias Matara.WorkbenchProviders.Workers.TokenCleanup
 
   @impl true
   def authorize(:manage_workbench_providers, scope, _) when is_owner(scope), do: true
@@ -56,8 +57,8 @@ defmodule Matara.WorkbenchProviders do
   def delete_workbench_provider(scope, %WorkbenchProvider{} = workbench_provider) do
     with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope) do
       Repo.transact(fn ->
-        with {:ok, deleted} <- Repo.delete(workbench_provider) do
-          deleted |> principal() |> Tokens.ids_for() |> Tokens.delete_ids()
+        with {:ok, deleted} <- Repo.delete(workbench_provider),
+             {:ok, _job} <- TokenCleanup.enqueue(deleted.id) do
           {:ok, deleted}
         end
       end)

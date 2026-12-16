@@ -95,6 +95,7 @@ defmodule MataraWeb.Rest.WorkbenchProvidersTest do
     kept = resource(ctx.owner, :post, "#{@path}/#{other}/tokens", %{"name" => "home-gpu"})
 
     resource(ctx.owner, :delete, "#{@path}/#{id}")
+    assert %{success: 1} = Oban.drain_queue(queue: :default, with_safety: false)
 
     for %{"id" => token_id} <- tokens,
         do: assert(Tokens.fetch(token_id) == {:error, :not_found})
