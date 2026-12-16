@@ -12,8 +12,8 @@ defmodule EventSourcing.Aggregate do
 
   def execute(aggregate, state, action) do
     with {:ok, events} <- action.(state) do
-      next = Enum.reduce(events, state, &aggregate.apply.(&2, &1))
-      {:ok, events, next}
+      next_state = Enum.reduce(events, state, &aggregate.apply.(&2, &1))
+      {:ok, events, next_state}
     end
   end
 end

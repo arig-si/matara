@@ -49,9 +49,9 @@ defmodule EventSourcing.AggregateServer do
 
   @impl true
   def handle_call({:execute, action, opts}, _from, server) do
-    {attempts, opts} = Keyword.pop(opts, :attempts, 1)
+    {attempts_left, opts} = Keyword.pop(opts, :attempts, 1)
     {timeout, opts} = Keyword.pop(opts, :idle_timeout, @idle_timeout)
-    {reply, server} = execute_command(server, action, opts, attempts)
+    {reply, server} = execute_command(server, action, opts, attempts_left)
     {:reply, reply, server, timeout}
   end
 
@@ -64,16 +64,16 @@ defmodule EventSourcing.AggregateServer do
     %{server | state: state, version: version}
   end
 
-  defp execute_command(server, action, opts, attempts) do
+  defp execute_command(server, action, opts, attempts_left) do
     with {:ok, events, state} <- Aggregate.execute(server.aggregate, server.state, action),
          :ok <- commit(server, events, opts) do
       {{:ok, state}, %{server | state: state, version: server.version + length(events)}}
     else
-      :stale ->
+      :version_conflict ->
         server = catch_up(server)
 
-        if attempts > 1 do
-          execute_command(server, action, opts, attempts - 1)
+        if attempts_left > 1 do
+          execute_command(server, action, opts, attempts_left - 1)
         else
           {{:error, :wrong_expected_version}, server}
         end
@@ -98,7 +98,7 @@ defmodule EventSourcing.AggregateServer do
     |> repo.transaction()
     |> case do
       {:ok, _changes} -> :ok
-      {:error, {:event_store, :stream}, :wrong_expected_version, _changes} -> :stale
+      {:error, {:event_store, :stream}, :wrong_expected_version, _changes} -> :version_conflict
       {:error, _step, reason, _changes} -> {:error, reason}
     end
   end
