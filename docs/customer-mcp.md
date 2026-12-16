@@ -33,6 +33,10 @@ A Viewer can answer an open Ask addressed to them. Owners can answer any open Us
 
 Approval requests go to the designated customer, or to the submitter if there is no designation. Owners can see all waiting approval requests. Handle approval decisions in the web UI, CLI, or [REST API](openapi.yaml). Use CLI or REST to upload and download Files. `create_work_order` can reference existing attachable Files by SHA-256 or add HTTP(S) links.
 
+## Workbench Providers
+
+Owners manage Workbench Providers with `list_workbench_providers`, `get_workbench_provider`, `create_workbench_provider`, `update_workbench_provider` and `delete_workbench_provider`. Set Floor grants as `floor_grants`, a list of `{"floor_id": "..."}` objects, on create or update. On update, the list replaces all grants, `[]` removes them, and omitting it keeps them. `list_workbench_providers` returns every provider in one response.
+
 ## Amounts and pages
 
 Send monetary amounts as exact JSON integer tokens in nanodollars. USD 1 equals 1,000,000,000 nanodollars. The resulting budget must be between 1 and 9,223,372,036,854,775,807 inclusive. Use a lossless JSON parser and serializer for integers above 2^53−1 or below −(2^53−1).
