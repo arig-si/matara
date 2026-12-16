@@ -5,6 +5,9 @@ defmodule ACP.Client do
   alias ACP.Error
   alias ACP.PendingToolCalls
   alias ACP.SessionSettings
+  alias JSONRPC.Notification
+  alias JSONRPC.Request
+  alias JSONRPC.Result
 
   @initialize_request_id 1
   @new_session_request_id 2
@@ -156,7 +159,7 @@ defmodule ACP.Client do
     do: Connection.await_interrupt(session.connection, timeout)
 
   defp request(client, request_id, method, params, timeout) do
-    message = %{jsonrpc: "2.0", id: request_id, method: method, params: params}
+    message = %Request{id: request_id, method: method, params: params}
 
     with :ok <- Connection.write(client.connection, message) do
       await_response(client, request_id, System.monotonic_time(:millisecond) + timeout, [], 0)
@@ -178,14 +181,14 @@ defmodule ACP.Client do
       {:error, _} = error ->
         error
 
-      {:result, result, ^request_id} when is_map(result) ->
+      %Result{id: ^request_id, result: result} when is_map(result) ->
         {:ok, result, agent_message_text(chunks), finish_prompt_turn(client, result["usage"])}
 
-      {:error, %{"code" => error_code} = error, ^request_id} ->
+      %JSONRPC.Error{id: ^request_id, code: error_code, message: error_message} ->
         if session_id && client.observer do
           {:failed,
            %{
-             cause: Error.classify(error_code, error["message"]),
+             cause: Error.classify(error_code, error_message),
              text: agent_message_text(chunks),
              tool_call_seen?: client.tool_call_seen?,
              observer_state: finish_prompt_turn(client, nil)
@@ -194,7 +197,7 @@ defmodule ACP.Client do
           {:error, {:rpc, error_code}}
         end
 
-      {:request, method, params, agent_request_id}
+      %Request{id: agent_request_id, method: method, params: params}
       when is_function(client.request_handler, 2) and is_map(params) ->
         {outcome, deadline} = handle_agent_request(client, method, params, deadline)
 
@@ -208,7 +211,10 @@ defmodule ACP.Client do
           await_response(client, request_id, deadline, chunks, bytes)
         end
 
-      {:notification, "session/update", %{"sessionId" => ^session_id, "update" => session_update}}
+      %Notification{
+        method: "session/update",
+        params: %{"sessionId" => ^session_id, "update" => session_update}
+      }
       when is_binary(session_id) ->
         client = handle_session_update(client, session_update)
         message_chunk = agent_message_chunk(session_update)
@@ -220,15 +226,15 @@ defmodule ACP.Client do
           await_response(client, request_id, deadline, [message_chunk | chunks], total_bytes)
         end
 
-      {:notification, "_" <> _ = method, %{"sessionId" => ^session_id} = params}
+      %Notification{method: "_" <> _ = method, params: %{"sessionId" => ^session_id} = params}
       when is_binary(session_id) ->
         client = observe(client, {:extension, method, params})
         await_response(client, request_id, deadline, chunks, bytes)
 
-      {:notification, "_" <> _, %{"sessionId" => _}} when is_binary(session_id) ->
+      %Notification{method: "_" <> _, params: %{"sessionId" => _}} when is_binary(session_id) ->
         {:error, :invalid_response}
 
-      {:notification, method, _}
+      %Notification{method: method}
       when method != "session/update" or request_id == @new_session_request_id ->
         await_response(client, request_id, deadline, chunks, bytes)
 
@@ -238,18 +244,16 @@ defmodule ACP.Client do
   end
 
   defp client_response(request_id, {:mcp, result}),
-    do: success_response(request_id, %{result: result})
+    do: %Result{id: request_id, result: %{result: result}}
 
   defp client_response(request_id, :cancelled),
-    do: success_response(request_id, %{outcome: %{outcome: "cancelled"}})
+    do: %Result{id: request_id, result: %{outcome: %{outcome: "cancelled"}}}
 
   defp client_response(request_id, {:selected, option_id}),
-    do: success_response(request_id, %{outcome: %{outcome: "selected", optionId: option_id}})
+    do: %Result{id: request_id, result: %{outcome: %{outcome: "selected", optionId: option_id}}}
 
   defp client_response(request_id, {:error, error_code, error_message}),
-    do: %{jsonrpc: "2.0", id: request_id, error: %{code: error_code, message: error_message}}
-
-  defp success_response(request_id, result), do: %{jsonrpc: "2.0", id: request_id, result: result}
+    do: %JSONRPC.Error{id: request_id, code: error_code, message: error_message}
 
   defp handle_agent_request(
          %{session_id: session_id} = client,

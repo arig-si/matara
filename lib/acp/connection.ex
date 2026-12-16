@@ -51,7 +51,7 @@ defmodule ACP.Connection do
   end
 
   def write(connection, message) do
-    line = JSON.encode!(message)
+    line = JSONRPC.encode(message)
 
     if byte_size(line) > @max_frame_bytes do
       {:error, :too_large}
@@ -94,38 +94,11 @@ defmodule ACP.Connection do
   end
 
   defp decode_message(line) do
-    case JSON.decode(line) do
-      {:ok, %{"jsonrpc" => "2.0"} = message} -> classify_message(message)
+    with {:ok, decoded} <- JSONRPC.decode(line),
+         {:ok, message} <- JSONRPC.parse(decoded) do
+      message
+    else
       _ -> {:error, :invalid_response}
     end
   end
-
-  defp classify_message(%{"method" => method} = message)
-       when is_binary(method) and not is_map_key(message, "result") and
-              not is_map_key(message, "error") do
-    params = Map.get(message, "params", %{})
-
-    case Map.fetch(message, "id") do
-      {:ok, request_id} when is_integer(request_id) or is_binary(request_id) ->
-        {:request, method, params, request_id}
-
-      :error ->
-        {:notification, method, params}
-
-      _ ->
-        {:error, :invalid_response}
-    end
-  end
-
-  defp classify_message(%{"id" => request_id, "result" => result} = message)
-       when not is_map_key(message, "error") and not is_map_key(message, "method"),
-       do: {:result, result, request_id}
-
-  defp classify_message(
-         %{"id" => request_id, "error" => %{"code" => error_code} = error} = message
-       )
-       when is_integer(error_code) and not is_map_key(message, "result") and
-              not is_map_key(message, "method"), do: {:error, error, request_id}
-
-  defp classify_message(_), do: {:error, :invalid_response}
 end
