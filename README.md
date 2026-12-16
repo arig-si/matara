@@ -342,7 +342,7 @@ just those tests or `mise exec -- mix test --include slow` to run the full suite
   It describes the routes under `/worker/v1`, which a Work Item's Worker calls.
   Regenerate the three files from the repository root with `mise exec -- mix matara.openapi`; CI runs it with `--check`.
 
-- Use the [Customer MCP guide](docs/customer-mcp.md) to submit, monitor, and review Work Orders from an MCP client.
+- Connect an MCP client to `/mcp` with a User's bearer token to submit, monitor, and review Work Orders.
 - Runner launch, REST operations, and MCP tools are described in the [Runner API](docs/runner-api.md).
 - [Writing an Extension](docs/writing-an-extension.md) describes calls from a Station to an Extension service.
 - Runtime reconciliation and runner token issuance are described in the [Runtime API](docs/runtime-api.md).

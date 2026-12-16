@@ -12,7 +12,8 @@ defmodule MataraWeb.CustomerMcp.Server do
   alias Anubis.Server.Component.Tool
   alias MataraWeb.CustomerMcp.Tools
 
-  component(Tools.ListFloors)
+  component Tools.GetWorkOrder
+  component Tools.ListFloors
 
   @impl Anubis.Server
   def server_tools(components, _frame) do

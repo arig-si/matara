@@ -18,8 +18,6 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     {"create_work_order", ~w(floor_id title request budget_nano),
      ~w(revision_id profile acceptance due_on customer_id customer_email attachments),
      ["work_order_id", "submitter", "designated customer"]},
-    {"get_work_order", ~w(work_order_id), ~w(limit asks_after approvals_after trouble_after),
-     ["work_order_id", "root.result"]},
     {"answer", ~w(ask_id answer), [], ["ask_id", "question or direction", "ApprovalRequests"]},
     {"amend_work_order", ~w(work_order_id reply), ~w(title request acceptance), ["handoff"]},
     {"add_budget", ~w(work_order_id delta_nano), [], ["nanodollars", "spent_nano"]},
@@ -28,7 +26,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     {"cancel_work_order", ~w(work_order_id), ~w(reason), ["descendants"]}
   ]
 
-  test "discovery exposes the eight tools in catalog order with a guide and closed input schema" do
+  test "discovery exposes the seven tools in catalog order with a guide and closed input schema" do
     definitions = json_keys(Tools.definitions())
     assert Enum.map(definitions, &Map.fetch!(&1, "name")) == Enum.map(@catalog, &elem(&1, 0))
 
@@ -67,15 +65,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     attrs = order_attrs(%{id: id})
 
     cases = [
-      {"get_work_order", nil, :arguments},
-      {"get_work_order", %{"work_order_id" => order_id, "limit" => nil}, :limit},
-      {"get_work_order", %{"work_order_id" => order_id, "limit" => 101}, :limit},
-      {"get_work_order", %{"work_order_id" => order_id, "limit" => 1.0}, :limit},
-      {"get_work_order", %{"work_order_id" => nil}, :work_order_id},
-      {"get_work_order", %{"work_order_id" => order_id, "trouble_after" => false},
-       :trouble_after},
-      {"get_work_order", %{"work_order_id" => order_id, "asks_after" => "bad"}, :asks_after},
-      {"get_work_order", %{"work_order_id" => order_id, "questions_after" => ask_id}, :arguments},
+      {"accept_work_order", nil, :arguments},
       {"answer", %{"question_id" => ask_id, "answer" => "Reply"}, :arguments},
       {"answer", %{"ask_id" => ask_id, "answer" => ""}, :answer},
       {"answer", %{"ask_id" => ask_id, "answer" => String.duplicate("x", 20_001)}, :answer},
