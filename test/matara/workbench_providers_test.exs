@@ -14,10 +14,10 @@ defmodule Matara.WorkbenchProvidersTest do
     owner = %Scope{kind: :user, role: :owner}
     {:ok, floor} = Floors.create_floor(owner, %{name: "Studio"})
 
-    {:ok, registration} =
-      WorkbenchProviders.register_workbench_provider(owner, %{"name" => "home"})
+    {:ok, provider_and_token} =
+      WorkbenchProviders.create_workbench_provider(owner, %{"name" => "home"})
 
-    Map.merge(registration, %{owner: owner, floor: floor})
+    Map.merge(provider_and_token, %{owner: owner, floor: floor})
   end
 
   test "only an owner can administer Workbench Providers", %{workbench_provider: provider} do
@@ -25,7 +25,7 @@ defmodule Matara.WorkbenchProvidersTest do
       assert {:error, :forbidden} = WorkbenchProviders.list_workbench_providers(scope)
 
       assert {:error, :forbidden} =
-               WorkbenchProviders.register_workbench_provider(scope, %{name: "other"})
+               WorkbenchProviders.create_workbench_provider(scope, %{name: "other"})
 
       assert {:error, :forbidden} =
                WorkbenchProviders.update_workbench_provider(scope, provider, %{floor_grants: []})
@@ -58,7 +58,7 @@ defmodule Matara.WorkbenchProvidersTest do
   test "invalid and duplicate names do not replace the token", ctx do
     for name <- ["", "Bad name", "home"] do
       assert {:error, changeset} =
-               WorkbenchProviders.register_workbench_provider(ctx.owner, %{name: name})
+               WorkbenchProviders.create_workbench_provider(ctx.owner, %{name: name})
 
       assert errors_on(changeset).name
     end
@@ -98,11 +98,11 @@ defmodule Matara.WorkbenchProvidersTest do
              WorkbenchProviders.update_workbench_provider(owner, provider, %{floor_grants: []})
   end
 
-  test "registration accepts floor_grants and updates affect only that provider", ctx do
+  test "creation accepts floor_grants and updates affect only that provider", ctx do
     %{owner: owner, workbench_provider: home, floor: floor} = ctx
     attrs = %{name: "cloud", floor_grants: [%{floor_id: floor.id}]}
 
-    {:ok, _} = WorkbenchProviders.register_workbench_provider(owner, attrs)
+    {:ok, _} = WorkbenchProviders.create_workbench_provider(owner, attrs)
 
     {:ok, home} =
       WorkbenchProviders.update_workbench_provider(owner, home, Map.take(attrs, [:floor_grants]))
@@ -196,7 +196,7 @@ defmodule Matara.WorkbenchProvidersTest do
     assert {:error, :not_found} =
              WorkbenchProviders.rotate_workbench_provider_token(owner, provider)
 
-    {:ok, _} = WorkbenchProviders.register_workbench_provider(owner, %{name: "home"})
+    {:ok, _} = WorkbenchProviders.create_workbench_provider(owner, %{name: "home"})
     assert {:ok, [%{floor_grants: []}]} = WorkbenchProviders.list_workbench_providers(owner)
   end
 end

@@ -1,4 +1,4 @@
-defmodule Matara.Repo.Migrations.RegisterWorkbenchProviders do
+defmodule Matara.Repo.Migrations.CreateWorkbenchProviders do
   use Ecto.Migration
 
   def change do

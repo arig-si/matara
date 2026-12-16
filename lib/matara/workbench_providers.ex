@@ -1,5 +1,5 @@
 defmodule Matara.WorkbenchProviders do
-  @moduledoc "Registered Workbench Providers and their Floor grants."
+  @moduledoc "Workbench Providers and their Floor grants."
   @behaviour Bodyguard.Policy
 
   import Ecto.Query
@@ -22,7 +22,7 @@ defmodule Matara.WorkbenchProviders do
     end
   end
 
-  def register_workbench_provider(scope, attrs) do
+  def create_workbench_provider(scope, attrs) do
     with :ok <- authorize_owner(scope) do
       Repo.transact(fn ->
         changeset = WorkbenchProvider.changeset(%WorkbenchProvider{}, attrs)
