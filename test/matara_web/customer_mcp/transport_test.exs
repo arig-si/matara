@@ -281,12 +281,15 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     end
   end
 
-  test "list_floors and get_work_order refuse bad input with a protocol error", %{client: client} do
+  test "component tools refuse bad input with a protocol error", %{client: client} do
     {_, token} = owner_fixture()
     session = client |> bearer(token) |> open_session(@path)
     order = to_string(Ids.new_work_order_id())
 
     for {tool, field, arguments} <- [
+          {"answer", "ask_id", %{"ask_id" => "bad", "answer" => "Reply"}},
+          {"answer", "answer", %{"ask_id" => to_string(Ids.new_ask_id())}},
+          {"answer", "answer", %{"ask_id" => to_string(Ids.new_ask_id()), "answer" => 5}},
           {"list_floors", "limit", %{"limit" => 0}},
           {"list_floors", "limit", %{"limit" => 101}},
           {"list_floors", "limit", %{"limit" => 1.0}},

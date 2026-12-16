@@ -1,7 +1,8 @@
 defmodule MataraWeb.CustomerMcp.Snapshot do
   @moduledoc false
 
-  alias Matara.CrossContext
+  import MataraWeb.CustomerMcp.ToolScope, only: [refresh_scope: 1]
+
   alias Matara.Repo
   alias Matara.Runtime
   alias Matara.Work
@@ -58,13 +59,6 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
         returned_attempt: root.returned_attempt
       }
     })
-  end
-
-  defp refresh_scope(scope) do
-    case CrossContext.refresh_scope(scope) do
-      {:ok, scope} -> {:ok, scope}
-      {:error, _reason} -> {:error, :unauthenticated}
-    end
   end
 
   defp read_snapshot(read) do

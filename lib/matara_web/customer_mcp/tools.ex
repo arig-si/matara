@@ -2,12 +2,12 @@ defmodule MataraWeb.CustomerMcp.Tools do
   @moduledoc false
 
   import Matara.Input, only: [invalid_input: 2]
+  import MataraWeb.CustomerMcp.ToolScope, only: [refresh_scope: 1]
 
   alias Matara.Configuration
   alias Matara.CrossContext
   alias Matara.Input
   alias Matara.Work
-  alias MataraWeb.WorkJson
 
   @max_bigint Input.max_bigint()
   @root_actions %{
@@ -71,12 +71,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
         properties: %{customer_id: %{type: "string"}, customer_email: %{type: "string"}}
       }),
       tool(
-        "answer",
-        "Answer an open Ask (a question or direction). Copy ask_id from needs_you.asks.data and pass the answer text. An Owner can answer any User-addressed Ask. Other Users can answer Asks addressed to them. ApprovalRequests have their own IDs and are decided in the CLI, web UI or REST.",
-        ask_id: work_id("ask", "Ask id from get_work_order.needs_you.asks.data[].ask_id."),
-        answer: text("Full answer to the Ask.", 20_000, 1)
-      ),
-      tool(
         "amend_work_order",
         "Reply to a root push-back or revise work in progress or paused. Give reply and any changed title, request or acceptance. Check the new handoff with get_work_order.",
         [
@@ -133,33 +127,11 @@ defmodule MataraWeb.CustomerMcp.Tools do
     end
   end
 
-  defp refresh_scope(scope) do
-    case CrossContext.refresh_scope(scope) do
-      {:ok, scope} -> {:ok, scope}
-      {:error, _reason} -> {:error, :unauthenticated}
-    end
-  end
-
   defp dispatch(scope, "create_work_order", args) do
     with {:ok, submitted} <- Work.submit_work_order(scope, args) do
       work_order = Work.get_work_order!(scope, submitted.id)
       root = work_order.root_work_item
       {:ok, order_receipt(work_order.id, work_order.root_work_item_id, root, root.attempt)}
-    end
-  end
-
-  defp dispatch(scope, "answer", %{"ask_id" => id} = args) do
-    with {:ok, ask} <- Work.post_answer(scope, id, Map.take(args, ["answer"])) do
-      ask = WorkJson.ask(ask)
-
-      {:ok,
-       %{
-         ask_id: ask.id,
-         state: ask.state,
-         answer: ask.answer,
-         answered_by: ask.answered_by,
-         answered_at: ask.answered_at && DateTime.to_iso8601(ask.answered_at)
-       }}
     end
   end
 
