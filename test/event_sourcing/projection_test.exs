@@ -83,8 +83,8 @@ defmodule EventSourcing.ProjectionTest do
       end
     }
 
-    {:ok, _} = Counter.add(ctx.stream, [1, 2], ctx.opts)
-    {:ok, _} = Counter.add(other, [3], ctx.opts)
+    {:ok, _, _} = Counter.add(ctx.stream, [1, 2], ctx.opts)
+    {:ok, _, _} = Counter.add(other, [3], ctx.opts)
     start_supervised!(projection_spec(projection, batch_size: 2))
 
     assert :ok = EventStore.await_subscriber(projection, other, 1)
@@ -99,8 +99,8 @@ defmodule EventSourcing.ProjectionTest do
     projection = totals()
     start_supervised!(projection_spec(projection))
 
-    {:ok, _} = Counter.add(ctx.stream, [1, 2], ctx.opts)
-    assert :ok = EventStore.await_subscriber(projection, ctx.stream, 2)
+    {:ok, _, version} = Counter.add(ctx.stream, [1, 2], ctx.opts)
+    assert :ok = EventStore.await_subscriber(projection, ctx.stream, version)
     assert rows() == [[ctx.stream, 3, 2]]
   end
 
@@ -109,7 +109,7 @@ defmodule EventSourcing.ProjectionTest do
     projection = totals()
     start_supervised!(OtherStore.subscriber_spec(projection, callers: [self()]))
 
-    {:ok, _} = Counter.add(ctx.stream, [1], ctx.opts)
+    {:ok, _, _} = Counter.add(ctx.stream, [1], ctx.opts)
     assert :ok = OtherStore.await_subscriber(projection, ctx.stream, 1)
 
     assert {:error, :subscriber_not_running} =
@@ -121,8 +121,8 @@ defmodule EventSourcing.ProjectionTest do
     projection = totals()
     start_supervised!(projection_spec(projection))
 
-    {:ok, _} = Counter.add(ctx.stream, [1], ctx.other_opts)
-    {:ok, _} = Counter.add(other, [2], ctx.opts)
+    {:ok, _, _} = Counter.add(ctx.stream, [1], ctx.other_opts)
+    {:ok, _, _} = Counter.add(other, [2], ctx.opts)
 
     assert {:error, :event_not_found} = EventStore.await_subscriber(projection, ctx.stream, 1)
     assert :ok = EventStore.await_subscriber(projection, other, 1)
@@ -132,11 +132,11 @@ defmodule EventSourcing.ProjectionTest do
   test "continues after a restart from where it stopped", ctx do
     projection = totals()
     start_supervised!(projection_spec(projection))
-    {:ok, _} = Counter.add(ctx.stream, [1, 2], ctx.opts)
+    {:ok, _, _} = Counter.add(ctx.stream, [1, 2], ctx.opts)
     :ok = EventStore.await_subscriber(projection, ctx.stream, 2)
     stop_supervised!({EventStore, "projection-test", "totals"})
 
-    {:ok, _} = Counter.add(ctx.stream, [3], ctx.opts)
+    {:ok, _, _} = Counter.add(ctx.stream, [3], ctx.opts)
     start_supervised!(projection_spec(projection))
 
     assert :ok = EventStore.await_subscriber(projection, ctx.stream, 3)
@@ -147,7 +147,7 @@ defmodule EventSourcing.ProjectionTest do
   test "rolls a failed batch back and retries it, applying each event once", ctx do
     failures = start_supervised!({Agent, fn -> 2 end})
     projection = totals(failures)
-    {:ok, _} = Counter.add(ctx.stream, [1, 2, 3, 4], ctx.opts)
+    {:ok, _, _} = Counter.add(ctx.stream, [1, 2, 3, 4], ctx.opts)
 
     log =
       capture_log(fn ->
@@ -164,10 +164,10 @@ defmodule EventSourcing.ProjectionTest do
   test "skips events another runner already applied", ctx do
     projection = totals()
     start_supervised!(projection_spec(projection))
-    {:ok, _} = Counter.add(ctx.stream, [1], ctx.opts)
+    {:ok, _, _} = Counter.add(ctx.stream, [1], ctx.opts)
     :ok = EventStore.await_subscriber(projection, ctx.stream, 1)
 
-    {:ok, _} = Counter.add(ctx.stream, [2, 3], ctx.opts)
+    {:ok, _, _} = Counter.add(ctx.stream, [2, 3], ctx.opts)
     Repo.query!("UPDATE event_store_subscriptions SET last_seen = 2 WHERE name = 'totals'")
 
     assert :ok = EventStore.await_subscriber(projection, ctx.stream, 3)
@@ -176,7 +176,7 @@ defmodule EventSourcing.ProjectionTest do
 
   test "rolls a failed batch back and then handles its events one by one", ctx do
     projection = refusing(2)
-    {:ok, _} = Counter.add(ctx.stream, [1, 2], ctx.opts)
+    {:ok, _, _} = Counter.add(ctx.stream, [1, 2], ctx.opts)
 
     log =
       capture_log(fn ->
@@ -197,7 +197,7 @@ defmodule EventSourcing.ProjectionTest do
 
   test "skips an event after max_failures and goes on", ctx do
     projection = %{refusing(2) | max_failures: 3}
-    {:ok, _} = Counter.add(ctx.stream, [1, 2, 3], ctx.opts)
+    {:ok, _, _} = Counter.add(ctx.stream, [1, 2, 3], ctx.opts)
 
     log =
       capture_log(fn ->
@@ -217,7 +217,7 @@ defmodule EventSourcing.ProjectionTest do
 
   test "retries a skipped event and forgets it once it is handled", ctx do
     projection = %{refusing(2) | max_failures: 1}
-    {:ok, _} = Counter.add(ctx.stream, [1, 2], ctx.opts)
+    {:ok, _, _} = Counter.add(ctx.stream, [1, 2], ctx.opts)
 
     capture_log(fn ->
       start_supervised!(projection_spec(projection))
@@ -235,7 +235,7 @@ defmodule EventSourcing.ProjectionTest do
 
   test "discards a skipped event without handling it", ctx do
     projection = %{refusing(1) | max_failures: 1}
-    {:ok, _} = Counter.add(ctx.stream, [1], ctx.opts)
+    {:ok, _, _} = Counter.add(ctx.stream, [1], ctx.opts)
 
     capture_log(fn ->
       start_supervised!(projection_spec(projection))
@@ -249,11 +249,11 @@ defmodule EventSourcing.ProjectionTest do
   end
 
   test "starts a new subscription after the current events with start_from :current", ctx do
-    {:ok, _} = Counter.add(ctx.stream, [1], ctx.opts)
+    {:ok, _, _} = Counter.add(ctx.stream, [1], ctx.opts)
     projection = %{totals() | start_from: :current}
     start_supervised!(projection_spec(projection))
 
-    {:ok, _} = Counter.add(ctx.stream, [2], ctx.opts)
+    {:ok, _, _} = Counter.add(ctx.stream, [2], ctx.opts)
     assert :ok = EventStore.await_subscriber(projection, ctx.stream, 2)
     assert rows() == [[ctx.stream, 2, 1]]
   end

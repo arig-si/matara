@@ -52,7 +52,8 @@ defmodule EventSourcing.AggregateServer do
   defp execute_command(server, action, opts, attempts_left) do
     with {:ok, events, state} <- Aggregate.execute(server.aggregate, server.state, action),
          {:ok, _changes} <- commit(server, events, opts) do
-      {{:ok, state}, %{server | state: state, version: server.version + length(events)}}
+      version = server.version + length(events)
+      {{:ok, state, version}, %{server | state: state, version: version}}
     else
       {:error, {:event_store, :stream}, :wrong_expected_version, _changes} = error ->
         server = catch_up(server)
