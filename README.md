@@ -340,7 +340,7 @@ just those tests or `mise exec -- mix test --include slow` to run the full suite
   It describes the routes under `/runtime/v1`, including the Runner's own routes under `/runtime/v1/runner`.
 - Read the [Worker OpenAPI document](docs/worker-openapi.yaml) offline or fetch it from a running Matara at `/worker/v1/openapi.json`.
   It describes the routes under `/worker/v1`, which a Work Item's Worker calls.
-  Regenerate the three files from the repository root with `mise exec -- mix matara.openapi`; CI runs it with `--check`.
+  Regenerate these files from the repository root with `mise exec -- mix matara.openapi`; CI runs it with `--check`.
 
 - Connect an MCP client to `/mcp` with a User's bearer token to submit, monitor, and review Work Orders.
 - Runner launch, REST operations, and MCP tools are described in the [Runner API](docs/runner-api.md).

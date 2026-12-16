@@ -25,7 +25,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     {"cancel_work_order", ~w(work_order_id), ~w(reason), ["descendants"]}
   ]
 
-  test "discovery exposes the six tools in catalog order with a guide and closed input schema" do
+  test "discovery exposes the tools in catalog order with a guide and closed input schema" do
     definitions = json_keys(Tools.definitions())
     assert Enum.map(definitions, &Map.fetch!(&1, "name")) == Enum.map(@catalog, &elem(&1, 0))
 
