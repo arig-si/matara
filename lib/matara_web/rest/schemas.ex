@@ -78,7 +78,8 @@ defmodule MataraWeb.Rest.Schemas do
           },
           [:id, :name, :top_group_name]
         ),
-      "WorkbenchProvider" => object(Map.put(workbench_provider_fields(), :id, id())),
+      "WorkbenchProvider" =>
+        object(Map.merge(workbench_provider_fields(), %{id: id(), connected: boolean()})),
       "WorkbenchProviderToken" => object(workbench_provider_token_fields()),
       "IssuedWorkbenchProviderToken" =>
         object(

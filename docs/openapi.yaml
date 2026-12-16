@@ -8336,6 +8336,8 @@ components:
     WorkbenchProvider:
       additionalProperties: false
       properties:
+        connected:
+          type: boolean
         floor_grants:
           items:
             additionalProperties: false
@@ -8355,6 +8357,7 @@ components:
           minLength: 1
           type: string
       required:
+        - connected
         - floor_grants
         - id
         - name
