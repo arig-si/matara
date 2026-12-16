@@ -30,7 +30,7 @@ defmodule Matara.WorkbenchProviders do
 
   def create_workbench_provider(scope, attrs) do
     with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope) do
-      %WorkbenchProvider{}
+      %WorkbenchProvider{floor_grants: []}
       |> WorkbenchProvider.changeset(attrs)
       |> Repo.insert()
     end

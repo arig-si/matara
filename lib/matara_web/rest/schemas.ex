@@ -77,6 +77,7 @@ defmodule MataraWeb.Rest.Schemas do
           },
           [:id, :name, :top_group_name]
         ),
+      "WorkbenchProvider" => object(Map.put(workbench_provider_fields(), :id, id())),
       "Run" => run_entry(),
       "Runner" =>
         object(%{
@@ -537,6 +538,9 @@ defmodule MataraWeb.Rest.Schemas do
       position: position()
     }
   end
+
+  def workbench_provider_fields,
+    do: %{name: required_text(200), floor_grants: array(object(%{floor_id: id()}))}
 
   defp extension_identifier do
     %Schema{type: :string, minLength: 1, maxLength: 253, pattern: Extension.identifier_pattern()}
