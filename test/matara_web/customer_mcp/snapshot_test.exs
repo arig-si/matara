@@ -71,7 +71,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
                "asks" => %{"data" => [ask], "next_after" => nil},
                "approval_requests" => @empty_page
              }
-           } = snapshot(ctx.submitter, order, %{"limit" => 1})
+           } = snapshot(ctx.submitter, order, %{limit: 1})
 
     assert ask == %{
              "ask_id" => ask_id,
@@ -129,7 +129,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
                "asks" => %{"data" => [%{"ask_id" => ^ask_id}]},
                "approval_requests" => %{"data" => [^approval]}
              }
-           } = snapshot(ctx.owner, order, %{"limit" => 1})
+           } = snapshot(ctx.owner, order, %{limit: 1})
 
     assert {:error, {:forbidden, _}} =
              Work.answer_ask(member, ask_id, %{"answer" => "May?"})
@@ -178,7 +178,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
                "data" => [%{"work_item_id" => ^first_trouble}],
                "next_after" => ^first_trouble
              }
-           } = snapshot(ctx.submitter, order, %{"limit" => 1})
+           } = snapshot(ctx.submitter, order, %{limit: 1})
 
     assert {:ok, _} =
              Work.answer_ask(ctx.submitter, first_ask, %{"answer" => "First answered"})
@@ -201,9 +201,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              "trouble" => %{"data" => [%{"work_item_id" => ^second_trouble}], "next_after" => nil}
            } =
              snapshot(ctx.submitter, order, %{
-               "limit" => 1,
-               "asks_after" => first_ask,
-               "trouble_after" => first_trouble
+               limit: 1,
+               asks_after: first_ask,
+               trouble_after: first_trouble
              })
 
     assert %{
@@ -217,14 +217,14 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              "trouble" => @empty_page
            } =
              snapshot(ctx.submitter, order, %{
-               "limit" => 1,
-               "asks_after" => second_ask,
-               "approvals_after" => first_approval,
-               "trouble_after" => second_trouble
+               limit: 1,
+               asks_after: second_ask,
+               approvals_after: first_approval,
+               trouble_after: second_trouble
              })
 
     assert %{"needs_you" => %{"approval_requests" => @empty_page}} =
-             snapshot(ctx.submitter, order, %{"approvals_after" => second_approval})
+             snapshot(ctx.submitter, order, %{approvals_after: second_approval})
 
     assert %{
              "trouble" => @empty_page,
@@ -234,9 +234,9 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              }
            } =
              snapshot(ctx.submitter, order, %{
-               "asks_after" => "ask_7zzzzzzzzzzzzzzzzzzzzzzzzz",
-               "approvals_after" => "ffffffff-ffff-4fff-bfff-ffffffffffff",
-               "trouble_after" => "wi_7zzzzzzzzzzzzzzzzzzzzzzzzz"
+               asks_after: "ask_7zzzzzzzzzzzzzzzzzzzzzzzzz",
+               approvals_after: "ffffffff-ffff-4fff-bfff-ffffffffffff",
+               trouble_after: "wi_7zzzzzzzzzzzzzzzzzzzzzzzzz"
              })
   end
 
@@ -289,7 +289,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
                ],
                "next_after" => nil
              }
-           } = snapshot(ctx.submitter, order, %{"limit" => 1})
+           } = snapshot(ctx.submitter, order, %{limit: 1})
 
     since = DateTime.to_iso8601(@early)
     silence = %{"since" => since, "run" => 1, "heard_at" => since}
@@ -321,7 +321,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
            } = snapshot(ctx.submitter, order)
 
     assert %{"trouble" => @empty_page} =
-             snapshot(ctx.submitter, order, %{"limit" => 1, "trouble_after" => grandchild})
+             snapshot(ctx.submitter, order, %{limit: 1, trouble_after: grandchild})
 
     # Terminal items can retain old projections. A Session alone is not Runtime Actual.
     update_item(grandchild, state: "accepted", ended_at: DateTime.utc_now())
@@ -564,21 +564,24 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
   test "the entry refreshes credentials and accepts only Order IDs", ctx do
     %{order: order, root: root} = submit(ctx)
-    args = %{"work_order_id" => order}
+    params = %{work_order_id: order, limit: 50}
 
     for id <- [root, Ecto.UUID.generate()] do
       assert_raise Ecto.NoResultsError, fn ->
-        Snapshot.get(ctx.submitter, %{"work_order_id" => id})
+        Snapshot.get(ctx.submitter, %{work_order_id: id, limit: 50})
       end
     end
 
     assert {:ok, _} = CrossContext.revoke_token(ctx.owner, ctx.submitter.token_id)
-    assert {:error, :unauthenticated} = Snapshot.get(ctx.submitter, args)
+    assert {:error, :unauthenticated} = Snapshot.get(ctx.submitter, params)
   end
 
-  defp snapshot(scope, order, args \\ %{}) do
+  defp snapshot(scope, order, params \\ %{}) do
     WorkSubscribers.settle(Process.get(:subscribers))
-    assert {:ok, payload} = Snapshot.get(scope, Map.put(args, "work_order_id", order))
+
+    assert {:ok, payload} =
+             Snapshot.get(scope, Map.merge(%{work_order_id: order, limit: 50}, params))
+
     payload |> JSON.encode!() |> JSON.decode!()
   end
 

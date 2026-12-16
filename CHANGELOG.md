@@ -35,6 +35,8 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Make the Customer MCP's answer an Anubis tool component (#266)
+- Make the Customer MCP's get_work_order an Anubis tool component (#263)
 - Make the Customer MCP's list_floors an Anubis tool component (#262)
 - Return the stream version with successful aggregate commands (#260)
 - Serialize aggregate commands and retain state in one process per stream (#258)
@@ -226,6 +228,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Say which ID each path parameter takes in the OpenAPI specs (#269)
 - Release the S3 upload connection before returning a Work Item (#254)
 - Start a new Run when any Runtime Blocker is cleared (#248)
 - Keep the sign-in time when a live page refreshes the user (#238)

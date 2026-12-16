@@ -14,7 +14,7 @@ paths:
       deprecated: false
       operationId: download_input
       parameters:
-        - description: Floor, Revision or Work Item ID
+        - description: Floor or Revision ID
           in: path
           name: id
           required: true
