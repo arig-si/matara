@@ -12,6 +12,7 @@ defmodule MataraWeb.CustomerMcp.Server do
   alias Anubis.Server.Component.Tool
   alias MataraWeb.CustomerMcp.Tools
 
+  component Tools.Answer
   component Tools.GetWorkOrder
   component Tools.ListFloors
 

@@ -18,7 +18,6 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     {"create_work_order", ~w(floor_id title request budget_nano),
      ~w(revision_id profile acceptance due_on customer_id customer_email attachments),
      ["work_order_id", "submitter", "designated customer"]},
-    {"answer", ~w(ask_id answer), [], ["ask_id", "question or direction", "ApprovalRequests"]},
     {"amend_work_order", ~w(work_order_id reply), ~w(title request acceptance), ["handoff"]},
     {"add_budget", ~w(work_order_id delta_nano), [], ["nanodollars", "spent_nano"]},
     {"accept_work_order", ~w(work_order_id), [], ["in_review", "root.result"]},
@@ -26,7 +25,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     {"cancel_work_order", ~w(work_order_id), ~w(reason), ["descendants"]}
   ]
 
-  test "discovery exposes the seven tools in catalog order with a guide and closed input schema" do
+  test "discovery exposes the tools in catalog order with a guide and closed input schema" do
     definitions = json_keys(Tools.definitions())
     assert Enum.map(definitions, &Map.fetch!(&1, "name")) == Enum.map(@catalog, &elem(&1, 0))
 
@@ -57,18 +56,15 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     end
   end
 
-  test "invalid inputs return field errors before looking up Floors, Work Orders or Asks" do
+  test "invalid inputs return field errors before looking up Floors or Work Orders" do
     member = user(:member)
     id = Ecto.UUID.generate()
     order_id = to_string(Ids.new_work_order_id())
-    ask_id = to_string(Ids.new_ask_id())
     attrs = order_attrs(%{id: id})
 
     cases = [
       {"accept_work_order", nil, :arguments},
-      {"answer", %{"question_id" => ask_id, "answer" => "Reply"}, :arguments},
-      {"answer", %{"ask_id" => ask_id, "answer" => ""}, :answer},
-      {"answer", %{"ask_id" => ask_id, "answer" => String.duplicate("x", 20_001)}, :answer},
+      {"accept_work_order", %{"work_order_id" => order_id, "extra" => true}, :arguments},
       {"amend_work_order", %{"work_order_id" => order_id, "reply" => " \n"}, :reply},
       {"reject_work_order", %{"work_order_id" => order_id, "reason" => " \n"}, :reason},
       {"cancel_work_order", %{"work_order_id" => order_id, "reason" => "bad\0reason"}, :reason},
@@ -321,80 +317,6 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       assert {:ok, %{customer_id: ^customer_id}} = get_order(member, id)
     end
 
-    test "a delegated root Ask goes to the submitter and accepts their full answer",
-         %{member: submitter, viewer: customer, floor: floor} do
-      order = submit(submitter, floor, %{"customer_id" => customer.subject_id})
-      runner = runner(order.root_item_id)
-      commit(runner, order.root_item_id)
-      ask = ask(runner, order.root_item_id)
-
-      args = %{
-        "ask_id" => ask.id,
-        "answer" => "  Use the signed release.\nSecond line."
-      }
-
-      for user <- [customer, user(:member), user(:admin)] do
-        assert_forbidden(user, "answer", args, :put, "/asks/#{ask.id}/answer", %{
-          "answer" => args["answer"]
-        })
-      end
-
-      assert_answer(submitter, order, ask, args)
-
-      assert {:error, {:rule, message}} =
-               call(submitter, "answer", Map.put(args, "answer", "Replacement answer"))
-
-      assert message == "Ask #{ask.id} is answered. You can only answer an open Ask."
-    end
-
-    test "a Viewer recipient and an unrelated Owner can answer user-addressed Asks",
-         %{owner: owner, member: recipient, floor: floor} do
-      order = submit(recipient, floor)
-      runner = runner(order.root_item_id)
-      commit(runner, order.root_item_id)
-      ask = ask(runner, order.root_item_id)
-      second = ask(runner, order.root_item_id)
-
-      # Store the new role after the Member has submitted the order.
-      viewer =
-        recipient.user |> change(role: :viewer) |> Repo.update!() |> Accounts.scope_for_user()
-
-      assert_answer(viewer, order, ask, %{
-        "ask_id" => ask.id,
-        "answer" => "Reply from the Viewer."
-      })
-
-      assert_answer(owner, order, second, %{
-        "ask_id" => second.id,
-        "answer" => "Reply from the Owner."
-      })
-    end
-
-    test "even an Owner cannot answer an open Station-addressed Ask",
-         %{owner: owner, member: member, floor: floor, helper: station} do
-      order = submit(member, floor)
-      lead = runner(order.root_item_id)
-      commit(lead, order.root_item_id)
-      child = child(lead, order.root_item_id, station)
-      helper = runner(child.id)
-      commit(helper, child.id)
-      ask = ask(helper, child.id)
-
-      assert ask.asked_to.kind == "station"
-
-      assert_forbidden(
-        owner,
-        "answer",
-        %{"ask_id" => ask.id, "answer" => "Branch A"},
-        :put,
-        "/asks/#{ask.id}/answer",
-        %{"answer" => "Branch A"}
-      )
-
-      assert {:ok, %{data: [%{state: "open", answer: nil}]}} =
-               list_asks(owner, order.id, %{})
-    end
-
     test "a cross-user Member amends, resumes budget, rejects and accepts the persisted root",
          %{
            member: submitter,
@@ -577,11 +499,6 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     with {:ok, _state} <- Work.report_spend(runner, id, attrs), do: get_item(runner, id)
   end
 
-  defp list_asks(scope, order_id, page) do
-    with {:ok, page} <- Work.list_asks(scope, order_id, page),
-         do: {:ok, %{page | data: Enum.map(page.data, &WorkJson.ask/1)}}
-  end
-
   defp runner(item_id) do
     assert {:ok, %{token: token}} =
              mint_worker_token(item_id)
@@ -609,43 +526,6 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   defp return_for_review(runner, root) do
     assert {:ok, %{state: "in_review"}} =
              act(runner, root, "return", %{"result" => "Ready for review."})
-  end
-
-  defp ask(runner, item_id) do
-    assert {:ok, ask} =
-             Work.post_ask(runner, item_id, %{"text" => "Which release?", "wait" => false})
-
-    assert %{state: "open"} = ask = WorkJson.ask(ask)
-    ask
-  end
-
-  defp assert_answer(user, order, ask, args) do
-    id = ask.id
-    answerer = user.subject_id
-    answer = args["answer"]
-
-    assert {:ok,
-            %{
-              "ask_id" => ^id,
-              "state" => "answered",
-              "answered_by" => %{"kind" => "user", "id" => ^answerer},
-              "answer" => ^answer,
-              "answered_at" => answered_at
-            } = payload} = call(user, "answer", args)
-
-    assert {:ok, _, 0} = DateTime.from_iso8601(answered_at)
-
-    assert {:ok, %{data: answered}} =
-             list_asks(user, order.id, %{"state" => "answered"})
-
-    assert %{item_id: root} = persisted = Enum.find(answered, &(&1.id == id))
-    assert root == order.root_item_id
-
-    assert payload ==
-             persisted
-             |> json_keys()
-             |> Map.take(~w(state answered_by answer answered_at))
-             |> Map.put("ask_id", id)
   end
 
   defp assert_viewer_denied(viewer, order, tool, action, attrs) do

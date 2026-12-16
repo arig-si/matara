@@ -417,7 +417,7 @@ session ID for the whole session, including when a later SSE response
 includes another ID. Reinitialize if the session is gone.
 
 Send `notifications/initialized` (empty HTTP 202), then `tools/list` to
-discover 19 tools, including `create_repository` and `repositories`.
+discover the tools, including `create_repository` and `repositories`.
 The remote-ACP relay opens an authenticated upstream session with
 `initialize` at version `2025-11-25`, sends `notifications/initialized`, and
 includes the upstream session ID, version and bearer on subsequent calls.
