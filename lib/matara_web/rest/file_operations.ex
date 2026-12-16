@@ -16,20 +16,21 @@ defmodule MataraWeb.Rest.FileOperations do
     409 => "Conflict"
   }
 
-  def page(action, metadata, cursor) do
+  def floor_id, do: Operations.path_parameter(:id, id(), "Floor ID")
+  def revision_id, do: Operations.path_parameter(:id, id(), "Revision ID")
+
+  def page(action, parameters, metadata, cursor) do
     response = Operations.json_response("OK", Operations.page_schema(metadata, cursor))
-    build(action, Operations.pagination_parameters(cursor), 200, response)
+    build(action, parameters ++ Operations.pagination_parameters(cursor), 200, response)
   end
 
-  def upload(action, metadata, properties) do
+  def upload(action, parameters, metadata, properties) do
     body = Operations.request_body(object(properties), "Upload", "multipart/form-data")
     response = Operations.json_response("Created", data_schema(metadata))
-    build(action, [], 201, response, body)
+    build(action, parameters, 201, response, body)
   end
 
-  def download(action, parameter, schema, media_type \\ "*/*") do
-    parameters = [Operations.path_parameter(parameter, schema, "Identifier")]
-
+  def download(action, parameters, media_type \\ "*/*") do
     headers = %{
       "Content-Disposition" => %Header{schema: text()},
       "Content-Length" => %Header{schema: %Schema{type: :integer}},
@@ -41,8 +42,6 @@ defmodule MataraWeb.Rest.FileOperations do
   end
 
   def build(action, parameters, status, response, body \\ nil) do
-    scoped_id = Operations.path_parameter(:id, id(), "Floor or Revision ID")
-    parameters = [scoped_id | parameters]
     Operations.build_operation(action, parameters, status, response, body, @error_descriptions)
   end
 

@@ -228,6 +228,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Declare only the path parameters each file route has (#270)
 - Say which ID each path parameter takes in the OpenAPI specs (#269)
 - Release the S3 upload connection before returning a Work Item (#254)
 - Start a new Run when any Runtime Blocker is cleared (#248)
