@@ -99,6 +99,8 @@ defmodule MataraWeb.Router do
         get "/workbench-providers/:id", WorkbenchProviderController, :show
         patch "/workbench-providers/:id", WorkbenchProviderController, :update
         delete "/workbench-providers/:id", WorkbenchProviderController, :delete
+        get "/workbench-providers/:id/tokens", WorkbenchProviderTokenController, :index
+        post "/workbench-providers/:id/tokens", WorkbenchProviderTokenController, :create
 
         get "/floors", FloorController, :index
         post "/floors", FloorController, :create

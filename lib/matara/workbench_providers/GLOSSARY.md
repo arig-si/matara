@@ -9,3 +9,5 @@ Matara identifies each *Workbench Provider* and records which *Floors* may use i
 **Workbench** — A place where a *Runner* can work with files and run commands.
 
 **Workbench Provider** — A service that supplies *Workbenches* to Matara.
+
+**Workbench Provider Token** — A named credential an Owner issues to a *Workbench Provider*.

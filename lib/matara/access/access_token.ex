@@ -10,6 +10,12 @@ defmodule Matara.Access.AccessToken do
     field :digest, :binary, redact: true
     field :token, :string, virtual: true, redact: true
     field :principal, Principal
+    field :name, :string
+  end
+
+  def issued_at(%__MODULE__{id: id}) do
+    {:ok, <<milliseconds::48, _::80>>} = Ecto.UUID.dump(id)
+    DateTime.from_unix!(milliseconds, :millisecond)
   end
 
   def changeset(token, attrs) do

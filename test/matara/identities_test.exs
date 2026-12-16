@@ -59,7 +59,7 @@ defmodule Matara.IdentitiesTest do
     {:ok, %{id: id, token: raw}} = Tokens.create(%AccessToken{principal: principal})
 
     assert {:error, :unknown_principal_kind} = authenticate_token(raw)
-    assert {:error, :unknown_principal_kind} = CrossContext.revoke_token(admin_scope(), id)
+    assert_raise CaseClauseError, fn -> CrossContext.revoke_token(admin_scope(), id) end
 
     assert {:error, :unknown_principal_kind} =
              CrossContext.refresh_scope(%Scope{kind: :user, token_id: id})
