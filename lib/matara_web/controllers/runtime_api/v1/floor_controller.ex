@@ -6,7 +6,7 @@ defmodule MataraWeb.RuntimeApi.V1.FloorController do
 
   def index(conn, scope, params) do
     with {:ok, page} <- Floors.list_all_floors(scope, page_params(params)),
-         do: render(conn, :index, page: page)
+         do: json(conn, as_page(page))
   end
 
   def open_api_operation(:index), do: Operations.page(:list_runtime_floors, "Floor", [])

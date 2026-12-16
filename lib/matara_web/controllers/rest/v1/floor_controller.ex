@@ -12,26 +12,26 @@ defmodule MataraWeb.Rest.V1.FloorController do
 
   def index(conn, scope, params) do
     with {:ok, page} <- Floors.list_floors(scope, page_params(params)),
-         do: render(conn, :index, page: page)
+         do: json(conn, as_page(page))
   end
 
   def create(conn, scope, _params) do
     with {:ok, floor} <- CrossContext.create_floor(scope, conn.body_params),
-         do: conn |> put_status(:created) |> render(:show, floor: floor)
+         do: conn |> put_status(:created) |> json(as_data(floor))
   end
 
   def update(conn, scope, %{id: id}) do
     floor = Floors.get_floor!(scope, id)
 
     with {:ok, floor} <- CrossContext.update_floor(scope, floor, conn.body_params),
-         do: render(conn, :show, floor: floor)
+         do: json(conn, as_data(floor))
   end
 
   def delete(conn, scope, %{id: id}) do
     floor = Floors.get_floor!(scope, id)
 
     with {:ok, floor} <- CrossContext.delete_floor(scope, floor),
-         do: render(conn, :show, floor: floor)
+         do: json(conn, as_data(floor))
   end
 
   def open_api_operation(:index), do: Operations.page(:list_floors, "Floor", [])
