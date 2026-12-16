@@ -1,23 +1,17 @@
 defmodule Matara.WorkbenchProvidersTest do
   use Matara.DataCase, async: true
 
-  alias Matara.Access.AccessToken
-  alias Matara.Access.Principal
   alias Matara.Access.Scope
-  alias Matara.Access.Tokens
-  alias Matara.CrossContext
   alias Matara.Floors
   alias Matara.WorkbenchProviders
-  alias Matara.WorkbenchProviders.WorkbenchProvider
 
   setup do
     owner = %Scope{kind: :user, role: :owner}
     {:ok, floor} = Floors.create_floor(owner, %{name: "Studio"})
 
-    {:ok, provider_and_token} =
-      WorkbenchProviders.create_workbench_provider(owner, %{"name" => "home"})
+    {:ok, provider} = WorkbenchProviders.create_workbench_provider(owner, %{"name" => "home"})
 
-    Map.merge(provider_and_token, %{owner: owner, floor: floor})
+    %{owner: owner, workbench_provider: provider, floor: floor}
   end
 
   test "only an owner can administer Workbench Providers", %{workbench_provider: provider} do
@@ -30,46 +24,22 @@ defmodule Matara.WorkbenchProvidersTest do
       assert {:error, :forbidden} =
                WorkbenchProviders.update_workbench_provider(scope, provider, %{floor_grants: []})
 
-      assert {:error, :forbidden} =
-               WorkbenchProviders.rotate_workbench_provider_token(scope, provider)
-
       assert {:error, :forbidden} = WorkbenchProviders.delete_workbench_provider(scope, provider)
     end
   end
 
-  test "the shared access token identifies one provider and grants no other API access", ctx do
-    %{workbench_provider: provider, access_token: %{id: token_id, token: raw}} = ctx
-
-    assert {:ok, [%WorkbenchProvider{floor_grants: []}]} =
-             WorkbenchProviders.list_workbench_providers(ctx.owner)
-
-    assert {:ok, token} = Tokens.fetch_by_raw(raw)
-    assert token.principal == %Principal{kind: "workbench_provider", id: provider.id}
-    assert {:ok, ^token_id} = WorkbenchProviders.authenticate_workbench_provider("home", raw)
-    assert :error = WorkbenchProviders.authenticate_workbench_provider("other", raw)
-    assert :error = WorkbenchProviders.authenticate_workbench_provider("home", nil)
-    assert {:error, _} = CrossContext.authenticate_token(raw)
-    assert {:error, _} = CrossContext.authenticate_runtime_token(raw)
-
-    {:ok, runtime} = Tokens.create(%AccessToken{principal: %Principal{kind: "runtime", id: ""}})
-    assert :error = WorkbenchProviders.authenticate_workbench_provider("home", runtime.token)
-  end
-
-  test "invalid and duplicate names do not replace the token", ctx do
-    for name <- ["", "Bad name", "home"] do
+  test "provider names must be present and unique", %{owner: owner} do
+    for name <- ["", "home"] do
       assert {:error, changeset} =
-               WorkbenchProviders.create_workbench_provider(ctx.owner, %{name: name})
+               WorkbenchProviders.create_workbench_provider(owner, %{name: name})
 
       assert errors_on(changeset).name
     end
-
-    assert {:ok, _} =
-             WorkbenchProviders.authenticate_workbench_provider("home", ctx.access_token.token)
   end
 
   test "update replaces floor_grants, omission preserves them and an empty list clears them",
        ctx do
-    %{owner: owner, workbench_provider: provider, floor: studio, access_token: token} = ctx
+    %{owner: owner, workbench_provider: provider, floor: studio} = ctx
     {:ok, other} = Floors.create_floor(owner, %{name: "Other"})
 
     assert {:ok, provider} =
@@ -89,10 +59,10 @@ defmodule Matara.WorkbenchProvidersTest do
     assert remaining == other.id
 
     assert {:ok, provider} =
-             WorkbenchProviders.update_workbench_provider(owner, provider, %{name: "studio"})
+             WorkbenchProviders.update_workbench_provider(owner, provider, %{name: "Home GPU"})
 
     assert [%{floor_id: ^remaining}] = provider.floor_grants
-    assert {:ok, _} = WorkbenchProviders.authenticate_workbench_provider("studio", token.token)
+    assert provider.name == "Home GPU"
 
     assert {:ok, %{floor_grants: []}} =
              WorkbenchProviders.update_workbench_provider(owner, provider, %{floor_grants: []})
@@ -160,30 +130,8 @@ defmodule Matara.WorkbenchProvidersTest do
     assert {:ok, [%{floor_grants: []}]} = WorkbenchProviders.list_workbench_providers(owner)
   end
 
-  test "rotation keeps Floor grants and revokes the previous access token", ctx do
-    %{owner: owner, workbench_provider: provider, access_token: old, floor: floor} = ctx
-
-    {:ok, provider} =
-      WorkbenchProviders.update_workbench_provider(owner, provider, %{
-        floor_grants: [%{floor_id: floor.id}]
-      })
-
-    assert {:ok, current} = WorkbenchProviders.rotate_workbench_provider_token(owner, provider)
-    assert {:error, :not_found} = Tokens.fetch_by_raw(old.token)
-
-    assert {:ok, token_id} =
-             WorkbenchProviders.authenticate_workbench_provider("home", current.token)
-
-    assert token_id == current.id
-
-    assert {:ok, [%{floor_grants: [%{floor_id: granted}]}]} =
-             WorkbenchProviders.list_workbench_providers(owner)
-
-    assert granted == floor.id
-  end
-
-  test "deletion revokes the access token and reusing the name gives no grants", ctx do
-    %{owner: owner, workbench_provider: provider, access_token: old, floor: floor} = ctx
+  test "deleting a provider removes its floor grants", ctx do
+    %{owner: owner, workbench_provider: provider, floor: floor} = ctx
 
     {:ok, provider} =
       WorkbenchProviders.update_workbench_provider(owner, provider, %{
@@ -191,12 +139,7 @@ defmodule Matara.WorkbenchProvidersTest do
       })
 
     assert {:ok, _} = WorkbenchProviders.delete_workbench_provider(owner, provider)
-    assert {:error, :not_found} = Tokens.fetch_by_raw(old.token)
-
-    assert {:error, :not_found} =
-             WorkbenchProviders.rotate_workbench_provider_token(owner, provider)
-
-    {:ok, _} = WorkbenchProviders.create_workbench_provider(owner, %{name: "home"})
-    assert {:ok, [%{floor_grants: []}]} = WorkbenchProviders.list_workbench_providers(owner)
+    assert {:ok, []} = WorkbenchProviders.list_workbench_providers(owner)
+    refute Repo.exists?(Ecto.assoc(provider, :floor_grants))
   end
 end

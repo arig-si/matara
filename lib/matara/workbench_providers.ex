@@ -6,7 +6,6 @@ defmodule Matara.WorkbenchProviders do
   import Matara.Access.Scope, only: [is_owner: 1]
 
   alias Matara.Repo
-  alias Matara.WorkbenchProviders.Credentials
   alias Matara.WorkbenchProviders.WorkbenchProvider
 
   @impl true
@@ -24,14 +23,9 @@ defmodule Matara.WorkbenchProviders do
 
   def create_workbench_provider(scope, attrs) do
     with :ok <- authorize_owner(scope) do
-      Repo.transact(fn ->
-        changeset = WorkbenchProvider.changeset(%WorkbenchProvider{}, attrs)
-
-        with {:ok, provider} <- Repo.insert(changeset),
-             {:ok, token} <- Credentials.issue(provider) do
-          {:ok, %{workbench_provider: provider, access_token: token}}
-        end
-      end)
+      %WorkbenchProvider{}
+      |> WorkbenchProvider.changeset(attrs)
+      |> Repo.insert()
     end
   end
 
@@ -44,15 +38,9 @@ defmodule Matara.WorkbenchProviders do
     end
   end
 
-  def rotate_workbench_provider_token(scope, %WorkbenchProvider{} = provider) do
-    with :ok <- authorize_owner(scope), do: Credentials.rotate(provider)
-  end
-
   def delete_workbench_provider(scope, %WorkbenchProvider{} = provider) do
-    with :ok <- authorize_owner(scope), do: Credentials.revoke_and_delete(provider)
+    with :ok <- authorize_owner(scope), do: Repo.delete(provider)
   end
-
-  defdelegate authenticate_workbench_provider(name, token), to: Credentials, as: :authenticate
 
   defp authorize_owner(scope),
     do: Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope)

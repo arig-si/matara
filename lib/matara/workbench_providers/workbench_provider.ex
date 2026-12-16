@@ -4,7 +4,7 @@ defmodule Matara.WorkbenchProviders.WorkbenchProvider do
 
   import Ecto.Changeset
 
-  alias Matara.Configuration
+  alias Matara.Text
   alias Matara.WorkbenchProviders.FloorGrant
 
   schema "workbench_providers" do
@@ -16,7 +16,7 @@ defmodule Matara.WorkbenchProviders.WorkbenchProvider do
     provider
     |> cast(attrs, [:name])
     |> validate_required(:name)
-    |> Configuration.validate_key(:name)
+    |> Text.validate(:name, 200, :nonempty_string)
     |> unique_constraint(:name)
     |> cast_assoc(:floor_grants)
   end

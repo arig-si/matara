@@ -35,13 +35,10 @@ defmodule Matara.Access.Tokens do
     Repo.all(from token in AccessToken, where: token.principal == ^principal, select: token.id)
   end
 
-  def delete_for(principal),
-    do: delete_tokens(from token in AccessToken, where: token.principal == ^principal)
+  def delete_ids(ids) do
+    {_count, deleted} =
+      Repo.delete_all(from token in AccessToken, where: token.id in ^ids, select: token.id)
 
-  def delete_ids(ids), do: delete_tokens(from token in AccessToken, where: token.id in ^ids)
-
-  defp delete_tokens(query) do
-    {_count, deleted} = Repo.delete_all(select(query, [token], token.id))
     deleted
   end
 
