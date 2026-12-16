@@ -12,6 +12,7 @@
       "Matara.Mailer",
       "Matara.Swoosh.NullAdapter",
       "Matara.Schema",
+      "Matara.OpenApiSchema.*",
       "Matara.Text",
       "Matara.Input",
       "Matara.Page",
