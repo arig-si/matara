@@ -20,7 +20,6 @@ defmodule Matara.Revisions.UseCases.StationGroups do
       StationGroup
       |> in_revision(revision.id)
       |> Page.paginate_siblings(:parent_group_id, page, &Function.identity/1)
-      |> Page.map_page(&{:ok, group_projection(&1)})
     end
   end
 
@@ -151,7 +150,4 @@ defmodule Matara.Revisions.UseCases.StationGroups do
         Input.refuse(changeset, :root_station_id, "does not exist")
     end
   end
-
-  defp group_projection(group),
-    do: Map.take(group, [:id, :revision_id, :name, :parent_group_id, :root_station_id, :position])
 end

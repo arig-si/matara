@@ -6784,6 +6784,14 @@ components:
       type: object
     Group:
       additionalProperties: false
+      description: A group of Stations in a Revision.
+      example:
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        name: a
+        parent_group_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        position: 0
+        revision_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        root_station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
       properties:
         id:
           format: uuid
@@ -6809,14 +6817,23 @@ components:
           format: uuid
           nullable: true
           type: string
+      readOnly: true
       required:
         - id
+        - revision_id
         - name
         - parent_group_id
-        - position
-        - revision_id
         - root_station_id
+        - position
+      title: GroupResponse
       type: object
+      x-order:
+        - id
+        - revision_id
+        - name
+        - parent_group_id
+        - root_station_id
+        - position
     IssuedToken:
       additionalProperties: false
       properties:

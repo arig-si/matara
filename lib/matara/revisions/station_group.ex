@@ -1,9 +1,37 @@
 defmodule Matara.Revisions.StationGroup do
   @moduledoc false
+  use ExOpenApiUtils
   use Matara.Schema
 
-  import Ecto.Changeset
   import Matara.Configuration
+
+  @uuid %Schema{type: :string, format: :uuid}
+
+  open_api_property(key: :id, schema: @uuid)
+  open_api_property(key: :revision_id, schema: @uuid)
+
+  open_api_property(
+    key: :name,
+    schema: %Schema{
+      type: :string,
+      minLength: 1,
+      maxLength: 64,
+      pattern: "^[a-z][a-z0-9-]*$"
+    }
+  )
+
+  open_api_property(key: :parent_group_id, schema: %{@uuid | nullable: true})
+  open_api_property(key: :root_station_id, schema: %{@uuid | nullable: true})
+
+  open_api_property(
+    key: :position,
+    schema: %Schema{
+      type: :integer,
+      format: :int64,
+      minimum: 0,
+      maximum: 9_223_372_036_854_775_807
+    }
+  )
 
   schema "station_groups" do
     belongs_to :revision, Matara.Revisions.Revision
@@ -12,6 +40,13 @@ defmodule Matara.Revisions.StationGroup do
     field :name, :string
     field :position, :integer, default: 0
   end
+
+  open_api_schema(
+    title: "Group",
+    description: "A group of Stations in a Revision.",
+    required: [:id, :revision_id, :name, :parent_group_id, :root_station_id, :position],
+    properties: [:id, :revision_id, :name, :parent_group_id, :root_station_id, :position]
+  )
 
   def create_changeset(group, attrs) do
     group

@@ -2,6 +2,7 @@ defmodule MataraWeb.Rest.Schemas do
   @moduledoc false
   alias Matara.CrossContext
   alias Matara.Extensions.Extension
+  alias Matara.OpenApiSchema.GroupResponse
   alias OpenApiSpex.Reference
   alias OpenApiSpex.Schema
 
@@ -107,7 +108,7 @@ defmodule MataraWeb.Rest.Schemas do
             frozen: boolean()
           })
         ),
-      "Group" => object(Map.merge(group_fields(), %{id: id(), revision_id: id()})),
+      "Group" => %{GroupResponse.schema() | additionalProperties: false},
       "Station" => station_response(),
       "Profile" => object(profile_fields(), Map.keys(profile_fields()) -- [:harness_settings]),
       "StationSetup" =>

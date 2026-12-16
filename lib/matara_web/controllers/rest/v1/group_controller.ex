@@ -9,8 +9,10 @@ defmodule MataraWeb.Rest.V1.GroupController do
 
   plug :require_json_object
 
-  def index(conn, scope, %{id: id} = params),
-    do: respond(conn, Revisions.list_groups(scope, id, page_params(params)))
+  def index(conn, scope, %{id: id} = params) do
+    with {:ok, page} <- Revisions.list_groups(scope, id, page_params(params)),
+         do: render(conn, :index, page: page)
+  end
 
   def create(conn, scope, %{id: id}) do
     revision = Revisions.get_revision!(scope, id)
