@@ -3,9 +3,9 @@ defmodule EventSourcing.EventHandlerTest do
 
   import ExUnit.CaptureLog
 
-  alias EventSourcing.EventData
   alias EventSourcing.EventHandler
   alias EventSourcing.Subscription
+  alias EventStoreCase.Counter
 
   @partition "handler-test"
   @stream "handler-counter"
@@ -13,8 +13,7 @@ defmodule EventSourcing.EventHandlerTest do
 
   setup do
     {:ok, id} = EventStore.create_partition(@partition)
-    events = for n <- 1..3, do: %EventData{event_type: "added", data: %{"n" => n}}
-    {:ok, 3} = EventStore.append(@stream, :no_stream, events, partition_id: id)
+    {:ok, _} = Counter.add(@stream, [1, 2, 3], partition_id: id)
     :ok
   end
 
