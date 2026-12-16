@@ -148,9 +148,12 @@ defmodule Matara.Runtime.ApprovalsTest do
                raise_request(ctx, %{"run" => 9_223_372_036_854_775_808})
     end
 
-    test "closes the waiting requests of older Runs when its token is minted", ctx do
+    test "closes the waiting requests of older Runs in the background", ctx do
       {:ok, :created, older} = raise_request(ctx)
       assert {:ok, _token} = Runtime.mint_runner_token(Scope.system(), ctx.root, %{"run" => 2})
+
+      assert %{state: "waiting"} = Repo.get!(ApprovalRequest, older.id)
+      assert %{success: 1} = Oban.drain_queue(queue: :default, with_safety: false)
 
       assert %{state: "closed", close_reason: "session_lost"} =
                Repo.get!(ApprovalRequest, older.id)

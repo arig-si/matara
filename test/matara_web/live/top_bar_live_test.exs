@@ -94,7 +94,7 @@ defmodule MataraWeb.TopBarLiveTest do
   end
 
   defp runner(%{root_item_id: root}) do
-    assert {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), root, %{"run" => 1})
+    assert {:ok, %{token: token}} = mint_worker_token(root)
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
   end

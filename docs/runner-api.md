@@ -43,7 +43,7 @@ The token names the runner of the Work Item, not a generation: the runner sends
 its generation in the body or query of the calls that need one. A runner resumed
 under a newer generation keeps its token. Minting assigns the runner as the
 Worker of the Work Item and records the generation, so calls before any report
-already see it. It revokes the item's earlier tokens, which then receive 401.
+already see it. A background job revokes the item's earlier tokens, which then receive 401.
 Minting for a generation below the recorded one returns 409. Extension calls
 carry the recorded generation.
 

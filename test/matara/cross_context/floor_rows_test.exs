@@ -2,13 +2,11 @@ defmodule Matara.CrossContext.FloorRowsTest do
   use MataraWeb.ConnCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views
   alias Matara.WorkSubscribers
@@ -55,7 +53,7 @@ defmodule Matara.CrossContext.FloorRowsTest do
     assert {:ok, _} = Work.act(ctx.scope, cancelled.root_item_id, "cancel", %{})
 
     assert {:ok, %{token: token}} =
-             Runtime.mint_runner_token(Scope.system(), asked.root_item_id, %{"run" => 1})
+             mint_worker_token(asked.root_item_id)
 
     assert {:ok, runner} = CrossContext.authenticate_token(token)
 

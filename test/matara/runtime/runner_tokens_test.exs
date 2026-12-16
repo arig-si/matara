@@ -88,30 +88,29 @@ defmodule Matara.Runtime.RunnerTokensTest do
   end
 
   describe "mint_runner_token/3" do
-    test "mints a token for the Runner of the Work Item and assigns it as the Worker",
-         ctx do
+    test "issues credentials without assigning a Worker", ctx do
       before = version(ctx.work_order)
 
       assert %AccessToken{principal: principal} = mint_token(ctx, 3)
       assert principal == %Principal{kind: "runner", id: ctx.root}
-      assert version(ctx.work_order) == before + 1
-      assert Repo.get!(WorkItem, ctx.root).worker == "runner:#{ctx.root}"
-
-      mint_token(ctx, 4)
-      assert version(ctx.work_order) == before + 1
+      assert version(ctx.work_order) == before
+      assert is_nil(Repo.get!(WorkItem, ctx.root).worker)
     end
 
-    test "revokes the Work Item's earlier tokens", ctx do
+    test "revokes earlier tokens in the background", ctx do
       old = mint_token(ctx, 3)
       Tokens.subscribe(old.id)
       new = mint_token(ctx, 3)
 
+      assert {:ok, _} = Tokens.fetch(old.id)
+      assert %{success: 2} = Oban.drain_queue(queue: :default, with_safety: false)
       assert_receive :token_revoked
       assert {:error, :not_found} = Tokens.fetch(old.id)
       assert {:ok, _} = Tokens.fetch(new.id)
     end
 
     test "refuses a late mint for an earlier Run and keeps the later Worker", ctx do
+      worker_scope(ctx.root)
       mint_token(ctx, 4)
       before = version(ctx.work_order)
       tokens = Repo.aggregate(AccessToken, :count)
@@ -172,6 +171,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
     end
 
     test "gives a scope that acts as the Work Item's supplier", ctx do
+      worker_scope(ctx.root)
       {:ok, scope} = Runtime.authenticate_runner_token(mint_token(ctx))
 
       assert {:ok, _} =

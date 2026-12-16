@@ -253,6 +253,10 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
       request = raise_request(ctx.packer)
       {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
       {:ok, _} = Work.return_work_item(ctx.supplier, ctx.root, %{"result" => "Done"})
+      settle(ctx)
+
+      assert {:ok, %{state: "waiting"}} = read(ctx, request)
+
       {:ok, _} = Work.accept_work_item(ctx.member, ctx.root, %{})
       settle(ctx)
 
@@ -276,6 +280,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
       other_item = raise_request(ctx.packer)
       CrossContext.subscribe_history(ctx.member, ctx.work_order_id)
       {:ok, _} = Runtime.mint_runner_token(Scope.system(), ctx.root, %{"run" => 2})
+      assert %{success: 1} = Oban.drain_queue(queue: :default, with_safety: false)
 
       assert {:ok, %{state: "closed", close_reason: "session_lost"}} = read(ctx, request)
       assert {:ok, %{state: "waiting"}} = read(ctx, other_item)

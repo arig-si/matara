@@ -612,7 +612,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   defp station_of(item), do: Repo.get!(WorkItem, TypeID.from_string!(item)).station_id
 
   defp runner(item) do
-    assert {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), item, %{"run" => 1})
+    assert {:ok, %{token: token}} = mint_worker_token(item)
     assert {:ok, scope} = authenticate_token(token)
     scope
   end
