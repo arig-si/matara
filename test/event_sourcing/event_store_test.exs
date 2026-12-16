@@ -16,28 +16,29 @@ defmodule EventSourcing.EventStoreTest do
       {:ok, [{:added, 3}]}
     end
 
-    assert {:ok, 3} = EventStore.execute(ctx.stream, Counter.aggregate(), action, ctx.opts)
+    assert {:ok, 3, 1} = EventStore.execute(ctx.stream, Counter.aggregate(), action, ctx.opts)
     assert_received {:running, pid}
     refute pid == self()
-    assert {:ok, 6} = EventStore.execute(ctx.stream, Counter.aggregate(), action, ctx.opts)
+    assert {:ok, 6, 2} = EventStore.execute(ctx.stream, Counter.aggregate(), action, ctx.opts)
     assert_received {:running, ^pid}
 
     GenServer.stop(pid)
 
-    assert {:ok, 9} = EventStore.execute(ctx.stream, Counter.aggregate(), action, ctx.opts)
+    assert {:ok, 9, 3} = EventStore.execute(ctx.stream, Counter.aggregate(), action, ctx.opts)
     assert_received {:running, next}
     refute pid == next
   end
 
   test "rebuilds the stored state and version independently of a running aggregate", ctx do
     assert {0, 0} = EventStore.rebuild(ctx.stream, Counter.aggregate())
-    {:ok, 6} = Counter.add(ctx.stream, [1, 2, 3], ctx.opts)
+    assert {:ok, 6, 3} = Counter.add(ctx.stream, [1, 2, 3], ctx.opts)
+    assert {:ok, 6, 3} = Counter.add(ctx.stream, [], ctx.opts)
     assert {6, 3} = EventStore.rebuild(ctx.stream, Counter.aggregate())
   end
 
   describe "read/3 and stream/3" do
     setup %{stream: stream, opts: opts} do
-      {:ok, _} = Counter.add(stream, 1..5, opts)
+      {:ok, _, _} = Counter.add(stream, 1..5, opts)
       :ok
     end
 

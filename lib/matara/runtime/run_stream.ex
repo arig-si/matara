@@ -16,7 +16,10 @@ defmodule Matara.Runtime.RunStream do
       projections: projections ++ [&CurrentRun.project/2]
     ]
 
-    EventStore.execute(to_string(work_item_id), aggregate(work_item_id), action, opts)
+    with {:ok, runs, _version} <-
+           EventStore.execute(to_string(work_item_id), aggregate(work_item_id), action, opts) do
+      {:ok, runs}
+    end
   end
 
   def rebuild(work_item_id) do

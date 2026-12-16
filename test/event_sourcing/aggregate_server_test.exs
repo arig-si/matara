@@ -28,7 +28,7 @@ defmodule EventSourcing.AggregateServerTest do
       |> Task.async_stream(fn _ ->
         AggregateServer.execute(server, Counter.add_action([1]), ctx.opts)
       end)
-      |> Enum.map(fn {:ok, {:ok, total}} -> total end)
+      |> Enum.map(fn {:ok, {:ok, total, _version}} -> total end)
 
     assert Enum.sort(results) == Enum.to_list(1..10)
     assert {10, 10} = EventStore.rebuild(ctx.stream, @counter)
@@ -46,17 +46,17 @@ defmodule EventSourcing.AggregateServerTest do
     }
 
     competitor = start_counter(ctx.stream)
-    {:ok, 2} = AggregateServer.execute(competitor, Counter.add_action([2]), ctx.opts)
+    {:ok, 2, 1} = AggregateServer.execute(competitor, Counter.add_action([2]), ctx.opts)
 
     server = start_counter(ctx.stream, counter)
-    assert {:ok, 5} = AggregateServer.execute(server, Counter.add_action([3]), ctx.opts)
+    assert {:ok, 5, 2} = AggregateServer.execute(server, Counter.add_action([3]), ctx.opts)
     assert_received {:decoded, 1}
-    assert {:ok, 9} = AggregateServer.execute(server, Counter.add_action([4]), ctx.opts)
+    assert {:ok, 9, 3} = AggregateServer.execute(server, Counter.add_action([4]), ctx.opts)
     refute_received {:decoded, _}
 
     retry_opts = Keyword.put(ctx.opts, :attempts, 2)
-    assert {:ok, 14} = AggregateServer.execute(competitor, Counter.add_action([5]), retry_opts)
-    assert {:ok, 20} = AggregateServer.execute(server, Counter.add_action([6]), retry_opts)
+    assert {:ok, 14, 4} = AggregateServer.execute(competitor, Counter.add_action([5]), retry_opts)
+    assert {:ok, 20, 5} = AggregateServer.execute(server, Counter.add_action([6]), retry_opts)
     assert_received {:decoded, 4}
     refute_received {:decoded, _}
   end
@@ -65,7 +65,7 @@ defmodule EventSourcing.AggregateServerTest do
     server = start_counter(ctx.stream)
     ref = Process.monitor(server)
     opts = Keyword.put(ctx.opts, :idle_timeout, 50)
-    assert {:ok, 3} = AggregateServer.execute(server, Counter.add_action([3]), opts)
+    assert {:ok, 3, 1} = AggregateServer.execute(server, Counter.add_action([3]), opts)
     assert_receive {:DOWN, ^ref, :process, ^server, :normal}, 1_000
   end
 
@@ -83,13 +83,13 @@ defmodule EventSourcing.AggregateServerTest do
 
     racing = fn total ->
       if total < 10,
-        do: {:ok, _} = AggregateServer.execute(competitor, Counter.add_action([5]), ctx.opts)
+        do: {:ok, _, _} = AggregateServer.execute(competitor, Counter.add_action([5]), ctx.opts)
 
       {:ok, [{:added, total + 1}]}
     end
 
     opts = Keyword.put(ctx.opts, :attempts, 3)
-    assert {:ok, 21} = AggregateServer.execute(server, racing, opts)
+    assert {:ok, 21, 3} = AggregateServer.execute(server, racing, opts)
     assert {21, 3} = EventStore.rebuild(ctx.stream, @counter)
   end
 
@@ -98,7 +98,7 @@ defmodule EventSourcing.AggregateServerTest do
     competitor = start_counter(ctx.stream)
 
     always_racing = fn total ->
-      {:ok, _} = AggregateServer.execute(competitor, Counter.add_action([1]), ctx.opts)
+      {:ok, _, _} = AggregateServer.execute(competitor, Counter.add_action([1]), ctx.opts)
       {:ok, [{:added, total}]}
     end
 
@@ -108,7 +108,7 @@ defmodule EventSourcing.AggregateServerTest do
              AggregateServer.execute(server, always_racing, limited)
 
     assert {3, 3} = EventStore.rebuild(ctx.stream, @counter)
-    assert {:ok, 4} = AggregateServer.execute(server, Counter.add_action([1]), ctx.opts)
+    assert {:ok, 4, 4} = AggregateServer.execute(server, Counter.add_action([1]), ctx.opts)
   end
 
   describe "execute/3 with projections" do
@@ -135,15 +135,17 @@ defmodule EventSourcing.AggregateServerTest do
     defp seen, do: List.flatten(Repo.query!("SELECT n FROM counter_view ORDER BY n").rows)
 
     test "writes each event's projection before the append, in the same transaction", ctx do
-      assert {:ok, 3} = AggregateServer.execute(ctx.server, Counter.add_action([1, 2]), ctx.opts)
+      assert {:ok, 3, 2} =
+               AggregateServer.execute(ctx.server, Counter.add_action([1, 2]), ctx.opts)
+
       assert seen() == [1, 2]
       assert {3, 2} = EventStore.rebuild(ctx.stream, @counter)
     end
 
     test "only the winning command leaves a projection", ctx do
-      {:ok, 0} = AggregateServer.execute(ctx.server, Counter.add_action([]), ctx.opts)
+      {:ok, 0, 0} = AggregateServer.execute(ctx.server, Counter.add_action([]), ctx.opts)
       competitor = start_counter(ctx.stream)
-      {:ok, 5} = AggregateServer.execute(competitor, Counter.add_action([5]), ctx.opts)
+      {:ok, 5, 1} = AggregateServer.execute(competitor, Counter.add_action([5]), ctx.opts)
 
       assert {:error, {:event_store, :stream}, :wrong_expected_version,
               %{{:counter_view, 1} => 1}} =
@@ -159,12 +161,12 @@ defmodule EventSourcing.AggregateServerTest do
 
       assert seen() == []
       assert {0, 0} = EventStore.rebuild(ctx.stream, @counter)
-      assert {:ok, 2} = AggregateServer.execute(ctx.server, Counter.add_action([2]), ctx.opts)
+      assert {:ok, 2, 1} = AggregateServer.execute(ctx.server, Counter.add_action([2]), ctx.opts)
       assert seen() == [2]
     end
 
     test "projects nothing when the action decides no events", ctx do
-      assert {:ok, 0} = AggregateServer.execute(ctx.server, Counter.add_action([]), ctx.opts)
+      assert {:ok, 0, 0} = AggregateServer.execute(ctx.server, Counter.add_action([]), ctx.opts)
       assert seen() == []
       assert {0, 0} = EventStore.rebuild(ctx.stream, @counter)
     end
