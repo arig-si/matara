@@ -1,11 +1,16 @@
 defmodule ACP.Connection do
-  @moduledoc "A line stream backed by a local port or a caller-supplied transport."
+  @moduledoc "An ACP connection over stdio or a caller-supplied stream."
 
   @max_frame_bytes 1_048_576
 
   def with_transport({:stream, connect}, opts, fun) do
-    {id, write} = connect.()
-    fun.(%{id: id, exit_source: Keyword.get(opts, :exit_source, id), write: write})
+    {transport_id, write} = connect.()
+
+    fun.(%{
+      transport_id: transport_id,
+      exit_source: Keyword.get(opts, :exit_source, transport_id),
+      write: write
+    })
   end
 
   def with_transport({:local, executable, args}, opts, fun) do
@@ -24,7 +29,7 @@ defmodule ACP.Connection do
 
     try do
       fun.(%{
-        id: port,
+        transport_id: port,
         exit_source: Keyword.get(opts, :exit_source, port),
         write: &send_line(port, &1)
       })
@@ -58,59 +63,69 @@ defmodule ACP.Connection do
     end
   end
 
-  def read(%{id: id, exit_source: source}, timeout) do
+  def read(%{transport_id: transport_id, exit_source: exit_source}, timeout) do
     receive do
       :interrupt_acp ->
         :interrupted
 
-      {exit, {:exit_status, code}} when exit in [id, source] ->
+      {exit, {:exit_status, code}} when exit in [transport_id, exit_source] ->
         {:error, {:exit, code}}
 
-      {^id, {:data, {:eol, line}}} when byte_size(line) <= @max_frame_bytes ->
-        decode(line)
+      {^transport_id, {:data, {:eol, line}}} when byte_size(line) <= @max_frame_bytes ->
+        decode_message(line)
 
-      {^id, {:data, {kind, _}}} when kind in [:noeol, :eol] ->
+      {^transport_id, {:data, {kind, _}}} when kind in [:noeol, :eol] ->
         {:error, :too_large}
     after
       timeout -> {:error, :timeout}
     end
   end
 
-  def await_interrupt(%{id: id, exit_source: source}, timeout) do
+  def await_interrupt(%{transport_id: transport_id, exit_source: exit_source}, timeout) do
     receive do
-      :interrupt_acp -> :interrupted
-      {exit, {:exit_status, code}} when exit in [id, source] -> {:error, {:exit, code}}
+      :interrupt_acp ->
+        :interrupted
+
+      {exit, {:exit_status, code}} when exit in [transport_id, exit_source] ->
+        {:error, {:exit, code}}
     after
       timeout -> :timeout
     end
   end
 
-  defp decode(line) do
+  defp decode_message(line) do
     case JSON.decode(line) do
-      {:ok, %{"jsonrpc" => "2.0"} = message} -> frame(message)
+      {:ok, %{"jsonrpc" => "2.0"} = message} -> classify_message(message)
       _ -> {:error, :invalid_response}
     end
   end
 
-  defp frame(%{"method" => method} = message)
+  defp classify_message(%{"method" => method} = message)
        when is_binary(method) and not is_map_key(message, "result") and
               not is_map_key(message, "error") do
     params = Map.get(message, "params", %{})
 
     case Map.fetch(message, "id") do
-      {:ok, id} when is_integer(id) or is_binary(id) -> {:request, method, params, id}
-      :error -> {:notification, method, params}
-      _ -> {:error, :invalid_response}
+      {:ok, request_id} when is_integer(request_id) or is_binary(request_id) ->
+        {:request, method, params, request_id}
+
+      :error ->
+        {:notification, method, params}
+
+      _ ->
+        {:error, :invalid_response}
     end
   end
 
-  defp frame(%{"id" => id, "result" => result} = message)
+  defp classify_message(%{"id" => request_id, "result" => result} = message)
        when not is_map_key(message, "error") and not is_map_key(message, "method"),
-       do: {:result, result, id}
+       do: {:result, result, request_id}
 
-  defp frame(%{"id" => id, "error" => %{"code" => code} = error} = message)
-       when is_integer(code) and not is_map_key(message, "result") and
-              not is_map_key(message, "method"), do: {:error, error, id}
+  defp classify_message(
+         %{"id" => request_id, "error" => %{"code" => error_code} = error} = message
+       )
+       when is_integer(error_code) and not is_map_key(message, "result") and
+              not is_map_key(message, "method"), do: {:error, error, request_id}
 
-  defp frame(_), do: {:error, :invalid_response}
+  defp classify_message(_), do: {:error, :invalid_response}
 end

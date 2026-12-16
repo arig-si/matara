@@ -3,73 +3,82 @@ defmodule ACP.SessionSettingsTest do
 
   alias ACP.SessionSettings
 
-  defp select(category, current, allowed) do
+  defp config_option(category, current_value, values) do
     %{
       "type" => "select",
       "id" => "adapter-" <> category,
       "category" => category,
-      "currentValue" => current,
-      "options" => Enum.map(allowed, &%{"value" => &1})
+      "currentValue" => current_value,
+      "options" => Enum.map(values, &%{"value" => &1})
     }
   end
 
-  test "metadata accompanies the session and unsupported instructions fall back to the caller" do
-    config = %SessionSettings{instructions: "Record audio", metadata: %{example: true}}
-    hello = %{"agentCapabilities" => %{"sessionCapabilities" => %{"systemPrompt" => %{}}}}
+  test "new session requests include metadata and fall back when the agent lacks system prompt support" do
+    settings = %SessionSettings{system_prompt: "Record audio", meta: %{example: true}}
+    session_capabilities = %{"systemPrompt" => %{}}
 
     assert {%{
               _meta: %{example: true},
               systemPrompt: %{mode: "append", content: [%{text: "Record audio"}]}
             }, nil} =
-             SessionSettings.prepare(config, hello, %{})
+             SessionSettings.new_session_request(settings, session_capabilities, %{})
 
     assert {%{_meta: %{example: true}}, "Record audio"} =
-             SessionSettings.prepare(config, %{}, %{})
+             SessionSettings.new_session_request(settings, %{}, %{})
   end
 
   test "selection by id is independent of the advertised category" do
-    option = select("quality", "high", ["high"])
-    config = %SessionSettings{selections: [{{"id", "adapter-quality"}, "high"}]}
+    option = config_option("quality", "high", ["high"])
+    settings = %SessionSettings{config_selections: [{{"id", "adapter-quality"}, "high"}]}
 
     assert :ok =
-             SessionSettings.configure(config, %{"configOptions" => [option]}, fn _, _ ->
+             SessionSettings.apply_config_options(settings, [option], fn _, _ ->
                flunk()
              end)
   end
 
   test "the next setting uses the options returned after the model changed" do
-    config = %SessionSettings{
-      selections: [{{"category", "model"}, "audio"}, {{"category", "thought_level"}, "high"}]
+    settings = %SessionSettings{
+      config_selections: [
+        {{"category", "model"}, "audio"},
+        {{"category", "thought_level"}, "high"}
+      ]
     }
 
-    initial = select("model", "default", ["audio"])
-    model = select("model", "audio", ["audio"])
-    effort = select("thought_level", "low", ["low", "high"])
+    initial = config_option("model", "default", ["audio"])
+    model = config_option("model", "audio", ["audio"])
+    thought_level = config_option("thought_level", "low", ["low", "high"])
 
-    set = fn
+    set_config_option = fn
       "adapter-model", "audio" ->
-        {:ok, %{"configOptions" => [model, effort]}, "", nil}
+        {:ok, %{"configOptions" => [model, thought_level]}, "", nil}
 
       "adapter-thought_level", "high" ->
-        {:ok, %{"configOptions" => [model, %{effort | "currentValue" => "high"}]}, "", nil}
+        {:ok, %{"configOptions" => [model, %{thought_level | "currentValue" => "high"}]}, "", nil}
     end
 
-    assert :ok = SessionSettings.configure(config, %{"configOptions" => [initial]}, set)
+    assert :ok = SessionSettings.apply_config_options(settings, [initial], set_config_option)
   end
 
   test "refuse missing options and false confirmations" do
-    config = %SessionSettings{selections: [{{"category", "model"}, "audio"}]}
+    settings = %SessionSettings{config_selections: [{{"category", "model"}, "audio"}]}
 
-    for options <- [nil, [], [select("model", "default", ["other"])]] do
+    for options <- [nil, [], [config_option("model", "default", ["other"])]] do
       assert {:unsupported, _} =
-               SessionSettings.configure(config, %{"configOptions" => options}, fn _, _ ->
+               SessionSettings.apply_config_options(settings, options, fn _, _ ->
                  flunk("unsupported value")
                end)
     end
 
-    response = %{"configOptions" => [select("model", "default", ["audio"])]}
+    set_session_config_option_response = %{
+      "configOptions" => [config_option("model", "default", ["audio"])]
+    }
 
     assert {:unsupported, _} =
-             SessionSettings.configure(config, response, fn _, _ -> {:ok, response, "", nil} end)
+             SessionSettings.apply_config_options(
+               settings,
+               set_session_config_option_response["configOptions"],
+               fn _, _ -> {:ok, set_session_config_option_response, "", nil} end
+             )
   end
 end

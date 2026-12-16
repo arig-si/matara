@@ -1,73 +1,88 @@
 defmodule ACP.SessionSettings do
-  @moduledoc "The settings that a Harness must confirm before its first Turn."
+  @moduledoc "Client preferences for session creation and configuration."
 
-  defstruct [:title, :instructions, :metadata, selections: []]
+  defstruct [:title, :system_prompt, :meta, config_selections: []]
 
-  def prepare(%__MODULE__{} = settings, hello, params) do
-    params = if settings.metadata, do: Map.put(params, :_meta, settings.metadata), else: params
-    capability = get_in(hello, ["agentCapabilities", "sessionCapabilities", "systemPrompt"])
+  def new_session_request(%__MODULE__{} = settings, session_capabilities, params) do
+    params = if settings.meta, do: Map.put(params, :_meta, settings.meta), else: params
 
-    case settings.instructions do
-      text when is_map(capability) and text not in [nil, ""] ->
-        prompt = %{mode: "append", content: [%{type: "text", text: text}]}
-        {Map.put(params, :systemPrompt, prompt), nil}
+    case {session_capabilities["systemPrompt"], settings.system_prompt} do
+      {system_prompt_capabilities, text}
+      when is_map(system_prompt_capabilities) and text not in [nil, ""] ->
+        system_prompt = %{mode: "append", content: [%{type: "text", text: text}]}
+        {Map.put(params, :systemPrompt, system_prompt), nil}
 
-      text ->
+      {_, text} ->
         {params, text}
     end
   end
 
-  def configure(%__MODULE__{selections: selections}, response, set) do
-    configure_options(selections, response["configOptions"], set, [])
+  def apply_config_options(%__MODULE__{} = settings, config_options, set_config_option) do
+    apply_selections(settings.config_selections, config_options, set_config_option, [])
   end
 
-  defp configure_options([], _, _, _), do: :ok
+  defp apply_selections([], _, _, _), do: :ok
 
-  defp configure_options([{selector, value} = choice | rest], options, set, applied) do
-    with %{"id" => id, "type" => "select"} = option when is_binary(id) <- find(options, selector),
-         {:ok, updated} <- select(option, value, options, set),
-         true <-
-           Enum.all?([choice | applied], fn {k, v} ->
-             match?(%{"currentValue" => ^v}, find(updated, k))
-           end) do
-      configure_options(rest, updated, set, [choice | applied])
+  defp apply_selections(
+         [{selector, value} = selection | remaining],
+         config_options,
+         set_config_option,
+         applied
+       ) do
+    with %{"id" => config_id, "type" => "select"} = config_option when is_binary(config_id) <-
+           find_config_option(config_options, selector),
+         {:ok, updated_options} <-
+           select_value(config_option, value, config_options, set_config_option),
+         true <- Enum.all?([selection | applied], &confirmed?(updated_options, &1)) do
+      apply_selections(remaining, updated_options, set_config_option, [selection | applied])
     else
-      {:error, problem} when problem in [:timeout, :invalid_response] ->
-        {:error, problem}
+      {:error, reason} when reason in [:timeout, :invalid_response] ->
+        {:error, reason}
 
       {:error, {:exit, _}} = error ->
         error
 
       _ ->
-        {_, key} = selector
-        {:unsupported, "Harness could not confirm the requested #{key} setting"}
+        {_, id_or_category} = selector
+        {:unsupported, "Agent could not confirm the requested #{id_or_category} config option"}
     end
   end
 
-  defp find(options, {field, key}) when is_list(options) do
-    case Enum.filter(options, &match?(%{^field => ^key}, &1)) do
-      [option] -> option
+  defp confirmed?(config_options, {selector, value}) do
+    match?(%{"currentValue" => ^value}, find_config_option(config_options, selector))
+  end
+
+  defp find_config_option(config_options, {field, id_or_category}) when is_list(config_options) do
+    case Enum.filter(config_options, &match?(%{^field => ^id_or_category}, &1)) do
+      [config_option] -> config_option
       _ -> nil
     end
   end
 
-  defp find(_, _), do: nil
+  defp find_config_option(_, _), do: nil
 
-  defp select(%{"currentValue" => value}, value, options, _), do: {:ok, options}
+  defp select_value(%{"currentValue" => value}, value, config_options, _),
+    do: {:ok, config_options}
 
-  defp select(%{"id" => id, "options" => choices}, value, _, set) do
-    with true <- offered?(choices, value),
-         {:ok, %{"configOptions" => updated}, _, _} <- set.(id, value) do
-      {:ok, updated}
+  defp select_value(
+         %{"id" => config_id, "options" => select_options},
+         value,
+         _,
+         set_config_option
+       ) do
+    with true <- offered?(select_options, value),
+         {:ok, %{"configOptions" => updated_options}, _, _} <-
+           set_config_option.(config_id, value) do
+      {:ok, updated_options}
     end
   end
 
-  defp select(_, _, _, _), do: :unsupported
+  defp select_value(_, _, _, _), do: :unsupported
 
-  defp offered?(choices, value) when is_list(choices) do
-    Enum.any?(choices, fn
+  defp offered?(select_options, value) when is_list(select_options) do
+    Enum.any?(select_options, fn
       %{"value" => ^value} -> true
-      %{"options" => group} -> offered?(group, value)
+      %{"options" => group_options} -> offered?(group_options, value)
       _ -> false
     end)
   end

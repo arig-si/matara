@@ -1,52 +1,64 @@
 defmodule ACP.Client do
-  @moduledoc "A sequential ACP session with tool callbacks and ordered usage reporting."
+  @moduledoc "A sequential ACP session with agent requests and ordered usage reporting."
 
   alias ACP.Connection
-  alias ACP.Failure
-  alias ACP.PendingTools
+  alias ACP.Error
+  alias ACP.PendingToolCalls
   alias ACP.SessionSettings
 
-  @limit 1_048_576
+  @initialize_request_id 1
+  @new_session_request_id 2
+  @max_agent_message_bytes 1_048_576
 
-  def with_session(transport, cwd, servers, handler, fun, opts \\ []) do
+  def with_session(transport, cwd, mcp_server_ids, request_handler, fun, opts \\ []) do
     timeout = Keyword.get(opts, :timeout, 20_000)
-    config = Keyword.get(opts, :config, %SessionSettings{})
+    settings = Keyword.get(opts, :session_settings, %SessionSettings{})
 
     Connection.with_transport(transport, opts, fn connection ->
-      run(connection, cwd, servers, handler, fun, config, timeout)
+      client = %{
+        connection: connection,
+        request_handler: discovery_handler(request_handler),
+        session_id: nil,
+        observer: nil,
+        tool_call_seen?: false,
+        pending_tool_calls: %{}
+      }
+
+      with {:ok, session} <- new_session(client, cwd, mcp_server_ids, settings, timeout) do
+        fun.(%{session | request_handler: request_handler})
+      end
     end)
   end
 
-  defp run(connection, cwd, servers, handler, fun, config, timeout) do
-    client = %{
-      connection: connection,
-      handler: discovery(handler),
-      session: nil,
-      observer: nil,
-      acted: false,
-      calls: %{}
-    }
+  defp new_session(client, cwd, mcp_server_ids, settings, timeout) do
+    initialize_request = %{protocolVersion: 1, clientCapabilities: %{}}
+    mcp_servers = Enum.map(mcp_server_ids, &%{type: "acp", name: &1, serverId: &1})
 
-    init = %{protocolVersion: 1, clientCapabilities: %{}}
-    mcp = Enum.map(servers, &%{type: "acp", name: &1, serverId: &1})
-
-    with {:ok, %{"protocolVersion" => 1} = hello, _, _} <-
-           request(client, 1, "initialize", init, timeout),
+    with {:ok, %{"protocolVersion" => 1} = initialize_response, _, _} <-
+           request(client, @initialize_request_id, "initialize", initialize_request, timeout),
+         agent_capabilities = initialize_response["agentCapabilities"] || %{},
          true <-
-           servers == [] or
-             get_in(hello, ["agentCapabilities", "mcpCapabilities", "acp"]) == true,
-         {params, fallback} =
-           SessionSettings.prepare(config, hello, %{cwd: cwd, mcpServers: mcp}),
-         {:ok, %{"sessionId" => id} = response, _, _} when is_binary(id) <-
-           request(client, 2, "session/new", params, timeout),
-         session = %{client | session: id},
-         :ok <- set_title(session, config, hello, timeout),
+           mcp_servers == [] or get_in(agent_capabilities, ["mcpCapabilities", "acp"]) == true,
+         session_capabilities = agent_capabilities["sessionCapabilities"] || %{},
+         {new_session_request, prompt_instructions} =
+           SessionSettings.new_session_request(settings, session_capabilities, %{
+             cwd: cwd,
+             mcpServers: mcp_servers
+           }),
+         {:ok, %{"sessionId" => session_id} = new_session_response, _, _}
+         when is_binary(session_id) <-
+           request(client, @new_session_request_id, "session/new", new_session_request, timeout),
+         session = %{client | session_id: session_id},
+         :ok <- set_session_title(session, settings.title, session_capabilities, timeout),
          :ok <-
-           SessionSettings.configure(config, response, fn key, value ->
-             option = %{sessionId: id, configId: key, type: "select", value: value}
-             request(session, "configure:" <> key, "session/set_config_option", option, timeout)
-           end) do
-      fun.(Map.merge(session, %{instructions: fallback, handler: handler}))
+           SessionSettings.apply_config_options(
+             settings,
+             new_session_response["configOptions"],
+             fn config_id, value ->
+               set_session_config_option(session, config_id, value, timeout)
+             end
+           ) do
+      {:ok, Map.put(session, :prompt_instructions, prompt_instructions)}
     else
       {:unsupported, _} = error -> error
       false -> {:error, :mcp_unsupported}
@@ -55,57 +67,82 @@ defmodule ACP.Client do
     end
   end
 
-  defp set_title(
-         session,
-         %SessionSettings{title: title},
-         %{"agentCapabilities" => %{"sessionCapabilities" => %{"title" => capability}}},
-         timeout
-       )
-       when is_map(capability) and is_binary(title) do
-    params = %{sessionId: session.session, title: title}
+  defp set_session_title(session, title, %{"title" => title_capabilities}, timeout)
+       when is_map(title_capabilities) and is_binary(title) do
+    set_session_title_request = %{sessionId: session.session_id, title: title}
 
-    case request(session, "title", "session/set_title", params, timeout) do
+    case request(session, "title", "session/set_title", set_session_title_request, timeout) do
       {:ok, %{"title" => ^title}, _, _} -> :ok
-      _ -> {:unsupported, "Harness could not confirm the session title"}
+      _ -> {:unsupported, "Agent could not confirm the session title"}
     end
   end
 
-  defp set_title(_, _, _, _), do: :ok
+  defp set_session_title(_, _, _, _), do: :ok
 
-  defp discovery(nil), do: nil
+  defp set_session_config_option(session, config_id, value, timeout) do
+    set_session_config_option_request = %{
+      sessionId: session.session_id,
+      configId: config_id,
+      type: "select",
+      value: value
+    }
 
-  defp discovery(handler) do
+    request(
+      session,
+      "configure:" <> config_id,
+      "session/set_config_option",
+      set_session_config_option_request,
+      timeout
+    )
+  end
+
+  defp discovery_handler(nil), do: nil
+
+  defp discovery_handler(request_handler) do
     fn
       "mcp/message", %{"method" => method} = params
       when method in ["server/discover", "tools/list"] ->
-        handler.("mcp/message", params)
+        request_handler.("mcp/message", params)
 
       "session/request_permission", _ ->
         :cancelled
 
       _, _ ->
-        {:error, -32_601, "Harness configuration incomplete"}
+        {:error, -32_601, "Session configuration incomplete"}
     end
   end
 
-  def prompt(client, text, turn, opts \\ []) do
+  def prompt(session, text, prompt_turn, opts \\ []) do
     timeout = Keyword.get(opts, :timeout, 120_000)
-    client = %{client | observer: opts[:observer]}
-    params = %{sessionId: client.session, prompt: [%{type: "text", text: text}]}
+    session = %{session | observer: opts[:observer]}
+    prompt_request = %{sessionId: session.session_id, prompt: [%{type: "text", text: text}]}
 
-    case request(client, turn + 2, "session/prompt", params, timeout) do
-      {:ok, %{"stopReason" => "end_turn"} = result, reply, state}
-      when reply != "" or client.handler != nil ->
-        answer = %{text: reply, usage: result["usage"]}
-        {:ok, if(client.observer, do: Map.put(answer, :state, state), else: answer)}
+    request_id = @new_session_request_id + prompt_turn
 
-      {:ok, %{"stopReason" => reason}, reply, state}
-      when client.observer != nil and
-             reason in ["cancelled", "refusal", "max_tokens", "max_turn_requests"] ->
-        {:failed, %{cause: :incomplete, text: reply, acted: false, state: state}}
+    case request(session, request_id, "session/prompt", prompt_request, timeout) do
+      {:ok, %{"stopReason" => "end_turn"} = prompt_response, agent_message, observer_state}
+      when agent_message != "" or session.request_handler != nil ->
+        response = %{text: agent_message, usage: prompt_response["usage"]}
 
-      {:ok, %{"stopReason" => reason}, _, _} ->
-        {:error, {:incomplete, reason}}
+        {:ok,
+         if(session.observer,
+           do: Map.put(response, :observer_state, observer_state),
+           else: response
+         )}
+
+      {:ok, %{"stopReason" => stop_reason}, agent_message, observer_state}
+      when session.observer != nil and
+             stop_reason in ["cancelled", "refusal", "max_tokens", "max_turn_requests"] ->
+        {:failed,
+         %{
+           cause: :incomplete,
+           text: agent_message,
+           tool_call_seen?: false,
+           observer_state: observer_state
+         }}
+
+      {:ok, %{"stopReason" => stop_reason}, _, _} ->
+        {:error, {:incomplete, stop_reason}}
 
       {kind, _} = failure when kind in [:interrupted, :failed, :error] ->
         failure
@@ -115,137 +152,164 @@ defmodule ACP.Client do
     end
   end
 
-  def await_interrupt(client, timeout), do: Connection.await_interrupt(client.connection, timeout)
+  def await_interrupt(session, timeout),
+    do: Connection.await_interrupt(session.connection, timeout)
 
-  defp request(client, id, method, params, timeout) do
-    message = %{jsonrpc: "2.0", id: id, method: method, params: params}
+  defp request(client, request_id, method, params, timeout) do
+    message = %{jsonrpc: "2.0", id: request_id, method: method, params: params}
 
     with :ok <- Connection.write(client.connection, message) do
-      read(client, id, System.monotonic_time(:millisecond) + timeout, [], 0)
+      await_response(client, request_id, System.monotonic_time(:millisecond) + timeout, [], 0)
     end
   end
 
-  defp read(%{session: session} = client, id, deadline, chunks, size) do
+  defp await_response(%{session_id: session_id} = client, request_id, deadline, chunks, bytes) do
     remaining = deadline - System.monotonic_time(:millisecond)
 
-    frame =
+    message =
       if remaining > 0,
         do: Connection.read(client.connection, remaining),
         else: {:error, :timeout}
 
-    case frame do
+    case message do
       :interrupted ->
-        {:interrupted, reply_text(chunks)}
+        {:interrupted, agent_message_text(chunks)}
 
       {:error, _} = error ->
         error
 
-      {:result, result, ^id} when is_map(result) ->
-        {:ok, result, reply_text(chunks), finish_turn(client, result["usage"])}
+      {:result, result, ^request_id} when is_map(result) ->
+        {:ok, result, agent_message_text(chunks), finish_prompt_turn(client, result["usage"])}
 
-      {:error, %{"code" => code} = error, ^id} ->
-        if session && client.observer do
+      {:error, %{"code" => error_code} = error, ^request_id} ->
+        if session_id && client.observer do
           {:failed,
            %{
-             cause: Failure.classify(code, error["message"]),
-             text: reply_text(chunks),
-             acted: client.acted,
-             state: finish_turn(client, nil)
+             cause: Error.classify(error_code, error["message"]),
+             text: agent_message_text(chunks),
+             tool_call_seen?: client.tool_call_seen?,
+             observer_state: finish_prompt_turn(client, nil)
            }}
         else
-          {:error, {:rpc, code}}
+          {:error, {:rpc, error_code}}
         end
 
-      {:request, method, params, callback}
-      when is_function(client.handler, 2) and is_map(params) ->
-        {reply, deadline} = callback(client, method, params, deadline)
+      {:request, method, params, agent_request_id}
+      when is_function(client.request_handler, 2) and is_map(params) ->
+        {outcome, deadline} = handle_agent_request(client, method, params, deadline)
 
-        with :ok <- Connection.write(client.connection, response(callback, reply)) do
-          acted = client.acted or (method == "mcp/message" and params["method"] == "tools/call")
-          read(%{client | acted: acted}, id, deadline, chunks, size)
+        with :ok <-
+               Connection.write(client.connection, client_response(agent_request_id, outcome)) do
+          tool_call_seen? =
+            client.tool_call_seen? or
+              (method == "mcp/message" and params["method"] == "tools/call")
+
+          client = %{client | tool_call_seen?: tool_call_seen?}
+          await_response(client, request_id, deadline, chunks, bytes)
         end
 
-      {:notification, "session/update", %{"sessionId" => ^session, "update" => update}}
-      when is_binary(session) ->
-        client = update_session(client, update)
-        chunk = text(update)
-        total = size + byte_size(chunk)
+      {:notification, "session/update", %{"sessionId" => ^session_id, "update" => session_update}}
+      when is_binary(session_id) ->
+        client = handle_session_update(client, session_update)
+        message_chunk = agent_message_chunk(session_update)
+        total_bytes = bytes + byte_size(message_chunk)
 
-        if total > @limit,
-          do: {:error, :too_large},
-          else: read(client, id, deadline, [chunk | chunks], total)
+        if total_bytes > @max_agent_message_bytes do
+          {:error, :too_large}
+        else
+          await_response(client, request_id, deadline, [message_chunk | chunks], total_bytes)
+        end
 
-      {:notification, "_" <> _ = method, %{"sessionId" => ^session} = params}
-      when is_binary(session) ->
-        read(observe(client, {:extension, method, params}), id, deadline, chunks, size)
+      {:notification, "_" <> _ = method, %{"sessionId" => ^session_id} = params}
+      when is_binary(session_id) ->
+        client = observe(client, {:extension, method, params})
+        await_response(client, request_id, deadline, chunks, bytes)
 
-      {:notification, "_" <> _, %{"sessionId" => _}} when is_binary(session) ->
+      {:notification, "_" <> _, %{"sessionId" => _}} when is_binary(session_id) ->
         {:error, :invalid_response}
 
-      {:notification, name, _} when name != "session/update" or id == 2 ->
-        read(client, id, deadline, chunks, size)
+      {:notification, method, _}
+      when method != "session/update" or request_id == @new_session_request_id ->
+        await_response(client, request_id, deadline, chunks, bytes)
 
       _ ->
         {:error, :invalid_response}
     end
   end
 
-  defp response(id, {:mcp, result}), do: success(id, %{result: result})
+  defp client_response(request_id, {:mcp, result}),
+    do: success_response(request_id, %{result: result})
 
-  defp response(id, :cancelled), do: success(id, %{outcome: %{outcome: "cancelled"}})
+  defp client_response(request_id, :cancelled),
+    do: success_response(request_id, %{outcome: %{outcome: "cancelled"}})
 
-  defp response(id, {:selected, option}),
-    do: success(id, %{outcome: %{outcome: "selected", optionId: option}})
+  defp client_response(request_id, {:selected, option_id}),
+    do: success_response(request_id, %{outcome: %{outcome: "selected", optionId: option_id}})
 
-  defp response(id, {:error, code, message}),
-    do: %{jsonrpc: "2.0", id: id, error: %{code: code, message: message}}
+  defp client_response(request_id, {:error, error_code, error_message}),
+    do: %{jsonrpc: "2.0", id: request_id, error: %{code: error_code, message: error_message}}
 
-  defp success(id, result), do: %{jsonrpc: "2.0", id: id, result: result}
+  defp success_response(request_id, result), do: %{jsonrpc: "2.0", id: request_id, result: result}
 
-  defp callback(
-         %{session: session} = client,
+  defp handle_agent_request(
+         %{session_id: session_id} = client,
          "session/request_permission" = method,
-         %{"sessionId" => session} = params,
+         %{"sessionId" => session_id} = request_params,
          deadline
        )
-       when is_binary(session) do
-    started = System.monotonic_time(:millisecond)
-    reply = client.handler.(method, PendingTools.enrich(params, client.calls))
-    {reply, deadline + System.monotonic_time(:millisecond) - started}
+       when is_binary(session_id) do
+    requested_at = System.monotonic_time(:millisecond)
+
+    permission_request =
+      PendingToolCalls.enrich_permission_request(request_params, client.pending_tool_calls)
+
+    permission_outcome = client.request_handler.(method, permission_request)
+
+    {permission_outcome, deadline + System.monotonic_time(:millisecond) - requested_at}
   end
 
-  defp callback(_, "session/request_permission", _, deadline), do: {:cancelled, deadline}
+  defp handle_agent_request(_, "session/request_permission", _, deadline),
+    do: {:cancelled, deadline}
 
-  defp callback(client, method, params, deadline), do: {client.handler.(method, params), deadline}
+  defp handle_agent_request(client, method, request_params, deadline),
+    do: {client.request_handler.(method, request_params), deadline}
 
-  defp reply_text(chunks), do: chunks |> Enum.reverse() |> IO.iodata_to_binary() |> String.trim()
+  defp agent_message_text(chunks),
+    do: chunks |> Enum.reverse() |> IO.iodata_to_binary() |> String.trim()
 
-  defp finish_turn(client, usage) do
-    client = observe(client, {:end_turn, usage})
-    if client.observer, do: elem(client.observer, 0)
+  defp finish_prompt_turn(%{observer: nil}, _usage), do: nil
+
+  defp finish_prompt_turn(%{observer: {observer_state, fun}}, usage),
+    do: fun.(observer_state, {:end_turn, usage})
+
+  defp handle_session_update(client, %{"sessionUpdate" => session_update_kind} = session_update)
+       when session_update_kind in ["tool_call", "tool_call_update"] do
+    %{
+      client
+      | tool_call_seen?: true,
+        pending_tool_calls: PendingToolCalls.update(client.pending_tool_calls, session_update)
+    }
   end
 
-  defp update_session(client, %{"sessionUpdate" => kind} = update)
-       when kind in ["tool_call", "tool_call_update"] do
-    %{client | acted: true, calls: PendingTools.track(client.calls, update)}
+  defp handle_session_update(
+         client,
+         %{"sessionUpdate" => "usage_update", "cost" => cost} = session_update
+       ) do
+    observe(client, {:cost, cost, session_update["_meta"]})
   end
 
-  defp update_session(client, %{"sessionUpdate" => "usage_update", "cost" => cost} = update) do
-    observe(client, {:cost, cost, update["_meta"]})
-  end
-
-  defp update_session(client, _), do: client
+  defp handle_session_update(client, _), do: client
 
   defp observe(%{observer: nil} = client, _event), do: client
 
-  defp observe(%{observer: {state, fun}} = client, event),
-    do: %{client | observer: {fun.(state, event), fun}}
+  defp observe(%{observer: {observer_state, fun}} = client, event),
+    do: %{client | observer: {fun.(observer_state, event), fun}}
 
-  defp text(%{
+  defp agent_message_chunk(%{
          "sessionUpdate" => "agent_message_chunk",
          "content" => %{"type" => "text", "text" => text}
        })
        when is_binary(text), do: text
 
-  defp text(_), do: ""
+  defp agent_message_chunk(_), do: ""
 end
