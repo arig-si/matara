@@ -13,10 +13,7 @@ defmodule EventStoreCase.Counter do
     }
   end
 
-  def add(store, stream, numbers, opts) do
-    action = fn _total -> {:ok, Enum.map(numbers, &{:added, &1})} end
-    store.execute(stream, aggregate(), action, opts)
-  end
+  def add(numbers), do: fn _total -> {:ok, Enum.map(numbers, &{:added, &1})} end
 
   def apply_event(total, {:added, n}), do: total + n
   def encode({:added, n}), do: %EventData{event_type: "counter.added", data: %{"n" => n}}

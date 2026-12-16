@@ -2,6 +2,7 @@ defmodule Matara.Work.ConflictTest do
   use Matara.DataCase, async: true
 
   alias EventSourcing.Aggregate
+  alias EventSourcing.AggregateServer
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.ByID
@@ -18,13 +19,7 @@ defmodule Matara.Work.ConflictTest do
   alias Matara.Work.Views
   alias Matara.Work.WorkOrder
 
-  defmodule OtherStore do
-    @moduledoc false
-    use EventSourcing.EventStore, repo: Repo
-  end
-
   setup do
-    start_supervised!(OtherStore)
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Conflicts"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
@@ -63,7 +58,16 @@ defmodule Matara.Work.ConflictTest do
       decode: &Codec.decode/1
     }
 
-    OtherStore.execute(to_string(ctx.work_order_id), aggregate, action,
+    competitor =
+      start_supervised!(
+        {AggregateServer,
+         store: EventStore,
+         stream_name: to_string(ctx.work_order_id),
+         aggregate: aggregate,
+         callers: [self()]}
+      )
+
+    AggregateServer.execute(competitor, action,
       partition_id: Partition.id(),
       projections: [&Text.insert(&1, &2, texts), &Views.WorkItem.project/2]
     )
