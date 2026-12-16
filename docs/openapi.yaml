@@ -6214,6 +6214,210 @@ paths:
           description: Invalid request fields
       summary: Update workbench provider
       tags: []
+  /rest/v1/workbench-providers/{id}/tokens:
+    get:
+      callbacks: {}
+      deprecated: false
+      description: Owner only. Ordered by ID.
+      operationId: list_workbench_provider_tokens
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            anyOf:
+              - format: uuid
+                type: string
+              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    items:
+                      $ref: "#/components/schemas/WorkbenchProviderToken"
+                    type: array
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: List workbench provider tokens
+      tags: []
+    post:
+      callbacks: {}
+      deprecated: false
+      description: Owner only. Issues a new bearer. The provider's other bearers stay valid. The bearer is returned only in this response.
+      operationId: issue_workbench_provider_token
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            anyOf:
+              - format: uuid
+                type: string
+              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+                type: string
+            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                name:
+                  maxLength: 200
+                  minLength: 1
+                  type: string
+              required:
+                - name
+              type: object
+        description: Request attributes
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/IssuedWorkbenchProviderToken"
+                required:
+                  - data
+                type: object
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Issue workbench provider token
+      tags: []
 components:
   schemas:
     ApprovalRequest:
@@ -6828,6 +7032,28 @@ components:
           type: string
       required:
         - id
+        - token
+      type: object
+    IssuedWorkbenchProviderToken:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          type: string
+        issued_at:
+          format: date-time
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          type: string
+        token:
+          description: Bearer credential returned only on issue.
+          type: string
+      required:
+        - id
+        - issued_at
+        - name
         - token
       type: object
     Item:
@@ -8425,9 +8651,10 @@ components:
             - user
             - runtime
             - runner
+            - workbench_provider
           type: string
         subject_id:
-          description: User or Work Item identifier. Null for Runtime.
+          description: User, Work Item or Workbench Provider identifier. Null for Runtime.
           nullable: true
           type: string
       required:
@@ -8493,6 +8720,24 @@ components:
       required:
         - floor_grants
         - id
+        - name
+      type: object
+    WorkbenchProviderToken:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          type: string
+        issued_at:
+          format: date-time
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          type: string
+      required:
+        - id
+        - issued_at
         - name
       type: object
   securitySchemes:

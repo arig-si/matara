@@ -56,7 +56,7 @@ defmodule MataraWeb.Rest.Schemas do
             kind: token_kind(),
             subject_id: %{
               nullable(text())
-              | description: "User or Work Item identifier. Null for Runtime."
+              | description: "User, Work Item or Workbench Provider identifier. Null for Runtime."
             }
           },
           [:id, :kind, :subject_id]
@@ -78,6 +78,14 @@ defmodule MataraWeb.Rest.Schemas do
           [:id, :name, :top_group_name]
         ),
       "WorkbenchProvider" => object(Map.put(workbench_provider_fields(), :id, id())),
+      "WorkbenchProviderToken" => object(workbench_provider_token_fields()),
+      "IssuedWorkbenchProviderToken" =>
+        object(
+          Map.put(workbench_provider_token_fields(), :token, %Schema{
+            type: :string,
+            description: "Bearer credential returned only on issue."
+          })
+        ),
       "Run" => run_entry(),
       "Runner" =>
         object(%{
@@ -542,6 +550,9 @@ defmodule MataraWeb.Rest.Schemas do
   def workbench_provider_fields,
     do: %{name: required_text(200), floor_grants: array(object(%{floor_id: id()}))}
 
+  defp workbench_provider_token_fields,
+    do: %{id: id(), name: required_text(200), issued_at: timestamp()}
+
   defp extension_identifier do
     %Schema{type: :string, minLength: 1, maxLength: 253, pattern: Extension.identifier_pattern()}
   end
@@ -634,5 +645,5 @@ defmodule MataraWeb.Rest.Schemas do
   end
 
   def user_role, do: enum(~w(owner admin member viewer))
-  def token_kind, do: enum(~w(user runtime runner))
+  def token_kind, do: enum(~w(user runtime runner workbench_provider))
 end
