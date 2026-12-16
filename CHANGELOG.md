@@ -35,6 +35,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Add a JSON-RPC 2.0 module and move ACP onto it (#272)
 - Declare the Station Group's API schema on its Ecto schema (#267)
 - Make the Customer MCP's answer an Anubis tool component (#266)
 - Project Work Item attachments in the background; minting a runner token waits for them (#264)
