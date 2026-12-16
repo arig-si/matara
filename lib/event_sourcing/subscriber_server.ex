@@ -9,8 +9,8 @@ defmodule EventSourcing.SubscriberServer do
   alias EventSourcing.Projection
   alias EventSourcing.SkippedEvent
   alias EventSourcing.Streams
+  alias EventSourcing.SubscriberSupervisor
   alias EventSourcing.Subscription
-  alias EventSourcing.Supervisor, as: StoreSupervisor
 
   require Logger
 
@@ -35,7 +35,7 @@ defmodule EventSourcing.SubscriberServer do
 
   defp name(store, subscriber) do
     key = {subscriber.partition, subscriber.name}
-    {:via, Registry, {StoreSupervisor.registry(store), key}}
+    {:via, Registry, {SubscriberSupervisor.registry(store), key}}
   end
 
   @impl true
@@ -48,7 +48,10 @@ defmodule EventSourcing.SubscriberServer do
         subscription = subscription(repo, subscriber, partition_id)
 
         if Keyword.get(opts, :listen, true) do
-          Postgrex.Notifications.listen(StoreSupervisor.notifications(store), Streams.channel())
+          Postgrex.Notifications.listen(
+            SubscriberSupervisor.notifications(store),
+            Streams.channel()
+          )
         end
 
         state = %{

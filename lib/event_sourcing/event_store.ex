@@ -10,6 +10,9 @@ defmodule EventSourcing.EventStore do
     quote do
       def repo, do: unquote(Keyword.fetch!(opts, :repo))
 
+      def aggregate_registry,
+        do: unquote(Keyword.get(opts, :aggregate_registry, EventSourcing.AggregateRegistry.Local))
+
       def child_spec(_opts) do
         Supervisor.child_spec({EventSourcing.Supervisor, __MODULE__}, id: __MODULE__)
       end
