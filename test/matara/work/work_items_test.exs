@@ -11,8 +11,10 @@ defmodule Matara.Work.WorkItemsTest do
   alias Matara.Runtime
   alias Matara.Runtime.Watch
   alias Matara.Work
+  alias Matara.Work.Projections
   alias Matara.Work.Text
   alias Matara.Work.Views
+  alias Matara.WorkSubscribers
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -79,6 +81,10 @@ defmodule Matara.Work.WorkItemsTest do
 
   describe "get_work_item/2" do
     test "gives a user the Work Item with its texts and attachments", ctx do
+      [Projections.Attachments.projection()]
+      |> WorkSubscribers.start()
+      |> WorkSubscribers.settle()
+
       assert %Views.WorkItem{
                title: "Delivery",
                request_text: %Text{body: "Deliver"},

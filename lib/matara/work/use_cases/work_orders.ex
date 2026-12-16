@@ -136,6 +136,10 @@ defmodule Matara.Work.UseCases.WorkOrders do
   end
 
   def append(id, action, texts, opts) do
+    with {:ok, work_order, _version} <- execute(id, action, texts, opts), do: {:ok, work_order}
+  end
+
+  def execute(id, action, texts, opts) do
     opts =
       Keyword.merge(opts,
         partition_id: Partition.id(),
@@ -145,16 +149,12 @@ defmodule Matara.Work.UseCases.WorkOrders do
           &Text.insert(&1, &2, texts),
           &Views.WorkOrder.project/2,
           &Views.WorkItem.project/2,
-          &Views.WorkItemAttachment.project/2,
           &Views.Ask.project/2,
           &Views.Blocker.project/2
         ]
       )
 
-    with {:ok, work_order, _version} <-
-           EventStore.execute(to_string(id), work_order(id), action, opts) do
-      {:ok, work_order}
-    end
+    EventStore.execute(to_string(id), work_order(id), action, opts)
   end
 
   defp work_order(id) do

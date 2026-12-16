@@ -14,7 +14,9 @@ defmodule Matara.CrossContext.RepositoriesTest do
   alias Matara.Work.Events.Attachment
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Ids
+  alias Matara.Work.Projections
   alias Matara.Work.Views
+  alias Matara.WorkSubscribers
 
   @moduletag :tmp_dir
 
@@ -261,6 +263,10 @@ defmodule Matara.CrossContext.RepositoriesTest do
                attachments: [%Attachment{label: "Photo"}],
                bundles: [%Attachment{label: "app.bundle", file_sha256: sha256}]
              } = List.last(stored_events(ctx.work_order))
+
+      [Projections.Attachments.projection()]
+      |> WorkSubscribers.start()
+      |> WorkSubscribers.settle()
 
       assert {:ok, %{sha256: ^sha256}} =
                Floors.get_file(

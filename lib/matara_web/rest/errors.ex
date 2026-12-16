@@ -21,6 +21,9 @@ defmodule MataraWeb.Rest.Errors do
   def context(conn, :conflict), do: detail(conn, 409, message(:conflict))
   def context(conn, {:rule, _} = reason), do: detail(conn, 409, message(reason))
 
+  def context(conn, reason) when reason in [:timeout, :subscriber_not_running],
+    do: detail(conn, 503, "Not ready yet. Try again.")
+
   def context(conn, %Ecto.Changeset{} = changeset), do: invalid(conn, changeset_fields(changeset))
 
   def message(:unauthenticated), do: "Authentication required"

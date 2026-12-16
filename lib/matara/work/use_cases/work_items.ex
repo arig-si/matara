@@ -195,7 +195,13 @@ defmodule Matara.Work.UseCases.WorkItems do
     with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
          :ok <- Bodyguard.permit(Work, :assign_worker, scope, item) do
       params = %{work_item_id: item.id, worker: worker}
-      append(item.work_order_id, &WorkOrder.assign_worker(&1, params), %{}, [])
+
+      UseCases.WorkOrders.execute(
+        item.work_order_id,
+        &WorkOrder.assign_worker(&1, params),
+        %{},
+        []
+      )
     end
   end
 

@@ -14,7 +14,9 @@ defmodule Matara.Work.AttachmentsTest do
   alias Matara.Work.Events.Attachment
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkItemReturned
+  alias Matara.Work.Projections
   alias Matara.Work.Views
+  alias Matara.WorkSubscribers
 
   @moduletag :tmp_dir
 
@@ -58,7 +60,8 @@ defmodule Matara.Work.AttachmentsTest do
       packer: packer,
       input: input,
       other: other,
-      attrs: attrs
+      attrs: attrs,
+      subscribers: WorkSubscribers.start([Projections.Attachments.projection()])
     }
   end
 
@@ -91,6 +94,7 @@ defmodule Matara.Work.AttachmentsTest do
 
   defp submit(ctx) do
     {:ok, work_order} = Work.submit_work_order(ctx.member, ctx.attrs)
+    WorkSubscribers.settle(ctx.subscribers)
     root = work_order.root_work_item_id
     {work_order, root, runner(root)}
   end
@@ -209,6 +213,7 @@ defmodule Matara.Work.AttachmentsTest do
                  ])
                )
 
+      WorkSubscribers.settle(ctx.subscribers)
       [child_id] = work_order.work_items[root].child_ids
       assert attachment_rows(child_id) == [{"input", 1, "Address", nil, ctx.input}]
 
@@ -243,6 +248,7 @@ defmodule Matara.Work.AttachmentsTest do
 
       {:ok, _} = Work.reject_work_item(ctx.member, root, %{"reason" => "Again"})
       assert {:ok, _} = Work.return_work_item(supplier, root, returned)
+      WorkSubscribers.settle(ctx.subscribers)
 
       assert [
                {"input", 1, _, _, _},

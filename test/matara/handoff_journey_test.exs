@@ -104,6 +104,8 @@ defmodule Matara.HandoffJourneyTest do
                "attachments" => [attachment]
              })
 
+    WorkSubscribers.settle(subscribers)
+
     assert %{state: "in_review", returned_attempt: 1, returned_attachments: [returned]} =
              item(customer, root)
 
