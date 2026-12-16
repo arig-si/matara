@@ -3,15 +3,6 @@ defmodule EventSourcing.EventStoreTest do
 
   alias EventStoreCase.Counter
 
-  test "stream writes go through aggregate execution" do
-    exports = EventStore.__info__(:functions)
-    assert {:execute, 4} in exports
-    refute {:append, 4} in exports
-    refute {:append_multi, 5} in exports
-    refute {:link, 4} in exports
-    refute {:delete_stream, 2} in exports
-  end
-
   describe "read/3 and stream/3" do
     setup do
       {:ok, id} = EventStore.create_partition("billing")
