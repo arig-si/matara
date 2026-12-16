@@ -32,7 +32,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
 
     Enum.each(["lead", "packer"], station)
 
-    {:ok, submitted} =
+    {:ok, submitted, _version} =
       Work.submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
@@ -43,7 +43,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
     root = to_string(submitted.root_work_item_id)
     supplier = worker_scope(root)
 
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.create_child_work_item(supplier, root, %{
         "title" => "Packing",
         "request" => "Pack it",
@@ -218,7 +218,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
       CrossContext.subscribe_history(ctx.member, ctx.work_order_id)
       request = raise_request(ctx.packer)
       root_request = raise_request(ctx.supplier)
-      {:ok, _} = Work.cancel_work_item(ctx.supplier, ctx.child, %{"reason" => "Late"})
+      {:ok, _, _version} = Work.cancel_work_item(ctx.supplier, ctx.child, %{"reason" => "Late"})
       settle(ctx)
 
       assert {:ok, %{state: "closed", close_reason: "item_ended"}} = read(ctx, request)
@@ -234,7 +234,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
     test "its Work Order ended by cancelling", ctx do
       request = raise_request(ctx.packer)
       root_request = raise_request(ctx.supplier)
-      {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+      {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
       settle(ctx)
 
       for closed <- [request, root_request],
@@ -251,13 +251,16 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
 
     test "its Work Order ended by accepting the root", ctx do
       request = raise_request(ctx.packer)
-      {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
-      {:ok, _} = Work.return_work_item(ctx.supplier, ctx.root, %{"result" => "Done"})
+
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
+
+      {:ok, _, _version} = Work.return_work_item(ctx.supplier, ctx.root, %{"result" => "Done"})
       settle(ctx)
 
       assert {:ok, %{state: "waiting"}} = read(ctx, request)
 
-      {:ok, _} = Work.accept_work_item(ctx.member, ctx.root, %{})
+      {:ok, _, _version} = Work.accept_work_item(ctx.member, ctx.root, %{})
       settle(ctx)
 
       assert {:ok, %{state: "closed", close_reason: "order_ended"}} = read(ctx, request)
@@ -266,7 +269,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
 
   test "a request of an ended Work Item that is still waiting is not answered", ctx do
     request = raise_request(ctx.packer)
-    {:ok, _} = Work.cancel_work_item(ctx.supplier, ctx.child, %{"reason" => "Late"})
+    {:ok, _, _version} = Work.cancel_work_item(ctx.supplier, ctx.child, %{"reason" => "Late"})
 
     assert {:ok, %{state: "waiting"}} = read(ctx, request)
 

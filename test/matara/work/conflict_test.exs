@@ -30,7 +30,7 @@ defmodule Matara.Work.ConflictTest do
         "name" => "lead"
       })
 
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.submit_work_order(owner, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
@@ -84,13 +84,13 @@ defmodule Matara.Work.ConflictTest do
   defp view(ctx), do: Repo.get!(Views.WorkItem, ctx.root)
 
   test "decides again on the fresh Work Order and returns that decision", ctx do
-    {:ok, _} = commit(ctx)
+    {:ok, _work_order, _version} = commit(ctx)
 
     {:ok, params} = WorkOrder.Params.report_spend(%{"amount_nano" => 80})
     params = Map.put(params, :work_item_id, ctx.root)
     {:ok, _, _} = compete(ctx, &WorkOrder.report_spend(&1, params))
 
-    assert {:ok, work_order} = report_spend(ctx, 30)
+    assert {:ok, work_order, _version} = report_spend(ctx, 30)
     assert %{state: :paused, spent_nano: 110} = work_order.work_items[ctx.root]
     assert spends(ctx) == [80, 30]
     assert %WorkItemPaused{spent_nano: 110} = List.last(events(ctx))

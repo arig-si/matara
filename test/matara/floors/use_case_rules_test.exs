@@ -39,7 +39,7 @@ defmodule Matara.Floors.UseCaseRulesTest do
       "budget_nano" => 100
     }
 
-    {:ok, %{root_work_item_id: item}} = Work.submit_work_order(member, order)
+    {:ok, %{root_work_item_id: item}, _version} = Work.submit_work_order(member, order)
 
     {:ok, %{token: token}} =
       mint_worker_token(to_string(item))

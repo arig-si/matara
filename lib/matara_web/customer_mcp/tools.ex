@@ -163,7 +163,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
   end
 
   defp dispatch(scope, "create_work_order", args) do
-    with {:ok, submitted} <- Work.submit_work_order(scope, args) do
+    with {:ok, submitted, _version} <- Work.submit_work_order(scope, args) do
       work_order = Work.get_work_order!(scope, submitted.id)
       root = work_order.root_work_item
       {:ok, order_receipt(work_order.id, work_order.root_work_item_id, root, root.attempt)}

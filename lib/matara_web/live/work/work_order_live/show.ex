@@ -208,7 +208,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
     card = Enum.find(needs.asks, &(&1.id == id and is_nil(&1.answer)))
 
     with %{} <- card,
-         {:ok, _ask} <- Work.answer_ask(scope, id, %{"answer" => text}) do
+         {:ok, _work_order, _version} <- Work.answer_ask(scope, id, %{"answer" => text}) do
       answered = Map.put(socket.assigns.answered, id, %{card: card, answer: text})
 
       socket

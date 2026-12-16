@@ -24,7 +24,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
       })
 
     submit = fn title ->
-      {:ok, submitted} =
+      {:ok, submitted, _version} =
         Work.submit_work_order(member, %{
           "floor_id" => floor.id,
           "title" => title,
@@ -47,29 +47,35 @@ defmodule Matara.Work.WorkOrdersScreenTest do
         &{&1, submit.(to_string(&1))}
       )
 
-    {:ok, _} = Work.report_spend(orders.b.supplier, orders.b.root, %{"amount_nano" => 30})
+    {:ok, _, _version} =
+      Work.report_spend(orders.b.supplier, orders.b.root, %{"amount_nano" => 30})
 
     {:ok, _} = Work.raise_blocker(orders.b.supplier, orders.b.root, %{"reason" => "crashes"})
 
     {:ok, _} = Work.post_ask(orders.asked.supplier, orders.asked.root, %{"text" => "Which door?"})
     return(orders.reviewed)
 
-    {:ok, _} =
+    {:ok, _, _version} =
       Work.push_back_work_item(orders.pushed.supplier, orders.pushed.root, %{
         "reasons" => "Which address?"
       })
 
     return(orders.accepted)
-    {:ok, _} = Work.accept_work_item(member, orders.accepted.root, %{})
-    {:ok, _} = Work.cancel_work_item(member, orders.cancelled.root, %{"reason" => "Late"})
+    {:ok, _, _version} = Work.accept_work_item(member, orders.accepted.root, %{})
+
+    {:ok, _, _version} =
+      Work.cancel_work_item(member, orders.cancelled.root, %{"reason" => "Late"})
+
     raise_request(orders.approval.supplier)
 
     %{owner: owner, member: member, stranger: stranger, floor: floor, orders: orders}
   end
 
   defp return(order) do
-    {:ok, _} = Work.commit_work_item(order.supplier, order.root, %{"understanding" => "OK"})
-    {:ok, _} = Work.return_work_item(order.supplier, order.root, %{"result" => "Done"})
+    {:ok, _, _version} =
+      Work.commit_work_item(order.supplier, order.root, %{"understanding" => "OK"})
+
+    {:ok, _, _version} = Work.return_work_item(order.supplier, order.root, %{"result" => "Done"})
   end
 
   defp raise_request(runner) do

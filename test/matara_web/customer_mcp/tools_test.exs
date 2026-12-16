@@ -566,7 +566,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   defp submit(user, floor, extra \\ %{}) do
-    assert {:ok, work_order} =
+    assert {:ok, work_order, _version} =
              Work.submit_work_order(user, Map.merge(order_attrs(floor), extra))
 
     %{id: to_string(work_order.id), root_item_id: to_string(work_order.root_work_item_id)}
@@ -585,7 +585,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   defp report_spend(runner, id, attrs) do
-    with {:ok, _state} <- Work.report_spend(runner, id, attrs), do: get_item(runner, id)
+    with {:ok, _state, _version} <- Work.report_spend(runner, id, attrs), do: get_item(runner, id)
   end
 
   defp list_asks(scope, order_id, page) do

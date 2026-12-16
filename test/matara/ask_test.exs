@@ -27,7 +27,7 @@ defmodule Matara.AskTest do
     lead_id = lead.id
     attrs = %{"title" => "Delivery", "request" => "Prepare the delivery", "budget_nano" => 100}
 
-    assert {:ok, %{id: order, root_work_item_id: root}} =
+    assert {:ok, %{id: order, root_work_item_id: root}, _version} =
              Work.submit_work_order(submitter, Map.put(attrs, "floor_id", floor.id))
 
     order = to_string(order)

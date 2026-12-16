@@ -46,7 +46,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
         station
       end
 
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
@@ -139,7 +139,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
       assert {:error, :not_found} =
                CrossContext.create_repository(ctx.supplier, "nope", %{"name" => "app"})
 
-      {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Stop"})
+      {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Stop"})
 
       assert {:error, {:rule, "Work Item " <> _}} = create(ctx, %{"name" => "app"})
       assert git_dirs(ctx) == []
@@ -228,7 +228,9 @@ defmodule Matara.CrossContext.RepositoriesTest do
     test "finishes uploading bundles before returning the Work Item", ctx do
       {:ok, app} = create(ctx, %{"name" => "app", "deliverable" => true})
       commit(ctx, app.id, "app")
-      {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
+
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
 
       previous = Application.get_env(:matara, :file_storage)
       Application.put_env(:matara, :file_storage, {__MODULE__, [root: ctx.root]})
@@ -239,7 +241,9 @@ defmodule Matara.CrossContext.RepositoriesTest do
           else: Application.delete_env(:matara, :file_storage)
       end)
 
-      assert {:ok, _} = Work.return_work_item(ctx.supplier, ctx.root, %{"result" => "Done"})
+      assert {:ok, _, _version} =
+               Work.return_work_item(ctx.supplier, ctx.root, %{"result" => "Done"})
+
       assert_received {:finishing_upload, "in_work"}
       assert Repo.get!(Views.WorkItem, ctx.root).state == "in_review"
     end
@@ -251,9 +255,10 @@ defmodule Matara.CrossContext.RepositoriesTest do
       commit(ctx, app.id, "app")
       commit(ctx, notes.id, "notes")
 
-      {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
 
-      assert {:ok, _} =
+      assert {:ok, _, _version} =
                Work.return_work_item(ctx.supplier, ctx.root, %{
                  "result" => "Done",
                  "attachments" => [%{"label" => "Photo", "url" => "https://example.com/photo"}]
@@ -289,7 +294,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
       {:ok, app} = create(ctx, %{"name" => "app", "deliverable" => true})
       commit(ctx, app.id, "app")
 
-      {:ok, work_order} =
+      {:ok, work_order, _version} =
         Work.create_child_work_item(ctx.supplier, ctx.root, %{
           "title" => "Packing",
           "request" => "Pack it",
@@ -299,8 +304,11 @@ defmodule Matara.CrossContext.RepositoriesTest do
 
       [child] = work_order.work_items[ctx.root].child_ids
       child_supplier = runner(child)
-      {:ok, _} = Work.commit_work_item(child_supplier, child, %{"understanding" => "I will"})
-      {:ok, _} = Work.return_work_item(child_supplier, child, %{"result" => "Packed"})
+
+      {:ok, _, _version} =
+        Work.commit_work_item(child_supplier, child, %{"understanding" => "I will"})
+
+      {:ok, _, _version} = Work.return_work_item(child_supplier, child, %{"result" => "Packed"})
 
       assert %WorkItemReturned{bundles: []} = List.last(stored_events(ctx.work_order))
     end

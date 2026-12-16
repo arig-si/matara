@@ -41,7 +41,7 @@ defmodule Matara.Runtime.RunnerViewTest do
     lead = station.(%{"name" => "lead", "extensions" => %{@identifier => @station_data}})
     packer = station.(%{"name" => "packer"})
 
-    {:ok, submitted} =
+    {:ok, submitted, _version} =
       Work.submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
@@ -53,7 +53,7 @@ defmodule Matara.Runtime.RunnerViewTest do
     root = to_string(submitted.root_work_item_id)
     supplier = worker_scope(root)
 
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.create_child_work_item(supplier, root, %{
         "title" => "Packing",
         "request" => "Pack it",
@@ -99,10 +99,10 @@ defmodule Matara.Runtime.RunnerViewTest do
 
   describe "Work.get_worker_view/2" do
     test "gives a root Work Item's runner its view, naming the Work Order's customer", ctx do
-      {:ok, _} =
+      {:ok, _, _version} =
         Work.commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
 
-      {:ok, _} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 7})
+      {:ok, _, _version} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 7})
 
       settle(ctx)
 
@@ -203,7 +203,7 @@ defmodule Matara.Runtime.RunnerViewTest do
       assert {:error, :undeclared_extension} =
                Runtime.extension_for_runner(ctx.packer_runner, ctx.child, @identifier)
 
-      {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+      {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
 
       assert {:error, :item_ended} =
                Runtime.extension_for_runner(ctx.supplier, ctx.root, @identifier)
@@ -230,7 +230,7 @@ defmodule Matara.Runtime.RunnerViewTest do
     end
 
     test "keeps the scope valid for one hour after the Work Item ended", ctx do
-      {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+      {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
       ended_ago(ctx.root, 3590)
       assert {:ok, _} = CrossContext.refresh_scope(ctx.scope)
       ended_ago(ctx.root, 3600)
@@ -252,11 +252,11 @@ defmodule Matara.Runtime.RunnerViewTest do
 
   describe "worker_command_allowed/1" do
     test "refuses a runner whose own Work Item is paused, and says why", ctx do
-      {:ok, _} =
+      {:ok, _, _version} =
         Work.commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
 
       assert :ok = Work.worker_command_allowed(ctx.packer_runner)
-      {:ok, _} = Work.report_spend(ctx.packer_runner, ctx.child, %{"amount_nano" => 40})
+      {:ok, _, _version} = Work.report_spend(ctx.packer_runner, ctx.child, %{"amount_nano" => 40})
 
       assert {:error, {:rule, message}} = Work.worker_command_allowed(ctx.packer_runner)
       assert message =~ "Work Item #{ctx.child} is paused because its budget ran out."
@@ -271,7 +271,7 @@ defmodule Matara.Runtime.RunnerViewTest do
       item = Work.get_work_item!(ctx.packer_runner, ctx.child)
       refute Work.work_item_ended?(item)
 
-      {:ok, _} = Work.cancel_work_item(ctx.supplier, ctx.child, %{"reason" => "Late"})
+      {:ok, _, _version} = Work.cancel_work_item(ctx.supplier, ctx.child, %{"reason" => "Late"})
       settle(ctx)
 
       child = ctx.child
@@ -283,7 +283,7 @@ defmodule Matara.Runtime.RunnerViewTest do
     test "tells nothing while the Work Item has not ended", ctx do
       :ok = Work.subscribe_work_item_ended(ctx.child)
 
-      {:ok, _} =
+      {:ok, _, _version} =
         Work.commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
 
       settle(ctx)
@@ -299,19 +299,21 @@ defmodule Matara.Runtime.RunnerViewTest do
       assert {:ok, %{state: "in_handoff", unread: 0, ended: false}} =
                Work.get_worker_wake(ctx.supplier, ctx.root)
 
-      {:ok, _} =
+      {:ok, _, _version} =
         Work.commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
 
       settle(ctx)
       assert_receive {:work_item_inbox, _, {:entry, _}}
       assert {:ok, %{unread: 1}} = Work.get_worker_wake(ctx.supplier, ctx.root)
 
-      {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "Ok"})
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "Ok"})
+
       settle(ctx)
       assert_receive {:work_item_inbox, _, {:state, :in_work}}
       assert {:ok, %{state: "in_work"}} = Work.get_worker_wake(ctx.supplier, ctx.root)
 
-      {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+      {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
       settle(ctx)
       assert_receive {:work_item_inbox, _, {:state, :cancelled}}
 

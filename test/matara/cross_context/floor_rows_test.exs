@@ -112,7 +112,7 @@ defmodule Matara.CrossContext.FloorRowsTest do
   end
 
   defp submit(_ctx, scope, floor, title) do
-    assert {:ok, work_order} =
+    assert {:ok, work_order, _version} =
              Work.submit_work_order(scope, %{
                "floor_id" => floor.id,
                "title" => title,

@@ -131,12 +131,8 @@ defmodule Matara.Work.UseCases.WorkOrders do
         })
         |> Text.refer(id, [:request, :acceptance])
 
-      append(id, &WorkOrder.submit_work_order(&1, params), texts, opts)
+      execute(id, &WorkOrder.submit_work_order(&1, params), texts, opts)
     end
-  end
-
-  def append(id, action, texts, opts) do
-    with {:ok, work_order, _version} <- execute(id, action, texts, opts), do: {:ok, work_order}
   end
 
   def execute(id, action, texts, opts) do

@@ -98,7 +98,7 @@ if Mix.env() == :dev do
           })
       end
 
-      {:ok, order} =
+      {:ok, order, _version} =
         Work.submit_work_order(owner, %{
           "floor_id" => floor.id,
           "title" => @title,
@@ -199,7 +199,7 @@ if Mix.env() == :dev do
     defp runner(item_id) do
       id = to_string(item_id)
       worker = "runner:#{id}"
-      {:ok, _} = Work.assign_worker(@runtime, id, worker)
+      {:ok, _work_order, _version} = Work.assign_worker(@runtime, id, worker)
       {:ok, principal} = Principal.load(worker)
       %Scope{kind: :runner, subject_id: id, principal: principal}
     end
@@ -209,7 +209,8 @@ if Mix.env() == :dev do
     end
 
     defp spend(scope, cents) do
-      {:ok, _} = Work.report_spend(scope, scope.subject_id, %{"amount_nano" => nano(cents)})
+      {:ok, _work_order, _version} =
+        Work.report_spend(scope, scope.subject_id, %{"amount_nano" => nano(cents)})
     end
 
     defp nano(cents), do: cents * 10_000_000

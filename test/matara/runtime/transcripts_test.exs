@@ -28,7 +28,7 @@ defmodule Matara.Runtime.TranscriptsTest do
         "name" => "lead"
       })
 
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
@@ -82,9 +82,11 @@ defmodule Matara.Runtime.TranscriptsTest do
   end
 
   defp start_second_attempt(ctx) do
-    {:ok, _} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "Deliver"})
-    {:ok, _} = Work.return_work_item(ctx.supplier, ctx.root, %{"result" => "Done"})
-    {:ok, _} = Work.reject_work_item(ctx.member, ctx.root, %{"reason" => "Again"})
+    {:ok, _, _version} =
+      Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "Deliver"})
+
+    {:ok, _, _version} = Work.return_work_item(ctx.supplier, ctx.root, %{"result" => "Done"})
+    {:ok, _, _version} = Work.reject_work_item(ctx.member, ctx.root, %{"reason" => "Again"})
   end
 
   test "appends parts and reads them in order, appending no event", ctx do

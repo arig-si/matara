@@ -55,11 +55,13 @@ defmodule Matara.Work.UseCases.Asks do
 
   def post_ask(scope, work_item_id, attrs) do
     id = Ids.new_ask_id()
-    with {:ok, _work_order} <- ask(scope, work_item_id, attrs, id), do: {:ok, read_ask(id)}
+
+    with {:ok, _work_order, _version} <- ask(scope, work_item_id, attrs, id),
+         do: {:ok, read_ask(id)}
   end
 
   def post_answer(scope, ask_id, attrs) do
-    with {:ok, _work_order} <- answer_ask(scope, ask_id, attrs),
+    with {:ok, _work_order, _version} <- answer_ask(scope, ask_id, attrs),
          {:ok, id} <- Ids.parse_ask_id(ask_id),
          do: {:ok, read_ask(id)}
   end
@@ -73,7 +75,7 @@ defmodule Matara.Work.UseCases.Asks do
         |> Map.merge(%{ask_id: ask.id, answered_by_user_id: UseCases.WorkItems.user_id(scope)})
         |> Text.refer(ask.work_order_id, [:answer])
 
-      UseCases.WorkOrders.append(
+      UseCases.WorkOrders.execute(
         ask.work_order_id,
         &WorkOrder.answer_ask(&1, params),
         texts,
@@ -96,7 +98,7 @@ defmodule Matara.Work.UseCases.Asks do
         })
         |> Text.refer(item.work_order_id, [:text])
 
-      UseCases.WorkOrders.append(item.work_order_id, &WorkOrder.ask(&1, params), texts, [])
+      UseCases.WorkOrders.execute(item.work_order_id, &WorkOrder.ask(&1, params), texts, [])
     end
   end
 

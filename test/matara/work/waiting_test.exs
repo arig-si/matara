@@ -35,7 +35,7 @@ defmodule Matara.Work.WaitingTest do
 
     {lead, packer} = {station.("lead"), station.("packer")}
 
-    {:ok, submitted} =
+    {:ok, submitted, _version} =
       Work.submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
@@ -46,7 +46,7 @@ defmodule Matara.Work.WaitingTest do
     root = to_string(submitted.root_work_item_id)
     supplier = worker_scope(root)
 
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.create_child_work_item(supplier, root, %{
         "title" => "Packing",
         "request" => "Pack it",
@@ -134,7 +134,7 @@ defmodule Matara.Work.WaitingTest do
       assert {:ok, %{data: []}} =
                Work.list_addressed_open_asks(ctx.stranger, ctx.work_order_id, %{})
 
-      {:ok, _} = Work.answer_ask(ctx.member, ctx.to_member, %{"answer" => "Back"})
+      {:ok, _, _version} = Work.answer_ask(ctx.member, ctx.to_member, %{"answer" => "Back"})
 
       assert {:ok, %{data: []}} =
                Work.list_addressed_open_asks(ctx.member, ctx.work_order_id, %{})
@@ -218,7 +218,7 @@ defmodule Matara.Work.WaitingTest do
     assert CrossContext.needs_you_order_count(ctx.stranger) == {:ok, 0}
     assert CrossContext.needs_you_order_count(ctx.supplier) == {:error, :forbidden}
 
-    {:ok, _} = Work.answer_ask(ctx.member, to_member, %{"answer" => "Back"})
+    {:ok, _, _version} = Work.answer_ask(ctx.member, to_member, %{"answer" => "Back"})
     assert CrossContext.needs_you_order_count(ctx.member) == {:ok, 1}
 
     {:ok, _} = Runtime.answer_approval_request(ctx.owner, request.id, %{"action" => "reject"})

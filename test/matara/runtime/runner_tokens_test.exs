@@ -31,7 +31,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
         "name" => "lead"
       })
 
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
@@ -63,14 +63,14 @@ defmodule Matara.Runtime.RunnerTokensTest do
     do: %Principal{kind: "runner", id: to_string(Ids.new_work_item_id())}
 
   defp cancel(ctx) do
-    {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+    {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
   end
 
   defp accept(ctx) do
     supplier = worker_scope(ctx.root)
-    {:ok, _} = Work.commit_work_item(supplier, ctx.root, %{"understanding" => "I will"})
-    {:ok, _} = Work.return_work_item(supplier, ctx.root, %{"result" => "Delivered"})
-    {:ok, _} = Work.accept_work_item(ctx.member, ctx.root, %{})
+    {:ok, _, _version} = Work.commit_work_item(supplier, ctx.root, %{"understanding" => "I will"})
+    {:ok, _, _version} = Work.return_work_item(supplier, ctx.root, %{"result" => "Delivered"})
+    {:ok, _, _version} = Work.accept_work_item(ctx.member, ctx.root, %{})
   end
 
   defp ended_ago(ctx, seconds) do
@@ -174,7 +174,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
       worker_scope(ctx.root)
       {:ok, scope} = Runtime.authenticate_runner_token(mint_token(ctx))
 
-      assert {:ok, _} =
+      assert {:ok, _, _version} =
                Work.commit_work_item(scope, ctx.root, %{"understanding" => "I will"})
     end
 

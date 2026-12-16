@@ -113,7 +113,7 @@ defmodule Matara.Revisions.ContentsTest do
     assert {:ok, _} =
              ByID.update_group(ctx.scope, group.id, %{"root_station_id" => station.id})
 
-    assert {:ok, _} =
+    assert {:ok, _, _version} =
              Work.submit_work_order(ctx.scope, %{
                "floor_id" => floor.id,
                "title" => "Freeze it",

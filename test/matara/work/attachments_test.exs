@@ -93,7 +93,7 @@ defmodule Matara.Work.AttachmentsTest do
   end
 
   defp submit(ctx) do
-    {:ok, work_order} = Work.submit_work_order(ctx.member, ctx.attrs)
+    {:ok, work_order, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
     WorkSubscribers.settle(ctx.subscribers)
     root = work_order.root_work_item_id
     {work_order, root, runner(root)}
@@ -204,7 +204,7 @@ defmodule Matara.Work.AttachmentsTest do
       assert {:error, %Ecto.Changeset{}} =
                Work.create_child_work_item(supplier, root, Map.put(child, "attachments", "x"))
 
-      assert {:ok, work_order} =
+      assert {:ok, work_order, _version} =
                Work.create_child_work_item(
                  supplier,
                  root,
@@ -223,7 +223,7 @@ defmodule Matara.Work.AttachmentsTest do
 
     test "a supplier returns what it can read, and keeps reading it after a rejection", ctx do
       {work_order, root, supplier} = submit(ctx)
-      {:ok, _} = Work.commit_work_item(supplier, root, %{"understanding" => "I will"})
+      {:ok, _, _version} = Work.commit_work_item(supplier, root, %{"understanding" => "I will"})
 
       returned = %{
         "result" => "Done",
@@ -239,15 +239,15 @@ defmodule Matara.Work.AttachmentsTest do
                  "attachments" => [%{"label" => "X", "file_sha256" => ctx.other}]
                })
 
-      assert {:ok, _} = Work.return_work_item(supplier, root, returned)
+      assert {:ok, _, _version} = Work.return_work_item(supplier, root, returned)
 
       assert %WorkItemReturned{attachments: [%{file_sha256: input}, %{url: url}]} =
                List.last(stored_events(work_order))
 
       assert {input, url} == {ctx.input, "https://example.com/photo"}
 
-      {:ok, _} = Work.reject_work_item(ctx.member, root, %{"reason" => "Again"})
-      assert {:ok, _} = Work.return_work_item(supplier, root, returned)
+      {:ok, _, _version} = Work.reject_work_item(ctx.member, root, %{"reason" => "Again"})
+      assert {:ok, _, _version} = Work.return_work_item(supplier, root, returned)
       WorkSubscribers.settle(ctx.subscribers)
 
       assert [

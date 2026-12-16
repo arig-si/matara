@@ -23,7 +23,7 @@ defmodule Matara.Runtime.ApprovalsTest do
         "name" => "lead"
       })
 
-    {:ok, work_order} =
+    {:ok, work_order, _version} =
       Work.submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
@@ -269,7 +269,7 @@ defmodule Matara.Runtime.ApprovalsTest do
 
   test "every command is refused once the Work Item ended", ctx do
     {:ok, :created, request} = raise_request(ctx)
-    {:ok, _} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+    {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
     ended = {:error, {:rule, "Work Item ended"}}
 
     assert ^ended = raise_request(ctx, %{"request_id" => Ecto.UUID.generate()})

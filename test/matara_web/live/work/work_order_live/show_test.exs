@@ -396,7 +396,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
     test "says so on the card when the Ask was answered elsewhere", ctx do
       view = open(ctx)
-      {:ok, _} = Work.answer_ask(ctx.customer, ctx.ask_id, %{"answer" => "Already"})
+      {:ok, _, _version} = Work.answer_ask(ctx.customer, ctx.ask_id, %{"answer" => "Already"})
 
       render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "Mine"})
 

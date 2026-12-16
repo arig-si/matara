@@ -84,7 +84,7 @@ defmodule Matara.Work.UseCases.WorkItems do
     with {:ok, params} <- Params.commit_work_item(attrs),
          {:ok, params} <- authorize_work_item(scope, :commit, work_item_id, params) do
       {params, texts} = Text.refer(params, params.work_order_id, [:understanding])
-      append(params.work_order_id, &WorkOrder.commit_work_item(&1, params), texts, opts)
+      execute(params.work_order_id, &WorkOrder.commit_work_item(&1, params), texts, opts)
     end
   end
 
@@ -92,7 +92,7 @@ defmodule Matara.Work.UseCases.WorkItems do
     with {:ok, params} <- Params.push_back_work_item(attrs),
          {:ok, params} <- authorize_work_item(scope, :push_back, work_item_id, params) do
       {params, texts} = Text.refer(params, params.work_order_id, [:reasons])
-      append(params.work_order_id, &WorkOrder.push_back_work_item(&1, params), texts, opts)
+      execute(params.work_order_id, &WorkOrder.push_back_work_item(&1, params), texts, opts)
     end
   end
 
@@ -104,7 +104,7 @@ defmodule Matara.Work.UseCases.WorkItems do
         |> Map.put(:amended_by_user_id, user_id(scope))
         |> Text.refer(params.work_order_id, [:reply, :request, :acceptance])
 
-      append(params.work_order_id, &WorkOrder.amend_work_item(&1, params), texts, opts)
+      execute(params.work_order_id, &WorkOrder.amend_work_item(&1, params), texts, opts)
     end
   end
 
@@ -118,7 +118,7 @@ defmodule Matara.Work.UseCases.WorkItems do
         |> Map.merge(%{work_item_id: item.id, attachments: attachments, bundles: bundles})
         |> Text.refer(item.work_order_id, [:result])
 
-      append(item.work_order_id, &WorkOrder.return_work_item(&1, params), texts, opts)
+      execute(item.work_order_id, &WorkOrder.return_work_item(&1, params), texts, opts)
     end
   end
 
@@ -126,7 +126,7 @@ defmodule Matara.Work.UseCases.WorkItems do
     with {:ok, params} <- Params.accept_work_item(attrs),
          {:ok, params} <- authorize_work_item(scope, :accept, work_item_id, params) do
       params = Map.put(params, :accepted_by_user_id, user_id(scope))
-      append(params.work_order_id, &WorkOrder.accept_work_item(&1, params), %{}, opts)
+      execute(params.work_order_id, &WorkOrder.accept_work_item(&1, params), %{}, opts)
     end
   end
 
@@ -138,7 +138,7 @@ defmodule Matara.Work.UseCases.WorkItems do
         |> Map.put(:rejected_by_user_id, user_id(scope))
         |> Text.refer(params.work_order_id, [:reason])
 
-      append(params.work_order_id, &WorkOrder.reject_work_item(&1, params), texts, opts)
+      execute(params.work_order_id, &WorkOrder.reject_work_item(&1, params), texts, opts)
     end
   end
 
@@ -150,12 +150,12 @@ defmodule Matara.Work.UseCases.WorkItems do
         |> Map.put(:cancelled_by_user_id, user_id(scope))
         |> Text.refer(params.work_order_id, [:reason])
 
-      append(params.work_order_id, &WorkOrder.cancel_work_item(&1, params), texts, opts)
+      execute(params.work_order_id, &WorkOrder.cancel_work_item(&1, params), texts, opts)
     end
   end
 
   def create_child(scope, parent_id, attrs) do
-    with {:ok, work_order} <- create_child_work_item(scope, parent_id, attrs),
+    with {:ok, work_order, _version} <- create_child_work_item(scope, parent_id, attrs),
          {:ok, parent_id} <- Ids.parse_work_item_id(parent_id) do
       child_id = List.last(work_order.work_items[parent_id].child_ids)
       {:ok, Views.WorkItem |> Repo.get!(child_id) |> Repo.preload(Queries.WorkItems.preloads())}
@@ -187,7 +187,7 @@ defmodule Matara.Work.UseCases.WorkItems do
         })
         |> Text.refer(parent.work_order_id, [:request, :acceptance])
 
-      append(parent.work_order_id, &WorkOrder.create_child_work_item(&1, params), texts, opts)
+      execute(parent.work_order_id, &WorkOrder.create_child_work_item(&1, params), texts, opts)
     end
   end
 
@@ -196,12 +196,7 @@ defmodule Matara.Work.UseCases.WorkItems do
          :ok <- Bodyguard.permit(Work, :assign_worker, scope, item) do
       params = %{work_item_id: item.id, worker: worker}
 
-      UseCases.WorkOrders.execute(
-        item.work_order_id,
-        &WorkOrder.assign_worker(&1, params),
-        %{},
-        []
-      )
+      execute(item.work_order_id, &WorkOrder.assign_worker(&1, params), %{}, [])
     end
   end
 
@@ -217,8 +212,8 @@ defmodule Matara.Work.UseCases.WorkItems do
         raised_by: Worker.principal(scope)
       }
 
-      with {:ok, _work_order} <-
-             append(item.work_order_id, &WorkOrder.raise_blocker(&1, params), %{}, []),
+      with {:ok, _work_order, _version} <-
+             execute(item.work_order_id, &WorkOrder.raise_blocker(&1, params), %{}, []),
            do: {:ok, Repo.get!(Views.Blocker, params.blocker_id)}
     end
   end
@@ -238,8 +233,8 @@ defmodule Matara.Work.UseCases.WorkItems do
         })
         |> Text.refer(item.work_order_id, [:reason])
 
-      with {:ok, _work_order} <-
-             append(item.work_order_id, &WorkOrder.clear_blocker(&1, params), texts, []),
+      with {:ok, _work_order, _version} <-
+             execute(item.work_order_id, &WorkOrder.clear_blocker(&1, params), texts, []),
            do: {:ok, Repo.get!(Views.Blocker, blocker_id)}
     end
   end
@@ -247,7 +242,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   def report_spend(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.report_spend(attrs),
          {:ok, params} <- authorize_work_item(scope, :report_spend, work_item_id, params),
-         do: append(params.work_order_id, &WorkOrder.report_spend(&1, params), %{}, opts)
+         do: execute(params.work_order_id, &WorkOrder.report_spend(&1, params), %{}, opts)
   end
 
   def change_budget(scope, work_item_id, attrs, opts \\ []) do
@@ -255,14 +250,14 @@ defmodule Matara.Work.UseCases.WorkItems do
          {:ok, params} <- authorize_work_item(scope, :change_budget, work_item_id, params),
          :ok <- check_budget_change(scope, params.delta_nano) do
       params = Map.put(params, :changed_by_user_id, user_id(scope))
-      append(params.work_order_id, &WorkOrder.change_budget(&1, params), %{}, opts)
+      execute(params.work_order_id, &WorkOrder.change_budget(&1, params), %{}, opts)
     end
   end
 
   def act(scope, work_item_id, action, attrs) when is_map_key(@actions, action) do
     {module, function} = @actions[action]
 
-    with {:ok, _state} <- apply(module, function, [scope, work_item_id, attrs]),
+    with {:ok, _work_order, _version} <- apply(module, function, [scope, work_item_id, attrs]),
          do: acted_work_item(work_item_id)
   end
 
@@ -276,7 +271,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   def user_id(%Scope{kind: :user, subject_id: id}), do: id
   def user_id(_scope), do: nil
 
-  defp append(id, action, texts, opts), do: UseCases.WorkOrders.append(id, action, texts, opts)
+  defp execute(id, action, texts, opts), do: UseCases.WorkOrders.execute(id, action, texts, opts)
 
   defp find_blocker_id(id) do
     case Ids.parse_blocker_id(id) do
