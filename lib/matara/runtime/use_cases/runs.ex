@@ -15,11 +15,11 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Runtime.ApprovalHistory
   alias Matara.Runtime.Queries
   alias Matara.Runtime.RunnerPrincipal
-  alias Matara.Runtime.RunnerTokenCleanup
   alias Matara.Runtime.RunReport
   alias Matara.Runtime.RunStream
   alias Matara.Runtime.UseCases
   alias Matara.Runtime.Views.CurrentRun
+  alias Matara.Runtime.Workers.RunnerTokenCleanup
   alias Matara.Runtime.WorkItemRuns
   alias Matara.Work
 

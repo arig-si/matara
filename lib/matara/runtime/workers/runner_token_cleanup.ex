@@ -1,4 +1,4 @@
-defmodule Matara.Runtime.RunnerTokenCleanup do
+defmodule Matara.Runtime.Workers.RunnerTokenCleanup do
   @moduledoc false
   use Oban.Worker, queue: :default
 
