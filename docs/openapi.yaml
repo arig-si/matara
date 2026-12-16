@@ -127,18 +127,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "200":
           content:
@@ -221,18 +211,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       requestBody:
         content:
           application/json:
@@ -331,18 +311,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
       requestBody:
         content:
           application/json:
@@ -900,18 +870,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "200":
           content:
@@ -993,18 +953,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       requestBody:
         content:
           application/json:
@@ -1097,7 +1047,7 @@ paths:
       deprecated: false
       operationId: list_files
       parameters:
-        - description: Floor, Revision or Work Item ID
+        - description: Floor ID
           in: path
           name: id
           required: true
@@ -1222,7 +1172,7 @@ paths:
       deprecated: false
       operationId: put_file
       parameters:
-        - description: Floor, Revision or Work Item ID
+        - description: Floor ID
           in: path
           name: id
           required: true
@@ -1339,7 +1289,7 @@ paths:
       deprecated: false
       operationId: download_file
       parameters:
-        - description: Floor, Revision or Work Item ID
+        - description: Floor ID
           in: path
           name: id
           required: true
@@ -1442,18 +1392,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -1558,18 +1498,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -1678,18 +1608,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Secret name
           in: path
           name: name
@@ -1779,18 +1699,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Secret name
           in: path
           name: name
@@ -1889,18 +1799,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "200":
           content:
@@ -1909,7 +1809,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/Group"
+                    $ref: "#/components/schemas/StationGroup"
                 required:
                   - data
                 type: object
@@ -1982,18 +1882,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       requestBody:
         content:
           application/json:
@@ -2024,7 +1914,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/Group"
+                    $ref: "#/components/schemas/StationGroup"
                 required:
                   - data
                 type: object
@@ -2097,18 +1987,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
       responses:
         "200":
           content:
@@ -2190,18 +2070,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
         - description: Work Item action
           in: path
           name: action
@@ -2357,18 +2227,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -2473,18 +2333,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
         - description: Return only this attempt without marker lines
           in: query
           name: attempt
@@ -2563,35 +2413,15 @@ paths:
           name: item_id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
         - description: Resource identifier
           in: path
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
       requestBody:
         content:
           application/json:
@@ -2978,18 +2808,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
       responses:
         "200":
           content:
@@ -3071,18 +2891,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -3205,18 +3015,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -3384,18 +3184,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -3501,18 +3291,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       requestBody:
         content:
           application/json:
@@ -3621,18 +3401,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -3724,18 +3494,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "201":
           content:
@@ -3817,18 +3577,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -3854,7 +3604,7 @@ paths:
                 properties:
                   data:
                     items:
-                      $ref: "#/components/schemas/Group"
+                      $ref: "#/components/schemas/StationGroup"
                     type: array
                   next_after:
                     format: uuid
@@ -3932,18 +3682,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       requestBody:
         content:
           application/json:
@@ -3977,7 +3717,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/Group"
+                    $ref: "#/components/schemas/StationGroup"
                 required:
                   - data
                 type: object
@@ -4050,18 +3790,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -4165,7 +3895,7 @@ paths:
       deprecated: false
       operationId: list_skills
       parameters:
-        - description: Floor, Revision or Work Item ID
+        - description: Revision ID
           in: path
           name: id
           required: true
@@ -4286,7 +4016,7 @@ paths:
       description: Adds a tar.gz Skill with a top-level SKILL.md, at most 1,000 entries and 32 MiB decompressed.
       operationId: put_skill
       parameters:
-        - description: Floor, Revision or Work Item ID
+        - description: Revision ID
           in: path
           name: id
           required: true
@@ -4403,7 +4133,7 @@ paths:
       description: Deletes an unused Skill from an editable Revision.
       operationId: delete_skill
       parameters:
-        - description: Floor, Revision or Work Item ID
+        - description: Revision ID
           in: path
           name: id
           required: true
@@ -4507,7 +4237,7 @@ paths:
       deprecated: false
       operationId: download_skill
       parameters:
-        - description: Floor, Revision or Work Item ID
+        - description: Revision ID
           in: path
           name: id
           required: true
@@ -4610,18 +4340,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
         - description: Exclusive cursor
           in: query
           name: after
@@ -4725,18 +4445,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       requestBody:
         content:
           application/json:
@@ -4948,18 +4658,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "200":
           content:
@@ -5040,18 +4740,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       requestBody:
         content:
           application/json:
@@ -5355,18 +5045,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "200":
           content:
@@ -5647,18 +5327,8 @@ paths:
           name: id
           required: true
           schema:
-            anyOf:
-              - format: uuid
-                type: string
-              - pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              - pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-            description: A UUID, or the prefixed id of a Work Order, Work Item, Ask or Blocker.
+            format: uuid
+            type: string
       responses:
         "200":
           content:
@@ -5728,6 +5398,645 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
           description: Invalid request fields
       summary: Get user
+      tags: []
+  /rest/v1/workbench-providers:
+    get:
+      callbacks: {}
+      deprecated: false
+      description: List Workbench Providers
+      operationId: list_workbench_providers
+      parameters: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    items:
+                      $ref: "#/components/schemas/WorkbenchProvider"
+                    type: array
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: List workbench providers
+      tags: []
+    post:
+      callbacks: {}
+      deprecated: false
+      description: Create a Workbench Provider
+      operationId: create_workbench_provider
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                floor_grants:
+                  items:
+                    additionalProperties: false
+                    properties:
+                      floor_id:
+                        format: uuid
+                        type: string
+                    required:
+                      - floor_id
+                    type: object
+                  type: array
+                name:
+                  maxLength: 200
+                  minLength: 1
+                  type: string
+              required:
+                - name
+              type: object
+        description: Request attributes
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/WorkbenchProvider"
+                required:
+                  - data
+                type: object
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Create workbench provider
+      tags: []
+  /rest/v1/workbench-providers/{id}:
+    delete:
+      callbacks: {}
+      deprecated: false
+      description: Delete a Workbench Provider
+      operationId: delete_workbench_provider
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/WorkbenchProvider"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Delete workbench provider
+      tags: []
+    get:
+      callbacks: {}
+      deprecated: false
+      description: Get a Workbench Provider
+      operationId: get_workbench_provider
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/WorkbenchProvider"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Get workbench provider
+      tags: []
+    patch:
+      callbacks: {}
+      deprecated: false
+      description: Update a Workbench Provider. If provided, floor_grants replaces all Floor grants.
+      operationId: update_workbench_provider
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                floor_grants:
+                  items:
+                    additionalProperties: false
+                    properties:
+                      floor_id:
+                        format: uuid
+                        type: string
+                    required:
+                      - floor_id
+                    type: object
+                  type: array
+                name:
+                  maxLength: 200
+                  minLength: 1
+                  type: string
+              type: object
+        description: Request attributes
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/WorkbenchProvider"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Update workbench provider
+      tags: []
+  /rest/v1/workbench-providers/{id}/tokens:
+    get:
+      callbacks: {}
+      deprecated: false
+      description: Owner only. Ordered by ID.
+      operationId: list_workbench_provider_tokens
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    items:
+                      $ref: "#/components/schemas/WorkbenchProviderToken"
+                    type: array
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: List workbench provider tokens
+      tags: []
+    post:
+      callbacks: {}
+      deprecated: false
+      description: Owner only. Issues a new bearer. The provider's other bearers stay valid. The bearer is returned only in this response.
+      operationId: issue_workbench_provider_token
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                name:
+                  maxLength: 200
+                  minLength: 1
+                  type: string
+              required:
+                - name
+              type: object
+        description: Request attributes
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/IssuedWorkbenchProviderToken"
+                required:
+                  - data
+                type: object
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Issue workbench provider token
       tags: []
 components:
   schemas:
@@ -6297,41 +6606,6 @@ components:
         - last_set_at
         - name
       type: object
-    Group:
-      additionalProperties: false
-      properties:
-        id:
-          format: uuid
-          type: string
-        name:
-          maxLength: 64
-          minLength: 1
-          pattern: ^[a-z][a-z0-9-]*$
-          type: string
-        parent_group_id:
-          format: uuid
-          nullable: true
-          type: string
-        position:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        revision_id:
-          format: uuid
-          type: string
-        root_station_id:
-          format: uuid
-          nullable: true
-          type: string
-      required:
-        - id
-        - name
-        - parent_group_id
-        - position
-        - revision_id
-        - root_station_id
-      type: object
     IssuedToken:
       additionalProperties: false
       properties:
@@ -6343,6 +6617,28 @@ components:
           type: string
       required:
         - id
+        - token
+      type: object
+    IssuedWorkbenchProviderToken:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          type: string
+        issued_at:
+          format: date-time
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          type: string
+        token:
+          description: Bearer credential returned only on issue.
+          type: string
+      required:
+        - id
+        - issued_at
+        - name
         - token
       type: object
     Item:
@@ -7929,6 +8225,58 @@ components:
         - skills
         - title
       type: object
+    StationGroup:
+      additionalProperties: false
+      description: A node in a Revision's tree that contains Stations.
+      example:
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        name: a
+        parent_group_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        position: 0
+        revision_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        root_station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+      properties:
+        id:
+          format: uuid
+          type: string
+        name:
+          maxLength: 64
+          minLength: 1
+          pattern: ^[a-z][a-z0-9-]*$
+          type: string
+        parent_group_id:
+          format: uuid
+          nullable: true
+          type: string
+        position:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        revision_id:
+          format: uuid
+          type: string
+        root_station_id:
+          format: uuid
+          nullable: true
+          type: string
+      readOnly: true
+      required:
+        - id
+        - revision_id
+        - name
+        - parent_group_id
+        - root_station_id
+        - position
+      title: StationGroupResponse
+      type: object
+      x-order:
+        - id
+        - revision_id
+        - name
+        - parent_group_id
+        - root_station_id
+        - position
     Token:
       additionalProperties: false
       properties:
@@ -7940,9 +8288,10 @@ components:
             - user
             - runtime
             - runner
+            - workbench_provider
           type: string
         subject_id:
-          description: User or Work Item identifier. Null for Runtime.
+          description: User, Work Item or Workbench Provider identifier. Null for Runtime.
           nullable: true
           type: string
       required:
@@ -7983,6 +8332,50 @@ components:
           type: object
       required:
         - errors
+      type: object
+    WorkbenchProvider:
+      additionalProperties: false
+      properties:
+        floor_grants:
+          items:
+            additionalProperties: false
+            properties:
+              floor_id:
+                format: uuid
+                type: string
+            required:
+              - floor_id
+            type: object
+          type: array
+        id:
+          format: uuid
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          type: string
+      required:
+        - floor_grants
+        - id
+        - name
+      type: object
+    WorkbenchProviderToken:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          type: string
+        issued_at:
+          format: date-time
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          type: string
+      required:
+        - id
+        - issued_at
+        - name
       type: object
   securitySchemes:
     bearer:

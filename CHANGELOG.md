@@ -6,6 +6,8 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Manage a Workbench Provider's tokens through the REST API (#265)
+- Manage Workbench Providers through the REST API (#261)
 - Add a configurable aggregate registry and per-store supervision (#256)
 - Show account settings on a development page (#239)
 - Add the signed-out pages of the new UI at development routes (#236)
@@ -33,7 +35,10 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Declare the Station Group's API schema on its Ecto schema (#267)
+- Make the Customer MCP's answer an Anubis tool component (#266)
 - Project Work Item attachments in the background; minting a runner token waits for them (#264)
+- Make the Customer MCP's get_work_order an Anubis tool component (#263)
 - Make the Customer MCP's list_floors an Anubis tool component (#262)
 - Return the stream version with successful aggregate commands (#260)
 - Serialize aggregate commands and retain state in one process per stream (#258)
@@ -225,6 +230,8 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Declare only the path parameters each file route has (#270)
+- Say which ID each path parameter takes in the OpenAPI specs (#269)
 - Release the S3 upload connection before returning a Work Item (#254)
 - Start a new Run when any Runtime Blocker is cleared (#248)
 - Keep the sign-in time when a live page refreshes the user (#238)

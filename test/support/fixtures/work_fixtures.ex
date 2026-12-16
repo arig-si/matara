@@ -1,14 +1,46 @@
 defmodule Matara.WorkFixtures do
   @moduledoc false
 
+  alias Matara.AcceptanceFixtures
   alias Matara.Access.Principal
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
   alias Matara.Repo
+  alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
   alias Matara.Work.Ids
   alias Matara.Work.Views.WorkItem
+
+  def floor_fixture(name \\ "Deliveries") do
+    owner = :owner |> AcceptanceFixtures.user() |> Accounts.scope_for_user()
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => name})
+    revision = floor.default_revision_id
+    {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})
+    {:ok, _} = ByID.create_station(owner, revision, %{"group_id" => group.id, "name" => "lead"})
+    floor
+  end
+
+  def work_order_fixture(submitter) do
+    {:ok, work_order, _version} =
+      Work.submit_work_order(submitter, %{
+        "floor_id" => floor_fixture().id,
+        "title" => "Delivery",
+        "request" => "Prepare the delivery.",
+        "budget_nano" => 100
+      })
+
+    %{id: to_string(work_order.id), root_item_id: to_string(work_order.root_work_item_id)}
+  end
+
+  def ask_fixture(work_order) do
+    item_id = work_order.root_item_id
+    {:ok, ask} = Work.post_ask(worker_scope(item_id), item_id, %{"text" => "Which release?"})
+    to_string(ask.id)
+  end
 
   def worker_scope(work_item_id), do: assign(runner_scope(work_item_id, work_item_id))
 

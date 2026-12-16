@@ -1,7 +1,8 @@
 defmodule MataraWeb.CustomerMcp.Snapshot do
   @moduledoc false
 
-  alias Matara.CrossContext
+  import MataraWeb.CustomerMcp.ToolScope, only: [refresh_scope: 1]
+
   alias Matara.Repo
   alias Matara.Runtime
   alias Matara.Work
@@ -10,19 +11,19 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
 
   @root_cues %{"in_review" => "review", "pushed_back" => "push_back", "paused" => "budget"}
 
-  def get(scope, %{"work_order_id" => id} = args) do
+  def get(scope, %{work_order_id: id} = params) do
     read_snapshot(fn ->
       with {:ok, scope} <- refresh_scope(scope),
            order = order(Work.get_work_order!(scope, id)),
-           {:ok, asks} <- ask_page(scope, order.work_order_id, page(args, "asks_after")),
+           {:ok, asks} <- ask_page(scope, order.work_order_id, page(params, :asks_after)),
            {:ok, approvals} <-
              Runtime.list_waiting_approval_requests(
                scope,
                order.work_order_id,
-               page(args, "approvals_after")
+               page(params, :approvals_after)
              ),
            {:ok, trouble} <-
-             Trouble.page(scope, order.work_order_id, page(args, "trouble_after")) do
+             Trouble.page(scope, order.work_order_id, page(params, :trouble_after)) do
         {:ok,
          order
          |> Map.delete(:push_back_count)
@@ -60,13 +61,6 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
     })
   end
 
-  defp refresh_scope(scope) do
-    case CrossContext.refresh_scope(scope) do
-      {:ok, scope} -> {:ok, scope}
-      {:error, _reason} -> {:error, :unauthenticated}
-    end
-  end
-
   defp read_snapshot(read) do
     if Matara.Environment.sandbox?() do
       read.()
@@ -78,7 +72,7 @@ defmodule MataraWeb.CustomerMcp.Snapshot do
     end
   end
 
-  defp page(args, cursor), do: %{"limit" => Map.get(args, "limit", 50), "after" => args[cursor]}
+  defp page(params, cursor), do: %{limit: params.limit, after: params[cursor]}
 
   defp ask_page(scope, order_id, page) do
     with {:ok, page} <- Work.list_addressed_open_asks(scope, order_id, page) do

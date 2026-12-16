@@ -31,6 +31,10 @@ defmodule Matara.Access.Tokens do
     end
   end
 
+  def list_for(principal) do
+    Repo.all(from token in AccessToken, where: token.principal == ^principal, order_by: token.id)
+  end
+
   def ids_for(principal) do
     Repo.all(from token in AccessToken, where: token.principal == ^principal, select: token.id)
   end

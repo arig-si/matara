@@ -36,7 +36,7 @@ defmodule MataraWeb.Rest.V1.TranscriptController do
         Schemas.text()
       )
 
-    parameters = Operations.path_parameters([:id]) ++ [attempt]
+    parameters = Operations.path_parameters(id: Schemas.work_item_id()) ++ [attempt]
     operation = Operations.build_operation(:read_transcript, parameters, 200, response)
     %{operation | responses: Map.delete(operation.responses, 406)}
   end

@@ -9,6 +9,7 @@ defmodule MataraWeb.Rest.V1.FileController do
   alias MataraWeb.Rest.Errors
   alias MataraWeb.Rest.FileOperations
   alias MataraWeb.Rest.FileTransfer
+  alias MataraWeb.Rest.Operations
 
   plug :parse_upload when action == :create
 
@@ -32,14 +33,26 @@ defmodule MataraWeb.Rest.V1.FileController do
 
   def browser_show(conn, scope, id), do: show(conn, scope, id)
 
-  def open_api_operation(:index),
-    do: FileOperations.page(:list_files, FileOperations.file(), FileOperations.digest())
+  def open_api_operation(:index) do
+    parameters = [FileOperations.floor_id()]
+    FileOperations.page(:list_files, parameters, FileOperations.file(), FileOperations.digest())
+  end
 
-  def open_api_operation(:create),
-    do: FileOperations.upload(:put_file, FileOperations.file(), %{file: FileOperations.binary()})
+  def open_api_operation(:create) do
+    properties = %{file: FileOperations.binary()}
 
-  def open_api_operation(:show),
-    do: FileOperations.download(:download_file, :sha256, FileOperations.digest())
+    FileOperations.upload(
+      :put_file,
+      [FileOperations.floor_id()],
+      FileOperations.file(),
+      properties
+    )
+  end
+
+  def open_api_operation(:show) do
+    sha256 = Operations.path_parameter(:sha256, FileOperations.digest(), "Identifier")
+    FileOperations.download(:download_file, [FileOperations.floor_id(), sha256])
+  end
 
   def open_api_operation(:browser_show), do: nil
 end

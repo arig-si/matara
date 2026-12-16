@@ -40,7 +40,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
   def open_api_operation(:mint_token) do
     schema = object(%{run: Schemas.integer(1)}, [:run])
 
-    Operations.write(:mint_runner_token, "IssuedToken", [:id], schema,
+    Operations.write(:mint_runner_token, "IssuedToken", [id: Schemas.work_item_id()], schema,
       status: 201,
       description:
         "Send the launch generation assigned as MATARA_RUN. " <>
@@ -83,7 +83,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
       ]
     }
 
-    Operations.write(:report_run_state, "Runner", [:id], schema,
+    Operations.write(:report_run_state, "Runner", [id: Schemas.work_item_id()], schema,
       description:
         "An image rejection below the run of the stored state or desired state conflicts. " <>
           "A new rejection requires the desired state running and immediately holds the Work Item."
