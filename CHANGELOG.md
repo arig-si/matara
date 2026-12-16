@@ -33,6 +33,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Make the Customer MCP's get_work_order an Anubis tool component (#263)
 - Make the Customer MCP's list_floors an Anubis tool component (#262)
 - Return the stream version with successful aggregate commands (#260)
 - Serialize aggregate commands and retain state in one process per stream (#258)
