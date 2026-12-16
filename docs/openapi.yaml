@@ -5733,7 +5733,7 @@ paths:
     get:
       callbacks: {}
       deprecated: false
-      description: Owner only. Ordered by name.
+      description: List Workbench Providers
       operationId: list_workbench_providers
       parameters: []
       responses:
@@ -5811,7 +5811,7 @@ paths:
     post:
       callbacks: {}
       deprecated: false
-      description: Owner only.
+      description: Create a Workbench Provider
       operationId: create_workbench_provider
       parameters: []
       requestBody:
@@ -5914,7 +5914,7 @@ paths:
     delete:
       callbacks: {}
       deprecated: false
-      description: Owner only. Returns the Workbench Provider removed.
+      description: Delete a Workbench Provider
       operationId: delete_workbench_provider
       parameters:
         - description: Resource identifier
@@ -6007,7 +6007,7 @@ paths:
     get:
       callbacks: {}
       deprecated: false
-      description: Owner only.
+      description: Get a Workbench Provider
       operationId: get_workbench_provider
       parameters:
         - description: Resource identifier
@@ -6100,7 +6100,7 @@ paths:
     patch:
       callbacks: {}
       deprecated: false
-      description: Owner only. If provided, floor_grants replaces all Floor grants.
+      description: Update a Workbench Provider. If provided, floor_grants replaces all Floor grants.
       operationId: update_workbench_provider
       parameters:
         - description: Resource identifier

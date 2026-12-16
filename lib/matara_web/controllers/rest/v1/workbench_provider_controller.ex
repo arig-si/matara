@@ -46,14 +46,14 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderController do
 
     %{
       Operations.build(:list_workbench_providers, [], schema, 200, nil)
-      | description: "Owner only. Ordered by name."
+      | description: "List Workbench Providers"
     }
   end
 
   def open_api_operation(:show),
     do: %{
       Operations.read(:get_workbench_provider, "WorkbenchProvider", [:id])
-      | description: "Owner only."
+      | description: "Get a Workbench Provider"
     }
 
   def open_api_operation(:create) do
@@ -61,7 +61,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderController do
 
     write(:create_workbench_provider, "WorkbenchProvider", [], schema,
       status: 201,
-      description: "Owner only."
+      description: "Create a Workbench Provider"
     )
   end
 
@@ -69,13 +69,14 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderController do
     schema = Schemas.object(Schemas.workbench_provider_fields(), [])
 
     write(:update_workbench_provider, "WorkbenchProvider", [:id], schema,
-      description: "Owner only. If provided, floor_grants replaces all Floor grants."
+      description:
+        "Update a Workbench Provider. If provided, floor_grants replaces all Floor grants."
     )
   end
 
   def open_api_operation(:delete) do
     write(:delete_workbench_provider, "WorkbenchProvider", [:id], nil,
-      description: "Owner only. Returns the Workbench Provider removed."
+      description: "Delete a Workbench Provider"
     )
   end
 end
