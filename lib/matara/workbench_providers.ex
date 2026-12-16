@@ -13,35 +13,48 @@ defmodule Matara.WorkbenchProviders do
   def authorize(_, _, _), do: false
 
   def list_workbench_providers(scope) do
-    with :ok <- authorize_owner(scope) do
-      {:ok,
-       Repo.all(
-         from provider in WorkbenchProvider, order_by: provider.name, preload: [:floor_grants]
-       )}
+    with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope) do
+      Repo.all(
+        from provider in WorkbenchProvider, order_by: provider.name, preload: [:floor_grants]
+      )
     end
   end
 
+  def get_workbench_provider!(scope, id) do
+    Bodyguard.permit!(__MODULE__, :manage_workbench_providers, scope)
+
+    WorkbenchProvider
+    |> Repo.get_uuid!(id)
+    |> Repo.preload(:floor_grants)
+  end
+
   def create_workbench_provider(scope, attrs) do
-    with :ok <- authorize_owner(scope) do
+    with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope) do
       %WorkbenchProvider{}
       |> WorkbenchProvider.changeset(attrs)
       |> Repo.insert()
     end
   end
 
-  def update_workbench_provider(scope, %WorkbenchProvider{} = provider, attrs) do
-    with :ok <- authorize_owner(scope) do
-      provider
+  def update_workbench_provider(scope, %WorkbenchProvider{} = workbench_provider, attrs) do
+    with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope) do
+      workbench_provider
       |> Repo.preload(:floor_grants)
       |> WorkbenchProvider.changeset(attrs)
       |> Repo.update()
     end
   end
 
-  def delete_workbench_provider(scope, %WorkbenchProvider{} = provider) do
-    with :ok <- authorize_owner(scope), do: Repo.delete(provider)
+  def delete_workbench_provider(scope, %WorkbenchProvider{} = workbench_provider) do
+    with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope),
+         do: Repo.delete(workbench_provider)
   end
 
-  defp authorize_owner(scope),
-    do: Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope)
+  def change_workbench_provider(scope, %WorkbenchProvider{} = workbench_provider, attrs \\ %{}) do
+    with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope) do
+      workbench_provider
+      |> Repo.preload(:floor_grants)
+      |> WorkbenchProvider.changeset(attrs)
+    end
+  end
 end
