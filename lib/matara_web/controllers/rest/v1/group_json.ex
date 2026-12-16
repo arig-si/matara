@@ -1,7 +1,6 @@
 defmodule MataraWeb.Rest.V1.GroupJSON do
-  alias ExOpenApiUtils.Mapper
+  import MataraWeb.Rest.ViewHelpers
 
-  def index(%{page: page}), do: %{page | data: Enum.map(page.data, &Mapper.to_map/1)}
-
-  def show(%{group: group}), do: %{data: Mapper.to_map(group)}
+  def index(%{page: page}), do: as_page(page)
+  def show(%{group: group}), do: as_data(group)
 end
