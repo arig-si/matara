@@ -24,11 +24,11 @@ defmodule MataraWeb.Rest.V1.AskController do
     addressed_to =
       Operation.parameter(:addressed_to, :query, Schemas.enum(["me"]), "Asks for you")
 
-    Operations.page(:list_asks, "Ask", [:id], [state, addressed_to])
+    Operations.page(:list_asks, "Ask", [id: Schemas.work_order_id()], [state, addressed_to])
   end
 
   def open_api_operation(:answer) do
     schema = Schemas.object(%{answer: Schemas.required_text(20_000)})
-    Operations.write(:answer_ask, "Ask", [:id], schema)
+    Operations.write(:answer_ask, "Ask", [id: Schemas.work_id("ask")], schema)
   end
 end

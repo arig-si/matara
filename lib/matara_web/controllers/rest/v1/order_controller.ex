@@ -68,11 +68,12 @@ defmodule MataraWeb.Rest.V1.OrderController do
     )
   end
 
-  def open_api_operation(:show), do: Operations.read(:get_order, "OrderDetail", [:id])
+  def open_api_operation(:show),
+    do: Operations.read(:get_order, "OrderDetail", id: Schemas.work_order_id())
 
   def open_api_operation(:history) do
     parameters =
-      Operations.path_parameters([:id]) ++
+      Operations.path_parameters(id: Schemas.work_order_id()) ++
         Operations.pagination_parameters(%{integer(0) | default: 0}) ++
         [
           Operation.parameter(:before, :query, integer(1), "Exclusive upper sequence bound"),
