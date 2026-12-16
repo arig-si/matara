@@ -281,20 +281,37 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     end
   end
 
-  test "list_floors refuses a bad limit with a protocol error", %{client: client} do
+  test "list_floors and get_work_order refuse bad input with a protocol error", %{client: client} do
     {_, token} = owner_fixture()
     session = client |> bearer(token) |> open_session(@path)
+    order = to_string(Ids.new_work_order_id())
 
-    for limit <- [0, 101, 1.0, "1"] do
-      call = %{"name" => "list_floors", "arguments" => %{"limit" => limit}}
+    for {tool, field, arguments} <- [
+          {"list_floors", "limit", %{"limit" => 0}},
+          {"list_floors", "limit", %{"limit" => 101}},
+          {"list_floors", "limit", %{"limit" => 1.0}},
+          {"list_floors", "limit", %{"limit" => "1"}},
+          {"get_work_order", "work_order_id", %{}},
+          {"get_work_order", "work_order_id",
+           %{"work_order_id" => to_string(Ids.new_work_item_id())}},
+          {"get_work_order", "limit", %{"work_order_id" => order, "limit" => 101}},
+          {"get_work_order", "asks_after", %{"work_order_id" => order, "asks_after" => "bad"}},
+          {"get_work_order", "approvals_after",
+           %{"work_order_id" => order, "approvals_after" => "bad"}},
+          {"get_work_order", "trouble_after",
+           %{"work_order_id" => order, "trouble_after" => "bad"}}
+        ] do
+      call = %{"name" => tool, "arguments" => arguments}
 
       assert %{
                status: 200,
                body: %{
                  "id" => 1,
-                 "error" => %{"code" => -32_602, "data" => %{"message" => "limit: " <> _}}
+                 "error" => %{"code" => -32_602, "data" => %{"message" => message}}
                }
              } = rpc(session, @path, "tools/call", call)
+
+      assert String.starts_with?(message, field <> ": ")
     end
   end
 

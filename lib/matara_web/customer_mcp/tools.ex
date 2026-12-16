@@ -7,7 +7,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
   alias Matara.CrossContext
   alias Matara.Input
   alias Matara.Work
-  alias MataraWeb.CustomerMcp.Snapshot
   alias MataraWeb.WorkJson
 
   @max_bigint Input.max_bigint()
@@ -34,11 +33,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
     title = text("Work Order title.", 1_000, 1)
     request = text("Full text of the request.", 100_000, 1)
     acceptance = text("Criteria for accepting the result.", 100_000)
-
-    limit =
-      "Number of entries per page, from 1 to 100. Defaults to 50."
-      |> integer(1, 100)
-      |> Map.put(:default, 50)
 
     [
       "create_work_order"
@@ -76,22 +70,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
         required: [:customer_id, :customer_email],
         properties: %{customer_id: %{type: "string"}, customer_email: %{type: "string"}}
       }),
-      tool(
-        "get_work_order",
-        "Inspect a Work Order by work_order_id. Read root.commitment and the full root.result. In needs_you, use asks.data[].ask_id with answer to respond to a question or direction, reply to a push_back with amend_work_order, and handle a paused budget with add_budget. For review, inspect the result for the current attempt, then accept_work_order or reject_work_order. ApprovalRequests are decided in Matara's CLI, REST or web UI. trouble identifies affected Work Items. Each page has its own next_after.",
-        [work_order_id: order_id],
-        limit: limit,
-        asks_after:
-          nullable(work_id("ask", "Ask id from needs_you.asks.next_after. Exclusive cursor.")),
-        approvals_after:
-          nullable(
-            uuid(
-              "ApprovalRequest UUID from needs_you.approval_requests.next_after. Exclusive cursor."
-            )
-          ),
-        trouble_after:
-          nullable(work_id("wi", "Work Item id from trouble.next_after. Exclusive cursor."))
-      ),
       tool(
         "answer",
         "Answer an open Ask (a question or direction). Copy ask_id from needs_you.asks.data and pass the answer text. An Owner can answer any User-addressed Ask. Other Users can answer Asks addressed to them. ApprovalRequests have their own IDs and are decided in the CLI, web UI or REST.",
@@ -169,8 +147,6 @@ defmodule MataraWeb.CustomerMcp.Tools do
       {:ok, order_receipt(work_order.id, work_order.root_work_item_id, root, root.attempt)}
     end
   end
-
-  defp dispatch(scope, "get_work_order", args), do: Snapshot.get(scope, args)
 
   defp dispatch(scope, "answer", %{"ask_id" => id} = args) do
     with {:ok, ask} <- Work.post_answer(scope, id, Map.take(args, ["answer"])) do
