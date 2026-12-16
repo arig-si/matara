@@ -4,38 +4,13 @@ defmodule EventSourcing.AggregateServer do
 
   alias Ecto.Multi
   alias EventSourcing.Aggregate
-  alias EventSourcing.AggregateSupervisor
   alias EventSourcing.Streams
 
   @idle_timeout to_timeout(minute: 5)
 
   defstruct [:store, :stream_name, :aggregate, :state, version: 0]
 
-  def execute(store, stream_name, aggregate, action, opts) do
-    server = [
-      store: store,
-      stream_name: stream_name,
-      aggregate: aggregate,
-      callers: [self() | Process.get(:"$callers", [])]
-    ]
-
-    call(server, action, opts, 1)
-  end
-
   def execute(pid, action, opts), do: GenServer.call(pid, {:execute, action, opts})
-
-  defp call(server, action, opts, retries) do
-    child = {__MODULE__, server}
-
-    with {:ok, pid} <-
-           AggregateSupervisor.lookup_or_start(server[:store], server[:stream_name], child) do
-      execute(pid, action, opts)
-    end
-  catch
-    :exit, {reason, {GenServer, :call, [_pid, {:execute, ^action, ^opts}, _timeout]}}
-    when reason in [:normal, :noproc] and retries > 0 ->
-      call(server, action, opts, retries - 1)
-  end
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: opts[:name])
 
