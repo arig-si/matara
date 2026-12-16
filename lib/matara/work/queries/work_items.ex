@@ -43,6 +43,7 @@ defmodule Matara.Work.Queries.WorkItems do
                  worker: item.worker,
                  state: item.state,
                  attempt: item.attempt,
+                 floor_id: work_order.floor_id,
                  revision_id: work_order.revision_id
                }
            ) do

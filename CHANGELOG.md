@@ -219,6 +219,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- Release the S3 upload connection before returning a Work Item (#254)
 - Start a new Run when any Runtime Blocker is cleared (#248)
 - Keep the sign-in time when a live page refreshes the user (#238)
 - Pass nil props to server-rendered Svelte as null, not the text "null" (#194)
