@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Connect a Workbench Provider over a WebSocket (#275)
 - Manage a Workbench Provider's tokens through the REST API (#265)
 - Manage Workbench Providers through the REST API (#261)
 - Add a configurable aggregate registry and per-store supervision (#256)
