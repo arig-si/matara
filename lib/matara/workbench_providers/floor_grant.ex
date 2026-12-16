@@ -4,7 +4,7 @@ defmodule Matara.WorkbenchProviders.FloorGrant do
 
   import Ecto.Changeset
 
-  schema "workbench_provider_grants" do
+  schema "wp_floor_grants" do
     field :workbench_provider_id, :binary_id
     field :floor_id, Ecto.UUID
 

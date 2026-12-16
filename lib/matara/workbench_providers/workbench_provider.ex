@@ -7,7 +7,7 @@ defmodule Matara.WorkbenchProviders.WorkbenchProvider do
   alias Matara.Text
   alias Matara.WorkbenchProviders.FloorGrant
 
-  schema "workbench_providers" do
+  schema "wp_workbench_providers" do
     field :name, :string
 
     has_many :floor_grants, FloorGrant, on_replace: :delete
