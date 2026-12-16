@@ -5,6 +5,7 @@ defmodule EventSourcing.EventHandlerTest do
 
   alias EventSourcing.EventData
   alias EventSourcing.EventHandler
+  alias EventSourcing.Streams
   alias EventSourcing.Subscription
 
   @partition "handler-test"
@@ -14,7 +15,7 @@ defmodule EventSourcing.EventHandlerTest do
   setup do
     {:ok, id} = EventStore.create_partition(@partition)
     events = for n <- 1..3, do: %EventData{event_type: "added", data: %{"n" => n}}
-    {:ok, 3} = EventStore.append(@stream, :no_stream, events, partition_id: id)
+    {:ok, 3} = Streams.append(Repo, @stream, :no_stream, events, partition_id: id)
     :ok
   end
 

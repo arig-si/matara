@@ -6,6 +6,7 @@ defmodule EventSourcing.ProjectionAfterCommitTest do
   alias Ecto.Multi
   alias EventSourcing.EventData
   alias EventSourcing.Projection
+  alias EventSourcing.Streams
 
   setup do
     partition = "after-commit-#{System.unique_integer([:positive])}"
@@ -36,7 +37,7 @@ defmodule EventSourcing.ProjectionAfterCommitTest do
 
   defp append(numbers, opts) do
     events = Enum.map(numbers, &%EventData{event_type: "test.added", data: %{"n" => &1}})
-    EventStore.append("counter", :any, events, opts)
+    Streams.append(Repo, "counter", :any, events, opts)
   end
 
   test "is called with each event's changes, in order, once the batch commits", ctx do

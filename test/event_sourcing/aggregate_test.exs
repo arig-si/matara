@@ -4,6 +4,7 @@ defmodule EventSourcing.AggregateTest do
   alias Ecto.Multi
   alias EventSourcing.Aggregate
   alias EventSourcing.EventData
+  alias EventSourcing.Streams
 
   @counter %Aggregate{
     initial: 0,
@@ -30,7 +31,7 @@ defmodule EventSourcing.AggregateTest do
 
     test "folds the stream's events and gives the version it read", %{opts: opts} do
       {:ok, 3} =
-        EventStore.append("counter-1", :no_stream, Enum.map(1..3, &encode({:added, &1})), opts)
+        Streams.append(Repo, "counter-1", :no_stream, Enum.map(1..3, &encode({:added, &1})), opts)
 
       assert {6, 3} = EventStore.rebuild("counter-1", @counter)
     end
@@ -62,7 +63,7 @@ defmodule EventSourcing.AggregateTest do
 
     test "refuses to append after the stream moved past the version it read", %{opts: opts} do
       racing = fn total ->
-        {:ok, 1} = EventStore.append("counter-1", :any, [encode({:added, 5})], opts)
+        {:ok, 1} = Streams.append(Repo, "counter-1", :any, [encode({:added, 5})], opts)
         {:ok, [{:added, total + 1}]}
       end
 
@@ -75,7 +76,7 @@ defmodule EventSourcing.AggregateTest do
     test "decides again on the rebuilt state, up to the attempts it is given", %{opts: opts} do
       racing = fn total ->
         if total < 10,
-          do: {:ok, _} = EventStore.append("counter-1", :any, [encode({:added, 5})], opts)
+          do: {:ok, _} = Streams.append(Repo, "counter-1", :any, [encode({:added, 5})], opts)
 
         {:ok, [{:added, total + 1}]}
       end
@@ -91,7 +92,7 @@ defmodule EventSourcing.AggregateTest do
       assert {21, 3} = EventStore.rebuild("counter-1", @counter)
 
       always_racing = fn total ->
-        {:ok, _} = EventStore.append("counter-2", :any, [encode({:added, 1})], opts)
+        {:ok, _} = Streams.append(Repo, "counter-2", :any, [encode({:added, 1})], opts)
         {:ok, [{:added, total}]}
       end
 
@@ -139,7 +140,7 @@ defmodule EventSourcing.AggregateTest do
 
     test "rolls the projections back when the append is refused", %{opts: opts} do
       racing = fn total ->
-        {:ok, 1} = EventStore.append("counter-1", :any, [encode({:added, 5})], opts)
+        {:ok, 1} = Streams.append(Repo, "counter-1", :any, [encode({:added, 5})], opts)
         {:ok, [{:added, total + 1}]}
       end
 

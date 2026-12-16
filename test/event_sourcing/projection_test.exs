@@ -6,6 +6,7 @@ defmodule EventSourcing.ProjectionTest do
   alias Ecto.Multi
   alias EventSourcing.EventData
   alias EventSourcing.Projection
+  alias EventSourcing.Streams
 
   defmodule OtherStore do
     @moduledoc false
@@ -70,7 +71,7 @@ defmodule EventSourcing.ProjectionTest do
         &%EventData{event_type: "test.added", data: %{"counter" => stream_name, "n" => &1}}
       )
 
-    EventStore.append(stream_name, :any, events, opts)
+    Streams.append(Repo, stream_name, :any, events, opts)
   end
 
   defp rows do
@@ -290,7 +291,7 @@ defmodule EventSourcing.ProjectionTest do
              start_supervised(projection_spec(missing))
 
     assert {:error, :partition_not_found} =
-             EventSourcing.Streams.partition_id(Repo, "projection-test-missing")
+             Streams.partition_id(Repo, "projection-test-missing")
   end
 
   test "reports a projection that is not running" do

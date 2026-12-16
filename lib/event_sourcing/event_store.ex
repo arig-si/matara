@@ -19,22 +19,11 @@ defmodule EventSourcing.EventStore do
 
       def create_partition(partition), do: Streams.create_partition(repo(), partition)
 
-      def append(stream_name, expected, events, opts),
-        do: Streams.append(repo(), stream_name, expected, events, opts)
-
-      defdelegate append_multi(multi, stream_name, expected, events, opts), to: Streams
-
-      def link(stream_name, expected, event_ids, opts),
-        do: Streams.link(repo(), stream_name, expected, event_ids, opts)
-
       def read(stream_name, from_version \\ 0, count \\ 1000),
         do: Streams.read(repo(), stream_name, from_version, count)
 
       def stream(stream_name, from_version \\ 0, batch_size \\ 1000),
         do: Streams.stream(repo(), stream_name, from_version, batch_size)
-
-      def delete_stream(stream_name, expected),
-        do: Streams.delete_stream(repo(), stream_name, expected)
 
       def rebuild(stream_name, aggregate), do: Aggregate.rebuild(repo(), stream_name, aggregate)
 
