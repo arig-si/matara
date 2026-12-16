@@ -7,17 +7,17 @@ defmodule EventSourcing.AggregateTest do
 
   @counter Counter.aggregate()
 
-  test "decides from the current state and applies every event in order" do
+  test "executes a command against the current state and applies every event in order" do
     action = fn total -> {:ok, [{:added, total * 10}, {:added, 1}]} end
-    assert {:ok, [{:added, 30}, {:added, 1}], 34} = Aggregate.decide(@counter, 3, action)
+    assert {:ok, [{:added, 30}, {:added, 1}], 34} = Aggregate.execute(@counter, 3, action)
   end
 
   test "preserves the current state when the action emits no events" do
-    assert {:ok, [], 3} = Aggregate.decide(@counter, 3, fn _ -> {:ok, []} end)
+    assert {:ok, [], 3} = Aggregate.execute(@counter, 3, fn _ -> {:ok, []} end)
   end
 
   test "returns the action's refusal" do
-    assert {:error, :refused} = Aggregate.decide(@counter, 3, fn _ -> {:error, :refused} end)
+    assert {:error, :refused} = Aggregate.execute(@counter, 3, fn _ -> {:error, :refused} end)
   end
 
   test "replays recorded events from the supplied state and version" do

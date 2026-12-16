@@ -65,7 +65,7 @@ defmodule EventSourcing.AggregateServer do
   end
 
   defp execute_command(server, action, opts, attempts) do
-    with {:ok, events, state} <- Aggregate.decide(server.aggregate, server.state, action),
+    with {:ok, events, state} <- Aggregate.execute(server.aggregate, server.state, action),
          :ok <- commit(server, events, opts) do
       {{:ok, state}, %{server | state: state, version: server.version + length(events)}}
     else
