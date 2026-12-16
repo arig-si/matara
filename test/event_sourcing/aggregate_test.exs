@@ -102,7 +102,7 @@ defmodule EventSourcing.AggregateTest do
 
     def project_added(multi, {:added, n}) do
       Multi.run(multi, {:counter_view, n}, fn repo, changes ->
-        if Enum.any?(changes, &match?({{:event_store, _, _}, _}, &1)),
+        if Map.has_key?(changes, {:event_store, :stream}),
           do: {:error, :projected_after_append},
           else: insert_seen(repo, n)
       end)

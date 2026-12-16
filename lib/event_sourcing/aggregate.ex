@@ -48,7 +48,9 @@ defmodule EventSourcing.Aggregate do
     |> Enum.reduce(Multi.new(), fn event, multi ->
       Enum.reduce(projections, multi, & &1.(&2, event))
     end)
-    |> Streams.append_multi(stream_name, version, Enum.map(events, aggregate.encode), opts)
+    |> Multi.append(
+      Streams.append(stream_name, version, Enum.map(events, aggregate.encode), opts)
+    )
     |> repo.transaction()
     |> case do
       {:ok, _changes} -> :ok
