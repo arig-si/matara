@@ -8,7 +8,8 @@ defmodule EventSourcing.EventHandler do
     case handler.handle.(handler.decode.(event)) do
       :ok -> :ok
       {:ok, _result} -> :ok
-      {:error, reason} -> {:error, reason}
+      {:error, _reason} = error -> error
+      {:error, _step, _reason, _changes} = error -> error
     end
   end
 end

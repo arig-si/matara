@@ -164,6 +164,7 @@ defmodule EventSourcing.SubscriberServer do
     case EventHandler.handle(state.subscriber, event) do
       :ok -> advance(state.repo, state.subscription_id, state.last_seen, event.event_number)
       {:error, reason} -> {:error, inspect(reason)}
+      {:error, step, reason, _changes} -> {:error, "step #{inspect(step)}: #{inspect(reason)}"}
     end
   catch
     kind, reason -> {:error, Exception.format(kind, reason, __STACKTRACE__)}

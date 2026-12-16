@@ -13,6 +13,7 @@ defmodule EventStoreCase do
 
   setup tags do
     Matara.DataCase.setup_sandbox(tags)
-    :ok
+    id = System.unique_integer([:positive, :monotonic])
+    %{stream: "#{inspect(tags.module)}.#{tags.test}##{id}"}
   end
 end
