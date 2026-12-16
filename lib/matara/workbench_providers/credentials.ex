@@ -6,7 +6,6 @@ defmodule Matara.WorkbenchProviders.Credentials do
   alias Matara.Access.Principal
   alias Matara.Access.Tokens
   alias Matara.Repo
-  alias Matara.WorkbenchProviders.FloorGrant
   alias Matara.WorkbenchProviders.WorkbenchProvider
 
   def issue(provider), do: Tokens.create(%AccessToken{principal: principal(provider)})
@@ -19,19 +18,6 @@ defmodule Matara.WorkbenchProviders.Credentials do
       {:ok, token_id}
     else
       _ -> :error
-    end
-  end
-
-  def floor_access?(token_id, floor_id) do
-    case Tokens.fetch(token_id) do
-      {:ok, %AccessToken{principal: %Principal{kind: "workbench_provider", id: id}}} ->
-        Repo.exists?(
-          from floor_grant in FloorGrant,
-            where: floor_grant.workbench_provider_id == ^id and floor_grant.floor_id == ^floor_id
-        )
-
-      _ ->
-        false
     end
   end
 

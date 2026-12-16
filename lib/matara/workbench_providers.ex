@@ -53,7 +53,6 @@ defmodule Matara.WorkbenchProviders do
   end
 
   defdelegate authenticate_workbench_provider(name, token), to: Credentials, as: :authenticate
-  defdelegate floor_access?(token_id, floor_id), to: Credentials
 
   defp authorize_owner(scope),
     do: Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope)

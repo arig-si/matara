@@ -48,13 +48,11 @@ defmodule Matara.WorkbenchProvidersTest do
     assert {:ok, ^token_id} = WorkbenchProviders.authenticate_workbench_provider("home", raw)
     assert :error = WorkbenchProviders.authenticate_workbench_provider("other", raw)
     assert :error = WorkbenchProviders.authenticate_workbench_provider("home", nil)
-    refute WorkbenchProviders.floor_access?(token_id, ctx.floor.id)
     assert {:error, _} = CrossContext.authenticate_token(raw)
     assert {:error, _} = CrossContext.authenticate_runtime_token(raw)
 
     {:ok, runtime} = Tokens.create(%AccessToken{principal: %Principal{kind: "runtime", id: ""}})
     assert :error = WorkbenchProviders.authenticate_workbench_provider("home", runtime.token)
-    refute WorkbenchProviders.floor_access?(runtime.id, ctx.floor.id)
   end
 
   test "invalid and duplicate names do not replace the token", ctx do
@@ -79,44 +77,45 @@ defmodule Matara.WorkbenchProvidersTest do
                "floor_grants" => [%{"floor_id" => studio.id}, %{"floor_id" => other.id}]
              })
 
-    assert WorkbenchProviders.floor_access?(token.id, studio.id)
-    assert WorkbenchProviders.floor_access?(token.id, other.id)
+    assert Enum.sort(Enum.map(provider.floor_grants, & &1.floor_id)) ==
+             Enum.sort([studio.id, other.id])
 
     assert {:ok, provider} =
              WorkbenchProviders.update_workbench_provider(owner, provider, %{
                floor_grants: [%{floor_id: other.id}]
              })
 
-    refute WorkbenchProviders.floor_access?(token.id, studio.id)
-    assert WorkbenchProviders.floor_access?(token.id, other.id)
+    assert [%{floor_id: remaining}] = provider.floor_grants
+    assert remaining == other.id
 
     assert {:ok, provider} =
              WorkbenchProviders.update_workbench_provider(owner, provider, %{name: "studio"})
 
-    assert WorkbenchProviders.floor_access?(token.id, other.id)
+    assert [%{floor_id: ^remaining}] = provider.floor_grants
     assert {:ok, _} = WorkbenchProviders.authenticate_workbench_provider("studio", token.token)
 
     assert {:ok, %{floor_grants: []}} =
              WorkbenchProviders.update_workbench_provider(owner, provider, %{floor_grants: []})
-
-    refute WorkbenchProviders.floor_access?(token.id, other.id)
   end
 
   test "registration accepts floor_grants and updates affect only that provider", ctx do
     %{owner: owner, workbench_provider: home, floor: floor} = ctx
     attrs = %{name: "cloud", floor_grants: [%{floor_id: floor.id}]}
 
-    {:ok, %{access_token: cloud_token}} =
-      WorkbenchProviders.register_workbench_provider(owner, attrs)
-
-    assert WorkbenchProviders.floor_access?(cloud_token.id, floor.id)
-    refute WorkbenchProviders.floor_access?(ctx.access_token.id, floor.id)
+    {:ok, _} = WorkbenchProviders.register_workbench_provider(owner, attrs)
 
     {:ok, home} =
       WorkbenchProviders.update_workbench_provider(owner, home, Map.take(attrs, [:floor_grants]))
 
     {:ok, _} = WorkbenchProviders.update_workbench_provider(owner, home, %{floor_grants: []})
-    assert WorkbenchProviders.floor_access?(cloud_token.id, floor.id)
+
+    assert {:ok,
+            [
+              %{name: "cloud", floor_grants: [%{floor_id: granted}]},
+              %{name: "home", floor_grants: []}
+            ]} = WorkbenchProviders.list_workbench_providers(owner)
+
+    assert granted == floor.id
   end
 
   test "invalid floor_grants roll back the entire provider update", ctx do
@@ -149,7 +148,7 @@ defmodule Matara.WorkbenchProvidersTest do
   end
 
   test "deleting the Floor cascades to its floor grants", ctx do
-    %{owner: owner, workbench_provider: provider, floor: floor, access_token: token} = ctx
+    %{owner: owner, workbench_provider: provider, floor: floor} = ctx
 
     {:ok, _} =
       WorkbenchProviders.update_workbench_provider(owner, provider, %{
@@ -158,7 +157,6 @@ defmodule Matara.WorkbenchProvidersTest do
 
     {:ok, _} = Floors.delete_floor(owner, floor)
     {:ok, _} = Floors.hard_delete_floor(Scope.system(), floor.id)
-    refute WorkbenchProviders.floor_access?(token.id, floor.id)
     assert {:ok, [%{floor_grants: []}]} = WorkbenchProviders.list_workbench_providers(owner)
   end
 
@@ -172,8 +170,16 @@ defmodule Matara.WorkbenchProvidersTest do
 
     assert {:ok, current} = WorkbenchProviders.rotate_workbench_provider_token(owner, provider)
     assert {:error, :not_found} = Tokens.fetch_by_raw(old.token)
-    refute WorkbenchProviders.floor_access?(old.id, floor.id)
-    assert WorkbenchProviders.floor_access?(current.id, floor.id)
+
+    assert {:ok, token_id} =
+             WorkbenchProviders.authenticate_workbench_provider("home", current.token)
+
+    assert token_id == current.id
+
+    assert {:ok, [%{floor_grants: [%{floor_id: granted}]}]} =
+             WorkbenchProviders.list_workbench_providers(owner)
+
+    assert granted == floor.id
   end
 
   test "deletion revokes the access token and reusing the name gives no grants", ctx do
@@ -190,7 +196,7 @@ defmodule Matara.WorkbenchProvidersTest do
     assert {:error, :not_found} =
              WorkbenchProviders.rotate_workbench_provider_token(owner, provider)
 
-    {:ok, replacement} = WorkbenchProviders.register_workbench_provider(owner, %{name: "home"})
-    refute WorkbenchProviders.floor_access?(replacement.access_token.id, floor.id)
+    {:ok, _} = WorkbenchProviders.register_workbench_provider(owner, %{name: "home"})
+    assert {:ok, [%{floor_grants: []}]} = WorkbenchProviders.list_workbench_providers(owner)
   end
 end
