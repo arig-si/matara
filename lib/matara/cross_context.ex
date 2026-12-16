@@ -276,12 +276,11 @@ defmodule Matara.CrossContext do
         "workbench_provider" ->
           WorkbenchProviders.revoke_workbench_provider_token(scope, token)
 
-        _ ->
-          to_owner(
-            token,
-            &Accounts.delete_access_token(scope, &1),
-            &Runtime.revoke_runner_token(scope, &1)
-          )
+        "runner" ->
+          Runtime.revoke_runner_token(scope, token)
+
+        kind when kind in ["user", "runtime"] ->
+          Accounts.delete_access_token(scope, token)
       end
     end
   end
