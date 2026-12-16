@@ -151,7 +151,10 @@ defmodule Matara.Work.UseCases.WorkOrders do
         ]
       )
 
-    EventStore.execute(to_string(id), work_order(id), action, opts)
+    with {:ok, work_order, _version} <-
+           EventStore.execute(to_string(id), work_order(id), action, opts) do
+      {:ok, work_order}
+    end
   end
 
   defp work_order(id) do
