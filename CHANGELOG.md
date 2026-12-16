@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Manage Workbench Providers through the REST API (#261)
 - Add a configurable aggregate registry and per-store supervision (#256)
 - Show account settings on a development page (#239)
 - Add the signed-out pages of the new UI at development routes (#236)
