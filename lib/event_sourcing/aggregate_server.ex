@@ -22,7 +22,7 @@ defmodule EventSourcing.AggregateServer do
     call(server, action, opts, 1)
   end
 
-  def execute(pid, action, opts), do: GenServer.call(pid, {:execute, action, opts}, :infinity)
+  def execute(pid, action, opts), do: GenServer.call(pid, {:execute, action, opts})
 
   defp call(server, action, opts, retries) do
     child = {__MODULE__, server}
@@ -32,7 +32,7 @@ defmodule EventSourcing.AggregateServer do
       execute(pid, action, opts)
     end
   catch
-    :exit, {reason, {GenServer, :call, [_pid, {:execute, ^action, ^opts}, :infinity]}}
+    :exit, {reason, {GenServer, :call, [_pid, {:execute, ^action, ^opts}, _timeout]}}
     when reason in [:normal, :noproc] and retries > 0 ->
       call(server, action, opts, retries - 1)
   end
