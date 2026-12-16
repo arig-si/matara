@@ -53,6 +53,7 @@ defmodule Matara.MixProject do
       {:postgrex, ">= 0.0.0"},
       {:oban, "~> 2.24"},
       {:open_api_spex, "~> 3.22"},
+      {:ex_open_api_utils, "~> 0.17.2"},
       {:anubis_mcp, "~> 2.2"},
       {:phoenix_html, "~> 4.1"},
       {:phoenix_live_reload, "~> 1.2", only: :dev},
