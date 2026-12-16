@@ -54,21 +54,28 @@ defmodule MataraWeb.Rest.V1.SkillController do
          do: render(conn, :show, skill: skill, file: file)
   end
 
-  def open_api_operation(:index), do: FileOperations.page(:list_skills, skill(), key())
+  def open_api_operation(:index),
+    do: FileOperations.page(:list_skills, [FileOperations.revision_id()], skill(), key())
 
   def open_api_operation(:create) do
     properties = %{file: FileOperations.binary(), name: key()}
 
     :put_skill
-    |> FileOperations.upload(skill(), properties)
+    |> FileOperations.upload([FileOperations.revision_id()], skill(), properties)
     |> Map.put(
       :description,
       "Adds a tar.gz Skill with a top-level SKILL.md, at most 1,000 entries and 32 MiB decompressed."
     )
   end
 
-  def open_api_operation(:show),
-    do: FileOperations.download(:download_skill, :name, key(), "application/gzip")
+  def open_api_operation(:show) do
+    parameters = [
+      FileOperations.revision_id(),
+      Operations.path_parameter(:name, key(), "Identifier")
+    ]
+
+    FileOperations.download(:download_skill, parameters, "application/gzip")
+  end
 
   def open_api_operation(:delete) do
     parameter = Operations.path_parameter(:name, key(), "Skill name")
@@ -77,7 +84,7 @@ defmodule MataraWeb.Rest.V1.SkillController do
       Operations.json_response("OK", MataraWeb.Rest.Schemas.data_schema(skill()))
 
     :delete_skill
-    |> FileOperations.build([parameter], 200, response)
+    |> FileOperations.build([FileOperations.revision_id(), parameter], 200, response)
     |> Map.put(:description, "Deletes an unused Skill from an editable Revision.")
   end
 end

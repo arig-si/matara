@@ -14,13 +14,6 @@ paths:
       deprecated: false
       operationId: download_input
       parameters:
-        - description: Floor or Revision ID
-          in: path
-          name: id
-          required: true
-          schema:
-            format: uuid
-            type: string
         - description: Identifier
           in: path
           name: sha256
