@@ -4,7 +4,6 @@ defmodule Matara.Runtime.UseCases.Runs do
   import Ecto.Query
 
   alias Matara.Access.AccessToken
-  alias Matara.Access.Principal
   alias Matara.Access.Scope
   alias Matara.Access.Tokens
   alias Matara.Floors
@@ -16,6 +15,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Runtime.ApprovalHistory
   alias Matara.Runtime.Queries
   alias Matara.Runtime.RunnerPrincipal
+  alias Matara.Runtime.RunnerTokenCleanup
   alias Matara.Runtime.RunReport
   alias Matara.Runtime.RunStream
   alias Matara.Runtime.UseCases
@@ -213,18 +213,11 @@ defmodule Matara.Runtime.UseCases.Runs do
 
   defp mint_live_token(item, run) do
     principal = RunnerPrincipal.to_principal(%RunnerPrincipal{item_id: item.id})
-    {:ok, worker} = Principal.dump(principal)
 
-    with {:ok, {token, revoked, closed}} <-
-           Repo.transact(fn ->
-             with {:ok, _current_run} <- write(item, [run: run], run),
-                  revoked = Tokens.delete_all(principal),
-                  {:ok, token} <- Tokens.create(%AccessToken{principal: principal}),
-                  {:ok, _work_order} <- Work.assign_worker(Scope.system(), item.id, worker),
-                  do: {:ok, {token, revoked, UseCases.Approvals.close_older_runs(item.id, run)}}
-           end) do
-      Enum.each(revoked, &Tokens.notify_revoked/1)
-      if closed != [], do: ApprovalHistory.notify(item.work_order_id)
+    with {:ok, _} <- write(item, [run: run], run),
+         old_token_ids = Tokens.ids_for(principal),
+         {:ok, token} <- Tokens.create(%AccessToken{principal: principal}),
+         {:ok, _} <- RunnerTokenCleanup.enqueue(item.id, run, old_token_ids) do
       {:ok, Map.take(token, [:id, :token])}
     end
   end

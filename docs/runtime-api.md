@@ -114,9 +114,9 @@ Authorization: Bearer <runtime-token>
 
 Send the positive integer generation assigned as `MATARA_RUN`. The token names
 the runner of this Work Item and carries no generation. Minting records the
-generation, which Extension calls then carry even before a report, and revokes
-the item's earlier tokens, so minting again for the same Run replaces the earlier
-token. A generation below the recorded one, and a Work Item that is accepted or
+generation, which Extension calls then carry even before a report. A background
+job revokes the item's earlier tokens, including those for the same Run, and
+closes waiting approval requests from older Runs. A generation below the recorded one, and a Work Item that is accepted or
 cancelled, return 409.
 
 Report the Run as running before minting its token: minting raises

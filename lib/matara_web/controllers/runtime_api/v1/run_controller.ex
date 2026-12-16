@@ -4,6 +4,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
   import MataraWeb.Rest.Schemas, only: [counter: 1, enum: 1, object: 1, object: 2]
 
   alias Matara.Runtime
+  alias Matara.Work
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
   alias MataraWeb.WorkJson
@@ -14,8 +15,12 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
   def index(conn, scope, %{id: id} = params),
     do: respond(conn, Runtime.list_runs(scope, id, page_params(params)))
 
-  def mint_token(conn, scope, %{id: id}),
-    do: respond(conn, Runtime.mint_runner_token(scope, id, conn.body_params), :created)
+  def mint_token(conn, scope, %{id: id}) do
+    with {:ok, _} <- Work.assign_worker(scope, id, "runner:#{id}"),
+         {:ok, token} <- Runtime.mint_runner_token(scope, id, conn.body_params) do
+      respond(conn, {:ok, token}, :created)
+    end
+  end
 
   def report_state(conn, scope, %{id: id}) do
     with {:ok, current_run} <- Runtime.report_state(scope, id, conn.body_params),
@@ -38,7 +43,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
       status: 201,
       description:
         "Send the launch generation assigned as MATARA_RUN. " <>
-          "The token names the Runner of the Work Item and replaces its earlier tokens. " <>
+          "Earlier tokens for this Runner are revoked in the background. " <>
           "A generation below the Runtime's current one, or a finished item, returns 409."
     )
   end

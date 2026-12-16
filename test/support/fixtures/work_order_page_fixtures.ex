@@ -54,7 +54,7 @@ defmodule Matara.WorkOrderPageFixtures do
   def settle(%{subscribers: subscribers}), do: WorkSubscribers.settle(subscribers)
 
   def runner(_ctx, item_id) do
-    {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), item_id, %{"run" => 1})
+    {:ok, %{token: token}} = Matara.WorkFixtures.mint_worker_token(item_id)
     {:ok, runner} = CrossContext.authenticate_token(token)
     runner
   end

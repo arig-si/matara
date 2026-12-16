@@ -42,7 +42,7 @@ defmodule Matara.HandoffJourneyTest do
     root = to_string(order.root_work_item_id)
     order_id = to_string(order.id)
 
-    assert {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), root, %{"run" => 1})
+    assert {:ok, %{token: token}} = mint_worker_token(root)
     assert {:ok, runner} = authenticate_token(token)
 
     assert {:error, {:forbidden, _}} =
@@ -147,7 +147,7 @@ defmodule Matara.HandoffJourneyTest do
       Work.submit_work_order(owner, Map.put(attrs, "floor_id", floor.id))
 
     root = to_string(root)
-    {:ok, %{token: parent_token}} = Runtime.mint_runner_token(Scope.system(), root, %{"run" => 1})
+    {:ok, %{token: parent_token}} = mint_worker_token(root)
     {:ok, parent} = authenticate_token(parent_token)
 
     {:ok, child} =

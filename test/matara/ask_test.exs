@@ -2,13 +2,11 @@ defmodule Matara.AskTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views
   alias Matara.WorkSubscribers
@@ -118,7 +116,7 @@ defmodule Matara.AskTest do
   end
 
   defp runner(item) do
-    assert {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), item, %{"run" => 1})
+    assert {:ok, %{token: token}} = mint_worker_token(item)
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
   end

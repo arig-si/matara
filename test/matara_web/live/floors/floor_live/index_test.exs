@@ -4,13 +4,11 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
   import Phoenix.LiveViewTest
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views
   alias Matara.WorkSubscribers
@@ -70,7 +68,7 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
     order = submit(member, floor, "Customer Ask")
 
     assert {:ok, %{token: token}} =
-             Runtime.mint_runner_token(Scope.system(), order, %{"run" => 1})
+             mint_worker_token(order)
 
     assert {:ok, runner} = CrossContext.authenticate_token(token)
     assert {:ok, _} = Work.post_ask(runner, order, %{"text" => "Which release?"})

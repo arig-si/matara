@@ -17,12 +17,10 @@ defmodule MataraWeb.Rest.InboxTest do
 
   alias Matara.AcceptanceFixtures
   alias Matara.Access.AccessToken
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views.WorkItemInbox
   alias Matara.WorkSubscribers
@@ -50,7 +48,7 @@ defmodule MataraWeb.Rest.InboxTest do
     item_id = to_string(work_order.root_work_item_id)
 
     {:ok, %{token: runtime_token}} = Accounts.issue_runtime_token(customer.user.email)
-    {:ok, %{token: token}} = Runtime.mint_runner_token(Scope.system(), item_id, %{"run" => 1})
+    {:ok, %{token: token}} = mint_worker_token(item_id)
     {:ok, runner} = CrossContext.authenticate_token(token)
 
     %{
