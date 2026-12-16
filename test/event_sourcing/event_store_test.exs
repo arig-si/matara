@@ -3,9 +3,12 @@ defmodule EventSourcing.EventStoreTest do
 
   alias EventStoreCase.Counter
 
-  test "reuses the stream process and restores its state after it stops" do
+  setup do
     {:ok, id} = EventStore.create_partition("billing")
-    opts = [partition_id: id]
+    %{opts: [partition_id: id]}
+  end
+
+  test "reuses the stream process and restores its state after it stops", ctx do
     test = self()
 
     action = fn _ ->
@@ -13,47 +16,39 @@ defmodule EventSourcing.EventStoreTest do
       {:ok, [{:added, 3}]}
     end
 
-    assert {:ok, 3} = EventStore.execute("counter", Counter.aggregate(), action, opts)
+    assert {:ok, 3} = EventStore.execute(ctx.stream, Counter.aggregate(), action, ctx.opts)
     assert_received {:running, pid}
     refute pid == self()
-    assert {:ok, 6} = EventStore.execute("counter", Counter.aggregate(), action, opts)
+    assert {:ok, 6} = EventStore.execute(ctx.stream, Counter.aggregate(), action, ctx.opts)
     assert_received {:running, ^pid}
 
     GenServer.stop(pid)
 
-    assert {:ok, 9} = EventStore.execute("counter", Counter.aggregate(), action, opts)
+    assert {:ok, 9} = EventStore.execute(ctx.stream, Counter.aggregate(), action, ctx.opts)
     assert_received {:running, next}
     refute pid == next
   end
 
-  test "rebuilds the stored state and version independently of a running aggregate" do
-    {:ok, id} = EventStore.create_partition("billing")
-    assert {0, 0} = EventStore.rebuild("counter", Counter.aggregate())
-
-    {:ok, 6} =
-      EventStore.execute("counter", Counter.aggregate(), Counter.add([1, 2, 3]), partition_id: id)
-
-    assert {6, 3} = EventStore.rebuild("counter", Counter.aggregate())
+  test "rebuilds the stored state and version independently of a running aggregate", ctx do
+    assert {0, 0} = EventStore.rebuild(ctx.stream, Counter.aggregate())
+    {:ok, 6} = Counter.add(ctx.stream, [1, 2, 3], ctx.opts)
+    assert {6, 3} = EventStore.rebuild(ctx.stream, Counter.aggregate())
   end
 
   describe "read/3 and stream/3" do
-    setup do
-      {:ok, id} = EventStore.create_partition("billing")
-
-      {:ok, _} =
-        EventStore.execute("counter", Counter.aggregate(), Counter.add(1..5), partition_id: id)
-
+    setup %{stream: stream, opts: opts} do
+      {:ok, _} = Counter.add(stream, 1..5, opts)
       :ok
     end
 
-    test "reads from a version, a count at a time" do
-      assert {:ok, events} = EventStore.read("counter", 2, 2)
+    test "reads from a version, a count at a time", %{stream: stream} do
+      assert {:ok, events} = EventStore.read(stream, 2, 2)
       assert Enum.map(events, & &1.event_number) == [2, 3]
       assert {:ok, []} = EventStore.read("missing")
     end
 
-    test "streams every event lazily in batches" do
-      assert "counter" |> EventStore.stream(0, 2) |> Enum.map(& &1.data["n"]) == [
+    test "streams every event lazily in batches", %{stream: stream} do
+      assert stream |> EventStore.stream(0, 2) |> Enum.map(& &1.data["n"]) == [
                1,
                2,
                3,
@@ -61,7 +56,7 @@ defmodule EventSourcing.EventStoreTest do
                5
              ]
 
-      assert "counter" |> EventStore.stream(4, 2) |> Enum.map(& &1.data["n"]) == [4, 5]
+      assert stream |> EventStore.stream(4, 2) |> Enum.map(& &1.data["n"]) == [4, 5]
     end
   end
 end

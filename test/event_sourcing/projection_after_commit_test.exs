@@ -35,15 +35,15 @@ defmodule EventSourcing.ProjectionAfterCommitTest do
   end
 
   test "is called with each event's changes, in order, once the batch commits", ctx do
-    {:ok, _} = EventStore.execute("counter", Counter.aggregate(), Counter.add([1, 2]), ctx.opts)
+    {:ok, _} = Counter.add(ctx.stream, [1, 2], ctx.opts)
     start_supervised!(EventStore.subscriber_spec(ctx.projection, callers: [self()]))
-    :ok = EventStore.await_subscriber(ctx.projection, "counter", 2)
+    :ok = EventStore.await_subscriber(ctx.projection, ctx.stream, 2)
 
     assert {:messages, [{:committed, 1}, {:committed, 2}]} = Process.info(self(), :messages)
   end
 
   test "is not called for a batch that was rolled back", ctx do
-    {:ok, _} = EventStore.execute("counter", Counter.aggregate(), Counter.add([1, 13]), ctx.opts)
+    {:ok, _} = Counter.add(ctx.stream, [1, 13], ctx.opts)
 
     capture_log(fn ->
       pid = start_supervised!(EventStore.subscriber_spec(ctx.projection, callers: [self()]))

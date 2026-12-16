@@ -6,22 +6,14 @@ defmodule EventStoreCase do
     quote do
       import Ecto.Query
 
+      alias Matara.EventStore
       alias Matara.Repo
-
-      defmodule EventStore do
-        @moduledoc false
-        use EventSourcing.EventStore, repo: Repo
-      end
-
-      setup do
-        start_supervised!(EventStore)
-        :ok
-      end
     end
   end
 
   setup tags do
     Matara.DataCase.setup_sandbox(tags)
-    :ok
+    id = System.unique_integer([:positive, :monotonic])
+    %{stream: "#{inspect(tags.module)}.#{tags.test}##{id}"}
   end
 end

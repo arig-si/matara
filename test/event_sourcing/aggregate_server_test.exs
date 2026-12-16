@@ -1,12 +1,10 @@
 defmodule EventSourcing.AggregateServerTest do
-  use Matara.DataCase, async: true
+  use EventStoreCase, async: true
 
   alias Ecto.Multi
   alias EventSourcing.AggregateServer
   alias EventStoreCase.Counter
-  alias Matara.EventStore
 
-  @stream "counter-1"
   @counter Counter.aggregate()
 
   setup do
@@ -14,27 +12,29 @@ defmodule EventSourcing.AggregateServerTest do
     %{opts: [partition_id: partition_id, stream_type: "counter"]}
   end
 
-  defp start_counter(aggregate \\ @counter) do
+  defp start_counter(stream, aggregate \\ @counter) do
     start_supervised!(
       {AggregateServer,
-       store: EventStore, stream_name: @stream, aggregate: aggregate, callers: [self()]},
+       store: EventStore, stream_name: stream, aggregate: aggregate, callers: [self()]},
       id: make_ref()
     )
   end
 
-  test "serializes concurrent commands", %{opts: opts} do
-    server = start_counter()
+  test "serializes concurrent commands", ctx do
+    server = start_counter(ctx.stream)
 
     results =
       1..10
-      |> Task.async_stream(fn _ -> AggregateServer.execute(server, Counter.add([1]), opts) end)
+      |> Task.async_stream(fn _ ->
+        AggregateServer.execute(server, Counter.add_action([1]), ctx.opts)
+      end)
       |> Enum.map(fn {:ok, {:ok, total}} -> total end)
 
     assert Enum.sort(results) == Enum.to_list(1..10)
-    assert {10, 10} = EventStore.rebuild(@stream, @counter)
+    assert {10, 10} = EventStore.rebuild(ctx.stream, @counter)
   end
 
-  test "replays on startup and catches up from the last committed version", %{opts: opts} do
+  test "replays on startup and catches up from the last committed version", ctx do
     test = self()
 
     counter = %{
@@ -45,76 +45,76 @@ defmodule EventSourcing.AggregateServerTest do
         end
     }
 
-    competitor = start_counter()
-    {:ok, 2} = AggregateServer.execute(competitor, Counter.add([2]), opts)
+    competitor = start_counter(ctx.stream)
+    {:ok, 2} = AggregateServer.execute(competitor, Counter.add_action([2]), ctx.opts)
 
-    server = start_counter(counter)
-    assert {:ok, 5} = AggregateServer.execute(server, Counter.add([3]), opts)
+    server = start_counter(ctx.stream, counter)
+    assert {:ok, 5} = AggregateServer.execute(server, Counter.add_action([3]), ctx.opts)
     assert_received {:decoded, 1}
-    assert {:ok, 9} = AggregateServer.execute(server, Counter.add([4]), opts)
+    assert {:ok, 9} = AggregateServer.execute(server, Counter.add_action([4]), ctx.opts)
     refute_received {:decoded, _}
 
-    retry_opts = Keyword.put(opts, :attempts, 2)
-    assert {:ok, 14} = AggregateServer.execute(competitor, Counter.add([5]), retry_opts)
-    assert {:ok, 20} = AggregateServer.execute(server, Counter.add([6]), retry_opts)
+    retry_opts = Keyword.put(ctx.opts, :attempts, 2)
+    assert {:ok, 14} = AggregateServer.execute(competitor, Counter.add_action([5]), retry_opts)
+    assert {:ok, 20} = AggregateServer.execute(server, Counter.add_action([6]), retry_opts)
     assert_received {:decoded, 4}
     refute_received {:decoded, _}
   end
 
-  test "stops when idle", %{opts: opts} do
-    server = start_counter()
+  test "stops when idle", ctx do
+    server = start_counter(ctx.stream)
     ref = Process.monitor(server)
-    opts = Keyword.put(opts, :idle_timeout, 50)
-    assert {:ok, 3} = AggregateServer.execute(server, Counter.add([3]), opts)
+    opts = Keyword.put(ctx.opts, :idle_timeout, 50)
+    assert {:ok, 3} = AggregateServer.execute(server, Counter.add_action([3]), opts)
     assert_receive {:DOWN, ^ref, :process, ^server, :normal}, 1_000
   end
 
-  test "returns the action's refusal without writing to the stream", %{opts: opts} do
-    server = start_counter()
+  test "returns the action's refusal without writing to the stream", ctx do
+    server = start_counter(ctx.stream)
     refuse = fn _total -> {:error, {:conflict, "no"}} end
 
-    assert {:error, {:conflict, "no"}} = AggregateServer.execute(server, refuse, opts)
-    assert {0, 0} = EventStore.rebuild(@stream, @counter)
+    assert {:error, {:conflict, "no"}} = AggregateServer.execute(server, refuse, ctx.opts)
+    assert {0, 0} = EventStore.rebuild(ctx.stream, @counter)
   end
 
-  test "succeeds on the third attempt using the latest state", %{opts: opts} do
-    server = start_counter()
-    competitor = start_counter()
+  test "succeeds on the third attempt using the latest state", ctx do
+    server = start_counter(ctx.stream)
+    competitor = start_counter(ctx.stream)
 
     racing = fn total ->
       if total < 10,
-        do: {:ok, _} = AggregateServer.execute(competitor, Counter.add([5]), opts)
+        do: {:ok, _} = AggregateServer.execute(competitor, Counter.add_action([5]), ctx.opts)
 
       {:ok, [{:added, total + 1}]}
     end
 
-    opts = Keyword.put(opts, :attempts, 3)
+    opts = Keyword.put(ctx.opts, :attempts, 3)
     assert {:ok, 21} = AggregateServer.execute(server, racing, opts)
-    assert {21, 3} = EventStore.rebuild(@stream, @counter)
+    assert {21, 3} = EventStore.rebuild(ctx.stream, @counter)
   end
 
-  test "catches up even when all three attempts conflict", %{opts: opts} do
-    server = start_counter()
-    competitor = start_counter()
+  test "catches up even when all three attempts conflict", ctx do
+    server = start_counter(ctx.stream)
+    competitor = start_counter(ctx.stream)
 
     always_racing = fn total ->
-      {:ok, _} = AggregateServer.execute(competitor, Counter.add([1]), opts)
+      {:ok, _} = AggregateServer.execute(competitor, Counter.add_action([1]), ctx.opts)
       {:ok, [{:added, total}]}
     end
 
-    limited = Keyword.put(opts, :attempts, 3)
+    limited = Keyword.put(ctx.opts, :attempts, 3)
 
     assert {:error, {:event_store, :stream}, :wrong_expected_version, %{}} =
              AggregateServer.execute(server, always_racing, limited)
 
-    assert {3, 3} = EventStore.rebuild(@stream, @counter)
-    assert {:ok, 4} = AggregateServer.execute(server, Counter.add([1]), opts)
+    assert {3, 3} = EventStore.rebuild(ctx.stream, @counter)
+    assert {:ok, 4} = AggregateServer.execute(server, Counter.add_action([1]), ctx.opts)
   end
 
   describe "execute/3 with projections" do
-    setup %{opts: opts} do
+    setup %{stream: stream, opts: opts} do
       Repo.query!("CREATE TEMPORARY TABLE counter_view (n integer NOT NULL)")
-      %{server: start_counter(), opts: Keyword.put(opts, :projections, [&project_added/2])}
+      %{server: start_counter(stream), opts: Keyword.put(opts, :projections, [&project_added/2])}
     end
 
     def project_added(multi, {:added, n}) do
@@ -134,43 +134,39 @@ defmodule EventSourcing.AggregateServerTest do
 
     defp seen, do: List.flatten(Repo.query!("SELECT n FROM counter_view ORDER BY n").rows)
 
-    test "writes each event's projection before the append, in the same transaction",
-         %{server: server, opts: opts} do
-      assert {:ok, 3} = AggregateServer.execute(server, Counter.add([1, 2]), opts)
+    test "writes each event's projection before the append, in the same transaction", ctx do
+      assert {:ok, 3} = AggregateServer.execute(ctx.server, Counter.add_action([1, 2]), ctx.opts)
       assert seen() == [1, 2]
-      assert {3, 2} = EventStore.rebuild(@stream, @counter)
+      assert {3, 2} = EventStore.rebuild(ctx.stream, @counter)
     end
 
-    test "only the winning command leaves a projection", %{server: server, opts: opts} do
-      {:ok, 0} = AggregateServer.execute(server, Counter.add([]), opts)
-      competitor = start_counter()
-      {:ok, 5} = AggregateServer.execute(competitor, Counter.add([5]), opts)
+    test "only the winning command leaves a projection", ctx do
+      {:ok, 0} = AggregateServer.execute(ctx.server, Counter.add_action([]), ctx.opts)
+      competitor = start_counter(ctx.stream)
+      {:ok, 5} = AggregateServer.execute(competitor, Counter.add_action([5]), ctx.opts)
 
       assert {:error, {:event_store, :stream}, :wrong_expected_version,
               %{{:counter_view, 1} => 1}} =
-               AggregateServer.execute(server, Counter.add([1]), opts)
+               AggregateServer.execute(ctx.server, Counter.add_action([1]), ctx.opts)
 
       assert seen() == [5]
-      assert {5, 1} = EventStore.rebuild(@stream, @counter)
+      assert {5, 1} = EventStore.rebuild(ctx.stream, @counter)
     end
 
-    test "returns the failed step and earlier results after rollback", %{
-      server: server,
-      opts: opts
-    } do
+    test "returns the failed step and earlier results after rollback", ctx do
       assert {:error, {:counter_view, -1}, :negative, %{{:counter_view, 1} => 1}} =
-               AggregateServer.execute(server, Counter.add([1, -1]), opts)
+               AggregateServer.execute(ctx.server, Counter.add_action([1, -1]), ctx.opts)
 
       assert seen() == []
-      assert {0, 0} = EventStore.rebuild(@stream, @counter)
-      assert {:ok, 2} = AggregateServer.execute(server, Counter.add([2]), opts)
+      assert {0, 0} = EventStore.rebuild(ctx.stream, @counter)
+      assert {:ok, 2} = AggregateServer.execute(ctx.server, Counter.add_action([2]), ctx.opts)
       assert seen() == [2]
     end
 
-    test "projects nothing when the action decides no events", %{server: server, opts: opts} do
-      assert {:ok, 0} = AggregateServer.execute(server, Counter.add([]), opts)
+    test "projects nothing when the action decides no events", ctx do
+      assert {:ok, 0} = AggregateServer.execute(ctx.server, Counter.add_action([]), ctx.opts)
       assert seen() == []
-      assert {0, 0} = EventStore.rebuild(@stream, @counter)
+      assert {0, 0} = EventStore.rebuild(ctx.stream, @counter)
     end
   end
 end
