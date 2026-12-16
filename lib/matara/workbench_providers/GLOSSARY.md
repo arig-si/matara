@@ -1,0 +1,11 @@
+# Workbench Providers
+
+Matara identifies each *Workbench Provider* and records which *Floors* may use it.
+
+## Language
+
+**Floor Grant** — Permission for one *Floor* to use a specific *Workbench Provider*.
+
+**Workbench** — A place where a *Runner* can work with files and run commands.
+
+**Workbench Provider** — A service that supplies *Workbenches* to Matara.
