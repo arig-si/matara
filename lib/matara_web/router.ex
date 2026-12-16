@@ -111,10 +111,10 @@ defmodule MataraWeb.Router do
         get "/floors/:id/revisions", RevisionController, :index
         patch "/revisions/:id", RevisionController, :update
         post "/revisions/:id/fork", RevisionController, :fork
-        get "/revisions/:id/groups", GroupController, :index
-        post "/revisions/:id/groups", GroupController, :create
-        patch "/groups/:id", GroupController, :update
-        delete "/groups/:id", GroupController, :delete
+        get "/revisions/:id/groups", StationGroupController, :index
+        post "/revisions/:id/groups", StationGroupController, :create
+        patch "/groups/:id", StationGroupController, :update
+        delete "/groups/:id", StationGroupController, :delete
         get "/revisions/:id/stations", StationController, :index
         post "/revisions/:id/stations", StationController, :create
         patch "/stations/:id", StationController, :update

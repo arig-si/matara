@@ -1,4 +1,4 @@
-defmodule MataraWeb.Rest.V1.GroupController do
+defmodule MataraWeb.Rest.V1.StationGroupController do
   use MataraWeb.Rest.Controller
 
   import MataraWeb.Rest.Operations, only: [write: 5]

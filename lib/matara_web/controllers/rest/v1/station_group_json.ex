@@ -1,4 +1,4 @@
-defmodule MataraWeb.Rest.V1.GroupJSON do
+defmodule MataraWeb.Rest.V1.StationGroupJSON do
   import MataraWeb.Rest.ViewHelpers
 
   def index(%{page: page}), do: as_page(page)
