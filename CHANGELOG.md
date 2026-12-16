@@ -32,6 +32,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Revoke previous runner tokens and close older approvals in the background (#252)
 - Separate transactional projections from at-least-once event handlers (#251)
 - Extract event sourcing infrastructure and configure Matara.EventStore with Matara.Repo (#250)
 - Build Matara with the shared Ducktory design system (#249)
