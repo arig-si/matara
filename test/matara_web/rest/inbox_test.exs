@@ -13,7 +13,7 @@ defmodule MataraWeb.Rest.InboxTest do
     ]
 
   import Matara.Work, only: [read_inbox: 2, list_unread_entries: 2]
-  import Phoenix.ConnTest, only: [json_response: 2]
+  import Phoenix.ConnTest, only: [assert_error_sent: 2, json_response: 2]
 
   alias Matara.AcceptanceFixtures
   alias Matara.Access.AccessToken
@@ -102,6 +102,23 @@ defmodule MataraWeb.Rest.InboxTest do
     assert Repo.get!(WorkItemInbox, id).read_up_to == position
     assert {:ok, %{entries: [], pending: 0}} = list_unread_entries(runner, id)
     assert {:ok, %{entries: [], text: "Nothing new."}} = read_inbox(runner, id)
+  end
+
+  test "REST clears a Blocker", %{customer: customer, runner: runner, item_id: id} do
+    {:ok, blocker} = Work.raise_blocker(runner, id, %{"reason" => "needs_access"})
+    owner = user_token(customer.user).token
+    path = "/items/#{id}/blockers/#{blocker.id}/clear"
+
+    assert %{"data" => %{"cleared_at" => cleared_at}} =
+             owner |> request(:post, path, %{}) |> json_response(200)
+
+    assert cleared_at
+  end
+
+  test "a malformed path ID is not found", %{customer: customer} do
+    owner = user_token(customer.user).token
+
+    assert_error_sent 404, fn -> request(owner, :get, "/orders/nonsense", %{}) end
   end
 
   test "wake streams state, a repeated positive count after zero, and cancellation", ctx do
