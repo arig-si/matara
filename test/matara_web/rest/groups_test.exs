@@ -4,7 +4,7 @@ defmodule MataraWeb.Rest.GroupsTest do
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
 
-  test "Groups match the API document" do
+  test "Station Groups match the API document" do
     {_, token} = owner_fixture()
     floor = resource(token, :post, "/floors", %{"name" => "Deliveries"})
     path = "/revisions/#{floor["default_revision_id"]}/groups"

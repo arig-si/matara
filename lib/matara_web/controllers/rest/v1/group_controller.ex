@@ -36,7 +36,7 @@ defmodule MataraWeb.Rest.V1.GroupController do
          do: render(conn, :show, group: group)
   end
 
-  def open_api_operation(:index), do: Operations.page(:list_groups, "Group", [:id])
+  def open_api_operation(:index), do: Operations.page(:list_groups, "StationGroup", [:id])
 
   def open_api_operation(:create) do
     fields =
@@ -45,19 +45,19 @@ defmodule MataraWeb.Rest.V1.GroupController do
       |> Map.put(:parent_group_id, Schemas.id())
 
     schema = Schemas.object(fields, [:name, :parent_group_id])
-    write(:create_group, "Group", [:id], schema, status: 201)
+    write(:create_group, "StationGroup", [:id], schema, status: 201)
   end
 
   def open_api_operation(:update) do
     schema = Schemas.object(Map.delete(Schemas.group_fields(), :name), [])
 
-    write(:update_group, "Group", [:id], schema,
+    write(:update_group, "StationGroup", [:id], schema,
       description: "If provided, the Root Station must belong directly to this group."
     )
   end
 
   def open_api_operation(:delete) do
-    write(:delete_group, "Group", [:id], nil,
+    write(:delete_group, "StationGroup", [:id], nil,
       description: "Deletes an empty group below the top group of an editable Revision."
     )
   end

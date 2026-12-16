@@ -1909,7 +1909,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/Group"
+                    $ref: "#/components/schemas/StationGroup"
                 required:
                   - data
                 type: object
@@ -2024,7 +2024,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/Group"
+                    $ref: "#/components/schemas/StationGroup"
                 required:
                   - data
                 type: object
@@ -3854,7 +3854,7 @@ paths:
                 properties:
                   data:
                     items:
-                      $ref: "#/components/schemas/Group"
+                      $ref: "#/components/schemas/StationGroup"
                     type: array
                   next_after:
                     format: uuid
@@ -3977,7 +3977,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/Group"
+                    $ref: "#/components/schemas/StationGroup"
                 required:
                   - data
                 type: object
@@ -6782,58 +6782,6 @@ components:
         - last_set_at
         - name
       type: object
-    Group:
-      additionalProperties: false
-      description: A group of Stations in a Revision.
-      example:
-        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
-        name: a
-        parent_group_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
-        position: 0
-        revision_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
-        root_station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
-      properties:
-        id:
-          format: uuid
-          type: string
-        name:
-          maxLength: 64
-          minLength: 1
-          pattern: ^[a-z][a-z0-9-]*$
-          type: string
-        parent_group_id:
-          format: uuid
-          nullable: true
-          type: string
-        position:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        revision_id:
-          format: uuid
-          type: string
-        root_station_id:
-          format: uuid
-          nullable: true
-          type: string
-      readOnly: true
-      required:
-        - id
-        - revision_id
-        - name
-        - parent_group_id
-        - root_station_id
-        - position
-      title: GroupResponse
-      type: object
-      x-order:
-        - id
-        - revision_id
-        - name
-        - parent_group_id
-        - root_station_id
-        - position
     IssuedToken:
       additionalProperties: false
       properties:
@@ -8431,6 +8379,58 @@ components:
         - skills
         - title
       type: object
+    StationGroup:
+      additionalProperties: false
+      description: A node in a Revision's tree that contains Stations.
+      example:
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        name: a
+        parent_group_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        position: 0
+        revision_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        root_station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+      properties:
+        id:
+          format: uuid
+          type: string
+        name:
+          maxLength: 64
+          minLength: 1
+          pattern: ^[a-z][a-z0-9-]*$
+          type: string
+        parent_group_id:
+          format: uuid
+          nullable: true
+          type: string
+        position:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        revision_id:
+          format: uuid
+          type: string
+        root_station_id:
+          format: uuid
+          nullable: true
+          type: string
+      readOnly: true
+      required:
+        - id
+        - revision_id
+        - name
+        - parent_group_id
+        - root_station_id
+        - position
+      title: StationGroupResponse
+      type: object
+      x-order:
+        - id
+        - revision_id
+        - name
+        - parent_group_id
+        - root_station_id
+        - position
     Token:
       additionalProperties: false
       properties:

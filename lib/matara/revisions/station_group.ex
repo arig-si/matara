@@ -42,8 +42,8 @@ defmodule Matara.Revisions.StationGroup do
   )
 
   open_api_schema(
-    title: "Group",
-    description: "A group of Stations in a Revision.",
+    title: "StationGroup",
+    description: "A node in a Revision's tree that contains Stations.",
     required: [:id, :revision_id, :name, :parent_group_id, :root_station_id, :position],
     properties: [:id, :revision_id, :name, :parent_group_id, :root_station_id, :position]
   )
