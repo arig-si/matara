@@ -237,6 +237,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Fixed
 
+- List the actor kinds History returns in the REST API (#293)
 - Name a deleted Station or user in a Work Item's inbox instead of leaving it blank (#287)
 - Clear a Blocker through the REST API (#273)
 - Declare only the path parameters each file route has (#270)
