@@ -164,7 +164,7 @@ defmodule Matara.Work.HistoryTest do
     settle(ctx)
     {:ok, work_item_id} = Ids.parse_work_item_id(ctx.child)
     work_item = Repo.get!(Work.Views.WorkItem, work_item_id)
-    station = Repo.get!(Revisions.stations(), work_item.station_id)
+    station = Repo.get!(Matara.Revisions.Station, work_item.station_id)
     station |> Ecto.Changeset.change(name: "shipper") |> Repo.update!()
 
     assert [%{actor: %{"name" => "shipper"}}] =

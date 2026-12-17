@@ -4,16 +4,13 @@ defmodule Matara.Work.Queries.Asks do
   import Ecto.Query
 
   alias Matara.Access.Scope
-  alias Matara.Repo
-  alias Matara.Revisions
+  alias Matara.Work.Queries
   alias Matara.Work.Views
   alias Matara.Work.Worker
 
-  def ask_recipient_name(%Views.Ask{asked_to_kind: :station, asked_to_id: id}) do
-    case Repo.get(Revisions.stations(), id) do
-      %{name: name} -> name
-      nil -> "Station #{id}"
-    end
+  def ask_recipient_name(%Views.Ask{asked_to_kind: :station, asked_to_id: id} = ask) do
+    names = Queries.WorkOrders.station_names(Scope.system(), ask.work_order_id)
+    Map.get(names, id, "Station #{id}")
   end
 
   def ask_recipient_name(%Views.Ask{asked_to_id: id}), do: "User #{id}"

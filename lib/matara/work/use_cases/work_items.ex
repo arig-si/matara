@@ -56,7 +56,7 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   def get_budget(scope, work_item_id) do
     with {:ok, item} <- authorize_read(scope, :get_budget, work_item_id),
-         do: {:ok, Queries.WorkItems.budget(item)}
+         do: {:ok, Queries.WorkItems.budget(scope, item)}
   end
 
   def list_troubled_work_items(

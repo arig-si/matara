@@ -7,6 +7,7 @@ defmodule Matara.Work.Queries.WorkOrders do
   alias Matara.Floors
   alias Matara.Input
   alias Matara.Repo
+  alias Matara.Revisions
   alias Matara.Work.History
   alias Matara.Work.Ids
   alias Matara.Work.Queries
@@ -37,6 +38,17 @@ defmodule Matara.Work.Queries.WorkOrders do
     else
       _ -> {:error, :not_found}
     end
+  end
+
+  def station_names(scope, work_order_id) do
+    revision_id =
+      Repo.one!(
+        from work_order in WorkOrder,
+          where: work_order.id == ^work_order_id,
+          select: work_order.revision_id
+      )
+
+    Map.new(Revisions.load_revision!(scope, revision_id).stations, &{&1.id, &1.name})
   end
 
   def floor_has_work_orders?(floor_id),

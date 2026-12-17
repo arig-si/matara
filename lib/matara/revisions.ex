@@ -10,7 +10,6 @@ defmodule Matara.Revisions do
 
   defdelegate authorize(action, scope, params), to: Matara.Revisions.Policy
 
-  defdelegate stations, to: Queries.Stations
   defdelegate station_names(station_ids), to: UseCases.Stations
   defdelegate station_launch_details(station_ids), to: UseCases.Stations, as: :launch_details
 
@@ -33,6 +32,7 @@ defmodule Matara.Revisions do
 
   defdelegate create_first_revision(scope, floor), to: UseCases.Revisions
   defdelegate get_revision!(scope, id), to: UseCases.Revisions
+  defdelegate load_revision!(scope, id), to: UseCases.Revisions
   defdelegate handoff_rounds(scope, revision_id), to: UseCases.Revisions
   defdelegate list_revisions(scope, floor_id, page), to: UseCases.Revisions
   defdelegate update_revision(scope, id, attrs), to: UseCases.Revisions
