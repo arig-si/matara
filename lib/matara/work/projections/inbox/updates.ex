@@ -1,4 +1,4 @@
-defmodule Matara.Work.Inbox do
+defmodule Matara.Work.Projections.Inbox.Updates do
   @moduledoc false
 
   alias Matara.Work.Events.AskAnswered
@@ -30,9 +30,7 @@ defmodule Matara.Work.Inbox do
     WorkItemReturned => :returned
   }
 
-  def kinds, do: Map.values(@kinds)
-
-  def updates_for(%WorkItemCreated{} = event, _lookup) do
+  def updates_for(%WorkItemCreated{} = event, _data) do
     [
       {:open_inbox,
        %{
@@ -46,49 +44,25 @@ defmodule Matara.Work.Inbox do
     ]
   end
 
-  def updates_for(%AskAsked{} = event, lookup) do
+  def updates_for(%AskAsked{} = event, data) do
     ask = %{
       id: event.ask_id,
       asking_work_item_id: event.asking_work_item_id,
       asked_station_id: if(event.asked_to_kind == :station, do: event.asked_to_id)
     }
 
-    [{:record_ask, ask}] ++
-      entry(
-        lookup(lookup, :work_item, event.asked_to_work_item_id),
-        event,
-        {:station, event.asking_station_id}
-      )
+    [{:record_ask, ask}] ++ entry(data[:item], event, {:station, event.asking_station_id})
   end
 
-  def updates_for(%AskAnswered{} = event, lookup) do
-    case lookup(lookup, :ask, event.ask_id) do
-      nil ->
-        []
+  def updates_for(%AskAnswered{} = event, %{ask: ask, item: item}),
+    do: entry(item, event, user_or(event.answered_by_user_id, ask.asked_station_id))
 
-      ask ->
-        entry(
-          lookup(lookup, :work_item, ask.asking_work_item_id),
-          event,
-          user_or(event.answered_by_user_id, ask.asked_station_id)
-        )
-    end
-  end
+  def updates_for(%BlockerRaised{} = event, data), do: entry(data[:parent], event, nil)
 
-  def updates_for(%BlockerRaised{} = event, lookup) do
-    case lookup(lookup, :work_item, event.work_item_id) do
-      nil -> []
-      item -> entry(lookup(lookup, :work_item, item.parent_id), event, nil)
-    end
-  end
+  def updates_for(%type{} = event, data) when is_map_key(event, :state) or type in @own_entries,
+    do: own(data[:item], event) ++ child(data[:item], event, data[:parent])
 
-  def updates_for(%type{} = event, lookup)
-      when is_map_key(event, :state) or type in @own_entries do
-    item = lookup(lookup, :work_item, event.work_item_id)
-    own(item, event) ++ child(item, event, lookup)
-  end
-
-  def updates_for(_event, _lookup), do: []
+  def updates_for(_event, _data), do: []
 
   defp own(item, _event) when is_nil(item) or item.state in @ended_states, do: []
 
@@ -104,11 +78,10 @@ defmodule Matara.Work.Inbox do
     entry ++ state_change
   end
 
-  defp child(%{parent_id: parent_id, station_id: station_id}, %type{} = event, lookup)
-       when type in @child_entries and not is_nil(parent_id),
-       do: entry(lookup(lookup, :work_item, parent_id), event, child_actor(event, station_id))
+  defp child(%{station_id: station_id}, %type{} = event, parent) when type in @child_entries,
+    do: entry(parent, event, child_actor(event, station_id))
 
-  defp child(_item, _event, _lookup), do: []
+  defp child(_item, _event, _parent), do: []
 
   defp entry(item, _event, _actor) when is_nil(item) or item.state in @ended_states, do: []
 
@@ -129,9 +102,6 @@ defmodule Matara.Work.Inbox do
         into: %{},
         do: {to_string(field), value}
   end
-
-  defp lookup(_lookup, _kind, nil), do: nil
-  defp lookup(lookup, kind, id), do: lookup.({kind, id})
 
   defp own_actor(item, %WorkItemAmended{} = event),
     do: user_or(event.amended_by_user_id, item.customer_station_id)
