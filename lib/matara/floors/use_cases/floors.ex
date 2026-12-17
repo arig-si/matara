@@ -1,7 +1,7 @@
 defmodule Matara.Floors.UseCases.Floors do
   @moduledoc false
-  import Ecto.Changeset
   import Ecto.Query
+  import Matara.Repo, only: [fetch: 2]
 
   alias Matara.Access.Scope
   alias Matara.Floors
@@ -11,8 +11,21 @@ defmodule Matara.Floors.UseCases.Floors do
   alias Matara.Page
   alias Matara.Repo
 
-  def notify_change,
-    do: Phoenix.PubSub.broadcast(Matara.PubSub, Queries.Floors.floors_topic(), :floors_changed)
+  @topic "floors"
+
+  def subscribe, do: Phoenix.PubSub.subscribe(Matara.PubSub, @topic)
+
+  def notify_change, do: Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :floors_changed)
+
+  def fetch_floor(id), do: fetch(Queries.Floors.floors(), id)
+
+  def floor_exists?(id), do: match?({:ok, _}, fetch_floor(id))
+
+  def floor_deleted?(id), do: match?({:ok, _}, fetch(Queries.Floors.deleted_floors(), id))
+
+  def lock_floor(id, mode), do: fetch(Queries.Floors.locked(Queries.Floors.floors(), mode), id)
+
+  def floor_names(ids), do: ids |> Queries.Floors.names() |> Repo.all() |> Map.new()
 
   def list_floors(scope, page) do
     with :ok <- Bodyguard.permit(Floors, :list_floors, scope),
@@ -78,7 +91,9 @@ defmodule Matara.Floors.UseCases.Floors do
 
   def delete_floor(scope, %Floor{} = floor) do
     with :ok <- Bodyguard.permit(Floors, :delete_floor, scope, floor) do
-      transact_change(fn -> floor |> change(deleted_at: DateTime.utc_now()) |> Repo.update() end)
+      transact_change(fn ->
+        floor |> Floor.delete_changeset(DateTime.utc_now()) |> Repo.update()
+      end)
     end
   end
 
@@ -100,7 +115,7 @@ defmodule Matara.Floors.UseCases.Floors do
 
   def hard_delete_floor(scope, id) do
     with :ok <- Bodyguard.permit(Floors, :hard_delete_floor, scope),
-         {:ok, floor} <- Repo.fetch(Queries.Floors.deleted_floors(), id),
+         {:ok, floor} <- fetch(Queries.Floors.deleted_floors(), id),
          :ok <- UseCases.Files.delete_files(UseCases.Files.delete_floor_files(id)),
          {:ok, _floor} <- Repo.delete(floor) do
       {:ok, id}
