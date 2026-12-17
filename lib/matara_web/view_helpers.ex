@@ -1,4 +1,4 @@
-defmodule MataraWeb.Rest.ViewHelpers do
+defmodule MataraWeb.ViewHelpers do
   @moduledoc false
 
   alias ExOpenApiUtils.Mapper

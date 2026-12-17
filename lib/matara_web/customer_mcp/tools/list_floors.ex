@@ -4,7 +4,7 @@ defmodule MataraWeb.CustomerMcp.Tools.ListFloors do
   use Anubis.Server.Component, type: :tool
 
   import MataraWeb.CustomerMcp.ToolResponse, only: [tool_response: 2]
-  import MataraWeb.Rest.ViewHelpers, only: [as_page: 1]
+  import MataraWeb.ViewHelpers, only: [as_page: 1]
 
   alias Matara.Floors
 
