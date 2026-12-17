@@ -35,6 +35,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Check every application module against the architecture layers (#282)
 - Declare the Floor's API schema and drop default_revision_number (#274)
 - Project Blockers in the background; clearing one and retrying wait for them (#271)
 - Answer a malformed REST path ID as not found (#273)
