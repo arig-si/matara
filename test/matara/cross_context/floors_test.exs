@@ -4,7 +4,7 @@ defmodule Matara.CrossContext.FloorsTest do
   import Ecto.Query
   import Matara.AcceptanceFixtures, only: [user: 1]
   import Matara.ByID, only: [rename_floor: 3]
-  import Matara.CrossContext, only: [create_floor: 2, list_floors: 2]
+  import Matara.CrossContext, only: [create_floor: 2]
 
   alias Matara.Accounts
   alias Matara.Floors
@@ -15,12 +15,6 @@ defmodule Matara.CrossContext.FloorsTest do
 
   setup do
     %{scope: Accounts.scope_for_user(user(:owner))}
-  end
-
-  defp row(floor) do
-    floor
-    |> Map.take([:id, :name, :top_group_name, :default_revision_id])
-    |> Map.put(:default_revision_number, 1)
   end
 
   test "creating a Floor creates Revision 1 with its top Station Group as the default", %{
@@ -101,13 +95,5 @@ defmodule Matara.CrossContext.FloorsTest do
              })
 
     assert Keyword.has_key?(errors, :name)
-  end
-
-  test "listing Floors adds the default Revision number", %{scope: scope} do
-    {:ok, first} = create_floor(scope, %{"name" => "First"})
-    {:ok, second} = create_floor(scope, %{"name" => "Second"})
-
-    assert {:ok, %{data: floors, next_after: nil}} = list_floors(scope, %{})
-    assert [first, second] |> Enum.sort_by(& &1.id) |> Enum.map(&row/1) == floors
   end
 end

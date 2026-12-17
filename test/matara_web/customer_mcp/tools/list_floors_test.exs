@@ -14,8 +14,7 @@ defmodule MataraWeb.CustomerMcp.Tools.ListFloorsTest do
              "id" => first.id,
              "name" => first.name,
              "top_group_name" => first.top_group_name,
-             "default_revision_id" => first.default_revision_id,
-             "default_revision_number" => 1
+             "default_revision_id" => first.default_revision_id
            }
 
     assert {:ok, %{"data" => [%{"id" => id}], "next_after" => nil}} =

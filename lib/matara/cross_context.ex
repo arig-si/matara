@@ -15,22 +15,6 @@ defmodule Matara.CrossContext do
   alias Matara.Work
   alias Matara.WorkbenchProviders
 
-  def list_floors(scope, page) do
-    with {:ok, page} <- Floors.list_floors(scope, page) do
-      {:ok, %{page | data: add_revision_numbers(page.data)}}
-    end
-  end
-
-  def list_all_floors(%Scope{} = scope, page) do
-    with {:ok, page} <- Floors.list_all_floors(scope, page),
-         do: {:ok, %{page | data: add_revision_numbers(page.data)}}
-  end
-
-  defp add_revision_numbers(floors) do
-    numbers = floors |> Enum.map(& &1.default_revision_id) |> Revisions.revision_numbers()
-    Enum.map(floors, &Map.put(&1, :default_revision_number, numbers[&1.default_revision_id]))
-  end
-
   def list_floor_rows(scope, limit) do
     with {:ok, %{data: floors, more?: more?}} <- Floors.list_floors_by_name(scope, limit),
          floor_ids = Enum.map(floors, & &1.id),

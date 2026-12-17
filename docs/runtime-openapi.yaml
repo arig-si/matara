@@ -1844,15 +1844,16 @@ components:
       type: object
     Floor:
       additionalProperties: false
+      description: A workspace with a history of Revisions.
+      example:
+        default_revision_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        name: a
+        top_group_name: a
       properties:
         default_revision_id:
           format: uuid
           type: string
-        default_revision_number:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
         id:
           format: uuid
           type: string
@@ -1865,11 +1866,19 @@ components:
           minLength: 1
           pattern: ^[a-z][a-z0-9-]*$
           type: string
+      readOnly: true
       required:
         - id
         - name
         - top_group_name
+        - default_revision_id
+      title: FloorResponse
       type: object
+      x-order:
+        - id
+        - name
+        - top_group_name
+        - default_revision_id
     IssuedToken:
       additionalProperties: false
       properties:

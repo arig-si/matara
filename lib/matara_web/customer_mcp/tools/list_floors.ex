@@ -5,7 +5,8 @@ defmodule MataraWeb.CustomerMcp.Tools.ListFloors do
 
   import MataraWeb.CustomerMcp.ToolResponse, only: [tool_response: 2]
 
-  alias Matara.CrossContext
+  alias ExOpenApiUtils.Mapper
+  alias Matara.Floors
 
   schema do
     field :limit, :integer,
@@ -21,7 +22,10 @@ defmodule MataraWeb.CustomerMcp.Tools.ListFloors do
 
   @impl true
   def execute(params, frame) do
-    result = CrossContext.list_floors(frame.assigns.current_scope, params)
+    result =
+      with {:ok, page} <- Floors.list_floors(frame.assigns.current_scope, params),
+           do: {:ok, %{page | data: Mapper.to_map(page.data)}}
+
     {:reply, tool_response(result, frame), frame}
   end
 end
