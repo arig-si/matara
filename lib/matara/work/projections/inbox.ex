@@ -30,16 +30,16 @@ defmodule Matara.Work.Projections.Inbox do
 
   defp project(multi, {position, event}) do
     Multi.run(multi, :inbox, fn repo, _changes ->
-      changes = Inbox.receive_event(event, &lookup(repo, &1))
-      {:ok, Enum.flat_map(changes, &write(repo, position, &1))}
+      updates = Inbox.updates_for(event, &lookup(repo, &1))
+      {:ok, Enum.flat_map(updates, &apply_update(repo, position, &1))}
     end)
   end
 
-  defp after_commit(%{inbox: written}) do
-    for id <- written |> Enum.map(&elem(&1, 0)) |> Enum.uniq(),
+  defp after_commit(%{inbox: touched}) do
+    for id <- touched |> Enum.map(&elem(&1, 0)) |> Enum.uniq(),
         do: Phoenix.PubSub.broadcast(Matara.PubSub, topic(id), {:work_item_inbox, id})
 
-    for {id, state} <- written,
+    for {id, state} <- touched,
         state in @ended_states,
         do: Phoenix.PubSub.broadcast(Matara.PubSub, ended_topic(id), {:work_item_ended, id})
   end
@@ -47,7 +47,7 @@ defmodule Matara.Work.Projections.Inbox do
   defp lookup(repo, {:work_item, id}), do: repo.get(WorkItemInbox, id)
   defp lookup(repo, {:ask, id}), do: repo.get(WorkItemInboxAsk, id)
 
-  defp write(repo, _position, {:open, inbox}) do
+  defp apply_update(repo, _position, {:open_inbox, inbox}) do
     repo.insert!(struct(WorkItemInbox, inbox),
       on_conflict: {:replace, [:state]},
       conflict_target: :id
@@ -56,17 +56,17 @@ defmodule Matara.Work.Projections.Inbox do
     [{to_string(inbox.id), inbox.state}]
   end
 
-  defp write(repo, _position, {:ask, ask}) do
+  defp apply_update(repo, _position, {:record_ask, ask}) do
     repo.insert!(struct(WorkItemInboxAsk, ask), on_conflict: :nothing, conflict_target: :id)
     []
   end
 
-  defp write(repo, _position, {:state, id, state}) do
+  defp apply_update(repo, _position, {:set_state, id, state}) do
     repo.update_all(from(inbox in WorkItemInbox, where: inbox.id == ^id), set: [state: state])
     [{to_string(id), state}]
   end
 
-  defp write(repo, position, {:entry, id, entry}) do
+  defp apply_update(repo, position, {:add_entry, id, entry}) do
     {actor, fields} = Map.pop!(entry, :actor)
     fields = Map.merge(fields, WorkItemInboxEntry.actor_fields(actor))
 

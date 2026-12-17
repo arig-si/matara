@@ -1,18 +1,18 @@
-defmodule Matara.Work.InboxWording do
+defmodule Matara.Work.InboxMessages do
   @moduledoc false
 
   alias Matara.Money
 
-  def batch([]), do: "Nothing new."
+  def combine([]), do: "Nothing new."
 
-  def batch(entries) do
+  def combine(entries) do
     entries
     |> Enum.with_index(1)
     |> Enum.map_join("", fn {%{text: text}, index} -> "\n\n#{index}. #{text}" end)
     |> then(&"#{length(entries)} new, oldest first:#{&1}")
   end
 
-  def text(%{actor: actor} = entry, names), do: describe(entry, actor_name(actor, names))
+  def message(%{actor: actor} = entry, names), do: describe(entry, actor_name(actor, names))
 
   defp actor_name(nil, _names), do: ""
   defp actor_name(:you, _names), do: :you

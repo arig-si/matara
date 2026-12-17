@@ -9,7 +9,7 @@ defmodule Matara.Work.UseCases.Inbox do
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.History
-  alias Matara.Work.InboxWording
+  alias Matara.Work.InboxMessages
   alias Matara.Work.Projections
   alias Matara.Work.Queries
   alias Matara.Work.Views
@@ -22,7 +22,7 @@ defmodule Matara.Work.UseCases.Inbox do
 
       entries = Repo.all(from entry in unread, order_by: entry.position, limit: @batch)
       pending = Repo.aggregate(unread, :count) - length(entries)
-      {:ok, %{entries: word(entries), pending: pending}}
+      {:ok, %{entries: render_messages(entries), pending: pending}}
     end
   end
 
@@ -64,7 +64,7 @@ defmodule Matara.Work.UseCases.Inbox do
   def read_inbox(scope, work_item_id) do
     with {:ok, %{entries: entries, pending: pending}} <- list_unread_entries(scope, work_item_id),
          {:ok, _read_up_to} <- mark_read(scope, work_item_id, List.last(entries)),
-         do: {:ok, %{entries: entries, pending: pending, text: InboxWording.batch(entries)}}
+         do: {:ok, %{entries: entries, pending: pending, text: InboxMessages.combine(entries)}}
   end
 
   def subscribe_inbox(scope, work_item_id) do
@@ -81,7 +81,7 @@ defmodule Matara.Work.UseCases.Inbox do
   def unsubscribe_work_item_ended(work_item_id),
     do: Phoenix.PubSub.unsubscribe(Matara.PubSub, Projections.Inbox.ended_topic(work_item_id))
 
-  defp word(entries) do
+  defp render_messages(entries) do
     entries =
       for entry <- History.put_texts(entries),
           do: Map.put(entry, :actor, Views.WorkItemInboxEntry.actor(entry))
@@ -89,7 +89,7 @@ defmodule Matara.Work.UseCases.Inbox do
     names = actor_names(Enum.map(entries, & &1.actor))
 
     for entry <- entries,
-        do: %{position: entry.position, text: InboxWording.text(entry, names)}
+        do: %{position: entry.position, text: InboxMessages.message(entry, names)}
   end
 
   defp actor_names(actors) do

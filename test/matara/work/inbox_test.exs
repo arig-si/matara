@@ -5,7 +5,7 @@ defmodule Matara.Work.InboxTest do
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Ids
   alias Matara.Work.Inbox
-  alias Matara.Work.InboxWording
+  alias Matara.Work.InboxMessages
   alias Matara.Work.WorkOrder
   alias Matara.WorkTexts
 
@@ -138,25 +138,25 @@ defmodule Matara.Work.InboxTest do
     |> Enum.with_index(1)
     |> Enum.reduce(known, fn {event, position}, known ->
       event
-      |> Inbox.receive_event(&lookup(known, &1))
-      |> Enum.reduce(known, &write(&2, position, &1))
+      |> Inbox.updates_for(&lookup(known, &1))
+      |> Enum.reduce(known, &apply_update(&2, position, &1))
     end)
   end
 
   defp lookup(known, {:work_item, id}), do: known.work_items[id]
   defp lookup(known, {:ask, id}), do: known.asks[id]
 
-  defp write(known, _position, {:open, inbox}),
+  defp apply_update(known, _position, {:open_inbox, inbox}),
     do: %{put_in(known.work_items[inbox.id], inbox) | states: told(known, inbox.id, inbox.state)}
 
-  defp write(known, _position, {:ask, ask}), do: put_in(known.asks[ask.id], ask)
+  defp apply_update(known, _position, {:record_ask, ask}), do: put_in(known.asks[ask.id], ask)
 
-  defp write(known, _position, {:state, id, state}) do
+  defp apply_update(known, _position, {:set_state, id, state}) do
     known = put_in(known.work_items[id].state, state)
     %{known | states: told(known, id, state)}
   end
 
-  defp write(known, position, {:entry, id, entry}),
+  defp apply_update(known, position, {:add_entry, id, entry}),
     do:
       update_in(
         known.entries,
@@ -171,7 +171,7 @@ defmodule Matara.Work.InboxTest do
     |> Map.fetch!(:entries)
     |> Map.get(id, [])
     |> Enum.map(fn {_position, entry} ->
-      InboxWording.text(Map.put(entry, :texts, bodies(entry.detail, story.texts)), names)
+      InboxMessages.message(Map.put(entry, :texts, bodies(entry.detail, story.texts)), names)
     end)
   end
 
@@ -368,14 +368,14 @@ defmodule Matara.Work.InboxTest do
 
     for %type{} = event <- story.events,
         type != WorkItemCreated,
-        do: assert(Inbox.receive_event(event, fn _key -> nil end) == [])
+        do: assert(Inbox.updates_for(event, fn _key -> nil end) == [])
 
     story = ask(ctx.story, ctx.child, :customer, "Which size?")
     ask_id = last_ask_id(story, ctx.child)
     story = act(story, :answer_ask, %{ask_id: ask_id, answer: "Large", answered_by_user_id: nil})
     answered = List.last(story.events)
 
-    assert Inbox.receive_event(answered, fn _key -> nil end) == []
+    assert Inbox.updates_for(answered, fn _key -> nil end) == []
   end
 
   test "receives each Blocker a child raises", ctx do
