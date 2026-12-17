@@ -41,13 +41,7 @@ defmodule Matara.Work.Queries.WorkOrders do
   end
 
   def station_names(work_order_id) do
-    revision_id =
-      Repo.one!(
-        from work_order in WorkOrder,
-          where: work_order.id == ^work_order_id,
-          select: work_order.revision_id
-      )
-
+    {:ok, %{revision_id: revision_id}} = fetch(work_order_id)
     revision = Revisions.get_revision!(Scope.system(), revision_id)
     Map.new(revision.stations, &{&1.id, &1.name})
   end
