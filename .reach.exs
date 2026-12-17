@@ -45,6 +45,7 @@
     ],
     files_domain: [
       "Matara.Files.File",
+      "Matara.Files.Upload",
       "Matara.Files.Policy"
     ],
     files_app: ["Matara.Files"],
@@ -151,7 +152,7 @@
       json_rpc: [],
       event_sourcing: [],
       shared_domain: [],
-      infrastructure: [:shared_domain],
+      infrastructure: [:shared_domain, :files_domain],
       event_store: [:event_sourcing, :infrastructure],
       access_domain: [:shared_domain],
       access_app: [:infrastructure, :access_domain],
@@ -183,6 +184,7 @@
         :shared_domain,
         :infrastructure,
         :access_domain,
+        :files_domain,
         :files_app,
         :extensions_domain,
         :floors_app,
@@ -298,6 +300,7 @@
          "Matara.Floors.Policy",
          "Matara.Floors.Queries.*",
          "Matara.Files.File",
+         "Matara.Files.Upload",
          "Matara.Files.Policy",
          "Matara.Extensions.Extension",
          "Matara.Extensions.Policy",

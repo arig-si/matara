@@ -11,13 +11,13 @@ defmodule MataraWeb.GitTest do
 
   @moduletag :tmp_dir
   setup %{tmp_dir: dir} do
-    previous = System.get_env("MATARA_FILES_DIR")
-    System.put_env("MATARA_FILES_DIR", Path.join(dir, "files"))
+    previous = System.get_env("MATARA_DATA_DIR")
+    System.put_env("MATARA_DATA_DIR", Path.join(dir, "files"))
 
     on_exit(fn ->
       if previous,
-        do: System.put_env("MATARA_FILES_DIR", previous),
-        else: System.delete_env("MATARA_FILES_DIR")
+        do: System.put_env("MATARA_DATA_DIR", previous),
+        else: System.delete_env("MATARA_DATA_DIR")
     end)
 
     server = start_supervised!({Bandit, plug: MataraWeb.Endpoint, ip: {127, 0, 0, 1}, port: 0})

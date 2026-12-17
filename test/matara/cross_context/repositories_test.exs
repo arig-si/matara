@@ -5,6 +5,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.Environment
   alias Matara.EventStore
   alias Matara.Files.Storage
   alias Matara.Floors
@@ -21,13 +22,13 @@ defmodule Matara.CrossContext.RepositoriesTest do
   @moduletag :tmp_dir
 
   setup %{tmp_dir: dir} do
-    previous = System.get_env("MATARA_FILES_DIR")
-    System.put_env("MATARA_FILES_DIR", Path.join(dir, "files"))
+    previous = System.get_env("MATARA_DATA_DIR")
+    System.put_env("MATARA_DATA_DIR", Path.join(dir, "files"))
 
     on_exit(fn ->
       if previous,
-        do: System.put_env("MATARA_FILES_DIR", previous),
-        else: System.delete_env("MATARA_FILES_DIR")
+        do: System.put_env("MATARA_DATA_DIR", previous),
+        else: System.delete_env("MATARA_DATA_DIR")
     end)
 
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -75,7 +76,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
 
   defp commit(ctx, repository_id, name) do
     local = Path.join(ctx.dir, name)
-    remote = Path.join([Storage.root(), "git", repository_id <> ".git"])
+    remote = Path.join([Environment.data_dir(), "git", repository_id <> ".git"])
     git(ctx.dir, ["clone", remote, local])
     File.write!(Path.join(local, "payload"), name)
     git(local, ["add", "payload"])

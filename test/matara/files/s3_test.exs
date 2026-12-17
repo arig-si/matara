@@ -23,14 +23,14 @@ defmodule Matara.Files.S3Test do
     credentials = [access_key_id: "test", secret_access_key: "secret", region: "test-region"]
     config = [endpoint: "http://127.0.0.1:#{port}", bucket: "bucket"] ++ credentials
     previous = Application.get_env(:matara, :file_storage)
-    files_dir = System.get_env("MATARA_FILES_DIR")
+    files_dir = System.get_env("MATARA_DATA_DIR")
     Application.put_env(:matara, :file_storage, {Files.Storage.S3, config})
-    System.put_env("MATARA_FILES_DIR", upload.path)
+    System.put_env("MATARA_DATA_DIR", upload.path)
 
     on_exit(fn ->
       if files_dir,
-        do: System.put_env("MATARA_FILES_DIR", files_dir),
-        else: System.delete_env("MATARA_FILES_DIR")
+        do: System.put_env("MATARA_DATA_DIR", files_dir),
+        else: System.delete_env("MATARA_DATA_DIR")
 
       if previous,
         do: Application.put_env(:matara, :file_storage, previous),

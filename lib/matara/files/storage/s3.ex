@@ -3,17 +3,18 @@ defmodule Matara.Files.Storage.S3 do
   @behaviour Matara.Files.Storage
 
   alias Matara.Files.Storage
+  alias Matara.Files.Upload
   alias Matara.Repo
 
   @impl true
   def with_uploads(uploads, config, record) do
-    with {:ok, measured} <- Storage.map_uploads(uploads, &Storage.measure/1) do
+    with {:ok, measured} <- Upload.map_uploads(uploads, &Storage.measure/1) do
       digests = measured |> Enum.map(& &1.metadata.sha256) |> Enum.uniq() |> Enum.sort()
 
       Repo.checkout(
         fn ->
           with_upload_locks(digests, fn ->
-            with {:ok, uploaded} <- Storage.map_uploads(measured, &put(&1, config)) do
+            with {:ok, uploaded} <- Upload.map_uploads(measured, &put(&1, config)) do
               record.({uploaded, fn _ -> :ok end})
             end
           end)

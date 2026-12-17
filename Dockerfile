@@ -42,7 +42,7 @@ RUN apt-get update \
     && install -d -m 0750 -o nobody -g nogroup /data/matara /app/tmp
 
 ENV LANG=C.UTF-8
-ENV MATARA_FILES_DIR=/data/matara
+ENV MATARA_DATA_DIR=/data/matara
 
 WORKDIR /app
 COPY --from=builder /app/_build/prod/rel/matara ./

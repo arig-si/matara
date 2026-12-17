@@ -75,7 +75,7 @@ defmodule Matara.Repo.Migrations.MoveFilesOutOfFloors do
   """
   def move_disk_bytes do
     case Application.get_env(:matara, :file_storage, {Matara.Files.Storage.Disk, []}) do
-      {Matara.Files.Storage.Disk, _config} -> move_disk_bytes(Matara.Files.Storage.root())
+      {Matara.Files.Storage.Disk, _config} -> move_disk_bytes(Matara.Environment.data_dir())
       _other -> :ok
     end
   end
