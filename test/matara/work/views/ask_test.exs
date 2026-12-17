@@ -22,6 +22,7 @@ defmodule Matara.Work.Views.AskTest do
     asked_to_id = Ecto.UUID.generate()
     regarding_id = Ids.new_ask_id()
     text_id = Ecto.UUID.generate()
+    at = DateTime.utc_now()
 
     event = %AskAsked{
       ask_id: ctx.id,
@@ -34,7 +35,8 @@ defmodule Matara.Work.Views.AskTest do
       asked_to_work_item_id: ctx.work_item_id,
       text_id: text_id,
       wait: true,
-      regarding_id: regarding_id
+      regarding_id: regarding_id,
+      asked_at: at
     }
 
     id = ctx.id
@@ -56,6 +58,7 @@ defmodule Matara.Work.Views.AskTest do
              text_id: ^text_id,
              wait: true,
              regarding_id: ^regarding_id,
+             asked_at: ^at,
              state: :open
            } = Ecto.Changeset.apply_changes(changeset)
 
@@ -65,10 +68,20 @@ defmodule Matara.Work.Views.AskTest do
   test "records the answer and the closing", ctx do
     user_id = Ecto.UUID.generate()
     answer_text_id = Ecto.UUID.generate()
+    at = DateTime.utc_now()
 
     for {event, step, changes} <- [
-          {%AskAnswered{answer_text_id: answer_text_id, answered_by_user_id: user_id}, :answered,
-           [state: :answered, answer_text_id: answer_text_id, answered_by_user_id: user_id]},
+          {%AskAnswered{
+             answer_text_id: answer_text_id,
+             answered_by_user_id: user_id,
+             answered_at: at
+           }, :answered,
+           [
+             state: :answered,
+             answer_text_id: answer_text_id,
+             answered_by_user_id: user_id,
+             answered_at: at
+           ]},
           {%AskClosed{reason: :cancelled}, :closed, [state: :closed, close_reason: :cancelled]}
         ] do
       event = struct!(event, ask_id: ctx.id, work_order_id: ctx.work_order_id)
@@ -77,7 +90,7 @@ defmodule Matara.Work.Views.AskTest do
       assert [{{Ask, ^id, ^step}, {:update_all, query, [set: set], []}}] =
                Multi.new() |> Ask.project(event) |> Multi.to_list()
 
-      assert Keyword.delete(set, :answered_at) == changes
+      assert set == changes
 
       assert inspect(query) =~ "where: a0.id == ^"
     end

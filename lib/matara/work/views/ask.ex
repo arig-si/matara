@@ -47,7 +47,7 @@ defmodule Matara.Work.Views.Ask do
         text_id: event.text_id,
         wait: event.wait,
         regarding_id: event.regarding_id,
-        asked_at: DateTime.utc_now()
+        asked_at: event.asked_at
       },
       on_conflict: :nothing,
       conflict_target: :id
@@ -59,7 +59,7 @@ defmodule Matara.Work.Views.Ask do
       state: :answered,
       answer_text_id: event.answer_text_id,
       answered_by_user_id: event.answered_by_user_id,
-      answered_at: DateTime.utc_now()
+      answered_at: event.answered_at
     )
   end
 

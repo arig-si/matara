@@ -132,11 +132,19 @@ defmodule Matara.Work.WorkOrder.PausedTest do
       ask_id: Ids.new_ask_id(),
       text: "Which door?",
       wait: false,
-      regarding_id: nil
+      regarding_id: nil,
+      asked_at: DateTime.utc_now()
     }
   end
 
-  defp answer(ask_id), do: %{ask_id: ask_id, answer: "The back door", answered_by_user_id: nil}
+  defp answer(ask_id) do
+    %{
+      ask_id: ask_id,
+      answer: "The back door",
+      answered_by_user_id: nil,
+      answered_at: DateTime.utc_now()
+    }
+  end
 
   defp paused_refusal(id) do
     {:error,

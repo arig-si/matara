@@ -74,7 +74,7 @@ defmodule Matara.Work.WaitingTest do
   end
 
   defp ask(runner, work_item_id, text) do
-    {:ok, ask} = Work.post_ask(runner, work_item_id, %{"text" => text})
+    {:ok, ask} = post_ask(runner, work_item_id, %{"text" => text})
     to_string(ask.id)
   end
 
@@ -134,7 +134,7 @@ defmodule Matara.Work.WaitingTest do
       assert {:ok, %{data: []}} =
                Work.list_addressed_open_asks(ctx.stranger, ctx.work_order_id, %{})
 
-      {:ok, _, _version} = Work.answer_ask(ctx.member, ctx.to_member, %{"answer" => "Back"})
+      {:ok, _, _version} = answer_ask(ctx.member, ctx.to_member, %{"answer" => "Back"})
 
       assert {:ok, %{data: []}} =
                Work.list_addressed_open_asks(ctx.member, ctx.work_order_id, %{})
@@ -218,7 +218,7 @@ defmodule Matara.Work.WaitingTest do
     assert CrossContext.needs_you_order_count(ctx.stranger) == {:ok, 0}
     assert CrossContext.needs_you_order_count(ctx.supplier) == {:error, :forbidden}
 
-    {:ok, _, _version} = Work.answer_ask(ctx.member, to_member, %{"answer" => "Back"})
+    {:ok, _, _version} = answer_ask(ctx.member, to_member, %{"answer" => "Back"})
     assert CrossContext.needs_you_order_count(ctx.member) == {:ok, 1}
 
     {:ok, _} = Runtime.answer_approval_request(ctx.owner, request.id, %{"action" => "reject"})

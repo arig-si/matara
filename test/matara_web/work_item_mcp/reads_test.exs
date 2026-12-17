@@ -35,8 +35,8 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
 
     {:ok, %{token: token}} = mint_worker_token(id)
     {:ok, runner} = CrossContext.authenticate_token(token)
-    {:ok, ask} = Work.post_ask(runner, id, %{"text" => "Which input?"})
-    {:ok, _ask} = Work.post_answer(customer, to_string(ask.id), %{"answer" => "The brief."})
+    {:ok, ask} = post_ask(runner, id, %{"text" => "Which input?"})
+    {:ok, _, _version} = answer_ask(customer, to_string(ask.id), %{"answer" => "The brief."})
     WorkSubscribers.settle(subscribers)
 
     assert read_up_to(id) == 0

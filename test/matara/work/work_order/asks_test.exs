@@ -88,7 +88,8 @@ defmodule Matara.Work.WorkOrder.AsksTest do
         ask_id: Ids.new_ask_id(),
         text: "Which door?",
         wait: false,
-        regarding_id: nil
+        regarding_id: nil,
+        asked_at: DateTime.utc_now()
       },
       edits
     )
@@ -100,7 +101,12 @@ defmodule Matara.Work.WorkOrder.AsksTest do
   end
 
   defp answer_params(ask_id, user_id \\ nil),
-    do: %{ask_id: ask_id, answer: "The back door", answered_by_user_id: user_id}
+    do: %{
+      ask_id: ask_id,
+      answer: "The back door",
+      answered_by_user_id: user_id,
+      answered_at: DateTime.utc_now()
+    }
 
   defp put_state(work_order, id, state), do: put_in(work_order.work_items[id].state, state)
 

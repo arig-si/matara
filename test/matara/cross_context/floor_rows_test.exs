@@ -58,7 +58,7 @@ defmodule Matara.CrossContext.FloorRowsTest do
     assert {:ok, runner} = CrossContext.authenticate_token(token)
 
     assert {:ok, _} =
-             Work.post_ask(runner, asked.root_item_id, %{"text" => "Which release?"})
+             post_ask(runner, asked.root_item_id, %{"text" => "Which release?"})
 
     WorkSubscribers.settle(ctx.subscribers)
 

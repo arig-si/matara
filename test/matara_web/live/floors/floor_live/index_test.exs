@@ -71,7 +71,7 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
              mint_worker_token(order)
 
     assert {:ok, runner} = CrossContext.authenticate_token(token)
-    assert {:ok, _} = Work.post_ask(runner, order, %{"text" => "Which release?"})
+    assert {:ok, _} = post_ask(runner, order, %{"text" => "Which release?"})
     WorkSubscribers.settle(ctx.subscribers)
 
     assert {:ok, view, _html} = live(ctx.conn, ~p"/floors")

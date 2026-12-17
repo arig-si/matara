@@ -568,7 +568,8 @@ defmodule Matara.Work.WorkOrder do
       asked_to_work_item_id: asked_to_work_item_id,
       text_id: params.text_id,
       wait: params.wait,
-      regarding_id: params.regarding_id
+      regarding_id: params.regarding_id,
+      asked_at: params.asked_at
     }
   end
 
@@ -589,7 +590,9 @@ defmodule Matara.Work.WorkOrder do
       work_order_id: work_order.id,
       work_item_id: ask.work_item_id,
       answer_text_id: params.answer_text_id,
-      answered_by_user_id: params.answered_by_user_id
+      answered_by_user_id: params.answered_by_user_id,
+      answered_by_station_id: if(ask.asked_to_kind == :station, do: ask.asked_to_id),
+      answered_at: params.answered_at
     }
   end
 

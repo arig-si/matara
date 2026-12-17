@@ -12,6 +12,7 @@ defmodule Matara.WorkSubscribers do
 
   def start do
     start([
+      Projections.Asks.projection(),
       Projections.Attachments.projection(),
       Projections.Blockers.projection(),
       Projections.Inbox.projection(),
@@ -24,22 +25,24 @@ defmodule Matara.WorkSubscribers do
 
   def start(subscribers) do
     for subscriber <- subscribers do
-      subscriber = %{
+      start_named(%{
         subscriber
         | name: "#{subscriber.name}_#{System.unique_integer([:positive])}"
-      }
-
-      start_supervised!(
-        EventStore.subscriber_spec(subscriber,
-          callers: [self()],
-          listen: false,
-          poll_interval: :infinity
-        ),
-        id: subscriber.name
-      )
-
-      subscriber
+      })
     end
+  end
+
+  def start_named(subscriber) do
+    start_supervised!(
+      EventStore.subscriber_spec(subscriber,
+        callers: [self()],
+        listen: false,
+        poll_interval: :infinity
+      ),
+      id: subscriber.name
+    )
+
+    subscriber
   end
 
   def settle(subscribers) do

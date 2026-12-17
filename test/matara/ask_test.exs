@@ -47,11 +47,15 @@ defmodule Matara.AskTest do
     child = to_string(child)
     build_runner = runner(child)
 
+    :ok = Work.subscribe_history(owner, order)
+
     assert {:ok, %{id: customer_ask}} =
-             Work.post_ask(lead_runner, root, %{"text" => "Which release?"})
+             post_ask(lead_runner, root, %{"text" => "Which release?"})
+
+    assert_receive {:work_order_history, ^order}
 
     assert {:ok, %{id: internal_ask}} =
-             Work.post_ask(build_runner, child, %{"text" => "Which branch?", "wait" => true})
+             post_ask(build_runner, child, %{"text" => "Which branch?", "wait" => true})
 
     open_for_me = %{"state" => "open", "addressed_to" => "me"}
     reply = %{"answer" => "Use the latest."}
@@ -60,17 +64,19 @@ defmodule Matara.AskTest do
       assert {:ok, %{data: [%{id: ^customer_ask}]}} =
                Work.list_asks(user, order, open_for_me)
 
-      assert {:error, {:forbidden, _}} = Work.answer_ask(user, internal_ask, reply)
+      assert {:error, {:forbidden, _}} = answer_ask(user, internal_ask, reply)
     end
 
     assert {:ok, %{data: []}} = Work.list_asks(other_member, order, open_for_me)
     assert {:ok, %{data: [_, _]}} = Work.list_asks(other_member, order, %{})
-    assert {:error, {:forbidden, _}} = Work.answer_ask(other_member, customer_ask, reply)
+    assert {:error, {:forbidden, _}} = answer_ask(other_member, customer_ask, reply)
 
     assert Work.ask_addressed_to?(Repo.get!(Views.Ask, internal_ask), lead_runner)
 
-    assert {:error, {:forbidden, _}} = Work.answer_ask(build_runner, internal_ask, reply)
-    assert {:error, {:forbidden, _}} = Work.answer_ask(lead_runner, customer_ask, reply)
+    assert {:error, {:forbidden, _}} = answer_ask(build_runner, internal_ask, reply)
+    assert {:error, {:forbidden, _}} = answer_ask(lead_runner, customer_ask, reply)
+
+    assert {:ok, _, _version} = answer_ask(owner, customer_ask, reply)
 
     assert {:ok,
             %{
@@ -78,7 +84,7 @@ defmodule Matara.AskTest do
               asked_to_id: ^submitter_id,
               state: :answered,
               answered_by_user_id: ^owner_id
-            }} = Work.post_answer(owner, customer_ask, reply)
+            }} = Work.get_ask(owner, customer_ask)
 
     assert {:ok, %{data: [%{id: ^customer_ask, answered_by_user_id: ^owner_id}]}} =
              Work.list_asks(owner, order, %{"state" => "answered", "addressed_to" => "me"})
@@ -97,10 +103,14 @@ defmodule Matara.AskTest do
             }} = CrossContext.list_history(submitter, order, %{"kind" => "ask_answered"})
 
     assert {:ok, %{id: another_ask}} =
-             Work.post_ask(lead_runner, root, %{"text" => "When should it ship?"})
+             post_ask(lead_runner, root, %{"text" => "When should it ship?"})
+
+    assert {:ok, _, _version} = answer_ask(submitter, another_ask, reply)
 
     assert {:ok, %{state: :answered, answered_by_user_id: ^submitter_id}} =
-             Work.post_answer(submitter, another_ask, reply)
+             Work.get_ask(submitter, another_ask)
+
+    assert {:ok, _, _version} = answer_ask(lead_runner, internal_ask, reply)
 
     assert {:ok,
             %{
@@ -108,7 +118,20 @@ defmodule Matara.AskTest do
               asked_to_kind: :station,
               asked_to_id: ^lead_id,
               answered_by_user_id: nil
-            }} = Work.post_answer(lead_runner, internal_ask, reply)
+            }} = Work.get_ask(lead_runner, internal_ask)
+
+    assert {:ok, %{id: ^internal_ask}} = Work.get_ask(build_runner, internal_ask)
+    assert {:ok, %{id: ^internal_ask}} = Work.get_ask(other_member, internal_ask)
+    assert {:error, {:forbidden, _}} = Work.get_ask(build_runner, customer_ask)
+    assert {:error, :not_found} = Work.get_ask(owner, to_string(Work.new_ask_id()))
+
+    WorkSubscribers.settle(subscribers)
+
+    assert {:ok, %{data: [_, _, %{actor: actor, detail: detail}]}} =
+             CrossContext.list_history(submitter, order, %{"kind" => "ask_answered"})
+
+    assert %{"kind" => "station", "id" => ^lead_id} = actor
+    assert Enum.sort(Map.keys(detail)) == ["answer_text_id", "ask_id"]
   end
 
   defp station(owner, revision, group, name) do

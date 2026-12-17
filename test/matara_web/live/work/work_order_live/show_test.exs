@@ -1,5 +1,5 @@
 defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
-  use MataraWeb.ConnCase, async: true
+  use MataraWeb.ConnCase, async: false
 
   import Matara.WorkOrderPageFixtures
   import Phoenix.LiveViewTest
@@ -9,6 +9,8 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   alias Matara.Repo
   alias Matara.Runtime
   alias Matara.Work
+  alias Matara.Work.Projections
+  alias Matara.WorkSubscribers
 
   setup %{conn: conn} do
     ctx = floor_with_stations()
@@ -141,7 +143,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       view = open(ctx)
 
       {:ok, _} =
-        Work.post_ask(ctx.runner, root_id, %{"text" => "Which **release**?", "wait" => true})
+        post_ask(ctx.runner, root_id, %{"text" => "Which **release**?", "wait" => true})
 
       settle(ctx)
 
@@ -343,10 +345,11 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
   describe "answering an Ask" do
     setup ctx do
+      WorkSubscribers.start_named(Projections.Asks.projection())
       commit(ctx.runner, ctx.order.root_item_id)
 
       {:ok, ask} =
-        Work.post_ask(ctx.runner, ctx.order.root_item_id, %{
+        post_ask(ctx.runner, ctx.order.root_item_id, %{
           "text" => "Which release?",
           "wait" => true
         })
@@ -722,7 +725,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
         child(ctx.runner, root_id, %{"request" => "Check **all** of it.<script>x()</script>"})
 
       {:ok, _} =
-        Work.post_ask(ctx.runner, root_id, %{"text" => "Which release?", "wait" => false})
+        post_ask(ctx.runner, root_id, %{"text" => "Which release?", "wait" => false})
 
       view = open(ctx)
       render_patch(view, ~p"/orders/#{ctx.order.id}?item=#{child.id}")

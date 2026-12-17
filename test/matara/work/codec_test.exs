@@ -210,7 +210,8 @@ defmodule Matara.Work.CodecTest do
          asked_to_work_item_id: Ids.new_work_item_id(),
          text_id: Ecto.UUID.generate(),
          wait: true,
-         regarding_id: Ids.new_ask_id()
+         regarding_id: Ids.new_ask_id(),
+         asked_at: ~U[2026-12-17 08:00:00.000000Z]
        }},
       {"ask.asked",
        %AskAsked{
@@ -224,7 +225,8 @@ defmodule Matara.Work.CodecTest do
       {"ask.answered",
        %AskAnswered{
          answer_text_id: Ecto.UUID.generate(),
-         answered_by_user_id: Ecto.UUID.generate()
+         answered_by_user_id: Ecto.UUID.generate(),
+         answered_at: ~U[2026-12-17 08:00:00.000000Z]
        }},
       {"ask.closed", %AskClosed{reason: :accepted}},
       {"ask.closed", %AskClosed{reason: :cancelled}}
