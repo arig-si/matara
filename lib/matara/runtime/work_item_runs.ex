@@ -51,6 +51,8 @@ defmodule Matara.Runtime.WorkItemRuns do
     ])
   end
 
+  def apply_event(runs, :retired), do: runs
+
   def apply_event(runs, %RunsBlocked{} = event),
     do: %{runs | blocker: %{id: event.blocker_id, reason: event.reason, run: event.run}}
 
