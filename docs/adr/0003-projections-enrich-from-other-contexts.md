@@ -9,4 +9,4 @@ Work's projections need data owned by other contexts, such as station names and 
 ## Considered Options
 
 - **Names in the events:** replays are exact, but every event carries data for one reader and can never drop it.
-- **Resolve names when reading:** also viable, and what the inbox and History do: names are always current, at the cost of a lookup on every read.
+- **Resolve names when reading:** also viable: names are always current, at the cost of a lookup on every read.
