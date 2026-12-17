@@ -106,11 +106,8 @@ defmodule Matara.Runtime.UseCases.Runs do
   def retry_runner(scope, work_item_id, attrs) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
          :ok <- Bodyguard.permit(Work, :clear_blocker, scope, item),
-         {:ok, blocker_id} <- runtime_blocker(item) do
-      with {:ok, _blocker} <-
-             Work.clear_blocker(scope, to_string(item.id), blocker_id, attrs),
-           do: {:ok, Repo.get!(CurrentRun, item.id)}
-    end
+         {:ok, blocker_id} <- runtime_blocker(item),
+         do: Work.clear_blocker(scope, to_string(item.id), blocker_id, attrs)
   end
 
   def unblock(blocker) do

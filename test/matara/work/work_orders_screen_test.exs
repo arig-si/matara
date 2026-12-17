@@ -9,6 +9,8 @@ defmodule Matara.Work.WorkOrdersScreenTest do
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
+  alias Matara.Work.Projections
+  alias Matara.WorkSubscribers
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -50,7 +52,10 @@ defmodule Matara.Work.WorkOrdersScreenTest do
     {:ok, _, _version} =
       Work.report_spend(orders.b.supplier, orders.b.root, %{"amount_nano" => 30})
 
-    {:ok, _} = Work.raise_blocker(orders.b.supplier, orders.b.root, %{"reason" => "crashes"})
+    {:ok, _, _version} =
+      Work.raise_blocker(orders.b.supplier, orders.b.root, %{"reason" => "crashes"})
+
+    [Projections.Blockers.projection()] |> WorkSubscribers.start() |> WorkSubscribers.settle()
 
     {:ok, _} = Work.post_ask(orders.asked.supplier, orders.asked.root, %{"text" => "Which door?"})
     return(orders.reviewed)
