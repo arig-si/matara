@@ -181,7 +181,7 @@ defmodule MataraWeb.Rest.Schemas do
           from_state: nullable(item_state()),
           to_state: nullable(item_state()),
           attempt: integer(1),
-          text: nullable(text(20_000)),
+          ask_text: nullable(text(20_000)),
           answer: nullable(text(20_000)),
           reason: nullable(text(20_000)),
           reasons: nullable(text(20_000)),

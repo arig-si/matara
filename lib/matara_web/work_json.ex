@@ -175,7 +175,7 @@ defmodule MataraWeb.WorkJson do
       from_state: entry.from_state,
       to_state: entry.to_state,
       attempt: entry.detail["attempt"] || 1,
-      text: body(entry.text),
+      ask_text: body(entry.text),
       answer: body(entry.answer_text),
       reason: body(entry.reason_text),
       reasons: body(entry.reasons_text),

@@ -6388,6 +6388,10 @@ components:
           maxLength: 20000
           nullable: true
           type: string
+        ask_text:
+          maxLength: 20000
+          nullable: true
+          type: string
         at:
           format: date-time
           type: string
@@ -6469,10 +6473,6 @@ components:
           format: uuid
           nullable: true
           type: string
-        text:
-          maxLength: 20000
-          nullable: true
-          type: string
         to_state:
           enum:
             - in_handoff
@@ -6498,6 +6498,7 @@ components:
         - acceptance
         - actor
         - answer
+        - ask_text
         - at
         - attempt
         - detail
@@ -6511,7 +6512,6 @@ components:
         - result
         - seq
         - target_station_id
-        - text
         - to_state
         - understanding
         - work_item_id
