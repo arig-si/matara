@@ -62,10 +62,14 @@ defmodule MataraWeb.UserLive.SettingsTest do
   test "changes the email from the link, once", ctx do
     new_email = unique_user_email()
 
-    Accounts.request_user_email_change(ctx.user, %{email: new_email}, fn token ->
-      send(self(), {:token, token})
-      token
-    end)
+    Accounts.deliver_user_update_email_instructions(
+      %{ctx.user | email: new_email},
+      ctx.user.email,
+      fn token ->
+        send(self(), {:token, token})
+        token
+      end
+    )
 
     assert_received {:token, token}
 
