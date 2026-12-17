@@ -72,7 +72,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
 
   defp delivery_step(%{kind: "returned"} = event, acc) do
     [
-      %{attempt: length(acc) + 1, at: event.at, result: event.detail["result"], decision: nil}
+      %{attempt: length(acc) + 1, at: event.at, result: event.result, decision: nil}
       | acc
     ]
   end
@@ -82,7 +82,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
       kind: if(kind == "rejected", do: :rejected, else: :accepted),
       at: event.at,
       by: event.actor["name"],
-      reason: event.detail["reason"]
+      reason: event.reason
     }
 
     [%{delivery | decision: decision} | rest]
@@ -105,7 +105,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
         rounds: event.detail["rounds"],
         at: event.at,
         by: event.actor["name"],
-        text: event.detail["reasons"],
+        text: event.reasons,
         reply: nil
       }
       | acc
@@ -113,7 +113,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
   end
 
   defp push_back_step(%{kind: "amended"} = event, [%{reply: nil} = round | rest]) do
-    reply = %{at: event.at, by: event.actor["name"], text: event.detail["reply"]}
+    reply = %{at: event.at, by: event.actor["name"], text: event.reply}
     [%{round | reply: reply} | rest]
   end
 
@@ -124,7 +124,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.EventFacts do
     |> Enum.filter(&(&1.kind == "rejected"))
     |> Enum.sort_by(& &1.seq)
     |> Enum.group_by(& &1.work_item_id, fn event ->
-      %{at: event.at, by: event.actor["name"], text: event.detail["reason"]}
+      %{at: event.at, by: event.actor["name"], text: event.reason}
     end)
   end
 

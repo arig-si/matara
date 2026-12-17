@@ -16,7 +16,7 @@ defmodule Matara.Work.History do
     true = attrs.kind in @kinds
     to_state = attrs[:to_state] && to_string(attrs.to_state)
 
-    repo.insert!(%WorkOrderHistoryEntry{
+    entry = %WorkOrderHistoryEntry{
       work_order_id: attrs.work_order_id,
       work_item_id: attrs.work_item_id,
       at: attrs[:at] || DateTime.utc_now(),
@@ -25,7 +25,9 @@ defmodule Matara.Work.History do
       from_state: to_state && from_state(repo, attrs.work_item_id),
       to_state: to_state,
       detail: attrs[:detail] || %{}
-    })
+    }
+
+    repo.insert!(struct!(entry, attrs[:text_ids] || %{}))
   end
 
   def topic(work_order_id), do: "work_order_history:#{work_order_id}"

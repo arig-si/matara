@@ -53,7 +53,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Outcome do
     |> List.last()
     |> case do
       nil -> nil
-      event -> event.detail["reason"]
+      event -> event.reason
     end
   end
 end

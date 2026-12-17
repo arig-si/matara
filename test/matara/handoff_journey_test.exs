@@ -126,7 +126,7 @@ defmodule Matara.HandoffJourneyTest do
     assert {:ok, %{data: [rejection]}} =
              CrossContext.list_history(customer, order_id, %{"kind" => "rejected"})
 
-    assert %{detail: %{"attempt" => 1}, texts: %{"reason" => "One more pass"}} = rejection
+    assert %{detail: %{"attempt" => 1}, reason_text: %{body: "One more pass"}} = rejection
 
     assert {:ok, _} = Work.act(runner, root, "return", %{"result" => "Delivered again"})
     assert {:ok, %{state: "accepted"}} = Work.act(customer, root, "accept", %{})

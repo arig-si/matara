@@ -24,6 +24,7 @@ defmodule Matara.Work.Projections.History do
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.History
   alias Matara.Work.Partition
+  alias Matara.Work.Text
   alias Matara.Work.Views
 
   @kinds %{
@@ -61,6 +62,8 @@ defmodule Matara.Work.Projections.History do
     Multi.run(multi, :history, fn repo, _changes ->
       item = repo.get!(Views.WorkItem, event.work_item_id)
 
+      {text_ids, detail} = Text.split_ids(detail(event))
+
       entry =
         History.write(repo, %{
           work_order_id: item.work_order_id,
@@ -68,7 +71,8 @@ defmodule Matara.Work.Projections.History do
           kind: kind(event),
           actor: actor(repo, item, event),
           to_state: Map.get(event, :state),
-          detail: detail(event),
+          detail: detail,
+          text_ids: text_ids,
           at: at
         })
 

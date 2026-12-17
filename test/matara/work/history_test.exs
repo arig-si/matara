@@ -118,7 +118,7 @@ defmodule Matara.Work.HistoryTest do
              from_state: nil,
              to_state: "in_handoff",
              detail: %{"title" => "Delivery"},
-             texts: %{"request" => "Prepare the delivery"}
+             request_text: %{body: "Prepare the delivery"}
            } = submitted
 
     assert email == ctx.member_email
@@ -128,7 +128,7 @@ defmodule Matara.Work.HistoryTest do
              actor: %{"kind" => "station", "name" => "lead"},
              to_state: "in_handoff",
              detail: %{"title" => "Packing", "budget_nano" => 40},
-             texts: %{"request" => "Pack it"}
+             request_text: %{body: "Pack it"}
            } = created
 
     assert to_string(created.work_item_id) == ctx.child
@@ -138,11 +138,11 @@ defmodule Matara.Work.HistoryTest do
              actor: %{"kind" => "station", "name" => "packer"},
              from_state: "in_handoff",
              to_state: "in_work",
-             detail: %{"understanding_text_id" => understanding_id},
-             texts: %{"understanding" => "OK"}
+             understanding_text_id: understanding_id,
+             understanding_text: %{body: "OK"}
            } = committed
 
-    assert %{from_state: "in_work", to_state: "in_review", texts: %{"result" => "Packed"}} =
+    assert %{from_state: "in_work", to_state: "in_review", result_text: %{body: "Packed"}} =
              returned
 
     assert %{
@@ -151,12 +151,12 @@ defmodule Matara.Work.HistoryTest do
              from_state: "in_review",
              to_state: "in_work",
              detail: %{"attempt" => 1},
-             texts: %{"reason" => "Wrong box"}
+             reason_text: %{body: "Wrong box"}
            } = rejected
 
     assert submitted.seq < created.seq and created.seq < committed.seq
     assert understanding_id == Text.id(committed.work_order_id, "OK")
-    refute "OK" in Map.values(committed.detail)
+    refute Map.has_key?(committed.detail, "understanding_text_id")
   end
 
   test "names each actor as it is when the History is read", ctx do
@@ -260,7 +260,7 @@ defmodule Matara.Work.HistoryTest do
     assert %{
              actor: %{"kind" => "user"},
              detail: %{"blocker_id" => blocker_id},
-             texts: %{"reason" => "Rebuilt the image"}
+             reason_text: %{body: "Rebuilt the image"}
            } = cleared
 
     assert blocker_id == raised.detail["blocker_id"]

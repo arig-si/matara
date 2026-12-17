@@ -568,7 +568,8 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     assert {:ok, %{data: events}} = CrossContext.list_history(user, order.id, %{"kind" => kind})
     events = Enum.map(events, &WorkJson.history_entry/1)
     root_id = order.root_item_id
-    assert %{detail: %{^key => ^value}} = Enum.find(events, &(&1.work_item_id == root_id))
+    entry = Enum.find(events, &(&1.work_item_id == root_id))
+    assert Map.fetch!(entry, String.to_existing_atom(key)) == value
   end
 
   defp call(scope, name, args) do
