@@ -120,7 +120,6 @@ defmodule Matara.Work do
   defdelegate blocker_raised?(id), to: Queries.WorkItems
   defdelegate find_work_item(work_item_id), to: Queries.WorkItems, as: :find_item
   defdelegate fetch_work_order(work_order_id), to: Queries.WorkOrders, as: :fetch
-  defdelegate unread_entry_count(work_item_id), to: UseCases.Inbox
 
   defdelegate partition_name, to: Matara.Work.Partition, as: :name
   defdelegate decode_event(recorded_event), to: Matara.Work.Codec, as: :decode
