@@ -506,7 +506,8 @@ defmodule Matara.Work.WorkOrder do
       work_order_id: work_order.id,
       reason: params.reason,
       detail: params.detail,
-      raised_by: params.raised_by
+      raised_by: params.raised_by,
+      raised_at: params.raised_at
     }
   end
 
@@ -517,6 +518,7 @@ defmodule Matara.Work.WorkOrder do
       work_order_id: work_order.id,
       cleared_by_user_id: params.cleared_by_user_id,
       cleared_by: params.cleared_by,
+      cleared_at: params.cleared_at,
       reason_text_id: params.reason_text_id
     }
   end

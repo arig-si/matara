@@ -208,7 +208,8 @@ defmodule Matara.Work.UseCases.WorkItems do
         work_item_id: item.id,
         reason: params.reason,
         detail: params.detail,
-        raised_by: Worker.principal(scope)
+        raised_by: Worker.principal(scope),
+        raised_at: DateTime.utc_now()
       }
 
       append(item.work_order_id, &WorkOrder.raise_blocker(&1, params), %{}, [])
@@ -226,7 +227,8 @@ defmodule Matara.Work.UseCases.WorkItems do
           blocker_id: blocker_id,
           work_item_id: item.id,
           cleared_by_user_id: user_id(scope),
-          cleared_by: Worker.principal(scope)
+          cleared_by: Worker.principal(scope),
+          cleared_at: DateTime.utc_now()
         })
         |> Text.refer(item.work_order_id, [:reason])
 
