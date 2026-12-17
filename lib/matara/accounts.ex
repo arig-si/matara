@@ -99,7 +99,6 @@ defmodule Matara.Accounts do
              %User{role: :owner}
              |> User.email_changeset(%{email: email})
              |> User.password_changeset(%{password: password})
-             |> eager_validate_email_for_ui()
              |> User.confirm_changeset(DateTime.utc_now(:second))
              |> Repo.insert(),
            {:ok, %{token: token}} <- create_token(%UserPrincipal{user_id: owner.id}) do
@@ -224,7 +223,6 @@ defmodule Matara.Accounts do
       %User{}
       |> User.user_changeset(attrs)
       |> User.password_changeset(%{password: password})
-      |> eager_validate_email_for_ui()
       |> User.confirm_changeset(DateTime.utc_now(:second))
 
     with {:ok, user} <- Repo.insert(changeset), do: {:ok, %{user | password: password}}

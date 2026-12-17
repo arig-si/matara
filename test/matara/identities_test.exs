@@ -54,6 +54,14 @@ defmodule Matara.IdentitiesTest do
     refute Accounts.sudo_mode?(refreshed)
   end
 
+  test "requesting a change to a taken email is refused before anything is written" do
+    taken = user_fixture().email
+
+    changeset = Accounts.change_user_email(user_fixture(), %{email: taken})
+
+    assert %{email: ["has already been taken"]} = errors_on(changeset)
+  end
+
   test "a token whose principal kind has no owner does not authenticate" do
     principal = %Principal{kind: "robot", id: "r2"}
     {:ok, %{id: id, token: raw}} = Tokens.create(%AccessToken{principal: principal})
