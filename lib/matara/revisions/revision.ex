@@ -12,6 +12,10 @@ defmodule Matara.Revisions.Revision do
     field :runtime, :map, default: %{}
     field :handoff_rounds, :integer, default: 5
     field :load_on_start, {:array, :string}, default: []
+
+    has_many :stations, Matara.Revisions.Station, preload_order: [:position, :name, :id]
+    has_many :groups, Matara.Revisions.StationGroup, preload_order: [:position, :name, :id]
+    has_many :skills, Matara.Revisions.Skill, preload_order: [:name]
   end
 
   def changeset(revision, attrs) do

@@ -87,12 +87,7 @@ defmodule Matara.Work.Queries.WorkerView do
   end
 
   defp customer(item) do
-    name =
-      Repo.one(
-        from station in Revisions.stations(),
-          where: station.id == ^item.customer_station_id,
-          select: station.name
-      )
+    name = Queries.WorkOrders.station_names(item.work_order_id)[item.customer_station_id]
 
     %{kind: "work_item", customer_id: nil, submitted_by: nil, customer_station_name: name}
   end
