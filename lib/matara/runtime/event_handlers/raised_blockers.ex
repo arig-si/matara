@@ -23,21 +23,20 @@ defmodule Matara.Runtime.EventHandlers.RaisedBlockers do
   defp handle(%RunsBlocked{} = event) do
     id = to_string(event.work_item_id)
 
-    with {:ok, item} <- Work.find_work_item(id) do
-      cond do
-        Work.blocker_raised?(event.blocker_id) ->
-          :ok
-
-        Work.work_item_ended?(item) ->
-          UseCases.Runs.unblock(event)
-
-        true ->
-          Work.raise_blocker(raiser(item), id, %{
-            id: to_string(event.blocker_id),
-            reason: to_string(event.reason),
-            detail: event.detail
-          })
-      end
+    with {:ok, item} <- Work.find_work_item(id),
+         {:blocker_raised, false} <- {:blocker_raised, Work.blocker_raised?(event.blocker_id)},
+         {:work_item_ended, false} <- {:work_item_ended, Work.work_item_ended?(item)},
+         {:ok, _work_order, _version} <-
+           Work.raise_blocker(raiser(item), id, %{
+             id: to_string(event.blocker_id),
+             reason: to_string(event.reason),
+             detail: event.detail
+           }) do
+      :ok
+    else
+      {:blocker_raised, true} -> :ok
+      {:work_item_ended, true} -> UseCases.Runs.unblock(event)
+      error -> error
     end
   end
 

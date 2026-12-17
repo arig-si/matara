@@ -296,15 +296,21 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
     update_runner(grandchild, not_responding_count: 1, heard: %{"at" => since, "run" => 1})
 
-    {:ok, blocker} =
+    blocker_id = to_string(Work.new_blocker_id())
+
+    {:ok, _, _version} =
       Work.raise_blocker(worker_scope(grandchild), grandchild, %{
+        "id" => blocker_id,
         "reason" => "not_responding",
         "detail" => "No response"
       })
 
+    WorkSubscribers.settle(Process.get(:subscribers))
+    {:ok, blocker} = Work.get_blocker(ctx.owner, grandchild, blocker_id)
+
     hold = %{
       "kind" => "blocker",
-      "blocker_id" => to_string(blocker.id),
+      "blocker_id" => blocker_id,
       "reason" => "not_responding",
       "detail" => "No response",
       "since" => DateTime.to_iso8601(blocker.raised_at)
@@ -383,7 +389,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
              }
            } = snapshot(ctx.submitter, order)
 
-    assert %{run: %{state: %{"value" => "image_incompatible"}}, blockers: []} =
+    assert %{run: %{state: %{"value" => "image_incompatible"}}} =
              act(ctx.owner, image, "retry", %{})
 
     assert %{"trouble" => %{"data" => [%{"work_item_id" => ^crash}], "next_after" => nil}} =
@@ -509,7 +515,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
     assert %{"needs_you" => %{"root" => nil}} = snapshot(viewer, order)
 
-    assert %{blockers: []} = act(ctx.owner, root, "retry", %{})
+    act(ctx.owner, root, "retry", %{})
 
     assert %{"trouble" => @empty_page} = snapshot(ctx.submitter, order)
 

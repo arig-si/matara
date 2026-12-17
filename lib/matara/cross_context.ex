@@ -191,7 +191,8 @@ defmodule Matara.CrossContext do
   end
 
   def act_on_item(scope, item_id, "retry", attrs) do
-    with {:ok, _run} <- Runtime.retry_runner(scope, item_id, attrs),
+    with {:ok, work_order, version} <- Runtime.retry_runner(scope, item_id, attrs),
+         :ok <- Work.await_blockers(work_order.id, version),
          do: Work.acted_work_item(item_id)
   end
 

@@ -278,11 +278,24 @@ defmodule Matara.Work.WorkItemsTest do
       assert [%{title: "Packing", blockers: [], run: %{state: %{"value" => "crashed"}}} | _] =
                page.data
 
-      {:ok, blocker} = Work.raise_blocker(ctx.supplier, ctx.root, %{"reason" => "needs_access"})
+      projection = WorkSubscribers.start([Projections.Blockers.projection()])
+
+      {:ok, _, _version} =
+        Work.raise_blocker(ctx.supplier, ctx.root, %{"reason" => "needs_access"})
+
+      WorkSubscribers.settle(projection)
       assert {:ok, page} = CrossContext.list_troubled_items(ctx.member, ctx.work_order_id, %{})
       assert ids(page) == [ctx.root, ctx.packing, ctx.wrapping]
-      assert [%{blockers: [^blocker], run: %{not_responding_count: 0}} | _] = page.data
-      {:ok, _} = Work.clear_blocker(ctx.member, ctx.root, to_string(blocker.id), %{})
+
+      assert [
+               %{blockers: [%{reason: "needs_access"} = blocker], run: %{not_responding_count: 0}}
+               | _
+             ] = page.data
+
+      {:ok, _, _version} =
+        Work.clear_blocker(ctx.member, ctx.root, to_string(blocker.id), %{})
+
+      WorkSubscribers.settle(projection)
 
       {:ok, _, _version} = Work.cancel_work_item(ctx.supplier, ctx.wrapping, %{"reason" => "No"})
       assert {:ok, page} = CrossContext.list_troubled_items(ctx.member, ctx.work_order_id, %{})
