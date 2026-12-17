@@ -109,6 +109,7 @@
     work: [
       "Matara.Work.AttachmentInput",
       "Matara.Work.Codec",
+      "Matara.Work.EntryTexts",
       "Matara.Work.Events.*",
       "Matara.Work.History",
       "Matara.Work.Ids",
@@ -210,7 +211,6 @@
         :infrastructure,
         :event_store,
         :access_domain,
-        :accounts_app,
         :files_app,
         :floors_app,
         :revisions_app

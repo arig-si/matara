@@ -7,6 +7,7 @@ defmodule Matara.Work.Queries.WorkOrders do
   alias Matara.Floors
   alias Matara.Input
   alias Matara.Repo
+  alias Matara.Work.EntryTexts
   alias Matara.Work.History
   alias Matara.Work.Ids
   alias Matara.Work.Queries
@@ -61,7 +62,7 @@ defmodule Matara.Work.Queries.WorkOrders do
       limit: 1
     )
     |> Repo.all()
-    |> History.put_texts()
+    |> EntryTexts.put_texts()
     |> case do
       [entry] ->
         %{

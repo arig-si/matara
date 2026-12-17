@@ -3,10 +3,7 @@ defmodule Matara.Work.History do
 
   import Ecto.Query
 
-  alias Matara.Accounts
   alias Matara.Repo
-  alias Matara.Revisions
-  alias Matara.Work.Text
   alias Matara.Work.Views.WorkOrderHistoryEntry
 
   @kinds ~w(submitted created committed pushed_back amended returned accepted rejected
@@ -24,36 +21,11 @@ defmodule Matara.Work.History do
       work_item_id: attrs.work_item_id,
       at: attrs[:at] || DateTime.utc_now(),
       kind: attrs.kind,
-      actor: actor(repo, attrs.actor),
+      actor: actor(attrs.actor),
       from_state: to_state && from_state(repo, attrs.work_item_id),
       to_state: to_state,
       detail: attrs[:detail] || %{}
     })
-  end
-
-  def put_texts(entries) do
-    ids = for entry <- entries, {_name, id} <- text_ids(entry), uniq: true, do: id
-    bodies = Repo.all(from text in Text, where: text.id in ^ids, select: {text.id, text.body})
-    bodies = Map.new(bodies)
-
-    Enum.map(entries, fn entry ->
-      %{entry | texts: Map.new(text_ids(entry), fn {name, id} -> {name, bodies[id]} end)}
-    end)
-  end
-
-  defp text_ids(entry) do
-    for {field, id} <- entry.detail,
-        name = text_name(to_string(field)),
-        do: {name, id}
-  end
-
-  defp text_name("text_id"), do: "text"
-
-  defp text_name(field) do
-    case String.split(field, "_text_id") do
-      [name, ""] -> name
-      _ -> nil
-    end
   end
 
   def topic(work_order_id), do: "work_order_history:#{work_order_id}"
@@ -76,16 +48,6 @@ defmodule Matara.Work.History do
     )
   end
 
-  defp actor(_repo, {:user, id}), do: %{kind: "user", id: id, name: Accounts.get_user_email!(id)}
-
-  defp actor(repo, {:station, id}) do
-    name =
-      repo.one(
-        from station in Revisions.stations(), where: station.id == ^id, select: station.name
-      )
-
-    %{kind: "station", id: id, name: name}
-  end
-
-  defp actor(_repo, :system), do: %{kind: "system", id: nil, name: "Matara"}
+  defp actor({kind, id}), do: %{kind: to_string(kind), id: id}
+  defp actor(:system), do: %{kind: "system", id: nil}
 end

@@ -161,8 +161,28 @@ defmodule Matara.CrossContext do
       kinds: Runtime.approval_history_kinds()
     }
 
-    Work.list_history(scope, order_id, page, other)
+    with {:ok, page} <- Work.list_history(scope, order_id, page, other),
+         do: {:ok, %{page | data: with_actor_names(page.data)}}
   end
+
+  defp with_actor_names(entries) do
+    stations = Revisions.station_names(actor_ids(entries, "station"))
+    users = Accounts.user_emails(actor_ids(entries, "user"))
+
+    for %{actor: actor} = entry <- entries,
+        do: %{entry | actor: Map.put(actor, "name", actor_name(actor, stations, users))}
+  end
+
+  defp actor_ids(entries, kind),
+    do: for(%{actor: %{"kind" => ^kind, "id" => id}} <- entries, uniq: true, do: id)
+
+  defp actor_name(%{"kind" => "station", "id" => id}, stations, _users),
+    do: Map.get(stations, id, "[a deleted station]")
+
+  defp actor_name(%{"kind" => "user", "id" => id}, _stations, users),
+    do: Map.get(users, id, "[a deleted user]")
+
+  defp actor_name(%{"kind" => "system"}, _stations, _users), do: "Matara"
 
   def history_kinds, do: Work.history_kinds() ++ Runtime.approval_history_kinds()
 

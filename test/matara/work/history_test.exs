@@ -159,6 +159,34 @@ defmodule Matara.Work.HistoryTest do
     refute "OK" in Map.values(committed.detail)
   end
 
+  test "names each actor as it is when the History is read", ctx do
+    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    settle(ctx)
+    {:ok, work_item_id} = Ids.parse_work_item_id(ctx.child)
+    work_item = Repo.get!(Work.Views.WorkItem, work_item_id)
+    station = Repo.get!(Revisions.stations(), work_item.station_id)
+    station |> Ecto.Changeset.change(name: "shipper") |> Repo.update!()
+
+    assert [%{actor: %{"name" => "shipper"}}] =
+             history(ctx.member, ctx, %{"kind" => "committed"}).data
+
+    for {kind, name} <- [{"station", "station"}, {"user", "user"}] do
+      entry =
+        Repo.get_by!(WorkOrderHistoryEntry,
+          kind: "committed",
+          work_order_id: work_item.work_order_id
+        )
+
+      actor = %{"kind" => kind, "id" => Ecto.UUID.generate()}
+      entry |> Ecto.Changeset.change(actor: actor) |> Repo.update!()
+
+      expected = "[a deleted #{name}]"
+
+      assert [%{actor: %{"name" => ^expected}}] =
+               history(ctx.member, ctx, %{"kind" => "committed"}).data
+    end
+  end
+
   test "lists newest first, in pages, and only the kinds asked for", ctx do
     {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
     {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})

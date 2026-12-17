@@ -8,7 +8,7 @@ defmodule Matara.Work.UseCases.Inbox do
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Work
-  alias Matara.Work.History
+  alias Matara.Work.EntryTexts
   alias Matara.Work.InboxMessages
   alias Matara.Work.Projections
   alias Matara.Work.Queries
@@ -83,7 +83,7 @@ defmodule Matara.Work.UseCases.Inbox do
 
   defp render_messages(entries) do
     entries =
-      for entry <- History.put_texts(entries),
+      for entry <- EntryTexts.put_texts(entries),
           do: Map.put(entry, :actor, Views.WorkItemInboxEntry.actor(entry))
 
     names = actor_names(Enum.map(entries, & &1.actor))
