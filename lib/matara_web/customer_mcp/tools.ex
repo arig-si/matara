@@ -95,12 +95,12 @@ defmodule MataraWeb.CustomerMcp.Tools do
       ),
       tool(
         "accept_work_order",
-        "After get_work_order shows in_review, inspect the full root.result and accept the current delivery using work_order_id.",
+        "Accept the current delivery of a Work Order in in_review using work_order_id. Read the delivery in the web UI, the CLI or REST first.",
         work_order_id: order_id
       ),
       tool(
         "reject_work_order",
-        "After reviewing root.result in_review, give a reason explaining what to change. Inspect the next attempt with get_work_order.",
+        "Reject the current delivery of a Work Order in in_review with a reason explaining what to change. Read the delivery in the web UI, the CLI or REST first.",
         work_order_id: order_id,
         reason: nonblank_text("Explanation of what should change in the next attempt.", 100_000)
       ),

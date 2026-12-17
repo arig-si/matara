@@ -3,31 +3,18 @@ defmodule MataraWeb.CustomerMcp.Tools.GetWorkOrderTest do
 
   alias MataraWeb.CustomerMcp.Tools.GetWorkOrder
 
-  test "returns the Work Order with what needs the User" do
+  test "returns the Work Order only" do
     submitter = user(:member)
-    %{id: id} = work_order = work_order_fixture(submitter)
-    ask_id = ask_fixture(work_order)
+    %{id: id, root_item_id: root_item_id} = work_order = work_order_fixture(submitter)
+    ask_fixture(work_order)
 
-    assert {:ok,
-            %{
-              "work_order_id" => ^id,
-              "state" => "in_handoff",
-              "needs_you" => %{"asks" => %{"data" => [%{"ask_id" => ^ask_id}]}}
-            }} = call_tool(GetWorkOrder, submitter, %{"work_order_id" => id})
-  end
+    assert {:ok, payload} = call_tool(GetWorkOrder, submitter, %{"work_order_id" => id})
 
-  test "continues each page from its own cursor" do
-    submitter = user(:member)
-    work_order = work_order_fixture(submitter)
-    [first, last] = Enum.sort([ask_fixture(work_order), ask_fixture(work_order)])
+    assert Enum.sort(Map.keys(payload)) ==
+             ~w(acceptance blocked budget_nano created_at customer_id due_on floor_id request revision_id root_item_id spent_nano state submitted_by title work_order_id)
 
-    assert {:ok, %{"needs_you" => %{"asks" => %{"data" => [%{"ask_id" => ^last}]}}}} =
-             call_tool(GetWorkOrder, submitter, %{
-               "work_order_id" => work_order.id,
-               "asks_after" => first,
-               "approvals_after" => Ecto.UUID.generate(),
-               "trouble_after" => work_order.root_item_id
-             })
+    assert %{"work_order_id" => ^id, "root_item_id" => ^root_item_id, "state" => "in_handoff"} =
+             payload
   end
 
   test "does not find an unknown Work Order" do
