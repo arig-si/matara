@@ -4,7 +4,7 @@ if Code.ensure_loaded?(Reach.Config) do
 
     @moduledoc """
     Fails when a module under `lib/` references a module in a layer it may not
-    depend on, or a module of the application under `lib/` is in no layer.
+    depend on, or a module of the application is in no layer.
 
         mix matara.arch.check
 
@@ -16,8 +16,11 @@ if Code.ensure_loaded?(Reach.Config) do
     are not counted.
 
     The task fails on a forbidden reference and on a module of the compiled
-    application from `lib/` that is in no layer, whether or not it references
-    anything. A protocol implementation is part of the module it is for.
+    application that is in no layer, whether or not it references anything. A
+    protocol implementation is part of the module it is for.
+
+    It runs in the `dev` environment, where the application is the code under
+    `lib/` and includes the development routes.
     """
 
     use Mix.Task
@@ -98,14 +101,11 @@ if Code.ensure_loaded?(Reach.Config) do
     defp app_modules do
       Application.load(:matara)
 
-      for module <- Application.spec(:matara, :modules),
-          Code.ensure_loaded!(module),
-          file = source_file(module),
-          is_nil(file) or String.starts_with?(file, "lib/") do
+      for module <- Application.spec(:matara, :modules), Code.ensure_loaded!(module) do
         owner =
           if function_exported?(module, :__impl__, 1), do: module.__impl__(:for), else: module
 
-        {owner, file}
+        {owner, source_file(module)}
       end
     end
 

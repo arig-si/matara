@@ -125,6 +125,8 @@ jobs:
       - run: mix reach.check --arch
 
       - run: mix matara.arch.check
+        env:
+          MIX_ENV: dev
 
       - name: Check the generated OpenAPI document
         run: mix matara.openapi --check
