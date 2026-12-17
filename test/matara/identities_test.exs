@@ -57,7 +57,8 @@ defmodule Matara.IdentitiesTest do
   test "requesting a change to a taken email is refused before anything is written" do
     taken = user_fixture().email
 
-    changeset = Accounts.change_user_email(user_fixture(), %{email: taken})
+    assert {:error, changeset} =
+             Accounts.request_user_email_change(user_fixture(), %{email: taken}, & &1)
 
     assert %{email: ["has already been taken"]} = errors_on(changeset)
   end

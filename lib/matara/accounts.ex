@@ -228,9 +228,6 @@ defmodule Matara.Accounts do
     with {:ok, user} <- Repo.insert(changeset), do: {:ok, %{user | password: password}}
   end
 
-  defp eager_validate_email_for_ui(changeset),
-    do: Ecto.Changeset.unsafe_validate_unique(changeset, :email, Repo)
-
   defp user_metadata(user), do: Map.take(user, [:id, :email, :role])
 
   defp found_by_email(nil), do: Input.invalid_input(:email, "does not exist")
@@ -287,9 +284,7 @@ defmodule Matara.Accounts do
   def sudo_mode?(_user, _minutes), do: false
 
   @doc """
-  Returns an `%Ecto.Changeset{}` for changing the user email.
-
-  See `Matara.Accounts.User.email_changeset/3` for a list of supported options.
+  Returns an `%Ecto.Changeset{}` for the change email form.
 
   ## Examples
 
@@ -300,12 +295,8 @@ defmodule Matara.Accounts do
 
   ## Session
 
-  def change_user_email(user, attrs \\ %{}, opts \\ []) do
-    changeset = User.email_changeset(user, attrs, opts)
-
-    if Keyword.get(opts, :validate_unique, true),
-      do: eager_validate_email_for_ui(changeset),
-      else: changeset
+  def change_user_email(user, attrs \\ %{}) do
+    User.email_changeset(user, attrs, validate_unique: false)
   end
 
   @doc """
@@ -443,21 +434,30 @@ defmodule Matara.Accounts do
     end
   end
 
-  @doc ~S"""
-  Delivers the update email instructions to the given user.
-
-  ## Examples
-
-      iex> deliver_user_update_email_instructions(user, current_email, &url(~p"/users/settings/confirm-email/#{&1}"))
-      {:ok, %{to: ..., body: ...}}
-
+  @doc """
+  Sends a confirmation link to the new address. The email changes only once
+  the link is used.
   """
-  def deliver_user_update_email_instructions(%User{} = user, current_email, update_email_url_fun)
+  def request_user_email_change(%User{} = user, attrs, update_email_url_fun)
       when is_function(update_email_url_fun, 1) do
-    {encoded_token, user_token} = UserToken.build_email_token(user, "change:#{current_email}")
+    changeset =
+      user
+      |> User.email_changeset(attrs)
+      |> Ecto.Changeset.unsafe_validate_unique(:email, Repo)
 
-    Repo.insert!(user_token)
-    UserNotifier.deliver_update_email_instructions(user, update_email_url_fun.(encoded_token))
+    with {:ok, changed_user} <- Ecto.Changeset.apply_action(changeset, :insert) do
+      {encoded_token, user_token} =
+        UserToken.build_email_token(changed_user, "change:#{user.email}")
+
+      Repo.insert!(user_token)
+
+      UserNotifier.deliver_update_email_instructions(
+        changed_user,
+        update_email_url_fun.(encoded_token)
+      )
+
+      {:ok, changeset}
+    end
   end
 
   @doc """
