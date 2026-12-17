@@ -77,7 +77,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
       {:ok, provider} ->
         result = %{
           protocolVersion: @protocol_version,
-          workbenchProvider: %{id: provider.id, name: provider.name}
+          workbenchProvider: %{id: to_string(provider.id), name: provider.name}
         }
 
         reply(%Result{id: id, result: result}, %{state | initialized?: true})

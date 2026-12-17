@@ -6,7 +6,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderJSON do
 
   defp data(provider) do
     %{
-      id: provider.id,
+      id: to_string(provider.id),
       name: provider.name,
       connected: WorkbenchProviders.workbench_provider_connected?(provider.id),
       floor_grants: Enum.map(provider.floor_grants, &%{floor_id: &1.floor_id})

@@ -31,7 +31,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderTokenController do
     %{
       Operations.build(
         :list_workbench_provider_tokens,
-        Operations.path_parameters([:id]),
+        Operations.path_parameters(path()),
         schema,
         200,
         nil
@@ -44,7 +44,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderTokenController do
     Operations.write(
       :issue_workbench_provider_token,
       "IssuedWorkbenchProviderToken",
-      [:id],
+      path(),
       Schemas.object(%{name: Schemas.required_text(200)}),
       status: 201,
       description:
@@ -52,4 +52,6 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderTokenController do
           "The bearer is returned only in this response."
     )
   end
+
+  defp path, do: [id: Schemas.workbench_provider_id()]
 end

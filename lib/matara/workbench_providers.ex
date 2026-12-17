@@ -10,6 +10,7 @@ defmodule Matara.WorkbenchProviders do
   alias Matara.Input
   alias Matara.Repo
   alias Matara.WorkbenchProviders.Connections
+  alias Matara.WorkbenchProviders.Ids
   alias Matara.WorkbenchProviders.WorkbenchProvider
   alias Matara.WorkbenchProviders.WorkbenchProviderPrincipal
   alias Matara.WorkbenchProviders.Workers.TokenCleanup
@@ -57,9 +58,10 @@ defmodule Matara.WorkbenchProviders do
   def get_workbench_provider!(scope, id) do
     Bodyguard.permit!(__MODULE__, :manage_workbench_providers, scope)
 
-    WorkbenchProvider
-    |> Repo.get_uuid!(id)
-    |> Repo.preload(:floor_grants)
+    case Ids.parse_workbench_provider_id(id) do
+      {:ok, id} -> WorkbenchProvider |> Repo.get!(id) |> Repo.preload(:floor_grants)
+      :error -> raise Ecto.NoResultsError, queryable: WorkbenchProvider
+    end
   end
 
   def create_workbench_provider(scope, attrs) do

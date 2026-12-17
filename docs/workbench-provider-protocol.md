@@ -49,13 +49,13 @@ The provider speaks first. It sends `initialize` with the protocol version it sp
 The server answers with the version and the Workbench Provider that the token belongs to:
 
 ```json
-{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"workbenchProvider":{"id":"0198c0de-6f1a-7c3e-9b1d-2a4f6c8e0b13","name":"home"}}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"workbenchProvider":{"id":"wprv_01h455vb4pex5vsknk084sn02q","name":"home"}}}
 ```
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `protocolVersion` | integer | `1`. |
-| `workbenchProvider.id` | string | A UUID that identifies the Workbench Provider. |
+| `workbenchProvider.id` | string | Identifies the Workbench Provider: a [TypeID](https://github.com/jetify-com/typeid) with the prefix `wprv`. |
 | `workbenchProvider.name` | string | Its name when the connection initialized. |
 
 The provider is connected once the server has sent this result. A provider SHOULD ignore fields of the result that it does not know.

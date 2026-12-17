@@ -79,7 +79,12 @@ defmodule MataraWeb.Rest.Schemas do
           [:id, :name, :top_group_name]
         ),
       "WorkbenchProvider" =>
-        object(Map.merge(workbench_provider_fields(), %{id: id(), connected: boolean()})),
+        object(
+          Map.merge(workbench_provider_fields(), %{
+            id: workbench_provider_id(),
+            connected: boolean()
+          })
+        ),
       "WorkbenchProviderToken" => object(workbench_provider_token_fields()),
       "IssuedWorkbenchProviderToken" =>
         object(
@@ -226,6 +231,7 @@ defmodule MataraWeb.Rest.Schemas do
     do: %Schema{type: :string, pattern: "^#{prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$"}
 
   def work_order_id, do: work_id("wo")
+  def workbench_provider_id, do: work_id("wprv")
   def work_item_id, do: work_id("wi")
 
   def integer(minimum),

@@ -27,7 +27,7 @@ defmodule MataraWeb.Rest.V1.TokenJSON do
     do: %{kind: :runner, subject_id: TypeID.uuid(item_id)}
 
   defp subject(%WorkbenchProviderPrincipal{workbench_provider_id: id}),
-    do: %{kind: :workbench_provider, subject_id: id}
+    do: %{kind: :workbench_provider, subject_id: to_string(id)}
 
   defp subject(%RuntimePrincipal{}), do: %{kind: :runtime, subject_id: nil}
 end
