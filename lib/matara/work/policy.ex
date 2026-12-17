@@ -96,6 +96,13 @@ defmodule Matara.Work.Policy do
       )
   end
 
+  def authorize(:get_blocker, scope, item) do
+    (reader?(item, scope) or customer?(item, scope)) ||
+      forbidden(
+        "Only a user, the customer or the Worker of Work Item #{item.id} can read its Blockers."
+      )
+  end
+
   def authorize(:post_ask, scope, item) do
     (Worker.worker?(item, scope) or Worker.worker_of?(item.parent_id, scope)) ||
       forbidden(

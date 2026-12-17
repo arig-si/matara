@@ -13,5 +13,6 @@ defmodule Matara.Work.Events.BlockerRaised do
     field :reason, :string
     field :detail, :string
     field :raised_by, :string
+    field :raised_at, :utc_datetime_usec
   end
 end

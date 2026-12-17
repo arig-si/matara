@@ -216,7 +216,9 @@ defmodule Matara.Work.HistoryTest do
       })
 
     WorkSubscribers.settle(handlers)
-    {:ok, _} = Runtime.retry_runner(ctx.owner, ctx.child, %{"reason" => "Rebuilt the image"})
+
+    {:ok, _, _version} =
+      Runtime.retry_runner(ctx.owner, ctx.child, %{"reason" => "Rebuilt the image"})
 
     assert [raised, cleared] =
              history(ctx.member, ctx, %{"kind" => "blocker_raised,blocker_cleared"}).data

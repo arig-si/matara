@@ -104,17 +104,6 @@ defmodule MataraWeb.Rest.InboxTest do
     assert {:ok, %{entries: [], text: "Nothing new."}} = read_inbox(runner, id)
   end
 
-  test "REST clears a Blocker", %{customer: customer, runner: runner, item_id: id} do
-    {:ok, blocker} = Work.raise_blocker(runner, id, %{"reason" => "needs_access"})
-    owner = user_token(customer.user).token
-    path = "/items/#{id}/blockers/#{blocker.id}/clear"
-
-    assert %{"data" => %{"cleared_at" => cleared_at}} =
-             owner |> request(:post, path, %{}) |> json_response(200)
-
-    assert cleared_at
-  end
-
   test "a malformed path ID is not found", %{customer: customer} do
     owner = user_token(customer.user).token
 

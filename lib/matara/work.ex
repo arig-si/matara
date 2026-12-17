@@ -76,6 +76,8 @@ defmodule Matara.Work do
   defdelegate assign_worker(scope, work_item_id, worker), to: UseCases.WorkItems
   defdelegate raise_blocker(scope, work_item_id, attrs), to: UseCases.WorkItems
   defdelegate clear_blocker(scope, work_item_id, blocker_id, attrs), to: UseCases.WorkItems
+  defdelegate get_blocker(scope, work_item_id, blocker_id), to: UseCases.WorkItems
+  defdelegate await_blockers(work_order_id, version), to: UseCases.Subscriptions
   defdelegate change_budget(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
   defdelegate act(scope, work_item_id, action, attrs), to: UseCases.WorkItems
   defdelegate acted_work_item(work_item_id), to: UseCases.WorkItems
@@ -95,7 +97,7 @@ defmodule Matara.Work do
 
   defdelegate get_input_file(scope, work_item_id, sha256), to: UseCases.Attachments
   defdelegate attached_files(scope), to: Queries.Attachments
-  defdelegate await_attachments(work_order_id, version), to: UseCases.Attachments
+  defdelegate await_attachments(work_order_id, version), to: UseCases.Subscriptions
   defdelegate validate_attachment_input(entries), to: AttachmentInput, as: :validate_input
 
   defdelegate authorize_repository_creation(scope, work_item_id), to: UseCases.Repositories

@@ -232,7 +232,7 @@ defmodule Matara.Runtime.RunsTest do
     assert blocked.text =~
              "The Worker of Work Item #{ctx.child} is blocked (crashes), and it raised a Blocker"
 
-    {:ok, _} = Runtime.retry_runner(ctx.owner, ctx.child, %{"reason" => "Fixed"})
+    {:ok, _, _version} = Runtime.retry_runner(ctx.owner, ctx.child, %{"reason" => "Fixed"})
 
     assert desired_state(runs(ctx), ctx.child) == running()
 
