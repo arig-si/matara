@@ -207,6 +207,22 @@ defmodule Matara.Work.InboxTest do
            ]
   end
 
+  test "names an actor that no longer exists as deleted", ctx do
+    story = push_back(ctx.story, ctx.child)
+    assert [text] = texts(story, ctx.root, %{})
+    assert text =~ "[a deleted station] pushed back on"
+
+    story =
+      act(ctx.story, :change_budget, %{
+        work_item_id: ctx.root,
+        delta_nano: -10,
+        changed_by_user_id: ctx.member
+      })
+
+    assert [text] = texts(story, ctx.root, %{})
+    assert text =~ "(by [a deleted user])."
+  end
+
   test "receives the amendment, rejection and budget change of its own Work Item", ctx do
     story =
       ctx.story

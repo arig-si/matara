@@ -23,6 +23,9 @@ defmodule EventSourcing.EventStore do
       def read(stream_name, from_version \\ 0, count \\ 1000),
         do: Streams.read(repo(), stream_name, from_version, count)
 
+      def read_partition_at(partition, positions),
+        do: Streams.read_partition_at(repo(), partition, positions)
+
       def stream(stream_name, from_version \\ 0, batch_size \\ 1000),
         do: Streams.stream(repo(), stream_name, from_version, batch_size)
 

@@ -25,8 +25,13 @@ defmodule Matara.Work.InboxWording do
   def text(%{event: event, actor: actor} = entry, names, texts),
     do: describe(event, actor_name(actor, names), &Map.get(texts, &1), entry)
 
+  defp actor_name(nil, _names), do: ""
   defp actor_name(:you, _names), do: :you
-  defp actor_name(actor, names), do: Map.get(names, actor) || ""
+
+  defp actor_name({:station, _id} = actor, names),
+    do: Map.get(names, actor) || "[a deleted station]"
+
+  defp actor_name({:user, _id} = actor, names), do: Map.get(names, actor) || "[a deleted user]"
 
   defp describe(%AskAsked{} = event, actor, text, _entry) do
     waiting = if event.wait, do: " (they are waiting for your answer)", else: ""

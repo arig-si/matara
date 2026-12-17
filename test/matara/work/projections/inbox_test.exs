@@ -1,14 +1,19 @@
 defmodule Matara.Work.Projections.InboxTest do
   use Matara.DataCase, async: true
 
+  import Ecto.Query
+
+  alias EventSourcing.Subscription
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
   alias Matara.Revisions
+  alias Matara.Revisions.Station
   alias Matara.Work
   alias Matara.Work.Projections
+  alias Matara.Work.Views
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -104,6 +109,38 @@ defmodule Matara.Work.Projections.InboxTest do
            ]
   end
 
+  test "words an unread entry with the names its actors have when it is read", ctx do
+    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    settle(ctx)
+
+    Repo.update_all(where(Station, name: "packer"), set: [name: "wrapper"])
+    assert ["wrapper committed to" <> _] = texts(ctx.supplier, ctx.root)
+
+    Repo.update_all(Views.WorkItemInboxEntry, set: [actor_id: Ecto.UUID.generate()])
+    assert ["[a deleted station] committed to" <> _] = texts(ctx.supplier, ctx.root)
+
+    Repo.update_all(Views.WorkItemInboxEntry, set: [actor_kind: :user])
+    assert ["[a deleted user] committed to" <> _] = texts(ctx.supplier, ctx.root)
+  end
+
+  test "rebuilds the inbox from the events and keeps what was read", ctx do
+    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+    settle(ctx)
+
+    {:ok, %{entries: [first, second]}} = Work.list_unread_entries(ctx.supplier, ctx.root)
+    {:ok, _} = Work.mark_entries_read(ctx.supplier, ctx.root, first.position)
+
+    :ok = stop_supervised!({EventStore, ctx.projection.partition, ctx.projection.name})
+    Repo.delete_all(Views.WorkItemInboxEntry)
+    Repo.update_all(where(Subscription, name: ^ctx.projection.name), set: [last_seen: 0])
+    start_supervised!(EventStore.subscriber_spec(ctx.projection, callers: [self()]))
+    settle(ctx)
+
+    assert {:ok, %{entries: [^second], pending: 0}} =
+             Work.list_unread_entries(ctx.supplier, ctx.root)
+  end
+
   test "marks entries read up to a position, never back and never past the newest", ctx do
     {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
     {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
@@ -170,19 +207,18 @@ defmodule Matara.Work.Projections.InboxTest do
     {:ok, _, _version} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
     settle(ctx)
 
-    assert_received {:work_item_inbox, ^root, {:entry, %{position: position, text: text}}}
+    assert_received {:work_item_inbox, ^root}
+    assert_received {:work_item_inbox, ^root}
+    refute_received {:work_item_inbox, ^child}
+    refute_received {:work_item_inbox, ^root}
 
-    assert {:ok, %{entries: [%{position: ^position, text: ^text}]}} =
-             Work.list_unread_entries(ctx.supplier, ctx.root)
-
-    assert_received {:work_item_inbox, ^root, {:state, :in_work}}
-    refute_received {:work_item_inbox, ^child, _message}
-    refute_received {:work_item_inbox, ^root, _message}
+    assert {:ok, %{text: "1 new, oldest first:\n\n1. packer committed to " <> _}} =
+             Work.read_inbox(ctx.supplier, ctx.root)
 
     :ok = Work.unsubscribe_inbox(ctx.root)
     {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
     settle(ctx)
 
-    refute_received {:work_item_inbox, _id, _message}
+    refute_received {:work_item_inbox, _id}
   end
 end

@@ -254,6 +254,12 @@ defmodule Matara.Accounts do
 
   def get_user_email!(id), do: Repo.get!(User, id).email
 
+  def user_emails(ids),
+    do:
+      from(user in User, where: user.id in ^ids, select: {user.id, user.email})
+      |> Repo.all()
+      |> Map.new()
+
   @doc """
   Gets a user by email and password.
 

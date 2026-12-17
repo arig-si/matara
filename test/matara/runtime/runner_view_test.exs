@@ -303,19 +303,19 @@ defmodule Matara.Runtime.RunnerViewTest do
         Work.commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
 
       settle(ctx)
-      assert_receive {:work_item_inbox, _, {:entry, _}}
+      assert_receive {:work_item_inbox, _}
       assert {:ok, %{unread: 1}} = Work.get_worker_wake(ctx.supplier, ctx.root)
 
       {:ok, _, _version} =
         Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "Ok"})
 
       settle(ctx)
-      assert_receive {:work_item_inbox, _, {:state, :in_work}}
+      assert_receive {:work_item_inbox, _}
       assert {:ok, %{state: "in_work"}} = Work.get_worker_wake(ctx.supplier, ctx.root)
 
       {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
       settle(ctx)
-      assert_receive {:work_item_inbox, _, {:state, :cancelled}}
+      assert_receive {:work_item_inbox, _}
 
       assert {:ok, %{state: "cancelled", ended: true}} =
                Work.get_worker_wake(ctx.supplier, ctx.root)

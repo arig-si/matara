@@ -108,6 +108,15 @@ defmodule EventSourcing.StreamsTest do
     end
   end
 
+  test "reads the events at the given positions of a partition" do
+    {:ok, _} = append("order-1", 0, events(1..3))
+    {:ok, _} = append("stock-1", 0, [event(4)], inventory())
+
+    {:ok, recorded} = Streams.read_partition_at(Repo, "billing", [3, 1, 9])
+
+    assert Enum.map(recorded, &{&1.event_number, &1.data["n"]}) == [{1, 1}, {3, 3}]
+  end
+
   test "events and memberships cannot be changed" do
     {:ok, _} = append("order-1", 0, [event(1)])
 
