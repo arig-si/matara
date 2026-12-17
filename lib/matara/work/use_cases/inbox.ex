@@ -4,17 +4,14 @@ defmodule Matara.Work.UseCases.Inbox do
   import Ecto.Query
 
   alias Matara.Accounts
-  alias Matara.EventStore
   alias Matara.Input
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Work
-  alias Matara.Work.Codec
+  alias Matara.Work.History
   alias Matara.Work.InboxWording
-  alias Matara.Work.Partition
   alias Matara.Work.Projections
   alias Matara.Work.Queries
-  alias Matara.Work.Text
   alias Matara.Work.Views
 
   @batch 100
@@ -84,37 +81,15 @@ defmodule Matara.Work.UseCases.Inbox do
   def unsubscribe_work_item_ended(work_item_id),
     do: Phoenix.PubSub.unsubscribe(Matara.PubSub, Projections.Inbox.ended_topic(work_item_id))
 
-  defp word([]), do: []
-
   defp word(entries) do
-    {:ok, recorded} =
-      EventStore.read_partition_at(Partition.name(), Enum.map(entries, & &1.position))
-
-    events = Map.new(recorded, &{&1.event_number, Codec.decode(&1)})
-
     entries =
-      for entry <- entries do
-        %{
-          position: entry.position,
-          event: Map.fetch!(events, entry.position),
-          actor: Views.WorkItemInboxEntry.actor(entry),
-          from_state: entry.from_state
-        }
-      end
+      for entry <- History.put_texts(entries),
+          do: Map.put(entry, :actor, Views.WorkItemInboxEntry.actor(entry))
 
     names = actor_names(Enum.map(entries, & &1.actor))
-    texts = texts(Enum.map(entries, & &1.event))
 
     for entry <- entries,
-        do: %{position: entry.position, text: InboxWording.text(entry, names, texts)}
-  end
-
-  defp texts(events) do
-    ids = Enum.flat_map(events, &Text.ids/1)
-
-    from(text in Text, where: text.id in ^ids, select: {text.id, text.body})
-    |> Repo.all()
-    |> Map.new()
+        do: %{position: entry.position, text: InboxWording.text(entry, names)}
   end
 
   defp actor_names(actors) do

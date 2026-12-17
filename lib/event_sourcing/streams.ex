@@ -83,21 +83,6 @@ defmodule EventSourcing.Streams do
         count
       )
 
-  def read_partition_at(repo, partition, positions) do
-    partition_name = StoredStream.partition_name(partition)
-
-    {:ok,
-     read_where(
-       repo,
-       dynamic(
-         [membership, stream],
-         stream.stream_name == ^partition_name and membership.stream_version in ^positions
-       ),
-       0,
-       length(positions)
-     )}
-  end
-
   def partition_version(repo, partition_id),
     do:
       repo.one!(

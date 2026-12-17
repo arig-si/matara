@@ -2,16 +2,6 @@ defmodule Matara.Work.InboxWording do
   @moduledoc false
 
   alias Matara.Money
-  alias Matara.Work.Events.AskAnswered
-  alias Matara.Work.Events.AskAsked
-  alias Matara.Work.Events.BlockerRaised
-  alias Matara.Work.Events.WorkItemAmended
-  alias Matara.Work.Events.WorkItemBudgetChanged
-  alias Matara.Work.Events.WorkItemCancelled
-  alias Matara.Work.Events.WorkItemCommitted
-  alias Matara.Work.Events.WorkItemPushedBack
-  alias Matara.Work.Events.WorkItemRejected
-  alias Matara.Work.Events.WorkItemReturned
 
   def batch([]), do: "Nothing new."
 
@@ -22,8 +12,7 @@ defmodule Matara.Work.InboxWording do
     |> then(&"#{length(entries)} new, oldest first:#{&1}")
   end
 
-  def text(%{event: event, actor: actor} = entry, names, texts),
-    do: describe(event, actor_name(actor, names), &Map.get(texts, &1), entry)
+  def text(%{actor: actor} = entry, names), do: describe(entry, actor_name(actor, names))
 
   defp actor_name(nil, _names), do: ""
   defp actor_name(:you, _names), do: :you
@@ -33,70 +22,75 @@ defmodule Matara.Work.InboxWording do
 
   defp actor_name({:user, _id} = actor, names), do: Map.get(names, actor) || "[a deleted user]"
 
-  defp describe(%AskAsked{} = event, actor, text, _entry) do
-    waiting = if event.wait, do: " (they are waiting for your answer)", else: ""
+  defp describe(%{kind: :ask_asked, detail: detail, texts: texts}, actor) do
+    ask_id = detail["ask_id"]
+    waiting = if detail["wait"], do: " (they are waiting for your answer)", else: ""
 
     regarding =
-      if event.regarding_id,
-        do: "\n(regarding Ask #{event.regarding_id})",
+      if detail["regarding_id"],
+        do: "\n(regarding Ask #{detail["regarding_id"]})",
         else: ""
 
-    "Ask #{event.ask_id} from #{actor} about Work Item #{event.work_item_id}#{waiting}:\n#{text.(event.text_id)}" <>
-      regarding <> "\nAnswer it with answer(ask_id: \"#{event.ask_id}\", answer)."
+    "Ask #{ask_id} from #{actor} about Work Item #{detail["work_item_id"]}#{waiting}:\n#{texts["text"]}" <>
+      regarding <> "\nAnswer it with answer(ask_id: \"#{ask_id}\", answer)."
   end
 
-  defp describe(%AskAnswered{} = event, actor, text, _entry),
-    do: "Answer to your Ask #{event.ask_id}, from #{actor}:\n#{text.(event.answer_text_id)}"
+  defp describe(%{kind: :ask_answered, detail: detail, texts: texts}, actor),
+    do: "Answer to your Ask #{detail["ask_id"]}, from #{actor}:\n#{texts["answer"]}"
 
-  defp describe(%WorkItemRejected{} = event, actor, text, _entry),
-    do: "Your result was rejected by #{actor}. Reason:\n#{text.(event.reason_text_id)}"
+  defp describe(%{kind: :rejected, texts: texts}, actor),
+    do: "Your result was rejected by #{actor}. Reason:\n#{texts["reason"]}"
 
-  defp describe(%WorkItemReturned{} = event, actor, text, _entry),
+  defp describe(%{kind: :returned, detail: detail, texts: texts}, actor),
     do:
-      "Result returned by #{actor} for Work Item #{event.work_item_id}. Use accept(item_id) or reject(item_id, reason).\n#{text.(event.result_text_id)}"
+      "Result returned by #{actor} for Work Item #{detail["work_item_id"]}. Use accept(item_id) or reject(item_id, reason).\n#{texts["result"]}"
 
-  defp describe(%WorkItemBudgetChanged{} = event, actor, _text, _entry),
+  defp describe(%{kind: :budget_changed, detail: detail}, actor),
     do:
-      "Your budget changed from #{Money.format(event.old_nano)} to #{Money.format(event.new_nano)} (by #{actor})."
+      "Your budget changed from #{Money.format(detail["old_nano"])} to #{Money.format(detail["new_nano"])} (by #{actor})."
 
-  defp describe(%WorkItemPushedBack{work_item_id: id} = event, actor, text, _entry) do
-    "#{actor} pushed back on Work Item #{id} (round #{event.round} of #{event.rounds}). Its reasons:\n#{text.(event.reasons_text_id)}\n" <>
+  defp describe(%{kind: :pushed_back, detail: detail, texts: texts}, actor) do
+    id = detail["work_item_id"]
+
+    "#{actor} pushed back on Work Item #{id} (round #{detail["round"]} of #{detail["rounds"]}). Its reasons:\n#{texts["reasons"]}\n" <>
       "Reply with amend_work_item(item_id: \"#{id}\", reply, title?, request?, acceptance?), changing the item or keeping it as it is."
   end
 
-  defp describe(%WorkItemCommitted{} = event, actor, text, _entry),
+  defp describe(%{kind: :committed, detail: detail, texts: texts}, actor),
     do:
-      "#{actor} committed to Work Item #{event.work_item_id}. Its understanding:\n#{text.(event.understanding_text_id)}\nNothing needs acknowledging."
+      "#{actor} committed to Work Item #{detail["work_item_id"]}. Its understanding:\n#{texts["understanding"]}\nNothing needs acknowledging."
 
-  defp describe(%WorkItemAmended{} = event, actor, text, entry) do
+  defp describe(%{kind: :amended, detail: detail, texts: texts} = entry, actor) do
     pushed_back = if entry.from_state == :pushed_back, do: ", a reply to your push back", else: ""
 
     rounds =
-      if event.rounds_reset,
+      if detail["rounds_reset"],
         do: ", amended after you committed: it is back in handoff with fresh rounds of push back",
         else: ""
 
     changes =
       for {field, value} <- [
-            title: event.title,
-            request: text.(event.request_text_id),
-            acceptance: text.(event.acceptance_text_id)
+            title: detail["title"],
+            request: texts["request"],
+            acceptance: texts["acceptance"]
           ],
           not is_nil(value),
           do: "\nNew #{field}:\n#{value}"
 
-    "Your item was amended by #{actor}#{pushed_back}#{rounds}:\n#{text.(event.reply_text_id)}" <>
+    "Your item was amended by #{actor}#{pushed_back}#{rounds}:\n#{texts["reply"]}" <>
       if(changes == [], do: "\nThe item is unchanged.", else: Enum.join(changes)) <>
       "\nReview it again, then commit_work_item or push_back."
   end
 
-  defp describe(%WorkItemCancelled{work_item_id: id} = event, actor, text, _entry) do
+  defp describe(%{kind: :cancelled, detail: detail, texts: texts}, actor) do
+    id = detail["work_item_id"]
+
     head =
       if actor == :you,
         do: "You cancelled Work Item #{id}.",
         else: "Work Item #{id} was cancelled by #{actor}."
 
-    reason = text.(event.reason_text_id)
+    reason = texts["reason"]
 
     reason =
       if String.trim(reason || "") == "",
@@ -108,9 +102,11 @@ defmodule Matara.Work.InboxWording do
       "\nIt and every item below it that was not accepted are gone: expect no result from them, and do not wait for them."
   end
 
-  defp describe(%BlockerRaised{work_item_id: id} = event, _actor, _text, _entry) do
-    "The Worker of Work Item #{id} is blocked (#{event.reason}), and it raised a Blocker " <>
-      "that stays open until it is cleared. Why:\n#{event.detail}\n" <>
+  defp describe(%{kind: :blocker_raised, detail: detail}, _actor) do
+    id = detail["work_item_id"]
+
+    "The Worker of Work Item #{id} is blocked (#{detail["reason"]}), and it raised a Blocker " <>
+      "that stays open until it is cleared. Why:\n#{detail["detail"]}\n" <>
       "retry(item_id: \"#{id}\", reason?) clears the Blocker and starts it again as it is; " <>
       "amend_work_item(item_id: \"#{id}\", reply, title?, request?, acceptance?) changes it first and sends it back to handoff; " <>
       "cancel(item_id: \"#{id}\", reason?) drops it. (reject is only for a result it returned.)"

@@ -170,8 +170,20 @@ defmodule Matara.Work.InboxTest do
     |> project()
     |> Map.fetch!(:entries)
     |> Map.get(id, [])
-    |> Enum.map(fn {_position, entry} -> InboxWording.text(entry, names, story.texts) end)
+    |> Enum.map(fn {_position, entry} ->
+      InboxWording.text(Map.put(entry, :texts, bodies(entry.detail, story.texts)), names)
+    end)
   end
+
+  defp bodies(detail, texts) do
+    for {field, id} <- detail,
+        String.ends_with?(field, "text_id"),
+        into: %{},
+        do: {field |> String.replace(~r/_?text_id$/, "") |> text_name(), texts[id]}
+  end
+
+  defp text_name(""), do: "text"
+  defp text_name(name), do: name
 
   test "receives its children's push back, commit, result and cancellation", ctx do
     story =

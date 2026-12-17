@@ -17,6 +17,20 @@ defmodule Matara.Work.Inbox do
   @ended_states WorkItemState.ended()
   @own_entries [WorkItemAmended, WorkItemBudgetChanged, WorkItemRejected]
   @child_entries [WorkItemCommitted, WorkItemPushedBack, WorkItemReturned, WorkItemCancelled]
+  @kinds %{
+    AskAsked => :ask_asked,
+    AskAnswered => :ask_answered,
+    BlockerRaised => :blocker_raised,
+    WorkItemAmended => :amended,
+    WorkItemBudgetChanged => :budget_changed,
+    WorkItemCancelled => :cancelled,
+    WorkItemCommitted => :committed,
+    WorkItemPushedBack => :pushed_back,
+    WorkItemRejected => :rejected,
+    WorkItemReturned => :returned
+  }
+
+  def kinds, do: Map.values(@kinds)
 
   def receive_event(%WorkItemCreated{} = event, _lookup) do
     [
@@ -98,8 +112,23 @@ defmodule Matara.Work.Inbox do
 
   defp entry(item, _event, _actor) when is_nil(item) or item.state in @ended_states, do: []
 
-  defp entry(item, event, actor),
-    do: [{:entry, item.id, %{event: event, actor: actor, from_state: item.state}}]
+  defp entry(item, %type{} = event, actor) do
+    entry = %{
+      kind: Map.fetch!(@kinds, type),
+      actor: actor,
+      from_state: item.state,
+      detail: detail(event)
+    }
+
+    [{:entry, item.id, entry}]
+  end
+
+  defp detail(event) do
+    for {field, value} <- Ecto.embedded_dump(event, :json),
+        not is_nil(value),
+        into: %{},
+        do: {to_string(field), value}
+  end
 
   defp lookup(_lookup, _kind, nil), do: nil
   defp lookup(lookup, kind, id), do: lookup.({kind, id})

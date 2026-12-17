@@ -6,9 +6,11 @@ defmodule Matara.Repo.Migrations.WordWorkItemInboxEntriesAtReadTime do
 
     alter table(:work_item_inbox_entries) do
       remove :text
+      add :kind, :text, null: false
       add :actor_kind, :text
       add :actor_id, :uuid
       add :from_state, :text, null: false
+      add :detail, :map, null: false
     end
   end
 
@@ -16,9 +18,11 @@ defmodule Matara.Repo.Migrations.WordWorkItemInboxEntriesAtReadTime do
     rebuild_inbox()
 
     alter table(:work_item_inbox_entries) do
+      remove :kind
       remove :actor_kind
       remove :actor_id
       remove :from_state
+      remove :detail
       add :text, :text, null: false
     end
   end

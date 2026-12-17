@@ -67,10 +67,11 @@ defmodule Matara.Work.Projections.Inbox do
   end
 
   defp write(repo, position, {:entry, id, entry}) do
-    fields = %{work_item_id: id, position: position, from_state: entry.from_state}
+    {actor, fields} = Map.pop!(entry, :actor)
+    fields = Map.merge(fields, WorkItemInboxEntry.actor_fields(actor))
 
     repo.insert!(
-      struct(WorkItemInboxEntry, Map.merge(fields, WorkItemInboxEntry.actor_fields(entry.actor)))
+      struct!(WorkItemInboxEntry, Map.merge(fields, %{work_item_id: id, position: position}))
     )
 
     [{to_string(id), nil}]
