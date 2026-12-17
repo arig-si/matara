@@ -8,7 +8,7 @@ defmodule Matara.Work.Queries.WorkerView do
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Work.Ids
-  alias Matara.Work.UseCases
+  alias Matara.Work.Queries
   alias Matara.Work.Views
   alias Matara.Work.WorkItemState
 
@@ -33,7 +33,7 @@ defmodule Matara.Work.Queries.WorkerView do
            budget_nano: item.budget_nano,
            spent_nano: item.spent_nano,
            attachments: attachments(config.floor_id, item.id),
-           unread: UseCases.Inbox.unread_entry_count(item.id),
+           unread: Queries.Inbox.unread_entry_count(item.id),
            station: config.station,
            profile: config.profile,
            stations: with_load(config.stations)
@@ -47,7 +47,7 @@ defmodule Matara.Work.Queries.WorkerView do
     %{
       work_order_id: item.work_order_id,
       state: item.state,
-      unread: UseCases.Inbox.unread_entry_count(item.id),
+      unread: Queries.Inbox.unread_entry_count(item.id),
       ended: WorkItemState.ended?(item)
     }
   end

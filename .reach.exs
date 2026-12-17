@@ -87,7 +87,6 @@
       "Matara.Work.Partition",
       "Matara.Work.Policy",
       "Matara.Work.Queries.*",
-      "Matara.Work.Supervisor",
       "Matara.Work.Text",
       "Matara.Work.Views.*",
       "Matara.Work.Worker",
@@ -110,7 +109,8 @@
     ops: [
       "MataraOps.*",
       "Mix.Tasks.Matara.*",
-      "Matara.Application"
+      "Matara.Application",
+      "Matara.Work.Supervisor"
     ]
   ],
   source: [
@@ -123,22 +123,14 @@
       acp: [:json_rpc],
       json_rpc: [],
       event_sourcing: [],
-      platform: [:event_sourcing, :event_store],
+      platform: [:event_sourcing],
       event_store: [:event_sourcing, :platform],
       access: [:event_sourcing, :platform, :event_store],
       accounts: [:event_sourcing, :platform, :event_store, :access],
       storage: [:event_sourcing, :platform, :event_store, :access],
       repositories: [:event_sourcing, :platform, :event_store, :access, :storage],
       extensions: [:event_sourcing, :platform, :event_store, :access],
-      floors: [
-        :event_sourcing,
-        :platform,
-        :event_store,
-        :access,
-        :accounts,
-        :storage,
-        :extensions
-      ],
+      floors: [:event_sourcing, :platform, :event_store, :access, :storage],
       workbench_providers: [:platform, :access],
       revisions: [
         :event_sourcing,
@@ -186,9 +178,7 @@
         :repositories,
         :extensions,
         :floors,
-        :revisions,
-        :work_commands,
-        :work_projections
+        :revisions
       ],
       runtime: [
         :event_sourcing,
