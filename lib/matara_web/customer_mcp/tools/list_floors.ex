@@ -4,8 +4,8 @@ defmodule MataraWeb.CustomerMcp.Tools.ListFloors do
   use Anubis.Server.Component, type: :tool
 
   import MataraWeb.CustomerMcp.ToolResponse, only: [tool_response: 2]
-  import MataraWeb.ViewHelpers, only: [as_page: 1]
 
+  alias ExOpenApiUtils.Mapper
   alias Matara.Floors
 
   schema do
@@ -24,7 +24,7 @@ defmodule MataraWeb.CustomerMcp.Tools.ListFloors do
   def execute(params, frame) do
     result =
       with {:ok, page} <- Floors.list_floors(frame.assigns.current_scope, params),
-           do: {:ok, as_page(page)}
+           do: {:ok, %{page | data: Mapper.to_map(page.data)}}
 
     {:reply, tool_response(result, frame), frame}
   end
