@@ -35,7 +35,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Show current Station names and user emails in a Work Order's History; a deleted one reads `[a deleted station]` or `[a deleted user]` (#290)
+- Show current names in a Work Order's History, and `[a deleted station]` or `[a deleted user]` (#290)
 - Replace MATARA_FILES_DIR with MATARA_DATA_DIR; the old name still works for now (#286)
 - Declare the Floor's API schema and drop default_revision_number (#274)
 - Project Blockers in the background; clearing one and retrying wait for them (#271)
