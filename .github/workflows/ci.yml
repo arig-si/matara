@@ -22,7 +22,7 @@ jobs:
       design-revision: ${{ steps.design.outputs.revision }}
     services:
       postgres:
-        image: public.ecr.aws/docker/library/postgres:18-bookworm
+        image: postgres:18-bookworm
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
