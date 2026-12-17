@@ -16,14 +16,10 @@ defmodule Matara.Files do
   alias Matara.Files.Storage
   alias Matara.Repo
 
-  @digest ~r/\A[a-f0-9]{64}\z/
-
   defdelegate authorize(action, scope, params), to: Matara.Files.Policy
 
-  @doc "Pattern of a SHA-256 digest as stored."
-  def digest_format, do: @digest
-
-  def digest?(sha256), do: is_binary(sha256) and Regex.match?(@digest, sha256)
+  defdelegate digest_format(), to: File
+  defdelegate digest?(sha256), to: File
 
   def validate_bundle_size!(path) do
     case Storage.check_size(path) do
