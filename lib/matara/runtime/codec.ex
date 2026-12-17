@@ -20,7 +20,7 @@ defmodule Matara.Runtime.Codec do
   }
   @types Map.new(@modules, fn {type, module} -> {module, type} end)
 
-  @retired [
+  @retired_events [
     "runner.held",
     "runner.retried",
     "runner.blocked",
@@ -34,7 +34,7 @@ defmodule Matara.Runtime.Codec do
   def encode(%module{} = event),
     do: %EventData{event_type: Map.fetch!(@types, module), data: Ecto.embedded_dump(event, :json)}
 
-  def decode(%RecordedEvent{event_type: type}) when type in @retired, do: :retired
+  def decode(%RecordedEvent{event_type: type}) when type in @retired_events, do: :retired
 
   def decode(%RecordedEvent{event_type: type, data: data}),
     do: Ecto.embedded_load(Map.fetch!(@modules, type), data, :json)
