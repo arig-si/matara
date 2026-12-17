@@ -17,7 +17,9 @@ defmodule Mix.Tasks.Matara.Arch.CheckTest do
       {Low, String, "lib/low.ex", 5}
     ]
 
-    assert %{forbidden: forbidden, unlayered: []} = Check.check(references, config())
+    modules = [{High, "lib/high.ex"}, {Low, "lib/low.ex"}, {Low.Other, "lib/low.ex"}]
+
+    assert %{forbidden: forbidden, unlayered: []} = Check.check(references, modules, config())
     assert forbidden == %{}
   end
 
@@ -25,16 +27,17 @@ defmodule Mix.Tasks.Matara.Arch.CheckTest do
     references = [
       {Low, High, "lib/low.ex", 7},
       {Low, High, "lib/low.ex", 3},
-      {Low, High, "lib/low.ex", 3},
-      {Stray, High, "lib/stray.ex", 1}
+      {Low, High, "lib/low.ex", 3}
     ]
 
-    result = Check.check(references, config())
+    modules = [{Low, "lib/low.ex"}, {Stray, "lib/stray.ex"}, {Generated, nil}]
+
+    result = Check.check(references, modules, config())
 
     assert result.forbidden == %{
              {:low, :high, "Low", "High"} => [{"lib/low.ex", 3}, {"lib/low.ex", 7}]
            }
 
-    assert result.unlayered == [{"Stray", "lib/stray.ex"}]
+    assert result.unlayered == [{"Generated", nil}, {"Stray", "lib/stray.ex"}]
   end
 end

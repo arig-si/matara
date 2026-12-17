@@ -4,7 +4,7 @@ if Code.ensure_loaded?(Reach.Config) do
 
     @moduledoc """
     Fails when a module under `lib/` references a module in a layer it may not
-    depend on.
+    depend on, or a module of the application is in no layer.
 
         mix matara.arch.check
 
@@ -15,8 +15,12 @@ if Code.ensure_loaded?(Reach.Config) do
     associations, `defdelegate` targets and modules passed as arguments. Typespecs
     are not counted.
 
-    The task fails on a forbidden reference and on a module under `lib/` that is
-    in no layer.
+    The task fails on a forbidden reference and on a module of the compiled
+    application that is in no layer, whether or not it references anything. A
+    protocol implementation is part of the module it is for.
+
+    It runs in the `dev` environment, where the application is the code under
+    `lib/` and includes the development routes.
     """
 
     use Mix.Task
@@ -28,7 +32,8 @@ if Code.ensure_loaded?(Reach.Config) do
 
     @impl Mix.Task
     def run([]) do
-      result = check(collect_references(), read_config())
+      references = collect_references()
+      result = check(references, app_modules(), read_config())
 
       case failures(result) do
         [] ->
@@ -41,7 +46,10 @@ if Code.ensure_loaded?(Reach.Config) do
 
     def run(_args), do: Mix.raise("Usage: mix matara.arch.check")
 
-    def check(references, %Config{deps: %{mode: :allowlist, allowed: allowed}, layers: layers}) do
+    def check(references, modules, %Config{
+          deps: %{mode: :allowlist, allowed: allowed},
+          layers: layers
+        }) do
       layer_of =
         references
         |> Enum.flat_map(fn {caller, callee, _file, _line} -> [caller, callee] end)
@@ -62,8 +70,8 @@ if Code.ensure_loaded?(Reach.Config) do
         |> Map.new(fn {pair, sites} -> {pair, sites |> Enum.uniq() |> Enum.sort()} end)
 
       unlayered =
-        for {caller, _callee, file, _line} <- references, !layer_of[caller], uniq: true do
-          {inspect(caller), file}
+        for {module, file} <- modules, !layer(module, layers), uniq: true do
+          {inspect(module), file}
         end
 
       %{forbidden: forbidden, unlayered: Enum.sort(unlayered)}
@@ -90,6 +98,22 @@ if Code.ensure_loaded?(Reach.Config) do
       end
     end
 
+    defp app_modules do
+      Application.load(:matara)
+
+      for module <- Application.spec(:matara, :modules), Code.ensure_loaded!(module) do
+        owner =
+          if function_exported?(module, :__impl__, 1), do: module.__impl__(:for), else: module
+
+        {owner, source_file(module)}
+      end
+    end
+
+    defp source_file(module) do
+      if source = module.module_info(:compile)[:source],
+        do: source |> to_string() |> Path.relative_to_cwd()
+    end
+
     defp layer(module, layers) do
       Enum.find_value(layers, fn {layer, patterns} ->
         if Architecture.module_matches_any?(module, List.wrap(patterns)), do: layer
@@ -107,8 +131,9 @@ if Code.ensure_loaded?(Reach.Config) do
               "#{from} -> #{to}: #{caller} -> #{callee}#{sites}"
             end
           ),
-          section(unlayered, "Modules in no layer of .reach.exs:", fn {module, file} ->
-            "#{module} (#{file})"
+          section(unlayered, "Modules in no layer of .reach.exs:", fn
+            {module, nil} -> module
+            {module, file} -> "#{module} (#{file})"
           end)
         ],
         &is_nil/1
