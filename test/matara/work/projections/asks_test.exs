@@ -1,4 +1,4 @@
-defmodule Matara.Work.Views.AskTest do
+defmodule Matara.Work.Projections.AsksTest do
   use ExUnit.Case, async: true
 
   alias Ecto.Multi
@@ -7,6 +7,7 @@ defmodule Matara.Work.Views.AskTest do
   alias Matara.Work.Events.AskClosed
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Ids
+  alias Matara.Work.Projections
   alias Matara.Work.Views.Ask
 
   setup do
@@ -39,12 +40,10 @@ defmodule Matara.Work.Views.AskTest do
       asked_at: at
     }
 
-    id = ctx.id
+    %{id: id, work_order_id: work_order_id, work_item_id: work_item_id} = ctx
 
-    assert [{{Ask, ^id, :asked}, {:insert, changeset, opts}}] =
-             Multi.new() |> Ask.project(event) |> Multi.to_list()
-
-    {work_order_id, work_item_id} = {ctx.work_order_id, ctx.work_item_id}
+    assert [ask: {:insert, changeset, opts}, work_order_id: {:put, ^work_order_id}] =
+             project(Multi.new(), event)
 
     assert %Ask{
              id: ^id,
@@ -70,25 +69,27 @@ defmodule Matara.Work.Views.AskTest do
     answer_text_id = Ecto.UUID.generate()
     at = DateTime.utc_now()
 
-    for {event, step, changes} <- [
+    for {event, changes} <- [
           {%AskAnswered{
              answer_text_id: answer_text_id,
              answered_by_user_id: user_id,
              answered_at: at
-           }, :answered,
+           },
            [
              state: :answered,
              answer_text_id: answer_text_id,
              answered_by_user_id: user_id,
              answered_at: at
            ]},
-          {%AskClosed{reason: :cancelled}, :closed, [state: :closed, close_reason: :cancelled]}
+          {%AskClosed{reason: :cancelled}, [state: :closed, close_reason: :cancelled]}
         ] do
       event = struct!(event, ask_id: ctx.id, work_order_id: ctx.work_order_id)
-      id = ctx.id
+      work_order_id = ctx.work_order_id
 
-      assert [{{Ask, ^id, ^step}, {:update_all, query, [set: set], []}}] =
-               Multi.new() |> Ask.project(event) |> Multi.to_list()
+      assert [
+               ask: {:update_all, query, [set: set], []},
+               work_order_id: {:put, ^work_order_id}
+             ] = project(Multi.new(), event)
 
       assert set == changes
 
@@ -99,6 +100,9 @@ defmodule Matara.Work.Views.AskTest do
   test "leaves the Multi unchanged for events it does not use", ctx do
     multi = Multi.put(Multi.new(), :before, 1)
     event = %WorkItemAccepted{work_item_id: ctx.work_item_id, work_order_id: ctx.work_order_id}
-    assert Ask.project(multi, event) == multi
+    assert project(multi, event) == Multi.to_list(multi)
   end
+
+  defp project(multi, event),
+    do: multi |> Projections.Asks.projection().project.(event) |> Multi.to_list()
 end
