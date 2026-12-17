@@ -112,7 +112,6 @@
       "Matara.Work.Events.*",
       "Matara.Work.History",
       "Matara.Work.Ids",
-      "Matara.Work.Inbox",
       "Matara.Work.InboxMessages",
       "Matara.Work.Partition",
       "Matara.Work.Policy",

@@ -6,8 +6,10 @@ defmodule Matara.Work.Projections.Inbox do
   alias Ecto.Multi
   alias EventSourcing.Projection
   alias Matara.Work.Codec
-  alias Matara.Work.Inbox
+  alias Matara.Work.Events.AskAnswered
+  alias Matara.Work.Events.AskAsked
   alias Matara.Work.Partition
+  alias Matara.Work.Projections.InboxUpdates
   alias Matara.Work.Views.WorkItemInbox
   alias Matara.Work.Views.WorkItemInboxAsk
   alias Matara.Work.Views.WorkItemInboxEntry
@@ -30,7 +32,7 @@ defmodule Matara.Work.Projections.Inbox do
 
   defp project(multi, {position, event}) do
     Multi.run(multi, :inbox, fn repo, _changes ->
-      updates = Inbox.updates_for(event, &lookup(repo, &1))
+      updates = InboxUpdates.updates_for(event, fetch(repo, event))
       {:ok, Enum.flat_map(updates, &apply_update(repo, position, &1))}
     end)
   end
@@ -44,8 +46,33 @@ defmodule Matara.Work.Projections.Inbox do
         do: Phoenix.PubSub.broadcast(Matara.PubSub, ended_topic(id), {:work_item_ended, id})
   end
 
-  defp lookup(repo, {:work_item, id}), do: repo.get(WorkItemInbox, id)
-  defp lookup(repo, {:ask, id}), do: repo.get(WorkItemInboxAsk, id)
+  defp fetch(_repo, %AskAsked{asked_to_work_item_id: nil}), do: %{}
+
+  defp fetch(repo, %AskAsked{asked_to_work_item_id: id}), do: %{item: repo.get(WorkItemInbox, id)}
+
+  defp fetch(repo, %AskAnswered{ask_id: id}) do
+    query =
+      from ask in WorkItemInboxAsk,
+        left_join: item in WorkItemInbox,
+        on: item.id == ask.asking_work_item_id,
+        where: ask.id == ^id,
+        select: %{ask: ask, item: item}
+
+    repo.one(query) || %{}
+  end
+
+  defp fetch(repo, %{work_item_id: id}) do
+    query =
+      from item in WorkItemInbox,
+        left_join: parent in WorkItemInbox,
+        on: parent.id == item.parent_id,
+        where: item.id == ^id,
+        select: %{item: item, parent: parent}
+
+    repo.one(query) || %{}
+  end
+
+  defp fetch(_repo, _event), do: %{}
 
   defp apply_update(repo, _position, {:open_inbox, inbox}) do
     repo.insert!(struct(WorkItemInbox, inbox),

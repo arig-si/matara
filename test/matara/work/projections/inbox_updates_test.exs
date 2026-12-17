@@ -1,11 +1,13 @@
-defmodule Matara.Work.InboxTest do
+defmodule Matara.Work.Projections.InboxUpdatesTest do
   use ExUnit.Case, async: true
 
+  alias Matara.Work.Events.AskAnswered
+  alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.BlockerRaised
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Ids
-  alias Matara.Work.Inbox
   alias Matara.Work.InboxMessages
+  alias Matara.Work.Projections.InboxUpdates
   alias Matara.Work.WorkOrder
   alias Matara.WorkTexts
 
@@ -138,13 +140,28 @@ defmodule Matara.Work.InboxTest do
     |> Enum.with_index(1)
     |> Enum.reduce(known, fn {event, position}, known ->
       event
-      |> Inbox.updates_for(&lookup(known, &1))
+      |> InboxUpdates.updates_for(data(known, event))
       |> Enum.reduce(known, &apply_update(&2, position, &1))
     end)
   end
 
-  defp lookup(known, {:work_item, id}), do: known.work_items[id]
-  defp lookup(known, {:ask, id}), do: known.asks[id]
+  defp data(known, %AskAsked{asked_to_work_item_id: id}), do: %{item: known.work_items[id]}
+
+  defp data(known, %AskAnswered{ask_id: id}) do
+    case known.asks[id] do
+      nil -> %{}
+      ask -> %{ask: ask, item: known.work_items[ask.asking_work_item_id]}
+    end
+  end
+
+  defp data(known, %{work_item_id: id}) do
+    case known.work_items[id] do
+      nil -> %{}
+      item -> %{item: item, parent: known.work_items[item.parent_id]}
+    end
+  end
+
+  defp data(_known, _event), do: %{}
 
   defp apply_update(known, _position, {:open_inbox, inbox}),
     do: %{put_in(known.work_items[inbox.id], inbox) | states: told(known, inbox.id, inbox.state)}
@@ -368,14 +385,14 @@ defmodule Matara.Work.InboxTest do
 
     for %type{} = event <- story.events,
         type != WorkItemCreated,
-        do: assert(Inbox.updates_for(event, fn _key -> nil end) == [])
+        do: assert(InboxUpdates.updates_for(event, %{}) == [])
 
     story = ask(ctx.story, ctx.child, :customer, "Which size?")
     ask_id = last_ask_id(story, ctx.child)
     story = act(story, :answer_ask, %{ask_id: ask_id, answer: "Large", answered_by_user_id: nil})
     answered = List.last(story.events)
 
-    assert Inbox.updates_for(answered, fn _key -> nil end) == []
+    assert InboxUpdates.updates_for(answered, %{}) == []
   end
 
   test "receives each Blocker a child raises", ctx do
