@@ -171,7 +171,7 @@ defmodule MataraWeb.Rest.Schemas do
           kind: enum(CrossContext.history_kinds()),
           actor:
             object(%{
-              kind: enum(~w(user runner runtime system)),
+              kind: enum(~w(user station system)),
               id: nullable(id()),
               name: text()
             }),

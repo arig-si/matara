@@ -6373,8 +6373,7 @@ components:
             kind:
               enum:
                 - user
-                - runner
-                - runtime
+                - station
                 - system
               type: string
             name:

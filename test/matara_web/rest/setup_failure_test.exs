@@ -158,6 +158,8 @@ defmodule MataraWeb.Rest.SetupFailureTest do
 
     WorkSubscribers.settle(subscribers)
     events = resource(owner, :get, "/orders/#{order}/history")
+    spec = MataraWeb.Rest.ApiSpec.spec()
+    Enum.each(events, &assert_schema(&1, "Event", spec))
     refute JSON.encode!(events) =~ "setup-output-marker"
     assert response(request(viewer, :get, item <> "/transcript"), 200) == ""
     {:ok, customer_scope} = CrossContext.authenticate_token(lead_runner)
