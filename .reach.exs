@@ -19,7 +19,10 @@
       "Matara.Mailer",
       "Matara.Swoosh.NullAdapter",
       "Matara.Page",
-      "Matara.RateLimit"
+      "Matara.RateLimit",
+      "Matara.Files.Storage",
+      "Matara.Files.Storage.Disk",
+      "Matara.Files.Storage.S3"
     ],
     event_store: ["Matara.EventStore"],
     access_domain: [
@@ -37,10 +40,11 @@
       "Matara.Accounts.UserToken",
       "Matara.Accounts.UserNotifier"
     ],
-    storage: [
-      "Matara.Files",
-      "Matara.Files.*"
+    files_domain: [
+      "Matara.Files.File",
+      "Matara.Files.Policy"
     ],
+    files_app: ["Matara.Files"],
     repositories: [
       "Matara.Repositories",
       "Matara.Repositories.*"
@@ -139,17 +143,18 @@
       access_domain: [:shared_domain],
       access_app: [:infrastructure, :access_domain],
       accounts: [:shared_domain, :infrastructure, :access_domain, :access_app],
-      storage: [:shared_domain, :infrastructure, :access_domain],
-      repositories: [:shared_domain, :infrastructure, :access_domain, :storage],
+      files_domain: [:shared_domain, :access_domain],
+      files_app: [:infrastructure, :files_domain],
+      repositories: [:shared_domain, :infrastructure, :access_domain, :files_app],
       extensions: [:infrastructure, :access_domain],
       floors_domain: [:shared_domain, :access_domain],
-      floors_app: [:shared_domain, :infrastructure, :access_domain, :storage, :floors_domain],
+      floors_app: [:shared_domain, :infrastructure, :access_domain, :files_app, :floors_domain],
       workbench_providers: [:shared_domain, :infrastructure, :access_domain, :access_app],
       revisions: [
         :shared_domain,
         :infrastructure,
         :access_domain,
-        :storage,
+        :files_app,
         :extensions,
         :floors_domain,
         :floors_app
@@ -175,7 +180,7 @@
         :event_store,
         :access_domain,
         :accounts,
-        :storage,
+        :files_app,
         :floors_app,
         :revisions
       ],
@@ -251,7 +256,9 @@
          "Matara.Floors.FloorFile",
          "Matara.Floors.Secret",
          "Matara.Floors.Policy",
-         "Matara.Floors.Queries.*"
+         "Matara.Floors.Queries.*",
+         "Matara.Files.File",
+         "Matara.Files.Policy"
        ],
        [
          "Phoenix.PubSub.*",
