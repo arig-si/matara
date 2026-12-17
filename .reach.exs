@@ -71,6 +71,7 @@
     ],
     work_commands: [
       "Matara.Work",
+      "Matara.Work.Supervisor",
       "Matara.Work.UseCases.*",
       "Matara.Work.WorkOrder",
       "Matara.Work.WorkOrder.*"
@@ -109,8 +110,7 @@
     ops: [
       "MataraOps.*",
       "Mix.Tasks.Matara.*",
-      "Matara.Application",
-      "Matara.Work.Supervisor"
+      "Matara.Application"
     ]
   ],
   source: [
@@ -199,8 +199,7 @@
         :accounts,
         :extensions,
         :floors,
-        :work_projections,
-        :work,
+        :work_commands,
         :runtime,
         :web
       ]
