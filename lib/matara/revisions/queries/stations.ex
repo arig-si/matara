@@ -7,8 +7,6 @@ defmodule Matara.Revisions.Queries.Stations do
   alias Matara.Revisions.Station
   alias Matara.Revisions.StationGroup
 
-  def stations, do: from(station in Station)
-
   def station_names(station_ids) do
     from(station in Station,
       where: station.id in ^station_ids,

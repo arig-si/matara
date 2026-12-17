@@ -10,7 +10,6 @@ defmodule Matara.Revisions do
 
   defdelegate authorize(action, scope, params), to: Matara.Revisions.Policy
 
-  defdelegate stations, to: Queries.Stations
   defdelegate station_names(station_ids), to: UseCases.Stations
   defdelegate station_launch_details(station_ids), to: UseCases.Stations, as: :launch_details
 

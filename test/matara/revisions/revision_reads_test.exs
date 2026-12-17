@@ -22,6 +22,30 @@ defmodule Matara.Revisions.RevisionReadsTest do
     assert Revisions.handoff_rounds(ctx.scope, ctx.revision.id) == 9
   end
 
+  @tag :tmp_dir
+  test "get_revision!/2 holds the Revision's Stations, Station Groups and Skills", ctx do
+    {:ok, %{data: [group]}} = Revisions.list_groups(ctx.scope, ctx.revision.id, %{})
+
+    for {name, position} <- [{"second", 1}, {"first", 0}] do
+      attrs = %{"group_id" => group.id, "name" => name, "position" => position}
+      {:ok, _station} = ByID.create_station(ctx.scope, ctx.revision.id, attrs)
+    end
+
+    path = Path.join(ctx.tmp_dir, "skill.tar.gz")
+
+    :ok =
+      :erl_tar.create(String.to_charlist(path), [{~c"SKILL.md", "# Skill\n"}], [:compressed])
+
+    upload = %Plug.Upload{path: path, content_type: "application/gzip", filename: "skill.tar.gz"}
+    {:ok, _skill} = ByID.put_skill(ctx.scope, ctx.revision.id, "packing", upload)
+
+    revision = Revisions.get_revision!(ctx.scope, ctx.revision.id)
+
+    assert Enum.map(revision.stations, & &1.name) == ["first", "second"]
+    assert Enum.map(revision.groups, & &1.id) == [group.id]
+    assert Enum.map(revision.skills, & &1.name) == ["packing"]
+  end
+
   test "a Runner is refused the Revision", ctx do
     runner = stranger_scope(Ids.new_work_item_id())
 

@@ -4,8 +4,8 @@ defmodule Matara.Work.Queries.WorkItems do
   import Ecto.Query
 
   alias Matara.Repo
-  alias Matara.Revisions
   alias Matara.Work.Ids
+  alias Matara.Work.Queries
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkOrder
@@ -74,22 +74,17 @@ defmodule Matara.Work.Queries.WorkItems do
   end
 
   def budget(item) do
+    names = Queries.WorkOrders.station_names(item.work_order_id)
+
     children =
-      Repo.all(
-        from(child in children(item.id),
-          join: station in ^Revisions.stations(),
-          on: station.id == child.station_id,
-          order_by: child.id,
-          select: %{
-            id: child.id,
-            title: child.title,
-            budget_nano: child.budget_nano,
-            spent_nano: child.spent_nano,
-            state: child.state,
-            supplier: station.name
-          }
-        )
+      from(child in children(item.id),
+        order_by: child.id,
+        select: {child.station_id, map(child, [:id, :title, :budget_nano, :spent_nano, :state])}
       )
+      |> Repo.all()
+      |> Enum.map(fn {station_id, child} ->
+        Map.put(child, :supplier, Map.fetch!(names, station_id))
+      end)
 
     %{allocation: allocation(item), children: children}
   end
