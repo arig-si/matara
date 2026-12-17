@@ -15,7 +15,7 @@ defmodule Matara.Work.Views.WorkOrderHistoryEntry do
     field :from_state, :string
     field :to_state, :string
     field :detail, :map, default: %{}
-    belongs_to :text, Text, type: Ecto.UUID
+    belongs_to :ask_text, Text, type: Ecto.UUID
     belongs_to :answer_text, Text, type: Ecto.UUID
     belongs_to :reason_text, Text, type: Ecto.UUID
     belongs_to :reasons_text, Text, type: Ecto.UUID

@@ -28,7 +28,7 @@ defmodule Matara.Work.Views.WorkItemInboxEntry do
     field :actor_id, Ecto.UUID
     field :from_state, Ecto.Enum, values: WorkItemState.values()
     field :detail, :map
-    belongs_to :text, Text, type: Ecto.UUID
+    belongs_to :ask_text, Text, type: Ecto.UUID
     belongs_to :answer_text, Text, type: Ecto.UUID
     belongs_to :reason_text, Text, type: Ecto.UUID
     belongs_to :reasons_text, Text, type: Ecto.UUID

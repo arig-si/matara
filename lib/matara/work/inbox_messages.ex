@@ -34,7 +34,7 @@ defmodule Matara.Work.InboxMessages do
         do: "\n(regarding Ask #{detail["regarding_id"]})",
         else: ""
 
-    "Ask #{ask_id} from #{actor} about Work Item #{detail["work_item_id"]}#{waiting}:\n#{entry.text.body}" <>
+    "Ask #{ask_id} from #{actor} about Work Item #{detail["work_item_id"]}#{waiting}:\n#{entry.ask_text.body}" <>
       regarding <> "\nAnswer it with answer(ask_id: \"#{ask_id}\", answer)."
   end
 
