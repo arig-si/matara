@@ -6,7 +6,7 @@ defmodule Matara.Repositories.GitStorage.Disk do
   import Plug.Conn
 
   alias Exile.Process, as: GitProcess
-  alias Matara.Files.Storage
+  alias Matara.Environment
   alias Matara.Repositories.GitStorage
 
   @chunk_size 65_536
@@ -217,5 +217,5 @@ defmodule Matara.Repositories.GitStorage.Disk do
   defp plain(conn, status, text),
     do: conn |> put_resp_content_type("text/plain") |> send_resp(status, text)
 
-  defp path(repository), do: Path.join([Storage.root(), "git", repository.id <> ".git"])
+  defp path(repository), do: Path.join([Environment.data_dir(), "git", repository.id <> ".git"])
 end

@@ -19,13 +19,13 @@ defmodule Matara.Floors.FileOwnershipTest do
   alias Matara.Revisions.Skill
 
   setup %{tmp_dir: dir} do
-    previous = System.get_env("MATARA_FILES_DIR")
-    System.put_env("MATARA_FILES_DIR", Path.join(dir, "data"))
+    previous = System.get_env("MATARA_DATA_DIR")
+    System.put_env("MATARA_DATA_DIR", Path.join(dir, "data"))
 
     on_exit(fn ->
       if previous,
-        do: System.put_env("MATARA_FILES_DIR", previous),
-        else: System.delete_env("MATARA_FILES_DIR")
+        do: System.put_env("MATARA_DATA_DIR", previous),
+        else: System.delete_env("MATARA_DATA_DIR")
     end)
 
     {owner, token} = owner_fixture()

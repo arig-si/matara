@@ -14,6 +14,7 @@ defmodule Matara.Files do
   alias Elixir.File.Error
   alias Matara.Files.File
   alias Matara.Files.Storage
+  alias Matara.Files.Upload
   alias Matara.Repo
 
   defdelegate authorize(action, scope, params), to: Matara.Files.Policy
@@ -33,13 +34,13 @@ defmodule Matara.Files do
 
   @doc "Path of an uploaded file, or an upload error."
   def upload_path(%Plug.Upload{path: path}) when is_binary(path), do: {:ok, path}
-  def upload_path(_upload), do: Storage.upload_error("is required")
+  def upload_path(_upload), do: Upload.upload_error("is required")
 
   @doc "Checks the upload against the size limit."
   def validate_upload_size(path) do
     case Storage.check_size(path) do
       :ok -> :ok
-      {:error, :efbig} -> Storage.size_error()
+      {:error, :efbig} -> Upload.size_error()
     end
   end
 
@@ -172,13 +173,13 @@ defmodule Matara.Files do
   def register_uploads(scope, {uploads, publish}) do
     with :ok <- Bodyguard.permit(__MODULE__, :register_uploads, scope) do
       Repo.transact(fn ->
-        Storage.map_uploads(uploads, fn upload ->
+        Upload.map_uploads(uploads, fn upload ->
           sha256 = upload.metadata.sha256
           Repo.query!("SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 0))", [sha256])
 
           with :ok <- publish.(upload) do
             attrs =
-              Map.put(upload.metadata, :media_type, Storage.media_type(upload[:content_type]))
+              Map.put(upload.metadata, :media_type, Upload.media_type(upload[:content_type]))
 
             file = Repo.insert!(struct(File, Map.take(attrs, fields())))
             {:ok, {upload, metadata(file)}}
@@ -191,7 +192,7 @@ defmodule Matara.Files do
   @doc "Stores one upload and records it with `record`."
   def with_upload(scope, path, content_type, record) do
     case with_uploads(scope, [%{path: path, content_type: content_type}], record) do
-      {:error, {:upload, _, %Error{reason: :efbig}}} -> Storage.size_error()
+      {:error, {:upload, _, %Error{reason: :efbig}}} -> Upload.size_error()
       {:error, {:upload, _, error}} -> raise error
       result -> result
     end

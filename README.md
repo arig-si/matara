@@ -281,7 +281,7 @@ Use `bin/first-owner EMAIL` after the database is ready.
 | `ECTO_IPV6` | Set to `true` or `1` to enable IPv6 database connections in a release. |
 | `DNS_CLUSTER_QUERY` | Optional DNS query for release cluster discovery. |
 | `MATARA_RUNNER_SILENT_AFTER` | Seconds before a runner is considered silent. Defaults to `60`. |
-| `MATARA_FILES_DIR` | Writable storage directory for local Files and Repositories. When unset, it defaults to `matara-data` under the working directory. The Matara image sets it to `/data/matara`. Use a persistent filesystem that supports hard links. |
+| `MATARA_DATA_DIR` | Writable storage directory for local Files and Repositories. When unset, it defaults to `matara-data` under the working directory. The Matara image sets it to `/data/matara`. Use a persistent filesystem that supports hard links. |
 
 ### Optional storage services
 

@@ -2,17 +2,19 @@ defmodule Matara.Files.Storage.Disk do
   @moduledoc false
   @behaviour Matara.Files.Storage
 
+  alias Matara.Environment
   alias Matara.Files.Storage
+  alias Matara.Files.Upload
 
   @impl true
   def with_uploads(uploads, _config, record) do
-    staging = Path.join(Storage.root(), "staging")
+    staging = Path.join(Environment.data_dir(), "staging")
     dir = Path.join(staging, random_name())
     File.mkdir_p!(staging)
     File.mkdir!(dir)
 
     try do
-      with {:ok, staged} <- Storage.map_uploads(uploads, &stage(&1, dir)) do
+      with {:ok, staged} <- Upload.map_uploads(uploads, &stage(&1, dir)) do
         record.({staged, &publish(&1.temporary, &1.metadata.sha256)})
       end
     after
@@ -65,5 +67,5 @@ defmodule Matara.Files.Storage.Disk do
     end
   end
 
-  defp path(sha256), do: Path.join([Storage.root(), "files", sha256])
+  defp path(sha256), do: Path.join([Environment.data_dir(), "files", sha256])
 end

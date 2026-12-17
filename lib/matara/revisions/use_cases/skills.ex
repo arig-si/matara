@@ -8,7 +8,7 @@ defmodule Matara.Revisions.UseCases.Skills do
 
   alias Matara.Access.Scope
   alias Matara.Files
-  alias Matara.Files.Storage
+  alias Matara.Files.Upload
   alias Matara.Input
   alias Matara.Page
   alias Matara.Repo
@@ -231,12 +231,12 @@ defmodule Matara.Revisions.UseCases.Skills do
          true <- Enum.any?(entries, &skill_entry?/1) do
       :ok
     else
-      _ -> Storage.upload_error("must be a valid Skill archive")
+      _ -> Upload.upload_error("must be a valid Skill archive")
     end
   rescue
     # Malformed archive metadata can raise inside :erl_tar.
     _error in [ArgumentError, ArithmeticError, CaseClauseError, FunctionClauseError, MatchError] ->
-      Storage.upload_error("must be a valid Skill archive")
+      Upload.upload_error("must be a valid Skill archive")
   end
 
   defp skill_entry?({name, :regular, _, _, _, _, _}), do: skill_path?(name)
