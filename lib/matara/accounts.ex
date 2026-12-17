@@ -99,7 +99,7 @@ defmodule Matara.Accounts do
              %User{role: :owner}
              |> User.email_changeset(%{email: email})
              |> User.password_changeset(%{password: password})
-             |> validate_unique_email()
+             |> eager_validate_email_for_ui()
              |> User.confirm_changeset(DateTime.utc_now(:second))
              |> Repo.insert(),
            {:ok, %{token: token}} <- create_token(%UserPrincipal{user_id: owner.id}) do
@@ -224,13 +224,13 @@ defmodule Matara.Accounts do
       %User{}
       |> User.user_changeset(attrs)
       |> User.password_changeset(%{password: password})
-      |> validate_unique_email()
+      |> eager_validate_email_for_ui()
       |> User.confirm_changeset(DateTime.utc_now(:second))
 
     with {:ok, user} <- Repo.insert(changeset), do: {:ok, %{user | password: password}}
   end
 
-  defp validate_unique_email(changeset),
+  defp eager_validate_email_for_ui(changeset),
     do: Ecto.Changeset.unsafe_validate_unique(changeset, :email, Repo)
 
   defp user_metadata(user), do: Map.take(user, [:id, :email, :role])
@@ -306,7 +306,7 @@ defmodule Matara.Accounts do
     changeset = User.email_changeset(user, attrs, opts)
 
     if Keyword.get(opts, :validate_unique, true),
-      do: validate_unique_email(changeset),
+      do: eager_validate_email_for_ui(changeset),
       else: changeset
   end
 
