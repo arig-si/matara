@@ -4,7 +4,7 @@ title: Projections may enrich from other contexts as of when they run
 summary: A projection may read reference data from other contexts' public APIs at projection time, accepting that a rebuild shows today's values, instead of copying that data into events.
 ---
 
-Work's projections need data owned by other contexts, such as station names and user emails, and those contexts keep it in tables, not events. A projection may read it through the owning context's public API when it projects, and a rebuild then shows the values as they are at rebuild time. We don't add display data to events for a reader's sake: an event records what was decided, and its payload is permanent.
+A projection may need data not on the event, such as station names or user emails. It may read that data through the owning context's public API when it projects, and a rebuild then shows the values as they are at rebuild time. We don't add display data to events for a reader's sake: an event records what was decided, and its payload is permanent.
 
 ## Considered Options
 
