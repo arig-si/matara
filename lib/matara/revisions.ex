@@ -11,24 +11,24 @@ defmodule Matara.Revisions do
   defdelegate authorize(action, scope, params), to: Matara.Revisions.Policy
 
   defdelegate stations, to: Queries.Stations
-  defdelegate station_names(station_ids), to: Queries.Stations
-  defdelegate station_launch_details(station_ids), to: Queries.Stations, as: :launch_details
+  defdelegate station_names(station_ids), to: UseCases.Stations
+  defdelegate station_launch_details(station_ids), to: UseCases.Stations, as: :launch_details
 
   defdelegate find_station_id_for_handoff(revision_id, parent_station_id, target),
-    to: Queries.Stations
+    to: UseCases.Stations
 
-  defdelegate find_top_root_station_id(revision_id), to: Queries.Stations
-  defdelegate mcp_secret_references(revision_id), to: Queries.Stations
-  defdelegate check_extension_references(revision_id), to: Queries.Stations
-  defdelegate check_secret_references(floor_id, revision_id), to: Queries.Stations
+  defdelegate find_top_root_station_id(revision_id), to: UseCases.Stations
+  defdelegate mcp_secret_references(revision_id), to: UseCases.Stations
+  defdelegate check_extension_references(revision_id), to: UseCases.Stations
+  defdelegate check_secret_references(floor_id, revision_id), to: UseCases.Stations
 
   defdelegate revisions, to: Queries.Revisions
-  defdelegate revision_topology(revision_id), to: Queries.Revisions
-  defdelegate revision_numbers(revision_ids), to: Queries.Revisions
-  defdelegate revision_counts(floor_ids), to: Queries.Revisions
-  defdelegate station_counts(revision_ids), to: Queries.Stations
+  defdelegate revision_topology(revision_id), to: UseCases.Revisions
+  defdelegate revision_numbers(revision_ids), to: UseCases.Revisions
+  defdelegate revision_counts(floor_ids), to: UseCases.Revisions
+  defdelegate station_counts(revision_ids), to: UseCases.Stations
 
-  defdelegate select_profile(revision_id, station_id, name), to: Queries.Profiles
+  defdelegate select_profile(revision_id, station_id, name), to: UseCases.Profiles
   defdelegate selected_profile(profiles, name), to: Queries.Profiles
 
   defdelegate create_first_revision(scope, floor), to: UseCases.Revisions

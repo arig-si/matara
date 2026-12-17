@@ -26,6 +26,72 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   @write_options [log: false, telemetry_event: nil]
 
+  def station_names(station_ids),
+    do: station_ids |> Queries.Stations.station_names() |> Repo.all() |> Map.new()
+
+  def launch_details(station_ids),
+    do: station_ids |> Queries.Stations.launch_details() |> Repo.all() |> Map.new()
+
+  def station_counts(revision_ids),
+    do: revision_ids |> Queries.Stations.station_counts() |> Repo.all() |> Map.new()
+
+  def find_station_id_for_handoff(revision_id, parent_station_id, target) do
+    with {:ok, parent} <- fetch(in_revision(Station, revision_id), parent_station_id),
+         {:ok, group} <- fetch(in_revision(StationGroup, revision_id), parent.group_id) do
+      parent
+      |> Queries.Stations.handoff_destinations(group)
+      |> route_destination(revision_id, target)
+    end
+  end
+
+  def find_top_root_station_id(revision_id) do
+    with true <- UseCases.Revisions.all_groups_rooted?(revision_id),
+         station_id when not is_nil(station_id) <-
+           Repo.one(Queries.Stations.top_root_station_id(revision_id)) do
+      {:ok, station_id}
+    else
+      _incomplete -> {:error, :conflict}
+    end
+  end
+
+  def mcp_secret_references(revision_id) do
+    references =
+      for {station, servers} <- Repo.all(Queries.Stations.station_mcp_servers(revision_id)),
+          %{"headers" => headers} <- servers,
+          {_header, %{"secret" => name}} <- headers,
+          into: MapSet.new() do
+        {station, name}
+      end
+
+    Enum.sort(references)
+  end
+
+  def check_secret_references(floor_id, revision_id) do
+    references = mcp_secret_references(revision_id)
+
+    set =
+      Floors.stored_secret_names(floor_id, references |> Enum.map(&elem(&1, 1)) |> Enum.uniq())
+
+    case Enum.find(references, fn {_station, name} -> not MapSet.member?(set, name) end) do
+      nil ->
+        :ok
+
+      {station, name} ->
+        {:error, {:rule, "Station #{station} requires Floor secret #{name}, which is not set."}}
+    end
+  end
+
+  def check_extension_references(revision_id) do
+    case Repo.one(Queries.Stations.first_missing_extension_reference(revision_id)) do
+      nil ->
+        :ok
+
+      {station, identifier} ->
+        {:error,
+         {:rule, "Station #{station} requires Extension #{identifier}, which is not registered."}}
+    end
+  end
+
   def list_stations(scope, revision_id, page) do
     with :ok <- Bodyguard.permit(Revisions, :list_stations, scope),
          {:ok, revision} <- fetch(Revision, revision_id) do
@@ -149,9 +215,31 @@ defmodule Matara.Revisions.UseCases.Stations do
          do: {:ok, station, revision}
   end
 
+  defp route_destination(peers, _revision_id, {:name, name}) do
+    case Repo.one(where(peers, [station], station.name == ^name)) do
+      nil ->
+        destinations =
+          case Repo.all(select(peers, [station], station.name)) do
+            [] -> "you have no destinations"
+            names -> "your destinations are #{Enum.join(names, ", ")}"
+          end
+
+        {:error, {:rule, "supplier must name a Station you send to, and #{destinations}."}}
+
+      station ->
+        {:ok, station.id}
+    end
+  end
+
+  defp route_destination(peers, revision_id, {:id, id}) do
+    with {:ok, station} <- fetch(in_revision(Station, revision_id), id) do
+      route_destination(peers, revision_id, {:name, station.name})
+    end
+  end
+
   defp secret_reference_names(revision_id) do
     revision_id
-    |> Queries.Stations.mcp_secret_references()
+    |> mcp_secret_references()
     |> Enum.map(&elem(&1, 1))
     |> Enum.uniq()
     |> Enum.sort()
@@ -188,7 +276,7 @@ defmodule Matara.Revisions.UseCases.Stations do
         )
 
       floor.default_revision_id == revision.id and
-          Queries.Revisions.all_groups_rooted?(revision.id) ->
+          UseCases.Revisions.all_groups_rooted?(revision.id) ->
         Input.refuse(station, :default_revision, "needs this Root Station")
 
       true ->

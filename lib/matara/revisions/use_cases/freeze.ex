@@ -6,8 +6,8 @@ defmodule Matara.Revisions.UseCases.Freeze do
   alias Matara.Floors
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Revisions.Queries
   alias Matara.Revisions.Revision
+  alias Matara.Revisions.UseCases
 
   def freeze_for_order(scope, floor_id, revision_id) do
     if Repo.in_transaction?(), do: freeze(scope, floor_id, revision_id), else: {:error, :conflict}
@@ -22,8 +22,8 @@ defmodule Matara.Revisions.UseCases.Freeze do
              lock(revisions_of(floor.id), "FOR UPDATE"),
              revision_id || floor.default_revision_id
            ),
-         {:ok, station_id} <- Queries.Stations.find_top_root_station_id(revision.id),
-         :ok <- Queries.Profiles.validate_revision_profiles(revision.id),
+         {:ok, station_id} <- UseCases.Stations.find_top_root_station_id(revision.id),
+         :ok <- UseCases.Profiles.validate_revision_profiles(revision.id),
          {:ok, _frozen} <- persist_freeze(revision) do
       {:ok, %{floor_id: floor.id, revision_id: revision.id, station_id: station_id}}
     end

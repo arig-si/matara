@@ -49,11 +49,11 @@
       "Matara.Repositories",
       "Matara.Repositories.*"
     ],
-    extensions: [
+    extensions_domain: [
       "Matara.Extensions.Extension",
-      "Matara.Extensions",
       "Matara.Extensions.Policy"
     ],
+    extensions_app: ["Matara.Extensions"],
     floors_domain: [
       "Matara.Floors.Floor",
       "Matara.Floors.FloorFile",
@@ -68,9 +68,7 @@
       "Matara.Floors.UseCases.*"
     ],
     workbench_providers: ["Matara.WorkbenchProviders", "Matara.WorkbenchProviders.*"],
-    revisions: [
-      "Matara.Revisions",
-      "Matara.Revisions.Policy",
+    revisions_domain: [
       "Matara.Revisions.Revision",
       "Matara.Revisions.StationGroup",
       "Matara.Revisions.Station",
@@ -79,10 +77,14 @@
       "Matara.Revisions.MCPServers",
       "Matara.Revisions.HarnessSettings",
       "Matara.Revisions.ExtensionData",
-      "Matara.Revisions.UseCases.*",
+      "Matara.Revisions.Policy",
       "Matara.Revisions.Queries.*",
       "Matara.OpenApiSchema.StationGroupRequest",
       "Matara.OpenApiSchema.StationGroupResponse"
+    ],
+    revisions_app: [
+      "Matara.Revisions",
+      "Matara.Revisions.UseCases.*"
     ],
     work_commands: [
       "Matara.Work",
@@ -146,18 +148,20 @@
       files_domain: [:shared_domain, :access_domain],
       files_app: [:infrastructure, :files_domain],
       repositories: [:shared_domain, :infrastructure, :access_domain, :files_app],
-      extensions: [:infrastructure, :access_domain],
+      extensions_domain: [:access_domain],
+      extensions_app: [:infrastructure, :extensions_domain],
       floors_domain: [:shared_domain, :access_domain],
       floors_app: [:shared_domain, :infrastructure, :access_domain, :files_app, :floors_domain],
       workbench_providers: [:shared_domain, :infrastructure, :access_domain, :access_app],
-      revisions: [
+      revisions_domain: [:shared_domain, :access_domain, :extensions_domain, :floors_domain],
+      revisions_app: [
         :shared_domain,
         :infrastructure,
         :access_domain,
         :files_app,
-        :extensions,
-        :floors_domain,
-        :floors_app
+        :extensions_domain,
+        :floors_app,
+        :revisions_domain
       ],
       work_commands: [
         :event_sourcing,
@@ -168,11 +172,11 @@
         :accounts,
         :repositories,
         :floors_app,
-        :revisions,
+        :revisions_app,
         :work_projections,
         :work
       ],
-      work_projections: [:event_sourcing, :accounts, :revisions, :work],
+      work_projections: [:event_sourcing, :accounts, :revisions_app, :work],
       work: [
         :event_sourcing,
         :shared_domain,
@@ -182,7 +186,7 @@
         :accounts,
         :files_app,
         :floors_app,
-        :revisions
+        :revisions_app
       ],
       runtime: [
         :event_sourcing,
@@ -192,9 +196,10 @@
         :access_domain,
         :access_app,
         :accounts,
-        :extensions,
+        :extensions_domain,
+        :extensions_app,
         :floors_app,
-        :revisions,
+        :revisions_app,
         :work_commands,
         :work
       ],
@@ -208,7 +213,7 @@
         :floors_domain,
         :floors_app,
         :workbench_providers,
-        :revisions,
+        :revisions_app,
         :work_commands,
         :runtime
       ],
@@ -219,11 +224,13 @@
         :access_app,
         :accounts,
         :repositories,
-        :extensions,
+        :extensions_domain,
+        :extensions_app,
         :floors_domain,
         :floors_app,
         :workbench_providers,
-        :revisions,
+        :revisions_domain,
+        :revisions_app,
         :work_commands,
         :runtime,
         :cross_context
@@ -232,7 +239,7 @@
         :infrastructure,
         :event_store,
         :accounts,
-        :extensions,
+        :extensions_app,
         :floors_app,
         :work_commands,
         :runtime,
@@ -258,7 +265,19 @@
          "Matara.Floors.Policy",
          "Matara.Floors.Queries.*",
          "Matara.Files.File",
-         "Matara.Files.Policy"
+         "Matara.Files.Policy",
+         "Matara.Extensions.Extension",
+         "Matara.Extensions.Policy",
+         "Matara.Revisions.Revision",
+         "Matara.Revisions.StationGroup",
+         "Matara.Revisions.Station",
+         "Matara.Revisions.Profile",
+         "Matara.Revisions.Skill",
+         "Matara.Revisions.MCPServers",
+         "Matara.Revisions.HarnessSettings",
+         "Matara.Revisions.ExtensionData",
+         "Matara.Revisions.Policy",
+         "Matara.Revisions.Queries.*"
        ],
        [
          "Phoenix.PubSub.*",
