@@ -5,7 +5,7 @@ defmodule Matara.Work.InboxTest do
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Ids
   alias Matara.Work.Inbox
-  alias Matara.Work.InboxWording
+  alias Matara.Work.InboxMessages
   alias Matara.Work.WorkOrder
   alias Matara.WorkTexts
 
@@ -138,25 +138,25 @@ defmodule Matara.Work.InboxTest do
     |> Enum.with_index(1)
     |> Enum.reduce(known, fn {event, position}, known ->
       event
-      |> Inbox.receive_event(&lookup(known, &1))
-      |> Enum.reduce(known, &write(&2, position, &1))
+      |> Inbox.updates_for(&lookup(known, &1))
+      |> Enum.reduce(known, &apply_update(&2, position, &1))
     end)
   end
 
   defp lookup(known, {:work_item, id}), do: known.work_items[id]
   defp lookup(known, {:ask, id}), do: known.asks[id]
 
-  defp write(known, _position, {:open, inbox}),
+  defp apply_update(known, _position, {:open_inbox, inbox}),
     do: %{put_in(known.work_items[inbox.id], inbox) | states: told(known, inbox.id, inbox.state)}
 
-  defp write(known, _position, {:ask, ask}), do: put_in(known.asks[ask.id], ask)
+  defp apply_update(known, _position, {:record_ask, ask}), do: put_in(known.asks[ask.id], ask)
 
-  defp write(known, _position, {:state, id, state}) do
+  defp apply_update(known, _position, {:set_state, id, state}) do
     known = put_in(known.work_items[id].state, state)
     %{known | states: told(known, id, state)}
   end
 
-  defp write(known, position, {:entry, id, entry}),
+  defp apply_update(known, position, {:add_entry, id, entry}),
     do:
       update_in(
         known.entries,
@@ -170,8 +170,20 @@ defmodule Matara.Work.InboxTest do
     |> project()
     |> Map.fetch!(:entries)
     |> Map.get(id, [])
-    |> Enum.map(fn {_position, entry} -> InboxWording.text(entry, names, story.texts) end)
+    |> Enum.map(fn {_position, entry} ->
+      InboxMessages.message(Map.put(entry, :texts, bodies(entry.detail, story.texts)), names)
+    end)
   end
+
+  defp bodies(detail, texts) do
+    for {field, id} <- detail,
+        String.ends_with?(field, "text_id"),
+        into: %{},
+        do: {field |> String.replace(~r/_?text_id$/, "") |> text_name(), texts[id]}
+  end
+
+  defp text_name(""), do: "text"
+  defp text_name(name), do: name
 
   test "receives its children's push back, commit, result and cancellation", ctx do
     story =
@@ -205,6 +217,22 @@ defmodule Matara.Work.InboxTest do
              "Work Item #{ctx.child} was cancelled by member@example.com. Reason:\nNot needed\n" <>
                "It and every item below it that was not accepted are gone: expect no result from them, and do not wait for them."
            ]
+  end
+
+  test "names an actor that no longer exists as deleted", ctx do
+    story = push_back(ctx.story, ctx.child)
+    assert [text] = texts(story, ctx.root, %{})
+    assert text =~ "[a deleted station] pushed back on"
+
+    story =
+      act(ctx.story, :change_budget, %{
+        work_item_id: ctx.root,
+        delta_nano: -10,
+        changed_by_user_id: ctx.member
+      })
+
+    assert [text] = texts(story, ctx.root, %{})
+    assert text =~ "(by [a deleted user])."
   end
 
   test "receives the amendment, rejection and budget change of its own Work Item", ctx do
@@ -340,14 +368,14 @@ defmodule Matara.Work.InboxTest do
 
     for %type{} = event <- story.events,
         type != WorkItemCreated,
-        do: assert(Inbox.receive_event(event, fn _key -> nil end) == [])
+        do: assert(Inbox.updates_for(event, fn _key -> nil end) == [])
 
     story = ask(ctx.story, ctx.child, :customer, "Which size?")
     ask_id = last_ask_id(story, ctx.child)
     story = act(story, :answer_ask, %{ask_id: ask_id, answer: "Large", answered_by_user_id: nil})
     answered = List.last(story.events)
 
-    assert Inbox.receive_event(answered, fn _key -> nil end) == []
+    assert Inbox.updates_for(answered, fn _key -> nil end) == []
   end
 
   test "receives each Blocker a child raises", ctx do

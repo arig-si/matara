@@ -5,13 +5,9 @@ defmodule Matara.Work.Projections.Inbox do
 
   alias Ecto.Multi
   alias EventSourcing.Projection
-  alias Matara.Accounts
-  alias Matara.Revisions
   alias Matara.Work.Codec
   alias Matara.Work.Inbox
-  alias Matara.Work.InboxWording
   alias Matara.Work.Partition
-  alias Matara.Work.Text
   alias Matara.Work.Views.WorkItemInbox
   alias Matara.Work.Views.WorkItemInboxAsk
   alias Matara.Work.Views.WorkItemInboxEntry
@@ -34,66 +30,50 @@ defmodule Matara.Work.Projections.Inbox do
 
   defp project(multi, {position, event}) do
     Multi.run(multi, :inbox, fn repo, _changes ->
-      changes = Inbox.receive_event(event, &lookup(repo, &1))
-      entries = for {:entry, _id, entry} <- changes, do: entry
-      words = {names(repo, Enum.map(entries, & &1.actor)), texts(repo, entries)}
-      {:ok, Enum.flat_map(changes, &write(repo, position, words, &1))}
+      updates = Inbox.updates_for(event, &lookup(repo, &1))
+      {:ok, Enum.flat_map(updates, &apply_update(repo, position, &1))}
     end)
   end
 
-  defp after_commit(%{inbox: told}) do
-    Enum.each(told, fn {id, message} ->
-      Phoenix.PubSub.broadcast(Matara.PubSub, topic(id), {:work_item_inbox, id, message})
+  defp after_commit(%{inbox: touched}) do
+    for id <- touched |> Enum.map(&elem(&1, 0)) |> Enum.uniq(),
+        do: Phoenix.PubSub.broadcast(Matara.PubSub, topic(id), {:work_item_inbox, id})
 
-      with {:state, state} when state in @ended_states <- message,
-           do: Phoenix.PubSub.broadcast(Matara.PubSub, ended_topic(id), {:work_item_ended, id})
-    end)
+    for {id, state} <- touched,
+        state in @ended_states,
+        do: Phoenix.PubSub.broadcast(Matara.PubSub, ended_topic(id), {:work_item_ended, id})
   end
 
   defp lookup(repo, {:work_item, id}), do: repo.get(WorkItemInbox, id)
   defp lookup(repo, {:ask, id}), do: repo.get(WorkItemInboxAsk, id)
 
-  defp write(repo, _position, _words, {:open, inbox}) do
-    repo.insert!(struct(WorkItemInbox, inbox), on_conflict: :nothing, conflict_target: :id)
-    [{to_string(inbox.id), {:state, inbox.state}}]
+  defp apply_update(repo, _position, {:open_inbox, inbox}) do
+    repo.insert!(struct(WorkItemInbox, inbox),
+      on_conflict: {:replace, [:state]},
+      conflict_target: :id
+    )
+
+    [{to_string(inbox.id), inbox.state}]
   end
 
-  defp write(repo, _position, _words, {:ask, ask}) do
+  defp apply_update(repo, _position, {:record_ask, ask}) do
     repo.insert!(struct(WorkItemInboxAsk, ask), on_conflict: :nothing, conflict_target: :id)
     []
   end
 
-  defp write(repo, _position, _words, {:state, id, state}) do
+  defp apply_update(repo, _position, {:set_state, id, state}) do
     repo.update_all(from(inbox in WorkItemInbox, where: inbox.id == ^id), set: [state: state])
-    [{to_string(id), {:state, state}}]
+    [{to_string(id), state}]
   end
 
-  defp write(repo, position, {names, texts}, {:entry, id, entry}) do
-    text = InboxWording.text(entry, names, texts)
-    repo.insert!(%WorkItemInboxEntry{work_item_id: id, position: position, text: text})
-    [{to_string(id), {:entry, %{position: position, text: text}}}]
-  end
+  defp apply_update(repo, position, {:add_entry, id, entry}) do
+    {actor, fields} = Map.pop!(entry, :actor)
+    fields = Map.merge(fields, WorkItemInboxEntry.actor_fields(actor))
 
-  defp texts(repo, entries) do
-    ids = Enum.flat_map(entries, &Text.ids(&1.event))
+    repo.insert!(
+      struct!(WorkItemInboxEntry, Map.merge(fields, %{work_item_id: id, position: position}))
+    )
 
-    from(text in Text, where: text.id in ^ids, select: {text.id, text.body})
-    |> repo.all()
-    |> Map.new()
-  end
-
-  defp names(repo, actors) do
-    station_ids = for {:station, id} <- actors, do: id
-    user_ids = for {:user, id} <- actors, do: id
-
-    stations =
-      repo.all(
-        from station in Revisions.stations(),
-          where: station.id in ^station_ids,
-          select: {{:station, station.id}, station.name}
-      )
-
-    users = for id <- Enum.uniq(user_ids), do: {{:user, id}, Accounts.get_user_email!(id)}
-    Map.new(stations ++ users)
+    [{to_string(id), nil}]
   end
 end

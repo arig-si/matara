@@ -99,7 +99,7 @@ defmodule MataraWeb.RuntimeApi.V1.WakeController do
           {:error, _reason} -> conn
         end
 
-      {:work_item_inbox, ^id, _message} ->
+      {:work_item_inbox, ^id} ->
         flush_inbox(id)
         refresh(conn, state, [])
 
@@ -147,7 +147,7 @@ defmodule MataraWeb.RuntimeApi.V1.WakeController do
 
   defp flush_inbox(id) do
     receive do
-      {:work_item_inbox, ^id, _message} -> flush_inbox(id)
+      {:work_item_inbox, ^id} -> flush_inbox(id)
     after
       0 -> :ok
     end

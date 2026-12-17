@@ -113,7 +113,7 @@
       "Matara.Work.History",
       "Matara.Work.Ids",
       "Matara.Work.Inbox",
-      "Matara.Work.InboxWording",
+      "Matara.Work.InboxMessages",
       "Matara.Work.Partition",
       "Matara.Work.Policy",
       "Matara.Work.Queries.*",
@@ -203,7 +203,7 @@
         :work_projections,
         :work
       ],
-      work_projections: [:event_sourcing, :accounts_app, :revisions_app, :work],
+      work_projections: [:event_sourcing, :work],
       work: [
         :event_sourcing,
         :shared_domain,

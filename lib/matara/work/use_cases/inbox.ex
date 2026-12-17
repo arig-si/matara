@@ -3,10 +3,13 @@ defmodule Matara.Work.UseCases.Inbox do
 
   import Ecto.Query
 
+  alias Matara.Accounts
   alias Matara.Input
   alias Matara.Repo
+  alias Matara.Revisions
   alias Matara.Work
-  alias Matara.Work.InboxWording
+  alias Matara.Work.History
+  alias Matara.Work.InboxMessages
   alias Matara.Work.Projections
   alias Matara.Work.Queries
   alias Matara.Work.Views
@@ -17,16 +20,9 @@ defmodule Matara.Work.UseCases.Inbox do
     with {:ok, id} <- authorize_inbox(scope, work_item_id) do
       unread = Queries.Inbox.unread_entries(id)
 
-      entries =
-        Repo.all(
-          from entry in unread,
-            order_by: entry.position,
-            limit: @batch,
-            select: %{position: entry.position, text: entry.text}
-        )
-
+      entries = Repo.all(from entry in unread, order_by: entry.position, limit: @batch)
       pending = Repo.aggregate(unread, :count) - length(entries)
-      {:ok, %{entries: entries, pending: pending}}
+      {:ok, %{entries: render_messages(entries), pending: pending}}
     end
   end
 
@@ -68,7 +64,7 @@ defmodule Matara.Work.UseCases.Inbox do
   def read_inbox(scope, work_item_id) do
     with {:ok, %{entries: entries, pending: pending}} <- list_unread_entries(scope, work_item_id),
          {:ok, _read_up_to} <- mark_read(scope, work_item_id, List.last(entries)),
-         do: {:ok, %{entries: entries, pending: pending, text: InboxWording.batch(entries)}}
+         do: {:ok, %{entries: entries, pending: pending, text: InboxMessages.combine(entries)}}
   end
 
   def subscribe_inbox(scope, work_item_id) do
@@ -84,6 +80,27 @@ defmodule Matara.Work.UseCases.Inbox do
 
   def unsubscribe_work_item_ended(work_item_id),
     do: Phoenix.PubSub.unsubscribe(Matara.PubSub, Projections.Inbox.ended_topic(work_item_id))
+
+  defp render_messages(entries) do
+    entries =
+      for entry <- History.put_texts(entries),
+          do: Map.put(entry, :actor, Views.WorkItemInboxEntry.actor(entry))
+
+    names = actor_names(Enum.map(entries, & &1.actor))
+
+    for entry <- entries,
+        do: %{position: entry.position, text: InboxMessages.message(entry, names)}
+  end
+
+  defp actor_names(actors) do
+    stations = Revisions.station_names(for {:station, id} <- actors, uniq: true, do: id)
+    users = Accounts.user_emails(for {:user, id} <- actors, uniq: true, do: id)
+
+    Map.merge(
+      Map.new(stations, fn {id, name} -> {{:station, id}, name} end),
+      Map.new(users, fn {id, email} -> {{:user, id}, email} end)
+    )
+  end
 
   defp mark_read(_scope, _work_item_id, nil), do: {:ok, nil}
 
