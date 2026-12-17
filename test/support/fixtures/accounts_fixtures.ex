@@ -14,7 +14,7 @@ defmodule Matara.AccountsFixtures do
 
     %User{}
     |> User.email_changeset(attrs)
-    |> User.confirm_changeset()
+    |> User.confirm_changeset(%{confirmed_at: DateTime.utc_now(:second)})
     |> Repo.insert!()
   end
 

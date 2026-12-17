@@ -29,7 +29,7 @@ defmodule MataraWeb.UserLive.Settings do
 
   def mount(_params, _session, socket) do
     user = socket.assigns.current_scope.user
-    email_changeset = Accounts.change_user_email(user, %{}, validate_unique: false)
+    email_changeset = Accounts.change_user_email(user)
     password_changeset = Accounts.change_user_password(user, %{}, hash_password: false)
 
     {:ok,
@@ -48,7 +48,7 @@ defmodule MataraWeb.UserLive.Settings do
   def handle_event("validate_email", %{"user" => user_params}, socket) do
     email_form =
       socket.assigns.current_scope.user
-      |> Accounts.change_user_email(user_params, validate_unique: false)
+      |> Accounts.change_user_email(user_params)
       |> Map.put(:action, :validate)
       |> to_form()
 
@@ -103,14 +103,12 @@ defmodule MataraWeb.UserLive.Settings do
   end
 
   defp request_email_change(socket, user, user_params) do
-    case Accounts.change_user_email(user, user_params) do
-      %{valid?: true} = changeset ->
-        Accounts.deliver_user_update_email_instructions(
-          Ecto.Changeset.apply_action!(changeset, :insert),
-          user.email,
-          &url(~p"/users/settings/confirm-email/#{&1}")
-        )
-
+    case Accounts.request_user_email_change(
+           user,
+           user_params,
+           &url(~p"/users/settings/confirm-email/#{&1}")
+         ) do
+      {:ok, changeset} ->
         info = "A link to confirm your email change has been sent to the new address."
 
         {:reply, %{},
@@ -118,8 +116,8 @@ defmodule MataraWeb.UserLive.Settings do
          |> assign(email_form: to_form(changeset))
          |> put_flash(:info, info)}
 
-      changeset ->
-        {:reply, %{}, assign(socket, :email_form, to_form(changeset, action: :insert))}
+      {:error, changeset} ->
+        {:reply, %{}, assign(socket, :email_form, to_form(changeset))}
     end
   end
 

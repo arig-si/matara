@@ -50,7 +50,6 @@ defmodule Matara.Accounts.User do
 
     if Keyword.get(opts, :validate_unique, true) do
       changeset
-      |> unsafe_validate_unique(:email, Matara.Repo)
       |> unique_constraint(:email)
       |> validate_email_changed()
     else
@@ -119,9 +118,8 @@ defmodule Matara.Accounts.User do
   @doc """
   Confirms the account by setting `confirmed_at`.
   """
-  def confirm_changeset(user) do
-    now = DateTime.utc_now(:second)
-    change(user, confirmed_at: now)
+  def confirm_changeset(user, %{confirmed_at: confirmed_at}) do
+    change(user, confirmed_at: confirmed_at)
   end
 
   @doc """
