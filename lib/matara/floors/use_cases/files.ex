@@ -1,13 +1,13 @@
 defmodule Matara.Floors.UseCases.Files do
   @moduledoc false
   import Ecto.Query
-  import Matara.Access.Scope, only: [is_admin: 1, system: 0]
+  import Matara.Access.Scope, only: [system: 0]
 
-  alias Matara.Access.Scope
   alias Matara.Files
   alias Matara.Floors
   alias Matara.Floors.FloorFile
   alias Matara.Floors.Queries
+  alias Matara.Floors.UseCases
   alias Matara.Page
   alias Matara.Repo
 
@@ -89,10 +89,30 @@ defmodule Matara.Floors.UseCases.Files do
 
   def file_readable?(scope, floor_id, sha256, attached_files) do
     case read_filter(scope, floor_id, attached_files) do
-      {:ok, visible} -> Queries.Files.file_exists?(floor_id, sha256, visible)
+      {:ok, visible} -> file_exists?(floor_id, sha256, visible)
       _ -> false
     end
   end
+
+  def file_exists?(floor_id, sha256, visible \\ & &1) do
+    Files.digest?(sha256) and Repo.exists?(Queries.Files.floor_file(floor_id, sha256, visible))
+  end
+
+  def file_metadata_by_digest(floor_id, digests) do
+    floor_files =
+      Repo.all(
+        from file in FloorFile, where: file.floor_id == ^floor_id and file.sha256 in ^digests
+      )
+
+    {:ok, files} = Files.get_files(system(), Enum.map(floor_files, & &1.file_id))
+
+    Map.new(floor_files, fn %{sha256: sha256, file_id: id} ->
+      {sha256, Map.take(Map.fetch!(files, id), [:sha256, :size, :media_type])}
+    end)
+  end
+
+  def stream_file(file, acc, receive_chunk),
+    do: Files.stream_file(system(), file, acc, receive_chunk)
 
   def delete_floor_files(floor_id) do
     {_count, file_ids} =
@@ -110,18 +130,12 @@ defmodule Matara.Floors.UseCases.Files do
 
   defp read_filter(scope, floor_id, attached_files) do
     with :ok <- authorize_file(scope, floor_id, :read_file),
-         do: {:ok, &visible_files(&1, scope, attached_files)}
-  end
-
-  defp visible_files(query, scope, _attached_files) when is_admin(scope), do: query
-
-  defp visible_files(query, %Scope{kind: kind}, attached_files) when kind in [:user, :runner] do
-    where(query, exists(subquery(attached_files)))
+         do: {:ok, &Queries.Files.visible_files(&1, scope, attached_files)}
   end
 
   defp lock_floor(floor_id, fun) do
     Repo.transact(fn ->
-      case Queries.Floors.lock_floor(floor_id, :key_share) do
+      case UseCases.Floors.lock_floor(floor_id, :key_share) do
         {:ok, _floor} -> fun.()
         {:error, :not_found} = error -> error
       end
@@ -129,7 +143,7 @@ defmodule Matara.Floors.UseCases.Files do
   end
 
   defp authorize_file(scope, floor_id, action) do
-    with {:ok, _floor} <- Queries.Floors.fetch_floor(floor_id),
+    with {:ok, _floor} <- UseCases.Floors.fetch_floor(floor_id),
          do: Bodyguard.permit(Floors, action, scope)
   end
 end

@@ -65,6 +65,8 @@ defmodule Matara.Floors.Floor do
     |> foreign_key_constraint(:default_revision_id)
   end
 
+  def delete_changeset(floor, now), do: change(floor, deleted_at: now)
+
   def rename_changeset(floor, attrs) do
     floor
     |> cast(attrs, [:name], empty_values: [])
