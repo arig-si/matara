@@ -209,7 +209,6 @@
         :infrastructure,
         :event_store,
         :access_domain,
-        :accounts_app,
         :files_app,
         :floors_app,
         :revisions_app

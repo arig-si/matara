@@ -3,9 +3,7 @@ defmodule Matara.Runtime.ApprovalHistory do
 
   import Ecto.Query
 
-  alias Matara.Accounts
   alias Matara.Repo
-  alias Matara.Revisions
   alias Matara.Runtime.Views.ApprovalHistoryEntry
 
   @kinds ~w(approval_request_raised approval_request_answered approval_request_closed
@@ -58,10 +56,6 @@ defmodule Matara.Runtime.ApprovalHistory do
 
   def subscribe_work_orders, do: Phoenix.PubSub.subscribe(Matara.PubSub, work_orders_topic())
 
-  defp actor({:user, id}), do: %{kind: "user", id: id, name: Accounts.get_user_email!(id)}
-
-  defp actor({:station, id}),
-    do: %{kind: "station", id: id, name: Revisions.station_names([id])[id]}
-
-  defp actor(:system), do: %{kind: "system", id: nil, name: "Matara"}
+  defp actor({kind, id}), do: %{kind: to_string(kind), id: id}
+  defp actor(:system), do: %{kind: "system", id: nil}
 end
