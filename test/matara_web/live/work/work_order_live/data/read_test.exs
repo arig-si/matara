@@ -83,10 +83,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       {order, runner} = started(ctx)
 
       {:ok, _} =
-        Work.post_ask(runner, order.root_item_id, %{"text" => "Which release?", "wait" => true})
+        post_ask(runner, order.root_item_id, %{"text" => "Which release?", "wait" => true})
 
       {:ok, _} =
-        Work.post_ask(runner, order.root_item_id, %{"text" => "Any colors?", "wait" => false})
+        post_ask(runner, order.root_item_id, %{"text" => "Any colors?", "wait" => false})
 
       slices = read(ctx, order)
 
@@ -224,7 +224,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       {order, runner} = started(ctx)
 
       {:ok, _} =
-        Work.post_ask(runner, order.root_item_id, %{"text" => "Which release?", "wait" => true})
+        post_ask(runner, order.root_item_id, %{"text" => "Which release?", "wait" => true})
 
       {:ok, _} =
         Work.act(ctx.customer, order.root_item_id, "cancel", %{"reason" => "Not needed"})

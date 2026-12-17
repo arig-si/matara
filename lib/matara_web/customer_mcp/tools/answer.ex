@@ -24,7 +24,9 @@ defmodule MataraWeb.CustomerMcp.Tools.Answer do
   def execute(%{ask_id: ask_id, answer: answer}, frame) do
     result =
       with {:ok, scope} <- refresh_scope(frame.assigns.current_scope),
-           {:ok, ask} <- Work.post_answer(scope, ask_id, %{answer: answer}),
+           {:ok, work_order, version} <- Work.answer_ask(scope, ask_id, %{answer: answer}),
+           :ok <- Work.await_asks(work_order.id, version),
+           {:ok, ask} <- Work.get_ask(scope, ask_id),
            do: {:ok, receipt(WorkJson.ask(ask))}
 
     {:reply, tool_response(result, frame), frame}

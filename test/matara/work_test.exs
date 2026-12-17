@@ -419,7 +419,7 @@ defmodule Matara.Work.WorkTest do
       {:ok, _, _version} =
         Work.commit_work_item(ctx.supplier, root, %{"understanding" => "I will"})
 
-      {:ok, _} = Work.post_ask(ctx.supplier, root, %{"text" => "Which door?"})
+      {:ok, _} = post_ask(ctx.supplier, root, %{"text" => "Which door?"})
       {:ok, _, _version} = Work.return_work_item(ctx.supplier, root, %{"result" => "Done"})
       {:ok, _, _version} = Work.reject_work_item(ctx.member, root, %{"reason" => "Wrong door"})
       {:ok, _, _version} = Work.cancel_work_item(ctx.member, root, %{"reason" => "Not needed"})
@@ -479,8 +479,8 @@ defmodule Matara.Work.WorkTest do
     end
 
     test "stores a text once in its Work Order", ctx do
-      {:ok, _} = Work.post_ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
-      {:ok, _} = Work.post_ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
+      {:ok, _} = post_ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
+      {:ok, _} = post_ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
 
       assert Enum.sort(texts(ctx.submitted)) == ["Prepare the delivery", "Which door?"]
 
@@ -763,15 +763,17 @@ defmodule Matara.Work.WorkTest do
     end
 
     defp ask(runner, work_item_id, text, attrs \\ %{}) do
-      {:ok, ask} = Work.post_ask(runner, work_item_id, Map.put(attrs, "text", text))
+      {:ok, ask} = post_ask(runner, work_item_id, Map.put(attrs, "text", text))
       to_string(ask.id)
     end
 
-    defp ask_view(id),
-      do:
-        Views.Ask
-        |> Repo.get!(id |> Ids.parse_ask_id() |> elem(1))
-        |> Repo.preload([:text, :answer_text])
+    defp ask_view(id) do
+      project_asks()
+
+      Views.Ask
+      |> Repo.get!(id |> Ids.parse_ask_id() |> elem(1))
+      |> Repo.preload([:text, :answer_text])
+    end
 
     test "asks the member, who answers by the Ask's id alone", ctx do
       ask_id = ask(ctx.supplier, ctx.root, "Which door?", %{"wait" => true})
@@ -781,12 +783,12 @@ defmodule Matara.Work.WorkTest do
                ask_view(ask_id)
 
       assert {:error, {:forbidden, message}} =
-               Work.answer_ask(ctx.viewer, ask_id, %{"answer" => "Back"})
+               answer_ask(ctx.viewer, ask_id, %{"answer" => "Back"})
 
       assert message == "Ask #{ask_id} is not addressed to you."
 
       assert {:ok, _, _version} =
-               Work.answer_ask(ctx.member, ask_id, %{"answer" => "The back door"})
+               answer_ask(ctx.member, ask_id, %{"answer" => "The back door"})
 
       assert %{
                state: :answered,
@@ -796,7 +798,7 @@ defmodule Matara.Work.WorkTest do
              } = ask_view(ask_id)
 
       assert {:error, {:rule, "Ask " <> _}} =
-               Work.answer_ask(ctx.member, ask_id, %{"answer" => "Again"})
+               answer_ask(ctx.member, ask_id, %{"answer" => "Again"})
 
       assert [_, _, _, _, %AskAsked{}, %AskAnswered{}] = events = stored_events(ctx.submitted)
 
@@ -809,7 +811,7 @@ defmodule Matara.Work.WorkTest do
       incoming = ask(ctx.supplier, ctx.child, "Size?")
 
       assert {:error, {:forbidden, _}} =
-               Work.answer_ask(ctx.supplier, incoming, %{"answer" => "Large"})
+               answer_ask(ctx.supplier, incoming, %{"answer" => "Large"})
 
       about_it =
         ask(ctx.packer, ctx.child, "The customer asks the size", %{"regarding_id" => incoming})
@@ -817,28 +819,28 @@ defmodule Matara.Work.WorkTest do
       assert %{asked_to_kind: :station, regarding_id: regarding_id} = ask_view(about_it)
       assert to_string(regarding_id) == incoming
 
-      assert {:ok, _, _version} = Work.answer_ask(ctx.supplier, about_it, %{"answer" => "Large"})
-      assert {:ok, _, _version} = Work.answer_ask(ctx.packer, incoming, %{"answer" => "Large"})
+      assert {:ok, _, _version} = answer_ask(ctx.supplier, about_it, %{"answer" => "Large"})
+      assert {:ok, _, _version} = answer_ask(ctx.packer, incoming, %{"answer" => "Large"})
       assert %{state: :answered} = ask_view(incoming)
     end
 
     test "refuses callers who may not ask, and ids that are not Work Items or Asks", ctx do
       assert {:error, {:forbidden, message}} =
-               Work.post_ask(ctx.member, ctx.root, %{"text" => "Hi"})
+               post_ask(ctx.member, ctx.root, %{"text" => "Hi"})
 
       assert message ==
                "Only the Worker of Work Item #{ctx.root} or the Worker of its parent can ask about it."
 
-      assert {:error, {:forbidden, _}} = Work.post_ask(ctx.packer, ctx.root, %{"text" => "Hi"})
-      assert {:error, %Ecto.Changeset{}} = Work.post_ask(ctx.supplier, ctx.root, %{})
+      assert {:error, {:forbidden, _}} = post_ask(ctx.packer, ctx.root, %{"text" => "Hi"})
+      assert {:error, %Ecto.Changeset{}} = post_ask(ctx.supplier, ctx.root, %{})
 
       assert {:error, :not_found} =
-               Work.post_ask(ctx.supplier, ctx.submitted.id, %{"text" => "Hi"})
+               post_ask(ctx.supplier, ctx.submitted.id, %{"text" => "Hi"})
 
       assert {:error, :not_found} =
-               Work.answer_ask(ctx.member, to_string(Ids.new_ask_id()), %{"answer" => "A"})
+               answer_ask(ctx.member, to_string(Ids.new_ask_id()), %{"answer" => "A"})
 
-      assert {:error, :not_found} = Work.answer_ask(ctx.member, "nope", %{"answer" => "A"})
+      assert {:error, :not_found} = answer_ask(ctx.member, "nope", %{"answer" => "A"})
       assert length(stored_events(ctx.submitted)) == 4
     end
 
@@ -882,7 +884,7 @@ defmodule Matara.Work.WorkTest do
       ids = Enum.sort([on_root, on_child, box])
       {:ok, other, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
       other_supplier = runner(other.root_work_item_id)
-      {:ok, _} = Work.post_ask(other_supplier, other.root_work_item_id, %{"text" => "Elsewhere"})
+      {:ok, _} = post_ask(other_supplier, other.root_work_item_id, %{"text" => "Elsewhere"})
 
       assert {:ok, %{data: asks, next_after: nil}} =
                Work.list_asks(ctx.member, ctx.submitted.id, %{})

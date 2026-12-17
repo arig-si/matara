@@ -57,7 +57,7 @@ defmodule Matara.Work.WorkOrdersScreenTest do
 
     [Projections.Blockers.projection()] |> WorkSubscribers.start() |> WorkSubscribers.settle()
 
-    {:ok, _} = Work.post_ask(orders.asked.supplier, orders.asked.root, %{"text" => "Which door?"})
+    {:ok, _} = post_ask(orders.asked.supplier, orders.asked.root, %{"text" => "Which door?"})
     return(orders.reviewed)
 
     {:ok, _, _version} =

@@ -82,12 +82,12 @@ defmodule MataraWeb.Rest.InboxTest do
 
   test "an answer becomes an ordered inbox entry and reading advances History's cursor", ctx do
     %{customer: customer, runner: runner, item_id: id, subscribers: subscribers} = ctx
-    assert {:ok, ask} = Work.post_ask(runner, id, %{"text" => "Which input?"})
+    assert {:ok, ask} = post_ask(runner, id, %{"text" => "Which input?"})
     WorkSubscribers.settle(subscribers)
     assert {:ok, %{entries: [], pending: 0}} = list_unread_entries(runner, id)
 
     assert {:ok, _, _version} =
-             Work.answer_ask(customer, to_string(ask.id), %{"answer" => "The brief."})
+             answer_ask(customer, to_string(ask.id), %{"answer" => "The brief."})
 
     WorkSubscribers.settle(subscribers)
     assert {:ok, %{entries: [_]}} = list_unread_entries(runner, id)

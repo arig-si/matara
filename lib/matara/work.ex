@@ -92,7 +92,8 @@ defmodule Matara.Work do
   defdelegate work_item_ended?(item), to: WorkItemState, as: :ended?
 
   defdelegate post_ask(scope, work_item_id, attrs), to: UseCases.Asks
-  defdelegate post_answer(scope, ask_id, attrs), to: UseCases.Asks
+  defdelegate get_ask(scope, ask_id), to: UseCases.Asks
+  defdelegate await_asks(work_order_id, version), to: UseCases.Subscriptions
   defdelegate answer_ask(scope, ask_id, attrs, opts \\ []), to: UseCases.Asks
 
   defdelegate get_input_file(scope, work_item_id, sha256), to: UseCases.Attachments
@@ -125,4 +126,5 @@ defmodule Matara.Work do
   defdelegate partition_name, to: Matara.Work.Partition, as: :name
   defdelegate decode_event(recorded_event), to: Matara.Work.Codec, as: :decode
   defdelegate parse_ask_id(id), to: Ids
+  defdelegate new_ask_id, to: Ids
 end

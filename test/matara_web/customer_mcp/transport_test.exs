@@ -13,6 +13,8 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     ]
 
   alias Matara.Work.Ids
+  alias Matara.Work.Projections
+  alias Matara.WorkSubscribers
 
   @path "/mcp"
   @protocol "2025-11-25"
@@ -81,6 +83,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
   end
 
   test "a User discovers and answers a direction sent by the root Runner", %{client: client} do
+    WorkSubscribers.start_named(Projections.Asks.projection())
     {owner, token} = owner_fixture()
     {runner_token, runner_path, order_id, root_id} = runner_fixture(owner, token)
     runner = client |> bearer(runner_token) |> open_session(runner_path)

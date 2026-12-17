@@ -19,6 +19,7 @@ defmodule Matara.Work.Supervisor do
       []
     else
       [
+        EventStore.subscriber_spec(Projections.Asks.projection()),
         EventStore.subscriber_spec(Projections.Attachments.projection()),
         EventStore.subscriber_spec(Projections.Blockers.projection()),
         EventStore.subscriber_spec(Projections.Inbox.projection()),

@@ -12,5 +12,7 @@ defmodule Matara.Work.Events.AskAnswered do
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix()
     field :answer_text_id, Ecto.UUID
     field :answered_by_user_id, Ecto.UUID
+    field :answered_by_station_id, Ecto.UUID
+    field :answered_at, :utc_datetime_usec
   end
 end

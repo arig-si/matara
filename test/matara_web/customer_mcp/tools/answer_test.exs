@@ -1,9 +1,12 @@
 defmodule MataraWeb.CustomerMcp.Tools.AnswerTest do
-  use MataraWeb.CustomerMcpCase, async: true
+  use MataraWeb.CustomerMcpCase, async: false
 
+  alias Matara.Work.Projections
+  alias Matara.WorkSubscribers
   alias MataraWeb.CustomerMcp.Tools.Answer
 
   setup do
+    WorkSubscribers.start_named(Projections.Asks.projection())
     submitter = user(:member)
     %{submitter: submitter, ask_id: submitter |> work_order_fixture() |> ask_fixture()}
   end

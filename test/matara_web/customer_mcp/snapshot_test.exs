@@ -132,13 +132,13 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
            } = snapshot(ctx.owner, order, %{limit: 1})
 
     assert {:error, {:forbidden, _}} =
-             Work.answer_ask(member, ask_id, %{"answer" => "May?"})
+             answer_ask(member, ask_id, %{"answer" => "May?"})
 
     assert {:error, {:forbidden, _}} =
-             Work.answer_ask(ctx.owner, station_ask, %{"answer" => "Internal"})
+             answer_ask(ctx.owner, station_ask, %{"answer" => "Internal"})
 
-    assert {:ok, %{state: :answered}} =
-             Work.post_answer(ctx.owner, ask_id, %{"answer" => "June 1."})
+    assert {:ok, _, _version} = answer_ask(ctx.owner, ask_id, %{"answer" => "June 1."})
+    assert {:ok, %{state: :answered}} = Work.get_ask(ctx.owner, ask_id)
 
     assert %{"needs_you" => %{"asks" => @empty_page}} = snapshot(ctx.submitter, order)
   end
@@ -181,7 +181,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
            } = snapshot(ctx.submitter, order, %{limit: 1})
 
     assert {:ok, _, _version} =
-             Work.answer_ask(ctx.submitter, first_ask, %{"answer" => "First answered"})
+             answer_ask(ctx.submitter, first_ask, %{"answer" => "First answered"})
 
     act(ctx.submitter, root, "change_budget", %{"delta_nano" => 5})
 
@@ -661,7 +661,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
   end
 
   defp ask(runner, item, text, wait \\ false) do
-    assert {:ok, %{id: id}} = Work.post_ask(runner, item, %{"text" => text, "wait" => wait})
+    assert {:ok, %{id: id}} = post_ask(runner, item, %{"text" => text, "wait" => wait})
     to_string(id)
   end
 
