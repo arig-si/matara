@@ -73,8 +73,8 @@ defmodule Matara.Work.Queries.WorkItems do
     }
   end
 
-  def budget(scope, item) do
-    names = Queries.WorkOrders.station_names(scope, item.work_order_id)
+  def budget(item) do
+    names = Queries.WorkOrders.station_names(item.work_order_id)
 
     children =
       from(child in children(item.id),

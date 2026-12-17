@@ -23,7 +23,7 @@ defmodule Matara.Revisions.RevisionReadsTest do
   end
 
   @tag :tmp_dir
-  test "load_revision!/2 holds the Revision's Stations, Station Groups and Skills", ctx do
+  test "get_revision!/2 holds the Revision's Stations, Station Groups and Skills", ctx do
     {:ok, %{data: [group]}} = Revisions.list_groups(ctx.scope, ctx.revision.id, %{})
 
     for {name, position} <- [{"second", 1}, {"first", 0}] do
@@ -39,7 +39,7 @@ defmodule Matara.Revisions.RevisionReadsTest do
     upload = %Plug.Upload{path: path, content_type: "application/gzip", filename: "skill.tar.gz"}
     {:ok, _skill} = ByID.put_skill(ctx.scope, ctx.revision.id, "packing", upload)
 
-    revision = Revisions.load_revision!(ctx.scope, ctx.revision.id)
+    revision = Revisions.get_revision!(ctx.scope, ctx.revision.id)
 
     assert Enum.map(revision.stations, & &1.name) == ["first", "second"]
     assert Enum.map(revision.groups, & &1.id) == [group.id]

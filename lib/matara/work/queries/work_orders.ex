@@ -40,7 +40,7 @@ defmodule Matara.Work.Queries.WorkOrders do
     end
   end
 
-  def station_names(scope, work_order_id) do
+  def station_names(work_order_id) do
     revision_id =
       Repo.one!(
         from work_order in WorkOrder,
@@ -48,7 +48,8 @@ defmodule Matara.Work.Queries.WorkOrders do
           select: work_order.revision_id
       )
 
-    Map.new(Revisions.load_revision!(scope, revision_id).stations, &{&1.id, &1.name})
+    revision = Revisions.get_revision!(Scope.system(), revision_id)
+    Map.new(revision.stations, &{&1.id, &1.name})
   end
 
   def floor_has_work_orders?(floor_id),

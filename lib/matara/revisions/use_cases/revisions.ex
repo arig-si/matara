@@ -66,11 +66,8 @@ defmodule Matara.Revisions.UseCases.Revisions do
 
   def get_revision!(scope, id) do
     Bodyguard.permit!(Revisions, :get_revision, scope)
-    Repo.get_uuid!(Revision, id)
+    Revision |> Repo.get_uuid!(id) |> Repo.preload([:stations, :groups, :skills])
   end
-
-  def load_revision!(%Scope{}, id),
-    do: Revision |> Repo.get!(id) |> Repo.preload([:stations, :groups, :skills])
 
   def handoff_rounds(%Scope{}, revision_id),
     do: Repo.one!(from rev in Revision, where: rev.id == ^revision_id, select: rev.handoff_rounds)

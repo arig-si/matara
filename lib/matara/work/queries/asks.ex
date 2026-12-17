@@ -9,7 +9,7 @@ defmodule Matara.Work.Queries.Asks do
   alias Matara.Work.Worker
 
   def ask_recipient_name(%Views.Ask{asked_to_kind: :station, asked_to_id: id} = ask) do
-    names = Queries.WorkOrders.station_names(Scope.system(), ask.work_order_id)
+    names = Queries.WorkOrders.station_names(ask.work_order_id)
     Map.get(names, id, "Station #{id}")
   end
 

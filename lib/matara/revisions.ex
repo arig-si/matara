@@ -32,7 +32,6 @@ defmodule Matara.Revisions do
 
   defdelegate create_first_revision(scope, floor), to: UseCases.Revisions
   defdelegate get_revision!(scope, id), to: UseCases.Revisions
-  defdelegate load_revision!(scope, id), to: UseCases.Revisions
   defdelegate handoff_rounds(scope, revision_id), to: UseCases.Revisions
   defdelegate list_revisions(scope, floor_id, page), to: UseCases.Revisions
   defdelegate update_revision(scope, id, attrs), to: UseCases.Revisions

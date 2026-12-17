@@ -38,7 +38,7 @@ defmodule Matara.Work.Queries.WorkerView do
            profile: config.profile,
            stations: with_load(config.stations)
          },
-         customer(scope, item)
+         customer(item)
        )}
     end
   end
@@ -70,7 +70,7 @@ defmodule Matara.Work.Queries.WorkerView do
 
   def command_allowed(_scope), do: :ok
 
-  defp customer(_scope, %{parent_id: nil, work_order_id: work_order_id}) do
+  defp customer(%{parent_id: nil, work_order_id: work_order_id}) do
     {customer_id, submitted_by_user_id} =
       Repo.one!(
         from work_order in Views.WorkOrder,
@@ -86,8 +86,8 @@ defmodule Matara.Work.Queries.WorkerView do
     }
   end
 
-  defp customer(scope, item) do
-    name = Queries.WorkOrders.station_names(scope, item.work_order_id)[item.customer_station_id]
+  defp customer(item) do
+    name = Queries.WorkOrders.station_names(item.work_order_id)[item.customer_station_id]
 
     %{kind: "work_item", customer_id: nil, submitted_by: nil, customer_station_name: name}
   end
