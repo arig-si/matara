@@ -18,7 +18,6 @@ export interface TimelineItem {
   blockedAt: number | null
   inWork: Interval[] | null
   working: Interval[]
-  needsYou: Interval[]
   blocks: Interval[]
 }
 
@@ -51,7 +50,6 @@ function workSpans(item: TimelineItem, end: number): Span[] {
 function spansOf(item: TimelineItem, end: number): Record<GanttSegmentKind, Span[]> {
   return {
     working: workSpans(item, end),
-    'needs-you': until(item.needsYou, end),
     'on-hold': until(item.blocks, end),
   }
 }

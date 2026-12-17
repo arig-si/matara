@@ -64,14 +64,14 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
 
     WorkSubscribers.settle(ctx.subscribers)
     assert {:ok, view, _html} = live(ctx.conn, ~p"/orders")
-    assert titles(view) == [ask.title, review.title] ++ open_titles
+    assert titles(view) == [review.title, ask.title] ++ open_titles
     refute Enum.any?(rows(view), &(&1["section"] == "ended"))
     assert props(view)["more"]
 
     render_hook(view, "more", %{})
 
     assert titles(view) ==
-             [ask.title, review.title] ++
+             [review.title, ask.title] ++
                open_titles ++ [other_customer.title, cancelled.title]
 
     assert {:ok, _} = Work.act(ctx.viewer, review.root_item_id, "accept", %{})
@@ -84,7 +84,7 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
     refute props(view)["more"]
   end
 
-  test "a waiting ApprovalRequest moves a shown order under Needs you, live", ctx do
+  test "a waiting ApprovalRequest is counted on a shown order, live", ctx do
     waiting = submit(ctx, ctx.viewer, "Delivery awaiting approval")
     plain = submit(ctx, ctx.viewer, "Plain delivery")
 
@@ -94,8 +94,8 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
     runner(waiting)
     raise_approval(waiting)
 
-    assert titles(view) == [waiting.title, plain.title]
-    assert [%{"section" => "needs-you", "approvalCount" => 1, "askCount" => 0}, _] = rows(view)
+    assert titles(view) == [plain.title, waiting.title]
+    assert [_, %{"section" => "open", "approvalCount" => 1, "askCount" => 0}] = rows(view)
   end
 
   test "sends each order what the view shows, linking to its page", ctx do
@@ -108,7 +108,7 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
     assert row["href"] == "/orders/#{order.id}"
     assert row["floorName"] == ctx.floor.name
     assert row["state"] == "in_handoff"
-    assert row["section"] == "other-open"
+    assert row["section"] == "open"
     assert %{"label" => "Just now", "exact" => _, "datetime" => _} = row["created"]
     assert row["ended"] == nil
     assert {row["spent"], row["budget"]} == {"$0.00", "$40.00"}

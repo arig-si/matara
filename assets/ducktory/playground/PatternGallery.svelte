@@ -154,7 +154,7 @@
 
   <Panel label="Top bar and page header" class="lg:col-span-2">
     <div class="flex flex-col gap-4">
-      <TopBar home={link} links={[{ label: 'Work Orders', link, current: true, count: 3, countLabel: 'Needs you: 3' }, { label: 'Floors', link }]}>
+      <TopBar home={link} links={[{ label: 'Work Orders', link, current: true, count: 3, countLabel: '3 open Asks' }, { label: 'Floors', link }]}>
         {#snippet end()}<a href="#top" class={buttonVariants({ variant: 'outline', size: 'sm' })}>Log in</a>{/snippet}
       </TopBar>
       <Page>
@@ -172,10 +172,10 @@
   </Panel>
 
   <Panel label="Secondary and attention text">
-    <p>Pond maintenance <SecondaryText>· 2 open Asks</SecondaryText> <AttentionText>· 1 needs you</AttentionText></p>
+    <p>Pond maintenance <SecondaryText>· 2 open Asks</SecondaryText> <AttentionText>· 1 late</AttentionText></p>
   </Panel>
 
-  <Panel label="Card that needs you">
+  <Panel label="Attention card">
     <Card title="The pond is out of bread" tone="attention">
       <p>Feeding has stopped until someone buys more.</p>
     </Card>
@@ -212,9 +212,9 @@
   </Panel>
 
   <Panel label="Table: secondary content">
-    <Table label="Ducks that need you" columns={[{ label: 'Duck' }, { label: 'Pond' }]}>
+    <Table label="Late ducks" columns={[{ label: 'Duck' }, { label: 'Pond' }]}>
       <TableSection tone="attention">
-        {#snippet heading()}Needs you{/snippet}
+        {#snippet heading()}Late{/snippet}
         <TableRow><TableCell><Link href="#top">Puddles</Link></TableCell><TableCell tone="secondary">North</TableCell></TableRow>
       </TableSection>
       <TableSection tone="secondary">

@@ -10,7 +10,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Index do
   alias MataraWeb.Moment
 
   @page_size 50
-  @sections %{0 => "needs-you", 1 => "other-open", 2 => "ended"}
+  @sections %{0 => "open", 1 => "ended"}
 
   @impl true
   def mount(_params, _session, socket) do

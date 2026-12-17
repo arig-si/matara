@@ -575,7 +575,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
       blockedAt: unix_ms(item.blocked_at),
       inWork: in_work(item.states),
       working: for(w <- item.working, do: interval(w.from, w.to)),
-      needsYou: for({from, to} <- item.needs_you, do: interval(from, to)),
       blocks: for(b <- item.blocks, do: interval(b.from, b.to))
     }
   end

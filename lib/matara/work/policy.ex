@@ -52,7 +52,6 @@ defmodule Matara.Work.Policy do
 
   @user_actions [
     :list_screen_work_orders,
-    :needs_you_work_order_count,
     :floor_work_order_stats
   ]
 

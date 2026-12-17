@@ -18,7 +18,6 @@ defmodule Matara.Work.Queries.WorkOrders do
   alias Matara.Work.WorkItemState
 
   @ended_states WorkItemState.ended_strings()
-  @awaiting_customer ~w(in_review pushed_back)
 
   def customer_work_order_ids(%Scope{kind: :user, subject_id: user_id}, work_order_ids) do
     Repo.all(
@@ -82,59 +81,42 @@ defmodule Matara.Work.Queries.WorkOrders do
     end
   end
 
-  def needs_you(scope, other_waits) do
-    asks = select(Queries.Asks.open_addressed(scope), [ask], %{work_order_id: ask.work_order_id})
-    others = from(wait in subquery(other_waits), select: %{work_order_id: wait.work_order_id})
-
-    from work_order in subquery(union(asks, ^others)), select: count()
-  end
-
   def no_other_waits do
     from work_order in WorkOrder,
       where: false,
-      select: %{work_order_id: work_order.id, count: 0, oldest_at: type(^nil, :utc_datetime_usec)}
+      select: %{work_order_id: work_order.id, count: 0}
   end
 
-  def floor_stats(scope, floor_ids, other_waits) do
-    from [work_order, root, wait: wait] in exclude(base(scope, other_waits), :select),
+  def floor_stats(floor_ids) do
+    from work_order in WorkOrder,
+      join: root in WorkItem,
+      on: root.id == work_order.root_work_item_id,
       where: work_order.floor_id in ^floor_ids,
       group_by: work_order.floor_id,
       select: %{
         floor_id: work_order.floor_id,
         open: filter(count(work_order.id), root.state not in @ended_states),
-        needs_you:
-          filter(
-            count(work_order.id),
-            not is_nil(wait.work_order_id) and root.state not in @ended_states
-          ),
         last_submitted_at: max(root.created_at)
       }
   end
 
   def screen_sections(scope, other_waits) do
     base = base(scope, other_waits)
-    [needing(base), other_open(base), ended(base)]
+    [open(base), ended(base)]
   end
 
-  defp needing(base) do
-    from [work_order, root, wait: wait] in base,
-      where: not is_nil(wait.work_order_id) and root.state not in @ended_states,
-      order_by: [asc: wait.since, asc: work_order.id],
-      select_merge: %{section: 0}
-  end
-
-  defp other_open(base) do
-    from [work_order, root, wait: wait] in base,
-      where: is_nil(wait.work_order_id) and root.state not in @ended_states,
+  defp open(base) do
+    from [work_order, root] in base,
+      where: root.state not in @ended_states,
       order_by: [desc: root.created_at, asc: work_order.id],
-      select_merge: %{section: 1}
+      select_merge: %{section: 0}
   end
 
   defp ended(base) do
     from [work_order, root] in base,
       where: root.state in @ended_states,
       order_by: [desc: root.ended_at, asc: work_order.id],
-      select_merge: %{section: 2}
+      select_merge: %{section: 1}
   end
 
   defp base(scope, other_waits) do
@@ -149,9 +131,6 @@ defmodule Matara.Work.Queries.WorkOrders do
       on: asks.work_order_id == work_order.id,
       left_join: others in subquery(other_waits),
       on: others.work_order_id == work_order.id,
-      left_join: wait in subquery(waits(scope, other_waits)),
-      as: :wait,
-      on: wait.work_order_id == work_order.id,
       select: %{
         id: work_order.id,
         floor_id: work_order.floor_id,
@@ -170,30 +149,6 @@ defmodule Matara.Work.Queries.WorkOrders do
 
   defp open_blockers do
     from blocker in Blocker.open(), distinct: true, select: %{work_item_id: blocker.work_item_id}
-  end
-
-  defp waits(scope, other_waits) do
-    asks = since(Queries.Asks.open_addressed_by_work_order(scope))
-    others = since(other_waits)
-
-    customer =
-      from work_order in WorkOrder,
-        join: root in WorkItem,
-        on: root.id == work_order.root_work_item_id,
-        where:
-          root.state in @awaiting_customer and
-            coalesce(work_order.customer_id, work_order.submitted_by_user_id) ==
-              type(^scope.subject_id, Ecto.UUID),
-        select: %{work_order_id: work_order.id, at: root.state_changed_at}
-
-    from wait in (asks |> union_all(^others) |> union_all(^customer) |> subquery()),
-      group_by: wait.work_order_id,
-      select: %{work_order_id: wait.work_order_id, since: min(wait.at)}
-  end
-
-  defp since(by_work_order) do
-    from waiting in subquery(by_work_order),
-      select: %{work_order_id: waiting.work_order_id, at: waiting.oldest_at}
   end
 
   def with_root(query) do

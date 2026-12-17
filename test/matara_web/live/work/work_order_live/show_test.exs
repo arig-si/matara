@@ -113,13 +113,12 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       assert is_integer(ended_at)
     end
 
-    test "shows a pause as time that waits for you", ctx do
+    test "says when a paused item was paused", ctx do
       commit(ctx.runner, ctx.order.root_item_id)
       work(ctx, ctx.runner, ctx.order.root_item_id)
       spend(ctx.runner, ctx.order.root_item_id, 1_010_000_000)
 
-      assert %{"items" => [%{"pausedAt" => paused_at, "needsYou" => [%{"to" => nil}]}]} =
-               timeline(open(ctx))
+      assert %{"items" => [%{"pausedAt" => paused_at}]} = timeline(open(ctx))
 
       assert is_integer(paused_at)
     end

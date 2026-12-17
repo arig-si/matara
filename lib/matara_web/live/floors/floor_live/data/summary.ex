@@ -7,8 +7,7 @@ defmodule MataraWeb.Floors.FloorLive.Data.Summary do
       default_revision_number: overview.default_revision_number,
       revisions: overview.revision_count,
       stations: overview.station_count,
-      open: overview.open,
-      needs_you: overview.needs_you
+      open: overview.open
     }
   end
 end

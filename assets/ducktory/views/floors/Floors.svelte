@@ -9,14 +9,12 @@
     revisions: number
     stations: number
     open: number
-    needsYou: number
     lastSubmitted: Moment | null
   }
 </script>
 
 <script lang="ts">
   import {
-    AttentionText,
     Button,
     EmptyState,
     Link,
@@ -81,9 +79,6 @@
             <TableCell>{floor.stations}</TableCell>
             <TableCell>
               {floor.open}
-              {#if floor.needsYou > 0}
-                <AttentionText>· {floor.needsYou} need you</AttentionText>
-              {/if}
             </TableCell>
             <TableCell>
               {#if floor.lastSubmitted}<Timestamp id="floor-submitted-{floor.id}" {...floor.lastSubmitted} />{/if}

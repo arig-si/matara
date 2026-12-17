@@ -3,27 +3,20 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Gantt do
 
   alias MataraWeb.Work.WorkOrderLive.Data.Blocked
   alias MataraWeb.Work.WorkOrderLive.Data.Pause
-  alias MataraWeb.Work.WorkOrderLive.Data.PushedBack
-  alias MataraWeb.Work.WorkOrderLive.Data.Review
-  alias MataraWeb.Work.WorkOrderLive.Data.Stops
 
   def build(source) do
     %{order: order, stretches: stretches} = source
     root_stretches = Map.fetch!(stretches, order.root_item_id)
-    needs_you = needs_you(source)
 
     work_items =
       source.items
-      |> Enum.map(&work_item(&1, source, needs_you))
+      |> Enum.map(&work_item(&1, source))
       |> Enum.sort_by(&{not &1.root?, DateTime.to_unix(&1.started_at, :microsecond), &1.id})
-
-    root_row = Enum.find(work_items, & &1.root?)
 
     %{
       shown?:
         Enum.any?(stretches, fn {_id, s} -> s.working != [] end) or
-          Enum.any?(work_items, &(&1.blocks != [])) or
-          (root_row != nil and root_row.needs_you != []),
+          Enum.any?(work_items, &(&1.blocks != [])),
       order_id: order.id,
       selected_id: source.selected && source.selected.id,
       started_at: hd(source.events).at,
@@ -33,18 +26,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Gantt do
     }
   end
 
-  defp needs_you(source) do
-    stops = Stops.of_customer_asks(source)
-
-    for ask <- source.asks,
-        %{item_id: item_id} <- [stops[ask.id]],
-        %{asked_at: from} = log when not is_nil(from) <- [source.ask_log[ask.id]],
-        reduce: %{} do
-      acc -> Map.update(acc, item_id, [{from, log.closed_at}], &(&1 ++ [{from, log.closed_at}]))
-    end
-  end
-
-  defp work_item(item, source, needs_you) do
+  defp work_item(item, source) do
     stretches = Map.get(source.stretches, item.id, %{states: [], working: [], ended_at: nil})
     paused_at = item.state == "paused" && Pause.paused_at(source, item.id)
     worked? = stretches.working != [] or Blocked.stretches(source, item.id) != []
@@ -64,29 +46,11 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Gantt do
       blocked?: Blocked.blocked?(item),
       blocked_at: worked? && Blocked.blocked_at(source, item),
       blocks: if(worked?, do: Blocked.stretches(source, item.id), else: []),
-      needs_you:
-        Map.get(needs_you, item.id, []) ++
-          paused_stretches(source, item.id, stretches) ++
-          review_stretches(source, item) ++
-          pushed_back_stretches(source, item),
       asks: asks(item, source),
       send_backs: Map.get(source.send_backs, item.id, []),
       own_spend_nano: item.own_spend_nano
     }
   end
-
-  defp pushed_back_stretches(source, item) do
-    if item.id == source.order.root_item_id, do: PushedBack.stretches(source, item.id), else: []
-  end
-
-  defp review_stretches(source, item) do
-    if item.id == source.order.root_item_id, do: Review.stretches(source, item.id), else: []
-  end
-
-  defp paused_stretches(source, item_id, %{working: [_ | _]}),
-    do: Pause.stretches(source, item_id)
-
-  defp paused_stretches(_source, _item_id, _stretches), do: []
 
   defp started_at(%{states: [%{from: from} | _]}, _source), do: from
   defp started_at(_stretches, source), do: hd(source.events).at

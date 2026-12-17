@@ -55,27 +55,9 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
                "revisions" => 1,
                "stations" => 2,
                "open" => 1,
-               "needsYou" => 0,
                "lastSubmitted" => %{"label" => "Just now"}
              }
            ] = rows(view)
-  end
-
-  test "an Ask that waits for the user is counted beside the open Work Orders", ctx do
-    floor = floor(ctx.scope, "Release")
-    station(ctx.scope, floor.default_revision_id, "build")
-    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
-    order = submit(member, floor, "Customer Ask")
-
-    assert {:ok, %{token: token}} =
-             mint_worker_token(order)
-
-    assert {:ok, runner} = CrossContext.authenticate_token(token)
-    assert {:ok, _} = Work.post_ask(runner, order, %{"text" => "Which release?"})
-    WorkSubscribers.settle(ctx.subscribers)
-
-    assert {:ok, view, _html} = live(ctx.conn, ~p"/floors")
-    assert [%{"needsYou" => 1}] = rows(view)
   end
 
   test "a Floor without Work Orders shows no submission time", ctx do

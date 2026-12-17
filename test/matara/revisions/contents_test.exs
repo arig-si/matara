@@ -166,7 +166,7 @@ defmodule Matara.Revisions.ContentsTest do
     assert overview.default_revision_number == 1
     assert overview.revision_count == 2
     assert overview.station_count == 1
-    assert {overview.open, overview.needs_you} == {0, 0}
+    assert overview.open == 0
   end
 
   defp floor(scope, name) do

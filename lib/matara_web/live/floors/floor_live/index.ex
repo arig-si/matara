@@ -67,7 +67,6 @@ defmodule MataraWeb.Floors.FloorLive.Index do
       revisions: floor.revision_count,
       stations: floor.station_count,
       open: floor.open,
-      needsYou: floor.needs_you,
       lastSubmitted: Moment.props(floor.last_submitted_at, now)
     }
   end

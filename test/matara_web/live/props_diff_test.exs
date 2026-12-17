@@ -36,7 +36,7 @@ defmodule MataraWeb.PropsDiffTest do
     patched = SvelteClient.patch(before, view)
 
     assert [
-             %{"id" => first, "title" => "Waits for approval", "section" => "other-open"},
+             %{"id" => first, "title" => "Waits for approval", "section" => "open"},
              %{"title" => "Plain", "section" => "ended", "state" => "cancelled"}
            ] = patched["orders"]
 

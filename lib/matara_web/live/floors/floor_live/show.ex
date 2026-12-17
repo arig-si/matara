@@ -247,7 +247,6 @@ defmodule MataraWeb.Floors.FloorLive.Show do
       revisions: summary.revisions,
       stations: summary.stations,
       open: summary.open,
-      needsYou: summary.needs_you,
       floorsHref: ~p"/floors",
       editable: Bodyguard.permit?(Floors, :update_floor, scope)
     }

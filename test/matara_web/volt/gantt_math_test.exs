@@ -179,7 +179,6 @@ defmodule MataraWeb.Volt.GanttMathTest do
         blockedAt: nil,
         inWork: nil,
         working: intervals(working),
-        needsYou: [],
         blocks: intervals(blocks)
       },
       Map.new(attrs)

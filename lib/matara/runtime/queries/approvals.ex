@@ -27,8 +27,7 @@ defmodule Matara.Runtime.Queries.Approvals do
       group_by: request.work_order_id,
       select: %{
         work_order_id: request.work_order_id,
-        count: count(),
-        oldest_at: min(request.raised_at)
+        count: count()
       }
   end
 

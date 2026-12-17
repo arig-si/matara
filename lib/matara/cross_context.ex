@@ -18,12 +18,12 @@ defmodule Matara.CrossContext do
   def list_floor_rows(scope, limit) do
     with {:ok, %{data: floors, more?: more?}} <- Floors.list_floors_by_name(scope, limit),
          floor_ids = Enum.map(floors, & &1.id),
-         {:ok, stats} <- Work.floor_work_order_stats(scope, floor_ids, approval_waits(scope)) do
+         {:ok, stats} <- Work.floor_work_order_stats(scope, floor_ids) do
       default_ids = default_revision_ids(floors)
       revision_counts = Revisions.revision_counts(floor_ids)
       numbers = Revisions.revision_numbers(default_ids)
       stations = Revisions.station_counts(default_ids)
-      no_stats = %{open: 0, needs_you: 0, last_submitted_at: nil}
+      no_stats = %{open: 0, last_submitted_at: nil}
 
       rows =
         for floor <- floors do
@@ -41,7 +41,7 @@ defmodule Matara.CrossContext do
   end
 
   def floor_overview(scope, %Floor{} = floor) do
-    with {:ok, stats} <- Work.floor_work_order_stats(scope, [floor.id], approval_waits(scope)) do
+    with {:ok, stats} <- Work.floor_work_order_stats(scope, [floor.id]) do
       default_ids = default_revision_ids([floor])
       numbers = Revisions.revision_numbers(default_ids)
 
@@ -52,7 +52,6 @@ defmodule Matara.CrossContext do
          default_revision_id: floor.default_revision_id,
          default_revision_number: numbers[floor.default_revision_id],
          open: get_in(stats, [floor.id, :open]) || 0,
-         needs_you: get_in(stats, [floor.id, :needs_you]) || 0,
          revision_count: Map.get(Revisions.revision_counts([floor.id]), floor.id, 0),
          station_count:
            Map.get(Revisions.station_counts(default_ids), floor.default_revision_id, 0)
@@ -199,9 +198,6 @@ defmodule Matara.CrossContext do
   def subscribe_orders do
     with :ok <- Work.subscribe_work_orders(), do: Runtime.subscribe_approval_work_orders()
   end
-
-  def needs_you_order_count(scope),
-    do: Work.needs_you_work_order_count(scope, approval_waits(scope))
 
   defp approval_waits(scope), do: Runtime.approvals_waiting_by_work_order(scope)
 

@@ -68,21 +68,16 @@ defmodule Matara.Work.UseCases.WorkOrders do
     end
   end
 
-  def floor_work_order_stats(scope, floor_ids, other_waits \\ Queries.WorkOrders.no_other_waits()) do
+  def floor_work_order_stats(scope, floor_ids) do
     with :ok <- Bodyguard.permit(Work, :floor_work_order_stats, scope) do
       stats =
-        scope
-        |> Queries.WorkOrders.floor_stats(floor_ids, other_waits)
+        floor_ids
+        |> Queries.WorkOrders.floor_stats()
         |> Repo.all()
         |> Map.new(&{&1.floor_id, Map.delete(&1, :floor_id)})
 
       {:ok, stats}
     end
-  end
-
-  def needs_you_work_order_count(scope, other_waits \\ Queries.WorkOrders.no_other_waits()) do
-    with :ok <- Bodyguard.permit(Work, :needs_you_work_order_count, scope),
-         do: {:ok, Repo.one(Queries.WorkOrders.needs_you(scope, other_waits))}
   end
 
   def list_history(

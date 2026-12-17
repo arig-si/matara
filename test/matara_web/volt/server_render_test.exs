@@ -26,7 +26,6 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       revisions: 1,
       stations: 0,
       open: 0,
-      needsYou: 0,
       lastSubmitted: moment
     }
 
@@ -43,7 +42,6 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       revisions: 1,
       stations: 1,
       open: 0,
-      needsYou: 0,
       editable: false
     }
 
@@ -105,7 +103,6 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       revisions: 1,
       stations: 2,
       open: 0,
-      needsYou: 0,
       editable: false
     }
 
@@ -143,7 +140,6 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       revisions: 1,
       stations: 0,
       open: 0,
-      needsYou: 0,
       editable: false
     }
 
@@ -215,7 +211,6 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       revisions: 1,
       stations: 1,
       open: 0,
-      needsYou: 0,
       editable: false
     }
 
@@ -299,7 +294,6 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       revisions: 2,
       stations: 3,
       open: 0,
-      needsYou: 0,
       editable: false
     }
 
@@ -342,7 +336,6 @@ defmodule MataraWeb.Volt.ServerRenderTest do
           blockedAt: nil,
           inWork: nil,
           working: [],
-          needsYou: [],
           blocks: []
         },
         attrs

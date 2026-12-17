@@ -19,7 +19,6 @@ export const workTasks: GanttTask[] = [
     end: '2026-12-17T08:19:30',
     segments: [
       { kind: 'working', start: '2026-12-16T21:40:05', end: '2026-12-16T21:43:12' },
-      { kind: 'needs-you', start: '2026-12-16T21:52:00', end: '2026-12-16T21:58:40' },
       { kind: 'working', start: '2026-12-17T08:12:00', end: '2026-12-17T08:19:30' },
     ],
   },

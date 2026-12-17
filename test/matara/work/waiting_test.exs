@@ -145,13 +145,11 @@ defmodule Matara.Work.WaitingTest do
 
     test "counts the open Asks addressed to a user per Work Order", ctx do
       ask(ctx.supplier, ctx.root, "Which floor?")
-      member_ask = read_ask(ctx.to_member)
       work_order_id = ctx.work_order.id
 
-      assert [%{work_order_id: ^work_order_id, count: 2, oldest_at: oldest_at}] =
+      assert [%{work_order_id: ^work_order_id, count: 2}] =
                Repo.all(Asks.open_addressed_by_work_order(ctx.member))
 
-      assert oldest_at == member_ask.asked_at
       assert [] = Repo.all(Asks.open_addressed_by_work_order(ctx.stranger))
     end
   end
@@ -163,9 +161,8 @@ defmodule Matara.Work.WaitingTest do
 
     test "counts the waiting requests a user may answer per Work Order", ctx do
       work_order_id = ctx.work_order.id
-      raised_at = ctx.request.raised_at
 
-      assert [%{work_order_id: ^work_order_id, count: 1, oldest_at: ^raised_at}] =
+      assert [%{work_order_id: ^work_order_id, count: 1}] =
                Repo.all(Approvals.waiting_by_work_order(ctx.member))
 
       assert [%{count: 1}] = Repo.all(Approvals.waiting_by_work_order(ctx.owner))
@@ -206,23 +203,6 @@ defmodule Matara.Work.WaitingTest do
       refute Runtime.work_order_approval_waiting?(ctx.work_order.id)
       assert Runtime.approval_waiting_work_item_ids([child_id]) == MapSet.new()
     end
-  end
-
-  test "counts the Work Orders that need a user, and refuses a runner", ctx do
-    assert CrossContext.needs_you_order_count(ctx.member) == {:ok, 0}
-
-    to_member = ask(ctx.supplier, ctx.root, "Which door?")
-    request = raise_request(ctx.packer)
-    assert CrossContext.needs_you_order_count(ctx.member) == {:ok, 1}
-    assert CrossContext.needs_you_order_count(ctx.owner) == {:ok, 1}
-    assert CrossContext.needs_you_order_count(ctx.stranger) == {:ok, 0}
-    assert CrossContext.needs_you_order_count(ctx.supplier) == {:error, :forbidden}
-
-    {:ok, _, _version} = Work.answer_ask(ctx.member, to_member, %{"answer" => "Back"})
-    assert CrossContext.needs_you_order_count(ctx.member) == {:ok, 1}
-
-    {:ok, _} = Runtime.answer_approval_request(ctx.owner, request.id, %{"action" => "reject"})
-    assert CrossContext.needs_you_order_count(ctx.member) == {:ok, 0}
   end
 
   test "tells whether a Floor has Work Orders", ctx do
