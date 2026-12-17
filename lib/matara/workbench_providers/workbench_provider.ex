@@ -6,7 +6,10 @@ defmodule Matara.WorkbenchProviders.WorkbenchProvider do
 
   alias Matara.Text
   alias Matara.WorkbenchProviders.FloorGrant
+  alias Matara.WorkbenchProviders.Ids
 
+  @primary_key {:id, TypeID, prefix: Ids.workbench_provider_prefix(), type: :uuid,
+                read_after_writes: true}
   schema "wp_workbench_providers" do
     field :name, :string
 

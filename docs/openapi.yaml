@@ -5592,7 +5592,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^wprv_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       responses:
         "200":
@@ -5675,7 +5675,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^wprv_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       responses:
         "200":
@@ -5758,7 +5758,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^wprv_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       requestBody:
         content:
@@ -5866,7 +5866,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^wprv_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       responses:
         "200":
@@ -5951,7 +5951,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^wprv_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       requestBody:
         content:
@@ -8336,6 +8336,8 @@ components:
     WorkbenchProvider:
       additionalProperties: false
       properties:
+        connected:
+          type: boolean
         floor_grants:
           items:
             additionalProperties: false
@@ -8348,13 +8350,14 @@ components:
             type: object
           type: array
         id:
-          format: uuid
+          pattern: ^wprv_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         name:
           maxLength: 200
           minLength: 1
           type: string
       required:
+        - connected
         - floor_grants
         - id
         - name

@@ -49,6 +49,10 @@ defmodule MataraWeb.Router do
     plug MataraWeb.Plugs.WorkerApiAuth
   end
 
+  pipeline :workbench_provider_bearer do
+    plug MataraWeb.Plugs.WorkbenchProviderAuth
+  end
+
   pipeline :runner_work_item do
     plug MataraWeb.Plugs.RunnerWorkItem
   end
@@ -215,6 +219,12 @@ defmodule MataraWeb.Router do
     pipe_through :worker_bearer
 
     match :*, "/mcp", WorkItemMcp.Transport, []
+  end
+
+  scope "/workbench-provider/v1", MataraWeb.WorkbenchProviderApi.V1, log: false do
+    pipe_through :workbench_provider_bearer
+
+    get "/socket", SocketController, :show
   end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development

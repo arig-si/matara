@@ -78,7 +78,9 @@ defmodule Matara.MixProject do
       {:jason, "~> 1.2"},
       {:typeid_elixir, "~> 1.1"},
       {:dns_cluster, "~> 0.3"},
-      {:bandit, "~> 1.5"}
+      {:bandit, "~> 1.5"},
+      {:websock_adapter, "~> 0.5"},
+      {:mint_web_socket, "~> 1.0"}
     ]
   end
 

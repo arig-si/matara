@@ -52,7 +52,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderController do
 
   def open_api_operation(:show),
     do: %{
-      Operations.read(:get_workbench_provider, "WorkbenchProvider", [:id])
+      Operations.read(:get_workbench_provider, "WorkbenchProvider", path())
       | description: "Get a Workbench Provider"
     }
 
@@ -68,15 +68,17 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderController do
   def open_api_operation(:update) do
     schema = Schemas.object(Schemas.workbench_provider_fields(), [])
 
-    write(:update_workbench_provider, "WorkbenchProvider", [:id], schema,
+    write(:update_workbench_provider, "WorkbenchProvider", path(), schema,
       description:
         "Update a Workbench Provider. If provided, floor_grants replaces all Floor grants."
     )
   end
 
   def open_api_operation(:delete) do
-    write(:delete_workbench_provider, "WorkbenchProvider", [:id], nil,
+    write(:delete_workbench_provider, "WorkbenchProvider", path(), nil,
       description: "Delete a Workbench Provider"
     )
   end
+
+  defp path, do: [id: Schemas.workbench_provider_id()]
 end

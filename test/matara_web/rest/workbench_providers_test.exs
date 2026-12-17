@@ -25,6 +25,8 @@ defmodule MataraWeb.Rest.WorkbenchProvidersTest do
     assert %{"data" => %{"id" => id, "floor_grants" => ^grants} = provider} =
              json_response(created, 201)
 
+    assert id =~ ~r/\Awprv_[0-7][0-9a-hjkmnp-tv-z]{25}\z/
+
     bare = resource(ctx.owner, :post, @path, %{"name" => "Attic"})
     assert %{"floor_grants" => []} = bare
 
@@ -101,6 +103,28 @@ defmodule MataraWeb.Rest.WorkbenchProvidersTest do
         do: assert(Tokens.fetch(token_id) == {:error, :not_found})
 
     assert {:ok, _} = Tokens.fetch(kept["id"])
+  end
+
+  test "a Workbench Provider ID in a path that is not a wprv_ ID is not found", ctx do
+    %{"id" => id} = resource(ctx.owner, :post, @path, %{"name" => "Studio"})
+    "wprv_" <> suffix = id
+    uuid = id |> TypeID.from_string!() |> TypeID.uuid()
+
+    for bad <- ["junk", uuid, suffix, "wi_" <> suffix, String.upcase(id)] do
+      for {method, path, body} <- [
+            {:get, "", %{}},
+            {:patch, "", %{"name" => "Other"}},
+            {:delete, "", %{}},
+            {:get, "/tokens", %{}},
+            {:post, "/tokens", %{"name" => "home-gpu"}}
+          ] do
+        assert_error_sent 404, fn ->
+          request(ctx.owner, method, "#{@path}/#{bad}#{path}", body)
+        end
+      end
+    end
+
+    assert %{"name" => "Studio"} = resource(ctx.owner, :get, "#{@path}/#{id}")
   end
 
   test "rejects a token without a valid name", ctx do
