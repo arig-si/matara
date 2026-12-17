@@ -70,7 +70,15 @@
       "Matara.Floors",
       "Matara.Floors.UseCases.*"
     ],
-    workbench_providers: ["Matara.WorkbenchProviders", "Matara.WorkbenchProviders.*"],
+    workbench_providers_domain: [
+      "Matara.WorkbenchProviders.WorkbenchProvider",
+      "Matara.WorkbenchProviders.FloorGrant",
+      "Matara.WorkbenchProviders.WorkbenchProviderPrincipal"
+    ],
+    workbench_providers_app: [
+      "Matara.WorkbenchProviders",
+      "Matara.WorkbenchProviders.Workers.TokenCleanup"
+    ],
     revisions_domain: [
       "Matara.Revisions.Revision",
       "Matara.Revisions.StationGroup",
@@ -162,7 +170,14 @@
       extensions_app: [:infrastructure, :extensions_domain],
       floors_domain: [:shared_domain, :access_domain],
       floors_app: [:shared_domain, :infrastructure, :access_domain, :files_app, :floors_domain],
-      workbench_providers: [:shared_domain, :infrastructure, :access_domain, :access_app],
+      workbench_providers_domain: [:shared_domain, :access_domain],
+      workbench_providers_app: [
+        :shared_domain,
+        :infrastructure,
+        :access_domain,
+        :access_app,
+        :workbench_providers_domain
+      ],
       revisions_domain: [:shared_domain, :access_domain, :extensions_domain, :floors_domain],
       revisions_app: [
         :shared_domain,
@@ -222,7 +237,7 @@
         :repositories,
         :floors_domain,
         :floors_app,
-        :workbench_providers,
+        :workbench_providers_app,
         :revisions_app,
         :work_commands,
         :runtime
@@ -239,7 +254,8 @@
         :extensions_app,
         :floors_domain,
         :floors_app,
-        :workbench_providers,
+        :workbench_providers_domain,
+        :workbench_providers_app,
         :revisions_domain,
         :revisions_app,
         :work_commands,
@@ -294,7 +310,10 @@
          "Matara.Revisions.HarnessSettings",
          "Matara.Revisions.ExtensionData",
          "Matara.Revisions.Policy",
-         "Matara.Revisions.Queries.*"
+         "Matara.Revisions.Queries.*",
+         "Matara.WorkbenchProviders.WorkbenchProvider",
+         "Matara.WorkbenchProviders.FloorGrant",
+         "Matara.WorkbenchProviders.WorkbenchProviderPrincipal"
        ],
        [
          "Phoenix.PubSub.*",
