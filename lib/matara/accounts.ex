@@ -99,7 +99,7 @@ defmodule Matara.Accounts do
              %User{role: :owner}
              |> User.email_changeset(%{email: email})
              |> User.password_changeset(%{password: password})
-             |> User.confirm_changeset(DateTime.utc_now(:second))
+             |> confirm_changeset()
              |> Repo.insert(),
            {:ok, %{token: token}} <- create_token(%UserPrincipal{user_id: owner.id}) do
         {:ok, %{email: owner.email, token: token}}
@@ -223,10 +223,13 @@ defmodule Matara.Accounts do
       %User{}
       |> User.user_changeset(attrs)
       |> User.password_changeset(%{password: password})
-      |> User.confirm_changeset(DateTime.utc_now(:second))
+      |> confirm_changeset()
 
     with {:ok, user} <- Repo.insert(changeset), do: {:ok, %{user | password: password}}
   end
+
+  defp confirm_changeset(user),
+    do: User.confirm_changeset(user, %{confirmed_at: DateTime.utc_now(:second)})
 
   defp user_metadata(user), do: Map.take(user, [:id, :email, :role])
 
@@ -422,7 +425,7 @@ defmodule Matara.Accounts do
 
       {%User{confirmed_at: nil} = user, _token} ->
         user
-        |> User.confirm_changeset(DateTime.utc_now(:second))
+        |> confirm_changeset()
         |> update_user_and_delete_all_tokens()
 
       {user, token} ->

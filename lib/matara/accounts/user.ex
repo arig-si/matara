@@ -118,8 +118,8 @@ defmodule Matara.Accounts.User do
   @doc """
   Confirms the account by setting `confirmed_at`.
   """
-  def confirm_changeset(user, now) do
-    change(user, confirmed_at: now)
+  def confirm_changeset(user, %{confirmed_at: confirmed_at}) do
+    change(user, confirmed_at: confirmed_at)
   end
 
   @doc """
