@@ -2,51 +2,26 @@ defmodule Matara.Revisions.Queries.Revisions do
   @moduledoc false
   import Ecto.Query
 
-  alias Matara.Floors
-  alias Matara.Repo
+  alias Matara.Floors.Queries.Floors, as: FloorQueries
   alias Matara.Revisions.Revision
   alias Matara.Revisions.Station
   alias Matara.Revisions.StationGroup
 
   def revisions, do: from(rev in Revision)
 
-  def fetch_floor_revision_by_number(floor_id, number) do
-    query = from rev in Revision, where: rev.floor_id == ^floor_id
+  def floor_revisions(floor_id), do: from(rev in Revision, where: rev.floor_id == ^floor_id)
 
-    case Repo.one(from rev in query, where: rev.number == ^number) do
-      nil -> {:error, :not_found}
-      revision -> {:ok, revision}
-    end
-  end
+  def floor_revision_by_number(floor_id, number),
+    do: from(rev in floor_revisions(floor_id), where: rev.number == ^number)
 
-  def floor_revision_tabs(floor_id, selected_number, limit) do
-    query =
-      from rev in Revision,
-        where: rev.floor_id == ^floor_id,
+  def floor_revision_tabs(floor_id),
+    do:
+      from(rev in floor_revisions(floor_id),
         select: %{id: rev.id, number: rev.number, frozen: rev.frozen}
+      )
 
-    {newest, rest} =
-      query
-      |> order_by([rev], desc: rev.number)
-      |> limit(^(limit + 1))
-      |> Repo.all()
-      |> Enum.split(limit)
-
-    selected = Enum.find(newest, &(&1.number == selected_number))
-
-    older =
-      if selected || is_nil(selected_number),
-        do: [],
-        else: Repo.all(from rev in query, where: rev.number == ^selected_number)
-
-    %{data: newest ++ older, more?: rest != []}
-  end
-
-  def revision_numbers(revision_ids) do
-    from(rev in Revision, where: rev.id in ^revision_ids, select: {rev.id, rev.number})
-    |> Repo.all()
-    |> Map.new()
-  end
+  def revision_numbers(revision_ids),
+    do: from(rev in Revision, where: rev.id in ^revision_ids, select: {rev.id, rev.number})
 
   def revision_counts(floor_ids) do
     from(rev in Revision,
@@ -54,54 +29,39 @@ defmodule Matara.Revisions.Queries.Revisions do
       group_by: rev.floor_id,
       select: {rev.floor_id, count(rev.id)}
     )
-    |> Repo.all()
-    |> Map.new()
   end
 
-  def revision_topology(revision_id) do
-    floor =
-      Repo.one!(
-        from f in Floors.floors_including_deleted(),
-          join: r in Revision,
-          on: r.floor_id == f.id,
-          where: r.id == ^revision_id,
-          select: %{id: f.id, name: f.name, revision: r.number}
-      )
+  def topology_floor(revision_id) do
+    from f in FloorQueries.floors_including_deleted(),
+      join: r in Revision,
+      on: r.floor_id == f.id,
+      where: r.id == ^revision_id,
+      select: %{id: f.id, name: f.name, revision: r.number}
+  end
 
-    groups =
-      Repo.all(
-        from g in StationGroup,
-          where: g.revision_id == ^revision_id,
-          order_by: [g.position, g.name, g.id],
-          select: map(g, [:id, :parent_group_id, :root_station_id, :name])
-      )
+  def topology_groups(revision_id) do
+    from g in StationGroup,
+      where: g.revision_id == ^revision_id,
+      order_by: [g.position, g.name, g.id],
+      select: map(g, [:id, :parent_group_id, :root_station_id, :name])
+  end
 
-    stations =
-      Repo.all(
-        from s in Station,
-          where: s.revision_id == ^revision_id,
-          order_by: [s.position, s.name, s.id],
-          select: %{
-            id: s.id,
-            group_id: s.group_id,
-            name: coalesce(fragment("nullif(?, '')", s.title), s.name)
-          }
-      )
-
-    %{
-      floor: floor,
-      groups: Enum.group_by(groups, & &1.parent_group_id),
-      stations: Enum.group_by(stations, & &1.group_id),
-      names: Map.new(stations, &{&1.id, &1.name})
-    }
+  def topology_stations(revision_id) do
+    from s in Station,
+      where: s.revision_id == ^revision_id,
+      order_by: [s.position, s.name, s.id],
+      select: %{
+        id: s.id,
+        group_id: s.group_id,
+        name: coalesce(fragment("nullif(?, '')", s.title), s.name)
+      }
   end
 
   def in_revision(schema, revision_id) do
     from row in schema, where: row.revision_id == ^revision_id
   end
 
-  def all_groups_rooted?(revision_id) do
-    groups = in_revision(StationGroup, revision_id)
-    not Repo.exists?(from group in groups, where: is_nil(group.root_station_id))
+  def unrooted_groups(revision_id) do
+    from group in in_revision(StationGroup, revision_id), where: is_nil(group.root_station_id)
   end
 end

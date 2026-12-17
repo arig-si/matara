@@ -9,11 +9,12 @@ defmodule Matara.Revisions.UseCases.Contents do
   alias Matara.Revisions
   alias Matara.Revisions.Queries
   alias Matara.Revisions.Skill
+  alias Matara.Revisions.UseCases
 
   def list_floor_revisions(scope, floor_id, selected_number, limit) do
     with :ok <- Bodyguard.permit(Revisions, :list_floor_revisions, scope),
          :ok <- existing_floor(floor_id) do
-      {:ok, Queries.Revisions.floor_revision_tabs(floor_id, selected_number, limit)}
+      {:ok, UseCases.Revisions.floor_revision_tabs(floor_id, selected_number, limit)}
     end
   end
 
@@ -21,17 +22,20 @@ defmodule Matara.Revisions.UseCases.Contents do
     with :ok <- Bodyguard.permit(Revisions, :read_revision_contents, scope),
          :ok <- existing_floor(floor_id),
          {:ok, revision} <-
-           Queries.Revisions.fetch_floor_revision_by_number(floor_id, number) do
+           UseCases.Revisions.fetch_floor_revision_by_number(floor_id, number) do
       {:ok,
        %{
          revision:
            Map.take(revision, [:id, :number, :frozen, :runtime, :handoff_rounds, :load_on_start]),
-         groups: Queries.Stations.revision_groups(revision.id),
+         groups: Repo.all(Queries.Stations.revision_groups(revision.id)),
          stations:
-           revision.id |> Queries.Stations.revision_stations() |> Enum.map(&station_view/1),
+           revision.id
+           |> Queries.Stations.revision_stations()
+           |> Repo.all()
+           |> Enum.map(&station_view/1),
          skills: skill_names(revision.id),
          secret_references: secret_references(revision),
-         extension_references: Queries.Stations.extension_reference_status(revision.id)
+         extension_references: Repo.all(Queries.Stations.extension_reference_status(revision.id))
        }}
     end
   end
@@ -54,7 +58,7 @@ defmodule Matara.Revisions.UseCases.Contents do
 
   defp secret_references(revision) do
     users =
-      for {station, name} <- Queries.Stations.mcp_secret_references(revision.id),
+      for {station, name} <- UseCases.Stations.mcp_secret_references(revision.id),
           reduce: %{} do
         acc -> Map.update(acc, name, [station], &(&1 ++ [station]))
       end

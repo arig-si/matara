@@ -9,10 +9,60 @@ defmodule Matara.Revisions.UseCases.Revisions do
   alias Matara.Page
   alias Matara.Repo
   alias Matara.Revisions
+  alias Matara.Revisions.Queries
   alias Matara.Revisions.Revision
   alias Matara.Revisions.StationGroup
 
   @frozen "is frozen"
+
+  def fetch_floor_revision_by_number(floor_id, number) do
+    case Repo.one(Queries.Revisions.floor_revision_by_number(floor_id, number)) do
+      nil -> {:error, :not_found}
+      revision -> {:ok, revision}
+    end
+  end
+
+  def floor_revision_tabs(floor_id, selected_number, limit) do
+    query = Queries.Revisions.floor_revision_tabs(floor_id)
+
+    {newest, rest} =
+      query
+      |> order_by([rev], desc: rev.number)
+      |> limit(^(limit + 1))
+      |> Repo.all()
+      |> Enum.split(limit)
+
+    selected = Enum.find(newest, &(&1.number == selected_number))
+
+    older =
+      if selected || is_nil(selected_number),
+        do: [],
+        else: Repo.all(from rev in query, where: rev.number == ^selected_number)
+
+    %{data: newest ++ older, more?: rest != []}
+  end
+
+  def revision_numbers(revision_ids),
+    do: revision_ids |> Queries.Revisions.revision_numbers() |> Repo.all() |> Map.new()
+
+  def revision_counts(floor_ids),
+    do: floor_ids |> Queries.Revisions.revision_counts() |> Repo.all() |> Map.new()
+
+  def revision_topology(revision_id) do
+    floor = Repo.one!(Queries.Revisions.topology_floor(revision_id))
+    groups = Repo.all(Queries.Revisions.topology_groups(revision_id))
+    stations = Repo.all(Queries.Revisions.topology_stations(revision_id))
+
+    %{
+      floor: floor,
+      groups: Enum.group_by(groups, & &1.parent_group_id),
+      stations: Enum.group_by(stations, & &1.group_id),
+      names: Map.new(stations, &{&1.id, &1.name})
+    }
+  end
+
+  def all_groups_rooted?(revision_id),
+    do: not Repo.exists?(Queries.Revisions.unrooted_groups(revision_id))
 
   def get_revision!(scope, id) do
     Bodyguard.permit!(Revisions, :get_revision, scope)
@@ -25,7 +75,7 @@ defmodule Matara.Revisions.UseCases.Revisions do
   def list_revisions(scope, floor_id, page) do
     with :ok <- Bodyguard.permit(Revisions, :list_revisions, scope),
          true <- Floors.floor_exists?(floor_id) || {:error, :not_found} do
-      query = from rev in Revision, where: rev.floor_id == ^floor_id
+      query = Queries.Revisions.floor_revisions(floor_id)
       Page.paginate(query, :id, page, &revision_projection/1)
     end
   end

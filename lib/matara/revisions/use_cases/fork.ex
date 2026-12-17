@@ -9,7 +9,6 @@ defmodule Matara.Revisions.UseCases.Fork do
 
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Revisions.Queries
   alias Matara.Revisions.Revision
   alias Matara.Revisions.Station
   alias Matara.Revisions.StationGroup
@@ -31,7 +30,7 @@ defmodule Matara.Revisions.UseCases.Fork do
       next_number = Repo.aggregate(revisions, :max, :number) + 1
       fork = struct(Revision, Map.put(config, :number, next_number))
 
-      with :ok <- Queries.Profiles.validate_revision_profiles(source.id),
+      with :ok <- UseCases.Profiles.validate_revision_profiles(source.id),
            {:ok, fork} <- Repo.insert(fork),
            :ok <- UseCases.Skills.copy_skills(source.id, fork.id) do
         clone_topology(source.id, fork.id)
