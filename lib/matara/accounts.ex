@@ -10,6 +10,7 @@ defmodule Matara.Accounts do
   alias Matara.Access.AccessToken
   alias Matara.Access.Scope
   alias Matara.Access.Tokens
+  alias Matara.Accounts.Queries
   alias Matara.Accounts.RuntimePrincipal
   alias Matara.Accounts.User
   alias Matara.Accounts.UserNotifier
@@ -98,7 +99,8 @@ defmodule Matara.Accounts do
              %User{role: :owner}
              |> User.email_changeset(%{email: email})
              |> User.password_changeset(%{password: password})
-             |> User.confirm_changeset()
+             |> validate_unique_email()
+             |> User.confirm_changeset(DateTime.utc_now(:second))
              |> Repo.insert(),
            {:ok, %{token: token}} <- create_token(%UserPrincipal{user_id: owner.id}) do
         {:ok, %{email: owner.email, token: token}}
@@ -222,10 +224,14 @@ defmodule Matara.Accounts do
       %User{}
       |> User.user_changeset(attrs)
       |> User.password_changeset(%{password: password})
-      |> User.confirm_changeset()
+      |> validate_unique_email()
+      |> User.confirm_changeset(DateTime.utc_now(:second))
 
     with {:ok, user} <- Repo.insert(changeset), do: {:ok, %{user | password: password}}
   end
+
+  defp validate_unique_email(changeset),
+    do: Ecto.Changeset.unsafe_validate_unique(changeset, :email, Repo)
 
   defp user_metadata(user), do: Map.take(user, [:id, :email, :role])
 
@@ -297,7 +303,11 @@ defmodule Matara.Accounts do
   ## Session
 
   def change_user_email(user, attrs \\ %{}, opts \\ []) do
-    User.email_changeset(user, attrs, opts)
+    changeset = User.email_changeset(user, attrs, opts)
+
+    if Keyword.get(opts, :validate_unique, true),
+      do: validate_unique_email(changeset),
+      else: changeset
   end
 
   @doc """
@@ -309,7 +319,7 @@ defmodule Matara.Accounts do
     context = "change:#{user.email}"
 
     Repo.transact(fn ->
-      with {:ok, query} <- UserToken.verify_change_email_token_query(token, context),
+      with {:ok, query} <- Queries.UserTokens.change_email(token, context, DateTime.utc_now()),
            %UserToken{sent_to: email} <- Repo.one(query),
            {:ok, user} <- Repo.update(User.email_changeset(user, %{email: email})),
            {_count, _result} <-
@@ -360,7 +370,7 @@ defmodule Matara.Accounts do
   Generates a session token.
   """
   def generate_user_session_token(user) do
-    {token, user_token} = UserToken.build_session_token(user)
+    {token, user_token} = UserToken.build_session_token(user, DateTime.utc_now(:second))
     Repo.insert!(user_token)
     token
   end
@@ -371,15 +381,14 @@ defmodule Matara.Accounts do
   If the token is valid `{user, token_inserted_at}` is returned, otherwise `nil` is returned.
   """
   def get_user_by_session_token(token) do
-    {:ok, query} = UserToken.verify_session_token_query(token)
-    Repo.one(query)
+    Repo.one(Queries.UserTokens.session(token, DateTime.utc_now()))
   end
 
   @doc """
   Gets the user with the given magic link token.
   """
   def get_user_by_magic_link_token(token) do
-    with {:ok, query} <- UserToken.verify_magic_link_token_query(token),
+    with {:ok, query} <- Queries.UserTokens.magic_link(token, DateTime.utc_now()),
          {user, _token} <- Repo.one(query) do
       user
     else
@@ -409,7 +418,7 @@ defmodule Matara.Accounts do
   ## Token helper
 
   def login_user_by_magic_link(token) do
-    {:ok, query} = UserToken.verify_magic_link_token_query(token)
+    {:ok, query} = Queries.UserTokens.magic_link(token, DateTime.utc_now())
 
     case Repo.one(query) do
       # Prevent session fixation attacks by disallowing magic links for unconfirmed users with password
@@ -424,7 +433,7 @@ defmodule Matara.Accounts do
 
       {%User{confirmed_at: nil} = user, _token} ->
         user
-        |> User.confirm_changeset()
+        |> User.confirm_changeset(DateTime.utc_now(:second))
         |> update_user_and_delete_all_tokens()
 
       {user, token} ->

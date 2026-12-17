@@ -45,7 +45,7 @@ if Mix.env() == :dev do
           %User{role: :owner}
           |> User.email_changeset(%{email: @email})
           |> User.password_changeset(%{password: @password})
-          |> User.confirm_changeset()
+          |> User.confirm_changeset(DateTime.utc_now(:second))
           |> Repo.insert!()
 
         %User{} = user ->
