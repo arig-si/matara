@@ -142,7 +142,11 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
       work_item_id: to_string(entry.work_item_id),
       actor: entry.actor,
       to_state: entry.to_state,
-      detail: Map.merge(entry.detail, entry.texts)
+      detail: entry.detail,
+      reason: body(entry.reason_text),
+      reasons: body(entry.reasons_text),
+      reply: body(entry.reply_text),
+      result: body(entry.result_text)
     }
   end
 

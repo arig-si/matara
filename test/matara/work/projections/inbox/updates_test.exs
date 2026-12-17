@@ -8,6 +8,8 @@ defmodule Matara.Work.Projections.Inbox.UpdatesTest do
   alias Matara.Work.Ids
   alias Matara.Work.InboxMessages
   alias Matara.Work.Projections.Inbox.Updates
+  alias Matara.Work.Text
+  alias Matara.Work.Views.WorkItemInboxEntry
   alias Matara.Work.WorkOrder
   alias Matara.WorkTexts
 
@@ -188,19 +190,16 @@ defmodule Matara.Work.Projections.Inbox.UpdatesTest do
     |> Map.fetch!(:entries)
     |> Map.get(id, [])
     |> Enum.map(fn {_position, entry} ->
-      InboxMessages.message(Map.put(entry, :texts, bodies(entry.detail, story.texts)), names)
+      InboxMessages.message(with_texts(entry, story.texts), names)
     end)
   end
 
-  defp bodies(detail, texts) do
-    for {field, id} <- detail,
-        String.ends_with?(field, "text_id"),
-        into: %{},
-        do: {field |> String.replace(~r/_?text_id$/, "") |> text_name(), texts[id]}
+  defp with_texts(entry, texts) do
+    for name <- WorkItemInboxEntry.__schema__(:associations), into: entry do
+      id = entry[:"#{name}_id"]
+      {name, id && %Text{body: texts[id]}}
+    end
   end
-
-  defp text_name(""), do: "text"
-  defp text_name(name), do: name
 
   test "receives its children's push back, commit, result and cancellation", ctx do
     story =

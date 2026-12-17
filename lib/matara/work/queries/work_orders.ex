@@ -61,11 +61,11 @@ defmodule Matara.Work.Queries.WorkOrders do
       limit: 1
     )
     |> Repo.all()
-    |> History.put_texts()
+    |> Repo.preload(:reasons_text)
     |> case do
       [entry] ->
         %{
-          reasons: entry.texts["reasons"],
+          reasons: entry.reasons_text && entry.reasons_text.body,
           round: entry.detail["round"],
           rounds: entry.detail["rounds"]
         }
@@ -230,6 +230,19 @@ defmodule Matara.Work.Queries.WorkOrders do
         to_state: entry.to_state,
         detail: entry.detail
       }
+  end
+
+  def with_texts(rows) do
+    seqs = Enum.map(rows, & &1.seq)
+
+    own =
+      from(entry in WorkOrderHistoryEntry, where: entry.seq in ^seqs)
+      |> Repo.all()
+      |> Map.new(&{&1.seq, &1})
+
+    rows
+    |> Enum.map(fn row -> own[row.seq] || struct!(WorkOrderHistoryEntry, row) end)
+    |> Repo.preload(WorkOrderHistoryEntry.__schema__(:associations))
   end
 
   def where_kinds(query, nil, _other_kinds), do: {:ok, query}

@@ -163,8 +163,6 @@ defmodule MataraWeb.WorkJson do
   defp answered_by(_ask), do: nil
 
   def history_entry(entry) do
-    detail = Map.merge(entry.detail, entry.texts || %{})
-
     %{
       id: entry.seq,
       seq: entry.seq,
@@ -173,11 +171,20 @@ defmodule MataraWeb.WorkJson do
       actor: entry.actor,
       work_order_id: id(entry.work_order_id),
       work_item_id: id(entry.work_item_id),
-      target_station_id: detail["target_station_id"] || detail["station_id"],
+      target_station_id: entry.detail["target_station_id"] || entry.detail["station_id"],
       from_state: entry.from_state,
       to_state: entry.to_state,
-      attempt: detail["attempt"] || 1,
-      detail: history_detail(detail)
+      attempt: entry.detail["attempt"] || 1,
+      ask_text: body(entry.ask_text),
+      answer: body(entry.answer_text),
+      reason: body(entry.reason_text),
+      reasons: body(entry.reasons_text),
+      reply: body(entry.reply_text),
+      request: body(entry.request_text),
+      acceptance: body(entry.acceptance_text),
+      result: body(entry.result_text),
+      understanding: body(entry.understanding_text),
+      detail: history_detail(entry.detail)
     }
   end
 
