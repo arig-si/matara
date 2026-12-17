@@ -20,7 +20,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
      ["work_order_id", "submitter", "designated customer"]},
     {"amend_work_order", ~w(work_order_id reply), ~w(title request acceptance), ["handoff"]},
     {"add_budget", ~w(work_order_id delta_nano), [], ["nanodollars", "spent_nano"]},
-    {"accept_work_order", ~w(work_order_id), [], ["in_review", "web UI"]},
+    {"accept_work_order", ~w(work_order_id), [], ["in_review"]},
     {"reject_work_order", ~w(work_order_id reason), [], ["in_review", "reason"]},
     {"cancel_work_order", ~w(work_order_id), ~w(reason), ["descendants"]}
   ]
