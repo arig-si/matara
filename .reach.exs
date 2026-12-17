@@ -4,25 +4,31 @@
     acp: ["ACP", "ACP.*"],
     json_rpc: ["JSONRPC", "JSONRPC.*"],
     event_sourcing: ["EventSourcing", "EventSourcing.*"],
-    platform: [
-      "Matara",
+    shared_domain: [
+      "Matara.Schema",
+      "Matara.Text",
+      "Matara.Input",
       "Matara.Configuration",
+      "Matara.Money"
+    ],
+    infrastructure: [
+      "Matara",
       "Matara.Environment",
       "Matara.Encryption",
       "Matara.Repo",
       "Matara.Mailer",
       "Matara.Swoosh.NullAdapter",
-      "Matara.Schema",
       "Matara.OpenApiSchema.*",
-      "Matara.Text",
-      "Matara.Input",
       "Matara.Page",
       "Matara.RateLimit"
     ],
     event_store: ["Matara.EventStore"],
-    access: [
-      "Matara.Access.*"
+    access_domain: [
+      "Matara.Access.Scope",
+      "Matara.Access.Principal",
+      "Matara.Access.AccessToken"
     ],
+    access_app: ["Matara.Access.Tokens"],
     accounts: [
       "Matara.Accounts",
       "Matara.Accounts.Policy",
@@ -45,14 +51,16 @@
       "Matara.Extensions",
       "Matara.Extensions.Policy"
     ],
-    floors: [
-      "Matara.Floors",
-      "Matara.Floors.Policy",
+    floors_domain: [
       "Matara.Floors.Floor",
-      "Matara.Floors.Secret",
       "Matara.Floors.FloorFile",
-      "Matara.Floors.UseCases.*",
+      "Matara.Floors.Secret",
+      "Matara.Floors.Policy",
       "Matara.Floors.Queries.*"
+    ],
+    floors_app: [
+      "Matara.Floors",
+      "Matara.Floors.UseCases.*"
     ],
     workbench_providers: ["Matara.WorkbenchProviders", "Matara.WorkbenchProviders.*"],
     revisions: [
@@ -91,8 +99,7 @@
       "Matara.Work.Text",
       "Matara.Work.Views.*",
       "Matara.Work.Worker",
-      "Matara.Work.WorkItemState",
-      "Matara.Money"
+      "Matara.Work.WorkItemState"
     ],
     runtime: [
       "Matara.Runtime",
@@ -123,24 +130,36 @@
       acp: [:json_rpc],
       json_rpc: [],
       event_sourcing: [],
-      platform: [],
-      event_store: [:event_sourcing, :platform],
-      access: [:platform],
-      accounts: [:platform, :access],
-      storage: [:platform, :access],
-      repositories: [:platform, :access, :storage],
-      extensions: [:platform, :access],
-      floors: [:platform, :access, :storage],
-      workbench_providers: [:platform, :access],
-      revisions: [:platform, :access, :storage, :extensions, :floors],
+      shared_domain: [],
+      infrastructure: [:shared_domain],
+      event_store: [:event_sourcing, :infrastructure],
+      access_domain: [:shared_domain],
+      access_app: [:infrastructure, :access_domain],
+      accounts: [:shared_domain, :infrastructure, :access_domain, :access_app],
+      storage: [:shared_domain, :infrastructure, :access_domain],
+      repositories: [:shared_domain, :infrastructure, :access_domain, :storage],
+      extensions: [:infrastructure, :access_domain],
+      floors_domain: [:shared_domain, :access_domain],
+      floors_app: [:shared_domain, :infrastructure, :access_domain, :storage, :floors_domain],
+      workbench_providers: [:shared_domain, :infrastructure, :access_domain, :access_app],
+      revisions: [
+        :shared_domain,
+        :infrastructure,
+        :access_domain,
+        :storage,
+        :extensions,
+        :floors_domain,
+        :floors_app
+      ],
       work_commands: [
         :event_sourcing,
-        :platform,
+        :shared_domain,
+        :infrastructure,
         :event_store,
-        :access,
+        :access_domain,
         :accounts,
         :repositories,
-        :floors,
+        :floors_app,
         :revisions,
         :work_projections,
         :work
@@ -148,57 +167,64 @@
       work_projections: [:event_sourcing, :accounts, :revisions, :work],
       work: [
         :event_sourcing,
-        :platform,
+        :shared_domain,
+        :infrastructure,
         :event_store,
-        :access,
+        :access_domain,
         :accounts,
         :storage,
-        :floors,
+        :floors_app,
         :revisions
       ],
       runtime: [
         :event_sourcing,
-        :platform,
+        :shared_domain,
+        :infrastructure,
         :event_store,
-        :access,
+        :access_domain,
+        :access_app,
         :accounts,
         :extensions,
-        :floors,
+        :floors_app,
         :revisions,
         :work_commands,
         :work
       ],
       cross_context: [
-        :platform,
-        :access,
+        :shared_domain,
+        :infrastructure,
+        :access_domain,
+        :access_app,
         :accounts,
         :repositories,
-        :floors,
+        :floors_domain,
+        :floors_app,
         :workbench_providers,
         :revisions,
         :work_commands,
         :runtime
       ],
       web: [
-        :platform,
-        :access,
+        :shared_domain,
+        :infrastructure,
+        :access_domain,
+        :access_app,
         :accounts,
         :repositories,
         :extensions,
-        :floors,
+        :floors_app,
         :workbench_providers,
         :revisions,
         :work_commands,
-        :work,
         :runtime,
         :cross_context
       ],
       ops: [
-        :platform,
+        :infrastructure,
         :event_store,
         :accounts,
         :extensions,
-        :floors,
+        :floors_app,
         :work_commands,
         :runtime,
         :web
@@ -213,6 +239,22 @@
          "EventSourcing.AggregateServer.*",
          "EventSourcing.AggregateSupervisor.execute"
        ], except: ["EventSourcing.*"]},
+      {[
+         "Matara.Access.Scope",
+         "Matara.Access.Principal",
+         "Matara.Access.AccessToken",
+         "Matara.Floors.Floor",
+         "Matara.Floors.FloorFile",
+         "Matara.Floors.Secret",
+         "Matara.Floors.Policy",
+         "Matara.Floors.Queries.*"
+       ],
+       [
+         "Phoenix.PubSub.*",
+         "Application.*_env",
+         "Application.*_env!",
+         "DateTime.utc_now"
+       ]},
       {"Matara.*.Projections.*", ["Matara.*.UseCases.*", "Matara.EventStore.*"]},
       {["MataraWeb", "MataraWeb.*", "Matara.CrossContext", "Matara.CrossContext.*"],
        [
