@@ -6359,6 +6359,10 @@ components:
     Event:
       additionalProperties: false
       properties:
+        acceptance:
+          maxLength: 20000
+          nullable: true
+          type: string
         actor:
           additionalProperties: false
           properties:
@@ -6380,6 +6384,10 @@ components:
             - kind
             - name
           type: object
+        answer:
+          maxLength: 20000
+          nullable: true
+          type: string
         at:
           format: date-time
           type: string
@@ -6432,6 +6440,26 @@ components:
             - approval_request_closed
             - approval_untranslatable
           type: string
+        reason:
+          maxLength: 20000
+          nullable: true
+          type: string
+        reasons:
+          maxLength: 20000
+          nullable: true
+          type: string
+        reply:
+          maxLength: 20000
+          nullable: true
+          type: string
+        request:
+          maxLength: 20000
+          nullable: true
+          type: string
+        result:
+          maxLength: 20000
+          nullable: true
+          type: string
         seq:
           format: int64
           maximum: 9223372036854775807
@@ -6439,6 +6467,10 @@ components:
           type: integer
         target_station_id:
           format: uuid
+          nullable: true
+          type: string
+        text:
+          maxLength: 20000
           nullable: true
           type: string
         to_state:
@@ -6452,6 +6484,10 @@ components:
             - cancelled
           nullable: true
           type: string
+        understanding:
+          maxLength: 20000
+          nullable: true
+          type: string
         work_item_id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
@@ -6459,16 +6495,25 @@ components:
           pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
       required:
+        - acceptance
         - actor
+        - answer
         - at
         - attempt
         - detail
         - from_state
         - id
         - kind
+        - reason
+        - reasons
+        - reply
+        - request
+        - result
         - seq
         - target_station_id
+        - text
         - to_state
+        - understanding
         - work_item_id
         - work_order_id
       type: object

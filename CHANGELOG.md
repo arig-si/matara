@@ -35,6 +35,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Return History texts as fields of each entry, no longer inside `detail` (#291)
 - Replace MATARA_FILES_DIR with MATARA_DATA_DIR; the old name still works for now (#286)
 - Declare the Floor's API schema and drop default_revision_number (#274)
 - Project Blockers in the background; clearing one and retrying wait for them (#271)
