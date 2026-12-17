@@ -35,6 +35,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Return only the Work Order from the Customer MCP's get_work_order, and remove its answer tool (#294)
 - Return History texts as fields of each entry, no longer inside `detail` (#291)
 - Show current names in a Work Order's History, and `[a deleted station]` or `[a deleted user]` (#290)
 - Replace MATARA_FILES_DIR with MATARA_DATA_DIR; the old name still works for now (#286)

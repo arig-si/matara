@@ -1,43 +1,37 @@
 defmodule MataraWeb.CustomerMcp.Tools.GetWorkOrder do
-  @moduledoc "Inspect a Work Order by work_order_id. Read root.commitment and the full root.result. In needs_you, use asks.data[].ask_id with answer to respond to a question or direction, reply to a push_back with amend_work_order, and handle a paused budget with add_budget. For review, inspect the result for the current attempt, then accept_work_order or reject_work_order. ApprovalRequests are decided in Matara's CLI, REST or web UI. trouble identifies affected Work Items. Each page has its own next_after."
+  @moduledoc "Get a Work Order by work_order_id: work_order_id, revision_id, floor_id, root_item_id, title, state, blocked, created_at, due_on, submitted_by, budget_nano, spent_nano, customer_id, request and acceptance."
 
   use Anubis.Server.Component, type: :tool
 
   import MataraWeb.CustomerMcp.ToolResponse, only: [tool_response: 2]
+  import MataraWeb.CustomerMcp.ToolScope, only: [refresh_scope: 1]
 
-  alias MataraWeb.CustomerMcp.Snapshot
+  alias Matara.Work
+  alias MataraWeb.WorkJson
 
   schema do
     field :work_order_id, :string,
       required: true,
       regex: ~r/^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$/,
       description: "Work Order id returned as work_order_id by create_work_order."
-
-    field :limit, :integer,
-      min: 1,
-      max: 100,
-      default: 50,
-      description: "Number of entries per page, from 1 to 100. Defaults to 50."
-
-    field :asks_after, :string,
-      regex: ~r/^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$/,
-      description: "Ask id from needs_you.asks.next_after. Exclusive cursor."
-
-    field :approvals_after, :string,
-      regex: ~r/^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/,
-      description:
-        "ApprovalRequest UUID from needs_you.approval_requests.next_after. Exclusive cursor."
-
-    field :trouble_after, :string,
-      regex: ~r/^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$/,
-      description: "Work Item id from trouble.next_after. Exclusive cursor."
   end
 
   @impl true
-  def execute(params, frame) do
-    result = Snapshot.get(frame.assigns.current_scope, params)
+  def execute(%{work_order_id: id}, frame) do
+    result =
+      with {:ok, scope} <- refresh_scope(frame.assigns.current_scope),
+           do: {:ok, payload(Work.get_work_order!(scope, id))}
+
     {:reply, tool_response(result, frame), frame}
   rescue
     Ecto.NoResultsError -> {:reply, tool_response({:error, :not_found}, frame), frame}
+  end
+
+  defp payload(work_order) do
+    detail = WorkJson.work_order_detail({work_order, false})
+
+    detail
+    |> Map.drop([:id, :approval_waiting])
+    |> Map.put(:work_order_id, detail.id)
   end
 end

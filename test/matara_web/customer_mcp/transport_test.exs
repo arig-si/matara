@@ -80,60 +80,6 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
              |> rpc(@path, "tools/list")
   end
 
-  test "a User discovers and answers a direction sent by the root Runner", %{client: client} do
-    {owner, token} = owner_fixture()
-    {runner_token, runner_path, order_id, root_id} = runner_fixture(owner, token)
-    runner = client |> bearer(runner_token) |> open_session(runner_path)
-    customer = client |> bearer(token) |> open_session(@path)
-    direction = "Use the signed release. Confirm when ready."
-
-    assert %{"isError" => false} =
-             rpc_result(runner, runner_path, "tools/call", %{
-               "name" => "ask",
-               "arguments" => %{"text" => direction, "wait" => true}
-             })
-
-    get_order = %{"name" => "get_work_order", "arguments" => %{"work_order_id" => order_id}}
-
-    assert %{
-             "isError" => false,
-             "structuredContent" => %{
-               "needs_you" => %{
-                 "asks" => %{
-                   "data" => [
-                     %{
-                       "ask_id" => ask_id,
-                       "work_item_id" => ^root_id,
-                       "text" => ^direction,
-                       "wait" => true,
-                       "state" => "open"
-                     }
-                   ],
-                   "next_after" => nil
-                 }
-               }
-             }
-           } = rpc_result(customer, @path, "tools/call", get_order)
-
-    assert %{
-             "isError" => false,
-             "structuredContent" => %{
-               "ask_id" => ^ask_id,
-               "state" => "answered",
-               "answer" => "Signed release ready."
-             }
-           } =
-             rpc_result(customer, @path, "tools/call", %{
-               "name" => "answer",
-               "arguments" => %{"ask_id" => ask_id, "answer" => "Signed release ready."}
-             })
-
-    assert %{
-             "isError" => false,
-             "structuredContent" => %{"needs_you" => %{"asks" => %{"data" => []}}}
-           } = rpc_result(customer, @path, "tools/call", get_order)
-  end
-
   test "every request requires a valid User bearer even with an existing session", %{
     client: client
   } do
@@ -376,8 +322,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
              "structuredContent" => %{
                "work_order_id" => ^order_id,
                "root_item_id" => ^root_id,
-               "state" => "in_handoff",
-               "needs_you" => %{"root" => nil}
+               "state" => "in_handoff"
              }
            } =
              rpc_result(session, @path, "tools/call", %{
