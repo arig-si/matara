@@ -163,7 +163,7 @@ defmodule MataraWeb.WorkJson do
   defp answered_by(_ask), do: nil
 
   def history_entry(entry) do
-    detail = Map.merge(entry.detail, entry.texts || %{})
+    detail = history_detail_with_texts(entry)
 
     %{
       id: entry.seq,
@@ -179,6 +179,12 @@ defmodule MataraWeb.WorkJson do
       attempt: detail["attempt"] || 1,
       detail: history_detail(detail)
     }
+  end
+
+  def history_detail_with_texts(entry) do
+    for {field, %{body: body}} <- Map.from_struct(entry), into: entry.detail do
+      {String.replace_suffix(Atom.to_string(field), "_text", ""), body}
+    end
   end
 
   defp history_detail(%{"attachments" => _} = detail) do

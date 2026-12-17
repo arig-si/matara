@@ -12,6 +12,7 @@ defmodule Matara.Work.Projections.Inbox.Updates do
   alias Matara.Work.Events.WorkItemPushedBack
   alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemReturned
+  alias Matara.Work.Text
   alias Matara.Work.WorkItemState
 
   @ended_states WorkItemState.ended()
@@ -86,18 +87,21 @@ defmodule Matara.Work.Projections.Inbox.Updates do
   defp entry(item, _event, _actor) when is_nil(item) or item.state in @ended_states, do: []
 
   defp entry(item, %type{} = event, actor) do
-    entry = %{
-      kind: Map.fetch!(@kinds, type),
-      actor: actor,
-      from_state: item.state,
-      detail: detail(event)
-    }
+    {text_ids, detail} = event |> Ecto.embedded_dump(:json) |> Text.split_ids()
+
+    entry =
+      Map.merge(text_ids, %{
+        kind: Map.fetch!(@kinds, type),
+        actor: actor,
+        from_state: item.state,
+        detail: stringify(detail)
+      })
 
     [{:add_entry, item.id, entry}]
   end
 
-  defp detail(event) do
-    for {field, value} <- Ecto.embedded_dump(event, :json),
+  defp stringify(detail) do
+    for {field, value} <- detail,
         not is_nil(value),
         into: %{},
         do: {to_string(field), value}

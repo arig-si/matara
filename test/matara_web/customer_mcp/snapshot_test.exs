@@ -466,7 +466,7 @@ defmodule MataraWeb.CustomerMcp.SnapshotTest do
 
     assert {1, _} =
              Repo.update_all(from(e in WorkOrderHistoryEntry, where: e.seq == ^pushed_back_seq),
-               set: [detail: %{}]
+               set: [detail: %{}, reasons_text_id: nil]
              )
 
     assert %{

@@ -44,6 +44,11 @@ defmodule Matara.Work.Text do
         do: id
   end
 
+  def split_ids(fields) do
+    {ids, rest} = Enum.split_with(fields, fn {field, _value} -> text_field?(field) end)
+    {Map.new(ids), Map.new(rest)}
+  end
+
   def insert(multi, event, texts) do
     case ids(event) do
       [] ->

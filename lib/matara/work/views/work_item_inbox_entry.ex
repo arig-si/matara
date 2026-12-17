@@ -3,6 +3,7 @@ defmodule Matara.Work.Views.WorkItemInboxEntry do
   use Ecto.Schema
 
   alias Matara.Work.Ids
+  alias Matara.Work.Text
   alias Matara.Work.WorkItemState
 
   @kinds [
@@ -27,7 +28,15 @@ defmodule Matara.Work.Views.WorkItemInboxEntry do
     field :actor_id, Ecto.UUID
     field :from_state, Ecto.Enum, values: WorkItemState.values()
     field :detail, :map
-    field :texts, :map, virtual: true
+    belongs_to :text, Text, type: Ecto.UUID
+    belongs_to :answer_text, Text, type: Ecto.UUID
+    belongs_to :reason_text, Text, type: Ecto.UUID
+    belongs_to :reasons_text, Text, type: Ecto.UUID
+    belongs_to :reply_text, Text, type: Ecto.UUID
+    belongs_to :request_text, Text, type: Ecto.UUID
+    belongs_to :acceptance_text, Text, type: Ecto.UUID
+    belongs_to :result_text, Text, type: Ecto.UUID
+    belongs_to :understanding_text, Text, type: Ecto.UUID
   end
 
   def actor_fields(nil), do: %{}

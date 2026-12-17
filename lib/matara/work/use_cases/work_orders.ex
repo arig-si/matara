@@ -100,8 +100,8 @@ defmodule Matara.Work.UseCases.WorkOrders do
          {:ok, page} <-
            query
            |> where([entry], entry.work_order_id == ^id)
-           |> Page.paginate_by_seq(page, direction(filters), &Map.put(&1, :texts, nil)) do
-      {:ok, %{page | data: History.put_texts(page.data)}}
+           |> Page.paginate_by_seq(page, direction(filters), &Function.identity/1) do
+      {:ok, %{page | data: Queries.WorkOrders.with_texts(page.data)}}
     end
   end
 

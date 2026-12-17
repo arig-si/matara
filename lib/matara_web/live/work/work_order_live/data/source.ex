@@ -6,6 +6,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
   alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Work.WorkOrderLive.Data.EventFacts
+  alias MataraWeb.WorkJson
 
   @page %{"limit" => 100}
 
@@ -142,7 +143,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
       work_item_id: to_string(entry.work_item_id),
       actor: entry.actor,
       to_state: entry.to_state,
-      detail: Map.merge(entry.detail, entry.texts)
+      detail: WorkJson.history_detail_with_texts(entry)
     }
   end
 

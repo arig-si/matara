@@ -14,6 +14,9 @@ defmodule Matara.Work.InboxMessages do
 
   def message(%{actor: actor} = entry, names), do: describe(entry, actor_name(actor, names))
 
+  defp body(nil), do: nil
+  defp body(text), do: text.body
+
   defp actor_name(nil, _names), do: ""
   defp actor_name(:you, _names), do: :you
 
@@ -22,7 +25,7 @@ defmodule Matara.Work.InboxMessages do
 
   defp actor_name({:user, _id} = actor, names), do: Map.get(names, actor) || "[a deleted user]"
 
-  defp describe(%{kind: :ask_asked, detail: detail, texts: texts}, actor) do
+  defp describe(%{kind: :ask_asked, detail: detail} = entry, actor) do
     ask_id = detail["ask_id"]
     waiting = if detail["wait"], do: " (they are waiting for your answer)", else: ""
 
@@ -31,36 +34,36 @@ defmodule Matara.Work.InboxMessages do
         do: "\n(regarding Ask #{detail["regarding_id"]})",
         else: ""
 
-    "Ask #{ask_id} from #{actor} about Work Item #{detail["work_item_id"]}#{waiting}:\n#{texts["text"]}" <>
+    "Ask #{ask_id} from #{actor} about Work Item #{detail["work_item_id"]}#{waiting}:\n#{entry.text.body}" <>
       regarding <> "\nAnswer it with answer(ask_id: \"#{ask_id}\", answer)."
   end
 
-  defp describe(%{kind: :ask_answered, detail: detail, texts: texts}, actor),
-    do: "Answer to your Ask #{detail["ask_id"]}, from #{actor}:\n#{texts["answer"]}"
+  defp describe(%{kind: :ask_answered, detail: detail} = entry, actor),
+    do: "Answer to your Ask #{detail["ask_id"]}, from #{actor}:\n#{entry.answer_text.body}"
 
-  defp describe(%{kind: :rejected, texts: texts}, actor),
-    do: "Your result was rejected by #{actor}. Reason:\n#{texts["reason"]}"
+  defp describe(%{kind: :rejected} = entry, actor),
+    do: "Your result was rejected by #{actor}. Reason:\n#{entry.reason_text.body}"
 
-  defp describe(%{kind: :returned, detail: detail, texts: texts}, actor),
+  defp describe(%{kind: :returned, detail: detail} = entry, actor),
     do:
-      "Result returned by #{actor} for Work Item #{detail["work_item_id"]}. Use accept(item_id) or reject(item_id, reason).\n#{texts["result"]}"
+      "Result returned by #{actor} for Work Item #{detail["work_item_id"]}. Use accept(item_id) or reject(item_id, reason).\n#{entry.result_text.body}"
 
   defp describe(%{kind: :budget_changed, detail: detail}, actor),
     do:
       "Your budget changed from #{Money.format(detail["old_nano"])} to #{Money.format(detail["new_nano"])} (by #{actor})."
 
-  defp describe(%{kind: :pushed_back, detail: detail, texts: texts}, actor) do
+  defp describe(%{kind: :pushed_back, detail: detail} = entry, actor) do
     id = detail["work_item_id"]
 
-    "#{actor} pushed back on Work Item #{id} (round #{detail["round"]} of #{detail["rounds"]}). Its reasons:\n#{texts["reasons"]}\n" <>
+    "#{actor} pushed back on Work Item #{id} (round #{detail["round"]} of #{detail["rounds"]}). Its reasons:\n#{entry.reasons_text.body}\n" <>
       "Reply with amend_work_item(item_id: \"#{id}\", reply, title?, request?, acceptance?), changing the item or keeping it as it is."
   end
 
-  defp describe(%{kind: :committed, detail: detail, texts: texts}, actor),
+  defp describe(%{kind: :committed, detail: detail} = entry, actor),
     do:
-      "#{actor} committed to Work Item #{detail["work_item_id"]}. Its understanding:\n#{texts["understanding"]}\nNothing needs acknowledging."
+      "#{actor} committed to Work Item #{detail["work_item_id"]}. Its understanding:\n#{entry.understanding_text.body}\nNothing needs acknowledging."
 
-  defp describe(%{kind: :amended, detail: detail, texts: texts} = entry, actor) do
+  defp describe(%{kind: :amended, detail: detail} = entry, actor) do
     pushed_back = if entry.from_state == :pushed_back, do: ", a reply to your push back", else: ""
 
     rounds =
@@ -71,18 +74,18 @@ defmodule Matara.Work.InboxMessages do
     changes =
       for {field, value} <- [
             title: detail["title"],
-            request: texts["request"],
-            acceptance: texts["acceptance"]
+            request: body(entry.request_text),
+            acceptance: body(entry.acceptance_text)
           ],
           not is_nil(value),
           do: "\nNew #{field}:\n#{value}"
 
-    "Your item was amended by #{actor}#{pushed_back}#{rounds}:\n#{texts["reply"]}" <>
+    "Your item was amended by #{actor}#{pushed_back}#{rounds}:\n#{entry.reply_text.body}" <>
       if(changes == [], do: "\nThe item is unchanged.", else: Enum.join(changes)) <>
       "\nReview it again, then commit_work_item or push_back."
   end
 
-  defp describe(%{kind: :cancelled, detail: detail, texts: texts}, actor) do
+  defp describe(%{kind: :cancelled, detail: detail} = entry, actor) do
     id = detail["work_item_id"]
 
     head =
@@ -90,7 +93,7 @@ defmodule Matara.Work.InboxMessages do
         do: "You cancelled Work Item #{id}.",
         else: "Work Item #{id} was cancelled by #{actor}."
 
-    reason = texts["reason"]
+    reason = body(entry.reason_text)
 
     reason =
       if String.trim(reason || "") == "",
