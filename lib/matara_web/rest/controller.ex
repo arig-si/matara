@@ -22,6 +22,8 @@ defmodule MataraWeb.Rest.Controller do
           with_private_body: 2
         ]
 
+      import MataraWeb.Rest.ViewHelpers, only: [as_data: 1, as_page: 1]
+
       action_fallback MataraWeb.Rest.V1.FallbackController
 
       def action(conn, _opts), do: MataraWeb.Rest.Controller.dispatch(conn, __MODULE__)

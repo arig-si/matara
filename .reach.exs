@@ -18,7 +18,6 @@
       "Matara.Repo",
       "Matara.Mailer",
       "Matara.Swoosh.NullAdapter",
-      "Matara.OpenApiSchema.*",
       "Matara.Page",
       "Matara.RateLimit"
     ],
@@ -56,7 +55,9 @@
       "Matara.Floors.FloorFile",
       "Matara.Floors.Secret",
       "Matara.Floors.Policy",
-      "Matara.Floors.Queries.*"
+      "Matara.Floors.Queries.*",
+      "Matara.OpenApiSchema.FloorRequest",
+      "Matara.OpenApiSchema.FloorResponse"
     ],
     floors_app: [
       "Matara.Floors",
@@ -75,7 +76,9 @@
       "Matara.Revisions.HarnessSettings",
       "Matara.Revisions.ExtensionData",
       "Matara.Revisions.UseCases.*",
-      "Matara.Revisions.Queries.*"
+      "Matara.Revisions.Queries.*",
+      "Matara.OpenApiSchema.StationGroupRequest",
+      "Matara.OpenApiSchema.StationGroupResponse"
     ],
     work_commands: [
       "Matara.Work",
@@ -212,6 +215,7 @@
         :accounts,
         :repositories,
         :extensions,
+        :floors_domain,
         :floors_app,
         :workbench_providers,
         :revisions,

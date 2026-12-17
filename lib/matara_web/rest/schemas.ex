@@ -2,6 +2,7 @@ defmodule MataraWeb.Rest.Schemas do
   @moduledoc false
   alias Matara.CrossContext
   alias Matara.Extensions.Extension
+  alias Matara.OpenApiSchema.FloorResponse
   alias Matara.OpenApiSchema.StationGroupResponse
   alias OpenApiSpex.Reference
   alias OpenApiSpex.Schema
@@ -67,17 +68,7 @@ defmodule MataraWeb.Rest.Schemas do
           id: id(),
           token: %Schema{type: :string, description: "Bearer credential returned only on issue."}
         }),
-      "Floor" =>
-        object(
-          %{
-            id: id(),
-            name: required_text(200),
-            default_revision_id: id(),
-            default_revision_number: integer(1),
-            top_group_name: key()
-          },
-          [:id, :name, :top_group_name]
-        ),
+      "Floor" => %{FloorResponse.schema() | additionalProperties: false},
       "WorkbenchProvider" => object(Map.put(workbench_provider_fields(), :id, id())),
       "WorkbenchProviderToken" => object(workbench_provider_token_fields()),
       "IssuedWorkbenchProviderToken" =>
