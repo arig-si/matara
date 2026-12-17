@@ -1,4 +1,4 @@
-defmodule Matara.Work.Projections.InboxUpdatesTest do
+defmodule Matara.Work.Projections.Inbox.UpdatesTest do
   use ExUnit.Case, async: true
 
   alias Matara.Work.Events.AskAnswered
@@ -7,7 +7,7 @@ defmodule Matara.Work.Projections.InboxUpdatesTest do
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Ids
   alias Matara.Work.InboxMessages
-  alias Matara.Work.Projections.InboxUpdates
+  alias Matara.Work.Projections.Inbox.Updates
   alias Matara.Work.WorkOrder
   alias Matara.WorkTexts
 
@@ -140,7 +140,7 @@ defmodule Matara.Work.Projections.InboxUpdatesTest do
     |> Enum.with_index(1)
     |> Enum.reduce(known, fn {event, position}, known ->
       event
-      |> InboxUpdates.updates_for(data(known, event))
+      |> Updates.updates_for(data(known, event))
       |> Enum.reduce(known, &apply_update(&2, position, &1))
     end)
   end
@@ -385,14 +385,14 @@ defmodule Matara.Work.Projections.InboxUpdatesTest do
 
     for %type{} = event <- story.events,
         type != WorkItemCreated,
-        do: assert(InboxUpdates.updates_for(event, %{}) == [])
+        do: assert(Updates.updates_for(event, %{}) == [])
 
     story = ask(ctx.story, ctx.child, :customer, "Which size?")
     ask_id = last_ask_id(story, ctx.child)
     story = act(story, :answer_ask, %{ask_id: ask_id, answer: "Large", answered_by_user_id: nil})
     answered = List.last(story.events)
 
-    assert InboxUpdates.updates_for(answered, %{}) == []
+    assert Updates.updates_for(answered, %{}) == []
   end
 
   test "receives each Blocker a child raises", ctx do

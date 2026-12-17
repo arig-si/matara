@@ -1,4 +1,4 @@
-defmodule Matara.Work.Projections.InboxUpdates do
+defmodule Matara.Work.Projections.Inbox.Updates do
   @moduledoc false
 
   alias Matara.Work.Events.AskAnswered

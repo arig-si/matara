@@ -9,7 +9,7 @@ defmodule Matara.Work.Projections.Inbox do
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Partition
-  alias Matara.Work.Projections.InboxUpdates
+  alias Matara.Work.Projections.Inbox.Updates
   alias Matara.Work.Views.WorkItemInbox
   alias Matara.Work.Views.WorkItemInboxAsk
   alias Matara.Work.Views.WorkItemInboxEntry
@@ -32,7 +32,7 @@ defmodule Matara.Work.Projections.Inbox do
 
   defp project(multi, {position, event}) do
     Multi.run(multi, :inbox, fn repo, _changes ->
-      updates = InboxUpdates.updates_for(event, fetch(repo, event))
+      updates = Updates.updates_for(event, fetch(repo, event))
       {:ok, Enum.flat_map(updates, &apply_update(repo, position, &1))}
     end)
   end
