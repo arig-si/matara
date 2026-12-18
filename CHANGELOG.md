@@ -31,8 +31,8 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Group the Orders list as Open and Ended, and drop the counts of Orders and Work Orders to act on from the top bar, the Floor list and the Floor page (#295)
-- Remove the Work Order page's section for open Asks, deliveries to review and push-backs, with its Gantt and timeline marks (#295)
+- Group the Orders list as Open and Ended; remove the counts from the top bar and the Floor pages (#295)
+- Remove the Work Order page's section for open Asks, deliveries and push-backs (#295)
 - Return only the Work Order from the Customer MCP's get_work_order, and remove its answer tool (#294)
 - Return History texts as fields of each entry, no longer inside `detail` (#291)
 - Show current names in a Work Order's History, and `[a deleted station]` or `[a deleted user]` (#290)
