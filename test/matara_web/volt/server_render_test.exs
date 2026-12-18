@@ -413,38 +413,6 @@ defmodule MataraWeb.Volt.ServerRenderTest do
       transcriptHref: "/items/child/transcript"
     }
 
-    needs_you = %{
-      asks: [
-        %{
-          id: "ask1",
-          station: "tester",
-          asked: %{datetime: "2026-12-02T11:00:00Z", label: "Just now", exact: "Dec 2"},
-          textSanitizedHtml: "<p>Which <em>pond</em>?</p>",
-          stoppedTitle: "Check it",
-          answerSanitizedHtml: nil,
-          error: "Write an answer before sending it."
-        }
-      ],
-      outOfBudget: %{spent: "$1.01", budget: "$1.00", paused: nil, stopped: ["builder"]},
-      delivery: %{
-        station: "builder",
-        attempt: 1,
-        returned: %{datetime: "2026-12-02T11:00:00Z", label: "Just now", exact: "Dec 2"},
-        acceptError: nil,
-        rejectError: "Say what should change before rejecting it."
-      },
-      pushedBack: %{
-        station: "builder",
-        pushed: %{datetime: "2026-12-02T11:00:00Z", label: "Just now", exact: "Dec 2"},
-        round: 1,
-        rounds: 5,
-        textSanitizedHtml: "<p>Which hostname?</p>",
-        title: "Ship it",
-        request: "Build it.",
-        error: nil
-      }
-    }
-
     moment = %{datetime: "2026-12-02T11:00:00Z", label: "Just now", exact: "Dec 2"}
 
     outcome = %{
@@ -484,7 +452,6 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     props = %{
       order: order,
       timeline: timeline,
-      needsYou: needs_you,
       outcome: outcome,
       request: request,
       item: drawer,
@@ -497,20 +464,10 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     assert html =~ ~s(href="/orders/o1?item=child")
     assert html =~ "<strong>all</strong>"
     assert html =~ "The agent gave up."
-    assert html =~ "tester asks"
-    assert html =~ "Which hostname?"
-    assert html =~ "Send back to the Floor"
-    assert html =~ "Delivered. Review the result."
-    assert html =~ ~s(href="#outcome")
     assert html =~ "All done."
     assert html =~ "Why you rejected it"
     assert html =~ "Build the thing."
     assert html =~ "Earlier round with the Floor"
-    assert html =~ "Say what should change before rejecting it."
-    assert html =~ "<em>pond</em>"
-    assert html =~ "Stopped until you answer: Check it"
-    assert html =~ "Write an answer before sending it."
-    assert html =~ "Stopped unfinished: builder"
     assert html =~ "lucide-paperclip"
     refute html =~ "drawer-backdrop"
     assert html =~ ~s(data-phx-link-state="replace")
@@ -620,7 +577,6 @@ defmodule MataraWeb.Volt.ServerRenderTest do
     props = %{
       order: order,
       timeline: nil,
-      needsYou: nil,
       item: nil,
       dialog: nil,
       error: nil,

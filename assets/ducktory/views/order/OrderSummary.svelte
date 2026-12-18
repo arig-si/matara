@@ -43,7 +43,6 @@
     Timestamp,
   } from '../../design-system'
   import { navigate } from '../shared/links'
-  import NeedsYou, { type NeedsYouProps } from './NeedsYou.svelte'
   import Outcome, { type OutcomeProps } from './Outcome.svelte'
   import Request, { type RequestProps } from './Request.svelte'
   import { timelineChart, type OrderTimelineProps } from './timeline'
@@ -52,7 +51,6 @@
   interface Props {
     order: OrderSummaryProps
     timeline: OrderTimelineProps | null
-    needsYou: NeedsYouProps | null
     outcome: OutcomeProps
     request: RequestProps
     item: WorkItemProps | null
@@ -64,16 +62,9 @@
     onCancelOrder: (reason: string) => Promise<unknown>
     onChangeBudget: (budget: string) => Promise<unknown>
     onCloseItem: () => void
-    onAnswerAsk: (id: string, answer: string) => Promise<{ sent: boolean } | undefined>
-    onClearAskError: (id: string) => void
-    onAcceptDelivery: () => Promise<{ sent: boolean } | undefined>
-    onRejectDelivery: (reason: string) => Promise<{ sent: boolean } | undefined>
-    onClearRejectError: () => void
-    onAmendRequest: (amendment: { reply: string; title: string; request: string }) => Promise<{ sent: boolean } | undefined>
-    onClearAmendError: () => void
   }
 
-  let { order, timeline, needsYou, outcome, request, item, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget, onCloseItem, onAnswerAsk, onClearAskError, onAcceptDelivery, onRejectDelivery, onClearRejectError, onAmendRequest, onClearAmendError }: Props = $props()
+  let { order, timeline, outcome, request, item, dialog, error, onOpenDialog, onCloseDialog, onClearError, onCancelOrder, onChangeBudget, onCloseItem }: Props = $props()
 
   const chart = $derived(timeline ? timelineChart(timeline, order.href, item?.id ?? null) : null)
 
@@ -123,19 +114,6 @@
       <Fact label="Work Items" value="{order.items.done} of {order.items.total} done" note={order.items.now ? `Now: ${order.items.now}` : undefined} />
     </Facts>
   </Card>
-
-  <NeedsYou
-    needs={needsYou}
-    onRaiseBudget={() => open('budget')}
-    onCancelOrder={() => open('cancel')}
-    {onAnswerAsk}
-    {onClearAskError}
-    {onAcceptDelivery}
-    {onRejectDelivery}
-    {onClearRejectError}
-    {onAmendRequest}
-    {onClearAmendError}
-  />
 
   <Outcome {outcome} />
 
