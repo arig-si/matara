@@ -100,30 +100,30 @@
       "Matara.Revisions",
       "Matara.Revisions.UseCases.*"
     ],
-    work_commands: [
+    work_domain: [
+      "Matara.Work.WorkOrder",
+      "Matara.Work.WorkOrder.*",
+      "Matara.Work.Events.*",
+      "Matara.Work.Codec",
+      "Matara.Work.Ids",
+      "Matara.Work.WorkItemState",
+      "Matara.Work.InboxMessages",
+      "Matara.Work.Text"
+    ],
+    work_app: [
       "Matara.Work",
       "Matara.Work.Supervisor",
       "Matara.Work.UseCases.*",
-      "Matara.Work.WorkOrder",
-      "Matara.Work.WorkOrder.*"
-    ],
-    work_projections: ["Matara.Work.Projections.*"],
-    work: [
-      "Matara.Work.AttachmentInput",
-      "Matara.Work.Codec",
-      "Matara.Work.Events.*",
+      "Matara.Work.Queries.*",
+      "Matara.Work.Projections.*",
       "Matara.Work.History",
-      "Matara.Work.Ids",
-      "Matara.Work.InboxMessages",
       "Matara.Work.Partition",
       "Matara.Work.Policy",
-      "Matara.Work.Queries.*",
-      "Matara.Work.Text",
       "Matara.Work.Views.*",
       "Matara.Work.Worker",
-      "Matara.Work.WorkItemState"
+      "Matara.Work.AttachmentInput"
     ],
-    runtime: [
+        runtime: [
       "Matara.Runtime",
       "Matara.Runtime.*"
     ],
@@ -198,29 +198,19 @@
         :floors_app,
         :revisions_domain
       ],
-      work_commands: [
+      work_domain: [:event_sourcing, :shared_domain, :access_domain],
+      work_app: [
         :event_sourcing,
         :shared_domain,
         :infrastructure,
         :event_store,
         :access_domain,
         :accounts_app,
+        :files_app,
         :repositories_app,
         :floors_app,
         :revisions_app,
-        :work_projections,
-        :work
-      ],
-      work_projections: [:event_sourcing, :work],
-      work: [
-        :event_sourcing,
-        :shared_domain,
-        :infrastructure,
-        :event_store,
-        :access_domain,
-        :files_app,
-        :floors_app,
-        :revisions_app
+        :work_domain
       ],
       runtime: [
         :event_sourcing,
@@ -234,8 +224,8 @@
         :extensions_app,
         :floors_app,
         :revisions_app,
-        :work_commands,
-        :work
+        :work_domain,
+        :work_app
       ],
       cross_context: [
         :shared_domain,
@@ -248,7 +238,7 @@
         :floors_app,
         :workbench_providers_app,
         :revisions_app,
-        :work_commands,
+        :work_app,
         :runtime
       ],
       web: [
@@ -267,7 +257,7 @@
         :workbench_providers_app,
         :revisions_domain,
         :revisions_app,
-        :work_commands,
+        :work_app,
         :runtime,
         :cross_context
       ],
@@ -277,7 +267,7 @@
         :accounts_app,
         :extensions_app,
         :floors_app,
-        :work_commands,
+        :work_app,
         :runtime,
         :web
       ]
@@ -324,7 +314,15 @@
          "Matara.Revisions.Queries.*",
          "Matara.WorkbenchProviders.WorkbenchProvider",
          "Matara.WorkbenchProviders.FloorGrant",
-         "Matara.WorkbenchProviders.WorkbenchProviderPrincipal"
+         "Matara.WorkbenchProviders.WorkbenchProviderPrincipal",
+         "Matara.Work.WorkOrder",
+         "Matara.Work.WorkOrder.*",
+         "Matara.Work.Events.*",
+         "Matara.Work.Codec",
+         "Matara.Work.Ids",
+         "Matara.Work.WorkItemState",
+         "Matara.Work.InboxMessages",
+         "Matara.Work.Text"
        ],
        [
          "Phoenix.PubSub.*",
