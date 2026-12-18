@@ -49,9 +49,11 @@
       "Matara.Files.Policy"
     ],
     files_app: ["Matara.Files"],
-    repositories: [
+    repositories_domain: ["Matara.Repositories.Repository"],
+    repositories_app: [
       "Matara.Repositories",
-      "Matara.Repositories.*"
+      "Matara.Repositories.GitStorage",
+      "Matara.Repositories.GitStorage.*"
     ],
     extensions_domain: [
       "Matara.Extensions.Extension",
@@ -165,7 +167,14 @@
       ],
       files_domain: [:shared_domain, :access_domain],
       files_app: [:infrastructure, :files_domain],
-      repositories: [:shared_domain, :infrastructure, :access_domain, :files_app],
+      repositories_domain: [:shared_domain, :access_domain],
+      repositories_app: [
+        :shared_domain,
+        :infrastructure,
+        :access_domain,
+        :files_app,
+        :repositories_domain
+      ],
       extensions_domain: [:access_domain],
       extensions_app: [:infrastructure, :extensions_domain],
       floors_domain: [:shared_domain, :access_domain],
@@ -196,7 +205,7 @@
         :event_store,
         :access_domain,
         :accounts_app,
-        :repositories,
+        :repositories_app,
         :floors_app,
         :revisions_app,
         :work_projections,
@@ -234,7 +243,7 @@
         :access_domain,
         :access_app,
         :accounts_app,
-        :repositories,
+        :repositories_app,
         :floors_domain,
         :floors_app,
         :workbench_providers_app,
@@ -249,7 +258,7 @@
         :access_app,
         :accounts_domain,
         :accounts_app,
-        :repositories,
+        :repositories_app,
         :extensions_domain,
         :extensions_app,
         :floors_domain,
@@ -300,6 +309,7 @@
          "Matara.Files.File",
          "Matara.Files.Upload",
          "Matara.Files.Policy",
+         "Matara.Repositories.Repository",
          "Matara.Extensions.Extension",
          "Matara.Extensions.Policy",
          "Matara.Revisions.Revision",
@@ -337,8 +347,6 @@
          "Matara.Work.*.*",
          "Matara.Revisions.*.*",
          "Matara.Floors.*.*",
-         "Matara.Revisions.stations",
-         "Matara.Revisions.revisions",
          "Matara.Floors.floors_including_deleted"
        ]}
     ]
