@@ -123,7 +123,7 @@
       "Matara.Work.Worker",
       "Matara.Work.AttachmentInput"
     ],
-        runtime: [
+    runtime: [
       "Matara.Runtime",
       "Matara.Runtime.*"
     ],
