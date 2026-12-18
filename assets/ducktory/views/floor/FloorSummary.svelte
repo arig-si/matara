@@ -5,7 +5,6 @@
     revisions: number
     stations: number
     open: number
-    needsYou: number
     editable: boolean
     floorsHref: string
   }
@@ -101,7 +100,7 @@
     <Facts>
       <Fact label="Revisions" value={String(floor.revisions)} />
       <Fact label="Stations in the default Revision" value={String(floor.stations)} />
-      <Fact label="Open Work Orders" value={String(floor.open)} note={floor.needsYou > 0 ? `${floor.needsYou} need you` : undefined} flagged={floor.needsYou > 0} />
+      <Fact label="Open Work Orders" value={String(floor.open)} />
     </Facts>
   </Card>
 

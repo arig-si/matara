@@ -13,12 +13,8 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Add the signed-out pages of the new UI at development routes (#236)
 - Add the password input to the new UI (#237)
 - Show the request and the outcome on the new Work Order page (#234)
-- Show one not-sent notice for each needs-you form on the new Work Order page (#232)
-- Amend a pushed-back request on the new Work Order page (#231)
-- Accept or reject a delivery on the new Work Order page (#230)
-- Answer an Ask on the new Work Order page (#229)
+- Show one not-sent notice for each form on the new Work Order page (#232)
 - Show settings, Skills and references on the new Floor page (#227)
-- Show what needs you on the new Work Order page (#228)
 - Show a Work Item's drawer on the new Work Order page (#223)
 - Show a Station in a drawer on the new Floor page (#222)
 - Let a Drawer open beside the page (#224)
@@ -35,6 +31,8 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Group the Orders list as Open and Ended; remove the counts from the top bar and the Floor pages (#295)
+- Remove the Work Order page's section for open Asks, deliveries and push-backs (#295)
 - Return only the Work Order from the Customer MCP's get_work_order, and remove its answer tool (#294)
 - Return History texts as fields of each entry, no longer inside `detail` (#291)
 - Show current names in a Work Order's History, and `[a deleted station]` or `[a deleted user]` (#290)

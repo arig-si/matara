@@ -37,6 +37,6 @@ defmodule Matara.Work.Queries.Asks do
   def open_addressed_by_work_order(%Scope{kind: :user} = scope) do
     from ask in open_addressed(scope),
       group_by: ask.work_order_id,
-      select: %{work_order_id: ask.work_order_id, count: count(), oldest_at: min(ask.asked_at)}
+      select: %{work_order_id: ask.work_order_id, count: count()}
   end
 end

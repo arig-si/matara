@@ -113,118 +113,14 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       assert is_integer(ended_at)
     end
 
-    test "shows a pause as time that waits for you", ctx do
+    test "says when a paused item was paused", ctx do
       commit(ctx.runner, ctx.order.root_item_id)
       work(ctx, ctx.runner, ctx.order.root_item_id)
       spend(ctx.runner, ctx.order.root_item_id, 1_010_000_000)
 
-      assert %{"items" => [%{"pausedAt" => paused_at, "needsYou" => [%{"to" => nil}]}]} =
-               timeline(open(ctx))
+      assert %{"items" => [%{"pausedAt" => paused_at}]} = timeline(open(ctx))
 
       assert is_integer(paused_at)
-    end
-  end
-
-  describe "what needs you" do
-    test "is empty when nothing waits", ctx do
-      assert %{
-               "asks" => [],
-               "outOfBudget" => nil,
-               "delivery" => nil,
-               "pushedBack" => nil
-             } = needs_you(open(ctx))
-    end
-
-    test "shows an open Ask live, with its markdown rendered", ctx do
-      root_id = ctx.order.root_item_id
-      commit(ctx.runner, root_id)
-      view = open(ctx)
-
-      {:ok, _} =
-        Work.post_ask(ctx.runner, root_id, %{"text" => "Which **release**?", "wait" => true})
-
-      settle(ctx)
-
-      assert %{
-               "asks" => [
-                 %{
-                   "station" => "builder",
-                   "textSanitizedHtml" => text,
-                   "stoppedTitle" => "Ship the page",
-                   "asked" => %{"datetime" => _}
-                 }
-               ]
-             } = needs_you(view)
-
-      assert text =~ "<strong>release</strong>"
-    end
-
-    test "shows that the budget is spent", ctx do
-      spend_after_commit(ctx, 1_010_000_000)
-
-      assert %{
-               "outOfBudget" => %{
-                 "spent" => "$1.01",
-                 "budget" => "$1.00",
-                 "stopped" => ["builder"],
-                 "paused" => %{"datetime" => _}
-               }
-             } = needs_you(open(ctx))
-    end
-
-    test "shows a delivery, and leaves its result to the outcome", ctx do
-      root_id = ctx.order.root_item_id
-      commit(ctx.runner, root_id)
-
-      {:ok, _} =
-        Work.act(ctx.runner, root_id, "return", %{
-          "result" => "# Done",
-          "attachments" => [%{"label" => "Notes", "url" => "https://example.com/notes"}]
-        })
-
-      view = open(ctx)
-
-      assert %{"delivery" => %{"station" => "builder", "attempt" => 1}} = needs_you(view)
-
-      assert %{
-               "status" => "delivered",
-               "attempt" => 1,
-               "delivered" => %{"datetime" => _},
-               "resultSanitizedHtml" => "<h3>Done</h3>" <> _,
-               "attachments" => [%{"label" => "Notes", "href" => "https://example.com/notes"}]
-             } = outcome(view)
-    end
-
-    test "shows what was pushed back", ctx do
-      {:ok, _} =
-        Work.act(ctx.runner, ctx.order.root_item_id, "push_back", %{"reasons" => "Which one?"})
-
-      assert %{
-               "pushedBack" => %{
-                 "station" => "builder",
-                 "round" => 1,
-                 "textSanitizedHtml" => "<p>Which one?</p>" <> _
-               }
-             } = needs_you(open(ctx))
-    end
-
-    test "is left out for someone who may only look", ctx do
-      conn = log_in_user(build_conn(), AcceptanceFixtures.user(:viewer))
-      spend_after_commit(ctx, 1_010_000_000)
-      settle(ctx)
-
-      {:ok, view, _html} = live(conn, ~p"/orders/#{ctx.order.id}")
-
-      assert props(view)["needsYou"] == nil
-    end
-
-    test "is left out once the Work Order has ended", ctx do
-      view = open(ctx)
-
-      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
-      settle(ctx)
-
-      assert needs_you(view) == nil
     end
   end
 
@@ -240,7 +136,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       deliver(ctx.runner, root_id, "First **try**")
       view = open(ctx)
 
-      render_hook(view, "reject_delivery", %{"reason" => "Add the links"})
+      {:ok, _} = Work.act(ctx.customer, root_id, "reject", %{"reason" => "Add the links"})
       settle(ctx)
 
       assert %{
@@ -260,7 +156,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
       deliver(ctx.runner, root_id, "Second try")
       settle(ctx)
-      render_hook(view, "accept_delivery", %{})
+      {:ok, _} = Work.act(ctx.customer, root_id, "accept", %{})
       settle(ctx)
 
       assert %{
@@ -285,16 +181,14 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   end
 
   describe "an ended Work Order" do
-    test "keeps the outcome and the request, with nothing left that needs you", ctx do
+    test "keeps the outcome and the request", ctx do
       root_id = ctx.order.root_item_id
       commit(ctx.runner, root_id)
       deliver(ctx.runner, root_id, "All done")
       view = open(ctx)
 
-      render_hook(view, "accept_delivery", %{})
+      {:ok, _} = Work.act(ctx.customer, root_id, "accept", %{})
       settle(ctx)
-
-      assert needs_you(view) == nil
 
       assert %{"status" => "accepted", "resultSanitizedHtml" => "<p>All done</p>" <> _} =
                outcome(view)
@@ -319,7 +213,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
       assert %{"rounds" => []} = request(view)
 
-      render_hook(view, "amend_request", %{"reply" => "The new one"})
+      {:ok, _} = Work.act(ctx.customer, root_id, "amend", %{"reply" => "The new one"})
       settle(ctx)
       commit(ctx.runner, root_id)
       settle(ctx)
@@ -338,362 +232,6 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
              } = request(view)
 
       assert asked =~ "<strong>one</strong>"
-    end
-  end
-
-  describe "answering an Ask" do
-    setup ctx do
-      commit(ctx.runner, ctx.order.root_item_id)
-
-      {:ok, ask} =
-        Work.post_ask(ctx.runner, ctx.order.root_item_id, %{
-          "text" => "Which release?",
-          "wait" => true
-        })
-
-      %{ask_id: to_string(ask.id)}
-    end
-
-    test "is not offered to a member who is not asked", ctx do
-      member = log_in_user(build_conn(), AcceptanceFixtures.user(:member))
-
-      assert %{"asks" => [_]} = needs_you(open(ctx))
-      assert %{"asks" => []} = needs_you(open(%{ctx | conn: member}))
-    end
-
-    test "sends the answer and keeps it on the card until something else changes", ctx do
-      view = open(ctx)
-
-      render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "The **next** one"})
-
-      assert %{"asks" => [%{"answerSanitizedHtml" => answer, "error" => nil}]} = needs_you(view)
-      assert answer =~ "<strong>next</strong>"
-      assert {:ok, %{data: [%{answer_text: %{body: "The **next** one"}}]}} = asks(ctx)
-
-      settle(ctx)
-      send(view.pid, :tick)
-      render(view)
-
-      assert %{"asks" => [%{"answerSanitizedHtml" => ^answer}]} = needs_you(view)
-
-      child(ctx.runner, ctx.order.root_item_id)
-      settle(ctx)
-
-      assert %{"asks" => []} = needs_you(view)
-    end
-
-    test "refuses a blank answer, until it is edited", ctx do
-      view = open(ctx)
-
-      render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "  "})
-
-      assert %{"asks" => [%{"error" => "Write an answer before sending it."}]} = needs_you(view)
-
-      render_hook(view, "clear_ask_error", %{"ask_id" => ctx.ask_id})
-
-      assert %{"asks" => [%{"error" => nil, "answerSanitizedHtml" => nil}]} = needs_you(view)
-    end
-
-    test "says so on the card when the Ask was answered elsewhere", ctx do
-      view = open(ctx)
-      {:ok, _, _version} = Work.answer_ask(ctx.customer, ctx.ask_id, %{"answer" => "Already"})
-
-      render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "Mine"})
-
-      assert %{"asks" => [%{"error" => "The answer could not be sent. Please try again."}]} =
-               needs_you(view)
-
-      settle(ctx)
-      send(view.pid, :tick)
-      render(view)
-
-      assert %{"asks" => []} = needs_you(view)
-      assert {:ok, %{data: [%{answer_text: %{body: "Already"}}]}} = asks(ctx)
-    end
-
-    test "sends one answer when it is sent twice", ctx do
-      view = open(ctx)
-
-      render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "First"})
-      assert_reply view, %{sent: true}
-
-      render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "Second"})
-      assert_reply view, %{sent: true}
-
-      assert %{"asks" => [%{"error" => nil}]} = needs_you(view)
-      assert {:ok, %{data: [%{answer_text: %{body: "First"}}]}} = asks(ctx)
-    end
-
-    test "is refused once the Work Order has ended", ctx do
-      view = open(ctx)
-      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
-
-      render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "Mine"})
-
-      assert_reply view, %{sent: false}
-      assert {:ok, %{data: [%{answer_text: nil}]}} = asks(ctx)
-    end
-
-    test "is refused to someone who may only look", ctx do
-      conn = log_in_user(build_conn(), AcceptanceFixtures.user(:viewer))
-      settle(ctx)
-      {:ok, view, _html} = live(conn, ~p"/orders/#{ctx.order.id}")
-
-      render_hook(view, "answer_ask", %{"ask_id" => ctx.ask_id, "answer" => "Mine"})
-
-      assert {:ok, %{data: [%{answer_text: nil}]}} = asks(ctx)
-    end
-  end
-
-  describe "reviewing a delivery" do
-    setup ctx do
-      commit(ctx.runner, ctx.order.root_item_id)
-      deliver(ctx.runner, ctx.order.root_item_id)
-      :ok
-    end
-
-    test "accepting ends the Work Order", ctx do
-      view = open(ctx)
-      assert %{"delivery" => %{"acceptError" => nil, "rejectError" => nil}} = needs_you(view)
-
-      render_hook(view, "accept_delivery", %{})
-      settle(ctx)
-
-      assert state(ctx) == "accepted"
-      assert needs_you(view) == nil
-    end
-
-    test "rejecting sends it back with the reason", ctx do
-      view = open(ctx)
-
-      render_hook(view, "reject_delivery", %{"reason" => "Add the links"})
-      settle(ctx)
-
-      assert state(ctx) == "in_work"
-      assert %{"delivery" => nil} = needs_you(view)
-    end
-
-    test "refuses a rejection without a reason, until it is edited", ctx do
-      view = open(ctx)
-
-      render_hook(view, "reject_delivery", %{"reason" => " "})
-
-      assert %{"delivery" => %{"rejectError" => "Say what should change before rejecting it."}} =
-               needs_you(view)
-
-      render_hook(view, "clear_reject_error", %{})
-
-      assert %{"delivery" => %{"rejectError" => nil}} = needs_you(view)
-      assert state(ctx) == "in_review"
-    end
-
-    test "sends nothing when the delivery was already decided", ctx do
-      view = open(ctx)
-
-      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "reject", %{"reason" => "No"})
-      settle(ctx)
-
-      render_hook(view, "accept_delivery", %{})
-
-      assert_reply view, %{sent: false}
-      assert state(ctx) == "in_work"
-      assert %{"delivery" => nil} = needs_you(view)
-    end
-
-    test "says so on the card when it was decided while still on screen", ctx do
-      view = open(ctx)
-      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "reject", %{"reason" => "No"})
-
-      render_hook(view, "accept_delivery", %{})
-
-      assert %{"delivery" => %{"acceptError" => "That could not be sent. Please try again."}} =
-               needs_you(view)
-
-      assert state(ctx) == "in_work"
-    end
-
-    test "does not carry an error over to the next attempt", ctx do
-      view = open(ctx)
-
-      render_hook(view, "reject_delivery", %{"reason" => " "})
-      assert %{"delivery" => %{"rejectError" => "Say what" <> _}} = needs_you(view)
-
-      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "reject", %{"reason" => "No"})
-      settle(ctx)
-      deliver(ctx.runner, ctx.order.root_item_id)
-      settle(ctx)
-
-      assert %{"delivery" => %{"attempt" => 2, "rejectError" => nil, "acceptError" => nil}} =
-               needs_you(view)
-    end
-
-    test "is refused once the Work Order has been cancelled", ctx do
-      view = open(ctx)
-      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
-
-      render_hook(view, "accept_delivery", %{})
-      assert_reply view, %{sent: false}
-      render_hook(view, "reject_delivery", %{"reason" => "Too late"})
-      assert_reply view, %{sent: false}
-      settle(ctx)
-
-      assert state(ctx) == "cancelled"
-      assert needs_you(view) == nil
-    end
-
-    test "leaves no error behind when a rejection is sent twice", ctx do
-      view = open(ctx)
-
-      render_hook(view, "reject_delivery", %{"reason" => "Add the links"})
-      assert_reply view, %{sent: true}
-
-      render_hook(view, "reject_delivery", %{"reason" => "Add the links"})
-      assert_reply view, %{sent: false}
-
-      settle(ctx)
-      deliver(ctx.runner, ctx.order.root_item_id)
-      settle(ctx)
-
-      assert %{"delivery" => %{"attempt" => 2, "rejectError" => nil}} = needs_you(view)
-    end
-
-    test "is refused to someone who may only look", ctx do
-      conn = log_in_user(build_conn(), AcceptanceFixtures.user(:viewer))
-      settle(ctx)
-      {:ok, view, _html} = live(conn, ~p"/orders/#{ctx.order.id}")
-
-      render_hook(view, "accept_delivery", %{})
-      render_hook(view, "reject_delivery", %{"reason" => "No"})
-
-      assert state(ctx) == "in_review"
-    end
-  end
-
-  describe "amending a pushed-back request" do
-    setup ctx do
-      {:ok, _} =
-        Work.act(ctx.runner, ctx.order.root_item_id, "push_back", %{"reasons" => "Which one?"})
-
-      :ok
-    end
-
-    test "sends the reply back to the Floor", ctx do
-      view = open(ctx)
-
-      assert %{
-               "pushedBack" => %{
-                 "title" => "Ship the page",
-                 "request" => "Build the page.",
-                 "error" => nil
-               }
-             } = needs_you(view)
-
-      render_hook(view, "amend_request", %{"reply" => "The new one"})
-      assert_reply view, %{sent: true}
-      settle(ctx)
-
-      assert state(ctx) == "in_handoff"
-      assert %{"pushedBack" => nil} = needs_you(view)
-      assert root(ctx).title == "Ship the page"
-    end
-
-    test "changes the title and request when they were edited", ctx do
-      view = open(ctx)
-
-      render_hook(view, "amend_request", %{
-        "reply" => "Better now",
-        "title" => "Ship the new page",
-        "request" => "   "
-      })
-
-      settle(ctx)
-
-      assert root(ctx).title == "Ship the new page"
-      assert {:ok, %{data: [item]}} = Work.list_work_items(ctx.customer, ctx.order.id, %{})
-      assert item.request_text.body == "Build the page."
-    end
-
-    test "refuses a blank reply, until it is edited", ctx do
-      view = open(ctx)
-
-      render_hook(view, "amend_request", %{"reply" => " "})
-
-      assert %{"pushedBack" => %{"error" => "Write a reply before sending it back."}} =
-               needs_you(view)
-
-      render_hook(view, "clear_amend_error", %{})
-
-      assert %{"pushedBack" => %{"error" => nil}} = needs_you(view)
-      assert state(ctx) == "pushed_back"
-    end
-
-    test "says so on the card when it was amended elsewhere while still on screen", ctx do
-      view = open(ctx)
-
-      {:ok, _} =
-        Work.act(ctx.customer, ctx.order.root_item_id, "amend", %{"reply" => "Already"})
-
-      render_hook(view, "amend_request", %{"reply" => "Mine"})
-
-      assert %{"pushedBack" => %{"error" => "That could not be sent. Please try again."}} =
-               needs_you(view)
-    end
-
-    test "does not carry an error over to the next round", ctx do
-      view = open(ctx)
-
-      render_hook(view, "amend_request", %{"reply" => " "})
-      assert %{"pushedBack" => %{"error" => "Write a reply" <> _}} = needs_you(view)
-
-      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "amend", %{"reply" => "Done"})
-      settle(ctx)
-
-      {:ok, _} =
-        Work.act(ctx.runner, ctx.order.root_item_id, "push_back", %{"reasons" => "Still?"})
-
-      settle(ctx)
-
-      assert %{"pushedBack" => %{"round" => 2, "error" => nil}} = needs_you(view)
-    end
-
-    test "is refused once the Work Order has been cancelled", ctx do
-      view = open(ctx)
-      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
-
-      render_hook(view, "amend_request", %{"reply" => "Too late"})
-      assert_reply view, %{sent: false}
-      settle(ctx)
-
-      assert state(ctx) == "cancelled"
-      assert needs_you(view) == nil
-    end
-
-    test "leaves no error behind when it is sent twice", ctx do
-      view = open(ctx)
-
-      render_hook(view, "amend_request", %{"reply" => "Once"})
-      assert_reply view, %{sent: true}
-
-      render_hook(view, "amend_request", %{"reply" => "Twice"})
-      assert_reply view, %{sent: false}
-      settle(ctx)
-
-      {:ok, _} =
-        Work.act(ctx.runner, ctx.order.root_item_id, "push_back", %{"reasons" => "Still?"})
-
-      settle(ctx)
-
-      assert %{"pushedBack" => %{"round" => 2, "error" => nil}} = needs_you(view)
-    end
-
-    test "is refused to someone who may only look", ctx do
-      conn = log_in_user(build_conn(), AcceptanceFixtures.user(:viewer))
-      settle(ctx)
-      {:ok, view, _html} = live(conn, ~p"/orders/#{ctx.order.id}")
-
-      render_hook(view, "amend_request", %{"reply" => "Mine"})
-
-      assert state(ctx) == "pushed_back"
     end
   end
 
@@ -935,13 +473,9 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
   defp item(view), do: props(view)["item"]
 
-  defp needs_you(view), do: props(view)["needsYou"]
-
   defp outcome(view), do: props(view)["outcome"]
 
   defp request(view), do: props(view)["request"]
-
-  defp asks(ctx), do: Work.list_asks(ctx.customer, ctx.order.id, %{})
 
   defp spend_after_commit(ctx, nano) do
     commit(ctx.runner, ctx.order.root_item_id)

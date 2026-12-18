@@ -2,7 +2,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Read do
   @moduledoc false
 
   alias MataraWeb.Work.WorkOrderLive.Data.Gantt
-  alias MataraWeb.Work.WorkOrderLive.Data.NeedsYou
   alias MataraWeb.Work.WorkOrderLive.Data.Outcome
   alias MataraWeb.Work.WorkOrderLive.Data.Request
   alias MataraWeb.Work.WorkOrderLive.Data.Source
@@ -14,7 +13,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Read do
       {:ok,
        %{
          summary: Summary.build(source),
-         needs_you: NeedsYou.build(source),
          outcome: Outcome.build(source),
          request: Request.build(source),
          gantt: Gantt.build(source),

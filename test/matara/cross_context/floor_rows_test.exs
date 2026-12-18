@@ -42,7 +42,7 @@ defmodule Matara.CrossContext.FloorRowsTest do
     assert second.station_count == 0
   end
 
-  test "counts the open Work Orders, those that need the user and the last submission", ctx do
+  test "counts the open Work Orders, and the last submission", ctx do
     alpha = floor(ctx.scope, "Alpha")
     beta = floor(ctx.scope, "Beta")
     add_station(ctx.scope, alpha.default_revision_id, "build")
@@ -65,10 +65,9 @@ defmodule Matara.CrossContext.FloorRowsTest do
     assert {:ok, %{data: [first, second]}} = CrossContext.list_floor_rows(ctx.scope, 10)
     assert first.id == alpha.id
     assert first.open == 2
-    assert first.needs_you == 1
     assert first.last_submitted_at == last.created_at
     assert second.id == beta.id
-    assert {second.open, second.needs_you, second.last_submitted_at} == {0, 0, nil}
+    assert {second.open, second.last_submitted_at} == {0, nil}
   end
 
   test "reads one more Floor than the limit to tell whether there are more", ctx do

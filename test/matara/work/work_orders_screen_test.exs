@@ -102,23 +102,19 @@ defmodule Matara.Work.WorkOrdersScreenTest do
     {Enum.map(data, & &1.title), more?}
   end
 
-  test "lists first what needs the user, then the other open ones, then the ended", ctx do
-    assert titles(ctx.member, 10) ==
-             {~w(asked reviewed pushed approval b a cancelled accepted), false}
-
-    assert titles(ctx.owner, 10) ==
-             {~w(asked approval pushed reviewed b a cancelled accepted), false}
-
-    assert titles(ctx.stranger, 10) ==
-             {~w(approval pushed reviewed asked b a cancelled accepted), false}
+  test "lists the open ones before the ended, the newest first", ctx do
+    for scope <- [ctx.member, ctx.owner, ctx.stranger] do
+      assert titles(scope, 10) ==
+               {~w(approval pushed reviewed asked b a cancelled accepted), false}
+    end
   end
 
   test "takes a limit and tells whether there are more", ctx do
-    assert titles(ctx.member, 3) == {~w(asked reviewed pushed), true}
-    assert titles(ctx.member, 5) == {~w(asked reviewed pushed approval b), true}
+    assert titles(ctx.member, 3) == {~w(approval pushed reviewed), true}
+    assert titles(ctx.member, 7) == {~w(approval pushed reviewed asked b a cancelled), true}
 
     assert titles(ctx.member, 8) ==
-             {~w(asked reviewed pushed approval b a cancelled accepted), false}
+             {~w(approval pushed reviewed asked b a cancelled accepted), false}
   end
 
   test "gives each Work Order what the screen shows", ctx do

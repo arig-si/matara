@@ -8,7 +8,7 @@
     title: string
     floorName: string
     state: OrderState
-    section: 'needs-you' | 'other-open' | 'ended'
+    section: 'open' | 'ended'
     askCount: number
     approvalCount: number
     created: Moment | null
@@ -50,7 +50,7 @@
 
   keepFocus(() => orders.map((order) => `${order.section}:${order.id}`).join())
 
-  const labels = { 'needs-you': 'Needs you', 'other-open': 'Other open', ended: 'Ended' } as const
+  const labels = { open: 'Open', ended: 'Ended' } as const
 
   const sections = $derived(
     (Object.keys(labels) as (keyof typeof labels)[])
@@ -67,7 +67,7 @@
     { label: 'Spend / Budget', align: 'right' as const, holds: 'value' as const },
   ]
 
-  const waiting = (count: number, one: string, many: string) => `Needs you · ${count} ${count === 1 ? one : many}`
+  const waiting = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 </script>
 
 {#snippet loadMore()}
@@ -86,7 +86,7 @@
   {:else}
     <Table label="Work Orders" {columns}>
       {#each sections as section (section.key)}
-        <TableSection tone={section.key === 'needs-you' ? 'attention' : 'secondary'}>
+        <TableSection tone="secondary">
           {#snippet heading()}{section.label}{/snippet}
           {#each section.orders as order (order.id)}
             <TableRow tone={order.section === 'ended' ? 'secondary' : undefined}>
@@ -102,10 +102,10 @@
                 {:else}
                   <StateBadge state={order.state} />
                 {/if}
-                {#if order.section === 'needs-you' && order.askCount > 0}
+                {#if order.section === 'open' && order.askCount > 0}
                   <SecondaryText class="mt-tight block whitespace-nowrap">{waiting(order.askCount, 'open Ask', 'open Asks')}</SecondaryText>
                 {/if}
-                {#if order.section === 'needs-you' && order.approvalCount > 0}
+                {#if order.section === 'open' && order.approvalCount > 0}
                   <SecondaryText class="mt-tight block whitespace-nowrap">{waiting(order.approvalCount, 'approval waiting', 'approvals waiting')}</SecondaryText>
                 {/if}
               </TableCell>

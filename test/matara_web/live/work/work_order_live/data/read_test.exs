@@ -46,7 +46,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
                slices.summary
 
       assert slices.summary.submitted_by =~ "@"
-      assert slices.needs_you.asks == []
       assert slices.outcome.status == :none
       refute slices.gantt.shown?
     end
@@ -90,12 +89,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
       slices = read(ctx, order)
 
-      assert [
-               %{text: "Which release?", stopped_title: "Ship the page"},
-               %{text: "Any colors?"} | _
-             ] =
-               slices.needs_you.asks
-
       assert slices.summary.phase.detail == "1 Ask waiting for your answer"
     end
   end
@@ -110,13 +103,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
                slices.summary.phase
 
       assert %{now: []} = slices.summary.items
-
-      assert %{
-               spent_nano: 1_010_000_000,
-               budget_nano: 1_000_000_000,
-               paused_at: %DateTime{},
-               stopped: ["builder"]
-             } = slices.needs_you.out_of_budget
 
       assert slices.summary.paused_at
     end
@@ -140,21 +126,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
                steps: 6,
                next: "Committed"
              } = slices.summary.phase
-
-      assert %{text: "Which one?", round: 1, title: "Ship the page", request: "Build the page."} =
-               slices.needs_you.pushed_back
-    end
-
-    test "has nothing to answer once the amendment is sent", ctx do
-      order = submit(ctx)
-      runner = runner(ctx, order.root_item_id)
-
-      {:ok, _} =
-        Work.act(runner, order.root_item_id, "push_back", %{"reasons" => "Which one?"})
-
-      {:ok, _} = Work.act(ctx.customer, order.root_item_id, "amend", %{"reply" => "This one."})
-
-      assert read(ctx, order).needs_you.pushed_back == nil
     end
   end
 
@@ -172,7 +143,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
                next: "Accepted"
              } = slices.summary.phase
 
-      assert %{result: "All done.", attempt: 1} = slices.needs_you.delivery
       assert %{status: :delivered, result: "All done.", decided_at: nil} = slices.outcome
     end
 
@@ -182,14 +152,11 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       {:ok, _} = Work.act(ctx.customer, order.root_item_id, "reject", %{"reason" => "Shorter"})
       slices = read(ctx, order)
 
-      assert slices.needs_you.delivery == nil
       assert [%{attempt: 1, decision: %{kind: :rejected}}] = slices.outcome.rejected
       assert %{state: "in_work", detail: "Second attempt"} = slices.summary.phase
 
       deliver(runner, order.root_item_id, "Second try.")
       slices = read(ctx, order)
-
-      assert %{attempt: 2} = slices.needs_you.delivery
 
       assert %{label: "Delivered", next: "Accepted"} = slices.summary.phase
 
@@ -198,7 +165,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
   end
 
   describe "an ended Work Order" do
-    test "accepted: all steps done, totals, no counters, nothing needs the customer", ctx do
+    test "accepted: all steps done, totals, no counters", ctx do
       {order, runner} = started(ctx)
       deliver(runner, order.root_item_id, "All done.")
       {:ok, _} = Work.act(ctx.customer, order.root_item_id, "accept", %{})
@@ -212,14 +179,11 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       assert %{now: []} = slices.summary.items
       assert %{status: :accepted, result: "All done.", attempt: 1} = slices.outcome
       assert %DateTime{} = slices.outcome.decided_at
-      assert slices.needs_you.delivery == nil
-      assert slices.needs_you.asks == []
-      assert slices.needs_you.out_of_budget == nil
       assert slices.gantt.now == nil
       assert %DateTime{} = slices.gantt.ended_at
     end
 
-    test "cancelled: stops at Cancelled with its reason and an open Ask no longer needs the customer",
+    test "cancelled: stops at Cancelled with its reason",
          ctx do
       {order, runner} = started(ctx)
 
@@ -235,7 +199,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
                slices.summary.phase
 
       assert %{status: :cancelled, cancel_reason: "Not needed"} = slices.outcome
-      assert slices.needs_you.asks == []
       assert slices.gantt.now == nil
       assert %{now: []} = slices.summary.items
     end

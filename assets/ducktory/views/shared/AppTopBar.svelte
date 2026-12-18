@@ -15,7 +15,7 @@
   import { navigate } from './links'
 
   interface Props {
-    links: { label: string; href: string; current: boolean; count: number }[]
+    links: { label: string; href: string; current: boolean }[]
     email: string | null
     homeHref: string
     settingsHref: string
@@ -28,12 +28,10 @@
   let logout = $state<HTMLFormElement>()
 
   const topBarLinks = $derived(
-    links.map(({ label, href, current, count }) => ({
+    links.map(({ label, href, current }) => ({
       label,
       link: navigate(href),
       current,
-      count,
-      countLabel: `Needs you: ${count}`,
     })),
   )
 </script>
