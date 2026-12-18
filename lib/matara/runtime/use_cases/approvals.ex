@@ -57,7 +57,8 @@ defmodule Matara.Runtime.UseCases.Approvals do
 
   def get_approval_request!(scope, id) do
     with {:ok, request} <- find_by_id(id),
-         true <- Bodyguard.permit?(Runtime, :get_approval_request, scope, request),
+         true <-
+           Bodyguard.permit?(Runtime, :get_approval_request, scope, authorized(scope, request)),
          {:ok, found} <- get(Queries.Approvals.answerable(scope), request.id) do
       found
     else
@@ -67,7 +68,13 @@ defmodule Matara.Runtime.UseCases.Approvals do
 
   def answer_approval_request(scope, id, attrs) do
     with {:ok, request} <- find_by_id(id),
-         :ok <- Bodyguard.permit(Runtime, :answer_approval_request, scope, request),
+         :ok <-
+           Bodyguard.permit(
+             Runtime,
+             :answer_approval_request,
+             scope,
+             authorized(scope, request)
+           ),
          do:
            answer(
              Queries.Approvals.answerable(scope),
@@ -473,6 +480,14 @@ defmodule Matara.Runtime.UseCases.Approvals do
       _ -> {:error, :not_found}
     end
   end
+
+  defp authorized(%Scope{kind: :user, role: role} = scope, request) when role != :owner,
+    do: %{request: request, customer?: customer?(scope, request)}
+
+  defp authorized(_scope, request), do: %{request: request, customer?: false}
+
+  defp customer?(scope, %{work_order_id: work_order_id}),
+    do: Work.customer_work_order_ids(scope, [work_order_id]) != []
 
   defp authorize_supplier(scope, action, work_item_id) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
