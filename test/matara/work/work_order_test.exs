@@ -4,7 +4,7 @@ defmodule Matara.Work.WorkOrderTest do
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.WorkOrder
 
   setup do

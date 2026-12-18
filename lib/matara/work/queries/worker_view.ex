@@ -7,7 +7,7 @@ defmodule Matara.Work.Queries.WorkerView do
   alias Matara.Floors
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.Queries
   alias Matara.Work.Views
   alias Matara.Work.WorkItemState

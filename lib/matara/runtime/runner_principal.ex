@@ -1,7 +1,7 @@
 defmodule Matara.Runtime.RunnerPrincipal do
   @moduledoc false
   alias Matara.Access.Principal
-  alias Matara.Work.Ids
+  alias Matara.Ids
 
   defstruct [:item_id]
 

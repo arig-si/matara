@@ -8,7 +8,7 @@ defmodule Matara.Work.WorkOrder.Ask do
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.AskClosed
-  alias Matara.Work.Ids
+  alias Matara.Ids
 
   @primary_key false
   embedded_schema do

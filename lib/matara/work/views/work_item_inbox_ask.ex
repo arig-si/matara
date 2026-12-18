@@ -2,7 +2,7 @@ defmodule Matara.Work.Views.WorkItemInboxAsk do
   @moduledoc false
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Ids
 
   @primary_key {:id, TypeID, prefix: Ids.ask_prefix(), type: :uuid}
   schema "work_item_inbox_asks" do

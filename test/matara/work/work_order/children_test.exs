@@ -3,7 +3,7 @@ defmodule Matara.Work.WorkOrder.ChildrenTest do
 
   alias Matara.Work.Events.WorkItemCancelled
   alias Matara.Work.Events.WorkItemCreated
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.WorkItem
   alias Matara.WorkTexts

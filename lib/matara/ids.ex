@@ -1,4 +1,4 @@
-defmodule Matara.Work.Ids do
+defmodule Matara.Ids do
   @moduledoc false
 
   def work_order_prefix, do: "wo"

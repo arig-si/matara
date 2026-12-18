@@ -4,7 +4,7 @@ defmodule Matara.Work.TextTest do
   alias Ecto.Multi
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemAmended
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.Text
 
   setup do

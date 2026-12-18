@@ -9,7 +9,8 @@
       "Matara.Text",
       "Matara.Input",
       "Matara.Configuration",
-      "Matara.Money"
+      "Matara.Money",
+      "Matara.Ids"
     ],
     infrastructure: [
       "Matara",
@@ -105,7 +106,6 @@
       "Matara.Work.WorkOrder.*",
       "Matara.Work.Events.*",
       "Matara.Work.Codec",
-      "Matara.Work.Ids",
       "Matara.Work.WorkItemState",
       "Matara.Work.InboxMessages",
       "Matara.Work.Text"
@@ -231,7 +231,7 @@
         :revisions_app,
         :work_domain
       ],
-      runtime_domain: [:event_sourcing, :shared_domain, :access_domain, :work_domain],
+      runtime_domain: [:event_sourcing, :shared_domain, :access_domain],
       runtime_app: [
         :event_sourcing,
         :shared_domain,
@@ -342,7 +342,6 @@
          "Matara.Work.WorkOrder.*",
          "Matara.Work.Events.*",
          "Matara.Work.Codec",
-         "Matara.Work.Ids",
          "Matara.Work.WorkItemState",
          "Matara.Work.InboxMessages",
          "Matara.Work.Text",
@@ -372,23 +371,7 @@
        ]},
       {["Matara.Runtime", "Matara.Runtime.*"],
        [
-         "Matara.Work.WorkOrder.*",
-         "Matara.Work.WorkOrder.*.*",
-         "Matara.Work.Events.*.*",
-         "Matara.Work.Codec.*",
-         "Matara.Work.WorkItemState.*",
-         "Matara.Work.InboxMessages.*",
-         "Matara.Work.Text.*",
-         "Matara.Work.Supervisor.*",
-         "Matara.Work.UseCases.*.*",
-         "Matara.Work.Queries.*.*",
-         "Matara.Work.Projections.*.*",
-         "Matara.Work.History.*",
-         "Matara.Work.Partition.*",
-         "Matara.Work.Policy.*",
-         "Matara.Work.Views.*.*",
-         "Matara.Work.Worker.*",
-         "Matara.Work.AttachmentInput.*",
+         "Matara.Work.*.*",
          "Matara.Revisions.*.*",
          "Matara.Floors.*.*",
          "Matara.Floors.floors_including_deleted"

@@ -9,7 +9,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   alias Matara.Floors.FloorFile
   alias Matara.Revisions
   alias Matara.Work
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.WorkSubscribers
   alias MataraWeb.CustomerMcp.Tools
   alias MataraWeb.WorkJson

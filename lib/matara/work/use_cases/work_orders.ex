@@ -13,7 +13,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
   alias Matara.Work
   alias Matara.Work.Codec
   alias Matara.Work.History
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.Partition
   alias Matara.Work.Queries
   alias Matara.Work.Text

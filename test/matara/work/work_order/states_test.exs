@@ -11,7 +11,7 @@ defmodule Matara.Work.WorkOrder.StatesTest do
   alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemResumed
   alias Matara.Work.Events.WorkItemReturned
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.WorkOrder
   alias Matara.WorkTexts
 

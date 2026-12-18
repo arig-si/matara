@@ -2,7 +2,7 @@ defmodule Matara.Runtime.TranscriptPart do
   @moduledoc false
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Ids
 
   @primary_key {:id, Ecto.UUID, autogenerate: false, read_after_writes: true}
   schema "work_item_transcript_parts" do

@@ -3,7 +3,7 @@ defmodule Matara.Runtime.Events.NotRespondingForgotten do
 
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Ids
 
   @primary_key false
   embedded_schema do

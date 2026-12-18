@@ -2,7 +2,7 @@ defmodule Matara.Work.Views.WorkItemInbox do
   @moduledoc false
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.WorkItemState
 
   @primary_key {:id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid}

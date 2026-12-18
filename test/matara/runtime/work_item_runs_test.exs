@@ -8,7 +8,7 @@ defmodule Matara.Runtime.WorkItemRunsTest do
   alias Matara.Runtime.Events.RunsBlocked
   alias Matara.Runtime.Events.RunsUnblocked
   alias Matara.Runtime.WorkItemRuns
-  alias Matara.Work.Ids
+  alias Matara.Ids
 
   @timeout 60_000
   @start ~U[2026-12-07 10:00:00.000000Z]

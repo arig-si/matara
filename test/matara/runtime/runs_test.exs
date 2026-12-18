@@ -74,7 +74,7 @@ defmodule Matara.Runtime.RunsTest do
         "supplier" => "wrapper"
       })
 
-    {:ok, child_id} = Matara.Work.Ids.parse_work_item_id(child)
+    {:ok, child_id} = Matara.Ids.parse_work_item_id(child)
     grandchild = to_string(hd(work_order.work_items[child_id].child_ids))
 
     subscribers =

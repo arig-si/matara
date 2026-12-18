@@ -4,7 +4,7 @@ defmodule Matara.Work.Text do
   use Ecto.Schema
 
   alias Ecto.Multi
-  alias Matara.Work.Ids
+  alias Matara.Ids
 
   @primary_key {:id, Ecto.UUID, autogenerate: false}
   schema "work_texts" do

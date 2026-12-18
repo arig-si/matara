@@ -6,7 +6,7 @@ defmodule Matara.Work.WorkOrder.PausedTest do
   alias Matara.Work.Events.WorkItemBudgetChanged
   alias Matara.Work.Events.WorkItemCancelled
   alias Matara.Work.Events.WorkItemSpendReported
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.WorkOrder
   alias Matara.WorkTexts
 

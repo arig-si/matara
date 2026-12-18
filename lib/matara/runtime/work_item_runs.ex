@@ -7,7 +7,7 @@ defmodule Matara.Runtime.WorkItemRuns do
   alias Matara.Runtime.Events.RunDecided
   alias Matara.Runtime.Events.RunsBlocked
   alias Matara.Runtime.Events.RunsUnblocked
-  alias Matara.Work.Ids
+  alias Matara.Ids
 
   @in_a_row 3
   @forget_after 10

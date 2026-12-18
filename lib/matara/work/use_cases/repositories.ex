@@ -6,7 +6,7 @@ defmodule Matara.Work.UseCases.Repositories do
   alias Matara.Repo
   alias Matara.Work
   alias Matara.Work.History
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.UseCases
   alias Matara.Work.Views
 

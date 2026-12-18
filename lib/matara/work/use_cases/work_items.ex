@@ -11,7 +11,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Events.Attachment
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.Queries
   alias Matara.Work.Text
   alias Matara.Work.UseCases

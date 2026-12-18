@@ -3,7 +3,7 @@ defmodule Matara.Runtime.RunnerPrincipalTest do
 
   alias Matara.Access.Principal
   alias Matara.Runtime.RunnerPrincipal
-  alias Matara.Work.Ids
+  alias Matara.Ids
 
   test "reads back the principal it writes" do
     runner = %RunnerPrincipal{item_id: Ids.new_work_item_id()}

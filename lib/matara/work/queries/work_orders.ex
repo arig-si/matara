@@ -9,7 +9,7 @@ defmodule Matara.Work.Queries.WorkOrders do
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Work.History
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.Queries
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItem

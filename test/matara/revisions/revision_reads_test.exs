@@ -8,7 +8,7 @@ defmodule Matara.Revisions.RevisionReadsTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
-  alias Matara.Work.Ids
+  alias Matara.Ids
 
   setup do
     scope = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))

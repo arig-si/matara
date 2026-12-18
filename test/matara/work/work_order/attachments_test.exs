@@ -4,7 +4,7 @@ defmodule Matara.Work.WorkOrder.AttachmentsTest do
   alias Matara.Work.Events.Attachment
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkItemReturned
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.WorkOrder
   alias Matara.WorkTexts
 

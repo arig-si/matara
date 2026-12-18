@@ -15,7 +15,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.Views.WorkItem
 
   setup do

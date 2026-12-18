@@ -18,7 +18,7 @@ defmodule Matara.Work.WorkOrder.WorkItem do
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Events.WorkItemWorkerAssigned
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.WorkItemState
 
   @primary_key false

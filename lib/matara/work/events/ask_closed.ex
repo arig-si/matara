@@ -3,7 +3,7 @@ defmodule Matara.Work.Events.AskClosed do
 
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Ids
 
   @primary_key false
   embedded_schema do

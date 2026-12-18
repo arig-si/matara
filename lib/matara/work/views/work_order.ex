@@ -7,7 +7,7 @@ defmodule Matara.Work.Views.WorkOrder do
   alias Ecto.Multi
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.Views.WorkItem
 
   @primary_key {:id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid}

@@ -2,7 +2,7 @@ defmodule Matara.Runtime.ApprovalRequest do
   @moduledoc false
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Ids
 
   @actions ~w(allow_once reject allow_for_work_item)
 

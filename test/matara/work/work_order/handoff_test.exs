@@ -7,7 +7,7 @@ defmodule Matara.Work.WorkOrder.HandoffTest do
   alias Matara.Work.Events.WorkItemPushedBack
   alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemReturned
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.WorkItem
   alias Matara.WorkTexts

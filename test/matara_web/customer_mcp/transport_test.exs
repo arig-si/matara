@@ -12,7 +12,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
       runtime_resource: 4
     ]
 
-  alias Matara.Work.Ids
+  alias Matara.Ids
 
   @path "/mcp"
   @protocol "2025-11-25"

@@ -9,7 +9,7 @@ defmodule Matara.Work.WorkOrder.BudgetTest do
   alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemResumed
   alias Matara.Work.Events.WorkItemSpendReported
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.WorkOrder
   alias Matara.WorkTexts
 

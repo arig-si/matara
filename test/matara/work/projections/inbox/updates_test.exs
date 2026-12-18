@@ -5,7 +5,7 @@ defmodule Matara.Work.Projections.Inbox.UpdatesTest do
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.BlockerRaised
   alias Matara.Work.Events.WorkItemCreated
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.InboxMessages
   alias Matara.Work.Projections.Inbox.Updates
   alias Matara.Work.Text

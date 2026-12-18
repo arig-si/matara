@@ -7,7 +7,7 @@ defmodule Matara.Work.Queries.WorkItemStates do
   alias Matara.Repo
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemCancelled
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkOrder
   alias Matara.Work.WorkItemState

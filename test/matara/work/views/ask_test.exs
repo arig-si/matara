@@ -6,7 +6,7 @@ defmodule Matara.Work.Views.AskTest do
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.AskClosed
   alias Matara.Work.Events.WorkItemAccepted
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.Views.Ask
 
   setup do

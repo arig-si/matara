@@ -11,7 +11,7 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
       runtime_fixture: 1
     ]
 
-  alias Matara.Work.Ids
+  alias Matara.Ids
 
   @path "/mcp"
   @protocol "2026-07-28"

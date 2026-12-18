@@ -7,7 +7,7 @@ defmodule Matara.Work.UseCases.Asks do
   alias Matara.Page
   alias Matara.Repo
   alias Matara.Work
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.Queries
   alias Matara.Work.Text
   alias Matara.Work.UseCases

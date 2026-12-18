@@ -16,7 +16,7 @@ defmodule Matara.Work.Views.WorkItemTest do
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.Views.WorkItem
 
   setup do
