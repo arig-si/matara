@@ -6,7 +6,6 @@ defmodule Matara.Work.Queries.Asks do
   alias Matara.Access.Scope
   alias Matara.Work.Queries
   alias Matara.Work.Views
-  alias Matara.Work.Worker
 
   def ask_recipient_name(%Views.Ask{asked_to_kind: :station, asked_to_id: id} = ask) do
     names = Queries.WorkOrders.station_names(ask.work_order_id)
@@ -14,16 +13,6 @@ defmodule Matara.Work.Queries.Asks do
   end
 
   def ask_recipient_name(%Views.Ask{asked_to_id: id}), do: "User #{id}"
-
-  def ask_addressed_to?(%{asked_to_kind: :user}, %Scope{kind: :user, role: :owner}), do: true
-
-  def ask_addressed_to?(%{asked_to_kind: :user} = ask, %Scope{kind: :user} = scope),
-    do: scope.subject_id == ask.asked_to_id
-
-  def ask_addressed_to?(%{asked_to_kind: :user}, _scope), do: false
-
-  def ask_addressed_to?(%{asked_to_kind: :station} = ask, scope),
-    do: Worker.worker_of?(ask.asked_to_work_item_id, scope)
 
   def addressed(query, %Scope{kind: :user, role: :owner}),
     do: where(query, [ask], ask.asked_to_kind == :user)

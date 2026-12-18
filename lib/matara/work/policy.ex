@@ -4,9 +4,8 @@ defmodule Matara.Work.Policy do
 
   import Matara.Access.Scope, only: [is_member: 1]
 
+  alias Matara.Access.Principal
   alias Matara.Access.Scope
-  alias Matara.Work.Queries
-  alias Matara.Work.Worker
 
   @item_reads %{
     get_work_item: "read",
@@ -77,7 +76,7 @@ defmodule Matara.Work.Policy do
   end
 
   def authorize(action, scope, item) when is_map_key(@worker_actions, action) do
-    Worker.worker?(item, scope) ||
+    worker?(item, scope) ||
       forbidden("Only the Worker of Work Item #{item.id} can #{@worker_actions[action]}")
   end
 
@@ -89,7 +88,7 @@ defmodule Matara.Work.Policy do
   def authorize(:clear_blocker, scope, _item) when is_member(scope), do: true
 
   def authorize(:clear_blocker, scope, item) do
-    (Worker.worker?(item, scope) or customer?(item, scope)) ||
+    (worker?(item, scope) or customer?(item, scope)) ||
       forbidden(
         "Only a member, the customer or the Worker of Work Item #{item.id} can clear its Blockers."
       )
@@ -103,34 +102,35 @@ defmodule Matara.Work.Policy do
   end
 
   def authorize(:post_ask, scope, item) do
-    (Worker.worker?(item, scope) or Worker.worker_of?(item.parent_id, scope)) ||
+    (worker?(item, scope) or worker_of?(item.parent_id, scope)) ||
       forbidden(
         "Only the Worker of Work Item #{item.id} or the Worker of its parent can ask about it."
       )
   end
 
-  def authorize(:list_repositories, scope, work_order),
-    do: order_reader(scope, work_order, "list the Repositories of")
+  def authorize(:list_repositories, scope, order),
+    do: order_reader(scope, order, "list the Repositories of")
 
-  def authorize(:push_repository, scope, work_order) do
-    Worker.works_in?(work_order.id, scope) ||
+  def authorize(:push_repository, scope, %{work_order: work_order, runner_item: runner_item}) do
+    works_in?(runner_item, work_order.id, scope) ||
       forbidden(
         "Only the Worker of a Work Item of Work Order #{work_order.id} can push to its " <>
           "Repositories."
       )
   end
 
-  def authorize(action, %Scope{kind: :user}, _work_order)
-      when is_map_key(@order_user_reads, action), do: true
+  def authorize(action, %Scope{kind: :user}, _order) when is_map_key(@order_user_reads, action),
+    do: true
 
-  def authorize(action, _scope, work_order) when is_map_key(@order_user_reads, action),
-    do: forbidden("Only a user can #{@order_user_reads[action]} Work Order #{work_order.id}.")
+  def authorize(action, _scope, %{work_order: work_order})
+      when is_map_key(@order_user_reads, action),
+      do: forbidden("Only a user can #{@order_user_reads[action]} Work Order #{work_order.id}.")
 
-  def authorize(action, scope, work_order) when is_map_key(@order_reads, action),
-    do: order_reader(scope, work_order, @order_reads[action])
+  def authorize(action, scope, order) when is_map_key(@order_reads, action),
+    do: order_reader(scope, order, @order_reads[action])
 
   def authorize(:answer, scope, ask) do
-    Queries.Asks.ask_addressed_to?(ask, scope) ||
+    ask_addressed_to?(ask, scope) ||
       forbidden("Ask #{ask.id} is not addressed to you.")
   end
 
@@ -138,15 +138,43 @@ defmodule Matara.Work.Policy do
 
   def customer?(%{parent_id: nil}, scope) when is_member(scope), do: true
   def customer?(%{parent_id: nil}, _scope), do: false
-  def customer?(%{parent_id: parent_id}, scope), do: Worker.worker_of?(parent_id, scope)
+  def customer?(%{parent_id: parent_id}, scope), do: worker_of?(parent_id, scope)
+
+  def principal(%Scope{principal: %Principal{} = principal}) do
+    {:ok, worker} = Principal.dump(principal)
+    worker
+  end
+
+  def principal(_scope), do: nil
+
+  def worker?(%{worker: worker}, scope) when is_binary(worker), do: worker == principal(scope)
+  def worker?(_item, _scope), do: false
+
+  def worker_of?(nil, _scope), do: false
+  def worker_of?(work_item_id, scope), do: principal(scope) == "runner:#{work_item_id}"
+
+  def ask_addressed_to?(%{asked_to_kind: :user}, %Scope{kind: :user, role: :owner}), do: true
+
+  def ask_addressed_to?(%{asked_to_kind: :user} = ask, %Scope{kind: :user} = scope),
+    do: scope.subject_id == ask.asked_to_id
+
+  def ask_addressed_to?(%{asked_to_kind: :user}, _scope), do: false
+
+  def ask_addressed_to?(%{asked_to_kind: :station} = ask, scope),
+    do: worker_of?(ask.asked_to_work_item_id, scope)
 
   defp reader?(_item, %Scope{kind: :user}), do: true
-  defp reader?(item, scope), do: Worker.worker?(item, scope)
+  defp reader?(item, scope), do: worker?(item, scope)
 
-  defp order_reader(%Scope{kind: :user}, _work_order, _verb), do: true
+  defp works_in?(%{worker: worker, work_order_id: order_id}, order_id, scope)
+       when is_binary(worker), do: worker == principal(scope)
 
-  defp order_reader(scope, work_order, verb) do
-    Worker.works_in?(work_order.id, scope) ||
+  defp works_in?(_runner_item, _work_order_id, _scope), do: false
+
+  defp order_reader(%Scope{kind: :user}, _order, _verb), do: true
+
+  defp order_reader(scope, %{work_order: work_order, runner_item: runner_item}, verb) do
+    works_in?(runner_item, work_order.id, scope) ||
       forbidden(
         "Only a user or the Worker of a Work Item of Work Order #{work_order.id} can #{verb} it."
       )

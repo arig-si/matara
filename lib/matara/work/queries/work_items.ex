@@ -3,6 +3,8 @@ defmodule Matara.Work.Queries.WorkItems do
 
   import Ecto.Query
 
+  alias Matara.Access.Principal
+  alias Matara.Access.Scope
   alias Matara.Ids
   alias Matara.Repo
   alias Matara.Work.Queries
@@ -23,6 +25,15 @@ defmodule Matara.Work.Queries.WorkItems do
       _ -> {:error, :not_found}
     end
   end
+
+  def runner_item(%Scope{kind: :runner, principal: %Principal{id: id}}) do
+    case find_item(id) do
+      {:ok, item} -> item
+      {:error, :not_found} -> nil
+    end
+  end
+
+  def runner_item(_scope), do: nil
 
   def blocker_raised?(id), do: Repo.exists?(where(Blocker, id: ^id))
 
