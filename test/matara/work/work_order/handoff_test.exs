@@ -1,13 +1,13 @@
 defmodule Matara.Work.WorkOrder.HandoffTest do
   use ExUnit.Case, async: true
 
+  alias Matara.Ids
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemAmended
   alias Matara.Work.Events.WorkItemCommitted
   alias Matara.Work.Events.WorkItemPushedBack
   alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemReturned
-  alias Matara.Ids
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.WorkItem
   alias Matara.WorkTexts

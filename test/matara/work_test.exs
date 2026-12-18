@@ -6,6 +6,7 @@ defmodule Matara.Work.WorkTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
+  alias Matara.Ids
   alias Matara.Revisions
   alias Matara.Revisions.Revision
   alias Matara.Work
@@ -27,7 +28,6 @@ defmodule Matara.Work.WorkTest do
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
-  alias Matara.Ids
   alias Matara.Work.Text
   alias Matara.Work.Views
   alias Matara.Work.WorkOrder

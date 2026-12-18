@@ -1,13 +1,13 @@
 defmodule Matara.Runtime.WorkItemRuns do
   @moduledoc false
 
+  alias Matara.Ids
   alias Matara.Runtime.Events.CrashesCounted
   alias Matara.Runtime.Events.NotResponding
   alias Matara.Runtime.Events.NotRespondingForgotten
   alias Matara.Runtime.Events.RunDecided
   alias Matara.Runtime.Events.RunsBlocked
   alias Matara.Runtime.Events.RunsUnblocked
-  alias Matara.Ids
 
   @in_a_row 3
   @forget_after 10

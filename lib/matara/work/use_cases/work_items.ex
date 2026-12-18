@@ -5,13 +5,13 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   alias Matara.Access.Scope
   alias Matara.Floors
+  alias Matara.Ids
   alias Matara.Page
   alias Matara.Repo
   alias Matara.Repositories
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Events.Attachment
-  alias Matara.Ids
   alias Matara.Work.Queries
   alias Matara.Work.Text
   alias Matara.Work.UseCases

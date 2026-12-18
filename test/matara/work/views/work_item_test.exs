@@ -2,6 +2,7 @@ defmodule Matara.Work.Views.WorkItemTest do
   use ExUnit.Case, async: true
 
   alias Ecto.Multi
+  alias Matara.Ids
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemAmended
   alias Matara.Work.Events.WorkItemBudgetChanged
@@ -16,7 +17,6 @@ defmodule Matara.Work.Views.WorkItemTest do
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
-  alias Matara.Ids
   alias Matara.Work.Views.WorkItem
 
   setup do

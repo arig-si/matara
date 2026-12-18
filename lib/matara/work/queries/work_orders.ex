@@ -5,11 +5,11 @@ defmodule Matara.Work.Queries.WorkOrders do
 
   alias Matara.Access.Scope
   alias Matara.Floors
+  alias Matara.Ids
   alias Matara.Input
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Work.History
-  alias Matara.Ids
   alias Matara.Work.Queries
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItem

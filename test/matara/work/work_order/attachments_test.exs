@@ -1,10 +1,10 @@
 defmodule Matara.Work.WorkOrder.AttachmentsTest do
   use ExUnit.Case, async: true
 
+  alias Matara.Ids
   alias Matara.Work.Events.Attachment
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkItemReturned
-  alias Matara.Ids
   alias Matara.Work.WorkOrder
   alias Matara.WorkTexts
 

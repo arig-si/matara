@@ -2,9 +2,9 @@ defmodule Matara.Work.TextTest do
   use ExUnit.Case, async: true
 
   alias Ecto.Multi
+  alias Matara.Ids
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemAmended
-  alias Matara.Ids
   alias Matara.Work.Text
 
   setup do

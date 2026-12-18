@@ -1,6 +1,7 @@
 defmodule Matara.Work.WorkOrder.BudgetTest do
   use ExUnit.Case, async: true
 
+  alias Matara.Ids
   alias Matara.Input
   alias Matara.Work.Events.WorkItemBudgetChanged
   alias Matara.Work.Events.WorkItemCommitted
@@ -9,7 +10,6 @@ defmodule Matara.Work.WorkOrder.BudgetTest do
   alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemResumed
   alias Matara.Work.Events.WorkItemSpendReported
-  alias Matara.Ids
   alias Matara.Work.WorkOrder
   alias Matara.WorkTexts
 

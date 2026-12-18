@@ -5,9 +5,9 @@ defmodule Matara.Work.Views.Blocker do
   import Ecto.Query
 
   alias Ecto.Multi
+  alias Matara.Ids
   alias Matara.Work.Events.BlockerCleared
   alias Matara.Work.Events.BlockerRaised
-  alias Matara.Ids
   alias Matara.Work.Text
 
   @primary_key {:id, TypeID, prefix: Ids.blocker_prefix(), type: :uuid}

@@ -4,9 +4,9 @@ defmodule Matara.Work.Views.WorkItemAttachment do
   use Ecto.Schema
 
   alias Ecto.Multi
+  alias Matara.Ids
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkItemReturned
-  alias Matara.Ids
 
   @primary_key false
   schema "work_item_attachment_views" do

@@ -6,6 +6,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
   alias EventSourcing.Aggregate
   alias Matara.Accounts
   alias Matara.EventStore
+  alias Matara.Ids
   alias Matara.Input
   alias Matara.Page
   alias Matara.Repo
@@ -13,7 +14,6 @@ defmodule Matara.Work.UseCases.WorkOrders do
   alias Matara.Work
   alias Matara.Work.Codec
   alias Matara.Work.History
-  alias Matara.Ids
   alias Matara.Work.Partition
   alias Matara.Work.Queries
   alias Matara.Work.Text

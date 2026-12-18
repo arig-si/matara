@@ -1,6 +1,7 @@
 defmodule Matara.Work.WorkOrder.StatesTest do
   use ExUnit.Case, async: true
 
+  alias Matara.Ids
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemAmended
   alias Matara.Work.Events.WorkItemCancelled
@@ -11,7 +12,6 @@ defmodule Matara.Work.WorkOrder.StatesTest do
   alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemResumed
   alias Matara.Work.Events.WorkItemReturned
-  alias Matara.Ids
   alias Matara.Work.WorkOrder
   alias Matara.WorkTexts
 

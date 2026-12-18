@@ -1,6 +1,7 @@
 defmodule Matara.Runtime.WorkItemRunsTest do
   use ExUnit.Case, async: true
 
+  alias Matara.Ids
   alias Matara.Runtime.Events.CrashesCounted
   alias Matara.Runtime.Events.NotResponding
   alias Matara.Runtime.Events.NotRespondingForgotten
@@ -8,7 +9,6 @@ defmodule Matara.Runtime.WorkItemRunsTest do
   alias Matara.Runtime.Events.RunsBlocked
   alias Matara.Runtime.Events.RunsUnblocked
   alias Matara.Runtime.WorkItemRuns
-  alias Matara.Ids
 
   @timeout 60_000
   @start ~U[2026-12-07 10:00:00.000000Z]

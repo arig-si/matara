@@ -3,6 +3,7 @@ defmodule Matara.Work.CodecTest do
 
   alias EventSourcing.EventData
   alias EventSourcing.RecordedEvent
+  alias Matara.Ids
   alias Matara.Work.Codec
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
@@ -22,7 +23,6 @@ defmodule Matara.Work.CodecTest do
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
-  alias Matara.Ids
 
   defp stored(%EventData{event_type: type, data: data}),
     do: %RecordedEvent{event_type: type, data: data |> Jason.encode!() |> Jason.decode!()}

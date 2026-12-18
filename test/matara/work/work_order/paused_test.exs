@@ -1,12 +1,12 @@
 defmodule Matara.Work.WorkOrder.PausedTest do
   use ExUnit.Case, async: true
 
+  alias Matara.Ids
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.WorkItemAmended
   alias Matara.Work.Events.WorkItemBudgetChanged
   alias Matara.Work.Events.WorkItemCancelled
   alias Matara.Work.Events.WorkItemSpendReported
-  alias Matara.Ids
   alias Matara.Work.WorkOrder
   alias Matara.WorkTexts
 

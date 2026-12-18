@@ -2,10 +2,10 @@ defmodule Matara.Work.Views.WorkOrderTest do
   use ExUnit.Case, async: true
 
   alias Ecto.Multi
+  alias Matara.Ids
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
-  alias Matara.Ids
   alias Matara.Work.Views.WorkOrder
 
   setup do

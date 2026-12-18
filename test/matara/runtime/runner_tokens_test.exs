@@ -12,10 +12,10 @@ defmodule Matara.Runtime.RunnerTokensTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
+  alias Matara.Ids
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
-  alias Matara.Ids
   alias Matara.Work.Views.WorkItem
 
   setup do
