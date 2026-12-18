@@ -108,6 +108,7 @@
       "Matara.Work.Codec",
       "Matara.Work.WorkItemState",
       "Matara.Work.InboxMessages",
+      "Matara.Work.Policy",
       "Matara.Work.Text"
     ],
     work_app: [
@@ -118,7 +119,6 @@
       "Matara.Work.Projections.*",
       "Matara.Work.History",
       "Matara.Work.Partition",
-      "Matara.Work.Policy",
       "Matara.Work.Views.*",
       "Matara.Work.Worker",
       "Matara.Work.AttachmentInput"
@@ -344,6 +344,7 @@
          "Matara.Work.Codec",
          "Matara.Work.WorkItemState",
          "Matara.Work.InboxMessages",
+         "Matara.Work.Policy",
          "Matara.Work.Text",
          "Matara.Runtime.WorkItemRuns",
          "Matara.Runtime.Events.*",

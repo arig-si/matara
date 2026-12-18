@@ -5,12 +5,13 @@ defmodule Matara.Work do
 
   alias Matara.Ids
   alias Matara.Work.AttachmentInput
+  alias Matara.Work.Policy
   alias Matara.Work.Queries
   alias Matara.Work.UseCases
   alias Matara.Work.WorkItemState
 
-  defdelegate authorize(action, scope, params), to: Matara.Work.Policy
-  defdelegate worker?(item, scope), to: Matara.Work.Worker
+  defdelegate authorize(action, scope, params), to: Policy
+  defdelegate worker?(item, scope), to: Policy
 
   defdelegate get_worker_view(scope, work_item_id), to: UseCases.WorkerViews
   defdelegate get_worker_wake(scope, work_item_id), to: UseCases.WorkerViews
@@ -56,7 +57,7 @@ defmodule Matara.Work do
   defdelegate list_asks(scope, work_order_id, page), to: UseCases.Asks
   defdelegate list_addressed_open_asks(scope, work_order_id, page), to: UseCases.Asks
   defdelegate ask_recipient_name(ask), to: Queries.Asks
-  defdelegate ask_addressed_to?(ask, scope), to: Queries.Asks
+  defdelegate ask_addressed_to?(ask, scope), to: Policy
 
   defdelegate submit_work_order(scope, attrs, opts \\ []), to: UseCases.WorkOrders
 
