@@ -7,7 +7,7 @@ defmodule Matara.Runtime.WorkItemRuns do
   alias Matara.Runtime.Events.RunDecided
   alias Matara.Runtime.Events.RunsBlocked
   alias Matara.Runtime.Events.RunsUnblocked
-  alias Matara.Work
+  alias Matara.Work.Ids
 
   @in_a_row 3
   @forget_after 10
@@ -201,7 +201,7 @@ defmodule Matara.Runtime.WorkItemRuns do
   defp blocked(runs, reason, detail, run) do
     %RunsBlocked{
       work_item_id: runs.work_item_id,
-      blocker_id: Work.new_blocker_id(),
+      blocker_id: Ids.new_blocker_id(),
       reason: reason,
       detail: detail,
       run: run
