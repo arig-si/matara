@@ -3,8 +3,8 @@ defmodule Matara.Work.Queries.WorkItems do
 
   import Ecto.Query
 
+  alias Matara.Ids
   alias Matara.Repo
-  alias Matara.Work.Ids
   alias Matara.Work.Queries
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItem

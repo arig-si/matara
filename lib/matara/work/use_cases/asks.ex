@@ -3,11 +3,11 @@ defmodule Matara.Work.UseCases.Asks do
 
   import Ecto.Query
 
+  alias Matara.Ids
   alias Matara.Input
   alias Matara.Page
   alias Matara.Repo
   alias Matara.Work
-  alias Matara.Work.Ids
   alias Matara.Work.Queries
   alias Matara.Work.Text
   alias Matara.Work.UseCases

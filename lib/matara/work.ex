@@ -3,8 +3,8 @@ defmodule Matara.Work do
 
   @behaviour Bodyguard.Policy
 
+  alias Matara.Ids
   alias Matara.Work.AttachmentInput
-  alias Matara.Work.Ids
   alias Matara.Work.Queries
   alias Matara.Work.UseCases
   alias Matara.Work.WorkItemState

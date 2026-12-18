@@ -9,12 +9,12 @@ defmodule Matara.CrossContext.RepositoriesTest do
   alias Matara.EventStore
   alias Matara.Files.Storage
   alias Matara.Floors
+  alias Matara.Ids
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Codec
   alias Matara.Work.Events.Attachment
   alias Matara.Work.Events.WorkItemReturned
-  alias Matara.Work.Ids
   alias Matara.Work.Projections
   alias Matara.Work.Views
   alias Matara.WorkSubscribers

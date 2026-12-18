@@ -2,7 +2,7 @@ defmodule Matara.Work.Views.WorkOrderHistoryEntry do
   @moduledoc false
   use Ecto.Schema
 
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.Text
 
   @primary_key {:seq, :id, autogenerate: true}

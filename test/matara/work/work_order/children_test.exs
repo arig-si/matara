@@ -1,9 +1,9 @@
 defmodule Matara.Work.WorkOrder.ChildrenTest do
   use ExUnit.Case, async: true
 
+  alias Matara.Ids
   alias Matara.Work.Events.WorkItemCancelled
   alias Matara.Work.Events.WorkItemCreated
-  alias Matara.Work.Ids
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.WorkItem
   alias Matara.WorkTexts

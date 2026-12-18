@@ -1,12 +1,12 @@
 defmodule Matara.Work.WorkOrder.AsksTest do
   use ExUnit.Case, async: true
 
+  alias Matara.Ids
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.AskClosed
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemCancelled
-  alias Matara.Work.Ids
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Ask
   alias Matara.WorkTexts

@@ -4,8 +4,8 @@ defmodule Matara.Work.WorkOrder.Params do
   import Ecto.Changeset
   import Matara.Text, only: [validate: 3, validate: 4]
 
+  alias Matara.Ids
   alias Matara.Input
-  alias Matara.Work.Ids
 
   @submit_work_order %{
     floor_id: Ecto.UUID,

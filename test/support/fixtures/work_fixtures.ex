@@ -7,12 +7,12 @@ defmodule Matara.WorkFixtures do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.Ids
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
-  alias Matara.Work.Ids
   alias Matara.Work.Views.WorkItem
 
   def floor_fixture(name \\ "Deliveries") do

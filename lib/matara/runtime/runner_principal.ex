@@ -1,7 +1,7 @@
 defmodule Matara.Runtime.RunnerPrincipal do
   @moduledoc false
   alias Matara.Access.Principal
-  alias Matara.Work
+  alias Matara.Ids
 
   defstruct [:item_id]
 
@@ -9,7 +9,7 @@ defmodule Matara.Runtime.RunnerPrincipal do
     do: %Principal{kind: "runner", id: "#{item_id}"}
 
   def from_principal(%Principal{kind: "runner", id: id}) do
-    case Work.parse_work_item_id(id) do
+    case Ids.parse_work_item_id(id) do
       {:ok, item_id} -> {:ok, %__MODULE__{item_id: item_id}}
       :error -> {:error, :invalid_work_item_id}
     end

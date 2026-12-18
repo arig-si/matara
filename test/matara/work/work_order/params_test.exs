@@ -226,7 +226,7 @@ defmodule Matara.Work.WorkOrder.ParamsTest do
       assert {:ok, %{text: "Which door?", wait: false, regarding_id: nil}} =
                Params.ask(%{"text" => "Which door?"})
 
-      id = Matara.Work.Ids.new_ask_id()
+      id = Matara.Ids.new_ask_id()
 
       assert {:ok, %{wait: true, regarding_id: ^id}} =
                Params.ask(%{

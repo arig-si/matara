@@ -17,7 +17,7 @@ defmodule Matara.DataCase do
   use ExUnit.CaseTemplate
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias Matara.Work.Ids
+  alias Matara.Ids
 
   using do
     quote do

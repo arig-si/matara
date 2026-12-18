@@ -141,7 +141,7 @@ defmodule Matara.Work.AttachmentsTest do
   describe "reading Files through Work Items" do
     test "a runner reads the Files of its own Work Item", ctx do
       {_work_order, _root, supplier} = submit(ctx)
-      stranger = stranger_scope(Matara.Work.Ids.new_work_item_id())
+      stranger = stranger_scope(Matara.Ids.new_work_item_id())
 
       assert readable?(supplier, ctx.floor.id, ctx.input)
       refute readable?(supplier, ctx.floor.id, ctx.other)

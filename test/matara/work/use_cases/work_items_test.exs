@@ -3,7 +3,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
   alias Matara.Access.Principal
   alias Matara.Access.Scope
-  alias Matara.Work.Ids
+  alias Matara.Ids
   alias Matara.Work.Policy
   alias Matara.Work.UseCases.WorkItems
   alias Matara.Work.WorkOrder.WorkItem

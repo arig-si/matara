@@ -9,7 +9,8 @@
       "Matara.Text",
       "Matara.Input",
       "Matara.Configuration",
-      "Matara.Money"
+      "Matara.Money",
+      "Matara.Ids"
     ],
     infrastructure: [
       "Matara",
@@ -105,7 +106,6 @@
       "Matara.Work.WorkOrder.*",
       "Matara.Work.Events.*",
       "Matara.Work.Codec",
-      "Matara.Work.Ids",
       "Matara.Work.WorkItemState",
       "Matara.Work.InboxMessages",
       "Matara.Work.Text"
@@ -123,9 +123,28 @@
       "Matara.Work.Worker",
       "Matara.Work.AttachmentInput"
     ],
-    runtime: [
+    runtime_domain: [
+      "Matara.Runtime.WorkItemRuns",
+      "Matara.Runtime.Events.*",
+      "Matara.Runtime.Codec",
+      "Matara.Runtime.ApprovalRequest",
+      "Matara.Runtime.TranscriptPart",
+      "Matara.Runtime.RunReport",
+      "Matara.Runtime.RunnerPrincipal"
+    ],
+    runtime_app: [
       "Matara.Runtime",
-      "Matara.Runtime.*"
+      "Matara.Runtime.Supervisor",
+      "Matara.Runtime.UseCases.*",
+      "Matara.Runtime.Queries.*",
+      "Matara.Runtime.EventHandlers.*",
+      "Matara.Runtime.Policy",
+      "Matara.Runtime.Views.*",
+      "Matara.Runtime.ApprovalHistory",
+      "Matara.Runtime.Partition",
+      "Matara.Runtime.RunStream",
+      "Matara.Runtime.Watch",
+      "Matara.Runtime.Workers.*"
     ],
     cross_context: [
       "Matara.CrossContext",
@@ -212,7 +231,8 @@
         :revisions_app,
         :work_domain
       ],
-      runtime: [
+      runtime_domain: [:event_sourcing, :shared_domain, :access_domain],
+      runtime_app: [
         :event_sourcing,
         :shared_domain,
         :infrastructure,
@@ -225,7 +245,8 @@
         :floors_app,
         :revisions_app,
         :work_domain,
-        :work_app
+        :work_app,
+        :runtime_domain
       ],
       cross_context: [
         :shared_domain,
@@ -239,7 +260,8 @@
         :workbench_providers_app,
         :revisions_app,
         :work_app,
-        :runtime
+        :runtime_domain,
+        :runtime_app
       ],
       web: [
         :shared_domain,
@@ -258,7 +280,8 @@
         :revisions_domain,
         :revisions_app,
         :work_app,
-        :runtime,
+        :runtime_domain,
+        :runtime_app,
         :cross_context
       ],
       ops: [
@@ -268,7 +291,7 @@
         :extensions_app,
         :floors_app,
         :work_app,
-        :runtime,
+        :runtime_app,
         :web
       ]
     ]
@@ -319,10 +342,16 @@
          "Matara.Work.WorkOrder.*",
          "Matara.Work.Events.*",
          "Matara.Work.Codec",
-         "Matara.Work.Ids",
          "Matara.Work.WorkItemState",
          "Matara.Work.InboxMessages",
-         "Matara.Work.Text"
+         "Matara.Work.Text",
+         "Matara.Runtime.WorkItemRuns",
+         "Matara.Runtime.Events.*",
+         "Matara.Runtime.Codec",
+         "Matara.Runtime.ApprovalRequest",
+         "Matara.Runtime.TranscriptPart",
+         "Matara.Runtime.RunReport",
+         "Matara.Runtime.RunnerPrincipal"
        ],
        [
          "Phoenix.PubSub.*",

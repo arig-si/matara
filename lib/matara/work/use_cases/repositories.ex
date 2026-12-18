@@ -3,10 +3,10 @@ defmodule Matara.Work.UseCases.Repositories do
 
   import Ecto.Query
 
+  alias Matara.Ids
   alias Matara.Repo
   alias Matara.Work
   alias Matara.Work.History
-  alias Matara.Work.Ids
   alias Matara.Work.UseCases
   alias Matara.Work.Views
 

@@ -118,7 +118,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
 
       assert {:ok, %{data: []}} =
                Runtime.list_approval_requests(ctx.member, %{
-                 "work_order_id" => to_string(Matara.Work.Ids.new_work_order_id())
+                 "work_order_id" => to_string(Matara.Ids.new_work_order_id())
                })
     end
 

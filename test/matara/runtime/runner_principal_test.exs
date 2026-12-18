@@ -2,8 +2,8 @@ defmodule Matara.Runtime.RunnerPrincipalTest do
   use ExUnit.Case, async: true
 
   alias Matara.Access.Principal
+  alias Matara.Ids
   alias Matara.Runtime.RunnerPrincipal
-  alias Matara.Work.Ids
 
   test "reads back the principal it writes" do
     runner = %RunnerPrincipal{item_id: Ids.new_work_item_id()}

@@ -5,6 +5,7 @@ defmodule Matara.Work.Views.WorkItem do
   import Ecto.Query
 
   alias Ecto.Multi
+  alias Matara.Ids
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemAmended
   alias Matara.Work.Events.WorkItemBudgetChanged
@@ -18,7 +19,6 @@ defmodule Matara.Work.Views.WorkItem do
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Events.WorkItemWorkerAssigned
-  alias Matara.Work.Ids
   alias Matara.Work.Text
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItemAttachment

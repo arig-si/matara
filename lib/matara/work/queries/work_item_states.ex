@@ -3,11 +3,11 @@ defmodule Matara.Work.Queries.WorkItemStates do
 
   import Ecto.Query
 
+  alias Matara.Ids
   alias Matara.Page
   alias Matara.Repo
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemCancelled
-  alias Matara.Work.Ids
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkOrder
   alias Matara.Work.WorkItemState
