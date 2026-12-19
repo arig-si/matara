@@ -32,10 +32,25 @@ defmodule Matara.Work.UseCases.WorkOrders do
   def get_work_order!(scope, id) do
     with {:ok, work_order} <- Queries.WorkOrders.fetch(id),
          true <- Bodyguard.permit?(Work, :get_work_order, scope, authorized(scope, work_order)) do
-      Repo.preload(work_order, root_work_item: @root_preloads)
+      preload_work_order(work_order)
     else
       _ -> raise Ecto.NoResultsError, queryable: Views.WorkOrder
     end
+  end
+
+  def preload_work_order(work_order, opts \\ [])
+
+  def preload_work_order(%Views.WorkOrder{} = work_order, opts) do
+    Repo.preload(work_order, preloads(Keyword.get(opts, :full, false)))
+  end
+
+  defp preloads(false), do: [root_work_item: @root_preloads]
+
+  defp preloads(true) do
+    [
+      work_items: Queries.WorkItems.preloads(),
+      asks: [:text, :answer_text]
+    ] ++ preloads(false)
   end
 
   def list_work_orders(scope, page) do

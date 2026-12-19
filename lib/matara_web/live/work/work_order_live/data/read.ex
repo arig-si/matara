@@ -11,7 +11,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Read do
 
   def read(scope, work_order_id, selected_work_item_id \\ nil) do
     work_order =
-      scope |> Work.get_work_order!(work_order_id) |> Work.preload([:work_items, :asks])
+      scope |> Work.get_work_order!(work_order_id) |> Work.preload_work_order(full: true)
 
     source = Source.load(scope, work_order, selected_work_item_id)
 

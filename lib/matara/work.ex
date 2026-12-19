@@ -4,7 +4,6 @@ defmodule Matara.Work do
   @behaviour Bodyguard.Policy
 
   alias Matara.Ids
-  alias Matara.Repo
   alias Matara.Work.AttachmentInput
   alias Matara.Work.Policy
   alias Matara.Work.Queries
@@ -33,12 +32,7 @@ defmodule Matara.Work do
 
   defdelegate get_work_order!(scope, id), to: UseCases.WorkOrders
 
-  @nested [work_items: Queries.WorkItems.preloads(), asks: [:text, :answer_text]]
-
-  def preload(record, associations),
-    do:
-      Repo.preload(record, for(name <- associations, do: {name, Keyword.get(@nested, name, [])}))
-
+  defdelegate preload_work_order(work_order, opts \\ []), to: UseCases.WorkOrders
   defdelegate list_work_orders(scope, page), to: UseCases.WorkOrders
   defdelegate list_screen_work_orders(scope, limit), to: UseCases.WorkOrders
   defdelegate list_screen_work_orders(scope, limit, other_waits), to: UseCases.WorkOrders

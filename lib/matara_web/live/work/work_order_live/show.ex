@@ -40,7 +40,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
     work_order =
       socket.assigns.current_scope
       |> Work.get_work_order!(id)
-      |> Work.preload([:work_items, :asks])
+      |> Work.preload_work_order(full: true)
 
     socket = assign(socket, item_id: params["item"])
 
@@ -178,7 +178,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
     work_order =
       socket.assigns.current_scope
       |> Work.get_work_order!(socket.assigns.work_order.id)
-      |> Work.preload([:work_items, :asks])
+      |> Work.preload_work_order(full: true)
 
     assign_read(socket, work_order)
   end
