@@ -48,8 +48,6 @@ defmodule Matara.Revisions.Policy do
 
   def authorize(action, %Scope{kind: :user}, _params) when action in @reference_reads, do: true
 
-  def authorize(:get_skill, scope, _params) when is_admin(scope), do: true
-
   def authorize(:list_skills, scope, _params) when is_admin(scope), do: true
 
   def authorize(:list_skills, _scope, _params),

@@ -63,11 +63,8 @@ defmodule Matara.Extensions do
     end
   end
 
-  def get_extension!(scope, identifier) do
-    if Bodyguard.permit?(__MODULE__, :get_extension, scope) and Extension.identifier?(identifier),
-      do: Repo.get!(Extension, identifier),
-      else: raise(Ecto.NoResultsError, queryable: Extension)
-  end
+  def get_extension!(scope, identifier),
+    do: Extension |> Extension.readable_by(scope) |> Repo.get!(identifier)
 
   def delete_extension(scope, %Extension{} = extension) do
     with :ok <- Bodyguard.permit(__MODULE__, :delete_extension, scope, extension),
