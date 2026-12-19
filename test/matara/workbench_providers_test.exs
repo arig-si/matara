@@ -79,28 +79,6 @@ defmodule Matara.WorkbenchProvidersTest do
       end
     end
 
-    test "change_workbench_provider/2 returns a workbench_provider changeset" do
-      workbench_provider = workbench_provider_fixture(@owner)
-
-      assert %Ecto.Changeset{} =
-               WorkbenchProviders.change_workbench_provider(@owner, workbench_provider)
-    end
-
-    test "change_workbench_provider/3 casts grants on a new provider without saving it" do
-      {:ok, floor} = Floors.create_floor(@owner, %{name: "Studio"})
-
-      changeset =
-        WorkbenchProviders.change_workbench_provider(@owner, %WorkbenchProvider{}, %{
-          "name" => "Home GPU",
-          "floor_grants" => [%{"floor_id" => floor.id}]
-        })
-
-      assert changeset.valid?
-      assert [%{floor_id: floor_id}] = apply_changes(changeset).floor_grants
-      assert floor_id == floor.id
-      assert WorkbenchProviders.list_workbench_providers(@owner) == []
-    end
-
     test "duplicate names return a changeset error" do
       provider = workbench_provider_fixture(@owner)
 
@@ -128,9 +106,6 @@ defmodule Matara.WorkbenchProvidersTest do
 
         assert {:error, :forbidden} =
                  WorkbenchProviders.delete_workbench_provider(scope, provider)
-
-        assert {:error, :forbidden} =
-                 WorkbenchProviders.change_workbench_provider(scope, provider)
       end
     end
   end

@@ -230,14 +230,6 @@ defmodule Matara.CrossContext do
     item
   end
 
-  def list_troubled_items(scope, order_id, page) do
-    with {:ok, page} <-
-           Work.list_troubled_work_items(scope, order_id, page, Runtime.troubled_work_item_ids()) do
-      runs = page.data |> Enum.map(& &1.id) |> Runtime.current_runs()
-      {:ok, %{page | data: Enum.map(page.data, &Map.put(&1, :run, runs[&1.id]))}}
-    end
-  end
-
   defp with_runs(items) do
     ids = Enum.map(items, & &1.id)
     runs = Runtime.current_runs(ids)

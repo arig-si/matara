@@ -13,10 +13,10 @@ defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
   plug :require_json_object
 
   def create(conn, scope, _params) do
-    case Runtime.raise_approval_request(scope, scope.subject_id, conn.body_params) do
-      {:ok, :created, record} -> respond(conn, {:ok, record}, :created)
-      {:ok, :existing, record} -> respond(conn, {:ok, record})
-      {:error, _} = error -> error
+    with {:ok, outcome, record} <-
+           Runtime.raise_approval_request(scope, scope.subject_id, conn.body_params) do
+      status = if(outcome == :created, do: :created, else: :ok)
+      respond(conn, {:ok, record}, status)
     end
   end
 

@@ -83,14 +83,6 @@ defmodule Matara.WorkbenchProviders do
          do: {:ok, token}
   end
 
-  def change_workbench_provider(scope, %WorkbenchProvider{} = workbench_provider, attrs \\ %{}) do
-    with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope) do
-      workbench_provider
-      |> Repo.preload(:floor_grants)
-      |> WorkbenchProvider.changeset(attrs)
-    end
-  end
-
   defp principal(%WorkbenchProvider{id: id}),
     do:
       WorkbenchProviderPrincipal.to_principal(%WorkbenchProviderPrincipal{

@@ -25,12 +25,6 @@ defmodule Matara.Runtime.Queries.Runs do
     do:
       Repo.get(CurrentRun, item.id) || %CurrentRun{id: item.id, work_order_id: item.work_order_id}
 
-  def troubled_work_item_ids do
-    from run in CurrentRun,
-      where: run.not_responding_count > 0 or run.state["value"] in ^["crashed", "waiting"],
-      select: run.id
-  end
-
   def current_run(work_item_id), do: Repo.get(CurrentRun, work_item_id)
 
   def current_runs(work_item_ids) do

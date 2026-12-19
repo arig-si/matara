@@ -43,7 +43,6 @@ defmodule Matara.Runtime do
   defdelegate list_approval_requests(scope, page), to: UseCases.Approvals
   defdelegate get_approval_request!(scope, id), to: UseCases.Approvals
   defdelegate answer_approval_request(scope, id, attrs), to: UseCases.Approvals
-  defdelegate list_waiting_approval_requests(scope, work_order_id, page), to: UseCases.Approvals
 
   defdelegate approvals_waiting_by_work_order(scope),
     to: Queries.Approvals,
@@ -60,7 +59,6 @@ defmodule Matara.Runtime do
   defdelegate subscribe_approval_work_orders, to: ApprovalHistory, as: :subscribe_work_orders
   defdelegate current_run(work_item_id), to: Queries.Runs
   defdelegate current_runs(work_item_ids), to: Queries.Runs
-  defdelegate troubled_work_item_ids, to: Queries.Runs
   defdelegate setup_output(current_run), to: Views.CurrentRun
   defdelegate parked_since(current_run), to: Views.CurrentRun
 end

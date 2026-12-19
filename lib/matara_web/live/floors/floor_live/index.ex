@@ -27,12 +27,7 @@ defmodule MataraWeb.Floors.FloorLive.Index do
 
   @impl true
   def handle_event("more", _params, socket) do
-    socket =
-      if socket.assigns.more?,
-        do: socket |> update(:limit, &(&1 + @page_size)) |> load(),
-        else: socket
-
-    {:noreply, socket}
+    {:noreply, socket |> update(:limit, &(&1 + @page_size)) |> load()}
   end
 
   @impl true
