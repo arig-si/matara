@@ -229,7 +229,6 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Removed
 
-- Remove public context functions nothing calls (#326)
 - Remove direct stream writes from the EventStore API (#257)
 - Drop the Work Item Profile change event (#206)
 - Stop sending the Run in the Runner's Work Item view (#198)
