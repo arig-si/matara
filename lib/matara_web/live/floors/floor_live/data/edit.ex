@@ -14,7 +14,6 @@ defmodule MataraWeb.Floors.FloorLive.Data.Edit do
            Revisions.list_floor_revisions(scope, floor.id, default.number, @revision_limit) do
       {:ok,
        clear(%{
-         floor_name: floor.name,
          name: floor.name,
          default_revision_id: floor.default_revision_id,
          revision_id: floor.default_revision_id,

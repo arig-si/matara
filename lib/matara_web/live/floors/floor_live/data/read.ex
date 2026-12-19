@@ -19,7 +19,7 @@ defmodule MataraWeb.Floors.FloorLive.Data.Read do
        %{
          floor: floor,
          summary: Summary.build(overview),
-         switch: Switch.build(floor_id, overview.default_revision_number, selected, tabs),
+         switch: Switch.build(overview.default_revision_number, selected, tabs),
          contents: Contents.build(contents),
          station: Contents.selected_station(contents, station_id)
        }}
