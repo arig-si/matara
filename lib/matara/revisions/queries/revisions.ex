@@ -7,8 +7,6 @@ defmodule Matara.Revisions.Queries.Revisions do
   alias Matara.Revisions.Station
   alias Matara.Revisions.StationGroup
 
-  def revisions, do: from(rev in Revision)
-
   def floor_revisions(floor_id), do: from(rev in Revision, where: rev.floor_id == ^floor_id)
 
   def floor_revision_by_number(floor_id, number),

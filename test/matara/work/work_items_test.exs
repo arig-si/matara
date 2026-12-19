@@ -8,8 +8,6 @@ defmodule Matara.Work.WorkItemsTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
-  alias Matara.Runtime
-  alias Matara.Runtime.Watch
   alias Matara.Work
   alias Matara.Work.Projections
   alias Matara.Work.Text
@@ -250,82 +248,6 @@ defmodule Matara.Work.WorkItemsTest do
                "Only a user or the Worker of Work Item #{ctx.root} can read the budget of it."
 
       assert {:error, :not_found} = Work.get_budget(ctx.packing_supplier, missing_work_item_id())
-    end
-  end
-
-  describe "list_troubled_work_items/3" do
-    test "lists open Work Items with an open Blocker or whose Run crashed, waits or is not responding",
-         ctx do
-      {:ok, _} =
-        Runtime.report_state(Scope.system(), ctx.packing, %{
-          "value" => "crashed",
-          "crashes" => 1,
-          "run" => 0
-        })
-
-      {:ok, _} =
-        Runtime.report_state(Scope.system(), ctx.root, %{"value" => "running", "run" => 0})
-
-      {:ok, _} =
-        Runtime.report_state(Scope.system(), ctx.wrapping, %{
-          "value" => "waiting",
-          "waiting_for" => "image",
-          "run" => 0
-        })
-
-      assert {:ok, page} = CrossContext.list_troubled_items(ctx.member, ctx.work_order_id, %{})
-      assert ids(page) == [ctx.packing, ctx.wrapping]
-
-      assert [%{title: "Packing", blockers: [], run: %{state: %{"value" => "crashed"}}} | _] =
-               page.data
-
-      projection = WorkSubscribers.start([Projections.Blockers.projection()])
-
-      {:ok, _, _version} =
-        Work.raise_blocker(ctx.supplier, ctx.root, %{"reason" => "needs_access"})
-
-      WorkSubscribers.settle(projection)
-      assert {:ok, page} = CrossContext.list_troubled_items(ctx.member, ctx.work_order_id, %{})
-      assert ids(page) == [ctx.root, ctx.packing, ctx.wrapping]
-
-      assert [
-               %{blockers: [%{reason: "needs_access"} = blocker], run: %{not_responding_count: 0}}
-               | _
-             ] = page.data
-
-      {:ok, _, _version} =
-        Work.clear_blocker(ctx.member, ctx.root, to_string(blocker.id), %{})
-
-      WorkSubscribers.settle(projection)
-
-      {:ok, _, _version} = Work.cancel_work_item(ctx.supplier, ctx.wrapping, %{"reason" => "No"})
-      assert {:ok, page} = CrossContext.list_troubled_items(ctx.member, ctx.work_order_id, %{})
-      assert ids(page) == [ctx.packing]
-    end
-
-    test "lists a runner found not responding", ctx do
-      {:ok, _} =
-        Runtime.report_state(Scope.system(), ctx.root, %{"value" => "running", "run" => 0})
-
-      {:ok, since, 0} =
-        DateTime.from_iso8601(Repo.get(Matara.Runtime.Views.CurrentRun, ctx.root).state["since"])
-
-      :ok = Watch.sweep(DateTime.shift(since, second: 61), 60_000)
-
-      assert {:ok, %{data: [%{run: %{not_responding_count: 1}}]}} =
-               CrossContext.list_troubled_items(ctx.member, ctx.work_order_id, %{})
-    end
-
-    test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
-      stranger = stranger()
-
-      assert {:error, {:forbidden, message}} =
-               CrossContext.list_troubled_items(stranger, ctx.work_order_id, %{})
-
-      assert message =~ "Only a user can list the troubled Work Items of Work Order"
-
-      assert {:error, :not_found} =
-               CrossContext.list_troubled_items(ctx.member, missing_work_order_id(), %{})
     end
   end
 

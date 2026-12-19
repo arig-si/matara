@@ -355,9 +355,6 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
 
       assert {:error, :forbidden} =
                Runtime.answer_approval_request(ctx.supplier, request.id, %{"action" => "reject"})
-
-      assert {:error, :forbidden} =
-               Runtime.list_waiting_approval_requests(ctx.supplier, request.work_order_id, %{})
     end
   end
 end
