@@ -13,6 +13,10 @@ defmodule Matara.Runtime.Policy do
 
   @impl true
   def authorize(:revoke_runner_token, scope, _params) when is_admin(scope), do: true
+
+  def authorize(:revoke_runner_token, _scope, _params),
+    do: forbidden("Only an owner or an admin can revoke a Runner token.")
+
   def authorize(:list_approval_requests, %Scope{kind: :user}, _params), do: true
   def authorize(:list_waiting_approval_requests, %Scope{kind: :user}, _work_order), do: true
 
