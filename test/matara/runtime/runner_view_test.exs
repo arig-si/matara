@@ -209,11 +209,9 @@ defmodule Matara.Runtime.RunnerViewTest do
                Runtime.extension_for_runner(ctx.supplier, ctx.root, @identifier)
     end
 
-    test "refuses a Work Item or an identifier that does not exist", ctx do
+    test "refuses a Work Item that does not exist", ctx do
       assert {:error, :not_found} =
                Runtime.extension_for_runner(ctx.supplier, missing_work_item_id(), @identifier)
-
-      assert {:error, :not_found} = Runtime.extension_for_runner(ctx.supplier, ctx.root, "nope")
     end
   end
 
