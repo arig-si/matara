@@ -1,6 +1,7 @@
 defmodule MataraWeb.Work.WorkOrderLive.Data.Read do
   @moduledoc false
 
+  alias Matara.Work
   alias MataraWeb.Work.WorkOrderLive.Data.Gantt
   alias MataraWeb.Work.WorkOrderLive.Data.Outcome
   alias MataraWeb.Work.WorkOrderLive.Data.Request
@@ -9,15 +10,14 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Read do
   alias MataraWeb.Work.WorkOrderLive.Data.WorkItem
 
   def read(scope, work_order_id, selected_work_item_id \\ nil) do
-    with {:ok, source} <- Source.load(scope, work_order_id, selected_work_item_id) do
-      {:ok,
-       %{
-         summary: Summary.build(source),
-         outcome: Outcome.build(source),
-         request: Request.build(source),
-         gantt: Gantt.build(source),
-         work_item: WorkItem.build(source)
-       }}
-    end
+    source = Source.load(scope, Work.get_work_order!(scope, work_order_id), selected_work_item_id)
+
+    %{
+      summary: Summary.build(source),
+      outcome: Outcome.build(source),
+      request: Request.build(source),
+      gantt: Gantt.build(source),
+      work_item: WorkItem.build(source)
+    }
   end
 end

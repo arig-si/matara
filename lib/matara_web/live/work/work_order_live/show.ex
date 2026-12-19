@@ -11,7 +11,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
   alias Matara.Work
   alias MataraWeb.Markdown
   alias MataraWeb.Moment
-  alias MataraWeb.Work.OrderNotFoundError
   alias MataraWeb.Work.WorkOrderLive.Data.Gantt
   alias MataraWeb.Work.WorkOrderLive.Data.Outcome
   alias MataraWeb.Work.WorkOrderLive.Data.Request
@@ -26,7 +25,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
   def mount(_params, _session, socket) do
     socket =
       assign(socket,
-        order_id: nil,
+        work_order: nil,
         item_id: nil,
         dialog: nil,
         error: nil,
@@ -38,12 +37,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
 
   @impl true
   def handle_params(%{"id" => id} = params, _uri, socket) do
-    socket = assign(socket, order_id: id, item_id: params["item"])
+    work_order = Work.get_work_order!(socket.assigns.current_scope, id)
+    socket = assign(socket, item_id: params["item"])
 
-    case read(socket) do
-      {:ok, read} -> {:noreply, socket |> assign_summary(read) |> follow()}
-      {:error, _reason} -> raise OrderNotFoundError
-    end
+    {:noreply, socket |> assign_read(work_order) |> follow()}
   end
 
   @impl true
@@ -65,20 +62,15 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
       {:ok, _item} ->
         {:noreply, socket |> assign(dialog: nil, error: nil) |> refresh()}
 
-      {:error, {:forbidden, message}} ->
+      {:error, {reason, message}} when reason in [:forbidden, :rule] ->
         {:noreply, assign(socket, error: message)}
-
-      _ ->
-        {:noreply,
-         assign(socket, error: "The Work Order could not be cancelled. Please try again.")}
     end
   end
 
   def handle_event("change_budget", %{"budget" => text}, socket) do
     summary = socket.assigns.summary
 
-    with nil <- summary.ended_at,
-         {:ok, nano} <- parse_budget(text, summary.spent_nano),
+    with {:ok, nano} <- parse_budget(text, summary.spent_nano),
          {:ok, _item} <-
            act(socket, "change_budget", %{"delta_nano" => nano - summary.budget_nano}) do
       {:noreply, socket |> assign(dialog: nil, error: nil) |> refresh()}
@@ -86,11 +78,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
       {:invalid, message} ->
         {:noreply, assign(socket, error: message)}
 
-      {:error, {:forbidden, message}} ->
+      {:error, {reason, message}} when reason in [:forbidden, :rule] ->
         {:noreply, assign(socket, error: message)}
-
-      _ ->
-        {:noreply, assign(socket, error: "The budget could not be changed. Please try again.")}
     end
   end
 
@@ -124,8 +113,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
   end
 
   defp refuse_onlookers(_event, _params, socket) do
-    %{current_scope: scope, summary: summary} = socket.assigns
-    root = %{id: summary.root_item_id, parent_id: nil}
+    %{current_scope: scope, work_order: work_order} = socket.assigns
+    root = %{id: work_order.root_work_item_id, parent_id: nil}
 
     if Bodyguard.permit?(Work, :change_budget, scope, root) do
       {:cont, socket}
@@ -138,9 +127,9 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
   end
 
   defp act(socket, action, attrs) do
-    %{current_scope: scope, summary: summary} = socket.assigns
+    %{current_scope: scope, work_order: work_order} = socket.assigns
 
-    CrossContext.act_on_item(scope, summary.root_item_id, action, attrs)
+    CrossContext.act_on_item(scope, work_order.root_work_item_id, action, attrs)
   end
 
   defp parse_budget(text, spent_nano) do
@@ -156,40 +145,30 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
     end
   end
 
-  defp read(%{assigns: %{current_scope: scope, order_id: id, item_id: item_id}}) do
-    with {:ok, source} <- Source.load(scope, id, item_id) do
-      {:ok,
-       %{
-         summary: Summary.build(source),
-         submitted_at: hd(source.events).at,
-         gantt: Gantt.build(source),
-         work_item: WorkItem.build(source),
-         outcome: Outcome.build(source),
-         request: Request.build(source)
-       }}
-    end
-  end
+  defp assign_read(socket, work_order) do
+    scope = socket.assigns.current_scope
+    source = Source.load(scope, work_order, socket.assigns.item_id)
+    summary = Summary.build(source)
+    gantt = Gantt.build(source)
 
-  defp refresh(socket) do
-    case read(socket) do
-      {:ok, read} -> assign_summary(socket, read)
-      {:error, _reason} -> close_dialog(socket)
-    end
-  end
-
-  defp assign_summary(socket, %{summary: summary} = read) do
     socket =
       socket
       |> assign(
+        work_order: work_order,
         summary: summary,
-        order: props(summary, read.submitted_at, socket.assigns.order_id),
-        timeline: timeline(read.gantt),
-        item: item(read.work_item),
+        order: props(summary, hd(source.events).at, work_order.id),
+        timeline: timeline(gantt),
+        item: item(WorkItem.build(source)),
         page_title: summary.title
       )
-      |> assign(outcome: outcome(read.outcome), request: request(read.request))
+      |> assign(outcome: outcome(Outcome.build(source)), request: request(Request.build(source)))
 
     if actionable?(summary), do: socket, else: close_dialog(socket)
+  end
+
+  defp refresh(socket) do
+    work_order = Work.get_work_order!(socket.assigns.current_scope, socket.assigns.work_order.id)
+    assign_read(socket, work_order)
   end
 
   defp close_dialog(socket), do: assign(socket, dialog: nil, error: nil)
@@ -200,7 +179,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
 
   defp follow(socket) do
     if connected?(socket) do
-      CrossContext.subscribe_history(socket.assigns.current_scope, socket.assigns.order_id)
+      CrossContext.subscribe_history(socket.assigns.current_scope, socket.assigns.work_order.id)
       socket |> assign(following?: true) |> tick_later()
     else
       socket

@@ -9,59 +9,48 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
 
   @page %{"limit" => 100}
 
-  def load(scope, work_order_id, selected_work_item_id) do
-    with {:ok, view} <- work_order(scope, work_order_id),
-         id = to_string(view.id),
-         {:ok, item_views} <- all(&Work.list_work_items(scope, id, &1)),
-         {:ok, ask_views} <- all(&Work.list_asks(scope, id, &1)),
-         {:ok, entries} <- history(scope, id) do
-      topology = Revisions.revision_topology(view.revision_id)
-      events = Enum.map(entries, &event/1)
-      blocks = EventFacts.blocks(events)
-      items = Enum.map(item_views, &item/1)
-      asks = Enum.map(ask_views, &ask(&1, scope))
-      order = order(view, items)
-      runs = item_views |> Enum.map(& &1.id) |> Runtime.current_runs()
-      stretches = events |> EventFacts.stretches() |> put_working(item_views, runs)
+  def load(scope, view, selected_work_item_id) do
+    id = to_string(view.id)
+    item_views = all(&Work.list_work_items(scope, id, &1))
+    ask_views = all(&Work.list_asks(scope, id, &1))
+    entries = history(scope, id)
 
-      {:ok,
-       %{
-         order: order,
-         floor: topology.floor,
-         station_names: topology.names,
-         items: items,
-         root: Enum.find(items, &(&1.id == order.root_item_id)),
-         asks: asks,
-         actionable?:
-           Bodyguard.permit?(Work, :change_budget, scope, %{
-             id: order.root_item_id,
-             parent_id: nil
-           }),
-         open_customer_asks:
-           for(
-             ask <- asks,
-             ask.state == "open" and ask.addressed?,
-             do: ask
-           ),
-         events: events,
-         stretches: stretches,
-         ask_log: EventFacts.ask_log(events),
-         send_backs: EventFacts.send_backs(events),
-         push_backs: EventFacts.push_backs(events, order.root_item_id),
-         blocks: blocks,
-         deliveries: EventFacts.deliveries(events, order.root_item_id),
-         selected: selected(items, selected_work_item_id)
-       }}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
+    topology = Revisions.revision_topology(view.revision_id)
+    events = Enum.map(entries, &event/1)
+    blocks = EventFacts.blocks(events)
+    items = Enum.map(item_views, &item/1)
+    asks = Enum.map(ask_views, &ask(&1, scope))
+    order = order(view, items)
+    runs = item_views |> Enum.map(& &1.id) |> Runtime.current_runs()
+    stretches = events |> EventFacts.stretches() |> put_working(item_views, runs)
 
-  # A screen that is already open keeps its page when a read stops finding the Work Order.
-  defp work_order(scope, id) do
-    {:ok, Work.get_work_order!(scope, id)}
-  rescue
-    Ecto.NoResultsError -> {:error, :not_found}
+    %{
+      order: order,
+      floor: topology.floor,
+      station_names: topology.names,
+      items: items,
+      root: Enum.find(items, &(&1.id == order.root_item_id)),
+      asks: asks,
+      actionable?:
+        Bodyguard.permit?(Work, :change_budget, scope, %{
+          id: order.root_item_id,
+          parent_id: nil
+        }),
+      open_customer_asks:
+        for(
+          ask <- asks,
+          ask.state == "open" and ask.addressed?,
+          do: ask
+        ),
+      events: events,
+      stretches: stretches,
+      ask_log: EventFacts.ask_log(events),
+      send_backs: EventFacts.send_backs(events),
+      push_backs: EventFacts.push_backs(events, order.root_item_id),
+      blocks: blocks,
+      deliveries: EventFacts.deliveries(events, order.root_item_id),
+      selected: selected(items, selected_work_item_id)
+    }
   end
 
   defp order(view, items) do
@@ -183,22 +172,18 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
     do: all(&CrossContext.list_history(scope, id, Map.put(&1, "order", "asc")))
 
   defp all(list) do
-    result =
-      Enum.reduce_while(Stream.cycle([nil]), {@page, []}, fn _, {params, acc} ->
-        case list.(params) do
-          {:ok, page} ->
-            acc = [page.data | acc]
+    [nil]
+    |> Stream.cycle()
+    |> Enum.reduce_while({@page, []}, fn _, {params, acc} ->
+      {:ok, page} = list.(params)
+      acc = [page.data | acc]
 
-            case page.next_after do
-              nil -> {:halt, {:ok, acc}}
-              after_ -> {:cont, {Map.put(@page, "after", after_), acc}}
-            end
-
-          {:error, _} = error ->
-            {:halt, error}
-        end
-      end)
-
-    with {:ok, pages} <- result, do: {:ok, pages |> Enum.reverse() |> Enum.concat()}
+      case page.next_after do
+        nil -> {:halt, acc}
+        after_ -> {:cont, {Map.put(@page, "after", after_), acc}}
+      end
+    end)
+    |> Enum.reverse()
+    |> Enum.concat()
   end
 end

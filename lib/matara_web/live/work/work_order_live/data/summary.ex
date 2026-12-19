@@ -12,7 +12,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Summary do
     submitted = hd(events)
 
     %{
-      root_item_id: order.root_item_id,
       actionable?: source.actionable?,
       title: order.title,
       stage: Stage.of(source),
