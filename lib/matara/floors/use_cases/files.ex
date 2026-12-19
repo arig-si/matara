@@ -15,15 +15,13 @@ defmodule Matara.Floors.UseCases.Files do
     with :ok <- authorize_file(scope, floor_id, :write_file),
          {:ok, path} <- Files.upload_path(upload) do
       Files.with_upload(system(), path, upload.content_type, fn batch ->
-        lock_floor(floor_id, fn -> record_authorized(scope, floor_id, batch) end)
+        lock_floor(floor_id, fn ->
+          with :ok <- authorize_file(scope, floor_id, :write_file),
+               {:ok, [{_, file}]} <- record_files(floor_id, batch) do
+            {:ok, file}
+          end
+        end)
       end)
-    end
-  end
-
-  defp record_authorized(scope, floor_id, batch) do
-    with :ok <- authorize_file(scope, floor_id, :write_file),
-         {:ok, [{_, file}]} <- record_files(floor_id, batch) do
-      {:ok, file}
     end
   end
 

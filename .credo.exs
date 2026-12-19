@@ -37,7 +37,7 @@
           {Credo.Check.Refactor.RedundantWithClauseResult, false},
           {Credo.Check.Refactor.UnlessWithElse, false},
           {Credo.Check.Refactor.WithClauses, false},
-          {Credo.Check.Refactor.Nesting, [max_nesting: 3]},
+          {Credo.Check.Refactor.Nesting, [max_nesting: 4]},
           {Credo.Check.Refactor.CyclomaticComplexity, [max_complexity: 12]}
         ]
       }

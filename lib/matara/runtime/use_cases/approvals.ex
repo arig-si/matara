@@ -202,35 +202,35 @@ defmodule Matara.Runtime.UseCases.Approvals do
          {:ok, action} <- offered_action(request, attrs) do
       item = %{id: request.work_item_id, work_order_id: request.work_order_id}
 
-      fn -> with :ok <- open(item), do: answer_waiting(request, action, user_id) end
+      fn ->
+        with :ok <- open(item) do
+          now = DateTime.utc_now()
+
+          from(waiting in ApprovalRequest,
+            where: waiting.id == ^request.id and waiting.state == "waiting",
+            select: waiting
+          )
+          |> Repo.update_all(
+            set: [
+              state: "answered",
+              action: action,
+              answered_by_user_id: user_id,
+              answered_at: now,
+              closed_at: now
+            ]
+          )
+          |> case do
+            {1, [answered]} ->
+              record(answered, "approval_request_answered", {:user, user_id})
+              {:ok, {:changed, ApprovalRequest.project(answered)}}
+
+            {0, _} ->
+              left_waiting(Repo.reload!(request))
+          end
+        end
+      end
       |> Repo.transact()
       |> notify(item)
-    end
-  end
-
-  defp answer_waiting(request, action, user_id) do
-    now = DateTime.utc_now()
-
-    from(waiting in ApprovalRequest,
-      where: waiting.id == ^request.id and waiting.state == "waiting",
-      select: waiting
-    )
-    |> Repo.update_all(
-      set: [
-        state: "answered",
-        action: action,
-        answered_by_user_id: user_id,
-        answered_at: now,
-        closed_at: now
-      ]
-    )
-    |> case do
-      {1, [answered]} ->
-        record(answered, "approval_request_answered", {:user, user_id})
-        {:ok, {:changed, ApprovalRequest.project(answered)}}
-
-      {0, _} ->
-        left_waiting(Repo.reload!(request))
     end
   end
 
