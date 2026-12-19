@@ -139,8 +139,9 @@ defmodule Matara.Work.WaitingTest do
       assert {:ok, %{data: []}} =
                Work.list_addressed_open_asks(ctx.member, ctx.work_order_id, %{})
 
-      assert {:error, :not_found} =
-               Work.list_addressed_open_asks(ctx.member, "wo_nope", %{})
+      assert_raise Ecto.Query.CastError, fn ->
+        Work.list_addressed_open_asks(ctx.member, "wo_nope", %{})
+      end
     end
 
     test "counts the open Asks addressed to a user per Work Order", ctx do

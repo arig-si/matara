@@ -5,7 +5,6 @@ defmodule Matara.Work.Queries.WorkOrders do
 
   alias Matara.Access.Scope
   alias Matara.Floors
-  alias Matara.Ids
   alias Matara.Input
   alias Matara.Repo
   alias Matara.Revisions
@@ -31,11 +30,9 @@ defmodule Matara.Work.Queries.WorkOrders do
   end
 
   def fetch(id) do
-    with {:ok, id} <- Ids.parse_work_order_id(id),
-         %WorkOrder{} = work_order <- Repo.get(WorkOrder, id) do
-      {:ok, work_order}
-    else
-      _ -> {:error, :not_found}
+    case Repo.get(WorkOrder, id) do
+      nil -> {:error, :not_found}
+      work_order -> {:ok, work_order}
     end
   end
 

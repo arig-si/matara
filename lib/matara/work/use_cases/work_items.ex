@@ -273,8 +273,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   def act(_scope, _work_item_id, _action, _attrs), do: {:error, :conflict}
 
   def acted_work_item(work_item_id) do
-    with {:ok, id} <- Ids.parse_work_item_id(work_item_id),
-         do: {:ok, Views.WorkItem |> Repo.get!(id) |> Repo.preload(Queries.WorkItems.preloads())}
+    {:ok, Views.WorkItem |> Repo.get!(work_item_id) |> Repo.preload(Queries.WorkItems.preloads())}
   end
 
   def user_id(%Scope{kind: :user, subject_id: id}), do: id

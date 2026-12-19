@@ -18,11 +18,9 @@ defmodule Matara.Work.Queries.WorkItems do
   def preloads, do: @preloads
 
   def fetch(id) do
-    with {:ok, id} <- Ids.parse_work_item_id(id),
-         %WorkItem{} = item <- Repo.get(WorkItem, id) do
-      {:ok, item}
-    else
-      _ -> {:error, :not_found}
+    case Repo.get(WorkItem, id) do
+      nil -> {:error, :not_found}
+      item -> {:ok, item}
     end
   end
 

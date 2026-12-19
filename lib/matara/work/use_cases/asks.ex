@@ -62,8 +62,7 @@ defmodule Matara.Work.UseCases.Asks do
 
   def post_answer(scope, ask_id, attrs) do
     with {:ok, _work_order, _version} <- answer_ask(scope, ask_id, attrs),
-         {:ok, id} <- Ids.parse_ask_id(ask_id),
-         do: {:ok, read_ask(id)}
+         do: {:ok, read_ask(ask_id)}
   end
 
   def answer_ask(scope, ask_id, attrs, opts \\ []) do
@@ -111,11 +110,9 @@ defmodule Matara.Work.UseCases.Asks do
   defp read_ask(id), do: Views.Ask |> Repo.get!(id) |> Repo.preload([:text, :answer_text])
 
   defp find_ask(ask_id) do
-    with {:ok, id} <- Ids.parse_ask_id(ask_id),
-         %Views.Ask{} = ask <- Repo.get(Views.Ask, id) do
-      {:ok, ask}
-    else
-      _ -> {:error, :not_found}
+    case Repo.get(Views.Ask, ask_id) do
+      nil -> {:error, :not_found}
+      ask -> {:ok, ask}
     end
   end
 
