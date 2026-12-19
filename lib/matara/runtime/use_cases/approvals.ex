@@ -55,17 +55,8 @@ defmodule Matara.Runtime.UseCases.Approvals do
   end
 
   def get_approval_request!(scope, id) do
-    with {:ok, request} <- find_by_id(id),
-         true <-
-           Bodyguard.permit?(Runtime, :get_approval_request, scope, %{
-             request: request,
-             customer?: customer?(scope, request)
-           }),
-         {:ok, found} <- get(Queries.Approvals.answerable(scope), request.id) do
-      found
-    else
-      _ -> raise Ecto.NoResultsError, queryable: ApprovalRequest
-    end
+    request = Repo.get!(Queries.Approvals.answerable(scope), id)
+    hd(with_station_names([project_with_station(request)]))
   end
 
   def answer_approval_request(scope, id, attrs) do
@@ -209,16 +200,6 @@ defmodule Matara.Runtime.UseCases.Approvals do
         {:ok, page} -> {:ok, %{page | data: with_station_names(page.data)}}
         error -> error
       end
-    end
-  end
-
-  defp get(requests, id) do
-    requests
-    |> where([request], request.id == ^id)
-    |> Repo.one()
-    |> case do
-      nil -> {:error, :not_found}
-      found -> {:ok, hd(with_station_names([project_with_station(found)]))}
     end
   end
 

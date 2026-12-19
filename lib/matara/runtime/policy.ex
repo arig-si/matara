@@ -30,8 +30,10 @@ defmodule Matara.Runtime.Policy do
   def authorize(:read_transcript, _scope, item),
     do: forbidden("Only a user can read the Transcript of Work Item #{item.id}.")
 
-  def authorize(action, %Scope{kind: :user} = scope, %{request: request, customer?: customer?})
-      when action in [:get_approval_request, :answer_approval_request] do
+  def authorize(:answer_approval_request, %Scope{kind: :user} = scope, %{
+        request: request,
+        customer?: customer?
+      }) do
     (scope.role == :owner or customer?) ||
       forbidden(
         "Only the customer of Work Order #{request.work_order_id} or an owner can " <>
