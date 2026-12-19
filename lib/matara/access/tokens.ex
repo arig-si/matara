@@ -5,14 +5,12 @@ defmodule Matara.Access.Tokens do
   alias Matara.Access.AccessToken
   alias Matara.Repo
 
-  def fetch_by_raw(raw) when is_binary(raw) and byte_size(raw) == 43 do
+  def fetch_by_raw(raw) do
     case Repo.get_by(AccessToken, digest: digest(raw)) do
       %AccessToken{} = token -> {:ok, token}
       nil -> {:error, :not_found}
     end
   end
-
-  def fetch_by_raw(_raw), do: {:error, :not_found}
 
   def fetch(id), do: Repo.fetch(AccessToken, id)
 

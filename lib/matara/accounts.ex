@@ -87,12 +87,7 @@ defmodule Matara.Accounts do
       else: raise(Ecto.NoResultsError, queryable: User)
   end
 
-  def user_exists?(id) do
-    case Ecto.UUID.cast(id) do
-      {:ok, id} -> Repo.exists?(from user in User, where: user.id == ^id)
-      :error -> false
-    end
-  end
+  def user_exists?(id), do: Repo.exists?(from user in User, where: user.id == ^id)
 
   @doc "Creates the first owner and their bearer token from a trusted local process."
   def bootstrap_owner(email, password) do
