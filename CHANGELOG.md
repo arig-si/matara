@@ -31,6 +31,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Read Work Orders and Work Items through the caller's scope (#325)
 - Refuse a caller who may not list Skills or revoke a Runner token with 403 (#315)
 - Let a runner with a paused Work Item cancel, retry, create a repository and push (#312)
 - End the Work Order page on the not found page when its Work Order is gone (#307)
