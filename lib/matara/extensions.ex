@@ -4,7 +4,6 @@ defmodule Matara.Extensions do
   @behaviour Bodyguard.Policy
 
   import Ecto.Query
-  import Matara.Access.Scope, only: [is_owner: 1]
 
   alias Matara.Encryption
   alias Matara.Extensions.Extension
@@ -65,10 +64,7 @@ defmodule Matara.Extensions do
   end
 
   def get_extension!(scope, identifier),
-    do: Extension |> readable_by(scope) |> Repo.get!(identifier)
-
-  defp readable_by(queryable, scope) when is_owner(scope), do: queryable
-  defp readable_by(queryable, _scope), do: where(queryable, false)
+    do: Extension |> Extension.readable_by(scope) |> Repo.get!(identifier)
 
   def delete_extension(scope, %Extension{} = extension) do
     with :ok <- Bodyguard.permit(__MODULE__, :delete_extension, scope, extension),
