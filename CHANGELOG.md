@@ -41,7 +41,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Replace MATARA_FILES_DIR with MATARA_DATA_DIR; the old name still works for now (#286)
 - Declare the Floor's API schema and drop default_revision_number (#274)
 - Project Blockers in the background; clearing one and retrying wait for them (#271)
-- Answer a malformed REST path ID as not found (#273)
+- Answer a malformed UUID in a REST path, such as a Floor or Revision id, as not found (#273)
 - Add a JSON-RPC 2.0 module and move ACP onto it (#272)
 - Declare the Station Group's API schema on its Ecto schema (#267)
 - Make the Customer MCP's answer an Anubis tool component (#266)
