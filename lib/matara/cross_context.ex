@@ -1,9 +1,9 @@
 defmodule Matara.CrossContext do
   @moduledoc false
+  alias Matara.Access
   alias Matara.Access.AccessToken
   alias Matara.Access.Principal
   alias Matara.Access.Scope
-  alias Matara.Access.Tokens
   alias Matara.Accounts
   alias Matara.Floors
   alias Matara.Floors.Floor
@@ -287,7 +287,7 @@ defmodule Matara.CrossContext do
   end
 
   defp fetch_raw_token(raw) do
-    case Tokens.fetch_by_raw(raw) do
+    case Access.fetch_token_by_raw(raw) do
       {:ok, token} -> {:ok, token}
       {:error, :not_found} -> {:error, :token_not_found}
     end
@@ -297,7 +297,7 @@ defmodule Matara.CrossContext do
     do: to_owner(token, &Accounts.authenticate_token/1, &Runtime.authenticate_runner_token/1)
 
   defp fetch_token(id) do
-    case Tokens.fetch(id) do
+    case Access.fetch_token(id) do
       {:ok, token} -> {:ok, token}
       {:error, :not_found} -> {:error, :token_not_found}
     end

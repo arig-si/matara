@@ -31,7 +31,7 @@
       "Matara.Access.Principal",
       "Matara.Access.AccessToken"
     ],
-    access_app: ["Matara.Access.Tokens"],
+    access_app: ["Matara.Access", "Matara.Access.Tokens"],
     accounts_domain: [
       "Matara.Accounts.User",
       "Matara.Accounts.UserToken",
@@ -364,6 +364,10 @@
       {"Matara.*.Projections.*", ["Matara.*.UseCases.*", "Matara.EventStore.*"]},
       {["MataraWeb", "MataraWeb.*", "Matara.CrossContext", "Matara.CrossContext.*"],
        [
+         "Matara.Access.*.*",
+         "Matara.Accounts.*.*",
+         "Matara.Files.*.*",
+         "Matara.Extensions.*.*",
          "Matara.Floors.*.*",
          "Matara.WorkbenchProviders.*.*",
          "Matara.Revisions.*.*",
