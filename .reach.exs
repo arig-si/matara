@@ -130,7 +130,8 @@
       "Matara.Runtime.ApprovalRequest",
       "Matara.Runtime.TranscriptPart",
       "Matara.Runtime.RunReport",
-      "Matara.Runtime.RunnerPrincipal"
+      "Matara.Runtime.RunnerPrincipal",
+      "Matara.Runtime.Policy"
     ],
     runtime_app: [
       "Matara.Runtime",
@@ -138,7 +139,6 @@
       "Matara.Runtime.UseCases.*",
       "Matara.Runtime.Queries.*",
       "Matara.Runtime.EventHandlers.*",
-      "Matara.Runtime.Policy",
       "Matara.Runtime.Views.*",
       "Matara.Runtime.ApprovalHistory",
       "Matara.Runtime.Partition",
@@ -352,7 +352,8 @@
          "Matara.Runtime.ApprovalRequest",
          "Matara.Runtime.TranscriptPart",
          "Matara.Runtime.RunReport",
-         "Matara.Runtime.RunnerPrincipal"
+         "Matara.Runtime.RunnerPrincipal",
+         "Matara.Runtime.Policy"
        ],
        [
          "Phoenix.PubSub.*",
