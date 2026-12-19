@@ -30,7 +30,8 @@ defmodule Matara.Work do
 
   defdelegate customer_work_order_ids(scope, work_order_ids), to: Queries.WorkOrders
 
-  defdelegate get_work_order!(scope, id), to: UseCases.WorkOrders
+  defdelegate get_work_order!(scope, id, opts \\ []), to: UseCases.WorkOrders
+
   defdelegate list_work_orders(scope, page), to: UseCases.WorkOrders
   defdelegate list_screen_work_orders(scope, limit), to: UseCases.WorkOrders
   defdelegate list_screen_work_orders(scope, limit, other_waits), to: UseCases.WorkOrders

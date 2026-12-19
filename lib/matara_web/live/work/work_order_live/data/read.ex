@@ -10,7 +10,10 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Read do
   alias MataraWeb.Work.WorkOrderLive.Data.WorkItem
 
   def read(scope, work_order_id, selected_work_item_id \\ nil) do
-    source = Source.load(scope, Work.get_work_order!(scope, work_order_id), selected_work_item_id)
+    work_order =
+      Work.get_work_order!(scope, work_order_id)
+
+    source = Source.load(scope, work_order, selected_work_item_id)
 
     %{
       summary: Summary.build(source),
