@@ -3,9 +3,7 @@ defmodule Matara.Work.Queries.WorkerView do
 
   import Ecto.Query
 
-  alias Matara.Access.Scope
   alias Matara.Floors
-  alias Matara.Ids
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Work.Queries
@@ -51,24 +49,6 @@ defmodule Matara.Work.Queries.WorkerView do
       ended: WorkItemState.ended?(item)
     }
   end
-
-  def command_allowed(%Scope{kind: :runner, subject_id: subject_id}) do
-    with {:ok, id} <- Ids.parse_work_item_id(subject_id),
-         state when is_binary(state) <-
-           Repo.one(from item in Views.WorkItem, where: item.id == ^id, select: item.state) do
-      if state == "paused",
-        do:
-          {:error,
-           {:rule,
-            "Work Item #{subject_id} is paused because its budget ran out. Its customer must " <>
-              "raise its budget above its current spend before you can make changes."}},
-        else: :ok
-    else
-      _ -> {:error, :not_found}
-    end
-  end
-
-  def command_allowed(_scope), do: :ok
 
   defp customer(%{parent_id: nil, work_order_id: work_order_id}) do
     {customer_id, submitted_by_user_id} =

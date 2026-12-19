@@ -15,7 +15,6 @@ defmodule Matara.Work do
 
   defdelegate get_worker_view(scope, work_item_id), to: UseCases.WorkerViews
   defdelegate get_worker_wake(scope, work_item_id), to: UseCases.WorkerViews
-  defdelegate worker_command_allowed(scope), to: Queries.WorkerView, as: :command_allowed
 
   defdelegate work_item_states(work_item_ids), to: Queries.WorkItemStates, as: :states
   defdelegate ended_work_items(work_item_ids), to: Queries.WorkItemStates, as: :ended
