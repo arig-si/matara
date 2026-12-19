@@ -190,13 +190,9 @@ defmodule Matara.Accounts do
     outermost? = not Repo.in_transaction?()
 
     with :ok <- Bodyguard.permit(__MODULE__, :delete_access_token, scope, token),
-         {:delete, :ok} <- {:delete, Tokens.delete(token.id)} do
+         :ok <- Tokens.delete(token.id) do
       if outermost?, do: Tokens.notify_revoked(token.id)
       {:ok, token}
-    else
-      ## Database getters
-      {:delete, {:error, :not_found}} -> {:error, :token_not_found}
-      error -> error
     end
   end
 

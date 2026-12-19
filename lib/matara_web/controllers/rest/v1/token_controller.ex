@@ -14,12 +14,8 @@ defmodule MataraWeb.Rest.V1.TokenController do
   end
 
   def delete(conn, scope, %{id: id}) do
-    case CrossContext.revoke_token(scope, id) do
-      {:error, :forbidden} = error -> error
-      {:error, {:forbidden, _}} = error -> error
-      {:error, _reason} -> {:error, :not_found}
-      {:ok, token} -> render(conn, :show, token: token)
-    end
+    with {:ok, token} <- CrossContext.revoke_token(scope, id),
+         do: render(conn, :show, token: token)
   end
 
   def open_api_operation(:create) do
