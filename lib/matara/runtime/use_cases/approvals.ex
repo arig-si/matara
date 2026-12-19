@@ -7,7 +7,6 @@ defmodule Matara.Runtime.UseCases.Approvals do
     only: [
       parse_input: 2,
       parse_input: 3,
-      parse_uuid: 1,
       parse_counter: 2,
       max_bigint: 0,
       invalid_input: 2
@@ -214,18 +213,12 @@ defmodule Matara.Runtime.UseCases.Approvals do
   end
 
   defp get(requests, id) do
-    case parse_uuid(id) do
-      {:ok, id} ->
-        requests
-        |> where([request], request.id == ^id)
-        |> Repo.one()
-        |> case do
-          nil -> {:error, :not_found}
-          found -> {:ok, hd(with_station_names([project_with_station(found)]))}
-        end
-
-      :error ->
-        {:error, :not_found}
+    requests
+    |> where([request], request.id == ^id)
+    |> Repo.one()
+    |> case do
+      nil -> {:error, :not_found}
+      found -> {:ok, hd(with_station_names([project_with_station(found)]))}
     end
   end
 
@@ -369,10 +362,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
   end
 
   defp find_request(item, id, run) do
-    case parse_uuid(id) do
-      {:ok, id} -> Repo.get_by(ApprovalRequest, id: id, work_item_id: item.id, run: run)
-      :error -> nil
-    end
+    Repo.get_by(ApprovalRequest, id: id, work_item_id: item.id, run: run)
   end
 
   defp requests(item), do: where(ApprovalRequest, work_item_id: ^item.id)
@@ -389,10 +379,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
   end
 
   defp find(requests, id) do
-    case parse_uuid(id) do
-      {:ok, id} -> Repo.one(where(requests, [request], request.id == ^id))
-      :error -> nil
-    end
+    Repo.one(where(requests, [request], request.id == ^id))
   end
 
   defp work_order_filter(nil), do: {:ok, nil}
@@ -476,11 +463,9 @@ defmodule Matara.Runtime.UseCases.Approvals do
   end
 
   defp find_by_id(id) do
-    with {:ok, id} <- parse_uuid(id),
-         %ApprovalRequest{} = request <- Repo.get(ApprovalRequest, id) do
-      {:ok, request}
-    else
-      _ -> {:error, :not_found}
+    case Repo.get(ApprovalRequest, id) do
+      nil -> {:error, :not_found}
+      request -> {:ok, request}
     end
   end
 

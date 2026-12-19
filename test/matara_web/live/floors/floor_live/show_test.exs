@@ -325,7 +325,11 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
   test "answers not found for an unknown Revision or Floor", ctx do
     assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{ctx.floor.id}?revision=9") end
     assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{ctx.floor.id}?revision=x") end
-    assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/not-a-floor") end
+    assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{Ecto.UUID.generate()}") end
+  end
+
+  test "answers a bad request for a malformed Floor id", ctx do
+    assert_error_sent 400, fn -> get(ctx.conn, ~p"/floors/not-a-floor") end
   end
 
   test "follows the Floor live", ctx do

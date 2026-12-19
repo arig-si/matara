@@ -33,7 +33,7 @@ defmodule Matara.WorkbenchProviders do
     Bodyguard.permit!(__MODULE__, :manage_workbench_providers, scope)
 
     WorkbenchProvider
-    |> Repo.get_uuid!(id)
+    |> Repo.get!(id)
     |> Repo.preload(:floor_grants)
   end
 

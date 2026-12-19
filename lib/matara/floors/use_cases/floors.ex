@@ -61,7 +61,7 @@ defmodule Matara.Floors.UseCases.Floors do
     visible =
       if Bodyguard.permit?(Floors, :get_floor, scope), do: floors, else: where(floors, false)
 
-    Repo.get_uuid!(visible, id)
+    Repo.get!(visible, id)
   end
 
   def create_floor(scope, attrs) do

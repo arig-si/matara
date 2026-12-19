@@ -25,7 +25,7 @@ defmodule Matara.Revisions.UseCases.StationGroups do
 
   def get_group!(scope, id) do
     Bodyguard.permit!(Revisions, :get_group, scope)
-    Repo.get_uuid!(StationGroup, id)
+    Repo.get!(StationGroup, id)
   end
 
   def create_group(scope, attrs) do

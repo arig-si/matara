@@ -141,7 +141,7 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   def get_station!(scope, id) do
     Bodyguard.permit!(Revisions, :get_station, scope)
-    Repo.get_uuid!(Station, id)
+    Repo.get!(Station, id)
   end
 
   def create_station(scope, attrs) do
