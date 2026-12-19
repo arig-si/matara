@@ -132,14 +132,10 @@ defmodule MataraWeb.WorkItemMcp.Server do
     args = Map.take(args, fields)
 
     result =
-      try do
-        with {:ok, scope} <- refresh_scope(scope),
-             :ok <- require_fields(args, required),
-             :ok <- validate_ids(args) do
-          module.call(name, scope, exact_money(name, args))
-        end
-      rescue
-        Ecto.NoResultsError -> {:error, :not_found}
+      with {:ok, scope} <- refresh_scope(scope),
+           :ok <- require_fields(args, required),
+           :ok <- validate_ids(args) do
+        module.call(name, scope, exact_money(name, args))
       end
 
     {:reply, tool_response(result), frame}
