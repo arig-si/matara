@@ -53,6 +53,7 @@ defmodule Matara.Runtime do
   defdelegate approval_waiting_work_item_ids(work_item_ids), to: Queries.Approvals
 
   defdelegate approval_history_entries, to: ApprovalHistory, as: :entries
+  defdelegate approval_history(work_order_id), to: ApprovalHistory, as: :list
   defdelegate approval_history_kinds, to: ApprovalHistory, as: :kinds
   defdelegate subscribe_approval_history(work_order_id), to: ApprovalHistory, as: :subscribe
   defdelegate unsubscribe_approval_history(work_order_id), to: ApprovalHistory, as: :unsubscribe

@@ -36,6 +36,16 @@ defmodule Matara.Work.UseCases.WorkOrders do
     Repo.preload(work_order, Keyword.take(@preloads, names))
   end
 
+  def get_work_order_history!(%Scope{} = scope, id) do
+    work_order = get_work_order!(scope, id, preload_only: [])
+
+    Views.WorkOrderHistoryEntry
+    |> where(work_order_id: ^work_order.id)
+    |> order_by(:seq)
+    |> Repo.all()
+    |> Repo.preload(Views.WorkOrderHistoryEntry.__schema__(:associations))
+  end
+
   def list_work_orders(scope, page) do
     with :ok <- Bodyguard.permit(Work, :list_work_orders, scope),
          {:ok, filters} <-
