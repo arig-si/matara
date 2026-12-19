@@ -107,7 +107,7 @@ defmodule Matara.Work.HistoryTest do
 
     %{data: entries} = history(ctx.member, ctx)
 
-    assert {:ok, ^entries} = CrossContext.get_work_order_history(ctx.member, ctx.work_order_id)
+    assert ^entries = CrossContext.get_work_order_history!(ctx.member, ctx.work_order_id)
   end
 
   test "writes an entry for each event a user should see, oldest first", ctx do

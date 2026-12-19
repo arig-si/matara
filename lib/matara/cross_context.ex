@@ -155,20 +155,19 @@ defmodule Matara.CrossContext do
   end
 
   def list_history(scope, order_id, page) do
-    with {:ok, page} <- Work.list_history(scope, order_id, page, other_history()),
-         do: {:ok, %{page | data: with_actor_names(page.data)}}
-  end
-
-  def get_work_order_history(scope, order_id) do
-    with {:ok, entries} <- Work.get_history(scope, order_id, other_history()),
-         do: {:ok, with_actor_names(entries)}
-  end
-
-  defp other_history do
-    %{
+    other = %{
       entries: Runtime.approval_history_entries(),
       kinds: Runtime.approval_history_kinds()
     }
+
+    with {:ok, page} <- Work.list_history(scope, order_id, page, other),
+         do: {:ok, %{page | data: with_actor_names(page.data)}}
+  end
+
+  def get_work_order_history!(scope, order_id) do
+    own = Work.get_work_order_history!(scope, order_id)
+    entries = Enum.sort_by(own ++ Runtime.approval_history(order_id), & &1.seq)
+    with_actor_names(entries)
   end
 
   defp with_actor_names(entries) do

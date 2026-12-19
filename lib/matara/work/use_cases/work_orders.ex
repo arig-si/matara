@@ -36,6 +36,16 @@ defmodule Matara.Work.UseCases.WorkOrders do
     Repo.preload(work_order, Keyword.take(@preloads, names))
   end
 
+  def get_work_order_history!(%Scope{} = scope, id) do
+    work_order = get_work_order!(scope, id, preload_only: [])
+
+    Views.WorkOrderHistoryEntry
+    |> where(work_order_id: ^work_order.id)
+    |> order_by(:seq)
+    |> Repo.all()
+    |> Repo.preload(Views.WorkOrderHistoryEntry.__schema__(:associations))
+  end
+
   def list_work_orders(scope, page) do
     with :ok <- Bodyguard.permit(Work, :list_work_orders, scope),
          {:ok, filters} <-
@@ -87,24 +97,15 @@ defmodule Matara.Work.UseCases.WorkOrders do
     with {:ok, %{id: id}} <- authorize_work_order(scope, :list_history, work_order_id),
          {:ok, filters} <- Input.parse_input(page, [order: ~w(asc desc)], [:order]),
          {:ok, query} <-
-           Queries.WorkOrders.where_kinds(history(id, other), page["kind"], other.kinds),
+           other.entries
+           |> Queries.WorkOrders.history()
+           |> Queries.WorkOrders.where_kinds(page["kind"], other.kinds),
          {:ok, page} <-
-           Page.paginate_by_seq(query, page, direction(filters), &Function.identity/1) do
+           query
+           |> where([entry], entry.work_order_id == ^id)
+           |> Page.paginate_by_seq(page, direction(filters), &Function.identity/1) do
       {:ok, %{page | data: Queries.WorkOrders.with_texts(page.data)}}
     end
-  end
-
-  def get_history(scope, work_order_id, other) do
-    with {:ok, %{id: id}} <- authorize_work_order(scope, :list_history, work_order_id) do
-      entries = id |> history(other) |> order_by([entry], asc: entry.seq) |> Repo.all()
-      {:ok, Queries.WorkOrders.with_texts(entries)}
-    end
-  end
-
-  defp history(id, other) do
-    other.entries
-    |> Queries.WorkOrders.history()
-    |> where([entry], entry.work_order_id == ^id)
   end
 
   def subscribe_history(scope, work_order_id) do

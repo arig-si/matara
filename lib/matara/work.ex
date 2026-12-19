@@ -39,9 +39,9 @@ defmodule Matara.Work do
   defdelegate floor_has_work_orders?(floor_id), to: Queries.WorkOrders
   defdelegate subscribe_work_orders, to: Queries.WorkOrders
   defdelegate root_push_back(work_order_id), to: Queries.WorkOrders
+  defdelegate get_work_order_history!(scope, id), to: UseCases.WorkOrders
   defdelegate list_history(scope, work_order_id, page), to: UseCases.WorkOrders
   defdelegate list_history(scope, work_order_id, page, other), to: UseCases.WorkOrders
-  defdelegate get_history(scope, work_order_id, other), to: UseCases.WorkOrders
   defdelegate history_kinds, to: Queries.WorkOrders
   defdelegate subscribe_history(scope, work_order_id), to: UseCases.WorkOrders
   defdelegate unsubscribe_history(work_order_id), to: Queries.WorkOrders

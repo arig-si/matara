@@ -128,12 +128,12 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
       kind: entry.kind,
       work_item_id: to_string(entry.work_item_id),
       actor: entry.actor,
-      to_state: entry.to_state,
+      to_state: Map.get(entry, :to_state),
       detail: entry.detail,
-      reason: body(entry.reason_text),
-      reasons: body(entry.reasons_text),
-      reply: body(entry.reply_text),
-      result: body(entry.result_text)
+      reason: body(Map.get(entry, :reason_text)),
+      reasons: body(Map.get(entry, :reasons_text)),
+      reply: body(Map.get(entry, :reply_text)),
+      result: body(Map.get(entry, :result_text))
     }
   end
 
@@ -166,8 +166,5 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
   defp selected(items, id) when is_binary(id), do: Enum.find(items, &(&1.id == id))
   defp selected(_items, _id), do: nil
 
-  defp history(scope, id) do
-    {:ok, entries} = CrossContext.get_work_order_history(scope, id)
-    entries
-  end
+  defp history(scope, id), do: CrossContext.get_work_order_history!(scope, id)
 end
