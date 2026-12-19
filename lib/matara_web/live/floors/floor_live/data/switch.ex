@@ -1,9 +1,8 @@
 defmodule MataraWeb.Floors.FloorLive.Data.Switch do
   @moduledoc false
 
-  def build(floor_id, default_number, selected, tabs) do
+  def build(default_number, selected, tabs) do
     %{
-      floor_id: floor_id,
       selected: selected,
       more?: tabs.more?,
       items:

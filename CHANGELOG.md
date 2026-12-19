@@ -31,6 +31,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- End the Floor page on the not found page when its Floor is deleted (#302)
 - Group the Orders list as Open and Ended; remove the counts from the top bar and the Floor pages (#295)
 - Remove the Work Order page's section for open Asks, deliveries and push-backs (#295)
 - Return only the Work Order from the Customer MCP's get_work_order, and remove its answer tool (#294)

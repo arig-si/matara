@@ -8,7 +8,6 @@ defmodule MataraWeb.Floors.FloorLive.Show do
   alias Matara.CrossContext
   alias Matara.Floors
   alias MataraWeb.Floors.FloorLive.Data
-  alias MataraWeb.Floors.FloorNotFoundError
   alias MataraWeb.Floors.RevisionNotFoundError
   alias MataraWeb.Floors.StationNotFoundError
 
@@ -22,18 +21,23 @@ defmodule MataraWeb.Floors.FloorLive.Show do
     end
 
     {:ok,
-     assign(socket, floor_id: nil, number: nil, station_id: nil, limit: @page_size, edit: nil)}
+     assign(socket,
+       floor: nil,
+       number: nil,
+       station_id: nil,
+       limit: @page_size,
+       edit: nil
+     )}
   end
 
   @impl true
   def handle_params(%{"id" => id} = params, _uri, socket) do
     socket =
-      assign(socket, floor_id: id, number: revision_number(params), station_id: params["station"])
+      assign(socket, number: revision_number(params), station_id: params["station"])
 
-    case read(socket) do
+    case read(socket, id) do
       {:ok, %{station: nil}} when is_map_key(params, "station") -> raise StationNotFoundError
       {:ok, slices} -> {:noreply, assign_slices(socket, slices)}
-      {:error, :floor_not_found} -> raise FloorNotFoundError
       {:error, :revision_not_found} -> raise RevisionNotFoundError
     end
   end
@@ -43,15 +47,13 @@ defmodule MataraWeb.Floors.FloorLive.Show do
     do: {:noreply, socket |> update(:limit, &(&1 + @page_size)) |> refresh()}
 
   def handle_event("close_station", _params, socket) do
-    %{floor_id: id, number: number} = socket.assigns
-    {:noreply, push_patch(socket, to: page_path(id, number))}
+    %{floor: floor, number: number} = socket.assigns
+    {:noreply, push_patch(socket, to: page_path(floor.id, number))}
   end
 
   def handle_event("open_edit", _params, socket) do
-    case Data.Edit.open(socket.assigns.current_scope, socket.assigns.floor_id) do
-      {:ok, edit} -> {:noreply, assign(socket, edit: edit)}
-      {:error, _reason} -> {:noreply, socket}
-    end
+    {:ok, edit} = Data.Edit.open(socket.assigns.current_scope, socket.assigns.floor)
+    {:noreply, assign(socket, edit: edit)}
   end
 
   def handle_event("close_edit", _params, socket), do: {:noreply, assign(socket, edit: nil)}
@@ -62,11 +64,11 @@ defmodule MataraWeb.Floors.FloorLive.Show do
     do: {:noreply, update(socket, :edit, &Data.Edit.draft(&1, params))}
 
   def handle_event("save_floor", %{"floor" => params}, socket) do
-    %{current_scope: scope, floor_id: id} = socket.assigns
+    %{current_scope: scope, floor: floor} = socket.assigns
     edit = Data.Edit.draft(socket.assigns.edit, params)
     attrs = Data.Edit.attrs(edit)
 
-    case with_floor(scope, id, &CrossContext.update_floor(scope, &1, attrs)) do
+    case CrossContext.update_floor(scope, floor, attrs) do
       {:ok, _floor} -> {:noreply, socket |> assign(edit: nil) |> refresh()}
       {:error, reason} -> {:noreply, assign(socket, edit: Data.Edit.not_saved(edit, reason))}
     end
@@ -79,9 +81,9 @@ defmodule MataraWeb.Floors.FloorLive.Show do
     do: {:noreply, update(socket, :edit, &%{&1 | confirming?: false})}
 
   def handle_event("delete_floor", _params, socket) do
-    %{current_scope: scope, floor_id: id} = socket.assigns
+    %{current_scope: scope, floor: floor} = socket.assigns
 
-    case with_floor(scope, id, &CrossContext.delete_floor(scope, &1)) do
+    case CrossContext.delete_floor(scope, floor) do
       {:ok, _floor} ->
         {:noreply, socket |> assign(edit: nil) |> push_navigate(to: ~p"/floors")}
 
@@ -103,22 +105,16 @@ defmodule MataraWeb.Floors.FloorLive.Show do
         id="floor-summary"
         props={
           %{
-            floor: props(@summary, @current_scope),
-            revision: revision_props(@switch, @contents, @floor_id, @number),
+            floor: props(@floor, @summary, @current_scope),
+            revision: revision_props(@switch, @contents, @floor.id, @number),
             station: drawer_props(@station),
-            edit: edit_props(@edit)
+            edit: edit_props(@edit, @floor)
           }
         }
         socket={@socket}
       />
     </Layouts.shell>
     """
-  end
-
-  defp with_floor(scope, id, write) do
-    write.(Floors.get_floor!(scope, id))
-  rescue
-    Ecto.NoResultsError -> {:error, :not_found}
   end
 
   defp revision_number(%{"revision" => value}) do
@@ -130,39 +126,32 @@ defmodule MataraWeb.Floors.FloorLive.Show do
 
   defp revision_number(_params), do: nil
 
-  defp read(%{assigns: %{number: :invalid}}), do: {:error, :revision_not_found}
+  defp read(%{assigns: %{number: :invalid}}, _floor_id), do: {:error, :revision_not_found}
 
-  defp read(%{assigns: assigns}),
+  defp read(%{assigns: assigns}, floor_id),
     do:
       Data.Read.read(
         assigns.current_scope,
-        assigns.floor_id,
+        floor_id,
         assigns.number,
         assigns.limit,
         assigns.station_id
       )
 
   defp refresh(socket) do
-    case read(socket) do
-      {:ok, slices} -> assign_slices(socket, slices)
-      {:error, :floor_not_found} -> close_edit_of_deleted_floor(socket)
-      {:error, _reason} -> socket
-    end
+    {:ok, slices} = read(socket, socket.assigns.floor.id)
+    assign_slices(socket, slices)
   end
-
-  defp close_edit_of_deleted_floor(%{assigns: %{edit: nil}} = socket), do: socket
-
-  defp close_edit_of_deleted_floor(socket),
-    do: socket |> assign(edit: nil) |> put_flash(:error, "This Floor no longer exists.")
 
   defp assign_slices(socket, slices),
     do:
       assign(socket,
+        floor: slices.floor,
         summary: slices.summary,
         switch: slices.switch,
         contents: slices.contents,
         station: slices.station,
-        page_title: slices.summary.name
+        page_title: slices.floor.name
       )
 
   defp revision_props(switch, contents, floor_id, number) do
@@ -240,9 +229,9 @@ defmodule MataraWeb.Floors.FloorLive.Show do
     ~p"/floors/#{floor_id}?#{query}"
   end
 
-  defp props(summary, scope) do
+  defp props(floor, summary, scope) do
     %{
-      name: summary.name,
+      name: floor.name,
       defaultRevision: summary.default_revision_number,
       revisions: summary.revisions,
       stations: summary.stations,
@@ -252,11 +241,11 @@ defmodule MataraWeb.Floors.FloorLive.Show do
     }
   end
 
-  defp edit_props(nil), do: nil
+  defp edit_props(nil, _floor), do: nil
 
-  defp edit_props(edit) do
+  defp edit_props(edit, floor) do
     %{
-      floorName: edit.floor_name,
+      floorName: floor.name,
       name: edit.name,
       revisionId: to_string(edit.revision_id),
       revisions:
