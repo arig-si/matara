@@ -5,33 +5,24 @@ defmodule MataraWeb.Rest.V1.FileController do
 
   alias Matara.CrossContext
   alias Matara.Floors
-  alias Matara.Input
-  alias MataraWeb.Rest.Errors
   alias MataraWeb.Rest.FileOperations
   alias MataraWeb.Rest.FileTransfer
   alias MataraWeb.Rest.Operations
 
   plug :parse_upload when action == :create
 
-  def action(conn, _opts) do
-    case Input.parse_uuid(conn.path_params["id"]) do
-      {:ok, id} -> apply(__MODULE__, action_name(conn), [conn, conn.assigns.current_scope, id])
-      :error -> Errors.invalid(conn, %{id: ["is invalid"]})
-    end
-  end
+  def index(conn, scope, %{id: id} = params),
+    do: respond(conn, CrossContext.list_floor_files(scope, id, page_params(params)))
 
-  def index(conn, scope, id),
-    do: respond(conn, CrossContext.list_floor_files(scope, id, page_params(conn.query_params)))
-
-  def create(conn, scope, id),
+  def create(conn, scope, %{id: id}),
     do: respond(conn, Floors.put_file(scope, id, Map.get(conn.body_params, "file")), :created)
 
-  def show(conn, scope, id) do
+  def show(conn, scope, %{id: id}) do
     sha256 = conn.path_params["sha256"]
     FileTransfer.send_download(conn, CrossContext.get_floor_file(scope, id, sha256), sha256)
   end
 
-  def browser_show(conn, scope, id), do: show(conn, scope, id)
+  def browser_show(conn, scope, params), do: show(conn, scope, params)
 
   def open_api_operation(:index) do
     parameters = [FileOperations.floor_id()]

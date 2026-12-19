@@ -3,6 +3,7 @@ defmodule MataraWeb.Router do
 
   import MataraWeb.UserAuth
 
+  alias MataraWeb.Plugs.ApiAuth
   alias MataraWeb.Rest.Errors
   alias MataraWeb.Rest.V1
   alias OpenApiSpex.Plug.PutApiSpec
@@ -34,7 +35,11 @@ defmodule MataraWeb.Router do
   end
 
   pipeline :user_bearer do
-    plug MataraWeb.Plugs.UserApiAuth
+    plug ApiAuth,
+      kind: :user,
+      refused:
+        "Only a user can call this route. A Runner calls /runtime/v1/runner and /worker/v1, " <>
+          "and the Runtime calls /runtime/v1."
   end
 
   pipeline :runtime_bearer do
@@ -42,11 +47,15 @@ defmodule MataraWeb.Router do
   end
 
   pipeline :runner_bearer do
-    plug MataraWeb.Plugs.RuntimeApiRunnerAuth
+    plug ApiAuth,
+      kind: :runner,
+      refused: "Only the Runner of a Work Item can call this route."
   end
 
   pipeline :worker_bearer do
-    plug MataraWeb.Plugs.WorkerApiAuth
+    plug ApiAuth,
+      kind: :runner,
+      refused: "Only the Worker of a Work Item can call this route."
   end
 
   pipeline :runner_work_item do

@@ -36,6 +36,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Let a runner with a paused Work Item cancel, retry, create a repository and push (#312)
 - End the Work Order page on the not found page when its Work Order is gone (#307)
 - Answer a malformed id with 400 (#273, #305, #306, #308)
+- Answer a malformed Skill or File id with 400, as for a Floor, instead of 422
 - End the Floor page on the not found page when its Floor is deleted (#302)
 - Group the Orders list as Open and Ended; remove the counts from the top bar and the Floor pages (#295)
 - Remove the Work Order page's section for open Asks, deliveries and push-backs (#295)

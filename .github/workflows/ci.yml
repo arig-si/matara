@@ -124,7 +124,7 @@ jobs:
 
       - run: mix credo --strict
 
-      - run: mix ex_dna --max-clones 7
+      - run: mix ex_dna --max-clones 5
 
       - run: mix reach.check --arch
 
