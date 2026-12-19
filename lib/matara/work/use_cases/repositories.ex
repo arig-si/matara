@@ -18,17 +18,20 @@ defmodule Matara.Work.UseCases.Repositories do
     end
   end
 
-  def authorize_repository_access(scope, action, work_order_id)
-      when action in [:list_repositories, :fetch_repository, :push_repository] do
-    with {:ok, work_order} <- UseCases.WorkOrders.fetch_work_order(scope, work_order_id),
-         :ok <-
-           if(action == :push_repository,
-             do: Bodyguard.permit(Work, action, scope, work_order),
-             else: :ok
-           ) do
-      {:ok, %{work_order_id: to_string(work_order.id), floor_id: work_order.floor_id}}
-    end
+  def authorize_repository_access(scope, :push_repository, work_order_id) do
+    with {:ok, work_order} <-
+           UseCases.WorkOrders.authorize_work_order(scope, :push_repository, work_order_id),
+         do: {:ok, access(work_order)}
   end
+
+  def authorize_repository_access(scope, action, work_order_id)
+      when action in [:list_repositories, :fetch_repository] do
+    with {:ok, work_order} <- UseCases.WorkOrders.fetch_work_order(scope, work_order_id),
+         do: {:ok, access(work_order)}
+  end
+
+  defp access(work_order),
+    do: %{work_order_id: to_string(work_order.id), floor_id: work_order.floor_id}
 
   def record_repository_created(%{item: item}, repository) do
     History.write(%{
