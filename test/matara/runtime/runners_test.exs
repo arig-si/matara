@@ -221,13 +221,13 @@ defmodule Matara.Runtime.RunnersTest do
                  "setup_output" => "npm ERR!"
                })
 
-      assert CurrentRun.setup_output(runner) == "npm ERR!"
+      assert Runtime.setup_output(runner) == "npm ERR!"
       refute runner.setup_output_ciphertext =~ "npm"
 
       assert {:ok, runner} =
                Runtime.report_session(Scope.system(), ctx.root, %{"status" => "idle", "run" => 0})
 
-      assert CurrentRun.setup_output(runner) == nil
+      assert Runtime.setup_output(runner) == nil
     end
 
     test "refuses a report of an earlier Run", ctx do

@@ -109,9 +109,11 @@
       "Matara.Work.WorkItemState",
       "Matara.Work.InboxMessages",
       "Matara.Work.Policy",
-      "Matara.Work.Text"
+      "Matara.Work.Text",
+      "Matara.Work.Queries.*",
+      "Matara.Work.Views.*",
+      "Matara.Work.Worker"
     ],
-    work_queries: ["Matara.Work.Queries.*"],
     work_app: [
       "Matara.Work",
       "Matara.Work.Supervisor",
@@ -119,8 +121,6 @@
       "Matara.Work.Projections.*",
       "Matara.Work.History",
       "Matara.Work.Partition",
-      "Matara.Work.Views.*",
-      "Matara.Work.Worker",
       "Matara.Work.AttachmentInput"
     ],
     runtime_domain: [
@@ -131,15 +131,15 @@
       "Matara.Runtime.TranscriptPart",
       "Matara.Runtime.RunReport",
       "Matara.Runtime.RunnerPrincipal",
-      "Matara.Runtime.Policy"
+      "Matara.Runtime.Policy",
+      "Matara.Runtime.Queries.*",
+      "Matara.Runtime.Views.*"
     ],
-    runtime_queries: ["Matara.Runtime.Queries.*"],
     runtime_app: [
       "Matara.Runtime",
       "Matara.Runtime.Supervisor",
       "Matara.Runtime.UseCases.*",
       "Matara.Runtime.EventHandlers.*",
-      "Matara.Runtime.Views.*",
       "Matara.Runtime.ApprovalHistory",
       "Matara.Runtime.Partition",
       "Matara.Runtime.RunStream",
@@ -218,14 +218,6 @@
         :revisions_domain
       ],
       work_domain: [:event_sourcing, :shared_domain, :access_domain],
-      work_queries: [
-        :shared_domain,
-        :access_domain,
-        :floors_app,
-        :revisions_app,
-        :work_domain,
-        :work_app
-      ],
       work_app: [
         :event_sourcing,
         :shared_domain,
@@ -237,17 +229,9 @@
         :repositories_app,
         :floors_app,
         :revisions_app,
-        :work_domain,
-        :work_queries
+        :work_domain
       ],
       runtime_domain: [:event_sourcing, :shared_domain, :access_domain],
-      runtime_queries: [
-        :shared_domain,
-        :access_domain,
-        :work_app,
-        :runtime_domain,
-        :runtime_app
-      ],
       runtime_app: [
         :event_sourcing,
         :shared_domain,
@@ -262,8 +246,7 @@
         :revisions_app,
         :work_domain,
         :work_app,
-        :runtime_domain,
-        :runtime_queries
+        :runtime_domain
       ],
       cross_context: [
         :shared_domain,

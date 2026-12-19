@@ -5,19 +5,16 @@ defmodule Matara.Runtime.Views.CurrentRun do
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Matara.Encryption
+  alias Matara.Ids
   alias Matara.Runtime.Events.NotResponding
   alias Matara.Runtime.Events.NotRespondingForgotten
   alias Matara.Runtime.Events.RunDecided
   alias Matara.Runtime.Events.RunsBlocked
   alias Matara.Runtime.Events.RunsUnblocked
-  alias Matara.Work
 
-  @setup_output_salt "work item setup output"
-
-  @primary_key {:id, TypeID, prefix: Work.work_item_prefix(), type: :uuid}
+  @primary_key {:id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid}
   schema "current_runs" do
-    field :work_order_id, TypeID, prefix: Work.work_order_prefix(), type: :uuid
+    field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
     field :run, :integer, default: 0
     field :heard, :map
     field :parked, :map
@@ -104,16 +101,4 @@ defmodule Matara.Runtime.Views.CurrentRun do
   defp of_state(state) when state in ["in_handoff", "in_work"], do: {"running", nil}
   defp of_state("paused"), do: {"idle", "budget"}
   defp of_state(state) when state in ["pushed_back", "in_review"], do: {"idle", "customer"}
-
-  def setup_output(%__MODULE__{setup_output_ciphertext: nil}), do: nil
-
-  def setup_output(%__MODULE__{setup_output_ciphertext: ciphertext}) do
-    case Encryption.decrypt(ciphertext, @setup_output_salt) do
-      {:ok, output} -> output
-      :error -> nil
-    end
-  end
-
-  def encrypt_setup_output(nil), do: nil
-  def encrypt_setup_output(output), do: Encryption.encrypt(output, @setup_output_salt)
 end

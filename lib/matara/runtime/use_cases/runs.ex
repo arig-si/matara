@@ -6,6 +6,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Access.AccessToken
   alias Matara.Access.Scope
   alias Matara.Access.Tokens
+  alias Matara.Encryption
   alias Matara.Extensions
   alias Matara.Floors
   alias Matara.Input
@@ -23,6 +24,8 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Runtime.Workers.RunnerTokenCleanup
   alias Matara.Runtime.WorkItemRuns
   alias Matara.Work
+
+  @setup_output_salt "work item setup output"
 
   def get_runner_work_item(scope, work_item_id) do
     with {:ok, view} <- Work.get_worker_view(scope, work_item_id),
@@ -278,7 +281,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   defp store_session(item, facts, output) do
     fields = [
       session: session(current_run_for(item).session, facts, now()),
-      setup_output_ciphertext: CurrentRun.encrypt_setup_output(output)
+      setup_output_ciphertext: encrypt_setup_output(output)
     ]
 
     write(item, fields, facts["run"])
@@ -345,6 +348,57 @@ defmodule Matara.Runtime.UseCases.Runs do
   defp heard(run, at), do: %{"at" => at, "run" => run}
 
   defp now, do: DateTime.to_iso8601(DateTime.utc_now())
+
+  def authenticate_runner_token(%AccessToken{} = token) do
+    with {:ok, runner} <- RunnerPrincipal.from_principal(token.principal),
+         {:ok, item} <- Work.find_work_item(runner.item_id),
+         :ok <- check_lifetime(item) do
+      {:ok, runner_scope(token, runner)}
+    end
+  end
+
+  def refresh_runner_scope(%Scope{kind: :runner, subject_id: subject_id}, token) do
+    case authenticate_runner_token(token) do
+      {:ok, %Scope{subject_id: ^subject_id} = scope} -> {:ok, scope}
+      {:ok, %Scope{}} -> {:error, :principal_mismatch}
+      error -> error
+    end
+  end
+
+  def refresh_runner_scope(%Scope{}, _token), do: {:error, :principal_mismatch}
+
+  defp check_lifetime(item) do
+    if within_lifetime?(item), do: :ok, else: {:error, :work_item_ended}
+  end
+
+  defp within_lifetime?(item) do
+    case Map.values(Work.ended_work_items([item.id])) do
+      [] -> true
+      [nil] -> false
+      [at] -> DateTime.before?(DateTime.utc_now(), DateTime.shift(at, hour: 1))
+    end
+  end
+
+  defp runner_scope(token, runner) do
+    %Scope{
+      kind: :runner,
+      subject_id: to_string(runner.item_id),
+      token_id: token.id,
+      principal: token.principal
+    }
+  end
+
+  def setup_output(%CurrentRun{setup_output_ciphertext: nil}), do: nil
+
+  def setup_output(%CurrentRun{setup_output_ciphertext: ciphertext}) do
+    case Encryption.decrypt(ciphertext, @setup_output_salt) do
+      {:ok, output} -> output
+      :error -> nil
+    end
+  end
+
+  defp encrypt_setup_output(nil), do: nil
+  defp encrypt_setup_output(output), do: Encryption.encrypt(output, @setup_output_salt)
 
   def current_run_for(item),
     do:

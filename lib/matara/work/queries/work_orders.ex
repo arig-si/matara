@@ -5,9 +5,7 @@ defmodule Matara.Work.Queries.WorkOrders do
 
   alias Matara.Access.Principal
   alias Matara.Access.Scope
-  alias Matara.Floors
   alias Matara.Input
-  alias Matara.Work.History
   alias Matara.Work.Queries
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItem
@@ -45,14 +43,6 @@ defmodule Matara.Work.Queries.WorkOrders do
   def on_floor(floor_id),
     do: from(work_order in WorkOrder, where: work_order.floor_id == ^floor_id)
 
-  def subscribe_work_orders,
-    do: Phoenix.PubSub.subscribe(Matara.PubSub, History.work_orders_topic())
-
-  def history_kinds, do: History.kinds()
-
-  def unsubscribe_history(work_order_id),
-    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, History.topic(work_order_id))
-
   def no_other_waits do
     from work_order in WorkOrder,
       where: false,
@@ -72,8 +62,8 @@ defmodule Matara.Work.Queries.WorkOrders do
       }
   end
 
-  def screen_sections(scope, other_waits) do
-    base = base(scope, other_waits)
+  def screen_sections(scope, other_waits, floors) do
+    base = base(scope, other_waits, floors)
     [open(base), ended(base)]
   end
 
@@ -91,11 +81,11 @@ defmodule Matara.Work.Queries.WorkOrders do
       select_merge: %{section: 1}
   end
 
-  defp base(scope, other_waits) do
+  defp base(scope, other_waits, floors) do
     from work_order in WorkOrder,
       join: root in WorkItem,
       on: root.id == work_order.root_work_item_id,
-      join: floor in ^Floors.floors_including_deleted(),
+      join: floor in ^floors,
       on: floor.id == work_order.floor_id,
       left_join: blockers in subquery(open_blockers()),
       on: blockers.work_item_id == root.id,
@@ -168,10 +158,10 @@ defmodule Matara.Work.Queries.WorkOrders do
 
   def where_kinds(query, nil, _other_kinds), do: {:ok, query}
 
-  def where_kinds(query, kinds, other_kinds) do
+  def where_kinds(query, kinds, allowed_kinds) do
     kinds = if is_binary(kinds), do: String.split(kinds, ","), else: List.wrap(kinds)
 
-    if kinds != [] and Enum.all?(kinds, &(&1 in History.kinds() or &1 in other_kinds)),
+    if kinds != [] and Enum.all?(kinds, &(&1 in allowed_kinds)),
       do: {:ok, where(query, [entry], entry.kind in ^kinds)},
       else: Input.invalid_input(:kind, "must contain History kinds")
   end

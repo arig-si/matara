@@ -7,6 +7,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.EventStore
+  alias Matara.Floors
   alias Matara.Ids
   alias Matara.Input
   alias Matara.Page
@@ -61,7 +62,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
     with :ok <- Bodyguard.permit(Work, :list_screen_work_orders, scope) do
       {rows, rest} =
         scope
-        |> Queries.WorkOrders.screen_sections(other_waits)
+        |> Queries.WorkOrders.screen_sections(other_waits, Floors.floors_including_deleted())
         |> Enum.reduce_while([], fn section, rows ->
           case limit + 1 - length(rows) do
             0 -> {:halt, rows}
@@ -97,7 +98,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
          {:ok, query} <-
            other.entries
            |> Queries.WorkOrders.history()
-           |> Queries.WorkOrders.where_kinds(page["kind"], other.kinds),
+           |> Queries.WorkOrders.where_kinds(page["kind"], History.kinds() ++ other.kinds),
          {:ok, page} <-
            query
            |> where([entry], entry.work_order_id == ^id)
@@ -136,6 +137,14 @@ defmodule Matara.Work.UseCases.WorkOrders do
         nil
     end
   end
+
+  def subscribe_work_orders,
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, History.work_orders_topic())
+
+  def history_kinds, do: History.kinds()
+
+  def unsubscribe_history(work_order_id),
+    do: Phoenix.PubSub.unsubscribe(Matara.PubSub, History.topic(work_order_id))
 
   def subscribe_history(scope, work_order_id) do
     with {:ok, %{id: id}} <-
