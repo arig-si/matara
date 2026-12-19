@@ -208,7 +208,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
 
     test "refuses a token of no Work Item of this side" do
       {:ok, token} = Tokens.create(%AccessToken{principal: unknown_item_principal()})
-      assert {:error, :work_item_not_found} = Runtime.authenticate_runner_token(token)
+      assert {:error, :not_found} = Runtime.authenticate_runner_token(token)
     end
   end
 
@@ -242,7 +242,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
     test "leaves a token of no Work Item of this side", ctx do
       {:ok, token} = Tokens.create(%AccessToken{principal: unknown_item_principal()})
 
-      assert {:error, :work_item_not_found} = Runtime.revoke_runner_token(ctx.admin, token)
+      assert {:error, :not_found} = Runtime.revoke_runner_token(ctx.admin, token)
       assert {:ok, _} = Tokens.fetch(token.id)
     end
   end
