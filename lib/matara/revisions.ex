@@ -17,11 +17,9 @@ defmodule Matara.Revisions do
     to: UseCases.Stations
 
   defdelegate find_top_root_station_id(revision_id), to: UseCases.Stations
-  defdelegate mcp_secret_references(revision_id), to: UseCases.Stations
   defdelegate check_extension_references(revision_id), to: UseCases.Stations
   defdelegate check_secret_references(floor_id, revision_id), to: UseCases.Stations
 
-  defdelegate revisions, to: Queries.Revisions
   defdelegate revision_topology(revision_id), to: UseCases.Revisions
   defdelegate revision_numbers(revision_ids), to: UseCases.Revisions
   defdelegate revision_counts(floor_ids), to: UseCases.Revisions

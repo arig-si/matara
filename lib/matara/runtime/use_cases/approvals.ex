@@ -77,31 +77,6 @@ defmodule Matara.Runtime.UseCases.Approvals do
            )
   end
 
-  def list_waiting_approval_requests(scope, work_order_id, page) do
-    with {:ok, %{id: id} = work_order} <- Work.fetch_work_order(work_order_id),
-         :ok <- Bodyguard.permit(Runtime, :list_waiting_approval_requests, scope, work_order),
-         {:ok, page} <-
-           Page.paginate(
-             from(request in Queries.Approvals.waiting(Queries.Approvals.answerable(scope)),
-               where: request.work_order_id == ^id,
-               select:
-                 map(request, [
-                   :id,
-                   :work_item_id,
-                   :station_id,
-                   :tool_name,
-                   :title,
-                   :state,
-                   :raised_at
-                 ])
-             ),
-             :id,
-             page,
-             & &1
-           ),
-         do: {:ok, %{page | data: with_station_names(page.data)}}
-  end
-
   defp raise_request(item, attrs) do
     rules = [
       run: :integer,

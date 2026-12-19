@@ -170,27 +170,6 @@ defmodule Matara.Work.WaitingTest do
       assert [] = Repo.all(Approvals.waiting_by_work_order(ctx.stranger))
     end
 
-    test "lists the waiting requests of a Work Order with their Work Item and Station", ctx do
-      {:ok, child_id} = Ids.parse_work_item_id(ctx.child)
-
-      assert {:ok, %{data: [request]}} =
-               Runtime.list_waiting_approval_requests(ctx.member, ctx.work_order_id, %{})
-
-      assert %{work_item_id: ^child_id, station_name: "packer", title: "Run the tests"} = request
-
-      assert {:ok, %{data: []}} =
-               Runtime.list_waiting_approval_requests(ctx.stranger, ctx.work_order_id, %{})
-
-      assert {:error, :not_found} =
-               Runtime.list_waiting_approval_requests(ctx.member, missing_work_order_id(), %{})
-
-      {:ok, _} =
-        Runtime.answer_approval_request(ctx.owner, ctx.request.id, %{"action" => "allow_once"})
-
-      assert {:ok, %{data: []}} =
-               Runtime.list_waiting_approval_requests(ctx.member, ctx.work_order_id, %{})
-    end
-
     test "tells whether a Work Order and Work Items have a waiting request", ctx do
       {:ok, child_id} = Ids.parse_work_item_id(ctx.child)
       {:ok, root_id} = Ids.parse_work_item_id(ctx.root)

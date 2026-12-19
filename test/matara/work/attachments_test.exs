@@ -100,7 +100,7 @@ defmodule Matara.Work.AttachmentsTest do
   end
 
   defp readable?(scope, floor_id, sha256),
-    do: Floors.file_readable?(scope, floor_id, sha256, Work.attached_files(scope))
+    do: match?({:ok, _}, Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope)))
 
   describe "submit_work_order/3" do
     test "keeps references to what the member attached", ctx do
