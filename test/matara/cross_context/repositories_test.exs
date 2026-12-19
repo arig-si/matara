@@ -172,7 +172,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
                CrossContext.list_repositories(ctx.supplier, id, %{"deliverable" => "true"})
 
       stranger = stranger_scope(Ids.new_work_item_id())
-      assert {:error, {:forbidden, _}} = CrossContext.list_repositories(stranger, id, %{})
+      assert {:error, :not_found} = CrossContext.list_repositories(stranger, id, %{})
 
       assert {:error, :not_found} =
                CrossContext.list_repositories(stranger, missing_work_order_id(), %{})
@@ -201,13 +201,10 @@ defmodule Matara.CrossContext.RepositoriesTest do
       id = to_string(ctx.work_order.id)
       stranger = stranger_scope(Ids.new_work_item_id())
 
-      assert {:error, {:forbidden, message}} =
+      assert {:error, :not_found} =
                CrossContext.access_repository(stranger, id, "app", "receive-pack")
 
-      assert message ==
-               "Only the Worker of a Work Item of Work Order #{id} can push to its Repositories."
-
-      assert {:error, {:forbidden, _}} =
+      assert {:error, :not_found} =
                CrossContext.access_repository(stranger, id, "app", "upload-pack")
 
       assert {:error, :not_found} =

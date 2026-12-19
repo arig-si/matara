@@ -8,7 +8,6 @@ defmodule Matara.Work.Policy do
   alias Matara.Access.Scope
 
   @item_reads %{
-    get_work_item: "read",
     list_children: "list the children of",
     get_budget: "read the budget of"
   }
@@ -33,12 +32,6 @@ defmodule Matara.Work.Policy do
     reject: "reject",
     cancel: "cancel",
     change_budget: "change the budget of"
-  }
-
-  @order_reads %{
-    get_work_order: "read",
-    subscribe_history: "follow the History of",
-    fetch_repository: "fetch from the Repositories of"
   }
 
   @order_user_reads %{
@@ -94,13 +87,6 @@ defmodule Matara.Work.Policy do
       )
   end
 
-  def authorize(:get_blocker, scope, item) do
-    (reader?(item, scope) or customer?(item, scope)) ||
-      forbidden(
-        "Only a user, the customer or the Worker of Work Item #{item.id} can read its Blockers."
-      )
-  end
-
   def authorize(:post_ask, scope, item) do
     (worker?(item, scope) or worker_of?(item.parent_id, scope)) ||
       forbidden(
@@ -108,26 +94,19 @@ defmodule Matara.Work.Policy do
       )
   end
 
-  def authorize(:list_repositories, scope, order),
-    do: order_reader(scope, order, "list the Repositories of")
+  def authorize(:push_repository, %Scope{kind: :runner}, _order), do: true
 
-  def authorize(:push_repository, scope, %{work_order: work_order, runner_item: runner_item}) do
-    works_in?(runner_item, work_order.id, scope) ||
+  def authorize(:push_repository, _scope, order),
+    do:
       forbidden(
-        "Only the Worker of a Work Item of Work Order #{work_order.id} can push to its " <>
-          "Repositories."
+        "Only the Worker of a Work Item of Work Order #{order.id} can push to its Repositories."
       )
-  end
 
   def authorize(action, %Scope{kind: :user}, _order) when is_map_key(@order_user_reads, action),
     do: true
 
-  def authorize(action, _scope, %{work_order: work_order})
-      when is_map_key(@order_user_reads, action),
-      do: forbidden("Only a user can #{@order_user_reads[action]} Work Order #{work_order.id}.")
-
-  def authorize(action, scope, order) when is_map_key(@order_reads, action),
-    do: order_reader(scope, order, @order_reads[action])
+  def authorize(action, _scope, order) when is_map_key(@order_user_reads, action),
+    do: forbidden("Only a user can #{@order_user_reads[action]} Work Order #{order.id}.")
 
   def authorize(:answer, scope, ask) do
     ask_addressed_to?(ask, scope) ||
@@ -165,20 +144,6 @@ defmodule Matara.Work.Policy do
 
   defp reader?(_item, %Scope{kind: :user}), do: true
   defp reader?(item, scope), do: worker?(item, scope)
-
-  defp works_in?(%{worker: worker, work_order_id: order_id}, order_id, scope)
-       when is_binary(worker), do: worker == principal(scope)
-
-  defp works_in?(_runner_item, _work_order_id, _scope), do: false
-
-  defp order_reader(%Scope{kind: :user}, _order, _verb), do: true
-
-  defp order_reader(scope, %{work_order: work_order, runner_item: runner_item}, verb) do
-    works_in?(runner_item, work_order.id, scope) ||
-      forbidden(
-        "Only a user or the Worker of a Work Item of Work Order #{work_order.id} can #{verb} it."
-      )
-  end
 
   defp forbidden(message), do: {:error, {:forbidden, message}}
 end

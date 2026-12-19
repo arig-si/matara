@@ -221,12 +221,8 @@ defmodule Matara.Work.HistoryTest do
   test "refuses a runner, and is not found for a missing one", ctx do
     stranger = stranger_scope(missing_work_item_id())
 
-    assert {:error, {:forbidden, message}} =
-             CrossContext.list_history(stranger, ctx.work_order_id, %{})
-
-    assert message == "Only a user can read the History of Work Order #{ctx.work_order_id}."
-
-    assert {:error, {:forbidden, _}} = CrossContext.subscribe_history(stranger, ctx.work_order_id)
+    assert {:error, :not_found} = CrossContext.list_history(stranger, ctx.work_order_id, %{})
+    assert {:error, :not_found} = CrossContext.subscribe_history(stranger, ctx.work_order_id)
     assert :ok = CrossContext.subscribe_history(ctx.packer, ctx.work_order_id)
 
     assert {:error, :not_found} =

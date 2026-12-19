@@ -6,6 +6,7 @@ defmodule Matara.Work.UseCases.Repositories do
   alias Matara.Work.History
   alias Matara.Work.Queries
   alias Matara.Work.UseCases
+  alias Matara.Work.Views
 
   @open_states ~w(in_handoff pushed_back in_work in_review)
 
@@ -18,13 +19,21 @@ defmodule Matara.Work.UseCases.Repositories do
     end
   end
 
-  def authorize_repository_access(scope, action, work_order_id)
-      when action in [:list_repositories, :fetch_repository, :push_repository] do
+  def authorize_repository_access(scope, :push_repository, work_order_id) do
     with {:ok, work_order} <-
-           UseCases.WorkOrders.authorize_work_order(scope, action, work_order_id) do
-      {:ok, %{work_order_id: to_string(work_order.id), floor_id: work_order.floor_id}}
-    end
+           UseCases.WorkOrders.authorize_work_order(scope, :push_repository, work_order_id),
+         do: {:ok, access(work_order)}
   end
+
+  def authorize_repository_access(scope, action, work_order_id)
+      when action in [:list_repositories, :fetch_repository] do
+    with {:ok, work_order} <-
+           Views.WorkOrder |> Queries.WorkOrders.readable_by(scope) |> Repo.fetch(work_order_id),
+         do: {:ok, access(work_order)}
+  end
+
+  defp access(work_order),
+    do: %{work_order_id: to_string(work_order.id), floor_id: work_order.floor_id}
 
   def record_repository_created(%{item: item}, repository) do
     History.write(%{

@@ -91,9 +91,11 @@ defmodule Matara.Work.WorkItemsTest do
              } = Work.get_work_item!(ctx.member, ctx.root)
     end
 
-    test "a runner finds no other Work Item", ctx do
+    test "a runner finds no other Work Item than its own and its children", ctx do
+      assert %{id: _} = Work.get_work_item!(ctx.supplier, ctx.packing)
+
       for {scope, id} <- [
-            {ctx.supplier, ctx.packing},
+            {ctx.packing_supplier, ctx.root},
             {ctx.supplier, missing_work_item_id()}
           ] do
         assert_raise Ecto.NoResultsError, fn -> Work.get_work_item!(scope, id) end
@@ -147,10 +149,7 @@ defmodule Matara.Work.WorkItemsTest do
     test "refuses a runner, and is not found for a missing one", ctx do
       stranger = stranger()
 
-      assert {:error, {:forbidden, message}} =
-               Work.list_work_items(stranger, ctx.work_order_id, %{})
-
-      assert message == "Only a user can list the Work Items of Work Order #{ctx.work_order_id}."
+      assert {:error, :not_found} = Work.list_work_items(stranger, ctx.work_order_id, %{})
 
       assert {:error, :not_found} = Work.list_work_items(ctx.member, missing_work_order_id(), %{})
     end
@@ -168,11 +167,7 @@ defmodule Matara.Work.WorkItemsTest do
     end
 
     test "lists for a runner only the children of its own Work Item", ctx do
-      assert {:error, {:forbidden, message}} =
-               Work.list_children(ctx.packing_supplier, ctx.root, %{})
-
-      assert message ==
-               "Only a user or the Worker of Work Item #{ctx.root} can list the children of it."
+      assert {:error, :not_found} = Work.list_children(ctx.packing_supplier, ctx.root, %{})
 
       assert {:error, :not_found} =
                Work.list_children(ctx.packing_supplier, missing_work_item_id(), %{})
@@ -242,10 +237,7 @@ defmodule Matara.Work.WorkItemsTest do
 
     test "is read by a user, and by a runner only for its own Work Item", ctx do
       assert {:ok, %{children: [_, _]}} = Work.get_budget(ctx.member, ctx.root)
-      assert {:error, {:forbidden, message}} = Work.get_budget(ctx.packing_supplier, ctx.root)
-
-      assert message ==
-               "Only a user or the Worker of Work Item #{ctx.root} can read the budget of it."
+      assert {:error, :not_found} = Work.get_budget(ctx.packing_supplier, ctx.root)
 
       assert {:error, :not_found} = Work.get_budget(ctx.packing_supplier, missing_work_item_id())
     end

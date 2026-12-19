@@ -17,9 +17,9 @@ defmodule Matara.Work.Queries.WorkItems do
 
   def readable_by(queryable, %Scope{kind: :user}), do: queryable
 
-  def readable_by(queryable, %Scope{kind: :runner, principal: %Principal{} = principal}) do
+  def readable_by(queryable, %Scope{kind: :runner, principal: %Principal{id: id} = principal}) do
     {:ok, worker} = Principal.dump(principal)
-    where(queryable, [item], item.worker == ^worker)
+    where(queryable, [item], item.worker == ^worker or item.parent_id == ^id)
   end
 
   def readable_by(queryable, _scope), do: where(queryable, false)
@@ -30,15 +30,6 @@ defmodule Matara.Work.Queries.WorkItems do
       item -> {:ok, item}
     end
   end
-
-  def runner_item(%Scope{kind: :runner, principal: %Principal{id: id}}) do
-    case fetch(id) do
-      {:ok, item} -> item
-      {:error, :not_found} -> nil
-    end
-  end
-
-  def runner_item(_scope), do: nil
 
   def blocker_raised?(id), do: Repo.exists?(where(Blocker, id: ^id))
 

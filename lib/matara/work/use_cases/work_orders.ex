@@ -30,8 +30,6 @@ defmodule Matara.Work.UseCases.WorkOrders do
   ]
   def get_work_order!(%Scope{} = scope, id, opts \\ []) do
     work_order = Views.WorkOrder |> Queries.WorkOrders.readable_by(scope) |> Repo.get!(id)
-    policy_input = %{work_order: work_order, runner_item: Queries.WorkItems.runner_item(scope)}
-    Bodyguard.permit!(Work, :get_work_order, scope, policy_input)
     names = Keyword.get(opts, :preload_only, Keyword.keys(@preloads))
     Repo.preload(work_order, Keyword.take(@preloads, names))
   end
@@ -109,13 +107,15 @@ defmodule Matara.Work.UseCases.WorkOrders do
   end
 
   def subscribe_history(scope, work_order_id) do
-    with {:ok, %{id: id}} <- authorize_work_order(scope, :subscribe_history, work_order_id),
+    with {:ok, %{id: id}} <-
+           Views.WorkOrder |> Queries.WorkOrders.readable_by(scope) |> Repo.fetch(work_order_id),
          do: Phoenix.PubSub.subscribe(Matara.PubSub, History.topic(id))
   end
 
   def authorize_work_order(scope, action, work_order_id) do
-    with {:ok, work_order} <- Queries.WorkOrders.fetch(work_order_id),
-         :ok <- Bodyguard.permit(Work, action, scope, authorized(scope, work_order)),
+    with {:ok, work_order} <-
+           Views.WorkOrder |> Queries.WorkOrders.readable_by(scope) |> Repo.fetch(work_order_id),
+         :ok <- Bodyguard.permit(Work, action, scope, work_order),
          do: {:ok, work_order}
   end
 
@@ -206,7 +206,4 @@ defmodule Matara.Work.UseCases.WorkOrders do
 
   defp direction(%{order: "desc"}), do: :desc
   defp direction(_filters), do: :asc
-
-  defp authorized(scope, work_order),
-    do: %{work_order: work_order, runner_item: Queries.WorkItems.runner_item(scope)}
 end
