@@ -1,5 +1,6 @@
 defmodule MataraWeb.Rest.V1.TokenJSON do
   alias Matara.Access.AccessToken
+  alias Matara.Accounts
   alias Matara.Accounts.RuntimePrincipal
   alias Matara.Accounts.UserPrincipal
   alias Matara.Runtime
@@ -15,10 +16,10 @@ defmodule MataraWeb.Rest.V1.TokenJSON do
   end
 
   defp parse_principal(principal) do
-    with {:error, _} <- UserPrincipal.from_principal(principal),
+    with {:error, _} <- Accounts.parse_user_principal(principal),
          {:error, _} <- Runtime.parse_runner_principal(principal),
          {:error, _} <- WorkbenchProviders.parse_workbench_provider_principal(principal),
-         do: RuntimePrincipal.from_principal(principal)
+         do: Accounts.parse_runtime_principal(principal)
   end
 
   defp subject(%UserPrincipal{user_id: id}), do: %{kind: :user, subject_id: id}
