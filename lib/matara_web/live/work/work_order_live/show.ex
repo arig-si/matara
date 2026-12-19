@@ -78,6 +78,9 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
       {:invalid, message} ->
         {:noreply, assign(socket, error: message)}
 
+      {:error, %Ecto.Changeset{errors: [delta_nano: {message, _opts}]}} ->
+        {:noreply, assign(socket, error: "The new budget #{message}.")}
+
       {:error, {reason, message}} when reason in [:forbidden, :rule] ->
         {:noreply, assign(socket, error: message)}
     end

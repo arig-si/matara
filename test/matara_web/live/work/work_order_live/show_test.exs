@@ -354,6 +354,18 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       assert budget(ctx) == 1_000_000_000
     end
 
+    test "refuses the budget it already has, until it is edited", ctx do
+      view = open(ctx)
+
+      render_hook(view, "open_dialog", %{"name" => "budget"})
+      render_hook(view, "change_budget", %{"budget" => "1"})
+
+      assert %{"dialog" => "budget", "error" => "The new budget must change the budget" <> _} =
+               props(view)
+
+      assert budget(ctx) == 1_000_000_000
+    end
+
     test "sets the new budget and closes the dialog", ctx do
       view = open(ctx)
 
