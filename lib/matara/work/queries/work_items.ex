@@ -15,6 +15,15 @@ defmodule Matara.Work.Queries.WorkItems do
 
   def preloads, do: @preloads
 
+  def readable_by(queryable, %Scope{kind: :user}), do: queryable
+
+  def readable_by(queryable, %Scope{kind: :runner, principal: %Principal{} = principal}) do
+    {:ok, worker} = Principal.dump(principal)
+    where(queryable, [item], item.worker == ^worker)
+  end
+
+  def readable_by(queryable, _scope), do: where(queryable, false)
+
   def fetch(id) do
     case Repo.get(WorkItem, id) do
       nil -> {:error, :not_found}
