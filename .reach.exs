@@ -111,11 +111,11 @@
       "Matara.Work.Policy",
       "Matara.Work.Text"
     ],
+    work_queries: ["Matara.Work.Queries.*"],
     work_app: [
       "Matara.Work",
       "Matara.Work.Supervisor",
       "Matara.Work.UseCases.*",
-      "Matara.Work.Queries.*",
       "Matara.Work.Projections.*",
       "Matara.Work.History",
       "Matara.Work.Partition",
@@ -133,11 +133,11 @@
       "Matara.Runtime.RunnerPrincipal",
       "Matara.Runtime.Policy"
     ],
+    runtime_queries: ["Matara.Runtime.Queries.*"],
     runtime_app: [
       "Matara.Runtime",
       "Matara.Runtime.Supervisor",
       "Matara.Runtime.UseCases.*",
-      "Matara.Runtime.Queries.*",
       "Matara.Runtime.EventHandlers.*",
       "Matara.Runtime.Views.*",
       "Matara.Runtime.ApprovalHistory",
@@ -218,6 +218,14 @@
         :revisions_domain
       ],
       work_domain: [:event_sourcing, :shared_domain, :access_domain],
+      work_queries: [
+        :shared_domain,
+        :access_domain,
+        :floors_app,
+        :revisions_app,
+        :work_domain,
+        :work_app
+      ],
       work_app: [
         :event_sourcing,
         :shared_domain,
@@ -229,9 +237,17 @@
         :repositories_app,
         :floors_app,
         :revisions_app,
-        :work_domain
+        :work_domain,
+        :work_queries
       ],
       runtime_domain: [:event_sourcing, :shared_domain, :access_domain],
+      runtime_queries: [
+        :shared_domain,
+        :access_domain,
+        :work_app,
+        :runtime_domain,
+        :runtime_app
+      ],
       runtime_app: [
         :event_sourcing,
         :shared_domain,
@@ -246,7 +262,8 @@
         :revisions_app,
         :work_domain,
         :work_app,
-        :runtime_domain
+        :runtime_domain,
+        :runtime_queries
       ],
       cross_context: [
         :shared_domain,

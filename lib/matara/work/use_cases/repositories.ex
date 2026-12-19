@@ -11,7 +11,7 @@ defmodule Matara.Work.UseCases.Repositories do
   @open_states ~w(in_handoff pushed_back in_work in_review)
 
   def authorize_repository_creation(scope, work_item_id) do
-    with {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
+    with {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
          :ok <- Bodyguard.permit(Work, :create_repository, scope, item),
          :ok <- check_open(item) do
       %{work_order: %{floor_id: floor_id}} = Repo.preload(item, :work_order)

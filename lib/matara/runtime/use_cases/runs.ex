@@ -6,6 +6,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Access.AccessToken
   alias Matara.Access.Scope
   alias Matara.Access.Tokens
+  alias Matara.Extensions
   alias Matara.Floors
   alias Matara.Input
   alias Matara.Page
@@ -56,7 +57,7 @@ defmodule Matara.Runtime.UseCases.Runs do
 
   def extension_for_runner(%Scope{}, work_item_id, identifier) do
     with {:ok, item} <- Work.find_work_item(work_item_id),
-         do: Queries.Runs.extension(item, identifier)
+         do: extension(item, identifier)
   end
 
   def report_heartbeat(%Scope{}, work_item_id, attrs) do
@@ -68,8 +69,12 @@ defmodule Matara.Runtime.UseCases.Runs do
   def list_runs(%Scope{}, floor_id, page) do
     with :ok <- existing_floor(floor_id),
          {:ok, page} <-
-           Work.list_work_item_states_on_floor(floor_id, Queries.Runs.unsettled_ids(), page) do
-      runs = Queries.Runs.current_runs(Enum.map(page.data, & &1.id))
+           Work.list_work_item_states_on_floor(
+             floor_id,
+             Repo.all(Queries.Runs.unsettled_ids()),
+             page
+           ) do
+      runs = current_runs(Enum.map(page.data, & &1.id))
       stations = Revisions.station_launch_details(Enum.map(page.data, & &1.station_id))
 
       with {:ok, page} <- Page.map_page({:ok, page}, &run(&1, runs[&1.id], stations)),
@@ -91,7 +96,7 @@ defmodule Matara.Runtime.UseCases.Runs do
          {:ok, row} <- store_state(item, facts),
          {:ok, _runs} <-
            RunStream.execute(item.id, &WorkItemRuns.report_state(&1, state_params(item, row))),
-         do: {:ok, Queries.Runs.current_run_for(item)}
+         do: {:ok, current_run_for(item)}
   end
 
   def report_session(%Scope{}, work_item_id, attrs) do
@@ -100,7 +105,7 @@ defmodule Matara.Runtime.UseCases.Runs do
          {:ok, row} <- store_session(item, facts, output),
          {:ok, _runs} <-
            RunStream.execute(item.id, &WorkItemRuns.report_session(&1, session_params(item, row))),
-         do: {:ok, Queries.Runs.current_run_for(item)}
+         do: {:ok, current_run_for(item)}
   end
 
   def retry_runner(scope, work_item_id, attrs) do
@@ -231,12 +236,12 @@ defmodule Matara.Runtime.UseCases.Runs do
 
   defp store_heartbeat(item, run) do
     if Work.work_item_ended?(item),
-      do: {:ok, Queries.Runs.current_run_for(item)},
+      do: {:ok, current_run_for(item)},
       else: write(item, [heard: heard(run, now())], run)
   end
 
   defp park(item) do
-    current_run = Queries.Runs.current_run_for(item)
+    current_run = current_run_for(item)
 
     if Work.work_item_ended?(item),
       do: {:ok, current_run},
@@ -245,7 +250,7 @@ defmodule Matara.Runtime.UseCases.Runs do
 
   defp unpark(item) do
     if idle_for_budget?(item),
-      do: {:ok, Queries.Runs.current_run_for(item)},
+      do: {:ok, current_run_for(item)},
       else: clear_parked_mark(item)
   end
 
@@ -259,11 +264,11 @@ defmodule Matara.Runtime.UseCases.Runs do
       set: [parked: nil]
     )
 
-    {:ok, Queries.Runs.current_run_for(item)}
+    {:ok, current_run_for(item)}
   end
 
   defp store_state(item, facts) do
-    report = next_state(Queries.Runs.current_run_for(item).state, facts, now())
+    report = next_state(current_run_for(item).state, facts, now())
 
     run = if facts["run"], do: [run: facts["run"]], else: []
 
@@ -272,7 +277,7 @@ defmodule Matara.Runtime.UseCases.Runs do
 
   defp store_session(item, facts, output) do
     fields = [
-      session: session(Queries.Runs.current_run_for(item).session, facts, now()),
+      session: session(current_run_for(item).session, facts, now()),
       setup_output_ciphertext: CurrentRun.encrypt_setup_output(output)
     ]
 
@@ -340,4 +345,53 @@ defmodule Matara.Runtime.UseCases.Runs do
   defp heard(run, at), do: %{"at" => at, "run" => run}
 
   defp now, do: DateTime.to_iso8601(DateTime.utc_now())
+
+  def current_run_for(item),
+    do:
+      Repo.get(CurrentRun, item.id) || %CurrentRun{id: item.id, work_order_id: item.work_order_id}
+
+  def current_runs(work_item_ids) do
+    work_item_ids |> Queries.Runs.current_runs() |> Repo.all() |> Map.new(&{&1.id, &1})
+  end
+
+  def extension(item, identifier) do
+    with {:ok, station} <- extension_station(item),
+         {:ok, station_data} <- extension_declaration(station, identifier),
+         {:ok, context} <- extension_context(item, station, current_run_for(item).run),
+         {:ok, registration} <- Extensions.resolve(identifier) do
+      {:ok, Map.merge(registration, %{context: context, station_data: station_data})}
+    end
+  end
+
+  defp extension_station(%{station_id: station_id} = item) do
+    case Revisions.station_launch_details([station_id]) do
+      %{^station_id => station} ->
+        if Work.work_item_ended?(item), do: {:error, :item_ended}, else: {:ok, station}
+
+      _ ->
+        {:error, :not_found}
+    end
+  end
+
+  defp extension_declaration(station, identifier) do
+    case Map.fetch(station.extensions, identifier) do
+      :error -> {:error, :undeclared_extension}
+      {:ok, _} = declared -> declared
+    end
+  end
+
+  defp extension_context(item, station, run) do
+    {:ok,
+     %{
+       "floor_id" => station.floor_id,
+       "floor_name" => Map.fetch!(Floors.floor_names([station.floor_id]), station.floor_id),
+       "revision_id" => station.revision_id,
+       "revision_number" => station.revision_number,
+       "station_id" => item.station_id,
+       "station_name" => station.name,
+       "work_order_id" => TypeID.uuid(item.work_order_id),
+       "work_item_id" => TypeID.uuid(item.id),
+       "run" => run
+     }}
+  end
 end

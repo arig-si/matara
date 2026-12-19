@@ -19,9 +19,20 @@ defmodule Matara.Runtime.UseCases.Approvals do
   alias Matara.Runtime
   alias Matara.Runtime.ApprovalHistory
   alias Matara.Runtime.ApprovalRequest
-  alias Matara.Runtime.Queries
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
+
+  def answerable(%Scope{kind: :user, role: :owner}), do: ApprovalRequest
+
+  def answerable(%Scope{kind: :user} = scope) do
+    work_order_ids =
+      Repo.all(from request in ApprovalRequest, distinct: true, select: request.work_order_id)
+
+    customer_of = Work.customer_work_order_ids(scope, work_order_ids)
+    from request in ApprovalRequest, where: request.work_order_id in ^customer_of
+  end
+
+  def answerable(_scope), do: from(request in ApprovalRequest, where: false)
 
   def raise_approval_request(%Scope{}, work_item_id, attrs) do
     with {:ok, item} <- Work.find_work_item(work_item_id), do: raise_request(item, attrs)
@@ -51,11 +62,11 @@ defmodule Matara.Runtime.UseCases.Approvals do
 
   def list_approval_requests(scope, page) do
     with :ok <- Bodyguard.permit(Runtime, :list_approval_requests, scope),
-         do: list_waiting(Queries.Approvals.answerable(scope), page)
+         do: list_waiting(answerable(scope), page)
   end
 
   def get_approval_request!(scope, id) do
-    request = Repo.get!(Queries.Approvals.answerable(scope), id)
+    request = Repo.get!(answerable(scope), id)
     hd(with_station_names([project_with_station(request)]))
   end
 
@@ -70,7 +81,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
            ),
          do:
            answer(
-             Queries.Approvals.answerable(scope),
+             answerable(scope),
              scope.subject_id,
              request.id,
              attrs

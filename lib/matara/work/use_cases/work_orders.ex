@@ -102,7 +102,38 @@ defmodule Matara.Work.UseCases.WorkOrders do
            query
            |> where([entry], entry.work_order_id == ^id)
            |> Page.paginate_by_seq(page, direction(filters), &Function.identity/1) do
-      {:ok, %{page | data: Queries.WorkOrders.with_texts(page.data)}}
+      {:ok, %{page | data: with_texts(page.data)}}
+    end
+  end
+
+  def station_names(work_order_id) do
+    {:ok, %{revision_id: revision_id}} = Repo.fetch(Views.WorkOrder, work_order_id)
+    revision = Revisions.get_revision!(Scope.system(), revision_id)
+    Map.new(revision.stations, &{&1.id, &1.name})
+  end
+
+  def root_push_back(work_order_id) do
+    from(entry in Views.WorkOrderHistoryEntry,
+      join: work_order in Views.WorkOrder,
+      on:
+        work_order.id == entry.work_order_id and
+          work_order.root_work_item_id == entry.work_item_id,
+      where: work_order.id == ^work_order_id and entry.kind == "pushed_back",
+      order_by: [desc: entry.seq],
+      limit: 1
+    )
+    |> Repo.all()
+    |> Repo.preload(:reasons_text)
+    |> case do
+      [entry] ->
+        %{
+          reasons: entry.reasons_text && entry.reasons_text.body,
+          round: entry.detail["round"],
+          rounds: entry.detail["rounds"]
+        }
+
+      [] ->
+        nil
     end
   end
 
@@ -199,6 +230,19 @@ defmodule Matara.Work.UseCases.WorkOrders do
          |> Map.put(:station_id, station_id)}
       end
     end)
+  end
+
+  defp with_texts(rows) do
+    seqs = Enum.map(rows, & &1.seq)
+
+    own =
+      from(entry in Views.WorkOrderHistoryEntry, where: entry.seq in ^seqs)
+      |> Repo.all()
+      |> Map.new(&{&1.seq, &1})
+
+    rows
+    |> Enum.map(fn row -> own[row.seq] || struct!(Views.WorkOrderHistoryEntry, row) end)
+    |> Repo.preload(Views.WorkOrderHistoryEntry.__schema__(:associations))
   end
 
   defp where_floor(query, nil), do: query

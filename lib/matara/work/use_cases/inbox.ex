@@ -110,7 +110,7 @@ defmodule Matara.Work.UseCases.Inbox do
   defp parse_position(_position), do: Input.invalid_input(:position, "must be a position")
 
   defp authorize_inbox(scope, work_item_id) do
-    with {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
+    with {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
          :ok <- Bodyguard.permit(Work, :read_inbox, scope, item),
          do: {:ok, item.id}
   end

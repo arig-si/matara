@@ -4,7 +4,6 @@ defmodule Matara.Work.Queries.Attachments do
   import Ecto.Query
 
   alias Matara.Access.Scope
-  alias Matara.Repo
   alias Matara.Work.Views
   alias Matara.Work.Worker
 
@@ -22,11 +21,10 @@ defmodule Matara.Work.Queries.Attachments do
       select: 1
   end
 
-  def input_attached?(work_item_id, sha256) do
+  def input_attachments(work_item_id, sha256) do
     Views.WorkItemAttachment
     |> where([a], a.work_item_id == ^work_item_id and a.kind == "input")
     |> where([a], a.file_sha256 == ^sha256)
-    |> Repo.exists?()
   end
 
   defp visible(%Scope{kind: :user}), do: Views.WorkItemAttachment

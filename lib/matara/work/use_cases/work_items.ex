@@ -12,6 +12,8 @@ defmodule Matara.Work.UseCases.WorkItems do
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.Work.Events.Attachment
+  alias Matara.Work.Events.WorkItemAccepted
+  alias Matara.Work.Events.WorkItemCancelled
   alias Matara.Work.Queries
   alias Matara.Work.Text
   alias Matara.Work.UseCases
@@ -52,7 +54,7 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   def get_budget(scope, work_item_id) do
     with {:ok, item} <- authorize_read(scope, :get_budget, work_item_id),
-         do: {:ok, Queries.WorkItems.budget(item)}
+         do: {:ok, budget(item)}
   end
 
   def list_troubled_work_items(
@@ -71,10 +73,69 @@ defmodule Matara.Work.UseCases.WorkItems do
            id
            |> Queries.WorkItems.troubled(other_troubled_ids)
            |> Page.paginate(:id, page, & &1, Ids.work_item_id_format()) do
-      page = Queries.WorkItems.with_blockers(page)
+      page = with_blockers(page)
       {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
     end
   end
+
+  defp allocation(item) do
+    held =
+      from(child in Queries.WorkItems.children(item.id),
+        where: is_nil(child.ended_at),
+        select: {child.budget_nano, child.spent_nano}
+      )
+      |> Repo.all()
+      |> Enum.map(fn {budget, spent} -> max(0, budget - spent) end)
+      |> Enum.sum()
+
+    %{
+      budget_nano: item.budget_nano,
+      spent_nano: item.spent_nano,
+      held_nano: held,
+      unallocated_nano: item.budget_nano - item.spent_nano - held
+    }
+  end
+
+  defp budget(item) do
+    names = UseCases.WorkOrders.station_names(item.work_order_id)
+
+    children =
+      from(child in Queries.WorkItems.children(item.id),
+        order_by: child.id,
+        select: {child.station_id, map(child, [:id, :title, :budget_nano, :spent_nano, :state])}
+      )
+      |> Repo.all()
+      |> Enum.map(fn {station_id, child} ->
+        Map.put(child, :supplier, Map.fetch!(names, station_id))
+      end)
+
+    %{allocation: allocation(item), children: children}
+  end
+
+  defp with_blockers(%{data: rows} = page) do
+    items = rows |> Enum.map(& &1.item) |> Repo.preload(:blockers)
+
+    data =
+      Enum.zip_with(rows, items, fn row, item ->
+        row |> Map.delete(:item) |> Map.put(:blockers, item.blockers)
+      end)
+
+    %{page | data: data}
+  end
+
+  def ended_by(%type{} = event) when type in [WorkItemAccepted, WorkItemCancelled] do
+    root? =
+      Repo.exists?(
+        from work_order in Views.WorkOrder,
+          where:
+            work_order.id == ^event.work_order_id and
+              work_order.root_work_item_id == ^event.work_item_id
+      )
+
+    if root?, do: {:work_order, event.work_order_id}, else: {:work_item, event.work_item_id}
+  end
+
+  def ended_by(_event), do: nil
 
   def commit_work_item(scope, work_item_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.commit_work_item(attrs),
@@ -189,7 +250,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   end
 
   def assign_worker(scope, work_item_id, worker) do
-    with {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
+    with {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
          :ok <- Bodyguard.permit(Work, :assign_worker, scope, item) do
       params = %{work_item_id: item.id, worker: worker}
       append(item.work_order_id, &WorkOrder.assign_worker(&1, params), %{}, [])
@@ -198,7 +259,7 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   def raise_blocker(scope, work_item_id, attrs) do
     with {:ok, params} <- Params.raise_blocker(attrs),
-         {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
+         {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
          :ok <- Bodyguard.permit(Work, :raise_blocker, scope, item) do
       params = %{
         blocker_id: params.id || Ids.new_blocker_id(),
@@ -215,7 +276,7 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   def clear_blocker(scope, work_item_id, blocker_id, attrs) do
     with {:ok, params} <- Params.clear_blocker(attrs),
-         {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
+         {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
          {:ok, blocker_id} <- find_blocker_id(blocker_id),
          :ok <- Bodyguard.permit(Work, :clear_blocker, scope, item) do
       {params, texts} =
@@ -305,7 +366,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   end
 
   defp authorize_item(scope, action, work_item_id) do
-    with {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
+    with {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
          :ok <- Bodyguard.permit(Work, action, scope, item),
          do: {:ok, item}
   end

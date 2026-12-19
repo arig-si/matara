@@ -7,8 +7,6 @@ defmodule Matara.Work.Queries.WorkOrders do
   alias Matara.Access.Scope
   alias Matara.Floors
   alias Matara.Input
-  alias Matara.Repo
-  alias Matara.Revisions
   alias Matara.Work.History
   alias Matara.Work.Queries
   alias Matara.Work.Views.Blocker
@@ -20,14 +18,12 @@ defmodule Matara.Work.Queries.WorkOrders do
   @ended_states WorkItemState.ended_strings()
 
   def customer_work_order_ids(%Scope{kind: :user, subject_id: user_id}, work_order_ids) do
-    Repo.all(
-      from work_order in WorkOrder,
-        where: work_order.id in ^work_order_ids,
-        where:
-          coalesce(work_order.customer_id, work_order.submitted_by_user_id) ==
-            type(^user_id, Ecto.UUID),
-        select: work_order.id
-    )
+    from work_order in WorkOrder,
+      where: work_order.id in ^work_order_ids,
+      where:
+        coalesce(work_order.customer_id, work_order.submitted_by_user_id) ==
+          type(^user_id, Ecto.UUID),
+      select: work_order.id
   end
 
   def readable_by(queryable, %Scope{kind: :user}), do: queryable
@@ -46,21 +42,8 @@ defmodule Matara.Work.Queries.WorkOrders do
 
   def readable_by(queryable, _scope), do: where(queryable, false)
 
-  def fetch(id) do
-    case Repo.get(WorkOrder, id) do
-      nil -> {:error, :not_found}
-      work_order -> {:ok, work_order}
-    end
-  end
-
-  def station_names(work_order_id) do
-    {:ok, %{revision_id: revision_id}} = fetch(work_order_id)
-    revision = Revisions.get_revision!(Scope.system(), revision_id)
-    Map.new(revision.stations, &{&1.id, &1.name})
-  end
-
-  def floor_has_work_orders?(floor_id),
-    do: Repo.exists?(from work_order in WorkOrder, where: work_order.floor_id == ^floor_id)
+  def on_floor(floor_id),
+    do: from(work_order in WorkOrder, where: work_order.floor_id == ^floor_id)
 
   def subscribe_work_orders,
     do: Phoenix.PubSub.subscribe(Matara.PubSub, History.work_orders_topic())
@@ -69,31 +52,6 @@ defmodule Matara.Work.Queries.WorkOrders do
 
   def unsubscribe_history(work_order_id),
     do: Phoenix.PubSub.unsubscribe(Matara.PubSub, History.topic(work_order_id))
-
-  def root_push_back(work_order_id) do
-    from(entry in WorkOrderHistoryEntry,
-      join: work_order in WorkOrder,
-      on:
-        work_order.id == entry.work_order_id and
-          work_order.root_work_item_id == entry.work_item_id,
-      where: work_order.id == ^work_order_id and entry.kind == "pushed_back",
-      order_by: [desc: entry.seq],
-      limit: 1
-    )
-    |> Repo.all()
-    |> Repo.preload(:reasons_text)
-    |> case do
-      [entry] ->
-        %{
-          reasons: entry.reasons_text && entry.reasons_text.body,
-          round: entry.detail["round"],
-          rounds: entry.detail["rounds"]
-        }
-
-      [] ->
-        nil
-    end
-  end
 
   def no_other_waits do
     from work_order in WorkOrder,
@@ -206,19 +164,6 @@ defmodule Matara.Work.Queries.WorkOrders do
         to_state: entry.to_state,
         detail: entry.detail
       }
-  end
-
-  def with_texts(rows) do
-    seqs = Enum.map(rows, & &1.seq)
-
-    own =
-      from(entry in WorkOrderHistoryEntry, where: entry.seq in ^seqs)
-      |> Repo.all()
-      |> Map.new(&{&1.seq, &1})
-
-    rows
-    |> Enum.map(fn row -> own[row.seq] || struct!(WorkOrderHistoryEntry, row) end)
-    |> Repo.preload(WorkOrderHistoryEntry.__schema__(:associations))
   end
 
   def where_kinds(query, nil, _other_kinds), do: {:ok, query}
