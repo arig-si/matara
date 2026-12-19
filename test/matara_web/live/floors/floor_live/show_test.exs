@@ -458,11 +458,11 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
       assert_crashed_on_not_found(ctx)
     end
 
-    test "ends on the not found page when deleted", ctx do
+    test "goes to the Floors list when deleted", ctx do
       quietly_delete(ctx.floor)
-      catch_exit(render_hook(ctx.view, "delete_floor", %{}))
 
-      assert_crashed_on_not_found(ctx)
+      assert {:error, {:live_redirect, %{to: "/floors"}}} =
+               render_hook(ctx.view, "delete_floor", %{})
     end
   end
 

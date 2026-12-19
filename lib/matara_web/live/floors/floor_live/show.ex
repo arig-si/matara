@@ -21,7 +21,14 @@ defmodule MataraWeb.Floors.FloorLive.Show do
     end
 
     {:ok,
-     assign(socket, floor_id: nil, number: nil, station_id: nil, limit: @page_size, edit: nil)}
+     assign(socket,
+       floor: nil,
+       floor_id: nil,
+       number: nil,
+       station_id: nil,
+       limit: @page_size,
+       edit: nil
+     )}
   end
 
   @impl true
@@ -46,7 +53,7 @@ defmodule MataraWeb.Floors.FloorLive.Show do
   end
 
   def handle_event("open_edit", _params, socket) do
-    case Data.Edit.open(socket.assigns.current_scope, socket.assigns.floor_id) do
+    case Data.Edit.open(socket.assigns.current_scope, socket.assigns.floor) do
       {:ok, edit} -> {:noreply, assign(socket, edit: edit)}
       {:error, _reason} -> {:noreply, socket}
     end
@@ -60,11 +67,11 @@ defmodule MataraWeb.Floors.FloorLive.Show do
     do: {:noreply, update(socket, :edit, &Data.Edit.draft(&1, params))}
 
   def handle_event("save_floor", %{"floor" => params}, socket) do
-    %{current_scope: scope, floor_id: id} = socket.assigns
+    %{current_scope: scope, floor: floor} = socket.assigns
     edit = Data.Edit.draft(socket.assigns.edit, params)
     attrs = Data.Edit.attrs(edit)
 
-    case CrossContext.update_floor(scope, Floors.get_floor!(scope, id), attrs) do
+    case CrossContext.update_floor(scope, floor, attrs) do
       {:ok, _floor} -> {:noreply, socket |> assign(edit: nil) |> refresh()}
       {:error, reason} -> {:noreply, assign(socket, edit: Data.Edit.not_saved(edit, reason))}
     end
@@ -77,9 +84,9 @@ defmodule MataraWeb.Floors.FloorLive.Show do
     do: {:noreply, update(socket, :edit, &%{&1 | confirming?: false})}
 
   def handle_event("delete_floor", _params, socket) do
-    %{current_scope: scope, floor_id: id} = socket.assigns
+    %{current_scope: scope, floor: floor} = socket.assigns
 
-    case CrossContext.delete_floor(scope, Floors.get_floor!(scope, id)) do
+    case CrossContext.delete_floor(scope, floor) do
       {:ok, _floor} ->
         {:noreply, socket |> assign(edit: nil) |> push_navigate(to: ~p"/floors")}
 
@@ -142,6 +149,7 @@ defmodule MataraWeb.Floors.FloorLive.Show do
   defp assign_slices(socket, slices),
     do:
       assign(socket,
+        floor: slices.floor,
         summary: slices.summary,
         switch: slices.switch,
         contents: slices.contents,

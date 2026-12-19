@@ -9,12 +9,15 @@ defmodule MataraWeb.Floors.FloorLive.Data.Read do
   alias MataraWeb.Floors.FloorLive.Data.Switch
 
   def read(scope, floor_id, number, limit, station_id) do
-    with {:ok, overview} <- floor(scope, floor_id),
+    floor = Floors.get_floor!(scope, floor_id)
+
+    with {:ok, overview} <- CrossContext.floor_overview(scope, floor),
          selected = number || overview.default_revision_number,
          {:ok, contents} <- contents(scope, floor_id, selected),
          {:ok, tabs} <- Revisions.list_floor_revisions(scope, floor_id, selected, limit) do
       {:ok,
        %{
+         floor: floor,
          summary: Summary.build(overview),
          switch: Switch.build(floor_id, overview.default_revision_number, selected, tabs),
          contents: Contents.build(contents),
@@ -22,9 +25,6 @@ defmodule MataraWeb.Floors.FloorLive.Data.Read do
        }}
     end
   end
-
-  defp floor(scope, floor_id),
-    do: CrossContext.floor_overview(scope, Floors.get_floor!(scope, floor_id))
 
   defp contents(scope, floor_id, number) do
     with {:error, _reason} <- Revisions.read_revision_contents(scope, floor_id, number),
