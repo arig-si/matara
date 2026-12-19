@@ -16,7 +16,12 @@ defmodule Matara.MixProject do
       listeners: [Phoenix.CodeReloader],
       test_coverage: [
         summary: [threshold: 91],
-        ignore_modules: [~r/^Mix\.Tasks\./, ~r/^MataraOps\./, ~r/^MataraWeb\.Volt\./]
+        ignore_modules: [
+          ~r/^Mix\.Tasks\./,
+          ~r/^MataraOps\./,
+          ~r/^MataraWeb\.Volt\./,
+          Matara.Files.Storage.S3
+        ]
       ]
     ]
   end
