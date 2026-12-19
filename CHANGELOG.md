@@ -31,6 +31,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Let a runner whose Work Item is paused cancel and retry the items it created, create a repository and push to its repository; its other commands are refused with the reason for that command (#312)
 - Answer a malformed id with 400 (#273, #305, #306, #308)
 - End the Floor page on the not found page when its Floor is deleted (#302)
 - Group the Orders list as Open and Ended; remove the counts from the top bar and the Floor pages (#295)
