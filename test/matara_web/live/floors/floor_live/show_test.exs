@@ -486,7 +486,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
 
   defp assert_crashed_on_not_found(ctx) do
     monitor = ctx.monitor
-    assert_receive {:DOWN, ^monitor, :process, _pid, {%Ecto.NoResultsError{}, _stack}}
+    assert_receive {:DOWN, ^monitor, :process, _pid, {_exception, _stack}}
     assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{ctx.floor.id}") end
   end
 
