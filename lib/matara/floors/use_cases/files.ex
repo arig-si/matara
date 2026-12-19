@@ -87,15 +87,8 @@ defmodule Matara.Floors.UseCases.Files do
     end
   end
 
-  def file_readable?(scope, floor_id, sha256, attached_files) do
-    case read_filter(scope, floor_id, attached_files) do
-      {:ok, visible} -> file_exists?(floor_id, sha256, visible)
-      _ -> false
-    end
-  end
-
-  def file_exists?(floor_id, sha256, visible \\ & &1) do
-    Files.digest?(sha256) and Repo.exists?(Queries.Files.floor_file(floor_id, sha256, visible))
+  def file_exists?(floor_id, sha256) do
+    Files.digest?(sha256) and Repo.exists?(Queries.Files.floor_file(floor_id, sha256))
   end
 
   def file_metadata_by_digest(floor_id, digests) do

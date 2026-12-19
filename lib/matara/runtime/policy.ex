@@ -18,7 +18,6 @@ defmodule Matara.Runtime.Policy do
     do: forbidden("Only an owner or an admin can revoke a Runner token.")
 
   def authorize(:list_approval_requests, %Scope{kind: :user}, _params), do: true
-  def authorize(:list_waiting_approval_requests, %Scope{kind: :user}, _work_order), do: true
 
   def authorize(action, scope, item) when is_map_key(@runner_actions, action) do
     worker?(item, scope) ||

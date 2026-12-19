@@ -6,7 +6,7 @@ defmodule Matara.Floors.Queries.Files do
   alias Matara.Access.Scope
   alias Matara.Floors.FloorFile
 
-  def floor_file(floor_id, sha256, visible) do
+  def floor_file(floor_id, sha256, visible \\ & &1) do
     query = from file in FloorFile, as: :file, where: file.floor_id == ^floor_id
     from file in visible.(query), where: file.sha256 == ^sha256
   end

@@ -12,7 +12,6 @@ defmodule Matara.Extensions do
 
   defdelegate authorize(action, scope, params), to: Matara.Extensions.Policy
 
-  @topic "extensions"
   @salt "extension-key:v1"
   @metadata [:identifier, :address, :registered_at]
   @private_query [log: false, telemetry_event: nil]
@@ -25,8 +24,6 @@ defmodule Matara.Extensions do
   def replace_key_ciphertext(%Extension{} = extension, ciphertext) do
     extension |> Ecto.Changeset.change(ciphertext: ciphertext) |> Repo.update!()
   end
-
-  def subscribe, do: Phoenix.PubSub.subscribe(Matara.PubSub, @topic)
 
   def list(scope, page) do
     with :ok <- Bodyguard.permit(__MODULE__, :list, scope) do
@@ -57,9 +54,8 @@ defmodule Matara.Extensions do
         on_conflict: {:replace, [:address, :ciphertext, :registered_at]}
       ]
 
-      with {:ok, saved} <- Repo.insert(changeset, options ++ @private_query) do
-        notify({:ok, saved |> Map.take(@metadata) |> Map.put(:key, key)})
-      end
+      with {:ok, saved} <- Repo.insert(changeset, options ++ @private_query),
+           do: {:ok, saved |> Map.take(@metadata) |> Map.put(:key, key)}
     end
   end
 
@@ -68,9 +64,7 @@ defmodule Matara.Extensions do
 
   def delete_extension(scope, %Extension{} = extension) do
     with :ok <- Bodyguard.permit(__MODULE__, :delete_extension, scope, extension),
-         {:ok, deleted} <- Repo.delete(extension) do
-      notify({:ok, deleted})
-    end
+         do: Repo.delete(extension)
   end
 
   @doc false
@@ -97,10 +91,5 @@ defmodule Matara.Extensions do
       {:ok, <<_::256>>} when byte_size(key) == 43 -> {:ok, %{address: address, key: key}}
       _ -> {:error, :extension_unavailable}
     end
-  end
-
-  defp notify({:ok, _} = result) do
-    Phoenix.PubSub.broadcast(Matara.PubSub, @topic, :extensions_changed)
-    result
   end
 end

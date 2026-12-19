@@ -173,13 +173,13 @@ defmodule MataraWeb.Rest.StationMCPTest do
       })
     )
 
-    refs = [{"accounts", "crm-access"}, {"accounts", "crm-token"}, {"sales", "crm-token"}]
     assert {:ok, scope} = authenticate_token(ctx.owner)
 
     assert {:ok, %{revision_id: revision}} =
              Repo.transact(fn -> Revisions.freeze_for_order(scope, ctx.floor, ctx.revision) end)
 
-    assert Revisions.mcp_secret_references(revision) == refs
+    assert {:ok, %{data: [%{name: "crm-access"}, %{name: "crm-token"}]}} =
+             Revisions.list_secret_references(scope, revision, %{})
 
     assert %{"errors" => %{"revision" => ["is frozen"]}} =
              ctx.owner
@@ -204,7 +204,9 @@ defmodule MataraWeb.Rest.StationMCPTest do
              Map.drop(source, ~w(id group_id revision_id))
 
     assert [%{harness_settings: %{"mode" => "agent"}}] = Repo.get!(Station, clone).profiles
-    assert Revisions.mcp_secret_references(fork) == refs
+
+    assert {:ok, %{data: [%{name: "crm-access"}, %{name: "crm-token"}]}} =
+             Revisions.list_secret_references(scope, fork, %{})
   end
 
   test "only the assigned Work Item view receives names, and the resolver is item-bound", ctx do
