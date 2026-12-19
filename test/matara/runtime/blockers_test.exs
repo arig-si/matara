@@ -308,7 +308,7 @@ defmodule Matara.Runtime.BlockersTest do
     for scope <- [ctx.member, ctx.supplier],
         do: assert({:ok, ^blocker} = Work.get_blocker(scope, ctx.root, to_string(id)))
 
-    assert {:error, {:forbidden, _}} =
+    assert {:error, :not_found} =
              Work.get_blocker(stranger_scope(ctx.root), ctx.root, to_string(id))
 
     assert {:error, :not_found} =

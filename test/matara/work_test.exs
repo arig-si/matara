@@ -174,8 +174,7 @@ defmodule Matara.Work.WorkTest do
         assert_raise Ecto.NoResultsError, fn -> Work.get_work_order!(runner, id) end
       end
 
-      assert {:error, {:forbidden, message}} = CrossContext.list_history(runner, other.id, %{})
-      assert message == "Only a user can read the History of Work Order #{other.id}."
+      assert {:error, :not_found} = CrossContext.list_history(runner, other.id, %{})
     end
 
     test "is not found for an unknown Work Order id and raises a cast error for a malformed one",

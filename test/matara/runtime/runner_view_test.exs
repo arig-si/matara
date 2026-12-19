@@ -152,17 +152,12 @@ defmodule Matara.Runtime.RunnerViewTest do
     test "is only for the runner of the Work Item", ctx do
       assert {:error, {:forbidden, _}} = Work.get_worker_view(ctx.member, ctx.root)
 
-      assert {:error, {:forbidden, message}} =
-               Work.get_worker_view(ctx.packer_runner, ctx.root)
-
-      assert message ==
-               "Only the Worker of Work Item #{ctx.root} can read the Worker's view of it."
+      assert {:error, :not_found} = Work.get_worker_view(ctx.packer_runner, ctx.root)
 
       assert {:error, :not_found} =
                Work.get_worker_view(ctx.packer_runner, missing_work_item_id())
 
-      assert {:error, {:forbidden, _}} =
-               Work.get_worker_view(stranger_scope(ctx.root), ctx.root)
+      assert {:error, :not_found} = Work.get_worker_view(stranger_scope(ctx.root), ctx.root)
     end
   end
 
@@ -307,10 +302,7 @@ defmodule Matara.Runtime.RunnerViewTest do
     test "is only for the runner of the Work Item", ctx do
       assert {:error, {:forbidden, _}} = Work.get_worker_wake(ctx.member, ctx.root)
 
-      assert {:error, {:forbidden, message}} =
-               Work.get_worker_wake(ctx.packer_runner, ctx.root)
-
-      assert message == "Only the Worker of Work Item #{ctx.root} can read the wake of it."
+      assert {:error, :not_found} = Work.get_worker_wake(ctx.packer_runner, ctx.root)
 
       assert {:error, :not_found} =
                Work.get_worker_wake(ctx.packer_runner, missing_work_item_id())

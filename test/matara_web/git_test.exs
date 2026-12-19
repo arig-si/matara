@@ -177,11 +177,7 @@ defmodule MataraWeb.GitTest do
              http(ctx.base, "invalid", :get, fetch)
 
     assert %{status: 403} = http(ctx.base, ctx.runtime, :get, fetch)
-    assert %{status: 403, body: refusal} = http(ctx.base, outsider, :get, fetch)
-
-    assert refusal ==
-             "Only a user or the Worker of a Work Item of Work Order #{ctx.order} can " <>
-               "fetch from the Repositories of it."
+    assert %{status: 404} = http(ctx.base, outsider, :get, fetch)
 
     assert %{status: 403} = http(ctx.base, ctx.owner, :get, push)
     assert %{status: 403} = http(ctx.base, ctx.owner, :post, path <> "/git-receive-pack")
