@@ -6,6 +6,7 @@ defmodule Matara.Work.UseCases.Repositories do
   alias Matara.Work.History
   alias Matara.Work.Queries
   alias Matara.Work.UseCases
+  alias Matara.Work.Views
 
   @open_states ~w(in_handoff pushed_back in_work in_review)
 
@@ -26,7 +27,8 @@ defmodule Matara.Work.UseCases.Repositories do
 
   def authorize_repository_access(scope, action, work_order_id)
       when action in [:list_repositories, :fetch_repository] do
-    with {:ok, work_order} <- UseCases.WorkOrders.fetch_work_order(scope, work_order_id),
+    with {:ok, work_order} <-
+           Views.WorkOrder |> Queries.WorkOrders.readable_by(scope) |> Repo.fetch(work_order_id),
          do: {:ok, access(work_order)}
   end
 

@@ -24,8 +24,6 @@ defmodule Matara.Work.Queries.WorkItems do
 
   def readable_by(queryable, _scope), do: where(queryable, false)
 
-  def fetch_readable(scope, id), do: Repo.fetch(readable_by(WorkItem, scope), id)
-
   def fetch(id) do
     case Repo.get(WorkItem, id) do
       nil -> {:error, :not_found}

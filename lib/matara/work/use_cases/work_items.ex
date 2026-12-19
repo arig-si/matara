@@ -234,7 +234,8 @@ defmodule Matara.Work.UseCases.WorkItems do
   end
 
   def get_blocker(scope, work_item_id, blocker_id) do
-    with {:ok, item} <- Queries.WorkItems.fetch_readable(scope, work_item_id),
+    with {:ok, item} <-
+           Views.WorkItem |> Queries.WorkItems.readable_by(scope) |> Repo.fetch(work_item_id),
          {:ok, blocker_id} <- find_blocker_id(blocker_id),
          %Views.Blocker{} = blocker <-
            Repo.get_by(Views.Blocker, id: blocker_id, work_item_id: item.id) do
@@ -296,8 +297,9 @@ defmodule Matara.Work.UseCases.WorkItems do
     end
   end
 
-  def authorize_read(scope, action, work_item_id) do
-    with {:ok, item} <- Queries.WorkItems.fetch_readable(scope, work_item_id),
+  defp authorize_read(scope, action, work_item_id) do
+    with {:ok, item} <-
+           Views.WorkItem |> Queries.WorkItems.readable_by(scope) |> Repo.fetch(work_item_id),
          :ok <- Bodyguard.permit(Work, action, scope, item),
          do: {:ok, item}
   end

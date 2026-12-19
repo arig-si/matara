@@ -107,15 +107,14 @@ defmodule Matara.Work.UseCases.WorkOrders do
   end
 
   def subscribe_history(scope, work_order_id) do
-    with {:ok, %{id: id}} <- fetch_work_order(scope, work_order_id),
+    with {:ok, %{id: id}} <-
+           Views.WorkOrder |> Queries.WorkOrders.readable_by(scope) |> Repo.fetch(work_order_id),
          do: Phoenix.PubSub.subscribe(Matara.PubSub, History.topic(id))
   end
 
-  def fetch_work_order(scope, work_order_id),
-    do: Repo.fetch(Queries.WorkOrders.readable_by(Views.WorkOrder, scope), work_order_id)
-
   def authorize_work_order(scope, action, work_order_id) do
-    with {:ok, work_order} <- fetch_work_order(scope, work_order_id),
+    with {:ok, work_order} <-
+           Views.WorkOrder |> Queries.WorkOrders.readable_by(scope) |> Repo.fetch(work_order_id),
          :ok <- Bodyguard.permit(Work, action, scope, work_order),
          do: {:ok, work_order}
   end
