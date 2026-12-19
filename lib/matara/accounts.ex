@@ -80,7 +80,7 @@ defmodule Matara.Accounts do
   end
 
   def get_user!(scope, id) do
-    user = Repo.get_uuid!(User, id)
+    user = Repo.get!(User, id)
 
     if Bodyguard.permit?(__MODULE__, :get_user, scope, user),
       do: user,

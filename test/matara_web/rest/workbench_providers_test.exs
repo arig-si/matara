@@ -51,6 +51,10 @@ defmodule MataraWeb.Rest.WorkbenchProvidersTest do
     assert_error_sent 404, fn -> request(ctx.owner, :get, "#{@path}/#{id}") end
   end
 
+  test "a malformed Workbench Provider id is a bad request", ctx do
+    assert_error_sent 400, fn -> request(ctx.owner, :get, "#{@path}/nonsense") end
+  end
+
   test "an Owner issues, lists and revokes a Workbench Provider's tokens", ctx do
     %{"id" => id} = provider = resource(ctx.owner, :post, @path, %{"name" => "Studio"})
     tokens_path = "#{@path}/#{id}/tokens"

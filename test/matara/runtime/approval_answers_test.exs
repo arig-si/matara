@@ -1,6 +1,7 @@
 defmodule Matara.Runtime.ApprovalAnswersTest do
   use Matara.DataCase, async: true
 
+  alias Ecto.Query.CastError
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
   alias Matara.Access.Tokens
@@ -135,7 +136,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
       assert Map.drop(read, [:station_id, :station_name]) == request
       assert read.station_name == "lead"
 
-      assert_raise Ecto.NoResultsError, fn ->
+      assert_raise CastError, fn ->
         Runtime.get_approval_request!(ctx.member, "nope")
       end
     end
@@ -326,10 +327,12 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
 
       missing = Ecto.UUID.generate()
 
-      for id <- [missing, "nope"] do
-        assert_raise Ecto.NoResultsError, fn ->
-          Runtime.get_approval_request!(ctx.stranger, id)
-        end
+      assert_raise Ecto.NoResultsError, fn ->
+        Runtime.get_approval_request!(ctx.stranger, missing)
+      end
+
+      assert_raise CastError, fn ->
+        Runtime.get_approval_request!(ctx.stranger, "nope")
       end
 
       assert {:error, :not_found} =
