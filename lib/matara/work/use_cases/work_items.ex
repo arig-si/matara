@@ -297,7 +297,7 @@ defmodule Matara.Work.UseCases.WorkItems do
     end
   end
 
-  defp authorize_read(scope, action, work_item_id) do
+  def authorize_read(scope, action, work_item_id) do
     with {:ok, item} <-
            Views.WorkItem |> Queries.WorkItems.readable_by(scope) |> Repo.fetch(work_item_id),
          :ok <- Bodyguard.permit(Work, action, scope, item),
