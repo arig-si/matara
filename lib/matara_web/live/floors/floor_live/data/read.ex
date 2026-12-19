@@ -13,7 +13,7 @@ defmodule MataraWeb.Floors.FloorLive.Data.Read do
 
     with {:ok, overview} <- CrossContext.floor_overview(scope, floor),
          selected = number || overview.default_revision_number,
-         {:ok, contents} <- contents(scope, floor_id, selected),
+         {:ok, contents} <- Revisions.read_revision_contents(scope, floor_id, selected),
          {:ok, tabs} <- Revisions.list_floor_revisions(scope, floor_id, selected, limit) do
       {:ok,
        %{
@@ -24,10 +24,5 @@ defmodule MataraWeb.Floors.FloorLive.Data.Read do
          station: Contents.selected_station(contents, station_id)
        }}
     end
-  end
-
-  defp contents(scope, floor_id, number) do
-    with {:error, _reason} <- Revisions.read_revision_contents(scope, floor_id, number),
-         do: {:error, :revision_not_found}
   end
 end
