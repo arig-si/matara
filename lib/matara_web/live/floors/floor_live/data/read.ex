@@ -23,13 +23,8 @@ defmodule MataraWeb.Floors.FloorLive.Data.Read do
     end
   end
 
-  defp floor(scope, floor_id) do
-    with {:error, _reason} <-
-           CrossContext.floor_overview(scope, Floors.get_floor!(scope, floor_id)),
-         do: {:error, :floor_not_found}
-  rescue
-    Ecto.NoResultsError -> {:error, :floor_not_found}
-  end
+  defp floor(scope, floor_id),
+    do: CrossContext.floor_overview(scope, Floors.get_floor!(scope, floor_id))
 
   defp contents(scope, floor_id, number) do
     with {:error, _reason} <- Revisions.read_revision_contents(scope, floor_id, number),

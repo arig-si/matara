@@ -8,7 +8,6 @@ defmodule MataraWeb.Floors.FloorLive.Show do
   alias Matara.CrossContext
   alias Matara.Floors
   alias MataraWeb.Floors.FloorLive.Data
-  alias MataraWeb.Floors.FloorNotFoundError
   alias MataraWeb.Floors.RevisionNotFoundError
   alias MataraWeb.Floors.StationNotFoundError
 
@@ -33,7 +32,6 @@ defmodule MataraWeb.Floors.FloorLive.Show do
     case read(socket) do
       {:ok, %{station: nil}} when is_map_key(params, "station") -> raise StationNotFoundError
       {:ok, slices} -> {:noreply, assign_slices(socket, slices)}
-      {:error, :floor_not_found} -> raise FloorNotFoundError
       {:error, :revision_not_found} -> raise RevisionNotFoundError
     end
   end
@@ -66,7 +64,7 @@ defmodule MataraWeb.Floors.FloorLive.Show do
     edit = Data.Edit.draft(socket.assigns.edit, params)
     attrs = Data.Edit.attrs(edit)
 
-    case with_floor(scope, id, &CrossContext.update_floor(scope, &1, attrs)) do
+    case CrossContext.update_floor(scope, Floors.get_floor!(scope, id), attrs) do
       {:ok, _floor} -> {:noreply, socket |> assign(edit: nil) |> refresh()}
       {:error, reason} -> {:noreply, assign(socket, edit: Data.Edit.not_saved(edit, reason))}
     end
@@ -81,7 +79,7 @@ defmodule MataraWeb.Floors.FloorLive.Show do
   def handle_event("delete_floor", _params, socket) do
     %{current_scope: scope, floor_id: id} = socket.assigns
 
-    case with_floor(scope, id, &CrossContext.delete_floor(scope, &1)) do
+    case CrossContext.delete_floor(scope, Floors.get_floor!(scope, id)) do
       {:ok, _floor} ->
         {:noreply, socket |> assign(edit: nil) |> push_navigate(to: ~p"/floors")}
 
@@ -115,12 +113,6 @@ defmodule MataraWeb.Floors.FloorLive.Show do
     """
   end
 
-  defp with_floor(scope, id, write) do
-    write.(Floors.get_floor!(scope, id))
-  rescue
-    Ecto.NoResultsError -> {:error, :not_found}
-  end
-
   defp revision_number(%{"revision" => value}) do
     case Integer.parse(to_string(value)) do
       {number, ""} when number > 0 -> number
@@ -143,17 +135,9 @@ defmodule MataraWeb.Floors.FloorLive.Show do
       )
 
   defp refresh(socket) do
-    case read(socket) do
-      {:ok, slices} -> assign_slices(socket, slices)
-      {:error, :floor_not_found} -> close_edit_of_deleted_floor(socket)
-      {:error, _reason} -> socket
-    end
+    {:ok, slices} = read(socket)
+    assign_slices(socket, slices)
   end
-
-  defp close_edit_of_deleted_floor(%{assigns: %{edit: nil}} = socket), do: socket
-
-  defp close_edit_of_deleted_floor(socket),
-    do: socket |> assign(edit: nil) |> put_flash(:error, "This Floor no longer exists.")
 
   defp assign_slices(socket, slices),
     do:

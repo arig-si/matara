@@ -1,6 +1,7 @@
 defmodule MataraWeb.Floors.FloorLive.ShowTest do
   use MataraWeb.ConnCase, async: true
 
+  import Ecto.Query, only: [from: 2]
   import Matara.WorkOrderPageFixtures
   import Phoenix.LiveViewTest
 
@@ -8,6 +9,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Floors
+  alias Matara.Floors.Floor
   alias Matara.Repo
   alias Matara.Revisions
 
@@ -431,17 +433,37 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
     end
   end
 
-  test "closes the edit dialog when the Floor is deleted elsewhere", ctx do
-    {:ok, floor} = CrossContext.create_floor(ctx.customer, %{"name" => "Vanishing"})
-    {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
-    render_hook(view, "open_edit", %{})
+  describe "a Floor deleted while the page is open" do
+    @describetag :capture_log
 
-    {:ok, _} = CrossContext.delete_floor(ctx.customer, Floors.get_floor!(ctx.customer, floor.id))
+    setup ctx do
+      Process.flag(:trap_exit, true)
+      {:ok, floor} = CrossContext.create_floor(ctx.customer, %{"name" => "Vanishing"})
+      {:ok, view, _html} = live(ctx.conn, ~p"/floors/#{floor.id}")
+      render_hook(view, "open_edit", %{})
+      %{floor: floor, view: view, monitor: Process.monitor(view.pid)}
+    end
 
-    assert edit(view) == nil
+    test "ends on the not found page at the next refresh", ctx do
+      {:ok, _} =
+        CrossContext.delete_floor(ctx.customer, Floors.get_floor!(ctx.customer, ctx.floor.id))
 
-    assert LiveSvelte.Test.get_svelte(view, name: "PageNotices").props["flash"]["error"] ==
-             "This Floor no longer exists."
+      assert_crashed_on_not_found(ctx)
+    end
+
+    test "ends on the not found page when saved", ctx do
+      quietly_delete(ctx.floor)
+      catch_exit(save(ctx.view, ctx, "Mine now"))
+
+      assert_crashed_on_not_found(ctx)
+    end
+
+    test "ends on the not found page when deleted", ctx do
+      quietly_delete(ctx.floor)
+      catch_exit(render_hook(ctx.view, "delete_floor", %{}))
+
+      assert_crashed_on_not_found(ctx)
+    end
   end
 
   test "answers not found for a deleted Floor", ctx do
@@ -454,6 +476,18 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
   test "a visitor is sent to log in", ctx do
     assert {:error, {:redirect, %{to: "/users/log-in"}}} =
              live(build_conn(), ~p"/floors/#{ctx.floor.id}")
+  end
+
+  defp quietly_delete(floor),
+    do:
+      Repo.update_all(from(f in Floor, where: f.id == ^floor.id),
+        set: [deleted_at: DateTime.utc_now()]
+      )
+
+  defp assert_crashed_on_not_found(ctx) do
+    monitor = ctx.monitor
+    assert_receive {:DOWN, ^monitor, :process, _pid, {%Ecto.NoResultsError{}, _stack}}
+    assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{ctx.floor.id}") end
   end
 
   defp open(ctx) do
