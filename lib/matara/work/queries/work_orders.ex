@@ -43,12 +43,6 @@ defmodule Matara.Work.Queries.WorkOrders do
   def on_floor(floor_id),
     do: from(work_order in WorkOrder, where: work_order.floor_id == ^floor_id)
 
-  def no_other_waits do
-    from work_order in WorkOrder,
-      where: false,
-      select: %{work_order_id: work_order.id, count: 0}
-  end
-
   def floor_stats(floor_ids) do
     from work_order in WorkOrder,
       join: root in WorkItem,

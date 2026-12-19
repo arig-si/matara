@@ -20,9 +20,6 @@ defmodule Matara.Access.Scope do
            when is_struct(scope, __MODULE__) and scope.kind == :user and
                   scope.role in [:owner, :admin, :member]
 
-  def admin?(%__MODULE__{} = scope) when is_admin(scope), do: true
-  def admin?(%__MODULE__{}), do: false
-
   def member?(%__MODULE__{} = scope) when is_member(scope), do: true
   def member?(%__MODULE__{}), do: false
 end

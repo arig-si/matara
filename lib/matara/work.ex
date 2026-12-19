@@ -29,9 +29,6 @@ defmodule Matara.Work do
 
   defdelegate work_item_ended_by(event), to: UseCases.WorkItems, as: :ended_by
 
-  def work_items_on_floor(floor_id, work_item_ids),
-    do: floor_id |> Queries.WorkItemStates.on_floor(work_item_ids) |> Repo.all() |> Map.new()
-
   def list_work_item_states_on_floor(floor_id, including, page) do
     floor_id
     |> Queries.WorkItemStates.list_on_floor(including)
@@ -44,7 +41,6 @@ defmodule Matara.Work do
   defdelegate get_work_order!(scope, id, opts \\ []), to: UseCases.WorkOrders
 
   defdelegate list_work_orders(scope, page), to: UseCases.WorkOrders
-  defdelegate list_screen_work_orders(scope, limit), to: UseCases.WorkOrders
   defdelegate list_screen_work_orders(scope, limit, other_waits), to: UseCases.WorkOrders
   defdelegate floor_work_order_stats(scope, floor_ids), to: UseCases.WorkOrders
 
@@ -64,10 +60,6 @@ defmodule Matara.Work do
   defdelegate list_work_items(scope, work_order_id, page), to: UseCases.WorkItems
   defdelegate list_children(scope, parent_id, page), to: UseCases.WorkItems
   defdelegate get_budget(scope, work_item_id), to: UseCases.WorkItems
-  defdelegate list_troubled_work_items(scope, work_order_id, page), to: UseCases.WorkItems
-
-  defdelegate list_troubled_work_items(scope, work_order_id, page, other_troubled_ids),
-    to: UseCases.WorkItems
 
   defdelegate list_asks(scope, work_order_id, page), to: UseCases.Asks
   defdelegate list_addressed_open_asks(scope, work_order_id, page), to: UseCases.Asks
@@ -128,11 +120,9 @@ defmodule Matara.Work do
   defdelegate blocker_prefix, to: Ids
   defdelegate new_blocker_id, to: Ids
   defdelegate work_item_id_format, to: Ids
-  defdelegate ended_work_item_states, to: WorkItemState, as: :ended_strings
 
   def blocker_raised?(id), do: Views.Blocker |> where(id: ^id) |> Repo.exists?()
   def find_work_item(work_item_id), do: Repo.fetch(Views.WorkItem, work_item_id)
-  def fetch_work_order(work_order_id), do: Repo.fetch(Views.WorkOrder, work_order_id)
 
   defdelegate partition_name, to: Matara.Work.Partition, as: :name
   defdelegate decode_event(recorded_event), to: Matara.Work.Codec, as: :decode

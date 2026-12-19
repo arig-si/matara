@@ -37,7 +37,6 @@ defmodule Matara.Work.Policy do
   @order_user_reads %{
     list_history: "read the History of",
     list_work_items: "list the Work Items of",
-    list_troubled_work_items: "list the troubled Work Items of",
     list_asks: "list the Asks of",
     list_addressed_open_asks: "list the open Asks of"
   }

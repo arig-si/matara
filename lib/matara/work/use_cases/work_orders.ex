@@ -58,7 +58,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
     end
   end
 
-  def list_screen_work_orders(scope, limit, other_waits \\ Queries.WorkOrders.no_other_waits()) do
+  def list_screen_work_orders(scope, limit, other_waits) do
     with :ok <- Bodyguard.permit(Work, :list_screen_work_orders, scope) do
       {rows, rest} =
         scope
