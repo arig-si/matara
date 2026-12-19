@@ -4,6 +4,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
   import Ecto.Query
 
   alias EventSourcing.Aggregate
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.EventStore
   alias Matara.Ids
@@ -27,14 +28,12 @@ defmodule Matara.Work.UseCases.WorkOrders do
     work_items: Queries.WorkItems.preloads(),
     asks: [:text, :answer_text]
   ]
-  def get_work_order!(scope, id, opts \\ []) do
-    with {:ok, work_order} <- Queries.WorkOrders.fetch(id),
-         true <- Bodyguard.permit?(Work, :get_work_order, scope, authorized(scope, work_order)) do
-      names = Keyword.get(opts, :preload_only, Keyword.keys(@preloads))
-      Repo.preload(work_order, Keyword.take(@preloads, names))
-    else
-      _ -> raise Ecto.NoResultsError, queryable: Views.WorkOrder
-    end
+  def get_work_order!(%Scope{} = scope, id, opts \\ []) do
+    work_order = Views.WorkOrder |> Queries.WorkOrders.readable_by(scope) |> Repo.get!(id)
+    policy_input = %{work_order: work_order, runner_item: Queries.WorkItems.runner_item(scope)}
+    Bodyguard.permit!(Work, :get_work_order, scope, policy_input)
+    names = Keyword.get(opts, :preload_only, Keyword.keys(@preloads))
+    Repo.preload(work_order, Keyword.take(@preloads, names))
   end
 
   def list_work_orders(scope, page) do
