@@ -13,14 +13,16 @@ defmodule Matara.Files.Storage.S3 do
 
       Repo.checkout(
         fn ->
-          with_upload_locks(digests, fn ->
-            with {:ok, uploaded} <- Upload.map_uploads(measured, &put(&1, config)) do
-              record.({uploaded, fn _ -> :ok end})
-            end
-          end)
+          with_upload_locks(digests, fn -> put_all(measured, config, record) end)
         end,
         timeout: :infinity
       )
+    end
+  end
+
+  defp put_all(measured, config, record) do
+    with {:ok, uploaded} <- Upload.map_uploads(measured, &put(&1, config)) do
+      record.({uploaded, fn _ -> :ok end})
     end
   end
 

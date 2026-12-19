@@ -166,7 +166,7 @@ defmodule ACP.Client do
     end
   end
 
-  defp await_response(%{session_id: session_id} = client, request_id, deadline, chunks, bytes) do
+  defp await_response(client, request_id, deadline, chunks, bytes) do
     remaining = deadline - System.monotonic_time(:millisecond)
 
     message =
@@ -185,61 +185,114 @@ defmodule ACP.Client do
         {:ok, result, agent_message_text(chunks), finish_prompt_turn(client, result["usage"])}
 
       %JSONRPC.Error{id: ^request_id, code: error_code, message: error_message} ->
-        if session_id && client.observer do
-          {:failed,
-           %{
-             cause: Error.classify(error_code, error_message),
-             text: agent_message_text(chunks),
-             tool_call_seen?: client.tool_call_seen?,
-             observer_state: finish_prompt_turn(client, nil)
-           }}
-        else
-          {:error, {:rpc, error_code}}
-        end
+        failed_response(client, error_code, error_message, chunks)
 
       %Request{id: agent_request_id, method: method, params: params}
       when is_function(client.request_handler, 2) and is_map(params) ->
-        {outcome, deadline} = handle_agent_request(client, method, params, deadline)
+        case answer_agent_request(client, agent_request_id, method, params, deadline) do
+          {:ok, client, deadline} ->
+            await_response(client, request_id, deadline, chunks, bytes)
 
-        with :ok <-
-               Connection.write(client.connection, client_response(agent_request_id, outcome)) do
-          tool_call_seen? =
-            client.tool_call_seen? or
-              (method == "mcp/message" and params["method"] == "tools/call")
-
-          client = %{client | tool_call_seen?: tool_call_seen?}
-          await_response(client, request_id, deadline, chunks, bytes)
+          error ->
+            error
         end
 
-      %Notification{
-        method: "session/update",
-        params: %{"sessionId" => ^session_id, "update" => session_update}
-      }
-      when is_binary(session_id) ->
-        client = handle_session_update(client, session_update)
-        message_chunk = agent_message_chunk(session_update)
-        total_bytes = bytes + byte_size(message_chunk)
+      other ->
+        handle_notification(other, client, request_id, deadline, chunks, bytes)
+    end
+  end
 
-        if total_bytes > @max_agent_message_bytes do
-          {:error, :too_large}
-        else
-          await_response(client, request_id, deadline, [message_chunk | chunks], total_bytes)
-        end
+  defp handle_notification(
+         %Notification{
+           method: "session/update",
+           params: %{"sessionId" => session_id, "update" => session_update}
+         },
+         %{session_id: session_id} = client,
+         request_id,
+         deadline,
+         chunks,
+         bytes
+       )
+       when is_binary(session_id) do
+    client = handle_session_update(client, session_update)
+    message_chunk = agent_message_chunk(session_update)
 
-      %Notification{method: "_" <> _ = method, params: %{"sessionId" => ^session_id} = params}
-      when is_binary(session_id) ->
-        client = observe(client, {:extension, method, params})
-        await_response(client, request_id, deadline, chunks, bytes)
+    continue_unless_too_large(
+      client,
+      request_id,
+      deadline,
+      [message_chunk | chunks],
+      bytes + byte_size(message_chunk)
+    )
+  end
 
-      %Notification{method: "_" <> _, params: %{"sessionId" => _}} when is_binary(session_id) ->
-        {:error, :invalid_response}
+  defp handle_notification(
+         %Notification{method: "_" <> _ = method, params: %{"sessionId" => session_id} = params},
+         %{session_id: session_id} = client,
+         request_id,
+         deadline,
+         chunks,
+         bytes
+       )
+       when is_binary(session_id) do
+    client = observe(client, {:extension, method, params})
+    await_response(client, request_id, deadline, chunks, bytes)
+  end
 
-      %Notification{method: method}
-      when method != "session/update" or request_id == @new_session_request_id ->
-        await_response(client, request_id, deadline, chunks, bytes)
+  defp handle_notification(
+         %Notification{method: "_" <> _, params: %{"sessionId" => _}},
+         %{session_id: session_id},
+         _request_id,
+         _deadline,
+         _chunks,
+         _bytes
+       )
+       when is_binary(session_id), do: {:error, :invalid_response}
 
-      _ ->
-        {:error, :invalid_response}
+  defp handle_notification(
+         %Notification{method: method},
+         client,
+         request_id,
+         deadline,
+         chunks,
+         bytes
+       )
+       when method != "session/update" or request_id == @new_session_request_id,
+       do: await_response(client, request_id, deadline, chunks, bytes)
+
+  defp handle_notification(_message, _client, _request_id, _deadline, _chunks, _bytes),
+    do: {:error, :invalid_response}
+
+  defp continue_unless_too_large(_client, _request_id, _deadline, _chunks, bytes)
+       when bytes > @max_agent_message_bytes, do: {:error, :too_large}
+
+  defp continue_unless_too_large(client, request_id, deadline, chunks, bytes),
+    do: await_response(client, request_id, deadline, chunks, bytes)
+
+  defp failed_response(%{session_id: session_id} = client, error_code, error_message, chunks) do
+    if session_id && client.observer do
+      {:failed,
+       %{
+         cause: Error.classify(error_code, error_message),
+         text: agent_message_text(chunks),
+         tool_call_seen?: client.tool_call_seen?,
+         observer_state: finish_prompt_turn(client, nil)
+       }}
+    else
+      {:error, {:rpc, error_code}}
+    end
+  end
+
+  defp answer_agent_request(client, agent_request_id, method, params, deadline) do
+    {outcome, deadline} = handle_agent_request(client, method, params, deadline)
+
+    with :ok <-
+           Connection.write(client.connection, client_response(agent_request_id, outcome)) do
+      tool_call_seen? =
+        client.tool_call_seen? or
+          (method == "mcp/message" and params["method"] == "tools/call")
+
+      {:ok, %{client | tool_call_seen?: tool_call_seen?}, deadline}
     end
   end
 

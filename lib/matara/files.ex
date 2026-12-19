@@ -173,19 +173,20 @@ defmodule Matara.Files do
   def register_uploads(scope, {uploads, publish}) do
     with :ok <- Bodyguard.permit(__MODULE__, :register_uploads, scope) do
       Repo.transact(fn ->
-        Upload.map_uploads(uploads, fn upload ->
-          sha256 = upload.metadata.sha256
-          Repo.query!("SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 0))", [sha256])
-
-          with :ok <- publish.(upload) do
-            attrs =
-              Map.put(upload.metadata, :media_type, Upload.media_type(upload[:content_type]))
-
-            file = Repo.insert!(struct(File, Map.take(attrs, fields())))
-            {:ok, {upload, metadata(file)}}
-          end
-        end)
+        Upload.map_uploads(uploads, &register_upload(&1, publish))
       end)
+    end
+  end
+
+  defp register_upload(upload, publish) do
+    sha256 = upload.metadata.sha256
+    Repo.query!("SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 0))", [sha256])
+
+    with :ok <- publish.(upload) do
+      attrs = Map.put(upload.metadata, :media_type, Upload.media_type(upload[:content_type]))
+
+      file = Repo.insert!(struct(File, Map.take(attrs, fields())))
+      {:ok, {upload, metadata(file)}}
     end
   end
 
