@@ -23,7 +23,7 @@ defmodule Matara.Accounts.Policy do
   def authorize(:delete_access_token, %Scope{} = scope, %AccessToken{principal: principal}) do
     case {scope, UserPrincipal.from_principal(principal)} do
       {%Scope{kind: :user, subject_id: id}, {:ok, %UserPrincipal{user_id: id}}} -> false
-      _ -> {:error, :token_not_found}
+      _ -> {:error, :not_found}
     end
   end
 

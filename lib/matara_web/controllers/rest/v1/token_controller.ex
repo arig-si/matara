@@ -17,7 +17,8 @@ defmodule MataraWeb.Rest.V1.TokenController do
     case CrossContext.revoke_token(scope, id) do
       {:error, :forbidden} = error -> error
       {:error, {:forbidden, _}} = error -> error
-      {:error, _reason} -> {:error, :not_found}
+      {:error, :not_found} = error -> error
+      {:error, :work_item_not_found} -> {:error, :not_found}
       {:ok, token} -> render(conn, :show, token: token)
     end
   end

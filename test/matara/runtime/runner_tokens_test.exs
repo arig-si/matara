@@ -223,7 +223,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
       assert {:error, :not_found} = Tokens.fetch(token.id)
       assert_receive :token_revoked
       assert version(ctx.work_order) == before
-      assert {:error, :token_not_found} = Runtime.revoke_runner_token(ctx.admin, token)
+      assert {:error, :not_found} = Runtime.revoke_runner_token(ctx.admin, token)
     end
 
     test "lets an owner revoke the token", ctx do

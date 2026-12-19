@@ -244,7 +244,7 @@ defmodule Matara.Runtime.RunnerViewTest do
 
     test "refuses a revoked token", ctx do
       {:ok, _} = Runtime.revoke_runner_token(ctx.owner, ctx.token)
-      assert {:error, :token_not_found} = CrossContext.refresh_scope(ctx.scope)
+      assert {:error, :not_found} = CrossContext.refresh_scope(ctx.scope)
     end
   end
 

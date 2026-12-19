@@ -22,7 +22,7 @@ defmodule Matara.IdentitiesTest do
     assert {:ok, %Scope{kind: :user, subject_id: ^viewer_id} = first_scope} =
              authenticate_token(first)
 
-    assert {:error, :token_not_found} =
+    assert {:error, :not_found} =
              CrossContext.revoke_token(user_scope_fixture(), first_id)
 
     assert {:error, :forbidden} = CrossContext.revoke_token(first_scope, first_id)
@@ -30,8 +30,8 @@ defmodule Matara.IdentitiesTest do
     assert {:ok, %AccessToken{id: ^first_id, principal: %Principal{kind: "user", id: ^viewer_id}}} =
              CrossContext.revoke_token(admin, first_id)
 
-    assert {:error, :token_not_found} = CrossContext.refresh_scope(first_scope)
-    assert {:error, :token_not_found} = authenticate_token(first)
+    assert {:error, :not_found} = CrossContext.refresh_scope(first_scope)
+    assert {:error, :not_found} = authenticate_token(first)
 
     assert {:ok, %Scope{token_id: ^second_id} = second_scope} =
              authenticate_token(second)
