@@ -52,6 +52,9 @@ defmodule Matara.Revisions.Policy do
 
   def authorize(:list_skills, scope, _params) when is_admin(scope), do: true
 
+  def authorize(:list_skills, _scope, _params),
+    do: {:error, {:forbidden, "Only an owner or an admin can list Skills."}}
+
   def authorize(:freeze_for_order, %Scope{kind: :system}, _params), do: true
   def authorize(:freeze_for_order, scope, _params) when is_member(scope), do: true
 

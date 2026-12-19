@@ -145,10 +145,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   def revoke_runner_token(scope, token) do
-    case Bodyguard.permit(Runtime, :revoke_runner_token, scope) do
-      :ok -> revoke_token(token)
-      {:error, :forbidden} -> {:error, :token_not_found}
-    end
+    with :ok <- Bodyguard.permit(Runtime, :revoke_runner_token, scope), do: revoke_token(token)
   end
 
   defp existing_floor(floor_id) do
