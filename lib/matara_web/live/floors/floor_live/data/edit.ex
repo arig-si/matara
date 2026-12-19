@@ -3,20 +3,17 @@ defmodule MataraWeb.Floors.FloorLive.Data.Edit do
 
   import MataraWeb.ErrorMessages, only: [translate_error: 1]
 
-  alias Matara.Floors
   alias Matara.Revisions
 
   @revision_limit 200
 
-  def open(scope, floor_id) do
-    floor = Floors.get_floor!(scope, floor_id)
+  def open(scope, floor) do
     default = Revisions.get_revision!(scope, floor.default_revision_id)
 
     with {:ok, revisions} <-
-           Revisions.list_floor_revisions(scope, floor_id, default.number, @revision_limit) do
+           Revisions.list_floor_revisions(scope, floor.id, default.number, @revision_limit) do
       {:ok,
        clear(%{
-         floor_name: floor.name,
          name: floor.name,
          default_revision_id: floor.default_revision_id,
          revision_id: floor.default_revision_id,
@@ -24,8 +21,6 @@ defmodule MataraWeb.Floors.FloorLive.Data.Edit do
          confirming?: false
        })}
     end
-  rescue
-    Ecto.NoResultsError -> {:error, :not_found}
   end
 
   def draft(edit, params),
@@ -74,5 +69,4 @@ defmodule MataraWeb.Floors.FloorLive.Data.Edit do
     do: for({^field, error} <- changeset.errors, do: translate_error(error))
 
   defp message(:forbidden), do: "Only an Owner or an admin can change this Floor."
-  defp message(:not_found), do: "This Floor no longer exists."
 end
