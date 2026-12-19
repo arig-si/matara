@@ -21,8 +21,6 @@ defmodule MataraWeb.Floors.FloorLive.Data.Edit do
          confirming?: false
        })}
     end
-  rescue
-    Ecto.NoResultsError -> {:error, :not_found}
   end
 
   def draft(edit, params),
@@ -71,5 +69,4 @@ defmodule MataraWeb.Floors.FloorLive.Data.Edit do
     do: for({^field, error} <- changeset.errors, do: translate_error(error))
 
   defp message(:forbidden), do: "Only an Owner or an admin can change this Floor."
-  defp message(:not_found), do: "This Floor no longer exists."
 end

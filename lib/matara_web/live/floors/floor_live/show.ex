@@ -52,10 +52,8 @@ defmodule MataraWeb.Floors.FloorLive.Show do
   end
 
   def handle_event("open_edit", _params, socket) do
-    case Data.Edit.open(socket.assigns.current_scope, socket.assigns.floor) do
-      {:ok, edit} -> {:noreply, assign(socket, edit: edit)}
-      {:error, _reason} -> {:noreply, socket}
-    end
+    {:ok, edit} = Data.Edit.open(socket.assigns.current_scope, socket.assigns.floor)
+    {:noreply, assign(socket, edit: edit)}
   end
 
   def handle_event("close_edit", _params, socket), do: {:noreply, assign(socket, edit: nil)}
