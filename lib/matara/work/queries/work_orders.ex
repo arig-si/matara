@@ -3,6 +3,7 @@ defmodule Matara.Work.Queries.WorkOrders do
 
   import Ecto.Query
 
+  alias Matara.Access.Principal
   alias Matara.Access.Scope
   alias Matara.Floors
   alias Matara.Input
@@ -28,6 +29,22 @@ defmodule Matara.Work.Queries.WorkOrders do
         select: work_order.id
     )
   end
+
+  def readable_by(queryable, %Scope{kind: :user}), do: queryable
+
+  def readable_by(queryable, %Scope{kind: :runner, principal: %Principal{} = principal}) do
+    {:ok, worker} = Principal.dump(principal)
+
+    from work_order in queryable,
+      as: :work_order,
+      where:
+        exists(
+          from item in WorkItem,
+            where: item.work_order_id == parent_as(:work_order).id and item.worker == ^worker
+        )
+  end
+
+  def readable_by(queryable, _scope), do: where(queryable, false)
 
   def fetch(id) do
     case Repo.get(WorkOrder, id) do

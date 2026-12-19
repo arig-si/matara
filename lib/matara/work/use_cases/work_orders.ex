@@ -4,6 +4,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
   import Ecto.Query
 
   alias EventSourcing.Aggregate
+  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.EventStore
   alias Matara.Ids
@@ -27,13 +28,29 @@ defmodule Matara.Work.UseCases.WorkOrders do
     work_items: Queries.WorkItems.preloads(),
     asks: [:text, :answer_text]
   ]
-  def get_work_order!(scope, id, opts \\ []) do
-    with {:ok, work_order} <- Queries.WorkOrders.fetch(id),
-         true <- Bodyguard.permit?(Work, :get_work_order, scope, authorized(scope, work_order)) do
+  def get_work_order(%Scope{} = scope, id, opts \\ []) do
+    with {:ok, work_order} <-
+           Views.WorkOrder |> Queries.WorkOrders.readable_by(scope) |> Repo.fetch(id),
+         policy_input = %{
+           work_order: work_order,
+           runner_item: Queries.WorkItems.runner_item(scope)
+         },
+         :ok <- Bodyguard.permit(Work, :get_work_order, scope, policy_input) do
       names = Keyword.get(opts, :preload_only, Keyword.keys(@preloads))
-      Repo.preload(work_order, Keyword.take(@preloads, names))
-    else
-      _ -> raise Ecto.NoResultsError, queryable: Views.WorkOrder
+      {:ok, Repo.preload(work_order, Keyword.take(@preloads, names))}
+    end
+  end
+
+  def get_work_order!(scope, id, opts \\ []) do
+    case get_work_order(scope, id, opts) do
+      {:ok, work_order} ->
+        work_order
+
+      {:error, :not_found} ->
+        raise Ecto.NoResultsError, queryable: Views.WorkOrder
+
+      {:error, {:forbidden, message}} ->
+        raise Bodyguard.NotAuthorizedError, message: message, status: 403
     end
   end
 
