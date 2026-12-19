@@ -6,7 +6,7 @@ defmodule Matara.Floors.Policy do
 
   alias Matara.Access.Scope
 
-  @floor_reads [:list_floors, :list_floors_by_name, :get_floor]
+  @floor_reads [:list_floors, :list_floors_by_name]
   @floor_writes [:create_floor, :update_floor, :delete_floor]
   @system_actions [:hard_delete_floor, :write_file] ++ @floor_reads ++ @floor_writes
 

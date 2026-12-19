@@ -3,6 +3,8 @@ defmodule Matara.Extensions.Extension do
   use Ecto.Schema
 
   import Ecto.Changeset
+  import Ecto.Query, only: [where: 2]
+  import Matara.Access.Scope, only: [is_owner: 1]
 
   @identifier_pattern ~S"^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
   @identifier_regex Regex.compile!(@identifier_pattern, [:dollar_endonly])
@@ -15,6 +17,9 @@ defmodule Matara.Extensions.Extension do
     field :ciphertext, :binary, redact: true
     field :registered_at, :utc_datetime_usec
   end
+
+  def readable_by(queryable, scope) when is_owner(scope), do: queryable
+  def readable_by(queryable, _scope), do: where(queryable, false)
 
   def changeset(extension, attrs) do
     extension
