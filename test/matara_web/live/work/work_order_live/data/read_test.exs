@@ -14,8 +14,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
   defp read(ctx, order) do
     settle(ctx)
-    {:ok, slices} = Read.read(ctx.customer, order.id)
-    slices
+    Read.read(ctx.customer, order.id)
   end
 
   defp started(ctx) do
@@ -220,7 +219,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
         })
 
       settle(ctx)
-      {:ok, slices} = Read.read(ctx.customer, order.id, child.id)
+      slices = Read.read(ctx.customer, order.id, child.id)
 
       assert slices.summary.phase.detail == "1 Work Item blocked"
 
