@@ -233,7 +233,8 @@ defmodule Matara.Runtime.RunnerTokensTest do
     test "is only for an admin", ctx do
       token = mint_token(ctx)
 
-      assert {:error, :token_not_found} = Runtime.revoke_runner_token(ctx.member, token)
+      assert {:error, {:forbidden, "Only an owner or an admin can revoke a Runner token."}} =
+               Runtime.revoke_runner_token(ctx.member, token)
 
       assert {:ok, _} = Tokens.fetch(token.id)
     end

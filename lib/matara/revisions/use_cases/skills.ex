@@ -132,7 +132,7 @@ defmodule Matara.Revisions.UseCases.Skills do
   defp skill_read_query(scope, revision_id) do
     with :ok <- Bodyguard.permit(Revisions, :get_revision, scope),
          {:ok, revision} <- Repo.fetch(Revision, revision_id),
-         true <- Bodyguard.permit?(Revisions, :list_skills, scope) || {:error, :not_found} do
+         :ok <- Bodyguard.permit(Revisions, :list_skills, scope) do
       {:ok, skills(revision.id)}
     end
   end
