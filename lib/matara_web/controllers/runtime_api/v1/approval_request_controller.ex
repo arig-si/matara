@@ -14,8 +14,10 @@ defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
 
   def create(conn, scope, _params) do
     with {:ok, outcome, record} <-
-           Runtime.raise_approval_request(scope, scope.subject_id, conn.body_params),
-         do: respond(conn, {:ok, record}, if(outcome == :created, do: :created, else: :ok))
+           Runtime.raise_approval_request(scope, scope.subject_id, conn.body_params) do
+      status = if(outcome == :created, do: :created, else: :ok)
+      respond(conn, {:ok, record}, status)
+    end
   end
 
   def show(conn, scope, %{id: id}) do
