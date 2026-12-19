@@ -9,26 +9,21 @@ defmodule MataraWeb.Floors.FloorLive.Data.Read do
   alias MataraWeb.Floors.FloorLive.Data.Switch
 
   def read(scope, floor_id, number, limit, station_id) do
-    with {:ok, overview} <- floor(scope, floor_id),
+    floor = Floors.get_floor!(scope, floor_id)
+
+    with {:ok, overview} <- CrossContext.floor_overview(scope, floor),
          selected = number || overview.default_revision_number,
          {:ok, contents} <- contents(scope, floor_id, selected),
          {:ok, tabs} <- Revisions.list_floor_revisions(scope, floor_id, selected, limit) do
       {:ok,
        %{
+         floor: floor,
          summary: Summary.build(overview),
-         switch: Switch.build(floor_id, overview.default_revision_number, selected, tabs),
+         switch: Switch.build(overview.default_revision_number, selected, tabs),
          contents: Contents.build(contents),
          station: Contents.selected_station(contents, station_id)
        }}
     end
-  end
-
-  defp floor(scope, floor_id) do
-    with {:error, _reason} <-
-           CrossContext.floor_overview(scope, Floors.get_floor!(scope, floor_id)),
-         do: {:error, :floor_not_found}
-  rescue
-    Ecto.NoResultsError -> {:error, :floor_not_found}
   end
 
   defp contents(scope, floor_id, number) do
