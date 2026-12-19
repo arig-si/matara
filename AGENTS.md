@@ -1,5 +1,7 @@
 # Instructions for matara
 
+This file conforms to BCP 14.
+
 - Write US English everywhere: identifiers, comments, UI copy, docs, changelog entries, commit messages and pull request text. The domain term `cancelled` keeps its spelling.
 - Write no comments, and no `@moduledoc` or `@doc` that says what the code already says. A moduledoc, where one exists, says what the module is; it does not describe behavior or a change.
 - A new migration SHOULD be generated with `mix ecto.gen.migration <name>`, so its file name carries the time it was made. Do not write the timestamp by hand.
