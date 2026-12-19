@@ -29,7 +29,7 @@ defmodule MataraWeb.UserLive.SignInFormsTest do
       inside = LazyHTML.query(document, "fieldset[disabled] :is(#{controls})")
       all = LazyHTML.query(document, "form :is(#{controls})")
 
-      assert Enum.count(all) > 0
+      refute Enum.empty?(all)
       assert Enum.count(inside) == Enum.count(all)
     end
   end
