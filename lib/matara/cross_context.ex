@@ -164,6 +164,12 @@ defmodule Matara.CrossContext do
          do: {:ok, %{page | data: with_actor_names(page.data)}}
   end
 
+  def get_work_order_history!(scope, order_id) do
+    own = Work.get_work_order_history!(scope, order_id)
+    entries = Enum.sort_by(own ++ Runtime.approval_history(order_id), & &1.seq)
+    with_actor_names(entries)
+  end
+
   defp with_actor_names(entries) do
     stations = Revisions.station_names(actor_ids(entries, "station"))
     users = Accounts.user_emails(actor_ids(entries, "user"))
