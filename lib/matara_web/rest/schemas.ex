@@ -1,7 +1,7 @@
 defmodule MataraWeb.Rest.Schemas do
   @moduledoc false
   alias Matara.CrossContext
-  alias Matara.Extensions.Extension
+  alias Matara.Extensions
   alias Matara.OpenApiSchema.FloorResponse
   alias Matara.OpenApiSchema.StationGroupResponse
   alias OpenApiSpex.Reference
@@ -555,7 +555,7 @@ defmodule MataraWeb.Rest.Schemas do
     do: %{id: id(), name: required_text(200), issued_at: timestamp()}
 
   defp extension_identifier do
-    %Schema{type: :string, minLength: 1, maxLength: 253, pattern: Extension.identifier_pattern()}
+    %Schema{type: :string, minLength: 1, maxLength: 253, pattern: Extensions.identifier_pattern()}
   end
 
   defp extension_fields do

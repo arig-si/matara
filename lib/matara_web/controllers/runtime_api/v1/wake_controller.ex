@@ -3,7 +3,7 @@ defmodule MataraWeb.RuntimeApi.V1.WakeController do
 
   import MataraWeb.Rest.Schemas, only: [ref: 1]
 
-  alias Matara.Access.Tokens
+  alias Matara.Access
   alias Matara.CrossContext
   alias Matara.Runtime
   alias Matara.Work
@@ -26,7 +26,7 @@ defmodule MataraWeb.RuntimeApi.V1.WakeController do
     with :ok <- Work.subscribe_inbox(scope, id),
          {:ok, %{work_order_id: work_order_id}} <- Work.get_worker_wake(scope, id),
          :ok <- CrossContext.subscribe_history(scope, work_order_id),
-         :ok <- Tokens.subscribe(scope.token_id) do
+         :ok <- Access.subscribe_token_revoked(scope.token_id) do
       {:ok, timer} = :timer.send_interval(@scope_refresh_ms, :refresh_scope)
 
       try do
@@ -36,7 +36,7 @@ defmodule MataraWeb.RuntimeApi.V1.WakeController do
         flush(:refresh_scope)
         Work.unsubscribe_inbox(id)
         CrossContext.unsubscribe_history(work_order_id)
-        Tokens.unsubscribe(scope.token_id)
+        Access.unsubscribe_token_revoked(scope.token_id)
       end
     else
       {:error, reason} -> Errors.context(conn, reason)

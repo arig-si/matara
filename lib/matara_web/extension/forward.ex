@@ -4,7 +4,7 @@ defmodule MataraWeb.Extension.Forward do
 
   import Plug.Conn
 
-  alias Matara.Extensions.Extension
+  alias Matara.Extensions
   alias Matara.Runtime
   alias MataraWeb.HttpRelay
   alias MataraWeb.Rest.Errors
@@ -19,7 +19,7 @@ defmodule MataraWeb.Extension.Forward do
     conn = delete_req_header(conn, "authorization")
 
     cond do
-      not Extension.identifier?(identifier) ->
+      not Extensions.identifier?(identifier) ->
         Errors.context(conn, :not_found)
 
       conn.method == "CONNECT" or get_req_header(conn, "upgrade") != [] or

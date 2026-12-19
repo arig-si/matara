@@ -17,6 +17,9 @@ defmodule Matara.Extensions do
   @metadata [:identifier, :address, :registered_at]
   @private_query [log: false, telemetry_event: nil]
 
+  defdelegate identifier?(value), to: Extension
+  defdelegate identifier_pattern, to: Extension
+
   def encrypted_keys, do: Repo.all(from e in Extension, select: {e, @salt})
 
   def replace_key_ciphertext(%Extension{} = extension, ciphertext) do
