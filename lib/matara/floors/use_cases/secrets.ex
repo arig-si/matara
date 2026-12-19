@@ -2,6 +2,7 @@ defmodule Matara.Floors.UseCases.Secrets do
   @moduledoc false
   import Ecto.Query
 
+  alias Matara.Access.Scope
   alias Matara.Configuration
   alias Matara.Encryption
   alias Matara.Floors
@@ -54,14 +55,8 @@ defmodule Matara.Floors.UseCases.Secrets do
     end
   end
 
-  def get_secret!(scope, floor_id, name) do
-    with true <- Bodyguard.permit?(Floors, :get_secret, scope),
-         true <- is_binary(name) and Configuration.key?(name),
-         {:ok, floor} <- UseCases.Floors.fetch_floor(floor_id) do
-      Repo.get_by!(Queries.Secrets.rows(floor.id), name: name)
-    else
-      _ -> raise Ecto.NoResultsError, queryable: Secret
-    end
+  def get_secret!(%Scope{} = scope, floor_id, name) do
+    Secret |> Queries.Secrets.readable_by(scope, floor_id) |> Repo.get_by!(name: name)
   end
 
   def set_secret(scope, floor_id, name, value) do

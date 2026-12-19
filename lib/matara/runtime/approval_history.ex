@@ -24,6 +24,9 @@ defmodule Matara.Runtime.ApprovalHistory do
     })
   end
 
+  def list(work_order_id),
+    do: Repo.all(from entry in ApprovalHistoryEntry, where: entry.work_order_id == ^work_order_id)
+
   def entries do
     from entry in ApprovalHistoryEntry,
       select: %{
