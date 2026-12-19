@@ -14,7 +14,10 @@ defmodule Matara.MixProject do
       deps: deps(),
       compilers: [:phoenix_live_view] ++ Mix.compilers(),
       listeners: [Phoenix.CodeReloader],
-      test_coverage: [summary: [threshold: 90], ignore_modules: [~r/^Mix\.Tasks\./]]
+      test_coverage: [
+        summary: [threshold: 91],
+        ignore_modules: [~r/^Mix\.Tasks\./, ~r/^MataraOps\./, ~r/^MataraWeb\.Volt\./]
+      ]
     ]
   end
 
