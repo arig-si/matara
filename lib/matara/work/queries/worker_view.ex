@@ -5,7 +5,6 @@ defmodule Matara.Work.Queries.WorkerView do
 
   alias Matara.Access.Scope
   alias Matara.Floors
-  alias Matara.Ids
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Work.Queries
@@ -53,18 +52,18 @@ defmodule Matara.Work.Queries.WorkerView do
   end
 
   def command_allowed(%Scope{kind: :runner, subject_id: subject_id}) do
-    with {:ok, id} <- Ids.parse_work_item_id(subject_id),
-         state when is_binary(state) <-
-           Repo.one(from item in Views.WorkItem, where: item.id == ^id, select: item.state) do
-      if state == "paused",
-        do:
-          {:error,
-           {:rule,
-            "Work Item #{subject_id} is paused because its budget ran out. Its customer must " <>
-              "raise its budget above its current spend before you can make changes."}},
-        else: :ok
-    else
-      _ -> {:error, :not_found}
+    case Repo.one(from item in Views.WorkItem, where: item.id == ^subject_id, select: item.state) do
+      nil ->
+        {:error, :not_found}
+
+      "paused" ->
+        {:error,
+         {:rule,
+          "Work Item #{subject_id} is paused because its budget ran out. Its customer must " <>
+            "raise its budget above its current spend before you can make changes."}}
+
+      _state ->
+        :ok
     end
   end
 
