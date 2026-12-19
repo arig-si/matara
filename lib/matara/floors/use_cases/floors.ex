@@ -55,14 +55,8 @@ defmodule Matara.Floors.UseCases.Floors do
     end
   end
 
-  def get_floor!(scope, id) do
-    floors = Queries.Floors.floors()
-
-    visible =
-      if Bodyguard.permit?(Floors, :get_floor, scope), do: floors, else: where(floors, false)
-
-    Repo.get!(visible, id)
-  end
+  def get_floor!(scope, id),
+    do: Queries.Floors.floors() |> Queries.Floors.readable_by(scope) |> Repo.get!(id)
 
   def create_floor(scope, attrs) do
     with :ok <- Bodyguard.permit(Floors, :create_floor, scope) do

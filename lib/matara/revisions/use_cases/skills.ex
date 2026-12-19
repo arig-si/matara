@@ -3,7 +3,7 @@ defmodule Matara.Revisions.UseCases.Skills do
 
   import Ecto.Changeset
   import Ecto.Query
-  import Matara.Access.Scope, only: [system: 0]
+  import Matara.Access.Scope, only: [is_admin: 1, system: 0]
   import Matara.Files, only: [get_files: 2]
 
   alias Matara.Access.Scope
@@ -25,11 +25,11 @@ defmodule Matara.Revisions.UseCases.Skills do
   def get_skill!(scope, revision_id, name) do
     revision = UseCases.Revisions.get_revision!(scope, revision_id)
 
-    if Bodyguard.permit?(Revisions, :get_skill, scope) and is_binary(name) and
-         Regex.match?(@key, name),
-       do: Repo.get_by!(skills(revision.id), name: name),
-       else: raise(Ecto.NoResultsError, queryable: Skill)
+    revision.id |> skills() |> readable_by(scope) |> Repo.get_by!(name: name)
   end
+
+  defp readable_by(queryable, scope) when is_admin(scope), do: queryable
+  defp readable_by(queryable, _scope), do: where(queryable, false)
 
   def get_skill_file!(scope, %Skill{} = skill) do
     %{file_id: file_id} = get_skill!(scope, skill.revision_id, skill.name)
