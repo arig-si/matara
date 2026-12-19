@@ -10,6 +10,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
   alias Anubis.Server.Component.Tool
   alias Anubis.Server.Response
   alias Matara.CrossContext
+  alias Matara.Input
   alias Matara.Work
   alias MataraWeb.Rest.Errors
   alias MataraWeb.WorkItemMcp.Allocation
@@ -142,6 +143,7 @@ defmodule MataraWeb.WorkItemMcp.Server do
         end
       rescue
         Ecto.NoResultsError -> {:error, :not_found}
+        Ecto.Query.CastError -> Input.invalid_input(:id, "is invalid")
       end
 
     {:reply, tool_response(result), frame}

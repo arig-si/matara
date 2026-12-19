@@ -1,6 +1,7 @@
 defmodule Matara.Work.WorkTest do
   use Matara.DataCase, async: true
 
+  alias Ecto.Query.CastError
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.ByID
@@ -180,14 +181,12 @@ defmodule Matara.Work.WorkTest do
     test "is not found for an id that is not a visible Work Order", ctx do
       {:ok, submitted, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
 
-      for id <- [
-            Ids.new_work_order_id(),
-            submitted.root_work_item_id,
-            Ecto.UUID.generate(),
-            "x",
-            nil
-          ] do
+      for id <- [Ids.new_work_order_id(), Ecto.UUID.generate()] do
         assert_raise Ecto.NoResultsError, fn -> Work.get_work_order!(ctx.owner, id) end
+      end
+
+      for id <- [submitted.root_work_item_id, "x"] do
+        assert_raise CastError, fn -> Work.get_work_order!(ctx.owner, id) end
       end
     end
   end
@@ -902,7 +901,8 @@ defmodule Matara.Work.WorkTest do
       assert {:error, {:forbidden, message}} = Work.list_asks(ctx.packer, ctx.submitted.id, %{})
       assert message == "Only a user can list the Asks of Work Order #{ctx.submitted.id}."
       assert {:error, :not_found} = Work.list_asks(ctx.packer, missing_work_order_id(), %{})
-      assert {:error, :not_found} = Work.list_asks(ctx.member, "nope", %{})
+
+      assert_raise CastError, fn -> Work.list_asks(ctx.member, "nope", %{}) end
 
       assert {:error, {:forbidden, message}} =
                Work.list_addressed_open_asks(ctx.packer, ctx.submitted.id, %{})

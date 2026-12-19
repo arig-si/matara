@@ -10,6 +10,7 @@ defmodule MataraWeb.CustomerMcp.Server do
   import MataraWeb.CustomerMcp.ToolResponse, only: [tool_response: 2]
 
   alias Anubis.Server.Component.Tool
+  alias Matara.Input
   alias MataraWeb.CustomerMcp.Tools
 
   component Tools.GetWorkOrder
@@ -35,6 +36,7 @@ defmodule MataraWeb.CustomerMcp.Server do
         Tools.call(frame.assigns.current_scope, name, args)
       rescue
         Ecto.NoResultsError -> {:error, :not_found}
+        Ecto.Query.CastError -> Input.invalid_input(:id, "is invalid")
       end
 
     {:reply, tool_response(result, frame), frame}
