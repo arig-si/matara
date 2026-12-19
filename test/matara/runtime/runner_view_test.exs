@@ -250,21 +250,6 @@ defmodule Matara.Runtime.RunnerViewTest do
     end
   end
 
-  describe "worker_command_allowed/1" do
-    test "refuses a runner whose own Work Item is paused, and says why", ctx do
-      {:ok, _, _version} =
-        Work.commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
-
-      assert :ok = Work.worker_command_allowed(ctx.packer_runner)
-      {:ok, _, _version} = Work.report_spend(ctx.packer_runner, ctx.child, %{"amount_nano" => 40})
-
-      assert {:error, {:rule, message}} = Work.worker_command_allowed(ctx.packer_runner)
-      assert message =~ "Work Item #{ctx.child} is paused because its budget ran out."
-      assert :ok = Work.worker_command_allowed(ctx.supplier)
-      assert :ok = Work.worker_command_allowed(ctx.member)
-    end
-  end
-
   describe "work_item_ended?/1 and subscribe_work_item_ended/1" do
     test "tells the subscriber when the Work Item ends", ctx do
       :ok = Work.subscribe_work_item_ended(ctx.child)

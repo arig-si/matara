@@ -102,7 +102,6 @@ defmodule MataraWeb.WorkItemMcp.Server do
 
   @schemas schemas
   @dispatch dispatch
-  @reads ~w(work_item work_order stations repositories budget inbox)
   @id_fields [
     {"item_id", "Work Item", &Work.parse_work_item_id/1},
     {"ask_id", "Ask", &Work.parse_ask_id/1},
@@ -135,7 +134,6 @@ defmodule MataraWeb.WorkItemMcp.Server do
     result =
       try do
         with {:ok, scope} <- refresh_scope(scope),
-             :ok <- allow_tool(name, scope),
              :ok <- require_fields(args, required),
              :ok <- validate_ids(args) do
           module.call(name, scope, exact_money(name, args))
@@ -153,9 +151,6 @@ defmodule MataraWeb.WorkItemMcp.Server do
       {:error, _reason} -> {:error, :unauthenticated}
     end
   end
-
-  defp allow_tool(name, _scope) when name in @reads, do: :ok
-  defp allow_tool(_name, scope), do: Work.worker_command_allowed(scope)
 
   # Work validates field values. Keep the tool's required fields and check IDs
   # before Work uses them to look up an item or Ask.
