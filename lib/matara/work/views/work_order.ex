@@ -8,6 +8,7 @@ defmodule Matara.Work.Views.WorkOrder do
   alias Matara.Ids
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
+  alias Matara.Work.Views.Ask
   alias Matara.Work.Views.WorkItem
 
   @primary_key {:id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid}
@@ -20,6 +21,8 @@ defmodule Matara.Work.Views.WorkOrder do
     field :submitted_by_user_id, Ecto.UUID
     field :root_work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
 
+    has_many :work_items, WorkItem, preload_order: [asc: :id]
+    has_many :asks, Ask, preload_order: [asc: :id]
     has_one :root_work_item, WorkItem, foreign_key: :id, references: :root_work_item_id
   end
 

@@ -11,8 +11,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
 
   def load(scope, view, selected_work_item_id) do
     id = to_string(view.id)
-    item_views = all(&Work.list_work_items(scope, id, &1))
-    ask_views = all(&Work.list_asks(scope, id, &1))
+    item_views = view.work_items
+    ask_views = view.asks
     entries = history(scope, id)
 
     topology = Revisions.revision_topology(view.revision_id)
