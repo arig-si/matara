@@ -27,9 +27,9 @@ defmodule Matara.Runtime do
   defdelegate mint_runner_token(scope, work_item_id, attrs), to: UseCases.Runs
   defdelegate revoke_runner_token(scope, token), to: UseCases.Runs
 
-  defdelegate authenticate_runner_token(token), to: Queries.Runs
+  defdelegate authenticate_runner_token(token), to: UseCases.Runs
   defdelegate parse_runner_principal(principal), to: RunnerPrincipal, as: :from_principal
-  defdelegate refresh_runner_scope(scope, token), to: Queries.Runs
+  defdelegate refresh_runner_scope(scope, token), to: UseCases.Runs
 
   defdelegate append_transcript(scope, work_item_id, attrs), to: UseCases.Transcripts
   defdelegate read_transcript(scope, work_item_id, requested_attempt), to: UseCases.Transcripts
@@ -62,6 +62,6 @@ defmodule Matara.Runtime do
   defdelegate subscribe_approval_work_orders, to: ApprovalHistory, as: :subscribe_work_orders
   def current_run(work_item_id), do: Repo.get(Views.CurrentRun, work_item_id)
   defdelegate current_runs(work_item_ids), to: UseCases.Runs
-  defdelegate setup_output(current_run), to: Views.CurrentRun
+  defdelegate setup_output(current_run), to: UseCases.Runs
   defdelegate parked_since(current_run), to: Views.CurrentRun
 end
