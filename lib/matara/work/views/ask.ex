@@ -10,9 +10,11 @@ defmodule Matara.Work.Views.Ask do
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.AskClosed
   alias Matara.Work.Text
+  alias Matara.Work.Views.WorkOrder
 
   @primary_key {:id, TypeID, prefix: Ids.ask_prefix(), type: :uuid}
   schema "ask_views" do
+    belongs_to :work_order, WorkOrder, define_field: false
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
     field :asking_work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid

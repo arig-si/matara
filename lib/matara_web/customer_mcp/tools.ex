@@ -137,7 +137,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
 
   defp dispatch(scope, tool, %{"work_order_id" => id} = args)
        when is_map_key(@root_actions, tool) do
-    work_order = Work.get_work_order!(scope, id)
+    work_order = Work.get_work_order!(scope, id, preload_only: [])
 
     with {:ok, item} <-
            CrossContext.act_on_item(
