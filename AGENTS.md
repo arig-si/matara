@@ -1,4 +1,4 @@
-# Working in matara
+# Instructions for matara
 
 - Write US English everywhere: identifiers, comments, UI copy, docs, changelog entries, commit messages and pull request text. The domain term `cancelled` keeps its spelling.
 - Write no comments, and no `@moduledoc` or `@doc` that says what the code already says. A moduledoc, where one exists, says what the module is; it does not describe behavior or a change.

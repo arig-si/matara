@@ -1,8 +1,9 @@
+# Instructions for lib/matara
+
+This file conforms to BCP 14.
+
 ## Reporting failure
 
-- A return value carries what the caller can use. A returned error reveals the failure mode.
-- A function with a bang is for a caller that has nothing to do when it fails: `get_floor!` gives a Floor or raises.
-- An expected failure is usually returned. It is raised where a convention carries it up to whatever runs the code, for example:
-  - `Ecto.NoResultsError`, which Phoenix answers with 404 on an HTTP request
-  - an exception with a `Plug.Exception` status
-  - a raise in an Oban job, which fails the attempt
+1. A non bang-function SHOULD return Elixir's standard `:ok`/`:error` tuple, carrying information that is valuable to the caller. The returned error SHOULD reveal the failure mode.
+2. A bang-function SHOULD be introduced and used when it improves call sites that are designed to handle exceptions or that run in processes that should crash (controllers, LiveViews, Oban workers).
+3. An unanticipated failure SHOULD crash the process. Crashing the process in Elixir recovers via supervision trees and client retries.
