@@ -104,10 +104,10 @@ defmodule MataraWeb.Rest.InboxTest do
     assert {:ok, %{entries: [], text: "Nothing new."}} = read_inbox(runner, id)
   end
 
-  test "a malformed path ID is not found", %{customer: customer} do
+  test "a malformed path ID is a bad request", %{customer: customer} do
     owner = user_token(customer.user).token
 
-    assert_error_sent 404, fn -> request(owner, :get, "/orders/nonsense", %{}) end
+    assert_error_sent 400, fn -> request(owner, :get, "/orders/nonsense", %{}) end
   end
 
   test "wake streams state, a repeated positive count after zero, and cancellation", ctx do

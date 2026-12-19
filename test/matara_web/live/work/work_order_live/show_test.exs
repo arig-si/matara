@@ -451,7 +451,12 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   end
 
   test "answers not found for an unknown Work Order", ctx do
-    assert_error_sent 404, fn -> get(ctx.conn, ~p"/orders/not-a-work-order") end
+    missing = Matara.Ids.new_work_order_id()
+    assert_error_sent 404, fn -> get(ctx.conn, ~p"/orders/#{missing}") end
+  end
+
+  test "answers a bad request for a malformed Work Order id", ctx do
+    assert_error_sent 400, fn -> get(ctx.conn, ~p"/orders/nonsense") end
   end
 
   test "a visitor is sent to log in", ctx do

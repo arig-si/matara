@@ -1,4 +1,4 @@
-# Ducktory design system
+# Instructions for assets/ducktory
 
 The design system and views of the new UI: Svelte 5, TypeScript, UI SDK
 (`@ui-sdk/svelte`) and Tailwind CSS 4, rendered from Phoenix LiveView through
