@@ -37,7 +37,11 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
 
   @impl true
   def handle_params(%{"id" => id} = params, _uri, socket) do
-    work_order = Work.get_work_order!(socket.assigns.current_scope, id)
+    work_order =
+      socket.assigns.current_scope
+      |> Work.get_work_order!(id)
+      |> Work.preload([:work_items, :asks])
+
     socket = assign(socket, item_id: params["item"])
 
     {:noreply, socket |> assign_read(work_order) |> follow()}
@@ -171,7 +175,11 @@ defmodule MataraWeb.Work.WorkOrderLive.Show do
   end
 
   defp refresh(socket) do
-    work_order = Work.get_work_order!(socket.assigns.current_scope, socket.assigns.work_order.id)
+    work_order =
+      socket.assigns.current_scope
+      |> Work.get_work_order!(socket.assigns.work_order.id)
+      |> Work.preload([:work_items, :asks])
+
     assign_read(socket, work_order)
   end
 
