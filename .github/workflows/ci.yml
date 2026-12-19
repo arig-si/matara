@@ -122,6 +122,10 @@ jobs:
           MIX_ENV: prod
         run: mix compile --warnings-as-errors
 
+      - run: mix credo --strict
+
+      - run: mix ex_dna --max-clones 7
+
       - run: mix reach.check --arch
 
       - run: mix matara.arch.check
