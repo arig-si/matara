@@ -165,15 +165,16 @@ defmodule Matara.Work.UseCases.WorkItems do
   def create_child_work_item(scope, parent_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.create_child_work_item(attrs),
          {:ok, parent} <- authorize_item(scope, :create_child, parent_id),
+         parent = Repo.preload(parent, :work_order),
          {:ok, attachments} <- UseCases.Attachments.references(attachment_entries(attrs)),
          {:ok, station_id} <-
            Revisions.find_station_id_for_handoff(
-             parent.revision_id,
+             parent.work_order.revision_id,
              parent.station_id,
              target(params)
            ),
          {:ok, profile} <-
-           Revisions.select_profile(parent.revision_id, station_id, params.profile) do
+           Revisions.select_profile(parent.work_order.revision_id, station_id, params.profile) do
       {params, texts} =
         params
         |> Map.drop([:supplier, :supplying_station_id])
@@ -192,7 +193,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   end
 
   def assign_worker(scope, work_item_id, worker) do
-    with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
+    with {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
          :ok <- Bodyguard.permit(Work, :assign_worker, scope, item) do
       params = %{work_item_id: item.id, worker: worker}
       append(item.work_order_id, &WorkOrder.assign_worker(&1, params), %{}, [])
@@ -201,7 +202,7 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   def raise_blocker(scope, work_item_id, attrs) do
     with {:ok, params} <- Params.raise_blocker(attrs),
-         {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
+         {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
          :ok <- Bodyguard.permit(Work, :raise_blocker, scope, item) do
       params = %{
         blocker_id: params.id || Ids.new_blocker_id(),
@@ -218,7 +219,7 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   def clear_blocker(scope, work_item_id, blocker_id, attrs) do
     with {:ok, params} <- Params.clear_blocker(attrs),
-         {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
+         {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
          {:ok, blocker_id} <- find_blocker_id(blocker_id),
          :ok <- Bodyguard.permit(Work, :clear_blocker, scope, item) do
       {params, texts} =
@@ -306,23 +307,26 @@ defmodule Matara.Work.UseCases.WorkItems do
   end
 
   defp authorize_item(scope, action, work_item_id) do
-    with {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
+    with {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
          :ok <- Bodyguard.permit(Work, action, scope, item),
          do: {:ok, item}
   end
 
   defp authorize_work_item(scope, action, work_item_id, params) do
     with {:ok, found} <- authorize_item(scope, action, work_item_id) do
+      found = Repo.preload(found, :work_order)
+
       {:ok,
        Map.merge(params, %{
          work_item_id: found.id,
          work_order_id: found.work_order_id,
-         handoff_rounds: Revisions.handoff_rounds(scope, found.revision_id)
+         handoff_rounds: Revisions.handoff_rounds(scope, found.work_order.revision_id)
        })}
     end
   end
 
-  defp deliverable_bundles(%{parent_id: nil, work_order_id: id, floor_id: floor_id}) do
+  defp deliverable_bundles(%{parent_id: nil} = item) do
+    %{work_order: %{id: id, floor_id: floor_id}} = Repo.preload(item, :work_order)
     Repositories.with_deliverable_bundles(to_string(id), &record_bundles(floor_id, &1))
   end
 

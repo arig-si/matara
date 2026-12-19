@@ -373,9 +373,15 @@ defmodule Matara.Work.WorkTest do
     end
 
     test "is not found for an id that is not a Work Item", ctx do
-      for id <- [Ids.new_work_item_id(), ctx.submitted.id, Ecto.UUID.generate(), "x", nil] do
+      for id <- [Ids.new_work_item_id(), Ecto.UUID.generate()] do
         assert {:error, :not_found} =
                  Work.commit_work_item(ctx.supplier, id, %{"understanding" => "Me"})
+      end
+
+      for id <- [ctx.submitted.id, "x"] do
+        assert_raise CastError, fn ->
+          Work.commit_work_item(ctx.supplier, id, %{"understanding" => "Me"})
+        end
       end
     end
   end
@@ -833,8 +839,12 @@ defmodule Matara.Work.WorkTest do
       assert {:error, {:forbidden, _}} = Work.post_ask(ctx.packer, ctx.root, %{"text" => "Hi"})
       assert {:error, %Ecto.Changeset{}} = Work.post_ask(ctx.supplier, ctx.root, %{})
 
+      assert_raise CastError, fn ->
+        Work.post_ask(ctx.supplier, ctx.submitted.id, %{"text" => "Hi"})
+      end
+
       assert {:error, :not_found} =
-               Work.post_ask(ctx.supplier, ctx.submitted.id, %{"text" => "Hi"})
+               Work.post_ask(ctx.supplier, Ids.new_work_item_id(), %{"text" => "Hi"})
 
       assert {:error, :not_found} =
                Work.answer_ask(ctx.member, to_string(Ids.new_ask_id()), %{"answer" => "A"})

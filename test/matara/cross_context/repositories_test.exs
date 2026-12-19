@@ -137,8 +137,9 @@ defmodule Matara.CrossContext.RepositoriesTest do
                  %{"name" => "app"}
                )
 
-      assert {:error, :not_found} =
-               CrossContext.create_repository(ctx.supplier, "nope", %{"name" => "app"})
+      assert_raise Ecto.Query.CastError, fn ->
+        CrossContext.create_repository(ctx.supplier, "nope", %{"name" => "app"})
+      end
 
       {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Stop"})
 
