@@ -1,6 +1,7 @@
 defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   use MataraWeb.ConnCase, async: true
 
+  import Ecto.Query, only: [from: 2]
   import Matara.WorkOrderPageFixtures
   import Phoenix.LiveViewTest
 
@@ -9,6 +10,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   alias Matara.Repo
   alias Matara.Runtime
   alias Matara.Work
+  alias Matara.Work.Views
 
   setup %{conn: conn} do
     ctx = floor_with_stations()
@@ -352,6 +354,16 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       assert budget(ctx) == 1_000_000_000
     end
 
+    test "closes the dialog when the budget is unchanged", ctx do
+      view = open(ctx)
+
+      render_hook(view, "open_dialog", %{"name" => "budget"})
+      render_hook(view, "change_budget", %{"budget" => "1"})
+
+      assert %{"dialog" => nil, "error" => nil} = props(view)
+      assert budget(ctx) == 1_000_000_000
+    end
+
     test "sets the new budget and closes the dialog", ctx do
       view = open(ctx)
 
@@ -450,6 +462,30 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
     assert state(ctx) == "in_handoff"
   end
 
+  describe "a Work Order that disappears while the page is open" do
+    @describetag :capture_log
+
+    setup ctx do
+      Process.flag(:trap_exit, true)
+      view = open(ctx)
+      %{view: view, monitor: Process.monitor(view.pid)}
+    end
+
+    test "ends on the not found page at the next refresh", ctx do
+      remove_order(ctx)
+      send(ctx.view.pid, :tick)
+
+      assert_crashed_on_not_found(ctx)
+    end
+
+    test "ends on the not found page when cancelled", ctx do
+      remove_order(ctx)
+      catch_exit(render_hook(ctx.view, "cancel_work_order", %{"reason" => ""}))
+
+      assert_crashed_on_not_found(ctx)
+    end
+  end
+
   test "answers not found for an unknown Work Order", ctx do
     missing = Matara.Ids.new_work_order_id()
     assert_error_sent 404, fn -> get(ctx.conn, ~p"/orders/#{missing}") end
@@ -462,6 +498,15 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
   test "a visitor is sent to log in", ctx do
     assert {:error, {:redirect, %{to: "/users/log-in"}}} =
              live(build_conn(), ~p"/orders/#{ctx.order.id}")
+  end
+
+  defp remove_order(ctx),
+    do: Repo.delete_all(from(o in Views.WorkOrder, where: o.id == ^ctx.order.id))
+
+  defp assert_crashed_on_not_found(ctx) do
+    monitor = ctx.monitor
+    assert_receive {:DOWN, ^monitor, :process, _pid, {_exception, _stack}}
+    assert_error_sent 404, fn -> get(ctx.conn, ~p"/orders/#{ctx.order.id}") end
   end
 
   defp open(ctx) do
