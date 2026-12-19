@@ -38,7 +38,7 @@ defmodule MataraWeb.Floors.FloorLive.Show do
     case read(socket, id) do
       {:ok, %{station: nil}} when is_map_key(params, "station") -> raise StationNotFoundError
       {:ok, slices} -> {:noreply, assign_slices(socket, slices)}
-      {:error, :revision_not_found} -> raise RevisionNotFoundError
+      {:error, :not_found} -> raise RevisionNotFoundError
     end
   end
 
@@ -126,7 +126,7 @@ defmodule MataraWeb.Floors.FloorLive.Show do
 
   defp revision_number(_params), do: nil
 
-  defp read(%{assigns: %{number: :invalid}}, _floor_id), do: {:error, :revision_not_found}
+  defp read(%{assigns: %{number: :invalid}}, _floor_id), do: {:error, :not_found}
 
   defp read(%{assigns: assigns}, floor_id),
     do:
