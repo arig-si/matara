@@ -96,11 +96,12 @@ defmodule Matara.Work.WorkItemsTest do
     test "a runner finds no other Work Item", ctx do
       for {scope, id} <- [
             {ctx.supplier, ctx.packing},
-            {ctx.supplier, missing_work_item_id()},
-            {ctx.member, "nope"}
+            {ctx.supplier, missing_work_item_id()}
           ] do
         assert_raise Ecto.NoResultsError, fn -> Work.get_work_item!(scope, id) end
       end
+
+      assert_raise Ecto.Query.CastError, fn -> Work.get_work_item!(ctx.member, "nope") end
 
       assert {:error, {:forbidden, message}} = Work.get_budget(ctx.supplier, ctx.packing)
 
