@@ -7,8 +7,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
   alias Matara.Work
   alias MataraWeb.Work.WorkOrderLive.Data.EventFacts
 
-  @page %{"limit" => 100}
-
   def load(scope, view, selected_work_item_id) do
     id = to_string(view.id)
     item_views = view.work_items
@@ -168,22 +166,8 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Source do
   defp selected(items, id) when is_binary(id), do: Enum.find(items, &(&1.id == id))
   defp selected(_items, _id), do: nil
 
-  defp history(scope, id),
-    do: all(&CrossContext.list_history(scope, id, Map.put(&1, "order", "asc")))
-
-  defp all(list) do
-    [nil]
-    |> Stream.cycle()
-    |> Enum.reduce_while({@page, []}, fn _, {params, acc} ->
-      {:ok, page} = list.(params)
-      acc = [page.data | acc]
-
-      case page.next_after do
-        nil -> {:halt, acc}
-        after_ -> {:cont, {Map.put(@page, "after", after_), acc}}
-      end
-    end)
-    |> Enum.reverse()
-    |> Enum.concat()
+  defp history(scope, id) do
+    {:ok, entries} = CrossContext.get_work_order_history(scope, id)
+    entries
   end
 end

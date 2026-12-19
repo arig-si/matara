@@ -101,6 +101,15 @@ defmodule Matara.Work.HistoryTest do
 
   defp kinds(page), do: Enum.map(page.data, &{to_string(&1.work_item_id), &1.kind})
 
+  test "gives the whole History of a Work Order as a list, oldest first", ctx do
+    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 5})
+
+    %{data: entries} = history(ctx.member, ctx)
+
+    assert {:ok, ^entries} = CrossContext.get_work_order_history(ctx.member, ctx.work_order_id)
+  end
+
   test "writes an entry for each event a user should see, oldest first", ctx do
     {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
     {:ok, _, _version} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 5})
