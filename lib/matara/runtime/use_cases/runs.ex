@@ -66,7 +66,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   def list_runs(%Scope{}, floor_id, page) do
-    with {:ok, floor_id} <- existing_floor(floor_id),
+    with :ok <- existing_floor(floor_id),
          {:ok, page} <-
            Work.list_work_item_states_on_floor(floor_id, Queries.Runs.unsettled_ids(), page) do
       runs = Queries.Runs.current_runs(Enum.map(page.data, & &1.id))
@@ -152,12 +152,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   defp existing_floor(floor_id) do
-    with {:ok, id} <- Input.parse_uuid(floor_id),
-         true <- Floors.floor_exists?(id) do
-      {:ok, id}
-    else
-      _ -> {:error, :not_found}
-    end
+    if Floors.floor_exists?(floor_id), do: :ok, else: {:error, :not_found}
   end
 
   defp run(row, current_run, stations) do

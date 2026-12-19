@@ -31,7 +31,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Answer a malformed Work Order, Work Item or Ask id with 400 (#305, #306)
+- Answer a malformed id with 400 (#273, #305, #306)
 - End the Floor page on the not found page when its Floor is deleted (#302)
 - Group the Orders list as Open and Ended; remove the counts from the top bar and the Floor pages (#295)
 - Remove the Work Order page's section for open Asks, deliveries and push-backs (#295)
@@ -41,7 +41,6 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 - Replace MATARA_FILES_DIR with MATARA_DATA_DIR; the old name still works for now (#286)
 - Declare the Floor's API schema and drop default_revision_number (#274)
 - Project Blockers in the background; clearing one and retrying wait for them (#271)
-- Answer a malformed UUID in a REST path, such as a Floor or Revision id, as not found (#273)
 - Add a JSON-RPC 2.0 module and move ACP onto it (#272)
 - Declare the Station Group's API schema on its Ecto schema (#267)
 - Make the Customer MCP's answer an Anubis tool component (#266)

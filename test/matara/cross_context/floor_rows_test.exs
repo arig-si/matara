@@ -84,11 +84,12 @@ defmodule Matara.CrossContext.FloorRowsTest do
 
     assert %{name: "Alpha"} = Matara.Floors.get_floor!(ctx.scope, floor.id)
 
-    for {scope, id} <- [
-          {ctx.scope, Ecto.UUID.generate()},
-          {ctx.scope, "not-a-floor"}
-        ] do
-      assert_raise Ecto.NoResultsError, fn -> Matara.Floors.get_floor!(scope, id) end
+    assert_raise Ecto.NoResultsError, fn ->
+      Matara.Floors.get_floor!(ctx.scope, Ecto.UUID.generate())
+    end
+
+    assert_raise Ecto.Query.CastError, fn ->
+      Matara.Floors.get_floor!(ctx.scope, "not-a-floor")
     end
 
     assert {:ok, _} = ByID.mark_floor_deleted(ctx.scope, floor.id)

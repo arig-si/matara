@@ -139,7 +139,9 @@ defmodule Matara.Revisions.ContentsTest do
     assert {:error, :not_found} =
              Revisions.read_revision_contents(ctx.scope, Ecto.UUID.generate(), 1)
 
-    assert {:error, :not_found} = Revisions.list_floor_revisions(ctx.scope, "not-a-floor", nil, 5)
+    assert_raise Ecto.Query.CastError, fn ->
+      Revisions.list_floor_revisions(ctx.scope, "not-a-floor", nil, 5)
+    end
   end
 
   test "the system reads a Revision's contents", ctx do
