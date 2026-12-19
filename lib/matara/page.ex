@@ -134,12 +134,7 @@ defmodule Matara.Page do
     changeset =
       case cursor_type do
         :id ->
-          validate_change(changeset, :after, fn :after, _id ->
-            case Input.parse_uuid(Map.get(attrs, "after", Map.get(attrs, :after))) do
-              {:ok, _id} -> []
-              :error -> [after: "is invalid"]
-            end
-          end)
+          changeset
 
         :seq ->
           changeset
