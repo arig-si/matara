@@ -85,7 +85,7 @@ defmodule Matara.Work.UseCases.Asks do
 
   defp ask(scope, work_item_id, attrs, ask_id) do
     with {:ok, params} <- Params.ask(attrs),
-         {:ok, item} <- Queries.WorkItems.find_item(work_item_id),
+         {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
          {:ok, ask_to} <- ask_to(scope, item) do
       {params, texts} =
         params

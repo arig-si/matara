@@ -116,7 +116,7 @@ defmodule Matara.Work do
   defdelegate ended_work_item_states, to: WorkItemState, as: :ended_strings
 
   defdelegate blocker_raised?(id), to: Queries.WorkItems
-  defdelegate find_work_item(work_item_id), to: Queries.WorkItems, as: :find_item
+  defdelegate find_work_item(work_item_id), to: Queries.WorkItems, as: :fetch
   defdelegate fetch_work_order(work_order_id), to: Queries.WorkOrders, as: :fetch
 
   defdelegate partition_name, to: Matara.Work.Partition, as: :name

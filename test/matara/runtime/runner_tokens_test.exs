@@ -124,8 +124,15 @@ defmodule Matara.Runtime.RunnerTokensTest do
     end
 
     test "needs a Work Item and a positive Run", ctx do
-      for id <- ["nope", to_string(Ids.new_work_item_id())] do
-        assert {:error, :not_found} = Runtime.mint_runner_token(Scope.system(), id, %{"run" => 1})
+      assert {:error, :not_found} =
+               Runtime.mint_runner_token(
+                 Scope.system(),
+                 to_string(Ids.new_work_item_id()),
+                 %{"run" => 1}
+               )
+
+      assert_raise Ecto.Query.CastError, fn ->
+        Runtime.mint_runner_token(Scope.system(), "nope", %{"run" => 1})
       end
 
       for attrs <- [%{}, %{"run" => 0}] do

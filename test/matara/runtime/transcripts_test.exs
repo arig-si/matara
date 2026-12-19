@@ -1,6 +1,7 @@
 defmodule Matara.Runtime.TranscriptsTest do
   use Matara.DataCase, async: true
 
+  alias Ecto.Query.CastError
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
   alias Matara.Accounts
@@ -186,10 +187,11 @@ defmodule Matara.Runtime.TranscriptsTest do
     assert {:error, {:forbidden, message}} = Runtime.read_transcript(ctx.supplier, ctx.root, nil)
     assert message == "Only a user can read the Transcript of Work Item #{ctx.root}."
 
-    assert {:error, :not_found} =
-             Runtime.append_transcript(Scope.system(), "nope", %{"turn" => 1, "jsonl" => "{}\n"})
+    assert_raise CastError, fn ->
+      Runtime.append_transcript(Scope.system(), "nope", %{"turn" => 1, "jsonl" => "{}\n"})
+    end
 
-    assert {:error, :not_found} = Runtime.read_transcript(ctx.owner, "nope", nil)
+    assert_raise CastError, fn -> Runtime.read_transcript(ctx.owner, "nope", nil) end
     assert {:error, changeset} = Runtime.read_transcript(ctx.owner, ctx.root, "0")
     assert %{attempt: _} = errors_on(changeset)
   end

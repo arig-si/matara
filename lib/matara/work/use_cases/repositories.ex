@@ -1,22 +1,20 @@
 defmodule Matara.Work.UseCases.Repositories do
   @moduledoc false
 
-  import Ecto.Query
-
-  alias Matara.Ids
   alias Matara.Repo
   alias Matara.Work
   alias Matara.Work.History
+  alias Matara.Work.Queries
   alias Matara.Work.UseCases
-  alias Matara.Work.Views
 
   @open_states ~w(in_handoff pushed_back in_work in_review)
 
   def authorize_repository_creation(scope, work_item_id) do
-    with {:ok, item} <- find_item(work_item_id),
+    with {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
          :ok <- Bodyguard.permit(Work, :create_repository, scope, item),
          :ok <- check_open(item) do
-      {:ok, %{work_order_id: to_string(item.work_order_id), floor_id: item.floor_id, item: item}}
+      %{work_order: %{floor_id: floor_id}} = Repo.preload(item, :work_order)
+      {:ok, %{work_order_id: to_string(item.work_order_id), floor_id: floor_id, item: item}}
     end
   end
 
@@ -44,29 +42,6 @@ defmodule Matara.Work.UseCases.Repositories do
 
   def notify_repository_created(%{work_order_id: work_order_id}),
     do: History.notify(work_order_id)
-
-  defp find_item(work_item_id) do
-    with {:ok, id} <- Ids.parse_work_item_id(work_item_id),
-         %{} = item <-
-           Repo.one(
-             from item in Views.WorkItem,
-               join: work_order in Views.WorkOrder,
-               on: work_order.id == item.work_order_id,
-               where: item.id == ^id,
-               select: %{
-                 id: item.id,
-                 work_order_id: item.work_order_id,
-                 station_id: item.station_id,
-                 worker: item.worker,
-                 state: item.state,
-                 floor_id: work_order.floor_id
-               }
-           ) do
-      {:ok, item}
-    else
-      _ -> {:error, :not_found}
-    end
-  end
 
   defp check_open(%{state: state}) when state in @open_states, do: :ok
 

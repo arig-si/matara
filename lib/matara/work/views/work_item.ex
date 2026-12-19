@@ -22,9 +22,11 @@ defmodule Matara.Work.Views.WorkItem do
   alias Matara.Work.Text
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItemAttachment
+  alias Matara.Work.Views.WorkOrder
 
   @primary_key {:id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid}
   schema "work_item_views" do
+    belongs_to :work_order, WorkOrder, define_field: false
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid
     field :parent_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
     field :station_id, Ecto.UUID

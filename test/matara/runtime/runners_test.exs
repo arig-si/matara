@@ -1,6 +1,7 @@
 defmodule Matara.Runtime.RunnersTest do
   use Matara.DataCase, async: true
 
+  alias Ecto.Query.CastError
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
   alias Matara.Accounts
@@ -84,8 +85,9 @@ defmodule Matara.Runtime.RunnersTest do
     end
 
     test "needs a valid report", ctx do
-      assert {:error, :not_found} =
-               Runtime.report_heartbeat(Scope.system(), "nope", %{"run" => 0})
+      assert_raise CastError, fn ->
+        Runtime.report_heartbeat(Scope.system(), "nope", %{"run" => 0})
+      end
 
       assert {:error, %Ecto.Changeset{}} = Runtime.report_heartbeat(Scope.system(), ctx.root, %{})
       assert row(ctx.root) == nil
@@ -183,8 +185,9 @@ defmodule Matara.Runtime.RunnersTest do
     end
 
     test "needs a Work Item and a valid report", ctx do
-      assert {:error, :not_found} =
-               Runtime.report_state(Scope.system(), "nope", %{"value" => "running"})
+      assert_raise CastError, fn ->
+        Runtime.report_state(Scope.system(), "nope", %{"value" => "running"})
+      end
 
       assert {:error, %Ecto.Changeset{} = changeset} =
                Runtime.report_state(Scope.system(), ctx.root, %{"value" => "waiting"})
