@@ -15,7 +15,9 @@ defmodule Matara.Work.UseCases.Attachments do
     sha256 = String.downcase(sha256)
 
     with {:ok, item} <- UseCases.WorkItems.authorize_read(scope, :read_input, work_item_id),
-         true <- Queries.Attachments.input_attached?(item.id, sha256) || {:error, :not_found} do
+         true <-
+           Repo.exists?(Queries.Attachments.input_attachments(item.id, sha256)) ||
+             {:error, :not_found} do
       Floors.get_file(
         scope,
         floor_id(item.work_order_id),

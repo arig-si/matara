@@ -3,11 +3,16 @@ defmodule Matara.Work do
 
   @behaviour Bodyguard.Policy
 
+  import Ecto.Query, only: [where: 2]
+
   alias Matara.Ids
+  alias Matara.Page
+  alias Matara.Repo
   alias Matara.Work.AttachmentInput
   alias Matara.Work.Policy
   alias Matara.Work.Queries
   alias Matara.Work.UseCases
+  alias Matara.Work.Views
   alias Matara.Work.WorkItemState
 
   defdelegate authorize(action, scope, params), to: Policy
@@ -16,19 +21,25 @@ defmodule Matara.Work do
   defdelegate get_worker_view(scope, work_item_id), to: UseCases.WorkerViews
   defdelegate get_worker_wake(scope, work_item_id), to: UseCases.WorkerViews
 
-  defdelegate work_item_states(work_item_ids), to: Queries.WorkItemStates, as: :states
-  defdelegate ended_work_items(work_item_ids), to: Queries.WorkItemStates, as: :ended
-  defdelegate work_item_ended_by(event), to: Queries.WorkItemStates, as: :ended_by
+  def work_item_states(work_item_ids),
+    do: work_item_ids |> Queries.WorkItemStates.states() |> Repo.all() |> Map.new()
 
-  defdelegate work_items_on_floor(floor_id, work_item_ids),
-    to: Queries.WorkItemStates,
-    as: :on_floor
+  def ended_work_items(work_item_ids),
+    do: work_item_ids |> Queries.WorkItemStates.ended() |> Repo.all() |> Map.new()
 
-  defdelegate list_work_item_states_on_floor(floor_id, including, page),
-    to: Queries.WorkItemStates,
-    as: :list_on_floor
+  defdelegate work_item_ended_by(event), to: UseCases.WorkItems, as: :ended_by
 
-  defdelegate customer_work_order_ids(scope, work_order_ids), to: Queries.WorkOrders
+  def work_items_on_floor(floor_id, work_item_ids),
+    do: floor_id |> Queries.WorkItemStates.on_floor(work_item_ids) |> Repo.all() |> Map.new()
+
+  def list_work_item_states_on_floor(floor_id, including, page) do
+    floor_id
+    |> Queries.WorkItemStates.list_on_floor(including)
+    |> Page.paginate(:id, page, & &1, Ids.work_item_id_format())
+  end
+
+  def customer_work_order_ids(scope, work_order_ids),
+    do: scope |> Queries.WorkOrders.customer_work_order_ids(work_order_ids) |> Repo.all()
 
   defdelegate get_work_order!(scope, id, opts \\ []), to: UseCases.WorkOrders
 
@@ -36,9 +47,12 @@ defmodule Matara.Work do
   defdelegate list_screen_work_orders(scope, limit), to: UseCases.WorkOrders
   defdelegate list_screen_work_orders(scope, limit, other_waits), to: UseCases.WorkOrders
   defdelegate floor_work_order_stats(scope, floor_ids), to: UseCases.WorkOrders
-  defdelegate floor_has_work_orders?(floor_id), to: Queries.WorkOrders
+
+  def floor_has_work_orders?(floor_id),
+    do: floor_id |> Queries.WorkOrders.on_floor() |> Repo.exists?()
+
   defdelegate subscribe_work_orders, to: Queries.WorkOrders
-  defdelegate root_push_back(work_order_id), to: Queries.WorkOrders
+  defdelegate root_push_back(work_order_id), to: UseCases.WorkOrders
   defdelegate get_work_order_history!(scope, id), to: UseCases.WorkOrders
   defdelegate list_history(scope, work_order_id, page), to: UseCases.WorkOrders
   defdelegate list_history(scope, work_order_id, page, other), to: UseCases.WorkOrders
@@ -57,7 +71,7 @@ defmodule Matara.Work do
 
   defdelegate list_asks(scope, work_order_id, page), to: UseCases.Asks
   defdelegate list_addressed_open_asks(scope, work_order_id, page), to: UseCases.Asks
-  defdelegate ask_recipient_name(ask), to: Queries.Asks
+  defdelegate ask_recipient_name(ask), to: UseCases.Asks
   defdelegate ask_addressed_to?(ask, scope), to: Policy
 
   defdelegate submit_work_order(scope, attrs, opts \\ []), to: UseCases.WorkOrders
@@ -116,9 +130,9 @@ defmodule Matara.Work do
   defdelegate work_item_id_format, to: Ids
   defdelegate ended_work_item_states, to: WorkItemState, as: :ended_strings
 
-  defdelegate blocker_raised?(id), to: Queries.WorkItems
-  defdelegate find_work_item(work_item_id), to: Queries.WorkItems, as: :fetch
-  defdelegate fetch_work_order(work_order_id), to: Queries.WorkOrders, as: :fetch
+  def blocker_raised?(id), do: Views.Blocker |> where(id: ^id) |> Repo.exists?()
+  def find_work_item(work_item_id), do: Repo.fetch(Views.WorkItem, work_item_id)
+  def fetch_work_order(work_order_id), do: Repo.fetch(Views.WorkOrder, work_order_id)
 
   defdelegate partition_name, to: Matara.Work.Partition, as: :name
   defdelegate decode_event(recorded_event), to: Matara.Work.Codec, as: :decode

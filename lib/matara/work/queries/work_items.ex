@@ -5,8 +5,6 @@ defmodule Matara.Work.Queries.WorkItems do
 
   alias Matara.Access.Principal
   alias Matara.Access.Scope
-  alias Matara.Repo
-  alias Matara.Work.Queries
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItem
 
@@ -24,50 +22,7 @@ defmodule Matara.Work.Queries.WorkItems do
 
   def readable_by(queryable, _scope), do: where(queryable, false)
 
-  def fetch(id) do
-    case Repo.get(WorkItem, id) do
-      nil -> {:error, :not_found}
-      item -> {:ok, item}
-    end
-  end
-
-  def blocker_raised?(id), do: Repo.exists?(where(Blocker, id: ^id))
-
   def children(parent_id), do: from(child in WorkItem, where: child.parent_id == ^parent_id)
-
-  def allocation(item) do
-    held =
-      from(child in children(item.id),
-        where: is_nil(child.ended_at),
-        select: {child.budget_nano, child.spent_nano}
-      )
-      |> Repo.all()
-      |> Enum.map(fn {budget, spent} -> max(0, budget - spent) end)
-      |> Enum.sum()
-
-    %{
-      budget_nano: item.budget_nano,
-      spent_nano: item.spent_nano,
-      held_nano: held,
-      unallocated_nano: item.budget_nano - item.spent_nano - held
-    }
-  end
-
-  def budget(item) do
-    names = Queries.WorkOrders.station_names(item.work_order_id)
-
-    children =
-      from(child in children(item.id),
-        order_by: child.id,
-        select: {child.station_id, map(child, [:id, :title, :budget_nano, :spent_nano, :state])}
-      )
-      |> Repo.all()
-      |> Enum.map(fn {station_id, child} ->
-        Map.put(child, :supplier, Map.fetch!(names, station_id))
-      end)
-
-    %{allocation: allocation(item), children: children}
-  end
 
   def troubled(work_order_id, other_troubled_ids) do
     blocked = from(blocker in Blocker.open(), select: blocker.work_item_id)
@@ -85,15 +40,4 @@ defmodule Matara.Work.Queries.WorkItems do
   end
 
   def no_other_troubled_ids, do: from(item in WorkItem, where: false, select: item.id)
-
-  def with_blockers(%{data: rows} = page) do
-    items = rows |> Enum.map(& &1.item) |> Repo.preload(:blockers)
-
-    data =
-      Enum.zip_with(rows, items, fn row, item ->
-        row |> Map.delete(:item) |> Map.put(:blockers, item.blockers)
-      end)
-
-    %{page | data: data}
-  end
 end

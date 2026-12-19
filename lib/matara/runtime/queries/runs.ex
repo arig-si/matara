@@ -5,33 +5,17 @@ defmodule Matara.Runtime.Queries.Runs do
 
   alias Matara.Access.AccessToken
   alias Matara.Access.Scope
-  alias Matara.Extensions
-  alias Matara.Floors
-  alias Matara.Repo
-  alias Matara.Revisions
   alias Matara.Runtime.RunnerPrincipal
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
 
   def unsettled_ids do
-    Repo.all(
-      from run in CurrentRun,
-        where: is_nil(run.state) or fragment("?->>'value' != 'stopped'", run.state),
-        select: run.id
-    )
+    from run in CurrentRun,
+      where: is_nil(run.state) or fragment("?->>'value' != 'stopped'", run.state),
+      select: run.id
   end
 
-  def current_run_for(item),
-    do:
-      Repo.get(CurrentRun, item.id) || %CurrentRun{id: item.id, work_order_id: item.work_order_id}
-
-  def current_run(work_item_id), do: Repo.get(CurrentRun, work_item_id)
-
-  def current_runs(work_item_ids) do
-    from(run in CurrentRun, where: run.id in ^work_item_ids)
-    |> Repo.all()
-    |> Map.new(&{&1.id, &1})
-  end
+  def current_runs(work_item_ids), do: from(run in CurrentRun, where: run.id in ^work_item_ids)
 
   def authenticate_runner_token(%AccessToken{} = token) do
     with {:ok, runner} <- RunnerPrincipal.from_principal(token.principal),
@@ -70,46 +54,5 @@ defmodule Matara.Runtime.Queries.Runs do
       token_id: token.id,
       principal: token.principal
     }
-  end
-
-  def extension(item, identifier) do
-    with {:ok, station} <- extension_station(item),
-         {:ok, station_data} <- extension_declaration(station, identifier),
-         {:ok, context} <- extension_context(item, station, current_run_for(item).run),
-         {:ok, registration} <- Extensions.resolve(identifier) do
-      {:ok, Map.merge(registration, %{context: context, station_data: station_data})}
-    end
-  end
-
-  defp extension_station(%{station_id: station_id} = item) do
-    case Revisions.station_launch_details([station_id]) do
-      %{^station_id => station} ->
-        if Work.work_item_ended?(item), do: {:error, :item_ended}, else: {:ok, station}
-
-      _ ->
-        {:error, :not_found}
-    end
-  end
-
-  defp extension_declaration(station, identifier) do
-    case Map.fetch(station.extensions, identifier) do
-      :error -> {:error, :undeclared_extension}
-      {:ok, _} = declared -> declared
-    end
-  end
-
-  defp extension_context(item, station, run) do
-    {:ok,
-     %{
-       "floor_id" => station.floor_id,
-       "floor_name" => Map.fetch!(Floors.floor_names([station.floor_id]), station.floor_id),
-       "revision_id" => station.revision_id,
-       "revision_number" => station.revision_number,
-       "station_id" => item.station_id,
-       "station_name" => station.name,
-       "work_order_id" => TypeID.uuid(item.work_order_id),
-       "work_item_id" => TypeID.uuid(item.id),
-       "run" => run
-     }}
   end
 end

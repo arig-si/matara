@@ -16,6 +16,13 @@ defmodule Matara.Work.UseCases.Asks do
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Params
 
+  def ask_recipient_name(%Views.Ask{asked_to_kind: :station, asked_to_id: id} = ask) do
+    names = UseCases.WorkOrders.station_names(ask.work_order_id)
+    Map.get(names, id, "Station #{id}")
+  end
+
+  def ask_recipient_name(%Views.Ask{asked_to_id: id}), do: "User #{id}"
+
   def list_asks(scope, work_order_id, page) do
     with {:ok, %{id: id}} <-
            UseCases.WorkOrders.authorize_work_order(scope, :list_asks, work_order_id),
@@ -85,7 +92,7 @@ defmodule Matara.Work.UseCases.Asks do
 
   defp ask(scope, work_item_id, attrs, ask_id) do
     with {:ok, params} <- Params.ask(attrs),
-         {:ok, item} <- Queries.WorkItems.fetch(work_item_id),
+         {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
          {:ok, ask_to} <- ask_to(scope, item) do
       {params, texts} =
         params

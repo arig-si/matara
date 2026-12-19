@@ -9,7 +9,6 @@ defmodule Matara.Work.WaitingTest do
   alias Matara.Ids
   alias Matara.Revisions
   alias Matara.Runtime
-  alias Matara.Runtime.Queries.Approvals
   alias Matara.Work
   alias Matara.Work.Queries.Asks
   alias Matara.Work.Text
@@ -164,10 +163,10 @@ defmodule Matara.Work.WaitingTest do
       work_order_id = ctx.work_order.id
 
       assert [%{work_order_id: ^work_order_id, count: 1}] =
-               Repo.all(Approvals.waiting_by_work_order(ctx.member))
+               Repo.all(Runtime.approvals_waiting_by_work_order(ctx.member))
 
-      assert [%{count: 1}] = Repo.all(Approvals.waiting_by_work_order(ctx.owner))
-      assert [] = Repo.all(Approvals.waiting_by_work_order(ctx.stranger))
+      assert [%{count: 1}] = Repo.all(Runtime.approvals_waiting_by_work_order(ctx.owner))
+      assert [] = Repo.all(Runtime.approvals_waiting_by_work_order(ctx.stranger))
     end
 
     test "tells whether a Work Order and Work Items have a waiting request", ctx do

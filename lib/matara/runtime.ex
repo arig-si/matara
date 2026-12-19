@@ -3,6 +3,7 @@ defmodule Matara.Runtime do
 
   @behaviour Bodyguard.Policy
 
+  alias Matara.Repo
   alias Matara.Runtime.ApprovalHistory
   alias Matara.Runtime.Queries
   alias Matara.Runtime.RunnerPrincipal
@@ -44,12 +45,14 @@ defmodule Matara.Runtime do
   defdelegate get_approval_request!(scope, id), to: UseCases.Approvals
   defdelegate answer_approval_request(scope, id, attrs), to: UseCases.Approvals
 
-  defdelegate approvals_waiting_by_work_order(scope),
-    to: Queries.Approvals,
-    as: :waiting_by_work_order
+  def approvals_waiting_by_work_order(scope),
+    do: scope |> UseCases.Approvals.answerable() |> Queries.Approvals.waiting_by_work_order()
 
-  defdelegate work_order_approval_waiting?(work_order_id), to: Queries.Approvals
-  defdelegate approval_waiting_work_item_ids(work_item_ids), to: Queries.Approvals
+  def work_order_approval_waiting?(work_order_id),
+    do: work_order_id |> Queries.Approvals.waiting_for_work_order() |> Repo.exists?()
+
+  def approval_waiting_work_item_ids(work_item_ids),
+    do: work_item_ids |> Queries.Approvals.waiting_work_item_ids() |> Repo.all() |> MapSet.new()
 
   defdelegate approval_history_entries, to: ApprovalHistory, as: :entries
   defdelegate approval_history(work_order_id), to: ApprovalHistory, as: :list
@@ -57,8 +60,8 @@ defmodule Matara.Runtime do
   defdelegate subscribe_approval_history(work_order_id), to: ApprovalHistory, as: :subscribe
   defdelegate unsubscribe_approval_history(work_order_id), to: ApprovalHistory, as: :unsubscribe
   defdelegate subscribe_approval_work_orders, to: ApprovalHistory, as: :subscribe_work_orders
-  defdelegate current_run(work_item_id), to: Queries.Runs
-  defdelegate current_runs(work_item_ids), to: Queries.Runs
+  def current_run(work_item_id), do: Repo.get(Views.CurrentRun, work_item_id)
+  defdelegate current_runs(work_item_ids), to: UseCases.Runs
   defdelegate setup_output(current_run), to: Views.CurrentRun
   defdelegate parked_since(current_run), to: Views.CurrentRun
 end
