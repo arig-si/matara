@@ -6,7 +6,6 @@ defmodule Matara.Runtime.Queries.Runs do
   alias Matara.Access.AccessToken
   alias Matara.Access.Scope
   alias Matara.Extensions
-  alias Matara.Extensions.Extension
   alias Matara.Floors
   alias Matara.Repo
   alias Matara.Revisions
@@ -83,15 +82,11 @@ defmodule Matara.Runtime.Queries.Runs do
   end
 
   def extension(item, identifier) do
-    with true <- Extension.identifier?(identifier),
-         {:ok, station} <- extension_station(item),
+    with {:ok, station} <- extension_station(item),
          {:ok, station_data} <- extension_declaration(station, identifier),
          {:ok, context} <- extension_context(item, station, current_run_for(item).run),
          {:ok, registration} <- Extensions.resolve(identifier) do
       {:ok, Map.merge(registration, %{context: context, station_data: station_data})}
-    else
-      {:error, _} = error -> error
-      _ -> {:error, :not_found}
     end
   end
 
