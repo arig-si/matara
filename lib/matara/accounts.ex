@@ -320,12 +320,12 @@ defmodule Matara.Accounts do
     Repo.transact(fn ->
       with {:ok, query} <- Queries.UserTokens.change_email(token, context, DateTime.utc_now()),
            %UserToken{sent_to: email} <- Repo.one(query),
-           {:ok, user} <- Repo.update(User.email_changeset(user, %{email: email})),
-           {_count, _result} <-
-             Repo.delete_all(from(UserToken, where: [user_id: ^user.id, context: ^context])) do
+           {:ok, user} <- Repo.update(User.email_changeset(user, %{email: email})) do
+        Repo.delete_all(from(UserToken, where: [user_id: ^user.id, context: ^context]))
         {:ok, user}
       else
-        _ -> {:error, :transaction_aborted}
+        invalid when invalid in [:error, nil] -> {:error, :invalid_token}
+        {:error, _changeset} = error -> error
       end
     end)
   end
