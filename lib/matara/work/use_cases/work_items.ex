@@ -31,13 +31,10 @@ defmodule Matara.Work.UseCases.WorkItems do
     "change_budget" => {__MODULE__, :change_budget}
   }
 
-  def get_work_item!(scope, id) do
-    with {:ok, item} <- Queries.WorkItems.fetch(id),
-         true <- Bodyguard.permit?(Work, :get_work_item, scope, item) do
-      Repo.preload(item, Queries.WorkItems.preloads())
-    else
-      _ -> raise Ecto.NoResultsError, queryable: Views.WorkItem
-    end
+  def get_work_item!(%Scope{} = scope, id) do
+    item = Views.WorkItem |> Queries.WorkItems.readable_by(scope) |> Repo.get!(id)
+    Bodyguard.permit!(Work, :get_work_item, scope, item)
+    Repo.preload(item, Queries.WorkItems.preloads())
   end
 
   def list_work_items(scope, work_order_id, page) do
