@@ -1,10 +1,13 @@
 defmodule Matara.Floors.SecretsTest do
-  use Matara.DataCase, async: true
+  use Matara.DataCase, async: false
 
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.CrossContext
   alias Matara.Floors
+  alias Matara.Floors.Secret
+
+  @crm_token %{"secret" => "crm-token"}
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -54,6 +57,77 @@ defmodule Matara.Floors.SecretsTest do
     test "with an invalid name returns an error", %{owner: owner, floor: floor} do
       assert {:error, changeset} = Floors.set_secret(owner, floor, "CRM", "Bearer fixture")
       assert %{name: [_]} = errors_on(changeset)
+    end
+  end
+
+  describe "resolve_secret_headers/2" do
+    setup %{owner: owner} do
+      {:ok, other} = CrossContext.create_floor(owner, %{"name" => "Other Floor"})
+      %{other: other.id, headers: %{"X-Tenant" => "acme", "Authorization" => @crm_token}}
+    end
+
+    test "resolves this Floor's current value from stored ciphertext", ctx do
+      value = "Bearer crm\tfixture"
+      {:ok, _} = Floors.set_secret(ctx.owner, ctx.floor, "crm-token", value)
+
+      secret = Repo.get_by!(Secret, floor_id: ctx.floor, name: "crm-token")
+      refute secret.ciphertext =~ value
+      refute inspect(secret) =~ secret.ciphertext
+
+      assert {:ok, [{"authorization", ^value}, {"x-tenant", "acme"}]} =
+               Floors.resolve_secret_headers(ctx.floor, ctx.headers)
+
+      {:ok, _} = Floors.set_secret(ctx.owner, ctx.floor, "crm-token", "Bearer replacement")
+
+      assert {:ok, [{"authorization", "Bearer replacement"}, {"x-tenant", "acme"}]} =
+               Floors.resolve_secret_headers(ctx.floor, ctx.headers)
+    end
+
+    test "names the first missing secret of another Floor", ctx do
+      {:ok, _} = Floors.set_secret(ctx.owner, ctx.floor, "crm-token", "Bearer fixture")
+      headers = Map.put(ctx.headers, "X-Other", %{"secret" => "crm-z-token"})
+
+      assert {:error, {:missing_secret, "crm-token"}} =
+               Floors.resolve_secret_headers(ctx.other, headers)
+    end
+
+    test "with unreadable ciphertext returns secret_unavailable", ctx do
+      {:ok, _} = Floors.set_secret(ctx.owner, ctx.floor, "crm-token", "Bearer fixture")
+      Repo.update_all(Secret, set: [ciphertext: "corrupt"])
+
+      assert {:error, :secret_unavailable} =
+               Floors.resolve_secret_headers(ctx.floor, ctx.headers)
+
+      assert {:ok, [{"x-tenant", "acme"}]} =
+               Floors.resolve_secret_headers(ctx.floor, %{"X-Tenant" => "acme"})
+    end
+  end
+
+  describe "secrets key" do
+    setup %{owner: owner, floor: floor} do
+      {:ok, _} = Floors.set_secret(owner, floor, "crm-token", "Bearer keyed")
+      original = Application.fetch_env!(:matara, :secrets_key)
+      endpoint = Application.fetch_env!(:matara, MataraWeb.Endpoint)
+
+      on_exit(fn ->
+        Application.put_env(:matara, :secrets_key, original)
+        Application.put_env(:matara, MataraWeb.Endpoint, endpoint)
+      end)
+
+      %{endpoint: endpoint, headers: %{"Authorization" => @crm_token}}
+    end
+
+    test "rotating SECRET_KEY_BASE leaves stored secrets readable", ctx do
+      rotated = Keyword.put(ctx.endpoint, :secret_key_base, String.duplicate("rotated-", 12))
+      Application.put_env(:matara, MataraWeb.Endpoint, rotated)
+
+      assert {:ok, [{"authorization", "Bearer keyed"}]} =
+               Floors.resolve_secret_headers(ctx.floor, ctx.headers)
+    end
+
+    test "a wrong key gives secret_unavailable and no value", ctx do
+      Application.put_env(:matara, :secrets_key, String.duplicate("w", 40))
+      assert {:error, :secret_unavailable} = Floors.resolve_secret_headers(ctx.floor, ctx.headers)
     end
   end
 end

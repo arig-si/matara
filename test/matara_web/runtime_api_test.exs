@@ -3,6 +3,7 @@ defmodule MataraWeb.RuntimeApiTest do
 
   import Ecto.Query
   import Matara.AcceptanceFixtures
+  import OpenApiSpex.TestAssertions
 
   alias Matara.Repo
   alias Matara.Work
@@ -168,6 +169,90 @@ defmodule MataraWeb.RuntimeApiTest do
       |> post("/mcp", "{}")
 
     assert %{"errors" => %{"detail" => ^detail}} = json_response(conn, 403)
+  end
+
+  test "discovers Floors and launches a Work Item", ctx do
+    subscribers = Matara.WorkSubscribers.start()
+    %{owner: owner, runtime: runtime} = ctx
+    %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Runtime walkthrough"})
+    [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
+    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+
+    %{"id" => station} =
+      resource(owner, :post, "/revisions/#{revision}/stations", %{
+        "group_id" => group,
+        "name" => "build",
+        "profiles" => [
+          %{
+            "name" => "default",
+            "harness" => "codex",
+            "model" => "example",
+            "when" => "By default",
+            "recommended" => true
+          }
+        ]
+      })
+
+    resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => station})
+    image = "example.com/runner:1"
+
+    resource(owner, :patch, "/revisions/#{revision}", %{
+      "runtime" => %{"docker" => %{"image" => image}}
+    })
+
+    %{"root_item_id" => item_id} =
+      resource(owner, :post, "/orders", %{
+        "floor_id" => floor,
+        "title" => "Launch",
+        "request" => "Run the task.",
+        "budget_nano" => 1_000
+      })
+
+    item = "/items/#{item_id}"
+    %{"id" => other} = resource(owner, :post, "/floors", %{"name" => "Second Floor"})
+
+    assert [%{"id" => ^floor}, %{"id" => ^other}] = runtime_resource(runtime, :get, "/floors")
+
+    Matara.WorkSubscribers.settle(subscribers)
+    response = runtime_request(runtime, :get, "/floors/#{floor}/runs")
+    assert %{"data" => [row], "next_after" => nil} = json_response(response, 200)
+
+    assert %{
+             "work_item_id" => ^item_id,
+             "supplying_station_id" => ^station,
+             "station_name" => "build",
+             "desired_state" => %{"run" => 0},
+             "state" => nil,
+             "image" => ^image,
+             "profile" => %{"name" => "default", "harness_settings" => %{}}
+           } = row
+
+    assert_operation_response(response, "list_runs")
+
+    for attrs <- [%{}, %{"run" => 0}, %{"run" => "1"}] do
+      assert %{"errors" => %{"run" => [_]}} =
+               runtime
+               |> runtime_request(:post, item <> "/runner-token", attrs)
+               |> json_response(422)
+    end
+
+    assert %{"data" => %{"token" => runner}} =
+             runtime
+             |> runtime_request(:post, item <> "/runner-token", %{"run" => 1})
+             |> json_response(201)
+
+    assert %{"state" => %{"run" => 1}} =
+             runtime_resource(runtime, :put, item <> "/run/state", %{
+               "value" => "running",
+               "run" => 1
+             })
+
+    assert %{"heard" => %{"run" => 1}} =
+             runtime_resource(runner, :put, "/runner/heartbeat", %{"run" => 1})
+
+    assert runner
+           |> runtime_request(:put, "/runner/heartbeat", %{"run" => 0})
+           |> json_response(409)
   end
 
   defp launch_runner(ctx) do

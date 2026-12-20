@@ -87,10 +87,12 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     unissued = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
     invalid = bearer(client, unissued)
     runtime = bearer(client, runtime_fixture(owner))
+    {runner_token, _path, _order, _item} = runner_fixture(owner, token)
+    runner = bearer(client, runner_token)
     session = client |> bearer(token) |> open_session(@path)
     [session_id] = Req.Request.get_header(session, "mcp-session-id")
 
-    for {denied, status} <- [{client, 401}, {invalid, 401}, {runtime, 403}] do
+    for {denied, status} <- [{client, 401}, {invalid, 401}, {runtime, 403}, {runner, 403}] do
       assert %{status: ^status} = initialize(denied, @path, @protocol)
 
       assert %{status: ^status} =

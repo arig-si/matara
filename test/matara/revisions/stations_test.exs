@@ -4,6 +4,7 @@ defmodule Matara.Revisions.StationsTest do
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.CrossContext
+  alias Matara.Floors
   alias Matara.Revisions
 
   @crm %{
@@ -20,6 +21,7 @@ defmodule Matara.Revisions.StationsTest do
 
     %{
       owner: owner,
+      floor: floor.id,
       attrs: %{
         "revision_id" => revision,
         "group_id" => group.id,
@@ -186,6 +188,31 @@ defmodule Matara.Revisions.StationsTest do
                })
 
       assert %{mcp_servers: [_]} = errors_on(changeset)
+    end
+  end
+
+  describe "list_secret_references/3" do
+    test "lists each referenced secret once and whether the Floor has it", ctx do
+      for name <- ["sales", "support"] do
+        attrs = Map.put(%{ctx.attrs | "name" => name}, "mcp_servers", [@crm])
+        {:ok, _} = Revisions.create_station(ctx.owner, attrs)
+      end
+
+      revision = ctx.attrs["revision_id"]
+
+      assert {:ok, %{data: [%{name: "crm-token", set: false}], next_after: nil}} =
+               Revisions.list_secret_references(ctx.owner, revision, %{"limit" => "1"})
+
+      {:ok, _} = Floors.set_secret(ctx.owner, ctx.floor, "crm-unused", "Bearer unused")
+      {:ok, _} = Floors.set_secret(ctx.owner, ctx.floor, "crm-token", "Bearer fixture")
+
+      assert {:ok, %{data: [%{name: "crm-token", set: true}]}} =
+               Revisions.list_secret_references(ctx.owner, revision, %{})
+
+      {:ok, fork} = Revisions.fork_revision(ctx.owner, revision)
+
+      assert {:ok, %{data: [%{name: "crm-token", set: true}]}} =
+               Revisions.list_secret_references(ctx.owner, fork.id, %{})
     end
   end
 
