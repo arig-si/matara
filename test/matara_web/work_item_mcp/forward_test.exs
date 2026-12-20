@@ -21,7 +21,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "CRM fixture"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
     stations = "/revisions/#{revision}/stations"
     secret_path = "/floors/#{floor}/secrets/crm-token"
     resource(owner, :put, secret_path, %{"value" => @secret})
@@ -61,7 +61,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
       )
 
     resource(owner, :post, stations, Map.put(attrs, "name", "peer"))
-    resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => lead})
+    resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => lead})
 
     %{"root_item_id" => id, "id" => order} =
       resource(owner, :post, "/orders", %{

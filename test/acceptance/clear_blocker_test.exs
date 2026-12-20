@@ -27,7 +27,7 @@ defmodule Matara.Acceptance.ClearBlockerTest do
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Blockers"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
 
     resource(owner, :post, "/revisions/#{revision}/stations", %{
       "group_id" => group,

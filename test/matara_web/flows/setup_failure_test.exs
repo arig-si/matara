@@ -21,14 +21,14 @@ defmodule MataraWeb.Flows.SetupFailureTest do
     runtime = runtime_fixture(user)
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Setup Floor"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
     path = "/revisions/#{revision}/stations"
     %{"id" => lead} = resource(owner, :post, path, %{"name" => "lead", "group_id" => group})
 
     %{"id" => station} =
       resource(owner, :post, path, %{"name" => "build", "group_id" => group, "setup" => @script})
 
-    resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => lead})
+    resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => lead})
 
     %{"id" => order, "root_item_id" => root} =
       resource(owner, :post, "/orders", %{

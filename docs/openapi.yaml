@@ -1787,195 +1787,6 @@ paths:
           description: Invalid request fields
       summary: Set secret
       tags: []
-  /rest/v1/groups/{id}:
-    delete:
-      callbacks: {}
-      deprecated: false
-      description: Deletes an empty group below the top group of an editable Revision.
-      operationId: delete_group
-      parameters:
-        - description: Resource identifier
-          in: path
-          name: id
-          required: true
-          schema:
-            format: uuid
-            type: string
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                additionalProperties: false
-                properties:
-                  data:
-                    $ref: "#/components/schemas/StationGroup"
-                required:
-                  - data
-                type: object
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Malformed request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Missing or invalid bearer credential
-          headers:
-            WWW-Authenticate:
-              schema:
-                enum:
-                  - Bearer
-                type: string
-              style: simple
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation forbidden for this principal
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Resource absent or outside this principal's scope
-        "406":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Only application/json is available
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation conflicts with current state
-        "413":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Request body too large
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationError"
-          description: Invalid request fields
-      summary: Delete group
-      tags: []
-    patch:
-      callbacks: {}
-      deprecated: false
-      description: If provided, the Root Station must belong directly to this group.
-      operationId: update_group
-      parameters:
-        - description: Resource identifier
-          in: path
-          name: id
-          required: true
-          schema:
-            format: uuid
-            type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              additionalProperties: false
-              properties:
-                parent_group_id:
-                  format: uuid
-                  nullable: true
-                  type: string
-                position:
-                  format: int64
-                  maximum: 9223372036854775807
-                  minimum: 0
-                  type: integer
-                root_station_id:
-                  format: uuid
-                  nullable: true
-                  type: string
-              type: object
-        description: Request attributes
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                additionalProperties: false
-                properties:
-                  data:
-                    $ref: "#/components/schemas/StationGroup"
-                required:
-                  - data
-                type: object
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Malformed request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Missing or invalid bearer credential
-          headers:
-            WWW-Authenticate:
-              schema:
-                enum:
-                  - Bearer
-                type: string
-              style: simple
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation forbidden for this principal
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Resource absent or outside this principal's scope
-        "406":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Only application/json is available
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation conflicts with current state
-        "413":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Request body too large
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationError"
-          description: Invalid request fields
-      summary: Update group
-      tags: []
   /rest/v1/items/{id}:
     get:
       callbacks: {}
@@ -3566,219 +3377,6 @@ paths:
           description: Invalid request fields
       summary: Fork revision
       tags: []
-  /rest/v1/revisions/{id}/groups:
-    get:
-      callbacks: {}
-      deprecated: false
-      operationId: list_groups
-      parameters:
-        - description: Resource identifier
-          in: path
-          name: id
-          required: true
-          schema:
-            format: uuid
-            type: string
-        - description: Exclusive cursor
-          in: query
-          name: after
-          required: false
-          schema:
-            format: uuid
-            type: string
-        - description: Page size
-          in: query
-          name: limit
-          required: false
-          schema:
-            default: 50
-            maximum: 100
-            minimum: 1
-            type: integer
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                additionalProperties: false
-                properties:
-                  data:
-                    items:
-                      $ref: "#/components/schemas/StationGroup"
-                    type: array
-                  next_after:
-                    format: uuid
-                    nullable: true
-                    type: string
-                required:
-                  - data
-                  - next_after
-                type: object
-          description: OK
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Malformed request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Missing or invalid bearer credential
-          headers:
-            WWW-Authenticate:
-              schema:
-                enum:
-                  - Bearer
-                type: string
-              style: simple
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation forbidden for this principal
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Resource absent or outside this principal's scope
-        "406":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Only application/json is available
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation conflicts with current state
-        "413":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Request body too large
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationError"
-          description: Invalid request fields
-      summary: List groups
-      tags: []
-    post:
-      callbacks: {}
-      deprecated: false
-      operationId: create_group
-      parameters:
-        - description: Resource identifier
-          in: path
-          name: id
-          required: true
-          schema:
-            format: uuid
-            type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              additionalProperties: false
-              properties:
-                name:
-                  maxLength: 64
-                  minLength: 1
-                  pattern: ^[a-z][a-z0-9-]*$
-                  type: string
-                parent_group_id:
-                  format: uuid
-                  type: string
-                position:
-                  format: int64
-                  maximum: 9223372036854775807
-                  minimum: 0
-                  type: integer
-              required:
-                - name
-                - parent_group_id
-              type: object
-        description: Request attributes
-        required: true
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                additionalProperties: false
-                properties:
-                  data:
-                    $ref: "#/components/schemas/StationGroup"
-                required:
-                  - data
-                type: object
-          description: Created
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Malformed request
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Missing or invalid bearer credential
-          headers:
-            WWW-Authenticate:
-              schema:
-                enum:
-                  - Bearer
-                type: string
-              style: simple
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation forbidden for this principal
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Resource absent or outside this principal's scope
-        "406":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Only application/json is available
-        "409":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Operation conflicts with current state
-        "413":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-          description: Request body too large
-        "422":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ValidationError"
-          description: Invalid request fields
-      summary: Create group
-      tags: []
   /rest/v1/revisions/{id}/secret-references:
     get:
       callbacks: {}
@@ -4329,6 +3927,219 @@ paths:
           description: Invalid request fields
       summary: Download skill
       tags: []
+  /rest/v1/revisions/{id}/station-groups:
+    get:
+      callbacks: {}
+      deprecated: false
+      operationId: list_groups
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+        - description: Exclusive cursor
+          in: query
+          name: after
+          required: false
+          schema:
+            format: uuid
+            type: string
+        - description: Page size
+          in: query
+          name: limit
+          required: false
+          schema:
+            default: 50
+            maximum: 100
+            minimum: 1
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    items:
+                      $ref: "#/components/schemas/StationGroup"
+                    type: array
+                  next_after:
+                    format: uuid
+                    nullable: true
+                    type: string
+                required:
+                  - data
+                  - next_after
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: List groups
+      tags: []
+    post:
+      callbacks: {}
+      deprecated: false
+      operationId: create_group
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                name:
+                  maxLength: 64
+                  minLength: 1
+                  pattern: ^[a-z][a-z0-9-]*$
+                  type: string
+                parent_group_id:
+                  format: uuid
+                  type: string
+                position:
+                  format: int64
+                  maximum: 9223372036854775807
+                  minimum: 0
+                  type: integer
+              required:
+                - name
+                - parent_group_id
+              type: object
+        description: Request attributes
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/StationGroup"
+                required:
+                  - data
+                type: object
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Create group
+      tags: []
   /rest/v1/revisions/{id}/stations:
     get:
       callbacks: {}
@@ -4645,6 +4456,195 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
           description: Invalid request fields
       summary: Create station
+      tags: []
+  /rest/v1/station-groups/{id}:
+    delete:
+      callbacks: {}
+      deprecated: false
+      description: Deletes an empty group below the top group of an editable Revision.
+      operationId: delete_group
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/StationGroup"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Delete group
+      tags: []
+    patch:
+      callbacks: {}
+      deprecated: false
+      description: If provided, the Root Station must belong directly to this group.
+      operationId: update_group
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                parent_group_id:
+                  format: uuid
+                  nullable: true
+                  type: string
+                position:
+                  format: int64
+                  maximum: 9223372036854775807
+                  minimum: 0
+                  type: integer
+                root_station_id:
+                  format: uuid
+                  nullable: true
+                  type: string
+              type: object
+        description: Request attributes
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/StationGroup"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Update group
       tags: []
   /rest/v1/stations/{id}:
     delete:

@@ -94,7 +94,7 @@ defmodule MataraWeb.Contracts.RestTest do
       runtime = runtime_fixture(user)
       %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Refusals"})
       [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
-      [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+      [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
 
       %{"id" => station} =
         resource(owner, :post, "/revisions/#{revision}/stations", %{
@@ -102,7 +102,7 @@ defmodule MataraWeb.Contracts.RestTest do
           "name" => "lead"
         })
 
-      resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => station})
+      resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => station})
 
       %{"root_item_id" => item} =
         resource(owner, :post, "/orders", %{
