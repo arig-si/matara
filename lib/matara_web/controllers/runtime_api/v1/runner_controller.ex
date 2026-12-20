@@ -9,7 +9,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
   alias Matara.Runtime
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
-  alias MataraWeb.WorkJson
+  alias MataraWeb.Shared.Views.Runner
   alias OpenApiSpex.Response
   alias OpenApiSpex.Schema
 
@@ -26,7 +26,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
   def heartbeat(conn, scope, _params) do
     with {:ok, current_run} <-
            Runtime.report_heartbeat(scope, scope.subject_id, conn.body_params),
-         do: respond(conn, {:ok, WorkJson.runner(current_run)})
+         do: respond(conn, {:ok, Runner.show(current_run)})
   end
 
   def park(conn, scope, _params) do
@@ -37,7 +37,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
   def report_session(conn, scope, _params) do
     with_private_body(conn, fn conn, attrs ->
       with {:ok, current_run} <- Runtime.report_session(scope, scope.subject_id, attrs),
-           do: respond(conn, {:ok, WorkJson.runner(current_run)})
+           do: respond(conn, {:ok, Runner.show(current_run)})
     end)
   end
 

@@ -7,7 +7,7 @@ defmodule MataraWeb.CustomerMcp.Tools.GetWorkOrder do
   import MataraWeb.CustomerMcp.ToolScope, only: [refresh_scope: 1]
 
   alias Matara.Work
-  alias MataraWeb.WorkJson
+  alias MataraWeb.Shared.Views.WorkOrder
 
   schema do
     field :work_order_id, :string,
@@ -28,7 +28,7 @@ defmodule MataraWeb.CustomerMcp.Tools.GetWorkOrder do
   end
 
   defp payload(work_order) do
-    detail = WorkJson.work_order_detail({work_order, false})
+    detail = WorkOrder.detail({work_order, false})
 
     detail
     |> Map.drop([:id, :approval_waiting])

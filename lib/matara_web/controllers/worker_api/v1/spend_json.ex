@@ -1,10 +1,10 @@
 defmodule MataraWeb.WorkerApi.V1.SpendJSON do
-  alias MataraWeb.WorkJson
+  alias MataraWeb.Shared.Views.WorkItem
 
   def spend(%{item: item, run: run, amount: amount}) do
     receipt =
       item
-      |> WorkJson.work_item(run)
+      |> WorkItem.show(run)
       |> Map.merge(%{filed: amount != 0, amount_nano: amount, spend_report_id: nil})
 
     %{data: receipt}

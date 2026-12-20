@@ -4,7 +4,7 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   alias Matara.Money
   alias Matara.Work
   alias MataraWeb.Endpoint
-  alias MataraWeb.WorkJson
+  alias MataraWeb.Shared.Views.WorkOrder
 
   def call("work_item", scope, _args) do
     with {:ok, item} <- Work.fetch_worker_view(scope, scope.subject_id) do
@@ -29,7 +29,7 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   def call("work_order", scope, _args) do
     item = Work.get_work_item!(scope, scope.subject_id)
     work_order = Work.get_work_order!(scope, item.work_order_id)
-    order = WorkJson.work_order_detail({work_order, false})
+    order = WorkOrder.detail({work_order, false})
 
     {:ok,
      "Work Order #{order.id}: #{order.title}\nState: #{order.state}\n#{budget(order)}" <>

@@ -12,7 +12,9 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   alias Matara.Work
   alias Matara.WorkSubscribers
   alias MataraWeb.CustomerMcp.Tools
-  alias MataraWeb.WorkJson
+  alias MataraWeb.Shared.Views.HistoryEntry
+  alias MataraWeb.Shared.Views.WorkItem
+  alias MataraWeb.Shared.Views.WorkOrder
 
   @catalog [
     {"create_work_order", ~w(floor_id title request budget_nano),
@@ -485,11 +487,11 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   defp get_order(scope, id) do
-    {:ok, WorkJson.work_order_detail({Work.get_work_order!(scope, id), false})}
+    {:ok, WorkOrder.detail({Work.get_work_order!(scope, id), false})}
   end
 
   defp get_item(scope, id) do
-    {:ok, WorkJson.work_item_detail(CrossContext.get_work_item_status!(scope, id))}
+    {:ok, WorkItem.detail(CrossContext.get_work_item_status!(scope, id))}
   end
 
   defp act(scope, id, action, attrs) do
@@ -566,7 +568,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   defp assert_history(subscribers, user, order, kind, key, value) do
     WorkSubscribers.settle(subscribers)
     assert {:ok, %{data: events}} = CrossContext.list_history(user, order.id, %{"kind" => kind})
-    events = Enum.map(events, &WorkJson.history_entry/1)
+    events = Enum.map(events, &HistoryEntry.show/1)
     root_id = order.root_item_id
     entry = Enum.find(events, &(&1.work_item_id == root_id))
     assert Map.fetch!(entry, String.to_existing_atom(key)) == value

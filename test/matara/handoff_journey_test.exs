@@ -16,7 +16,7 @@ defmodule Matara.HandoffJourneyTest do
   alias Matara.Work.Codec
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.WorkSubscribers
-  alias MataraWeb.WorkJson
+  alias MataraWeb.Shared.Views.WorkItem
 
   test "a customer and supplier hand off, pause, reject and finish with open descendants" do
     subscribers = WorkSubscribers.start()
@@ -170,7 +170,7 @@ defmodule Matara.HandoffJourneyTest do
 
   defp item(scope, id) do
     assert item = Work.get_work_item!(scope, id)
-    WorkJson.work_item(item)
+    WorkItem.show(item)
   end
 
   defp events(stream) do
