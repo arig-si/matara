@@ -4,6 +4,7 @@ defmodule Matara.WorkbenchProvidersTest do
   import Matara.WorkbenchProvidersFixtures
 
   alias Matara.Access.Scope
+  alias Matara.Access.Tokens
   alias Matara.Floors
   alias Matara.WorkbenchProviders
   alias Matara.WorkbenchProviders.WorkbenchProvider
@@ -77,6 +78,23 @@ defmodule Matara.WorkbenchProvidersTest do
       assert_raise Ecto.NoResultsError, fn ->
         WorkbenchProviders.get_workbench_provider!(@owner, workbench_provider.id)
       end
+    end
+
+    test "delete_workbench_provider/2 revokes only the workbench_provider's tokens" do
+      workbench_provider = workbench_provider_fixture(@owner)
+      other = workbench_provider_fixture(@owner)
+
+      tokens =
+        for name <- ["home-gpu", "laptop"],
+            do: token_fixture(workbench_provider, name)
+
+      kept = token_fixture(other, "home-gpu")
+
+      assert {:ok, _} = WorkbenchProviders.delete_workbench_provider(@owner, workbench_provider)
+      assert %{success: 1} = Oban.drain_queue(queue: :default, with_safety: false)
+
+      for token <- tokens, do: assert(Tokens.fetch(token.id) == {:error, :not_found})
+      assert {:ok, _} = Tokens.fetch(kept.id)
     end
 
     test "duplicate names return a changeset error" do
@@ -183,5 +201,14 @@ defmodule Matara.WorkbenchProvidersTest do
       refute Repo.exists?(Ecto.assoc(provider, :floor_grants))
       assert WorkbenchProviders.list_workbench_providers(@owner) == [other]
     end
+  end
+
+  defp token_fixture(workbench_provider, name) do
+    {:ok, token} =
+      WorkbenchProviders.create_workbench_provider_token(@owner, workbench_provider, %{
+        "name" => name
+      })
+
+    token
   end
 end
