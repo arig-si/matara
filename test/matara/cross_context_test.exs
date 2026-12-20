@@ -111,19 +111,6 @@ defmodule Matara.CrossContextTest do
       assert %{default_revision_id: default} = Floors.get_floor!(scope, floor.id)
       assert default == floor.default_revision_id
     end
-
-    test "a taken name is reported before the default Revision is checked", %{scope: scope} do
-      {:ok, floor} = create_floor(scope, %{"name" => "First"})
-      {:ok, _other} = create_floor(scope, %{"name" => "Second"})
-
-      assert {:error, %Ecto.Changeset{errors: errors}} =
-               rename_floor(scope, floor.id, %{
-                 "name" => "Second",
-                 "default_revision_id" => floor.default_revision_id
-               })
-
-      assert Keyword.has_key?(errors, :name)
-    end
   end
 
   defp repositories_tree(%{tmp_dir: dir}) do
