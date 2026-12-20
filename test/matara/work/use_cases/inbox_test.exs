@@ -1,4 +1,4 @@
-defmodule Matara.Work.Projections.InboxTest do
+defmodule Matara.Work.UseCases.InboxTest do
   use Matara.DataCase, async: true
 
   import Ecto.Query
