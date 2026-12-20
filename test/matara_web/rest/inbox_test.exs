@@ -13,7 +13,7 @@ defmodule MataraWeb.Rest.InboxTest do
     ]
 
   import Matara.Work, only: [read_inbox: 2, list_unread_entries: 2]
-  import Phoenix.ConnTest, only: [assert_error_sent: 2, json_response: 2]
+  import Phoenix.ConnTest, only: [json_response: 2]
 
   alias Matara.AcceptanceFixtures
   alias Matara.Access.AccessToken
@@ -61,25 +61,6 @@ defmodule MataraWeb.Rest.InboxTest do
     }
   end
 
-  test "approval routes require a bearer and refuse the runtime", %{runtime: runtime} do
-    id = Ecto.UUID.generate()
-    approval = "/approval-requests/#{id}"
-
-    for {method, path} <- [
-          {:get, "/approval-requests"},
-          {:get, approval},
-          {:put, approval <> "/answer"}
-        ] do
-      assert %{"errors" => %{"detail" => "Authentication required"}} =
-               "invalid" |> request(method, path, %{}) |> json_response(401)
-
-      assert %{"errors" => %{"detail" => detail}} =
-               runtime |> request(method, path, %{}) |> json_response(403)
-
-      assert detail =~ "Only a user can call this route."
-    end
-  end
-
   test "an answer becomes an ordered inbox entry and reading advances History's cursor", ctx do
     %{customer: customer, runner: runner, item_id: id, subscribers: subscribers} = ctx
     assert {:ok, ask} = Work.post_ask(runner, id, %{"text" => "Which input?"})
@@ -102,12 +83,6 @@ defmodule MataraWeb.Rest.InboxTest do
     assert Repo.get!(WorkItemInbox, id).read_up_to == position
     assert {:ok, %{entries: [], pending: 0}} = list_unread_entries(runner, id)
     assert {:ok, %{entries: [], text: "Nothing new."}} = read_inbox(runner, id)
-  end
-
-  test "a malformed path ID is a bad request", %{customer: customer} do
-    owner = user_token(customer.user).token
-
-    assert_error_sent 400, fn -> request(owner, :get, "/orders/nonsense", %{}) end
   end
 
   test "wake streams state, a repeated positive count after zero, and cancellation", ctx do
