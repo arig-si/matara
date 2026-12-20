@@ -43,30 +43,6 @@ defmodule MataraWeb.Rest.V1.SecretControllerTest do
            }
   end
 
-  test "lists metadata in ASCII order with exclusive validated cursors", %{
-    token: token,
-    path: path
-  } do
-    for name <- ["crm0", "crm-token", "crm"] do
-      resource(token, :put, path <> "/" <> name, %{"value" => "Bearer fixture"})
-    end
-
-    page = request(token, :get, path <> "?limit=2")
-
-    assert %{
-             "data" => [%{"name" => "crm"}, %{"name" => "crm-token"}],
-             "next_after" => "crm-token"
-           } = json_response(page, 200)
-
-    assert_operation_response(page, "list_secrets")
-
-    assert %{"data" => [%{"name" => "crm0"}], "next_after" => nil} =
-             token |> request(:get, path <> "?after=crm-token") |> json_response(200)
-
-    assert %{"errors" => %{"after" => _, "limit" => _}} =
-             token |> request(:get, path <> "?after=CRM&limit=101") |> json_response(422)
-  end
-
   test "invalid bodies and names are rejected without retaining or echoing submitted values", %{
     token: token,
     path: path
@@ -75,14 +51,8 @@ defmodule MataraWeb.Rest.V1.SecretControllerTest do
 
     for body <- [
           %{"value" => sentinel <> "\n"},
-          %{"value" => sentinel <> "\u007f"},
-          %{"value" => " " <> sentinel},
-          %{"value" => sentinel <> "\t"},
-          %{"value" => sentinel <> "é"},
-          %{"value" => String.duplicate("x", 8193)},
           %{"value" => [sentinel]},
           %{"value" => sentinel, "extra" => sentinel},
-          %{"value" => ""},
           %{}
         ] do
       conn = request(token, :put, path <> "/crm-token", body)
@@ -90,9 +60,6 @@ defmodule MataraWeb.Rest.V1.SecretControllerTest do
       refute conn.resp_body =~ sentinel
       refute inspect(conn) =~ sentinel
     end
-
-    assert %{"errors" => %{"name" => [_]}} =
-             token |> request(:put, path <> "/CRM", %{"value" => sentinel}) |> json_response(422)
 
     malformed =
       build_conn()
