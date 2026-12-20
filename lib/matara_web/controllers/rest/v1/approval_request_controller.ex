@@ -17,8 +17,10 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
   def show(conn, scope, %{id: id}),
     do: respond(conn, {:ok, Runtime.get_approval_request!(scope, id)})
 
-  def answer(conn, scope, %{id: id}),
-    do: respond(conn, Runtime.answer_approval_request(scope, id, conn.body_params))
+  def answer(conn, scope, %{id: id}) do
+    with {:ok, _answered} <- Runtime.answer_approval_request(scope, id, conn.body_params),
+         do: respond(conn, {:ok, Runtime.get_approval_request!(scope, id)})
+  end
 
   def open_api_operation(:index) do
     filter = Operation.parameter(:work_order_id, :query, Schemas.id(), "Filter by Work Order")

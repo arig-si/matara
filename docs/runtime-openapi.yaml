@@ -1732,7 +1732,7 @@ components:
           format: date-time
           nullable: true
           type: string
-        answered_by_id:
+        answered_by_user_id:
           format: uuid
           nullable: true
           type: string
@@ -1778,6 +1778,9 @@ components:
         reason:
           nullable: true
           type: string
+        request_id:
+          format: uuid
+          type: string
         run:
           minimum: 0
           type: integer
@@ -1810,7 +1813,7 @@ components:
       required:
         - action
         - answered_at
-        - answered_by_id
+        - answered_by_user_id
         - arguments
         - attempt
         - close_reason
@@ -1819,6 +1822,7 @@ components:
         - offered_actions
         - raised_at
         - reason
+        - request_id
         - run
         - state
         - station_id
