@@ -94,10 +94,10 @@ defmodule MataraWeb.WorkJson do
 
   def runner_work_item(view) do
     view
-    |> Map.drop([:work_order_id, :unread])
+    |> Map.delete(:unread)
     |> Map.merge(%{
       work_item_id: id(view.work_item_id),
-      order_id: id(view.work_order_id),
+      work_order_id: id(view.work_order_id),
       pending: view.unread
     })
   end

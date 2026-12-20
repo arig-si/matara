@@ -31,7 +31,8 @@ defmodule Matara.Runtime.WorkItemStatus do
 
   open_api_schema(
     title: "WorkItemStatus",
-    description: "What the Runtime knows about a Work Item: its current Run and whether an Approval Request waits on it.",
+    description:
+      "What the Runtime knows about a Work Item: its current Run and whether an Approval Request waits on it.",
     properties: [:run, :approval_waiting, :setup_output],
     required: [:run, :approval_waiting]
   )

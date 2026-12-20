@@ -13,7 +13,11 @@ defmodule MataraWeb.CustomerMcp.Tools.GetWorkOrderTest do
     assert Enum.sort(Map.keys(payload)) ==
              ~w(acceptance blocked budget_nano created_at customer_id due_on floor_id request revision_id root_work_item_id spent_nano state submitted_by title work_order_id)
 
-    assert %{"work_order_id" => ^id, "root_work_item_id" => ^root_item_id, "state" => "in_handoff"} =
+    assert %{
+             "work_order_id" => ^id,
+             "root_work_item_id" => ^root_item_id,
+             "state" => "in_handoff"
+           } =
              payload
   end
 

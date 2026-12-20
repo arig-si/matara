@@ -26,7 +26,10 @@ defmodule MataraWeb.Rest.V1.OrderController do
 
   def show(conn, scope, %{id: id}) do
     order = Work.get_work_order!(scope, id)
-    render(conn, :detail, order: %{order | approval_waiting: Runtime.work_order_approval_waiting?(order.id)})
+
+    render(conn, :detail,
+      order: %{order | approval_waiting: Runtime.work_order_approval_waiting?(order.id)}
+    )
   end
 
   def history(conn, scope, %{id: id} = params) do

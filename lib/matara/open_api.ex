@@ -3,8 +3,7 @@ defmodule Matara.OpenApi do
 
   alias OpenApiSpex.Schema
 
-  def id(prefix),
-    do: %Schema{type: :string, pattern: "^#{prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$"}
+  def id(prefix), do: %Schema{type: :string, pattern: "^#{prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$"}
 
   def uuid, do: %Schema{type: :string, format: :uuid}
   def boolean, do: %Schema{type: :boolean}

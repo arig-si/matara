@@ -10,9 +10,9 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   alias Matara.Files.File
   alias Matara.Floors.FloorFile
   alias Matara.Ids
-  alias Matara.Revisions
   alias Matara.OpenApiSchema.WorkItemDetailResponse
   alias Matara.OpenApiSchema.WorkOrderDetailResponse
+  alias Matara.Revisions
   alias Matara.Work
   alias Matara.WorkSubscribers
   alias MataraWeb.CustomerMcp.Tools
@@ -497,7 +497,8 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     {:ok, status |> ItemJSON.with_status(WorkItemDetailResponse) |> atom_keys()}
   end
 
-  defp atom_keys(map), do: Map.new(map, fn {key, value} -> {String.to_existing_atom(key), value} end)
+  defp atom_keys(map),
+    do: Map.new(map, fn {key, value} -> {String.to_existing_atom(key), value} end)
 
   defp act(scope, id, action, attrs) do
     with {:ok, _item} <- Work.act(scope, id, action, attrs), do: get_item(scope, id)

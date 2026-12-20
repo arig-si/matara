@@ -21,9 +21,9 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Runtime.RunStream
   alias Matara.Runtime.UseCases
   alias Matara.Runtime.Views.CurrentRun
-  alias Matara.Runtime.WorkItemStatus
   alias Matara.Runtime.Workers.RunnerTokenCleanup
   alias Matara.Runtime.WorkItemRuns
+  alias Matara.Runtime.WorkItemStatus
   alias Matara.Work
 
   @setup_output_salt "work item setup output"
@@ -427,8 +427,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   defp status_setup_output(%{state: state}, %{blocker: %{"reason" => "gave_up"}} = run)
-       when state in ["in_handoff", "in_work"],
-       do: setup_output(run)
+       when state in ["in_handoff", "in_work"], do: setup_output(run)
 
   defp status_setup_output(_item, _run), do: nil
 

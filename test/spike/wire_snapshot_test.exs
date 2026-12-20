@@ -12,7 +12,9 @@ defmodule MataraWeb.Spike.WireSnapshotTest do
     order = work_order_fixture(scope)
     item = order.root_item_id
     approval_request_fixture(item)
-    {:ok, _, _} = Matara.Work.raise_blocker(Matara.Access.Scope.system(), item, %{"reason" => "budget"})
+
+    {:ok, _, _} =
+      Matara.Work.raise_blocker(Matara.Access.Scope.system(), item, %{"reason" => "budget"})
 
     runtime = AcceptanceFixtures.runtime_fixture(user)
     runner = AcceptanceFixtures.runner_token_fixture(runtime, item)
@@ -51,7 +53,11 @@ defmodule MataraWeb.Spike.WireSnapshotTest do
   end
 
   defp normalize(map) when is_map(map),
-    do: map |> Enum.sort() |> Jason.OrderedObject.new() |> then(&%{&1 | values: Enum.map(&1.values, fn {k, v} -> {k, normalize(v)} end)})
+    do:
+      map
+      |> Enum.sort()
+      |> Jason.OrderedObject.new()
+      |> then(&%{&1 | values: Enum.map(&1.values, fn {k, v} -> {k, normalize(v)} end)})
 
   defp normalize(list) when is_list(list), do: Enum.map(list, &normalize/1)
 

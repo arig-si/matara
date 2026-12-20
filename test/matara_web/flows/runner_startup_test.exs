@@ -57,7 +57,7 @@ defmodule MataraWeb.Flows.RunnerStartupTest do
 
     assert %{
              "work_item_id" => ^item_id,
-             "order_id" => ^order,
+             "work_order_id" => ^order,
              "floor_id" => ^floor,
              "floor_name" => "Renamed Floor",
              "revision_id" => ^revision,

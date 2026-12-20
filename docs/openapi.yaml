@@ -1808,7 +1808,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/ItemDetail"
+                    $ref: "#/components/schemas/WorkItemDetail"
                 required:
                   - data
                 type: object
@@ -1901,7 +1901,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/Item"
+                    $ref: "#/components/schemas/WorkItem"
                 required:
                   - data
                 type: object
@@ -2011,7 +2011,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/Item"
+                    $ref: "#/components/schemas/WorkItem"
                 required:
                   - data
                 type: object
@@ -2108,7 +2108,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/Item"
+                    $ref: "#/components/schemas/WorkItem"
                 required:
                   - data
                 type: object
@@ -2208,7 +2208,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/Item"
+                    $ref: "#/components/schemas/WorkItem"
                 required:
                   - data
                 type: object
@@ -2308,7 +2308,7 @@ paths:
                 properties:
                   data:
                     items:
-                      $ref: "#/components/schemas/ChildAllocation"
+                      $ref: "#/components/schemas/ChildWorkItem"
                     type: array
                   next_after:
                     format: uuid
@@ -2413,7 +2413,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/Item"
+                    $ref: "#/components/schemas/WorkItem"
                 required:
                   - data
                 type: object
@@ -2510,7 +2510,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/Item"
+                    $ref: "#/components/schemas/WorkItem"
                 required:
                   - data
                 type: object
@@ -2802,7 +2802,7 @@ paths:
                 properties:
                   data:
                     items:
-                      $ref: "#/components/schemas/Order"
+                      $ref: "#/components/schemas/WorkOrder"
                     type: array
                   next_after:
                     format: uuid
@@ -2985,7 +2985,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/Order"
+                    $ref: "#/components/schemas/WorkOrder"
                 required:
                   - data
                 type: object
@@ -3068,7 +3068,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/OrderDetail"
+                    $ref: "#/components/schemas/WorkOrderDetail"
                 required:
                   - data
                 type: object
@@ -3461,7 +3461,7 @@ paths:
                 properties:
                   data:
                     items:
-                      $ref: "#/components/schemas/ItemListEntry"
+                      $ref: "#/components/schemas/WorkItemListEntry"
                     type: array
                   next_after:
                     format: uuid
@@ -6480,7 +6480,29 @@ paths:
 components:
   schemas:
     ApprovalRequest:
-      additionalProperties: false
+      description: A Runner's request that a person allows one tool call.
+      example:
+        action: null
+        answered_at: "2020-04-20T16:20:00Z"
+        answered_by_user_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        arguments: null
+        attempt: 1
+        close_reason: null
+        closed_at: "2020-04-20T16:20:00Z"
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        offered_actions:
+          - allow_once
+        raised_at: "2020-04-20T16:20:00Z"
+        reason: ""
+        request_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        run: 0
+        state: waiting
+        station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        station_name: a
+        title: a
+        tool_name: a
+        work_item_id: ""
+        work_order_id: ""
       properties:
         action:
           enum:
@@ -6572,28 +6594,51 @@ components:
         work_order_id:
           pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
+      readOnly: true
       required:
-        - action
-        - answered_at
-        - answered_by_user_id
-        - arguments
-        - attempt
-        - close_reason
-        - closed_at
         - id
-        - offered_actions
-        - raised_at
-        - reason
         - request_id
-        - run
-        - state
-        - station_id
-        - station_name
-        - title
-        - tool_name
         - work_item_id
         - work_order_id
+        - attempt
+        - run
+        - tool_name
+        - title
+        - arguments
+        - reason
+        - offered_actions
+        - state
+        - raised_at
+        - action
+        - answered_by_user_id
+        - answered_at
+        - closed_at
+        - close_reason
+        - station_id
+        - station_name
+      title: ApprovalRequestResponse
       type: object
+      x-order:
+        - id
+        - request_id
+        - work_item_id
+        - work_order_id
+        - attempt
+        - run
+        - tool_name
+        - title
+        - arguments
+        - reason
+        - offered_actions
+        - state
+        - raised_at
+        - action
+        - answered_by_user_id
+        - answered_at
+        - closed_at
+        - close_reason
+        - station_id
+        - station_name
     Ask:
       additionalProperties: false
       properties:
@@ -6681,7 +6726,15 @@ components:
         - wait
       type: object
     Blocker:
-      additionalProperties: false
+      description: Something that keeps a Work Item from going on.
+      example:
+        cleared_at: "2020-04-20T16:20:00Z"
+        detail: ""
+        id: ""
+        raised_at: "2020-04-20T16:20:00Z"
+        raised_by: ""
+        reason: a
+        work_item_id: ""
       properties:
         cleared_at:
           format: date-time
@@ -6694,9 +6747,6 @@ components:
         id:
           pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
-        item_id:
-          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
         raised_at:
           format: date-time
           type: string
@@ -6706,17 +6756,38 @@ components:
           maxLength: 100
           minLength: 1
           type: string
+        work_item_id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+      readOnly: true
       required:
-        - cleared_at
-        - detail
         - id
-        - item_id
-        - raised_at
-        - raised_by
+        - work_item_id
         - reason
+        - detail
+        - raised_by
+        - raised_at
+        - cleared_at
+      title: BlockerResponse
       type: object
-    ChildAllocation:
-      additionalProperties: false
+      x-order:
+        - id
+        - work_item_id
+        - reason
+        - detail
+        - raised_by
+        - raised_at
+        - cleared_at
+    ChildWorkItem:
+      description: A child Work Item as its parent lists it.
+      example:
+        budget_nano: 1
+        id: ""
+        parent_id: ""
+        spent_nano: 0
+        state: in_handoff
+        station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        title: a
       properties:
         budget_nano:
           format: int64
@@ -6752,15 +6823,25 @@ components:
           maxLength: 1000
           minLength: 1
           type: string
+      readOnly: true
       required:
-        - budget_nano
         - id
         - parent_id
-        - spent_nano
-        - state
         - station_id
         - title
+        - state
+        - budget_nano
+        - spent_nano
+      title: ChildWorkItemResponse
       type: object
+      x-order:
+        - id
+        - parent_id
+        - station_id
+        - title
+        - state
+        - budget_nano
+        - spent_nano
     CreatedUser:
       additionalProperties: false
       properties:
@@ -6785,6 +6866,194 @@ components:
         - password
         - role
       type: object
+    CurrentRun:
+      description: The current Run of a Work Item.
+      example:
+        heard:
+          at: "2020-04-20T16:20:00Z"
+          run: 0
+        not_responding:
+          heard_at: "2020-04-20T16:20:00Z"
+          run: 0
+          since: "2020-04-20T16:20:00Z"
+        number: 0
+        parked_since: "2020-04-20T16:20:00Z"
+        session:
+          reason: ""
+          retries: 1
+          retry: 1
+          run: 0
+          since: "2020-04-20T16:20:00Z"
+          status: working
+          turn: 1
+          until: "2020-04-20T16:20:00Z"
+          waiting_for: a
+        silences: 0
+        state:
+          crashes: 0
+          reason: ""
+          run: 0
+          since: "2020-04-20T16:20:00Z"
+          value: running
+          waiting_for: a
+      properties:
+        heard:
+          additionalProperties: false
+          nullable: true
+          properties:
+            at:
+              format: date-time
+              type: string
+            run:
+              minimum: 0
+              nullable: true
+              type: integer
+          required:
+            - run
+            - at
+          type: object
+        not_responding:
+          additionalProperties: false
+          nullable: true
+          properties:
+            heard_at:
+              format: date-time
+              nullable: true
+              type: string
+            run:
+              minimum: 0
+              type: integer
+            since:
+              format: date-time
+              type: string
+          required:
+            - run
+            - since
+            - heard_at
+          type: object
+        number:
+          minimum: 0
+          type: integer
+        parked_since:
+          format: date-time
+          nullable: true
+          type: string
+        session:
+          additionalProperties: false
+          nullable: true
+          properties:
+            reason:
+              maxLength: 2000
+              nullable: true
+              type: string
+            retries:
+              minimum: 1
+              nullable: true
+              type: integer
+            retry:
+              minimum: 1
+              nullable: true
+              type: integer
+            run:
+              minimum: 0
+              nullable: true
+              type: integer
+            since:
+              format: date-time
+              type: string
+            status:
+              enum:
+                - working
+                - idle
+                - waiting
+                - retrying
+                - gave_up
+              type: string
+            turn:
+              minimum: 1
+              nullable: true
+              type: integer
+            until:
+              format: date-time
+              nullable: true
+              type: string
+            waiting_for:
+              maxLength: 200
+              minLength: 1
+              nullable: true
+              type: string
+          required:
+            - reason
+            - status
+            - run
+            - until
+            - retry
+            - since
+            - waiting_for
+            - retries
+            - turn
+          type: object
+        silences:
+          minimum: 0
+          type: integer
+        state:
+          additionalProperties: false
+          nullable: true
+          properties:
+            crashes:
+              minimum: 0
+              type: integer
+            reason:
+              maxLength: 2000
+              nullable: true
+              type: string
+            run:
+              minimum: 0
+              type: integer
+            since:
+              format: date-time
+              type: string
+            value:
+              enum:
+                - running
+                - waiting
+                - suspended
+                - stopped
+                - crashed
+                - image_incompatible
+              type: string
+            waiting_for:
+              maxLength: 200
+              minLength: 1
+              nullable: true
+              type: string
+          required:
+            - reason
+            - value
+            - run
+            - since
+            - crashes
+            - waiting_for
+          type: object
+      readOnly: true
+      required:
+        - number
+        - state
+        - session
+        - heard
+        - not_responding
+        - silences
+        - parked_since
+      title: CurrentRunResponse
+      type: object
+      x-order:
+        - number
+        - state
+        - session
+        - heard
+        - not_responding
+        - silences
+        - parked_since
     Error:
       additionalProperties: false
       properties:
@@ -7137,1368 +7406,6 @@ components:
         - name
         - token
       type: object
-    Item:
-      additionalProperties: false
-      properties:
-        acceptance:
-          maxLength: 100000
-          nullable: true
-          type: string
-        attachments:
-          items:
-            oneOf:
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    description: An absolute HTTP or HTTPS URL.
-                    format: uri
-                    maxLength: 2048
-                    type: string
-                required:
-                  - label
-                  - url
-                type: object
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    maxLength: 64
-                    minLength: 64
-                    pattern: ^[0-9a-f]{64}$
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                required:
-                  - file_sha256
-                  - label
-                type: object
-            type: object
-          maxItems: 100
-          type: array
-        attempt:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
-        blockers:
-          description: The open Blockers of the Work Item.
-          items:
-            additionalProperties: false
-            properties:
-              cleared_at:
-                format: date-time
-                nullable: true
-                type: string
-              detail:
-                maxLength: 20000
-                nullable: true
-                type: string
-              id:
-                pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              item_id:
-                pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              raised_at:
-                format: date-time
-                type: string
-              raised_by:
-                type: string
-              reason:
-                maxLength: 100
-                minLength: 1
-                type: string
-            required:
-              - cleared_at
-              - detail
-              - id
-              - item_id
-              - raised_at
-              - raised_by
-              - reason
-            type: object
-          type: array
-        budget_nano:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
-        commitment:
-          maxLength: 100000
-          nullable: true
-          type: string
-        customer_station_id:
-          format: uuid
-          nullable: true
-          type: string
-        id:
-          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        order_id:
-          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        own_spend_nano:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        parent_id:
-          nullable: true
-          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        profile:
-          maxLength: 64
-          nullable: true
-          pattern: ^[a-z][a-z0-9-]*$
-          type: string
-        push_back_count:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        result:
-          nullable: true
-          type: string
-        returned_attachments:
-          items:
-            oneOf:
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    description: An absolute HTTP or HTTPS URL.
-                    format: uri
-                    maxLength: 2048
-                    type: string
-                required:
-                  - label
-                  - url
-                type: object
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    maxLength: 64
-                    minLength: 64
-                    pattern: ^[0-9a-f]{64}$
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                required:
-                  - file_sha256
-                  - label
-                type: object
-            type: object
-          maxItems: 100
-          type: array
-        returned_attempt:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          nullable: true
-          type: integer
-        run:
-          additionalProperties: false
-          nullable: true
-          properties:
-            heard:
-              additionalProperties: false
-              nullable: true
-              properties:
-                at:
-                  format: date-time
-                  type: string
-                run:
-                  minimum: 0
-                  nullable: true
-                  type: integer
-              required:
-                - at
-                - run
-              type: object
-            not_responding:
-              additionalProperties: false
-              nullable: true
-              properties:
-                heard_at:
-                  format: date-time
-                  nullable: true
-                  type: string
-                run:
-                  minimum: 0
-                  type: integer
-                since:
-                  format: date-time
-                  type: string
-              required:
-                - heard_at
-                - run
-                - since
-              type: object
-            number:
-              minimum: 0
-              type: integer
-            parked_since:
-              format: date-time
-              nullable: true
-              type: string
-            session:
-              additionalProperties: false
-              nullable: true
-              properties:
-                reason:
-                  maxLength: 2000
-                  nullable: true
-                  type: string
-                retries:
-                  minimum: 1
-                  nullable: true
-                  type: integer
-                retry:
-                  minimum: 1
-                  nullable: true
-                  type: integer
-                run:
-                  minimum: 0
-                  nullable: true
-                  type: integer
-                since:
-                  format: date-time
-                  type: string
-                status:
-                  enum:
-                    - working
-                    - idle
-                    - waiting
-                    - retrying
-                    - gave_up
-                  type: string
-                turn:
-                  minimum: 1
-                  nullable: true
-                  type: integer
-                until:
-                  format: date-time
-                  nullable: true
-                  type: string
-                waiting_for:
-                  maxLength: 200
-                  minLength: 1
-                  nullable: true
-                  type: string
-              required:
-                - reason
-                - retries
-                - retry
-                - run
-                - since
-                - status
-                - turn
-                - until
-                - waiting_for
-              type: object
-            silences:
-              minimum: 0
-              type: integer
-            state:
-              additionalProperties: false
-              nullable: true
-              properties:
-                crashes:
-                  minimum: 0
-                  type: integer
-                reason:
-                  maxLength: 2000
-                  nullable: true
-                  type: string
-                run:
-                  minimum: 0
-                  type: integer
-                since:
-                  format: date-time
-                  type: string
-                value:
-                  enum:
-                    - running
-                    - waiting
-                    - suspended
-                    - stopped
-                    - crashed
-                    - image_incompatible
-                  type: string
-                waiting_for:
-                  maxLength: 200
-                  minLength: 1
-                  nullable: true
-                  type: string
-              required:
-                - crashes
-                - reason
-                - run
-                - since
-                - value
-                - waiting_for
-              type: object
-          required:
-            - heard
-            - not_responding
-            - number
-            - parked_since
-            - session
-            - silences
-            - state
-          type: object
-        spent_nano:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        state:
-          enum:
-            - in_handoff
-            - pushed_back
-            - in_work
-            - in_review
-            - paused
-            - accepted
-            - cancelled
-          type: string
-        station_id:
-          format: uuid
-          type: string
-        title:
-          maxLength: 1000
-          minLength: 1
-          type: string
-      required:
-        - acceptance
-        - attachments
-        - attempt
-        - blockers
-        - budget_nano
-        - commitment
-        - customer_station_id
-        - id
-        - order_id
-        - own_spend_nano
-        - parent_id
-        - profile
-        - push_back_count
-        - result
-        - returned_attachments
-        - returned_attempt
-        - run
-        - spent_nano
-        - state
-        - station_id
-        - title
-      type: object
-    ItemDetail:
-      additionalProperties: false
-      properties:
-        acceptance:
-          maxLength: 100000
-          nullable: true
-          type: string
-        approval_waiting:
-          type: boolean
-        attachments:
-          items:
-            oneOf:
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    description: An absolute HTTP or HTTPS URL.
-                    format: uri
-                    maxLength: 2048
-                    type: string
-                required:
-                  - label
-                  - url
-                type: object
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    maxLength: 64
-                    minLength: 64
-                    pattern: ^[0-9a-f]{64}$
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                required:
-                  - file_sha256
-                  - label
-                type: object
-            type: object
-          maxItems: 100
-          type: array
-        attempt:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
-        blockers:
-          description: The open Blockers of the Work Item.
-          items:
-            additionalProperties: false
-            properties:
-              cleared_at:
-                format: date-time
-                nullable: true
-                type: string
-              detail:
-                maxLength: 20000
-                nullable: true
-                type: string
-              id:
-                pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              item_id:
-                pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              raised_at:
-                format: date-time
-                type: string
-              raised_by:
-                type: string
-              reason:
-                maxLength: 100
-                minLength: 1
-                type: string
-            required:
-              - cleared_at
-              - detail
-              - id
-              - item_id
-              - raised_at
-              - raised_by
-              - reason
-            type: object
-          type: array
-        budget_nano:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
-        commitment:
-          maxLength: 100000
-          nullable: true
-          type: string
-        customer_station_id:
-          format: uuid
-          nullable: true
-          type: string
-        id:
-          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        order_id:
-          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        own_spend_nano:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        parent_id:
-          nullable: true
-          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        profile:
-          maxLength: 64
-          nullable: true
-          pattern: ^[a-z][a-z0-9-]*$
-          type: string
-        push_back_count:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        request:
-          maxLength: 100000
-          minLength: 1
-          type: string
-        result:
-          nullable: true
-          type: string
-        returned_attachments:
-          items:
-            oneOf:
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    description: An absolute HTTP or HTTPS URL.
-                    format: uri
-                    maxLength: 2048
-                    type: string
-                required:
-                  - label
-                  - url
-                type: object
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    maxLength: 64
-                    minLength: 64
-                    pattern: ^[0-9a-f]{64}$
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                required:
-                  - file_sha256
-                  - label
-                type: object
-            type: object
-          maxItems: 100
-          type: array
-        returned_attempt:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          nullable: true
-          type: integer
-        run:
-          additionalProperties: false
-          nullable: true
-          properties:
-            heard:
-              additionalProperties: false
-              nullable: true
-              properties:
-                at:
-                  format: date-time
-                  type: string
-                run:
-                  minimum: 0
-                  nullable: true
-                  type: integer
-              required:
-                - at
-                - run
-              type: object
-            not_responding:
-              additionalProperties: false
-              nullable: true
-              properties:
-                heard_at:
-                  format: date-time
-                  nullable: true
-                  type: string
-                run:
-                  minimum: 0
-                  type: integer
-                since:
-                  format: date-time
-                  type: string
-              required:
-                - heard_at
-                - run
-                - since
-              type: object
-            number:
-              minimum: 0
-              type: integer
-            parked_since:
-              format: date-time
-              nullable: true
-              type: string
-            session:
-              additionalProperties: false
-              nullable: true
-              properties:
-                reason:
-                  maxLength: 2000
-                  nullable: true
-                  type: string
-                retries:
-                  minimum: 1
-                  nullable: true
-                  type: integer
-                retry:
-                  minimum: 1
-                  nullable: true
-                  type: integer
-                run:
-                  minimum: 0
-                  nullable: true
-                  type: integer
-                since:
-                  format: date-time
-                  type: string
-                status:
-                  enum:
-                    - working
-                    - idle
-                    - waiting
-                    - retrying
-                    - gave_up
-                  type: string
-                turn:
-                  minimum: 1
-                  nullable: true
-                  type: integer
-                until:
-                  format: date-time
-                  nullable: true
-                  type: string
-                waiting_for:
-                  maxLength: 200
-                  minLength: 1
-                  nullable: true
-                  type: string
-              required:
-                - reason
-                - retries
-                - retry
-                - run
-                - since
-                - status
-                - turn
-                - until
-                - waiting_for
-              type: object
-            silences:
-              minimum: 0
-              type: integer
-            state:
-              additionalProperties: false
-              nullable: true
-              properties:
-                crashes:
-                  minimum: 0
-                  type: integer
-                reason:
-                  maxLength: 2000
-                  nullable: true
-                  type: string
-                run:
-                  minimum: 0
-                  type: integer
-                since:
-                  format: date-time
-                  type: string
-                value:
-                  enum:
-                    - running
-                    - waiting
-                    - suspended
-                    - stopped
-                    - crashed
-                    - image_incompatible
-                  type: string
-                waiting_for:
-                  maxLength: 200
-                  minLength: 1
-                  nullable: true
-                  type: string
-              required:
-                - crashes
-                - reason
-                - run
-                - since
-                - value
-                - waiting_for
-              type: object
-          required:
-            - heard
-            - not_responding
-            - number
-            - parked_since
-            - session
-            - silences
-            - state
-          type: object
-        setup_output:
-          description: Null unless the Runtime raised a gave_up Blocker.
-          maxLength: 2000
-          nullable: true
-          type: string
-        spent_nano:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        state:
-          enum:
-            - in_handoff
-            - pushed_back
-            - in_work
-            - in_review
-            - paused
-            - accepted
-            - cancelled
-          type: string
-        station_id:
-          format: uuid
-          type: string
-        title:
-          maxLength: 1000
-          minLength: 1
-          type: string
-      required:
-        - acceptance
-        - approval_waiting
-        - attachments
-        - attempt
-        - blockers
-        - budget_nano
-        - commitment
-        - customer_station_id
-        - id
-        - order_id
-        - own_spend_nano
-        - parent_id
-        - profile
-        - push_back_count
-        - request
-        - result
-        - returned_attachments
-        - returned_attempt
-        - run
-        - spent_nano
-        - state
-        - station_id
-        - title
-      type: object
-    ItemListEntry:
-      additionalProperties: false
-      properties:
-        acceptance:
-          maxLength: 100000
-          nullable: true
-          type: string
-        approval_waiting:
-          type: boolean
-        attachments:
-          items:
-            oneOf:
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    description: An absolute HTTP or HTTPS URL.
-                    format: uri
-                    maxLength: 2048
-                    type: string
-                required:
-                  - label
-                  - url
-                type: object
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    maxLength: 64
-                    minLength: 64
-                    pattern: ^[0-9a-f]{64}$
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                required:
-                  - file_sha256
-                  - label
-                type: object
-            type: object
-          maxItems: 100
-          type: array
-        attempt:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
-        blockers:
-          description: The open Blockers of the Work Item.
-          items:
-            additionalProperties: false
-            properties:
-              cleared_at:
-                format: date-time
-                nullable: true
-                type: string
-              detail:
-                maxLength: 20000
-                nullable: true
-                type: string
-              id:
-                pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              item_id:
-                pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              raised_at:
-                format: date-time
-                type: string
-              raised_by:
-                type: string
-              reason:
-                maxLength: 100
-                minLength: 1
-                type: string
-            required:
-              - cleared_at
-              - detail
-              - id
-              - item_id
-              - raised_at
-              - raised_by
-              - reason
-            type: object
-          type: array
-        budget_nano:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
-        commitment:
-          maxLength: 100000
-          nullable: true
-          type: string
-        created_at:
-          format: date-time
-          type: string
-        customer_station_id:
-          format: uuid
-          nullable: true
-          type: string
-        id:
-          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        order_id:
-          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        own_spend_nano:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        parent_id:
-          nullable: true
-          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        profile:
-          maxLength: 64
-          nullable: true
-          pattern: ^[a-z][a-z0-9-]*$
-          type: string
-        push_back_count:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        result:
-          nullable: true
-          type: string
-        returned_attachments:
-          items:
-            oneOf:
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    description: An absolute HTTP or HTTPS URL.
-                    format: uri
-                    maxLength: 2048
-                    type: string
-                required:
-                  - label
-                  - url
-                type: object
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    maxLength: 64
-                    minLength: 64
-                    pattern: ^[0-9a-f]{64}$
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                required:
-                  - file_sha256
-                  - label
-                type: object
-            type: object
-          maxItems: 100
-          type: array
-        returned_attempt:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          nullable: true
-          type: integer
-        run:
-          additionalProperties: false
-          nullable: true
-          properties:
-            heard:
-              additionalProperties: false
-              nullable: true
-              properties:
-                at:
-                  format: date-time
-                  type: string
-                run:
-                  minimum: 0
-                  nullable: true
-                  type: integer
-              required:
-                - at
-                - run
-              type: object
-            not_responding:
-              additionalProperties: false
-              nullable: true
-              properties:
-                heard_at:
-                  format: date-time
-                  nullable: true
-                  type: string
-                run:
-                  minimum: 0
-                  type: integer
-                since:
-                  format: date-time
-                  type: string
-              required:
-                - heard_at
-                - run
-                - since
-              type: object
-            number:
-              minimum: 0
-              type: integer
-            parked_since:
-              format: date-time
-              nullable: true
-              type: string
-            session:
-              additionalProperties: false
-              nullable: true
-              properties:
-                reason:
-                  maxLength: 2000
-                  nullable: true
-                  type: string
-                retries:
-                  minimum: 1
-                  nullable: true
-                  type: integer
-                retry:
-                  minimum: 1
-                  nullable: true
-                  type: integer
-                run:
-                  minimum: 0
-                  nullable: true
-                  type: integer
-                since:
-                  format: date-time
-                  type: string
-                status:
-                  enum:
-                    - working
-                    - idle
-                    - waiting
-                    - retrying
-                    - gave_up
-                  type: string
-                turn:
-                  minimum: 1
-                  nullable: true
-                  type: integer
-                until:
-                  format: date-time
-                  nullable: true
-                  type: string
-                waiting_for:
-                  maxLength: 200
-                  minLength: 1
-                  nullable: true
-                  type: string
-              required:
-                - reason
-                - retries
-                - retry
-                - run
-                - since
-                - status
-                - turn
-                - until
-                - waiting_for
-              type: object
-            silences:
-              minimum: 0
-              type: integer
-            state:
-              additionalProperties: false
-              nullable: true
-              properties:
-                crashes:
-                  minimum: 0
-                  type: integer
-                reason:
-                  maxLength: 2000
-                  nullable: true
-                  type: string
-                run:
-                  minimum: 0
-                  type: integer
-                since:
-                  format: date-time
-                  type: string
-                value:
-                  enum:
-                    - running
-                    - waiting
-                    - suspended
-                    - stopped
-                    - crashed
-                    - image_incompatible
-                  type: string
-                waiting_for:
-                  maxLength: 200
-                  minLength: 1
-                  nullable: true
-                  type: string
-              required:
-                - crashes
-                - reason
-                - run
-                - since
-                - value
-                - waiting_for
-              type: object
-          required:
-            - heard
-            - not_responding
-            - number
-            - parked_since
-            - session
-            - silences
-            - state
-          type: object
-        setup_output:
-          description: Null unless the Runtime raised a gave_up Blocker.
-          maxLength: 2000
-          nullable: true
-          type: string
-        spent_nano:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        state:
-          enum:
-            - in_handoff
-            - pushed_back
-            - in_work
-            - in_review
-            - paused
-            - accepted
-            - cancelled
-          type: string
-        state_changed_at:
-          format: date-time
-          nullable: true
-          type: string
-        station_id:
-          format: uuid
-          type: string
-        title:
-          maxLength: 1000
-          minLength: 1
-          type: string
-      required:
-        - acceptance
-        - approval_waiting
-        - attachments
-        - attempt
-        - blockers
-        - budget_nano
-        - commitment
-        - created_at
-        - customer_station_id
-        - id
-        - order_id
-        - own_spend_nano
-        - parent_id
-        - profile
-        - push_back_count
-        - result
-        - returned_attachments
-        - returned_attempt
-        - run
-        - spent_nano
-        - state
-        - state_changed_at
-        - station_id
-        - title
-      type: object
-    Order:
-      additionalProperties: false
-      properties:
-        blocked:
-          description: Whether the root Work Item has an open Blocker.
-          type: boolean
-        budget_nano:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
-        created_at:
-          format: date-time
-          type: string
-        customer_id:
-          format: uuid
-          nullable: true
-          type: string
-        due_on:
-          format: date
-          nullable: true
-          type: string
-        floor_id:
-          format: uuid
-          type: string
-        id:
-          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        revision_id:
-          format: uuid
-          type: string
-        root_item_id:
-          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        spent_nano:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        state:
-          enum:
-            - in_handoff
-            - pushed_back
-            - in_work
-            - in_review
-            - paused
-            - accepted
-            - cancelled
-          type: string
-        submitted_by:
-          additionalProperties: false
-          properties:
-            id:
-              format: uuid
-              type: string
-            kind:
-              enum:
-                - user
-              type: string
-          required:
-            - id
-            - kind
-          type: object
-        title:
-          maxLength: 1000
-          minLength: 1
-          type: string
-      required:
-        - blocked
-        - budget_nano
-        - created_at
-        - customer_id
-        - due_on
-        - floor_id
-        - id
-        - revision_id
-        - root_item_id
-        - spent_nano
-        - state
-        - submitted_by
-        - title
-      type: object
-    OrderDetail:
-      additionalProperties: false
-      properties:
-        acceptance:
-          maxLength: 100000
-          nullable: true
-          type: string
-        approval_waiting:
-          type: boolean
-        blocked:
-          description: Whether the root Work Item has an open Blocker.
-          type: boolean
-        budget_nano:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
-        created_at:
-          format: date-time
-          type: string
-        customer_id:
-          format: uuid
-          nullable: true
-          type: string
-        due_on:
-          format: date
-          nullable: true
-          type: string
-        floor_id:
-          format: uuid
-          type: string
-        id:
-          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        request:
-          maxLength: 100000
-          minLength: 1
-          type: string
-        revision_id:
-          format: uuid
-          type: string
-        root_item_id:
-          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        spent_nano:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        state:
-          enum:
-            - in_handoff
-            - pushed_back
-            - in_work
-            - in_review
-            - paused
-            - accepted
-            - cancelled
-          type: string
-        submitted_by:
-          additionalProperties: false
-          properties:
-            id:
-              format: uuid
-              type: string
-            kind:
-              enum:
-                - user
-              type: string
-          required:
-            - id
-            - kind
-          type: object
-        title:
-          maxLength: 1000
-          minLength: 1
-          type: string
-      required:
-        - acceptance
-        - approval_waiting
-        - blocked
-        - budget_nano
-        - created_at
-        - customer_id
-        - due_on
-        - floor_id
-        - id
-        - request
-        - revision_id
-        - root_item_id
-        - spent_nano
-        - state
-        - submitted_by
-        - title
-      type: object
     Profile:
       additionalProperties: false
       properties:
@@ -8829,6 +7736,689 @@ components:
       required:
         - errors
       type: object
+    WorkItem:
+      additionalProperties: false
+      properties:
+        acceptance:
+          maxLength: 100000
+          nullable: true
+          type: string
+        approval_waiting:
+          type: boolean
+        attachments:
+          items:
+            $ref: "#/components/schemas/WorkItemAttachment"
+          maxItems: 100
+          type: array
+        attempt:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        blockers:
+          description: The open Blockers of the Work Item.
+          items:
+            $ref: "#/components/schemas/Blocker"
+          type: array
+        budget_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        commitment:
+          maxLength: 100000
+          nullable: true
+          type: string
+        customer_station_id:
+          format: uuid
+          nullable: true
+          type: string
+        id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        own_spend_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        parent_id:
+          nullable: true
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        profile:
+          maxLength: 64
+          nullable: true
+          pattern: ^[a-z][a-z0-9-]*$
+          type: string
+        push_back_count:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        result:
+          nullable: true
+          type: string
+        returned_attachments:
+          items:
+            $ref: "#/components/schemas/WorkItemAttachment"
+          maxItems: 100
+          type: array
+        returned_attempt:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          nullable: true
+          type: integer
+        run:
+          nullable: true
+          oneOf:
+            - $ref: "#/components/schemas/CurrentRun"
+        setup_output:
+          description: Null unless the Runtime raised a gave_up Blocker.
+          maxLength: 2000
+          nullable: true
+          type: string
+        spent_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        state:
+          enum:
+            - in_handoff
+            - pushed_back
+            - in_work
+            - in_review
+            - paused
+            - accepted
+            - cancelled
+          type: string
+        station_id:
+          format: uuid
+          type: string
+        title:
+          maxLength: 1000
+          minLength: 1
+          type: string
+        work_order_id:
+          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+      required:
+        - acceptance
+        - approval_waiting
+        - attachments
+        - attempt
+        - blockers
+        - budget_nano
+        - commitment
+        - customer_station_id
+        - id
+        - own_spend_nano
+        - parent_id
+        - profile
+        - push_back_count
+        - result
+        - returned_attachments
+        - returned_attempt
+        - run
+        - spent_nano
+        - state
+        - station_id
+        - title
+        - work_order_id
+      type: object
+    WorkItemAttachment:
+      description: A labelled URL or File given to a Work Item.
+      example:
+        file_sha256: exampleexampleexampleexampleexampleexampleexampleexampleexamplee
+        label: a
+        url: ""
+      properties:
+        file_sha256:
+          maxLength: 64
+          minLength: 64
+          pattern: ^[0-9a-f]{64}$
+          type: string
+        label:
+          maxLength: 200
+          minLength: 1
+          type: string
+        url:
+          description: An absolute HTTP or HTTPS URL.
+          format: uri
+          maxLength: 2048
+          type: string
+      readOnly: true
+      required:
+        - label
+      title: WorkItemAttachmentResponse
+      type: object
+      x-order:
+        - label
+        - url
+        - file_sha256
+    WorkItemDetail:
+      additionalProperties: false
+      properties:
+        acceptance:
+          maxLength: 100000
+          nullable: true
+          type: string
+        approval_waiting:
+          type: boolean
+        attachments:
+          items:
+            $ref: "#/components/schemas/WorkItemAttachment"
+          maxItems: 100
+          type: array
+        attempt:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        blockers:
+          description: The open Blockers of the Work Item.
+          items:
+            $ref: "#/components/schemas/Blocker"
+          type: array
+        budget_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        commitment:
+          maxLength: 100000
+          nullable: true
+          type: string
+        customer_station_id:
+          format: uuid
+          nullable: true
+          type: string
+        id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        own_spend_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        parent_id:
+          nullable: true
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        profile:
+          maxLength: 64
+          nullable: true
+          pattern: ^[a-z][a-z0-9-]*$
+          type: string
+        push_back_count:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        request:
+          maxLength: 100000
+          minLength: 1
+          type: string
+        result:
+          nullable: true
+          type: string
+        returned_attachments:
+          items:
+            $ref: "#/components/schemas/WorkItemAttachment"
+          maxItems: 100
+          type: array
+        returned_attempt:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          nullable: true
+          type: integer
+        run:
+          nullable: true
+          oneOf:
+            - $ref: "#/components/schemas/CurrentRun"
+        setup_output:
+          description: Null unless the Runtime raised a gave_up Blocker.
+          maxLength: 2000
+          nullable: true
+          type: string
+        spent_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        state:
+          enum:
+            - in_handoff
+            - pushed_back
+            - in_work
+            - in_review
+            - paused
+            - accepted
+            - cancelled
+          type: string
+        station_id:
+          format: uuid
+          type: string
+        title:
+          maxLength: 1000
+          minLength: 1
+          type: string
+        work_order_id:
+          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+      required:
+        - acceptance
+        - approval_waiting
+        - attachments
+        - attempt
+        - blockers
+        - budget_nano
+        - commitment
+        - customer_station_id
+        - id
+        - own_spend_nano
+        - parent_id
+        - profile
+        - push_back_count
+        - request
+        - result
+        - returned_attachments
+        - returned_attempt
+        - run
+        - spent_nano
+        - state
+        - station_id
+        - title
+        - work_order_id
+      type: object
+    WorkItemListEntry:
+      additionalProperties: false
+      properties:
+        acceptance:
+          maxLength: 100000
+          nullable: true
+          type: string
+        approval_waiting:
+          type: boolean
+        attachments:
+          items:
+            $ref: "#/components/schemas/WorkItemAttachment"
+          maxItems: 100
+          type: array
+        attempt:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        blockers:
+          description: The open Blockers of the Work Item.
+          items:
+            $ref: "#/components/schemas/Blocker"
+          type: array
+        budget_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        commitment:
+          maxLength: 100000
+          nullable: true
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        customer_station_id:
+          format: uuid
+          nullable: true
+          type: string
+        id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        own_spend_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        parent_id:
+          nullable: true
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        profile:
+          maxLength: 64
+          nullable: true
+          pattern: ^[a-z][a-z0-9-]*$
+          type: string
+        push_back_count:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        result:
+          nullable: true
+          type: string
+        returned_attachments:
+          items:
+            $ref: "#/components/schemas/WorkItemAttachment"
+          maxItems: 100
+          type: array
+        returned_attempt:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          nullable: true
+          type: integer
+        run:
+          nullable: true
+          oneOf:
+            - $ref: "#/components/schemas/CurrentRun"
+        setup_output:
+          description: Null unless the Runtime raised a gave_up Blocker.
+          maxLength: 2000
+          nullable: true
+          type: string
+        spent_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        state:
+          enum:
+            - in_handoff
+            - pushed_back
+            - in_work
+            - in_review
+            - paused
+            - accepted
+            - cancelled
+          type: string
+        state_changed_at:
+          format: date-time
+          type: string
+        station_id:
+          format: uuid
+          type: string
+        title:
+          maxLength: 1000
+          minLength: 1
+          type: string
+        work_order_id:
+          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+      required:
+        - acceptance
+        - approval_waiting
+        - attachments
+        - attempt
+        - blockers
+        - budget_nano
+        - commitment
+        - created_at
+        - customer_station_id
+        - id
+        - own_spend_nano
+        - parent_id
+        - profile
+        - push_back_count
+        - result
+        - returned_attachments
+        - returned_attempt
+        - run
+        - spent_nano
+        - state
+        - state_changed_at
+        - station_id
+        - title
+        - work_order_id
+      type: object
+    WorkOrder:
+      description: A Work Order, with the state of its root Work Item.
+      example:
+        blocked: false
+        budget_nano: 1
+        created_at: "2020-04-20T16:20:00Z"
+        customer_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        due_on: "2020-04-20"
+        floor_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        id: ""
+        revision_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        root_work_item_id: ""
+        spent_nano: 0
+        state: in_handoff
+        submitted_by:
+          id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+          kind: user
+        title: a
+      properties:
+        blocked:
+          description: Whether the root Work Item has an open Blocker.
+          type: boolean
+        budget_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        created_at:
+          format: date-time
+          type: string
+        customer_id:
+          format: uuid
+          nullable: true
+          type: string
+        due_on:
+          format: date
+          nullable: true
+          type: string
+        floor_id:
+          format: uuid
+          type: string
+        id:
+          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        revision_id:
+          format: uuid
+          type: string
+        root_work_item_id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        spent_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        state:
+          enum:
+            - in_handoff
+            - pushed_back
+            - in_work
+            - in_review
+            - paused
+            - accepted
+            - cancelled
+          type: string
+        submitted_by:
+          additionalProperties: false
+          properties:
+            id:
+              format: uuid
+              type: string
+            kind:
+              enum:
+                - user
+              type: string
+          required:
+            - id
+            - kind
+          type: object
+        title:
+          maxLength: 1000
+          minLength: 1
+          type: string
+      readOnly: true
+      required:
+        - id
+        - revision_id
+        - floor_id
+        - root_work_item_id
+        - title
+        - created_at
+        - submitted_by
+        - state
+        - blocked
+        - budget_nano
+        - spent_nano
+        - customer_id
+        - due_on
+      title: WorkOrderResponse
+      type: object
+      x-order:
+        - id
+        - revision_id
+        - floor_id
+        - root_work_item_id
+        - title
+        - created_at
+        - submitted_by
+        - state
+        - blocked
+        - budget_nano
+        - spent_nano
+        - customer_id
+        - due_on
+    WorkOrderDetail:
+      description: A Work Order with its request, its acceptance and whether an Approval Request waits in it.
+      example:
+        acceptance: ""
+        approval_waiting: false
+        blocked: false
+        budget_nano: 1
+        created_at: "2020-04-20T16:20:00Z"
+        customer_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        due_on: "2020-04-20"
+        floor_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        id: ""
+        request: a
+        revision_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        root_work_item_id: ""
+        spent_nano: 0
+        state: in_handoff
+        submitted_by:
+          id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+          kind: user
+        title: a
+      properties:
+        acceptance:
+          maxLength: 100000
+          nullable: true
+          type: string
+        approval_waiting:
+          type: boolean
+        blocked:
+          description: Whether the root Work Item has an open Blocker.
+          type: boolean
+        budget_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        created_at:
+          format: date-time
+          type: string
+        customer_id:
+          format: uuid
+          nullable: true
+          type: string
+        due_on:
+          format: date
+          nullable: true
+          type: string
+        floor_id:
+          format: uuid
+          type: string
+        id:
+          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        request:
+          maxLength: 100000
+          minLength: 1
+          type: string
+        revision_id:
+          format: uuid
+          type: string
+        root_work_item_id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        spent_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        state:
+          enum:
+            - in_handoff
+            - pushed_back
+            - in_work
+            - in_review
+            - paused
+            - accepted
+            - cancelled
+          type: string
+        submitted_by:
+          additionalProperties: false
+          properties:
+            id:
+              format: uuid
+              type: string
+            kind:
+              enum:
+                - user
+              type: string
+          required:
+            - id
+            - kind
+          type: object
+        title:
+          maxLength: 1000
+          minLength: 1
+          type: string
+      readOnly: true
+      required:
+        - id
+        - revision_id
+        - floor_id
+        - root_work_item_id
+        - title
+        - created_at
+        - submitted_by
+        - state
+        - blocked
+        - budget_nano
+        - spent_nano
+        - customer_id
+        - due_on
+        - request
+        - acceptance
+        - approval_waiting
+      title: WorkOrderDetailResponse
+      type: object
+      x-order:
+        - id
+        - revision_id
+        - floor_id
+        - root_work_item_id
+        - title
+        - created_at
+        - submitted_by
+        - state
+        - blocked
+        - budget_nano
+        - spent_nano
+        - customer_id
+        - due_on
+        - request
+        - acceptance
+        - approval_waiting
     WorkbenchProvider:
       additionalProperties: false
       properties:

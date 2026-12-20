@@ -216,6 +216,247 @@ paths:
       tags: []
 components:
   schemas:
+    Blocker:
+      description: Something that keeps a Work Item from going on.
+      example:
+        cleared_at: "2020-04-20T16:20:00Z"
+        detail: ""
+        id: ""
+        raised_at: "2020-04-20T16:20:00Z"
+        raised_by: ""
+        reason: a
+        work_item_id: ""
+      properties:
+        cleared_at:
+          format: date-time
+          nullable: true
+          type: string
+        detail:
+          maxLength: 20000
+          nullable: true
+          type: string
+        id:
+          pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        raised_at:
+          format: date-time
+          type: string
+        raised_by:
+          type: string
+        reason:
+          maxLength: 100
+          minLength: 1
+          type: string
+        work_item_id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+      readOnly: true
+      required:
+        - id
+        - work_item_id
+        - reason
+        - detail
+        - raised_by
+        - raised_at
+        - cleared_at
+      title: BlockerResponse
+      type: object
+      x-order:
+        - id
+        - work_item_id
+        - reason
+        - detail
+        - raised_by
+        - raised_at
+        - cleared_at
+    CurrentRun:
+      description: The current Run of a Work Item.
+      example:
+        heard:
+          at: "2020-04-20T16:20:00Z"
+          run: 0
+        not_responding:
+          heard_at: "2020-04-20T16:20:00Z"
+          run: 0
+          since: "2020-04-20T16:20:00Z"
+        number: 0
+        parked_since: "2020-04-20T16:20:00Z"
+        session:
+          reason: ""
+          retries: 1
+          retry: 1
+          run: 0
+          since: "2020-04-20T16:20:00Z"
+          status: working
+          turn: 1
+          until: "2020-04-20T16:20:00Z"
+          waiting_for: a
+        silences: 0
+        state:
+          crashes: 0
+          reason: ""
+          run: 0
+          since: "2020-04-20T16:20:00Z"
+          value: running
+          waiting_for: a
+      properties:
+        heard:
+          additionalProperties: false
+          nullable: true
+          properties:
+            at:
+              format: date-time
+              type: string
+            run:
+              minimum: 0
+              nullable: true
+              type: integer
+          required:
+            - run
+            - at
+          type: object
+        not_responding:
+          additionalProperties: false
+          nullable: true
+          properties:
+            heard_at:
+              format: date-time
+              nullable: true
+              type: string
+            run:
+              minimum: 0
+              type: integer
+            since:
+              format: date-time
+              type: string
+          required:
+            - run
+            - since
+            - heard_at
+          type: object
+        number:
+          minimum: 0
+          type: integer
+        parked_since:
+          format: date-time
+          nullable: true
+          type: string
+        session:
+          additionalProperties: false
+          nullable: true
+          properties:
+            reason:
+              maxLength: 2000
+              nullable: true
+              type: string
+            retries:
+              minimum: 1
+              nullable: true
+              type: integer
+            retry:
+              minimum: 1
+              nullable: true
+              type: integer
+            run:
+              minimum: 0
+              nullable: true
+              type: integer
+            since:
+              format: date-time
+              type: string
+            status:
+              enum:
+                - working
+                - idle
+                - waiting
+                - retrying
+                - gave_up
+              type: string
+            turn:
+              minimum: 1
+              nullable: true
+              type: integer
+            until:
+              format: date-time
+              nullable: true
+              type: string
+            waiting_for:
+              maxLength: 200
+              minLength: 1
+              nullable: true
+              type: string
+          required:
+            - reason
+            - status
+            - run
+            - until
+            - retry
+            - since
+            - waiting_for
+            - retries
+            - turn
+          type: object
+        silences:
+          minimum: 0
+          type: integer
+        state:
+          additionalProperties: false
+          nullable: true
+          properties:
+            crashes:
+              minimum: 0
+              type: integer
+            reason:
+              maxLength: 2000
+              nullable: true
+              type: string
+            run:
+              minimum: 0
+              type: integer
+            since:
+              format: date-time
+              type: string
+            value:
+              enum:
+                - running
+                - waiting
+                - suspended
+                - stopped
+                - crashed
+                - image_incompatible
+              type: string
+            waiting_for:
+              maxLength: 200
+              minLength: 1
+              nullable: true
+              type: string
+          required:
+            - reason
+            - value
+            - run
+            - since
+            - crashes
+            - waiting_for
+          type: object
+      readOnly: true
+      required:
+        - number
+        - state
+        - session
+        - heard
+        - not_responding
+        - silences
+        - parked_since
+      title: CurrentRunResponse
+      type: object
+      x-order:
+        - number
+        - state
+        - session
+        - heard
+        - not_responding
+        - silences
+        - parked_since
     Error:
       additionalProperties: false
       properties:
@@ -242,50 +483,11 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           type: integer
+        approval_waiting:
+          type: boolean
         attachments:
           items:
-            oneOf:
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    description: An absolute HTTP or HTTPS URL.
-                    format: uri
-                    maxLength: 2048
-                    type: string
-                required:
-                  - label
-                  - url
-                type: object
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    maxLength: 64
-                    minLength: 64
-                    pattern: ^[0-9a-f]{64}$
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                required:
-                  - file_sha256
-                  - label
-                type: object
-            type: object
+            $ref: "#/components/schemas/WorkItemAttachment"
           maxItems: 100
           type: array
         attempt:
@@ -296,40 +498,7 @@ components:
         blockers:
           description: The open Blockers of the Work Item.
           items:
-            additionalProperties: false
-            properties:
-              cleared_at:
-                format: date-time
-                nullable: true
-                type: string
-              detail:
-                maxLength: 20000
-                nullable: true
-                type: string
-              id:
-                pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              item_id:
-                pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-                type: string
-              raised_at:
-                format: date-time
-                type: string
-              raised_by:
-                type: string
-              reason:
-                maxLength: 100
-                minLength: 1
-                type: string
-            required:
-              - cleared_at
-              - detail
-              - id
-              - item_id
-              - raised_at
-              - raised_by
-              - reason
-            type: object
+            $ref: "#/components/schemas/Blocker"
           type: array
         budget_nano:
           format: int64
@@ -348,9 +517,6 @@ components:
           type: boolean
         id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        order_id:
-          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         own_spend_nano:
           format: int64
@@ -376,48 +542,7 @@ components:
           type: string
         returned_attachments:
           items:
-            oneOf:
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    description: An absolute HTTP or HTTPS URL.
-                    format: uri
-                    maxLength: 2048
-                    type: string
-                required:
-                  - label
-                  - url
-                type: object
-              - additionalProperties: false
-                properties:
-                  file_sha256:
-                    maxLength: 64
-                    minLength: 64
-                    pattern: ^[0-9a-f]{64}$
-                    type: string
-                  label:
-                    maxLength: 200
-                    minLength: 1
-                    type: string
-                  url:
-                    enum:
-                      - null
-                    nullable: true
-                    type: string
-                required:
-                  - file_sha256
-                  - label
-                type: object
-            type: object
+            $ref: "#/components/schemas/WorkItemAttachment"
           maxItems: 100
           type: array
         returned_attempt:
@@ -427,156 +552,14 @@ components:
           nullable: true
           type: integer
         run:
-          additionalProperties: false
           nullable: true
-          properties:
-            heard:
-              additionalProperties: false
-              nullable: true
-              properties:
-                at:
-                  format: date-time
-                  type: string
-                run:
-                  minimum: 0
-                  nullable: true
-                  type: integer
-              required:
-                - at
-                - run
-              type: object
-            not_responding:
-              additionalProperties: false
-              nullable: true
-              properties:
-                heard_at:
-                  format: date-time
-                  nullable: true
-                  type: string
-                run:
-                  minimum: 0
-                  type: integer
-                since:
-                  format: date-time
-                  type: string
-              required:
-                - heard_at
-                - run
-                - since
-              type: object
-            number:
-              minimum: 0
-              type: integer
-            parked_since:
-              format: date-time
-              nullable: true
-              type: string
-            session:
-              additionalProperties: false
-              nullable: true
-              properties:
-                reason:
-                  maxLength: 2000
-                  nullable: true
-                  type: string
-                retries:
-                  minimum: 1
-                  nullable: true
-                  type: integer
-                retry:
-                  minimum: 1
-                  nullable: true
-                  type: integer
-                run:
-                  minimum: 0
-                  nullable: true
-                  type: integer
-                since:
-                  format: date-time
-                  type: string
-                status:
-                  enum:
-                    - working
-                    - idle
-                    - waiting
-                    - retrying
-                    - gave_up
-                  type: string
-                turn:
-                  minimum: 1
-                  nullable: true
-                  type: integer
-                until:
-                  format: date-time
-                  nullable: true
-                  type: string
-                waiting_for:
-                  maxLength: 200
-                  minLength: 1
-                  nullable: true
-                  type: string
-              required:
-                - reason
-                - retries
-                - retry
-                - run
-                - since
-                - status
-                - turn
-                - until
-                - waiting_for
-              type: object
-            silences:
-              minimum: 0
-              type: integer
-            state:
-              additionalProperties: false
-              nullable: true
-              properties:
-                crashes:
-                  minimum: 0
-                  type: integer
-                reason:
-                  maxLength: 2000
-                  nullable: true
-                  type: string
-                run:
-                  minimum: 0
-                  type: integer
-                since:
-                  format: date-time
-                  type: string
-                value:
-                  enum:
-                    - running
-                    - waiting
-                    - suspended
-                    - stopped
-                    - crashed
-                    - image_incompatible
-                  type: string
-                waiting_for:
-                  maxLength: 200
-                  minLength: 1
-                  nullable: true
-                  type: string
-              required:
-                - crashes
-                - reason
-                - run
-                - since
-                - value
-                - waiting_for
-              type: object
-          required:
-            - heard
-            - not_responding
-            - number
-            - parked_since
-            - session
-            - silences
-            - state
-          type: object
+          oneOf:
+            - $ref: "#/components/schemas/CurrentRun"
+        setup_output:
+          description: Null unless the Runtime raised a gave_up Blocker.
+          maxLength: 2000
+          nullable: true
+          type: string
         spend_report_id:
           format: uuid
           nullable: true
@@ -603,9 +586,13 @@ components:
           maxLength: 1000
           minLength: 1
           type: string
+        work_order_id:
+          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
       required:
         - acceptance
         - amount_nano
+        - approval_waiting
         - attachments
         - attempt
         - blockers
@@ -614,7 +601,6 @@ components:
         - customer_station_id
         - filed
         - id
-        - order_id
         - own_spend_nano
         - parent_id
         - profile
@@ -628,6 +614,7 @@ components:
         - state
         - station_id
         - title
+        - work_order_id
       type: object
     ValidationError:
       additionalProperties: false
@@ -642,6 +629,36 @@ components:
       required:
         - errors
       type: object
+    WorkItemAttachment:
+      description: A labelled URL or File given to a Work Item.
+      example:
+        file_sha256: exampleexampleexampleexampleexampleexampleexampleexampleexamplee
+        label: a
+        url: ""
+      properties:
+        file_sha256:
+          maxLength: 64
+          minLength: 64
+          pattern: ^[0-9a-f]{64}$
+          type: string
+        label:
+          maxLength: 200
+          minLength: 1
+          type: string
+        url:
+          description: An absolute HTTP or HTTPS URL.
+          format: uri
+          maxLength: 2048
+          type: string
+      readOnly: true
+      required:
+        - label
+      title: WorkItemAttachmentResponse
+      type: object
+      x-order:
+        - label
+        - url
+        - file_sha256
   securitySchemes:
     bearer:
       scheme: bearer

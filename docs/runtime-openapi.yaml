@@ -637,7 +637,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/ApprovalRequest"
+                    $ref: "#/components/schemas/RunnerApprovalRequest"
                 required:
                   - data
                 type: object
@@ -649,7 +649,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/ApprovalRequest"
+                    $ref: "#/components/schemas/RunnerApprovalRequest"
                 required:
                   - data
                 type: object
@@ -742,7 +742,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/ApprovalRequest"
+                    $ref: "#/components/schemas/RunnerApprovalRequest"
                 required:
                   - data
                 type: object
@@ -842,7 +842,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/ApprovalRequest"
+                    $ref: "#/components/schemas/RunnerApprovalRequest"
                 required:
                   - data
                 type: object
@@ -1717,121 +1717,6 @@ paths:
       tags: []
 components:
   schemas:
-    ApprovalRequest:
-      additionalProperties: false
-      properties:
-        action:
-          enum:
-            - null
-            - allow_once
-            - reject
-            - allow_for_work_item
-          nullable: true
-          type: string
-        answered_at:
-          format: date-time
-          nullable: true
-          type: string
-        answered_by_user_id:
-          format: uuid
-          nullable: true
-          type: string
-        arguments:
-          description: Any JSON value. Null indicates unavailable tool input.
-          nullable: true
-        attempt:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
-        close_reason:
-          enum:
-            - null
-            - order_ended
-            - item_ended
-            - run_ended
-            - session_lost
-            - callback_lost
-          nullable: true
-          type: string
-        closed_at:
-          format: date-time
-          nullable: true
-          type: string
-        id:
-          format: uuid
-          type: string
-        offered_actions:
-          items:
-            enum:
-              - allow_once
-              - reject
-              - allow_for_work_item
-            type: string
-          maxItems: 3
-          minItems: 1
-          type: array
-          uniqueItems: true
-        raised_at:
-          format: date-time
-          type: string
-        reason:
-          nullable: true
-          type: string
-        request_id:
-          format: uuid
-          type: string
-        run:
-          minimum: 0
-          type: integer
-        state:
-          enum:
-            - waiting
-            - answered
-            - closed
-          type: string
-        station_id:
-          format: uuid
-          type: string
-        station_name:
-          maxLength: 64
-          minLength: 1
-          pattern: ^[a-z][a-z0-9-]*$
-          type: string
-        title:
-          minLength: 1
-          type: string
-        tool_name:
-          minLength: 1
-          type: string
-        work_item_id:
-          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        work_order_id:
-          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-      required:
-        - action
-        - answered_at
-        - answered_by_user_id
-        - arguments
-        - attempt
-        - close_reason
-        - closed_at
-        - id
-        - offered_actions
-        - raised_at
-        - reason
-        - request_id
-        - run
-        - state
-        - station_id
-        - station_name
-        - title
-        - tool_name
-        - work_item_id
-        - work_order_id
-      type: object
     Error:
       additionalProperties: false
       properties:
@@ -2001,11 +1886,11 @@ components:
               nullable: true
               type: string
           required:
-            - crashes
             - reason
+            - value
             - run
             - since
-            - value
+            - crashes
             - waiting_for
           type: object
         station_name:
@@ -2074,8 +1959,8 @@ components:
               nullable: true
               type: integer
           required:
-            - at
             - run
+            - at
           type: object
         parked_since:
           format: date-time
@@ -2130,14 +2015,14 @@ components:
               type: string
           required:
             - reason
-            - retries
-            - retry
-            - run
-            - since
             - status
-            - turn
+            - run
             - until
+            - retry
+            - since
             - waiting_for
+            - retries
+            - turn
           type: object
         silences:
           minimum: 0
@@ -2174,11 +2059,11 @@ components:
               nullable: true
               type: string
           required:
-            - crashes
             - reason
+            - value
             - run
             - since
-            - value
+            - crashes
             - waiting_for
           type: object
         work_item_id:
@@ -2194,6 +2079,152 @@ components:
         - state
         - work_item_id
       type: object
+    RunnerApprovalRequest:
+      description: An Approval Request as the Runner that raised it reads it.
+      example:
+        action: null
+        answered_at: "2020-04-20T16:20:00Z"
+        answered_by_user_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        arguments: null
+        attempt: 1
+        close_reason: null
+        closed_at: "2020-04-20T16:20:00Z"
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        offered_actions:
+          - allow_once
+        raised_at: "2020-04-20T16:20:00Z"
+        reason: ""
+        request_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        run: 0
+        state: waiting
+        title: a
+        tool_name: a
+        work_item_id: ""
+        work_order_id: ""
+      properties:
+        action:
+          enum:
+            - null
+            - allow_once
+            - reject
+            - allow_for_work_item
+          nullable: true
+          type: string
+        answered_at:
+          format: date-time
+          nullable: true
+          type: string
+        answered_by_user_id:
+          format: uuid
+          nullable: true
+          type: string
+        arguments:
+          description: Any JSON value. Null indicates unavailable tool input.
+          nullable: true
+        attempt:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        close_reason:
+          enum:
+            - null
+            - order_ended
+            - item_ended
+            - run_ended
+            - session_lost
+            - callback_lost
+          nullable: true
+          type: string
+        closed_at:
+          format: date-time
+          nullable: true
+          type: string
+        id:
+          format: uuid
+          type: string
+        offered_actions:
+          items:
+            enum:
+              - allow_once
+              - reject
+              - allow_for_work_item
+            type: string
+          maxItems: 3
+          minItems: 1
+          type: array
+          uniqueItems: true
+        raised_at:
+          format: date-time
+          type: string
+        reason:
+          nullable: true
+          type: string
+        request_id:
+          format: uuid
+          type: string
+        run:
+          minimum: 0
+          type: integer
+        state:
+          enum:
+            - waiting
+            - answered
+            - closed
+          type: string
+        title:
+          minLength: 1
+          type: string
+        tool_name:
+          minLength: 1
+          type: string
+        work_item_id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        work_order_id:
+          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+      readOnly: true
+      required:
+        - id
+        - request_id
+        - work_item_id
+        - work_order_id
+        - attempt
+        - run
+        - tool_name
+        - title
+        - arguments
+        - reason
+        - offered_actions
+        - state
+        - raised_at
+        - action
+        - answered_by_user_id
+        - answered_at
+        - closed_at
+        - close_reason
+      title: RunnerApprovalRequestResponse
+      type: object
+      x-order:
+        - id
+        - request_id
+        - work_item_id
+        - work_order_id
+        - attempt
+        - run
+        - tool_name
+        - title
+        - arguments
+        - reason
+        - offered_actions
+        - state
+        - raised_at
+        - action
+        - answered_by_user_id
+        - answered_at
+        - closed_at
+        - close_reason
     RunnerWorkItem:
       additionalProperties: false
       properties:
@@ -2270,9 +2301,6 @@ components:
           enum:
             - work_order
             - work_item
-          type: string
-        order_id:
-          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         pending:
           format: int64
@@ -2486,6 +2514,9 @@ components:
         work_item_id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
+        work_order_id:
+          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
       required:
         - acceptance
         - attachments
@@ -2498,7 +2529,6 @@ components:
         - floor_name
         - handoff_rounds
         - kind
-        - order_id
         - pending
         - profile
         - push_back_round
@@ -2513,6 +2543,7 @@ components:
         - submitted_by
         - title
         - work_item_id
+        - work_order_id
       type: object
     StationSetup:
       additionalProperties: false

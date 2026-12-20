@@ -3,21 +3,52 @@ defmodule MataraWeb.Rest.Schemas do
   alias Matara.CrossContext
   alias Matara.Extensions
   alias Matara.OpenApiSchema.ApprovalRequestResponse
+  alias Matara.OpenApiSchema.BlockerResponse
+  alias Matara.OpenApiSchema.ChildWorkItemResponse
+  alias Matara.OpenApiSchema.CurrentRunResponse
   alias Matara.OpenApiSchema.FloorResponse
   alias Matara.OpenApiSchema.RunnerApprovalRequestResponse
   alias Matara.OpenApiSchema.StationGroupResponse
-  alias Matara.OpenApiSchema.WorkOrderDetailResponse
-  alias Matara.OpenApiSchema.BlockerResponse
-  alias Matara.OpenApiSchema.ChildWorkItemResponse
+  alias Matara.OpenApiSchema.WorkItemAttachmentResponse
   alias Matara.OpenApiSchema.WorkItemDetailResponse
   alias Matara.OpenApiSchema.WorkItemListEntryResponse
   alias Matara.OpenApiSchema.WorkItemResponse
   alias Matara.OpenApiSchema.WorkItemStatusResponse
+  alias Matara.OpenApiSchema.WorkOrderDetailResponse
   alias Matara.OpenApiSchema.WorkOrderResponse
   alias OpenApiSpex.Reference
   alias OpenApiSpex.Schema
 
+  @nested %{
+    "Blocker" => BlockerResponse,
+    "CurrentRun" => CurrentRunResponse,
+    "WorkItemAttachment" => WorkItemAttachmentResponse
+  }
+
   def components do
+    names = Map.new(@nested, fn {name, module} -> {module, name} end)
+    nested = Map.new(@nested, fn {name, module} -> {name, module.schema()} end)
+
+    defined()
+    |> Map.merge(nested)
+    |> Map.new(fn {name, schema} -> {name, refs(schema, names)} end)
+  end
+
+  defp refs(%Schema{} = schema, names), do: struct(Schema, refs(Map.from_struct(schema), names))
+
+  defp refs(%_{} = struct, _names), do: struct
+
+  defp refs(map, names) when is_map(map),
+    do: Map.new(map, fn {key, value} -> {key, refs(value, names)} end)
+
+  defp refs(list, names) when is_list(list), do: Enum.map(list, &refs(&1, names))
+
+  defp refs(module, names) when is_map_key(names, module),
+    do: %Reference{"$ref": "#/components/schemas/" <> Map.fetch!(names, module)}
+
+  defp refs(value, _names), do: value
+
+  defp defined do
     item = item_fields()
     run = run_fields()
 
@@ -105,7 +136,6 @@ defmodule MataraWeb.Rest.Schemas do
             }),
           silences: run.silences
         }),
-      "Blocker" => BlockerResponse.schema(),
       "Revision" =>
         object(
           Map.merge(revision_fields(), %{
@@ -127,7 +157,8 @@ defmodule MataraWeb.Rest.Schemas do
         }),
       "RunnerWorkItem" => runner_work_item(item),
       "SpendReceipt" =>
-        with_status(WorkItemResponse)
+        WorkItemResponse
+        |> with_status()
         |> merge(
           object(%{
             filed: boolean(),
@@ -375,7 +406,7 @@ defmodule MataraWeb.Rest.Schemas do
     peer_profile = profile_fields() |> Map.delete(:harness_settings) |> object()
 
     shared_fields =
-      ~w(order_id title acceptance state attempt commitment result budget_nano spent_nano)a
+      ~w(work_order_id title acceptance state attempt commitment result budget_nano spent_nano)a
 
     item
     |> Map.take(shared_fields)
@@ -422,38 +453,14 @@ defmodule MataraWeb.Rest.Schemas do
   end
 
   defp run_fields do
-    %{
-      heard: nullable(object(%{at: timestamp(), run: nullable(counter(0))})),
-      parked_since: nullable(timestamp()),
-      not_responding:
-        nullable(object(%{since: timestamp(), run: counter(0), heard_at: nullable(timestamp())})),
-      silences: counter(0),
-      state:
-        nullable(
-          object(%{
-            value: run_state_value(),
-            waiting_for: nullable(required_text(200)),
-            reason: nullable(text(2_000)),
-            since: timestamp(),
-            crashes: counter(0),
-            run: counter(0)
-          })
-        ),
-      session:
-        nullable(
-          object(%{
-            status: enum(~w(working idle waiting retrying gave_up)),
-            waiting_for: nullable(required_text(200)),
-            until: nullable(timestamp()),
-            reason: nullable(text(2_000)),
-            retry: nullable(counter(1)),
-            retries: nullable(counter(1)),
-            turn: nullable(counter(1)),
-            run: nullable(counter(0)),
-            since: timestamp()
-          })
-        )
-    }
+    Map.take(CurrentRunResponse.schema().properties, [
+      :heard,
+      :parked_since,
+      :not_responding,
+      :silences,
+      :state,
+      :session
+    ])
   end
 
   defp item_fields do
@@ -461,7 +468,7 @@ defmodule MataraWeb.Rest.Schemas do
     |> Map.delete(:request)
     |> Map.merge(%{
       id: work_item_id(),
-      order_id: work_order_id(),
+      work_order_id: work_order_id(),
       parent_id: nullable(work_item_id()),
       station_id: id(),
       customer_station_id: nullable(id()),

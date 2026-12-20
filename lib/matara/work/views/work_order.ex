@@ -50,7 +50,12 @@ defmodule Matara.Work.Views.WorkOrder do
     source: [:root_work_item, :blocked]
   )
 
-  open_api_property(key: :budget_nano, schema: integer(1), source: [:root_work_item, :budget_nano])
+  open_api_property(
+    key: :budget_nano,
+    schema: integer(1),
+    source: [:root_work_item, :budget_nano]
+  )
+
   open_api_property(key: :spent_nano, schema: integer(0), source: [:root_work_item, :spent_nano])
   open_api_property(key: :customer_id, schema: nullable(uuid()))
   open_api_property(key: :due_on, schema: nullable(date()))
@@ -81,7 +86,8 @@ defmodule Matara.Work.Views.WorkOrder do
 
   open_api_schema(
     title: "WorkOrderDetail",
-    description: "A Work Order with its request, its acceptance and whether an Approval Request waits in it.",
+    description:
+      "A Work Order with its request, its acceptance and whether an Approval Request waits in it.",
     properties: @fields ++ [:request, :acceptance, :approval_waiting],
     required: @fields ++ [:request, :acceptance, :approval_waiting]
   )
