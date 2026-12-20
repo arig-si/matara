@@ -414,6 +414,7 @@
          "DateTime.utc_now"
        ]},
       {"Matara.*.Projections.*", ["Matara.*.UseCases.*", "Matara.EventStore.*"]},
+      {"MataraWeb.CustomerMcp.*", ["MataraWeb.Rest.*"]},
       {["MataraWeb", "MataraWeb.*", "Matara.CrossContext", "Matara.CrossContext.*"],
        [
          "Matara.Access.*.*",

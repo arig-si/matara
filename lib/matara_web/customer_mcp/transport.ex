@@ -10,7 +10,6 @@ defmodule MataraWeb.CustomerMcp.Transport do
   alias Matara.Access.Scope
   alias MataraWeb.CustomerMcp.Server
   alias MataraWeb.Endpoint
-  alias MataraWeb.Rest.Errors
 
   @session_header "mcp-session-id"
   @session_salt "customer MCP session"
@@ -33,8 +32,7 @@ defmodule MataraWeb.CustomerMcp.Transport do
       |> register_before_send(&prepare_response(&1, user_id))
       |> StreamableHTTP.call(@transport)
     else
-      false -> Errors.context(conn, :forbidden)
-      {:error, reason} -> Errors.context(conn, reason)
+      false -> refuse(conn, 403, "Origin not allowed")
       {:response, conn} -> conn
     end
   end
@@ -53,11 +51,12 @@ defmodule MataraWeb.CustomerMcp.Transport do
          {:ok, _pid} <- Registry.Local.lookup_session(@registry, session) do
       {:ok, put_req_header(conn, @session_header, session)}
     else
-      _ -> {:error, :not_found}
+      _ -> {:response, refuse(conn, 404, "Session not found")}
     end
   end
 
-  defp bind_session(conn, _user_id, _headers), do: {:response, Errors.bad_request(conn)}
+  defp bind_session(conn, _user_id, _headers),
+    do: {:response, refuse(conn, 400, "Malformed request")}
 
   defp prepare_response(conn, user_id) do
     # Native SSE sets its own cache header before Plug sends the response.
@@ -77,8 +76,8 @@ defmodule MataraWeb.CustomerMcp.Transport do
   defp decode_request(%{method: "POST"} = conn) do
     case read_body(conn) do
       {:ok, body, conn} -> decode_json(conn, body)
-      {:more, _, conn} -> {:response, Errors.request_too_large(conn)}
-      {:error, _reason} -> {:response, Errors.bad_request(conn)}
+      {:more, _, conn} -> {:response, refuse(conn, 413, "Request body too large")}
+      {:error, _reason} -> {:response, refuse(conn, 400, "Malformed request")}
     end
   end
 
@@ -88,8 +87,8 @@ defmodule MataraWeb.CustomerMcp.Transport do
     # Keep non-integer number tokens distinguishable, including exponents outside float range.
     case JSON.decode(body, nil, integer: &decode_integer/1, float: &{:json_decimal, &1}) do
       {message, nil, ""} when is_map(message) -> {:ok, %{conn | body_params: message}}
-      {_value, nil, ""} -> json_error(conn, :invalid_request)
-      _ -> json_error(conn, :parse_error)
+      {_value, nil, ""} -> {:response, json_error(conn, 400, Error.protocol(:invalid_request))}
+      _ -> {:response, json_error(conn, 400, Error.protocol(:parse_error))}
     end
   end
 
@@ -97,8 +96,9 @@ defmodule MataraWeb.CustomerMcp.Transport do
   defp decode_integer(token) when byte_size(token) <= 20, do: String.to_integer(token)
   defp decode_integer(_token), do: {:json_integer, :overflow}
 
-  defp json_error(conn, reason) do
-    payload = reason |> Error.protocol() |> Error.build_json_rpc(nil)
-    {:response, Phoenix.Controller.json(put_status(conn, 400), payload)}
-  end
+  defp refuse(conn, status, message),
+    do: json_error(conn, status, Error.protocol(:invalid_request, %{message: message}))
+
+  defp json_error(conn, status, error),
+    do: Phoenix.Controller.json(put_status(conn, status), Error.build_json_rpc(error, nil))
 end
