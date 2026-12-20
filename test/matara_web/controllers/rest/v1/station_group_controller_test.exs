@@ -1,4 +1,4 @@
-defmodule MataraWeb.Rest.StationGroupsTest do
+defmodule MataraWeb.Rest.V1.StationGroupControllerTest do
   use MataraWeb.ConnCase, async: true
 
   import Matara.AcceptanceFixtures

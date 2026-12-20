@@ -1,4 +1,4 @@
-defmodule MataraWeb.Rest.FloorsTest do
+defmodule MataraWeb.Rest.V1.FloorControllerTest do
   use MataraWeb.ConnCase, async: true
 
   import Matara.AcceptanceFixtures
