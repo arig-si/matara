@@ -25,7 +25,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
   alias Matara.Work.WorkOrder.Params
 
   @preloads [
-    root_work_item: [:request_text, :acceptance_text, :commitment_text, :result_text, :blockers],
+    root_work_item: Queries.WorkItems.preloads(),
     work_items: Queries.WorkItems.preloads(),
     asks: [:text, :answer_text]
   ]

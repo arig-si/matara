@@ -11,7 +11,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   alias Matara.Floors.FloorFile
   alias Matara.Ids
   alias Matara.OpenApiSchema.WorkItemDetailResponse
-  alias Matara.OpenApiSchema.WorkOrderDetailResponse
+  alias Matara.OpenApiSchema.WorkOrderResponse
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.WorkSubscribers
@@ -228,7 +228,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
              }
 
       assert order.revision_id == floor.default_revision_id
-      assert order.submitted_by == %{kind: "user", id: submitter.subject_id}
+      assert order.submitted_by == %{"kind" => "user", "id" => submitter.subject_id}
       assert order.customer_id == customer.subject_id
       assert order.due_on == ~D[2027-01-02]
 
@@ -489,7 +489,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   defp get_order(scope, id),
-    do: {:ok, scope |> Work.get_work_order!(id) |> render(WorkOrderDetailResponse) |> atom_keys()}
+    do: {:ok, scope |> Work.get_work_order!(id) |> render(WorkOrderResponse) |> atom_keys()}
 
   defp get_item(scope, id),
     do: {:ok, scope |> Work.get_work_item!(id) |> render(WorkItemDetailResponse) |> atom_keys()}

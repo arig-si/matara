@@ -191,11 +191,15 @@ defmodule MataraWeb.Flows.SetupFailureTest do
            } = resource(owner, :get, item <> "/run")
   end
 
-  test "order lists and detail say the root is blocked without replacing its lifecycle state",
+  test "order lists and detail show the root's Blocker without replacing its lifecycle state",
        ctx do
     path = "/orders/#{ctx.order}"
-    assert %{"state" => "in_work", "blocked" => false} = resource(ctx.owner, :get, path)
-    assert [%{"state" => "in_work", "blocked" => false}] = resource(ctx.owner, :get, "/orders")
+
+    assert %{"root_work_item" => %{"state" => "in_work", "blockers" => []}} =
+             resource(ctx.owner, :get, path)
+
+    assert [%{"root_work_item" => %{"state" => "in_work", "blockers" => []}}] =
+             resource(ctx.owner, :get, "/orders")
 
     runtime_resource(ctx.lead_runner, :put, "/runner/session", %{
       "status" => "gave_up",
@@ -207,13 +211,13 @@ defmodule MataraWeb.Flows.SetupFailureTest do
     detail = request(ctx.owner, :get, path)
     assert_operation_response(detail, "get_order")
 
-    assert %{"data" => %{"state" => "in_work", "blocked" => true}} =
+    assert %{"data" => %{"root_work_item" => %{"state" => "in_work", "blockers" => [_]}}} =
              json_response(detail, 200)
 
     list = request(ctx.owner, :get, "/orders")
     assert_operation_response(list, "list_orders")
 
-    assert %{"data" => [%{"state" => "in_work", "blocked" => true}]} =
+    assert %{"data" => [%{"root_work_item" => %{"state" => "in_work", "blockers" => [_]}}]} =
              json_response(list, 200)
   end
 

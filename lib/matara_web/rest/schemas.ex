@@ -14,7 +14,6 @@ defmodule MataraWeb.Rest.Schemas do
   alias Matara.OpenApiSchema.WorkItemDetailResponse
   alias Matara.OpenApiSchema.WorkItemListEntryResponse
   alias Matara.OpenApiSchema.WorkItemResponse
-  alias Matara.OpenApiSchema.WorkOrderDetailResponse
   alias Matara.OpenApiSchema.WorkOrderResponse
   alias OpenApiSpex.Reference
   alias OpenApiSpex.Schema
@@ -31,7 +30,6 @@ defmodule MataraWeb.Rest.Schemas do
     WorkItemDetailResponse,
     WorkItemListEntryResponse,
     WorkItemResponse,
-    WorkOrderDetailResponse,
     WorkOrderResponse
   ]
 

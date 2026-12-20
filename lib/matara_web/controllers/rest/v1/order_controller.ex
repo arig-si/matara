@@ -24,7 +24,7 @@ defmodule MataraWeb.Rest.V1.OrderController do
   end
 
   def show(conn, scope, %{id: id}),
-    do: render(conn, :detail, order: Work.get_work_order!(scope, id))
+    do: render(conn, :show, work_order: Work.get_work_order!(scope, id))
 
   def history(conn, scope, %{id: id} = params) do
     params = Map.take(params, ~w(after before limit order kind))
@@ -66,7 +66,7 @@ defmodule MataraWeb.Rest.V1.OrderController do
   end
 
   def open_api_operation(:show),
-    do: Operations.read(:get_order, "WorkOrderDetail", id: Schemas.work_order_id())
+    do: Operations.read(:get_order, "WorkOrder", id: Schemas.work_order_id())
 
   def open_api_operation(:history) do
     parameters =

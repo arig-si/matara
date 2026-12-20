@@ -324,7 +324,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
              "structuredContent" => %{
                "work_order_id" => ^order_id,
                "root_work_item_id" => ^root_id,
-               "state" => "in_handoff"
+               "root_work_item" => %{"state" => "in_handoff"}
              }
            } =
              rpc_result(session, @path, "tools/call", %{

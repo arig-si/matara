@@ -53,7 +53,6 @@ defmodule Matara.Work.Views.WorkItem do
       where: [cleared_at: nil],
       preload_order: [asc: :raised_at]
 
-    field :blocked, :boolean, virtual: true
     field :input_attachments, {:array, :any}, virtual: true
     field :returned_attachments, {:array, :any}, virtual: true
   end
@@ -141,18 +140,13 @@ defmodule Matara.Work.Views.WorkItem do
     required: @child
   )
 
-  def derive(%__MODULE__{blockers: blockers, attachments: attachments} = item)
-      when is_list(blockers) and is_list(attachments) do
+  def derive(%__MODULE__{attachments: attachments} = item) when is_list(attachments) do
     %{
       item
-      | blocked: blockers != [],
-        input_attachments: attachments(attachments, "input", 1),
+      | input_attachments: attachments(attachments, "input", 1),
         returned_attachments: attachments(attachments, "returned", item.returned_attempt)
     }
   end
-
-  def derive(%__MODULE__{blockers: blockers} = item) when is_list(blockers),
-    do: %{item | blocked: blockers != []}
 
   def derive(item), do: item
 
