@@ -6,7 +6,6 @@ defmodule Matara.Work.WaitingTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.Ids
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
