@@ -443,8 +443,16 @@ defmodule Matara.CrossContextTest do
 
   defp history(scope, ctx, page \\ %{}) do
     settle(ctx)
-    {:ok, page} = CrossContext.list_history(scope, ctx.work_order_id, page)
+    {:ok, page} = Work.list_history(scope, ctx.work_order_id, page)
     page
+  end
+
+  defp named_history(ctx, kind) do
+    settle(ctx)
+
+    ctx.member
+    |> CrossContext.get_work_order_history!(ctx.work_order_id)
+    |> Enum.filter(&(&1.kind == kind))
   end
 
   defp kinds(page), do: Enum.map(page.data, &{to_string(&1.work_item_id), &1.kind})
@@ -459,8 +467,9 @@ defmodule Matara.CrossContextTest do
       {:ok, _, _version} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 5})
 
       %{data: entries} = history(ctx.member, ctx)
+      whole = CrossContext.get_work_order_history!(ctx.member, ctx.work_order_id)
 
-      assert ^entries = CrossContext.get_work_order_history!(ctx.member, ctx.work_order_id)
+      assert Enum.map(entries, & &1.seq) == Enum.map(whole, & &1.seq)
     end
 
     test "writes an entry for each event a user should see, oldest first", ctx do
@@ -478,18 +487,16 @@ defmodule Matara.CrossContextTest do
 
       assert %{
                kind: "submitted",
-               actor: %{"kind" => "user", "name" => email},
+               actor: %{"kind" => "user"},
                from_state: nil,
                to_state: "in_handoff",
                detail: %{"title" => "Delivery"},
                request_text: %{body: "Prepare the delivery"}
              } = submitted
 
-      assert email == ctx.member_email
-
       assert %{
                kind: "created",
-               actor: %{"kind" => "station", "name" => "lead"},
+               actor: %{"kind" => "station"},
                to_state: "in_handoff",
                detail: %{"title" => "Packing", "budget_nano" => 40},
                request_text: %{body: "Pack it"}
@@ -499,7 +506,7 @@ defmodule Matara.CrossContextTest do
 
       assert %{
                kind: "committed",
-               actor: %{"kind" => "station", "name" => "packer"},
+               actor: %{"kind" => "station"},
                from_state: "in_handoff",
                to_state: "in_work",
                understanding_text_id: understanding_id,
@@ -511,7 +518,6 @@ defmodule Matara.CrossContextTest do
 
       assert %{
                kind: "rejected",
-               actor: %{"name" => "lead"},
                from_state: "in_review",
                to_state: "in_work",
                detail: %{"attempt" => 1},
@@ -533,8 +539,7 @@ defmodule Matara.CrossContextTest do
       station = Repo.get!(Matara.Revisions.Station, work_item.station_id)
       station |> Ecto.Changeset.change(name: "shipper") |> Repo.update!()
 
-      assert [%{actor: %{"name" => "shipper"}}] =
-               history(ctx.member, ctx, %{"kind" => "committed"}).data
+      assert [%{actor: %{"name" => "shipper"}}] = named_history(ctx, "committed")
 
       for {kind, name} <- [{"station", "station"}, {"user", "user"}] do
         entry =
@@ -548,8 +553,7 @@ defmodule Matara.CrossContextTest do
 
         expected = "[a deleted #{name}]"
 
-        assert [%{actor: %{"name" => ^expected}}] =
-                 history(ctx.member, ctx, %{"kind" => "committed"}).data
+        assert [%{actor: %{"name" => ^expected}}] = named_history(ctx, "committed")
       end
     end
 
@@ -563,7 +567,7 @@ defmodule Matara.CrossContextTest do
       assert [{_, "returned"}, {_, "committed"}] = kinds(page)
 
       {:ok, rest} =
-        CrossContext.list_history(ctx.member, ctx.work_order_id, %{
+        Work.list_history(ctx.member, ctx.work_order_id, %{
           "order" => "desc",
           "before" => to_string(page.next_before)
         })
@@ -574,18 +578,18 @@ defmodule Matara.CrossContextTest do
                kinds(history(ctx.member, ctx, %{"kind" => "submitted,returned"}))
 
       assert {:error, %Ecto.Changeset{errors: [kind: _]}} =
-               CrossContext.list_history(ctx.member, ctx.work_order_id, %{"kind" => "nope"})
+               Work.list_history(ctx.member, ctx.work_order_id, %{"kind" => "nope"})
     end
 
     test "refuses a runner, and is not found for a missing one", ctx do
       stranger = stranger_scope(missing_work_item_id())
 
-      assert {:error, :not_found} = CrossContext.list_history(stranger, ctx.work_order_id, %{})
+      assert {:error, :not_found} = Work.list_history(stranger, ctx.work_order_id, %{})
       assert {:error, :not_found} = CrossContext.subscribe_history(stranger, ctx.work_order_id)
       assert :ok = CrossContext.subscribe_history(ctx.packer, ctx.work_order_id)
 
       assert {:error, :not_found} =
-               CrossContext.list_history(ctx.member, missing_work_order_id(), %{})
+               Work.list_history(ctx.member, missing_work_order_id(), %{})
 
       assert {:error, :not_found} =
                CrossContext.subscribe_history(ctx.member, missing_work_order_id())

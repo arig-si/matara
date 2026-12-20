@@ -217,7 +217,7 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
         assert_raise Ecto.NoResultsError, fn -> Work.get_work_order!(runner, id) end
       end
 
-      assert {:error, :not_found} = CrossContext.list_history(runner, other.id, %{})
+      assert {:error, :not_found} = Work.list_history(runner, other.id, %{})
     end
 
     test "is not found for an unknown Work Order id and raises a cast error for a malformed one",

@@ -2,13 +2,13 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
   use MataraWeb.Rest.Controller
 
   import MataraWeb.Rest.Schemas, only: [counter: 1, enum: 1, object: 1, object: 2]
+  import MataraWeb.Rest.ViewHelpers, only: [as_data: 2]
 
   alias Matara.OpenApiSchema.CurrentRunResponse
   alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
-  alias MataraWeb.WorkJson
   alias OpenApiSpex.Schema
 
   plug :require_json_object
@@ -26,7 +26,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
 
   def report_state(conn, scope, %{id: id}) do
     with {:ok, current_run} <- Runtime.report_state(scope, id, conn.body_params),
-         do: respond(conn, {:ok, WorkJson.runner(current_run)})
+         do: json(conn, as_data(current_run, CurrentRunResponse))
   end
 
   def open_api_operation(:index) do
@@ -87,7 +87,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
       ]
     }
 
-    Operations.write(:report_run_state, "Runner", [id: Schemas.work_item_id()], schema,
+    Operations.write(:report_run_state, "CurrentRun", [id: Schemas.work_item_id()], schema,
       description:
         "An image rejection below the run of the stored state or desired state conflicts. " <>
           "A new rejection requires the desired state running and immediately holds the Work Item."

@@ -70,7 +70,9 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
              allowed |> open_session(@path) |> rpc_result(@path, "tools/list")
 
     denied = Req.merge(authenticated, headers: [{"origin", "https://other.example"}])
-    assert %{status: 403} = initialize(denied, @path, @protocol)
+
+    assert %{status: 403, body: %{"id" => nil, "error" => %{"code" => -32_600}}} =
+             initialize(denied, @path, @protocol)
 
     session = open_session(authenticated, @path)
 
@@ -116,7 +118,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     session = client |> bearer(token) |> open_session(@path)
     [session_id] = Req.Request.get_header(session, "mcp-session-id")
 
-    assert %{status: 404} =
+    assert %{status: 404, body: %{"id" => nil, "error" => %{"code" => -32_600}}} =
              client
              |> bearer(other)
              |> session_headers(session_id, @protocol)
@@ -276,7 +278,8 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
                post_body(session, body, "application/json")
     end
 
-    assert %{status: 413} = post_body(session, :binary.copy(" ", 8_000_001), "application/json")
+    assert %{status: 413, body: %{"id" => nil, "error" => %{"code" => -32_600}}} =
+             post_body(session, :binary.copy(" ", 8_000_001), "application/json")
 
     for {method, params} <- [
           {"tools/call", %{"name" => "wait_on_work_order"}},

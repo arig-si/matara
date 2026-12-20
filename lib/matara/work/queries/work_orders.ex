@@ -10,7 +10,6 @@ defmodule Matara.Work.Queries.WorkOrders do
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.Views.WorkOrder
-  alias Matara.Work.Views.WorkOrderHistoryEntry
   alias Matara.Work.WorkItemState
 
   @ended_states WorkItemState.ended_strings()
@@ -113,40 +112,6 @@ defmodule Matara.Work.Queries.WorkOrders do
     from work_order in query,
       left_join: root in assoc(work_order, :root_work_item),
       preload: [root_work_item: {root, ^root_preloads}]
-  end
-
-  def history(other_entries) do
-    entries =
-      from entry in WorkOrderHistoryEntry,
-        select: %{
-          seq: entry.seq,
-          work_order_id: entry.work_order_id,
-          work_item_id: entry.work_item_id,
-          at: entry.at,
-          kind: entry.kind,
-          actor: entry.actor,
-          from_state: entry.from_state,
-          to_state: entry.to_state,
-          detail: entry.detail
-        }
-
-    from(entry in subquery(union_all(entries, ^other_entries)))
-  end
-
-  def no_other_history_entries do
-    from entry in WorkOrderHistoryEntry,
-      where: false,
-      select: %{
-        seq: entry.seq,
-        work_order_id: entry.work_order_id,
-        work_item_id: entry.work_item_id,
-        at: entry.at,
-        kind: entry.kind,
-        actor: entry.actor,
-        from_state: entry.from_state,
-        to_state: entry.to_state,
-        detail: entry.detail
-      }
   end
 
   def where_kinds(query, nil, _other_kinds), do: {:ok, query}

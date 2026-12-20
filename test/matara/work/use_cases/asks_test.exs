@@ -350,7 +350,7 @@ defmodule Matara.Work.UseCases.AsksTest do
                     detail: %{"ask_id" => ^customer_ask_id}
                   }
                 ]
-              }} = CrossContext.list_history(submitter, order, %{"kind" => "ask_answered"})
+              }} = Work.list_history(submitter, order, %{"kind" => "ask_answered"})
 
       assert {:ok, %{id: another_ask}} =
                Work.post_ask(lead_runner, root, %{"text" => "When should it ship?"})
