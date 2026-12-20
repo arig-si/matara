@@ -229,7 +229,7 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
       resource(token, :post, "/floors", %{"name" => "Stateless Permissions Floor"})
 
     [%{"id" => revision}] = resource(token, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(token, :get, "/revisions/#{revision}/groups")
+    [%{"id" => group}] = resource(token, :get, "/revisions/#{revision}/station-groups")
 
     %{"id" => station} =
       resource(token, :post, "/revisions/#{revision}/stations", %{
@@ -238,7 +238,7 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
         "prompt" => "Do the work."
       })
 
-    resource(token, :patch, "/groups/#{group}", %{"root_station_id" => station})
+    resource(token, :patch, "/station-groups/#{group}", %{"root_station_id" => station})
     floor
   end
 

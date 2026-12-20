@@ -7,8 +7,6 @@ defmodule MataraWeb.Rest.Schemas do
   alias OpenApiSpex.Reference
   alias OpenApiSpex.Schema
 
-  @actions ~w(amend accept reject cancel change_budget retry)
-
   def components do
     item = item_fields()
     run = run_fields()
@@ -241,7 +239,6 @@ defmodule MataraWeb.Rest.Schemas do
   defp nullable_object(properties), do: properties |> object() |> nullable()
   def enum(values), do: %Schema{type: :string, enum: values}
 
-  def actions, do: @actions
   def run_state_value, do: enum(~w(running waiting suspended stopped crashed image_incompatible))
   def timestamp, do: %Schema{type: :string, format: :"date-time"}
 

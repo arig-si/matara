@@ -44,7 +44,7 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
   defp floor_with_order(owner, scope, runtime, tmp_dir, name) do
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => name})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
 
     %{"id" => station} =
       resource(owner, :post, "/revisions/#{revision}/stations", %{
@@ -52,7 +52,7 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
         "name" => "lead"
       })
 
-    resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => station})
+    resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => station})
 
     path = Path.join(tmp_dir, "#{name}.txt")
     File.write!(path, "#{name} input")

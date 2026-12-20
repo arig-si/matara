@@ -122,10 +122,10 @@ defmodule MataraWeb.Router do
         get "/floors/:id/revisions", RevisionController, :index
         patch "/revisions/:id", RevisionController, :update
         post "/revisions/:id/fork", RevisionController, :fork
-        get "/revisions/:id/groups", StationGroupController, :index
-        post "/revisions/:id/groups", StationGroupController, :create
-        patch "/groups/:id", StationGroupController, :update
-        delete "/groups/:id", StationGroupController, :delete
+        get "/revisions/:id/station-groups", StationGroupController, :index
+        post "/revisions/:id/station-groups", StationGroupController, :create
+        patch "/station-groups/:id", StationGroupController, :update
+        delete "/station-groups/:id", StationGroupController, :delete
         get "/revisions/:id/stations", StationController, :index
         post "/revisions/:id/stations", StationController, :create
         patch "/stations/:id", StationController, :update
@@ -143,7 +143,12 @@ defmodule MataraWeb.Router do
         get "/orders/:id/items", ItemController, :index
         get "/items/:id", ItemController, :show
         get "/items/:id/children", ItemController, :children
-        post "/items/:id/actions/:action", ItemController, :act
+        post "/items/:id/amend", ItemController, :amend
+        post "/items/:id/accept", ItemController, :accept
+        post "/items/:id/reject", ItemController, :reject
+        post "/items/:id/cancel", ItemController, :cancel
+        post "/items/:id/change-budget", ItemController, :change_budget
+        post "/items/:id/retry", ItemController, :retry
         post "/items/:item_id/blockers/:id/clear", BlockerController, :clear
         get "/orders/:id/asks", AskController, :index
         put "/asks/:id/answer", AskController, :answer
@@ -260,8 +265,8 @@ defmodule MataraWeb.Router do
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
     end
 
-    get "/floors/:id/files/:sha256", Rest.V1.FileController, :browser_show
-    get "/items/:id/transcript", Rest.V1.TranscriptController, :browser_show
+    get "/floors/:id/files/:sha256", Floors.FileController, :show
+    get "/items/:id/transcript", Work.TranscriptController, :show
     post "/users/update-password", UserSessionController, :update_password
   end
 

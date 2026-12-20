@@ -87,10 +87,12 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     unissued = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
     invalid = bearer(client, unissued)
     runtime = bearer(client, runtime_fixture(owner))
+    {runner_token, _path, _order, _item} = runner_fixture(owner, token)
+    runner = bearer(client, runner_token)
     session = client |> bearer(token) |> open_session(@path)
     [session_id] = Req.Request.get_header(session, "mcp-session-id")
 
-    for {denied, status} <- [{client, 401}, {invalid, 401}, {runtime, 403}] do
+    for {denied, status} <- [{client, 401}, {invalid, 401}, {runtime, 403}, {runner, 403}] do
       assert %{status: ^status} = initialize(denied, @path, @protocol)
 
       assert %{status: ^status} =
@@ -436,7 +438,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
       resource(token, :post, "/floors", %{"name" => "Runner MCP Transport Floor"})
 
     [%{"id" => revision}] = resource(token, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(token, :get, "/revisions/#{revision}/groups")
+    [%{"id" => group}] = resource(token, :get, "/revisions/#{revision}/station-groups")
 
     %{"id" => station} =
       resource(token, :post, "/revisions/#{revision}/stations", %{
@@ -445,7 +447,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
         "prompt" => "Do the work."
       })
 
-    resource(token, :patch, "/groups/#{group}", %{"root_station_id" => station})
+    resource(token, :patch, "/station-groups/#{group}", %{"root_station_id" => station})
 
     %{"id" => order, "root_item_id" => item} =
       resource(token, :post, "/orders", %{

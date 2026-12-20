@@ -2,7 +2,11 @@ defmodule MataraWeb.Rest.V1.TokenControllerTest do
   use MataraWeb.ConnCase, async: true
 
   import Matara.AcceptanceFixtures
+  import Matara.WorkbenchProvidersFixtures
   import OpenApiSpex.TestAssertions
+
+  alias Matara.Access.Tokens
+  alias Matara.WorkbenchProviders
 
   @invalid_attrs %{"kind" => nil}
 
@@ -24,6 +28,33 @@ defmodule MataraWeb.Rest.V1.TokenControllerTest do
     test "renders errors when data is invalid", %{conn: conn} do
       conn = post(conn, ~p"/rest/v1/tokens", JSON.encode!(@invalid_attrs))
       assert json_response(conn, 422)["errors"] != %{}
+    end
+
+    test "revokes the user's other bearer tokens", %{conn: conn, token: owner} do
+      viewer = user(:viewer)
+      attrs = %{"kind" => "user", "subject_id" => viewer.id}
+
+      conn = post(conn, ~p"/rest/v1/tokens", JSON.encode!(attrs))
+      assert %{"id" => previous_id, "token" => previous} = json_response(conn, 201)["data"]
+      legacy = user_token(viewer)
+      :ok = Tokens.subscribe(previous_id)
+      :ok = Tokens.subscribe(legacy.id)
+
+      conn = post(authorize(build_conn(), owner), ~p"/rest/v1/tokens", JSON.encode!(attrs))
+      assert %{"token" => replacement} = json_response(conn, 201)["data"]
+      assert_receive :token_revoked
+      assert_receive :token_revoked
+
+      for {token, status} <- [{previous, 401}, {legacy.token, 401}, {replacement, 200}] do
+        conn = get(authorize(build_conn(), token), ~p"/rest/v1/users/#{viewer.id}")
+        assert json_response(conn, status)
+      end
+    end
+
+    test "renders forbidden for an Admin" do
+      attrs = %{"kind" => "user", "subject_id" => user(:viewer).id}
+      conn = authorize(build_conn(), user_token(user(:admin)).token)
+      assert json_response(post(conn, ~p"/rest/v1/tokens", JSON.encode!(attrs)), 403)
     end
   end
 
@@ -51,6 +82,34 @@ defmodule MataraWeb.Rest.V1.TokenControllerTest do
       conn = delete(conn, ~p"/rest/v1/tokens/#{id}")
       assert json_response(conn, 404)
     end
+  end
+
+  describe "delete workbench provider token" do
+    setup [:create_workbench_provider_token]
+
+    test "deletes chosen token", %{conn: conn, provider: provider, provider_token: %{id: id}} do
+      conn = delete(conn, ~p"/rest/v1/tokens/#{id}")
+
+      assert json_response(conn, 200)["data"] ==
+               %{"id" => id, "kind" => "workbench_provider", "subject_id" => provider.id}
+
+      assert_operation_response(conn, "revoke_token")
+    end
+
+    test "renders forbidden for an Admin", %{provider_token: %{id: id}} do
+      conn = authorize(build_conn(), user_token(user(:admin)).token)
+      assert json_response(delete(conn, ~p"/rest/v1/tokens/#{id}"), 403)
+      assert {:ok, _} = Tokens.fetch(id)
+    end
+  end
+
+  defp create_workbench_provider_token(%{scope: scope}) do
+    provider = workbench_provider_fixture(scope)
+
+    {:ok, token} =
+      WorkbenchProviders.create_workbench_provider_token(scope, provider, %{"name" => "home-gpu"})
+
+    %{provider: provider, provider_token: token}
   end
 
   defp create_token(_) do

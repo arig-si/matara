@@ -22,8 +22,6 @@ defmodule MataraWeb.Rest.V1.FileController do
     FileTransfer.send_download(conn, CrossContext.fetch_floor_file(scope, id, sha256), sha256)
   end
 
-  def browser_show(conn, scope, params), do: show(conn, scope, params)
-
   def open_api_operation(:index) do
     parameters = [FileOperations.floor_id()]
     FileOperations.page(:list_files, parameters, FileOperations.file(), FileOperations.digest())
@@ -44,6 +42,4 @@ defmodule MataraWeb.Rest.V1.FileController do
     sha256 = Operations.path_parameter(:sha256, FileOperations.digest(), "Identifier")
     FileOperations.download(:download_file, [FileOperations.floor_id(), sha256])
   end
-
-  def open_api_operation(:browser_show), do: nil
 end

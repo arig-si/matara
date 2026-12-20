@@ -1,6 +1,7 @@
 defmodule MataraWeb.Rest.V1.WorkbenchProviderControllerTest do
   use MataraWeb.ConnCase, async: true
 
+  import Matara.AcceptanceFixtures
   import Matara.WorkbenchProvidersFixtures
   import OpenApiSpex.TestAssertions
 
@@ -15,6 +16,11 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderControllerTest do
       conn = get(conn, ~p"/rest/v1/workbench-providers")
       assert json_response(conn, 200)["data"] == []
       assert_operation_response(conn, "list_workbench_providers")
+    end
+
+    test "renders forbidden for an Admin" do
+      conn = authorize(build_conn(), user_token(user(:admin)).token)
+      assert json_response(get(conn, ~p"/rest/v1/workbench-providers"), 403)
     end
   end
 

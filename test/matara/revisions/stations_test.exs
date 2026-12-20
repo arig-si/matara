@@ -4,6 +4,7 @@ defmodule Matara.Revisions.StationsTest do
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.CrossContext
+  alias Matara.Floors
   alias Matara.Revisions
 
   @crm %{
@@ -11,6 +12,9 @@ defmodule Matara.Revisions.StationsTest do
     "url" => "http://host.docker.internal:8787/mcp",
     "headers" => %{"Authorization" => %{"secret" => "crm-token"}, "X-Tenant" => "acme"}
   }
+
+  @extensions %{"com.example.tickets" => %{"queues" => ["billing"], "escaped" => "\u0000"}}
+  @setup "mkdir -p ~/.config/tickets\n\nprintf ready\n"
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -20,6 +24,7 @@ defmodule Matara.Revisions.StationsTest do
 
     %{
       owner: owner,
+      floor: floor.id,
       attrs: %{
         "revision_id" => revision,
         "group_id" => group.id,
@@ -186,6 +191,196 @@ defmodule Matara.Revisions.StationsTest do
                })
 
       assert %{mcp_servers: [_]} = errors_on(changeset)
+    end
+  end
+
+  describe "update_station/3 with Extensions and setup" do
+    setup ctx do
+      attrs = Map.merge(ctx.attrs, %{"extensions" => @extensions, "setup" => @setup})
+      {:ok, station} = Revisions.create_station(ctx.owner, attrs)
+      %{station: station}
+    end
+
+    test "keeps the declarations through an update and a fork", ctx do
+      assert {:ok, %{extensions: @extensions, setup: @setup}} =
+               Revisions.update_station(ctx.owner, ctx.station, %{"job" => "Clerk"})
+
+      {:ok, fork} = Revisions.fork_revision(ctx.owner, ctx.attrs["revision_id"])
+
+      assert {:ok, %{data: [%{extensions: @extensions, setup: @setup}]}} =
+               Revisions.list_stations(ctx.owner, fork.id, %{})
+    end
+
+    test "refuses them with an effective remote Profile until they are cleared", ctx do
+      mixed = [profile("codex", true), profile("remote-acp", false)]
+
+      assert {:error, changeset} =
+               Revisions.update_station(ctx.owner, ctx.station, %{"profiles" => mixed})
+
+      assert %{extensions: [_], setup: [_]} = errors_on(changeset)
+
+      assert {:ok, %{extensions: extensions, setup: nil} = station} =
+               Revisions.update_station(ctx.owner, ctx.station, %{
+                 "profiles" => mixed,
+                 "extensions" => %{},
+                 "setup" => nil
+               })
+
+      assert extensions == %{}
+
+      assert {:error, changeset} =
+               Revisions.update_station(ctx.owner, station, %{"extensions" => %{}, "setup" => ""})
+
+      assert %{extensions: [_], setup: [_]} = errors_on(changeset)
+    end
+
+    test "with invalid declarations returns an error", ctx do
+      for {field, value} <- [
+            {:extensions, nil},
+            {:extensions, []},
+            {:extensions, %{"invalid" => %{}}},
+            {:extensions, %{"com.example.tickets" => []}},
+            {:setup, "a\u0000b"},
+            {:setup, 2}
+          ] do
+        assert {:error, changeset} =
+                 Revisions.update_station(ctx.owner, ctx.station, %{to_string(field) => value})
+
+        assert Map.has_key?(errors_on(changeset), field)
+      end
+    end
+  end
+
+  describe "list_extension_references/3" do
+    test "lists each referenced Extension once, in pages", ctx do
+      for {name, extensions} <- [
+            {"zz", %{"com.example.a" => %{}}},
+            {"aa", %{"com.example.z" => %{}, "com.example.tickets" => %{}}},
+            {"backup", @extensions}
+          ] do
+        attrs = Map.put(%{ctx.attrs | "name" => name}, "extensions", extensions)
+        {:ok, _} = Revisions.create_station(ctx.owner, attrs)
+      end
+
+      revision = ctx.attrs["revision_id"]
+
+      assert {:ok,
+              %{
+                data: [%{identifier: "com.example.a", registered: false}],
+                next_after: "com.example.a"
+              }} = Revisions.list_extension_references(ctx.owner, revision, %{"limit" => "1"})
+
+      assert {:ok,
+              %{
+                data: [
+                  %{identifier: "com.example.tickets", registered: false},
+                  %{identifier: "com.example.z", registered: false}
+                ],
+                next_after: nil
+              }} =
+               Revisions.list_extension_references(ctx.owner, revision, %{
+                 "after" => "com.example.a"
+               })
+    end
+  end
+
+  describe "a frozen Revision" do
+    setup ctx do
+      second = %{"name" => "another", "url" => "https://example.test?first=1"}
+      codex = Map.put(profile("codex", true), "harness_settings", %{"mode" => "agent"})
+      attrs = Map.merge(ctx.attrs, %{"mcp_servers" => [@crm, second], "profiles" => [codex]})
+      {:ok, station} = Revisions.create_station(ctx.owner, attrs)
+
+      {:ok, _} =
+        Repo.transact(fn ->
+          Revisions.freeze_for_order(ctx.owner, ctx.floor, ctx.attrs["revision_id"])
+        end)
+
+      %{station: station, second: Map.put(second, "headers", %{})}
+    end
+
+    test "keeps its Stations unchanged", ctx do
+      assert [@crm, ctx.second] == ctx.station.mcp_servers
+
+      assert {:error, changeset} =
+               Revisions.update_station(ctx.owner, ctx.station, %{"mcp_servers" => []})
+
+      assert %{revision: ["is frozen"]} = errors_on(changeset)
+    end
+
+    test "gives a Station's MCP server by name", ctx do
+      url = ctx.second["url"]
+
+      assert {:ok, %{floor_id: floor, url: ^url, headers: %{}}} =
+               Revisions.station_mcp_server(ctx.owner, ctx.station.id, "another")
+
+      assert floor == ctx.floor
+
+      assert {:error, :not_found} =
+               Revisions.station_mcp_server(ctx.owner, ctx.station.id, "unknown")
+    end
+
+    test "forks into a copy with its own Stations and Station Groups", ctx do
+      {:ok, fork} = Revisions.fork_revision(ctx.owner, ctx.attrs["revision_id"])
+      {:ok, %{data: [copy]}} = Revisions.list_stations(ctx.owner, fork.id, %{})
+      {:ok, %{data: [group]}} = Revisions.list_groups(ctx.owner, fork.id, %{})
+
+      refute copy.id == ctx.station.id
+      refute group.id == ctx.attrs["group_id"]
+      assert group.root_station_id == copy.id
+      assert copy.mcp_servers == ctx.station.mcp_servers
+      assert [%{harness_settings: %{"mode" => "agent"}}] = copy.profiles
+
+      assert {:ok, %{data: [%{name: "crm-token"}]}} =
+               Revisions.list_secret_references(ctx.owner, fork.id, %{})
+    end
+  end
+
+  describe "a Station with stored unsupported harness settings" do
+    setup ctx do
+      codex = Map.put(profile("codex", true), "harness_settings", %{"mode" => "agent"})
+      {:ok, station} = Revisions.create_station(ctx.owner, %{ctx.attrs | "profiles" => [codex]})
+      %{station: unsupported_settings_fixture(station.id), codex: codex}
+    end
+
+    test "cannot be read, forked or changed until its Profiles are replaced", ctx do
+      revision = ctx.attrs["revision_id"]
+
+      assert {:error, _} = Revisions.list_stations(ctx.owner, revision, %{})
+      assert {:error, _} = Revisions.fork_revision(ctx.owner, revision)
+      assert {:error, _} = Revisions.update_station(ctx.owner, ctx.station, %{"title" => "Sales"})
+
+      assert {:ok, station} =
+               Revisions.update_station(ctx.owner, ctx.station, %{"profiles" => [ctx.codex]})
+
+      assert [%{harness_settings: %{"mode" => "agent"}}] = station.profiles
+      assert {:ok, %{data: [_]}} = Revisions.list_stations(ctx.owner, revision, %{})
+      assert {:ok, %{number: 2}} = Revisions.fork_revision(ctx.owner, revision)
+    end
+  end
+
+  describe "list_secret_references/3" do
+    test "lists each referenced secret once and whether the Floor has it", ctx do
+      for name <- ["sales", "support"] do
+        attrs = Map.put(%{ctx.attrs | "name" => name}, "mcp_servers", [@crm])
+        {:ok, _} = Revisions.create_station(ctx.owner, attrs)
+      end
+
+      revision = ctx.attrs["revision_id"]
+
+      assert {:ok, %{data: [%{name: "crm-token", set: false}], next_after: nil}} =
+               Revisions.list_secret_references(ctx.owner, revision, %{"limit" => "1"})
+
+      {:ok, _} = Floors.set_secret(ctx.owner, ctx.floor, "crm-unused", "Bearer unused")
+      {:ok, _} = Floors.set_secret(ctx.owner, ctx.floor, "crm-token", "Bearer fixture")
+
+      assert {:ok, %{data: [%{name: "crm-token", set: true}]}} =
+               Revisions.list_secret_references(ctx.owner, revision, %{})
+
+      {:ok, fork} = Revisions.fork_revision(ctx.owner, revision)
+
+      assert {:ok, %{data: [%{name: "crm-token", set: true}]}} =
+               Revisions.list_secret_references(ctx.owner, fork.id, %{})
     end
   end
 

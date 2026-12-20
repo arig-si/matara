@@ -21,7 +21,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "CRM fixture"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
     stations = "/revisions/#{revision}/stations"
     secret_path = "/floors/#{floor}/secrets/crm-token"
     resource(owner, :put, secret_path, %{"value" => @secret})
@@ -61,7 +61,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
       )
 
     resource(owner, :post, stations, Map.put(attrs, "name", "peer"))
-    resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => lead})
+    resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => lead})
 
     %{"root_item_id" => id, "id" => order} =
       resource(owner, :post, "/orders", %{
@@ -365,7 +365,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
 
     try do
       assert_receive :waiting_for_disconnect, 2_000
-      resource(ctx.owner, :post, "/items/#{ctx.id}/actions/cancel", %{})
+      resource(ctx.owner, :post, "/items/#{ctx.id}/cancel", %{})
       Matara.WorkSubscribers.settle(ctx.subscribers)
 
       assert_receive {:upstream_disconnect, {:error, :closed}}, 2_000
@@ -395,7 +395,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
       assert {:ok, "HTTP/1.1 200 " <> _} = :gen_tcp.recv(client, 0, 2_000)
       assert_receive :waiting_for_disconnect, 2_000
       {:ok, _} = Work.act(scope, ctx.id, "return", %{"result" => "Done"})
-      resource(ctx.owner, :post, "/items/#{ctx.id}/actions/accept", %{})
+      resource(ctx.owner, :post, "/items/#{ctx.id}/accept", %{})
       Matara.WorkSubscribers.settle(ctx.subscribers)
 
       assert_receive {:upstream_disconnect, {:error, :closed}}, 2_000

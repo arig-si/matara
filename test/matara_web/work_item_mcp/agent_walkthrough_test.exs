@@ -16,12 +16,12 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Agent walkthrough"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
     stations = "/revisions/#{revision}/stations"
     attrs = %{"group_id" => group, "prompt" => "Do the work."}
     %{"id" => lead} = resource(owner, :post, stations, Map.put(attrs, "name", "lead"))
     resource(owner, :post, stations, Map.put(attrs, "name", "build"))
-    resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => lead})
+    resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => lead})
 
     %{"root_item_id" => item, "id" => order} =
       resource(owner, :post, "/orders", %{

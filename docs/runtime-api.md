@@ -42,7 +42,7 @@ too often, as the runner of the Work Item, and starts no new Run while it
 is open. The not-responding detail reports the count and the heartbeat
 threshold in seconds.
 A member or the customer may clear it through
-`POST /rest/v1/items/{id}/actions/retry`, which clears the Runtime's Blocker,
+`POST /rest/v1/items/{id}/retry`, which clears the Runtime's Blocker,
 or `POST /rest/v1/items/{id}/blockers/{blocker_id}/clear`.
 
 Provide `MATARA_URL`, `MATARA_RUN`,

@@ -18,8 +18,6 @@ defmodule MataraWeb.Rest.V1.TranscriptController do
     end
   end
 
-  def browser_show(conn, scope, params), do: show(conn, scope, params)
-
   def open_api_operation(:show) do
     attempt =
       Operation.parameter(
@@ -40,6 +38,4 @@ defmodule MataraWeb.Rest.V1.TranscriptController do
     operation = Operations.build_operation(:read_transcript, parameters, 200, response)
     %{operation | responses: Map.delete(operation.responses, 406)}
   end
-
-  def open_api_operation(:browser_show), do: nil
 end

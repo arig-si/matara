@@ -25,6 +25,8 @@ defmodule Matara.DataCase do
       import Ecto.Changeset
       import Ecto.Query
       import Matara.DataCase
+      import Matara.RevisionsFixtures
+      import Matara.RuntimeFixtures
       import Matara.WorkFixtures
 
       alias Matara.Repo

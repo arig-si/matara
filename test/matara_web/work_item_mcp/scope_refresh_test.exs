@@ -21,10 +21,10 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Scope refresh"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
     attrs = %{"group_id" => group, "prompt" => "Do the work.", "name" => "lead"}
     %{"id" => lead} = resource(owner, :post, "/revisions/#{revision}/stations", attrs)
-    resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => lead})
+    resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => lead})
 
     %{"root_item_id" => item} =
       resource(owner, :post, "/orders", %{

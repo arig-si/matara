@@ -13,6 +13,7 @@ defmodule Matara.AcceptanceFixtures do
   @endpoint MataraWeb.Endpoint
   @rest "/rest/v1"
   @runtime_api "/runtime/v1"
+  @item_commands ~w(/amend /accept /reject /cancel /change-budget /retry)
 
   def user(role) do
     user = Matara.AccountsFixtures.user_fixture()
@@ -34,6 +35,12 @@ defmodule Matara.AcceptanceFixtures do
   def runtime_fixture(user) do
     assert {:ok, %{token: token}} = Accounts.issue_runtime_token(user.email)
     token
+  end
+
+  def runner_token_fixture(runtime, work_item_id) do
+    runtime_resource(runtime, :post, "/items/#{work_item_id}/runner-token", %{"run" => 1})[
+      "token"
+    ]
   end
 
   def request(token, method, path, body \\ %{}), do: send_json(token, method, @rest <> path, body)
@@ -58,7 +65,9 @@ defmodule Matara.AcceptanceFixtures do
   end
 
   defp data(conn, method, path) do
-    status = if method == :post and not String.contains?(path, "/actions/"), do: 201, else: 200
+    status =
+      if method == :post and not String.ends_with?(path, @item_commands), do: 201, else: 200
+
     assert %{"data" => data} = json_response(conn, status)
     data
   end

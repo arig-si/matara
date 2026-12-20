@@ -184,6 +184,33 @@ defmodule Matara.Runtime.RunnersTest do
       assert {:error, :conflict} = running(ctx, 1)
     end
 
+    test "needs a positive Run and a bounded reason for an image rejection", ctx do
+      report = %{"value" => "image_incompatible", "run" => 3, "reason" => "Too old"}
+
+      for {field, attrs} <- [
+            {:run, Map.delete(report, "run")},
+            {:run, %{report | "run" => 0}},
+            {:run, %{report | "run" => "3"}},
+            {:reason, Map.delete(report, "reason")},
+            {:reason, %{report | "reason" => " \n"}},
+            {:reason, %{report | "reason" => String.duplicate("é", 2_001)}},
+            {:waiting_for, Map.put(report, "waiting_for", nil)},
+            {:crashes, Map.put(report, "crashes", 0)}
+          ] do
+        assert {:error, changeset} = Runtime.report_state(Scope.system(), ctx.root, attrs)
+        assert Map.has_key?(errors_on(changeset), field)
+      end
+    end
+
+    test "repeats an identical image rejection without a new event", ctx do
+      report = %{"value" => "image_incompatible", "run" => 1, "reason" => "Too old"}
+      assert {:ok, first} = Runtime.report_state(Scope.system(), ctx.root, report)
+      before = version(ctx.work_order)
+
+      assert {:ok, ^first} = Runtime.report_state(Scope.system(), ctx.root, report)
+      assert version(ctx.work_order) == before
+    end
+
     test "needs a Work Item and a valid report", ctx do
       assert_raise CastError, fn ->
         Runtime.report_state(Scope.system(), "nope", %{"value" => "running"})
@@ -228,6 +255,18 @@ defmodule Matara.Runtime.RunnersTest do
                Runtime.report_session(Scope.system(), ctx.root, %{"status" => "idle", "run" => 0})
 
       assert Runtime.setup_output(runner) == nil
+    end
+
+    test "reads a setup output that cannot be decrypted as nil", ctx do
+      assert {:ok, runner} =
+               Runtime.report_session(Scope.system(), ctx.root, %{
+                 "status" => "gave_up",
+                 "run" => 0,
+                 "reason" => "Setup failed",
+                 "setup_output" => "npm ERR!"
+               })
+
+      assert Runtime.setup_output(%{runner | setup_output_ciphertext: "corrupt"}) == nil
     end
 
     test "refuses a report of an earlier Run", ctx do

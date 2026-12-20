@@ -8,8 +8,6 @@ defmodule MataraWeb.Rest.V1.ItemController do
   alias Matara.Work
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
-  alias OpenApiSpex.Operation
-  alias OpenApiSpex.Schema
 
   plug :require_json_object
 
@@ -27,7 +25,14 @@ defmodule MataraWeb.Rest.V1.ItemController do
          do: render(conn, :children, page: page)
   end
 
-  def act(conn, scope, %{id: id, action: action}) do
+  def amend(conn, scope, params), do: act(conn, scope, params, "amend")
+  def accept(conn, scope, params), do: act(conn, scope, params, "accept")
+  def reject(conn, scope, params), do: act(conn, scope, params, "reject")
+  def cancel(conn, scope, params), do: act(conn, scope, params, "cancel")
+  def change_budget(conn, scope, params), do: act(conn, scope, params, "change_budget")
+  def retry(conn, scope, params), do: act(conn, scope, params, "retry")
+
+  defp act(conn, scope, %{id: id}, action) do
     with {:ok, item} <- CrossContext.act_on_item(scope, id, action, conn.body_params),
          do: render(conn, :item, item: item, run: Runtime.current_run(item.id))
   end
@@ -41,50 +46,66 @@ defmodule MataraWeb.Rest.V1.ItemController do
   def open_api_operation(:children),
     do: Operations.page(:list_children, "ChildAllocation", id: Schemas.work_item_id())
 
-  def open_api_operation(:act) do
-    action =
-      Operation.parameter(:action, :path, Schemas.enum(Schemas.actions()), "Work Item action",
-        required: true
-      )
+  def open_api_operation(:amend) do
+    command(
+      :amend_item,
+      object(
+        %{
+          reply: required_text(100_000),
+          title: required_text(1_000),
+          request: required_text(100_000),
+          acceptance: Schemas.text(100_000)
+        },
+        [:reply]
+      ),
+      "Amend takes reply and can change title, request, and acceptance."
+    )
+  end
 
-    description = """
-    Amend takes reply and can change title, request, and acceptance.
-    Reject takes reason. Cancel and retry take an optional reason.
-    Change budget takes a signed delta_nano.
-    Accept takes an empty object. Note takes text.
-    """
+  def open_api_operation(:accept),
+    do: command(:accept_item, object(%{}), "Accept takes an empty object.")
 
-    bodies = Schemas.actions() |> Enum.map(&action_body/1) |> Enum.uniq()
-    body = Operations.request_body(%Schema{type: :object, anyOf: bodies}, description)
+  def open_api_operation(:reject) do
+    command(:reject_item, object(%{reason: required_text(100_000)}), "Reject takes reason.")
+  end
 
+  def open_api_operation(:cancel) do
+    command(
+      :cancel_item,
+      object(%{reason: Schemas.nullable(Schemas.text(100_000))}, []),
+      "Cancel takes an optional reason."
+    )
+  end
+
+  def open_api_operation(:change_budget) do
+    command(
+      :change_item_budget,
+      object(%{delta_nano: Schemas.signed_integer()}),
+      "Change budget takes a signed delta_nano."
+    )
+  end
+
+  def open_api_operation(:retry) do
+    command(
+      :retry_item,
+      object(%{reason: Schemas.nullable(Schemas.text(100_000))}, []),
+      "Retry takes an optional reason."
+    )
+  end
+
+  defp command(name, schema, description) do
     response = Schemas.data_schema(Schemas.ref("Item"))
+    body = Operations.request_body(schema, description)
 
-    Operations.build(
-      :act,
-      Operations.path_parameters(id: Schemas.work_item_id()) ++ [action],
-      response,
-      200,
-      body
-    )
+    %{
+      Operations.build(
+        name,
+        Operations.path_parameters(id: Schemas.work_item_id()),
+        response,
+        200,
+        body
+      )
+      | description: description
+    }
   end
-
-  defp action_body("amend") do
-    object(
-      %{
-        reply: required_text(100_000),
-        title: required_text(1_000),
-        request: required_text(100_000),
-        acceptance: Schemas.text(100_000)
-      },
-      [:reply]
-    )
-  end
-
-  defp action_body("reject"), do: object(%{reason: required_text(100_000)})
-
-  defp action_body(action) when action in ["cancel", "retry"],
-    do: object(%{reason: Schemas.nullable(Schemas.text(100_000))}, [])
-
-  defp action_body("change_budget"), do: object(%{delta_nano: Schemas.signed_integer()})
-  defp action_body("accept"), do: object(%{})
 end

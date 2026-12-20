@@ -537,7 +537,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       tool,
       Map.put(attrs, "work_order_id", order.id),
       :post,
-      "/items/#{order.root_item_id}/actions/#{action}",
+      "/items/#{order.root_item_id}/#{String.replace(action, "_", "-")}",
       attrs
     )
   end
