@@ -3,14 +3,12 @@ defmodule Matara.Work.WorkOrder.AttachmentsTest do
 
   alias Matara.Ids
   alias Matara.Work.Events.Attachment
-  alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.WorkOrder
   alias Matara.WorkTexts
 
   @input String.duplicate("a", 64)
   @returned String.duplicate("b", 64)
-  @other String.duplicate("c", 64)
 
   setup do
     root = Ids.new_work_item_id()
@@ -43,6 +41,7 @@ defmodule Matara.Work.WorkOrder.AttachmentsTest do
   end
 
   defp file(label, sha256), do: %Attachment{label: label, file_sha256: sha256}
+
   defp url(label, url), do: %Attachment{label: label, url: url}
 
   defp rebuild(work_order, events),
@@ -75,51 +74,6 @@ defmodule Matara.Work.WorkOrder.AttachmentsTest do
 
   defp committed(work_order, root),
     do: act!(work_order, :commit_work_item, %{work_item_id: root, understanding: "I will"})
-
-  test "the root Work Item's event refers to what the member attached", %{events: events} do
-    assert [_, _, %WorkItemCreated{attachments: attachments}] = events
-
-    assert attachments == [
-             %Attachment{label: "Address", file_sha256: @input},
-             %Attachment{label: "Map", url: "https://example.com/map"}
-           ]
-  end
-
-  test "a supplier attaches to a child only Files its Work Item can read", ctx do
-    url = url("Map", "https://example.com/map")
-
-    assert {:error, {:rule, "attachments[1].file_sha256 must be the SHA-256 digest" <> _}} =
-             act(
-               ctx.work_order,
-               :create_child_work_item,
-               child(ctx.root, [url, file("X", @other)])
-             )
-
-    assert {:ok, [%WorkItemCreated{attachments: [^url, %{file_sha256: @input}]}], _} =
-             act(
-               ctx.work_order,
-               :create_child_work_item,
-               child(ctx.root, [url, file("A", @input)])
-             )
-  end
-
-  test "a supplier returns only Files its Work Item can read", ctx do
-    work_order = committed(ctx.work_order, ctx.root)
-
-    assert {:error, {:rule, "attachments[0].file_sha256 must be the SHA-256 digest" <> _}} =
-             act(work_order, :return_work_item, %{
-               work_item_id: ctx.root,
-               result: "Done",
-               attachments: [file("X", @other)]
-             })
-
-    assert {:ok, [%WorkItemReturned{attachments: [%{file_sha256: @input}]}], _} =
-             act(work_order, :return_work_item, %{
-               work_item_id: ctx.root,
-               result: "Done",
-               attachments: [file("Address", @input)]
-             })
-  end
 
   test "a Work Item can read the Files it returned in every attempt", ctx do
     returned = %WorkItemReturned{

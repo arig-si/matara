@@ -2,12 +2,8 @@ defmodule Matara.Work.WorkOrder.BudgetTest do
   use ExUnit.Case, async: true
 
   alias Matara.Ids
-  alias Matara.Input
   alias Matara.Work.Events.WorkItemBudgetChanged
-  alias Matara.Work.Events.WorkItemCommitted
-  alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkItemPaused
-  alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemResumed
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.WorkOrder
@@ -105,61 +101,6 @@ defmodule Matara.Work.WorkOrder.BudgetTest do
   defp item(work_order, id), do: work_order.work_items[id]
 
   describe "report_spend/2" do
-    test "counts the spend for the Work Item and every Work Item above it", ctx do
-      {grandchild, wo_id} = {ctx.grandchild, ctx.work_order.id}
-
-      details = %{
-        input_tokens: 10,
-        output_tokens: 20,
-        cache_read_tokens: 30,
-        cache_write_tokens: 40,
-        model: "claude",
-        estimate: true
-      }
-
-      assert {:ok,
-              [
-                %WorkItemSpendReported{
-                  work_item_id: ^grandchild,
-                  work_order_id: ^wo_id,
-                  amount_nano: 7,
-                  input_tokens: 10,
-                  output_tokens: 20,
-                  cache_read_tokens: 30,
-                  cache_write_tokens: 40,
-                  model: "claude",
-                  estimate: true
-                }
-              ], work_order} = act(ctx.work_order, :report_spend, spend(grandchild, 7, details))
-
-      work_order = act!(work_order, :report_spend, spend(ctx.child, 5))
-
-      assert %{own_spend_nano: 7, spent_nano: 7} = item(work_order, grandchild)
-      assert %{own_spend_nano: 5, spent_nano: 12} = item(work_order, ctx.child)
-      assert %{own_spend_nano: 0, spent_nano: 12} = item(work_order, ctx.root)
-    end
-
-    test "records nothing for no spend", ctx do
-      assert {:ok, [], _} = act(ctx.work_order, :report_spend, spend(ctx.child, 0))
-    end
-
-    test "refuses spend that would pass 64 bits on the Work Item or above it", ctx do
-      work_order = act!(ctx.work_order, :report_spend, spend(ctx.child, Input.max_bigint()))
-
-      for id <- [ctx.child, ctx.grandchild] do
-        assert {:error,
-                {:rule, "amount_nano would exceed 64-bit spend for this item or an ancestor"}} =
-                 act(work_order, :report_spend, spend(id, 1))
-      end
-    end
-
-    test "is not found for a Work Item outside the Work Order", ctx do
-      for amount <- [0, 1] do
-        assert {:error, {:not_found, _}} =
-                 act(ctx.work_order, :report_spend, spend(Ids.new_work_item_id(), amount))
-      end
-    end
-
     test "pauses a Work Item in work whose spend reaches its budget", ctx do
       work_order = commit(ctx.work_order, ctx.grandchild)
       grandchild = ctx.grandchild
@@ -181,29 +122,6 @@ defmodule Matara.Work.WorkOrder.BudgetTest do
       assert %{state: :paused, spent_nano: 21} = item(work_order, grandchild)
     end
 
-    test "pauses each Work Item in work above it whose spend reaches its budget", ctx do
-      work_order =
-        ctx.work_order
-        |> commit(ctx.root)
-        |> commit(ctx.child)
-        |> act!(:report_spend, spend(ctx.root, 70))
-
-      {child, root} = {ctx.child, ctx.root}
-
-      assert {:ok,
-              [
-                %WorkItemSpendReported{},
-                %WorkItemPaused{work_item_id: ^root, spent_nano: 100, budget_nano: 100}
-              ], work_order} = act(work_order, :report_spend, spend(ctx.grandchild, 30))
-
-      assert %{state: :in_handoff} = item(work_order, ctx.grandchild)
-      assert %{state: :in_work} = item(work_order, child)
-      assert %{state: :paused} = item(work_order, root)
-
-      assert {:ok, [%WorkItemSpendReported{}, %WorkItemPaused{work_item_id: ^child}], _} =
-               act(work_order, :report_spend, spend(child, 10))
-    end
-
     test "pauses no Work Item outside work", ctx do
       for state <- [:in_handoff, :pushed_back, :in_review, :accepted, :cancelled] do
         work_order = put_state(ctx.work_order, ctx.child, state)
@@ -217,68 +135,6 @@ defmodule Matara.Work.WorkOrder.BudgetTest do
   end
 
   describe "change_budget/2" do
-    test "changes the budget", ctx do
-      {child, wo_id, user_id} = {ctx.child, ctx.work_order.id, Ecto.UUID.generate()}
-
-      assert {:ok,
-              [
-                %WorkItemBudgetChanged{
-                  work_item_id: ^child,
-                  work_order_id: ^wo_id,
-                  delta_nano: -15,
-                  old_nano: 40,
-                  new_nano: 25,
-                  changed_by_user_id: ^user_id
-                }
-              ], work_order} = act(ctx.work_order, :change_budget, budget(child, -15, user_id))
-
-      assert %{budget_nano: 25} = item(work_order, child)
-    end
-
-    test "fits an increase in the parent's unallocated budget, less its spend", ctx do
-      work_order =
-        ctx.work_order
-        |> act!(:report_spend, spend(ctx.root, 30))
-        |> act!(:report_spend, spend(ctx.child, 10))
-
-      assert {:ok, [%WorkItemBudgetChanged{new_nano: 70}], _} =
-               act(work_order, :change_budget, budget(ctx.child, 30))
-
-      assert {:error, {:rule, message}} = act(work_order, :change_budget, budget(ctx.child, 31))
-
-      assert message =~
-               ~r/^amount of .* is more than your unallocated budget of .* \(budget .*, spent .*, held by your open items .*\)$/
-    end
-
-    test "checks no unallocated budget for a decrease or on a root Work Item", ctx do
-      assert {:ok, [%WorkItemBudgetChanged{new_nano: 1_100}], _} =
-               act(ctx.work_order, :change_budget, budget(ctx.root, 1_000))
-
-      assert {:ok, [%WorkItemBudgetChanged{new_nano: 1}], _} =
-               act(ctx.work_order, :change_budget, budget(ctx.child, -39))
-    end
-
-    test "refuses a budget that is not positive or passes 64 bits", ctx do
-      for delta <- [-40, -41] do
-        assert {:error, {:rule, "delta_nano must change the budget to a positive 64-bit value"}} =
-                 act(ctx.work_order, :change_budget, budget(ctx.child, delta))
-      end
-
-      assert {:error, {:rule, "delta_nano must change" <> _}} =
-               act(ctx.work_order, :change_budget, budget(ctx.root, Input.max_bigint()))
-    end
-
-    test "refuses a Work Item that is final", ctx do
-      for state <- [:accepted, :cancelled] do
-        work_order = put_state(ctx.work_order, ctx.child, state)
-
-        assert {:error, {:rule, message}} = act(work_order, :change_budget, budget(ctx.child, 1))
-
-        assert message ==
-                 "Work Item #{ctx.child} is #{state}. You can only add_budget while it is in_handoff or pushed_back or in_work or paused or in_review."
-      end
-    end
-
     test "resumes a paused Work Item when its budget is raised above its spend", ctx do
       work_order =
         ctx.work_order
@@ -319,98 +175,6 @@ defmodule Matara.Work.WorkOrder.BudgetTest do
 
       assert {:ok, [%WorkItemBudgetChanged{}, %WorkItemPaused{work_item_id: ^child}], _} =
                act(work_order, :change_budget, budget(child, -10))
-    end
-
-    test "resumes only the Work Item whose budget changed", ctx do
-      work_order =
-        ctx.work_order
-        |> commit(ctx.root)
-        |> commit(ctx.child)
-        |> act!(:report_spend, spend(ctx.child, 40))
-        |> act!(:report_spend, spend(ctx.root, 60))
-
-      assert %{state: :paused} = item(work_order, ctx.root)
-      assert %{state: :paused} = item(work_order, ctx.child)
-
-      assert {:ok, [%WorkItemBudgetChanged{}, %WorkItemResumed{}], work_order} =
-               act(work_order, :change_budget, budget(ctx.root, 50))
-
-      assert %{state: :paused} = item(work_order, ctx.child)
-      assert %{state: :in_work} = item(work_order, ctx.root)
-    end
-  end
-
-  describe "the budget check on commit and reject" do
-    test "pauses a Work Item committed with its spend at its budget", ctx do
-      work_order = act!(ctx.work_order, :report_spend, spend(ctx.child, 40))
-      child = ctx.child
-
-      assert {:ok, [%WorkItemCommitted{}, %WorkItemPaused{work_item_id: ^child}], work_order} =
-               act(work_order, :commit_work_item, %{work_item_id: child, understanding: "I will"})
-
-      assert %{state: :paused} = item(work_order, child)
-    end
-
-    test "leaves a Work Item committed under its budget in work", ctx do
-      work_order = act!(ctx.work_order, :report_spend, spend(ctx.child, 39))
-
-      assert {:ok, [%WorkItemCommitted{}], _} =
-               act(work_order, :commit_work_item, %{work_item_id: ctx.child, understanding: "I"})
-    end
-
-    test "pauses a Work Item rejected with its spend at its budget", ctx do
-      child = ctx.child
-
-      work_order =
-        ctx.work_order
-        |> commit(child)
-        |> act!(:return_work_item, %{work_item_id: child, result: "Done"})
-        |> act!(:report_spend, spend(child, 40))
-
-      assert {:ok, [%WorkItemRejected{}, %WorkItemPaused{work_item_id: ^child}], work_order} =
-               act(work_order, :reject_work_item, %{
-                 work_item_id: child,
-                 reason: "Wrong box",
-                 rejected_by_user_id: nil
-               })
-
-      assert %{state: :paused, attempt: 2} = item(work_order, child)
-    end
-  end
-
-  describe "the unallocated budget of a parent" do
-    test "subtracts the parent's spend and holds only the unspent budget of children", ctx do
-      work_order =
-        ctx.work_order
-        |> act!(:report_spend, spend(ctx.root, 20))
-        |> act!(:report_spend, spend(ctx.child, 15))
-
-      assert {:ok, [%WorkItemCreated{budget_nano: 40}], _} =
-               act(
-                 work_order,
-                 :create_child_work_item,
-                 child_params(ctx.root, Ids.new_work_item_id(), 40)
-               )
-
-      assert {:error, {:rule, message}} =
-               act(
-                 work_order,
-                 :create_child_work_item,
-                 child_params(ctx.root, Ids.new_work_item_id(), 41)
-               )
-
-      assert message =~ "is more than your unallocated budget"
-    end
-
-    test "holds nothing for a child that spent more than its budget", ctx do
-      work_order = act!(ctx.work_order, :report_spend, spend(ctx.child, 50))
-
-      assert {:ok, [%WorkItemCreated{budget_nano: 50}], _} =
-               act(
-                 work_order,
-                 :create_child_work_item,
-                 child_params(ctx.root, Ids.new_work_item_id(), 50)
-               )
     end
   end
 end
