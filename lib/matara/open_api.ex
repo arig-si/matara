@@ -37,6 +37,12 @@ defmodule Matara.OpenApi do
 
   def free_object, do: %Schema{type: :object, additionalProperties: true}
 
+  def key, do: %Schema{type: :string, minLength: 1, maxLength: 64, pattern: "^[a-z][a-z0-9-]*$"}
+  def keys(max), do: %Schema{type: :array, items: key(), maxItems: max, uniqueItems: true}
+
+  def configuration_object,
+    do: %Schema{type: :object, description: "Opaque JSON object of up to 65,536 bytes."}
+
   def uuid, do: %Schema{type: :string, format: :uuid}
   def boolean, do: %Schema{type: :boolean}
   def text, do: %Schema{type: :string}

@@ -7636,6 +7636,10 @@ components:
         - default_revision_id
     FloorSecret:
       additionalProperties: false
+      description: A secret stored on a Floor. Its value is never shown.
+      example:
+        last_set_at: "2020-04-20T16:20:00Z"
+        name: a
       properties:
         last_set_at:
           format: date-time
@@ -7645,10 +7649,15 @@ components:
           minLength: 1
           pattern: ^[a-z][a-z0-9-]*$
           type: string
+      readOnly: true
       required:
-        - last_set_at
         - name
+        - last_set_at
+      title: FloorSecretResponse
       type: object
+      x-order:
+        - name
+        - last_set_at
     IssuedToken:
       additionalProperties: false
       properties:
@@ -7686,6 +7695,16 @@ components:
       type: object
     Profile:
       additionalProperties: false
+      description: A way a Station's agent can run.
+      example:
+        cost_hint: ""
+        effort: ""
+        harness: a
+        harness_settings: {}
+        model: a
+        name: a
+        recommended: false
+        when: a
       properties:
         cost_hint:
           maxLength: 200
@@ -7717,15 +7736,26 @@ components:
           maxLength: 500
           minLength: 1
           type: string
+      readOnly: true
       required:
-        - cost_hint
-        - effort
+        - name
         - harness
         - model
-        - name
-        - recommended
         - when
+        - effort
+        - cost_hint
+        - recommended
+      title: ProfileResponse
       type: object
+      x-order:
+        - name
+        - harness
+        - model
+        - when
+        - effort
+        - cost_hint
+        - recommended
+        - harness_settings
     RegisterExtension:
       additionalProperties: false
       properties:
@@ -7736,6 +7766,16 @@ components:
       type: object
     Revision:
       additionalProperties: false
+      description: A version of a Floor's configuration.
+      example:
+        floor_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        frozen: false
+        handoff_rounds: 0
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        load_on_start:
+          - a
+        number: 1
+        runtime: {}
       properties:
         floor_id:
           format: uuid
@@ -7767,17 +7807,31 @@ components:
         runtime:
           description: Opaque JSON object of up to 65,536 bytes.
           type: object
+      readOnly: true
       required:
-        - floor_id
-        - frozen
-        - handoff_rounds
         - id
-        - load_on_start
+        - floor_id
         - number
+        - frozen
         - runtime
+        - handoff_rounds
+        - load_on_start
+      title: RevisionResponse
       type: object
+      x-order:
+        - id
+        - floor_id
+        - number
+        - frozen
+        - runtime
+        - handoff_rounds
+        - load_on_start
     SecretReferenceStatus:
       additionalProperties: false
+      description: A secret a Revision refers to, and whether its Floor has it set.
+      example:
+        name: a
+        set: false
       properties:
         name:
           maxLength: 64
@@ -7786,10 +7840,15 @@ components:
           type: string
         set:
           type: boolean
+      readOnly: true
       required:
         - name
         - set
+      title: SecretReferenceStatusResponse
       type: object
+      x-order:
+        - name
+        - set
     SetFloorSecret:
       additionalProperties: false
       properties:
@@ -7804,6 +7863,33 @@ components:
       type: object
     Station:
       additionalProperties: false
+      description: A role in a Revision that does Work Items.
+      example:
+        extensions: {}
+        group_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        job: ""
+        mcp_servers:
+          - headers: {}
+            name: a
+            url: ""
+        name: a
+        position: 0
+        profiles:
+          - cost_hint: ""
+            effort: ""
+            harness: a
+            harness_settings: {}
+            model: a
+            name: a
+            recommended: false
+            when: a
+        prompt: ""
+        revision_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        setup: ""
+        skills:
+          - a
+        title: ""
       properties:
         extensions:
           additionalProperties:
@@ -7892,20 +7978,36 @@ components:
           maxLength: 200
           nullable: true
           type: string
+      readOnly: true
       required:
-        - extensions
-        - group_id
         - id
-        - job
-        - mcp_servers
-        - name
-        - position
-        - profiles
         - revision_id
-        - setup
-        - skills
+        - group_id
+        - name
         - title
+        - job
+        - position
+        - skills
+        - mcp_servers
+        - extensions
+        - setup
+        - profiles
+      title: StationResponse
       type: object
+      x-order:
+        - id
+        - revision_id
+        - group_id
+        - name
+        - title
+        - job
+        - prompt
+        - position
+        - skills
+        - mcp_servers
+        - extensions
+        - setup
+        - profiles
     StationGroup:
       additionalProperties: false
       description: A node in a Revision's tree that contains Stations.

@@ -3,6 +3,7 @@ defmodule MataraWeb.Rest.V1.StationController do
 
   import MataraWeb.Rest.Operations, only: [write: 4, write: 5]
 
+  alias Matara.OpenApiSchema.StationResponse
   alias Matara.Revisions
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -10,7 +11,8 @@ defmodule MataraWeb.Rest.V1.StationController do
   plug :require_json_object when action not in [:create, :update]
 
   def index(conn, scope, %{id: id} = params),
-    do: respond(conn, Revisions.list_stations(scope, id, page_params(params)))
+    do:
+      respond(conn, Revisions.list_stations(scope, id, page_params(params)), :ok, StationResponse)
 
   def create(conn, scope, %{id: id}) do
     with_private_body(conn, fn conn, attrs ->
@@ -18,7 +20,7 @@ defmodule MataraWeb.Rest.V1.StationController do
       attrs = Map.put(attrs, "revision_id", revision.id)
 
       with {:ok, station} <- Revisions.create_station(scope, attrs),
-           do: conn |> put_status(:created) |> render(:show, station: station)
+           do: respond(conn, {:ok, station}, :created, StationResponse)
     end)
   end
 
@@ -27,7 +29,7 @@ defmodule MataraWeb.Rest.V1.StationController do
       station = Revisions.get_station!(scope, id)
 
       with {:ok, station} <- Revisions.update_station(scope, station, attrs),
-           do: render(conn, :show, station: station)
+           do: respond(conn, {:ok, station}, :ok, StationResponse)
     end)
   end
 
@@ -35,7 +37,7 @@ defmodule MataraWeb.Rest.V1.StationController do
     station = Revisions.get_station!(scope, id)
 
     with {:ok, station} <- Revisions.delete_station(scope, station),
-         do: render(conn, :show, station: station)
+         do: respond(conn, {:ok, station}, :ok, StationResponse)
   end
 
   def open_api_operation(:index) do
@@ -54,12 +56,12 @@ defmodule MataraWeb.Rest.V1.StationController do
   end
 
   def open_api_operation(:create) do
-    schema = Schemas.object(Schemas.station_fields(), [:group_id, :name])
+    schema = Schemas.object(Schemas.station_input(), [:group_id, :name])
     write(:create_station, "Station", [:id], schema, status: 201)
   end
 
   def open_api_operation(:update),
-    do: write(:update_station, "Station", [:id], Schemas.object(Schemas.station_fields(), []))
+    do: write(:update_station, "Station", [:id], Schemas.object(Schemas.station_input(), []))
 
   def open_api_operation(:delete) do
     write(:delete_station, "Station", [:id], nil,

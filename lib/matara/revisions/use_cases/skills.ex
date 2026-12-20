@@ -16,6 +16,7 @@ defmodule Matara.Revisions.UseCases.Skills do
   alias Matara.Revisions.Revision
   alias Matara.Revisions.Skill
   alias Matara.Revisions.Station
+  alias Matara.Revisions.StationSetup
   alias Matara.Revisions.UseCases
 
   @key ~r/\A[a-z][a-z0-9-]{0,63}\z/
@@ -108,7 +109,7 @@ defmodule Matara.Revisions.UseCases.Skills do
 
       if Enum.all?(station.skills, &Map.has_key?(archives, &1)) do
         {:ok,
-         %{
+         %StationSetup{
            station_id: station.id,
            floor_revision_id: revision.id,
            load_on_start: revision.load_on_start,

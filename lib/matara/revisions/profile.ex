@@ -1,6 +1,7 @@
 defmodule Matara.Revisions.Profile do
   @moduledoc false
   use Matara.Schema
+  use Matara.OpenApi
 
   import Ecto.Changeset
   import Matara.Configuration
@@ -19,6 +20,24 @@ defmodule Matara.Revisions.Profile do
     field :recommended, :boolean, default: false
     field :harness_settings, :map, default: %{}
   end
+
+  open_api_property(key: :name, schema: key())
+  open_api_property(key: :harness, schema: required_text(64))
+  open_api_property(key: :model, schema: required_text(200))
+  open_api_property(key: :when, schema: required_text(500))
+  open_api_property(key: :effort, schema: nullable(text(32)))
+  open_api_property(key: :cost_hint, schema: nullable(text(200)))
+  open_api_property(key: :recommended, schema: boolean())
+  open_api_property(key: :harness_settings, schema: configuration_object())
+
+  @fields ~w(name harness model when effort cost_hint recommended harness_settings)a
+
+  open_api_schema(
+    title: "Profile",
+    description: "A way a Station's agent can run.",
+    properties: @fields,
+    required: @fields -- [:harness_settings]
+  )
 
   def changeset(profile, attrs) do
     profile

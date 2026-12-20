@@ -1,6 +1,7 @@
 defmodule Matara.Revisions.Revision do
   @moduledoc false
   use Matara.Schema
+  use Matara.OpenApi
 
   import Ecto.Changeset
   import Matara.Configuration
@@ -17,6 +18,23 @@ defmodule Matara.Revisions.Revision do
     has_many :groups, Matara.Revisions.StationGroup, preload_order: [:position, :name, :id]
     has_many :skills, Matara.Revisions.Skill, preload_order: [:name]
   end
+
+  open_api_property(key: :id, schema: uuid())
+  open_api_property(key: :floor_id, schema: uuid())
+  open_api_property(key: :number, schema: integer(1))
+  open_api_property(key: :frozen, schema: boolean())
+  open_api_property(key: :runtime, schema: configuration_object())
+  open_api_property(key: :handoff_rounds, schema: integer(0))
+  open_api_property(key: :load_on_start, schema: keys(25))
+
+  @fields ~w(id floor_id number frozen runtime handoff_rounds load_on_start)a
+
+  open_api_schema(
+    title: "Revision",
+    description: "A version of a Floor's configuration.",
+    properties: @fields,
+    required: @fields
+  )
 
   def changeset(revision, attrs) do
     revision
