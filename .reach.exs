@@ -9,6 +9,7 @@
       "Matara.Text",
       "Matara.OpenApi",
       "TypeID",
+      "ExOpenApiUtils.Mapper.TypeID",
       "Matara.Input",
       "Matara.Configuration",
       "Matara.Money",
