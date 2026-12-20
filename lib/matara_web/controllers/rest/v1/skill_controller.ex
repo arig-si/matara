@@ -4,26 +4,17 @@ defmodule MataraWeb.Rest.V1.SkillController do
   import MataraWeb.Rest.FileOperations, only: [key: 0, skill: 0]
   import MataraWeb.Rest.FileTransfer, only: [parse_upload: 2]
 
-  alias Matara.Input
   alias Matara.Revisions
-  alias MataraWeb.Rest.Errors
   alias MataraWeb.Rest.FileOperations
   alias MataraWeb.Rest.FileTransfer
   alias MataraWeb.Rest.Operations
 
   plug :parse_upload when action == :create
 
-  def action(conn, _opts) do
-    case Input.parse_uuid(conn.path_params["id"]) do
-      {:ok, id} -> apply(__MODULE__, action_name(conn), [conn, conn.assigns.current_scope, id])
-      :error -> Errors.invalid(conn, %{id: ["is invalid"]})
-    end
-  end
+  def index(conn, scope, %{id: id} = params),
+    do: respond(conn, Revisions.list_skills(scope, id, page_params(params)))
 
-  def index(conn, scope, id),
-    do: respond(conn, Revisions.list_skills(scope, id, page_params(conn.query_params)))
-
-  def create(conn, scope, id) do
+  def create(conn, scope, %{id: id}) do
     revision = Revisions.get_revision!(scope, id)
 
     attrs = %{
@@ -38,14 +29,14 @@ defmodule MataraWeb.Rest.V1.SkillController do
     end
   end
 
-  def show(conn, scope, id) do
+  def show(conn, scope, %{id: id}) do
     name = conn.path_params["name"]
     skill = Revisions.get_skill!(scope, id, name)
     file = %{Revisions.get_skill_file!(scope, skill) | media_type: "application/gzip"}
     FileTransfer.send_download(conn, {:ok, file}, name <> ".tar.gz")
   end
 
-  def delete(conn, scope, id) do
+  def delete(conn, scope, %{id: id}) do
     skill = Revisions.get_skill!(scope, id, conn.path_params["name"])
     # Deleting the Skill removes its File, so the File is read first.
     file = Revisions.get_skill_file!(scope, skill)

@@ -30,6 +30,21 @@ defmodule MataraWeb.Rest.AccountsFloorsTest do
     assert {:ok, _} = OpenApiSpex.cast_value(data, schema, spec)
   end
 
+  test "a malformed id receives the same 400 on Skill, File and Floor routes" do
+    {_, token} = owner_fixture()
+
+    for {method, path} <- [
+          {:get, "/revisions/not-an-id/skills"},
+          {:get, "/floors/not-an-id/files"},
+          {:patch, "/floors/not-an-id"}
+        ] do
+      assert {400, _headers, body} =
+               assert_error_sent(400, fn -> request(token, method, path, %{"name" => "x"}) end)
+
+      assert %{"errors" => %{"detail" => "Bad Request"}} = JSON.decode!(body)
+    end
+  end
+
   test "invalid query encoding and unsupported Accept receive JSON errors" do
     {_, token} = owner_fixture()
 
