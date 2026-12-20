@@ -1,8 +1,9 @@
 defmodule Matara.Floors.Floor do
   @moduledoc false
-  use ExOpenApiUtils
   use Matara.Schema
+  use Matara.OpenApi
 
+  import Ecto.Changeset
   import Matara.Configuration
 
   alias Matara.Text

@@ -962,8 +962,10 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       assert %{state: "in_review", returned_attempt: 1, attachments: attachments} =
                item(customer, root)
 
-      assert [%{label: "Result", url: "https://example.com/result"}] =
-               for(%{kind: "returned", attempt: 1} = attachment <- attachments, do: attachment)
+      assert [
+               %{kind: "input", attempt: 1, label: "Scope"},
+               %{kind: "returned", attempt: 1, label: "Result", url: "https://example.com/result"}
+             ] = Enum.sort_by(attachments, & &1.kind)
 
       assert {:ok, _} = Work.act(customer, root, "reject", %{"reason" => "One more pass"})
 

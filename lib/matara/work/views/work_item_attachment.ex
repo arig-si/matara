@@ -1,10 +1,9 @@
 defmodule Matara.Work.Views.WorkItemAttachment do
   @moduledoc false
 
-  use Ecto.Schema
+  use Matara.Schema, :view
+  use Matara.OpenApi
 
-  alias Ecto.Multi
-  alias Matara.Ids
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkItemReturned
 
@@ -23,6 +22,25 @@ defmodule Matara.Work.Views.WorkItemAttachment do
     field :url, :string
     field :file_sha256, :string
   end
+
+  open_api_property(key: :label, schema: required_text(200))
+
+  open_api_property(
+    key: :url,
+    schema: %{text(2_048) | format: :uri, description: "An absolute HTTP or HTTPS URL."}
+  )
+
+  open_api_property(
+    key: :file_sha256,
+    schema: %{text() | minLength: 64, maxLength: 64, pattern: "^[0-9a-f]{64}$"}
+  )
+
+  open_api_schema(
+    title: "WorkItemAttachment",
+    description: "A labelled URL or File given to a Work Item.",
+    properties: [:label, :url, :file_sha256],
+    required: [:label]
+  )
 
   def project(multi, %WorkItemCreated{} = event),
     do: insert(multi, event, event.attachments, "input", 1)

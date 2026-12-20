@@ -26,7 +26,7 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
     %{"id" => lead} = resource(owner, :post, "/revisions/#{revision}/stations", attrs)
     resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => lead})
 
-    %{"root_item_id" => item} =
+    %{"root_work_item_id" => item} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
         "title" => "Scope refresh",

@@ -4,7 +4,6 @@ defmodule MataraWeb.Rest.V1.ItemController do
   import MataraWeb.Rest.Schemas, only: [object: 1, object: 2, required_text: 1]
 
   alias Matara.CrossContext
-  alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -12,13 +11,11 @@ defmodule MataraWeb.Rest.V1.ItemController do
   plug :require_json_object
 
   def index(conn, scope, %{id: id} = params) do
-    with {:ok, page} <- CrossContext.list_work_item_statuses(scope, id, page_params(params)),
+    with {:ok, page} <- Work.list_work_items(scope, id, page_params(params)),
          do: render(conn, :index, page: page)
   end
 
-  def show(conn, scope, %{id: id}) do
-    render(conn, :show, status: CrossContext.get_work_item_status!(scope, id))
-  end
+  def show(conn, scope, %{id: id}), do: render(conn, :show, item: Work.get_work_item!(scope, id))
 
   def children(conn, scope, %{id: id} = params) do
     with {:ok, page} <- Work.list_children(scope, id, page_params(params)),
@@ -34,17 +31,17 @@ defmodule MataraWeb.Rest.V1.ItemController do
 
   defp act(conn, scope, %{id: id}, action) do
     with {:ok, item} <- CrossContext.act_on_item(scope, id, action, conn.body_params),
-         do: render(conn, :item, item: item, run: Runtime.current_run(item.id))
+         do: render(conn, :item, item: item)
   end
 
   def open_api_operation(:index),
-    do: Operations.page(:list_items, "ItemListEntry", id: Schemas.work_order_id())
+    do: Operations.page(:list_items, "WorkItemListEntry", id: Schemas.work_order_id())
 
   def open_api_operation(:show),
-    do: Operations.read(:get_item, "ItemDetail", id: Schemas.work_item_id())
+    do: Operations.read(:get_item, "WorkItemDetail", id: Schemas.work_item_id())
 
   def open_api_operation(:children),
-    do: Operations.page(:list_children, "ChildAllocation", id: Schemas.work_item_id())
+    do: Operations.page(:list_children, "ChildWorkItem", id: Schemas.work_item_id())
 
   def open_api_operation(:amend) do
     command(
@@ -94,7 +91,7 @@ defmodule MataraWeb.Rest.V1.ItemController do
   end
 
   defp command(name, schema, description) do
-    response = Schemas.data_schema(Schemas.ref("Item"))
+    response = Schemas.data_schema(Schemas.ref("WorkItem"))
     body = Operations.request_body(schema, description)
 
     %{

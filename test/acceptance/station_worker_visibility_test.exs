@@ -67,7 +67,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
 
     resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => first})
 
-    %{"root_item_id" => root} =
+    %{"root_work_item_id" => root} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor_id,
         "revision_id" => revision,

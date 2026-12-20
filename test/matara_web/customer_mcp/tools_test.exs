@@ -1,6 +1,8 @@
 defmodule MataraWeb.CustomerMcp.ToolsTest do
   use Matara.DataCase, async: true
 
+  import MataraWeb.Rest.ViewHelpers, only: [render: 2]
+
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.ByID
@@ -8,6 +10,8 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   alias Matara.Files.File
   alias Matara.Floors.FloorFile
   alias Matara.Ids
+  alias Matara.OpenApiSchema.WorkItemDetailResponse
+  alias Matara.OpenApiSchema.WorkOrderResponse
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.WorkSubscribers
@@ -181,7 +185,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       title = String.duplicate("e\u0301", 1_000)
       attrs = Map.put(order_attrs(floor), "title", title)
 
-      assert {:ok, %{"root_item_id" => root_id}} = call(member, "create_work_order", attrs)
+      assert {:ok, %{"root_work_item_id" => root_id}} = call(member, "create_work_order", attrs)
       assert {:ok, %{title: ^title}} = get_item(member, root_id)
 
       assert {:error, %Ecto.Changeset{errors: errors}} =
@@ -209,14 +213,14 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
           ]
         })
 
-      assert {:ok, %{"work_order_id" => order_id, "root_item_id" => root_id} = payload} =
+      assert {:ok, %{"work_order_id" => order_id, "root_work_item_id" => root_id} = payload} =
                call(submitter, "create_work_order", attrs)
 
       assert {:ok, order} = get_order(customer, order_id)
 
       assert payload === %{
                "work_order_id" => order_id,
-               "root_item_id" => root_id,
+               "root_work_item_id" => root_id,
                "state" => "in_handoff",
                "attempt" => 1,
                "budget_nano" => 9_007_199_254_740_993,
@@ -224,7 +228,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
              }
 
       assert order.revision_id == floor.default_revision_id
-      assert order.submitted_by == %{kind: "user", id: submitter.subject_id}
+      assert order.submitted_by == %{"kind" => "user", "id" => submitter.subject_id}
       assert order.customer_id == customer.subject_id
       assert order.due_on == ~D[2027-01-02]
 
@@ -232,7 +236,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       assert {:ok, root} = get_item(customer, root_id)
       assert root.request == attrs["request"]
       assert json_keys(root.attachments) == attrs["attachments"]
-      assert root.order_id == order_id
+      assert root.work_order_id == order_id
     end
 
     test "an explicit Revision and exact maximum budget are stored and optional nulls use defaults",
@@ -252,7 +256,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
           "customer_id" => nil
         })
 
-      assert {:ok, %{"work_order_id" => id, "root_item_id" => root, "budget_nano" => max}} =
+      assert {:ok, %{"work_order_id" => id, "root_work_item_id" => root, "budget_nano" => max}} =
                call(member, "create_work_order", attrs)
 
       assert max === attrs["budget_nano"]
@@ -484,13 +488,14 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     %{id: to_string(work_order.id), root_item_id: to_string(work_order.root_work_item_id)}
   end
 
-  defp get_order(scope, id) do
-    {:ok, WorkJson.work_order_detail({Work.get_work_order!(scope, id), false})}
-  end
+  defp get_order(scope, id),
+    do: {:ok, scope |> Work.get_work_order!(id) |> render(WorkOrderResponse) |> atom_keys()}
 
-  defp get_item(scope, id) do
-    {:ok, WorkJson.work_item_detail(CrossContext.get_work_item_status!(scope, id))}
-  end
+  defp get_item(scope, id),
+    do: {:ok, scope |> Work.get_work_item!(id) |> render(WorkItemDetailResponse) |> atom_keys()}
+
+  defp atom_keys(map),
+    do: Map.new(map, fn {key, value} -> {String.to_existing_atom(key), value} end)
 
   defp act(scope, id, action, attrs) do
     with {:ok, _item} <- Work.act(scope, id, action, attrs), do: get_item(scope, id)
@@ -552,7 +557,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
     assert receipt === %{
              "work_order_id" => order.id,
-             "root_item_id" => order.root_item_id,
+             "root_work_item_id" => order.root_item_id,
              "state" => state,
              "attempt" => attempt,
              "budget_nano" => budget,

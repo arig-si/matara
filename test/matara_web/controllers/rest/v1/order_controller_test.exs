@@ -28,7 +28,10 @@ defmodule MataraWeb.Rest.V1.OrderControllerTest do
       assert_operation_response(conn, "submit_order")
 
       conn = get(authorize(build_conn(), token), ~p"/rest/v1/orders/#{id}")
-      assert %{"id" => ^id, "title" => "Delivery"} = json_response(conn, 200)["data"]
+
+      assert %{"id" => ^id, "root_work_item" => %{"title" => "Delivery"}} =
+               json_response(conn, 200)["data"]
+
       assert_operation_response(conn, "get_order")
     end
 

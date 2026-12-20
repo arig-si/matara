@@ -9,6 +9,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Encryption
   alias Matara.Extensions
   alias Matara.Floors
+  alias Matara.Ids
   alias Matara.Input
   alias Matara.Page
   alias Matara.Repo
@@ -83,6 +84,37 @@ defmodule Matara.Runtime.UseCases.Runs do
       with {:ok, page} <- Page.map_page({:ok, page}, &run(&1, runs[&1.id], stations)),
            do: {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
     end
+  end
+
+  def get_current_run!(scope, work_item_id) do
+    item = Work.get_work_item!(scope, work_item_id)
+    CurrentRun |> Repo.get!(item.id) |> List.wrap() |> derive() |> hd()
+  end
+
+  def list_current_runs(scope, work_order_id, page) do
+    work_order = Work.get_work_order!(scope, work_order_id)
+
+    with {:ok, page} <-
+           work_order.id
+           |> Queries.Runs.of_work_order()
+           |> Page.paginate(:id, page, & &1, Ids.work_item_id_format()),
+         do:
+           {:ok,
+            %{
+              page
+              | data: derive(page.data),
+                next_after: page.next_after && to_string(page.next_after)
+            }}
+  end
+
+  defp derive(runs) do
+    states = runs |> Enum.map(& &1.id) |> Work.work_item_states()
+
+    Enum.map(runs, fn run ->
+      state = Map.fetch!(states, run.id)
+      shown = if CurrentRun.shows_setup_output?(run, state), do: setup_output(run)
+      %{CurrentRun.derive(run, state) | setup_output: shown}
+    end)
   end
 
   def park_runner(%Scope{}, work_item_id) do

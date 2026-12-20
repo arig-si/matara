@@ -1,12 +1,13 @@
 defmodule MataraWeb.Rest.V1.ItemJSON do
-  alias MataraWeb.WorkJson
+  import MataraWeb.Rest.ViewHelpers, only: [as_data: 2, as_page: 2]
 
-  def index(%{page: page}),
-    do: %{page | data: Enum.map(page.data, &WorkJson.work_item_list_entry/1)}
+  alias Matara.OpenApiSchema.ChildWorkItemResponse
+  alias Matara.OpenApiSchema.WorkItemDetailResponse
+  alias Matara.OpenApiSchema.WorkItemListEntryResponse
+  alias Matara.OpenApiSchema.WorkItemResponse
 
-  def show(%{status: status}), do: %{data: WorkJson.work_item_detail(status)}
-
-  def children(%{page: page}), do: %{page | data: Enum.map(page.data, &WorkJson.child/1)}
-
-  def item(%{item: item} = assigns), do: %{data: WorkJson.work_item(item, assigns[:run])}
+  def index(%{page: page}), do: as_page(page, WorkItemListEntryResponse)
+  def show(%{item: item}), do: as_data(item, WorkItemDetailResponse)
+  def children(%{page: page}), do: as_page(page, ChildWorkItemResponse)
+  def item(%{item: item}), do: as_data(item, WorkItemResponse)
 end

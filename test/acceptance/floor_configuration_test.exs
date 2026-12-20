@@ -71,7 +71,7 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
     assert %{"default_revision_id" => ^fork} =
              resource(token, :patch, "/floors/#{floor}", %{"default_revision_id" => fork})
 
-    assert %{"revision_id" => ^fork, "root_item_id" => root} =
+    assert %{"revision_id" => ^fork, "root_work_item_id" => root} =
              resource(token, :post, "/orders", %{
                "floor_id" => floor,
                "title" => "Build",

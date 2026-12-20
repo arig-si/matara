@@ -1,12 +1,7 @@
 defmodule MataraWeb.WorkerApi.V1.SpendJSON do
-  alias MataraWeb.WorkJson
+  import MataraWeb.Rest.ViewHelpers, only: [as_data: 2]
 
-  def spend(%{item: item, run: run, amount: amount}) do
-    receipt =
-      item
-      |> WorkJson.work_item(run)
-      |> Map.merge(%{filed: amount != 0, amount_nano: amount, spend_report_id: nil})
+  alias Matara.OpenApiSchema.WorkItemResponse
 
-    %{data: receipt}
-  end
+  def spend(%{item: item}), do: as_data(item, WorkItemResponse)
 end

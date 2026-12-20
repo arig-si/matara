@@ -1,5 +1,7 @@
 defmodule MataraWeb.Rest.V1.BlockerJSON do
-  alias MataraWeb.WorkJson
+  import MataraWeb.Rest.ViewHelpers, only: [as_data: 2]
 
-  def show(%{blocker: blocker}), do: %{data: WorkJson.blocker(blocker)}
+  alias Matara.OpenApiSchema.BlockerResponse
+
+  def show(%{blocker: blocker}), do: as_data(blocker, BlockerResponse)
 end

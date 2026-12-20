@@ -266,7 +266,7 @@ defmodule MataraWeb.GitTest do
   end
 
   defp submit(owner, runtime, floor) do
-    %{"id" => order, "root_item_id" => item} =
+    %{"id" => order, "root_work_item_id" => item} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
         "title" => "Git",

@@ -311,7 +311,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
 
     assert %{
              "isError" => false,
-             "structuredContent" => %{"work_order_id" => order_id, "root_item_id" => root_id}
+             "structuredContent" => %{"work_order_id" => order_id, "root_work_item_id" => root_id}
            } = rpc_result(session, @path, "tools/call", create)
 
     member |> Ecto.Changeset.change(role: :viewer) |> Matara.Repo.update!()
@@ -323,8 +323,8 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
              "isError" => false,
              "structuredContent" => %{
                "work_order_id" => ^order_id,
-               "root_item_id" => ^root_id,
-               "state" => "in_handoff"
+               "root_work_item_id" => ^root_id,
+               "root_work_item" => %{"state" => "in_handoff"}
              }
            } =
              rpc_result(session, @path, "tools/call", %{
@@ -449,7 +449,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
 
     resource(token, :patch, "/station-groups/#{group}", %{"root_station_id" => station})
 
-    %{"id" => order, "root_item_id" => item} =
+    %{"id" => order, "root_work_item_id" => item} =
       resource(token, :post, "/orders", %{
         "floor_id" => floor,
         "title" => "Runner session fixture",
