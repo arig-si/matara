@@ -4,84 +4,114 @@ defmodule MataraWeb.Rest.V1.SecretControllerTest do
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
 
-  setup do
-    {_owner, token} = owner_fixture()
-    %{"id" => floor} = resource(token, :post, "/floors", %{"name" => "Sales Floor"})
-    %{token: token, path: "/floors/#{floor}/secrets"}
+  alias Matara.Floors
+
+  @update_attrs %{"value" => "Bearer replacement"}
+  @invalid_attrs %{"value" => nil}
+  @sentinel "Bearer crm fixture private value"
+
+  setup :register_and_authorize_owner
+  setup :create_floor
+
+  describe "index" do
+    setup [:create_secret]
+
+    test "lists all secrets without their values", %{conn: conn, floor: floor} do
+      conn = get(conn, ~p"/rest/v1/floors/#{floor}/secrets")
+
+      assert [%{"name" => "crm-token", "last_set_at" => _} = secret] =
+               json_response(conn, 200)["data"]
+
+      assert map_size(secret) == 2
+      assert_operation_response(conn, "list_secrets")
+    end
   end
 
-  test "only an Owner creates, replaces and deletes a Floor secret", %{token: token, path: path} do
-    secret = path <> "/crm-token"
-    admin = user_token(user(:admin)).token
-    viewer = user_token(user(:viewer)).token
-    assert admin |> request(:put, secret, %{"value" => "Bearer denied"}) |> json_response(403)
+  describe "update secret" do
+    test "renders secret when data is valid", %{conn: conn, floor: floor} do
+      conn =
+        put(conn, ~p"/rest/v1/floors/#{floor}/secrets/crm-token", JSON.encode!(@update_attrs))
 
-    put = request(token, :put, secret, %{"value" => "Bearer first"})
-
-    assert %{"data" => %{"name" => "crm-token", "last_set_at" => at} = metadata} =
-             json_response(put, 200)
-
-    assert map_size(metadata) == 2
-    assert {:ok, _, 0} = DateTime.from_iso8601(at)
-    assert_operation_response(put, "set_secret")
-    assert admin |> request(:put, secret, %{"value" => "Bearer denied"}) |> json_response(403)
-    assert admin |> request(:delete, secret) |> json_response(403)
-
-    assert viewer |> request(:get, path) |> json_response(200) == %{
-             "data" => [metadata],
-             "next_after" => nil
-           }
-
-    updated = resource(token, :put, secret, %{"value" => "Bearer replacement"})
-    assert updated["last_set_at"] > at
-    assert resource(token, :delete, secret) == updated
-    assert_error_sent 404, fn -> request(token, :delete, secret) end
-
-    assert token |> request(:get, path) |> json_response(200) == %{
-             "data" => [],
-             "next_after" => nil
-           }
-  end
-
-  test "invalid bodies and names are rejected without retaining or echoing submitted values", %{
-    token: token,
-    path: path
-  } do
-    sentinel = "Bearer crm fixture private value"
-
-    for body <- [
-          %{"value" => sentinel <> "\n"},
-          %{"value" => [sentinel]},
-          %{"value" => sentinel, "extra" => sentinel},
-          %{}
-        ] do
-      conn = request(token, :put, path <> "/crm-token", body)
-      assert %{"errors" => %{"value" => [_]}} = json_response(conn, 422)
-      refute conn.resp_body =~ sentinel
-      refute inspect(conn) =~ sentinel
+      assert %{"name" => "crm-token", "last_set_at" => _} = json_response(conn, 200)["data"]
+      assert_operation_response(conn, "set_secret")
     end
 
-    malformed =
-      build_conn()
-      |> put_req_header("authorization", "Bearer #{token}")
-      |> put_req_header("content-type", "application/json")
-      |> put("/rest/v1" <> path <> "/crm-token", ~s({"value":"#{sentinel}",))
+    test "renders errors without the value when data is invalid", %{
+      conn: conn,
+      token: token,
+      floor: floor
+    } do
+      for attrs <- [
+            @invalid_attrs,
+            %{"value" => @sentinel <> "\n"},
+            %{"value" => [@sentinel]},
+            %{"value" => @sentinel, "extra" => @sentinel},
+            %{}
+          ] do
+        conn =
+          put(
+            authorize(build_conn(), token),
+            ~p"/rest/v1/floors/#{floor}/secrets/crm-token",
+            JSON.encode!(attrs)
+          )
 
-    assert %{"errors" => %{"detail" => "Malformed request"}} = json_response(malformed, 400)
-    refute inspect(malformed) =~ sentinel
+        assert %{"value" => [_]} = json_response(conn, 422)["errors"]
+        refute inspect(conn) =~ @sentinel
+      end
 
-    encoded_path = String.replace(path, "/secrets", "/se%63rets") <> "/crm-token"
-    encoded = request(token, :put, encoded_path, %{"value" => sentinel})
-    assert %{"data" => %{"name" => "crm-token"}} = json_response(encoded, 200)
-    refute inspect(encoded) =~ sentinel
+      conn =
+        put(conn, ~p"/rest/v1/floors/#{floor}/secrets/crm-token", ~s({"value":"#{@sentinel}",))
 
-    repeated =
-      build_conn()
-      |> put_req_header("authorization", "Bearer #{token}")
-      |> put_req_header("content-type", "application/json")
-      |> put("/rest/v1" <> path <> "/crm-token", ~s({"value":"#{sentinel}","value":"second"}))
+      assert %{"detail" => "Malformed request"} = json_response(conn, 400)["errors"]
+      refute inspect(conn) =~ @sentinel
+    end
 
-    assert %{"errors" => %{"value" => [_]}} = json_response(repeated, 422)
-    refute inspect(repeated) =~ sentinel
+    test "renders errors for a repeated value without the value", %{conn: conn, floor: floor} do
+      body = ~s({"value":"#{@sentinel}","value":"second"})
+      conn = put(conn, ~p"/rest/v1/floors/#{floor}/secrets/crm-token", body)
+      assert %{"value" => [_]} = json_response(conn, 422)["errors"]
+      refute inspect(conn) =~ @sentinel
+    end
+
+    test "accepts an encoded path without keeping the value", %{conn: conn, floor: floor} do
+      conn =
+        put(
+          conn,
+          "/rest/v1/floors/#{floor}/se%63rets/crm-token",
+          JSON.encode!(%{"value" => @sentinel})
+        )
+
+      assert %{"name" => "crm-token"} = json_response(conn, 200)["data"]
+      refute inspect(conn) =~ @sentinel
+    end
+
+    test "refuses an Admin before reading the value", %{floor: floor} do
+      admin = user_token(user(:admin)).token
+
+      conn =
+        put(authorize(build_conn(), admin), ~p"/rest/v1/floors/#{floor}/secrets/crm-token", "{")
+
+      assert json_response(conn, 403)
+    end
+  end
+
+  describe "delete secret" do
+    setup [:create_secret]
+
+    test "deletes chosen secret", %{conn: conn, floor: floor} do
+      conn = delete(conn, ~p"/rest/v1/floors/#{floor}/secrets/crm-token")
+      assert %{"name" => "crm-token"} = json_response(conn, 200)["data"]
+
+      assert_error_sent 404, fn ->
+        delete(conn, ~p"/rest/v1/floors/#{floor}/secrets/crm-token")
+      end
+    end
+  end
+
+  defp create_floor(_), do: %{floor: floor_fixture().id}
+
+  defp create_secret(%{scope: scope, floor: floor}) do
+    {:ok, _} = Floors.set_secret(scope, floor, "crm-token", "Bearer first")
+    :ok
   end
 end

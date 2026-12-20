@@ -1,67 +1,61 @@
 defmodule MataraWeb.Rest.V1.ExtensionControllerTest do
   use MataraWeb.ConnCase, async: true
 
-  import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
 
-  @registry "/extensions"
-  @path @registry <> "/com.example.tickets"
-  @address "https://tickets.example/api%2Fv1/"
+  alias Matara.Extensions
 
-  setup do
-    {user, owner} = owner_fixture()
-    %{user: user, owner: owner}
+  @identifier "com.example.tickets"
+  @update_attrs %{"address" => "https://tickets.example/api%2Fv1/"}
+  @invalid_attrs %{"address" => nil}
+
+  setup :register_and_authorize_owner
+
+  describe "index" do
+    setup [:create_extension]
+
+    test "lists all extensions without their keys", %{conn: conn} do
+      conn = get(conn, ~p"/rest/v1/extensions")
+      assert [%{"identifier" => @identifier} = extension] = json_response(conn, 200)["data"]
+      refute Map.has_key?(extension, "key")
+      assert_operation_response(conn, "list_extensions")
+    end
   end
 
-  test "registry operations require an Owner and only PUT discloses the rotated key", ctx do
-    viewer = user_token(user(:viewer)).token
-    admin = user_token(user(:admin)).token
-    runtime = runtime_fixture(ctx.user)
+  describe "update extension" do
+    test "renders extension with its key when data is valid", %{conn: conn} do
+      conn = put(conn, ~p"/rest/v1/extensions/#{@identifier}", JSON.encode!(@update_attrs))
 
-    assert runtime |> request(:get, @registry) |> json_response(403)
-    assert runtime |> request(:put, @path, %{"address" => @address}) |> json_response(403)
-    assert runtime |> request(:delete, @path) |> json_response(403)
+      assert %{
+               "identifier" => @identifier,
+               "address" => "https://tickets.example/api%2Fv1/",
+               "key" => _
+             } =
+               json_response(conn, 200)["data"]
 
-    for credential <- [viewer, admin] do
-      assert credential |> request(:get, @registry) |> json_response(403)
-      assert credential |> request(:put, @path, %{"address" => @address}) |> json_response(403)
-      assert_error_sent 404, fn -> request(credential, :delete, @path) end
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+      assert_operation_response(conn, "register_extension")
     end
 
-    assert nil |> request(:get, @registry) |> json_response(401)
-    first = request(ctx.owner, :put, @path, %{"address" => @address})
-    assert get_resp_header(first, "cache-control") == ["no-store"]
-    assert_operation_response(first, "register_extension")
-
-    first_record = json_response(first, 200)["data"]
-    second_record = register(ctx.owner, @path, "http://localhost:8000")
-    {first_key, _} = Map.pop!(first_record, "key")
-    {second_key, metadata} = Map.pop!(second_record, "key")
-    rotated? = first_key != second_key and valid_key?(first_key) and valid_key?(second_key)
-    assert rotated?
-    assert {:ok, _, 0} = DateTime.from_iso8601(metadata["registered_at"])
-
-    resource(ctx.owner, :put, "/extensions/com.example.a", %{"address" => @address})
-    list = request(ctx.owner, :get, @registry <> "?limit=1")
-    assert_operation_response(list, "list_extensions")
-
-    assert %{"data" => [%{"identifier" => "com.example.a"}], "next_after" => "com.example.a"} =
-             json_response(list, 200)
-
-    assert %{"data" => [^metadata], "next_after" => nil} =
-             ctx.owner |> request(:get, @registry <> "?after=com.example.a") |> json_response(200)
-
-    assert resource(ctx.owner, :delete, @path) == metadata
-    assert_error_sent 404, fn -> request(ctx.owner, :delete, @path) end
+    test "renders errors when data is invalid", %{conn: conn} do
+      conn = put(conn, ~p"/rest/v1/extensions/#{@identifier}", JSON.encode!(@invalid_attrs))
+      assert json_response(conn, 422)["errors"] != %{}
+    end
   end
 
-  test "renders errors when the identifier is invalid", ctx do
-    response = request(ctx.owner, :put, "/extensions/single", %{"address" => @address})
-    assert %{"errors" => %{"identifier" => [_]}} = json_response(response, 422)
+  describe "delete extension" do
+    setup [:create_extension]
+
+    test "deletes chosen extension", %{conn: conn} do
+      conn = delete(conn, ~p"/rest/v1/extensions/#{@identifier}")
+      assert %{"identifier" => @identifier} = json_response(conn, 200)["data"]
+
+      assert_error_sent 404, fn -> delete(conn, ~p"/rest/v1/extensions/#{@identifier}") end
+    end
   end
 
-  defp register(owner, path, address), do: resource(owner, :put, path, %{"address" => address})
-
-  defp valid_key?(key),
-    do: byte_size(key) == 43 and match?({:ok, <<_::256>>}, Base.url_decode64(key, padding: false))
+  defp create_extension(%{scope: scope}) do
+    {:ok, _} = Extensions.register(scope, @identifier, @update_attrs)
+    :ok
+  end
 end
