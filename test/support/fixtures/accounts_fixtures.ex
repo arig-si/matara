@@ -26,4 +26,10 @@ defmodule Matara.AccountsFixtures do
       set: [authenticated_at: authenticated_at]
     )
   end
+
+  def override_token_inserted_at(token, inserted_at) do
+    Repo.update_all(from(row in UserToken, where: row.token == ^token),
+      set: [inserted_at: inserted_at]
+    )
+  end
 end
