@@ -31,7 +31,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Give Asks, history and Runner reports the wire their contexts declare (#PR)
+- Give Asks, history and Runner reports the wire their contexts declare (#363)
 - Let each domain concept declare its own wire (#358)
 - Give each Work Item command its own REST route (#353)
 - Serve Station Groups at `/station-groups` paths, replacing `/groups` in the REST API (#352)
