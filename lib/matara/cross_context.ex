@@ -220,18 +220,6 @@ defmodule Matara.CrossContext do
 
   def act_on_item(scope, item_id, action, attrs), do: Work.act(scope, item_id, action, attrs)
 
-  def get_work_item_status!(scope, id) do
-    item = Work.get_work_item!(scope, id)
-    {item, Runtime.work_item_status(item)}
-  end
-
-  def list_work_item_statuses(scope, order_id, page) do
-    with {:ok, page} <- Work.list_work_items(scope, order_id, page) do
-      statuses = Runtime.work_item_statuses(page.data)
-      {:ok, %{page | data: Enum.map(page.data, &{&1, statuses[&1.id]})}}
-    end
-  end
-
   def authenticate_token(raw) do
     with {:ok, token} <- Access.fetch_token_by_raw(raw) do
       case Accounts.authenticate_runtime_token(token) do

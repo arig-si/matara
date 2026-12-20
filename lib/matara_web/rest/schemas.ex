@@ -2,6 +2,7 @@ defmodule MataraWeb.Rest.Schemas do
   @moduledoc false
   alias Matara.CrossContext
   alias Matara.Extensions
+  alias Matara.OpenApi
   alias Matara.OpenApiSchema.ApprovalRequestResponse
   alias Matara.OpenApiSchema.BlockerResponse
   alias Matara.OpenApiSchema.ChildWorkItemResponse
@@ -13,26 +14,37 @@ defmodule MataraWeb.Rest.Schemas do
   alias Matara.OpenApiSchema.WorkItemDetailResponse
   alias Matara.OpenApiSchema.WorkItemListEntryResponse
   alias Matara.OpenApiSchema.WorkItemResponse
-  alias Matara.OpenApiSchema.WorkItemStatusResponse
   alias Matara.OpenApiSchema.WorkOrderDetailResponse
   alias Matara.OpenApiSchema.WorkOrderResponse
   alias OpenApiSpex.Reference
   alias OpenApiSpex.Schema
 
-  @nested %{
-    "Blocker" => BlockerResponse,
-    "CurrentRun" => CurrentRunResponse,
-    "WorkItemAttachment" => WorkItemAttachmentResponse
-  }
+  @domain [
+    ApprovalRequestResponse,
+    BlockerResponse,
+    ChildWorkItemResponse,
+    CurrentRunResponse,
+    FloorResponse,
+    RunnerApprovalRequestResponse,
+    StationGroupResponse,
+    WorkItemAttachmentResponse,
+    WorkItemDetailResponse,
+    WorkItemListEntryResponse,
+    WorkItemResponse,
+    WorkOrderDetailResponse,
+    WorkOrderResponse
+  ]
 
   def components do
-    names = Map.new(@nested, fn {name, module} -> {module, name} end)
-    nested = Map.new(@nested, fn {name, module} -> {name, module.schema()} end)
+    names = Map.new(@domain, &{&1, name(&1)})
+    domain = Map.new(@domain, &{name(&1), %{&1.schema() | additionalProperties: false}})
 
     defined()
-    |> Map.merge(nested)
+    |> Map.merge(domain)
     |> Map.new(fn {name, schema} -> {name, refs(schema, names)} end)
   end
+
+  defp name(response), do: String.replace_suffix(response.schema().title, "Response", "")
 
   defp refs(%Schema{} = schema, names), do: struct(Schema, refs(Map.from_struct(schema), names))
 
@@ -107,7 +119,6 @@ defmodule MataraWeb.Rest.Schemas do
           id: id(),
           token: %Schema{type: :string, description: "Bearer credential returned only on issue."}
         }),
-      "Floor" => %{FloorResponse.schema() | additionalProperties: false},
       "WorkbenchProvider" => object(Map.put(workbench_provider_fields(), :id, id())),
       "WorkbenchProviderToken" => object(workbench_provider_token_fields()),
       "IssuedWorkbenchProviderToken" =>
@@ -145,7 +156,6 @@ defmodule MataraWeb.Rest.Schemas do
             frozen: boolean()
           })
         ),
-      "StationGroup" => %{StationGroupResponse.schema() | additionalProperties: false},
       "Station" => station_response(),
       "Profile" => object(profile_fields(), Map.keys(profile_fields()) -- [:harness_settings]),
       "StationSetup" =>
@@ -156,24 +166,6 @@ defmodule MataraWeb.Rest.Schemas do
           skills: array(object(%{name: key(), sha256: text(64), size: integer(0)}))
         }),
       "RunnerWorkItem" => runner_work_item(item),
-      "SpendReceipt" =>
-        WorkItemResponse
-        |> with_status()
-        |> merge(
-          object(%{
-            filed: boolean(),
-            amount_nano: integer(0),
-            spend_report_id: nullable(id())
-          })
-        ),
-      "WorkOrder" => WorkOrderResponse.schema(),
-      "WorkOrderDetail" => WorkOrderDetailResponse.schema(),
-      "WorkItem" => with_status(WorkItemResponse),
-      "WorkItemListEntry" => with_status(WorkItemListEntryResponse),
-      "WorkItemDetail" => with_status(WorkItemDetailResponse),
-      "ChildWorkItem" => ChildWorkItemResponse.schema(),
-      "ApprovalRequest" => ApprovalRequestResponse.schema(),
-      "RunnerApprovalRequest" => RunnerApprovalRequestResponse.schema(),
       "Ask" =>
         object(%{
           id: work_id("ask"),
@@ -203,8 +195,8 @@ defmodule MataraWeb.Rest.Schemas do
           work_order_id: work_order_id(),
           work_item_id: work_item_id(),
           target_station_id: nullable(id()),
-          from_state: nullable(item_state()),
-          to_state: nullable(item_state()),
+          from_state: nullable(OpenApi.work_item_state()),
+          to_state: nullable(OpenApi.work_item_state()),
           attempt: integer(1),
           ask_text: nullable(text(20_000)),
           answer: nullable(text(20_000)),
@@ -227,58 +219,26 @@ defmodule MataraWeb.Rest.Schemas do
 
   def ref(name), do: %Reference{"$ref": "#/components/schemas/" <> name}
 
-  def object(properties), do: object(properties, Map.keys(properties))
-
-  def object(properties, required) do
-    %Schema{
-      type: :object,
-      properties: properties,
-      required: if(required == [], do: nil, else: Enum.sort(required)),
-      additionalProperties: false
-    }
-  end
+  defdelegate array(items), to: OpenApi
+  defdelegate boolean, to: OpenApi
+  defdelegate counter(minimum), to: OpenApi
+  defdelegate enum(values), to: OpenApi
+  defdelegate id, to: OpenApi, as: :uuid
+  defdelegate integer(minimum), to: OpenApi
+  defdelegate nullable(schema), to: OpenApi
+  defdelegate object(properties, required \\ nil), to: OpenApi
+  defdelegate required_text(max), to: OpenApi
+  defdelegate text, to: OpenApi
+  defdelegate text(max), to: OpenApi
+  defdelegate timestamp, to: OpenApi
+  defdelegate work_id(prefix), to: OpenApi, as: :id
 
   def data_schema(resource), do: object(%{data: resource})
-
-  def merge(%Schema{} = a, %Schema{} = b) do
-    %Schema{
-      type: :object,
-      properties: Map.merge(a.properties, b.properties),
-      required: Enum.sort((a.required || []) ++ (b.required || [])),
-      additionalProperties: false
-    }
-  end
-
-  defp with_status(work_item), do: merge(work_item.schema(), WorkItemStatusResponse.schema())
-
-  def array(items), do: %Schema{type: :array, items: items}
-  def boolean, do: %Schema{type: :boolean}
-  def text, do: %Schema{type: :string}
-  def text(max), do: %{text() | maxLength: max}
-  def id, do: %Schema{type: :string, format: :uuid}
-
-  def work_id(prefix),
-    do: %Schema{type: :string, pattern: "^#{prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$"}
-
   def work_order_id, do: work_id("wo")
   def work_item_id, do: work_id("wi")
-
-  def integer(minimum),
-    do: %Schema{
-      type: :integer,
-      minimum: minimum,
-      format: :int64,
-      maximum: 9_223_372_036_854_775_807
-    }
-
-  def counter(minimum), do: %Schema{type: :integer, minimum: minimum}
-
-  def nullable(schema), do: %{schema | nullable: true}
   defp nullable_object(properties), do: properties |> object() |> nullable()
-  def enum(values), do: %Schema{type: :string, enum: values}
 
   def run_state_value, do: enum(~w(running waiting suspended stopped crashed image_incompatible))
-  def timestamp, do: %Schema{type: :string, format: :"date-time"}
 
   defp desired_state_value, do: enum(~w(running idle stopped))
   defp runtime_blocker_reason, do: enum(~w(gave_up crashes not_responding image_incompatible))
@@ -328,11 +288,7 @@ defmodule MataraWeb.Rest.Schemas do
     object(Map.put(ask_party().properties, :name, key()), [:kind, :id])
   end
 
-  def required_text(max), do: %{text(max) | minLength: 1}
   def signed_integer, do: integer(-9_223_372_036_854_775_808)
-
-  defp item_state,
-    do: enum(~w(in_handoff pushed_back in_work in_review paused accepted cancelled))
 
   def order_owner_fields do
     %{customer_id: nullable(id()), due_on: nullable(%Schema{type: :string, format: :date})}
@@ -474,7 +430,7 @@ defmodule MataraWeb.Rest.Schemas do
       customer_station_id: nullable(id()),
       returned_attempt: nullable(integer(1)),
       returned_attachments: attachments(),
-      state: item_state(),
+      state: OpenApi.work_item_state(),
       attempt: integer(1),
       own_spend_nano: integer(0),
       spent_nano: integer(0),

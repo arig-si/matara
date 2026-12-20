@@ -1,12 +1,5 @@
 defmodule MataraWeb.WorkJson do
-  @moduledoc """
-  The wire shapes of Work, as REST, the MCP servers and the screens show them,
-  built from the views of `Matara.Work`.
-
-  Ids are the prefixed ids of Work: `wo_` for a Work Order, `wi_` for a Work
-  Item, `ask_` for an Ask and `blk_` for a Blocker. The fields keep the names they had before the
-  views: `order_id`, `item_id`, `root_item_id`.
-  """
+  @moduledoc false
 
   alias Matara.Runtime
 

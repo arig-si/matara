@@ -17,19 +17,8 @@ defmodule MataraWeb.Rest.V1.ItemControllerTest do
     test "lists the Work Items of an order", %{conn: conn, order: order, item: item} do
       conn = get(conn, ~p"/rest/v1/orders/#{order}/items")
 
-      assert [%{"id" => ^item, "run" => nil, "approval_waiting" => false}] =
-               json_response(conn, 200)["data"]
-
+      assert [%{"id" => ^item}] = json_response(conn, 200)["data"]
       assert_operation_response(conn, "list_items")
-    end
-
-    test "lists the Run and the waiting Approval Request", %{conn: conn, order: order, item: item} do
-      approval_request_fixture(item)
-
-      conn = get(conn, ~p"/rest/v1/orders/#{order}/items")
-
-      assert [%{"id" => ^item, "run" => %{"number" => 1}, "approval_waiting" => true}] =
-               json_response(conn, 200)["data"]
     end
   end
 
@@ -37,19 +26,8 @@ defmodule MataraWeb.Rest.V1.ItemControllerTest do
     test "renders the Work Item", %{conn: conn, item: item} do
       conn = get(conn, ~p"/rest/v1/items/#{item}")
 
-      assert %{"id" => ^item, "run" => nil, "approval_waiting" => false} =
-               json_response(conn, 200)["data"]
-
+      assert %{"id" => ^item} = json_response(conn, 200)["data"]
       assert_operation_response(conn, "get_item")
-    end
-
-    test "renders the Run and the waiting Approval Request", %{conn: conn, item: item} do
-      approval_request_fixture(item)
-
-      conn = get(conn, ~p"/rest/v1/items/#{item}")
-
-      assert %{"run" => %{"number" => 1}, "approval_waiting" => true} =
-               json_response(conn, 200)["data"]
     end
   end
 

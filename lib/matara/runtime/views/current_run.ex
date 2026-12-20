@@ -27,8 +27,10 @@ defmodule Matara.Runtime.Views.CurrentRun do
 
     field :parked_since, :utc_datetime_usec, virtual: true
     field :not_responding, :map, virtual: true
+    field :setup_output, :string, virtual: true
   end
 
+  open_api_property(key: :work_item_id, schema: id("wi"), source: :id)
   open_api_property(key: :number, schema: counter(0), source: :run)
 
   open_api_property(
@@ -77,8 +79,9 @@ defmodule Matara.Runtime.Views.CurrentRun do
 
   open_api_property(key: :silences, schema: counter(0), source: :not_responding_count)
   open_api_property(key: :parked_since, schema: nullable(timestamp()))
+  open_api_property(key: :setup_output, schema: nullable(text(2_000)))
 
-  @fields ~w(number state session heard not_responding silences parked_since)a
+  @fields ~w(work_item_id number state session heard not_responding silences parked_since setup_output)a
 
   open_api_schema(
     title: "CurrentRun",
@@ -87,20 +90,25 @@ defmodule Matara.Runtime.Views.CurrentRun do
     required: @fields
   )
 
-  def derive(%__MODULE__{} = run, %{state_changed_at: state_changed_at}) do
+  def derive(%__MODULE__{} = run, %{since: since}) do
     %{
       run
       | parked_since: parked_since(run),
-        not_responding: not_responding(run, state_changed_at)
+        not_responding: not_responding(run, since)
     }
   end
 
-  defp not_responding(%{not_responding_count: count} = run, state_changed_at) when count > 0 do
+  def shows_setup_output?(%__MODULE__{blocker: %{"reason" => "gave_up"}}, %{state: state}),
+    do: state in ~w(in_handoff in_work)
+
+  def shows_setup_output?(_run, _item_state), do: false
+
+  defp not_responding(%{not_responding_count: count} = run, since) when count > 0 do
     heard_at = run.heard && run.heard["at"]
-    %{since: heard_at || state_changed_at, run: run.run, heard_at: heard_at}
+    %{since: heard_at || since, run: run.run, heard_at: heard_at}
   end
 
-  defp not_responding(_run, _state_changed_at), do: nil
+  defp not_responding(_run, _since), do: nil
 
   def project(multi, %RunsBlocked{} = event) do
     blocker = %{

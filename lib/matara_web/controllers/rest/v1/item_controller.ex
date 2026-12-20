@@ -4,7 +4,6 @@ defmodule MataraWeb.Rest.V1.ItemController do
   import MataraWeb.Rest.Schemas, only: [object: 1, object: 2, required_text: 1]
 
   alias Matara.CrossContext
-  alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -12,13 +11,11 @@ defmodule MataraWeb.Rest.V1.ItemController do
   plug :require_json_object
 
   def index(conn, scope, %{id: id} = params) do
-    with {:ok, page} <- CrossContext.list_work_item_statuses(scope, id, page_params(params)),
+    with {:ok, page} <- Work.list_work_items(scope, id, page_params(params)),
          do: render(conn, :index, page: page)
   end
 
-  def show(conn, scope, %{id: id}) do
-    render(conn, :show, status: CrossContext.get_work_item_status!(scope, id))
-  end
+  def show(conn, scope, %{id: id}), do: render(conn, :show, item: Work.get_work_item!(scope, id))
 
   def children(conn, scope, %{id: id} = params) do
     with {:ok, page} <- Work.list_children(scope, id, page_params(params)),
@@ -34,7 +31,7 @@ defmodule MataraWeb.Rest.V1.ItemController do
 
   defp act(conn, scope, %{id: id}, action) do
     with {:ok, item} <- CrossContext.act_on_item(scope, id, action, conn.body_params),
-         do: render(conn, :item, item: item, status: Runtime.work_item_status(item))
+         do: render(conn, :item, item: item)
   end
 
   def open_api_operation(:index),

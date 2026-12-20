@@ -4,7 +4,6 @@ defmodule MataraWeb.WorkerApi.V1.SpendController do
   import MataraWeb.Rest.Operations, only: [write: 4]
   import MataraWeb.Rest.Schemas, only: [nullable: 1, object: 2, text: 0]
 
-  alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Rest.Schemas
   alias OpenApiSpex.Schema
@@ -14,15 +13,8 @@ defmodule MataraWeb.WorkerApi.V1.SpendController do
   def create(conn, scope, _params) do
     id = scope.subject_id
 
-    with {:ok, _work_order, _version} <- Work.report_spend(scope, id, conn.body_params) do
-      item = Work.get_work_item!(scope, id)
-
-      render(conn, :spend,
-        item: item,
-        status: Runtime.work_item_status(item),
-        amount: conn.body_params["amount_nano"]
-      )
-    end
+    with {:ok, _work_order, _version} <- Work.report_spend(scope, id, conn.body_params),
+         do: render(conn, :spend, item: Work.get_work_item!(scope, id))
   end
 
   def open_api_operation(:create) do
@@ -48,6 +40,6 @@ defmodule MataraWeb.WorkerApi.V1.SpendController do
       estimate: nullable(Schemas.boolean())
     }
 
-    write(:report_spend, "SpendReceipt", [], object(fields, [:amount_nano]))
+    write(:report_spend, "WorkItem", [], object(fields, [:amount_nano]))
   end
 end

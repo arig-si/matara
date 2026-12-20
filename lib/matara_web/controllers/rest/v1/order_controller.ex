@@ -4,7 +4,6 @@ defmodule MataraWeb.Rest.V1.OrderController do
   import MataraWeb.Rest.Schemas, only: [enum: 1, id: 0, integer: 1, nullable: 1]
 
   alias Matara.CrossContext
-  alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -24,13 +23,8 @@ defmodule MataraWeb.Rest.V1.OrderController do
     end
   end
 
-  def show(conn, scope, %{id: id}) do
-    order = Work.get_work_order!(scope, id)
-
-    render(conn, :detail,
-      order: %{order | approval_waiting: Runtime.work_order_approval_waiting?(order.id)}
-    )
-  end
+  def show(conn, scope, %{id: id}),
+    do: render(conn, :detail, order: Work.get_work_order!(scope, id))
 
   def history(conn, scope, %{id: id} = params) do
     params = Map.take(params, ~w(after before limit order kind))

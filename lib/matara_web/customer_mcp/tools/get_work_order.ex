@@ -30,6 +30,6 @@ defmodule MataraWeb.CustomerMcp.Tools.GetWorkOrder do
 
   defp payload(work_order) do
     {id, detail} = work_order |> render(WorkOrderDetailResponse) |> Map.pop("id")
-    detail |> Map.delete("approval_waiting") |> Map.put("work_order_id", id)
+    Map.put(detail, "work_order_id", id)
   end
 end

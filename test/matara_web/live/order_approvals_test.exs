@@ -74,7 +74,6 @@ defmodule MataraWeb.OrderApprovalsTest do
     assert response(runtime_request(ctx.runner, :put, path, body), 204) == ""
 
     assert resource(ctx.user, :get, "/approval-requests?work_order_id=#{ctx.order}") == []
-    assert %{"approval_waiting" => false} = resource(ctx.user, :get, ctx.item)
     {:ok, runner_scope} = CrossContext.authenticate_token(ctx.runner)
     assert Runtime.approval_revision(runner_scope, ctx.item_id) == {:ok, 0}
 

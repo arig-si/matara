@@ -27,7 +27,6 @@ defmodule Matara.Work.Views.WorkOrder do
     has_one :root_work_item, WorkItem, foreign_key: :id, references: :root_work_item_id
 
     field :submitted_by, :map, virtual: true
-    field :approval_waiting, :boolean, virtual: true
   end
 
   open_api_property(key: :id, schema: id("wo"))
@@ -72,8 +71,6 @@ defmodule Matara.Work.Views.WorkOrder do
     source: [:root_work_item, :acceptance_text, :body]
   )
 
-  open_api_property(key: :approval_waiting, schema: boolean())
-
   @fields ~w(id revision_id floor_id root_work_item_id title created_at submitted_by state blocked
              budget_nano spent_nano customer_id due_on)a
 
@@ -88,8 +85,8 @@ defmodule Matara.Work.Views.WorkOrder do
     title: "WorkOrderDetail",
     description:
       "A Work Order with its request, its acceptance and whether an Approval Request waits in it.",
-    properties: @fields ++ [:request, :acceptance, :approval_waiting],
-    required: @fields ++ [:request, :acceptance, :approval_waiting]
+    properties: @fields ++ [:request, :acceptance],
+    required: @fields ++ [:request, :acceptance]
   )
 
   def derive(%__MODULE__{} = work_order) do

@@ -1886,11 +1886,11 @@ components:
               nullable: true
               type: string
           required:
+            - crashes
             - reason
-            - value
             - run
             - since
-            - crashes
+            - value
             - waiting_for
           type: object
         station_name:
@@ -1959,8 +1959,8 @@ components:
               nullable: true
               type: integer
           required:
-            - run
             - at
+            - run
           type: object
         parked_since:
           format: date-time
@@ -2015,14 +2015,14 @@ components:
               type: string
           required:
             - reason
-            - status
-            - run
-            - until
-            - retry
-            - since
-            - waiting_for
             - retries
+            - retry
+            - run
+            - since
+            - status
             - turn
+            - until
+            - waiting_for
           type: object
         silences:
           minimum: 0
@@ -2059,11 +2059,11 @@ components:
               nullable: true
               type: string
           required:
+            - crashes
             - reason
-            - value
             - run
             - since
-            - crashes
+            - value
             - waiting_for
           type: object
         work_item_id:
@@ -2080,6 +2080,7 @@ components:
         - work_item_id
       type: object
     RunnerApprovalRequest:
+      additionalProperties: false
       description: An Approval Request as the Runner that raised it reads it.
       example:
         action: null

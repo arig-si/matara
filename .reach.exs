@@ -156,11 +156,8 @@
       "Matara.Runtime.Policy",
       "Matara.Runtime.Queries.*",
       "Matara.Runtime.Views.*",
-      "Matara.Runtime.WorkItemStatus",
       "Matara.OpenApiSchema.CurrentRunRequest",
-      "Matara.OpenApiSchema.CurrentRunResponse",
-      "Matara.OpenApiSchema.WorkItemStatusRequest",
-      "Matara.OpenApiSchema.WorkItemStatusResponse"
+      "Matara.OpenApiSchema.CurrentRunResponse"
     ],
     runtime_app: [
       "Matara.Runtime",

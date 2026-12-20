@@ -16,7 +16,6 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   alias Matara.Work
   alias Matara.WorkSubscribers
   alias MataraWeb.CustomerMcp.Tools
-  alias MataraWeb.Rest.V1.ItemJSON
   alias MataraWeb.WorkJson
 
   @catalog [
@@ -492,10 +491,8 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   defp get_order(scope, id),
     do: {:ok, scope |> Work.get_work_order!(id) |> render(WorkOrderDetailResponse) |> atom_keys()}
 
-  defp get_item(scope, id) do
-    status = CrossContext.get_work_item_status!(scope, id)
-    {:ok, status |> ItemJSON.with_status(WorkItemDetailResponse) |> atom_keys()}
-  end
+  defp get_item(scope, id),
+    do: {:ok, scope |> Work.get_work_item!(id) |> render(WorkItemDetailResponse) |> atom_keys()}
 
   defp atom_keys(map),
     do: Map.new(map, fn {key, value} -> {String.to_existing_atom(key), value} end)

@@ -25,13 +25,16 @@ defmodule Matara.OpenApi do
 
   def nullable(schema), do: %{schema | nullable: true}
 
-  def object(properties, required \\ nil),
-    do: %Schema{
+  def object(properties, required \\ nil) do
+    required = required || Map.keys(properties)
+
+    %Schema{
       type: :object,
       properties: properties,
-      required: required || Map.keys(properties),
+      required: if(required == [], do: nil, else: Enum.sort(required)),
       additionalProperties: false
     }
+  end
 
   def array(items), do: %Schema{type: :array, items: items}
 
