@@ -1,0 +1,905 @@
+defmodule Matara.CrossContextTest do
+  use Matara.DataCase, async: false
+
+  import Ecto.Query
+  import Matara.AcceptanceFixtures, only: [user: 1]
+  import Matara.ByID, only: [rename_floor: 3]
+  import Matara.CrossContext, only: [create_floor: 2]
+
+  alias Matara.AcceptanceFixtures
+  alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.Environment
+  alias Matara.EventStore
+  alias Matara.Files.Storage
+  alias Matara.Floors
+  alias Matara.Floors.Floor
+  alias Matara.Ids
+  alias Matara.Repo
+  alias Matara.Revisions
+  alias Matara.Revisions.Revision
+  alias Matara.Revisions.StationGroup
+  alias Matara.Runtime
+  alias Matara.Work
+  alias Matara.Work.Codec
+  alias Matara.Work.Events.Attachment
+  alias Matara.Work.Events.WorkItemReturned
+  alias Matara.Work.History
+  alias Matara.Work.Projections
+  alias Matara.Work.Text
+  alias Matara.Work.Views
+  alias Matara.Work.Views.WorkOrderHistoryEntry
+  alias Matara.WorkSubscribers
+
+  defp floor_scope(_ctx) do
+    %{scope: Accounts.scope_for_user(user(:owner))}
+  end
+
+  describe "create_floor/2 and update_floor/3" do
+    setup :floor_scope
+
+    test "creating a Floor creates Revision 1 with its top Station Group as the default", %{
+      scope: scope
+    } do
+      assert {:ok, floor} = create_floor(scope, %{"name" => "Release", "top_group_name" => "ops"})
+
+      assert %{name: "Release", top_group_name: "ops"} = floor
+
+      assert %Revision{floor_id: floor_id, number: 1} =
+               Repo.get!(Revision, floor.default_revision_id)
+
+      assert floor_id == floor.id
+
+      assert [%StationGroup{name: "ops", parent_group_id: nil}] =
+               Repo.all(
+                 from g in StationGroup, where: g.revision_id == ^floor.default_revision_id
+               )
+    end
+
+    test "a user who is not an admin cannot create a Floor and nothing is left behind" do
+      member = Accounts.scope_for_user(user(:member))
+
+      assert {:error, :forbidden} = create_floor(member, %{"name" => "Nope"})
+      assert Repo.aggregate(Floor, :count) == 0
+      assert Repo.aggregate(Revision, :count) == 0
+    end
+
+    test "an invalid Floor creates no Revision", %{scope: scope} do
+      assert {:error, %Ecto.Changeset{}} = create_floor(scope, %{"name" => ""})
+      assert Repo.aggregate(Revision, :count) == 0
+    end
+
+    test "renaming a Floor keeps its default Revision", %{scope: scope} do
+      {:ok, floor} = create_floor(scope, %{"name" => "Before"})
+
+      assert {:ok, %{name: "After"} = renamed} =
+               rename_floor(scope, floor.id, %{"name" => "After"})
+
+      assert renamed.default_revision_id == floor.default_revision_id
+    end
+
+    test "a default Revision without a top Root Station is refused", %{scope: scope} do
+      {:ok, floor} = create_floor(scope, %{"name" => "Rootless"})
+
+      assert {:error, changeset} =
+               rename_floor(scope, floor.id, %{"default_revision_id" => floor.default_revision_id})
+
+      assert %{
+               default_revision_id: [
+                 "has a group without a Root Station"
+               ]
+             } = errors_on(changeset)
+
+      assert %{name: "Rootless"} = Floors.get_floor!(scope, floor.id)
+    end
+
+    test "a Revision of another Floor is a changeset error on the default Revision", %{
+      scope: scope
+    } do
+      {:ok, floor} = create_floor(scope, %{"name" => "Mine"})
+      {:ok, other} = create_floor(scope, %{"name" => "Theirs"})
+
+      assert {:error, %Ecto.Changeset{errors: errors}} =
+               rename_floor(scope, floor.id, %{"default_revision_id" => other.default_revision_id})
+
+      assert Keyword.has_key?(errors, :default_revision_id)
+      assert %{default_revision_id: default} = Floors.get_floor!(scope, floor.id)
+      assert default == floor.default_revision_id
+    end
+
+    test "a taken name is reported before the default Revision is checked", %{scope: scope} do
+      {:ok, floor} = create_floor(scope, %{"name" => "First"})
+      {:ok, _other} = create_floor(scope, %{"name" => "Second"})
+
+      assert {:error, %Ecto.Changeset{errors: errors}} =
+               rename_floor(scope, floor.id, %{
+                 "name" => "Second",
+                 "default_revision_id" => floor.default_revision_id
+               })
+
+      assert Keyword.has_key?(errors, :name)
+    end
+  end
+
+  defp repositories_tree(%{tmp_dir: dir}) do
+    previous = System.get_env("MATARA_DATA_DIR")
+    System.put_env("MATARA_DATA_DIR", Path.join(dir, "files"))
+
+    on_exit(fn ->
+      if previous,
+        do: System.put_env("MATARA_DATA_DIR", previous),
+        else: System.delete_env("MATARA_DATA_DIR")
+    end)
+
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Repositories"})
+    {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
+
+    [_, packer] =
+      for name <- ["lead", "packer"] do
+        {:ok, station} =
+          ByID.create_station(owner, floor.default_revision_id, %{
+            "group_id" => group.id,
+            "name" => name
+          })
+
+        station
+      end
+
+    {:ok, work_order, _version} =
+      Work.submit_work_order(member, %{
+        "floor_id" => floor.id,
+        "title" => "Delivery",
+        "request" => "Prepare the delivery",
+        "budget_nano" => 100
+      })
+
+    root = work_order.root_work_item_id
+
+    %{
+      dir: dir,
+      member: member,
+      floor: floor,
+      packer: packer,
+      work_order: work_order,
+      root: root,
+      supplier: runner(root)
+    }
+  end
+
+  defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
+
+  defp create(ctx, attrs), do: CrossContext.create_repository(ctx.supplier, ctx.root, attrs)
+
+  defp git_dirs(ctx), do: Path.wildcard(Path.join([ctx.dir, "files", "git", "*.git"]))
+
+  defp commit(ctx, repository_id, name) do
+    local = Path.join(ctx.dir, name)
+    remote = Path.join([Environment.data_dir(), "git", repository_id <> ".git"])
+    git(ctx.dir, ["clone", remote, local])
+    File.write!(Path.join(local, "payload"), name)
+    git(local, ["add", "payload"])
+    git(local, ~w(-c user.name=Test -c user.email=test@example.test commit -m Change))
+    git(local, ["push", "origin", "HEAD:main"])
+  end
+
+  defp git(dir, args) do
+    {output, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+    output
+  end
+
+  defp stored_events(work_order) do
+    {:ok, recorded} = EventStore.read(to_string(work_order.id))
+
+    recorded
+    |> Enum.map(&Codec.decode/1)
+    |> Enum.reject(&match?(%Matara.Work.Events.WorkItemWorkerAssigned{}, &1))
+  end
+
+  describe "create_repository/3" do
+    @describetag :tmp_dir
+    setup :repositories_tree
+
+    test "the supplier creates a Repository and its History entry", ctx do
+      assert {:ok, repository} = create(ctx, %{"name" => "app", "deliverable" => true})
+      assert %{name: "app", deliverable: true} = repository
+      assert repository.work_order_id == to_string(ctx.work_order.id)
+      assert [_] = git_dirs(ctx)
+
+      assert [entry] =
+               Repo.all(
+                 from entry in WorkOrderHistoryEntry,
+                   where: entry.kind == "repository_created"
+               )
+
+      assert entry.work_item_id == ctx.root
+
+      assert entry.detail == %{
+               "repository_id" => repository.id,
+               "name" => "app",
+               "deliverable" => true
+             }
+    end
+
+    test "a second Repository of the same name is refused and leaves no storage", ctx do
+      assert {:ok, _} = create(ctx, %{"name" => "app"})
+      assert {:error, changeset} = create(ctx, %{"name" => "app"})
+      assert %{name: ["has already been taken"]} = errors_on(changeset)
+      assert [_] = git_dirs(ctx)
+    end
+
+    test "only the supplier of an open Work Item creates one", ctx do
+      assert {:error, {:forbidden, _}} =
+               CrossContext.create_repository(ctx.member, ctx.root, %{"name" => "app"})
+
+      assert {:error, {:forbidden, _}} =
+               CrossContext.create_repository(
+                 stranger_scope(ctx.root),
+                 ctx.root,
+                 %{"name" => "app"}
+               )
+
+      assert_raise Ecto.Query.CastError, fn ->
+        CrossContext.create_repository(ctx.supplier, "nope", %{"name" => "app"})
+      end
+
+      {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Stop"})
+
+      assert {:error, {:rule, "Work Item " <> _}} = create(ctx, %{"name" => "app"})
+      assert git_dirs(ctx) == []
+    end
+
+    test "refuses an invalid name or deliverable", ctx do
+      assert {:error, changeset} = create(ctx, %{"name" => "../app"})
+      assert %{name: ["has invalid format"]} = errors_on(changeset)
+      assert {:error, changeset} = create(ctx, %{"name" => "app", "deliverable" => "yes"})
+      assert %{deliverable: ["must be a boolean"]} = errors_on(changeset)
+    end
+  end
+
+  describe "list_repositories/3 and access_repository/4" do
+    @describetag :tmp_dir
+    setup :repositories_tree
+
+    setup ctx do
+      {:ok, _} = create(ctx, %{"name" => "app", "deliverable" => true})
+      {:ok, _} = create(ctx, %{"name" => "notes"})
+      :ok
+    end
+
+    test "a caller who sees the Work Order lists its Repositories", ctx do
+      id = to_string(ctx.work_order.id)
+
+      assert {:ok, %{data: [%{name: "app"}, %{name: "notes"}]}} =
+               CrossContext.list_repositories(ctx.member, id, %{})
+
+      assert {:ok, %{data: [%{name: "app"}]}} =
+               CrossContext.list_repositories(ctx.supplier, id, %{"deliverable" => "true"})
+
+      stranger = stranger_scope(Ids.new_work_item_id())
+      assert {:error, :not_found} = CrossContext.list_repositories(stranger, id, %{})
+
+      assert {:error, :not_found} =
+               CrossContext.list_repositories(stranger, missing_work_order_id(), %{})
+    end
+
+    test "users and runners fetch, and only runners push", ctx do
+      id = to_string(ctx.work_order.id)
+
+      assert {:ok, %{name: "app"}} =
+               CrossContext.access_repository(ctx.member, id, "app", "upload-pack")
+
+      assert {:ok, %{name: "app"}} =
+               CrossContext.access_repository(ctx.supplier, id, "app", "upload-pack")
+
+      assert {:ok, %{name: "app"}} =
+               CrossContext.access_repository(ctx.supplier, id, "app", "receive-pack")
+
+      assert {:error, {:forbidden, _}} =
+               CrossContext.access_repository(ctx.member, id, "app", "receive-pack")
+
+      assert {:error, {:unknown_repository, _, "absent"}} =
+               CrossContext.access_repository(ctx.member, id, "absent", "upload-pack")
+    end
+
+    test "refuses a runner of another Work Order, and is not found for a missing one", ctx do
+      id = to_string(ctx.work_order.id)
+      stranger = stranger_scope(Ids.new_work_item_id())
+
+      assert {:error, :not_found} =
+               CrossContext.access_repository(stranger, id, "app", "receive-pack")
+
+      assert {:error, :not_found} =
+               CrossContext.access_repository(stranger, id, "app", "upload-pack")
+
+      assert {:error, :not_found} =
+               CrossContext.access_repository(
+                 ctx.supplier,
+                 missing_work_order_id(),
+                 "app",
+                 "receive-pack"
+               )
+    end
+  end
+
+  def with_uploads(uploads, [root: root], record) do
+    result = Storage.Disk.with_uploads(uploads, [], record)
+    send(self(), {:finishing_upload, Repo.get!(Views.WorkItem, root).state})
+    result
+  end
+
+  describe "returning the root Work Item" do
+    @describetag :tmp_dir
+    setup :repositories_tree
+
+    test "finishes uploading bundles before returning the Work Item", ctx do
+      {:ok, app} = create(ctx, %{"name" => "app", "deliverable" => true})
+      commit(ctx, app.id, "app")
+
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
+
+      previous = Application.get_env(:matara, :file_storage)
+      Application.put_env(:matara, :file_storage, {__MODULE__, [root: ctx.root]})
+
+      on_exit(fn ->
+        if previous,
+          do: Application.put_env(:matara, :file_storage, previous),
+          else: Application.delete_env(:matara, :file_storage)
+      end)
+
+      assert {:ok, _, _version} =
+               Work.return_work_item(ctx.supplier, ctx.root, %{"result" => "Done"})
+
+      assert_received {:finishing_upload, "in_work"}
+      assert Repo.get!(Views.WorkItem, ctx.root).state == "in_review"
+    end
+
+    test "attaches a bundle of each deliverable Repository with commits", ctx do
+      {:ok, app} = create(ctx, %{"name" => "app", "deliverable" => true})
+      {:ok, _} = create(ctx, %{"name" => "empty", "deliverable" => true})
+      {:ok, notes} = create(ctx, %{"name" => "notes"})
+      commit(ctx, app.id, "app")
+      commit(ctx, notes.id, "notes")
+
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
+
+      assert {:ok, _, _version} =
+               Work.return_work_item(ctx.supplier, ctx.root, %{
+                 "result" => "Done",
+                 "attachments" => [%{"label" => "Photo", "url" => "https://example.com/photo"}]
+               })
+
+      assert %WorkItemReturned{
+               attachments: [%Attachment{label: "Photo"}],
+               bundles: [%Attachment{label: "app.bundle", file_sha256: sha256}]
+             } = List.last(stored_events(ctx.work_order))
+
+      [Projections.Attachments.projection()]
+      |> WorkSubscribers.start()
+      |> WorkSubscribers.settle()
+
+      assert {:ok, %{sha256: ^sha256}} =
+               Floors.fetch_file(
+                 ctx.member,
+                 ctx.floor.id,
+                 sha256,
+                 Work.attached_files(ctx.member)
+               )
+
+      assert ["Photo", "app.bundle"] =
+               Repo.all(
+                 from a in Views.WorkItemAttachment,
+                   where: a.work_item_id == ^ctx.root and a.kind == "returned",
+                   order_by: a.position,
+                   select: a.label
+               )
+    end
+
+    test "a child Work Item returns no bundles", ctx do
+      {:ok, app} = create(ctx, %{"name" => "app", "deliverable" => true})
+      commit(ctx, app.id, "app")
+
+      {:ok, work_order, _version} =
+        Work.create_child_work_item(ctx.supplier, ctx.root, %{
+          "title" => "Packing",
+          "request" => "Pack it",
+          "budget_nano" => 40,
+          "supplier" => "packer"
+        })
+
+      [child] = work_order.work_items[ctx.root].child_ids
+      child_supplier = runner(child)
+
+      {:ok, _, _version} =
+        Work.commit_work_item(child_supplier, child, %{"understanding" => "I will"})
+
+      {:ok, _, _version} = Work.return_work_item(child_supplier, child, %{"result" => "Packed"})
+
+      assert %WorkItemReturned{bundles: []} = List.last(stored_events(ctx.work_order))
+    end
+  end
+
+  defp history_tree(_ctx) do
+    owner_user = AcceptanceFixtures.user(:owner)
+    member_user = AcceptanceFixtures.user(:member)
+    owner = Accounts.scope_for_user(owner_user)
+    member = Accounts.scope_for_user(member_user)
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "History"})
+    {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
+
+    station = fn name ->
+      {:ok, station} =
+        ByID.create_station(owner, floor.default_revision_id, %{
+          "group_id" => group.id,
+          "name" => name
+        })
+
+      station
+    end
+
+    Enum.each(["lead", "packer"], station)
+
+    {:ok, submitted, _version} =
+      Work.submit_work_order(member, %{
+        "floor_id" => floor.id,
+        "title" => "Delivery",
+        "request" => "Prepare the delivery",
+        "budget_nano" => 100
+      })
+
+    root = to_string(submitted.root_work_item_id)
+    supplier = history_runner(root)
+
+    {:ok, work_order, _version} =
+      Work.create_child_work_item(supplier, root, %{
+        "title" => "Packing",
+        "request" => "Pack it",
+        "budget_nano" => 40,
+        "supplier" => "packer"
+      })
+
+    child = to_string(hd(work_order.work_items[submitted.root_work_item_id].child_ids))
+
+    projection = %{
+      Projections.History.projection()
+      | name: "work_order_history_#{System.unique_integer([:positive])}"
+    }
+
+    start_supervised!(EventStore.subscriber_spec(projection, callers: [self()]))
+
+    %{
+      owner: owner,
+      member: member,
+      member_email: member_user.email,
+      projection: projection,
+      work_order_id: to_string(submitted.id),
+      root: root,
+      child: child,
+      supplier: supplier,
+      packer: history_runner(child)
+    }
+  end
+
+  defp history_runner(work_item_id), do: worker_scope(work_item_id)
+
+  defp settle(ctx) do
+    for stream <- [ctx.work_order_id, ctx.root, ctx.child],
+        {:ok, [_ | _] = events} <- [EventStore.read(stream)],
+        do:
+          true =
+            EventStore.await_subscriber(ctx.projection, stream, length(events)) in [
+              :ok,
+              {:error, :event_not_found}
+            ]
+
+    :ok
+  end
+
+  defp history(scope, ctx, page \\ %{}) do
+    settle(ctx)
+    {:ok, page} = CrossContext.list_history(scope, ctx.work_order_id, page)
+    page
+  end
+
+  defp kinds(page), do: Enum.map(page.data, &{to_string(&1.work_item_id), &1.kind})
+
+  describe "the History of a Work Order" do
+    setup :history_tree
+
+    test "gives the whole History of a Work Order as a list, oldest first", ctx do
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+
+      {:ok, _, _version} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 5})
+
+      %{data: entries} = history(ctx.member, ctx)
+
+      assert ^entries = CrossContext.get_work_order_history!(ctx.member, ctx.work_order_id)
+    end
+
+    test "writes an entry for each event a user should see, oldest first", ctx do
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+
+      {:ok, _, _version} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 5})
+      {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+
+      {:ok, _, _version} =
+        Work.reject_work_item(ctx.supplier, ctx.child, %{"reason" => "Wrong box"})
+
+      %{data: [submitted, created, committed, returned, rejected], next_after: nil} =
+        history(ctx.member, ctx)
+
+      assert %{
+               kind: "submitted",
+               actor: %{"kind" => "user", "name" => email},
+               from_state: nil,
+               to_state: "in_handoff",
+               detail: %{"title" => "Delivery"},
+               request_text: %{body: "Prepare the delivery"}
+             } = submitted
+
+      assert email == ctx.member_email
+
+      assert %{
+               kind: "created",
+               actor: %{"kind" => "station", "name" => "lead"},
+               to_state: "in_handoff",
+               detail: %{"title" => "Packing", "budget_nano" => 40},
+               request_text: %{body: "Pack it"}
+             } = created
+
+      assert to_string(created.work_item_id) == ctx.child
+
+      assert %{
+               kind: "committed",
+               actor: %{"kind" => "station", "name" => "packer"},
+               from_state: "in_handoff",
+               to_state: "in_work",
+               understanding_text_id: understanding_id,
+               understanding_text: %{body: "OK"}
+             } = committed
+
+      assert %{from_state: "in_work", to_state: "in_review", result_text: %{body: "Packed"}} =
+               returned
+
+      assert %{
+               kind: "rejected",
+               actor: %{"name" => "lead"},
+               from_state: "in_review",
+               to_state: "in_work",
+               detail: %{"attempt" => 1},
+               reason_text: %{body: "Wrong box"}
+             } = rejected
+
+      assert submitted.seq < created.seq and created.seq < committed.seq
+      assert understanding_id == Text.id(committed.work_order_id, "OK")
+      refute Map.has_key?(committed.detail, "understanding_text_id")
+    end
+
+    test "names each actor as it is when the History is read", ctx do
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+
+      settle(ctx)
+      {:ok, work_item_id} = Ids.parse_work_item_id(ctx.child)
+      work_item = Repo.get!(Work.Views.WorkItem, work_item_id)
+      station = Repo.get!(Matara.Revisions.Station, work_item.station_id)
+      station |> Ecto.Changeset.change(name: "shipper") |> Repo.update!()
+
+      assert [%{actor: %{"name" => "shipper"}}] =
+               history(ctx.member, ctx, %{"kind" => "committed"}).data
+
+      for {kind, name} <- [{"station", "station"}, {"user", "user"}] do
+        entry =
+          Repo.get_by!(WorkOrderHistoryEntry,
+            kind: "committed",
+            work_order_id: work_item.work_order_id
+          )
+
+        actor = %{"kind" => kind, "id" => Ecto.UUID.generate()}
+        entry |> Ecto.Changeset.change(actor: actor) |> Repo.update!()
+
+        expected = "[a deleted #{name}]"
+
+        assert [%{actor: %{"name" => ^expected}}] =
+                 history(ctx.member, ctx, %{"kind" => "committed"}).data
+      end
+    end
+
+    test "lists newest first, in pages, and only the kinds asked for", ctx do
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+
+      {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+
+      page = history(ctx.member, ctx, %{"order" => "desc", "limit" => "2"})
+      assert [{_, "returned"}, {_, "committed"}] = kinds(page)
+
+      {:ok, rest} =
+        CrossContext.list_history(ctx.member, ctx.work_order_id, %{
+          "order" => "desc",
+          "before" => to_string(page.next_before)
+        })
+
+      assert [{_, "created"}, {_, "submitted"}] = kinds(rest)
+
+      assert [{_, "submitted"}, {_, "returned"}] =
+               kinds(history(ctx.member, ctx, %{"kind" => "submitted,returned"}))
+
+      assert {:error, %Ecto.Changeset{errors: [kind: _]}} =
+               CrossContext.list_history(ctx.member, ctx.work_order_id, %{"kind" => "nope"})
+    end
+
+    test "refuses a runner, and is not found for a missing one", ctx do
+      stranger = stranger_scope(missing_work_item_id())
+
+      assert {:error, :not_found} = CrossContext.list_history(stranger, ctx.work_order_id, %{})
+      assert {:error, :not_found} = CrossContext.subscribe_history(stranger, ctx.work_order_id)
+      assert :ok = CrossContext.subscribe_history(ctx.packer, ctx.work_order_id)
+
+      assert {:error, :not_found} =
+               CrossContext.list_history(ctx.member, missing_work_order_id(), %{})
+
+      assert {:error, :not_found} =
+               CrossContext.subscribe_history(ctx.member, missing_work_order_id())
+    end
+
+    test "writes the Blockers raised and cleared on a Work Item", ctx do
+      handlers =
+        WorkSubscribers.start([
+          Matara.Runtime.EventHandlers.RaisedBlockers.event_handler(),
+          Matara.Runtime.EventHandlers.ClearedBlockers.event_handler()
+        ])
+
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+
+      {:ok, _} =
+        Runtime.report_state(Scope.system(), ctx.child, %{
+          "value" => "image_incompatible",
+          "run" => 1,
+          "reason" => "no arm64"
+        })
+
+      WorkSubscribers.settle(handlers)
+
+      {:ok, _, _version} =
+        Runtime.retry_runner(ctx.owner, ctx.child, %{"reason" => "Rebuilt the image"})
+
+      assert [raised, cleared] =
+               history(ctx.member, ctx, %{"kind" => "blocker_raised,blocker_cleared"}).data
+
+      assert %{
+               actor: %{"kind" => "station"},
+               to_state: nil,
+               detail: %{"reason" => "image_incompatible", "detail" => "no arm64"}
+             } = raised
+
+      assert %{
+               actor: %{"kind" => "user"},
+               detail: %{"blocker_id" => blocker_id},
+               reason_text: %{body: "Rebuilt the image"}
+             } = cleared
+
+      assert blocker_id == raised.detail["blocker_id"]
+    end
+
+    test "tells subscribers when the History changes", ctx do
+      :ok = CrossContext.subscribe_history(ctx.member, ctx.work_order_id)
+
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+
+      settle(ctx)
+
+      work_order_id = ctx.work_order_id
+      assert_receive {:work_order_history, ^work_order_id}
+    end
+
+    test "tells subscribers of the Work Orders when one changes", ctx do
+      :ok = CrossContext.subscribe_orders()
+
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+
+      settle(ctx)
+
+      assert_receive :work_orders_changed
+    end
+
+    test "gives the last push back of the root Work Item with its reasons and round", ctx do
+      assert Work.root_push_back(ctx.work_order_id) == nil
+
+      {:ok, _, _version} =
+        Work.push_back_work_item(ctx.packer, ctx.child, %{"reasons" => "Which box?"})
+
+      {:ok, _, _version} =
+        Work.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "Which door?"})
+
+      {:ok, _, _version} = Work.amend_work_item(ctx.member, ctx.root, %{"reply" => "Front"})
+
+      {:ok, _, _version} =
+        Work.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "Which floor?"})
+
+      settle(ctx)
+
+      assert %{reasons: "Which floor?", round: 2} = Work.root_push_back(ctx.work_order_id)
+    end
+
+    test "another writer writes an entry in its own transaction", ctx do
+      settle(ctx)
+      {:ok, work_item_id} = Ids.parse_work_item_id(ctx.child)
+      {:ok, work_order_id} = Ids.parse_work_order_id(ctx.work_order_id)
+
+      attrs = %{
+        work_order_id: work_order_id,
+        work_item_id: work_item_id,
+        kind: "paused",
+        actor: :system,
+        to_state: :paused,
+        detail: %{note: "by hand"}
+      }
+
+      assert {:error, :rolled_back} =
+               Repo.transact(fn ->
+                 History.write(attrs)
+                 {:error, :rolled_back}
+               end)
+
+      {:ok, entry} = Repo.transact(fn -> {:ok, History.write(attrs)} end)
+
+      assert %WorkOrderHistoryEntry{from_state: "in_handoff", to_state: "paused"} = entry
+
+      assert [{_, "submitted"}, {_, "created"}, {_, "paused"}] = kinds(history(ctx.member, ctx))
+    end
+  end
+
+  defp screen_tree(_ctx) do
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    stranger = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Screen"})
+    {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
+
+    {:ok, _} =
+      ByID.create_station(owner, floor.default_revision_id, %{
+        "group_id" => group.id,
+        "name" => "lead"
+      })
+
+    submit = fn title ->
+      {:ok, submitted, _version} =
+        Work.submit_work_order(member, %{
+          "floor_id" => floor.id,
+          "title" => title,
+          "request" => "Do it",
+          "budget_nano" => 100
+        })
+
+      root = to_string(submitted.root_work_item_id)
+
+      %{
+        id: submitted.id,
+        root: root,
+        supplier: worker_scope(root)
+      }
+    end
+
+    orders =
+      Map.new(
+        ~w(a b asked reviewed pushed accepted cancelled approval)a,
+        &{&1, submit.(to_string(&1))}
+      )
+
+    {:ok, _, _version} =
+      Work.report_spend(orders.b.supplier, orders.b.root, %{"amount_nano" => 30})
+
+    {:ok, _, _version} =
+      Work.raise_blocker(orders.b.supplier, orders.b.root, %{"reason" => "crashes"})
+
+    [Projections.Blockers.projection()] |> WorkSubscribers.start() |> WorkSubscribers.settle()
+
+    {:ok, _} = Work.post_ask(orders.asked.supplier, orders.asked.root, %{"text" => "Which door?"})
+    return(orders.reviewed)
+
+    {:ok, _, _version} =
+      Work.push_back_work_item(orders.pushed.supplier, orders.pushed.root, %{
+        "reasons" => "Which address?"
+      })
+
+    return(orders.accepted)
+    {:ok, _, _version} = Work.accept_work_item(member, orders.accepted.root, %{})
+
+    {:ok, _, _version} =
+      Work.cancel_work_item(member, orders.cancelled.root, %{"reason" => "Late"})
+
+    raise_request(orders.approval.supplier)
+
+    %{owner: owner, member: member, stranger: stranger, floor: floor, orders: orders}
+  end
+
+  defp return(order) do
+    {:ok, _, _version} =
+      Work.commit_work_item(order.supplier, order.root, %{"understanding" => "OK"})
+
+    {:ok, _, _version} = Work.return_work_item(order.supplier, order.root, %{"result" => "Done"})
+  end
+
+  defp raise_request(runner) do
+    record_run(runner.subject_id)
+
+    {:ok, :created, _request} =
+      Runtime.raise_approval_request(Scope.system(), runner.subject_id, %{
+        "run" => 1,
+        "request_id" => Ecto.UUID.generate(),
+        "tool_name" => "Bash",
+        "title" => "Run the tests",
+        "offered_actions" => ["allow_once", "reject"],
+        "arguments" => %{"command" => "mix test"}
+      })
+  end
+
+  defp titles(scope, limit) do
+    {:ok, %{data: data, more?: more?}} = CrossContext.list_screen_orders(scope, limit)
+    {Enum.map(data, & &1.title), more?}
+  end
+
+  describe "list_screen_orders/2" do
+    setup :screen_tree
+
+    test "lists the open ones before the ended, the newest first", ctx do
+      for scope <- [ctx.member, ctx.owner, ctx.stranger] do
+        assert titles(scope, 10) ==
+                 {~w(approval pushed reviewed asked b a cancelled accepted), false}
+      end
+    end
+
+    test "takes a limit and tells whether there are more", ctx do
+      assert titles(ctx.member, 3) == {~w(approval pushed reviewed), true}
+      assert titles(ctx.member, 7) == {~w(approval pushed reviewed asked b a cancelled), true}
+
+      assert titles(ctx.member, 8) ==
+               {~w(approval pushed reviewed asked b a cancelled accepted), false}
+    end
+
+    test "gives each Work Order what the screen shows", ctx do
+      {:ok, %{data: rows}} = CrossContext.list_screen_orders(ctx.member, 10)
+      rows = Map.new(rows, &{&1.title, &1})
+      floor_id = ctx.floor.id
+
+      assert %{
+               floor_id: ^floor_id,
+               state: "in_handoff",
+               budget_nano: 100,
+               spent_nano: 30,
+               blocked: true,
+               created_at: %DateTime{},
+               ended_at: nil,
+               ask_count: 0,
+               approval_count: 0
+             } = rows["b"]
+
+      assert %{blocked: false, ask_count: 1, approval_count: 0} = rows["asked"]
+      assert %{ask_count: 0, approval_count: 1} = rows["approval"]
+      assert %{state: "in_review", ask_count: 0, approval_count: 0} = rows["reviewed"]
+      assert %{state: "accepted", ended_at: %DateTime{}} = rows["accepted"]
+      assert %{state: "cancelled", ended_at: %DateTime{}} = rows["cancelled"]
+      assert rows["b"].id == ctx.orders.b.id
+
+      {:ok, %{data: rows}} = CrossContext.list_screen_orders(ctx.stranger, 10)
+      assert Enum.all?(rows, &(&1.ask_count == 0 and &1.approval_count == 0))
+    end
+
+    test "refuses everyone but a user", ctx do
+      runner = worker_scope(to_string(ctx.orders.b.root))
+
+      assert {:error, :forbidden} = CrossContext.list_screen_orders(runner, 10)
+    end
+  end
+end
