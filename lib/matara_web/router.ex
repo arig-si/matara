@@ -143,7 +143,12 @@ defmodule MataraWeb.Router do
         get "/orders/:id/items", ItemController, :index
         get "/items/:id", ItemController, :show
         get "/items/:id/children", ItemController, :children
-        post "/items/:id/actions/:action", ItemController, :act
+        post "/items/:id/amend", ItemController, :amend
+        post "/items/:id/accept", ItemController, :accept
+        post "/items/:id/reject", ItemController, :reject
+        post "/items/:id/cancel", ItemController, :cancel
+        post "/items/:id/change-budget", ItemController, :change_budget
+        post "/items/:id/retry", ItemController, :retry
         post "/items/:item_id/blockers/:id/clear", BlockerController, :clear
         get "/orders/:id/asks", AskController, :index
         put "/asks/:id/answer", AskController, :answer

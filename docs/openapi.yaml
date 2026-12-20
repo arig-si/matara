@@ -1870,11 +1870,12 @@ paths:
           description: Invalid request fields
       summary: Get item
       tags: []
-  /rest/v1/items/{id}/actions/{action}:
+  /rest/v1/items/{id}/accept:
     post:
       callbacks: {}
       deprecated: false
-      operationId: act
+      description: Accept takes an empty object.
+      operationId: accept_item
       parameters:
         - description: Resource identifier
           in: path
@@ -1883,79 +1884,14 @@ paths:
           schema:
             pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
-        - description: Work Item action
-          in: path
-          name: action
-          required: true
-          schema:
-            enum:
-              - amend
-              - accept
-              - reject
-              - cancel
-              - change_budget
-              - retry
-            type: string
       requestBody:
         content:
           application/json:
             schema:
-              anyOf:
-                - additionalProperties: false
-                  properties:
-                    acceptance:
-                      maxLength: 100000
-                      type: string
-                    reply:
-                      maxLength: 100000
-                      minLength: 1
-                      type: string
-                    request:
-                      maxLength: 100000
-                      minLength: 1
-                      type: string
-                    title:
-                      maxLength: 1000
-                      minLength: 1
-                      type: string
-                  required:
-                    - reply
-                  type: object
-                - additionalProperties: false
-                  properties: {}
-                  type: object
-                - additionalProperties: false
-                  properties:
-                    reason:
-                      maxLength: 100000
-                      minLength: 1
-                      type: string
-                  required:
-                    - reason
-                  type: object
-                - additionalProperties: false
-                  properties:
-                    reason:
-                      maxLength: 100000
-                      nullable: true
-                      type: string
-                  type: object
-                - additionalProperties: false
-                  properties:
-                    delta_nano:
-                      format: int64
-                      maximum: 9223372036854775807
-                      minimum: -9223372036854775808
-                      type: integer
-                  required:
-                    - delta_nano
-                  type: object
+              additionalProperties: false
+              properties: {}
               type: object
-        description: |
-          Amend takes reply and can change title, request, and acceptance.
-          Reject takes reason. Cancel and retry take an optional reason.
-          Change budget takes a signed delta_nano.
-          Accept takes an empty object. Note takes text.
+        description: Accept takes an empty object.
         required: true
       responses:
         "200":
@@ -2025,7 +1961,314 @@ paths:
               schema:
                 $ref: "#/components/schemas/ValidationError"
           description: Invalid request fields
-      summary: Act
+      summary: Accept item
+      tags: []
+  /rest/v1/items/{id}/amend:
+    post:
+      callbacks: {}
+      deprecated: false
+      description: Amend takes reply and can change title, request, and acceptance.
+      operationId: amend_item
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                acceptance:
+                  maxLength: 100000
+                  type: string
+                reply:
+                  maxLength: 100000
+                  minLength: 1
+                  type: string
+                request:
+                  maxLength: 100000
+                  minLength: 1
+                  type: string
+                title:
+                  maxLength: 1000
+                  minLength: 1
+                  type: string
+              required:
+                - reply
+              type: object
+        description: Amend takes reply and can change title, request, and acceptance.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Item"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Amend item
+      tags: []
+  /rest/v1/items/{id}/cancel:
+    post:
+      callbacks: {}
+      deprecated: false
+      description: Cancel takes an optional reason.
+      operationId: cancel_item
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                reason:
+                  maxLength: 100000
+                  nullable: true
+                  type: string
+              type: object
+        description: Cancel takes an optional reason.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Item"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Cancel item
+      tags: []
+  /rest/v1/items/{id}/change-budget:
+    post:
+      callbacks: {}
+      deprecated: false
+      description: Change budget takes a signed delta_nano.
+      operationId: change_item_budget
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                delta_nano:
+                  format: int64
+                  maximum: 9223372036854775807
+                  minimum: -9223372036854775808
+                  type: integer
+              required:
+                - delta_nano
+              type: object
+        description: Change budget takes a signed delta_nano.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Item"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Change item budget
       tags: []
   /rest/v1/items/{id}/children:
     get:
@@ -2132,6 +2375,202 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
           description: Invalid request fields
       summary: List children
+      tags: []
+  /rest/v1/items/{id}/reject:
+    post:
+      callbacks: {}
+      deprecated: false
+      description: Reject takes reason.
+      operationId: reject_item
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                reason:
+                  maxLength: 100000
+                  minLength: 1
+                  type: string
+              required:
+                - reason
+              type: object
+        description: Reject takes reason.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Item"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Reject item
+      tags: []
+  /rest/v1/items/{id}/retry:
+    post:
+      callbacks: {}
+      deprecated: false
+      description: Retry takes an optional reason.
+      operationId: retry_item
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              properties:
+                reason:
+                  maxLength: 100000
+                  nullable: true
+                  type: string
+              type: object
+        description: Retry takes an optional reason.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Item"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Retry item
       tags: []
   /rest/v1/items/{id}/transcript:
     get:

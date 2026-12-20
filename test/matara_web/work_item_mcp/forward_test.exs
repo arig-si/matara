@@ -365,7 +365,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
 
     try do
       assert_receive :waiting_for_disconnect, 2_000
-      resource(ctx.owner, :post, "/items/#{ctx.id}/actions/cancel", %{})
+      resource(ctx.owner, :post, "/items/#{ctx.id}/cancel", %{})
       Matara.WorkSubscribers.settle(ctx.subscribers)
 
       assert_receive {:upstream_disconnect, {:error, :closed}}, 2_000
@@ -395,7 +395,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
       assert {:ok, "HTTP/1.1 200 " <> _} = :gen_tcp.recv(client, 0, 2_000)
       assert_receive :waiting_for_disconnect, 2_000
       {:ok, _} = Work.act(scope, ctx.id, "return", %{"result" => "Done"})
-      resource(ctx.owner, :post, "/items/#{ctx.id}/actions/accept", %{})
+      resource(ctx.owner, :post, "/items/#{ctx.id}/accept", %{})
       Matara.WorkSubscribers.settle(ctx.subscribers)
 
       assert_receive {:upstream_disconnect, {:error, :closed}}, 2_000
