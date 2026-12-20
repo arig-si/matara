@@ -2,7 +2,7 @@ defmodule MataraWeb.Flows.ApprovalRequestTest do
   use MataraWeb.ConnCase, async: false
 
   import Matara.AcceptanceFixtures
-  import MataraWeb.WakeStream
+  import MataraWeb.RuntimeApi.WakeStream
 
   alias Matara.CrossContext
 

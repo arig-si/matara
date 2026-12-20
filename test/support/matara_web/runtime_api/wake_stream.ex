@@ -1,4 +1,4 @@
-defmodule MataraWeb.WakeStream do
+defmodule MataraWeb.RuntimeApi.WakeStream do
   @moduledoc false
 
   import ExUnit.Assertions

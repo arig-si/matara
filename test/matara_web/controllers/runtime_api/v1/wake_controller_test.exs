@@ -2,7 +2,7 @@ defmodule MataraWeb.RuntimeApi.V1.WakeControllerTest do
   use MataraWeb.ConnCase, async: false
 
   import Ecto.Query
-  import MataraWeb.WakeStream
+  import MataraWeb.RuntimeApi.WakeStream
 
   alias Matara.Access.AccessToken
   alias Matara.CrossContext
