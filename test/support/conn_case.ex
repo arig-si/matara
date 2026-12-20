@@ -21,6 +21,7 @@ defmodule MataraWeb.ConnCase do
     quote do
       use MataraWeb, :verified_routes
 
+      import Matara.RuntimeFixtures
       import Matara.WorkFixtures
       import MataraWeb.ConnCase
       import Phoenix.ConnTest
@@ -85,6 +86,39 @@ defmodule MataraWeb.ConnCase do
   def register_and_authorize_owner(%{conn: conn}) do
     {user, token} = Matara.AcceptanceFixtures.owner_fixture()
     %{conn: authorize(conn, token), scope: Matara.Accounts.scope_for_user(user), token: token}
+  end
+
+  @doc """
+  Setup helper that registers an Owner and authorizes the Runtime.
+
+      setup :register_and_authorize_runtime
+
+  It stores an updated connection, the Owner's scope and the Runtime
+  token in the test context.
+  """
+  def register_and_authorize_runtime(%{conn: conn}) do
+    {user, _token} = Matara.AcceptanceFixtures.owner_fixture()
+    runtime = Matara.AcceptanceFixtures.runtime_fixture(user)
+
+    %{
+      conn: authorize(conn, runtime),
+      scope: Matara.Accounts.scope_for_user(user),
+      runtime: runtime
+    }
+  end
+
+  @doc """
+  Setup helper that launches a Work Item and authorizes its Runner.
+
+      setup [:register_and_authorize_runtime, :authorize_runner]
+
+  It stores an updated connection, the Work Item's id and the runner
+  token in the test context.
+  """
+  def authorize_runner(%{conn: conn, scope: scope, runtime: runtime}) do
+    %{root_item_id: item} = Matara.WorkFixtures.work_order_fixture(scope)
+    runner = Matara.AcceptanceFixtures.runner_token_fixture(runtime, item)
+    %{conn: authorize(conn, runner), item: item, runner: runner}
   end
 
   @doc """

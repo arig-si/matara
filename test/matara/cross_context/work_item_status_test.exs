@@ -2,7 +2,6 @@ defmodule Matara.CrossContext.WorkItemStatusTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.CrossContext
   alias Matara.CrossContext.WorkItemStatus
@@ -22,7 +21,7 @@ defmodule Matara.CrossContext.WorkItemStatusTest do
 
     test "carries the current Run and whether an Approval Request is waiting", ctx do
       item = ctx.order.root_item_id
-      request = raise_approval_request(item)
+      request = approval_request_fixture(item)
 
       assert %WorkItemStatus{run: %{run: 1}, approval_waiting: true} =
                CrossContext.get_work_item_status!(ctx.scope, item)
@@ -47,21 +46,5 @@ defmodule Matara.CrossContext.WorkItemStatusTest do
 
       assert to_string(item.id) == ctx.order.root_item_id
     end
-  end
-
-  defp raise_approval_request(item) do
-    {:ok, _} = Runtime.report_state(Scope.system(), item, %{"value" => "running", "run" => 1})
-
-    {:ok, :created, request} =
-      Runtime.raise_approval_request(Scope.system(), item, %{
-        "run" => 1,
-        "request_id" => Ecto.UUID.generate(),
-        "tool_name" => "Bash",
-        "title" => "Run the tests",
-        "offered_actions" => ["allow_once", "reject"],
-        "arguments" => %{"command" => "mix test"}
-      })
-
-    request
   end
 end

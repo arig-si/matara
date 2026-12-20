@@ -34,7 +34,7 @@ defmodule MataraWeb.RuntimeApi.V1.TranscriptController do
       Schemas.object(%{
         id: Schemas.nullable(Schemas.id()),
         seq: Schemas.integer(0),
-        work_item_id: Schemas.id(),
+        work_item_id: Schemas.work_item_id(),
         attempt: counter(1),
         turn: counter(0),
         size: counter(0),
