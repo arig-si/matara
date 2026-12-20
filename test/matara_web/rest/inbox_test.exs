@@ -210,8 +210,10 @@ defmodule MataraWeb.Rest.InboxTest do
 
     answer = %{"action" => "reject"}
 
-    assert %{"state" => "answered", "action" => "reject"} =
+    assert %{"state" => "answered", "action" => "reject", "station_name" => _} =
              answered = resource(owner, :put, answer_path, answer)
+
+    answered = Map.drop(answered, ["station_id", "station_name"])
 
     assert owner |> request(:put, answer_path, answer) |> json_response(409)
     assert runtime_resource(runner, :get, "#{requests_path}/#{id}?run=1") == answered

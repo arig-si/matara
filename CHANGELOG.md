@@ -31,6 +31,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Make Approval Request responses match the API document, and include the Station in an answer (#341)
 - Read Work Orders and Work Items through the caller's scope (#325)
 - Refuse a caller who may not list Skills or revoke a Runner token with 403 (#315)
 - Let a runner with a paused Work Item cancel, retry, create a repository and push (#312)

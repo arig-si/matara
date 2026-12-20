@@ -73,6 +73,32 @@ defmodule MataraWeb.ConnCase do
     |> Plug.Conn.put_session(:user_token, token)
   end
 
+  @doc """
+  Setup helper that registers an Owner and authorizes the REST API
+  with its bearer token.
+
+      setup :register_and_authorize_owner
+
+  It stores an updated connection, the Owner's scope and its token in
+  the test context.
+  """
+  def register_and_authorize_owner(%{conn: conn}) do
+    {user, token} = Matara.AcceptanceFixtures.owner_fixture()
+    %{conn: authorize(conn, token), scope: Matara.Accounts.scope_for_user(user), token: token}
+  end
+
+  @doc """
+  Authorizes the given bearer `token` on the `conn` and sends JSON.
+
+  It returns an updated `conn`.
+  """
+  def authorize(conn, token) do
+    conn
+    |> Plug.Conn.put_req_header("accept", "application/json")
+    |> Plug.Conn.put_req_header("content-type", "application/json")
+    |> Plug.Conn.put_req_header("authorization", "Bearer #{token}")
+  end
+
   def turn_email_off(_context) do
     Application.put_env(:matara, :email_enabled, false)
     on_exit(fn -> Application.put_env(:matara, :email_enabled, true) end)

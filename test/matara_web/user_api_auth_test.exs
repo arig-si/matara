@@ -43,11 +43,19 @@ defmodule MataraWeb.UserApiAuthTest do
           {:get, "/items/#{ctx.item}"},
           {:get, "/items/#{ctx.item}/transcript"},
           {:get, "/floors/#{ctx.floor}/files/#{String.duplicate("0", 64)}"},
-          {:post, "/items/#{ctx.item}/actions/retry"}
+          {:post, "/items/#{ctx.item}/actions/retry"},
+          {:get, "/approval-requests"},
+          {:get, "/approval-requests/#{Ecto.UUID.generate()}"},
+          {:put, "/approval-requests/#{Ecto.UUID.generate()}/answer"}
         ] do
       assert %{"errors" => %{"detail" => @refused}} =
                token |> request(method, path) |> json_response(403)
     end
+  end
+
+  test "an unknown bearer token is refused on /rest/v1" do
+    assert %{"errors" => %{"detail" => "Authentication required"}} =
+             "invalid" |> request(:get, "/approval-requests") |> json_response(401)
   end
 
   test "a runner token and a Runtime token are refused on /mcp", ctx do

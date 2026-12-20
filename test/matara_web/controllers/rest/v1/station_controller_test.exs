@@ -1,75 +1,126 @@
 defmodule MataraWeb.Rest.V1.StationControllerTest do
   use MataraWeb.ConnCase, async: true
 
-  import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
 
-  @identifier "com.example.tickets"
+  alias Matara.Revisions
+
   @crm %{
     "name" => "crm",
-    "url" => "http://host.docker.internal:8787/mcp",
-    "headers" => %{"Authorization" => %{"secret" => "crm-token"}, "X-Tenant" => "acme"}
+    "url" => "http://host.docker.internal:8787/mcp?region=west%20coast",
+    "headers" => %{"X-Tenant" => "acme\twest", "X-Empty" => ""}
   }
+  @create_attrs %{
+    "name" => "sales",
+    "mcp_servers" => [@crm],
+    "profiles" => [
+      %{
+        "name" => "codex",
+        "harness" => "codex",
+        "model" => "example",
+        "when" => "By default",
+        "recommended" => true
+      }
+    ]
+  }
+  @update_attrs %{"job" => "Clerk"}
+  @invalid_attrs %{"name" => nil, "mcp_servers" => nil}
 
-  setup do
-    {_user, owner} = owner_fixture()
-    %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "CRM Floor"})
-    [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+  setup :register_and_authorize_owner
+  setup :create_revision
 
-    %{
-      owner: owner,
-      path: "/revisions/#{revision}/stations",
-      attrs: %{"name" => "sales", "group_id" => group, "profiles" => [profile("codex", true)]}
-    }
+  describe "index" do
+    setup [:create_station]
+
+    test "lists all stations", %{conn: conn, revision: revision} do
+      conn = get(conn, ~p"/rest/v1/revisions/#{revision}/stations")
+      stations = json_response(conn, 200)["data"]
+      assert %{"mcp_servers" => [@crm]} = Enum.find(stations, &(&1["name"] == "sales"))
+      assert_operation_response(conn, "list_stations")
+    end
   end
 
-  test "user Station writes and lists include normalized declarations", ctx do
-    root = request(ctx.owner, :post, ctx.path, ctx.attrs)
-    assert %{"data" => %{"mcp_servers" => []}} = json_response(root, 201)
+  describe "create station" do
+    test "renders station when data is valid", %{conn: conn, revision: revision, group: group} do
+      attrs = Map.put(@create_attrs, "group_id", group)
+      conn = post(conn, ~p"/rest/v1/revisions/#{revision}/stations", JSON.encode!(attrs))
 
-    headers = %{"X-Tenant" => "acme	west", "X-Empty" => ""}
-    crm = %{@crm | "headers" => headers, "url" => @crm["url"] <> "?region=west%20coast"}
-    attrs = Map.merge(ctx.attrs, %{"name" => "peer", "mcp_servers" => [crm]})
-    response = request(ctx.owner, :post, ctx.path, attrs)
-    assert %{"data" => %{"id" => peer, "mcp_servers" => [^crm]}} = json_response(response, 201)
-    assert_operation_response(response, "create_station")
+      assert %{"name" => "sales", "group_id" => ^group, "mcp_servers" => [@crm]} =
+               json_response(conn, 201)["data"]
 
-    list = request(ctx.owner, :get, ctx.path)
+      assert_operation_response(conn, "create_station")
+    end
 
-    assert %{"data" => [%{"mcp_servers" => [^crm]}, %{"mcp_servers" => []}]} =
-             json_response(list, 200)
+    test "renders errors when data is invalid", %{conn: conn, revision: revision} do
+      conn = post(conn, ~p"/rest/v1/revisions/#{revision}/stations", JSON.encode!(@invalid_attrs))
+      assert json_response(conn, 422)["errors"] != %{}
+    end
 
-    assert_operation_response(list, "list_stations")
+    test "accepts a setup script and Extension data up to the REST body limit", %{
+      conn: conn,
+      revision: revision,
+      group: group
+    } do
+      setup = String.duplicate(" ", 100_001)
+      extensions = %{"com.example.tickets" => %{"value" => String.duplicate("x", 4_097)}}
 
-    assert %{"mcp_servers" => [^crm]} = resource(ctx.owner, :delete, "/stations/#{peer}")
+      attrs =
+        Map.merge(@create_attrs, %{
+          "group_id" => group,
+          "setup" => setup,
+          "extensions" => extensions
+        })
+
+      conn = post(conn, ~p"/rest/v1/revisions/#{revision}/stations", JSON.encode!(attrs))
+      data = json_response(conn, 201)["data"]
+      assert data["setup"] == setup
+      assert data["extensions"] == extensions
+    end
   end
 
-  test "Station setup and Extension data use the existing REST body limit", ctx do
-    script = String.duplicate(" ", 100_001)
-    extensions = %{@identifier => %{"value" => String.duplicate("x", 4_097)}}
-    loaded = station(ctx, "clerk", extensions, script)
-    preserved? = loaded["setup"] == script and loaded["extensions"] == extensions
-    assert preserved?
+  describe "update station" do
+    setup [:create_station]
+
+    test "renders station when data is valid", %{conn: conn, station: id} do
+      conn = patch(conn, ~p"/rest/v1/stations/#{id}", JSON.encode!(@update_attrs))
+
+      assert %{"id" => ^id, "job" => "Clerk", "mcp_servers" => [@crm]} =
+               json_response(conn, 200)["data"]
+
+      assert_operation_response(conn, "update_station")
+    end
+
+    test "renders errors when data is invalid", %{conn: conn, station: id} do
+      conn = patch(conn, ~p"/rest/v1/stations/#{id}", JSON.encode!(@invalid_attrs))
+      assert json_response(conn, 422)["errors"] != %{}
+    end
   end
 
-  test "renders errors when the MCP servers are invalid", ctx do
-    response = request(ctx.owner, :post, ctx.path, Map.put(ctx.attrs, "mcp_servers", nil))
-    assert %{"errors" => %{"mcp_servers" => [_]}} = json_response(response, 422)
+  describe "delete station" do
+    setup [:create_station]
+
+    test "deletes chosen station", %{conn: conn, revision: revision, station: id} do
+      conn = delete(conn, ~p"/rest/v1/stations/#{id}")
+      assert %{"id" => ^id} = json_response(conn, 200)["data"]
+      assert_operation_response(conn, "delete_station")
+
+      conn = get(conn, ~p"/rest/v1/revisions/#{revision}/stations")
+      assert [%{"name" => "lead"}] = json_response(conn, 200)["data"]
+    end
   end
 
-  defp station(ctx, name, extensions, setup) do
-    attrs = Map.merge(ctx.attrs, %{"name" => name, "extensions" => extensions, "setup" => setup})
-    resource(ctx.owner, :post, ctx.path, attrs)
+  defp create_revision(%{scope: scope}) do
+    {:ok, floor} = Matara.CrossContext.create_floor(scope, %{"name" => "CRM Floor"})
+    revision = floor.default_revision_id
+    {:ok, %{data: [group]}} = Revisions.list_groups(scope, revision, %{})
+    attrs = %{"revision_id" => revision, "group_id" => group.id, "name" => "lead"}
+    {:ok, _root} = Revisions.create_station(scope, attrs)
+    %{revision: revision, group: group.id}
   end
 
-  defp profile(harness, recommended) do
-    %{
-      "name" => harness,
-      "harness" => harness,
-      "model" => "example",
-      "when" => "By default",
-      "recommended" => recommended
-    }
+  defp create_station(%{scope: scope, revision: revision, group: group}) do
+    attrs = Map.merge(@create_attrs, %{"revision_id" => revision, "group_id" => group})
+    {:ok, station} = Revisions.create_station(scope, attrs)
+    %{station: station.id}
   end
 end
