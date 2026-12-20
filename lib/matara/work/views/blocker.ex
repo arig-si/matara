@@ -1,12 +1,8 @@
 defmodule Matara.Work.Views.Blocker do
   @moduledoc false
-  use ExOpenApiUtils
+  use Matara.Schema, :view
+  use Matara.OpenApi
 
-  import Ecto.Query
-  import Matara.OpenApi
-
-  alias Ecto.Multi
-  alias Matara.Ids
   alias Matara.Work.Events.BlockerCleared
   alias Matara.Work.Events.BlockerRaised
   alias Matara.Work.Text

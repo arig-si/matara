@@ -1,9 +1,8 @@
 defmodule Matara.Work.Events.Attachment do
   @moduledoc false
 
-  use Ecto.Schema
+  use Matara.Schema, :event
 
-  @primary_key false
   embedded_schema do
     field :label, :string
     field :url, :string

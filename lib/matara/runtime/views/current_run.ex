@@ -1,12 +1,8 @@
 defmodule Matara.Runtime.Views.CurrentRun do
   @moduledoc false
-  use ExOpenApiUtils
+  use Matara.Schema, :view
+  use Matara.OpenApi
 
-  import Ecto.Query
-  import Matara.OpenApi
-
-  alias Ecto.Multi
-  alias Matara.Ids
   alias Matara.Runtime.Events.NotResponding
   alias Matara.Runtime.Events.NotRespondingForgotten
   alias Matara.Runtime.Events.RunDecided

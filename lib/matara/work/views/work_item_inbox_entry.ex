@@ -1,8 +1,7 @@
 defmodule Matara.Work.Views.WorkItemInboxEntry do
   @moduledoc false
-  use Ecto.Schema
+  use Matara.Schema, :view
 
-  alias Matara.Ids
   alias Matara.Work.Text
   alias Matara.Work.WorkItemState
 

@@ -1,12 +1,9 @@
 defmodule Matara.Work.Views.WorkItemAttachment do
   @moduledoc false
 
-  use ExOpenApiUtils
+  use Matara.Schema, :view
+  use Matara.OpenApi
 
-  import Matara.OpenApi
-
-  alias Ecto.Multi
-  alias Matara.Ids
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkItemReturned
 

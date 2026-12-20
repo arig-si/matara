@@ -1,8 +1,6 @@
 defmodule Matara.Runtime.Views.ApprovalHistoryEntry do
   @moduledoc false
-  use Ecto.Schema
-
-  alias Matara.Ids
+  use Matara.Schema, :view
 
   @primary_key {:seq, :id, autogenerate: true}
   schema "approval_history_entries" do

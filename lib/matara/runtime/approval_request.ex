@@ -1,8 +1,7 @@
 defmodule Matara.Runtime.ApprovalRequest do
   @moduledoc false
-  use ExOpenApiUtils
-
-  import Matara.OpenApi
+  use Ecto.Schema
+  use Matara.OpenApi
 
   alias Matara.Ids
 

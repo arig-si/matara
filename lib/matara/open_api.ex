@@ -1,7 +1,21 @@
 defmodule Matara.OpenApi do
-  @moduledoc false
+  @moduledoc """
+  `use Matara.OpenApi` lets a schema declare its OpenAPI shapes with
+  `open_api_property` and `open_api_schema`, and imports the helpers below.
+  It keeps `Ecto.Changeset.cast/4` as Ecto defines it.
+  """
 
   alias OpenApiSpex.Schema
+
+  defmacro __using__(_opts) do
+    quote do
+      use ExOpenApiUtils
+
+      import Ecto.Changeset, only: []
+      import ExOpenApiUtils.Changeset, only: []
+      import Matara.OpenApi
+    end
+  end
 
   def id(prefix), do: %Schema{type: :string, pattern: "^#{prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$"}
 
