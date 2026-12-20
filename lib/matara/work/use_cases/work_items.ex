@@ -52,8 +52,8 @@ defmodule Matara.Work.UseCases.WorkItems do
          do: parent.id |> Queries.WorkItems.children() |> paginate_work_items(page)
   end
 
-  def get_budget(scope, work_item_id) do
-    with {:ok, item} <- authorize_read(scope, :get_budget, work_item_id),
+  def fetch_budget(scope, work_item_id) do
+    with {:ok, item} <- authorize_read(scope, :fetch_budget, work_item_id),
          do: {:ok, budget(item)}
   end
 
@@ -262,7 +262,7 @@ defmodule Matara.Work.UseCases.WorkItems do
     end
   end
 
-  def get_blocker(scope, work_item_id, blocker_id) do
+  def fetch_blocker(scope, work_item_id, blocker_id) do
     with {:ok, item} <-
            Views.WorkItem |> Queries.WorkItems.readable_by(scope) |> Repo.fetch(work_item_id),
          {:ok, blocker_id} <- find_blocker_id(blocker_id),

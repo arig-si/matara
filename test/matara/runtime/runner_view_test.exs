@@ -97,7 +97,7 @@ defmodule Matara.Runtime.RunnerViewTest do
     {1, _} = Repo.update_all(from(i in WorkItem, where: i.id == ^id), set: [ended_at: ended_at])
   end
 
-  describe "Work.get_worker_view/2" do
+  describe "Work.fetch_worker_view/2" do
     test "gives a root Work Item's runner its view, naming the Work Order's customer", ctx do
       {:ok, _, _version} =
         Work.commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
@@ -106,7 +106,7 @@ defmodule Matara.Runtime.RunnerViewTest do
 
       settle(ctx)
 
-      assert {:ok, view} = Work.get_worker_view(ctx.supplier, ctx.root)
+      assert {:ok, view} = Work.fetch_worker_view(ctx.supplier, ctx.root)
 
       assert %{
                title: "Delivery",
@@ -135,7 +135,7 @@ defmodule Matara.Runtime.RunnerViewTest do
     end
 
     test "names the customer Station of a child Work Item", ctx do
-      assert {:ok, view} = Work.get_worker_view(ctx.packer_runner, ctx.child)
+      assert {:ok, view} = Work.fetch_worker_view(ctx.packer_runner, ctx.child)
 
       assert %{
                title: "Packing",
@@ -150,20 +150,20 @@ defmodule Matara.Runtime.RunnerViewTest do
     end
 
     test "is only for the runner of the Work Item", ctx do
-      assert {:error, {:forbidden, _}} = Work.get_worker_view(ctx.member, ctx.root)
+      assert {:error, {:forbidden, _}} = Work.fetch_worker_view(ctx.member, ctx.root)
 
-      assert {:error, :not_found} = Work.get_worker_view(ctx.packer_runner, ctx.root)
+      assert {:error, :not_found} = Work.fetch_worker_view(ctx.packer_runner, ctx.root)
 
       assert {:error, :not_found} =
-               Work.get_worker_view(ctx.packer_runner, missing_work_item_id())
+               Work.fetch_worker_view(ctx.packer_runner, missing_work_item_id())
 
-      assert {:error, :not_found} = Work.get_worker_view(stranger_scope(ctx.root), ctx.root)
+      assert {:error, :not_found} = Work.fetch_worker_view(stranger_scope(ctx.root), ctx.root)
     end
   end
 
-  describe "get_runner_work_item/2" do
+  describe "fetch_runner_work_item/2" do
     test "adds the Floor, the Revision and the Station's setup", ctx do
-      assert {:ok, work_item} = Runtime.get_runner_work_item(ctx.supplier, ctx.root)
+      assert {:ok, work_item} = Runtime.fetch_runner_work_item(ctx.supplier, ctx.root)
 
       assert %{floor_id: floor_id, floor_name: "Runner view", revision_number: number} =
                work_item
@@ -269,43 +269,43 @@ defmodule Matara.Runtime.RunnerViewTest do
     end
   end
 
-  describe "get_worker_wake/2" do
+  describe "fetch_worker_wake/2" do
     test "gives the state, the unread count and whether it ended, and tells of changes", ctx do
       settle(ctx)
       :ok = Work.subscribe_inbox(ctx.supplier, ctx.root)
 
       assert {:ok, %{state: "in_handoff", unread: 0, ended: false}} =
-               Work.get_worker_wake(ctx.supplier, ctx.root)
+               Work.fetch_worker_wake(ctx.supplier, ctx.root)
 
       {:ok, _, _version} =
         Work.commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
 
       settle(ctx)
       assert_receive {:work_item_inbox, _}
-      assert {:ok, %{unread: 1}} = Work.get_worker_wake(ctx.supplier, ctx.root)
+      assert {:ok, %{unread: 1}} = Work.fetch_worker_wake(ctx.supplier, ctx.root)
 
       {:ok, _, _version} =
         Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "Ok"})
 
       settle(ctx)
       assert_receive {:work_item_inbox, _}
-      assert {:ok, %{state: "in_work"}} = Work.get_worker_wake(ctx.supplier, ctx.root)
+      assert {:ok, %{state: "in_work"}} = Work.fetch_worker_wake(ctx.supplier, ctx.root)
 
       {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
       settle(ctx)
       assert_receive {:work_item_inbox, _}
 
       assert {:ok, %{state: "cancelled", ended: true}} =
-               Work.get_worker_wake(ctx.supplier, ctx.root)
+               Work.fetch_worker_wake(ctx.supplier, ctx.root)
     end
 
     test "is only for the runner of the Work Item", ctx do
-      assert {:error, {:forbidden, _}} = Work.get_worker_wake(ctx.member, ctx.root)
+      assert {:error, {:forbidden, _}} = Work.fetch_worker_wake(ctx.member, ctx.root)
 
-      assert {:error, :not_found} = Work.get_worker_wake(ctx.packer_runner, ctx.root)
+      assert {:error, :not_found} = Work.fetch_worker_wake(ctx.packer_runner, ctx.root)
 
       assert {:error, :not_found} =
-               Work.get_worker_wake(ctx.packer_runner, missing_work_item_id())
+               Work.fetch_worker_wake(ctx.packer_runner, missing_work_item_id())
     end
   end
 end

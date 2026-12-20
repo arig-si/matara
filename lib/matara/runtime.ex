@@ -12,9 +12,9 @@ defmodule Matara.Runtime do
 
   defdelegate authorize(action, scope, params), to: Matara.Runtime.Policy
 
-  defdelegate get_runner_work_item(scope, work_item_id), to: UseCases.Runs
-  defdelegate get_runner_setup(scope, work_item_id), to: UseCases.Runs
-  defdelegate get_runner_skill_file(scope, work_item_id, name), to: UseCases.Runs
+  defdelegate fetch_runner_work_item(scope, work_item_id), to: UseCases.Runs
+  defdelegate fetch_runner_setup(scope, work_item_id), to: UseCases.Runs
+  defdelegate fetch_runner_skill_file(scope, work_item_id, name), to: UseCases.Runs
   defdelegate mcp_server_for_runner(scope, work_item_id, name), to: UseCases.Runs
   defdelegate extension_for_runner(scope, work_item_id, identifier), to: UseCases.Runs
   defdelegate report_heartbeat(scope, work_item_id, attrs), to: UseCases.Runs
@@ -36,7 +36,8 @@ defmodule Matara.Runtime do
 
   defdelegate raise_approval_request(scope, work_item_id, attrs), to: UseCases.Approvals
 
-  defdelegate get_runner_approval_request(scope, work_item_id, id, attrs), to: UseCases.Approvals
+  defdelegate fetch_runner_approval_request(scope, work_item_id, id, attrs),
+    to: UseCases.Approvals
 
   defdelegate close_approval_request(scope, work_item_id, id, attrs), to: UseCases.Approvals
   defdelegate record_untranslatable_permission(scope, work_item_id, attrs), to: UseCases.Approvals

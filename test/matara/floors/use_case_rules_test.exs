@@ -116,7 +116,7 @@ defmodule Matara.Floors.UseCaseRulesTest do
       assert {:error, :forbidden} = Floors.list_files(ctx.system, ctx.floor, %{}, nil)
 
       assert {:error, :forbidden} =
-               Floors.get_file(ctx.system, ctx.floor, String.duplicate("0", 64), nil)
+               Floors.fetch_file(ctx.system, ctx.floor, String.duplicate("0", 64), nil)
     end
 
     test "an unknown floor is not found before the role is checked", ctx do

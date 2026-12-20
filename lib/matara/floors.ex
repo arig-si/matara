@@ -37,7 +37,7 @@ defmodule Matara.Floors do
 
   defdelegate put_file(scope, floor_id, upload), to: UseCases.Files
   defdelegate list_files(scope, floor_id, page, attached_files), to: UseCases.Files
-  defdelegate get_file(scope, floor_id, sha256, attached_files), to: UseCases.Files
+  defdelegate fetch_file(scope, floor_id, sha256, attached_files), to: UseCases.Files
   defdelegate record_files(floor_id, batch), to: UseCases.Files
 
   defdelegate list_secrets(scope, floor_id, page), to: UseCases.Secrets

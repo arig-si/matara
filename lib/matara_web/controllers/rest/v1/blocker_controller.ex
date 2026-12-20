@@ -11,7 +11,7 @@ defmodule MataraWeb.Rest.V1.BlockerController do
     with {:ok, work_order, version} <-
            Work.clear_blocker(scope, item_id, id, conn.body_params),
          :ok <- Work.await_blockers(work_order.id, version),
-         {:ok, blocker} <- Work.get_blocker(scope, item_id, id),
+         {:ok, blocker} <- Work.fetch_blocker(scope, item_id, id),
          do: render(conn, :show, blocker: blocker)
   end
 

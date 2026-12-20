@@ -17,12 +17,12 @@ defmodule Matara.Runtime.UseCases.Transcripts do
   @receipt ~w(id seq work_item_id attempt turn size created_at)a
 
   def append_transcript(%Scope{}, work_item_id, attrs) do
-    with {:ok, item} <- Work.find_work_item(work_item_id),
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
          do: append(item, attrs)
   end
 
   def read_transcript(scope, work_item_id, requested_attempt) do
-    with {:ok, item} <- Work.find_work_item(work_item_id),
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
          :ok <- Bodyguard.permit(Runtime, :read_transcript, scope, item),
          do: read(item.id, requested_attempt)
   end

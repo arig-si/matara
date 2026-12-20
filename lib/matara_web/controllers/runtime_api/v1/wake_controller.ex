@@ -24,7 +24,7 @@ defmodule MataraWeb.RuntimeApi.V1.WakeController do
     id = scope.subject_id
 
     with :ok <- Work.subscribe_inbox(scope, id),
-         {:ok, %{work_order_id: work_order_id}} <- Work.get_worker_wake(scope, id),
+         {:ok, %{work_order_id: work_order_id}} <- Work.fetch_worker_wake(scope, id),
          :ok <- CrossContext.subscribe_history(scope, work_order_id),
          :ok <- Access.subscribe_token_revoked(scope.token_id) do
       {:ok, timer} = :timer.send_interval(@scope_refresh_ms, :refresh_scope)
@@ -71,7 +71,7 @@ defmodule MataraWeb.RuntimeApi.V1.WakeController do
   end
 
   defp open(conn, %State{scope: scope, item_id: id} = state) do
-    case Work.get_worker_wake(scope, id) do
+    case Work.fetch_worker_wake(scope, id) do
       {:ok, wake} ->
         revision = approval_revision(scope, id)
         conn = conn |> put_resp_content_type("text/event-stream") |> send_chunked(200)
@@ -114,7 +114,7 @@ defmodule MataraWeb.RuntimeApi.V1.WakeController do
   end
 
   defp refresh(conn, %State{scope: scope} = state, comment) do
-    with {:ok, wake} <- Work.get_worker_wake(scope, state.item_id),
+    with {:ok, wake} <- Work.fetch_worker_wake(scope, state.item_id),
          latest = approval_revision(scope, state.item_id),
          hints = for(true <- [latest > state.revision], do: approval_frame(latest)),
          {:ok, conn} <- send_frames(conn, hints ++ frames(state.wake, wake), comment) do

@@ -58,7 +58,7 @@ defmodule Matara.Acceptance.AllocationTest do
                 held_nano: 6_000_000_000,
                 unallocated_nano: 3_000_000_000
               }
-            }} = Work.get_budget(scope, root)
+            }} = Work.fetch_budget(scope, root)
 
     args = %{"supplier" => "build", "title" => "Second", "request" => "Build", "acceptance" => ""}
 

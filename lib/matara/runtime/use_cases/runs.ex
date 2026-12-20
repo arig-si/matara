@@ -27,9 +27,9 @@ defmodule Matara.Runtime.UseCases.Runs do
 
   @setup_output_salt "work item setup output"
 
-  def get_runner_work_item(scope, work_item_id) do
-    with {:ok, view} <- Work.get_worker_view(scope, work_item_id),
-         {:ok, item} <- Work.find_work_item(work_item_id) do
+  def fetch_runner_work_item(scope, work_item_id) do
+    with {:ok, view} <- Work.fetch_worker_view(scope, work_item_id),
+         {:ok, item} <- Work.fetch_work_item(work_item_id) do
       station = Map.fetch!(Revisions.station_launch_details([item.station_id]), item.station_id)
 
       {:ok,
@@ -43,28 +43,28 @@ defmodule Matara.Runtime.UseCases.Runs do
     end
   end
 
-  def get_runner_setup(scope, work_item_id) do
-    with {:ok, item} <- Work.find_work_item(work_item_id),
+  def fetch_runner_setup(scope, work_item_id) do
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
          do: Revisions.station_setup(scope, item.station_id)
   end
 
-  def get_runner_skill_file(scope, work_item_id, name) do
-    with {:ok, item} <- Work.find_work_item(work_item_id),
+  def fetch_runner_skill_file(scope, work_item_id, name) do
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
          do: Revisions.station_skill_file(scope, item.station_id, name)
   end
 
   def mcp_server_for_runner(scope, work_item_id, name) do
-    with {:ok, item} <- Work.find_work_item(work_item_id),
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
          do: Revisions.station_mcp_server(scope, item.station_id, name)
   end
 
   def extension_for_runner(%Scope{}, work_item_id, identifier) do
-    with {:ok, item} <- Work.find_work_item(work_item_id),
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
          do: extension(item, identifier)
   end
 
   def report_heartbeat(%Scope{}, work_item_id, attrs) do
-    with {:ok, item} <- Work.find_work_item(work_item_id),
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
          {:ok, run} <- RunReport.heartbeat(attrs),
          do: store_heartbeat(item, run)
   end
@@ -86,15 +86,15 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   def park_runner(%Scope{}, work_item_id) do
-    with {:ok, item} <- Work.find_work_item(work_item_id), do: park(item)
+    with {:ok, item} <- Work.fetch_work_item(work_item_id), do: park(item)
   end
 
   def clear_parked(%Scope{}, work_item_id) do
-    with {:ok, item} <- Work.find_work_item(work_item_id), do: unpark(item)
+    with {:ok, item} <- Work.fetch_work_item(work_item_id), do: unpark(item)
   end
 
   def report_state(%Scope{}, work_item_id, attrs) do
-    with {:ok, item} <- Work.find_work_item(work_item_id),
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
          {:ok, facts} <- RunReport.state(attrs),
          {:ok, row} <- store_state(item, facts),
          {:ok, _runs} <-
@@ -103,7 +103,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   def report_session(%Scope{}, work_item_id, attrs) do
-    with {:ok, item} <- Work.find_work_item(work_item_id),
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
          {:ok, facts, output} <- RunReport.session(attrs),
          {:ok, row} <- store_session(item, facts, output),
          {:ok, _runs} <-
@@ -112,7 +112,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   def retry_runner(scope, work_item_id, attrs) do
-    with {:ok, item} <- Work.find_work_item(work_item_id),
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
          :ok <- Bodyguard.permit(Work, :clear_blocker, scope, item),
          {:ok, blocker_id} <- runtime_blocker(item),
          do: Work.clear_blocker(scope, to_string(item.id), blocker_id, attrs)
@@ -147,7 +147,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   end
 
   def mint_runner_token(%Scope{}, work_item_id, attrs) do
-    with {:ok, item} <- Work.find_work_item(work_item_id),
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
          {:ok, %{run: run}} <- Input.parse_input(attrs, run: :positive),
          do: mint_token(item, run)
   end
@@ -222,7 +222,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   defp revoke_token(token) do
     with {:ok, %RunnerPrincipal{item_id: item_id}} <-
            RunnerPrincipal.from_principal(token.principal),
-         {:ok, _item} <- Work.find_work_item(item_id),
+         {:ok, _item} <- Work.fetch_work_item(item_id),
          {:ok, closed} <-
            Repo.transact(fn ->
              with :ok <- Tokens.delete(token.id),
@@ -351,7 +351,7 @@ defmodule Matara.Runtime.UseCases.Runs do
 
   def authenticate_runner_token(%AccessToken{} = token) do
     with {:ok, runner} <- RunnerPrincipal.from_principal(token.principal),
-         {:ok, item} <- Work.find_work_item(runner.item_id),
+         {:ok, item} <- Work.fetch_work_item(runner.item_id),
          :ok <- check_lifetime(item) do
       {:ok, runner_scope(token, runner)}
     end

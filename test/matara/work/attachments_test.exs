@@ -100,7 +100,7 @@ defmodule Matara.Work.AttachmentsTest do
   end
 
   defp readable?(scope, floor_id, sha256),
-    do: match?({:ok, _}, Floors.get_file(scope, floor_id, sha256, Work.attached_files(scope)))
+    do: match?({:ok, _}, Floors.fetch_file(scope, floor_id, sha256, Work.attached_files(scope)))
 
   describe "submit_work_order/3" do
     test "keeps references to what the member attached", ctx do
@@ -152,7 +152,7 @@ defmodule Matara.Work.AttachmentsTest do
       submit(ctx)
 
       assert {:ok, %{sha256: sha256}} =
-               Floors.get_file(
+               Floors.fetch_file(
                  ctx.member,
                  ctx.floor.id,
                  ctx.input,
@@ -164,24 +164,24 @@ defmodule Matara.Work.AttachmentsTest do
     end
   end
 
-  describe "get_input_file/3" do
+  describe "fetch_input_file/3" do
     test "gives the supplier an input File of its Work Item", ctx do
       {_work_order, root, supplier} = submit(ctx)
 
       assert {:ok, %{sha256: sha256} = file} =
-               Work.get_input_file(supplier, to_string(root), String.upcase(ctx.input))
+               Work.fetch_input_file(supplier, to_string(root), String.upcase(ctx.input))
 
       assert sha256 == ctx.input
 
       assert {:ok, "input"} =
                Floors.stream_file(file, "", fn chunk, acc -> {:cont, acc <> chunk} end)
 
-      assert {:error, :not_found} = Work.get_input_file(supplier, root, ctx.other)
-      assert {:error, {:forbidden, message}} = Work.get_input_file(ctx.member, root, ctx.input)
+      assert {:error, :not_found} = Work.fetch_input_file(supplier, root, ctx.other)
+      assert {:error, {:forbidden, message}} = Work.fetch_input_file(ctx.member, root, ctx.input)
       assert message == "Only the Worker of Work Item #{root} can read the input Files of it."
 
       assert_raise Ecto.Query.CastError, fn ->
-        Work.get_input_file(supplier, "nope", ctx.input)
+        Work.fetch_input_file(supplier, "nope", ctx.input)
       end
     end
   end
@@ -221,7 +221,7 @@ defmodule Matara.Work.AttachmentsTest do
       assert attachment_rows(child_id) == [{"input", 1, "Address", nil, ctx.input}]
 
       child_supplier = runner(child_id)
-      assert {:ok, %{sha256: _}} = Work.get_input_file(child_supplier, child_id, ctx.input)
+      assert {:ok, %{sha256: _}} = Work.fetch_input_file(child_supplier, child_id, ctx.input)
     end
 
     test "a supplier returns what it can read, and keeps reading it after a rejection", ctx do

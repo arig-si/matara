@@ -11,12 +11,12 @@ defmodule Matara.Work.UseCases.WorkerViews do
   alias Matara.Work.Views
   alias Matara.Work.WorkItemState
 
-  def get_worker_view(scope, work_item_id) do
+  def fetch_worker_view(scope, work_item_id) do
     with {:ok, item} <- UseCases.WorkItems.authorize_read(scope, :read_worker_view, work_item_id),
          do: view(scope, item)
   end
 
-  def get_worker_wake(scope, work_item_id) do
+  def fetch_worker_wake(scope, work_item_id) do
     with {:ok, item} <- UseCases.WorkItems.authorize_read(scope, :read_wake, work_item_id),
          do: {:ok, wake(item)}
   end

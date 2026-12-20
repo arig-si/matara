@@ -9,7 +9,7 @@ defmodule Matara.Work.Policy do
 
   @item_reads %{
     list_children: "list the children of",
-    get_budget: "read the budget of"
+    fetch_budget: "read the budget of"
   }
 
   @worker_actions %{

@@ -103,7 +103,7 @@ defmodule Matara.Work.WorkItemsTest do
 
       assert_raise Ecto.Query.CastError, fn -> Work.get_work_item!(ctx.member, "nope") end
 
-      assert {:error, {:forbidden, message}} = Work.get_budget(ctx.supplier, ctx.packing)
+      assert {:error, {:forbidden, message}} = Work.fetch_budget(ctx.supplier, ctx.packing)
 
       assert message ==
                "Only a user or the Worker of Work Item #{ctx.packing} can read the budget of it."
@@ -174,14 +174,14 @@ defmodule Matara.Work.WorkItemsTest do
     end
   end
 
-  describe "get_budget/2" do
+  describe "fetch_budget/2" do
     test "gives a runner the allocation of its budget", ctx do
       {:ok, _, _version} =
         Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 15})
 
       {:ok, _, _version} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 5})
 
-      assert {:ok, %{allocation: allocation}} = Work.get_budget(ctx.supplier, ctx.root)
+      assert {:ok, %{allocation: allocation}} = Work.fetch_budget(ctx.supplier, ctx.root)
 
       assert allocation == %{
                budget_nano: 100,
@@ -195,7 +195,7 @@ defmodule Matara.Work.WorkItemsTest do
       {:ok, _, _version} = Work.cancel_work_item(ctx.supplier, ctx.wrapping, %{"reason" => "No"})
 
       assert {:ok, %{allocation: %{held_nano: 40, unallocated_nano: 60}}} =
-               Work.get_budget(ctx.supplier, ctx.root)
+               Work.fetch_budget(ctx.supplier, ctx.root)
     end
 
     test "a child that spent more than its budget holds nothing", ctx do
@@ -203,7 +203,7 @@ defmodule Matara.Work.WorkItemsTest do
         Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 50})
 
       assert {:ok, %{allocation: %{spent_nano: 50, held_nano: 20, unallocated_nano: 30}}} =
-               Work.get_budget(ctx.supplier, ctx.root)
+               Work.fetch_budget(ctx.supplier, ctx.root)
     end
 
     test "gives the allocation and each child with its supplier", ctx do
@@ -214,7 +214,7 @@ defmodule Matara.Work.WorkItemsTest do
         Work.commit_work_item(ctx.packing_supplier, ctx.packing, %{"understanding" => "Ok"})
 
       assert {:ok, %{allocation: allocation, children: [packing, wrapping]}} =
-               Work.get_budget(ctx.supplier, ctx.root)
+               Work.fetch_budget(ctx.supplier, ctx.root)
 
       assert allocation == %{
                budget_nano: 100,
@@ -236,10 +236,11 @@ defmodule Matara.Work.WorkItemsTest do
     end
 
     test "is read by a user, and by a runner only for its own Work Item", ctx do
-      assert {:ok, %{children: [_, _]}} = Work.get_budget(ctx.member, ctx.root)
-      assert {:error, :not_found} = Work.get_budget(ctx.packing_supplier, ctx.root)
+      assert {:ok, %{children: [_, _]}} = Work.fetch_budget(ctx.member, ctx.root)
+      assert {:error, :not_found} = Work.fetch_budget(ctx.packing_supplier, ctx.root)
 
-      assert {:error, :not_found} = Work.get_budget(ctx.packing_supplier, missing_work_item_id())
+      assert {:error, :not_found} =
+               Work.fetch_budget(ctx.packing_supplier, missing_work_item_id())
     end
   end
 
