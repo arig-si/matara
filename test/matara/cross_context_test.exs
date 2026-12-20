@@ -769,7 +769,7 @@ defmodule Matara.CrossContextTest do
     {:ok, _, _version} =
       Work.cancel_work_item(member, orders.cancelled.root, %{"reason" => "Late"})
 
-    raise_request(orders.approval.supplier)
+    approval_request_fixture(orders.approval.supplier.subject_id)
 
     %{owner: owner, member: member, stranger: stranger, floor: floor, orders: orders}
   end
@@ -779,20 +779,6 @@ defmodule Matara.CrossContextTest do
       Work.commit_work_item(order.supplier, order.root, %{"understanding" => "OK"})
 
     {:ok, _, _version} = Work.return_work_item(order.supplier, order.root, %{"result" => "Done"})
-  end
-
-  defp raise_request(runner) do
-    record_run(runner.subject_id)
-
-    {:ok, :created, _request} =
-      Runtime.raise_approval_request(Scope.system(), runner.subject_id, %{
-        "run" => 1,
-        "request_id" => Ecto.UUID.generate(),
-        "tool_name" => "Bash",
-        "title" => "Run the tests",
-        "offered_actions" => ["allow_once", "reject"],
-        "arguments" => %{"command" => "mix test"}
-      })
   end
 
   defp titles(scope, limit) do
