@@ -21,6 +21,7 @@ defmodule MataraWeb.ConnCase do
     quote do
       use MataraWeb, :verified_routes
 
+      import Matara.RevisionsFixtures
       import Matara.RuntimeFixtures
       import Matara.WorkFixtures
       import MataraWeb.ConnCase

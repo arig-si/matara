@@ -20,8 +20,9 @@ defmodule MataraWeb.Contracts.RuntimeTest do
     assert Enum.all?(Map.keys(document["paths"]), &String.starts_with?(&1, "/runtime/v1/"))
   end
 
-  test "serves the Runtime's routes only to a runtime token" do
+  test "serves the Runtime's routes only to a runtime token", %{scope: scope, runtime: runtime} do
     {_owner, owner} = owner_fixture()
+    runner = runner_token_fixture(runtime, work_order_fixture(scope).root_item_id)
     id = Ecto.UUID.generate()
 
     for {method, path} <- [
@@ -30,8 +31,10 @@ defmodule MataraWeb.Contracts.RuntimeTest do
           {:post, "/items/#{id}/runner-token"},
           {:put, "/items/#{id}/run/state"}
         ] do
-      assert %{"errors" => %{"detail" => @refused}} =
-               owner |> runtime_request(method, path) |> json_response(403)
+      for token <- [owner, runner] do
+        assert %{"errors" => %{"detail" => @refused}} =
+                 token |> runtime_request(method, path) |> json_response(403)
+      end
 
       assert "invalid" |> runtime_request(method, path) |> json_response(401)
     end
