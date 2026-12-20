@@ -3,11 +3,11 @@
   "private": true,
   "dependencies": {
     "@fontsource-variable/outfit": "^5.3.1",
-    "@lucide/svelte": "^1.91.0",
-    "@ui-sdk/core": "0.1.0-beta.25",
-    "@ui-sdk/svelte": "0.1.0-beta.25",
+    "@lucide/svelte": "^1.94.0",
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/svelte": "0.1.0-beta.26",
     "clsx": "^2.1.1",
-    "svelte": "5.56.8",
+    "svelte": "5.62.0",
     "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5"
   }
