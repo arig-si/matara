@@ -13,12 +13,16 @@ defmodule Matara.CrossContextTest do
   alias Matara.CrossContext
   alias Matara.Environment
   alias Matara.EventStore
+  alias Matara.Files
   alias Matara.Floors
   alias Matara.Floors.Floor
+  alias Matara.Floors.FloorFile
+  alias Matara.Floors.UseCases.Files, as: FloorsFiles
   alias Matara.Ids
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Revisions.Revision
+  alias Matara.Revisions.Skill
   alias Matara.Revisions.StationGroup
   alias Matara.Runtime
   alias Matara.Work
@@ -773,7 +777,7 @@ defmodule Matara.CrossContextTest do
     {:ok, _, _version} =
       Work.cancel_work_item(member, orders.cancelled.root, %{"reason" => "Late"})
 
-    raise_request(orders.approval.supplier)
+    approval_request_fixture(orders.approval.supplier.subject_id)
 
     %{owner: owner, member: member, stranger: stranger, floor: floor, orders: orders}
   end
@@ -783,20 +787,6 @@ defmodule Matara.CrossContextTest do
       Work.commit_work_item(order.supplier, order.root, %{"understanding" => "OK"})
 
     {:ok, _, _version} = Work.return_work_item(order.supplier, order.root, %{"result" => "Done"})
-  end
-
-  defp raise_request(runner) do
-    record_run(runner.subject_id)
-
-    {:ok, :created, _request} =
-      Runtime.raise_approval_request(Scope.system(), runner.subject_id, %{
-        "run" => 1,
-        "request_id" => Ecto.UUID.generate(),
-        "tool_name" => "Bash",
-        "title" => "Run the tests",
-        "offered_actions" => ["allow_once", "reject"],
-        "arguments" => %{"command" => "mix test"}
-      })
   end
 
   defp titles(scope, limit) do
@@ -1124,6 +1114,166 @@ defmodule Matara.CrossContextTest do
       File.write!(path, "upload")
       upload = %Plug.Upload{path: path, content_type: "text/plain", filename: "upload.txt"}
       assert {:error, :forbidden} = Floors.put_file(runner, other.floor, upload)
+    end
+  end
+
+  defp file_ownership_scope(_ctx) do
+    %{scope: Accounts.scope_for_user(AcceptanceFixtures.user(:owner))}
+  end
+
+  defp hard_delete(scope, floor) do
+    if Repo.exists?(from f in Floor, where: f.id == ^floor and is_nil(f.deleted_at)),
+      do: assert({:ok, %{id: ^floor}} = ByID.delete_floor(scope, floor))
+
+    deleted_at = DateTime.shift(DateTime.utc_now(), hour: -13)
+    Repo.update_all(from(f in Floor, where: f.id == ^floor), set: [deleted_at: deleted_at])
+    assert {:ok, ^floor} = CrossContext.hard_delete_floor(Scope.system(), floor)
+    refute Repo.exists?(from f in Floor, where: f.id == ^floor)
+  end
+
+  defp floor_with_files(scope, dir, name) do
+    {:ok, %{id: floor, default_revision_id: revision}} =
+      CrossContext.create_floor(scope, %{"name" => name})
+
+    assert {:ok, %{sha256: note}} = Floors.put_file(scope, floor, text_upload(dir, name))
+
+    assert %{sha256: archive} =
+             put_skill_file!(scope, revision, "playbook", skill_upload(dir, name))
+
+    for digest <- [note, archive], do: assert(File.exists?(stored(digest)))
+    {floor, [note, archive]}
+  end
+
+  defp held_file_ids(floor) do
+    floor_files = from f in FloorFile, where: f.floor_id == ^floor, select: f.file_id
+
+    skills =
+      from s in Skill,
+        join: r in Revision,
+        on: r.id == s.revision_id,
+        where: r.floor_id == ^floor,
+        select: s.file_id
+
+    Repo.all(floor_files) ++ Repo.all(skills)
+  end
+
+  defp stored(digest), do: Path.join([Environment.data_dir(), "files", digest])
+
+  defp text_upload(dir, text) do
+    path = Path.join(dir, "#{text}.txt")
+    File.write!(path, "#{text} #{System.unique_integer()}")
+    %Plug.Upload{path: path, filename: "#{text}.txt", content_type: "text/plain"}
+  end
+
+  defp skill_upload(dir, name) do
+    path = Path.join(dir, "#{name}.tar.gz")
+    skill = "# #{name} #{System.unique_integer()}\n"
+    :ok = :erl_tar.create(String.to_charlist(path), [{~c"SKILL.md", skill}], [:compressed])
+    %Plug.Upload{path: path, filename: "#{name}.tar.gz", content_type: "application/gzip"}
+  end
+
+  defp put_skill_file!(scope, revision, name, upload) do
+    {:ok, skill} = ByID.put_skill(scope, revision, name, upload)
+    Revisions.get_skill_file!(scope, skill)
+  end
+
+  describe "hard_delete_floor/2 and the Files of the Floor" do
+    @describetag :tmp_dir
+    setup :file_ownership_scope
+
+    test "the same bytes on two Floors survive deleting one Floor", %{scope: scope, tmp_dir: dir} do
+      upload = text_upload(dir, "shared")
+      {:ok, %{id: first}} = CrossContext.create_floor(scope, %{"name" => "First"})
+      {:ok, %{id: second}} = CrossContext.create_floor(scope, %{"name" => "Second"})
+
+      assert {:ok, %{sha256: digest, id: first_id}} = Floors.put_file(scope, first, upload)
+      assert {:ok, %{sha256: ^digest, id: second_id}} = Floors.put_file(scope, second, upload)
+      assert first_id != second_id
+      assert {:ok, %{id: ^first_id}} = Floors.put_file(scope, first, upload)
+
+      hard_delete(scope, first)
+      assert File.exists?(stored(digest))
+      assert {:ok, _} = Floors.fetch_file(scope, second, digest, Work.attached_files(scope))
+
+      hard_delete(scope, second)
+      refute File.exists?(stored(digest))
+    end
+
+    test "deleting a Floor removes its Floor Files, Skills, Files and bytes", %{
+      scope: scope,
+      tmp_dir: dir
+    } do
+      {floor, digests} = floor_with_files(scope, dir, "Removed")
+      file_ids = held_file_ids(floor)
+
+      hard_delete(scope, floor)
+      assert held_file_ids(floor) == []
+      assert {:ok, %{}} == Files.get_files(Scope.system(), file_ids)
+      for digest <- digests, do: refute(File.exists?(stored(digest)))
+    end
+
+    test "the next hard delete finishes an interrupted one", %{scope: scope, tmp_dir: dir} do
+      {floor, digests} = floor_with_files(scope, dir, "Interrupted")
+      file_ids = held_file_ids(floor)
+      assert {:ok, %{id: ^floor}} = ByID.delete_floor(scope, floor)
+
+      floor |> FloorsFiles.delete_floor_files() |> FloorsFiles.delete_files()
+      assert [_skill_file] = held_file_ids(floor)
+
+      hard_delete(scope, floor)
+      assert held_file_ids(floor) == []
+      assert {:ok, %{}} == Files.get_files(Scope.system(), file_ids)
+      for digest <- digests, do: refute(File.exists?(stored(digest)))
+    end
+
+    test "the next hard delete finishes one interrupted after the Skills", %{
+      scope: scope,
+      tmp_dir: dir
+    } do
+      {floor, digests} = floor_with_files(scope, dir, "Halfway")
+      file_ids = held_file_ids(floor)
+      assert {:ok, %{id: ^floor}} = ByID.delete_floor(scope, floor)
+
+      assert :ok = Revisions.delete_floor_skills(Scope.system(), floor)
+      assert [_floor_file] = held_file_ids(floor)
+
+      hard_delete(scope, floor)
+      assert held_file_ids(floor) == []
+      assert {:ok, %{}} == Files.get_files(Scope.system(), file_ids)
+      for digest <- digests, do: refute(File.exists?(stored(digest)))
+    end
+
+    test "the hard delete removes shared bytes only when no other File uses them", %{
+      scope: scope,
+      tmp_dir: dir
+    } do
+      {:ok, %{id: floor, default_revision_id: revision}} =
+        CrossContext.create_floor(scope, %{"name" => "Sharing"})
+
+      {:ok, %{id: other}} = CrossContext.create_floor(scope, %{"name" => "Other"})
+      shared = skill_upload(dir, "shared")
+
+      assert %{sha256: digest} = put_skill_file!(scope, revision, "shared", shared)
+      assert {:ok, %{sha256: ^digest}} = Floors.put_file(scope, floor, shared)
+      assert {:ok, %{sha256: ^digest}} = Floors.put_file(scope, other, shared)
+
+      hard_delete(scope, floor)
+      assert File.exists?(stored(digest))
+
+      hard_delete(scope, other)
+      refute File.exists?(stored(digest))
+    end
+
+    test "the hard delete keeps the Skills of a Floor that is not deleted", %{
+      scope: scope,
+      tmp_dir: dir
+    } do
+      {floor, digests} = floor_with_files(scope, dir, "Live")
+      file_ids = held_file_ids(floor)
+
+      assert {:error, :not_found} = CrossContext.hard_delete_floor(Scope.system(), floor)
+      assert held_file_ids(floor) == file_ids
+      for digest <- digests, do: assert(File.exists?(stored(digest)))
     end
   end
 end

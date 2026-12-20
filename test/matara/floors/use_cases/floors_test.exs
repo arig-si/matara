@@ -140,4 +140,26 @@ defmodule Matara.Floors.UseCases.FloorsTest do
       assert {:ok, [^floor]} = Floors.floors_due_for_hard_delete(Scope.system())
     end
   end
+
+  defp text_upload(dir, text) do
+    path = Path.join(dir, "#{text}.txt")
+    File.write!(path, "#{text} #{System.unique_integer()}")
+    %Plug.Upload{path: path, filename: "#{text}.txt", content_type: "text/plain"}
+  end
+
+  describe "the floors table" do
+    test "the database refuses to delete a Floor that still has a Floor File", %{
+      owner: scope,
+      tmp_dir: dir
+    } do
+      {:ok, %{id: floor}} = CrossContext.create_floor(scope, %{"name" => "Refused"})
+      assert {:ok, _} = Floors.put_file(scope, floor, text_upload(dir, "refused"))
+
+      assert_raise Postgrex.Error, ~r/foreign_key_violation/, fn ->
+        Repo.transact(fn -> {:ok, Repo.delete_all(from f in Floor, where: f.id == ^floor)} end)
+      end
+
+      assert Repo.exists?(from f in Floor, where: f.id == ^floor)
+    end
+  end
 end
