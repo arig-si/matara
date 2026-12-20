@@ -193,8 +193,8 @@ defmodule MataraWeb.Rest.Schemas do
           work_order_id: work_order_id(),
           work_item_id: work_item_id(),
           target_station_id: nullable(id()),
-          from_state: nullable(OpenApi.work_item_state()),
-          to_state: nullable(OpenApi.work_item_state()),
+          from_state: nullable(WorkItemResponse.schema().properties.state),
+          to_state: nullable(WorkItemResponse.schema().properties.state),
           attempt: integer(1),
           ask_text: nullable(text(20_000)),
           answer: nullable(text(20_000)),
@@ -236,8 +236,6 @@ defmodule MataraWeb.Rest.Schemas do
   def work_item_id, do: work_id("wi")
   defp nullable_object(properties), do: properties |> object() |> nullable()
 
-  def run_state_value, do: enum(~w(running waiting suspended stopped crashed image_incompatible))
-
   defp desired_state_value, do: enum(~w(running idle stopped))
   defp runtime_blocker_reason, do: enum(~w(gave_up crashes not_responding image_incompatible))
 
@@ -249,11 +247,7 @@ defmodule MataraWeb.Rest.Schemas do
 
   def ask_state, do: enum(~w(open answered closed))
 
-  def approval_action, do: enum(~w(allow_once reject allow_for_work_item))
-
-  def approval_actions do
-    %{array(approval_action()) | minItems: 1, maxItems: 3, uniqueItems: true}
-  end
+  def approval_actions, do: ApprovalRequestResponse.schema().properties.offered_actions
 
   def approval_payload do
     %{
@@ -279,8 +273,6 @@ defmodule MataraWeb.Rest.Schemas do
   def order_owner_fields do
     %{customer_id: nullable(id()), due_on: nullable(%Schema{type: :string, format: :date})}
   end
-
-  defp order_submitter, do: object(%{kind: enum(["user"]), id: id()})
 
   def work_item_input do
     %{
@@ -360,7 +352,7 @@ defmodule MataraWeb.Rest.Schemas do
       revision_number: integer(1),
       kind: enum(~w(work_order work_item)),
       customer_id: nullable(id()),
-      submitted_by: nullable(order_submitter()),
+      submitted_by: nullable(WorkOrderResponse.schema().properties.submitted_by),
       customer_station_name: nullable(station.name),
       request: required_text(100_000),
       handoff_rounds: integer(0),

@@ -20,6 +20,7 @@ defmodule Matara.Work.Views.WorkItem do
   alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItemAttachment
   alias Matara.Work.Views.WorkOrder
+  alias Matara.Work.WorkItemState
 
   @primary_key {:id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid}
   schema "work_item_views" do
@@ -80,7 +81,7 @@ defmodule Matara.Work.Views.WorkItem do
   open_api_property(key: :budget_nano, schema: integer(1))
   open_api_property(key: :own_spend_nano, schema: integer(0))
   open_api_property(key: :spent_nano, schema: integer(0))
-  open_api_property(key: :state, schema: work_item_state())
+  open_api_property(key: :state, schema: enum(Enum.map(WorkItemState.values(), &to_string/1)))
   open_api_property(key: :attempt, schema: integer(1))
   open_api_property(key: :push_back_count, schema: integer(0))
   open_api_property(key: :returned_attempt, schema: nullable(integer(1)))

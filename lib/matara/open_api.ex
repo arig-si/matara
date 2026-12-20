@@ -51,7 +51,4 @@ defmodule Matara.OpenApi do
   end
 
   def array(items), do: %Schema{type: :array, items: items}
-
-  def work_item_state,
-    do: enum(~w(in_handoff pushed_back in_work in_review paused accepted cancelled))
 end

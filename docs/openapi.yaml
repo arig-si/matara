@@ -7003,8 +7003,8 @@ components:
             - in_handoff
             - pushed_back
             - in_work
-            - in_review
             - paused
+            - in_review
             - accepted
             - cancelled
           type: string
@@ -7325,8 +7325,8 @@ components:
             - in_handoff
             - pushed_back
             - in_work
-            - in_review
             - paused
+            - in_review
             - accepted
             - cancelled
           nullable: true
@@ -7395,8 +7395,8 @@ components:
             - in_handoff
             - pushed_back
             - in_work
-            - in_review
             - paused
+            - in_review
             - accepted
             - cancelled
           nullable: true
@@ -8058,8 +8058,8 @@ components:
             - in_handoff
             - pushed_back
             - in_work
-            - in_review
             - paused
+            - in_review
             - accepted
             - cancelled
           type: string
@@ -8270,8 +8270,8 @@ components:
             - in_handoff
             - pushed_back
             - in_work
-            - in_review
             - paused
+            - in_review
             - accepted
             - cancelled
           type: string
@@ -8453,8 +8453,8 @@ components:
             - in_handoff
             - pushed_back
             - in_work
-            - in_review
             - paused
+            - in_review
             - accepted
             - cancelled
           type: string

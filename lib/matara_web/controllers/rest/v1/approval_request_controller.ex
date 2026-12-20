@@ -48,7 +48,7 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
       :answer_approval_request,
       "ApprovalRequest",
       [:id],
-      object(%{action: Schemas.approval_action()}),
+      object(%{action: ApprovalRequestResponse.schema().properties.offered_actions.items}),
       description:
         "User bearer. Choose one of the offered actions. Repeated or stale answers conflict."
     )
