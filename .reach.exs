@@ -149,7 +149,8 @@
     cross_context: [
       "Matara.CrossContext",
       "Matara.CrossContext.HardDeleteFloor",
-      "Matara.CrossContext.ScheduleFloorHardDeletes"
+      "Matara.CrossContext.ScheduleFloorHardDeletes",
+      "Matara.CrossContext.WorkItemStatus"
     ],
     web: [
       "MataraWeb",
