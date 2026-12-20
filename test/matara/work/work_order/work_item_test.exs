@@ -3,9 +3,11 @@ defmodule Matara.Work.WorkOrder.WorkItemTest do
 
   alias Matara.Ids
   alias Matara.Work.Events.Attachment
+  alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.WorkOrder.WorkItem
 
   @input String.duplicate("a", 64)
+  @returned String.duplicate("b", 64)
   @other String.duplicate("c", 64)
 
   defp item(state), do: %WorkItem{id: Ids.new_work_item_id(), state: state}
@@ -114,6 +116,46 @@ defmodule Matara.Work.WorkOrder.WorkItemTest do
                  url,
                  %Attachment{label: "A", file_sha256: @input}
                ])
+    end
+  end
+
+  describe "budget_change/2" do
+    test "pauses a Work Item in work whose spend reaches its budget" do
+      item = %WorkItem{state: :in_work, budget_nano: 20}
+
+      assert WorkItem.budget_change(%{item | spent_nano: 19}, false) == nil
+      assert WorkItem.budget_change(%{item | spent_nano: 20}, false) == :paused
+      assert WorkItem.budget_change(%{item | state: :paused, spent_nano: 21}, false) == nil
+    end
+
+    test "pauses no Work Item outside work" do
+      for state <- [:in_handoff, :pushed_back, :in_review, :accepted, :cancelled] do
+        item = %WorkItem{state: state, budget_nano: 40, spent_nano: 50}
+        assert WorkItem.budget_change(item, false) == nil
+      end
+    end
+
+    test "resumes a paused Work Item only when its budget is raised above its spend" do
+      item = %WorkItem{state: :paused, spent_nano: 40}
+
+      assert WorkItem.budget_change(%{item | budget_nano: 39}, true) == nil
+      assert WorkItem.budget_change(%{item | budget_nano: 40}, true) == nil
+      assert WorkItem.budget_change(%{item | budget_nano: 41}, true) == :resumed
+    end
+  end
+
+  describe "apply_event/2" do
+    test "keeps the Files a Work Item returned readable in every attempt" do
+      item = %WorkItem{id: Ids.new_work_item_id(), file_sha256s: [@input]}
+
+      returned = %WorkItemReturned{
+        work_item_id: item.id,
+        attempt: 1,
+        state: :in_review,
+        attachments: [%Attachment{label: "Photo", file_sha256: @returned}]
+      }
+
+      assert %WorkItem{file_sha256s: [@input, @returned]} = WorkItem.apply_event(item, returned)
     end
   end
 end

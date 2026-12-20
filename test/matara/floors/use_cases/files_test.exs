@@ -1,4 +1,4 @@
-defmodule Matara.Floors.UseCaseRulesTest do
+defmodule Matara.Floors.UseCases.FilesTest do
   use Matara.DataCase, async: false
 
   alias Matara.AcceptanceFixtures
@@ -58,47 +58,6 @@ defmodule Matara.Floors.UseCaseRulesTest do
     }
   end
 
-  describe "Floors" do
-    test "users and the system list floors, a runner does not", ctx do
-      assert {:ok, %{data: [_]}} = Floors.list_floors(ctx.viewer, %{})
-      assert {:ok, %{data: [_]}} = Floors.list_floors(ctx.system, %{})
-
-      assert {:error, {:forbidden, "Only a user can list Floors."}} =
-               Floors.list_floors(ctx.runner, %{})
-    end
-
-    test "admins create, rename and delete floors", ctx do
-      assert {:ok, _} = Floors.create_floor(ctx.admin, %{"name" => "Second"})
-      assert {:ok, _} = ByID.rename_floor(ctx.admin, ctx.floor, %{"name" => "Renamed"})
-      assert {:error, :forbidden} = Floors.create_floor(ctx.member, %{"name" => "Third"})
-      assert {:error, :forbidden} = ByID.rename_floor(ctx.member, ctx.floor, %{"name" => "X"})
-      assert {:error, :forbidden} = ByID.mark_floor_deleted(ctx.member, ctx.floor)
-      floor = Floors.get_floor!(ctx.system, ctx.floor)
-      assert {:error, :forbidden} = Floors.update_floor(ctx.runner, floor, %{"name" => "X"})
-      assert_raise Ecto.NoResultsError, fn -> Floors.get_floor!(ctx.runner, ctx.floor) end
-      assert {:ok, _} = ByID.mark_floor_deleted(ctx.owner, ctx.floor)
-    end
-
-    test "admins set the default revision; the system does too", ctx do
-      floor = Floors.get_floor!(ctx.system, ctx.floor)
-      attrs = %{default_revision_id: floor.default_revision_id}
-
-      for scope <- [ctx.admin, ctx.owner, ctx.system] do
-        assert {:ok, _} = Floors.update_floor(scope, floor, attrs)
-      end
-
-      for scope <- [ctx.member, ctx.viewer, ctx.runner] do
-        assert {:error, :forbidden} = Floors.update_floor(scope, floor, attrs)
-      end
-    end
-
-    test "only the system hard-deletes floors", ctx do
-      assert {:ok, []} = Floors.floors_due_for_hard_delete(ctx.system)
-      assert {:error, :forbidden} = Floors.floors_due_for_hard_delete(ctx.owner)
-      assert {:error, :forbidden} = Floors.floors_due_for_hard_delete(ctx.runner)
-    end
-  end
-
   describe "Files" do
     test "members and the system write files", ctx do
       assert {:ok, _} = Floors.put_file(ctx.member, ctx.floor, upload(ctx.dir, "member"))
@@ -121,24 +80,6 @@ defmodule Matara.Floors.UseCaseRulesTest do
 
     test "an unknown floor is not found before the role is checked", ctx do
       assert {:error, :not_found} = list_files(ctx.system, Ecto.UUID.generate())
-    end
-  end
-
-  describe "Secrets" do
-    test "users list secrets", ctx do
-      assert {:ok, %{data: []}} = Floors.list_secrets(ctx.viewer, ctx.floor, %{})
-      assert {:error, :forbidden} = Floors.list_secrets(ctx.runner, ctx.floor, %{})
-      assert {:error, :forbidden} = Floors.list_secrets(ctx.system, ctx.floor, %{})
-    end
-
-    test "only the owner sets and deletes secrets", ctx do
-      assert {:ok, _} = Floors.set_secret(ctx.owner, ctx.floor, "token", "value")
-      secret = Floors.get_secret!(ctx.admin, ctx.floor, "token")
-      assert {:error, :forbidden} = Floors.delete_secret(ctx.admin, secret)
-      assert {:ok, _} = ByID.delete_secret(ctx.owner, ctx.floor, "token")
-      assert {:error, :forbidden} = Floors.set_secret(ctx.admin, ctx.floor, "token", "value")
-      assert {:error, :forbidden} = Floors.set_secret(ctx.runner, ctx.floor, "token", "value")
-      assert {:error, :forbidden} = Floors.set_secret(ctx.system, ctx.floor, "token", "value")
     end
   end
 
