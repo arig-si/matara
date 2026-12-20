@@ -127,7 +127,7 @@ defmodule MataraWeb.Contracts.RestTest do
             {:get, "/items/#{ctx.item}"},
             {:get, "/items/#{ctx.item}/transcript"},
             {:get, "/floors/#{ctx.floor}/files/#{String.duplicate("0", 64)}"},
-            {:post, "/items/#{ctx.item}/actions/retry"},
+            {:post, "/items/#{ctx.item}/retry"},
             {:get, "/approval-requests"},
             {:get, "/approval-requests/#{Ecto.UUID.generate()}"},
             {:put, "/approval-requests/#{Ecto.UUID.generate()}/answer"},
