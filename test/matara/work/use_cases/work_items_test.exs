@@ -1,14 +1,71 @@
 defmodule Matara.Work.UseCases.WorkItemsTest do
-  use ExUnit.Case, async: true
+  use Matara.DataCase, async: true
 
+  alias Ecto.Query.CastError
+  alias Matara.AcceptanceFixtures
   alias Matara.Access.Principal
   alias Matara.Access.Scope
+  alias Matara.Accounts
+  alias Matara.ByID
+  alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.Ids
-  alias Matara.Work.Policy
+  alias Matara.Revisions
+  alias Matara.Revisions.Revision
+  alias Matara.Work
+  alias Matara.Work.Codec
+  alias Matara.Work.Events.WorkItemAccepted
+  alias Matara.Work.Events.WorkItemAmended
+  alias Matara.Work.Events.WorkItemBudgetChanged
+  alias Matara.Work.Events.WorkItemCancelled
+  alias Matara.Work.Events.WorkItemCommitted
+  alias Matara.Work.Events.WorkItemCreated
+  alias Matara.Work.Events.WorkItemPaused
+  alias Matara.Work.Events.WorkItemPushedBack
+  alias Matara.Work.Events.WorkItemRejected
+  alias Matara.Work.Events.WorkItemResumed
+  alias Matara.Work.Events.WorkItemReturned
+  alias Matara.Work.Events.WorkItemSpendReported
+  alias Matara.Work.Events.WorkOrderCreated
+  alias Matara.Work.Events.WorkOrderSubmitted
+  alias Matara.Work.Text
   alias Matara.Work.UseCases.WorkItems
+  alias Matara.Work.Views
+  alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.WorkItem
 
   setup do
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    viewer = Accounts.scope_for_user(AcceptanceFixtures.user(:viewer))
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Work"})
+    {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
+
+    {:ok, station} =
+      ByID.create_station(owner, floor.default_revision_id, %{
+        "group_id" => group.id,
+        "name" => "lead"
+      })
+
+    attrs = %{
+      "floor_id" => floor.id,
+      "title" => "Delivery",
+      "request" => "Prepare the delivery",
+      "budget_nano" => 100
+    }
+
+    %{
+      owner: owner,
+      member: member,
+      viewer: viewer,
+      floor: floor,
+      group: group,
+      station: station,
+      attrs: attrs
+    }
+  end
+
+  defp user_id_scopes(_ctx) do
     %{
       root: %WorkItem{id: Ids.new_work_item_id(), station_id: Ecto.UUID.generate()},
       member: %Scope{kind: :user, role: :member, subject_id: Ecto.UUID.generate()},
@@ -16,22 +73,506 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
     }
   end
 
-  describe "customer?/2" do
-    test "is a member for a root Work Item", ctx do
-      for role <- [:member, :admin, :owner],
-          do: assert(Policy.customer?(ctx.root, %{ctx.member | role: role}))
-    end
+  defp rebuild(work_order) do
+    {:ok, recorded} = EventStore.read(to_string(work_order.id))
 
-    test "is no one else on a root Work Item", ctx do
-      for scope <- [%{ctx.member | role: :viewer}, ctx.runner, nil],
-          do: refute(Policy.customer?(ctx.root, scope))
-    end
+    recorded
+    |> Enum.map(&Codec.decode/1)
+    |> Enum.reduce(%WorkOrder{}, &WorkOrder.apply_event(&2, &1))
   end
 
+  defp stored_events(work_order) do
+    {:ok, recorded} = EventStore.read(to_string(work_order.id))
+
+    recorded
+    |> Enum.map(&Codec.decode/1)
+    |> Enum.reject(&match?(%Matara.Work.Events.WorkItemWorkerAssigned{}, &1))
+  end
+
+  defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
+
   describe "user_id/1" do
+    setup :user_id_scopes
+
     test "is the user's id, and nil for anyone else", ctx do
       assert WorkItems.user_id(ctx.member) == ctx.member.subject_id
       assert WorkItems.user_id(ctx.runner) == nil
+    end
+  end
+
+  describe "handoff and review" do
+    setup ctx do
+      {:ok, submitted, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      root = submitted.root_work_item_id
+
+      %{
+        submitted: submitted,
+        root: root,
+        supplier: runner(root)
+      }
+    end
+
+    defp view(id),
+      do:
+        Views.WorkItem
+        |> Repo.get!(id)
+        |> Repo.preload([:request_text, :acceptance_text, :commitment_text, :result_text])
+
+    test "takes the root Work Item from handoff through review to acceptance", ctx do
+      root = ctx.root
+
+      assert {:ok, _, _version} =
+               Work.push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
+
+      assert %{state: "pushed_back", push_back_count: 1} = view(root)
+
+      assert {:ok, _, _version} =
+               Work.amend_work_item(ctx.owner, to_string(root), %{
+                 "reply" => "Home",
+                 "title" => "Delivery home"
+               })
+
+      assert %{state: "in_handoff", title: "Delivery home", push_back_count: 1} = view(root)
+
+      assert {:ok, _, _version} =
+               Work.commit_work_item(ctx.supplier, root, %{"understanding" => "I will deliver"})
+
+      assert {:ok, _, _version} = Work.return_work_item(ctx.supplier, root, %{"result" => "Done"})
+      assert %{state: "in_review", returned_attempt: 1} = view(root)
+
+      assert {:ok, _, _version} =
+               Work.reject_work_item(ctx.member, root, %{"reason" => "Wrong door"})
+
+      assert %{state: "in_work", attempt: 2} = view(root)
+
+      assert {:ok, _, _version} =
+               Work.return_work_item(ctx.supplier, root, %{"result" => "Done again"})
+
+      assert {:ok, %WorkOrder{} = work_order, _version} =
+               Work.accept_work_item(ctx.member, root, %{})
+
+      assert %{state: :accepted, attempt: 2} = work_order.work_items[root]
+
+      assert %{
+               state: "accepted",
+               attempt: 2,
+               result_text: %Text{body: "Done again"},
+               returned_attempt: 2,
+               commitment_text: %Text{body: "I will deliver"}
+             } = view(root)
+
+      assert [
+               %WorkOrderCreated{},
+               %WorkOrderSubmitted{},
+               %WorkItemCreated{},
+               %WorkItemPushedBack{round: 1, rounds: 5},
+               %WorkItemAmended{amended_by_user_id: amended_by},
+               %WorkItemCommitted{},
+               %WorkItemReturned{attempt: 1},
+               %WorkItemRejected{attempt: 1, rejected_by_user_id: rejected_by},
+               %WorkItemReturned{attempt: 2},
+               %WorkItemAccepted{attempt: 2}
+             ] = stored_events(work_order)
+
+      assert {amended_by, rejected_by} == {ctx.owner.subject_id, ctx.member.subject_id}
+      assert rebuild(work_order) == work_order
+    end
+
+    test "uses the push back rounds of the Work Order's Revision", ctx do
+      Repo.update_all(
+        from(revision in Revision, where: revision.id == ^ctx.floor.default_revision_id),
+        set: [handoff_rounds: 1]
+      )
+
+      assert {:ok, _, _version} =
+               Work.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "?"})
+
+      assert {:ok, _, _version} = Work.amend_work_item(ctx.member, ctx.root, %{"reply" => "Home"})
+
+      assert {:error, {:rule, "You have used all 1 rounds of push back" <> _}} =
+               Work.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "?"})
+    end
+
+    test "returns refusals without appending", ctx do
+      assert {:error, {:forbidden, message}} =
+               Work.commit_work_item(ctx.member, ctx.root, %{"understanding" => "Me"})
+
+      assert message == "Only the Worker of Work Item #{ctx.root} can commit it."
+
+      assert {:error, {:rule, _message}} = Work.accept_work_item(ctx.member, ctx.root, %{})
+      assert length(stored_events(ctx.submitted)) == 3
+      assert %{state: "in_handoff"} = view(ctx.root)
+    end
+
+    test "returns invalid input before reading the Work Order", ctx do
+      assert {:error, %Ecto.Changeset{} = changeset} =
+               Work.reject_work_item(ctx.member, Ids.new_work_item_id(), %{"reason" => ""})
+
+      assert %{reason: ["must say what the supplier should change"]} = errors_on(changeset)
+    end
+
+    test "is not found for an id that is not a Work Item", ctx do
+      for id <- [Ids.new_work_item_id(), Ecto.UUID.generate()] do
+        assert {:error, :not_found} =
+                 Work.commit_work_item(ctx.supplier, id, %{"understanding" => "Me"})
+      end
+
+      for id <- [ctx.submitted.id, "x"] do
+        assert_raise CastError, fn ->
+          Work.commit_work_item(ctx.supplier, id, %{"understanding" => "Me"})
+        end
+      end
+    end
+  end
+
+  describe "texts" do
+    setup ctx do
+      {:ok, submitted, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      root = submitted.root_work_item_id
+
+      %{
+        submitted: submitted,
+        root: root,
+        supplier: runner(root)
+      }
+    end
+
+    defp texts(work_order),
+      do:
+        Repo.all(
+          from text in Text, where: text.work_order_id == ^work_order.id, select: text.body
+        )
+
+    defp raw_events(work_order) do
+      {:ok, recorded} = EventStore.read(to_string(work_order.id))
+      Enum.map(recorded, & &1.data)
+    end
+
+    test "keeps every text out of the events and writes it with them", ctx do
+      root = ctx.root
+
+      {:ok, _, _version} =
+        Work.push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
+
+      {:ok, _, _version} =
+        Work.amend_work_item(ctx.member, root, %{
+          "reply" => "Home",
+          "request" => "Prepare the delivery at home",
+          "acceptance" => "At the door"
+        })
+
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.supplier, root, %{"understanding" => "I will"})
+
+      {:ok, _} = Work.post_ask(ctx.supplier, root, %{"text" => "Which door?"})
+      {:ok, _, _version} = Work.return_work_item(ctx.supplier, root, %{"result" => "Done"})
+      {:ok, _, _version} = Work.reject_work_item(ctx.member, root, %{"reason" => "Wrong door"})
+      {:ok, _, _version} = Work.cancel_work_item(ctx.member, root, %{"reason" => "Not needed"})
+
+      bodies = [
+        "Prepare the delivery",
+        "Which address?",
+        "Home",
+        "Prepare the delivery at home",
+        "At the door",
+        "I will",
+        "Which door?",
+        "Done",
+        "Wrong door",
+        "Not needed"
+      ]
+
+      assert Enum.sort(texts(ctx.submitted)) == Enum.sort(bodies)
+
+      stored = ctx.submitted |> raw_events() |> Jason.encode!()
+      for body <- bodies, do: refute(stored =~ body)
+    end
+
+    test "points the view at the amended brief's new text and keeps the old one", ctx do
+      root = ctx.root
+
+      {:ok, _, _version} =
+        Work.push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
+
+      before = Repo.get!(Views.WorkItem, root).request_text_id
+
+      {:ok, _, _version} =
+        Work.amend_work_item(ctx.member, root, %{
+          "reply" => "Home",
+          "request" => "Prepare the delivery at home"
+        })
+
+      assert %{root_work_item: item} = Work.get_work_order!(ctx.member, ctx.submitted.id)
+      assert %{request_text: %Text{body: "Prepare the delivery at home"}} = item
+      assert item.request_text_id != before
+      assert %Text{body: "Prepare the delivery"} = Repo.get!(Text, before)
+    end
+
+    test "leaves an unchanged brief out of the amendment", ctx do
+      root = ctx.root
+
+      {:ok, _, _version} =
+        Work.push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
+
+      {:ok, _, _version} =
+        Work.amend_work_item(ctx.member, root, %{
+          "reply" => "Keep it",
+          "request" => "Prepare the delivery"
+        })
+
+      assert %WorkItemAmended{request_text_id: nil} = List.last(stored_events(ctx.submitted))
+    end
+
+    test "stores a text once in its Work Order", ctx do
+      {:ok, _} = Work.post_ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
+      {:ok, _} = Work.post_ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
+
+      assert Enum.sort(texts(ctx.submitted)) == ["Prepare the delivery", "Which door?"]
+
+      {:ok, other, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      assert texts(other) == ["Prepare the delivery"]
+    end
+
+    test "writes no text for a refused command", ctx do
+      {:ok, _, _version} =
+        Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
+
+      assert {:error, {:rule, _}} =
+               Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "Again"})
+
+      refute "Again" in texts(ctx.submitted)
+    end
+
+    test "never changes a text", ctx do
+      assert_raise Postgrex.Error, ~r/work_texts is immutable/, fn ->
+        Repo.update_all(from(text in Text, where: text.work_order_id == ^ctx.submitted.id),
+          set: [body: "Changed"]
+        )
+      end
+    end
+  end
+
+  describe "children and cancel" do
+    setup ctx do
+      {:ok, packer} =
+        ByID.create_station(ctx.owner, ctx.floor.default_revision_id, %{
+          "group_id" => ctx.station.group_id,
+          "name" => "packer"
+        })
+
+      {:ok, submitted, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      root = submitted.root_work_item_id
+
+      %{
+        packer: packer,
+        submitted: submitted,
+        root: root,
+        supplier: runner(root)
+      }
+    end
+
+    defp child_attrs(target),
+      do: Map.merge(%{"title" => "Packing", "request" => "Pack it", "budget_nano" => 40}, target)
+
+    defp only_child(work_order, parent_id) do
+      [child_id] = work_order.work_items[parent_id].child_ids
+      work_order.work_items[child_id]
+    end
+
+    test "creates a child for a Station named or given by id, and shows it", ctx do
+      assert {:ok, work_order, _version} =
+               Work.create_child_work_item(
+                 ctx.supplier,
+                 to_string(ctx.root),
+                 child_attrs(%{"supplier" => "packer"})
+               )
+
+      child = only_child(work_order, ctx.root)
+      assert child.station_id == ctx.packer.id
+
+      assert %{
+               parent_id: parent_id,
+               station_id: station_id,
+               customer_station_id: customer_station_id,
+               state: "in_handoff",
+               budget_nano: 40
+             } = view(child.id)
+
+      assert {parent_id, station_id, customer_station_id} ==
+               {ctx.root, ctx.packer.id, ctx.station.id}
+
+      assert {:ok, _, _version} =
+               Work.create_child_work_item(
+                 ctx.supplier,
+                 ctx.root,
+                 child_attrs(%{"supplying_station_id" => ctx.packer.id})
+               )
+
+      assert [_, _, _, %WorkItemCreated{}, %WorkItemCreated{}] = stored_events(ctx.submitted)
+    end
+
+    test "refuses a Station the parent does not send to", ctx do
+      assert {:error, {:rule, "supplier must name a Station you send to" <> _}} =
+               Work.create_child_work_item(
+                 ctx.supplier,
+                 ctx.root,
+                 child_attrs(%{"supplier" => "lead"})
+               )
+
+      assert {:error, :not_found} =
+               Work.create_child_work_item(
+                 ctx.supplier,
+                 ctx.root,
+                 child_attrs(%{"supplying_station_id" => Ecto.UUID.generate()})
+               )
+
+      assert length(stored_events(ctx.submitted)) == 3
+    end
+
+    test "refuses a budget over the parent's unallocated budget", ctx do
+      attrs = child_attrs(%{"supplier" => "packer", "budget_nano" => 101})
+
+      assert {:error, {:rule, "budget of" <> _}} =
+               Work.create_child_work_item(ctx.supplier, ctx.root, attrs)
+    end
+
+    test "takes a child through handoff and review with its parent's runner as customer", ctx do
+      {:ok, work_order, _version} =
+        Work.create_child_work_item(
+          ctx.supplier,
+          ctx.root,
+          child_attrs(%{"supplier" => "packer"})
+        )
+
+      child = only_child(work_order, ctx.root)
+      child_supplier = runner(child.id)
+
+      assert {:ok, _, _version} =
+               Work.commit_work_item(child_supplier, child.id, %{"understanding" => "OK"})
+
+      assert {:ok, _, _version} =
+               Work.return_work_item(child_supplier, child.id, %{"result" => "Packed"})
+
+      assert {:error, {:forbidden, message}} = Work.accept_work_item(ctx.member, child.id, %{})
+      assert message == "Only the customer of Work Item #{child.id} can accept it."
+      assert {:ok, _, _version} = Work.accept_work_item(ctx.supplier, child.id, %{})
+      assert %{state: "accepted"} = view(child.id)
+    end
+
+    test "cancels a Work Item and the open ones below it, and shows them cancelled", ctx do
+      {:ok, work_order, _version} =
+        Work.create_child_work_item(
+          ctx.supplier,
+          ctx.root,
+          child_attrs(%{"supplier" => "packer"})
+        )
+
+      child = only_child(work_order, ctx.root)
+
+      assert {:error, {:forbidden, _}} =
+               Work.cancel_work_item(ctx.supplier, ctx.root, %{"reason" => "Stop"})
+
+      assert {:ok, work_order, _version} =
+               Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Not needed"})
+
+      assert %{state: "cancelled"} = view(ctx.root)
+      assert %{state: "cancelled"} = view(child.id)
+      {root, child_id} = {ctx.root, child.id}
+
+      assert [
+               _,
+               _,
+               _,
+               %WorkItemCreated{},
+               %WorkItemCancelled{work_item_id: ^root, cancelled_with: ^root},
+               %WorkItemCancelled{work_item_id: ^child_id, cancelled_with: ^root}
+             ] = stored_events(work_order)
+
+      assert rebuild(work_order) == work_order
+
+      assert {:error, {:rule, "Work Item " <> _}} =
+               Work.cancel_work_item(ctx.member, ctx.root, %{})
+    end
+  end
+
+  describe "spend and budget" do
+    setup ctx do
+      {:ok, _} =
+        ByID.create_station(ctx.owner, ctx.floor.default_revision_id, %{
+          "group_id" => ctx.station.group_id,
+          "name" => "packer"
+        })
+
+      {:ok, submitted, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      root = submitted.root_work_item_id
+      supplier = runner(root)
+
+      {:ok, work_order, _version} =
+        Work.create_child_work_item(supplier, root, %{
+          "title" => "Packing",
+          "request" => "Pack it",
+          "budget_nano" => 40,
+          "supplier" => "packer"
+        })
+
+      [child] = work_order.work_items[root].child_ids
+
+      %{
+        submitted: submitted,
+        root: root,
+        child: child,
+        supplier: supplier,
+        packer: runner(child)
+      }
+    end
+
+    test "counts spend up the tree, pauses at the budget and resumes when it is raised", ctx do
+      assert {:ok, _, _version} =
+               Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+
+      assert {:error, {:forbidden, _}} =
+               Work.report_spend(ctx.supplier, ctx.child, %{"amount_nano" => 5})
+
+      assert {:ok, _, _version} =
+               Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 40, "model" => "m"})
+
+      assert %{state: "paused", spent_nano: 40, own_spend_nano: 40, budget_nano: 40} =
+               view(ctx.child)
+
+      assert %{state: "in_handoff", spent_nano: 40, own_spend_nano: 0} = view(ctx.root)
+
+      assert {:error, {:rule, "A Station can only add budget to a child item."}} =
+               Work.change_budget(ctx.supplier, ctx.child, %{"delta_nano" => -1})
+
+      assert {:error, {:forbidden, _}} =
+               Work.change_budget(ctx.packer, ctx.child, %{"delta_nano" => 1})
+
+      assert {:ok, _, _version} =
+               Work.change_budget(ctx.supplier, ctx.child, %{"delta_nano" => 10})
+
+      assert %{state: "in_work", budget_nano: 50} = view(ctx.child)
+
+      assert {:ok, work_order, _version} =
+               Work.change_budget(ctx.member, ctx.root, %{"delta_nano" => -10})
+
+      assert %{budget_nano: 90} = view(ctx.root)
+
+      {child, member_id} = {ctx.child, ctx.member.subject_id}
+
+      assert [
+               _,
+               _,
+               _,
+               %WorkItemCreated{},
+               %WorkItemCommitted{},
+               %WorkItemSpendReported{work_item_id: ^child, amount_nano: 40, model: "m"},
+               %WorkItemPaused{work_item_id: ^child, spent_nano: 40, budget_nano: 40},
+               %WorkItemBudgetChanged{delta_nano: 10, changed_by_user_id: nil},
+               %WorkItemResumed{work_item_id: ^child},
+               %WorkItemBudgetChanged{delta_nano: -10, changed_by_user_id: ^member_id}
+             ] = stored_events(work_order)
+
+      assert rebuild(work_order) == work_order
     end
   end
 end
