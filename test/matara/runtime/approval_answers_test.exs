@@ -133,7 +133,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
     test "reads one", ctx do
       request = raise_request(ctx.supplier)
       assert read = Runtime.get_approval_request!(ctx.member, request.id)
-      assert Map.drop(read, [:station_id, :station_name]) == request
+      assert %{read | station_name: nil} == request
       assert read.station_name == "lead"
 
       assert_raise CastError, fn ->

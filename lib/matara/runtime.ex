@@ -19,6 +19,8 @@ defmodule Matara.Runtime do
   defdelegate extension_for_runner(scope, work_item_id, identifier), to: UseCases.Runs
   defdelegate report_heartbeat(scope, work_item_id, attrs), to: UseCases.Runs
   defdelegate list_runs(scope, floor_id, page), to: UseCases.Runs
+  defdelegate get_current_run!(scope, work_item_id), to: UseCases.Runs
+  defdelegate list_current_runs(scope, work_order_id, page), to: UseCases.Runs
   defdelegate park_runner(scope, work_item_id), to: UseCases.Runs
   defdelegate clear_parked(scope, work_item_id), to: UseCases.Runs
   defdelegate report_state(scope, work_item_id, attrs), to: UseCases.Runs
@@ -48,12 +50,6 @@ defmodule Matara.Runtime do
 
   def approvals_waiting_by_work_order(scope),
     do: scope |> UseCases.Approvals.answerable() |> Queries.Approvals.waiting_by_work_order()
-
-  def work_order_approval_waiting?(work_order_id),
-    do: work_order_id |> Queries.Approvals.waiting_for_work_order() |> Repo.exists?()
-
-  def approval_waiting_work_item_ids(work_item_ids),
-    do: work_item_ids |> Queries.Approvals.waiting_work_item_ids() |> Repo.all() |> MapSet.new()
 
   defdelegate approval_history_entries, to: ApprovalHistory, as: :entries
   defdelegate approval_history(work_order_id), to: ApprovalHistory, as: :list

@@ -1,11 +1,8 @@
 defmodule Matara.Work.Events.AskClosed do
   @moduledoc false
 
-  use Ecto.Schema
+  use Matara.Schema, :event
 
-  alias Matara.Ids
-
-  @primary_key false
   embedded_schema do
     field :ask_id, TypeID, prefix: Ids.ask_prefix()
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix()

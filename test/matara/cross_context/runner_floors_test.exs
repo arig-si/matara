@@ -59,7 +59,7 @@ defmodule Matara.CrossContext.RunnerFloorsTest do
     upload = %Plug.Upload{path: path, content_type: "text/plain", filename: "#{name}.txt"}
     {:ok, %{sha256: file}} = Floors.put_file(scope, floor, upload)
 
-    %{"root_item_id" => item} =
+    %{"root_work_item_id" => item} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
         "revision_id" => revision,

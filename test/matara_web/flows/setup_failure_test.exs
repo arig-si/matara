@@ -30,7 +30,7 @@ defmodule MataraWeb.Flows.SetupFailureTest do
 
     resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => lead})
 
-    %{"id" => order, "root_item_id" => root} =
+    %{"id" => order, "root_work_item_id" => root} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
         "title" => "Setup failure",
@@ -150,10 +150,10 @@ defmodule MataraWeb.Flows.SetupFailureTest do
     assert runtime_resource(runner, :put, report_path, report) == receipt
 
     viewer = :viewer |> user() |> user_token() |> Map.fetch!(:token)
-    assert %{"setup_output" => @tail} = resource(viewer, :get, item)
+    assert %{"setup_output" => @tail} = resource(viewer, :get, item <> "/run")
 
-    assert Enum.any?(resource(viewer, :get, "/orders/#{order}/items"), fn row ->
-             row["id"] == child and row["setup_output"] == @tail
+    assert Enum.any?(resource(viewer, :get, "/orders/#{order}/runs"), fn run ->
+             run["work_item_id"] == child and run["setup_output"] == @tail
            end)
 
     WorkSubscribers.settle(subscribers)
@@ -168,10 +168,10 @@ defmodule MataraWeb.Flows.SetupFailureTest do
     refute inbox =~ "setup-output-marker"
 
     runtime_resource(runner, :put, report_path, Map.delete(report, "setup_output"))
-    assert %{"setup_output" => nil} = resource(owner, :get, item)
+    assert %{"setup_output" => nil} = resource(owner, :get, item <> "/run")
 
     runtime_resource(runner, :put, report_path, %{report | "setup_output" => ""})
-    assert %{"setup_output" => ""} = resource(owner, :get, item)
+    assert %{"setup_output" => ""} = resource(owner, :get, item <> "/run")
     {:ok, lead_scope} = CrossContext.authenticate_token(lead_runner)
     {:ok, _} = CrossContext.act_on_item(lead_scope, child, "retry", %{})
     WorkSubscribers.settle(subscribers)
@@ -181,18 +181,25 @@ defmodule MataraWeb.Flows.SetupFailureTest do
              409
            )
 
+    assert %{"blockers" => []} = resource(owner, :get, item)
+
     assert %{
              "setup_output" => nil,
-             "blockers" => [],
-             "run" => %{"number" => 2, "state" => %{"run" => 1}, "session" => %{"run" => 1}}
-           } = resource(owner, :get, item)
+             "number" => 2,
+             "state" => %{"run" => 1},
+             "session" => %{"run" => 1}
+           } = resource(owner, :get, item <> "/run")
   end
 
-  test "order lists and detail say the root is blocked without replacing its lifecycle state",
+  test "order lists and detail show the root's Blocker without replacing its lifecycle state",
        ctx do
     path = "/orders/#{ctx.order}"
-    assert %{"state" => "in_work", "blocked" => false} = resource(ctx.owner, :get, path)
-    assert [%{"state" => "in_work", "blocked" => false}] = resource(ctx.owner, :get, "/orders")
+
+    assert %{"root_work_item" => %{"state" => "in_work", "blockers" => []}} =
+             resource(ctx.owner, :get, path)
+
+    assert [%{"root_work_item" => %{"state" => "in_work", "blockers" => []}}] =
+             resource(ctx.owner, :get, "/orders")
 
     runtime_resource(ctx.lead_runner, :put, "/runner/session", %{
       "status" => "gave_up",
@@ -204,13 +211,13 @@ defmodule MataraWeb.Flows.SetupFailureTest do
     detail = request(ctx.owner, :get, path)
     assert_operation_response(detail, "get_order")
 
-    assert %{"data" => %{"state" => "in_work", "blocked" => true}} =
+    assert %{"data" => %{"root_work_item" => %{"state" => "in_work", "blockers" => [_]}}} =
              json_response(detail, 200)
 
     list = request(ctx.owner, :get, "/orders")
     assert_operation_response(list, "list_orders")
 
-    assert %{"data" => [%{"state" => "in_work", "blocked" => true}]} =
+    assert %{"data" => [%{"root_work_item" => %{"state" => "in_work", "blockers" => [_]}}]} =
              json_response(list, 200)
   end
 

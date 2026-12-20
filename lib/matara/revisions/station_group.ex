@@ -1,8 +1,9 @@
 defmodule Matara.Revisions.StationGroup do
   @moduledoc false
-  use ExOpenApiUtils
   use Matara.Schema
+  use Matara.OpenApi
 
+  import Ecto.Changeset
   import Matara.Configuration
 
   schema "station_groups" do

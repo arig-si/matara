@@ -67,7 +67,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
 
   def get_approval_request!(scope, id) do
     request = Repo.get!(answerable(scope), id)
-    hd(with_station_names([project_with_station(request)]))
+    hd(with_station_names([ApprovalRequest.project(request)]))
   end
 
   def answer_approval_request(scope, id, attrs) do
@@ -181,7 +181,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
       requests
       |> where([request], request.state == "waiting")
       |> where_work_order(work_order_id)
-      |> Page.paginate(:id, page, &project_with_station/1)
+      |> Page.paginate(:id, page, &ApprovalRequest.project/1)
       |> case do
         {:ok, page} -> {:ok, %{page | data: with_station_names(page.data)}}
         error -> error
@@ -189,12 +189,9 @@ defmodule Matara.Runtime.UseCases.Approvals do
     end
   end
 
-  defp project_with_station(request),
-    do: Map.put(ApprovalRequest.project(request), :station_id, request.station_id)
-
   defp with_station_names(requests) do
     names = requests |> Enum.map(& &1.station_id) |> Enum.uniq() |> Revisions.station_names()
-    Enum.map(requests, &Map.put(&1, :station_name, Map.get(names, &1.station_id)))
+    Enum.map(requests, &%{&1 | station_name: Map.get(names, &1.station_id)})
   end
 
   defp answer(requests, user_id, id, attrs) do

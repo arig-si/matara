@@ -4,7 +4,6 @@ defmodule MataraWeb.Rest.V1.OrderController do
   import MataraWeb.Rest.Schemas, only: [enum: 1, id: 0, integer: 1, nullable: 1]
 
   alias Matara.CrossContext
-  alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -24,10 +23,8 @@ defmodule MataraWeb.Rest.V1.OrderController do
     end
   end
 
-  def show(conn, scope, %{id: id}) do
-    order = Work.get_work_order!(scope, id)
-    render(conn, :detail, order: {order, Runtime.work_order_approval_waiting?(order.id)})
-  end
+  def show(conn, scope, %{id: id}),
+    do: render(conn, :show, work_order: Work.get_work_order!(scope, id))
 
   def history(conn, scope, %{id: id} = params) do
     params = Map.take(params, ~w(after before limit order kind))
@@ -37,7 +34,7 @@ defmodule MataraWeb.Rest.V1.OrderController do
   end
 
   def open_api_operation(:index) do
-    operation = Operations.page(:list_orders, "Order", [])
+    operation = Operations.page(:list_orders, "WorkOrder", [])
     floor = Operation.parameter(:floor_id, :query, id(), "Only the Work Orders of this Floor")
     order = Operation.parameter(:order, :query, enum(~w(asc desc)), "Work Order id order")
     %{operation | parameters: operation.parameters ++ [floor, order]}
@@ -56,7 +53,7 @@ defmodule MataraWeb.Rest.V1.OrderController do
     schema = Schemas.object(fields, [:floor_id, :title, :request, :budget_nano])
 
     operation =
-      Operations.write(:submit_order, "Order", [], schema,
+      Operations.write(:submit_order, "WorkOrder", [], schema,
         status: 201,
         description:
           "Every Extension declared by a Station on the selected Revision must be registered."
@@ -69,7 +66,7 @@ defmodule MataraWeb.Rest.V1.OrderController do
   end
 
   def open_api_operation(:show),
-    do: Operations.read(:get_order, "OrderDetail", id: Schemas.work_order_id())
+    do: Operations.read(:get_order, "WorkOrder", id: Schemas.work_order_id())
 
   def open_api_operation(:history) do
     parameters =

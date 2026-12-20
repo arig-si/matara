@@ -25,14 +25,14 @@ defmodule Matara.Work.UseCases.WorkOrders do
   alias Matara.Work.WorkOrder.Params
 
   @preloads [
-    root_work_item: [:request_text, :acceptance_text, :commitment_text, :result_text, :blockers],
+    root_work_item: Queries.WorkItems.preloads(),
     work_items: Queries.WorkItems.preloads(),
     asks: [:text, :answer_text]
   ]
   def get_work_order!(%Scope{} = scope, id, opts \\ []) do
     work_order = Views.WorkOrder |> Queries.WorkOrders.readable_by(scope) |> Repo.get!(id)
     names = Keyword.get(opts, :preload_only, Keyword.keys(@preloads))
-    Repo.preload(work_order, Keyword.take(@preloads, names))
+    work_order |> Repo.preload(Keyword.take(@preloads, names)) |> Views.WorkOrder.derive()
   end
 
   def get_work_order_history!(%Scope{} = scope, id) do
@@ -54,7 +54,12 @@ defmodule Matara.Work.UseCases.WorkOrders do
            |> Queries.WorkOrders.with_root()
            |> where_floor(filters[:floor_id])
            |> Page.paginate(:id, page, & &1, Ids.work_order_id_format(), direction(filters)) do
-      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
+      {:ok,
+       %{
+         page
+         | data: Enum.map(page.data, &Views.WorkOrder.derive/1),
+           next_after: page.next_after && to_string(page.next_after)
+       }}
     end
   end
 

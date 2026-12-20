@@ -108,12 +108,11 @@ defmodule Matara.Work.Queries.WorkOrders do
   end
 
   def with_root(query) do
+    root_preloads = Queries.WorkItems.preloads()
+
     from work_order in query,
       left_join: root in assoc(work_order, :root_work_item),
-      preload: [
-        root_work_item:
-          {root, [:request_text, :acceptance_text, :commitment_text, :result_text, :blockers]}
-      ]
+      preload: [root_work_item: {root, ^root_preloads}]
   end
 
   def history(other_entries) do

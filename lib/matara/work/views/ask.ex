@@ -1,11 +1,7 @@
 defmodule Matara.Work.Views.Ask do
   @moduledoc false
-  use Ecto.Schema
+  use Matara.Schema, :view
 
-  import Ecto.Query
-
-  alias Ecto.Multi
-  alias Matara.Ids
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.AskClosed

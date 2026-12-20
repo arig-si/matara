@@ -153,7 +153,7 @@ defmodule MataraWeb.CustomerMcp.Tools do
   defp order_receipt(order_id, root_id, value, attempt) do
     %{
       work_order_id: to_string(order_id),
-      root_item_id: to_string(root_id),
+      root_work_item_id: to_string(root_id),
       state: value.state,
       attempt: attempt,
       budget_nano: value.budget_nano,

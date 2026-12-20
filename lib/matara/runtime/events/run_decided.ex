@@ -1,11 +1,8 @@
 defmodule Matara.Runtime.Events.RunDecided do
   @moduledoc false
 
-  use Ecto.Schema
+  use Matara.Schema, :event
 
-  alias Matara.Ids
-
-  @primary_key false
   embedded_schema do
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix()
     field :run, :integer

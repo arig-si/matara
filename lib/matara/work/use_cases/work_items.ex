@@ -35,7 +35,7 @@ defmodule Matara.Work.UseCases.WorkItems do
 
   def get_work_item!(%Scope{} = scope, id) do
     item = Views.WorkItem |> Queries.WorkItems.readable_by(scope) |> Repo.get!(id)
-    Repo.preload(item, Queries.WorkItems.preloads())
+    item |> Repo.preload(Queries.WorkItems.preloads()) |> Views.WorkItem.derive()
   end
 
   def list_work_items(scope, work_order_id, page) do
@@ -183,7 +183,7 @@ defmodule Matara.Work.UseCases.WorkItems do
     with {:ok, work_order, _version} <- create_child_work_item(scope, parent_id, attrs),
          {:ok, parent_id} <- Ids.parse_work_item_id(parent_id) do
       child_id = List.last(work_order.work_items[parent_id].child_ids)
-      {:ok, Views.WorkItem |> Repo.get!(child_id) |> Repo.preload(Queries.WorkItems.preloads())}
+      {:ok, child_id |> acted_work_item() |> elem(1)}
     end
   end
 
@@ -300,7 +300,11 @@ defmodule Matara.Work.UseCases.WorkItems do
   def act(_scope, _work_item_id, _action, _attrs), do: {:error, :conflict}
 
   def acted_work_item(work_item_id) do
-    {:ok, Views.WorkItem |> Repo.get!(work_item_id) |> Repo.preload(Queries.WorkItems.preloads())}
+    {:ok,
+     Views.WorkItem
+     |> Repo.get!(work_item_id)
+     |> Repo.preload(Queries.WorkItems.preloads())
+     |> Views.WorkItem.derive()}
   end
 
   def user_id(%Scope{kind: :user, subject_id: id}), do: id
@@ -320,7 +324,10 @@ defmodule Matara.Work.UseCases.WorkItems do
       {:ok,
        %{
          page
-         | data: Repo.preload(page.data, Queries.WorkItems.preloads()),
+         | data:
+             page.data
+             |> Repo.preload(Queries.WorkItems.preloads())
+             |> Enum.map(&Views.WorkItem.derive/1),
            next_after: page.next_after && to_string(page.next_after)
        }}
     end

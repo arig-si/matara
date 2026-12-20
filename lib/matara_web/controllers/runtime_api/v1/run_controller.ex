@@ -3,6 +3,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
 
   import MataraWeb.Rest.Schemas, only: [counter: 1, enum: 1, object: 1, object: 2]
 
+  alias Matara.OpenApiSchema.CurrentRunResponse
   alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Rest.Operations
@@ -59,7 +60,10 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
     waiting =
       Map.merge(fields, %{value: enum(["waiting"]), waiting_for: Schemas.required_text(200)})
 
-    values = Schemas.run_state_value().enum -- ~w(waiting image_incompatible)
+    values =
+      CurrentRunResponse.schema().properties.state.properties.value.enum --
+        ~w(waiting image_incompatible)
+
     other = Map.put(fields, :value, enum(values))
 
     image_incompatible =

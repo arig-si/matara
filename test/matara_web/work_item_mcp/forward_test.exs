@@ -63,7 +63,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
     resource(owner, :post, stations, Map.put(attrs, "name", "peer"))
     resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => lead})
 
-    %{"root_item_id" => id, "id" => order} =
+    %{"root_work_item_id" => id, "id" => order} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
         "title" => "CRM fixture",

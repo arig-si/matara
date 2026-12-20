@@ -34,7 +34,7 @@ defmodule Matara.Acceptance.ClearBlockerTest do
       "name" => "lead"
     })
 
-    %{"root_item_id" => root} =
+    %{"root_work_item_id" => root} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
         "title" => "Release",

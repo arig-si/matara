@@ -16,7 +16,6 @@ defmodule Matara.HandoffJourneyTest do
   alias Matara.Work.Codec
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.WorkSubscribers
-  alias MataraWeb.WorkJson
 
   test "a customer and supplier hand off, pause, reject and finish with open descendants" do
     subscribers = WorkSubscribers.start()
@@ -117,8 +116,8 @@ defmodule Matara.HandoffJourneyTest do
              state: "in_work",
              attempt: 2,
              returned_attempt: 1,
-             result: "Delivered",
-             commitment: "Ready"
+             result_text: %{body: "Delivered"},
+             commitment_text: %{body: "Ready"}
            } = item(customer, root)
 
     WorkSubscribers.settle(subscribers)
@@ -170,7 +169,7 @@ defmodule Matara.HandoffJourneyTest do
 
   defp item(scope, id) do
     assert item = Work.get_work_item!(scope, id)
-    WorkJson.work_item(item)
+    item
   end
 
   defp events(stream) do

@@ -23,7 +23,7 @@ defmodule MataraWeb.OrderApprovalsTest do
 
     resource(user, :patch, "/station-groups/#{group}", %{"root_station_id" => station})
 
-    %{"id" => order, "root_item_id" => item_id} =
+    %{"id" => order, "root_work_item_id" => item_id} =
       resource(user, :post, "/orders", %{
         "floor_id" => floor,
         "title" => "Build the feature",
@@ -74,7 +74,6 @@ defmodule MataraWeb.OrderApprovalsTest do
     assert response(runtime_request(ctx.runner, :put, path, body), 204) == ""
 
     assert resource(ctx.user, :get, "/approval-requests?work_order_id=#{ctx.order}") == []
-    assert %{"approval_waiting" => false} = resource(ctx.user, :get, ctx.item)
     {:ok, runner_scope} = CrossContext.authenticate_token(ctx.runner)
     assert Runtime.approval_revision(runner_scope, ctx.item_id) == {:ok, 0}
 

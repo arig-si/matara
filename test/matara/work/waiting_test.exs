@@ -6,7 +6,6 @@ defmodule Matara.Work.WaitingTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.Ids
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
@@ -167,20 +166,6 @@ defmodule Matara.Work.WaitingTest do
 
       assert [%{count: 1}] = Repo.all(Runtime.approvals_waiting_by_work_order(ctx.owner))
       assert [] = Repo.all(Runtime.approvals_waiting_by_work_order(ctx.stranger))
-    end
-
-    test "tells whether a Work Order and Work Items have a waiting request", ctx do
-      {:ok, child_id} = Ids.parse_work_item_id(ctx.child)
-      {:ok, root_id} = Ids.parse_work_item_id(ctx.root)
-
-      assert Runtime.work_order_approval_waiting?(ctx.work_order.id)
-      assert Runtime.approval_waiting_work_item_ids([root_id, child_id]) == MapSet.new([child_id])
-
-      {:ok, _} =
-        Runtime.answer_approval_request(ctx.owner, ctx.request.id, %{"action" => "reject"})
-
-      refute Runtime.work_order_approval_waiting?(ctx.work_order.id)
-      assert Runtime.approval_waiting_work_item_ids([child_id]) == MapSet.new()
     end
   end
 
