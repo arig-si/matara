@@ -1,17 +1,22 @@
 defmodule Matara.Work.UseCases.WorkItemsTest do
   use Matara.DataCase, async: true
 
+  import Matara.CrossContext, only: [authenticate_token: 1]
+
   alias Ecto.Query.CastError
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Principal
   alias Matara.Access.Scope
   alias Matara.Accounts
+  alias Matara.AccountsFixtures
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
   alias Matara.Ids
+  alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Revisions.Revision
+  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Codec
   alias Matara.Work.Events.WorkItemAccepted
@@ -845,6 +850,144 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
                Work.commit_work_item(ctx.supplier, missing_work_item_id(), %{
                  "understanding" => "Mine"
                })
+    end
+  end
+
+  defp item(scope, id), do: Work.get_work_item!(scope, id)
+
+  defp events(stream) do
+    {:ok, recorded} = EventStore.read(stream)
+    Enum.map(recorded, &Codec.decode/1)
+  end
+
+  defp station(owner, revision_id, group_id, name) do
+    assert {:ok, station} =
+             ByID.create_station(owner, revision_id, %{
+               "group_id" => group_id,
+               "name" => name
+             })
+
+    station
+  end
+
+  describe "the handoff journey" do
+    test "a customer and supplier hand off, pause, reject and finish with open descendants" do
+      subscribers = WorkSubscribers.start()
+
+      customer =
+        AccountsFixtures.user_fixture() |> Ecto.Changeset.change(role: :owner) |> Repo.update!()
+
+      customer = Accounts.scope_for_user(customer)
+      {:ok, floor} = CrossContext.create_floor(customer, %{"name" => "Handoff journey"})
+      {:ok, %{data: [group]}} = Revisions.list_groups(customer, floor.default_revision_id, %{})
+      _supplier = station(customer, floor.default_revision_id, group.id, "supplier")
+      helper = station(customer, floor.default_revision_id, group.id, "helper")
+
+      assert {:ok, order, _version} =
+               Work.submit_work_order(customer, %{
+                 "floor_id" => floor.id,
+                 "title" => "Delivery",
+                 "request" => " ",
+                 "budget_nano" => 100,
+                 "attachments" => [%{"label" => "Scope", "url" => "https://example.com/scope"}]
+               })
+
+      root = to_string(order.root_work_item_id)
+      order_id = to_string(order.id)
+
+      assert {:ok, %{token: token}} = mint_worker_token(root)
+      assert {:ok, runner} = authenticate_token(token)
+
+      assert {:error, {:forbidden, _}} =
+               Work.act(customer, root, "commit", %{"understanding" => "Ready"})
+
+      assert {:ok, %{state: "pushed_back", push_back_count: 1}} =
+               Work.act(runner, root, "push_back", %{"reasons" => "Please clarify"})
+
+      assert {:ok, child} =
+               Work.create_child(runner, root, %{
+                 "supplying_station_id" => helper.id,
+                 "title" => "Investigate",
+                 "request" => "Check the inputs",
+                 "budget_nano" => 50
+               })
+
+      assert {:ok, %{state: "in_handoff", push_back_count: 1}} =
+               Work.act(customer, root, "amend", %{"reply" => "Updated", "request" => "Deliver"})
+
+      assert {:ok, _} = Work.act(runner, root, "commit", %{"understanding" => "Ready"})
+
+      assert {:ok, _, _version} =
+               Work.report_spend(runner, root, %{
+                 "amount_nano" => 100,
+                 "input_tokens" => 3,
+                 "model" => "example-model"
+               })
+
+      assert %{state: "paused", spent_nano: 100, own_spend_nano: 100} = item(customer, root)
+
+      assert [%{amount_nano: 100, input_tokens: 3, output_tokens: nil, model: "example-model"}] =
+               for(%WorkItemSpendReported{} = event <- events(order_id), do: event)
+
+      assert %{state: "in_handoff"} = item(customer, child.id)
+
+      assert {:ok, %{state: "in_work"}} =
+               Work.act(customer, root, "change_budget", %{"delta_nano" => 1})
+
+      assert {:ok, %{session: %{"status" => "gave_up"}}} =
+               Runtime.report_session(Scope.system(), root, %{
+                 "status" => "gave_up",
+                 "reason" => "Stuck",
+                 "run" => 1
+               })
+
+      WorkSubscribers.settle(subscribers)
+
+      assert %{blockers: [%{reason: "gave_up"}]} = item(customer, root)
+
+      assert {:ok, _} = CrossContext.act_on_item(customer, root, "retry", %{})
+      WorkSubscribers.settle(subscribers)
+      assert %{blockers: []} = item(customer, root)
+
+      attachment = %{"label" => "Result", "url" => "https://example.com/result"}
+
+      assert {:ok, _} =
+               Work.act(runner, root, "return", %{
+                 "result" => "Delivered",
+                 "attachments" => [attachment]
+               })
+
+      WorkSubscribers.settle(subscribers)
+
+      assert %{state: "in_review", returned_attempt: 1, attachments: attachments} =
+               item(customer, root)
+
+      assert [
+               %{kind: "input", attempt: 1, label: "Scope"},
+               %{kind: "returned", attempt: 1, label: "Result", url: "https://example.com/result"}
+             ] = Enum.sort_by(attachments, & &1.kind)
+
+      assert {:ok, _} = Work.act(customer, root, "reject", %{"reason" => "One more pass"})
+
+      assert %{
+               state: "in_work",
+               attempt: 2,
+               returned_attempt: 1,
+               result_text: %{body: "Delivered"},
+               commitment_text: %{body: "Ready"}
+             } = item(customer, root)
+
+      WorkSubscribers.settle(subscribers)
+
+      assert {:ok, %{data: [rejection]}} =
+               Work.list_history(customer, order_id, %{"kind" => "rejected"})
+
+      assert %{detail: %{"attempt" => 1}, reason_text: %{body: "One more pass"}} = rejection
+
+      assert {:ok, _} = Work.act(runner, root, "return", %{"result" => "Delivered again"})
+      assert {:ok, %{state: "accepted"}} = Work.act(customer, root, "accept", %{})
+      assert %{state: "in_handoff"} = item(customer, child.id)
+      assert %{state: "accepted"} = item(customer, root)
     end
   end
 end
