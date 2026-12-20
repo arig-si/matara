@@ -134,7 +134,8 @@ defmodule MataraWeb.Contracts.RestTest do
             {:get, "/floors/#{ctx.floor}/secrets"},
             {:put, "/floors/#{ctx.floor}/secrets/crm-token"},
             {:delete, "/floors/#{ctx.floor}/secrets/crm-token"},
-            {:get, "/revisions/#{ctx.revision}/secret-references"}
+            {:get, "/revisions/#{ctx.revision}/secret-references"},
+            {:get, "/revisions/#{ctx.revision}/extension-references"}
           ] do
         assert %{"errors" => %{"detail" => @refused}} =
                  token |> request(method, path) |> json_response(403)

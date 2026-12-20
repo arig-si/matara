@@ -131,6 +131,22 @@ defmodule Matara.Work.WorkTest do
     refute Repo.get!(Revision, ctx.floor.default_revision_id).frozen
   end
 
+  test "keeps the Revision unfrozen when a Station needs an Extension that is not registered",
+       ctx do
+    {:ok, _} =
+      ByID.create_station(ctx.owner, ctx.floor.default_revision_id, %{
+        "group_id" => ctx.group.id,
+        "name" => "aa",
+        "extensions" => %{"com.example.tickets" => %{}}
+      })
+
+    assert {:error,
+            {:rule, "Station aa requires Extension com.example.tickets, which is not registered."}} =
+             Work.submit_work_order(ctx.member, ctx.attrs)
+
+    refute Repo.get!(Revision, ctx.floor.default_revision_id).frozen
+  end
+
   test "keeps the Revision unfrozen when a Station needs a Floor secret that is not set", ctx do
     {:ok, _} =
       ByID.create_station(ctx.owner, ctx.floor.default_revision_id, %{
