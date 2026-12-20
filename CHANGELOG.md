@@ -31,7 +31,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Serve Station Groups at `/rest/v1/revisions/:id/station-groups` and `/rest/v1/station-groups/:id`, replacing the `groups` paths (#352)
+- Serve Station Groups at `/station-groups` paths, replacing `/groups` in the REST API (#352)
 - Describe the Work Item id of a Runtime transcript receipt correctly in the API document (#346)
 - Make Approval Request responses match the API document, and include the Station in an answer (#341)
 - Read Work Orders and Work Items through the caller's scope (#325)

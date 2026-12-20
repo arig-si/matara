@@ -30,7 +30,13 @@ defmodule MataraWeb.Rest.V1.StationGroupControllerTest do
     end
 
     test "renders errors when data is invalid", %{conn: conn, revision: revision} do
-      conn = post(conn, ~p"/rest/v1/revisions/#{revision}/station-groups", JSON.encode!(@invalid_attrs))
+      conn =
+        post(
+          conn,
+          ~p"/rest/v1/revisions/#{revision}/station-groups",
+          JSON.encode!(@invalid_attrs)
+        )
+
       assert json_response(conn, 422)["errors"] != %{}
     end
   end

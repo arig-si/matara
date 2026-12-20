@@ -25,7 +25,9 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
              |> json_response(422)
 
     assert %{"data" => [%{"id" => top, "root_station_id" => nil}]} =
-             token |> request(:get, "/revisions/#{fork}/station-groups", %{}) |> json_response(200)
+             token
+             |> request(:get, "/revisions/#{fork}/station-groups", %{})
+             |> json_response(200)
 
     archive = Path.join(tmp_dir, "playbook.tar.gz")
 
@@ -57,7 +59,9 @@ defmodule Matara.Acceptance.FloorConfigurationTest do
              })
 
     assert %{"data" => [%{"root_station_id" => ^station}]} =
-             token |> request(:get, "/revisions/#{fork}/station-groups", %{}) |> json_response(200)
+             token
+             |> request(:get, "/revisions/#{fork}/station-groups", %{})
+             |> json_response(200)
 
     assert %{"errors" => %{"stations" => ["still use this Skill"]}} =
              token
