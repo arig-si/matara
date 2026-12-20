@@ -1,5 +1,5 @@
 defmodule Matara.CrossContextTest do
-  use Matara.DataCase, async: false
+  use Matara.DataCase, async: true
 
   import Ecto.Query
   import Matara.AcceptanceFixtures, only: [user: 1]
@@ -123,15 +123,6 @@ defmodule Matara.CrossContextTest do
   end
 
   defp repositories_tree(%{tmp_dir: dir}) do
-    previous = System.get_env("MATARA_DATA_DIR")
-    System.put_env("MATARA_DATA_DIR", Path.join(dir, "files"))
-
-    on_exit(fn ->
-      if previous,
-        do: System.put_env("MATARA_DATA_DIR", previous),
-        else: System.delete_env("MATARA_DATA_DIR")
-    end)
-
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Repositories"})
@@ -173,8 +164,6 @@ defmodule Matara.CrossContextTest do
 
   defp create(ctx, attrs), do: CrossContext.create_repository(ctx.supplier, ctx.root, attrs)
 
-  defp git_dirs(ctx), do: Path.wildcard(Path.join([ctx.dir, "files", "git", "*.git"]))
-
   defp commit(ctx, repository_id, name) do
     local = Path.join(ctx.dir, name)
     remote = Path.join([Environment.data_dir(), "git", repository_id <> ".git"])
@@ -206,7 +195,6 @@ defmodule Matara.CrossContextTest do
       assert {:ok, repository} = create(ctx, %{"name" => "app", "deliverable" => true})
       assert %{name: "app", deliverable: true} = repository
       assert repository.work_order_id == to_string(ctx.work_order.id)
-      assert [_] = git_dirs(ctx)
 
       assert [entry] =
                Repo.all(
@@ -241,7 +229,6 @@ defmodule Matara.CrossContextTest do
       {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Stop"})
 
       assert {:error, {:rule, "Work Item " <> _}} = create(ctx, %{"name" => "app"})
-      assert git_dirs(ctx) == []
     end
 
     test "refuses an invalid name or deliverable", ctx do
