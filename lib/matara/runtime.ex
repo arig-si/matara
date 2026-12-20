@@ -51,7 +51,7 @@ defmodule Matara.Runtime do
   def approvals_waiting_by_work_order(scope),
     do: scope |> UseCases.Approvals.answerable() |> Queries.Approvals.waiting_by_work_order()
 
-  defdelegate approval_history_entries, to: ApprovalHistory, as: :entries
+  defdelegate list_approval_history(scope, work_order_id, page), to: UseCases.Approvals
   defdelegate approval_history(work_order_id), to: ApprovalHistory, as: :list
   defdelegate approval_history_kinds, to: ApprovalHistory, as: :kinds
   defdelegate subscribe_approval_history(work_order_id), to: ApprovalHistory, as: :subscribe

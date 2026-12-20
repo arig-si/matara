@@ -1,7 +1,18 @@
 defmodule MataraWeb.Rest.Operations do
   @moduledoc false
   import MataraWeb.Rest.Schemas,
-    only: [array: 1, data_schema: 1, enum: 1, id: 0, nullable: 1, object: 1, ref: 1]
+    only: [
+      array: 1,
+      data_schema: 1,
+      enum: 1,
+      id: 0,
+      integer: 1,
+      nullable: 1,
+      object: 1,
+      object: 2,
+      ref: 1,
+      work_order_id: 0
+    ]
 
   alias OpenApiSpex.Header
   alias OpenApiSpex.Operation
@@ -18,6 +29,29 @@ defmodule MataraWeb.Rest.Operations do
     response = page_schema(ref(resource), cursor)
     parameters = path_parameters(path) ++ pagination_parameters(cursor) ++ filters
     build(name, parameters, response, 200, nil)
+  end
+
+  def history(name, resource, filters) do
+    parameters =
+      path_parameters(id: work_order_id()) ++
+        pagination_parameters(%{integer(0) | default: 0}) ++
+        [
+          Operation.parameter(:before, :query, integer(1), "Exclusive upper sequence bound"),
+          Operation.parameter(
+            :order,
+            :query,
+            %{enum(~w(asc desc)) | default: "asc"},
+            "Sequence order"
+          )
+        ] ++ filters
+
+    fields = %{
+      data: array(ref(resource)),
+      next_after: nullable(integer(1)),
+      next_before: nullable(integer(1))
+    }
+
+    build(name, parameters, object(fields, [:data, :next_after]), 200, nil)
   end
 
   def page_schema(resource, cursor),

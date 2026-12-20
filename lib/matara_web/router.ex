@@ -155,6 +155,7 @@ defmodule MataraWeb.Router do
         get "/orders/:id/asks", AskController, :index
         put "/asks/:id/answer", AskController, :answer
         get "/orders/:id/history", OrderController, :history
+        get "/orders/:id/approval-history", ApprovalHistoryController, :index
 
         get "/approval-requests", ApprovalRequestController, :index
         get "/approval-requests/:id", ApprovalRequestController, :show

@@ -154,16 +154,6 @@ defmodule Matara.CrossContext do
     end
   end
 
-  def list_history(scope, order_id, page) do
-    other = %{
-      entries: Runtime.approval_history_entries(),
-      kinds: Runtime.approval_history_kinds()
-    }
-
-    with {:ok, page} <- Work.list_history(scope, order_id, page, other),
-         do: {:ok, %{page | data: with_actor_names(page.data)}}
-  end
-
   def get_work_order_history!(scope, order_id) do
     own = Work.get_work_order_history!(scope, order_id)
     entries = Enum.sort_by(own ++ Runtime.approval_history(order_id), & &1.seq)
@@ -188,8 +178,6 @@ defmodule Matara.CrossContext do
     do: Map.get(users, id, "[a deleted user]")
 
   defp actor_name(%{"kind" => "system"}, _stations, _users), do: "Matara"
-
-  def history_kinds, do: Work.history_kinds() ++ Runtime.approval_history_kinds()
 
   def subscribe_history(scope, order_id) do
     with :ok <- Work.subscribe_history(scope, order_id),

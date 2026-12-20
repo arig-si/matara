@@ -92,23 +92,17 @@ defmodule Matara.Work.UseCases.WorkOrders do
     end
   end
 
-  def list_history(
-        scope,
-        work_order_id,
-        page,
-        other \\ %{entries: Queries.WorkOrders.no_other_history_entries(), kinds: []}
-      ) do
+  def list_history(scope, work_order_id, page) do
     with {:ok, %{id: id}} <- authorize_work_order(scope, :list_history, work_order_id),
          {:ok, filters} <- Input.parse_input(page, [order: ~w(asc desc)], [:order]),
          {:ok, query} <-
-           other.entries
-           |> Queries.WorkOrders.history()
-           |> Queries.WorkOrders.where_kinds(page["kind"], History.kinds() ++ other.kinds),
-         {:ok, page} <-
-           query
+           Views.WorkOrderHistoryEntry
            |> where([entry], entry.work_order_id == ^id)
-           |> Page.paginate_by_seq(page, direction(filters), &Function.identity/1) do
-      {:ok, %{page | data: with_texts(page.data)}}
+           |> Queries.WorkOrders.where_kinds(page["kind"], History.kinds()),
+         {:ok, page} <-
+           Page.paginate_by_seq(query, page, direction(filters), &Function.identity/1) do
+      entries = Repo.preload(page.data, Views.WorkOrderHistoryEntry.__schema__(:associations))
+      {:ok, %{page | data: Enum.map(entries, &Views.WorkOrderHistoryEntry.derive/1)}}
     end
   end
 
@@ -244,19 +238,6 @@ defmodule Matara.Work.UseCases.WorkOrders do
          |> Map.put(:station_id, station_id)}
       end
     end)
-  end
-
-  defp with_texts(rows) do
-    seqs = Enum.map(rows, & &1.seq)
-
-    own =
-      from(entry in Views.WorkOrderHistoryEntry, where: entry.seq in ^seqs)
-      |> Repo.all()
-      |> Map.new(&{&1.seq, &1})
-
-    rows
-    |> Enum.map(fn row -> own[row.seq] || struct!(Views.WorkOrderHistoryEntry, row) end)
-    |> Repo.preload(Views.WorkOrderHistoryEntry.__schema__(:associations))
   end
 
   defp where_floor(query, nil), do: query

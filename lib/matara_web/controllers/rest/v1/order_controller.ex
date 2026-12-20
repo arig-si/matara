@@ -1,9 +1,9 @@
 defmodule MataraWeb.Rest.V1.OrderController do
   use MataraWeb.Rest.Controller
 
-  import MataraWeb.Rest.Schemas, only: [enum: 1, id: 0, integer: 1, nullable: 1]
+  import MataraWeb.Rest.Schemas, only: [enum: 1, id: 0, nullable: 1]
 
-  alias Matara.CrossContext
+  alias Matara.OpenApiSchema.WorkOrderHistoryEntryResponse
   alias Matara.Work
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -29,7 +29,7 @@ defmodule MataraWeb.Rest.V1.OrderController do
   def history(conn, scope, %{id: id} = params) do
     params = Map.take(params, ~w(after before limit order kind))
 
-    with {:ok, page} <- CrossContext.list_history(scope, id, params),
+    with {:ok, page} <- Work.list_history(scope, id, params),
          do: render(conn, :history, page: page)
   end
 
@@ -69,39 +69,13 @@ defmodule MataraWeb.Rest.V1.OrderController do
     do: Operations.read(:get_order, "WorkOrder", id: Schemas.work_order_id())
 
   def open_api_operation(:history) do
-    parameters =
-      Operations.path_parameters(id: Schemas.work_order_id()) ++
-        Operations.pagination_parameters(%{integer(0) | default: 0}) ++
-        [
-          Operation.parameter(:before, :query, integer(1), "Exclusive upper sequence bound"),
-          Operation.parameter(
-            :order,
-            :query,
-            %{enum(~w(asc desc)) | default: "asc"},
-            "Sequence order"
-          ),
-          Operation.parameter(
-            :kind,
-            :query,
-            Schemas.array(enum(CrossContext.history_kinds())),
-            "History kinds",
-            style: :form,
-            explode: false
-          )
-        ]
+    kind = WorkOrderHistoryEntryResponse.schema().properties.kind
 
-    fields = %{
-      data: Schemas.array(Schemas.ref("Event")),
-      next_after: nullable(integer(1)),
-      next_before: nullable(integer(1))
-    }
-
-    Operations.build(
-      :list_events,
-      parameters,
-      Schemas.object(fields, [:data, :next_after]),
-      200,
-      nil
-    )
+    Operations.history(:list_work_order_history, "WorkOrderHistoryEntry", [
+      Operation.parameter(:kind, :query, Schemas.array(kind), "History kinds",
+        style: :form,
+        explode: false
+      )
+    ])
   end
 end

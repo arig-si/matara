@@ -6,13 +6,10 @@ defmodule Matara.Runtime.ApprovalHistory do
   alias Matara.Repo
   alias Matara.Runtime.Views.ApprovalHistoryEntry
 
-  @kinds ~w(approval_request_raised approval_request_answered approval_request_closed
-            approval_untranslatable)
-
-  def kinds, do: @kinds
+  def kinds, do: ApprovalHistoryEntry.kinds()
 
   def write(attrs) do
-    true = attrs.kind in @kinds
+    true = attrs.kind in kinds()
 
     Repo.insert!(%ApprovalHistoryEntry{
       work_order_id: attrs.work_order_id,
@@ -26,21 +23,6 @@ defmodule Matara.Runtime.ApprovalHistory do
 
   def list(work_order_id),
     do: Repo.all(from entry in ApprovalHistoryEntry, where: entry.work_order_id == ^work_order_id)
-
-  def entries do
-    from entry in ApprovalHistoryEntry,
-      select: %{
-        seq: entry.seq,
-        work_order_id: entry.work_order_id,
-        work_item_id: entry.work_item_id,
-        at: entry.at,
-        kind: entry.kind,
-        actor: entry.actor,
-        from_state: type(^nil, :string),
-        to_state: type(^nil, :string),
-        detail: entry.detail
-      }
-  end
 
   def topic(work_order_id), do: "approval_history:#{work_order_id}"
 

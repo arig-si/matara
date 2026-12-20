@@ -1,11 +1,18 @@
 defmodule MataraWeb.RuntimeApi.V1.RunnerJSON do
   use MataraWeb, :verified_routes
 
-  alias MataraWeb.WorkJson
-
   def work_item(%{view: view}) do
-    attachments = Enum.map(view.attachments, &attachment/1)
-    %{data: %{WorkJson.runner_work_item(view) | attachments: attachments}}
+    data =
+      view
+      |> Map.delete(:unread)
+      |> Map.merge(%{
+        work_item_id: to_string(view.work_item_id),
+        work_order_id: to_string(view.work_order_id),
+        pending: view.unread,
+        attachments: Enum.map(view.attachments, &attachment/1)
+      })
+
+    %{data: data}
   end
 
   defp attachment(%{label: label, file: file}) do
