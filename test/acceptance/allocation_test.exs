@@ -11,12 +11,12 @@ defmodule Matara.Acceptance.AllocationTest do
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Allocation"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
 
     stations = "/revisions/#{revision}/stations"
     %{"id" => lead} = resource(owner, :post, stations, %{"group_id" => group, "name" => "lead"})
     %{"id" => build} = resource(owner, :post, stations, %{"group_id" => group, "name" => "build"})
-    resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => lead})
+    resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => lead})
 
     %{"root_item_id" => root} =
       resource(owner, :post, "/orders", %{

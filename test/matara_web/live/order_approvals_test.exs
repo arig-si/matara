@@ -13,7 +13,7 @@ defmodule MataraWeb.OrderApprovalsTest do
     runtime = runtime_fixture(owner)
     %{"id" => floor} = resource(user, :post, "/floors", %{"name" => "Approval Floor"})
     [%{"id" => revision}] = resource(user, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(user, :get, "/revisions/#{revision}/groups")
+    [%{"id" => group}] = resource(user, :get, "/revisions/#{revision}/station-groups")
 
     %{"id" => station} =
       resource(user, :post, "/revisions/#{revision}/stations", %{
@@ -21,7 +21,7 @@ defmodule MataraWeb.OrderApprovalsTest do
         "name" => "build"
       })
 
-    resource(user, :patch, "/groups/#{group}", %{"root_station_id" => station})
+    resource(user, :patch, "/station-groups/#{group}", %{"root_station_id" => station})
 
     %{"id" => order, "root_item_id" => item_id} =
       resource(user, :post, "/orders", %{

@@ -40,7 +40,7 @@ defmodule Matara.Floors.SoftDeleteTest do
   test "a Floor with a Work Order is not deleted", %{token: token} do
     %{"id" => floor} = resource(token, :post, "/floors", %{"name" => "Busy"})
     [%{"id" => revision}] = resource(token, :get, "/floors/#{floor}/revisions", %{})
-    [%{"id" => group}] = resource(token, :get, "/revisions/#{revision}/groups", %{})
+    [%{"id" => group}] = resource(token, :get, "/revisions/#{revision}/station-groups", %{})
 
     %{"id" => lead} =
       resource(token, :post, "/revisions/#{revision}/stations", %{
@@ -48,7 +48,7 @@ defmodule Matara.Floors.SoftDeleteTest do
         "group_id" => group
       })
 
-    resource(token, :patch, "/groups/#{group}", %{"root_station_id" => lead})
+    resource(token, :patch, "/station-groups/#{group}", %{"root_station_id" => lead})
 
     resource(token, :post, "/orders", %{
       "floor_id" => floor,
