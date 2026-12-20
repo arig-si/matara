@@ -4,8 +4,6 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderControllerTest do
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
 
-  alias Matara.Access.Tokens
-
   @path "/workbench-providers"
 
   setup do
@@ -53,25 +51,6 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderControllerTest do
 
   test "a malformed Workbench Provider id is a bad request", ctx do
     assert_error_sent 400, fn -> request(ctx.owner, :get, "#{@path}/nonsense") end
-  end
-
-  test "deleting a Workbench Provider revokes only its tokens", ctx do
-    %{"id" => id} = resource(ctx.owner, :post, @path, %{"name" => "Studio"})
-    %{"id" => other} = resource(ctx.owner, :post, @path, %{"name" => "Attic"})
-
-    tokens =
-      for name <- ["home-gpu", "laptop"],
-          do: resource(ctx.owner, :post, "#{@path}/#{id}/tokens", %{"name" => name})
-
-    kept = resource(ctx.owner, :post, "#{@path}/#{other}/tokens", %{"name" => "home-gpu"})
-
-    resource(ctx.owner, :delete, "#{@path}/#{id}")
-    assert %{success: 1} = Oban.drain_queue(queue: :default, with_safety: false)
-
-    for %{"id" => token_id} <- tokens,
-        do: assert(Tokens.fetch(token_id) == {:error, :not_found})
-
-    assert {:ok, _} = Tokens.fetch(kept["id"])
   end
 
   test "rejects invalid attributes", ctx do

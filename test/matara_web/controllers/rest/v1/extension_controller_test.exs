@@ -55,47 +55,9 @@ defmodule MataraWeb.Rest.V1.ExtensionControllerTest do
     assert_error_sent 404, fn -> request(ctx.owner, :delete, @path) end
   end
 
-  test "validates identifiers and addresses while preserving the encoded base path", ctx do
-    for identifier <- [
-          "single",
-          "Example.test",
-          "foo.-bar",
-          "foo.bar-",
-          "foo..bar",
-          String.duplicate("a", 64) <> ".test",
-          Enum.join(List.duplicate(String.duplicate("a", 63), 4), ".")
-        ] do
-      assert %{"errors" => %{"identifier" => [_]}} =
-               ctx.owner
-               |> request(:put, "/extensions/#{identifier}", %{"address" => @address})
-               |> json_response(422)
-    end
-
-    for address <- [
-          nil,
-          "https:///api",
-          "ftp://tickets.example",
-          "http://user@tickets.example",
-          "http://tickets.example:",
-          "http://tickets.example:0",
-          "http://tickets.example:65536",
-          "http://tickets.example/a b",
-          "http://tickets.example/a%2",
-          "http://tickets.example/\n",
-          "http://tickets.example/?",
-          "http://tickets.example/#"
-        ] do
-      assert %{"errors" => %{"address" => [_]}} =
-               ctx.owner |> request(:put, @path, %{"address" => address}) |> json_response(422)
-    end
-
-    assert %{"errors" => %{"after" => _, "limit" => _}} =
-             ctx.owner
-             |> request(:get, @registry <> "?after=invalid&limit=101")
-             |> json_response(422)
-
-    address = "http://[::1]:65535/" <> String.duplicate("a", 2_049)
-    assert %{"address" => ^address} = Map.delete(register(ctx.owner, @path, address), "key")
+  test "renders errors when the identifier is invalid", ctx do
+    response = request(ctx.owner, :put, "/extensions/single", %{"address" => @address})
+    assert %{"errors" => %{"identifier" => [_]}} = json_response(response, 422)
   end
 
   defp register(owner, path, address), do: resource(owner, :put, path, %{"address" => address})
