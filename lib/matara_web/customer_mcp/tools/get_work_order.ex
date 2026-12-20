@@ -5,7 +5,7 @@ defmodule MataraWeb.CustomerMcp.Tools.GetWorkOrder do
 
   import MataraWeb.CustomerMcp.ToolResponse, only: [tool_response: 2]
   import MataraWeb.CustomerMcp.ToolScope, only: [refresh_scope: 1]
-  import MataraWeb.Rest.ViewHelpers, only: [render: 2]
+  import MataraWeb.OpenApiRender, only: [render: 2]
 
   alias Matara.OpenApiSchema.WorkOrderResponse
   alias Matara.Work

@@ -1,7 +1,7 @@
 defmodule MataraWeb.CustomerMcp.ToolsTest do
   use Matara.DataCase, async: true
 
-  import MataraWeb.Rest.ViewHelpers, only: [render: 2]
+  import MataraWeb.OpenApiRender, only: [render: 2]
 
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
