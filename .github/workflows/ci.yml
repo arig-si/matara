@@ -96,7 +96,7 @@ jobs:
         if: steps.assets.outputs.cache-hit != 'true'
         run: mix assets.build
 
-      - run: mix test --warnings-as-errors
+      - run: mix test --warnings-as-errors --cover
 
   static:
     runs-on: ubuntu-24.04

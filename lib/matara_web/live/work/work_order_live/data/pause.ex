@@ -10,6 +10,4 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.Pause do
       _stretch -> nil
     end)
   end
-
-  def paused_items(source), do: Enum.filter(source.items, &(&1.state == "paused"))
 end

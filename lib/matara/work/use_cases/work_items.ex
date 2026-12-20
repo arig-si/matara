@@ -57,27 +57,6 @@ defmodule Matara.Work.UseCases.WorkItems do
          do: {:ok, budget(item)}
   end
 
-  def list_troubled_work_items(
-        scope,
-        work_order_id,
-        page,
-        other_troubled_ids \\ Queries.WorkItems.no_other_troubled_ids()
-      ) do
-    with {:ok, %{id: id}} <-
-           UseCases.WorkOrders.authorize_work_order(
-             scope,
-             :list_troubled_work_items,
-             work_order_id
-           ),
-         {:ok, page} <-
-           id
-           |> Queries.WorkItems.troubled(other_troubled_ids)
-           |> Page.paginate(:id, page, & &1, Ids.work_item_id_format()) do
-      page = with_blockers(page)
-      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
-    end
-  end
-
   defp allocation(item) do
     held =
       from(child in Queries.WorkItems.children(item.id),
@@ -110,17 +89,6 @@ defmodule Matara.Work.UseCases.WorkItems do
       end)
 
     %{allocation: allocation(item), children: children}
-  end
-
-  defp with_blockers(%{data: rows} = page) do
-    items = rows |> Enum.map(& &1.item) |> Repo.preload(:blockers)
-
-    data =
-      Enum.zip_with(rows, items, fn row, item ->
-        row |> Map.delete(:item) |> Map.put(:blockers, item.blockers)
-      end)
-
-    %{page | data: data}
   end
 
   def ended_by(%type{} = event) when type in [WorkItemAccepted, WorkItemCancelled] do

@@ -25,15 +25,6 @@ defmodule Matara.Work.Queries.WorkItemStates do
       select: {item.id, item.ended_at}
   end
 
-  def on_floor(floor_id, work_item_ids) do
-    from item in WorkItem,
-      join: work_order in WorkOrder,
-      on: work_order.id == item.work_order_id,
-      where: work_order.floor_id == ^floor_id,
-      where: type(item.id, Ecto.UUID) in type(^work_item_ids, {:array, Ecto.UUID}),
-      select: {item.id, item.work_order_id}
-  end
-
   def list_on_floor(floor_id, including) do
     from item in WorkItem,
       join: work_order in WorkOrder,
