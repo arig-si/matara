@@ -1,6 +1,6 @@
 defmodule MataraWeb.Shared.Views.Run do
   @moduledoc """
-  The wire shapes of a Runtime Run: on its own, as the run of a Work Item for the Runtime API and as the run of a Work Item.
+  The wire shapes of a Runtime Run: on its own, as the Work Item a Run carries and as the run of a Work Item.
   """
 
   import MataraWeb.Shared.Views.Id
