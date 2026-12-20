@@ -5,6 +5,7 @@ defmodule Matara.CrossContext do
   alias Matara.Access.Principal
   alias Matara.Access.Scope
   alias Matara.Accounts
+  alias Matara.CrossContext.WorkItemStatus
   alias Matara.Floors
   alias Matara.Floors.Floor
   alias Matara.Input
@@ -219,6 +220,9 @@ defmodule Matara.CrossContext do
   end
 
   def act_on_item(scope, item_id, action, attrs), do: Work.act(scope, item_id, action, attrs)
+
+  defdelegate get_work_item_status!(scope, id), to: WorkItemStatus, as: :get!
+  defdelegate list_work_item_statuses(scope, order_id, page), to: WorkItemStatus, as: :list
 
   def authenticate_token(raw) do
     with {:ok, token} <- Access.fetch_token_by_raw(raw) do

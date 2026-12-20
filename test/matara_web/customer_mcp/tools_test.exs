@@ -9,7 +9,6 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   alias Matara.Floors.FloorFile
   alias Matara.Ids
   alias Matara.Revisions
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.WorkSubscribers
   alias MataraWeb.CustomerMcp.Tools
@@ -490,15 +489,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   end
 
   defp get_item(scope, id) do
-    item = Work.get_work_item!(scope, id)
-    waiting = Runtime.approval_waiting_work_item_ids([item.id])
-
-    {:ok,
-     WorkJson.work_item_detail(
-       item,
-       Runtime.current_run(item.id),
-       MapSet.member?(waiting, item.id)
-     )}
+    {:ok, WorkJson.work_item_detail(CrossContext.get_work_item_status!(scope, id))}
   end
 
   defp act(scope, id, action, attrs) do

@@ -14,25 +14,12 @@ defmodule MataraWeb.Rest.V1.ItemController do
   plug :require_json_object
 
   def index(conn, scope, %{id: id} = params) do
-    with {:ok, page} <- Work.list_work_items(scope, id, page_params(params)) do
-      ids = Enum.map(page.data, & &1.id)
-
-      render(conn, :index,
-        page: page,
-        runs: Runtime.current_runs(ids),
-        waiting: Runtime.approval_waiting_work_item_ids(ids)
-      )
-    end
+    with {:ok, page} <- CrossContext.list_work_item_statuses(scope, id, page_params(params)),
+         do: render(conn, :index, page: page)
   end
 
   def show(conn, scope, %{id: id}) do
-    item = Work.get_work_item!(scope, id)
-
-    render(conn, :show,
-      item: item,
-      run: Runtime.current_run(item.id),
-      approval_waiting: MapSet.member?(Runtime.approval_waiting_work_item_ids([item.id]), item.id)
-    )
+    render(conn, :show, status: CrossContext.get_work_item_status!(scope, id))
   end
 
   def children(conn, scope, %{id: id} = params) do

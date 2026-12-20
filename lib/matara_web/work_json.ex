@@ -8,6 +8,7 @@ defmodule MataraWeb.WorkJson do
   views: `order_id`, `item_id`, `root_item_id`.
   """
 
+  alias Matara.CrossContext.WorkItemStatus
   alias Matara.Runtime
 
   def work_order(work_order) do
@@ -80,7 +81,7 @@ defmodule MataraWeb.WorkJson do
     }
   end
 
-  def work_item_list_entry(item, run, approval_waiting) do
+  def work_item_list_entry(%WorkItemStatus{item: item, run: run, approval_waiting: approval_waiting}) do
     item
     |> work_item_with_setup_output(run)
     |> Map.merge(%{
@@ -90,7 +91,7 @@ defmodule MataraWeb.WorkJson do
     })
   end
 
-  def work_item_detail(item, run, approval_waiting) do
+  def work_item_detail(%WorkItemStatus{item: item, run: run, approval_waiting: approval_waiting}) do
     item
     |> work_item_with_setup_output(run)
     |> Map.merge(%{request: body(item.request_text), approval_waiting: approval_waiting})
