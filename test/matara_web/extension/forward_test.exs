@@ -19,7 +19,7 @@ defmodule MataraWeb.Extension.ForwardTest do
     %{"id" => revision, "number" => 2} =
       resource(owner, :post, "/revisions/#{initial_revision}/fork")
 
-    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
 
     %{"id" => station} =
       resource(owner, :post, "/revisions/#{revision}/stations", %{
@@ -38,7 +38,7 @@ defmodule MataraWeb.Extension.ForwardTest do
         ]
       })
 
-    resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => station})
+    resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => station})
     address = "http://127.0.0.1:#{upstream}/api/"
     registry = "/extensions/#{@identifier}"
     resource(owner, :put, registry, %{"address" => address})
