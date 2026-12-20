@@ -1521,7 +1521,7 @@ paths:
                         minimum: 0
                         type: integer
                       work_item_id:
-                        format: uuid
+                        pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
                         type: string
                     required:
                       - attempt
