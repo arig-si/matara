@@ -1,11 +1,11 @@
 defmodule MataraWeb.RuntimeApi.V1.RunnerJSON do
   use MataraWeb, :verified_routes
 
-  alias MataraWeb.Shared.Views.Runner
+  alias MataraWeb.Shared.Views.Run
 
   def work_item(%{view: view}) do
     attachments = Enum.map(view.attachments, &attachment/1)
-    %{data: %{Runner.work_item(view) | attachments: attachments}}
+    %{data: %{Run.work_item(view) | attachments: attachments}}
   end
 
   defp attachment(%{label: label, file: file}) do

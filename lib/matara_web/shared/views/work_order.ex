@@ -20,7 +20,7 @@ defmodule MataraWeb.Shared.Views.WorkOrder do
       created_at: root.created_at,
       submitted_by: %{kind: "user", id: work_order.submitted_by_user_id},
       state: root.state,
-      blocked: Blocker.of_item(root) != [],
+      blocked: Blocker.list(root) != [],
       budget_nano: root.budget_nano,
       spent_nano: root.spent_nano,
       customer_id: work_order.customer_id,

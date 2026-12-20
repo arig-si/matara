@@ -7,7 +7,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
   alias Matara.Work
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
-  alias MataraWeb.Shared.Views.Runner
+  alias MataraWeb.Shared.Views.Run
   alias OpenApiSpex.Schema
 
   plug :require_json_object
@@ -25,7 +25,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
 
   def report_state(conn, scope, %{id: id}) do
     with {:ok, current_run} <- Runtime.report_state(scope, id, conn.body_params),
-         do: respond(conn, {:ok, Runner.show(current_run)})
+         do: respond(conn, {:ok, Run.show(current_run)})
   end
 
   def open_api_operation(:index) do

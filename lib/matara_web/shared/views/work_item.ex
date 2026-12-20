@@ -9,9 +9,9 @@ defmodule MataraWeb.Shared.Views.WorkItem do
   alias Matara.CrossContext.WorkItemStatus
   alias MataraWeb.Shared.Views.Attachment
   alias MataraWeb.Shared.Views.Blocker
-  alias MataraWeb.Shared.Views.Runner
+  alias MataraWeb.Shared.Views.Run
 
-  def show(item, run \\ nil) do
+  def summary(item, run \\ nil) do
     %{
       id: id(item.id),
       order_id: id(item.work_order_id),
@@ -30,10 +30,10 @@ defmodule MataraWeb.Shared.Views.WorkItem do
       returned_attempt: item.returned_attempt,
       commitment: body(item.commitment_text),
       result: body(item.result_text),
-      attachments: Attachment.of_item(item, "input", 1),
-      returned_attachments: Attachment.of_item(item, "returned", item.returned_attempt),
-      blockers: Blocker.of_item(item),
-      run: run && Runner.of_item(run, item)
+      attachments: Attachment.list(item, "input", 1),
+      returned_attachments: Attachment.list(item, "returned", item.returned_attempt),
+      blockers: Blocker.list(item),
+      run: run && Run.for_item(item, run)
     }
   end
 
@@ -66,5 +66,5 @@ defmodule MataraWeb.Shared.Views.WorkItem do
   end
 
   defp with_setup_output(item, run),
-    do: Map.put(show(item, run), :setup_output, Runner.setup_output(item, run))
+    do: Map.put(summary(item, run), :setup_output, Run.setup_output(item, run))
 end

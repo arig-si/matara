@@ -4,7 +4,7 @@ defmodule MataraWeb.WorkerApi.V1.SpendJSON do
   def spend(%{item: item, run: run, amount: amount}) do
     receipt =
       item
-      |> WorkItem.show(run)
+      |> WorkItem.summary(run)
       |> Map.merge(%{filed: amount != 0, amount_nano: amount, spend_report_id: nil})
 
     %{data: receipt}

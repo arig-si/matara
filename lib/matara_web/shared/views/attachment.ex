@@ -5,7 +5,7 @@ defmodule MataraWeb.Shared.Views.Attachment do
 
   import MataraWeb.Shared.Views.Loaded
 
-  def of_item(item, kind, attempt) do
+  def list(item, kind, attempt) do
     for attachment <- loaded(item.attachments) || [],
         attachment.kind == kind and attachment.attempt == attempt do
       if attachment.file_sha256,

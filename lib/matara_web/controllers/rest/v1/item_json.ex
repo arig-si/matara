@@ -7,5 +7,5 @@ defmodule MataraWeb.Rest.V1.ItemJSON do
 
   def children(%{page: page}), do: %{page | data: Enum.map(page.data, &WorkItem.child/1)}
 
-  def item(%{item: item} = assigns), do: %{data: WorkItem.show(item, assigns[:run])}
+  def item(%{item: item} = assigns), do: %{data: WorkItem.summary(item, assigns[:run])}
 end

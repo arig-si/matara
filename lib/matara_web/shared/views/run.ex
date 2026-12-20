@@ -1,6 +1,6 @@
-defmodule MataraWeb.Shared.Views.Runner do
+defmodule MataraWeb.Shared.Views.Run do
   @moduledoc """
-  The wire shapes of a Runtime Run: on its own, as the Runner of a Work Item and as the run of a Work Item.
+  The wire shapes of a Runtime Run: on its own, as the run of a Work Item for the Runtime API and as the run of a Work Item.
   """
 
   import MataraWeb.Shared.Views.Id
@@ -30,7 +30,7 @@ defmodule MataraWeb.Shared.Views.Runner do
     })
   end
 
-  def of_item(run, item) do
+  def for_item(item, run) do
     %{
       number: run.run,
       state: run.state,

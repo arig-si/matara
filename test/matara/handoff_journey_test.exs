@@ -170,7 +170,7 @@ defmodule Matara.HandoffJourneyTest do
 
   defp item(scope, id) do
     assert item = Work.get_work_item!(scope, id)
-    WorkItem.show(item)
+    WorkItem.summary(item)
   end
 
   defp events(stream) do

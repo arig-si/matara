@@ -18,5 +18,5 @@ defmodule MataraWeb.Shared.Views.Blocker do
     }
   end
 
-  def of_item(item), do: Enum.map(loaded(item.blockers) || [], &show/1)
+  def list(item), do: Enum.map(loaded(item.blockers) || [], &show/1)
 end
