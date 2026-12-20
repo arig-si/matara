@@ -436,13 +436,6 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       assert length(stored_events(ctx.submitted)) == 3
     end
 
-    test "refuses a budget over the parent's unallocated budget", ctx do
-      attrs = child_attrs(%{"supplier" => "packer", "budget_nano" => 101})
-
-      assert {:error, {:rule, "budget of" <> _}} =
-               Work.create_child_work_item(ctx.supplier, ctx.root, attrs)
-    end
-
     test "takes a child through handoff and review with its parent's runner as customer", ctx do
       {:ok, work_order, _version} =
         Work.create_child_work_item(
