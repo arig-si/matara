@@ -260,8 +260,8 @@ defmodule MataraWeb.Router do
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
     end
 
-    get "/floors/:id/files/:sha256", Rest.V1.FileController, :browser_show
-    get "/items/:id/transcript", Rest.V1.TranscriptController, :browser_show
+    get "/floors/:id/files/:sha256", Floors.FileController, :show
+    get "/items/:id/transcript", Work.TranscriptController, :show
     post "/users/update-password", UserSessionController, :update_password
   end
 
