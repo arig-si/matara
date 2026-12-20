@@ -33,13 +33,13 @@ defmodule Matara.Revisions.UseCases.Skills do
 
   def get_skill_file!(scope, %Skill{} = skill) do
     %{file_id: file_id} = get_skill!(scope, skill.revision_id, skill.name)
-    {:ok, file} = Files.get_file(system(), file_id)
+    {:ok, file} = Files.fetch_file(system(), file_id)
     file
   end
 
   def station_skill_file(%Scope{}, station_id, name) do
     case assigned_skill(station_id, name) do
-      %Skill{file_id: file_id} -> Files.get_file(system(), file_id)
+      %Skill{file_id: file_id} -> Files.fetch_file(system(), file_id)
       nil -> {:error, :not_found}
     end
   end
@@ -79,7 +79,7 @@ defmodule Matara.Revisions.UseCases.Skills do
   defp delete_unused(skill) do
     UseCases.Revisions.mutate_revision(skill, fn revision ->
       with :ok <- skill_unused(revision.id, skill),
-           {:ok, file} <- Files.get_file(system(), skill.file_id),
+           {:ok, file} <- Files.fetch_file(system(), skill.file_id),
            {:ok, deleted} <- Repo.delete(skill) do
         {:ok, {deleted, file}}
       end

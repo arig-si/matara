@@ -9,7 +9,7 @@ defmodule Matara.FilesTest do
 
   defp calls(scope) do
     [
-      fn -> Files.get_file(scope, @id) end,
+      fn -> Files.fetch_file(scope, @id) end,
       fn -> Files.get_files(scope, [@id]) end,
       fn -> Files.copy_files(scope, [@id]) end,
       fn -> Files.delete_files(scope, [%{id: @id, sha256: @digest}]) end,
@@ -37,7 +37,7 @@ defmodule Matara.FilesTest do
 
   test "serves the system scope" do
     assert {:ok, %{}} = Files.get_files(Scope.system(), [@id])
-    assert {:error, :not_found} = Files.get_file(Scope.system(), @id)
+    assert {:error, :not_found} = Files.fetch_file(Scope.system(), @id)
     assert {:error, :not_found} = Files.copy_files(Scope.system(), [@id])
   end
 

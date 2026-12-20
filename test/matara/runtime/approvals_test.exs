@@ -102,7 +102,7 @@ defmodule Matara.Runtime.ApprovalsTest do
       assert ^fenced = raise_request(ctx, %{"request_id" => Ecto.UUID.generate()})
 
       assert ^fenced =
-               Runtime.get_runner_approval_request(Scope.system(), ctx.root, older.id, %{
+               Runtime.fetch_runner_approval_request(Scope.system(), ctx.root, older.id, %{
                  "run" => "1"
                })
 
@@ -135,7 +135,7 @@ defmodule Matara.Runtime.ApprovalsTest do
                Runtime.close_approval_request(Scope.system(), ctx.root, older.id, %{"run" => 2})
 
       assert ^early =
-               Runtime.get_runner_approval_request(Scope.system(), ctx.root, older.id, %{
+               Runtime.fetch_runner_approval_request(Scope.system(), ctx.root, older.id, %{
                  "run" => "2"
                })
 
@@ -167,7 +167,7 @@ defmodule Matara.Runtime.ApprovalsTest do
       report_running(ctx, 2)
 
       assert {:error, :not_found} =
-               Runtime.get_runner_approval_request(Scope.system(), ctx.root, older.id, %{
+               Runtime.fetch_runner_approval_request(Scope.system(), ctx.root, older.id, %{
                  "run" => "2"
                })
     end
@@ -214,12 +214,12 @@ defmodule Matara.Runtime.ApprovalsTest do
       {:ok, :created, request} = raise_request(ctx)
 
       assert {:ok, ^request} =
-               Runtime.get_runner_approval_request(Scope.system(), ctx.root, request.id, %{
+               Runtime.fetch_runner_approval_request(Scope.system(), ctx.root, request.id, %{
                  "run" => "1"
                })
 
       assert {:error, :not_found} =
-               Runtime.get_runner_approval_request(
+               Runtime.fetch_runner_approval_request(
                  Scope.system(),
                  ctx.root,
                  Ecto.UUID.generate(),
@@ -275,7 +275,7 @@ defmodule Matara.Runtime.ApprovalsTest do
     assert ^ended = raise_request(ctx, %{"request_id" => Ecto.UUID.generate()})
 
     assert ^ended =
-             Runtime.get_runner_approval_request(Scope.system(), ctx.root, request.id, %{
+             Runtime.fetch_runner_approval_request(Scope.system(), ctx.root, request.id, %{
                "run" => "1"
              })
 

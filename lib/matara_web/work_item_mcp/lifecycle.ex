@@ -58,7 +58,7 @@ defmodule MataraWeb.WorkItemMcp.Lifecycle do
   end
 
   defp with_handoff_rounds(scope, "push_back", item) do
-    with {:ok, view} <- Work.get_worker_view(scope, item.id),
+    with {:ok, view} <- Work.fetch_worker_view(scope, item.id),
          do: {:ok, Map.put(item, :handoff_rounds, view.handoff_rounds)}
   end
 

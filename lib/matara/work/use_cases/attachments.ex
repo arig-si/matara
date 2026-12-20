@@ -11,14 +11,14 @@ defmodule Matara.Work.UseCases.Attachments do
   alias Matara.Work.UseCases
   alias Matara.Work.Views
 
-  def get_input_file(scope, work_item_id, sha256) when is_binary(sha256) do
+  def fetch_input_file(scope, work_item_id, sha256) when is_binary(sha256) do
     sha256 = String.downcase(sha256)
 
     with {:ok, item} <- UseCases.WorkItems.authorize_read(scope, :read_input, work_item_id),
          true <-
            Repo.exists?(Queries.Attachments.input_attachments(item.id, sha256)) ||
              {:error, :not_found} do
-      Floors.get_file(
+      Floors.fetch_file(
         scope,
         floor_id(item.work_order_id),
         sha256,
@@ -27,7 +27,7 @@ defmodule Matara.Work.UseCases.Attachments do
     end
   end
 
-  def get_input_file(_scope, _work_item_id, _sha256), do: {:error, :not_found}
+  def fetch_input_file(_scope, _work_item_id, _sha256), do: {:error, :not_found}
 
   def references(entries) do
     with :ok <- AttachmentInput.validate_input(entries),

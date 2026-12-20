@@ -273,7 +273,7 @@ defmodule Matara.CrossContext.RepositoriesTest do
       |> WorkSubscribers.settle()
 
       assert {:ok, %{sha256: ^sha256}} =
-               Floors.get_file(
+               Floors.fetch_file(
                  ctx.member,
                  ctx.floor.id,
                  sha256,

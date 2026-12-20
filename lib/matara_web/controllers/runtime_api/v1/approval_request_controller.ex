@@ -22,7 +22,7 @@ defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
 
   def show(conn, scope, %{id: id}) do
     item_id = scope.subject_id
-    respond(conn, Runtime.get_runner_approval_request(scope, item_id, id, conn.query_params))
+    respond(conn, Runtime.fetch_runner_approval_request(scope, item_id, id, conn.query_params))
   end
 
   def close(conn, scope, %{id: id}) do

@@ -19,7 +19,7 @@ defmodule MataraWeb.Rest.V1.FileController do
 
   def show(conn, scope, %{id: id}) do
     sha256 = conn.path_params["sha256"]
-    FileTransfer.send_download(conn, CrossContext.get_floor_file(scope, id, sha256), sha256)
+    FileTransfer.send_download(conn, CrossContext.fetch_floor_file(scope, id, sha256), sha256)
   end
 
   def browser_show(conn, scope, params), do: show(conn, scope, params)
