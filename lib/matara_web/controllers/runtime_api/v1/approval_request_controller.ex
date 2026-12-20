@@ -4,6 +4,7 @@ defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
   import MataraWeb.Rest.Operations, only: [write: 5]
   import MataraWeb.Rest.Schemas, only: [object: 1]
 
+  alias Matara.OpenApiSchema.RunnerApprovalRequestResponse
   alias Matara.Runtime
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -16,19 +17,24 @@ defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
     with {:ok, outcome, record} <-
            Runtime.raise_approval_request(scope, scope.subject_id, conn.body_params) do
       status = if(outcome == :created, do: :created, else: :ok)
-      respond(conn, {:ok, record}, status)
+      conn |> put_status(status) |> render_request({:ok, record})
     end
   end
 
   def show(conn, scope, %{id: id}) do
     item_id = scope.subject_id
-    respond(conn, Runtime.fetch_runner_approval_request(scope, item_id, id, conn.query_params))
+    render_request(conn, Runtime.fetch_runner_approval_request(scope, item_id, id, conn.query_params))
   end
 
   def close(conn, scope, %{id: id}) do
     item_id = scope.subject_id
-    respond(conn, Runtime.close_approval_request(scope, item_id, id, conn.body_params))
+    render_request(conn, Runtime.close_approval_request(scope, item_id, id, conn.body_params))
   end
+
+  defp render_request(conn, {:ok, request}),
+    do: json(conn, as_data(request, RunnerApprovalRequestResponse))
+
+  defp render_request(_conn, error), do: error
 
   def record_diagnostic(conn, scope, %{request_id: request_id}) do
     item_id = scope.subject_id
@@ -55,7 +61,7 @@ defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
       |> object()
 
     operation =
-      write(:raise_approval_request, "ApprovalRequest", [], schema,
+      write(:raise_approval_request, "RunnerApprovalRequest", [], schema,
         status: 201,
         description:
           "Runner token. Send the current Run. Use a stable request ID per callback. " <>
@@ -65,7 +71,7 @@ defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
     receipt =
       Operations.json_response(
         "Identical retry",
-        Schemas.data_schema(Schemas.ref("ApprovalRequest"))
+        Schemas.data_schema(Schemas.ref("RunnerApprovalRequest"))
       )
 
     %{operation | responses: Map.put(operation.responses, 200, receipt)}
@@ -81,7 +87,7 @@ defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
       Operations.build(
         :get_runner_approval_request,
         parameters,
-        Schemas.data_schema(Schemas.ref("ApprovalRequest")),
+        Schemas.data_schema(Schemas.ref("RunnerApprovalRequest")),
         200,
         nil
       )
@@ -94,7 +100,7 @@ defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
   def open_api_operation(:close) do
     write(
       :close_approval_request,
-      "ApprovalRequest",
+      "RunnerApprovalRequest",
       [:id],
       object(%{run: run_schema()}),
       description:

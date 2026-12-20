@@ -4,6 +4,7 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
   import MataraWeb.Rest.Operations, only: [write: 5]
   import MataraWeb.Rest.Schemas, only: [object: 1]
 
+  alias Matara.OpenApiSchema.ApprovalRequestResponse
   alias Matara.Runtime
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -11,15 +12,17 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestController do
 
   plug :require_json_object
 
-  def index(conn, scope, _params),
-    do: respond(conn, Runtime.list_approval_requests(scope, conn.query_params))
+  def index(conn, scope, _params) do
+    with {:ok, page} <- Runtime.list_approval_requests(scope, conn.query_params),
+         do: json(conn, as_page(page, ApprovalRequestResponse))
+  end
 
   def show(conn, scope, %{id: id}),
-    do: respond(conn, {:ok, Runtime.get_approval_request!(scope, id)})
+    do: json(conn, as_data(Runtime.get_approval_request!(scope, id), ApprovalRequestResponse))
 
   def answer(conn, scope, %{id: id}) do
     with {:ok, _answered} <- Runtime.answer_approval_request(scope, id, conn.body_params),
-         do: respond(conn, {:ok, Runtime.get_approval_request!(scope, id)})
+         do: show(conn, scope, %{id: id})
   end
 
   def open_api_operation(:index) do

@@ -2,7 +2,9 @@ defmodule MataraWeb.Rest.Schemas do
   @moduledoc false
   alias Matara.CrossContext
   alias Matara.Extensions
+  alias Matara.OpenApiSchema.ApprovalRequestResponse
   alias Matara.OpenApiSchema.FloorResponse
+  alias Matara.OpenApiSchema.RunnerApprovalRequestResponse
   alias Matara.OpenApiSchema.StationGroupResponse
   alias Matara.OpenApiSchema.WorkOrderDetailResponse
   alias Matara.OpenApiSchema.WorkOrderResponse
@@ -144,7 +146,8 @@ defmodule MataraWeb.Rest.Schemas do
         |> Map.take([:id, :parent_id, :station_id, :title, :state, :budget_nano, :spent_nano])
         |> object(),
       "ItemDetail" => item_detail(item),
-      "ApprovalRequest" => approval_request(),
+      "ApprovalRequest" => ApprovalRequestResponse.schema(),
+      "RunnerApprovalRequest" => RunnerApprovalRequestResponse.schema(),
       "Ask" =>
         object(%{
           id: work_id("ask"),
@@ -280,29 +283,6 @@ defmodule MataraWeb.Rest.Schemas do
       reason: nullable(text()),
       offered_actions: approval_actions()
     }
-  end
-
-  defp approval_request do
-    object(
-      Map.merge(approval_payload(), %{
-        id: id(),
-        request_id: id(),
-        work_item_id: work_item_id(),
-        work_order_id: work_order_id(),
-        station_id: id(),
-        station_name: key(),
-        attempt: integer(1),
-        run: counter(0),
-        state: enum(~w(waiting answered closed)),
-        raised_at: timestamp(),
-        action: %{nullable(approval_action()) | enum: [nil | approval_action().enum]},
-        answered_by_user_id: nullable(id()),
-        answered_at: nullable(timestamp()),
-        closed_at: nullable(timestamp()),
-        close_reason:
-          nullable(enum([nil | ~w(order_ended item_ended run_ended session_lost callback_lost)]))
-      })
-    )
   end
 
   defp ask_party, do: object(%{kind: enum(~w(station user)), id: id()})
