@@ -12,6 +12,8 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
       runtime_resource: 4
     ]
 
+  import MataraWeb.CustomerMcpCase, only: [assert_amount_result: 2]
+
   alias Matara.Ids
 
   @path "/mcp"
@@ -314,7 +316,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
 
     assert %{
              "isError" => false,
-             "structuredContent" => %{"work_order_id" => order_id, "root_work_item_id" => root_id}
+             "structuredContent" => %{"id" => order_id, "root_work_item_id" => root_id}
            } = rpc_result(session, @path, "tools/call", create)
 
     member |> Ecto.Changeset.change(role: :viewer) |> Matara.Repo.update!()
@@ -325,7 +327,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     assert %{
              "isError" => false,
              "structuredContent" => %{
-               "work_order_id" => ^order_id,
+               "id" => ^order_id,
                "root_work_item_id" => ^root_id,
                "root_work_item" => %{"state" => "in_handoff"}
              }
@@ -377,18 +379,18 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
     assert %{status: 405} = Req.head!(session, url: path)
   end
 
-  test "oversized integer amounts give correlated tool input errors", %{client: client} do
+  test "oversized integer amounts are refused as invalid params", %{client: client} do
     {_, token} = owner_fixture()
     session = client |> bearer(token) |> open_session(@path)
     order = to_string(Ids.new_work_order_id())
     oversized = String.duplicate("9", 1_024)
 
-    for {delta, code} <- [
-          {oversized, "invalid_input"},
-          {"-" <> oversized, "invalid_input"},
-          {"9223372036854775808", "invalid_input"},
-          {"9223372036854775807", "not_found"},
-          {"-9223372036854775808", "not_found"}
+    for {delta, result} <- [
+          {oversized, :invalid_params},
+          {"-" <> oversized, :invalid_params},
+          {"9223372036854775808", :invalid_params},
+          {"9223372036854775807", :not_found},
+          {"-9223372036854775808", :not_found}
         ] do
       body = """
       {"jsonrpc":"2.0","id":"amount","method":"tools/call","params":{
@@ -396,18 +398,7 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
       }}
       """
 
-      assert %{
-               status: 200,
-               body: %{
-                 "id" => "amount",
-                 "result" => %{
-                   "isError" => true,
-                   "structuredContent" => %{"code" => ^code} = error
-                 }
-               }
-             } = post_body(session, body, "application/json")
-
-      if code == "invalid_input", do: assert(%{"delta_nano" => [_]} = error["fields"])
+      session |> post_body(body, "application/json") |> assert_amount_result(result)
     end
   end
 

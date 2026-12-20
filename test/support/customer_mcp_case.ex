@@ -6,6 +6,8 @@ defmodule MataraWeb.CustomerMcpCase do
   alias Anubis.Server.Frame
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
+  alias Matara.Work
+  alias Matara.WorkFixtures
 
   using opts do
     quote do
@@ -16,6 +18,32 @@ defmodule MataraWeb.CustomerMcpCase do
   end
 
   def user(role), do: role |> AcceptanceFixtures.user() |> Accounts.scope_for_user()
+
+  def return_for_review(%{root_item_id: root_item_id}) do
+    worker = WorkFixtures.worker_scope(root_item_id)
+    {:ok, _} = Work.act(worker, root_item_id, "commit", %{"understanding" => "Ready"})
+    {:ok, _} = Work.act(worker, root_item_id, "return", %{"result" => "Ready for review."})
+    :ok
+  end
+
+  def assert_amount_result(response, :invalid_params) do
+    assert %{body: %{"id" => "amount", "error" => %{"code" => -32_602, "data" => data}}} =
+             response
+
+    assert %{"message" => message} = data
+
+    assert message =~ "delta_nano"
+  end
+
+  def assert_amount_result(response, :not_found) do
+    assert %{
+             status: 200,
+             body: %{
+               "id" => "amount",
+               "result" => %{"isError" => true, "structuredContent" => %{"code" => "not_found"}}
+             }
+           } = response
+  end
 
   def call_tool(tool, scope, args) do
     assert {:ok, params} = tool.mcp_schema(args)
