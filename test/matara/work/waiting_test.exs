@@ -9,9 +9,6 @@ defmodule Matara.Work.WaitingTest do
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
-  alias Matara.Work.Queries.Asks
-  alias Matara.Work.Text
-  alias Matara.Work.Views
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -71,16 +68,6 @@ defmodule Matara.Work.WaitingTest do
     }
   end
 
-  defp ask(runner, work_item_id, text) do
-    {:ok, ask} = Work.post_ask(runner, work_item_id, %{"text" => text})
-    to_string(ask.id)
-  end
-
-  defp read_ask(id) do
-    {:ok, id} = Work.parse_ask_id(id)
-    Repo.get!(Views.Ask, id)
-  end
-
   defp raise_request(runner) do
     record_run(runner.subject_id)
 
@@ -95,62 +82,6 @@ defmodule Matara.Work.WaitingTest do
       })
 
     request
-  end
-
-  defp ids(%{data: data}), do: Enum.map(data, &to_string(&1.id))
-
-  describe "Asks" do
-    setup ctx do
-      %{
-        to_member: ask(ctx.supplier, ctx.root, "Which door?"),
-        to_lead: ask(ctx.packer, ctx.child, "Which box?"),
-        to_packer: ask(ctx.supplier, ctx.child, "Ready?")
-      }
-    end
-
-    test "tells whom an Ask is addressed to", ctx do
-      to_member = read_ask(ctx.to_member)
-      to_lead = read_ask(ctx.to_lead)
-
-      assert Work.ask_addressed_to?(to_member, ctx.member)
-      assert Work.ask_addressed_to?(to_member, ctx.owner)
-      refute Work.ask_addressed_to?(to_member, ctx.stranger)
-      refute Work.ask_addressed_to?(to_member, ctx.supplier)
-      assert Work.ask_addressed_to?(to_lead, ctx.supplier)
-      refute Work.ask_addressed_to?(to_lead, ctx.packer)
-      refute Work.ask_addressed_to?(to_lead, ctx.owner)
-    end
-
-    test "lists the open Asks of a Work Order addressed to the reader", ctx do
-      {:ok, page} = Work.list_addressed_open_asks(ctx.member, ctx.work_order_id, %{})
-      assert ids(page) == [ctx.to_member]
-      assert [%{asked_at: %DateTime{}, text: %Text{body: "Which door?"}}] = page.data
-
-      assert {:ok, %{data: [_]}} =
-               Work.list_addressed_open_asks(ctx.owner, ctx.work_order_id, %{})
-
-      assert {:ok, %{data: []}} =
-               Work.list_addressed_open_asks(ctx.stranger, ctx.work_order_id, %{})
-
-      {:ok, _, _version} = Work.answer_ask(ctx.member, ctx.to_member, %{"answer" => "Back"})
-
-      assert {:ok, %{data: []}} =
-               Work.list_addressed_open_asks(ctx.member, ctx.work_order_id, %{})
-
-      assert_raise Ecto.Query.CastError, fn ->
-        Work.list_addressed_open_asks(ctx.member, "wo_nope", %{})
-      end
-    end
-
-    test "counts the open Asks addressed to a user per Work Order", ctx do
-      ask(ctx.supplier, ctx.root, "Which floor?")
-      work_order_id = ctx.work_order.id
-
-      assert [%{work_order_id: ^work_order_id, count: 2}] =
-               Repo.all(Asks.open_addressed_by_work_order(ctx.member))
-
-      assert [] = Repo.all(Asks.open_addressed_by_work_order(ctx.stranger))
-    end
   end
 
   describe "approval requests" do

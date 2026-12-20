@@ -4,7 +4,7 @@ defmodule Matara.CrossContextTest do
   import Ecto.Query
   import Matara.AcceptanceFixtures, only: [user: 1]
   import Matara.ByID, only: [rename_floor: 3]
-  import Matara.CrossContext, only: [create_floor: 2]
+  import Matara.CrossContext, only: [authenticate_token: 1, create_floor: 2]
 
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
@@ -850,6 +850,54 @@ defmodule Matara.CrossContextTest do
       runner = worker_scope(to_string(ctx.orders.b.root))
 
       assert {:error, :forbidden} = CrossContext.list_screen_orders(runner, 10)
+    end
+  end
+
+  defp item(scope, id), do: Work.get_work_item!(scope, id)
+
+  defp station(owner, revision_id, group_id, name) do
+    assert {:ok, station} =
+             ByID.create_station(owner, revision_id, %{
+               "group_id" => group_id,
+               "name" => name
+             })
+
+    station
+  end
+
+  describe "act_on_item/4" do
+    test "an Owner can retry a blocked child" do
+      subscribers = WorkSubscribers.start()
+      owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+      {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Retry blocked child"})
+      revision = floor.default_revision_id
+      {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})
+      station(owner, revision, group.id, "lead")
+      build = station(owner, revision, group.id, "build")
+
+      attrs = %{"title" => "Build", "request" => "Build", "budget_nano" => 100}
+
+      {:ok, %{root_work_item_id: root}, _version} =
+        Work.submit_work_order(owner, Map.put(attrs, "floor_id", floor.id))
+
+      root = to_string(root)
+      {:ok, %{token: parent_token}} = mint_worker_token(root)
+      {:ok, parent} = authenticate_token(parent_token)
+
+      {:ok, child} =
+        Work.create_child(parent, root, Map.put(attrs, "supplying_station_id", build.id))
+
+      assert {:ok, %{blocker: %{"reason" => "crashes"}}} =
+               Runtime.report_state(Scope.system(), child.id, %{
+                 "value" => "crashed",
+                 "crashes" => 3
+               })
+
+      WorkSubscribers.settle(subscribers)
+      assert %{blockers: [%{reason: "crashes"}]} = item(owner, child.id)
+      assert {:ok, _} = CrossContext.act_on_item(owner, to_string(child.id), "retry", %{})
+      WorkSubscribers.settle(subscribers)
+      assert %{blockers: []} = item(owner, child.id)
     end
   end
 end
