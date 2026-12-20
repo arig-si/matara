@@ -1,4 +1,4 @@
-defmodule Matara.Work.AttachmentsTest do
+defmodule Matara.Work.UseCases.AttachmentsTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
