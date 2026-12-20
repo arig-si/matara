@@ -4,6 +4,7 @@ defmodule Matara.ExtensionsTest do
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.Extensions
+  alias Matara.Extensions.Extension
 
   @identifier "com.example.tickets"
   @address "https://tickets.example/api%2Fv1/"
@@ -61,6 +62,14 @@ defmodule Matara.ExtensionsTest do
 
       assert first != second
       assert {:ok, <<_::256>>} = Base.url_decode64(second, padding: false)
+    end
+
+    test "stores the key encrypted and keeps the ciphertext out of inspect", %{owner: owner} do
+      {:ok, %{key: key}} = Extensions.register(owner, @identifier, %{"address" => @address})
+
+      stored = Repo.get!(Extension, @identifier)
+      refute stored.ciphertext =~ key
+      refute inspect(stored) =~ stored.ciphertext
     end
 
     test "keeps a long address with its encoded base path", %{owner: owner} do
