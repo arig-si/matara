@@ -2,7 +2,11 @@ defmodule Matara.Work.WorkOrder.WorkItemTest do
   use ExUnit.Case, async: true
 
   alias Matara.Ids
+  alias Matara.Work.Events.Attachment
   alias Matara.Work.WorkOrder.WorkItem
+
+  @input String.duplicate("a", 64)
+  @other String.duplicate("c", 64)
 
   defp item(state), do: %WorkItem{id: Ids.new_work_item_id(), state: state}
 
@@ -33,6 +37,83 @@ defmodule Matara.Work.WorkOrder.WorkItemTest do
       end
 
       assert :ok = WorkItem.check(item(:in_review), :accept)
+    end
+
+    test "creates a child only in handoff, push back or work" do
+      for state <- [:in_handoff, :pushed_back, :in_work] do
+        assert :ok = WorkItem.check(item(state), :create_child)
+      end
+
+      for state <- [:paused, :in_review, :accepted, :cancelled] do
+        assert {:error, {:rule, _}} = WorkItem.check(item(state), :create_child)
+      end
+    end
+
+    test "refuses to cancel a Work Item that is final" do
+      for state <- [:accepted, :cancelled] do
+        assert {:error, {:rule, _}} = WorkItem.check(item(state), :cancel)
+      end
+    end
+
+    test "refuses to change the budget of a Work Item that is final" do
+      for state <- [:accepted, :cancelled] do
+        assert {:error, {:rule, _}} = WorkItem.check(item(state), :change_budget)
+      end
+    end
+
+    test "lets a paused Work Item be cancelled" do
+      assert :ok = WorkItem.check(item(:paused), :cancel)
+    end
+
+    test "lets a paused Work Item be amended" do
+      assert :ok = WorkItem.check(item(:paused), :amend)
+    end
+
+    test "lets a paused Work Item have its budget changed" do
+      assert :ok = WorkItem.check(item(:paused), :change_budget)
+    end
+
+    test "lets a paused Work Item have its supplier asked" do
+      assert :ok = WorkItem.check(item(:paused), {:ask, :supplier})
+    end
+
+    test "asks the customer only while the Work Item is open and not paused" do
+      for state <- [:in_handoff, :pushed_back, :in_work, :in_review] do
+        assert :ok = WorkItem.check(item(state), {:ask, :customer})
+      end
+
+      for state <- [:paused, :accepted, :cancelled] do
+        assert {:error, {:rule, _}} = WorkItem.check(item(state), {:ask, :customer})
+      end
+    end
+
+    test "asks the supplier while the Work Item is open, paused included" do
+      for state <- [:in_handoff, :pushed_back, :in_work, :paused, :in_review] do
+        assert :ok = WorkItem.check(item(state), {:ask, :supplier})
+      end
+
+      for state <- [:accepted, :cancelled] do
+        assert {:error, {:rule, _}} = WorkItem.check(item(state), {:ask, :supplier})
+      end
+    end
+  end
+
+  describe "check_attachments/2" do
+    test "takes only Files the Work Item can read" do
+      item = %WorkItem{id: Ids.new_work_item_id(), file_sha256s: [@input]}
+      url = %Attachment{label: "Map", url: "https://example.com/map"}
+
+      assert {:error, {:rule, _}} =
+               WorkItem.check_attachments(item, [
+                 url,
+                 %Attachment{label: "X", file_sha256: @other}
+               ])
+
+      assert :ok =
+               WorkItem.check_attachments(item, [
+                 url,
+                 %Attachment{label: "A", file_sha256: @input}
+               ])
     end
   end
 end
