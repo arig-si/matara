@@ -13,7 +13,7 @@ A test file mirrors the path of the code it tests: `lib/matara/floors/secret.ex`
   - `worker_api/v1/`
 - `test/matara_web/live/`: one file per LiveView page.
 - `test/matara_web/contracts/`: one file per API.
-- `test/matara_web/flows/`: one file per journey.
+- `test/matara_web/flows/`: one file per flow.
 - `test/support/fixtures/`: the fixtures tests build their records with.
 
 ## Where a test goes
