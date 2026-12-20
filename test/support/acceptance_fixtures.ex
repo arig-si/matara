@@ -36,6 +36,12 @@ defmodule Matara.AcceptanceFixtures do
     token
   end
 
+  def runner_token_fixture(runtime, work_item_id) do
+    runtime_resource(runtime, :post, "/items/#{work_item_id}/runner-token", %{"run" => 1})[
+      "token"
+    ]
+  end
+
   def request(token, method, path, body \\ %{}), do: send_json(token, method, @rest <> path, body)
 
   def runtime_request(token, method, path, body \\ %{}),

@@ -123,6 +123,7 @@ defmodule MataraWeb.Contracts.RestTest do
           {method, path} <- [
             {:get, "/floors"},
             {:get, "/orders"},
+            {:get, "/extensions"},
             {:get, "/items/#{ctx.item}"},
             {:get, "/items/#{ctx.item}/transcript"},
             {:get, "/floors/#{ctx.floor}/files/#{String.duplicate("0", 64)}"},

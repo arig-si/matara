@@ -3,9 +3,6 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestControllerTest do
 
   import OpenApiSpex.TestAssertions
 
-  alias Matara.Access.Scope
-  alias Matara.Runtime
-
   @answer_attrs %{"action" => "reject"}
   @invalid_attrs %{"action" => "allow_for_work_item"}
 
@@ -46,18 +43,7 @@ defmodule MataraWeb.Rest.V1.ApprovalRequestControllerTest do
 
   defp create_approval_request(%{scope: scope}) do
     %{root_item_id: item} = work_order_fixture(scope)
-    {:ok, _} = Runtime.report_state(Scope.system(), item, %{"value" => "running", "run" => 1})
-
-    {:ok, :created, approval_request} =
-      Runtime.raise_approval_request(Scope.system(), item, %{
-        "run" => 1,
-        "request_id" => Ecto.UUID.generate(),
-        "tool_name" => "Bash",
-        "title" => "Run the tests",
-        "offered_actions" => ["allow_once", "reject"],
-        "arguments" => %{"command" => "mix test"}
-      })
-
+    approval_request = approval_request_fixture(item)
     %{approval_request: to_string(approval_request.id)}
   end
 end
