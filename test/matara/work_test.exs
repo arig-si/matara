@@ -7,6 +7,7 @@ defmodule Matara.Work.WorkTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
+  alias Matara.Floors
   alias Matara.Ids
   alias Matara.Revisions
   alias Matara.Revisions.Revision
@@ -53,7 +54,15 @@ defmodule Matara.Work.WorkTest do
       "budget_nano" => 100
     }
 
-    %{owner: owner, member: member, viewer: viewer, floor: floor, station: station, attrs: attrs}
+    %{
+      owner: owner,
+      member: member,
+      viewer: viewer,
+      floor: floor,
+      group: group,
+      station: station,
+      attrs: attrs
+    }
   end
 
   defp rebuild(work_order) do
@@ -120,6 +129,33 @@ defmodule Matara.Work.WorkTest do
              Work.submit_work_order(ctx.member, attrs)
 
     refute Repo.get!(Revision, ctx.floor.default_revision_id).frozen
+  end
+
+  test "keeps the Revision unfrozen when a Station needs a Floor secret that is not set", ctx do
+    {:ok, _} =
+      ByID.create_station(ctx.owner, ctx.floor.default_revision_id, %{
+        "group_id" => ctx.group.id,
+        "name" => "sales",
+        "mcp_servers" => [
+          %{
+            "name" => "crm",
+            "url" => "http://host.docker.internal:8787/mcp",
+            "headers" => %{"Authorization" => %{"secret" => "crm-token"}}
+          }
+        ]
+      })
+
+    assert {:error, {:rule, "Station sales requires Floor secret crm-token, which is not set."}} =
+             Work.submit_work_order(ctx.member, ctx.attrs)
+
+    refute Repo.get!(Revision, ctx.floor.default_revision_id).frozen
+
+    {:ok, _} = Floors.set_secret(ctx.owner, ctx.floor.id, "crm-token", "Bearer fixture")
+    assert {:ok, %WorkOrder{}, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+
+    secret = Floors.get_secret!(ctx.owner, ctx.floor.id, "crm-token")
+    {:ok, _} = Floors.delete_secret(ctx.owner, secret)
+    assert {:error, {:rule, _}} = Work.submit_work_order(ctx.member, ctx.attrs)
   end
 
   describe "get_work_order/2" do
