@@ -15,7 +15,7 @@ defmodule MataraWeb.RuntimeRunnerLaunchTest do
     scope = Accounts.scope_for_user(user)
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Launch"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
     path = Path.join(tmp_dir, "skill.tar.gz")
 
     :ok =
@@ -39,7 +39,7 @@ defmodule MataraWeb.RuntimeRunnerLaunchTest do
       "skills" => ["other"]
     })
 
-    resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => lead})
+    resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => lead})
 
     %{"root_item_id" => item} =
       resource(owner, :post, "/orders", %{

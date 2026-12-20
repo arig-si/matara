@@ -40,7 +40,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     scope = Accounts.scope_for_user(owner_user)
     %{"id" => floor_id} = resource(owner, :post, "/floors", %{"name" => "Worker visibility"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor_id}/revisions")
-    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
 
     files = "/floors/#{floor_id}/files"
     stations = "/revisions/#{revision}/stations"
@@ -65,7 +65,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
         "skills" => ["assigned"]
       })
 
-    resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => first})
+    resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => first})
 
     %{"root_item_id" => root} =
       resource(owner, :post, "/orders", %{

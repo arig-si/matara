@@ -25,7 +25,7 @@ defmodule MataraWeb.GitTest do
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Git"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
-    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/groups")
+    [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
 
     %{"id" => station} =
       resource(owner, :post, "/revisions/#{revision}/stations", %{
@@ -34,7 +34,7 @@ defmodule MataraWeb.GitTest do
         "prompt" => "Build."
       })
 
-    resource(owner, :patch, "/groups/#{group}", %{"root_station_id" => station})
+    resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => station})
     runtime = runtime_fixture(user)
     {order, item, runner} = submit(owner, runtime, floor)
 
