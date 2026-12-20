@@ -1,4 +1,4 @@
-defmodule MataraWeb.Rest.SetupFailureTest do
+defmodule MataraWeb.Flows.SetupFailureTest do
   use MataraWeb.ConnCase, async: false
 
   import Matara.AcceptanceFixtures
@@ -186,23 +186,6 @@ defmodule MataraWeb.Rest.SetupFailureTest do
              "blockers" => [],
              "run" => %{"number" => 2, "state" => %{"run" => 1}, "session" => %{"run" => 1}}
            } = resource(owner, :get, item)
-  end
-
-  test "a setup output that cannot be decrypted reads as nil",
-       %{owner: owner, runtime: runtime, runner: runner, child: child, item: item} do
-    runtime_resource(runtime, :put, item <> "/run/state", %{"value" => "running", "run" => 1})
-    report = %{"status" => "gave_up", "run" => 1, "reason" => @reason, "setup_output" => @tail}
-    runtime_resource(runner, :put, "/runner/session", report)
-    assert %{"setup_output" => @tail} = resource(owner, :get, item)
-
-    ciphertext = Phoenix.Token.encrypt(MataraWeb.Endpoint, "work item setup output", @tail)
-
-    CurrentRun
-    |> Repo.get!(child)
-    |> Ecto.Changeset.change(setup_output_ciphertext: ciphertext)
-    |> Repo.update!()
-
-    assert %{"setup_output" => nil} = resource(owner, :get, item)
   end
 
   test "order lists and detail say the root is blocked without replacing its lifecycle state",

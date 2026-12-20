@@ -1,4 +1,4 @@
-defmodule MataraWeb.Rest.RunnerStartupTest do
+defmodule MataraWeb.Flows.RunnerStartupTest do
   use MataraWeb.ConnCase, async: true
 
   import Matara.AcceptanceFixtures
