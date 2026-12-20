@@ -48,7 +48,7 @@ defmodule Matara.Floors.UseCases.Files do
 
     case Repo.get_by(FloorFile, floor_id: floor_id, sha256: sha256) do
       %FloorFile{file_id: file_id} ->
-        Files.get_file(system(), file_id)
+        Files.fetch_file(system(), file_id)
 
       nil ->
         with {:ok, [{_, file}]} <- Files.register_uploads(system(), {[upload], publish}) do
@@ -75,12 +75,12 @@ defmodule Matara.Floors.UseCases.Files do
     end
   end
 
-  def get_file(scope, floor_id, sha256, attached_files) do
+  def fetch_file(scope, floor_id, sha256, attached_files) do
     with {:ok, visible} <- read_filter(scope, floor_id, attached_files),
          true <- Files.digest?(sha256),
          %FloorFile{file_id: file_id} <-
            Repo.one(Queries.Files.floor_file(floor_id, sha256, visible)) do
-      Files.get_file(system(), file_id)
+      Files.fetch_file(system(), file_id)
     else
       {:error, _} = error -> error
       _ -> {:error, :not_found}

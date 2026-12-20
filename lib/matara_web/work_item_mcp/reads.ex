@@ -7,7 +7,7 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   alias MataraWeb.WorkJson
 
   def call("work_item", scope, _args) do
-    with {:ok, item} <- Work.get_worker_view(scope, scope.subject_id) do
+    with {:ok, item} <- Work.fetch_worker_view(scope, scope.subject_id) do
       profile = if item.profile, do: item.profile.name, else: "none"
       kind = String.replace(item.kind, "_", " ")
 
@@ -37,7 +37,7 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   end
 
   def call("stations", scope, _args) do
-    with {:ok, view} <- Work.get_worker_view(scope, scope.subject_id) do
+    with {:ok, view} <- Work.fetch_worker_view(scope, scope.subject_id) do
       prefix = "You (#{view.station.name}) send to"
 
       case view.stations do

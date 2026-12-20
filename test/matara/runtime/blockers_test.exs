@@ -306,13 +306,13 @@ defmodule Matara.Runtime.BlockersTest do
     [%{id: id} = blocker] = open_blockers(ctx)
 
     for scope <- [ctx.member, ctx.supplier],
-        do: assert({:ok, ^blocker} = Work.get_blocker(scope, ctx.root, to_string(id)))
+        do: assert({:ok, ^blocker} = Work.fetch_blocker(scope, ctx.root, to_string(id)))
 
     assert {:error, :not_found} =
-             Work.get_blocker(stranger_scope(ctx.root), ctx.root, to_string(id))
+             Work.fetch_blocker(stranger_scope(ctx.root), ctx.root, to_string(id))
 
     assert {:error, :not_found} =
-             Work.get_blocker(ctx.member, ctx.root, to_string(Work.new_blocker_id()))
+             Work.fetch_blocker(ctx.member, ctx.root, to_string(Work.new_blocker_id()))
   end
 
   test "a Runner not responding is found, its Run replaced, and blocked after three findings",

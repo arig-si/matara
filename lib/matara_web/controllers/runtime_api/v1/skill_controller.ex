@@ -11,7 +11,7 @@ defmodule MataraWeb.RuntimeApi.V1.SkillController do
   def show(conn, scope, _params) do
     name = conn.path_params["name"]
 
-    with {:ok, file} <- Runtime.get_runner_skill_file(scope, scope.subject_id, name) do
+    with {:ok, file} <- Runtime.fetch_runner_skill_file(scope, scope.subject_id, name) do
       file = %{file | media_type: "application/gzip"}
       FileTransfer.send_download(conn, {:ok, file}, name <> ".tar.gz")
     end

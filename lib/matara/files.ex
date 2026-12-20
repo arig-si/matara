@@ -45,7 +45,7 @@ defmodule Matara.Files do
   end
 
   @doc "Metadata of the File with the id, for `stream_file/4`."
-  def get_file(scope, id) do
+  def fetch_file(scope, id) do
     with {:ok, files} <- get_files(scope, [id]) do
       case Map.fetch(files, id) do
         {:ok, file} -> {:ok, file}
@@ -66,7 +66,7 @@ defmodule Matara.Files do
     end
   end
 
-  @doc "Streams the bytes of a File that `get_file/2` or `get_files/2` returned."
+  @doc "Streams the bytes of a File that `fetch_file/2` or `get_files/2` returned."
   def stream_file(scope, %{sha256: sha256}, acc, receive_chunk) do
     with :ok <- Bodyguard.permit(__MODULE__, :stream_file, scope) do
       {backend, config} = Storage.backend()

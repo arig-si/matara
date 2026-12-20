@@ -11,7 +11,7 @@ defmodule MataraWeb.WorkerApi.V1.AttachmentController do
 
     FileTransfer.send_download(
       conn,
-      Work.get_input_file(scope, scope.subject_id, sha256),
+      Work.fetch_input_file(scope, scope.subject_id, sha256),
       sha256
     )
   end

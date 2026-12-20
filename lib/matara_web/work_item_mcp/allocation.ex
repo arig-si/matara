@@ -21,7 +21,7 @@ defmodule MataraWeb.WorkItemMcp.Allocation do
 
   def call("budget", scope, _args) do
     with {:ok, %{allocation: allocation, children: children}} <-
-           Work.get_budget(scope, scope.subject_id) do
+           Work.fetch_budget(scope, scope.subject_id) do
       {:ok,
        "Your Work Item #{scope.subject_id}: budget #{format(allocation.budget_nano)}, spent #{format(allocation.spent_nano)} " <>
          "(including what your items spent), unallocated #{format(allocation.unallocated_nano)}." <>

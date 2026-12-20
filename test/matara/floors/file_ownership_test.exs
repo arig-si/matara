@@ -120,13 +120,13 @@ defmodule Matara.Floors.FileOwnershipTest do
     skill_file_id =
       Repo.one!(from skill in Skill, where: skill.name == "held", select: skill.file_id)
 
-    assert {:ok, skill_file} = Files.get_file(Scope.system(), skill_file_id)
+    assert {:ok, skill_file} = Files.fetch_file(Scope.system(), skill_file_id)
     assert skill_file.sha256 == digest
 
     for file <- [floor_file, skill_file] do
       assert Files.delete_files(Scope.system(), [file]) == {:error, :held}
       assert File.exists?(stored(dir, file.sha256))
-      assert {:ok, _} = Files.get_file(Scope.system(), file.id)
+      assert {:ok, _} = Files.fetch_file(Scope.system(), file.id)
     end
   end
 
