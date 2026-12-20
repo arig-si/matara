@@ -4,17 +4,27 @@ This file conforms to BCP 14.
 
 ## The test folders
 
-A test file mirrors the path of the code it tests: `lib/matara/floors/secret.ex` is tested under `test/matara/floors/`.
+A test file mirrors the path of the code it tests in:
 
-- `test/matara/<context>/`: the domain rules of one context.
+- `test/matara/<context>/`: the domain behavior of one context.
 - `test/matara_web/controllers/`: one file per controller, named after the controller's path with a `_test.exs` ending, as Phoenix generates them:
   - `rest/v1/`
   - `runtime_api/v1/`
   - `worker_api/v1/`
 - `test/matara_web/live/`: one file per LiveView page.
+
+A test file names what it tests, and does not mirror a file, in:
+
 - `test/matara_web/contracts/`: one file per API.
 - `test/matara_web/flows/`: one file per flow.
+
+## Test support
+
+`test/support/` holds what tests use, and no test:
+
 - `test/support/fixtures/`: the fixtures tests build their records with.
+- `test/support/*_case.ex`: the case templates tests `use`.
+- `test/support/js/`: the JavaScript and Svelte sources that tests of the client run against.
 
 ## Where a test goes
 
