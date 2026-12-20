@@ -67,7 +67,8 @@ defmodule Matara.Runtime.UseCases.Runs do
   def report_heartbeat(%Scope{}, work_item_id, attrs) do
     with {:ok, item} <- Work.fetch_work_item(work_item_id),
          {:ok, run} <- RunReport.heartbeat(attrs),
-         do: store_heartbeat(item, run)
+         {:ok, current_run} <- store_heartbeat(item, run),
+         do: {:ok, reported(current_run)}
   end
 
   def list_runs(%Scope{}, floor_id, page) do
@@ -88,7 +89,7 @@ defmodule Matara.Runtime.UseCases.Runs do
 
   def get_current_run!(scope, work_item_id) do
     item = Work.get_work_item!(scope, work_item_id)
-    CurrentRun |> Repo.get!(item.id) |> List.wrap() |> derive() |> hd()
+    CurrentRun |> Repo.get!(item.id) |> derive_one()
   end
 
   def list_current_runs(scope, work_order_id, page) do
@@ -106,6 +107,11 @@ defmodule Matara.Runtime.UseCases.Runs do
                 next_after: page.next_after && to_string(page.next_after)
             }}
   end
+
+  defp derive_one(run), do: run |> List.wrap() |> derive() |> hd()
+
+  defp reported(run),
+    do: CurrentRun.derive(run, Map.fetch!(Work.work_item_states([run.id]), run.id))
 
   defp derive(runs) do
     states = runs |> Enum.map(& &1.id) |> Work.work_item_states()
@@ -131,7 +137,7 @@ defmodule Matara.Runtime.UseCases.Runs do
          {:ok, row} <- store_state(item, facts),
          {:ok, _runs} <-
            RunStream.execute(item.id, &WorkItemRuns.report_state(&1, state_params(item, row))),
-         do: {:ok, current_run_for(item)}
+         do: {:ok, item |> current_run_for() |> reported()}
   end
 
   def report_session(%Scope{}, work_item_id, attrs) do
@@ -140,7 +146,7 @@ defmodule Matara.Runtime.UseCases.Runs do
          {:ok, row} <- store_session(item, facts, output),
          {:ok, _runs} <-
            RunStream.execute(item.id, &WorkItemRuns.report_session(&1, session_params(item, row))),
-         do: {:ok, current_run_for(item)}
+         do: {:ok, item |> current_run_for() |> reported()}
   end
 
   def retry_runner(scope, work_item_id, attrs) do

@@ -1,7 +1,7 @@
 defmodule MataraWeb.CustomerMcp.ToolsTest do
   use Matara.DataCase, async: true
 
-  import MataraWeb.Rest.ViewHelpers, only: [render: 2]
+  import MataraWeb.OpenApiRender, only: [render: 2]
 
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
@@ -11,12 +11,12 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   alias Matara.Floors.FloorFile
   alias Matara.Ids
   alias Matara.OpenApiSchema.WorkItemDetailResponse
+  alias Matara.OpenApiSchema.WorkOrderHistoryEntryResponse
   alias Matara.OpenApiSchema.WorkOrderResponse
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.WorkSubscribers
   alias MataraWeb.CustomerMcp.Tools
-  alias MataraWeb.WorkJson
 
   @catalog [
     {"create_work_order", ~w(floor_id title request budget_nano),
@@ -570,11 +570,10 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
   defp assert_history(subscribers, user, order, kind, key, value) do
     WorkSubscribers.settle(subscribers)
-    assert {:ok, %{data: events}} = CrossContext.list_history(user, order.id, %{"kind" => kind})
-    events = Enum.map(events, &WorkJson.history_entry/1)
-    root_id = order.root_item_id
-    entry = Enum.find(events, &(&1.work_item_id == root_id))
-    assert Map.fetch!(entry, String.to_existing_atom(key)) == value
+    assert {:ok, %{data: events}} = Work.list_history(user, order.id, %{"kind" => kind})
+    events = Enum.map(events, &render(&1, WorkOrderHistoryEntryResponse))
+    entry = Enum.find(events, &(&1["work_item_id"] == order.root_item_id))
+    assert Map.fetch!(entry, key) == value
   end
 
   defp call(scope, name, args) do

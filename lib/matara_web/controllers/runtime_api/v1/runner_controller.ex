@@ -6,10 +6,12 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
   import MataraWeb.Rest.Schemas,
     only: [counter: 1, enum: 1, nullable: 1, object: 1, object: 2, text: 1]
 
+  import MataraWeb.Rest.ViewHelpers, only: [as_data: 2]
+
+  alias Matara.OpenApiSchema.CurrentRunResponse
   alias Matara.Runtime
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
-  alias MataraWeb.WorkJson
   alias OpenApiSpex.Response
   alias OpenApiSpex.Schema
 
@@ -26,7 +28,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
   def heartbeat(conn, scope, _params) do
     with {:ok, current_run} <-
            Runtime.report_heartbeat(scope, scope.subject_id, conn.body_params),
-         do: respond(conn, {:ok, WorkJson.runner(current_run)})
+         do: json(conn, as_data(current_run, CurrentRunResponse))
   end
 
   def park(conn, scope, _params) do
@@ -37,7 +39,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
   def report_session(conn, scope, _params) do
     with_private_body(conn, fn conn, attrs ->
       with {:ok, current_run} <- Runtime.report_session(scope, scope.subject_id, attrs),
-           do: respond(conn, {:ok, WorkJson.runner(current_run)})
+           do: json(conn, as_data(current_run, CurrentRunResponse))
     end)
   end
 
@@ -46,7 +48,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
   def open_api_operation(:setup), do: Operations.read(:runner_setup, "StationSetup", [])
 
   def open_api_operation(:heartbeat),
-    do: write(:runner_heartbeat, "Runner", [], object(%{run: counter(0)}))
+    do: write(:runner_heartbeat, "CurrentRun", [], object(%{run: counter(0)}))
 
   def open_api_operation(:park) do
     response = %Response{description: "No Content"}
@@ -104,7 +106,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
       ]
     }
 
-    write(:report_session, "Runner", [], schema)
+    write(:report_session, "CurrentRun", [], schema)
   end
 
   defp session_body(status, fields, required \\ []) do

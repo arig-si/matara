@@ -1,9 +1,10 @@
 defmodule MataraWeb.Rest.Schemas do
   @moduledoc false
-  alias Matara.CrossContext
   alias Matara.Extensions
   alias Matara.OpenApi
+  alias Matara.OpenApiSchema.ApprovalHistoryEntryResponse
   alias Matara.OpenApiSchema.ApprovalRequestResponse
+  alias Matara.OpenApiSchema.AskResponse
   alias Matara.OpenApiSchema.BlockerResponse
   alias Matara.OpenApiSchema.ChildWorkItemResponse
   alias Matara.OpenApiSchema.CurrentRunResponse
@@ -14,12 +15,15 @@ defmodule MataraWeb.Rest.Schemas do
   alias Matara.OpenApiSchema.WorkItemDetailResponse
   alias Matara.OpenApiSchema.WorkItemListEntryResponse
   alias Matara.OpenApiSchema.WorkItemResponse
+  alias Matara.OpenApiSchema.WorkOrderHistoryEntryResponse
   alias Matara.OpenApiSchema.WorkOrderResponse
   alias OpenApiSpex.Reference
   alias OpenApiSpex.Schema
 
   @domain [
+    ApprovalHistoryEntryResponse,
     ApprovalRequestResponse,
+    AskResponse,
     BlockerResponse,
     ChildWorkItemResponse,
     CurrentRunResponse,
@@ -30,6 +34,7 @@ defmodule MataraWeb.Rest.Schemas do
     WorkItemDetailResponse,
     WorkItemListEntryResponse,
     WorkItemResponse,
+    WorkOrderHistoryEntryResponse,
     WorkOrderResponse
   ]
 
@@ -60,7 +65,6 @@ defmodule MataraWeb.Rest.Schemas do
 
   defp defined do
     item = WorkItemResponse.schema().properties
-    run = run_fields()
 
     %{
       "ExtensionIdentifier" => extension_identifier(),
@@ -127,24 +131,6 @@ defmodule MataraWeb.Rest.Schemas do
           })
         ),
       "Run" => run_entry(),
-      "Runner" =>
-        object(%{
-          work_item_id: work_item_id(),
-          run: counter(0),
-          heard: run.heard,
-          parked_since: run.parked_since,
-          state: run.state,
-          session: run.session,
-          blocker:
-            nullable_object(%{
-              id: work_id("blk"),
-              reason: runtime_blocker_reason(),
-              detail: nullable(text(2_000)),
-              run: counter(0),
-              since: timestamp()
-            }),
-          silences: run.silences
-        }),
       "Revision" =>
         object(
           Map.merge(revision_fields(), %{
@@ -164,49 +150,6 @@ defmodule MataraWeb.Rest.Schemas do
           skills: array(object(%{name: key(), sha256: text(64), size: integer(0)}))
         }),
       "RunnerWorkItem" => runner_work_item(item),
-      "Ask" =>
-        object(%{
-          id: work_id("ask"),
-          item_id: work_item_id(),
-          asking_station_id: id(),
-          asked_to: ask_recipient(),
-          text: required_text(20_000),
-          wait: boolean(),
-          regarding_id: nullable(work_id("ask")),
-          state: ask_state(),
-          answer: nullable(required_text(20_000)),
-          answered_by: nullable(ask_party()),
-          answered_at: nullable(timestamp())
-        }),
-      "Event" =>
-        object(%{
-          id: integer(1),
-          seq: integer(1),
-          at: timestamp(),
-          kind: enum(CrossContext.history_kinds()),
-          actor:
-            object(%{
-              kind: enum(~w(user station system)),
-              id: nullable(id()),
-              name: text()
-            }),
-          work_order_id: work_order_id(),
-          work_item_id: work_item_id(),
-          target_station_id: nullable(id()),
-          from_state: nullable(WorkItemResponse.schema().properties.state),
-          to_state: nullable(WorkItemResponse.schema().properties.state),
-          attempt: integer(1),
-          ask_text: nullable(text(20_000)),
-          answer: nullable(text(20_000)),
-          reason: nullable(text(20_000)),
-          reasons: nullable(text(20_000)),
-          reply: nullable(text(20_000)),
-          request: nullable(text(20_000)),
-          acceptance: nullable(text(20_000)),
-          result: nullable(text(20_000)),
-          understanding: nullable(text(20_000)),
-          detail: %Schema{type: :object, additionalProperties: true}
-        }),
       "Error" => object(%{errors: object(%{detail: text()})}),
       "ValidationError" =>
         object(%{
@@ -234,39 +177,14 @@ defmodule MataraWeb.Rest.Schemas do
   def data_schema(resource), do: object(%{data: resource})
   def work_order_id, do: work_id("wo")
   def work_item_id, do: work_id("wi")
-  defp nullable_object(properties), do: properties |> object() |> nullable()
 
   defp desired_state_value, do: enum(~w(running idle stopped))
-  defp runtime_blocker_reason, do: enum(~w(gave_up crashes not_responding image_incompatible))
 
   defp desired_state_reason,
     do:
       enum(
         ~w(customer budget held_gave_up held_crashes held_not_responding held_image_incompatible)
       )
-
-  def ask_state, do: enum(~w(open answered closed))
-
-  def approval_actions, do: ApprovalRequestResponse.schema().properties.offered_actions
-
-  def approval_payload do
-    %{
-      tool_name: %{text() | minLength: 1},
-      title: %{text() | minLength: 1},
-      arguments: %Schema{
-        nullable: true,
-        description: "Any JSON value. Null indicates unavailable tool input."
-      },
-      reason: nullable(text()),
-      offered_actions: approval_actions()
-    }
-  end
-
-  defp ask_party, do: object(%{kind: enum(~w(station user)), id: id()})
-
-  defp ask_recipient do
-    object(Map.put(ask_party().properties, :name, key()), [:kind, :id])
-  end
 
   def signed_integer, do: integer(-9_223_372_036_854_775_808)
 

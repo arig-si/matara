@@ -38,7 +38,7 @@ defmodule Matara.Work.UseCases.Asks do
            |> where_state(filters[:state])
            |> where_addressed(filters[:addressed_to], scope)
            |> preload([:text, :answer_text])
-           |> Page.paginate(:id, page, & &1, Ids.ask_id_format()) do
+           |> Page.paginate(:id, page, &Views.Ask.derive/1, Ids.ask_id_format()) do
       {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
     end
   end
@@ -114,7 +114,8 @@ defmodule Matara.Work.UseCases.Asks do
   defp where_addressed(query, nil, _scope), do: query
   defp where_addressed(query, "me", scope), do: Queries.Asks.addressed(query, scope)
 
-  defp read_ask(id), do: Views.Ask |> Repo.get!(id) |> Repo.preload([:text, :answer_text])
+  defp read_ask(id),
+    do: Views.Ask |> Repo.get!(id) |> Repo.preload([:text, :answer_text]) |> Views.Ask.derive()
 
   defp find_ask(ask_id) do
     case Repo.get(Views.Ask, ask_id) do

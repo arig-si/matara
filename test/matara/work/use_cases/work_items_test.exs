@@ -980,7 +980,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       WorkSubscribers.settle(subscribers)
 
       assert {:ok, %{data: [rejection]}} =
-               CrossContext.list_history(customer, order_id, %{"kind" => "rejected"})
+               Work.list_history(customer, order_id, %{"kind" => "rejected"})
 
       assert %{detail: %{"attempt" => 1}, reason_text: %{body: "One more pass"}} = rejection
 

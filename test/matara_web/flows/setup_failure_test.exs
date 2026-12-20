@@ -127,7 +127,7 @@ defmodule MataraWeb.Flows.SetupFailureTest do
     WorkSubscribers.settle(subscribers)
     watch_session_telemetry()
 
-    assert %{"blocker" => %{"reason" => "gave_up"}} =
+    assert %{"setup_output" => nil} =
              receipt = runtime_resource(runner, :put, report_path, report)
 
     WorkSubscribers.settle(subscribers)
@@ -135,7 +135,6 @@ defmodule MataraWeb.Flows.SetupFailureTest do
     assert %{"blockers" => [%{"reason" => "gave_up", "detail" => @reason}]} =
              resource(owner, :get, item)
 
-    refute Map.has_key?(receipt, "setup_output")
     refute JSON.encode!(receipt) =~ "setup-output-marker"
     assert_received {:router_params, :start, start_body, start_params}
     assert_received {:router_params, :stop, stop_body, stop_params}
@@ -159,7 +158,7 @@ defmodule MataraWeb.Flows.SetupFailureTest do
     WorkSubscribers.settle(subscribers)
     events = resource(owner, :get, "/orders/#{order}/history")
     spec = MataraWeb.Rest.ApiSpec.spec()
-    Enum.each(events, &assert_schema(&1, "Event", spec))
+    Enum.each(events, &assert_schema(&1, "WorkOrderHistoryEntry", spec))
     refute JSON.encode!(events) =~ "setup-output-marker"
     assert response(request(viewer, :get, item <> "/transcript"), 200) == ""
     {:ok, customer_scope} = CrossContext.authenticate_token(lead_runner)

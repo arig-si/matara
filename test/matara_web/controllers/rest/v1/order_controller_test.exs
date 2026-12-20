@@ -53,7 +53,7 @@ defmodule MataraWeb.Rest.V1.OrderControllerTest do
     test "renders the order's history", %{conn: conn, order: order} do
       conn = get(conn, ~p"/rest/v1/orders/#{order.id}/history")
       assert %{"data" => _, "next_after" => _} = json_response(conn, 200)
-      assert_operation_response(conn, "list_events")
+      assert_operation_response(conn, "list_work_order_history")
     end
   end
 

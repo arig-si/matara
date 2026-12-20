@@ -1,6 +1,7 @@
 defmodule Matara.Work.Views.Ask do
   @moduledoc false
   use Matara.Schema, :view
+  use Matara.OpenApi
 
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
@@ -27,7 +28,46 @@ defmodule Matara.Work.Views.Ask do
     field :answered_at, :utc_datetime_usec
     field :close_reason, Ecto.Enum, values: [:accepted, :cancelled]
     field :asked_at, :utc_datetime_usec
+
+    field :asked_to, :map, virtual: true
+    field :answered_by, :map, virtual: true
   end
+
+  @party object(%{kind: enum(~w(station user)), id: uuid()})
+
+  open_api_property(key: :id, schema: id("ask"))
+  open_api_property(key: :work_item_id, schema: id("wi"))
+  open_api_property(key: :asking_station_id, schema: uuid())
+  open_api_property(key: :asked_to, schema: @party)
+  open_api_property(key: :text, schema: required_text(20_000), source: [:text, :body])
+  open_api_property(key: :wait, schema: boolean())
+  open_api_property(key: :regarding_id, schema: nullable(id("ask")))
+  open_api_property(key: :state, schema: enum(~w(open answered closed)))
+
+  open_api_property(
+    key: :answer,
+    schema: nullable(required_text(20_000)),
+    source: [:answer_text, :body]
+  )
+
+  open_api_property(key: :answered_by, schema: nullable(@party))
+  open_api_property(key: :answered_at, schema: nullable(timestamp()))
+
+  @fields ~w(id work_item_id asking_station_id asked_to text wait regarding_id state answer
+             answered_by answered_at)a
+
+  open_api_schema(title: "Ask", description: "An Ask.", properties: @fields, required: @fields)
+
+  def derive(%__MODULE__{} = ask) do
+    asked_to = %{kind: to_string(ask.asked_to_kind), id: ask.asked_to_id}
+    %{ask | asked_to: asked_to, answered_by: answered_by(ask, asked_to)}
+  end
+
+  defp answered_by(%{state: :answered, answered_by_user_id: user_id}, _asked_to)
+       when is_binary(user_id), do: %{kind: "user", id: user_id}
+
+  defp answered_by(%{state: :answered}, asked_to), do: asked_to
+  defp answered_by(_ask, _asked_to), do: nil
 
   def project(multi, %AskAsked{} = event) do
     Multi.insert(

@@ -77,12 +77,10 @@ defmodule MataraWeb.OrderApprovalsTest do
     {:ok, runner_scope} = CrossContext.authenticate_token(ctx.runner)
     assert Runtime.approval_revision(runner_scope, ctx.item_id) == {:ok, 0}
 
-    assert [%{"work_item_id" => item_id, "detail" => %{"tool_name" => ^tool_name}}] =
-             resource(
-               ctx.user,
-               :get,
-               "/orders/#{ctx.order}/history?kind=approval_untranslatable"
-             )
+    assert [%{"kind" => "approval_untranslatable", "work_item_id" => item_id} = entry] =
+             resource(ctx.user, :get, "/orders/#{ctx.order}/approval-history")
+
+    assert %{"detail" => %{"tool_name" => ^tool_name}} = entry
 
     assert item_id == ctx.item_id
 
