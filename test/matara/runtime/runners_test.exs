@@ -257,6 +257,18 @@ defmodule Matara.Runtime.RunnersTest do
       assert Runtime.setup_output(runner) == nil
     end
 
+    test "reads a setup output that cannot be decrypted as nil", ctx do
+      assert {:ok, runner} =
+               Runtime.report_session(Scope.system(), ctx.root, %{
+                 "status" => "gave_up",
+                 "run" => 0,
+                 "reason" => "Setup failed",
+                 "setup_output" => "npm ERR!"
+               })
+
+      assert Runtime.setup_output(%{runner | setup_output_ciphertext: "corrupt"}) == nil
+    end
+
     test "refuses a report of an earlier Run", ctx do
       assert {:ok, _} = running(ctx, 2)
 
