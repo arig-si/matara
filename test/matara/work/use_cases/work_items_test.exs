@@ -40,7 +40,6 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.WorkItem
   alias Matara.WorkSubscribers
-  alias MataraWeb.WorkJson
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -854,10 +853,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
     end
   end
 
-  defp item(scope, id) do
-    assert item = Work.get_work_item!(scope, id)
-    WorkJson.work_item(item)
-  end
+  defp item(scope, id), do: Work.get_work_item!(scope, id)
 
   defp events(stream) do
     {:ok, recorded} = EventStore.read(stream)
@@ -963,10 +959,11 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
       WorkSubscribers.settle(subscribers)
 
-      assert %{state: "in_review", returned_attempt: 1, returned_attachments: [returned]} =
+      assert %{state: "in_review", returned_attempt: 1, attachments: attachments} =
                item(customer, root)
 
-      assert %{label: "Result", url: "https://example.com/result"} = returned
+      assert [%{label: "Result", url: "https://example.com/result"}] =
+               for(%{kind: "returned", attempt: 1} = attachment <- attachments, do: attachment)
 
       assert {:ok, _} = Work.act(customer, root, "reject", %{"reason" => "One more pass"})
 
@@ -974,8 +971,8 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
                state: "in_work",
                attempt: 2,
                returned_attempt: 1,
-               result: "Delivered",
-               commitment: "Ready"
+               result_text: %{body: "Delivered"},
+               commitment_text: %{body: "Ready"}
              } = item(customer, root)
 
       WorkSubscribers.settle(subscribers)

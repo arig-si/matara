@@ -31,7 +31,6 @@ defmodule Matara.CrossContextTest do
   alias Matara.Work.Views
   alias Matara.Work.Views.WorkOrderHistoryEntry
   alias Matara.WorkSubscribers
-  alias MataraWeb.WorkJson
 
   defp floor_scope(_ctx) do
     %{scope: Accounts.scope_for_user(user(:owner))}
@@ -854,10 +853,7 @@ defmodule Matara.CrossContextTest do
     end
   end
 
-  defp item(scope, id) do
-    assert item = Work.get_work_item!(scope, id)
-    WorkJson.work_item(item)
-  end
+  defp item(scope, id), do: Work.get_work_item!(scope, id)
 
   defp station(owner, revision_id, group_id, name) do
     assert {:ok, station} =
