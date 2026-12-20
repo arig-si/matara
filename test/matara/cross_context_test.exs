@@ -900,4 +900,226 @@ defmodule Matara.CrossContextTest do
       assert %{blockers: []} = item(owner, child.id)
     end
   end
+
+  defp floor_rows_tree(_ctx) do
+    owner = AcceptanceFixtures.user(:owner)
+    scope = Accounts.scope_for_user(owner)
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+
+    %{subscribers: WorkSubscribers.start(), scope: scope, member: member}
+  end
+
+  defp floor(scope, name) do
+    assert {:ok, floor} = CrossContext.create_floor(scope, %{"name" => name})
+    floor
+  end
+
+  defp add_station(scope, revision_id, name) do
+    assert {:ok, %{data: [group | _]}} = Revisions.list_groups(scope, revision_id, %{})
+
+    assert {:ok, _station} =
+             ByID.create_station(scope, revision_id, %{
+               "group_id" => group.id,
+               "name" => name
+             })
+  end
+
+  defp submit(_ctx, scope, floor, title) do
+    assert {:ok, work_order, _version} =
+             Work.submit_work_order(scope, %{
+               "floor_id" => floor.id,
+               "title" => title,
+               "request" => "Deliver it",
+               "budget_nano" => 40_000_000_000
+             })
+
+    root = Repo.get!(Views.WorkItem, work_order.root_work_item_id)
+    %{root_item_id: to_string(root.id), created_at: root.created_at}
+  end
+
+  defp backdate(floor, minutes) do
+    deleted_at = DateTime.shift(DateTime.utc_now(), minute: -minutes)
+    Repo.update_all(from(f in Floor, where: f.id == ^floor), set: [deleted_at: deleted_at])
+  end
+
+  describe "list_floor_rows/2" do
+    setup :floor_rows_tree
+
+    test "lists Floors by name with the counts of the default Revision", ctx do
+      beta = floor(ctx.scope, "Beta")
+      alpha = floor(ctx.scope, "Alpha")
+      add_station(ctx.scope, alpha.default_revision_id, "build")
+      add_station(ctx.scope, alpha.default_revision_id, "review")
+      submit(ctx, ctx.scope, alpha, "Freeze the first Revision")
+
+      assert {:ok, fork} = Revisions.fork_revision(ctx.scope, alpha.default_revision_id)
+      add_station(ctx.scope, fork.id, "extra")
+
+      assert {:ok, %{data: [first, second], more?: false}} =
+               CrossContext.list_floor_rows(ctx.scope, 10)
+
+      assert [first.id, second.id] == [alpha.id, beta.id]
+      assert first.name == "Alpha"
+      assert first.default_revision_number == 1
+      assert first.revision_count == 2
+      assert first.station_count == 2
+      assert second.default_revision_number == 1
+      assert second.revision_count == 1
+      assert second.station_count == 0
+    end
+
+    test "counts the open Work Orders, and the last submission", ctx do
+      alpha = floor(ctx.scope, "Alpha")
+      beta = floor(ctx.scope, "Beta")
+      add_station(ctx.scope, alpha.default_revision_id, "build")
+      cancelled = submit(ctx, ctx.scope, alpha, "Cancelled delivery")
+      asked = submit(ctx, ctx.member, alpha, "Delivery with an Ask")
+      last = submit(ctx, ctx.scope, alpha, "Plain delivery")
+
+      assert {:ok, _} = Work.act(ctx.scope, cancelled.root_item_id, "cancel", %{})
+
+      assert {:ok, %{token: token}} =
+               mint_worker_token(asked.root_item_id)
+
+      assert {:ok, runner} = CrossContext.authenticate_token(token)
+
+      assert {:ok, _} =
+               Work.post_ask(runner, asked.root_item_id, %{"text" => "Which release?"})
+
+      WorkSubscribers.settle(ctx.subscribers)
+
+      assert {:ok, %{data: [first, second]}} = CrossContext.list_floor_rows(ctx.scope, 10)
+      assert first.id == alpha.id
+      assert first.open == 2
+      assert first.last_submitted_at == last.created_at
+      assert second.id == beta.id
+      assert {second.open, second.last_submitted_at} == {0, nil}
+    end
+
+    test "reads one more Floor than the limit to tell whether there are more", ctx do
+      for name <- ["A", "B", "C"], do: floor(ctx.scope, name)
+
+      assert {:ok, %{data: rows, more?: true}} = CrossContext.list_floor_rows(ctx.scope, 2)
+      assert Enum.map(rows, & &1.name) == ["A", "B"]
+      assert {:ok, %{data: rows, more?: false}} = CrossContext.list_floor_rows(ctx.scope, 3)
+      assert Enum.map(rows, & &1.name) == ["A", "B", "C"]
+    end
+  end
+
+  describe "delete_floor/2" do
+    setup :floor_rows_tree
+
+    test "a deleted Floor is gone for callers but its row stays", %{scope: scope} do
+      %{id: floor} = floor(scope, "Gone")
+
+      assert {:ok, %{id: ^floor}} = ByID.delete_floor(scope, floor)
+
+      assert {:ok, %{data: []}} = Floors.list_floors(scope, %{})
+      assert {:error, :not_found} = Revisions.list_revisions(scope, floor, %{})
+
+      assert {:error, :not_found} =
+               Floors.list_files(scope, floor, %{}, Work.attached_files(scope))
+
+      assert_raise Ecto.NoResultsError, fn -> rename_floor(scope, floor, %{"name" => "Back"}) end
+      assert_raise Ecto.NoResultsError, fn -> ByID.delete_floor(scope, floor) end
+
+      assert %DateTime{} = Repo.one!(from f in Floor, where: f.id == ^floor, select: f.deleted_at)
+    end
+
+    test "a Floor with a Work Order is not deleted", %{scope: scope} = ctx do
+      %{id: floor} = busy = floor(scope, "Busy")
+      add_station(scope, busy.default_revision_id, "lead")
+      submit(ctx, scope, busy, "Keep the Floor")
+
+      assert {:error, changeset} = ByID.delete_floor(scope, floor)
+      assert %{work_orders: ["are still associated with this entry"]} = errors_on(changeset)
+
+      assert nil == Repo.one!(from f in Floor, where: f.id == ^floor, select: f.deleted_at)
+      assert {:ok, %{data: [%{id: ^floor}]}} = Floors.list_floors(scope, %{})
+    end
+  end
+
+  describe "hard_delete_floor/2" do
+    setup :floor_rows_tree
+
+    test "a deleted Floor's name stays taken until the hard delete", %{scope: scope} do
+      %{id: floor} = floor(scope, "Reserved")
+      %{id: other} = floor(scope, "Other")
+      {:ok, _} = ByID.delete_floor(scope, floor)
+
+      assert {:error, %Ecto.Changeset{}} = create_floor(scope, %{"name" => "Reserved"})
+      assert {:error, %Ecto.Changeset{}} = rename_floor(scope, other, %{"name" => "Reserved"})
+
+      backdate(floor, 12 * 60)
+      assert {:ok, ^floor} = CrossContext.hard_delete_floor(Scope.system(), floor)
+
+      assert {:ok, %{name: "Reserved"}} = create_floor(scope, %{"name" => "Reserved"})
+    end
+
+    test "the hard delete removes a deleted Floor", %{scope: scope} do
+      %{id: floor} = floor(scope, "Removed")
+      {:ok, _} = ByID.delete_floor(scope, floor)
+
+      assert {:ok, ^floor} = CrossContext.hard_delete_floor(Scope.system(), floor)
+      refute Repo.exists?(from f in Floor, where: f.id == ^floor)
+    end
+
+    test "the hard delete leaves Floors that are not deleted", %{scope: scope} do
+      %{id: floor} = floor(scope, "Kept")
+      assert {:ok, []} = Floors.floors_due_for_hard_delete(Scope.system())
+      assert {:error, :not_found} = CrossContext.hard_delete_floor(Scope.system(), floor)
+      assert {:ok, %{data: [%{id: ^floor}]}} = Floors.list_floors(scope, %{})
+    end
+
+    test "only the system scope runs the hard delete", %{scope: scope} do
+      %{id: floor} = floor(scope, "Scoped")
+      {:ok, _} = ByID.delete_floor(scope, floor)
+      backdate(floor, 12 * 60)
+
+      assert {:error, :forbidden} = Floors.floors_due_for_hard_delete(scope)
+      assert {:error, :forbidden} = CrossContext.hard_delete_floor(scope, floor)
+    end
+  end
+
+  defp runner_floors_tree(_ctx) do
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    own = runner_floor(owner, "Own")
+    other = runner_floor(owner, "Other")
+    {:ok, %{token: token}} = mint_worker_token(own.item)
+    {:ok, runner} = authenticate_token(token)
+
+    %{runner: runner, own: own, other: other}
+  end
+
+  defp runner_floor(owner, name) do
+    floor = floor(owner, name)
+    add_station(owner, floor.default_revision_id, "lead")
+
+    {:ok, %{root_work_item_id: item}, _version} =
+      Work.submit_work_order(owner, %{
+        "floor_id" => floor.id,
+        "title" => name,
+        "request" => "Work on #{name}",
+        "budget_nano" => 100
+      })
+
+    %{floor: floor.id, item: to_string(item)}
+  end
+
+  describe "update_floor/3 and delete_floor/2 by a runner" do
+    @describetag :tmp_dir
+    setup :runner_floors_tree
+
+    test "a runner may not change another Floor", %{runner: runner, other: other} = ctx do
+      assert_raise Ecto.NoResultsError, fn -> Floors.get_floor!(runner, other.floor) end
+      floor = Floors.get_floor!(Scope.system(), other.floor)
+      assert {:error, :forbidden} = CrossContext.update_floor(runner, floor, %{"name" => "Taken"})
+      assert {:error, :forbidden} = CrossContext.delete_floor(runner, floor)
+
+      path = Path.join(ctx.tmp_dir, "upload.txt")
+      File.write!(path, "upload")
+      upload = %Plug.Upload{path: path, content_type: "text/plain", filename: "upload.txt"}
+      assert {:error, :forbidden} = Floors.put_file(runner, other.floor, upload)
+    end
+  end
 end
