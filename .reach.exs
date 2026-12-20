@@ -130,6 +130,10 @@
       "Matara.OpenApiSchema.ChildWorkItemResponse",
       "Matara.OpenApiSchema.WorkItemAttachmentRequest",
       "Matara.OpenApiSchema.WorkItemAttachmentResponse",
+      "Matara.OpenApiSchema.AskRequest",
+      "Matara.OpenApiSchema.AskResponse",
+      "Matara.OpenApiSchema.WorkOrderHistoryEntryRequest",
+      "Matara.OpenApiSchema.WorkOrderHistoryEntryResponse",
       "Matara.OpenApiSchema.BlockerRequest",
       "Matara.OpenApiSchema.BlockerResponse"
     ],
@@ -157,6 +161,8 @@
       "Matara.Runtime.Policy",
       "Matara.Runtime.Queries.*",
       "Matara.Runtime.Views.*",
+      "Matara.OpenApiSchema.ApprovalHistoryEntryRequest",
+      "Matara.OpenApiSchema.ApprovalHistoryEntryResponse",
       "Matara.OpenApiSchema.CurrentRunRequest",
       "Matara.OpenApiSchema.CurrentRunResponse"
     ],

@@ -51,18 +51,13 @@ defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
 
   def open_api_operation(:create) do
     actions = %{
-      Schemas.approval_actions()
+      raised().offered_actions
       | minItems: 2,
         not: Schemas.array(Schemas.enum(~w(allow_once allow_for_work_item))),
         description: "Must contain reject and at least one supported allow."
     }
 
-    schema =
-      Schemas.approval_payload()
-      |> Map.put(:request_id, Schemas.id())
-      |> Map.put(:run, run_schema())
-      |> Map.put(:offered_actions, actions)
-      |> object()
+    schema = raised() |> Map.put(:offered_actions, actions) |> object()
 
     operation =
       write(:raise_approval_request, "RunnerApprovalRequest", [], schema,
@@ -115,9 +110,10 @@ defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
 
   def open_api_operation(:record_diagnostic) do
     body =
-      Operations.request_body(
-        object(%{run: run_schema(), tool_name: Schemas.approval_payload().tool_name})
-      )
+      raised()
+      |> Map.take([:run, :tool_name])
+      |> object()
+      |> Operations.request_body()
 
     %{
       Operations.build_operation(
@@ -135,5 +131,12 @@ defmodule MataraWeb.RuntimeApi.V1.ApprovalRequestController do
     }
   end
 
-  defp run_schema, do: Schemas.integer(0)
+  defp raised do
+    Map.take(
+      RunnerApprovalRequestResponse.schema().properties,
+      ~w(request_id run tool_name title arguments reason offered_actions)a
+    )
+  end
+
+  defp run_schema, do: raised().run
 end

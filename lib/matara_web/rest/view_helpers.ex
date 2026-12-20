@@ -14,6 +14,8 @@ defmodule MataraWeb.Rest.ViewHelpers do
   def as_page(%{data: entities, next_after: next_after}, schema),
     do: %{data: Enum.map(entities, &render(&1, schema)), next_after: next_after}
 
+  def as_history(page, schema), do: %{page | data: Enum.map(page.data, &render(&1, schema))}
+
   def render(entity, response), do: entity |> Mapper.to_map() |> shape(response)
 
   defp shape(map, %Schema{properties: properties}) when is_map(map) and is_map(properties) do

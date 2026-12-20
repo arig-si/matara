@@ -1,6 +1,7 @@
 defmodule MataraWeb.Rest.V1.AskController do
   use MataraWeb.Rest.Controller
 
+  alias Matara.OpenApiSchema.AskResponse
   alias Matara.Work
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -19,7 +20,8 @@ defmodule MataraWeb.Rest.V1.AskController do
   end
 
   def open_api_operation(:index) do
-    state = Operation.parameter(:state, :query, Schemas.ask_state(), "Ask state")
+    state =
+      Operation.parameter(:state, :query, AskResponse.schema().properties.state, "Ask state")
 
     addressed_to =
       Operation.parameter(:addressed_to, :query, Schemas.enum(["me"]), "Asks for you")

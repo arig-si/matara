@@ -3213,6 +3213,142 @@ paths:
           description: Invalid request fields
       summary: Get order
       tags: []
+  /rest/v1/orders/{id}/approval-history:
+    get:
+      callbacks: {}
+      deprecated: false
+      operationId: list_approval_history
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+            type: string
+        - description: Exclusive cursor
+          in: query
+          name: after
+          required: false
+          schema:
+            default: 0
+            format: int64
+            maximum: 9223372036854775807
+            minimum: 0
+            type: integer
+        - description: Page size
+          in: query
+          name: limit
+          required: false
+          schema:
+            default: 50
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: Exclusive upper sequence bound
+          in: query
+          name: before
+          required: false
+          schema:
+            format: int64
+            maximum: 9223372036854775807
+            minimum: 1
+            type: integer
+        - description: Sequence order
+          in: query
+          name: order
+          required: false
+          schema:
+            default: asc
+            enum:
+              - asc
+              - desc
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    items:
+                      $ref: "#/components/schemas/ApprovalHistoryEntry"
+                    type: array
+                  next_after:
+                    format: int64
+                    maximum: 9223372036854775807
+                    minimum: 1
+                    nullable: true
+                    type: integer
+                  next_before:
+                    format: int64
+                    maximum: 9223372036854775807
+                    minimum: 1
+                    nullable: true
+                    type: integer
+                required:
+                  - data
+                  - next_after
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: List approval history
+      tags: []
   /rest/v1/orders/{id}/asks:
     get:
       callbacks: {}
@@ -3341,7 +3477,7 @@ paths:
     get:
       callbacks: {}
       deprecated: false
-      operationId: list_events
+      operationId: list_work_order_history
       parameters:
         - description: Resource identifier
           in: path
@@ -3414,10 +3550,6 @@ paths:
                 - blocker_raised
                 - blocker_cleared
                 - repository_created
-                - approval_request_raised
-                - approval_request_answered
-                - approval_request_closed
-                - approval_untranslatable
               type: string
             type: array
           style: form
@@ -3430,7 +3562,7 @@ paths:
                 properties:
                   data:
                     items:
-                      $ref: "#/components/schemas/Event"
+                      $ref: "#/components/schemas/WorkOrderHistoryEntry"
                     type: array
                   next_after:
                     format: int64
@@ -3504,7 +3636,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ValidationError"
           description: Invalid request fields
-      summary: List events
+      summary: List work order history
       tags: []
   /rest/v1/orders/{id}/items:
     get:
@@ -6668,6 +6800,80 @@ paths:
       tags: []
 components:
   schemas:
+    ApprovalHistoryEntry:
+      additionalProperties: false
+      description: An entry in the approval history of a Work Order.
+      example:
+        actor:
+          id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+          kind: user
+        at: "2020-04-20T16:20:00Z"
+        detail: {}
+        kind: approval_request_raised
+        seq: 1
+        work_item_id: ""
+        work_order_id: ""
+      properties:
+        actor:
+          additionalProperties: false
+          properties:
+            id:
+              format: uuid
+              nullable: true
+              type: string
+            kind:
+              enum:
+                - user
+                - station
+                - system
+              type: string
+          required:
+            - id
+            - kind
+          type: object
+        at:
+          format: date-time
+          type: string
+        detail:
+          additionalProperties: true
+          type: object
+        kind:
+          enum:
+            - approval_request_raised
+            - approval_request_answered
+            - approval_request_closed
+            - approval_untranslatable
+          type: string
+        seq:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        work_item_id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        work_order_id:
+          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+      readOnly: true
+      required:
+        - seq
+        - at
+        - kind
+        - actor
+        - work_order_id
+        - work_item_id
+        - detail
+      title: ApprovalHistoryEntryResponse
+      type: object
+      x-order:
+        - seq
+        - at
+        - kind
+        - actor
+        - work_order_id
+        - work_item_id
+        - detail
     ApprovalRequest:
       additionalProperties: false
       description: A Runner's request that a person allows one tool call.
@@ -6831,6 +7037,23 @@ components:
         - station_name
     Ask:
       additionalProperties: false
+      description: An Ask.
+      example:
+        answer: a
+        answered_at: "2020-04-20T16:20:00Z"
+        answered_by:
+          id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+          kind: station
+        asked_to:
+          id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+          kind: station
+        asking_station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        id: ""
+        regarding_id: ""
+        state: open
+        text: a
+        wait: false
+        work_item_id: ""
       properties:
         answer:
           maxLength: 20000
@@ -6868,11 +7091,6 @@ components:
                 - station
                 - user
               type: string
-            name:
-              maxLength: 64
-              minLength: 1
-              pattern: ^[a-z][a-z0-9-]*$
-              type: string
           required:
             - id
             - kind
@@ -6882,9 +7100,6 @@ components:
           type: string
         id:
           pattern: ^ask_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        item_id:
-          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         regarding_id:
           nullable: true
@@ -6902,19 +7117,36 @@ components:
           type: string
         wait:
           type: boolean
+        work_item_id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+      readOnly: true
       required:
-        - answer
-        - answered_at
-        - answered_by
-        - asked_to
-        - asking_station_id
         - id
-        - item_id
-        - regarding_id
-        - state
+        - work_item_id
+        - asking_station_id
+        - asked_to
         - text
         - wait
+        - regarding_id
+        - state
+        - answer
+        - answered_by
+        - answered_at
+      title: AskResponse
       type: object
+      x-order:
+        - id
+        - work_item_id
+        - asking_station_id
+        - asked_to
+        - text
+        - wait
+        - regarding_id
+        - state
+        - answer
+        - answered_by
+        - answered_at
     Blocker:
       additionalProperties: false
       description: Something that keeps a Work Item from going on.
@@ -7273,166 +7505,6 @@ components:
           type: object
       required:
         - errors
-      type: object
-    Event:
-      additionalProperties: false
-      properties:
-        acceptance:
-          maxLength: 20000
-          nullable: true
-          type: string
-        actor:
-          additionalProperties: false
-          properties:
-            id:
-              format: uuid
-              nullable: true
-              type: string
-            kind:
-              enum:
-                - user
-                - station
-                - system
-              type: string
-            name:
-              type: string
-          required:
-            - id
-            - kind
-            - name
-          type: object
-        answer:
-          maxLength: 20000
-          nullable: true
-          type: string
-        ask_text:
-          maxLength: 20000
-          nullable: true
-          type: string
-        at:
-          format: date-time
-          type: string
-        attempt:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
-        detail:
-          additionalProperties: true
-          type: object
-        from_state:
-          enum:
-            - in_handoff
-            - pushed_back
-            - in_work
-            - paused
-            - in_review
-            - accepted
-            - cancelled
-          nullable: true
-          type: string
-        id:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
-        kind:
-          enum:
-            - submitted
-            - created
-            - committed
-            - pushed_back
-            - amended
-            - returned
-            - accepted
-            - rejected
-            - cancelled
-            - paused
-            - resumed
-            - budget_changed
-            - ask_asked
-            - ask_answered
-            - ask_closed
-            - blocker_raised
-            - blocker_cleared
-            - repository_created
-            - approval_request_raised
-            - approval_request_answered
-            - approval_request_closed
-            - approval_untranslatable
-          type: string
-        reason:
-          maxLength: 20000
-          nullable: true
-          type: string
-        reasons:
-          maxLength: 20000
-          nullable: true
-          type: string
-        reply:
-          maxLength: 20000
-          nullable: true
-          type: string
-        request:
-          maxLength: 20000
-          nullable: true
-          type: string
-        result:
-          maxLength: 20000
-          nullable: true
-          type: string
-        seq:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
-        target_station_id:
-          format: uuid
-          nullable: true
-          type: string
-        to_state:
-          enum:
-            - in_handoff
-            - pushed_back
-            - in_work
-            - paused
-            - in_review
-            - accepted
-            - cancelled
-          nullable: true
-          type: string
-        understanding:
-          maxLength: 20000
-          nullable: true
-          type: string
-        work_item_id:
-          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        work_order_id:
-          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-      required:
-        - acceptance
-        - actor
-        - answer
-        - ask_text
-        - at
-        - attempt
-        - detail
-        - from_state
-        - id
-        - kind
-        - reason
-        - reasons
-        - reply
-        - request
-        - result
-        - seq
-        - target_station_id
-        - to_state
-        - understanding
-        - work_item_id
-        - work_order_id
       type: object
     Extension:
       additionalProperties: false
@@ -8627,6 +8699,200 @@ components:
         - submitted_by
         - customer_id
         - due_on
+    WorkOrderHistoryEntry:
+      additionalProperties: false
+      description: An entry in a Work Order's history.
+      example:
+        acceptance: ""
+        actor:
+          id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+          kind: user
+        answer: ""
+        ask_text: ""
+        at: "2020-04-20T16:20:00Z"
+        attempt: 1
+        detail: {}
+        from_state: in_handoff
+        kind: submitted
+        reason: ""
+        reasons: ""
+        reply: ""
+        request: ""
+        result: ""
+        seq: 1
+        target_station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        to_state: in_handoff
+        understanding: ""
+        work_item_id: ""
+        work_order_id: ""
+      properties:
+        acceptance:
+          maxLength: 20000
+          nullable: true
+          type: string
+        actor:
+          additionalProperties: false
+          properties:
+            id:
+              format: uuid
+              nullable: true
+              type: string
+            kind:
+              enum:
+                - user
+                - station
+                - system
+              type: string
+          required:
+            - id
+            - kind
+          type: object
+        answer:
+          maxLength: 20000
+          nullable: true
+          type: string
+        ask_text:
+          maxLength: 20000
+          nullable: true
+          type: string
+        at:
+          format: date-time
+          type: string
+        attempt:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        detail:
+          additionalProperties: true
+          type: object
+        from_state:
+          enum:
+            - in_handoff
+            - pushed_back
+            - in_work
+            - paused
+            - in_review
+            - accepted
+            - cancelled
+          nullable: true
+          type: string
+        kind:
+          enum:
+            - submitted
+            - created
+            - committed
+            - pushed_back
+            - amended
+            - returned
+            - accepted
+            - rejected
+            - cancelled
+            - paused
+            - resumed
+            - budget_changed
+            - ask_asked
+            - ask_answered
+            - ask_closed
+            - blocker_raised
+            - blocker_cleared
+            - repository_created
+          type: string
+        reason:
+          maxLength: 20000
+          nullable: true
+          type: string
+        reasons:
+          maxLength: 20000
+          nullable: true
+          type: string
+        reply:
+          maxLength: 20000
+          nullable: true
+          type: string
+        request:
+          maxLength: 20000
+          nullable: true
+          type: string
+        result:
+          maxLength: 20000
+          nullable: true
+          type: string
+        seq:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        target_station_id:
+          format: uuid
+          nullable: true
+          type: string
+        to_state:
+          enum:
+            - in_handoff
+            - pushed_back
+            - in_work
+            - paused
+            - in_review
+            - accepted
+            - cancelled
+          nullable: true
+          type: string
+        understanding:
+          maxLength: 20000
+          nullable: true
+          type: string
+        work_item_id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        work_order_id:
+          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+      readOnly: true
+      required:
+        - seq
+        - at
+        - kind
+        - actor
+        - work_order_id
+        - work_item_id
+        - target_station_id
+        - from_state
+        - to_state
+        - attempt
+        - ask_text
+        - answer
+        - reason
+        - reasons
+        - reply
+        - request
+        - acceptance
+        - result
+        - understanding
+        - detail
+      title: WorkOrderHistoryEntryResponse
+      type: object
+      x-order:
+        - seq
+        - at
+        - kind
+        - actor
+        - work_order_id
+        - work_item_id
+        - target_station_id
+        - from_state
+        - to_state
+        - attempt
+        - ask_text
+        - answer
+        - reason
+        - reasons
+        - reply
+        - request
+        - acceptance
+        - result
+        - understanding
+        - detail
     WorkbenchProvider:
       additionalProperties: false
       properties:

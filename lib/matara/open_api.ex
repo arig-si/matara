@@ -19,6 +19,24 @@ defmodule Matara.OpenApi do
 
   def id(prefix), do: %Schema{type: :string, pattern: "^#{prefix}_[0-7][0-9a-hjkmnp-tv-z]{25}$"}
 
+  defmacro history_entry_properties(kinds) do
+    quote do
+      open_api_property(key: :seq, schema: integer(1))
+      open_api_property(key: :at, schema: timestamp())
+      open_api_property(key: :kind, schema: enum(unquote(kinds)))
+
+      open_api_property(
+        key: :actor,
+        schema: object(%{kind: enum(~w(user station system)), id: nullable(uuid())})
+      )
+
+      open_api_property(key: :work_order_id, schema: id("wo"))
+      open_api_property(key: :work_item_id, schema: id("wi"))
+    end
+  end
+
+  def free_object, do: %Schema{type: :object, additionalProperties: true}
+
   def uuid, do: %Schema{type: :string, format: :uuid}
   def boolean, do: %Schema{type: :boolean}
   def text, do: %Schema{type: :string}

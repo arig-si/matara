@@ -19,6 +19,7 @@ defmodule Matara.Runtime.UseCases.Approvals do
   alias Matara.Runtime
   alias Matara.Runtime.ApprovalHistory
   alias Matara.Runtime.ApprovalRequest
+  alias Matara.Runtime.Views.ApprovalHistoryEntry
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
 
@@ -64,6 +65,19 @@ defmodule Matara.Runtime.UseCases.Approvals do
     with :ok <- Bodyguard.permit(Runtime, :list_approval_requests, scope),
          do: list_waiting(answerable(scope), page)
   end
+
+  def list_approval_history(scope, work_order_id, page) do
+    work_order = Work.get_work_order!(scope, work_order_id, preload_only: [])
+
+    with {:ok, filters} <- parse_input(page, [order: ~w(asc desc)], [:order]) do
+      ApprovalHistoryEntry
+      |> where([entry], entry.work_order_id == ^work_order.id)
+      |> Page.paginate_by_seq(page, history_order(filters), &Function.identity/1)
+    end
+  end
+
+  defp history_order(%{order: "desc"}), do: :desc
+  defp history_order(_filters), do: :asc
 
   def get_approval_request!(scope, id) do
     request = Repo.get!(answerable(scope), id)
