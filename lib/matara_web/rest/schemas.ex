@@ -59,7 +59,7 @@ defmodule MataraWeb.Rest.Schemas do
   defp refs(value, _names), do: value
 
   defp defined do
-    item = item_fields()
+    item = WorkItemResponse.schema().properties
     run = run_fields()
 
     %{
@@ -247,18 +247,6 @@ defmodule MataraWeb.Rest.Schemas do
         ~w(customer budget held_gave_up held_crashes held_not_responding held_image_incompatible)
       )
 
-  def blocker do
-    object(%{
-      id: work_id("blk"),
-      item_id: work_item_id(),
-      reason: required_text(100),
-      detail: nullable(text(20_000)),
-      raised_by: text(),
-      raised_at: timestamp(),
-      cleared_at: nullable(timestamp())
-    })
-  end
-
   def ask_state, do: enum(~w(open answered closed))
 
   def approval_action, do: enum(~w(allow_once reject allow_for_work_item))
@@ -415,29 +403,6 @@ defmodule MataraWeb.Rest.Schemas do
       :state,
       :session
     ])
-  end
-
-  defp item_fields do
-    work_item_input()
-    |> Map.delete(:request)
-    |> Map.merge(%{
-      id: work_item_id(),
-      work_order_id: work_order_id(),
-      parent_id: nullable(work_item_id()),
-      station_id: id(),
-      customer_station_id: nullable(id()),
-      returned_attempt: nullable(integer(1)),
-      returned_attachments: attachments(),
-      state: OpenApi.work_item_state(),
-      attempt: integer(1),
-      own_spend_nano: integer(0),
-      spent_nano: integer(0),
-      blockers: %{array(blocker()) | description: "The open Blockers of the Work Item."},
-      push_back_count: integer(0),
-      commitment: nullable(text(100_000)),
-      run: nullable(object(Map.put(run_fields(), :number, counter(0)))),
-      result: nullable(text())
-    })
   end
 
   def key, do: %{text(64) | minLength: 1, pattern: "^[a-z][a-z0-9-]*$"}
