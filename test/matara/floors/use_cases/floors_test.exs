@@ -1,12 +1,15 @@
 defmodule Matara.Floors.UseCases.FloorsTest do
   use Matara.DataCase, async: false
 
+  import Ecto.Query
+
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Floors
+  alias Matara.Floors.Floor
   alias Matara.Revisions
   alias Matara.Work
 
@@ -96,6 +99,67 @@ defmodule Matara.Floors.UseCases.FloorsTest do
       assert {:ok, []} = Floors.floors_due_for_hard_delete(ctx.system)
       assert {:error, :forbidden} = Floors.floors_due_for_hard_delete(ctx.owner)
       assert {:error, :forbidden} = Floors.floors_due_for_hard_delete(ctx.runner)
+    end
+  end
+
+  defp backdate(floor, minutes) do
+    deleted_at = DateTime.shift(DateTime.utc_now(), minute: -minutes)
+    Repo.update_all(from(f in Floor, where: f.id == ^floor), set: [deleted_at: deleted_at])
+  end
+
+  describe "get_floor!/2" do
+    test "gets a Floor only as a user", ctx do
+      {:ok, floor} = CrossContext.create_floor(ctx.owner, %{"name" => "Alpha"})
+
+      assert %{name: "Alpha"} = Floors.get_floor!(ctx.owner, floor.id)
+
+      assert_raise Ecto.NoResultsError, fn ->
+        Floors.get_floor!(ctx.owner, Ecto.UUID.generate())
+      end
+
+      assert_raise Ecto.Query.CastError, fn ->
+        Floors.get_floor!(ctx.owner, "not-a-floor")
+      end
+
+      assert {:ok, _} = ByID.mark_floor_deleted(ctx.owner, floor.id)
+      assert_raise Ecto.NoResultsError, fn -> Floors.get_floor!(ctx.owner, floor.id) end
+    end
+  end
+
+  describe "floors_due_for_hard_delete/1" do
+    test "a Floor is due for the hard delete 12 hours after its deletion", ctx do
+      {:ok, %{id: floor}} = CrossContext.create_floor(ctx.owner, %{"name" => "Waiting"})
+      {:ok, _} = ByID.delete_floor(ctx.owner, floor)
+
+      assert {:ok, []} = Floors.floors_due_for_hard_delete(Scope.system())
+
+      backdate(floor, 12 * 60 - 1)
+      assert {:ok, []} = Floors.floors_due_for_hard_delete(Scope.system())
+
+      backdate(floor, 12 * 60)
+      assert {:ok, [^floor]} = Floors.floors_due_for_hard_delete(Scope.system())
+    end
+  end
+
+  defp text_upload(dir, text) do
+    path = Path.join(dir, "#{text}.txt")
+    File.write!(path, "#{text} #{System.unique_integer()}")
+    %Plug.Upload{path: path, filename: "#{text}.txt", content_type: "text/plain"}
+  end
+
+  describe "the floors table" do
+    test "the database refuses to delete a Floor that still has a Floor File", %{
+      owner: scope,
+      tmp_dir: dir
+    } do
+      {:ok, %{id: floor}} = CrossContext.create_floor(scope, %{"name" => "Refused"})
+      assert {:ok, _} = Floors.put_file(scope, floor, text_upload(dir, "refused"))
+
+      assert_raise Postgrex.Error, ~r/foreign_key_violation/, fn ->
+        Repo.transact(fn -> {:ok, Repo.delete_all(from f in Floor, where: f.id == ^floor)} end)
+      end
+
+      assert Repo.exists?(from f in Floor, where: f.id == ^floor)
     end
   end
 end
