@@ -23,7 +23,7 @@ defmodule MataraWeb.OrderApprovalsTest do
 
     resource(user, :patch, "/station-groups/#{group}", %{"root_station_id" => station})
 
-    %{"id" => order, "root_item_id" => item_id} =
+    %{"id" => order, "root_work_item_id" => item_id} =
       resource(user, :post, "/orders", %{
         "floor_id" => floor,
         "title" => "Build the feature",

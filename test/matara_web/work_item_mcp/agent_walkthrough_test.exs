@@ -23,7 +23,7 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
     resource(owner, :post, stations, Map.put(attrs, "name", "build"))
     resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => lead})
 
-    %{"root_item_id" => item, "id" => order} =
+    %{"root_work_item_id" => item, "id" => order} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
         "title" => "MCP walkthrough",

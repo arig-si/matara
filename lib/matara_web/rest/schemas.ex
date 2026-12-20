@@ -4,6 +4,8 @@ defmodule MataraWeb.Rest.Schemas do
   alias Matara.Extensions
   alias Matara.OpenApiSchema.FloorResponse
   alias Matara.OpenApiSchema.StationGroupResponse
+  alias Matara.OpenApiSchema.WorkOrderDetailResponse
+  alias Matara.OpenApiSchema.WorkOrderResponse
   alias OpenApiSpex.Reference
   alias OpenApiSpex.Schema
 
@@ -124,12 +126,8 @@ defmodule MataraWeb.Rest.Schemas do
             spend_report_id: nullable(id())
           })
         ),
-      "Order" => object(order_fields()),
-      "OrderDetail" =>
-        order_fields()
-        |> Map.merge(Map.take(work_item_input(), [:request, :acceptance]))
-        |> Map.put(:approval_waiting, boolean())
-        |> object(),
+      "WorkOrder" => WorkOrderResponse.schema(),
+      "WorkOrderDetail" => WorkOrderDetailResponse.schema(),
       "Item" => object(item),
       "ItemListEntry" =>
         object(
@@ -321,22 +319,6 @@ defmodule MataraWeb.Rest.Schemas do
 
   def order_owner_fields do
     %{customer_id: nullable(id()), due_on: nullable(%Schema{type: :string, format: :date})}
-  end
-
-  defp order_fields do
-    Map.merge(order_owner_fields(), %{
-      id: work_order_id(),
-      revision_id: id(),
-      floor_id: id(),
-      root_item_id: work_item_id(),
-      title: required_text(1_000),
-      created_at: timestamp(),
-      submitted_by: order_submitter(),
-      state: item_state(),
-      blocked: %{boolean() | description: "Whether the root Work Item has an open Blocker."},
-      budget_nano: integer(1),
-      spent_nano: integer(0)
-    })
   end
 
   defp order_submitter, do: object(%{kind: enum(["user"]), id: id()})

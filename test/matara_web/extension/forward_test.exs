@@ -43,7 +43,7 @@ defmodule MataraWeb.Extension.ForwardTest do
     registry = "/extensions/#{@identifier}"
     resource(owner, :put, registry, %{"address" => address})
 
-    %{"id" => order, "root_item_id" => item} =
+    %{"id" => order, "root_work_item_id" => item} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
         "revision_id" => revision,
@@ -235,7 +235,7 @@ defmodule MataraWeb.Extension.ForwardTest do
   end
 
   test "refuses another Work Item's id for every method and suffix", ctx do
-    %{"root_item_id" => other} =
+    %{"root_work_item_id" => other} =
       resource(ctx.owner, :post, "/orders", %{
         "floor_id" => ctx.context["floor_id"],
         "revision_id" => ctx.context["revision_id"],

@@ -32,7 +32,7 @@ defmodule MataraWeb.Flows.RunnerStartupTest do
     resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => station})
     runtime = runtime_fixture(user)
 
-    %{"root_item_id" => item_id, "id" => order} =
+    %{"root_work_item_id" => item_id, "id" => order} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
         "revision_id" => revision,

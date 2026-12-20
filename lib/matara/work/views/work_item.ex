@@ -55,7 +55,14 @@ defmodule Matara.Work.Views.WorkItem do
       foreign_key: :work_item_id,
       where: [cleared_at: nil],
       preload_order: [asc: :raised_at]
+
+    field :blocked, :boolean, virtual: true
   end
+
+  def derive(%__MODULE__{blockers: blockers} = item) when is_list(blockers),
+    do: %{item | blocked: blockers != []}
+
+  def derive(item), do: item
 
   def project(multi, %WorkItemCreated{} = event) do
     now = DateTime.utc_now()

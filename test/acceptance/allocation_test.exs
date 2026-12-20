@@ -18,7 +18,7 @@ defmodule Matara.Acceptance.AllocationTest do
     %{"id" => build} = resource(owner, :post, stations, %{"group_id" => group, "name" => "build"})
     resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => lead})
 
-    %{"root_item_id" => root} =
+    %{"root_work_item_id" => root} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
         "title" => "Order",

@@ -41,7 +41,7 @@ defmodule MataraWeb.RuntimeRunnerLaunchTest do
 
     resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => lead})
 
-    %{"root_item_id" => item} =
+    %{"root_work_item_id" => item} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
         "title" => "Launch",

@@ -31,3 +31,7 @@ defmodule Matara.Ids do
 
   defp parse(_value, _prefix), do: :error
 end
+
+defimpl ExOpenApiUtils.Mapper, for: TypeID do
+  def to_map(id), do: to_string(id)
+end

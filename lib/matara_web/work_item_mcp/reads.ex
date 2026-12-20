@@ -4,7 +4,6 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   alias Matara.Money
   alias Matara.Work
   alias MataraWeb.Endpoint
-  alias MataraWeb.WorkJson
 
   def call("work_item", scope, _args) do
     with {:ok, item} <- Work.fetch_worker_view(scope, scope.subject_id) do
@@ -29,11 +28,12 @@ defmodule MataraWeb.WorkItemMcp.Reads do
   def call("work_order", scope, _args) do
     item = Work.get_work_item!(scope, scope.subject_id)
     work_order = Work.get_work_order!(scope, item.work_order_id)
-    order = WorkJson.work_order_detail({work_order, false})
+    root = work_order.root_work_item
 
     {:ok,
-     "Work Order #{order.id}: #{order.title}\nState: #{order.state}\n#{budget(order)}" <>
-       "\n\nRequest:\n#{order.request}" <> section("Acceptance", order.acceptance)}
+     "Work Order #{work_order.id}: #{root.title}\nState: #{root.state}\n#{budget(root)}" <>
+       "\n\nRequest:\n#{body(root.request_text)}" <>
+       section("Acceptance", body(root.acceptance_text))}
   end
 
   def call("stations", scope, _args) do
@@ -68,6 +68,9 @@ defmodule MataraWeb.WorkItemMcp.Reads do
 
   defp customer(%{customer_station_name: name}) when is_binary(name), do: "the Station #{name}"
   defp customer(_item), do: "unknown"
+
+  defp body(%{body: body}), do: body
+  defp body(_text), do: nil
 
   defp attachments(%{attachments: []}), do: ""
 

@@ -1,13 +1,15 @@
 defmodule MataraWeb.CustomerMcp.Tools.GetWorkOrder do
-  @moduledoc "Get a Work Order by work_order_id: work_order_id, revision_id, floor_id, root_item_id, title, state, blocked, created_at, due_on, submitted_by, budget_nano, spent_nano, customer_id, request and acceptance."
+  @moduledoc "Get a Work Order by work_order_id: work_order_id, revision_id, floor_id, root_work_item_id, title, state, blocked, created_at, due_on, submitted_by, budget_nano, spent_nano, customer_id, request and acceptance."
 
   use Anubis.Server.Component, type: :tool
 
   import MataraWeb.CustomerMcp.ToolResponse, only: [tool_response: 2]
   import MataraWeb.CustomerMcp.ToolScope, only: [refresh_scope: 1]
 
+  import MataraWeb.Rest.ViewHelpers, only: [render: 2]
+
+  alias Matara.OpenApiSchema.WorkOrderDetailResponse
   alias Matara.Work
-  alias MataraWeb.WorkJson
 
   schema do
     field :work_order_id, :string,
@@ -28,10 +30,7 @@ defmodule MataraWeb.CustomerMcp.Tools.GetWorkOrder do
   end
 
   defp payload(work_order) do
-    detail = WorkJson.work_order_detail({work_order, false})
-
-    detail
-    |> Map.drop([:id, :approval_waiting])
-    |> Map.put(:work_order_id, detail.id)
+    {id, detail} = work_order |> render(WorkOrderDetailResponse) |> Map.pop("id")
+    detail |> Map.delete("approval_waiting") |> Map.put("work_order_id", id)
   end
 end

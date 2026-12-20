@@ -30,7 +30,7 @@ defmodule MataraWeb.Flows.SetupFailureTest do
 
     resource(owner, :patch, "/station-groups/#{group}", %{"root_station_id" => lead})
 
-    %{"id" => order, "root_item_id" => root} =
+    %{"id" => order, "root_work_item_id" => root} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
         "title" => "Setup failure",

@@ -7,6 +7,7 @@
     shared_domain: [
       "Matara.Schema",
       "Matara.Text",
+      "Matara.OpenApi",
       "Matara.Input",
       "Matara.Configuration",
       "Matara.Money",
@@ -112,7 +113,11 @@
       "Matara.Work.Text",
       "Matara.Work.Queries.*",
       "Matara.Work.Views.*",
-      "Matara.Work.Worker"
+      "Matara.Work.Worker",
+      "Matara.OpenApiSchema.WorkOrderRequest",
+      "Matara.OpenApiSchema.WorkOrderResponse",
+      "Matara.OpenApiSchema.WorkOrderDetailRequest",
+      "Matara.OpenApiSchema.WorkOrderDetailResponse"
     ],
     work_app: [
       "Matara.Work",

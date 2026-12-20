@@ -181,7 +181,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       title = String.duplicate("e\u0301", 1_000)
       attrs = Map.put(order_attrs(floor), "title", title)
 
-      assert {:ok, %{"root_item_id" => root_id}} = call(member, "create_work_order", attrs)
+      assert {:ok, %{"root_work_item_id" => root_id}} = call(member, "create_work_order", attrs)
       assert {:ok, %{title: ^title}} = get_item(member, root_id)
 
       assert {:error, %Ecto.Changeset{errors: errors}} =
@@ -209,14 +209,14 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
           ]
         })
 
-      assert {:ok, %{"work_order_id" => order_id, "root_item_id" => root_id} = payload} =
+      assert {:ok, %{"work_order_id" => order_id, "root_work_item_id" => root_id} = payload} =
                call(submitter, "create_work_order", attrs)
 
       assert {:ok, order} = get_order(customer, order_id)
 
       assert payload === %{
                "work_order_id" => order_id,
-               "root_item_id" => root_id,
+               "root_work_item_id" => root_id,
                "state" => "in_handoff",
                "attempt" => 1,
                "budget_nano" => 9_007_199_254_740_993,
@@ -252,7 +252,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
           "customer_id" => nil
         })
 
-      assert {:ok, %{"work_order_id" => id, "root_item_id" => root, "budget_nano" => max}} =
+      assert {:ok, %{"work_order_id" => id, "root_work_item_id" => root, "budget_nano" => max}} =
                call(member, "create_work_order", attrs)
 
       assert max === attrs["budget_nano"]
@@ -552,7 +552,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
 
     assert receipt === %{
              "work_order_id" => order.id,
-             "root_item_id" => order.root_item_id,
+             "root_work_item_id" => order.root_item_id,
              "state" => state,
              "attempt" => attempt,
              "budget_nano" => budget,
