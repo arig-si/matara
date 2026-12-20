@@ -34,17 +34,17 @@ defmodule MataraWeb.Rest.V1.ItemController do
 
   defp act(conn, scope, %{id: id}, action) do
     with {:ok, item} <- CrossContext.act_on_item(scope, id, action, conn.body_params),
-         do: render(conn, :item, item: item, run: Runtime.current_run(item.id))
+         do: render(conn, :item, item: item, status: Runtime.work_item_status(item))
   end
 
   def open_api_operation(:index),
-    do: Operations.page(:list_items, "ItemListEntry", id: Schemas.work_order_id())
+    do: Operations.page(:list_items, "WorkItemListEntry", id: Schemas.work_order_id())
 
   def open_api_operation(:show),
-    do: Operations.read(:get_item, "ItemDetail", id: Schemas.work_item_id())
+    do: Operations.read(:get_item, "WorkItemDetail", id: Schemas.work_item_id())
 
   def open_api_operation(:children),
-    do: Operations.page(:list_children, "ChildAllocation", id: Schemas.work_item_id())
+    do: Operations.page(:list_children, "ChildWorkItem", id: Schemas.work_item_id())
 
   def open_api_operation(:amend) do
     command(
@@ -94,7 +94,7 @@ defmodule MataraWeb.Rest.V1.ItemController do
   end
 
   defp command(name, schema, description) do
-    response = Schemas.data_schema(Schemas.ref("Item"))
+    response = Schemas.data_schema(Schemas.ref("WorkItem"))
     body = Operations.request_body(schema, description)
 
     %{

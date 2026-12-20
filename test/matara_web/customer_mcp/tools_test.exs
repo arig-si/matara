@@ -1,6 +1,8 @@
 defmodule MataraWeb.CustomerMcp.ToolsTest do
   use Matara.DataCase, async: true
 
+  import MataraWeb.Rest.ViewHelpers, only: [render: 2]
+
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.ByID
@@ -9,9 +11,12 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
   alias Matara.Floors.FloorFile
   alias Matara.Ids
   alias Matara.Revisions
+  alias Matara.OpenApiSchema.WorkItemDetailResponse
+  alias Matara.OpenApiSchema.WorkOrderDetailResponse
   alias Matara.Work
   alias Matara.WorkSubscribers
   alias MataraWeb.CustomerMcp.Tools
+  alias MataraWeb.Rest.V1.ItemJSON
   alias MataraWeb.WorkJson
 
   @catalog [
@@ -232,7 +237,7 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
       assert {:ok, root} = get_item(customer, root_id)
       assert root.request == attrs["request"]
       assert json_keys(root.attachments) == attrs["attachments"]
-      assert root.order_id == order_id
+      assert root.work_order_id == order_id
     end
 
     test "an explicit Revision and exact maximum budget are stored and optional nulls use defaults",
@@ -484,13 +489,15 @@ defmodule MataraWeb.CustomerMcp.ToolsTest do
     %{id: to_string(work_order.id), root_item_id: to_string(work_order.root_work_item_id)}
   end
 
-  defp get_order(scope, id) do
-    {:ok, WorkJson.work_order_detail({Work.get_work_order!(scope, id), false})}
-  end
+  defp get_order(scope, id),
+    do: {:ok, scope |> Work.get_work_order!(id) |> render(WorkOrderDetailResponse) |> atom_keys()}
 
   defp get_item(scope, id) do
-    {:ok, WorkJson.work_item_detail(CrossContext.get_work_item_status!(scope, id))}
+    status = CrossContext.get_work_item_status!(scope, id)
+    {:ok, status |> ItemJSON.with_status(WorkItemDetailResponse) |> atom_keys()}
   end
+
+  defp atom_keys(map), do: Map.new(map, fn {key, value} -> {String.to_existing_atom(key), value} end)
 
   defp act(scope, id, action, attrs) do
     with {:ok, _item} <- Work.act(scope, id, action, attrs), do: get_item(scope, id)

@@ -63,6 +63,8 @@ defmodule Matara.Runtime do
   defdelegate subscribe_approval_work_orders, to: ApprovalHistory, as: :subscribe_work_orders
   def current_run(work_item_id), do: Repo.get(Views.CurrentRun, work_item_id)
   defdelegate current_runs(work_item_ids), to: UseCases.Runs
+  defdelegate work_item_statuses(items), to: UseCases.Runs
+  def work_item_status(item), do: Map.fetch!(work_item_statuses([item]), item.id)
   defdelegate setup_output(current_run), to: UseCases.Runs
   defdelegate parked_since(current_run), to: Views.CurrentRun
 end

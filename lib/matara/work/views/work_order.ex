@@ -90,9 +90,13 @@ defmodule Matara.Work.Views.WorkOrder do
     %{
       work_order
       | submitted_by: %{kind: "user", id: work_order.submitted_by_user_id},
-        root_work_item: WorkItem.derive(work_order.root_work_item)
+        root_work_item: WorkItem.derive(work_order.root_work_item),
+        work_items: derive_all(work_order.work_items)
     }
   end
+
+  defp derive_all(items) when is_list(items), do: Enum.map(items, &WorkItem.derive/1)
+  defp derive_all(items), do: items
 
   def project(multi, %WorkOrderCreated{} = event) do
     Multi.insert(

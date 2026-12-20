@@ -1,8 +1,9 @@
 defmodule Matara.Work.Views.WorkItem do
   @moduledoc false
-  use Ecto.Schema
+  use ExOpenApiUtils
 
   import Ecto.Query
+  import Matara.OpenApi
 
   alias Ecto.Multi
   alias Matara.Ids
@@ -57,12 +58,110 @@ defmodule Matara.Work.Views.WorkItem do
       preload_order: [asc: :raised_at]
 
     field :blocked, :boolean, virtual: true
+    field :input_attachments, {:array, :any}, virtual: true
+    field :returned_attachments, {:array, :any}, virtual: true
+  end
+
+  @attachments %{
+    array(Matara.OpenApiSchema.WorkItemAttachmentResponse)
+    | maxItems: 100
+  }
+
+  open_api_property(key: :id, schema: id("wi"))
+  open_api_property(key: :work_order_id, schema: id("wo"))
+  open_api_property(key: :parent_id, schema: nullable(id("wi")))
+  open_api_property(key: :station_id, schema: uuid())
+  open_api_property(key: :customer_station_id, schema: nullable(uuid()))
+  open_api_property(key: :title, schema: required_text(1_000))
+  open_api_property(key: :request, schema: required_text(100_000), source: [:request_text, :body])
+
+  open_api_property(
+    key: :acceptance,
+    schema: nullable(text(100_000)),
+    source: [:acceptance_text, :body]
+  )
+
+  open_api_property(key: :profile, schema: nullable(%{text(64) | pattern: "^[a-z][a-z0-9-]*$"}))
+  open_api_property(key: :budget_nano, schema: integer(1))
+  open_api_property(key: :own_spend_nano, schema: integer(0))
+  open_api_property(key: :spent_nano, schema: integer(0))
+  open_api_property(key: :state, schema: work_item_state())
+  open_api_property(key: :attempt, schema: integer(1))
+  open_api_property(key: :push_back_count, schema: integer(0))
+  open_api_property(key: :returned_attempt, schema: nullable(integer(1)))
+
+  open_api_property(
+    key: :commitment,
+    schema: nullable(text(100_000)),
+    source: [:commitment_text, :body]
+  )
+
+  open_api_property(key: :result, schema: nullable(text()), source: [:result_text, :body])
+  open_api_property(key: :attachments, schema: @attachments, source: :input_attachments)
+  open_api_property(key: :returned_attachments, schema: @attachments)
+
+  open_api_property(
+    key: :blockers,
+    schema: %{
+      array(Matara.OpenApiSchema.BlockerResponse)
+      | description: "The open Blockers of the Work Item."
+    }
+  )
+
+  open_api_property(key: :created_at, schema: timestamp())
+  open_api_property(key: :state_changed_at, schema: timestamp())
+
+  @fields ~w(id work_order_id parent_id station_id customer_station_id title acceptance profile
+             budget_nano own_spend_nano spent_nano state attempt push_back_count returned_attempt
+             commitment result attachments returned_attachments blockers)a
+
+  open_api_schema(
+    title: "WorkItem",
+    description: "A Work Item.",
+    properties: @fields,
+    required: @fields
+  )
+
+  open_api_schema(
+    title: "WorkItemListEntry",
+    description: "A Work Item in a list.",
+    properties: @fields ++ [:created_at, :state_changed_at],
+    required: @fields ++ [:created_at, :state_changed_at]
+  )
+
+  open_api_schema(
+    title: "WorkItemDetail",
+    description: "A Work Item with its request.",
+    properties: @fields ++ [:request],
+    required: @fields ++ [:request]
+  )
+
+  @child ~w(id parent_id station_id title state budget_nano spent_nano)a
+
+  open_api_schema(
+    title: "ChildWorkItem",
+    description: "A child Work Item as its parent lists it.",
+    properties: @child,
+    required: @child
+  )
+
+  def derive(%__MODULE__{blockers: blockers, attachments: attachments} = item)
+      when is_list(blockers) and is_list(attachments) do
+    %{
+      item
+      | blocked: blockers != [],
+        input_attachments: attachments(attachments, "input", 1),
+        returned_attachments: attachments(attachments, "returned", item.returned_attempt)
+    }
   end
 
   def derive(%__MODULE__{blockers: blockers} = item) when is_list(blockers),
     do: %{item | blocked: blockers != []}
 
   def derive(item), do: item
+
+  defp attachments(attachments, kind, attempt),
+    do: for(a <- attachments, a.kind == kind and a.attempt == attempt, do: a)
 
   def project(multi, %WorkItemCreated{} = event) do
     now = DateTime.utc_now()

@@ -1,8 +1,9 @@
 defmodule Matara.Runtime.Views.CurrentRun do
   @moduledoc false
-  use Ecto.Schema
+  use ExOpenApiUtils
 
   import Ecto.Query
+  import Matara.OpenApi
 
   alias Ecto.Multi
   alias Matara.Ids
@@ -23,7 +24,83 @@ defmodule Matara.Runtime.Views.CurrentRun do
     field :setup_output_ciphertext, :string, redact: true
     field :blocker, :map
     field :not_responding_count, :integer, default: 0
+
+    field :parked_since, :utc_datetime_usec, virtual: true
+    field :not_responding, :map, virtual: true
   end
+
+  open_api_property(key: :number, schema: counter(0), source: :run)
+
+  open_api_property(
+    key: :state,
+    schema:
+      nullable(
+        object(%{
+          value: enum(~w(running waiting suspended stopped crashed image_incompatible)),
+          waiting_for: nullable(required_text(200)),
+          reason: nullable(text(2_000)),
+          since: timestamp(),
+          crashes: counter(0),
+          run: counter(0)
+        })
+      )
+  )
+
+  open_api_property(
+    key: :session,
+    schema:
+      nullable(
+        object(%{
+          status: enum(~w(working idle waiting retrying gave_up)),
+          waiting_for: nullable(required_text(200)),
+          until: nullable(timestamp()),
+          reason: nullable(text(2_000)),
+          retry: nullable(counter(1)),
+          retries: nullable(counter(1)),
+          turn: nullable(counter(1)),
+          run: nullable(counter(0)),
+          since: timestamp()
+        })
+      )
+  )
+
+  open_api_property(
+    key: :heard,
+    schema: nullable(object(%{at: timestamp(), run: nullable(counter(0))}))
+  )
+
+  open_api_property(
+    key: :not_responding,
+    schema:
+      nullable(object(%{since: timestamp(), run: counter(0), heard_at: nullable(timestamp())}))
+  )
+
+  open_api_property(key: :silences, schema: counter(0), source: :not_responding_count)
+  open_api_property(key: :parked_since, schema: nullable(timestamp()))
+
+  @fields ~w(number state session heard not_responding silences parked_since)a
+
+  open_api_schema(
+    title: "CurrentRun",
+    description: "The current Run of a Work Item.",
+    properties: @fields,
+    required: @fields
+  )
+
+  def derive(%__MODULE__{} = run, %{state_changed_at: state_changed_at}) do
+    %{
+      run
+      | parked_since: parked_since(run),
+        not_responding: not_responding(run, state_changed_at)
+    }
+  end
+
+  defp not_responding(%{not_responding_count: count} = run, state_changed_at) when count > 0 do
+    heard_at = run.heard && run.heard["at"]
+    %{since: heard_at || state_changed_at, run: run.run, heard_at: heard_at}
+  end
+
+  defp not_responding(_run, _state_changed_at), do: nil
 
   def project(multi, %RunsBlocked{} = event) do
     blocker = %{

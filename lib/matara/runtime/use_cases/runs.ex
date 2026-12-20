@@ -21,6 +21,7 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Runtime.RunStream
   alias Matara.Runtime.UseCases
   alias Matara.Runtime.Views.CurrentRun
+  alias Matara.Runtime.WorkItemStatus
   alias Matara.Runtime.Workers.RunnerTokenCleanup
   alias Matara.Runtime.WorkItemRuns
   alias Matara.Work
@@ -407,6 +408,29 @@ defmodule Matara.Runtime.UseCases.Runs do
   def current_runs(work_item_ids) do
     work_item_ids |> Queries.Runs.current_runs() |> Repo.all() |> Map.new(&{&1.id, &1})
   end
+
+  def work_item_statuses(items) do
+    ids = Enum.map(items, & &1.id)
+    runs = current_runs(ids)
+    waiting = ids |> Queries.Approvals.waiting_work_item_ids() |> Repo.all() |> MapSet.new()
+
+    Map.new(items, fn item ->
+      run = runs[item.id] && CurrentRun.derive(runs[item.id], item)
+
+      {item.id,
+       %WorkItemStatus{
+         run: run,
+         approval_waiting: MapSet.member?(waiting, item.id),
+         setup_output: status_setup_output(item, run)
+       }}
+    end)
+  end
+
+  defp status_setup_output(%{state: state}, %{blocker: %{"reason" => "gave_up"}} = run)
+       when state in ["in_handoff", "in_work"],
+       do: setup_output(run)
+
+  defp status_setup_output(_item, _run), do: nil
 
   def extension(item, identifier) do
     with {:ok, station} <- extension_station(item),

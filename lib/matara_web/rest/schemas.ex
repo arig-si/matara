@@ -7,6 +7,12 @@ defmodule MataraWeb.Rest.Schemas do
   alias Matara.OpenApiSchema.RunnerApprovalRequestResponse
   alias Matara.OpenApiSchema.StationGroupResponse
   alias Matara.OpenApiSchema.WorkOrderDetailResponse
+  alias Matara.OpenApiSchema.BlockerResponse
+  alias Matara.OpenApiSchema.ChildWorkItemResponse
+  alias Matara.OpenApiSchema.WorkItemDetailResponse
+  alias Matara.OpenApiSchema.WorkItemListEntryResponse
+  alias Matara.OpenApiSchema.WorkItemResponse
+  alias Matara.OpenApiSchema.WorkItemStatusResponse
   alias Matara.OpenApiSchema.WorkOrderResponse
   alias OpenApiSpex.Reference
   alias OpenApiSpex.Schema
@@ -99,7 +105,7 @@ defmodule MataraWeb.Rest.Schemas do
             }),
           silences: run.silences
         }),
-      "Blocker" => blocker(),
+      "Blocker" => BlockerResponse.schema(),
       "Revision" =>
         object(
           Map.merge(revision_fields(), %{
@@ -121,8 +127,9 @@ defmodule MataraWeb.Rest.Schemas do
         }),
       "RunnerWorkItem" => runner_work_item(item),
       "SpendReceipt" =>
-        object(
-          Map.merge(item, %{
+        with_status(WorkItemResponse)
+        |> merge(
+          object(%{
             filed: boolean(),
             amount_nano: integer(0),
             spend_report_id: nullable(id())
@@ -130,22 +137,10 @@ defmodule MataraWeb.Rest.Schemas do
         ),
       "WorkOrder" => WorkOrderResponse.schema(),
       "WorkOrderDetail" => WorkOrderDetailResponse.schema(),
-      "Item" => object(item),
-      "ItemListEntry" =>
-        object(
-          Map.merge(item, %{
-            created_at: timestamp(),
-            state_changed_at: nullable(timestamp()),
-            approval_waiting: boolean(),
-            setup_output: setup_output()
-          }),
-          Map.keys(item) ++ [:created_at, :state_changed_at, :approval_waiting]
-        ),
-      "ChildAllocation" =>
-        item
-        |> Map.take([:id, :parent_id, :station_id, :title, :state, :budget_nano, :spent_nano])
-        |> object(),
-      "ItemDetail" => item_detail(item),
+      "WorkItem" => with_status(WorkItemResponse),
+      "WorkItemListEntry" => with_status(WorkItemListEntryResponse),
+      "WorkItemDetail" => with_status(WorkItemDetailResponse),
+      "ChildWorkItem" => ChildWorkItemResponse.schema(),
       "ApprovalRequest" => ApprovalRequestResponse.schema(),
       "RunnerApprovalRequest" => RunnerApprovalRequestResponse.schema(),
       "Ask" =>
@@ -213,6 +208,17 @@ defmodule MataraWeb.Rest.Schemas do
   end
 
   def data_schema(resource), do: object(%{data: resource})
+
+  def merge(%Schema{} = a, %Schema{} = b) do
+    %Schema{
+      type: :object,
+      properties: Map.merge(a.properties, b.properties),
+      required: Enum.sort((a.required || []) ++ (b.required || [])),
+      additionalProperties: false
+    }
+  end
+
+  defp with_status(work_item), do: merge(work_item.schema(), WorkItemStatusResponse.schema())
 
   def array(items), do: %Schema{type: :array, items: items}
   def boolean, do: %Schema{type: :boolean}
@@ -413,19 +419,6 @@ defmodule MataraWeb.Rest.Schemas do
         )
     })
     |> object()
-  end
-
-  defp item_detail(item) do
-    fields = Map.merge(item, %{request: required_text(100_000), approval_waiting: boolean()})
-
-    object(Map.put(fields, :setup_output, setup_output()), Map.keys(fields))
-  end
-
-  defp setup_output do
-    %{
-      nullable(text(2_000))
-      | description: "Null unless the Runtime raised a gave_up Blocker."
-    }
   end
 
   defp run_fields do

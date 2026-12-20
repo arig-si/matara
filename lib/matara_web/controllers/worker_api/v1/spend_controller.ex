@@ -19,7 +19,7 @@ defmodule MataraWeb.WorkerApi.V1.SpendController do
 
       render(conn, :spend,
         item: item,
-        run: Runtime.current_run(item.id),
+        status: Runtime.work_item_status(item),
         amount: conn.body_params["amount_nano"]
       )
     end

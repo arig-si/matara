@@ -117,7 +117,19 @@
       "Matara.OpenApiSchema.WorkOrderRequest",
       "Matara.OpenApiSchema.WorkOrderResponse",
       "Matara.OpenApiSchema.WorkOrderDetailRequest",
-      "Matara.OpenApiSchema.WorkOrderDetailResponse"
+      "Matara.OpenApiSchema.WorkOrderDetailResponse",
+      "Matara.OpenApiSchema.WorkItemRequest",
+      "Matara.OpenApiSchema.WorkItemResponse",
+      "Matara.OpenApiSchema.WorkItemListEntryRequest",
+      "Matara.OpenApiSchema.WorkItemListEntryResponse",
+      "Matara.OpenApiSchema.WorkItemDetailRequest",
+      "Matara.OpenApiSchema.WorkItemDetailResponse",
+      "Matara.OpenApiSchema.ChildWorkItemRequest",
+      "Matara.OpenApiSchema.ChildWorkItemResponse",
+      "Matara.OpenApiSchema.WorkItemAttachmentRequest",
+      "Matara.OpenApiSchema.WorkItemAttachmentResponse",
+      "Matara.OpenApiSchema.BlockerRequest",
+      "Matara.OpenApiSchema.BlockerResponse"
     ],
     work_app: [
       "Matara.Work",
@@ -142,7 +154,12 @@
       "Matara.Runtime.RunnerPrincipal",
       "Matara.Runtime.Policy",
       "Matara.Runtime.Queries.*",
-      "Matara.Runtime.Views.*"
+      "Matara.Runtime.Views.*",
+      "Matara.Runtime.WorkItemStatus",
+      "Matara.OpenApiSchema.CurrentRunRequest",
+      "Matara.OpenApiSchema.CurrentRunResponse",
+      "Matara.OpenApiSchema.WorkItemStatusRequest",
+      "Matara.OpenApiSchema.WorkItemStatusResponse"
     ],
     runtime_app: [
       "Matara.Runtime",
@@ -158,8 +175,7 @@
     cross_context: [
       "Matara.CrossContext",
       "Matara.CrossContext.HardDeleteFloor",
-      "Matara.CrossContext.ScheduleFloorHardDeletes",
-      "Matara.CrossContext.WorkItemStatus"
+      "Matara.CrossContext.ScheduleFloorHardDeletes"
     ],
     web: [
       "MataraWeb",

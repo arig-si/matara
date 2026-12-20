@@ -1,8 +1,9 @@
 defmodule Matara.Work.Views.Blocker do
   @moduledoc false
-  use Ecto.Schema
+  use ExOpenApiUtils
 
   import Ecto.Query
+  import Matara.OpenApi
 
   alias Ecto.Multi
   alias Matara.Ids
@@ -23,6 +24,23 @@ defmodule Matara.Work.Views.Blocker do
     belongs_to :clear_reason_text, Text, type: Ecto.UUID
     field :cleared_at, :utc_datetime_usec
   end
+
+  open_api_property(key: :id, schema: id("blk"))
+  open_api_property(key: :work_item_id, schema: id("wi"))
+  open_api_property(key: :reason, schema: required_text(100))
+  open_api_property(key: :detail, schema: nullable(text(20_000)))
+  open_api_property(key: :raised_by, schema: text())
+  open_api_property(key: :raised_at, schema: timestamp())
+  open_api_property(key: :cleared_at, schema: nullable(timestamp()))
+
+  @fields ~w(id work_item_id reason detail raised_by raised_at cleared_at)a
+
+  open_api_schema(
+    title: "Blocker",
+    description: "Something that keeps a Work Item from going on.",
+    properties: @fields,
+    required: @fields
+  )
 
   def open(query \\ __MODULE__), do: where(query, [blocker], is_nil(blocker.cleared_at))
 
