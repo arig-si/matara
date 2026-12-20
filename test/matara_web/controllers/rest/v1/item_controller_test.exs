@@ -46,6 +46,14 @@ defmodule MataraWeb.Rest.V1.ItemControllerTest do
     end
   end
 
+  describe "children" do
+    test "lists all children of a Work Item", %{conn: conn, item: item} do
+      conn = get(conn, ~p"/rest/v1/items/#{item}/children")
+      assert json_response(conn, 200)["data"] == []
+      assert_operation_response(conn, "list_children")
+    end
+  end
+
   defp create_order(%{scope: scope}) do
     order = work_order_fixture(scope)
     %{order: order.id, item: order.root_item_id}
