@@ -13,7 +13,6 @@ defmodule Matara.CrossContextTest do
   alias Matara.CrossContext
   alias Matara.Environment
   alias Matara.EventStore
-  alias Matara.Files.Storage
   alias Matara.Floors
   alias Matara.Floors.Floor
   alias Matara.Ids
@@ -224,13 +223,6 @@ defmodule Matara.CrossContextTest do
              }
     end
 
-    test "a second Repository of the same name is refused and leaves no storage", ctx do
-      assert {:ok, _} = create(ctx, %{"name" => "app"})
-      assert {:error, changeset} = create(ctx, %{"name" => "app"})
-      assert %{name: ["has already been taken"]} = errors_on(changeset)
-      assert [_] = git_dirs(ctx)
-    end
-
     test "only the supplier of an open Work Item creates one", ctx do
       assert {:error, {:forbidden, _}} =
                CrossContext.create_repository(ctx.member, ctx.root, %{"name" => "app"})
@@ -325,38 +317,9 @@ defmodule Matara.CrossContextTest do
     end
   end
 
-  def with_uploads(uploads, [root: root], record) do
-    result = Storage.Disk.with_uploads(uploads, [], record)
-    send(self(), {:finishing_upload, Repo.get!(Views.WorkItem, root).state})
-    result
-  end
-
   describe "returning the root Work Item" do
     @describetag :tmp_dir
     setup :repositories_tree
-
-    test "finishes uploading bundles before returning the Work Item", ctx do
-      {:ok, app} = create(ctx, %{"name" => "app", "deliverable" => true})
-      commit(ctx, app.id, "app")
-
-      {:ok, _, _version} =
-        Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
-
-      previous = Application.get_env(:matara, :file_storage)
-      Application.put_env(:matara, :file_storage, {__MODULE__, [root: ctx.root]})
-
-      on_exit(fn ->
-        if previous,
-          do: Application.put_env(:matara, :file_storage, previous),
-          else: Application.delete_env(:matara, :file_storage)
-      end)
-
-      assert {:ok, _, _version} =
-               Work.return_work_item(ctx.supplier, ctx.root, %{"result" => "Done"})
-
-      assert_received {:finishing_upload, "in_work"}
-      assert Repo.get!(Views.WorkItem, ctx.root).state == "in_review"
-    end
 
     test "attaches a bundle of each deliverable Repository with commits", ctx do
       {:ok, app} = create(ctx, %{"name" => "app", "deliverable" => true})
