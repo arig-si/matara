@@ -65,7 +65,9 @@ defmodule Matara.AcceptanceFixtures do
   end
 
   defp data(conn, method, path) do
-    status = if method == :post and not String.ends_with?(path, @item_commands), do: 201, else: 200
+    status =
+      if method == :post and not String.ends_with?(path, @item_commands), do: 201, else: 200
+
     assert %{"data" => data} = json_response(conn, status)
     data
   end
