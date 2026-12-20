@@ -291,6 +291,7 @@ defmodule MataraWeb.Rest.Schemas do
     object(
       Map.merge(approval_payload(), %{
         id: id(),
+        request_id: id(),
         work_item_id: work_item_id(),
         work_order_id: work_order_id(),
         station_id: id(),
@@ -300,7 +301,7 @@ defmodule MataraWeb.Rest.Schemas do
         state: enum(~w(waiting answered closed)),
         raised_at: timestamp(),
         action: %{nullable(approval_action()) | enum: [nil | approval_action().enum]},
-        answered_by_id: nullable(id()),
+        answered_by_user_id: nullable(id()),
         answered_at: nullable(timestamp()),
         closed_at: nullable(timestamp()),
         close_reason:

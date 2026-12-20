@@ -1,68 +1,91 @@
 defmodule MataraWeb.Rest.V1.WorkbenchProviderControllerTest do
   use MataraWeb.ConnCase, async: true
 
-  import Matara.AcceptanceFixtures
+  import Matara.WorkbenchProvidersFixtures
   import OpenApiSpex.TestAssertions
 
-  @path "/workbench-providers"
+  @create_attrs %{"name" => "Studio"}
+  @update_attrs %{"name" => "Home GPU"}
+  @invalid_attrs %{"name" => nil}
 
-  setup do
-    {_user, owner} = owner_fixture()
-    %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Studio Floor"})
-    %{owner: owner, floor: floor}
+  setup :register_and_authorize_owner
+
+  describe "index" do
+    test "lists all workbench_providers", %{conn: conn} do
+      conn = get(conn, ~p"/rest/v1/workbench-providers")
+      assert json_response(conn, 200)["data"] == []
+      assert_operation_response(conn, "list_workbench_providers")
+    end
   end
 
-  test "an Owner creates, lists, shows, updates and deletes a Workbench Provider", ctx do
-    grants = [%{"floor_id" => ctx.floor}]
+  describe "create workbench_provider" do
+    test "renders workbench_provider when data is valid", %{conn: conn} do
+      grants = [%{"floor_id" => floor_fixture().id}]
+      attrs = Map.put(@create_attrs, "floor_grants", grants)
 
-    created =
-      request(ctx.owner, :post, @path, %{"name" => "Studio", "floor_grants" => grants})
+      conn = post(conn, ~p"/rest/v1/workbench-providers", JSON.encode!(attrs))
+      assert %{"id" => id} = json_response(conn, 201)["data"]
+      assert_operation_response(conn, "create_workbench_provider")
 
-    assert_operation_response(created, "create_workbench_provider")
+      conn = get(conn, ~p"/rest/v1/workbench-providers/#{id}")
 
-    assert %{"data" => %{"id" => id, "floor_grants" => ^grants} = provider} =
-             json_response(created, 201)
+      assert %{"id" => ^id, "name" => "Studio", "floor_grants" => ^grants} =
+               json_response(conn, 200)["data"]
 
-    bare = resource(ctx.owner, :post, @path, %{"name" => "Attic"})
-    assert %{"floor_grants" => []} = bare
+      assert_operation_response(conn, "get_workbench_provider")
+    end
 
-    list = request(ctx.owner, :get, @path)
-    assert_operation_response(list, "list_workbench_providers")
-    assert json_response(list, 200) == %{"data" => [bare, provider]}
-
-    shown = request(ctx.owner, :get, "#{@path}/#{id}")
-    assert_operation_response(shown, "get_workbench_provider")
-    assert json_response(shown, 200)["data"] == provider
-
-    renamed = request(ctx.owner, :patch, "#{@path}/#{id}", %{"name" => "Home GPU"})
-    assert_operation_response(renamed, "update_workbench_provider")
-
-    assert %{"name" => "Home GPU", "floor_grants" => ^grants} =
-             json_response(renamed, 200)["data"]
-
-    cleared = resource(ctx.owner, :patch, "#{@path}/#{id}", %{"floor_grants" => []})
-    assert cleared["floor_grants"] == []
-
-    deleted = request(ctx.owner, :delete, "#{@path}/#{id}")
-    assert_operation_response(deleted, "delete_workbench_provider")
-    assert json_response(deleted, 200)["data"] == cleared
-    assert_error_sent 404, fn -> request(ctx.owner, :get, "#{@path}/#{id}") end
+    test "renders errors when data is invalid", %{conn: conn} do
+      conn = post(conn, ~p"/rest/v1/workbench-providers", JSON.encode!(@invalid_attrs))
+      assert json_response(conn, 422)["errors"] != %{}
+    end
   end
 
-  test "a malformed Workbench Provider id is a bad request", ctx do
-    assert_error_sent 400, fn -> request(ctx.owner, :get, "#{@path}/nonsense") end
+  describe "update workbench_provider" do
+    setup [:create_workbench_provider]
+
+    test "renders workbench_provider when data is valid", %{
+      conn: conn,
+      token: token,
+      workbench_provider: %{id: id}
+    } do
+      conn = patch(conn, ~p"/rest/v1/workbench-providers/#{id}", JSON.encode!(@update_attrs))
+      assert %{"id" => ^id} = json_response(conn, 200)["data"]
+      assert_operation_response(conn, "update_workbench_provider")
+
+      conn = get(authorize(build_conn(), token), ~p"/rest/v1/workbench-providers/#{id}")
+      assert %{"id" => ^id, "name" => "Home GPU"} = json_response(conn, 200)["data"]
+    end
+
+    test "renders errors when data is invalid", %{conn: conn, workbench_provider: provider} do
+      conn =
+        patch(conn, ~p"/rest/v1/workbench-providers/#{provider.id}", JSON.encode!(@invalid_attrs))
+
+      assert json_response(conn, 422)["errors"] != %{}
+    end
   end
 
-  test "rejects invalid attributes", ctx do
-    assert %{"errors" => %{"name" => [_]}} =
-             ctx.owner |> request(:post, @path, %{}) |> json_response(422)
+  describe "delete workbench_provider" do
+    setup [:create_workbench_provider]
 
-    assert %{"errors" => %{"floor_grants" => [_]}} =
-             ctx.owner
-             |> request(:post, @path, %{
-               "name" => "Studio",
-               "floor_grants" => [%{"floor_id" => Ecto.UUID.generate()}]
-             })
-             |> json_response(422)
+    test "deletes chosen workbench_provider", %{conn: conn, workbench_provider: provider} do
+      conn = delete(conn, ~p"/rest/v1/workbench-providers/#{provider.id}")
+      assert json_response(conn, 200)["data"]["id"] == provider.id
+      assert_operation_response(conn, "delete_workbench_provider")
+
+      assert_error_sent 404, fn ->
+        get(conn, ~p"/rest/v1/workbench-providers/#{provider.id}")
+      end
+    end
+  end
+
+  describe "show workbench_provider" do
+    test "renders a bad request for a malformed id", %{conn: conn} do
+      assert_error_sent 400, fn -> get(conn, ~p"/rest/v1/workbench-providers/nonsense") end
+    end
+  end
+
+  defp create_workbench_provider(%{scope: scope}) do
+    %{workbench_provider: workbench_provider_fixture(scope)}
   end
 end

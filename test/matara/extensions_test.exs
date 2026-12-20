@@ -52,6 +52,17 @@ defmodule Matara.ExtensionsTest do
       end
     end
 
+    test "replaces the key on each registration", %{owner: owner} do
+      assert {:ok, %{key: first}} =
+               Extensions.register(owner, @identifier, %{"address" => @address})
+
+      assert {:ok, %{key: second}} =
+               Extensions.register(owner, @identifier, %{"address" => @address})
+
+      assert first != second
+      assert {:ok, <<_::256>>} = Base.url_decode64(second, padding: false)
+    end
+
     test "keeps a long address with its encoded base path", %{owner: owner} do
       address = "http://[::1]:65535/" <> String.duplicate("a", 2_049)
 
