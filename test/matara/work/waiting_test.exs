@@ -2,7 +2,6 @@ defmodule Matara.Work.WaitingTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
@@ -68,25 +67,9 @@ defmodule Matara.Work.WaitingTest do
     }
   end
 
-  defp raise_request(runner) do
-    record_run(runner.subject_id)
-
-    {:ok, :created, request} =
-      Runtime.raise_approval_request(Scope.system(), runner.subject_id, %{
-        "run" => 1,
-        "request_id" => Ecto.UUID.generate(),
-        "tool_name" => "Bash",
-        "title" => "Run the tests",
-        "offered_actions" => ["allow_once", "reject"],
-        "arguments" => %{"command" => "mix test"}
-      })
-
-    request
-  end
-
   describe "approval requests" do
     setup ctx do
-      %{request: raise_request(ctx.packer)}
+      %{request: approval_request_fixture(ctx.packer.subject_id)}
     end
 
     test "counts the waiting requests a user may answer per Work Order", ctx do

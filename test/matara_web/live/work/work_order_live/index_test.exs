@@ -4,13 +4,11 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
   import Phoenix.LiveViewTest
 
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views
   alias Matara.WorkSubscribers
@@ -92,7 +90,8 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
     assert titles(view) == [plain.title, waiting.title]
 
     runner(waiting)
-    raise_approval(waiting)
+
+    approval_request_fixture(waiting.root_item_id)
 
     assert titles(view) == [plain.title, waiting.title]
     assert [_, %{"section" => "open", "approvalCount" => 1, "askCount" => 0}] = rows(view)
@@ -170,18 +169,6 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
 
     assert {:ok, scope} = CrossContext.authenticate_token(token)
     scope
-  end
-
-  defp raise_approval(%{root_item_id: item}) do
-    assert {:ok, :created, _} =
-             Runtime.raise_approval_request(Scope.system(), item, %{
-               "run" => 1,
-               "request_id" => Ecto.UUID.generate(),
-               "tool_name" => "record",
-               "title" => "Record a label",
-               "arguments" => [],
-               "offered_actions" => ["reject", "allow_once"]
-             })
   end
 
   defp return_order(%{root_item_id: root}, runner) do
