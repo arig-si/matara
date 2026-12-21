@@ -66,6 +66,9 @@ defmodule Matara.WorkbenchProviders do
 
   defdelegate store_offers(id, offers), to: Presence, as: :put_offers
 
+  def workbench_provider_exists?(%Scope{}, id),
+    do: Repo.exists?(from(p in WorkbenchProvider, where: p.id == ^id))
+
   def list_connected_offers(%Scope{}), do: Presence.known_offers()
 
   def list_offers(%Scope{}, id), do: Presence.offers(id)

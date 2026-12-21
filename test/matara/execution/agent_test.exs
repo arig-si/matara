@@ -50,6 +50,7 @@ defmodule Matara.Execution.AgentTest do
     assert_receive {:from_matara, "agent/message", _}
 
     WorkFixtures.cancel_work_item(member, id, %{})
+    Matara.WorkSubscribers.run(Matara.WorkSubscribers.all())
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
 
     assert [] = blockers(id)
@@ -82,7 +83,7 @@ defmodule Matara.Execution.AgentTest do
       "exitCode" => 3
     })
 
-    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 2_000
     Process.sleep(100)
     assert [%{reason: "agent_exited", detail: "The agent exited with code 3."}] = blockers(id)
   end

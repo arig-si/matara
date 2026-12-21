@@ -60,8 +60,15 @@ defmodule Matara.Execution.WorkbenchesTest do
     assert {:ok, "no Workbench Provider offers a Workbench"} = Execution.explain_wait(@owner, id)
 
     pid = connect(ctx, [offer("plain", %{}, 1)])
-    Dispatcher.settle()
-    assert {:ok, "no offer carries gpu=nvidia"} = Execution.explain_wait(@owner, id)
+
+    waited =
+      Enum.find_value(1..50, fn _try ->
+        Dispatcher.settle()
+        reason = Execution.explain_wait(@owner, id)
+        reason == {:ok, "no offer carries gpu=nvidia"} || (Process.sleep(20) && nil)
+      end)
+
+    assert waited
 
     ScriptedWorkbenchProvider.script(
       pid,

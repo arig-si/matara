@@ -98,4 +98,56 @@ defmodule Matara.Execution.DispatcherTest do
     Process.sleep(100)
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
+
+  test "explain_wait answers while the Dispatcher is busy", ctx do
+    id = work_item(ctx.provider)
+    Execution.ensure_work_item(id)
+    Dispatcher.settle()
+
+    :sys.suspend(Dispatcher)
+
+    try do
+      assert {:ok, "no Workbench Provider offers a Workbench"} =
+               Execution.explain_wait(@owner, id)
+    after
+      :sys.resume(Dispatcher)
+    end
+  end
+
+  test "a Work Item that is asked about again keeps one retry timer", ctx do
+    id = work_item(ctx.provider, %{}, %{"model" => "m"}, project: false)
+
+    for _ask <- 1..5, do: Execution.ensure_work_item(id)
+    Dispatcher.settle()
+
+    assert %{^id => timer} = :sys.get_state(Dispatcher).timers
+    assert is_reference(timer)
+    assert map_size(:sys.get_state(Dispatcher).timers) == 1
+  end
+
+  test "a provider whose offers are not known yet is told apart from one with none", ctx do
+    id = work_item(ctx.provider)
+    Execution.ensure_work_item(id)
+
+    MataraWeb.ScriptedWorkbenchProvider.connect!(ctx.port, ctx.token,
+      script: %{
+        "offers/list" => fn _ ->
+          Process.sleep(400)
+          {:ok, %{"offers" => []}}
+        end
+      }
+    )
+
+    assert_receive {:workbench_provider, _, :connected}
+    Dispatcher.settle()
+
+    assert {:ok, reason} = Execution.explain_wait(@owner, id)
+    assert reason =~ "has not reported its offers yet"
+
+    assert_receive {:workbench_provider, _, {:offers, []}}, 2_000
+    Dispatcher.settle()
+
+    assert {:ok, "no Workbench Provider offers a Workbench"} =
+             Execution.explain_wait(@owner, id)
+  end
 end

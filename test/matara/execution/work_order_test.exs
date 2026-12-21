@@ -40,6 +40,7 @@ defmodule Matara.Execution.WorkOrderTest do
 
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     WorkFixtures.accept_work_item(member, id, %{})
+    WorkSubscribers.run(WorkSubscribers.all())
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
     assert [] = blockers(id)

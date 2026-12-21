@@ -39,14 +39,14 @@ defmodule Matara.ExecutionFixtures do
         }
       })
 
-    if provider, do: grant(provider, floor.id)
+    for provider <- List.wrap(provider), do: grant(provider, floor.id)
 
     attrs = %{
       "floor_id" => floor.id,
       "title" => "Delivery",
       "request" => "Deliver",
       "supplying_station_id" => station.id,
-      "budget_nano" => 1_000_000_000_000
+      "budget_nano" => Keyword.get(opts, :budget, 1_000_000_000_000)
     }
 
     {:ok, work_order, _} =

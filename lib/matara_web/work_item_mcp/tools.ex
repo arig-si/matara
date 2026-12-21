@@ -3,6 +3,7 @@ defmodule MataraWeb.WorkItemMcp.Tools do
   @behaviour Matara.Execution.Tools
 
   alias Matara.Work
+  alias MataraWeb.Rest.Errors
   alias MataraWeb.WorkItemMcp.Allocation
   alias MataraWeb.WorkItemMcp.Lifecycle
   alias MataraWeb.WorkItemMcp.Reads
@@ -110,12 +111,15 @@ defmodule MataraWeb.WorkItemMcp.Tools do
 
         with :ok <- require_fields(args, required),
              :ok <- validate_ids(args),
-             do: module.call(name, scope, exact_money(name, args))
+             do: name |> module.call(scope, exact_money(name, args)) |> sentence()
 
       :error ->
         {:error, "Unknown tool #{name}."}
     end
   end
+
+  defp sentence({:error, reason}), do: {:error, Errors.tool_message(reason)}
+  defp sentence(result), do: result
 
   # Work validates field values. Keep the tool's required fields and check IDs
   # before Work uses them to look up an item or Ask.
