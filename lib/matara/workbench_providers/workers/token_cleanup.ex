@@ -6,7 +6,7 @@ defmodule Matara.WorkbenchProviders.Workers.TokenCleanup do
   alias Matara.WorkbenchProviders.WorkbenchProviderPrincipal
 
   def enqueue(workbench_provider_id) do
-    %{workbench_provider_id: workbench_provider_id}
+    %{workbench_provider_id: to_string(workbench_provider_id)}
     |> new()
     |> Oban.insert()
   end

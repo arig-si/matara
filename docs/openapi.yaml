@@ -6288,6 +6288,8 @@ paths:
             schema:
               additionalProperties: false
               properties:
+                connected:
+                  type: boolean
                 floor_grants:
                   items:
                     additionalProperties: false
@@ -6390,7 +6392,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^wprv_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       responses:
         "200":
@@ -6473,7 +6475,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^wprv_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       responses:
         "200":
@@ -6556,7 +6558,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^wprv_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       requestBody:
         content:
@@ -6564,6 +6566,8 @@ paths:
             schema:
               additionalProperties: false
               properties:
+                connected:
+                  type: boolean
                 floor_grants:
                   items:
                     additionalProperties: false
@@ -6664,7 +6668,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^wprv_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       responses:
         "200":
@@ -6749,7 +6753,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^wprv_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       requestBody:
         content:
@@ -9094,11 +9098,14 @@ components:
       additionalProperties: false
       description: A service that supplies Workbenches to Matara, and the Floors granted to it.
       example:
+        connected: false
         floor_grants:
           - floor_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
-        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        id: ""
         name: a
       properties:
+        connected:
+          type: boolean
         floor_grants:
           items:
             additionalProperties: false
@@ -9111,7 +9118,7 @@ components:
             type: object
           type: array
         id:
-          format: uuid
+          pattern: ^wprv_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         name:
           maxLength: 200
@@ -9121,12 +9128,14 @@ components:
       required:
         - id
         - name
+        - connected
         - floor_grants
       title: WorkbenchProviderResponse
       type: object
       x-order:
         - id
         - name
+        - connected
         - floor_grants
     WorkbenchProviderToken:
       additionalProperties: false
