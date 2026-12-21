@@ -1,6 +1,7 @@
 defmodule Matara.Work.UseCases.WorkItemsTest do
   use Matara.DataCase, async: true
 
+  import Matara.AttachmentsFixtures
   import Matara.CrossContext, only: [authenticate_token: 1]
 
   alias Ecto.Query.CastError
@@ -963,6 +964,89 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       assert {:ok, %{state: "accepted"}} = Work.act(customer, root, "accept", %{})
       assert %{state: "in_handoff"} = item(customer, child.id)
       assert %{state: "accepted"} = item(customer, root)
+    end
+  end
+
+  describe "attachments of children and results" do
+    @describetag :tmp_dir
+    setup :attachments_floor
+
+    test "a supplier attaches to a child what it can read", ctx do
+      {_work_order, root, supplier} = submit_attached(ctx)
+
+      child = %{
+        "title" => "Packing",
+        "request" => "Pack it",
+        "budget_nano" => 40,
+        "supplier" => "packer"
+      }
+
+      assert {:error, {:rule, "attachments[0].file_sha256 must be" <> _}} =
+               Work.create_child_work_item(
+                 supplier,
+                 root,
+                 Map.put(child, "attachments", [%{"label" => "X", "file_sha256" => ctx.other}])
+               )
+
+      assert {:error, %Ecto.Changeset{}} =
+               Work.create_child_work_item(supplier, root, Map.put(child, "attachments", "x"))
+
+      assert {:ok, work_order, _version} =
+               Work.create_child_work_item(
+                 supplier,
+                 root,
+                 Map.put(child, "attachments", [
+                   %{"label" => "Address", "file_sha256" => ctx.input}
+                 ])
+               )
+
+      WorkSubscribers.settle(ctx.subscribers)
+      [child_id] = work_order.work_items[root].child_ids
+      assert attachment_rows(child_id) == [{"input", 1, "Address", nil, ctx.input}]
+
+      child_supplier = worker_scope(child_id)
+      assert {:ok, %{sha256: _}} = Work.fetch_input_file(child_supplier, child_id, ctx.input)
+    end
+
+    test "a supplier returns what it can read, and keeps reading it after a rejection", ctx do
+      {work_order, root, supplier} = submit_attached(ctx)
+      {:ok, _, _version} = Work.commit_work_item(supplier, root, %{"understanding" => "I will"})
+
+      returned = %{
+        "result" => "Done",
+        "attachments" => [
+          %{"label" => "Address", "file_sha256" => ctx.input},
+          %{"label" => "Photo", "url" => "https://example.com/photo"}
+        ]
+      }
+
+      assert {:error, {:rule, "attachments[0].file_sha256 must be" <> _}} =
+               Work.return_work_item(supplier, root, %{
+                 "result" => "Done",
+                 "attachments" => [%{"label" => "X", "file_sha256" => ctx.other}]
+               })
+
+      assert {:ok, _, _version} = Work.return_work_item(supplier, root, returned)
+
+      assert %WorkItemReturned{attachments: [%{file_sha256: input}, %{url: url}]} =
+               List.last(stored_events(work_order))
+
+      assert {input, url} == {ctx.input, "https://example.com/photo"}
+
+      {:ok, _, _version} = Work.reject_work_item(ctx.member, root, %{"reason" => "Again"})
+      assert {:ok, _, _version} = Work.return_work_item(supplier, root, returned)
+      WorkSubscribers.settle(ctx.subscribers)
+
+      assert [
+               {"input", 1, _, _, _},
+               {"input", 1, _, _, _},
+               {"returned", 1, "Address", nil, _},
+               {"returned", 1, "Photo", _, nil},
+               {"returned", 2, "Address", nil, _},
+               {"returned", 2, "Photo", _, nil}
+             ] = attachment_rows(root)
+
+      assert readable?(supplier, ctx.floor.id, ctx.input)
     end
   end
 end
