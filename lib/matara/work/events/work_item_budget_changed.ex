@@ -10,5 +10,6 @@ defmodule Matara.Work.Events.WorkItemBudgetChanged do
     field :old_nano, :integer
     field :new_nano, :integer
     field :changed_by_user_id, Ecto.UUID
+    field :changed_by_station_id, Ecto.UUID
   end
 end

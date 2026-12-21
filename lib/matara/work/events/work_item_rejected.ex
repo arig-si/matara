@@ -11,6 +11,7 @@ defmodule Matara.Work.Events.WorkItemRejected do
     field :reason_text_id, Ecto.UUID
     field :attempt, :integer
     field :rejected_by_user_id, Ecto.UUID
+    field :rejected_by_station_id, Ecto.UUID
     field :state, Ecto.Enum, values: WorkItemState.values()
   end
 end
