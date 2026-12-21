@@ -22,6 +22,10 @@ defmodule Matara.Execution.Prompts do
   def first_prompt(view, "in_handoff"), do: handoff(view)
   def first_prompt(view, _state), do: view.request <> inputs(view)
 
+  def restarted,
+    do:
+      "Your agent was restarted: you do not remember what you did before. Before you repeat anything, read the state of your Work Item with the work_item tool, check your inbox, and look at your files. Do not repeat actions already done. Then continue."
+
   def wake(pending),
     do:
       "Something new is in your inbox (#{pending} pending). Call inbox to read it, then act on it."

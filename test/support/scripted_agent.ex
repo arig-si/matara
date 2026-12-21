@@ -13,13 +13,23 @@ defmodule MataraWeb.ScriptedAgent do
     capabilities: %{},
     pending: nil,
     cost: nil,
-    between: nil
+    between: nil,
+    permission: false,
+    received: 0,
+    history: [],
+    hold: false,
+    held: nil
   ]
 
   def start_link(test, opts \\ []), do: GenServer.start_link(__MODULE__, {test, opts})
 
   def attach(agent, provider), do: GenServer.call(agent, {:attach, provider})
   def reset(agent), do: GenServer.call(agent, :reset)
+  def received(agent), do: GenServer.call(agent, :received)
+  def release(agent), do: GenServer.call(agent, :release)
+
+  def attach_reply(agent, last_received),
+    do: GenServer.call(agent, {:attach_reply, last_received})
 
   @impl true
   def init({test, opts}) do
@@ -30,6 +40,8 @@ defmodule MataraWeb.ScriptedAgent do
        tool_calls: Keyword.get(opts, :tool_calls, []),
        cost: opts[:cost],
        between: opts[:between],
+       hold: Keyword.get(opts, :hold, false),
+       permission: Keyword.get(opts, :permission, false),
        capabilities: Keyword.get(opts, :capabilities, %{"mcpCapabilities" => %{"acp" => true}})
      }}
   end
@@ -38,7 +50,20 @@ defmodule MataraWeb.ScriptedAgent do
   def handle_call({:attach, provider}, _from, state),
     do: {:reply, :ok, %{state | provider: provider}}
 
-  def handle_call(:reset, _from, state), do: {:reply, :ok, %{state | seq: 0, pending: nil}}
+  def handle_call(:reset, _from, state),
+    do: {:reply, :ok, %{state | seq: 0, pending: nil, received: 0, history: [], held: nil}}
+
+  def handle_call(:received, _from, state), do: {:reply, state.received, state}
+
+  def handle_call(:release, _from, %{held: nil} = state), do: {:reply, :ok, state}
+
+  def handle_call(:release, _from, %{held: id} = state),
+    do: {:reply, :ok, reply(%{state | held: nil}, id, %{stopReason: "end_turn"})}
+
+  def handle_call({:attach_reply, last_received}, _from, state) do
+    Process.send_after(self(), {:replay, last_received}, 30)
+    {:reply, state.received, state}
+  end
 
   @impl true
   def handle_info(
@@ -46,12 +71,25 @@ defmodule MataraWeb.ScriptedAgent do
         state
       ) do
     send(state.test, event)
-    {:noreply, handle_acp(JSON.decode!(message), %{state | workbench_id: id})}
+    seq = event |> elem(2) |> Map.fetch!("seq") |> then(&{:ok, &1}) |> elem(1)
+    state = %{state | workbench_id: id}
+
+    if seq == state.received + 1,
+      do: {:noreply, handle_acp(JSON.decode!(message), %{state | received: seq})},
+      else: {:noreply, state}
   end
 
   def handle_info({:from_matara, "workbench/create", %{"workbenchId" => id}} = event, state) do
     send(state.test, event)
     {:noreply, %{state | workbench_id: id}}
+  end
+
+  def handle_info({:replay, last_received}, state) do
+    for {seq, message} <- Enum.reverse(state.history), seq > last_received do
+      notify(state, seq, message)
+    end
+
+    {:noreply, state}
   end
 
   def handle_info({:from_matara, _method, _params} = event, state) do
@@ -80,11 +118,26 @@ defmodule MataraWeb.ScriptedAgent do
     reply(state, id, %{configOptions: model_options(params["value"])})
   end
 
+  defp handle_acp(%{"method" => "session/resume", "id" => id} = message, state) do
+    send(state.test, {:session_resume, message["params"]})
+    reply(state, id, %{configOptions: model_options()})
+  end
+
   defp handle_acp(%{"method" => "session/prompt", "id" => id, "params" => params}, state) do
     send(state.test, {:prompt, params["prompt"]})
     state = %{state | pending: id}
     state = if state.cost, do: usage(state), else: state
-    next_tool_call(state)
+
+    cond do
+      state.permission -> ask_permission(state)
+      state.hold -> %{state | held: id, pending: nil}
+      true -> next_tool_call(state)
+    end
+  end
+
+  defp handle_acp(%{"id" => "perm-1", "result" => result}, state) do
+    send(state.test, {:permission_answer, result})
+    next_tool_call(%{state | permission: false})
   end
 
   defp handle_acp(%{"id" => "tool-" <> _, "result" => result}, state) do
@@ -112,6 +165,21 @@ defmodule MataraWeb.ScriptedAgent do
 
   defp next_tool_call(%{pending: id} = state),
     do: reply(%{state | pending: nil}, id, %{stopReason: "end_turn"})
+
+  defp ask_permission(state) do
+    send_client(state, %{
+      jsonrpc: "2.0",
+      id: "perm-1",
+      method: "session/request_permission",
+      params: %{
+        sessionId: "s1",
+        options: [
+          %{optionId: "no", name: "Reject", kind: "reject_once"},
+          %{optionId: "yes", name: "Allow", kind: "allow_once"}
+        ]
+      }
+    })
+  end
 
   defp usage(state) do
     send_client(state, %{
@@ -144,12 +212,20 @@ defmodule MataraWeb.ScriptedAgent do
   defp send_client(state, message) do
     seq = state.seq + 1
 
+    line = JSON.encode!(message)
+
+    notify(state, seq, line)
+
+    %{state | seq: seq, history: [{seq, line} | state.history]}
+  end
+
+  defp notify(state, seq, message) do
     ScriptedWorkbenchProvider.notify(state.provider, "client/message", %{
       "workbenchId" => state.workbench_id,
       "seq" => seq,
-      "message" => JSON.encode!(message)
+      "message" => message
     })
-
-    %{state | seq: seq}
+  catch
+    :exit, _provider_gone -> :ok
   end
 end

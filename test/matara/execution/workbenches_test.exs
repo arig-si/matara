@@ -11,7 +11,6 @@ defmodule Matara.Execution.WorkbenchesTest do
   alias Matara.Execution
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.WorkerScope
-  alias Matara.Execution.WorkerSupervisor
   alias Matara.Work
   alias Matara.WorkbenchProviders
   alias Matara.WorkSubscribers
@@ -20,21 +19,7 @@ defmodule Matara.Execution.WorkbenchesTest do
   @owner %Scope{kind: :user, role: :owner}
 
   setup do
-    start_supervised!(Dispatcher)
-
-    on_exit(fn ->
-      for {_, pid, _, _} <- DynamicSupervisor.which_children(WorkerSupervisor),
-          do: DynamicSupervisor.terminate_child(WorkerSupervisor, pid)
-    end)
-
-    port = ScriptedWorkbenchProvider.start_server!()
-    provider = workbench_provider_fixture(@owner, %{name: "home"})
-
-    {:ok, token} =
-      WorkbenchProviders.create_workbench_provider_token(@owner, provider, %{"name" => "t"})
-
-    WorkbenchProviders.subscribe_to_workbench_provider(provider.id)
-    %{port: port, provider: provider, token: token, subscribers: WorkSubscribers.all()}
+    setup_execution()
   end
 
   defp connect(ctx, offers) do
@@ -82,6 +67,8 @@ defmodule Matara.Execution.WorkbenchesTest do
     assert {:error, :not_found} = Execution.explain_wait(@owner, id)
     assert {:ok, [%{state: :creating, offer: "gpu"}]} = Execution.list_workbenches(@owner)
 
+    WorkSubscribers.run(WorkSubscribers.all())
+
     ScriptedWorkbenchProvider.notify(pid, "workbench/changed", %{
       "workbench" => workbench(wb, "gpu", "ready", "docker:1")
     })
@@ -125,6 +112,8 @@ defmodule Matara.Execution.WorkbenchesTest do
     ScriptedWorkbenchProvider.script(pid, "agent/start", {:error, -32_003, "Unsupported Harness"})
     Execution.ensure_work_item(id)
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
+
+    WorkSubscribers.run(WorkSubscribers.all())
 
     ScriptedWorkbenchProvider.notify(pid, "workbench/changed", %{
       "workbench" => workbench(wb, "a", "ready", "r")

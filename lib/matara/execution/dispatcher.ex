@@ -3,6 +3,7 @@ defmodule Matara.Execution.Dispatcher do
   use GenServer
 
   alias Matara.Access.Scope
+  alias Matara.Execution.Conversation
   alias Matara.Execution.LlmWorker
   alias Matara.Execution.Placement
   alias Matara.Execution.Workbenches
@@ -485,13 +486,15 @@ defmodule Matara.Execution.Dispatcher do
 
   defp task_result(:list, provider_id, {:ok, listed}, state) do
     rows = Map.new(Workbenches.list_for_provider(provider_id), &{to_string(&1.id), &1})
-    strays = for workbench <- listed, not is_map_key(rows, workbench.id), do: {workbench.id, nil}
+
+    strays =
+      for workbench <- listed, not is_map_key(rows, workbench.id), do: {workbench.id, nil, nil}
 
     idle =
       for {_id, row} <- rows,
           not Map.has_key?(state.workers, to_string(row.work_item_id)),
           wanted(to_string(row.work_item_id), state) == :unwanted,
-          do: {to_string(row.id), row.id}
+          do: {to_string(row.id), row.id, to_string(row.work_item_id)}
 
     case strays ++ idle do
       [] ->
@@ -505,10 +508,12 @@ defmodule Matara.Execution.Dispatcher do
   defp task_result(_kind, _provider_id, _result, state), do: state
 
   defp destroy_all(provider_id, destroys) do
-    for {workbench_id, row_id} <- destroys do
+    for {workbench_id, row_id, work_item_id} <- destroys do
       with :ok <- WorkbenchProviders.destroy_workbench(Scope.system(), provider_id, workbench_id),
-           true <- row_id != nil,
-           do: Workbenches.delete(row_id)
+           true <- row_id != nil do
+        Conversation.close(work_item_id)
+        Workbenches.delete(row_id)
+      end
     end
   end
 

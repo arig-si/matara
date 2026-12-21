@@ -37,7 +37,7 @@ defmodule Matara.Execution.ToolHandler do
         end
 
       "session/request_permission", params ->
-        allow(params)
+        permission(params)
 
       _, _ ->
         {:error, -32_601, "Unsupported method"}
@@ -59,7 +59,7 @@ defmodule Matara.Execution.ToolHandler do
 
   defp reply(result), do: {:mcp, Map.put(result, :resultType, "complete")}
 
-  defp allow(%{"options" => options}) when is_list(options) do
+  def permission(%{"options" => options}) when is_list(options) do
     option =
       Enum.find(options, &(&1["kind"] == "allow_once")) ||
         Enum.find(options, &(&1["kind"] == "allow_always"))
@@ -67,5 +67,5 @@ defmodule Matara.Execution.ToolHandler do
     if option, do: {:selected, option["optionId"]}, else: :cancelled
   end
 
-  defp allow(_params), do: :cancelled
+  def permission(_params), do: :cancelled
 end

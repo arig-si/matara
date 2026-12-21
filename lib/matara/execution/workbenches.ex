@@ -23,8 +23,10 @@ defmodule Matara.Execution.Workbenches do
         set: changes
       )
 
-  def delete(workbench_id),
-    do: Repo.delete_all(from(workbench in Workbench, where: workbench.id == ^workbench_id))
+  def delete(workbench_id) do
+    Matara.Execution.Conversations.delete(workbench_id)
+    Repo.delete_all(from(workbench in Workbench, where: workbench.id == ^workbench_id))
+  end
 
   def list_for_provider(provider_id),
     do: Repo.all(from workbench in Workbench, where: workbench.provider_id == ^provider_id)

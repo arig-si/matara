@@ -3,16 +3,23 @@ defmodule Matara.Execution.LlmWorker do
   use GenServer, restart: :temporary
 
   alias Matara.Access.Scope
-  alias Matara.Execution.AgentSession
+  alias Matara.Execution.Conversation
+  alias Matara.Execution.Prompts
+  alias Matara.Execution.Spend
+  alias Matara.Execution.ToolHandler
+  alias Matara.Execution.Waker
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkerScope
+  alias Matara.Work
   alias Matara.WorkbenchProviders
   alias Matara.WorkbenchProviders.Workbench
 
   require Logger
 
   @max_delay to_timeout(second: 30)
-  @stop_wait to_timeout(second: 1)
+  @retries 3
+  @running_states ~w(in_handoff in_work)
+  @tasks Matara.Execution.TaskSupervisor
 
   def start(args),
     do: DynamicSupervisor.start_child(Matara.Execution.WorkerSupervisor, {__MODULE__, args})
@@ -23,7 +30,6 @@ defmodule Matara.Execution.LlmWorker do
 
   @impl true
   def init(args) do
-    Process.flag(:trap_exit, true)
     WorkbenchProviders.subscribe_to_workbench_provider(args.provider_id)
     WorkbenchProviders.subscribe_to_workbench_provider_deletion(args.provider_id)
     WorkbenchProviders.subscribe_to_agent(args.provider_id, args.workbench_id)
@@ -31,16 +37,24 @@ defmodule Matara.Execution.LlmWorker do
     state =
       Map.merge(args, %{
         stage: :creating_pending,
-        session: nil,
-        received: 0,
-        sent: 0,
-        outbox: %{},
         timer: nil,
         deadline: System.monotonic_time(:millisecond) + remaining(args),
         delay: retry_ms(),
         action: nil,
         blocker_raised?: false,
-        destroyed?: false
+        destroyed?: false,
+        system: nil,
+        conv_ref: nil,
+        ready?: false,
+        intro: nil,
+        prepend?: false,
+        turn: :idle,
+        retries: 0,
+        reported: 0,
+        tools: %{},
+        poll: nil,
+        waker: nil,
+        subscribed?: false
       })
 
     {:ok, state, {:continue, if(args.resume, do: :resume, else: :create)}}
@@ -55,21 +69,6 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   def handle_continue(:resume, state), do: resume(%{state | stage: :resuming})
-
-  @impl true
-  def handle_call({:write, line}, _from, state) do
-    seq = state.sent + 1
-
-    WorkbenchProviders.send_agent_message(
-      Scope.system(),
-      state.provider_id,
-      state.workbench_id,
-      seq,
-      line
-    )
-
-    {:reply, :ok, %{state | sent: seq, outbox: Map.put(state.outbox, seq, line)}}
-  end
 
   @impl true
   def handle_info(
@@ -87,7 +86,7 @@ defmodule Matara.Execution.LlmWorker do
         {:noreply, state}
 
       :ready ->
-        start_session(state)
+        run(state)
 
       :failed ->
         close(state, {:blocker, "workbench_failed", workbench.message || "The Workbench failed."})
@@ -104,17 +103,8 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   def handle_info(
-        {:workbench_provider, _id, {:client_message, id, seq, message}},
-        %{workbench_id: id, session: session} = state
-      )
-      when is_pid(session) and seq == state.received + 1 do
-    send(session, {session, {:data, {:eol, message}}})
-    {:noreply, %{state | received: seq}}
-  end
-
-  def handle_info(
         {:workbench_provider, _id, {:agent_exited, id, code}},
-        %{workbench_id: id, stage: :agent_running} = state
+        %{workbench_id: id, stage: :running} = state
       ),
       do:
         close(
@@ -123,37 +113,61 @@ defmodule Matara.Execution.LlmWorker do
         )
 
   def handle_info(:workbench_provider_deleted, state) do
+    Conversation.close(state.work_item_id)
     Workbenches.delete(state.workbench_id)
     {:stop, {:shutdown, :provider_deleted}, state}
   end
 
   def handle_info({:workbench_provider, _id, :connected}, state), do: connected(state)
-
   def handle_info(:retry, state), do: connected(state)
 
-  def handle_info({:session_ended, session, :done}, %{session: session} = state),
-    do: close(state, :done)
+  def handle_info({:conversation, _pid, event}, %{stage: :running} = state),
+    do: conversation_event(event, state)
 
   def handle_info(
-        {:session_ended, session, {:blocker, reason, detail}},
-        %{session: session} = state
-      ), do: close(state, {:blocker, reason, detail})
+        {:DOWN, ref, :process, _pid, _reason},
+        %{conv_ref: ref, stage: :running} = state
+      ) do
+    Process.send_after(self(), :retry, retry_ms())
+    {:noreply, %{state | conv_ref: nil, ready?: false, stage: :starting}}
+  end
 
-  def handle_info({:EXIT, session, reason}, %{session: session, stage: :agent_running} = state)
-      when reason != :normal,
-      do:
-        close(state, {:blocker, "agent_failed", "The agent session crashed: #{inspect(reason)}"})
+  def handle_info({:waker, waker, status}, %{waker: waker} = state),
+    do: {:noreply, %{state | subscribed?: status == :ok}}
+
+  def handle_info(:wake, %{stage: :running} = state), do: decide(state)
+  def handle_info(:poll, %{stage: :running} = state), do: decide(%{state | poll: nil})
+
+  def handle_info({:retry_turn, text}, %{stage: :running} = state),
+    do: prompt(%{state | turn: :idle}, text)
+
+  def handle_info({ref, reply}, %{tools: tools} = state) when is_map_key(tools, ref) do
+    Process.demonitor(ref, [:flush])
+    {id, tools} = Map.pop(tools, ref)
+    Conversation.answer(state.work_item_id, id, reply)
+    {:noreply, %{state | tools: tools}}
+  end
+
+  def handle_info({:DOWN, ref, :process, _pid, reason}, %{tools: tools} = state)
+      when is_map_key(tools, ref) do
+    {id, tools} = Map.pop(tools, ref)
+
+    Conversation.answer(
+      state.work_item_id,
+      id,
+      {:error, -32_603, "Internal error: #{inspect(reason)}"}
+    )
+
+    {:noreply, %{state | tools: tools}}
+  end
 
   def handle_info(_message, state), do: {:noreply, state}
 
-  @impl true
-  def terminate(_reason, state), do: stop_session(state)
-
   defp connected(%{stage: :creating_pending} = state), do: create(state)
   defp connected(%{stage: stage} = state) when stage in [:creating, :resuming], do: resume(state)
-  defp connected(%{stage: :starting} = state), do: start_session(state)
-  defp connected(%{stage: :agent_running} = state), do: reattach(state)
+  defp connected(%{stage: :starting} = state), do: run(state)
   defp connected(%{stage: :closing} = state), do: finish_closing(state)
+  defp connected(state), do: {:noreply, state}
 
   defp create(state) do
     case WorkbenchProviders.create_workbench(
@@ -185,11 +199,12 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp resume(state, nil) do
+    Conversation.close(state.work_item_id)
     Workbenches.delete(state.workbench_id)
     {:stop, {:shutdown, :workbench_gone}, state}
   end
 
-  defp resume(state, %Workbench{state: :ready}), do: start_session(state)
+  defp resume(state, %Workbench{state: :ready}), do: run(state)
 
   defp resume(state, %Workbench{state: :failed} = workbench),
     do: close(state, {:blocker, "workbench_failed", workbench.message || "The Workbench failed."})
@@ -197,79 +212,200 @@ defmodule Matara.Execution.LlmWorker do
   defp resume(state, %Workbench{state: :creating}),
     do: {:noreply, arm_timer(%{state | stage: :creating})}
 
-  defp start_session(state) do
-    state = state |> cancel_timer() |> stop_session_state()
+  defp run(state) do
+    state = cancel_timer(state)
 
-    with :ok <-
-           WorkbenchProviders.start_agent(
-             Scope.system(),
-             state.provider_id,
-             state.workbench_id,
-             state.harness
-           ),
-         {:ok, _last_received} <-
-           WorkbenchProviders.attach_agent(
-             Scope.system(),
-             state.provider_id,
-             state.workbench_id,
-             0
-           ) do
-      {:ok, session} =
-        AgentSession.start_link(%{
-          owner: self(),
-          work_item_id: state.work_item_id,
-          settings: state.settings
-        })
-
-      {:noreply, %{state | stage: :agent_running, session: session, delay: retry_ms()}}
+    with {:ok, state} <- ensure_system(state),
+         {:ok, state, outcome} <- join(state) do
+      state = %{state | stage: :running, delay: retry_ms()}
+      if outcome, do: turn_ended(state, outcome), else: decide(state)
     else
-      {:error, reason} ->
-        if connection_problem?(reason),
-          do: {:noreply, wait(%{state | stage: :starting})},
-          else:
-            close(
-              state,
-              {:blocker, "agent_start_failed",
-               "The agent could not be started: #{inspect(reason)}"}
-            )
+      {:error, _reason} ->
+        {:noreply, wait(%{state | stage: :starting})}
     end
   end
 
-  defp reattach(state) do
-    case WorkbenchProviders.attach_agent(
-           Scope.system(),
-           state.provider_id,
-           state.workbench_id,
-           state.received
-         ) do
-      {:ok, theirs} ->
-        {:noreply, resend(state, theirs)}
+  defp ensure_system(%{system: system} = state) when is_binary(system), do: {:ok, state}
 
-      {:error, reason} ->
-        if connection_problem?(reason), do: {:noreply, wait(state)}, else: start_session(state)
+  defp ensure_system(state) do
+    with {:ok, view} <- worker_view(state) do
+      {:ok, %{state | system: Prompts.system(view)}}
     end
   end
 
-  defp resend(state, theirs) do
-    for seq <- (theirs + 1)..state.sent//1,
-        do:
-          WorkbenchProviders.send_agent_message(
-            Scope.system(),
-            state.provider_id,
-            state.workbench_id,
-            seq,
-            Map.fetch!(state.outbox, seq)
-          )
+  defp worker_view(state),
+    do: Work.fetch_worker_view(WorkerScope.scope(state.work_item_id), state.work_item_id)
 
-    %{state | outbox: Map.reject(state.outbox, fn {seq, _line} -> seq <= theirs end)}
+  defp join(state) do
+    args =
+      Map.take(state, [:work_item_id, :workbench_id, :provider_id, :harness, :settings, :system])
+
+    started =
+      case Conversation.start(args) do
+        {:ok, pid} -> {:ok, pid}
+        {:error, {:already_started, pid}} -> {:ok, pid}
+        {:error, reason} -> {:error, reason}
+      end
+
+    with {:ok, pid} <- started,
+         {:ok, snapshot} <- Conversation.join(state.work_item_id) do
+      state = start_waker(%{state | conv_ref: Process.monitor(pid)})
+      {:ok, apply_snapshot(state, snapshot), snapshot.outcome}
+    end
+  end
+
+  defp start_waker(%{waker: nil} = state),
+    do: %{state | waker: Waker.start_link(self(), state.work_item_id)}
+
+  defp start_waker(state), do: state
+
+  defp apply_snapshot(state, snapshot) do
+    state = %{
+      state
+      | ready?: snapshot.ready?,
+        intro: snapshot.intro,
+        prepend?: snapshot.prepend_system?,
+        reported: snapshot.reported,
+        turn: if(snapshot.prompting?, do: :prompting, else: :idle)
+    }
+
+    state = Enum.reduce(snapshot.tools, state, &start_tool/2)
+
+    case snapshot.outcome do
+      nil ->
+        state
+
+      outcome ->
+        then(%{state | turn: :idle, retries: state.retries}, &elem(turn_ended(&1, outcome), 1))
+    end
+  end
+
+  defp conversation_event({:ready, ready}, state),
+    do: decide(%{state | ready?: true, intro: ready.intro, prepend?: ready.prepend_system?})
+
+  defp conversation_event({:tool_request, id, params}, state),
+    do: {:noreply, start_tool({id, params}, state)}
+
+  defp conversation_event({:cost, cost}, state) do
+    reported = Spend.observe(state.work_item_id, state.settings["model"], state.reported, cost)
+    if reported != state.reported, do: Conversation.report(state.work_item_id, reported)
+    {:noreply, %{state | reported: reported}}
+  end
+
+  defp conversation_event({:turn_ended, outcome}, state), do: turn_ended(state, outcome)
+
+  defp conversation_event({:failed, reason}, state), do: close(state, failure(reason))
+
+  defp failure(:mcp_unsupported),
+    do:
+      {:blocker, "harness_unsupported",
+       "The Harness cannot work with Matara: it does not declare agentCapabilities.mcpCapabilities.acp."}
+
+  defp failure({:unsupported, message}), do: {:blocker, "harness_unsupported", message}
+
+  defp failure(:too_many_stops),
+    do:
+      {:blocker, "agent_restarted_too_often",
+       "The agent had to be stopped and started again three times within ten minutes."}
+
+  defp failure({:agent_start_failed, reason}),
+    do: {:blocker, "agent_start_failed", "The agent could not be started: #{inspect(reason)}"}
+
+  defp failure(reason),
+    do: {:blocker, "agent_failed", "The agent session failed: #{inspect(reason)}"}
+
+  defp turn_ended(state, :ok), do: decide(%{state | turn: :idle, retries: 0})
+
+  defp turn_ended(state, {:failed, cause}) do
+    if state.retries >= @retries do
+      close(
+        state,
+        {:blocker, "gave_up",
+         "The agent failed #{@retries + 1} Turns in a row: #{inspect(cause)}"}
+      )
+    else
+      text = Prompts.continue_after(inspect(cause))
+      Process.send_after(self(), {:retry_turn, text}, turn_retry_ms() * (state.retries + 1))
+      {:noreply, %{state | turn: :retrying, retries: state.retries + 1}}
+    end
+  end
+
+  defp decide(%{ready?: true, turn: :idle} = state) do
+    case Work.fetch_worker_wake(WorkerScope.scope(state.work_item_id), state.work_item_id) do
+      {:ok, %{ended: true}} ->
+        close(state, :done)
+
+      {:ok, %{state: item_state, unread: unread}} when item_state in @running_states ->
+        cond do
+          state.intro != nil -> introduce(state)
+          is_integer(unread) and unread > 0 -> prompt(state, Prompts.wake(unread))
+          true -> {:noreply, schedule_poll(state)}
+        end
+
+      {:ok, _idle} ->
+        {:noreply, schedule_poll(state)}
+
+      {:error, reason} ->
+        close(
+          state,
+          {:blocker, "agent_failed", "The Work Item could not be read: #{inspect(reason)}"}
+        )
+    end
+  end
+
+  defp decide(state), do: {:noreply, state}
+
+  defp introduce(state) do
+    case worker_view(state) do
+      {:ok, view} ->
+        text =
+          case state.intro do
+            :first -> Prompts.first_prompt(view)
+            :restarted -> Prompts.restarted()
+          end
+
+        text = if state.prepend?, do: state.system <> "\n\n" <> text, else: text
+
+        case Conversation.prompt(state.work_item_id, text, true) do
+          :ok -> {:noreply, %{state | turn: :prompting, intro: nil}}
+          {:error, _busy} -> {:noreply, schedule_poll(state)}
+        end
+
+      {:error, _reason} ->
+        {:noreply, schedule_poll(state)}
+    end
+  end
+
+  defp prompt(state, text) do
+    case Conversation.prompt(state.work_item_id, text) do
+      :ok -> {:noreply, %{state | turn: :prompting}}
+      {:error, _busy} -> {:noreply, schedule_poll(state)}
+    end
+  end
+
+  defp schedule_poll(%{poll: timer} = state) do
+    if is_reference(timer), do: Process.cancel_timer(timer)
+    interval = if state.subscribed?, do: poll_ms(), else: fast_poll_ms()
+    %{state | poll: Process.send_after(self(), :poll, interval)}
+  end
+
+  defp start_tool({id, params}, state) do
+    if id in Map.values(state.tools) do
+      state
+    else
+      handler = ToolHandler.handler(state.work_item_id)
+      task = Task.Supervisor.async_nolink(@tasks, fn -> handler.("mcp/message", params) end)
+      %{state | tools: Map.put(state.tools, task.ref, id)}
+    end
   end
 
   defp close(state, action) do
+    Conversation.close(state.work_item_id)
+
     state =
       state
       |> cancel_timer()
-      |> stop_session_state()
-      |> Map.merge(%{stage: :closing, action: action, delay: retry_ms()})
+      |> Map.merge(%{stage: :closing, action: action, delay: retry_ms(), ready?: false})
 
     finish_closing(state)
   end
@@ -333,24 +469,6 @@ defmodule Matara.Execution.LlmWorker do
 
   defp cancel_timer(state), do: state
 
-  defp stop_session_state(state) do
-    stop_session(state)
-    %{state | session: nil, received: 0, sent: 0, outbox: %{}}
-  end
-
-  defp stop_session(%{session: session}) when is_pid(session) do
-    ref = Process.monitor(session)
-    send(session, :interrupt_acp)
-
-    receive do
-      {:DOWN, ^ref, :process, ^session, _reason} -> :ok
-    after
-      @stop_wait -> Process.exit(session, :kill)
-    end
-  end
-
-  defp stop_session(_state), do: :ok
-
   defp connection_problem?(reason), do: reason in [:not_connected, :timeout]
 
   defp remaining(%{inserted_at: %DateTime{} = at}),
@@ -359,5 +477,8 @@ defmodule Matara.Execution.LlmWorker do
   defp remaining(_args), do: ready_after()
 
   defp retry_ms, do: Application.fetch_env!(:matara, :execution_wake_retry_ms)
+  defp turn_retry_ms, do: Application.fetch_env!(:matara, :execution_turn_retry_ms)
+  defp poll_ms, do: Application.fetch_env!(:matara, :execution_poll_ms)
+  defp fast_poll_ms, do: Application.fetch_env!(:matara, :execution_fast_poll_ms)
   defp ready_after, do: Application.fetch_env!(:matara, :execution_workbench_ready_after_ms)
 end
