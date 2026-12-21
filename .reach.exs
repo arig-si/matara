@@ -245,6 +245,7 @@
       "Matara.Execution.AgentSession",
       "Matara.Execution.Prompts",
       "Matara.Execution.ToolHandler",
+      "Matara.Execution.Waker",
       "Matara.Execution.Spend",
       "Matara.Execution.Tools",
       "Matara.Execution.Workbenches",

@@ -19,14 +19,22 @@ defmodule Matara.Execution.Dispatcher do
   @calm to_timeout(minute: 2)
   @registry Matara.Execution.Registry
   @tasks Matara.Execution.TaskSupervisor
+  @waiting_table :execution_waiting
+  @batch 20
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
 
   def ensure(work_item_id), do: GenServer.cast(__MODULE__, {:ensure, to_string(work_item_id)})
   def sweep, do: GenServer.call(__MODULE__, :sweep, :infinity)
 
-  def explain_wait(work_item_id),
-    do: GenServer.call(__MODULE__, {:explain_wait, to_string(work_item_id)})
+  def explain_wait(work_item_id) do
+    case :ets.lookup(@waiting_table, to_string(work_item_id)) do
+      [{_id, reason}] -> {:ok, reason}
+      [] -> :error
+    end
+  rescue
+    ArgumentError -> :error
+  end
 
   def settle, do: GenServer.call(__MODULE__, :settle)
 
@@ -43,40 +51,55 @@ defmodule Matara.Execution.Dispatcher do
       timers: %{},
       failures: %{},
       tasks: %{},
-      reconciling: MapSet.new()
+      reconciling: MapSet.new(),
+      pending: MapSet.new(),
+      needs_offer: %{},
+      unknown: MapSet.new()
     }
 
+    :ets.new(@waiting_table, [:named_table, :public, :set, read_concurrency: true])
     {:ok, adopt_existing(state), {:continue, :load}}
   end
 
   @impl true
   def handle_continue(:load, state) do
     state = %{state | offers: WorkbenchProviders.list_connected_offers(Scope.system())}
-    {:noreply, state |> sweep_work_items() |> reconcile_all()}
+    {:noreply, state |> start_sweep() |> reconcile_all()}
   end
 
   @impl true
-  def handle_call(:sweep, _from, state), do: {:reply, :ok, sweep_work_items(state)}
+  def handle_call(:sweep, _from, state) do
+    state = Enum.reduce(running_work_item_ids(), state, &place/2)
+    {:reply, :ok, state}
+  end
 
-  def handle_call(:settle, _from, state), do: {:reply, :ok, state}
-
-  def handle_call({:explain_wait, work_item_id}, _from, state),
-    do: {:reply, Map.fetch(state.waiting, work_item_id), state}
+  def handle_call(:settle, _from, state) do
+    state = Enum.reduce(state.pending, %{state | pending: MapSet.new()}, &place/2)
+    {:reply, :ok, state}
+  end
 
   @impl true
-  def handle_cast({:ensure, work_item_id}, state), do: {:noreply, place(work_item_id, state)}
+  def handle_cast({:ensure, work_item_id}, state), do: {:noreply, enqueue(state, [work_item_id])}
 
   @impl true
   def handle_info({:workbench_provider, id, :connected}, state) do
-    offers = Map.put_new(state.offers, id, [])
-    {:noreply, %{state | offers: offers} |> reconcile(id) |> replace_waiting()}
+    state = %{state | unknown: unknown_unless_known(state, id)}
+    {:noreply, state |> reconcile(id) |> replace_waiting()}
   end
 
   def handle_info({:workbench_provider, id, :disconnected}, state),
-    do: {:noreply, %{state | offers: Map.delete(state.offers, id)}}
+    do:
+      {:noreply,
+       %{state | offers: Map.delete(state.offers, id), unknown: MapSet.delete(state.unknown, id)}}
 
   def handle_info({:workbench_provider, id, {:offers, offers}}, state),
-    do: {:noreply, replace_waiting(%{state | offers: Map.put(state.offers, id, offers)})}
+    do:
+      {:noreply,
+       replace_waiting(%{
+         state
+         | offers: Map.put(state.offers, id, offers),
+           unknown: MapSet.delete(state.unknown, id)
+       })}
 
   def handle_info({:workbench_provider, _id, _event}, state), do: {:noreply, state}
 
@@ -85,7 +108,15 @@ defmodule Matara.Execution.Dispatcher do
 
   def handle_info(:tick, state) do
     schedule_tick()
-    {:noreply, state |> sweep_work_items() |> reconcile_all()}
+    {:noreply, state |> start_sweep() |> reconcile_all()}
+  end
+
+  def handle_info(:drain, state) do
+    {batch, rest} = Enum.split(state.pending, @batch)
+    state = %{state | pending: MapSet.new(rest)}
+    state = Enum.reduce(batch, state, &place/2)
+    if rest != [], do: send(self(), :drain)
+    {:noreply, state}
   end
 
   def handle_info({:DOWN, ref, :process, _pid, _reason}, %{tasks: tasks} = state)
@@ -114,6 +145,35 @@ defmodule Matara.Execution.Dispatcher do
 
   def handle_info(_message, state), do: {:noreply, state}
 
+  defp enqueue(state, work_item_ids) do
+    if MapSet.size(state.pending) == 0 and work_item_ids != [], do: send(self(), :drain)
+    %{state | pending: Enum.reduce(work_item_ids, state.pending, &MapSet.put(&2, &1))}
+  end
+
+  defp put_waiting(state, work_item_id, reason, needs_offer \\ nil) do
+    :ets.insert(@waiting_table, {work_item_id, reason})
+
+    %{
+      state
+      | waiting: Map.put(state.waiting, work_item_id, reason),
+        needs_offer:
+          if(needs_offer,
+            do: Map.put(state.needs_offer, work_item_id, needs_offer),
+            else: Map.delete(state.needs_offer, work_item_id)
+          )
+    }
+  end
+
+  defp drop_waiting(state, work_item_id) do
+    :ets.delete(@waiting_table, work_item_id)
+
+    %{
+      state
+      | waiting: Map.delete(state.waiting, work_item_id),
+        needs_offer: Map.delete(state.needs_offer, work_item_id)
+    }
+  end
+
   defp adopt_existing(state) do
     @registry
     |> Registry.select([{{:"$1", :"$2", :_}, [], [{{:"$1", :"$2"}}]}])
@@ -123,11 +183,7 @@ defmodule Matara.Execution.Dispatcher do
   defp track(state, work_item_id, pid) do
     if state.workers[work_item_id] != pid, do: Process.monitor(pid)
 
-    %{
-      state
-      | workers: Map.put(state.workers, work_item_id, pid),
-        waiting: Map.delete(state.waiting, work_item_id)
-    }
+    drop_waiting(%{state | workers: Map.put(state.workers, work_item_id, pid)}, work_item_id)
   end
 
   defp back_off(work_item_id, state) do
@@ -154,7 +210,38 @@ defmodule Matara.Execution.Dispatcher do
     %{state | timers: Map.put(state.timers, work_item_id, timer)}
   end
 
-  defp replace_waiting(state), do: state.waiting |> Map.keys() |> Enum.reduce(state, &place/2)
+  defp replace_waiting(%{needs_offer: needs} = state) when map_size(needs) == 0, do: state
+
+  defp replace_waiting(state) do
+    used = Workbenches.used()
+
+    {state, ready, _grants} =
+      Enum.reduce(state.needs_offer, {state, [], %{}}, fn {work_item_id, need},
+                                                          {state, ready, grants} ->
+        {granted, grants} = granted(grants, need.floor_id)
+
+        case choose(need.requires, granted, state, used) do
+          {:ok, _provider_id, _offer} ->
+            {state, [work_item_id | ready], grants}
+
+          {:error, reason} ->
+            {put_waiting(state, work_item_id, reason, need), ready, grants}
+        end
+      end)
+
+    enqueue(state, ready)
+  end
+
+  defp granted(grants, floor_id) do
+    case grants do
+      %{^floor_id => ids} ->
+        {ids, grants}
+
+      _ ->
+        ids = WorkbenchProviders.list_granted_workbench_provider_ids(Scope.system(), floor_id)
+        {ids, Map.put(grants, floor_id, ids)}
+    end
+  end
 
   defp place(work_item_id, state) do
     case wanted(work_item_id, state) do
@@ -162,11 +249,7 @@ defmodule Matara.Execution.Dispatcher do
         place(item, station, %{state | attempts: Map.delete(state.attempts, work_item_id)})
 
       :unwanted ->
-        %{
-          state
-          | waiting: Map.delete(state.waiting, work_item_id),
-            attempts: Map.delete(state.attempts, work_item_id)
-        }
+        drop_waiting(%{state | attempts: Map.delete(state.attempts, work_item_id)}, work_item_id)
 
       {:later, reason} ->
         later(work_item_id, reason, state)
@@ -206,19 +289,12 @@ defmodule Matara.Execution.Dispatcher do
     attempts = Map.get(state.attempts, work_item_id, 0) + 1
 
     if attempts > @max_attempts do
-      %{
-        state
-        | waiting: Map.delete(state.waiting, work_item_id),
-          attempts: Map.delete(state.attempts, work_item_id)
-      }
+      drop_waiting(%{state | attempts: Map.delete(state.attempts, work_item_id)}, work_item_id)
     else
-      state = schedule(state, work_item_id, retry_ms())
-
-      %{
-        state
-        | waiting: Map.put(state.waiting, work_item_id, reason),
-          attempts: Map.put(state.attempts, work_item_id, attempts)
-      }
+      state
+      |> schedule(work_item_id, retry_ms())
+      |> put_waiting(work_item_id, reason)
+      |> Map.update!(:attempts, &Map.put(&1, work_item_id, attempts))
     end
   end
 
@@ -230,12 +306,16 @@ defmodule Matara.Execution.Dispatcher do
         launch(item, station, workbench, true, state)
 
       {:error, :not_found} ->
-        case choose(Station.required_labels(station), floor_id(item), state.offers) do
+        requires = Station.required_labels(station)
+        floor_id = floor_id(item)
+        {granted, _grants} = granted(%{}, floor_id)
+
+        case choose(requires, granted, state, Workbenches.used()) do
           {:ok, provider_id, offer} ->
-            start_worker(item, station, provider_id, offer, state)
+            state |> drop_waiting(work_item_id) |> start_worker(item, station, provider_id, offer)
 
           {:error, reason} ->
-            %{state | waiting: Map.put(state.waiting, work_item_id, reason)}
+            put_waiting(state, work_item_id, reason, %{requires: requires, floor_id: floor_id})
         end
     end
   end
@@ -251,19 +331,34 @@ defmodule Matara.Execution.Dispatcher do
     end
   end
 
-  defp choose(requires, floor_id, offers) do
-    granted = WorkbenchProviders.list_granted_workbench_provider_ids(Scope.system(), floor_id)
+  defp choose(requires, granted, %{offers: offers, unknown: unknown}, used) do
     allowed = Map.filter(offers, fn {provider_id, _offers} -> provider_id in granted end)
 
-    if map_size(offers) > 0 and map_size(allowed) == 0,
-      do: {:error, "no connected Workbench Provider is granted to the Floor"},
-      else: Placement.choose(requires, allowed, Workbenches.used())
+    result =
+      if map_size(offers) > 0 and map_size(allowed) == 0,
+        do: {:error, "no connected Workbench Provider is granted to the Floor"},
+        else: Placement.choose(requires, allowed, used)
+
+    case result do
+      {:error, reason} ->
+        if MapSet.size(unknown) > 0,
+          do:
+            {:error,
+             reason <> " (a connected Workbench Provider has not reported its offers yet)"},
+          else: result
+
+      ok ->
+        ok
+    end
   end
+
+  defp unknown_unless_known(state, id),
+    do: if(Map.has_key?(state.offers, id), do: state.unknown, else: MapSet.put(state.unknown, id))
 
   defp floor_id(item),
     do: Revisions.station_launch_details([item.station_id])[item.station_id].floor_id
 
-  defp start_worker(item, station, provider_id, offer, state) do
+  defp start_worker(state, item, station, provider_id, offer) do
     attrs = [
       id: Matara.Ids.new_workbench_id(),
       work_item_id: item.id,
@@ -318,11 +413,16 @@ defmodule Matara.Execution.Dispatcher do
     Ecto.NoResultsError -> {:later, "the Work Item is not readable yet"}
   end
 
-  defp sweep_work_items(state) do
+  defp running_work_item_ids do
     nil
     |> floor_ids([])
     |> Enum.flat_map(&running_work_item_ids(&1, nil, []))
-    |> Enum.reduce(state, &place/2)
+  end
+
+  defp start_sweep(state) do
+    if MapSet.member?(state.reconciling, :sweep),
+      do: state,
+      else: start_task(state, :sweep, :sweep, &running_work_item_ids/0)
   end
 
   defp floor_ids(after_id, acc) do
@@ -379,6 +479,9 @@ defmodule Matara.Execution.Dispatcher do
     {{_kind, provider_id}, tasks} = Map.pop(state.tasks, ref)
     %{state | tasks: tasks, reconciling: MapSet.delete(state.reconciling, provider_id)}
   end
+
+  defp task_result(:sweep, _provider_id, ids, state) when is_list(ids),
+    do: enqueue(state, Enum.reject(ids, &Map.has_key?(state.workers, &1)))
 
   defp task_result(:list, provider_id, {:ok, listed}, state) do
     rows = Map.new(Workbenches.list_for_provider(provider_id), &{to_string(&1.id), &1})
