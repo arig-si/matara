@@ -59,6 +59,7 @@ config :matara, :execution_acp_timeout_ms, 2_000
 config :matara, :execution_backoff_ms, 20
 config :matara, :execution_fast_poll_ms, 100
 config :matara, :execution_poll_ms, to_timeout(second: 20)
+config :matara, :execution_request_ms, to_timeout(second: 16)
 config :matara, :execution_sweep_ms, to_timeout(hour: 1)
 config :matara, :execution_turn_retry_ms, 10
 config :matara, :execution_wake_retry_ms, 20

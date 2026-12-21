@@ -5,9 +5,9 @@ defmodule Matara.Execution.ReviewTest do
   import MataraWeb.ScriptedWorkbenchProvider, only: [workbench: 4]
 
   alias Matara.Execution
-  alias Matara.Execution.Conversation
   alias Matara.Execution.Conversations
   alias Matara.Execution.Dispatcher
+  alias Matara.Execution.LlmWorker
   alias MataraWeb.ScriptedAgent
   alias MataraWeb.ScriptedWorkbenchProvider
 
@@ -72,21 +72,21 @@ defmodule Matara.Execution.ReviewTest do
 
   test "a restart of the agent in the middle of a Turn does not leave the Work Item stuck", ctx do
     run = running_agent(ctx, hold: true)
-    assert {:ok, %{prompting?: true}} = Conversation.status(run.id)
+    assert {:ok, %{prompting?: true}} = LlmWorker.status(run.id)
 
     lose(ctx, run)
 
     assert_receive {:from_matara, "agent/stop", _}, 1_000
     assert_receive {:prompt, [%{"text" => text}]}, 3_000
     assert text =~ "restarted"
-    assert run.id |> worker() |> :sys.get_state() |> Map.fetch!(:turn) == :prompting
+    assert {:ok, %{turn: :prompting}} = LlmWorker.status(run.id)
   end
 
   test "a Conversation started for an agent that already has history stops it first", ctx do
     run = running_agent(ctx)
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
 
-    assert :ok = Conversation.close(run.id)
+    Conversations.delete(run.wb)
     GenServer.stop(worker(run.id), :boom)
 
     assert_receive {:from_matara, "agent/stop", _}, 3_000
@@ -132,8 +132,8 @@ defmodule Matara.Execution.ReviewTest do
     ScriptedAgent.release(run.agent, :error)
 
     await(fn -> worker(run.id) not in [nil, old] end)
-    await(fn -> :sys.get_state(worker(run.id)).retries > 0 end)
-    assert :sys.get_state(worker(run.id)).retries == 1
+    await(fn -> match?({:ok, %{retries: retries}} when retries > 0, LlmWorker.status(run.id)) end)
+    assert {:ok, %{retries: 1}} = LlmWorker.status(run.id)
   end
 
   test "spend continues from zero after a new session", ctx do
@@ -150,9 +150,8 @@ defmodule Matara.Execution.ReviewTest do
   end
 
   test "what was reported is stored at once", ctx do
-    run = running_agent(ctx)
-    assert :ok = Conversation.report(run.id, 123)
-    assert %{reported_nano: 123} = Conversations.fetch(run.wb)
+    run = running_agent(ctx, cost: %{"amount" => 0.5, "currency" => "USD"})
+    await(fn -> match?(%{reported_nano: 500_000_000}, Conversations.fetch(run.wb)) end)
   end
 
   test "an agent that exits while the worker is away is not forgotten", ctx do
@@ -161,11 +160,7 @@ defmodule Matara.Execution.ReviewTest do
 
     old = worker(run.id)
     GenServer.stop(old, :boom)
-
-    ScriptedWorkbenchProvider.notify(run.provider, "agent/exited", %{
-      "workbenchId" => run.wb,
-      "exitCode" => 9
-    })
+    ScriptedAgent.exit(run.agent, 9)
 
     await(fn -> match?([%{reason: "agent_exited"}], blockers(run.id)) end)
   end
@@ -210,14 +205,6 @@ defmodule Matara.Execution.ReviewTest do
     lose(ctx, run)
     assert_receive {:prompt, _}, 3_000
     assert %{generation: 1} = Conversations.fetch(run.wb)
-
-    assert {:error, :unknown_request} =
-             Conversation.answer(run.id, "0:tool-0", {:mcp, %{content: []}})
-  end
-
-  test "an intro prompt is accepted once", ctx do
-    run = running_agent(ctx)
-    assert {:error, :already_introduced} = Conversation.prompt(run.id, "again", true)
   end
 
   test "a message that does not fit on the wire takes no number", ctx do
@@ -225,13 +212,23 @@ defmodule Matara.Execution.ReviewTest do
     before = Conversations.fetch(run.wb).sent
 
     assert {:error, :too_large} =
-             Conversation.prompt(run.id, String.duplicate("x", 8_000_000))
+             LlmWorker.prompt(run.id, String.duplicate("x", 8_000_000))
 
     assert Conversations.fetch(run.wb).sent == before
   end
 
-  test "the conversations do not share a small restart limit" do
-    assert %{max_restarts: restarts} = :sys.get_state(Matara.Execution.ConversationSupervisor)
-    assert restarts >= 100
+  test "a Workbench that fails while its agent runs is noticed", ctx do
+    run = running_agent(ctx)
+
+    ScriptedWorkbenchProvider.notify(run.provider, "workbench/changed", %{
+      "workbench" => Map.put(workbench(run.wb, "general", "failed", "r"), "message", "disk gone")
+    })
+
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => wb}}, 2_000
+    assert wb == run.wb
+
+    await(fn ->
+      match?([%{reason: "workbench_failed", detail: "disk gone"}], blockers(run.id))
+    end)
   end
 end

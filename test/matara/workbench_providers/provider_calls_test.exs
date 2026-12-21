@@ -181,6 +181,25 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
               ]} = WorkbenchProviders.list_workbenches(@owner, ctx.id)
     end
 
+    test "a request started without waiting is answered by a message", ctx do
+      provider = connect(ctx)
+      ScriptedWorkbenchProvider.script(provider, "workbench/create", {:ok, %{}})
+
+      assert {:ok, ref} =
+               WorkbenchProviders.start_request(
+                 @owner,
+                 ctx.id,
+                 {:create_workbench, "wb_1", "audio"}
+               )
+
+      assert_receive {^ref, :ok}
+    end
+
+    test "a request cannot be started for a provider that is not connected", ctx do
+      assert {:error, :not_connected} =
+               WorkbenchProviders.start_request(@owner, ctx.id, :list_workbenches)
+    end
+
     test "workbench/destroy, agent/start and agent/attach", ctx do
       provider = connect(ctx)
       ScriptedWorkbenchProvider.script(provider, "workbench/destroy", {:ok, %{}})

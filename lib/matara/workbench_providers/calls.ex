@@ -15,6 +15,20 @@ defmodule Matara.WorkbenchProviders.Calls do
     end
   end
 
+  def start(id, command, opts) do
+    timeout = timeout(Keyword.get(opts, :timeout))
+
+    case Connections.whereis(id) do
+      nil ->
+        {:error, :not_connected}
+
+      pid ->
+        ref = Process.monitor(pid, alias: :demonitor)
+        send(pid, {:provider_call, ref, command, timeout})
+        {:ok, ref}
+    end
+  end
+
   def notify(id, command) do
     case Connections.whereis(id) do
       nil ->

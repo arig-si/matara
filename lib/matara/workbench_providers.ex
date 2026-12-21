@@ -81,6 +81,8 @@ defmodule Matara.WorkbenchProviders do
     )
   end
 
+  def start_request(%Scope{}, id, command, opts \\ []), do: Calls.start(id, command, opts)
+
   def create_workbench(%Scope{}, id, workbench_id, offer, opts \\ []),
     do: Calls.call(id, {:create_workbench, workbench_id, offer}, opts)
 
