@@ -135,10 +135,10 @@ defmodule Matara.WorkbenchProvidersTest do
     end
 
     test "authenticate_workbench_provider/1 names the provider and the token", ctx do
-      assert {:ok, id, token_id} =
+      assert {:ok, provider, token_id} =
                WorkbenchProviders.authenticate_workbench_provider(ctx.token.token)
 
-      assert id == ctx.provider.id
+      assert provider.id == ctx.provider.id
       assert token_id == ctx.token.id
     end
 
@@ -152,7 +152,7 @@ defmodule Matara.WorkbenchProvidersTest do
                WorkbenchProviders.authenticate_workbench_provider(ctx.token.token)
     end
 
-    test "connect_workbench_provider/2 connects until the connection process ends", ctx do
+    test "connect_workbench_provider/1 connects until the connection process ends", ctx do
       refute connected?(ctx.provider)
       connection = connect(ctx)
       assert connected?(ctx.provider)
@@ -178,24 +178,11 @@ defmodule Matara.WorkbenchProvidersTest do
       assert connected?(ctx.provider)
     end
 
-    test "deleting the provider tells its connection", ctx do
-      connection = connect(ctx)
+    test "deleting the provider tells the processes subscribed to it", ctx do
+      WorkbenchProviders.subscribe_to_connection_end(ctx.provider, ctx.token.id)
       {:ok, _} = WorkbenchProviders.delete_workbench_provider(@owner, ctx.provider)
 
-      assert_receive {^connection, :workbench_provider_deleted}
-    end
-
-    test "connect_workbench_provider/2 refuses a revoked token or a deleted provider", ctx do
-      other = token_fixture(ctx.provider, "laptop")
-      {:ok, _} = WorkbenchProviders.delete_workbench_provider_token(@owner, access_token(other))
-
-      assert {:error, :unauthenticated} =
-               WorkbenchProviders.connect_workbench_provider(ctx.provider.id, other.id)
-
-      {:ok, _} = WorkbenchProviders.delete_workbench_provider(@owner, ctx.provider)
-
-      assert {:error, :unauthenticated} =
-               WorkbenchProviders.connect_workbench_provider(ctx.provider.id, ctx.token.id)
+      assert_receive :workbench_provider_deleted
     end
 
     test "revoking a token tells the processes subscribed to it", ctx do
@@ -301,7 +288,7 @@ defmodule Matara.WorkbenchProvidersTest do
 
     {:ok, pid} =
       Task.start_link(fn ->
-        {:ok, _} = WorkbenchProviders.connect_workbench_provider(provider.id, token.id)
+        WorkbenchProviders.connect_workbench_provider(provider.id)
         send(test_pid, {self(), :connected})
         relay(test_pid, provider.id)
       end)

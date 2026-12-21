@@ -56,7 +56,7 @@ The server answers with the version and the Workbench Provider that the token be
 | --- | --- | --- |
 | `protocolVersion` | integer | `1`. |
 | `workbenchProvider.id` | string | Identifies the Workbench Provider: a [TypeID](https://github.com/jetify-com/typeid) with the prefix `wprv`. |
-| `workbenchProvider.name` | string | Its name when the connection initialized. |
+| `workbenchProvider.name` | string | Its name when the connection opened. |
 
 The provider is connected once the server has sent this result. A provider SHOULD ignore fields of the result that it does not know.
 

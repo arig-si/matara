@@ -102,7 +102,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderControllerTest do
       test_pid = self()
 
       Task.start_link(fn ->
-        {:ok, _} = WorkbenchProviders.connect_workbench_provider(provider.id, token.id)
+        :ok = WorkbenchProviders.connect_workbench_provider(provider.id)
         send(test_pid, :connected)
         receive do: (:stop -> :ok)
       end)

@@ -157,7 +157,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.SocketControllerTest do
     client = open(ctx)
     {:ok, _} = WorkbenchProviders.delete_workbench_provider(@owner, ctx.provider)
 
-    client |> send_message(initialize(1)) |> assert_closed(4003)
+    assert_closed(client, 4003)
   end
 
   test "pings keep the connection open and silence closes it", ctx do

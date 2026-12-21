@@ -27,24 +27,19 @@ defmodule Matara.WorkbenchProviders do
     with {:ok, token} <- Tokens.fetch_by_raw(raw),
          {:ok, %{workbench_provider_id: id}} <-
            parse_workbench_provider_principal(token.principal),
-         %WorkbenchProvider{} <- Repo.get(WorkbenchProvider, id) do
-      {:ok, id, token.id}
+         %WorkbenchProvider{} = provider <- Repo.get(WorkbenchProvider, id) do
+      {:ok, provider, token.id}
     else
       _ -> {:error, :unauthenticated}
     end
   end
 
-  def connect_workbench_provider(id, token_id) do
-    with {:ok, _workbench_provider} <- fetch_connectable(id, token_id),
-         :ok <- Connections.register(id) do
-      with {:error, _reason} = error <- fetch_connectable(id, token_id) do
-        Connections.unregister(id)
-        error
-      end
-    end
+  def subscribe_to_connection_end(%WorkbenchProvider{id: id}, token_id) do
+    Tokens.subscribe(token_id)
+    Phoenix.PubSub.subscribe(Matara.PubSub, topic(id))
   end
 
-  defdelegate subscribe_to_token_revocation(token_id), to: Tokens, as: :subscribe
+  defdelegate connect_workbench_provider(id), to: Connections, as: :register
   defdelegate disconnect_workbench_provider(id), to: Connections, as: :unregister
 
   def list_workbench_providers(scope) do
@@ -87,7 +82,7 @@ defmodule Matara.WorkbenchProviders do
   def delete_workbench_provider(scope, %WorkbenchProvider{} = workbench_provider) do
     with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope),
          {:ok, deleted} <- delete_and_schedule_cleanup(workbench_provider) do
-      Connections.close(deleted.id, :workbench_provider_deleted)
+      Phoenix.PubSub.broadcast(Matara.PubSub, topic(deleted.id), :workbench_provider_deleted)
       {:ok, deleted}
     end
   end
@@ -118,15 +113,6 @@ defmodule Matara.WorkbenchProviders do
     end
   end
 
-  defp fetch_connectable(id, token_id) do
-    with {:ok, _token} <- Tokens.fetch(token_id),
-         %WorkbenchProvider{} = workbench_provider <- Repo.get(WorkbenchProvider, id) do
-      {:ok, workbench_provider}
-    else
-      _ -> {:error, :unauthenticated}
-    end
-  end
-
   defp delete_and_schedule_cleanup(workbench_provider) do
     Repo.transact(fn ->
       with {:ok, deleted} <- Repo.delete(workbench_provider),
@@ -135,6 +121,8 @@ defmodule Matara.WorkbenchProviders do
       end
     end)
   end
+
+  defp topic(id), do: "workbench-provider:#{id}"
 
   defp mark_connected(%WorkbenchProvider{} = provider),
     do: %{provider | connected: Connections.connected?(provider.id)}

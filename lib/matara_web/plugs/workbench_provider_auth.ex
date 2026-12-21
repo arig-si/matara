@@ -16,9 +16,9 @@ defmodule MataraWeb.Plugs.WorkbenchProviderAuth do
     conn = put_resp_header(conn, "cache-control", "no-store")
 
     with {:ok, token} <- BearerToken.fetch(conn),
-         {:ok, id, token_id} <- WorkbenchProviders.authenticate_workbench_provider(token) do
+         {:ok, provider, token_id} <- WorkbenchProviders.authenticate_workbench_provider(token) do
       conn
-      |> assign(:workbench_provider_id, id)
+      |> assign(:workbench_provider, provider)
       |> assign(:token_id, token_id)
     else
       _ -> conn |> Errors.context(:unauthenticated) |> halt()

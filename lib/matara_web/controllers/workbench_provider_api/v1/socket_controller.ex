@@ -8,7 +8,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.SocketController do
 
   def show(conn, _params) do
     state = %Socket{
-      workbench_provider_id: conn.assigns.workbench_provider_id,
+      workbench_provider: conn.assigns.workbench_provider,
       token_id: conn.assigns.token_id
     }
 

@@ -17,17 +17,6 @@ defmodule Matara.WorkbenchProviders.Connections do
     end)
   end
 
-  def close(id, reason) do
-    locked(id, fn ->
-      with pid when is_pid(pid) <- :global.whereis_name(name(id)) do
-        :global.unregister_name(name(id))
-        send(pid, reason)
-      end
-
-      :ok
-    end)
-  end
-
   def connected?(id), do: is_pid(:global.whereis_name(name(id)))
 
   defp locked(id, fun), do: :global.trans({name(id), self()}, fun)

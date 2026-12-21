@@ -21,11 +21,11 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
   @replaced 4002
   @unauthorized 4003
 
-  defstruct [:workbench_provider_id, :token_id, initialized?: false]
+  defstruct [:workbench_provider, :token_id, initialized?: false]
 
   @impl true
   def init(%__MODULE__{} = state) do
-    :ok = WorkbenchProviders.subscribe_to_token_revocation(state.token_id)
+    :ok = WorkbenchProviders.subscribe_to_connection_end(state.workbench_provider, state.token_id)
     Process.send_after(self(), :initialize_timeout, @initialize_timeout_ms)
     {:ok, state}
   end
@@ -56,7 +56,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
 
   @impl true
   def terminate(_reason, state),
-    do: WorkbenchProviders.disconnect_workbench_provider(state.workbench_provider_id)
+    do: WorkbenchProviders.disconnect_workbench_provider(state.workbench_provider.id)
 
   defp handle_message(%Request{method: "initialize"} = request, %{initialized?: false} = state),
     do: initialize(request, state)
@@ -69,21 +69,15 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
   defp handle_message(_message, state), do: {:ok, state}
 
   defp initialize(%Request{id: id, params: %{"protocolVersion" => @protocol_version}}, state) do
-    case WorkbenchProviders.connect_workbench_provider(
-           state.workbench_provider_id,
-           state.token_id
-         ) do
-      {:ok, provider} ->
-        result = %{
-          protocolVersion: @protocol_version,
-          workbenchProvider: %{id: to_string(provider.id), name: provider.name}
-        }
+    provider = state.workbench_provider
+    :ok = WorkbenchProviders.connect_workbench_provider(provider.id)
 
-        reply(%Result{id: id, result: result}, %{state | initialized?: true})
+    result = %{
+      protocolVersion: @protocol_version,
+      workbenchProvider: %{id: to_string(provider.id), name: provider.name}
+    }
 
-      {:error, :unauthenticated} ->
-        close(@unauthorized, state)
-    end
+    reply(%Result{id: id, result: result}, %{state | initialized?: true})
   end
 
   defp initialize(%Request{id: id, params: %{"protocolVersion" => version}}, state)
