@@ -7,6 +7,7 @@ defmodule MataraWeb.ScriptedWorkbenchProvider do
   alias MataraWeb.WorkbenchProviderClient
   alias Mint.HTTP
   alias Mint.WebSocket
+  alias Phoenix.Ecto.SQL.Sandbox
 
   @ping_interval_ms 500
 
@@ -23,8 +24,13 @@ defmodule MataraWeb.ScriptedWorkbenchProvider do
   end
 
   def connect!(port, token, opts \\ []) do
-    opts = opts |> Keyword.put(:port, port) |> Keyword.put(:token, token)
     owner = self()
+
+    opts =
+      opts
+      |> Keyword.put(:port, port)
+      |> Keyword.put(:token, token)
+      |> Keyword.put(:sandbox, sandbox_metadata(owner))
 
     start_supervised!(%{
       id: make_ref(),
@@ -32,6 +38,9 @@ defmodule MataraWeb.ScriptedWorkbenchProvider do
       restart: :temporary
     })
   end
+
+  defp sandbox_metadata(owner),
+    do: Sandbox.encode_metadata(Sandbox.metadata_for(Matara.Repo, owner))
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts)
 
@@ -59,7 +68,11 @@ defmodule MataraWeb.ScriptedWorkbenchProvider do
 
   @impl true
   def init(opts) do
-    headers = [{"authorization", "Bearer #{Keyword.fetch!(opts, :token).token}"}]
+    headers = [
+      {"authorization", "Bearer #{Keyword.fetch!(opts, :token).token}"},
+      {"user-agent", Keyword.fetch!(opts, :sandbox)}
+    ]
+
     {:ok, client} = WorkbenchProviderClient.connect(Keyword.fetch!(opts, :port), headers)
 
     client =

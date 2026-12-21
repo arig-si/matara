@@ -9,6 +9,7 @@ defmodule Matara.Execution.Dispatcher do
   alias Matara.Execution.Placement
   alias Matara.Execution.Reconcile
   alias Matara.Execution.Sweep
+  alias Matara.Execution.Telemetry
   alias Matara.Execution.Workbenches
   alias Matara.WorkbenchProviders
 
@@ -69,7 +70,7 @@ defmodule Matara.Execution.Dispatcher do
 
     state = %State{
       options: options,
-      offers: WorkbenchProviders.list_connected_offers(Scope.system())
+      offers: visible(WorkbenchProviders.list_connected_offers(Scope.system()))
     }
 
     {:ok, adopt_workers(state), {:continue, :load}}
@@ -91,8 +92,12 @@ defmodule Matara.Execution.Dispatcher do
 
   @impl true
   def handle_info({:workbench_provider, id, :connected}, state) do
-    state = %{state | unknown: unknown_unless_known(state, id)}
-    {:noreply, state |> reconcile(id) |> replace_waiting() |> release()}
+    if known?(id) do
+      state = %{state | unknown: unknown_unless_known(state, id)}
+      {:noreply, state |> reconcile(id) |> replace_waiting() |> release()}
+    else
+      {:noreply, state}
+    end
   end
 
   def handle_info({:workbench_provider, id, :disconnected}, state) do
@@ -101,13 +106,17 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   def handle_info({:workbench_provider, id, {:offers, offers}}, state) do
-    state = %{
-      state
-      | offers: Map.put(state.offers, id, offers),
-        unknown: MapSet.delete(state.unknown, id)
-    }
+    if known?(id) do
+      state = %{
+        state
+        | offers: Map.put(state.offers, id, offers),
+          unknown: MapSet.delete(state.unknown, id)
+      }
 
-    {:noreply, state |> replace_waiting() |> release()}
+      {:noreply, state |> replace_waiting() |> release()}
+    else
+      {:noreply, state}
+    end
   end
 
   def handle_info({:workbench_provider, _id, {:workbench_changed, _workbench}}, state),
@@ -149,6 +158,7 @@ defmodule Matara.Execution.Dispatcher do
   def handle_info({ref, _result}, %State{reconciling: reconciling} = state)
       when is_map_key(reconciling, ref) do
     Process.demonitor(ref, [:flush])
+    Telemetry.dispatcher(state.options, :reconciled, %{provider_id: reconciling[ref]})
     {:noreply, release(%{state | reconciling: Map.delete(reconciling, ref)})}
   end
 
@@ -376,6 +386,10 @@ defmodule Matara.Execution.Dispatcher do
 
     Enum.reduce(ready, state, &prepare(&2, &1))
   end
+
+  defp known?(id), do: WorkbenchProviders.workbench_provider_exists?(Scope.system(), id)
+
+  defp visible(offers), do: Map.filter(offers, fn {id, _offers} -> known?(id) end)
 
   defp unknown_unless_known(state, id),
     do: if(Map.has_key?(state.offers, id), do: state.unknown, else: MapSet.put(state.unknown, id))

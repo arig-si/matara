@@ -1,5 +1,5 @@
 defmodule Matara.Execution.ResumeTest do
-  use Matara.DataCase, async: false
+  use Matara.DataCase, async: true
 
   import Matara.ExecutionFixtures
   import MataraWeb.ScriptedWorkbenchProvider, only: [workbench: 4]
@@ -51,7 +51,8 @@ defmodule Matara.Execution.ResumeTest do
     )
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^stray}}
-    refute_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 200
+    assert_receive {:execution, :dispatcher, :reconciled, _}, 3_000
+    refute_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
   end
 
   test "after a restart a recorded Workbench gets its agent started again", ctx do
@@ -85,7 +86,7 @@ defmodule Matara.Execution.ResumeTest do
     assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}
     assert_receive {:from_matara, "agent/attach", %{"workbenchId" => ^wb, "lastReceived" => 0}}
     assert_receive {:prompt, _}
-    refute_receive {:from_matara, "workbench/create", _}, 100
+    refute_received {:from_matara, "workbench/create", _}
     assert {:ok, [%{id: _}]} = Execution.list_workbenches(@owner)
   end
 
