@@ -13,3 +13,4 @@ None of this is implemented yet. It is the agreed target for how Matara places W
   - [the-provider-holds-model-credentials.md](./decisions/the-provider-holds-model-credentials.md)
   - [a-station-declares-its-worker.md](./decisions/a-station-declares-its-worker.md)
   - [an-agent-sees-one-mcp-server-over-acp.md](./decisions/an-agent-sees-one-mcp-server-over-acp.md)
+  - [execution-places-and-runs-work-items.md](./decisions/execution-places-and-runs-work-items.md)
