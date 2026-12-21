@@ -4,6 +4,7 @@ defmodule Matara.Execution.AgentSession do
   alias ACP.Client
   alias ACP.SessionSettings
   alias Matara.Execution.Prompts
+  alias Matara.Execution.Spend
   alias Matara.Execution.ToolHandler
   alias Matara.Execution.WorkerScope
   alias Matara.Work
@@ -153,17 +154,8 @@ defmodule Matara.Execution.AgentSession do
     end
   end
 
-  defp observe(state, reported, {:cost, %{"amount" => amount, "currency" => "USD"}, _meta})
-       when is_number(amount) do
-    total = round(amount * 1_000_000_000)
-
-    if total > reported do
-      WorkerScope.report_spend(state.work_item_id, total - reported, state.model)
-      total
-    else
-      reported
-    end
-  end
+  defp observe(state, reported, {:cost, cost, _meta}),
+    do: Spend.observe(state.work_item_id, state.model, reported, cost)
 
   defp observe(_state, reported, _event), do: reported
 
