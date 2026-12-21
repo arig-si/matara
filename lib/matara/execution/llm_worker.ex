@@ -8,13 +8,13 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.AgentEffects
   alias Matara.Execution.Backoff
   alias Matara.Execution.Blockers
-  alias Matara.Execution.Options
   alias Matara.Execution.Prompts
   alias Matara.Execution.ProviderReplies
   alias Matara.Execution.RetransmissionBuffer
   alias Matara.Execution.Spend
   alias Matara.Execution.Telemetry
   alias Matara.Execution.ToolHandler
+  alias Matara.Execution.TreeConfig
   alias Matara.Execution.Turns
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkerEvents
@@ -46,7 +46,7 @@ defmodule Matara.Execution.LlmWorker do
       :harness,
       :settings,
       :deadline,
-      :record,
+      :link,
       :system,
       :request,
       :action,
@@ -75,7 +75,7 @@ defmodule Matara.Execution.LlmWorker do
   def child_spec(args),
     do: %{id: __MODULE__, start: {__MODULE__, :start_link, [args]}, restart: :temporary}
 
-  def start(%Options{} = options, args) do
+  def start(%TreeConfig{} = options, args) do
     args = Map.put(args, :options, options)
     DynamicSupervisor.start_child(options.workers, child_spec(args))
   end
@@ -83,10 +83,10 @@ defmodule Matara.Execution.LlmWorker do
   def start_link(args),
     do: :gen_statem.start_link(via(args.options, args.work_item_id), __MODULE__, args, [])
 
-  def via(%Options{registry: registry}, work_item_id),
+  def via(%TreeConfig{registry: registry}, work_item_id),
     do: {:via, Registry, {registry, work_item_id}}
 
-  def whereis(%Options{} = options, work_item_id),
+  def whereis(%TreeConfig{} = options, work_item_id),
     do: GenServer.whereis(via(options, work_item_id))
 
   def status(options, work_item_id), do: call(options, work_item_id, :status)
@@ -143,11 +143,11 @@ defmodule Matara.Execution.LlmWorker do
     do: {:keep_state_and_data, [{:reply, from, {:ok, status_of(state, data)}}]}
 
   def handle_event({:call, from}, {:prompt, text}, :attached, data) do
-    case Acp.prompt(data.record, text, false) do
+    case Acp.prompt(data.link, text, false) do
       {:ok, step} ->
         {data, actions} = apply_step(data, step)
 
-        {:keep_state, start_turn(%{data | turn: :prompting}, false),
+        {:keep_state, start_turn(%{data | turn: :prompting}, step.link.turns),
          [{:reply, from, :ok} | actions]}
 
       {:error, reason} ->
@@ -324,7 +324,7 @@ defmodule Matara.Execution.LlmWorker do
          {:ok, data} <- ensure_subscribed(data) do
       case Work.fetch_worker_wake(WorkerScope.scope(data.work_item_id), data.work_item_id) do
         {:ok, %{ended: true}} -> close(data, :done)
-        _other -> load_record(data)
+        _other -> load_link(data)
       end
     else
       {:error, _reason} -> retry(data)
@@ -463,7 +463,7 @@ defmodule Matara.Execution.LlmWorker do
   defp apply_decision(:replace, _state, _kind, _reply, data), do: replace(data)
 
   defp apply_decision(:begin_handshake, _state, _kind, _reply, data) do
-    {data, actions} = apply_step(data, Acp.begin(data.record))
+    {data, actions} = apply_step(data, Acp.begin(data.link))
     {:next_state, :attached, %{data | mode: :rejoin, attempts: 0}, actions}
   end
 
@@ -510,15 +510,15 @@ defmodule Matara.Execution.LlmWorker do
     for {seq, line} <- RetransmissionBuffer.list(data.workbench_id, theirs),
         do: send_line(data, seq, line)
 
-    data = data |> fresh() |> from_record() |> agent_started(:rejoin)
+    data = data |> fresh() |> from_link() |> agent_started(:rejoin)
     WorkItemEvents.publish(data.work_item_id, :agent_rejoined)
     {:next_state, :attached, data}
   end
 
-  defp from_record(%Data{record: %{request_kind: :prompt}} = data),
-    do: start_turn_span(%{data | turn: :prompting}, false)
+  defp from_link(%Data{link: %{request_kind: :prompt}} = data),
+    do: start_turn_span(%{data | turn: :prompting}, data.link.turns)
 
-  defp from_record(data), do: %{data | turn: :idle}
+  defp from_link(data), do: %{data | turn: :idle}
 
   defp agent_started(%Data{agent_started_at: started} = data, mode) when is_integer(started) do
     Telemetry.emit(data, [:agent, :started], %{duration: Telemetry.since(started)}, %{mode: mode})
@@ -527,16 +527,16 @@ defmodule Matara.Execution.LlmWorker do
 
   defp agent_started(data, _mode), do: data
 
-  defp start_turn_span(data, intro?) do
-    meta = %{harness: data.harness, model: data.settings["model"], intro?: intro?}
+  defp start_turn_span(data, turn) do
+    meta = %{harness: data.harness, model: data.settings["model"], turn: turn}
     Telemetry.emit(data, [:turn, :start], %{system_time: System.system_time()}, meta)
 
     %{
       data
       | turn_span: %{
           started: System.monotonic_time(),
-          reported: data.record.reported_nano,
-          intro?: intro?
+          reported: data.link.reported_nano,
+          turn: turn
         }
     }
   end
@@ -552,12 +552,12 @@ defmodule Matara.Execution.LlmWorker do
       [:turn, :stop],
       %{
         duration: Telemetry.since(span.started),
-        cost_nano: data.record.reported_nano - span.reported
+        cost_nano: data.link.reported_nano - span.reported
       },
       %{
         harness: data.harness,
         model: data.settings["model"],
-        intro?: span.intro?,
+        turn: span.turn,
         outcome: if(outcome == :ok, do: :ok, else: :failed),
         cause: cause(outcome)
       }
@@ -567,7 +567,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp restart(data, kind) do
-    case Acp.restart_allowed(data.record, System.system_time(:millisecond)) do
+    case Acp.restart_allowed(data.link, System.system_time(:millisecond)) do
       {:error, :too_many_stops} ->
         close(data, Blockers.from_failure(:too_many_stops))
 
@@ -580,13 +580,13 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp reset(data, stops) do
-    record = Acp.restarted(data.record, stops)
-    record = AcpLinks.reset(data.workbench_id, record)
+    link = Acp.restarted(data.link, stops)
+    link = AcpLinks.reset(data.workbench_id, link)
 
     {:next_state, :starting_agent,
      %{
        data
-       | record: record,
+       | link: link,
          mode: :fresh,
          attempts: 0,
          turn: :idle,
@@ -656,42 +656,42 @@ defmodule Matara.Execution.LlmWorker do
     end
   end
 
-  defp load_record(data) do
+  defp load_link(data) do
     case AcpLinks.fetch(data.workbench_id) do
-      %{handshake_state: state} = record when state != :not_started ->
-        {:next_state, :attaching, %{data | record: record, mode: :rejoin}}
+      %{handshake_state: state} = link when state != :not_started ->
+        {:next_state, :attaching, %{data | link: link, mode: :rejoin}}
 
-      %{} = record ->
-        {:next_state, :starting_agent, %{data | record: record, mode: :fresh}}
+      %{} = link ->
+        {:next_state, :starting_agent, %{data | link: link, mode: :fresh}}
 
       nil ->
-        record = AcpLinks.insert(data.workbench_id, data.work_item_id)
-        {:next_state, :starting_agent, %{data | record: record, mode: :fresh}}
+        link = AcpLinks.insert(data.workbench_id, data.work_item_id)
+        {:next_state, :starting_agent, %{data | link: link, mode: :fresh}}
     end
   end
 
   defp cursor(%Data{mode: :fresh}), do: 0
-  defp cursor(%Data{mode: :rejoin, record: record}), do: record.received
+  defp cursor(%Data{mode: :rejoin, link: link}), do: link.received
 
   defp client_message(data, seq, text) do
     context = %{settings: data.settings, system: data.system}
 
-    case Acp.receive_message(data.record, seq, text, context) do
+    case Acp.receive_message(data.link, seq, text, context) do
       :duplicate -> :keep_state_and_data
       :gap -> {:next_state, :attaching, %{data | mode: :rejoin}}
       {:ok, step} -> step_with_effects(data, step)
     end
   end
 
-  defp apply_step(data, %Acp.Step{record: record, out: out}) do
-    data = %{data | record: record}
+  defp apply_step(data, %Acp.Step{link: link, out: out}) do
+    data = %{data | link: link}
 
     if out == [] do
       mark_dirty(data)
     else
-      saved = AcpLinks.save(record, out)
+      saved = AcpLinks.save(link, out)
       for {seq, line} <- out, do: send_line(data, seq, line)
-      {%{data | record: saved, dirty?: false}, []}
+      {%{data | link: saved, dirty?: false}, []}
     end
   end
 
@@ -706,7 +706,7 @@ defmodule Matara.Execution.LlmWorker do
   defp flush(%Data{dirty?: false} = data), do: data
 
   defp flush(data) do
-    %{data | record: AcpLinks.save(data.record, []), dirty?: false}
+    %{data | link: AcpLinks.save(data.link, []), dirty?: false}
   end
 
   defp run_effects(effects, data, actions) do
@@ -727,7 +727,7 @@ defmodule Matara.Execution.LlmWorker do
   defp perform(:agent_ready, data, actions) do
     WorkItemEvents.publish(
       data.work_item_id,
-      {:agent_started, %{restarted?: data.record.generation > 0}}
+      {:agent_started, %{restarted?: data.link.generation > 0}}
     )
 
     continue(decide(agent_started(data, :fresh)), actions)
@@ -740,14 +740,14 @@ defmodule Matara.Execution.LlmWorker do
 
   defp perform({:report_cost, cost}, data, actions) do
     reported =
-      Spend.observe(data.work_item_id, data.settings["model"], data.record.reported_nano, cost)
+      Spend.observe(data.work_item_id, data.settings["model"], data.link.reported_nano, cost)
 
-    if reported == data.record.reported_nano do
+    if reported == data.link.reported_nano do
       {:cont, data, actions}
     else
-      record = AcpLinks.save(%{data.record | reported_nano: reported}, [])
+      link = AcpLinks.save(%{data.link | reported_nano: reported}, [])
       WorkItemEvents.publish(data.work_item_id, {:cost_reported, reported})
-      {:cont, %{data | record: record}, actions}
+      {:cont, %{data | link: link}, actions}
     end
   end
 
@@ -787,7 +787,7 @@ defmodule Matara.Execution.LlmWorker do
 
     case Turns.next(data, wake) do
       :done -> close(data, :done)
-      :introduce -> introduce(read_ok(data))
+      :opening_prompt -> send_opening_prompt(read_ok(data))
       {:prompt, text} -> send_prompt(read_ok(data), text)
       :idle -> {:keep_state, read_ok(data), [poll_action(data)]}
       :read_failed -> read_failed(data)
@@ -801,39 +801,39 @@ defmodule Matara.Execution.LlmWorker do
      [{{:timeout, :poll}, data.delay, :poll}]}
   end
 
-  defp introduce(data) do
+  defp send_opening_prompt(data) do
     case worker_view(data) do
       {:ok, view} ->
         text =
-          if data.record.generation > 0,
+          if data.link.generation > 0,
             do: Prompts.restarted(),
             else: Prompts.first_prompt(view)
 
-        text = if data.record.system_in_prompt, do: data.system <> "\n\n" <> text, else: text
+        text = if data.link.system_in_prompt, do: data.system <> "\n\n" <> text, else: text
 
-        data.record |> Acp.prompt(text, true) |> Turns.prompt_result() |> prompted(data, true)
+        data.link |> Acp.prompt(text, true) |> Turns.prompt_result() |> prompted(data)
 
       {:error, _reason} ->
         read_failed(data)
     end
   end
 
-  defp start_turn(data, intro?) do
-    WorkItemEvents.publish(data.work_item_id, {:turn_started, %{intro?: intro?}})
-    start_turn_span(data, intro?)
+  defp start_turn(data, turn) do
+    WorkItemEvents.publish(data.work_item_id, {:turn_started, %{turn: turn}})
+    start_turn_span(data, turn)
   end
 
   defp send_prompt(data, text) do
-    data.record |> Acp.prompt(text, false) |> Turns.prompt_result() |> prompted(data, false)
+    data.link |> Acp.prompt(text, false) |> Turns.prompt_result() |> prompted(data)
   end
 
-  defp prompted({:started, step}, data, intro?) do
+  defp prompted({:started, step}, data) do
     {data, actions} = apply_step(data, step)
-    {:keep_state, start_turn(%{data | turn: :prompting}, intro?), actions}
+    {:keep_state, start_turn(%{data | turn: :prompting}, step.link.turns), actions}
   end
 
-  defp prompted(:poll, data, _intro?), do: {:keep_state, data, [poll_action(data)]}
-  defp prompted({:close, blocker}, data, _intro?), do: close(data, blocker)
+  defp prompted(:poll, data), do: {:keep_state, data, [poll_action(data)]}
+  defp prompted({:close, blocker}, data), do: close(data, blocker)
 
   defp poll_action(data) do
     interval =
@@ -843,8 +843,8 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp start_pending_tools(data) do
-    Enum.reduce(data.record.pending_tools, {data, []}, fn {key, %{"params" => params}},
-                                                          {data, actions} ->
+    Enum.reduce(data.link.pending_tools, {data, []}, fn {key, %{"params" => params}},
+                                                        {data, actions} ->
       {data, more} = start_tool(data, key, params)
       {data, actions ++ more}
     end)
@@ -864,8 +864,8 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp tool_answered(data, key, reply) do
-    if data.record do
-      case Acp.answer(data.record, key, reply) do
+    if data.link do
+      case Acp.answer(data.link, key, reply) do
         {:ok, step} ->
           {data, actions} = apply_step(data, step)
           {:keep_state, data, actions}
@@ -944,13 +944,13 @@ defmodule Matara.Execution.LlmWorker do
   defp status_of(state, data) do
     %{
       state: state,
-      record: data.record,
-      ready?: data.record != nil and data.record.handshake_state == :done,
-      prompting?: data.record != nil and data.record.request_kind == :prompt,
+      link: data.link,
+      ready?: data.link != nil and data.link.handshake_state == :done,
+      prompting?: data.link != nil and data.link.request_kind == :prompt,
       turn: data.turn,
       retries: data.retries,
-      prepend?: data.record != nil and data.record.system_in_prompt,
-      reported: data.record && data.record.reported_nano,
+      prepend?: data.link != nil and data.link.system_in_prompt,
+      reported: data.link && data.link.reported_nano,
       subscribed?: data.subscribed?
     }
   end

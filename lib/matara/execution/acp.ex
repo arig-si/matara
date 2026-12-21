@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Acp do
-  @moduledoc "The ACP link to an agent as pure functions: a stored record and a message in, a record, messages to send and effects out."
+  @moduledoc "The ACP link to an agent as pure functions: a stored link and a message in, a link, messages to send and effects out."
 
   alias ACP.SessionSettings
   alias JSONRPC.Error
@@ -7,12 +7,12 @@ defmodule Matara.Execution.Acp do
   alias JSONRPC.Request
   alias JSONRPC.Result
   alias Matara.Execution.AcpLink
-  alias Matara.Execution.Numbering
+  alias Matara.Execution.MessageNumbers
 
   defmodule Step do
     @moduledoc false
-    @enforce_keys [:record]
-    defstruct [:record, out: [], effects: []]
+    @enforce_keys [:link]
+    defstruct [:link, out: [], effects: []]
   end
 
   @cwd "/workspace"
@@ -21,14 +21,14 @@ defmodule Matara.Execution.Acp do
   @stop_window to_timeout(minute: 10)
   @max_stops 2
 
-  def begin(%AcpLink{} = record) do
-    %Step{record: %{record | handshake_state: :initializing}}
+  def begin(%AcpLink{} = link) do
+    %Step{link: %{link | handshake_state: :initializing}}
     |> request("initialize", %{protocolVersion: 1, clientCapabilities: %{}}, :initialize)
     |> number()
   end
 
-  def receive_message(%AcpLink{} = record, seq, text, context) do
-    case Numbering.accept(record, seq) do
+  def receive_message(%AcpLink{} = link, seq, text, context) do
+    case MessageNumbers.accept(link, seq) do
       :duplicate ->
         :duplicate
 
@@ -36,27 +36,27 @@ defmodule Matara.Execution.Acp do
         :gap
 
       :next ->
-        step = %Step{record: %{record | received: seq}}
+        step = %Step{link: %{link | received: seq}}
         {:ok, step |> handle_text(text, context) |> number()}
     end
   end
 
-  def prompt(%AcpLink{} = record, text, intro?) do
+  def prompt(%AcpLink{} = link, text, opening?) do
     cond do
-      intro? and record.turns > 0 ->
-        {:error, :already_introduced}
+      opening? and link.turns > 0 ->
+        {:error, :opening_sent}
 
       byte_size(text) > @max_line - 1_000 ->
         {:error, :too_large}
 
-      record.handshake_state == :done and is_nil(record.request_id) ->
-        record = %{record | turns: record.turns + 1}
+      link.handshake_state == :done and is_nil(link.request_id) ->
+        link = %{link | turns: link.turns + 1}
 
         step =
-          %Step{record: record}
+          %Step{link: link}
           |> request(
             "session/prompt",
-            %{sessionId: record.session_id, prompt: [%{type: "text", text: text}]},
+            %{sessionId: link.session_id, prompt: [%{type: "text", text: text}]},
             :prompt
           )
           |> number()
@@ -68,13 +68,13 @@ defmodule Matara.Execution.Acp do
     end
   end
 
-  def answer(%AcpLink{} = record, key, reply) do
-    case Map.pop(record.pending_tools, key) do
+  def answer(%AcpLink{} = link, key, reply) do
+    case Map.pop(link.pending_tools, key) do
       {nil, _tools} ->
         {:error, :unknown_request}
 
       {%{"id" => id}, tools} ->
-        {:ok, %Step{record: %{record | pending_tools: tools}} |> respond(id, reply) |> number()}
+        {:ok, %Step{link: %{link | pending_tools: tools}} |> respond(id, reply) |> number()}
     end
   end
 
@@ -88,9 +88,9 @@ defmodule Matara.Execution.Acp do
 
   def permission(_params), do: :cancelled
 
-  def restarted(%AcpLink{} = record, stops) do
+  def restarted(%AcpLink{} = link, stops) do
     %{
-      record
+      link
       | handshake_state: :not_started,
         turns: 0,
         sent: 0,
@@ -103,12 +103,12 @@ defmodule Matara.Execution.Acp do
         resumable: false,
         system_in_prompt: false,
         session_capabilities: %{},
-        generation: record.generation + 1
+        generation: link.generation + 1
     }
   end
 
-  def restart_allowed(%AcpLink{} = record, now) do
-    stops = Enum.filter(record.stops, &(now - &1 < @stop_window))
+  def restart_allowed(%AcpLink{} = link, now) do
+    stops = Enum.filter(link.stops, &(now - &1 < @stop_window))
     if length(stops) >= @max_stops, do: {:error, :too_many_stops}, else: {:ok, stops}
   end
 
@@ -128,8 +128,8 @@ defmodule Matara.Execution.Acp do
     do: answered(step, id, {:error, error}, context)
 
   defp handle_message(step, %Request{id: id, method: "mcp/message", params: params}, _context) do
-    key = "#{step.record.generation}:#{id}"
-    tools = Map.put(step.record.pending_tools, key, %{"id" => id, "params" => params})
+    key = "#{step.link.generation}:#{id}"
+    tools = Map.put(step.link.pending_tools, key, %{"id" => id, "params" => params})
     step |> put(pending_tools: tools) |> effect({:tool_request, key, params})
   end
 
@@ -153,7 +153,7 @@ defmodule Matara.Execution.Acp do
 
   defp handle_message(step, %Notification{}, _context), do: step
 
-  defp answered(%Step{record: %{request_id: id, request_kind: kind}} = step, id, outcome, context)
+  defp answered(%Step{link: %{request_id: id, request_kind: kind}} = step, id, outcome, context)
        when not is_nil(id),
        do: step |> put(request_id: nil, request_kind: nil) |> on_answer(kind, outcome, context)
 
@@ -176,7 +176,7 @@ defmodule Matara.Execution.Acp do
     do: fail(step, {:rpc, :initialize, :invalid})
 
   defp on_answer(step, :session, {:ok, result}, context) do
-    session_id = result["sessionId"] || step.record.session_id
+    session_id = result["sessionId"] || step.link.session_id
 
     if is_binary(session_id) do
       step
@@ -211,21 +211,21 @@ defmodule Matara.Execution.Acp do
   defp on_answer(step, kind, {:ok, _other}, _context), do: fail(step, {:rpc, kind, :invalid})
 
   defp begin_session(step, context) do
-    record = step.record
+    link = step.link
     mcp = [%{type: "acp", name: @server, serverId: @server}]
 
-    if record.generation > 0 and record.resumable and is_binary(record.session_id) do
+    if link.generation > 0 and link.resumable and is_binary(link.session_id) do
       request(
         step,
         "session/resume",
-        %{sessionId: record.session_id, cwd: @cwd, mcpServers: mcp},
+        %{sessionId: link.session_id, cwd: @cwd, mcpServers: mcp},
         :session
       )
     else
       {params, prepend} =
         SessionSettings.new_session_request(
           %SessionSettings{system_prompt: context.system},
-          record.session_capabilities,
+          link.session_capabilities,
           %{cwd: @cwd, mcpServers: mcp}
         )
 
@@ -246,7 +246,7 @@ defmodule Matara.Execution.Acp do
   end
 
   defp select_model(step, nil, model) do
-    params = %{sessionId: step.record.session_id, configId: "model", type: "select", value: model}
+    params = %{sessionId: step.link.session_id, configId: "model", type: "select", value: model}
     request(step, "session/set_config_option", params, :configure)
   end
 
@@ -255,7 +255,7 @@ defmodule Matara.Execution.Acp do
 
     if option && offered?(option["options"], model) do
       params = %{
-        sessionId: step.record.session_id,
+        sessionId: step.link.session_id,
         configId: option["id"],
         type: "select",
         value: model
@@ -291,8 +291,8 @@ defmodule Matara.Execution.Acp do
       step,
       {:ready,
        %{
-         prepend_system?: step.record.system_in_prompt,
-         reported: step.record.reported_nano
+         prepend_system?: step.link.system_in_prompt,
+         reported: step.link.reported_nano
        }}
     )
   end
@@ -300,7 +300,7 @@ defmodule Matara.Execution.Acp do
   defp fail(step, reason), do: effect(step, {:failed, reason})
 
   defp request(step, method, params, kind) do
-    id = step.record.next_request
+    id = step.link.next_request
     line = JSONRPC.encode(%Request{id: id, method: method, params: params})
 
     step
@@ -329,10 +329,10 @@ defmodule Matara.Execution.Acp do
 
   defp queue(step, line), do: %{step | out: [line | step.out]}
   defp effect(step, effect), do: %{step | effects: [effect | step.effects]}
-  defp put(step, changes), do: %{step | record: struct(step.record, changes)}
+  defp put(step, changes), do: %{step | link: struct(step.link, changes)}
 
-  defp number(%Step{record: record, out: out, effects: effects}) do
-    {record, numbered} = Numbering.number(record, Enum.reverse(out))
-    %Step{record: record, out: numbered, effects: Enum.reverse(effects)}
+  defp number(%Step{link: link, out: out, effects: effects}) do
+    {link, numbered} = MessageNumbers.number(link, Enum.reverse(out))
+    %Step{link: link, out: numbered, effects: Enum.reverse(effects)}
   end
 end

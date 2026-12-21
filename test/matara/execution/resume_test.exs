@@ -82,7 +82,7 @@ defmodule Matara.Execution.ResumeTest do
       }
     )
 
-    Dispatcher.sweep(ctx.options)
+    Dispatcher.resync(ctx.options)
 
     wb = to_string(wb)
     assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}
@@ -108,7 +108,7 @@ defmodule Matara.Execution.ResumeTest do
     {_agent, _provider} =
       start_agent(ctx, script: %{"workbench/list" => {:ok, %{"workbenches" => []}}})
 
-    Dispatcher.sweep(ctx.options)
+    Dispatcher.resync(ctx.options)
 
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => created}}
     assert created != to_string(gone)

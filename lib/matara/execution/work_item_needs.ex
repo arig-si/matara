@@ -1,4 +1,4 @@
-defmodule Matara.Execution.Candidates do
+defmodule Matara.Execution.WorkItemNeeds do
   @moduledoc "What Execution reads about a Work Item before it places it."
 
   alias Matara.Access.Scope
@@ -8,7 +8,7 @@ defmodule Matara.Execution.Candidates do
   alias Matara.Work
   alias Matara.WorkbenchProviders
 
-  defmodule Candidate do
+  defmodule Need do
     @moduledoc false
     @enforce_keys [:work_item_id, :item, :requires, :floor_id, :granted, :harness, :settings]
     defstruct @enforce_keys
@@ -22,7 +22,7 @@ defmodule Matara.Execution.Candidates do
       floor_id = Revisions.station_launch_details([item.station_id])[item.station_id].floor_id
 
       {:ok,
-       %Candidate{
+       %Need{
          work_item_id: work_item_id,
          item: item,
          requires: Station.required_labels(station),

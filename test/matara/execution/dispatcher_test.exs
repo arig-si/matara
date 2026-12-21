@@ -37,7 +37,7 @@ defmodule Matara.Execution.DispatcherTest do
     assert {:error, :not_found} = Execution.explain_wait(@owner, id, ctx.options)
   end
 
-  test "a running Work Item nobody woke the Dispatcher for is placed by its next sweep", ctx do
+  test "a running Work Item nobody woke the Dispatcher for is placed by its next resync", ctx do
     id = work_item(ctx.provider)
     {_agent, _provider} = start_agent(ctx, [])
     Dispatcher.settle(ctx.options)

@@ -11,7 +11,7 @@ defmodule Matara.ExecutionFixtures do
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
-  alias Matara.Execution.Options
+  alias Matara.Execution.TreeConfig
   alias Matara.Execution.WorkerScope
   alias Matara.Revisions
   alias Matara.Work
@@ -66,7 +66,7 @@ defmodule Matara.ExecutionFixtures do
   end
 
   def setup_execution(overrides \\ []) do
-    options = Options.unique(Keyword.merge([callers: [self()]], overrides))
+    options = unique_tree_config(Keyword.merge([callers: [self()]], overrides))
     start_supervised!({Matara.Execution.Supervisor, options})
 
     port = ScriptedWorkbenchProvider.start_server!()
@@ -77,6 +77,22 @@ defmodule Matara.ExecutionFixtures do
 
     WorkbenchProviders.subscribe_to_workbench_provider(provider.id)
     %{options: options, port: port, provider: provider, token: token}
+  end
+
+  defp unique_tree_config(overrides) do
+    n = System.unique_integer([:positive])
+    name = fn part -> :"execution_#{part}_#{n}" end
+
+    names = [
+      supervisor: name.(:supervisor),
+      registry: name.(:registry),
+      tasks: name.(:tasks),
+      workers: name.(:workers),
+      dispatcher: name.(:dispatcher),
+      waiting: name.(:waiting)
+    ]
+
+    TreeConfig.default(Keyword.merge(names, overrides))
   end
 
   def shutdown_workers(options) do

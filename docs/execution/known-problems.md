@@ -38,9 +38,9 @@ When an agent ends a *Turn* while its *Work Item* still needs work and nothing n
 
 Matara keeps every message it sent an agent in its retransmission buffer, in its database, until the next `agent/attach`, because that is the only point where the protocol tells it what the provider received. On a connection that never drops, this grows for the whole run. Closing it needs the protocol to acknowledge messages outside `agent/attach`.
 
-## The Dispatcher retries and sweeps on a timer
+## The Dispatcher retries and resyncs on a timer
 
-The Dispatcher can be woken by a *Work* event before Work's read model has the *Work Item*, so it retries on a timer and sweeps all running *Work Items* periodically. The cause is the wake-up arriving too early; the timer is a net under it. Closing it means waking the Dispatcher only once the read model has caught up.
+The Dispatcher can be woken by a *Work* event before Work's read model has the *Work Item*, so it retries on a timer and resyncs all running *Work Items* periodically. The cause is the wake-up arriving too early; the timer is a net under it. Closing it means waking the Dispatcher only once the read model has caught up.
 
 ## The Worker is recorded with the old runner principal
 

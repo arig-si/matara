@@ -4,7 +4,7 @@ defmodule Matara.Execution do
 
   alias Matara.Access.Scope
   alias Matara.Execution.Dispatcher
-  alias Matara.Execution.Options
+  alias Matara.Execution.TreeConfig
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkItemEvents
 
@@ -29,7 +29,7 @@ defmodule Matara.Execution do
 
   defdelegate unsubscribe_work_item(work_item_id), to: WorkItemEvents, as: :unsubscribe
 
-  def explain_wait(scope, work_item_id, options \\ Options.default()) do
+  def explain_wait(scope, work_item_id, options \\ TreeConfig.default()) do
     with :ok <- Bodyguard.permit(__MODULE__, :read_workbenches, scope) do
       case Dispatcher.explain_wait(options, work_item_id) do
         {:ok, reason} -> {:ok, reason}
@@ -38,6 +38,6 @@ defmodule Matara.Execution do
     end
   end
 
-  def ensure_work_item(work_item_id, options \\ Options.default()),
+  def ensure_work_item(work_item_id, options \\ TreeConfig.default()),
     do: Dispatcher.ensure(options, work_item_id)
 end

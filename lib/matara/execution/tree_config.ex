@@ -1,4 +1,4 @@
-defmodule Matara.Execution.Options do
+defmodule Matara.Execution.TreeConfig do
   @moduledoc "Where an Execution tree finds its parts, and how patient it is. It is passed to every process of the tree, so a test can run a tree of its own."
 
   defmodule Timings do
@@ -15,7 +15,7 @@ defmodule Matara.Execution.Options do
       :turn_retry,
       :poll,
       :fast_poll,
-      :sweep,
+      :resync,
       :backoff
     ]
     defstruct @enforce_keys
@@ -43,24 +43,6 @@ defmodule Matara.Execution.Options do
       workers: Matara.Execution.WorkerSupervisor,
       dispatcher: Matara.Execution.Dispatcher,
       waiting: :execution_waiting,
-      mcp_server: Keyword.fetch!(config(), :mcp_server),
-      timings: timings_from_env()
-    }
-
-    apply_overrides(base, overrides)
-  end
-
-  def unique(overrides \\ []) do
-    n = System.unique_integer([:positive])
-    name = fn part -> :"execution_#{part}_#{n}" end
-
-    base = %__MODULE__{
-      supervisor: name.(:supervisor),
-      registry: name.(:registry),
-      tasks: name.(:tasks),
-      workers: name.(:workers),
-      dispatcher: name.(:dispatcher),
-      waiting: name.(:waiting),
       mcp_server: Keyword.fetch!(config(), :mcp_server),
       timings: timings_from_env()
     }

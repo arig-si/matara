@@ -3,11 +3,11 @@ defmodule Matara.WorkSubscribers do
 
   alias Matara.EventStore
   alias Matara.Execution.EventHandlers.WorkItemWakeups
-  alias Matara.Execution.Options
+  alias Matara.Execution.TreeConfig
   alias Matara.Runtime.EventHandlers
   alias Matara.Work.Projections
 
-  def all(options \\ Options.default()) do
+  def all(options \\ TreeConfig.default()) do
     [
       Projections.Asks.projection(),
       Projections.Attachments.projection(),

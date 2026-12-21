@@ -3087,7 +3087,7 @@ components:
                   readOnly: true
                   required:
                     - requires
-                  title: WorkbenchRequirementsResponse
+                  title: WorkbenchSpecResponse
                   type: object
                   x-order:
                     - requires
