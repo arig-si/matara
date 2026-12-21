@@ -18,8 +18,16 @@ defmodule Matara.Runtime.UseCases.RunsTest do
   alias Matara.Ids
   alias Matara.Revisions
   alias Matara.Runtime
+  alias Matara.Runtime.EventHandlers.ClearedBlockers
+  alias Matara.Runtime.RunStream
   alias Matara.Runtime.Views.CurrentRun
+  alias Matara.Runtime.Views.Run
+  alias Matara.Runtime.WorkItemRuns
+  alias Matara.Work
+  alias Matara.Work.Projections
+  alias Matara.Work.Views.Blocker
   alias Matara.Work.Views.WorkItem
+  alias Matara.WorkSubscribers
 
   @identifier "com.example.tickets"
   @station_data %{"queues" => ["billing"]}
@@ -106,7 +114,120 @@ defmodule Matara.Runtime.UseCases.RunsTest do
     }
   end
 
+  defp runs_tree(ctx) do
+    %{owner: owner, member: member} = ctx
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Run tree"})
+    {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
+
+    station = fn name, group_id ->
+      {:ok, station} =
+        ByID.create_station(owner, floor.default_revision_id, %{
+          "group_id" => group_id,
+          "name" => name
+        })
+
+      station
+    end
+
+    {:ok, packing} =
+      ByID.create_group(owner, floor.default_revision_id, %{
+        "name" => "packing",
+        "parent_group_id" => group.id,
+        "position" => 1
+      })
+
+    lead = station.("lead", group.id)
+    {packer, wrapper} = {station.("packer", packing.id), station.("wrapper", packing.id)}
+
+    {:ok, _} =
+      ByID.update_group(owner, packing.id, %{
+        "root_station_id" => packer.id,
+        "position" => 1
+      })
+
+    {:ok, submitted, _version} =
+      submit_work_order(member, %{
+        "floor_id" => floor.id,
+        "title" => "Delivery",
+        "request" => "Prepare the delivery",
+        "budget_nano" => 100
+      })
+
+    root = to_string(submitted.root_work_item_id)
+    supplier = worker_scope(root)
+
+    {:ok, work_order, _version} =
+      create_child_work_item(supplier, root, %{
+        "title" => "Packing",
+        "request" => "Pack it",
+        "budget_nano" => 40,
+        "supplier" => "packer"
+      })
+
+    child = to_string(hd(work_order.work_items[submitted.root_work_item_id].child_ids))
+    packer_runner = worker_scope(child)
+
+    {:ok, work_order, _version} =
+      create_child_work_item(packer_runner, child, %{
+        "title" => "Wrapping",
+        "request" => "Wrap it",
+        "budget_nano" => 10,
+        "supplier" => "wrapper"
+      })
+
+    {:ok, child_id} = Ids.parse_work_item_id(child)
+    grandchild = to_string(hd(work_order.work_items[child_id].child_ids))
+
+    subscribers = [
+      Projections.Inbox.projection(),
+      Matara.Runtime.EventHandlers.RaisedBlockers.event_handler(),
+      ClearedBlockers.event_handler()
+    ]
+
+    %{
+      floor: floor,
+      subscribers: subscribers,
+      root: root,
+      child: child,
+      grandchild: grandchild,
+      supplier: supplier,
+      packer_runner: packer_runner,
+      wrapper: worker_scope(grandchild),
+      stations: %{lead: lead, packer: packer, wrapper: wrapper}
+    }
+  end
+
   defp row(id), do: Repo.get(CurrentRun, id)
+
+  defp settle(ctx), do: WorkSubscribers.run(ctx.subscribers)
+
+  defp runs(ctx) do
+    settle(ctx)
+    {:ok, %{data: runs}} = Runtime.list_runs(Scope.system(), ctx.floor.id, %{})
+    Map.new(runs, &{&1.work_item_id, &1})
+  end
+
+  defp desired_state(runs, id), do: Map.take(runs[id].desired_state, ~w(value reason detail))
+
+  defp running, do: %{"value" => "running", "reason" => nil, "detail" => nil}
+  defp budget, do: %{"value" => "idle", "reason" => "budget", "detail" => nil}
+
+  defp crash(id, crashes),
+    do:
+      Runtime.report_state(Scope.system(), id, %{
+        "value" => "crashed",
+        "crashes" => crashes,
+        "run" => 0
+      })
+
+  defp report_state(ctx, attrs), do: Runtime.report_state(Scope.system(), ctx.root, attrs)
+
+  defp stream_version(id) do
+    {:ok, recorded} = EventStore.read(to_string(id))
+    length(recorded)
+  end
+
+  defp open_blockers(ctx), do: Repo.all(Blocker.open(where(Blocker, work_item_id: ^ctx.root)))
 
   defp running(ctx, run),
     do: Runtime.report_state(Scope.system(), ctx.root, %{"value" => "running", "run" => run})
@@ -348,6 +469,103 @@ defmodule Matara.Runtime.UseCases.RunsTest do
     end
   end
 
+  describe "list_runs/3" do
+    setup :runs_tree
+
+    test "lists the Runs of a Floor with their desired state and state", ctx do
+      {:ok, _} =
+        Runtime.report_state(Scope.system(), ctx.child, %{"value" => "running", "run" => 0})
+
+      runs = runs(ctx)
+
+      assert runs |> Map.keys() |> Enum.sort() == Enum.sort([ctx.root, ctx.child, ctx.grandchild])
+
+      assert %Run{
+               station_id: station_id,
+               desired_state: %{"value" => "running", "run" => 0, "since" => since},
+               state: %{"value" => "running", "run" => 0}
+             } = runs[ctx.child]
+
+      assert station_id == ctx.stations.packer.id
+      assert {:ok, _at, 0} = DateTime.from_iso8601(since)
+      assert runs[ctx.root].state == nil
+
+      {:ok, other} = CrossContext.create_floor(ctx.owner, %{"name" => "Elsewhere"})
+
+      assert {:ok, %{data: [], next_after: nil}} =
+               Runtime.list_runs(Scope.system(), other.id, %{})
+    end
+
+    test "pages the Runs by Work Item", ctx do
+      settle(ctx)
+      ids = Enum.sort([ctx.root, ctx.child, ctx.grandchild])
+
+      assert {:ok, %{data: [first, second], next_after: after_id}} =
+               Runtime.list_runs(Scope.system(), ctx.floor.id, %{"limit" => 2})
+
+      assert {:ok, %{data: [third], next_after: nil}} =
+               Runtime.list_runs(Scope.system(), ctx.floor.id, %{
+                 "limit" => 2,
+                 "after" => after_id
+               })
+
+      assert Enum.map([first, second, third], & &1.work_item_id) == ids
+    end
+
+    test "lists the Runs only of a Floor that exists" do
+      assert {:error, :not_found} = Runtime.list_runs(Scope.system(), Ecto.UUID.generate(), %{})
+    end
+
+    test "a paused Work Item holds only its own runner", ctx do
+      {:ok, _, _version} =
+        commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "OK"})
+
+      {:ok, _, _version} = report_spend(ctx.packer_runner, ctx.child, %{"amount_nano" => 40})
+      runs = runs(ctx)
+
+      assert desired_state(runs, ctx.child) == budget()
+      assert desired_state(runs, ctx.grandchild) == running()
+      assert desired_state(runs, ctx.root) == running()
+
+      {:ok, _} =
+        Runtime.report_state(Scope.system(), ctx.grandchild, %{"value" => "running", "run" => 0})
+
+      {:ok, _, _version} =
+        cancel_work_item(ctx.packer_runner, ctx.grandchild, %{"reason" => "Not needed"})
+
+      runs = runs(ctx)
+      assert runs[ctx.grandchild].desired_state["value"] == "stopped"
+
+      {:ok, _, _version} = change_budget(ctx.supplier, ctx.child, %{"delta_nano" => 10})
+      assert desired_state(runs(ctx), ctx.child) == running()
+    end
+
+    test "a blocked runner's Run is desired idle and its customer is told, until a retry", ctx do
+      {:ok, _} = post_ask(ctx.packer_runner, ctx.child, %{"text" => "Which box?", "wait" => true})
+      for crashes <- 1..3, do: {:ok, _} = crash(ctx.child, crashes)
+      runs = runs(ctx)
+
+      assert desired_state(runs, ctx.child) == %{
+               "value" => "idle",
+               "reason" => "held_crashes",
+               "detail" => "crashed 3 times in a row"
+             }
+
+      assert {:ok, %{entries: [ask, blocked]}} = Work.list_unread_entries(ctx.supplier, ctx.root)
+      assert ask.text =~ "Which box?"
+
+      assert blocked.text =~
+               "The Worker of Work Item #{ctx.child} is blocked (crashes), and it raised a Blocker"
+
+      {:ok, _, _version} = Runtime.retry_runner(ctx.owner, ctx.child, %{"reason" => "Fixed"})
+
+      assert desired_state(runs(ctx), ctx.child) == running()
+
+      {:ok, _} = Work.mark_entries_read(ctx.supplier, ctx.root, blocked.position)
+      assert {:ok, %{entries: []}} = Work.list_unread_entries(ctx.supplier, ctx.root)
+    end
+  end
+
   describe "get_current_run!/2" do
     test "derives the current Run of a Work Item", ctx do
       item = ctx.root
@@ -574,6 +792,70 @@ defmodule Matara.Runtime.UseCases.RunsTest do
                })
 
       assert Runtime.setup_output(%{runner | setup_output_ciphertext: "corrupt"}) == nil
+    end
+  end
+
+  describe "retry_runner/3" do
+    setup :assigned_work_order
+
+    test "a retry after an incompatible image clears the Blocker and starts a new Run", ctx do
+      assert {:ok, %CurrentRun{blocker: %{"reason" => "image_incompatible"}}} =
+               report_state(ctx, %{
+                 "value" => "image_incompatible",
+                 "run" => 1,
+                 "reason" => "no arm64"
+               })
+
+      settle(ctx)
+
+      assert {:error, {:forbidden, _}} =
+               Runtime.retry_runner(stranger_scope(ctx.root), ctx.root, %{})
+
+      assert {:ok, _, _version} =
+               Runtime.retry_runner(ctx.member, ctx.root, %{"reason" => "Rebuilt the image"})
+
+      settle(ctx)
+
+      assert open_blockers(ctx) == []
+      assert %CurrentRun{blocker: nil, run: 2} = row(ctx.root)
+
+      version = stream_version(ctx.root)
+
+      WorkSubscribers.run([ClearedBlockers.event_handler()])
+      assert stream_version(ctx.root) == version
+
+      assert %WorkItemRuns{blocker: nil, run: 2} =
+               RunStream.rebuild(ctx.work_order.root_work_item_id)
+
+      assert {:error, :conflict} =
+               Runtime.report_heartbeat(Scope.system(), ctx.root, %{"run" => 1})
+
+      assert {:error, {:rule, "Work Item #{ctx.root} has no Blocker from the Runtime to retry."}} ==
+               Runtime.retry_runner(ctx.owner, ctx.root, %{})
+    end
+
+    test "a retry after a runner gave up starts a new Run that reports of the old one cannot change",
+         ctx do
+      report = %{"status" => "gave_up", "reason" => "stuck", "run" => 1}
+      assert {:ok, _} = running(ctx, 1)
+      assert {:ok, _} = Runtime.report_session(Scope.system(), ctx.root, report)
+      settle(ctx)
+
+      assert {:ok, _, _version} = Runtime.retry_runner(ctx.member, ctx.root, %{})
+      settle(ctx)
+
+      assert %CurrentRun{blocker: nil, run: 2, state: %{"run" => 1}, session: %{"run" => 1}} =
+               retried = row(ctx.root)
+
+      assert {:error, :conflict} = Runtime.report_session(Scope.system(), ctx.root, report)
+      assert {:error, :conflict} = running(ctx, 1)
+
+      assert {:error, :conflict} =
+               Runtime.report_heartbeat(Scope.system(), ctx.root, %{"run" => 1})
+
+      settle(ctx)
+      assert row(ctx.root) == retried
+      assert open_blockers(ctx) == []
     end
   end
 
