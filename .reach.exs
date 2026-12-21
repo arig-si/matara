@@ -232,6 +232,19 @@
       "Matara.Runtime.Watch",
       "Matara.Runtime.Workers.*"
     ],
+    execution_domain: [
+      "Matara.Execution.Workbench",
+      "Matara.Execution.Placement"
+    ],
+    execution_app: [
+      "Matara.Execution",
+      "Matara.Execution.Supervisor",
+      "Matara.Execution.Dispatcher",
+      "Matara.Execution.LlmWorker",
+      "Matara.Execution.Workbenches",
+      "Matara.Execution.WorkerScope",
+      "Matara.Execution.EventHandlers.*"
+    ],
     cross_context: [
       "Matara.CrossContext",
       "Matara.CrossContext.HardDeleteFloor",
@@ -334,6 +347,23 @@
         :work_app,
         :runtime_domain
       ],
+      execution_domain: [:shared_domain, :workbench_providers_domain],
+      execution_app: [
+        :event_sourcing,
+        :shared_domain,
+        :infrastructure,
+        :event_store,
+        :access_domain,
+        :floors_app,
+        :revisions_domain,
+        :revisions_app,
+        :work_domain,
+        :work_app,
+        :runtime_domain,
+        :workbench_providers_domain,
+        :workbench_providers_app,
+        :execution_domain
+      ],
       cross_context: [
         :shared_domain,
         :infrastructure,
@@ -380,6 +410,7 @@
         :floors_app,
         :work_app,
         :runtime_app,
+        :execution_app,
         :web
       ]
     ]
