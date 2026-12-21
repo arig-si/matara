@@ -1,6 +1,8 @@
 defmodule Matara.Work.UseCases.WorkOrdersTest do
   use Matara.DataCase, async: true
 
+  import Matara.AttachmentsFixtures
+
   alias Ecto.Query.CastError
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
@@ -11,6 +13,7 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
   alias Matara.Revisions
   alias Matara.Revisions.Revision
   alias Matara.Work
+  alias Matara.Work.Events.Attachment
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
@@ -351,4 +354,45 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
                submit(ctx, %{"profile" => "missing"})
     end
   end
+
+  describe "submit_work_order/3 with attachments" do
+    @describetag :tmp_dir
+    setup :attachments_floor
+
+    test "keeps references to what the member attached", ctx do
+      {work_order, root, _supplier} = submit_attached(ctx)
+
+      assert [_, _, %WorkItemCreated{attachments: attachments}] = stored_events(work_order)
+
+      assert attachments == [
+               %Attachment{label: "Address", file_sha256: ctx.input},
+               %Attachment{label: "Map", url: "https://example.com/map"}
+             ]
+
+      assert attachment_rows(root) == [
+               {"input", 1, "Address", nil, ctx.input},
+               {"input", 1, "Map", "https://example.com/map", nil}
+             ]
+    end
+
+    test "refuses a File that is not on the Floor and keeps the Revision unfrozen", ctx do
+      attrs = Map.put(ctx.attrs, "attachments", [%{"label" => "X", "file_sha256" => digest()}])
+
+      assert {:error, changeset} = Work.submit_work_order(ctx.member, attrs)
+
+      assert %{attachments: ["must be the SHA-256 digest of a File you can attach"]} =
+               errors_on(changeset)
+
+      refute Repo.get!(Revision, ctx.floor.default_revision_id).frozen
+    end
+
+    test "refuses attachments of the wrong shape", ctx do
+      attrs = Map.put(ctx.attrs, "attachments", [%{"label" => "X"}])
+
+      assert {:error, changeset} = Work.submit_work_order(ctx.member, attrs)
+      assert %{attachments: ["must specify either url or file_sha256"]} = errors_on(changeset)
+    end
+  end
+
+  defp digest, do: String.duplicate("f", 64)
 end
