@@ -471,6 +471,8 @@
          "Matara.WorkbenchProviders.Offer",
          "Matara.WorkbenchProviders.Workbench",
          "Matara.WorkbenchProviders.ProviderError",
+         "Matara.Execution.Workbench",
+         "Matara.Execution.Placement",
          "Matara.Work.WorkOrder",
          "Matara.Work.WorkOrder.*",
          "Matara.Work.Events.*",
@@ -511,7 +513,15 @@
          "Matara.Revisions.*.*",
          "Matara.Repositories.*.*",
          "Matara.Work.*.*",
-         "Matara.Runtime.*.*"
+         "Matara.Runtime.*.*",
+         "Matara.Execution.*.*"
+       ]},
+      {["Matara.Execution", "Matara.Execution.*"],
+       [
+         "Matara.Work.*.*",
+         "Matara.Revisions.*.*",
+         "Matara.Floors.*.*",
+         "Matara.WorkbenchProviders.*.*"
        ]},
       {["Matara.Runtime", "Matara.Runtime.*"],
        [

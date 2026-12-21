@@ -19,6 +19,7 @@ defmodule Matara.Execution.LlmWorker do
   def init(args) do
     Process.flag(:trap_exit, true)
     WorkbenchProviders.subscribe_to_workbench_provider(args.provider_id)
+    WorkbenchProviders.subscribe_to_workbench_provider_deletion(args.provider_id)
 
     state =
       Map.merge(args, %{stage: :creating, session: nil, received: 0, sent: 0, outbox: %{}})
@@ -94,6 +95,12 @@ defmodule Matara.Execution.LlmWorker do
 
   def handle_info({:workbench_provider, _id, :connected}, %{stage: stage} = state)
       when stage in [:creating, :resuming], do: resume(state)
+
+  def handle_info(:workbench_provider_deleted, state) do
+    stop_session(state)
+    Workbenches.delete(state.workbench_id)
+    {:stop, {:shutdown, :provider_deleted}, state}
+  end
 
   def handle_info(:retry_resume, %{stage: stage} = state) when stage in [:creating, :resuming],
     do: resume(state)
