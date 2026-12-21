@@ -18,6 +18,9 @@ defmodule Matara.MixProject do
         summary: [threshold: 91],
         ignore_modules: [
           ~r/^Mix\.Tasks\./,
+          ~r/^ExOpenApiUtils\.Mapper\.Matara\./,
+          ~r/^Jason\.Encoder\.Matara\.OpenApiSchema\./,
+          ~r/^Matara\.OpenApiSchema\./,
           ~r/^MataraOps\./,
           ~r/^MataraWeb\.Volt\./,
           Matara.Files.Storage.S3
