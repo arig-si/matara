@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Reads the total from the output of `mix test --cover` and writes the one-line
+# summary to stdout. The baseline file, when it exists, holds main's total.
+set -euo pipefail
+
+log=${1:?usage: coverage-summary <test-log> [main-total-file] [total-out-file]}
+baseline=${2:-/dev/null}
+out=${3:-/dev/null}
+
+total=$(sed -nE 's/^\|? *([0-9.]+)% \| Total.*/\1/p' "$log" | tail -n1)
+if [ -z "$total" ]; then
+  echo "No coverage total in $log" >&2
+  exit 1
+fi
+
+echo "$total" >"$out"
+
+threshold=$(sed -nE 's/.*threshold: *([0-9.]+).*/\1/p' mix.exs | head -n1)
+main=""
+if [ -f "$baseline" ]; then main=$(tr -d "[:space:]" <"$baseline"); fi
+
+line="Coverage ${total}%"
+if [ -n "$main" ]; then
+  delta=$(awk -v a="$total" -v b="$main" 'BEGIN { printf "%+.1f", a - b }')
+  line="$line (main ${main}%, ${delta})"
+fi
+if [ -n "$threshold" ]; then
+  line="$line · threshold ${threshold}%"
+fi
+
+echo "$line"
