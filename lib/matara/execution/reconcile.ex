@@ -3,6 +3,7 @@ defmodule Matara.Execution.Reconcile do
 
   alias Matara.Access.Scope
   alias Matara.Execution.Candidates
+  alias Matara.Execution.Dispatcher
   alias Matara.Execution.Options
   alias Matara.Execution.Telemetry
   alias Matara.Execution.Workbenches
@@ -19,14 +20,27 @@ defmodule Matara.Execution.Reconcile do
       end
     end
 
-    for row <- Workbenches.list_for_provider(provider_id), idle?(options, row) do
-      with :ok <- destroy(provider_id, to_string(row.id)) do
-        Workbenches.delete(row.id)
-        announce(options, to_string(row.id))
-      end
-    end
+    for row <- Workbenches.list_for_provider(provider_id),
+        do: release_idle(options, provider_id, row)
 
     :ok
+  end
+
+  defp release_idle(options, provider_id, row) do
+    work_item_id = to_string(row.work_item_id)
+
+    if Dispatcher.hold(options, work_item_id) == :ok do
+      try do
+        if Candidates.fetch(work_item_id) == :unwanted do
+          with :ok <- destroy(provider_id, to_string(row.id)) do
+            Workbenches.delete(row.id)
+            announce(options, to_string(row.id))
+          end
+        end
+      after
+        Dispatcher.release(options, work_item_id)
+      end
+    end
   end
 
   defp list(provider_id),
@@ -61,11 +75,4 @@ defmodule Matara.Execution.Reconcile do
 
   defp recorded?(workbench_id, provider_id),
     do: Enum.any?(Workbenches.list_for_provider(provider_id), &(to_string(&1.id) == workbench_id))
-
-  defp idle?(options, row) do
-    work_item_id = to_string(row.work_item_id)
-
-    Registry.lookup(options.registry, work_item_id) == [] and
-      Candidates.fetch(work_item_id) == :unwanted
-  end
 end

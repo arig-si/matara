@@ -23,15 +23,27 @@ defmodule Matara.Execution.NoAnswerTest do
     assert [%{reason: "workbench_failed"}] = blockers(ctx, id)
   end
 
-  test "a provider silent on agent/start is asked three times, then the Work Item is blocked",
-       ctx do
+  test "a provider silent on agent/start is asked again and never blocked on", ctx do
     id = work_item(ctx.provider)
     {_agent, provider} = start_agent(ctx, script: %{"agent/start" => :no_answer})
     Execution.ensure_work_item(id, ctx.options)
-    make_ready(ctx, provider)
+    wb = make_ready(ctx, provider)
 
-    for _ <- 1..3, do: assert_receive({:from_matara, "agent/start", _}, 2_000)
-    assert_receive {:execution, :worker, :blocker_raised, %{work_item_id: ^id}}, 3_000
-    assert [%{reason: "agent_start_failed"}] = blockers(ctx, id)
+    for _ <- 1..5, do: assert_receive({:from_matara, "agent/start", _}, 2_000)
+    refute_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
+    assert [] = blockers(ctx, id)
+  end
+
+  test "a Work Item cancelled while its Workbench is not ready is closed", ctx do
+    id = work_item(ctx.provider)
+    {_agent, _provider} = start_agent(ctx, [])
+    Execution.ensure_work_item(id, ctx.options)
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}, 2_000
+    Matara.WorkSubscribers.run(Matara.WorkSubscribers.all(ctx.options))
+    member = Matara.Accounts.scope_for_user(Matara.AcceptanceFixtures.user(:member))
+    Matara.WorkFixtures.cancel_work_item(member, id, %{})
+
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
+    assert [] = blockers(ctx, id)
   end
 end

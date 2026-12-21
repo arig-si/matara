@@ -19,6 +19,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
                          )
 
   @call_timeout_ms 15_000
+  @abandon_ms to_timeout(minute: 10)
   @offers_retry_ms Application.compile_env(:matara, :workbench_provider_offers_retry_ms, 5_000)
 
   @protocol_error 1002
@@ -71,6 +72,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
   def handle_info({:provider_call, from, command}, state) when is_reference(from) do
     case build_request(command, from, state) do
       {:ok, frame, state} ->
+        Process.send_after(self(), {:call_timeout, state.next_id - 1}, @abandon_ms)
         send(from, {from, :accepted})
         {:push, frame, state}
 
