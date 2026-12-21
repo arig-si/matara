@@ -7,6 +7,7 @@ defmodule MataraWeb.Volt.Build do
   alias MataraWeb.Volt.Build.LucideIcons
   alias MataraWeb.Volt.Build.ServerResolve
   alias MataraWeb.Volt.Build.SvelteModules
+  alias Volt.Plugin.Svelte
 
   @outdir "priv/svelte"
   @staging Path.join(@outdir, "next")
@@ -14,6 +15,7 @@ defmodule MataraWeb.Volt.Build do
   def server_bundle_path, do: Application.app_dir(:matara, Path.join(@outdir, "server.js"))
 
   def build do
+    prepare_runtimes()
     browser = Task.async(&Volt.build/0)
     server_result = stage_server_bundle()
 
@@ -32,6 +34,11 @@ defmodule MataraWeb.Volt.Build do
     end
   after
     File.rm_rf!(@staging)
+  end
+
+  defp prepare_runtimes do
+    {:ok, _} = Svelte.compile("prepare.svelte", "", [])
+    {:ok, _} = SvelteModules.compile("prepare.svelte.js", "", [], [])
   end
 
   defp publish_server_bundle do
@@ -61,7 +68,7 @@ defmodule MataraWeb.Volt.Build do
       plugins: [
         LucideIcons,
         ServerResolve,
-        {Volt.Plugin.Svelte, generate: :server, css: component_css()},
+        {Svelte, generate: :server, css: component_css()},
         {SvelteModules, generate: :server}
       ]
     )

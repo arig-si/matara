@@ -1,10 +1,11 @@
-defmodule Matara.Revisions.StationsTest do
+defmodule Matara.Revisions.UseCases.StationsTest do
   use Matara.DataCase, async: true
 
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
   alias Matara.CrossContext
   alias Matara.Floors
+  alias Matara.Ids
   alias Matara.Revisions
 
   @crm %{
@@ -381,6 +382,20 @@ defmodule Matara.Revisions.StationsTest do
 
       assert {:ok, %{data: [%{name: "crm-token", set: true}]}} =
                Revisions.list_secret_references(ctx.owner, fork.id, %{})
+    end
+  end
+
+  describe "get_station!/2" do
+    test "refuses a Runner", ctx do
+      {:ok, station} = Revisions.create_station(ctx.owner, ctx.attrs)
+      runner = stranger_scope(Ids.new_work_item_id())
+
+      error =
+        assert_raise Bodyguard.NotAuthorizedError, fn ->
+          Revisions.get_station!(runner, station.id)
+        end
+
+      assert error.reason == {:error, {:forbidden, "Only a user can read a Station."}}
     end
   end
 
