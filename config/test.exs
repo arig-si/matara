@@ -56,7 +56,9 @@ config :matara, MataraWeb.Endpoint,
 config :matara, Oban, testing: :manual
 config :matara, :email_enabled, true
 config :matara, :execution_acp_timeout_ms, 2_000
+config :matara, :execution_sweep_ms, to_timeout(hour: 1)
 config :matara, :execution_turn_retry_ms, 10
+config :matara, :execution_wake_retry_ms, 20
 config :matara, :execution_workbench_ready_after_ms, 300
 config :matara, dev_routes: true
 config :matara, secrets_key: "test-only-matara-secrets-key-0123456789abcdef"

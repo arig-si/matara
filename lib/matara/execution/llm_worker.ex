@@ -95,6 +95,11 @@ defmodule Matara.Execution.LlmWorker do
   def handle_info({:workbench_provider, _id, :connected}, %{stage: stage} = state)
       when stage in [:creating, :resuming], do: resume(state)
 
+  def handle_info(:retry_resume, %{stage: stage} = state) when stage in [:creating, :resuming],
+    do: resume(state)
+
+  def handle_info(:retry_attach, %{stage: :agent_running} = state), do: reattach(state)
+
   def handle_info({:session_ended, :done}, state) do
     stop_session(state)
     destroy(state)
@@ -148,8 +153,14 @@ defmodule Matara.Execution.LlmWorker do
 
   defp resume(state) do
     case WorkbenchProviders.list_workbenches(state.provider_id) do
-      {:ok, listed} -> resume(state, Enum.find(listed, &(&1.id == state.workbench_id)))
-      {:error, _reason} -> {:noreply, %{state | stage: :resuming}}
+      {:ok, listed} ->
+        resume(state, Enum.find(listed, &(&1.id == state.workbench_id)))
+
+      {:error, :timeout} ->
+        {:noreply, retry_later(state, :retry_resume)}
+
+      {:error, _reason} ->
+        {:noreply, if(state.stage == :creating, do: state, else: %{state | stage: :resuming})}
     end
   end
 
@@ -168,10 +179,16 @@ defmodule Matara.Execution.LlmWorker do
     {:noreply, state |> cancel_timer() |> Map.merge(%{stage: :creating, timer: timer})}
   end
 
+  defp retry_later(state, message) do
+    Process.send_after(self(), message, Application.fetch_env!(:matara, :execution_wake_retry_ms))
+    state
+  end
+
   defp reattach(state) do
     case WorkbenchProviders.attach_agent(state.provider_id, state.workbench_id, state.received) do
       {:ok, theirs} -> {:noreply, resend(state, theirs)}
-      {:error, reason} when reason in [:not_connected, :timeout] -> {:noreply, state}
+      {:error, :not_connected} -> {:noreply, state}
+      {:error, :timeout} -> {:noreply, retry_later(state, :retry_attach)}
       {:error, _reason} -> start_session(state)
     end
   end
