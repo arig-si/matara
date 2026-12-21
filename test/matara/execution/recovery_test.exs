@@ -233,7 +233,7 @@ defmodule Matara.Execution.RecoveryTest do
     keep_reconnecting(ctx, id, wb, System.monotonic_time(:millisecond) + 3_000)
   end
 
-  test "a Workbench is not reconciled twice at once", ctx do
+  test "a Workbench is not cleanup_finished twice at once", ctx do
     test = self()
 
     {_agent, provider} =
@@ -254,8 +254,8 @@ defmodule Matara.Execution.RecoveryTest do
     ScriptedWorkbenchProvider.reply(provider, "listing", {:ok, %{"workbenches" => []}})
   end
 
-  test "reconciliation decides with the records of the moment it destroys", ctx do
-    watch([:reconcile, :stop], %{provider_id: to_string(ctx.provider.id)})
+  test "cleanup decides with the records of the moment it destroys", ctx do
+    watch([:workbench_cleanup, :stop], %{provider_id: to_string(ctx.provider.id)})
     test = self()
     id = work_item(ctx.provider)
     stray = to_string(Ids.new_workbench_id())
@@ -287,7 +287,7 @@ defmodule Matara.Execution.RecoveryTest do
       {:ok, %{"workbenches" => [workbench(stray, "general", "ready", "r")]}}
     )
 
-    assert_receive {:telemetry, [:reconcile, :stop], _, _}, 3_000
+    assert_receive {:telemetry, [:workbench_cleanup, :stop], _, _}, 3_000
     refute_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^stray}}
   end
 

@@ -54,7 +54,11 @@ defmodule Matara.Execution.DispatcherTest do
   test "a Workbench recorded for a Work Item that ended while Matara was down is destroyed",
        ctx do
     id = work_item(ctx.provider)
-    Matara.ExecutionEvents.watch([:reconcile, :stop], %{provider_id: to_string(ctx.provider.id)})
+
+    Matara.ExecutionEvents.watch([:workbench_cleanup, :stop], %{
+      provider_id: to_string(ctx.provider.id)
+    })
+
     Matara.ExecutionEvents.watch([:workbench, :destroyed], %{work_item_id: id})
     wb = Ids.new_workbench_id()
 
@@ -78,8 +82,11 @@ defmodule Matara.Execution.DispatcherTest do
     wb = to_string(wb)
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 1_000
     assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}, 1_000
-    assert_receive {:telemetry, [:workbench, :destroyed], %{lifetime: _}, %{by: :reconcile}}
-    assert_receive {:telemetry, [:reconcile, :stop], _, %{destroyed: 1}}, 3_000
+
+    assert_receive {:telemetry, [:workbench, :destroyed], %{lifetime: _},
+                    %{by: :workbench_cleanup}}
+
+    assert_receive {:telemetry, [:workbench_cleanup, :stop], _, %{destroyed: 1}}, 3_000
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
 
@@ -106,7 +113,7 @@ defmodule Matara.Execution.DispatcherTest do
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
 
-  test "a hold of a reconcile task that is killed is dropped", ctx do
+  test "a hold of a cleanup task that is killed is dropped", ctx do
     id = work_item(ctx.provider)
     wb = Ids.new_workbench_id()
 
