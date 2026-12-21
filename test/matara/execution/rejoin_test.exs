@@ -120,9 +120,7 @@ defmodule Matara.Execution.RejoinTest do
 
     stop_supervised!(Dispatcher)
 
-    for supervisor <- [Matara.Execution.WorkerSupervisor, Matara.Execution.ConversationSupervisor],
-        {_, pid, _, _} <- DynamicSupervisor.which_children(supervisor),
-        do: DynamicSupervisor.terminate_child(supervisor, pid)
+    shutdown_workers()
 
     assert conversation(run.id) == nil
     assert %{in_flight: %{"kind" => "prompt"}} = Conversations.fetch(run.wb)
