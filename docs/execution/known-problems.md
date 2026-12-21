@@ -72,4 +72,4 @@ There is one Dispatcher, and some of what it reads, such as which providers are 
 
 ## A provider that never returns keeps its Work Items
 
-When a provider disconnects and never comes back, its *Work Items* stay with it. Nothing moves them to another provider.
+When a provider disconnects and never comes back, without being deleted, its *Work Items* stay with it. Nothing moves them to another provider.

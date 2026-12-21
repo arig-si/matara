@@ -6,6 +6,9 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Declare a Station's worker: its Harness and the Workbench it requires (#PR)
+- Offer Workbenches from a connected Workbench Provider (#PR)
+- Place Work Items on Workbenches and run their agents over ACP (#PR)
 - Connect a Workbench Provider over a WebSocket with its token (#389)
 - Manage a Workbench Provider's tokens through the REST API (#265)
 - Manage Workbench Providers through the REST API (#261)
