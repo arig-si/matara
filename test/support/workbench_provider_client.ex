@@ -11,9 +11,9 @@ defmodule MataraWeb.WorkbenchProviderClient do
   @path "/workbench-provider/v1/socket"
   @receive_timeout 5_000
 
-  def connect(port, headers) do
+  def connect(port, headers, opts \\ []) do
     {:ok, conn} = HTTP1.connect(:http, "127.0.0.1", port, mode: :passive)
-    {:ok, conn, ref} = WebSocket.upgrade(:ws, conn, @path, headers)
+    {:ok, conn, ref} = WebSocket.upgrade(:ws, conn, @path, headers, opts)
     {conn, responses} = receive_response(conn, ref, [])
     {:status, ^ref, status} = List.keyfind(responses, :status, 0)
 

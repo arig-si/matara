@@ -110,6 +110,7 @@
       "Matara.WorkbenchProviders",
       "Matara.WorkbenchProviders.Connections",
       "Matara.WorkbenchProviders.Calls",
+      "Matara.WorkbenchProviders.Presence",
       "Matara.WorkbenchProviders.Events",
       "Matara.WorkbenchProviders.Workers.TokenCleanup"
     ],
