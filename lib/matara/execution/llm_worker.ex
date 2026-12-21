@@ -23,7 +23,7 @@ defmodule Matara.Execution.LlmWorker do
     state =
       Map.merge(args, %{stage: :creating, session: nil, received: 0, sent: 0, outbox: %{}})
 
-    {:ok, state, {:continue, :create}}
+    {:ok, state, {:continue, if(args.resume, do: :resume, else: :create)}}
   end
 
   @impl true
@@ -39,6 +39,8 @@ defmodule Matara.Execution.LlmWorker do
         fail(state, "workbench_failed", "The Workbench could not be created: #{inspect(reason)}")
     end
   end
+
+  def handle_continue(:resume, state), do: resume(state)
 
   @impl true
   def handle_call({:write, line}, _from, state) do
@@ -87,6 +89,12 @@ defmodule Matara.Execution.LlmWorker do
         %{workbench_id: id} = state
       ), do: fail(state, "agent_exited", "The agent exited#{if code, do: " with code #{code}"}.")
 
+  def handle_info({:workbench_provider, _id, :connected}, %{stage: :agent_running} = state),
+    do: reattach(state)
+
+  def handle_info({:workbench_provider, _id, :connected}, %{stage: stage} = state)
+      when stage in [:creating, :resuming], do: resume(state)
+
   def handle_info({:session_ended, :done}, state) do
     stop_session(state)
     destroy(state)
@@ -101,8 +109,18 @@ defmodule Matara.Execution.LlmWorker do
 
   def handle_info(_message, state), do: {:noreply, state}
 
-  defp ready(state) do
-    Process.cancel_timer(state.timer)
+  defp ready(state), do: start_session(cancel_timer(state))
+
+  defp cancel_timer(%{timer: timer} = state) do
+    Process.cancel_timer(timer)
+    Map.delete(state, :timer)
+  end
+
+  defp cancel_timer(state), do: state
+
+  defp start_session(state) do
+    stop_session(state)
+    state = %{state | received: 0, sent: 0, outbox: %{}}
 
     with :ok <-
            WorkbenchProviders.start_agent(state.provider_id, state.workbench_id, state.harness),
@@ -127,6 +145,49 @@ defmodule Matara.Execution.LlmWorker do
 
   defp stop_session(%{session: session}) when is_pid(session), do: Process.exit(session, :kill)
   defp stop_session(_state), do: :ok
+
+  defp resume(state) do
+    case WorkbenchProviders.list_workbenches(state.provider_id) do
+      {:ok, listed} -> resume(state, Enum.find(listed, &(&1.id == state.workbench_id)))
+      {:error, _reason} -> {:noreply, %{state | stage: :resuming}}
+    end
+  end
+
+  defp resume(state, nil) do
+    Workbenches.delete(state.workbench_id)
+    {:stop, {:shutdown, :workbench_gone}, state}
+  end
+
+  defp resume(state, %Workbench{state: :ready}), do: ready(state)
+
+  defp resume(state, %Workbench{state: :failed} = workbench),
+    do: fail(state, "workbench_failed", workbench.message || "The Workbench failed.")
+
+  defp resume(state, %Workbench{state: :creating}) do
+    timer = Process.send_after(self(), :ready_timeout, ready_after())
+    {:noreply, state |> cancel_timer() |> Map.merge(%{stage: :creating, timer: timer})}
+  end
+
+  defp reattach(state) do
+    case WorkbenchProviders.attach_agent(state.provider_id, state.workbench_id, state.received) do
+      {:ok, theirs} -> {:noreply, resend(state, theirs)}
+      {:error, reason} when reason in [:not_connected, :timeout] -> {:noreply, state}
+      {:error, _reason} -> start_session(state)
+    end
+  end
+
+  defp resend(state, theirs) do
+    for seq <- (theirs + 1)..state.sent//1,
+        do:
+          WorkbenchProviders.send_agent_message(
+            state.provider_id,
+            state.workbench_id,
+            seq,
+            Map.fetch!(state.outbox, seq)
+          )
+
+    %{state | outbox: Map.reject(state.outbox, fn {seq, _line} -> seq <= theirs end)}
+  end
 
   defp fail(state, reason, detail) do
     stop_session(state)
