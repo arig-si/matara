@@ -2979,7 +2979,8 @@ components:
         title: ""
         worker:
           llm:
-            harness: {}
+            harness:
+              claude-code: {}
             workbench:
               requires: {}
       properties:
@@ -3047,14 +3048,16 @@ components:
           description: "How the Station's work is done. Replaces the whole worker on update: a worker without workbench clears the Station's requirements."
           example:
             llm:
-              harness: {}
+              harness:
+                claude-code: {}
               workbench:
                 requires: {}
           properties:
             llm:
               description: A Worker that does its work through an agent of a Harness.
               example:
-                harness: {}
+                harness:
+                  claude-code: {}
                 workbench:
                   requires: {}
               properties:
@@ -3062,6 +3065,8 @@ components:
                   additionalProperties:
                     type: object
                   description: Exactly one key, the Harness's name, holding that Harness's settings as written.
+                  example:
+                    claude-code: {}
                   maxProperties: 1
                   minProperties: 1
                   type: object
