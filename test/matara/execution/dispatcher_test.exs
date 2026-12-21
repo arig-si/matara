@@ -10,7 +10,6 @@ defmodule Matara.Execution.DispatcherTest do
   alias Matara.Execution
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.Workbenches
-  alias Matara.Execution.WorkerSupervisor
   alias Matara.Ids
   alias Matara.Work.Projections
   alias Matara.WorkFixtures
@@ -79,15 +78,15 @@ defmodule Matara.Execution.DispatcherTest do
   test "a Work Item that ends after a restart, with the provider connected, has its Workbench destroyed",
        ctx do
     id = work_item(ctx.provider)
-    {_agent, _provider} = start_agent(ctx, [])
+    {_agent, provider} = start_agent(ctx, [])
     Execution.ensure_work_item(id)
-    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
+    wb = make_ready(provider)
+    assert_receive {:prompt, _}
+    Process.sleep(200)
 
     stop_supervised!(Dispatcher)
 
-    for supervisor <- [WorkerSupervisor, Matara.Execution.ConversationSupervisor],
-        {_, pid, _, _} <- DynamicSupervisor.which_children(supervisor),
-        do: DynamicSupervisor.terminate_child(supervisor, pid)
+    shutdown_workers()
 
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     WorkFixtures.cancel_work_item(member, id, %{})
@@ -139,15 +138,24 @@ defmodule Matara.Execution.DispatcherTest do
     )
 
     assert_receive {:workbench_provider, _, :connected}
-    Dispatcher.settle()
 
-    assert {:ok, reason} = Execution.explain_wait(@owner, id)
+    assert eventually(fn -> match?({:ok, "no Workbench Provider offers" <> _}, reason(id)) end)
+    assert {:ok, reason} = reason(id)
     assert reason =~ "has not reported its offers yet"
 
-    assert_receive {:workbench_provider, _, {:offers, []}}, 2_000
-    Dispatcher.settle()
+    assert eventually(fn -> reason(id) == {:ok, "no Workbench Provider offers a Workbench"} end)
+  end
 
-    assert {:ok, "no Workbench Provider offers a Workbench"} =
-             Execution.explain_wait(@owner, id)
+  defp reason(id) do
+    Dispatcher.settle()
+    Execution.explain_wait(@owner, id)
+  end
+
+  defp eventually(fun, tries \\ 100) do
+    cond do
+      fun.() -> true
+      tries == 0 -> false
+      true -> Process.sleep(20) && eventually(fun, tries - 1)
+    end
   end
 end

@@ -67,11 +67,7 @@ defmodule Matara.ExecutionFixtures do
   def setup_execution do
     start_supervised!(Dispatcher)
 
-    on_exit(fn ->
-      for supervisor <- [WorkerSupervisor, Matara.Execution.ConversationSupervisor],
-          {_, pid, _, _} <- DynamicSupervisor.which_children(supervisor),
-          do: DynamicSupervisor.terminate_child(supervisor, pid)
-    end)
+    on_exit(&shutdown_workers/0)
 
     port = ScriptedWorkbenchProvider.start_server!()
     provider = workbench_provider_fixture(@owner, %{name: "home"})
@@ -81,6 +77,27 @@ defmodule Matara.ExecutionFixtures do
 
     WorkbenchProviders.subscribe_to_workbench_provider(provider.id)
     %{port: port, provider: provider, token: token}
+  end
+
+  def shutdown_workers do
+    wait_for_tasks(100)
+
+    for supervisor <- [WorkerSupervisor, Matara.Execution.ConversationSupervisor],
+        {_, pid, _, _} <- DynamicSupervisor.which_children(supervisor) do
+      _ = :sys.get_state(pid)
+      DynamicSupervisor.terminate_child(supervisor, pid)
+    end
+  end
+
+  defp wait_for_tasks(0), do: :ok
+
+  defp wait_for_tasks(tries) do
+    if Task.Supervisor.children(Matara.Execution.TaskSupervisor) == [] do
+      :ok
+    else
+      Process.sleep(20)
+      wait_for_tasks(tries - 1)
+    end
   end
 
   def start_agent(ctx, opts) do
