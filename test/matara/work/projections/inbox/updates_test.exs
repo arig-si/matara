@@ -214,9 +214,9 @@ defmodule Matara.Work.Projections.Inbox.UpdatesTest do
 
     assert texts(story, ctx.root, ctx.names) == [
              "packer pushed back on Work Item #{c} (round 1 of 3). Its reasons:\nWhich box?\n" <>
-               "Reply with amend_work_item(item_id: \"#{c}\", reply, title?, request?, acceptance?), changing the item or keeping it as it is.",
+               "Reply with amend_work_item(work_item_id: \"#{c}\", reply, title?, request?, acceptance?), changing the item or keeping it as it is.",
              "packer committed to Work Item #{c}. Its understanding:\nI will\nNothing needs acknowledging.",
-             "Result returned by packer for Work Item #{c}. Use accept(item_id) or reject(item_id, reason).\nDone",
+             "Result returned by packer for Work Item #{c}. Use accept(work_item_id) or reject(work_item_id, reason).\nDone",
              "You cancelled Work Item #{c}. No reason was given.\n" <>
                "It and every item below it that was not accepted are gone: expect no result from them, and do not wait for them."
            ]
@@ -421,9 +421,9 @@ defmodule Matara.Work.Projections.Inbox.UpdatesTest do
     c = to_string(ctx.child)
 
     choices =
-      "retry(item_id: \"#{c}\", reason?) clears the Blocker and starts it again as it is; " <>
-        "amend_work_item(item_id: \"#{c}\", reply, title?, request?, acceptance?) changes it first and sends it back to handoff; " <>
-        "cancel(item_id: \"#{c}\", reason?) drops it. (reject is only for a result it returned.)"
+      "retry(work_item_id: \"#{c}\", reason?) clears the Blocker and starts it again as it is; " <>
+        "amend_work_item(work_item_id: \"#{c}\", reply, title?, request?, acceptance?) changes it first and sends it back to handoff; " <>
+        "cancel(work_item_id: \"#{c}\", reason?) drops it. (reject is only for a result it returned.)"
 
     raised = ", and it raised a Blocker that stays open until it is cleared. Why:\n"
 

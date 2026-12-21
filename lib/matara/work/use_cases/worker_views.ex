@@ -116,7 +116,7 @@ defmodule Matara.Work.UseCases.WorkerViews do
 
     Enum.map(stations, fn station ->
       station
-      |> Map.take([:name, :title, :job, :profiles])
+      |> Map.take([:id, :name, :title, :job, :profiles])
       |> Map.put(:load, Map.get(loads, station.id, 0))
     end)
   end

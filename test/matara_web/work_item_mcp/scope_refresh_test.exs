@@ -13,7 +13,7 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
   alias Anubis.Server.Frame
   alias Matara.Accounts
   alias Matara.CrossContext
-  alias MataraWeb.WorkItemMcp.Server
+  alias MataraWeb.WorkItemMcp.Tools.WorkItem
 
   @protocol "2025-11-25"
 
@@ -71,12 +71,12 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
   test "a tool call with a kept scope whose runner token is revoked answers unauthenticated",
        ctx do
     frame = Frame.new(%{current_scope: ctx.scope})
-    assert {:reply, %{isError: false}, _frame} = Server.handle_tool_call("work_item", %{}, frame)
+    assert {:reply, %{isError: false}, _frame} = WorkItem.execute(%{}, frame)
 
     assert {:ok, _token} = CrossContext.revoke_token(ctx.owner, ctx.scope.token_id)
 
-    assert {:reply, %{isError: true, content: [%{"text" => "Authentication required."}]}, _frame} =
-             Server.handle_tool_call("work_item", %{}, frame)
+    assert {:reply, %{isError: true, structured_content: %{code: :unauthenticated}}, _frame} =
+             WorkItem.execute(%{}, frame)
   end
 
   defp mcp_conn(token) do

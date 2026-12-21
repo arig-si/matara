@@ -32,6 +32,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Answer Work Item MCP tool calls with structured JSON, in nanodollars, with `work_item_id` in place of `item_id`, and check their arguments against each tool's schema
 - Project Work Orders in the background; submitting one waits for it (#388)
 - Project Asks in the background; asking and answering wait for them (#376)
 - Give a revoked Runner token's subject as its Work Item identifier (#375)
