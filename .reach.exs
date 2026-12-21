@@ -96,6 +96,9 @@
       "Matara.WorkbenchProviders.FloorGrant",
       "Matara.WorkbenchProviders.WorkbenchProviderPrincipal",
       "Matara.WorkbenchProviders.WorkbenchProviderToken",
+      "Matara.WorkbenchProviders.Offer",
+      "Matara.WorkbenchProviders.Workbench",
+      "Matara.WorkbenchProviders.ProviderError",
       "Matara.OpenApiSchema.WorkbenchProviderRequest",
       "Matara.OpenApiSchema.WorkbenchProviderResponse",
       "Matara.OpenApiSchema.WorkbenchProviderTokenRequest",
@@ -106,6 +109,8 @@
     workbench_providers_app: [
       "Matara.WorkbenchProviders",
       "Matara.WorkbenchProviders.Connections",
+      "Matara.WorkbenchProviders.Calls",
+      "Matara.WorkbenchProviders.Events",
       "Matara.WorkbenchProviders.Workers.TokenCleanup"
     ],
     revisions_domain: [
@@ -426,6 +431,9 @@
          "Matara.WorkbenchProviders.FloorGrant",
          "Matara.WorkbenchProviders.WorkbenchProviderPrincipal",
          "Matara.WorkbenchProviders.WorkbenchProviderToken",
+         "Matara.WorkbenchProviders.Offer",
+         "Matara.WorkbenchProviders.Workbench",
+         "Matara.WorkbenchProviders.ProviderError",
          "Matara.Work.WorkOrder",
          "Matara.Work.WorkOrder.*",
          "Matara.Work.Events.*",

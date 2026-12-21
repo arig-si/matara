@@ -28,7 +28,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.SocketControllerTest do
     refute connected?(ctx)
 
     client = send_message(client, initialize(1))
-    {reply, _client} = receive_message(client)
+    {reply, client} = receive_message(client)
 
     assert reply == %{
              "jsonrpc" => "2.0",
@@ -40,6 +40,9 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.SocketControllerTest do
            }
 
     assert connected?(ctx)
+
+    {request, _client} = receive_message(client)
+    assert %{"jsonrpc" => "2.0", "id" => _, "method" => "offers/list"} = request
   end
 
   test "a connection that does not initialize is closed", ctx do
@@ -188,7 +191,8 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.SocketControllerTest do
 
   defp initialized(client) do
     {%{"result" => _}, client} = client |> send_message(initialize(1)) |> receive_message()
-    client
+    {%{"id" => id, "method" => "offers/list"}, client} = receive_message(client)
+    send_message(client, %{jsonrpc: "2.0", id: id, result: %{offers: []}})
   end
 
   defp bearer(token), do: [{"authorization", "Bearer #{token}"}]
