@@ -25,24 +25,22 @@ defmodule Matara.WorkSubscribers do
 
   def start(subscribers) do
     for subscriber <- subscribers do
-      start_named(%{
+      subscriber = %{
         subscriber
         | name: "#{subscriber.name}_#{System.unique_integer([:positive])}"
-      })
+      }
+
+      start_supervised!(
+        EventStore.subscriber_spec(subscriber,
+          callers: [self()],
+          listen: false,
+          poll_interval: :infinity
+        ),
+        id: subscriber.name
+      )
+
+      subscriber
     end
-  end
-
-  def start_named(subscriber) do
-    start_supervised!(
-      EventStore.subscriber_spec(subscriber,
-        callers: [self()],
-        listen: false,
-        poll_interval: :infinity
-      ),
-      id: subscriber.name
-    )
-
-    subscriber
   end
 
   def settle(subscribers) do

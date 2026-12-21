@@ -104,6 +104,32 @@ defmodule EventSourcing.ProjectionTest do
     assert rows() == [[ctx.stream, 3, 2]]
   end
 
+  test "runs in the calling process until it has caught up", ctx do
+    projection = totals()
+    {:ok, _, _} = Counter.add(ctx.stream, [1, 2], ctx.opts)
+
+    assert EventStore.run_subscriber(projection) == :ok
+    assert rows() == [[ctx.stream, 3, 2]]
+
+    {:ok, _, _} = Counter.add(ctx.stream, [4], ctx.opts)
+    assert EventStore.run_subscriber(projection) == :ok
+    assert rows() == [[ctx.stream, 7, 3]]
+  end
+
+  test "a run in the calling process reports a failed event", ctx do
+    failures = start_supervised!({Agent, fn -> 1 end})
+    {:ok, _, _} = Counter.add(ctx.stream, [3], ctx.opts)
+
+    log =
+      capture_log(fn ->
+        assert EventStore.run_subscriber(totals(failures)) == {:error, :subscriber_failed}
+      end)
+
+    assert log =~ "cannot add 3"
+    refute_receive :tick, 150
+    assert rows() == []
+  end
+
   test "looks up subscribers only in the store that started them", ctx do
     start_supervised!(OtherStore)
     projection = totals()

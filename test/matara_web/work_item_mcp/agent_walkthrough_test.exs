@@ -10,13 +10,9 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
       runtime_resource: 4
     ]
 
-  alias Matara.Work.Projections
-  alias Matara.WorkSubscribers
-
   @protocol "2025-11-25"
 
   test "a runner reads, commits, creates a child, asks a question and returns its result" do
-    WorkSubscribers.start_named(Projections.Asks.projection())
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Agent walkthrough"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
