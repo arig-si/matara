@@ -3,8 +3,6 @@ defmodule Matara.Work.Views.Blocker do
   use Matara.Schema, :view
   use Matara.OpenApi
 
-  alias Matara.Work.Events.BlockerCleared
-  alias Matara.Work.Events.BlockerRaised
   alias Matara.Work.Text
 
   @primary_key {:id, TypeID, prefix: Ids.blocker_prefix(), type: :uuid}
@@ -39,38 +37,4 @@ defmodule Matara.Work.Views.Blocker do
   )
 
   def open(query \\ __MODULE__), do: where(query, [blocker], is_nil(blocker.cleared_at))
-
-  def project(multi, %BlockerRaised{} = event) do
-    Multi.insert(
-      multi,
-      {__MODULE__, event.blocker_id, :raised},
-      %__MODULE__{
-        id: event.blocker_id,
-        work_order_id: event.work_order_id,
-        work_item_id: event.work_item_id,
-        reason: event.reason,
-        detail: event.detail,
-        raised_by: event.raised_by,
-        raised_at: event.raised_at
-      },
-      on_conflict: :nothing,
-      conflict_target: :id
-    )
-  end
-
-  def project(multi, %BlockerCleared{} = event) do
-    Multi.update_all(
-      multi,
-      {__MODULE__, event.blocker_id, :cleared},
-      from(blocker in __MODULE__, where: blocker.id == ^event.blocker_id),
-      set: [
-        cleared_by_user_id: event.cleared_by_user_id,
-        cleared_by: event.cleared_by,
-        clear_reason_text_id: event.reason_text_id,
-        cleared_at: event.cleared_at
-      ]
-    )
-  end
-
-  def project(multi, _event), do: multi
 end
