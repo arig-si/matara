@@ -738,7 +738,7 @@ defmodule Matara.CrossContextTest do
 
     [Projections.Blockers.projection()] |> WorkSubscribers.start() |> WorkSubscribers.settle()
 
-    {:ok, _} = Work.post_ask(orders.asked.supplier, orders.asked.root, %{"text" => "Which door?"})
+    {:ok, _} = post_ask(orders.asked.supplier, orders.asked.root, %{"text" => "Which door?"})
     return(orders.reviewed)
 
     {:ok, _, _version} =
@@ -948,7 +948,7 @@ defmodule Matara.CrossContextTest do
       assert {:ok, runner} = CrossContext.authenticate_token(token)
 
       assert {:ok, _} =
-               Work.post_ask(runner, asked.root_item_id, %{"text" => "Which release?"})
+               post_ask(runner, asked.root_item_id, %{"text" => "Which release?"})
 
       WorkSubscribers.settle(ctx.subscribers)
 

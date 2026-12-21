@@ -16,8 +16,11 @@ defmodule Matara.WorkFixtures do
   alias Matara.Work
   alias Matara.Work.Codec
   alias Matara.Work.Events.WorkItemWorkerAssigned
+  alias Matara.Work.Projections
+  alias Matara.Work.Views.Ask
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.WorkOrder
+  alias Matara.WorkSubscribers
 
   def floor_fixture(name \\ "Deliveries") do
     owner = :owner |> AcceptanceFixtures.user() |> Accounts.scope_for_user()
@@ -42,8 +45,34 @@ defmodule Matara.WorkFixtures do
 
   def ask_fixture(work_order) do
     item_id = work_order.root_item_id
-    {:ok, ask} = Work.post_ask(worker_scope(item_id), item_id, %{"text" => "Which release?"})
+    {:ok, ask} = post_ask(worker_scope(item_id), item_id, %{"text" => "Which release?"})
     to_string(ask.id)
+  end
+
+  def post_ask(scope, work_item_id, attrs) do
+    id = Ids.new_ask_id()
+
+    with {:ok, _work_order, _version} <-
+           Work.post_ask(scope, work_item_id, Map.put(attrs, "id", to_string(id))) do
+      project_asks()
+      {:ok, read_ask(id)}
+    end
+  end
+
+  def post_answer(scope, ask_id, attrs) do
+    with {:ok, _work_order, _version} <- answer_ask(scope, ask_id, attrs),
+         do: {:ok, read_ask(ask_id)}
+  end
+
+  def answer_ask(scope, ask_id, attrs) do
+    with {:ok, _work_order, _version} = answered <- Work.answer_ask(scope, ask_id, attrs) do
+      project_asks()
+      answered
+    end
+  end
+
+  def project_asks do
+    [Projections.Asks.projection()] |> WorkSubscribers.start() |> WorkSubscribers.settle()
   end
 
   def worker_scope(work_item_id), do: assign(runner_scope(work_item_id, work_item_id))
@@ -72,6 +101,9 @@ defmodule Matara.WorkFixtures do
       on_conflict: :nothing
     )
   end
+
+  defp read_ask(id),
+    do: Ask |> Repo.get!(id) |> Repo.preload([:text, :answer_text]) |> Ask.derive()
 
   defp decoded_events(work_order) do
     {:ok, recorded} = EventStore.read(to_string(work_order.id))

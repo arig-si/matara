@@ -186,8 +186,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
         projections: [
           &Text.insert(&1, &2, texts),
           &Views.WorkOrder.project/2,
-          &Views.WorkItem.project/2,
-          &Views.Ask.project/2
+          &Views.WorkItem.project/2
         ]
       )
 

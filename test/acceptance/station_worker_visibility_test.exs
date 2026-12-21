@@ -117,11 +117,11 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
 
     assert {:ok, worker_scope} = CrossContext.authenticate_token(worker)
     ask_attrs = %{"text" => "Child Ask", "wait" => true}
-    assert {:ok, %{id: ask}} = Work.post_ask(worker_scope, child_id, ask_attrs)
+    assert {:ok, %{id: ask}} = post_ask(worker_scope, child_id, ask_attrs)
     WorkSubscribers.settle(subscribers)
 
     assert {:ok, %{state: :answered}} =
-             Work.post_answer(first_scope, to_string(ask), %{"answer" => "Yes"})
+             post_answer(first_scope, to_string(ask), %{"answer" => "Yes"})
   end
 
   defp attachment(token, sha256) do

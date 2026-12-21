@@ -46,7 +46,16 @@ defmodule Matara.Work.Projections.History do
     BlockerCleared => "blocker_cleared"
   }
 
-  @omitted [:work_order_id, :work_item_id, :state]
+  @omitted [
+    :work_order_id,
+    :work_item_id,
+    :state,
+    :answered_by_station_id,
+    :asked_at,
+    :answered_at,
+    :raised_at,
+    :cleared_at
+  ]
 
   def projection do
     %Projection{
@@ -122,11 +131,8 @@ defmodule Matara.Work.Projections.History do
 
   defp actor(_repo, _item, %AskAsked{} = event), do: {:station, event.asking_station_id}
 
-  defp actor(repo, _item, %AskAnswered{} = event) do
-    ask = repo.get!(Views.Ask, event.ask_id)
-    asked_station_id = if ask.asked_to_kind == :station, do: ask.asked_to_id
-    user_or(event.answered_by_user_id, asked_station_id)
-  end
+  defp actor(_repo, _item, %AskAnswered{} = event),
+    do: user_or(event.answered_by_user_id, event.answered_by_station_id)
 
   defp actor(_repo, item, %BlockerRaised{}), do: {:station, item.station_id}
 

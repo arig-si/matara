@@ -61,24 +61,42 @@ defmodule Matara.Work.UseCases.Asks do
   end
 
   def post_ask(scope, work_item_id, attrs) do
-    id = Ids.new_ask_id()
+    with {:ok, params} <- Params.ask(attrs),
+         {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
+         {:ok, ask_to} <- ask_to(scope, item) do
+      {params, texts} =
+        params
+        |> Map.delete(:id)
+        |> Map.merge(%{
+          work_item_id: item.id,
+          work_order_id: item.work_order_id,
+          ask_id: params.id || Ids.new_ask_id(),
+          ask_to: ask_to,
+          asked_at: DateTime.utc_now()
+        })
+        |> Text.refer(item.work_order_id, [:text])
 
-    with {:ok, _work_order, _version} <- ask(scope, work_item_id, attrs, id),
-         do: {:ok, read_ask(id)}
+      UseCases.WorkOrders.append(item.work_order_id, &WorkOrder.ask(&1, params), texts, [])
+    end
   end
 
-  def post_answer(scope, ask_id, attrs) do
-    with {:ok, _work_order, _version} <- answer_ask(scope, ask_id, attrs),
-         do: {:ok, read_ask(ask_id)}
+  def fetch_ask(scope, ask_id) do
+    with {:ok, ask} <- Repo.fetch(Views.Ask, ask_id),
+         :ok <- Bodyguard.permit(Work, :fetch_ask, scope, ask),
+         do: {:ok, ask |> Repo.preload([:text, :answer_text]) |> Views.Ask.derive()}
   end
 
   def answer_ask(scope, ask_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.answer_ask(attrs),
-         {:ok, ask} <- find_ask(ask_id),
+         {:ok, ask} <- Repo.fetch(Views.Ask, ask_id),
          :ok <- Bodyguard.permit(Work, :answer, scope, ask) do
       {params, texts} =
         params
-        |> Map.merge(%{ask_id: ask.id, answered_by_user_id: UseCases.WorkItems.user_id(scope)})
+        |> Map.merge(%{
+          ask_id: ask.id,
+          answered_by_user_id: UseCases.WorkItems.user_id(scope),
+          answered_at: DateTime.utc_now()
+        })
         |> Text.refer(ask.work_order_id, [:answer])
 
       UseCases.WorkOrders.append(
@@ -90,39 +108,11 @@ defmodule Matara.Work.UseCases.Asks do
     end
   end
 
-  defp ask(scope, work_item_id, attrs, ask_id) do
-    with {:ok, params} <- Params.ask(attrs),
-         {:ok, item} <- Repo.fetch(Views.WorkItem, work_item_id),
-         {:ok, ask_to} <- ask_to(scope, item) do
-      {params, texts} =
-        params
-        |> Map.merge(%{
-          work_item_id: item.id,
-          work_order_id: item.work_order_id,
-          ask_id: ask_id,
-          ask_to: ask_to
-        })
-        |> Text.refer(item.work_order_id, [:text])
-
-      UseCases.WorkOrders.append(item.work_order_id, &WorkOrder.ask(&1, params), texts, [])
-    end
-  end
-
   defp where_state(query, nil), do: query
   defp where_state(query, state), do: where(query, [ask], ask.state == ^state)
 
   defp where_addressed(query, nil, _scope), do: query
   defp where_addressed(query, "me", scope), do: Queries.Asks.addressed(query, scope)
-
-  defp read_ask(id),
-    do: Views.Ask |> Repo.get!(id) |> Repo.preload([:text, :answer_text]) |> Views.Ask.derive()
-
-  defp find_ask(ask_id) do
-    case Repo.get(Views.Ask, ask_id) do
-      nil -> {:error, :not_found}
-      ask -> {:ok, ask}
-    end
-  end
 
   defp ask_to(scope, item) do
     with :ok <- Bodyguard.permit(Work, :post_ask, scope, item) do

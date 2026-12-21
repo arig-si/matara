@@ -254,7 +254,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       {:ok, _, _version} =
         Work.commit_work_item(ctx.supplier, root, %{"understanding" => "I will"})
 
-      {:ok, _} = Work.post_ask(ctx.supplier, root, %{"text" => "Which door?"})
+      {:ok, _} = post_ask(ctx.supplier, root, %{"text" => "Which door?"})
       {:ok, _, _version} = Work.return_work_item(ctx.supplier, root, %{"result" => "Done"})
       {:ok, _, _version} = Work.reject_work_item(ctx.member, root, %{"reason" => "Wrong door"})
       {:ok, _, _version} = Work.cancel_work_item(ctx.member, root, %{"reason" => "Not needed"})
@@ -314,8 +314,8 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
     end
 
     test "stores a text once in its Work Order", ctx do
-      {:ok, _} = Work.post_ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
-      {:ok, _} = Work.post_ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
+      {:ok, _} = post_ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
+      {:ok, _} = post_ask(ctx.supplier, ctx.root, %{"text" => "Which door?"})
 
       assert Enum.sort(texts(ctx.submitted)) == ["Prepare the delivery", "Which door?"]
 
