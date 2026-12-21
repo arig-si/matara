@@ -6,7 +6,7 @@ defmodule Matara.Execution.Workbenches do
   alias Matara.Execution.Workbench
   alias Matara.Repo
 
-  def insert(attrs), do: Repo.insert(struct!(Workbench, attrs))
+  def insert(attrs), do: %Workbench{} |> Workbench.changeset(Map.new(attrs)) |> Repo.insert()
 
   def list, do: Repo.all(from workbench in Workbench, order_by: workbench.id)
 

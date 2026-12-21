@@ -51,6 +51,7 @@ config :matara, Oban,
   ]
 
 config :matara, :execution_acp_timeout_ms, to_timeout(minute: 1)
+config :matara, :execution_backoff_ms, to_timeout(second: 1)
 config :matara, :execution_sweep_ms, to_timeout(second: 30)
 config :matara, :execution_tools, MataraWeb.WorkItemMcp.Tools
 config :matara, :execution_turn_retry_ms, to_timeout(second: 2)
