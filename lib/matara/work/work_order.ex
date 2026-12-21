@@ -384,6 +384,7 @@ defmodule Matara.Work.WorkOrder do
       parent_id: item.parent_id,
       station_id: params.station_id,
       customer_station_id: item.customer_station_id,
+      created_by_user_id: params[:submitted_by_user_id],
       title: params.title,
       request_text_id: params.request_text_id,
       acceptance_text_id: params.acceptance_text_id,

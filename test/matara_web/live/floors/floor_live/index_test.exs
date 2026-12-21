@@ -9,7 +9,6 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
   alias Matara.CrossContext
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Work
   alias Matara.Work.Views
   alias Matara.WorkSubscribers
 
@@ -125,7 +124,7 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
 
   defp submit(scope, floor, title) do
     assert {:ok, work_order, _version} =
-             Work.submit_work_order(scope, %{
+             submit_work_order(scope, %{
                "floor_id" => floor.id,
                "title" => title,
                "request" => "Deliver it",

@@ -4,8 +4,6 @@ defmodule Matara.Work.Views.WorkOrder do
   use Matara.OpenApi
 
   alias Matara.OpenApiSchema.WorkItemListEntryResponse
-  alias Matara.Work.Events.WorkOrderCreated
-  alias Matara.Work.Events.WorkOrderSubmitted
   alias Matara.Work.Views.Ask
   alias Matara.Work.Views.WorkItem
 
@@ -55,38 +53,4 @@ defmodule Matara.Work.Views.WorkOrder do
 
   defp derive_all(items) when is_list(items), do: Enum.map(items, &WorkItem.derive/1)
   defp derive_all(items), do: items
-
-  def project(multi, %WorkOrderCreated{} = event) do
-    Multi.insert(
-      multi,
-      {__MODULE__, event.work_order_id, :created},
-      %__MODULE__{
-        id: event.work_order_id,
-        floor_id: event.floor_id,
-        revision_id: event.revision_id,
-        customer_id: event.customer_id,
-        due_on: event.due_on,
-        status: "created"
-      },
-      on_conflict: :nothing,
-      conflict_target: :id
-    )
-  end
-
-  def project(multi, %WorkOrderSubmitted{} = event) do
-    Multi.update_all(
-      multi,
-      {__MODULE__, event.work_order_id, :submitted},
-      by_id(event.work_order_id),
-      set: [
-        status: "submitted",
-        submitted_by_user_id: event.submitted_by_user_id,
-        root_work_item_id: event.root_work_item_id
-      ]
-    )
-  end
-
-  def project(multi, _event), do: multi
-
-  defp by_id(id), do: from(work_order in __MODULE__, where: work_order.id == ^id)
 end

@@ -12,6 +12,7 @@ defmodule Matara.Work.Events.WorkItemCreated do
     field :parent_id, TypeID, prefix: Ids.work_item_prefix()
     field :station_id, Ecto.UUID
     field :customer_station_id, Ecto.UUID
+    field :created_by_user_id, Ecto.UUID
     field :title, :string
     field :request_text_id, Ecto.UUID
     field :acceptance_text_id, Ecto.UUID

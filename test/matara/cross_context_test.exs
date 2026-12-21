@@ -129,7 +129,7 @@ defmodule Matara.CrossContextTest do
       end
 
     {:ok, work_order, _version} =
-      Work.submit_work_order(member, %{
+      submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
         "request" => "Prepare the delivery",
@@ -374,7 +374,7 @@ defmodule Matara.CrossContextTest do
     Enum.each(["lead", "packer"], station)
 
     {:ok, submitted, _version} =
-      Work.submit_work_order(member, %{
+      submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
         "request" => "Prepare the delivery",
@@ -708,7 +708,7 @@ defmodule Matara.CrossContextTest do
 
     submit = fn title ->
       {:ok, submitted, _version} =
-        Work.submit_work_order(member, %{
+        submit_work_order(member, %{
           "floor_id" => floor.id,
           "title" => title,
           "request" => "Do it",
@@ -847,7 +847,7 @@ defmodule Matara.CrossContextTest do
       attrs = %{"title" => "Build", "request" => "Build", "budget_nano" => 100}
 
       {:ok, %{root_work_item_id: root}, _version} =
-        Work.submit_work_order(owner, Map.put(attrs, "floor_id", floor.id))
+        submit_work_order(owner, Map.put(attrs, "floor_id", floor.id))
 
       root = to_string(root)
       {:ok, %{token: parent_token}} = mint_worker_token(root)
@@ -895,7 +895,7 @@ defmodule Matara.CrossContextTest do
 
   defp submit(_ctx, scope, floor, title) do
     assert {:ok, work_order, _version} =
-             Work.submit_work_order(scope, %{
+             submit_work_order(scope, %{
                "floor_id" => floor.id,
                "title" => title,
                "request" => "Deliver it",
@@ -1060,7 +1060,7 @@ defmodule Matara.CrossContextTest do
     add_station(owner, floor.default_revision_id, "lead")
 
     {:ok, %{root_work_item_id: item}, _version} =
-      Work.submit_work_order(owner, %{
+      submit_work_order(owner, %{
         "floor_id" => floor.id,
         "title" => name,
         "request" => "Work on #{name}",
@@ -1198,6 +1198,30 @@ defmodule Matara.CrossContextTest do
       assert {:error, :not_found} = CrossContext.hard_delete_floor(Scope.system(), floor)
       assert held_file_ids(floor) == file_ids
       for digest <- digests, do: assert(File.exists?(stored_file(digest)))
+    end
+  end
+
+  describe "floor_overview/2" do
+    test "counts Revisions, Stations and open Work Orders" do
+      scope = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+      floor = floor(scope, "Overview")
+      {:ok, %{data: [group]}} = Revisions.list_groups(scope, floor.default_revision_id, %{})
+
+      assert {:ok, _} =
+               ByID.create_station(scope, floor.default_revision_id, %{
+                 "group_id" => group.id,
+                 "name" => "lead"
+               })
+
+      assert {:ok, _fork} = Revisions.fork_revision(scope, floor.default_revision_id)
+
+      floor = Floors.get_floor!(scope, floor.id)
+      assert {:ok, overview} = CrossContext.floor_overview(scope, floor)
+      assert overview.name == "Overview"
+      assert overview.default_revision_number == 1
+      assert overview.revision_count == 2
+      assert overview.station_count == 1
+      assert overview.open == 0
     end
   end
 end

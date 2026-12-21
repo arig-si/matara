@@ -95,6 +95,7 @@ defmodule Matara.Work do
   defdelegate post_ask(scope, work_item_id, attrs), to: UseCases.Asks
   defdelegate fetch_ask(scope, ask_id), to: UseCases.Asks
   defdelegate await_asks(work_order_id, version), to: UseCases.Subscriptions
+  defdelegate await_work_orders(work_order_id, version), to: UseCases.Subscriptions
   defdelegate answer_ask(scope, ask_id, attrs, opts \\ []), to: UseCases.Asks
 
   defdelegate fetch_input_file(scope, work_item_id, sha256), to: UseCases.Attachments

@@ -6,7 +6,6 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Revisions
-  alias Matara.Work
   alias Matara.Work.Views.WorkItemInbox
   alias Matara.WorkSubscribers
   alias MataraWeb.WorkItemMcp.Reads
@@ -24,7 +23,7 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
       })
 
     {:ok, %{root_work_item_id: id}, _version} =
-      Work.submit_work_order(customer, %{
+      submit_work_order(customer, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
         "request" => "Read the input",

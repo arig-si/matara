@@ -17,6 +17,7 @@ defmodule Matara.WorkSubscribers do
       Projections.Blockers.projection(),
       Projections.Inbox.projection(),
       Projections.History.projection(),
+      Projections.WorkOrders.projection(),
       EventHandlers.ApprovalClosing.event_handler(),
       EventHandlers.RaisedBlockers.event_handler(),
       EventHandlers.ClearedBlockers.event_handler()

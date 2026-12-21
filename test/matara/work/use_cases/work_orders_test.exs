@@ -57,7 +57,7 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
       attrs = Map.put(ctx.attrs, "customer_email", ctx.member.user.email)
 
       assert {:ok, %WorkOrder{status: :submitted} = work_order, _version} =
-               Work.submit_work_order(ctx.owner, attrs)
+               submit_work_order(ctx.owner, attrs)
 
       assert TypeID.prefix(work_order.id) == Ids.work_order_prefix()
       assert TypeID.prefix(work_order.root_work_item_id) == Ids.work_item_prefix()
@@ -75,13 +75,13 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
     end
 
     test "lets members submit and refuses others", ctx do
-      assert {:ok, %WorkOrder{}, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
-      assert {:error, :forbidden} = Work.submit_work_order(ctx.viewer, ctx.attrs)
+      assert {:ok, %WorkOrder{}, _version} = submit_work_order(ctx.member, ctx.attrs)
+      assert {:error, :forbidden} = submit_work_order(ctx.viewer, ctx.attrs)
     end
 
     test "returns invalid input before freezing the Revision", ctx do
       assert {:error, %Ecto.Changeset{} = changeset} =
-               Work.submit_work_order(ctx.member, Map.delete(ctx.attrs, "title"))
+               submit_work_order(ctx.member, Map.delete(ctx.attrs, "title"))
 
       assert %{title: ["can't be blank"]} = errors_on(changeset)
       refute Repo.get!(Revision, ctx.floor.default_revision_id).frozen
@@ -90,7 +90,7 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
     test "refuses a customer who is not a user", ctx do
       attrs = Map.put(ctx.attrs, "customer_id", Ecto.UUID.generate())
 
-      assert {:error, changeset} = Work.submit_work_order(ctx.member, attrs)
+      assert {:error, changeset} = submit_work_order(ctx.member, attrs)
       assert %{customer_id: ["must identify a user"]} = errors_on(changeset)
     end
 
@@ -98,7 +98,7 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
       attrs = Map.put(ctx.attrs, "profile", "missing")
 
       assert {:error, {:rule, "profile must name an available Profile" <> _}} =
-               Work.submit_work_order(ctx.member, attrs)
+               submit_work_order(ctx.member, attrs)
 
       refute Repo.get!(Revision, ctx.floor.default_revision_id).frozen
     end
@@ -115,7 +115,7 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
       assert {:error,
               {:rule,
                "Station aa requires Extension com.example.tickets, which is not registered."}} =
-               Work.submit_work_order(ctx.member, ctx.attrs)
+               submit_work_order(ctx.member, ctx.attrs)
 
       refute Repo.get!(Revision, ctx.floor.default_revision_id).frozen
     end
@@ -135,16 +135,16 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
         })
 
       assert {:error, {:rule, "Station sales requires Floor secret crm-token, which is not set."}} =
-               Work.submit_work_order(ctx.member, ctx.attrs)
+               submit_work_order(ctx.member, ctx.attrs)
 
       refute Repo.get!(Revision, ctx.floor.default_revision_id).frozen
 
       {:ok, _} = Floors.set_secret(ctx.owner, ctx.floor.id, "crm-token", "Bearer fixture")
-      assert {:ok, %WorkOrder{}, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      assert {:ok, %WorkOrder{}, _version} = submit_work_order(ctx.member, ctx.attrs)
 
       secret = Floors.get_secret!(ctx.owner, ctx.floor.id, "crm-token")
       {:ok, _} = Floors.delete_secret(ctx.owner, secret)
-      assert {:error, {:rule, _}} = Work.submit_work_order(ctx.member, ctx.attrs)
+      assert {:error, {:rule, _}} = submit_work_order(ctx.member, ctx.attrs)
     end
   end
 
@@ -157,7 +157,7 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
           "acceptance" => "Delivered"
         })
 
-      {:ok, submitted, _version} = Work.submit_work_order(ctx.member, attrs)
+      {:ok, submitted, _version} = submit_work_order(ctx.member, attrs)
       id = submitted.id
       root_id = submitted.root_work_item_id
       floor_id = ctx.floor.id
@@ -190,8 +190,8 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
     end
 
     test "lets a runner see the Work Order of its own Work Item only", ctx do
-      {:ok, submitted, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
-      {:ok, other, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      {:ok, submitted, _version} = submit_work_order(ctx.member, ctx.attrs)
+      {:ok, other, _version} = submit_work_order(ctx.member, ctx.attrs)
       runner = worker_scope(submitted.root_work_item_id)
 
       assert %Views.WorkOrder{} = Work.get_work_order!(runner, submitted.id)
@@ -205,7 +205,7 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
 
     test "is not found for an unknown Work Order id and raises a cast error for a malformed one",
          ctx do
-      {:ok, submitted, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      {:ok, submitted, _version} = submit_work_order(ctx.member, ctx.attrs)
 
       for id <- [Ids.new_work_order_id(), Ecto.UUID.generate()] do
         assert_raise Ecto.NoResultsError, fn -> Work.get_work_order!(ctx.owner, id) end
@@ -219,8 +219,8 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
 
   describe "list_work_orders/2" do
     setup ctx do
-      {:ok, one, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
-      {:ok, two, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      {:ok, one, _version} = submit_work_order(ctx.member, ctx.attrs)
+      {:ok, two, _version} = submit_work_order(ctx.member, ctx.attrs)
       [first, second] = Enum.sort_by([one, two], &TypeID.uuid_bytes(&1.id))
       %{first: first, second: second}
     end
@@ -300,7 +300,7 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
       })
 
     {:ok, work_order, _version} =
-      Work.submit_work_order(member, %{
+      submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
         "request" => "Prepare the delivery",
@@ -323,7 +323,7 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
   end
 
   defp submit(ctx, attrs) do
-    Work.submit_work_order(
+    submit_work_order(
       ctx.member,
       Map.merge(
         %{
@@ -378,7 +378,7 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
     test "refuses a File that is not on the Floor and keeps the Revision unfrozen", ctx do
       attrs = Map.put(ctx.attrs, "attachments", [%{"label" => "X", "file_sha256" => digest()}])
 
-      assert {:error, changeset} = Work.submit_work_order(ctx.member, attrs)
+      assert {:error, changeset} = submit_work_order(ctx.member, attrs)
 
       assert %{attachments: ["must be the SHA-256 digest of a File you can attach"]} =
                errors_on(changeset)
@@ -389,7 +389,7 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
     test "refuses attachments of the wrong shape", ctx do
       attrs = Map.put(ctx.attrs, "attachments", [%{"label" => "X"}])
 
-      assert {:error, changeset} = Work.submit_work_order(ctx.member, attrs)
+      assert {:error, changeset} = submit_work_order(ctx.member, attrs)
       assert %{attachments: ["must specify either url or file_sha256"]} = errors_on(changeset)
     end
   end

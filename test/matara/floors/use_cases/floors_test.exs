@@ -12,7 +12,6 @@ defmodule Matara.Floors.UseCases.FloorsTest do
   alias Matara.Floors
   alias Matara.Floors.Floor
   alias Matara.Revisions
-  alias Matara.Work
 
   @moduletag :tmp_dir
 
@@ -43,7 +42,7 @@ defmodule Matara.Floors.UseCases.FloorsTest do
       "budget_nano" => 100
     }
 
-    {:ok, %{root_work_item_id: item}, _version} = Work.submit_work_order(member, order)
+    {:ok, %{root_work_item_id: item}, _version} = submit_work_order(member, order)
 
     {:ok, %{token: token}} =
       mint_worker_token(to_string(item))
