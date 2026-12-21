@@ -82,10 +82,9 @@ defmodule Matara.ExecutionFixtures do
   def shutdown_workers do
     wait_for_tasks(100)
 
-    for supervisor <- [WorkerSupervisor, Matara.Execution.ConversationSupervisor],
-        {_, pid, _, _} <- DynamicSupervisor.which_children(supervisor) do
+    for {_, pid, _, _} <- DynamicSupervisor.which_children(WorkerSupervisor) do
       _ = :sys.get_state(pid)
-      DynamicSupervisor.terminate_child(supervisor, pid)
+      DynamicSupervisor.terminate_child(WorkerSupervisor, pid)
     end
   end
 

@@ -1,14 +1,15 @@
 defmodule Matara.Execution.LlmWorker do
-  @moduledoc "The Worker of one Work Item that does its work through an agent on a Workbench."
-  use GenServer, restart: :temporary
+  @moduledoc "The Worker of one Work Item that does its work through an agent on a Workbench: one process, one state machine, from placing the Workbench to destroying it."
+  @behaviour :gen_statem
 
   alias Matara.Access.Scope
-  alias Matara.Execution.Conversation
+  alias Matara.Execution.Acp
+  alias Matara.Execution.Conversations
   alias Matara.Execution.Prompts
+  alias Matara.Execution.ProviderErrors
   alias Matara.Execution.Spend
   alias Matara.Execution.ToolHandler
   alias Matara.Execution.Turns
-  alias Matara.Execution.Waker
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkerScope
   alias Matara.Work
@@ -17,282 +18,780 @@ defmodule Matara.Execution.LlmWorker do
 
   require Logger
 
-  @max_delay to_timeout(second: 30)
+  defmodule Data do
+    @moduledoc false
+    @enforce_keys [:work_item_id, :workbench_id, :provider_id, :offer, :harness, :settings]
+    defstruct [
+      :work_item_id,
+      :workbench_id,
+      :provider_id,
+      :offer,
+      :harness,
+      :settings,
+      :deadline,
+      :record,
+      :system,
+      :request,
+      :action,
+      :restart,
+      delay: 0,
+      attempts: 0,
+      mode: :fresh,
+      blocker_raised?: false,
+      destroyed?: false,
+      subscribed?: false,
+      dirty?: false,
+      ready?: false,
+      intro: nil,
+      prepend?: false,
+      turn: :idle,
+      retries: 0,
+      reported: 0,
+      tools: %{}
+    ]
+  end
+
   @tasks Matara.Execution.TaskSupervisor
+  @max_delay to_timeout(second: 30)
+  @flush_ms 200
+  @agent_states [:starting_agent, :attaching, :stopping, :conversing]
+  @request_states [:creating, :listing, :starting_agent, :attaching, :stopping, :closing]
+
+  def child_spec(args),
+    do: %{id: __MODULE__, start: {__MODULE__, :start_link, [args]}, restart: :temporary}
 
   def start(args),
-    do: DynamicSupervisor.start_child(Matara.Execution.WorkerSupervisor, {__MODULE__, args})
+    do: DynamicSupervisor.start_child(Matara.Execution.WorkerSupervisor, child_spec(args))
 
-  def start_link(args), do: GenServer.start_link(__MODULE__, args, name: via(args.work_item_id))
+  def start_link(args), do: :gen_statem.start_link(via(args.work_item_id), __MODULE__, args, [])
 
   def via(work_item_id), do: {:via, Registry, {Matara.Execution.Registry, work_item_id}}
 
+  def status(work_item_id), do: call(work_item_id, :status)
+  def prompt(work_item_id, text), do: call(work_item_id, {:prompt, text})
+
+  defp call(work_item_id, message) do
+    :gen_statem.call(via(work_item_id), message, 60_000)
+  catch
+    :exit, _reason -> {:error, :not_running}
+  end
+
+  @impl true
+  def callback_mode, do: [:handle_event_function, :state_enter]
+
   @impl true
   def init(args) do
-    Process.flag(:trap_exit, true)
     WorkbenchProviders.subscribe_to_workbench_provider(args.provider_id)
     WorkbenchProviders.subscribe_to_workbench_provider_deletion(args.provider_id)
     WorkbenchProviders.subscribe_to_agent(args.provider_id, args.workbench_id)
 
-    state =
-      Map.merge(args, %{
-        stage: :creating_pending,
-        timer: nil,
-        deadline: System.monotonic_time(:millisecond) + remaining(args),
-        delay: retry_ms(),
-        action: nil,
-        blocker_raised?: false,
-        destroyed?: false,
-        system: nil,
-        conv_ref: nil,
-        ready?: false,
-        intro: nil,
-        prepend?: false,
-        turn: :idle,
-        retries: 0,
-        reported: 0,
-        tools: %{},
-        poll: nil,
-        waker: nil,
-        subscribed?: false
-      })
+    data = %Data{
+      work_item_id: args.work_item_id,
+      workbench_id: args.workbench_id,
+      provider_id: args.provider_id,
+      offer: args.offer,
+      harness: args.harness,
+      settings: args.settings,
+      deadline: System.monotonic_time(:millisecond) + remaining(args),
+      delay: retry_ms()
+    }
 
-    {:ok, state, {:continue, if(args.resume, do: :resume, else: :create)}}
+    {:ok, if(args.resume, do: :listing, else: :assigning), data}
   end
 
   @impl true
-  def handle_continue(:create, state) do
-    case WorkerScope.assign(state.work_item_id) do
-      :ok -> create(state)
-      {:error, reason} -> {:stop, {:shutdown, {:cannot_assign, reason}}, state}
+  def handle_event(:enter, _old, :closing, data),
+    do: {:keep_state, close_cleared(data), [{:state_timeout, 0, :go}]}
+
+  def handle_event(:enter, _old, _state, _data),
+    do: {:keep_state_and_data, [{:state_timeout, 0, :go}]}
+
+  def handle_event({:call, from}, :status, state, data),
+    do: {:keep_state_and_data, [{:reply, from, {:ok, status_of(state, data)}}]}
+
+  def handle_event({:call, from}, {:prompt, text}, :conversing, data) do
+    case Acp.prompt(data.record, text, false) do
+      {:ok, step} ->
+        {data, actions} = apply_step(data, step)
+        {:keep_state, %{data | turn: :prompting}, [{:reply, from, :ok} | actions]}
+
+      {:error, reason} ->
+        {:keep_state_and_data, [{:reply, from, {:error, reason}}]}
     end
   end
 
-  def handle_continue(:resume, state), do: resume(%{state | stage: :resuming})
+  def handle_event({:call, from}, {:prompt, _text}, state, _data) when state != :conversing,
+    do: {:keep_state_and_data, [{:reply, from, {:error, :not_running}}]}
 
-  @impl true
-  def handle_info(
+  def handle_event(:internal, {:reply, kind, reply}, state, data),
+    do: reply(state, kind, reply, data)
+
+  def handle_event(:info, {ref, reply}, _state, %Data{request: {ref, kind}} = data) do
+    Process.demonitor(ref, [:flush])
+    answered(data, kind, reply)
+  end
+
+  def handle_event(
+        :info,
+        {:DOWN, ref, :process, _pid, _reason},
+        _state,
+        %Data{request: {ref, kind}} = data
+      ), do: answered(data, kind, {:error, :not_connected})
+
+  def handle_event({:timeout, :request}, ref, _state, %Data{request: {ref, kind}} = data),
+    do: answered(data, kind, {:error, :timeout})
+
+  def handle_event({:timeout, :request}, _ref, _state, _data), do: :keep_state_and_data
+
+  def handle_event(:info, {ref, reply}, _state, %Data{tools: tools} = data)
+      when is_map_key(tools, ref) do
+    Process.demonitor(ref, [:flush])
+    {key, tools} = Map.pop(data.tools, ref)
+    tool_answered(%{data | tools: tools}, key, reply)
+  end
+
+  def handle_event(
+        :info,
+        {:DOWN, ref, :process, _pid, reason},
+        _state,
+        %Data{tools: tools} = data
+      )
+      when is_map_key(tools, ref) do
+    {key, tools} = Map.pop(data.tools, ref)
+    reply = {:error, -32_603, "Internal error: #{inspect(reason)}"}
+    tool_answered(%{data | tools: tools}, key, reply)
+  end
+
+  def handle_event(:info, {ref, _reply}, _state, _data) when is_reference(ref),
+    do: :keep_state_and_data
+
+  def handle_event(:info, {:DOWN, _ref, :process, _pid, _reason}, _state, _data),
+    do: :keep_state_and_data
+
+  def handle_event(:info, :workbench_provider_deleted, _state, data) do
+    Workbenches.delete(data.workbench_id)
+    {:stop, {:shutdown, :provider_deleted}}
+  end
+
+  def handle_event(:info, {:workbench_provider, _id, :connected}, state, data),
+    do: connected(state, data)
+
+  def handle_event(:info, {:workbench_provider, _id, :disconnected}, _state, _data),
+    do: :keep_state_and_data
+
+  def handle_event(:info, {:workbench_provider, _id, {:offers, _offers}}, _state, _data),
+    do: :keep_state_and_data
+
+  def handle_event(
+        :info,
         {:workbench_provider, _id, {:workbench_changed, %Workbench{id: id} = workbench}},
-        %{workbench_id: id, stage: :creating} = state
-      ) do
-    Workbenches.update(id,
+        state,
+        %Data{workbench_id: id} = data
+      ), do: workbench_changed(state, workbench, data)
+
+  def handle_event(
+        :info,
+        {:workbench_provider, _id, {:workbench_changed, %Workbench{}}},
+        _state,
+        _data
+      ), do: :keep_state_and_data
+
+  def handle_event(
+        :info,
+        {:workbench_provider, _id, {:agent_exited, id, code}},
+        state,
+        %Data{workbench_id: id} = data
+      )
+      when state in @agent_states, do: close(data, agent_exited(code))
+
+  def handle_event(:info, {:workbench_provider, _id, {:agent_exited, id, _code}}, state, %Data{
+        workbench_id: id
+      })
+      when state not in @agent_states, do: :keep_state_and_data
+
+  def handle_event(
+        :info,
+        {:workbench_provider, _id, {:client_message, id, seq, text}},
+        :conversing,
+        %Data{workbench_id: id} = data
+      ), do: client_message(data, seq, text)
+
+  def handle_event(
+        :info,
+        {:workbench_provider, _id, {:client_message, id, _seq, _text}},
+        state,
+        %Data{workbench_id: id}
+      )
+      when state != :conversing, do: :keep_state_and_data
+
+  def handle_event(:info, {:work_item_inbox, _id}, :conversing, data), do: decide(data)
+  def handle_event(:info, {:work_item_ended, _id}, :conversing, data), do: decide(data)
+
+  def handle_event(:info, {:work_item_inbox, _id}, state, _data) when state != :conversing,
+    do: :keep_state_and_data
+
+  def handle_event(:info, {:work_item_ended, _id}, state, _data) when state != :conversing,
+    do: :keep_state_and_data
+
+  def handle_event({:timeout, :poll}, :poll, :conversing, data), do: decide(data)
+  def handle_event({:timeout, :poll}, :poll, _state, _data), do: :keep_state_and_data
+
+  def handle_event({:timeout, :retry_turn}, text, :conversing, data),
+    do: send_prompt(%{data | turn: :idle}, text)
+
+  def handle_event({:timeout, :retry_turn}, _text, _state, _data), do: :keep_state_and_data
+
+  def handle_event({:timeout, :flush}, :flush, _state, data), do: {:keep_state, flush(data)}
+
+  def handle_event(:state_timeout, :retry, _state, _data), do: {:repeat_state_and_data, []}
+
+  def handle_event(:state_timeout, :ready_timeout, :awaiting_ready, data) do
+    minutes = div(ready_after(), 60_000)
+
+    close(
+      data,
+      {:blocker, "workbench_failed", "The Workbench was not ready after #{minutes} minutes."}
+    )
+  end
+
+  def handle_event(:state_timeout, :go, state, data), do: go(state, data)
+
+  def handle_event(type, content, state, _data) do
+    Logger.warning("Unexpected #{inspect(type)} event #{inspect(content)} in #{state}")
+    :keep_state_and_data
+  end
+
+  defp go(:assigning, data) do
+    case WorkerScope.assign(data.work_item_id) do
+      :ok -> {:next_state, :creating, fresh(data)}
+      {:error, :not_found} -> retry(data)
+      {:error, reason} -> {:stop, {:shutdown, {:cannot_assign, reason}}}
+    end
+  end
+
+  defp go(:creating, data),
+    do: issue(data, :create, {:create_workbench, data.workbench_id, data.offer})
+
+  defp go(:awaiting_ready, data) do
+    left = max(data.deadline - System.monotonic_time(:millisecond), 0)
+    {:keep_state, fresh(data), [{:state_timeout, left, :ready_timeout}]}
+  end
+
+  defp go(:listing, data), do: issue(data, :list, :list_workbenches)
+
+  defp go(:preparing, data) do
+    with {:ok, data} <- ensure_system(data),
+         {:ok, data} <- ensure_subscribed(data) do
+      load_record(data)
+    else
+      {:error, _reason} -> retry(data)
+    end
+  end
+
+  defp go(:starting_agent, data),
+    do: issue(data, :start_agent, {:start_agent, data.workbench_id, data.harness})
+
+  defp go(:attaching, data),
+    do: issue(data, :attach, {:attach_agent, data.workbench_id, cursor(data)})
+
+  defp go(:stopping, data), do: issue(data, :stop_agent, {:stop_agent, data.workbench_id})
+
+  defp go(:conversing, data) do
+    {data, actions} = start_pending_tools(data)
+
+    case decide(data) do
+      {:keep_state, data, more} -> {:keep_state, data, actions ++ more}
+      other -> other
+    end
+  end
+
+  defp go(:closing, data), do: closing_step(data)
+
+  defp issue(data, kind, command) do
+    case WorkbenchProviders.start_request(Scope.system(), data.provider_id, command) do
+      {:ok, ref} ->
+        {:keep_state, %{data | request: {ref, kind}}, [{{:timeout, :request}, request_ms(), ref}]}
+
+      {:error, reason} ->
+        {:keep_state_and_data, [{:next_event, :internal, {:reply, kind, {:error, reason}}}]}
+    end
+  end
+
+  defp answered(data, kind, reply),
+    do:
+      {:keep_state, %{data | request: nil},
+       [{{:timeout, :request}, :cancel}, {:next_event, :internal, {:reply, kind, reply}}]}
+
+  defp reply(:creating, :create, :ok, data), do: {:next_state, :awaiting_ready, data}
+  defp reply(:creating, :create, {:error, reason}, data), do: create_failed(data, reason)
+
+  defp reply(:listing, :list, {:ok, listed}, data),
+    do: listed(Enum.find(listed, &(&1.id == data.workbench_id)), data)
+
+  defp reply(:listing, :list, {:error, reason}, data), do: problem(data, reason)
+
+  defp reply(:starting_agent, :start_agent, :ok, data),
+    do: {:next_state, :attaching, %{data | mode: :fresh, attempts: 0}}
+
+  defp reply(:starting_agent, :start_agent, {:error, reason}, data), do: problem(data, reason)
+
+  defp reply(:attaching, :attach, {:ok, theirs}, data), do: attached(data, theirs)
+  defp reply(:attaching, :attach, {:error, reason}, data), do: attach_problem(data, reason)
+
+  defp reply(:stopping, :stop_agent, :ok, data) do
+    drop_client_messages(data.workbench_id)
+    stops = elem(data.restart, 1) ++ [System.system_time(:millisecond)]
+    reset(data, stops)
+  end
+
+  defp reply(:stopping, :stop_agent, {:error, reason}, data), do: problem(data, reason)
+
+  defp reply(:closing, :destroy, :ok, data) do
+    Workbenches.delete(data.workbench_id)
+    closing_step(%{data | destroyed?: true})
+  end
+
+  defp reply(:closing, :destroy, {:error, reason}, data) do
+    Logger.warning("Could not destroy Workbench #{data.workbench_id}: #{inspect(reason)}")
+    retry(data)
+  end
+
+  defp reply(state, kind, reply, _data) do
+    Logger.warning("Ignoring a stale #{kind} reply #{inspect(reply)} in #{state}")
+    :keep_state_and_data
+  end
+
+  defp create_failed(data, reason) do
+    case ProviderErrors.classify(reason) do
+      :connection ->
+        retry(data)
+
+      _answer ->
+        close(
+          data,
+          {:blocker, "workbench_failed", "The Workbench could not be created: #{inspect(reason)}"}
+        )
+    end
+  end
+
+  defp listed(nil, data) do
+    Workbenches.delete(data.workbench_id)
+    {:stop, {:shutdown, :workbench_gone}}
+  end
+
+  defp listed(%Workbench{state: :ready}, data), do: {:next_state, :preparing, fresh(data)}
+  defp listed(%Workbench{state: :creating}, data), do: {:next_state, :awaiting_ready, data}
+
+  defp listed(%Workbench{state: :failed} = workbench, data),
+    do: close(data, workbench_failed(workbench))
+
+  defp problem(data, reason) do
+    case ProviderErrors.classify(reason) do
+      :connection -> retry(data)
+      {:fatal, :workbench_gone} -> replace(data)
+      {:fatal, failure} -> close(data, failure(failure))
+      _answer -> refused(data, reason)
+    end
+  end
+
+  defp attach_problem(data, reason) do
+    case ProviderErrors.classify(reason) do
+      :unknown_agent -> restart(data, :no_stop)
+      :gone -> restart(data, :stop)
+      _other -> problem(data, reason)
+    end
+  end
+
+  defp refused(data, reason) do
+    case ProviderErrors.refusal(data.attempts) do
+      :give_up -> close(data, failure({:provider_refused, reason}))
+      :retry -> retry(%{data | attempts: data.attempts + 1})
+    end
+  end
+
+  defp replace(data) do
+    Workbenches.delete(data.workbench_id)
+    {:stop, {:shutdown, :workbench_gone}}
+  end
+
+  defp attached(%Data{mode: :fresh, record: record} = data, 0) do
+    {data, actions} = apply_step(data, Acp.begin(record))
+    {:next_state, :conversing, %{data | mode: :rejoin, attempts: 0}, actions}
+  end
+
+  defp attached(%Data{mode: :fresh} = data, _history), do: restart(data, :stop)
+
+  defp attached(%Data{mode: :rejoin} = data, theirs) do
+    Conversations.confirm(data.workbench_id, theirs)
+
+    for {seq, line} <- Conversations.messages_after(data.workbench_id, theirs),
+        do: send_line(data, seq, line)
+
+    {:next_state, :conversing, data |> fresh() |> from_record()}
+  end
+
+  defp from_record(%Data{record: record} = data) do
+    %{
+      data
+      | ready?: record.phase == :ready,
+        intro: record.intro,
+        prepend?: record.system_in_prompt,
+        reported: record.reported_nano,
+        turn: if(record.request_kind == :prompt, do: :prompting, else: :idle)
+    }
+  end
+
+  defp restart(data, kind) do
+    case Acp.restart_allowed(data.record, System.system_time(:millisecond)) do
+      {:error, :too_many_stops} ->
+        close(data, failure(:too_many_stops))
+
+      {:ok, stops} when kind == :no_stop ->
+        reset(data, stops ++ [System.system_time(:millisecond)])
+
+      {:ok, stops} ->
+        {:next_state, :stopping, %{data | restart: {kind, stops}, attempts: 0}}
+    end
+  end
+
+  defp reset(data, stops) do
+    record = Acp.restarted(data.record, stops)
+    Conversations.reset(data.workbench_id, record)
+
+    {:next_state, :starting_agent,
+     %{
+       data
+       | record: record,
+         mode: :fresh,
+         attempts: 0,
+         ready?: false,
+         intro: nil,
+         turn: :idle,
+         retries: 0,
+         dirty?: false
+     }}
+  end
+
+  defp drop_client_messages(workbench_id) do
+    receive do
+      {:workbench_provider, _id, {:client_message, ^workbench_id, _seq, _text}} ->
+        drop_client_messages(workbench_id)
+    after
+      0 -> :ok
+    end
+  end
+
+  defp connected(state, %Data{request: nil} = data) when state in @request_states,
+    do: {:repeat_state, data, [{:state_timeout, :cancel}]}
+
+  defp connected(state, %Data{request: {_ref, _kind}}) when state in @request_states,
+    do: :keep_state_and_data
+
+  defp connected(:awaiting_ready, data), do: {:next_state, :listing, data}
+
+  defp connected(:conversing, data), do: {:next_state, :attaching, %{data | mode: :rejoin}}
+
+  defp connected(state, _data) when state in [:assigning, :preparing], do: :keep_state_and_data
+
+  defp workbench_changed(state, %Workbench{} = workbench, data) do
+    Workbenches.update(workbench.id,
       state: workbench.state,
       reference: workbench.reference,
       message: workbench.message
     )
 
-    case workbench.state do
-      :creating ->
-        {:noreply, state}
-
-      :ready ->
-        run(state)
-
-      :failed ->
-        close(state, {:blocker, "workbench_failed", workbench.message || "The Workbench failed."})
+    case {state, workbench.state} do
+      {:closing, _any} -> :keep_state_and_data
+      {_state, :failed} -> close(data, workbench_failed(workbench))
+      {:awaiting_ready, :ready} -> {:next_state, :preparing, data}
+      {_state, _other} -> :keep_state_and_data
     end
   end
 
-  def handle_info({:ready_timeout, ref}, %{timer: {ref, _}, stage: stage} = state)
-      when stage in [:creating, :resuming] do
-    close(
-      state,
-      {:blocker, "workbench_failed",
-       "The Workbench was not ready after #{div(ready_after(), 60_000)} minutes."}
-    )
+  defp ensure_system(%Data{system: system} = data) when is_binary(system), do: {:ok, data}
+
+  defp ensure_system(data) do
+    with {:ok, view} <- worker_view(data), do: {:ok, %{data | system: Prompts.system(view)}}
   end
 
-  def handle_info(:workbench_provider_deleted, state) do
-    Conversation.close(state.work_item_id)
-    Workbenches.delete(state.workbench_id)
-    {:stop, {:shutdown, :provider_deleted}, state}
-  end
+  defp worker_view(data),
+    do: Work.fetch_worker_view(WorkerScope.scope(data.work_item_id), data.work_item_id)
 
-  def handle_info({:workbench_provider, _id, :connected}, state), do: connected(state)
-  def handle_info(:retry, state), do: connected(state)
+  defp ensure_subscribed(%Data{subscribed?: true} = data), do: {:ok, data}
 
-  def handle_info({:conversation, _pid, event}, %{stage: :running} = state),
-    do: conversation_event(event, state)
-
-  def handle_info(
-        {:DOWN, ref, :process, _pid, _reason},
-        %{conv_ref: ref, stage: :running} = state
-      ) do
-    Process.send_after(self(), :retry, retry_ms())
-    {:noreply, %{state | conv_ref: nil, ready?: false, stage: :starting}}
-  end
-
-  def handle_info({:waker, waker, status}, %{waker: waker} = state),
-    do: {:noreply, %{state | subscribed?: status == :ok}}
-
-  def handle_info(:wake, %{stage: :running} = state), do: decide(state)
-  def handle_info(:poll, %{stage: :running} = state), do: decide(%{state | poll: nil})
-
-  def handle_info({:retry_turn, text}, %{stage: :running} = state),
-    do: prompt(%{state | turn: :idle}, text)
-
-  def handle_info({ref, reply}, %{tools: tools} = state) when is_map_key(tools, ref) do
-    Process.demonitor(ref, [:flush])
-    {id, tools} = Map.pop(tools, ref)
-    Conversation.answer(state.work_item_id, id, reply)
-    {:noreply, %{state | tools: tools}}
-  end
-
-  def handle_info({:DOWN, ref, :process, _pid, reason}, %{tools: tools} = state)
-      when is_map_key(tools, ref) do
-    {id, tools} = Map.pop(tools, ref)
-
-    Conversation.answer(
-      state.work_item_id,
-      id,
-      {:error, -32_603, "Internal error: #{inspect(reason)}"}
-    )
-
-    {:noreply, %{state | tools: tools}}
-  end
-
-  def handle_info(_message, state), do: {:noreply, state}
-
-  defp connected(%{stage: :creating_pending} = state), do: create(state)
-  defp connected(%{stage: stage} = state) when stage in [:creating, :resuming], do: resume(state)
-  defp connected(%{stage: :starting} = state), do: run(state)
-  defp connected(%{stage: :closing} = state), do: finish_closing(state)
-  defp connected(state), do: {:noreply, state}
-
-  defp create(state) do
-    case WorkbenchProviders.create_workbench(
-           Scope.system(),
-           state.provider_id,
-           state.workbench_id,
-           state.offer
-         ) do
-      :ok ->
-        {:noreply, arm_timer(%{state | stage: :creating})}
-
-      {:error, reason} ->
-        if connection_problem?(reason),
-          do: {:noreply, wait(state)},
-          else:
-            close(
-              state,
-              {:blocker, "workbench_failed",
-               "The Workbench could not be created: #{inspect(reason)}"}
-            )
+  defp ensure_subscribed(data) do
+    with :ok <- Work.subscribe_inbox(WorkerScope.scope(data.work_item_id), data.work_item_id),
+         :ok <- Work.subscribe_work_item_ended(data.work_item_id) do
+      {:ok, %{data | subscribed?: true}}
     end
   end
 
-  defp resume(state) do
-    case WorkbenchProviders.list_workbenches(Scope.system(), state.provider_id) do
-      {:ok, listed} -> resume(state, Enum.find(listed, &(&1.id == state.workbench_id)))
-      {:error, _reason} -> {:noreply, wait(state)}
+  defp load_record(data) do
+    case Conversations.fetch(data.workbench_id) do
+      %{phase: phase} = record when phase != :start ->
+        {:next_state, :attaching, %{data | record: record, mode: :rejoin}}
+
+      %{} = record ->
+        {:next_state, :starting_agent, %{data | record: record, mode: :fresh}}
+
+      nil ->
+        record = Conversations.insert(data.workbench_id, data.work_item_id)
+        {:next_state, :starting_agent, %{data | record: record, mode: :fresh}}
     end
   end
 
-  defp resume(state, nil) do
-    Conversation.close(state.work_item_id)
-    Workbenches.delete(state.workbench_id)
-    {:stop, {:shutdown, :workbench_gone}, state}
+  defp cursor(%Data{mode: :fresh}), do: 0
+  defp cursor(%Data{mode: :rejoin, record: record}), do: record.received
+
+  defp client_message(data, seq, text) do
+    context = %{settings: data.settings, system: data.system}
+
+    case Acp.receive_message(data.record, seq, text, context) do
+      :duplicate -> :keep_state_and_data
+      :gap -> {:next_state, :attaching, %{data | mode: :rejoin}}
+      {:ok, step} -> step_with_effects(data, step)
+    end
   end
 
-  defp resume(state, %Workbench{state: :ready}), do: run(state)
+  defp apply_step(data, %Acp.Step{record: record, out: out}) do
+    data = %{data | record: record}
 
-  defp resume(state, %Workbench{state: :failed} = workbench),
-    do: close(state, {:blocker, "workbench_failed", workbench.message || "The Workbench failed."})
-
-  defp resume(state, %Workbench{state: :creating}),
-    do: {:noreply, arm_timer(%{state | stage: :creating})}
-
-  defp run(state) do
-    state = cancel_timer(state)
-
-    with {:ok, state} <- ensure_system(state),
-         {:ok, state, outcome} <- join(state) do
-      state = %{state | stage: :running, delay: retry_ms()}
-      if outcome, do: turn_ended(state, outcome), else: decide(state)
+    if out == [] do
+      mark_dirty(data)
     else
-      {:error, _reason} ->
-        {:noreply, wait(%{state | stage: :starting})}
+      Conversations.save(record, out)
+      for {seq, line} <- out, do: send_line(data, seq, line)
+      {%{data | dirty?: false}, []}
     end
   end
 
-  defp ensure_system(%{system: system} = state) when is_binary(system), do: {:ok, state}
+  defp step_with_effects(data, %Acp.Step{effects: effects} = step) do
+    {data, actions} = apply_step(data, step)
+    run_effects(effects, data, actions)
+  end
 
-  defp ensure_system(state) do
-    with {:ok, view} <- worker_view(state) do
-      {:ok, %{state | system: Prompts.system(view)}}
+  defp mark_dirty(%Data{dirty?: true} = data), do: {data, []}
+  defp mark_dirty(data), do: {%{data | dirty?: true}, [{{:timeout, :flush}, @flush_ms, :flush}]}
+
+  defp flush(%Data{dirty?: false} = data), do: data
+
+  defp flush(data) do
+    Conversations.save(data.record, [])
+    %{data | dirty?: false}
+  end
+
+  defp run_effects([], data, actions), do: {:keep_state, data, actions}
+
+  defp run_effects([effect | rest], data, actions) do
+    case effect(effect, data, actions) do
+      {:keep, data, actions} -> run_effects(rest, data, actions)
+      {:done, result} -> result
     end
   end
 
-  defp worker_view(state),
-    do: Work.fetch_worker_view(WorkerScope.scope(state.work_item_id), state.work_item_id)
-
-  defp join(state) do
-    args =
-      Map.take(state, [:work_item_id, :workbench_id, :provider_id, :harness, :settings, :system])
-
-    started =
-      case Conversation.start(args) do
-        {:ok, pid} -> {:ok, pid}
-        {:error, {:already_started, pid}} -> {:ok, pid}
-        {:error, reason} -> {:error, reason}
-      end
-
-    with {:ok, pid} <- started,
-         {:ok, snapshot} <- Conversation.join(state.work_item_id) do
-      state = start_waker(%{state | conv_ref: Process.monitor(pid)})
-      {:ok, apply_snapshot(state, snapshot), snapshot.outcome}
-    end
-  end
-
-  defp start_waker(%{waker: nil} = state),
-    do: %{state | waker: Waker.start_link(self(), state.work_item_id)}
-
-  defp start_waker(state), do: state
-
-  defp apply_snapshot(state, snapshot) do
-    state = %{
-      state
-      | ready?: snapshot.ready?,
-        intro: snapshot.intro,
-        prepend?: snapshot.prepend_system?,
-        reported: snapshot.reported,
-        turn: if(snapshot.prompting?, do: :prompting, else: :idle)
+  defp effect({:ready, ready}, data, actions) do
+    data = %{
+      data
+      | ready?: true,
+        intro: ready.intro,
+        prepend?: ready.prepend_system?,
+        reported: ready.reported
     }
 
-    Enum.reduce(snapshot.tools, state, &start_tool/2)
+    continue(decide(data), actions)
   end
 
-  defp conversation_event(:restarted, state),
-    do: {:noreply, %{state | turn: :idle, ready?: false, intro: nil, retries: 0}}
+  defp effect({:tool_request, key, params}, data, actions) do
+    {data, more} = start_tool(data, key, params)
+    {:keep, data, actions ++ more}
+  end
 
-  defp conversation_event({:ready, ready}, state),
+  defp effect({:cost, cost}, data, actions) do
+    reported = Spend.observe(data.work_item_id, data.settings["model"], data.reported, cost)
+
+    if reported == data.reported do
+      {:keep, data, actions}
+    else
+      record = %{data.record | reported_nano: reported}
+      Conversations.save(record, [])
+      {:keep, %{data | record: record, reported: reported}, actions}
+    end
+  end
+
+  defp effect({:turn_ended, outcome}, data, actions),
+    do: continue(turn_ended(data, outcome), actions)
+
+  defp effect({:failed, :workbench_gone}, data, _actions), do: {:done, replace(data)}
+
+  defp effect({:failed, reason}, data, actions),
+    do: {:done, close(data, failure(reason), actions)}
+
+  defp continue({:keep_state, data, more}, actions), do: {:keep, data, actions ++ more}
+
+  defp continue({:next_state, state, data, more}, actions),
+    do: {:done, {:next_state, state, data, actions ++ more}}
+
+  defp turn_ended(data, outcome) do
+    case Turns.after_turn(data.retries, outcome) do
+      {:continue, retries} ->
+        decide(%{data | turn: :idle, retries: retries})
+
+      {:retry, retries, text, multiplier} ->
+        {:keep_state, %{data | turn: :retrying, retries: retries},
+         [{{:timeout, :retry_turn}, turn_retry_ms() * multiplier, text}]}
+
+      {:give_up, detail} ->
+        close(data, {:blocker, "gave_up", detail})
+    end
+  end
+
+  defp decide(data) do
+    if Turns.idle?(data), do: decide_idle(data), else: {:keep_state, data, []}
+  end
+
+  defp decide_idle(data) do
+    wake = Work.fetch_worker_wake(WorkerScope.scope(data.work_item_id), data.work_item_id)
+
+    case Turns.next(data, wake) do
+      :done -> close(data, :done)
+      :introduce -> introduce(data)
+      {:prompt, text} -> send_prompt(data, text)
+      :idle -> {:keep_state, data, [poll_action(data)]}
+      {:fail, detail} -> close(data, {:blocker, "agent_failed", detail})
+    end
+  end
+
+  defp introduce(data) do
+    case worker_view(data) do
+      {:ok, view} ->
+        text =
+          case data.intro do
+            :first -> Prompts.first_prompt(view)
+            :restarted -> Prompts.restarted()
+          end
+
+        text = if data.prepend?, do: data.system <> "\n\n" <> text, else: text
+
+        case Acp.prompt(data.record, text, true) do
+          {:ok, step} ->
+            {data, actions} = apply_step(data, step)
+            {:keep_state, %{data | turn: :prompting, intro: nil}, actions}
+
+          {:error, :already_introduced} ->
+            {:keep_state, %{data | intro: nil}, [poll_action(data)]}
+
+          {:error, :too_large} ->
+            close(
+              data,
+              {:blocker, "agent_failed", "A message to the agent was too large to send."}
+            )
+
+          {:error, :busy} ->
+            {:keep_state, data, [poll_action(data)]}
+        end
+
+      {:error, _reason} ->
+        {:keep_state, data, [poll_action(data)]}
+    end
+  end
+
+  defp send_prompt(data, text) do
+    case Acp.prompt(data.record, text, false) do
+      {:ok, step} ->
+        {data, actions} = apply_step(data, step)
+        {:keep_state, %{data | turn: :prompting}, actions}
+
+      {:error, :too_large} ->
+        close(data, {:blocker, "agent_failed", "A message to the agent was too large to send."})
+
+      {:error, :busy} ->
+        {:keep_state, data, [poll_action(data)]}
+    end
+  end
+
+  defp poll_action(data) do
+    interval = if data.subscribed?, do: poll_ms(), else: fast_poll_ms()
+    {{:timeout, :poll}, interval, :poll}
+  end
+
+  defp start_pending_tools(data) do
+    Enum.reduce(data.record.pending_tools, {data, []}, fn {key, %{"params" => params}},
+                                                          {data, actions} ->
+      {data, more} = start_tool(data, key, params)
+      {data, actions ++ more}
+    end)
+  end
+
+  defp start_tool(data, key, params) do
+    if key in Map.values(data.tools) do
+      {data, []}
+    else
+      handler = ToolHandler.handler(data.work_item_id)
+      task = Task.Supervisor.async_nolink(@tasks, fn -> handler.("mcp/message", params) end)
+      {%{data | tools: Map.put(data.tools, task.ref, key)}, []}
+    end
+  end
+
+  defp tool_answered(data, key, reply) do
+    if data.record do
+      case Acp.answer(data.record, key, reply) do
+        {:ok, step} ->
+          {data, actions} = apply_step(data, step)
+          {:keep_state, data, actions}
+
+        {:error, :unknown_request} ->
+          {:keep_state, data, []}
+      end
+    else
+      {:keep_state, data, []}
+    end
+  end
+
+  defp close(data, action, actions \\ []) do
+    data = %{data | action: action, ready?: false}
+
+    case data.request do
+      nil ->
+        {:next_state, :closing, data, actions}
+
+      {ref, _kind} ->
+        Process.demonitor(ref, [:flush])
+
+        {:next_state, :closing, %{data | request: nil},
+         [{{:timeout, :request}, :cancel} | actions]}
+    end
+  end
+
+  defp close_cleared(data), do: %{data | attempts: 0, delay: retry_ms()}
+
+  defp closing_step(%Data{destroyed?: false} = data),
+    do: issue(data, :destroy, {:destroy_workbench, data.workbench_id})
+
+  defp closing_step(%Data{action: {:blocker, reason, detail}, blocker_raised?: false} = data) do
+    case WorkerScope.raise_blocker(data.work_item_id, reason, detail) do
+      :ok ->
+        {:stop, :normal}
+
+      {:error, error} ->
+        Logger.warning("Could not raise a Blocker on #{data.work_item_id}: #{inspect(error)}")
+        retry(data)
+    end
+  end
+
+  defp closing_step(%Data{action: :done}), do: {:stop, :normal}
+
+  defp retry(data),
     do:
-      decide(%{
-        state
-        | ready?: true,
-          intro: ready.intro,
-          prepend?: ready.prepend_system?,
-          reported: ready.reported
-      })
+      {:keep_state, %{data | delay: min(data.delay * 2, @max_delay)},
+       [{:state_timeout, data.delay, :retry}]}
 
-  defp conversation_event({:tool_request, id, params}, state),
-    do: {:noreply, start_tool({id, params}, state)}
+  defp fresh(data), do: %{data | delay: retry_ms(), attempts: 0}
 
-  defp conversation_event({:cost, cost}, state) do
-    reported = Spend.observe(state.work_item_id, state.settings["model"], state.reported, cost)
-    if reported != state.reported, do: Conversation.report(state.work_item_id, reported)
-    {:noreply, %{state | reported: reported}}
-  end
+  defp workbench_failed(workbench),
+    do: {:blocker, "workbench_failed", workbench.message || "The Workbench failed."}
 
-  defp conversation_event({:turn_ended, outcome}, state), do: turn_ended(state, outcome)
-
-  defp conversation_event({:failed, :workbench_gone}, state) do
-    Conversation.close(state.work_item_id)
-    Workbenches.delete(state.workbench_id)
-    {:stop, {:shutdown, :workbench_gone}, state}
-  end
-
-  defp conversation_event({:failed, reason}, state), do: close(state, failure(reason))
+  defp agent_exited(code),
+    do: {:blocker, "agent_exited", "The agent exited#{if code, do: " with code #{code}"}."}
 
   defp failure(:mcp_unsupported),
     do:
@@ -306,8 +805,7 @@ defmodule Matara.Execution.LlmWorker do
       {:blocker, "agent_restarted_too_often",
        "The agent had to be stopped and started again three times within ten minutes."}
 
-  defp failure({:agent_exited, code}),
-    do: {:blocker, "agent_exited", "The agent exited#{if code, do: " with code #{code}"}."}
+  defp failure({:agent_exited, code}), do: agent_exited(code)
 
   defp failure({:agent_start_failed, reason}),
     do: {:blocker, "agent_start_failed", "The agent could not be started: #{inspect(reason)}"}
@@ -315,164 +813,37 @@ defmodule Matara.Execution.LlmWorker do
   defp failure(reason),
     do: {:blocker, "agent_failed", "The agent session failed: #{inspect(reason)}"}
 
-  defp turn_ended(state, outcome) do
-    case Turns.after_turn(state.retries, outcome) do
-      {:continue, retries} ->
-        decide(%{state | turn: :idle, retries: retries})
+  defp send_line(data, seq, line),
+    do:
+      WorkbenchProviders.send_agent_message(
+        Scope.system(),
+        data.provider_id,
+        data.workbench_id,
+        seq,
+        line
+      )
 
-      {:retry, retries, text, multiplier} ->
-        Process.send_after(self(), {:retry_turn, text}, turn_retry_ms() * multiplier)
-        {:noreply, %{state | turn: :retrying, retries: retries}}
-
-      {:give_up, detail} ->
-        close(state, {:blocker, "gave_up", detail})
-    end
+  defp status_of(state, data) do
+    %{
+      state: state,
+      record: data.record,
+      ready?: data.ready?,
+      prompting?: data.record != nil and data.record.request_kind == :prompt,
+      intro: data.intro,
+      turn: data.turn,
+      retries: data.retries,
+      prepend?: data.prepend?,
+      reported: data.reported,
+      subscribed?: data.subscribed?
+    }
   end
-
-  defp decide(state) do
-    if Turns.idle?(state), do: decide_idle(state), else: {:noreply, state}
-  end
-
-  defp decide_idle(state) do
-    wake = Work.fetch_worker_wake(WorkerScope.scope(state.work_item_id), state.work_item_id)
-
-    case Turns.next(state, wake) do
-      :done -> close(state, :done)
-      :introduce -> introduce(state)
-      {:prompt, text} -> prompt(state, text)
-      :idle -> {:noreply, schedule_poll(state)}
-      {:fail, detail} -> close(state, {:blocker, "agent_failed", detail})
-    end
-  end
-
-  defp introduce(state) do
-    case worker_view(state) do
-      {:ok, view} ->
-        text =
-          case state.intro do
-            :first -> Prompts.first_prompt(view)
-            :restarted -> Prompts.restarted()
-          end
-
-        text = if state.prepend?, do: state.system <> "\n\n" <> text, else: text
-
-        case Conversation.prompt(state.work_item_id, text, true) do
-          :ok -> {:noreply, %{state | turn: :prompting, intro: nil}}
-          {:error, :already_introduced} -> {:noreply, schedule_poll(%{state | intro: nil})}
-          {:error, :too_large} -> too_large(state)
-          {:error, _busy} -> {:noreply, schedule_poll(state)}
-        end
-
-      {:error, _reason} ->
-        {:noreply, schedule_poll(state)}
-    end
-  end
-
-  defp prompt(state, text) do
-    case Conversation.prompt(state.work_item_id, text) do
-      :ok -> {:noreply, %{state | turn: :prompting}}
-      {:error, :too_large} -> too_large(state)
-      {:error, _busy} -> {:noreply, schedule_poll(state)}
-    end
-  end
-
-  defp too_large(state),
-    do: close(state, {:blocker, "agent_failed", "A message to the agent was too large to send."})
-
-  defp schedule_poll(%{poll: timer} = state) do
-    if is_reference(timer), do: Process.cancel_timer(timer)
-    interval = if state.subscribed?, do: poll_ms(), else: fast_poll_ms()
-    %{state | poll: Process.send_after(self(), :poll, interval)}
-  end
-
-  defp start_tool({id, params}, state) do
-    if id in Map.values(state.tools) do
-      state
-    else
-      handler = ToolHandler.handler(state.work_item_id)
-      task = Task.Supervisor.async_nolink(@tasks, fn -> handler.("mcp/message", params) end)
-      %{state | tools: Map.put(state.tools, task.ref, id)}
-    end
-  end
-
-  defp close(%{stage: :closing} = state, _action), do: {:noreply, state}
-
-  defp close(state, action) do
-    state =
-      state
-      |> cancel_timer()
-      |> Map.merge(%{stage: :closing, action: action, delay: retry_ms(), ready?: false})
-
-    finish_closing(state)
-  end
-
-  defp finish_closing(state) do
-    state = state |> destroy() |> raise_blocker()
-
-    if state.destroyed? and (state.action == :done or state.blocker_raised?),
-      do: {:stop, :normal, state},
-      else: {:noreply, wait(state)}
-  end
-
-  defp destroy(%{destroyed?: true} = state), do: state
-
-  defp destroy(state) do
-    case WorkbenchProviders.destroy_workbench(
-           Scope.system(),
-           state.provider_id,
-           state.workbench_id
-         ) do
-      :ok ->
-        Conversation.close(state.work_item_id)
-        Workbenches.delete(state.workbench_id)
-        %{state | destroyed?: true}
-
-      {:error, reason} ->
-        Logger.warning("Could not destroy Workbench #{state.workbench_id}: #{inspect(reason)}")
-        state
-    end
-  end
-
-  defp raise_blocker(%{action: {:blocker, reason, detail}, blocker_raised?: false} = state) do
-    case WorkerScope.raise_blocker(state.work_item_id, reason, detail) do
-      :ok ->
-        %{state | blocker_raised?: true}
-
-      {:error, error} ->
-        Logger.warning("Could not raise a Blocker on #{state.work_item_id}: #{inspect(error)}")
-        state
-    end
-  end
-
-  defp raise_blocker(state), do: state
-
-  defp wait(state) do
-    Process.send_after(self(), :retry, state.delay)
-    %{state | delay: min(state.delay * 2, @max_delay)}
-  end
-
-  defp arm_timer(%{timer: nil} = state) do
-    ref = make_ref()
-    left = max(state.deadline - System.monotonic_time(:millisecond), 0)
-    %{state | timer: {ref, Process.send_after(self(), {:ready_timeout, ref}, left)}}
-  end
-
-  defp arm_timer(state), do: state
-
-  defp cancel_timer(%{timer: {_ref, timer}} = state) do
-    Process.cancel_timer(timer)
-    %{state | timer: nil}
-  end
-
-  defp cancel_timer(state), do: state
-
-  defp connection_problem?(reason), do: reason in [:not_connected, :timeout]
 
   defp remaining(%{inserted_at: %DateTime{} = at}),
     do: max(ready_after() - DateTime.diff(DateTime.utc_now(), at, :millisecond), 0)
 
   defp remaining(_args), do: ready_after()
 
+  defp request_ms, do: Application.fetch_env!(:matara, :execution_request_ms)
   defp retry_ms, do: Application.fetch_env!(:matara, :execution_wake_retry_ms)
   defp turn_retry_ms, do: Application.fetch_env!(:matara, :execution_turn_retry_ms)
   defp poll_ms, do: Application.fetch_env!(:matara, :execution_poll_ms)

@@ -5,9 +5,9 @@ defmodule Matara.Execution.RejoinTest do
   import MataraWeb.ScriptedWorkbenchProvider, only: [workbench: 4]
 
   alias Matara.Execution
-  alias Matara.Execution.Conversation
   alias Matara.Execution.Conversations
   alias Matara.Execution.Dispatcher
+  alias Matara.Execution.LlmWorker
   alias Matara.Work
   alias MataraWeb.ScriptedAgent
   alias MataraWeb.ScriptedWorkbenchProvider
@@ -21,8 +21,7 @@ defmodule Matara.Execution.RejoinTest do
     setup_execution()
   end
 
-  defp worker(id), do: :sys.get_state(Dispatcher).workers[id]
-  defp conversation(id), do: GenServer.whereis(Conversation.via(id))
+  defp worker(id), do: GenServer.whereis(LlmWorker.via(id))
 
   defp running_agent(ctx, opts \\ []) do
     id = work_item(ctx.provider)
@@ -63,7 +62,7 @@ defmodule Matara.Execution.RejoinTest do
   end
 
   defp prompt_when_idle(id, text) do
-    await(fn -> Conversation.prompt(id, text) == :ok end)
+    await(fn -> LlmWorker.prompt(id, text) == :ok end)
   end
 
   test "a provider that connects again gets what it has not received", ctx do
@@ -83,32 +82,20 @@ defmodule Matara.Execution.RejoinTest do
     refute_receive {:from_matara, "agent/message", %{"message" => "{\"id\":1" <> _}}, 100
   end
 
-  test "an LlmWorker that crashes leaves the conversation alone, and the new one joins it", ctx do
+  test "a worker that crashes is replaced by one that rejoins the agent from what was stored",
+       ctx do
     run = running_agent(ctx)
-
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
-    conversation_pid = conversation(run.id)
     old = worker(run.id)
 
     GenServer.stop(old, :boom)
     await(fn -> worker(run.id) not in [nil, old] end)
 
-    assert conversation(run.id) == conversation_pid
-    assert {:ok, %{ready?: true}} = Conversation.status(run.id)
-    refute_receive {:from_matara, "agent/start", _}, 300
-    refute_receive {:session_new, _}, 50
-  end
-
-  test "a conversation that crashes is rejoined from what was stored, without initialize", ctx do
-    run = running_agent(ctx)
-    old = conversation(run.id)
-    Process.exit(old, :kill)
-    await(fn -> conversation(run.id) not in [nil, old] end)
-
     assert_receive {:from_matara, "agent/attach", %{"lastReceived" => seen}}, 1_000
     assert seen > 0
-    refute_receive {:session_new, _}, 300
-    assert {:ok, %{ready?: true}} = Conversation.status(run.id)
+    await(fn -> match?({:ok, %{state: :conversing, ready?: true}}, LlmWorker.status(run.id)) end)
+    refute_receive {:from_matara, "agent/start", _}, 300
+    refute_receive {:session_new, _}, 50
 
     assert :ok = prompt_when_idle(run.id, "still there?")
     assert_receive {:prompt, [%{"text" => "still there?"}]}, 1_000
@@ -122,18 +109,18 @@ defmodule Matara.Execution.RejoinTest do
 
     shutdown_workers()
 
-    assert conversation(run.id) == nil
+    assert worker(run.id) == nil
     assert %{request_kind: :prompt} = Conversations.fetch(run.wb)
 
     start_supervised!(Dispatcher)
     Dispatcher.sweep()
 
-    await(fn -> conversation(run.id) != nil and worker(run.id) != nil end)
-    assert {:ok, %{prompting?: true, ready?: true}} = Conversation.status(run.id)
+    await(fn -> match?({:ok, %{state: :conversing}}, LlmWorker.status(run.id)) end)
+    assert {:ok, %{prompting?: true, ready?: true}} = LlmWorker.status(run.id)
     refute_receive {:session_new, _}, 300
 
     ScriptedAgent.release(run.agent, :ok)
-    await(fn -> match?({:ok, %{prompting?: false}}, Conversation.status(run.id)) end)
+    await(fn -> match?({:ok, %{prompting?: false}}, LlmWorker.status(run.id)) end)
   end
 
   test "when the provider's messages are gone, the agent is stopped, started and prompted again",
@@ -217,7 +204,7 @@ defmodule Matara.Execution.RejoinTest do
       assert_receive {:prompt, _}, 3_000
 
       await(fn ->
-        match?({:ok, %{ready?: true, prompting?: false}}, Conversation.status(run.id))
+        match?({:ok, %{ready?: true, prompting?: false}}, LlmWorker.status(run.id))
       end)
 
       await(fn -> ScriptedAgent.received(run.agent) >= 4 end)

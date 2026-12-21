@@ -16,6 +16,7 @@ defmodule MataraWeb.ScriptedAgent do
     between: nil,
     permission: false,
     resume_options: true,
+    exited: nil,
     received: 0,
     history: [],
     hold: false,
@@ -27,6 +28,7 @@ defmodule MataraWeb.ScriptedAgent do
   def attach(agent, provider), do: GenServer.call(agent, {:attach, provider})
   def reset(agent), do: GenServer.call(agent, :reset)
   def received(agent), do: GenServer.call(agent, :received)
+  def exit(agent, code), do: GenServer.call(agent, {:exit, code})
   def release(agent, mode \\ :ok), do: GenServer.call(agent, {:release, mode})
   def set_cost(agent, cost), do: GenServer.call(agent, {:set_cost, cost})
 
@@ -70,6 +72,11 @@ defmodule MataraWeb.ScriptedAgent do
 
   def handle_call({:set_cost, cost}, _from, state), do: {:reply, :ok, %{state | cost: cost}}
 
+  def handle_call({:exit, code}, _from, state) do
+    notify_exit(state, code)
+    {:reply, :ok, %{state | exited: code}}
+  end
+
   def handle_call({:attach_reply, last_received}, _from, state) do
     Process.send_after(self(), {:replay, last_received}, 30)
     {:reply, state.received, state}
@@ -95,6 +102,8 @@ defmodule MataraWeb.ScriptedAgent do
   end
 
   def handle_info({:replay, last_received}, state) do
+    if state.exited, do: notify_exit(state, state.exited)
+
     for {seq, message} <- Enum.reverse(state.history), seq > last_received do
       notify(state, seq, message)
     end
@@ -232,6 +241,15 @@ defmodule MataraWeb.ScriptedAgent do
     notify(state, seq, line)
 
     %{state | seq: seq, history: [{seq, line} | state.history]}
+  end
+
+  defp notify_exit(state, code) do
+    ScriptedWorkbenchProvider.notify(state.provider, "agent/exited", %{
+      "workbenchId" => state.workbench_id,
+      "exitCode" => code
+    })
+  catch
+    :exit, _provider_gone -> :ok
   end
 
   defp notify(state, seq, message) do
