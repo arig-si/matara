@@ -1200,4 +1200,28 @@ defmodule Matara.CrossContextTest do
       for digest <- digests, do: assert(File.exists?(stored_file(digest)))
     end
   end
+
+  describe "floor_overview/2" do
+    test "counts Revisions, Stations and open Work Orders" do
+      scope = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+      floor = floor(scope, "Overview")
+      {:ok, %{data: [group]}} = Revisions.list_groups(scope, floor.default_revision_id, %{})
+
+      assert {:ok, _} =
+               ByID.create_station(scope, floor.default_revision_id, %{
+                 "group_id" => group.id,
+                 "name" => "lead"
+               })
+
+      assert {:ok, _fork} = Revisions.fork_revision(scope, floor.default_revision_id)
+
+      floor = Floors.get_floor!(scope, floor.id)
+      assert {:ok, overview} = CrossContext.floor_overview(scope, floor)
+      assert overview.name == "Overview"
+      assert overview.default_revision_number == 1
+      assert overview.revision_count == 2
+      assert overview.station_count == 1
+      assert overview.open == 0
+    end
+  end
 end
