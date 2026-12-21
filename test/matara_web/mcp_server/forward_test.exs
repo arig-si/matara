@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkItemMcp.ForwardTest do
+defmodule MataraWeb.McpServer.ForwardTest do
   use MataraWeb.ConnCase, async: false
 
   import Matara.AcceptanceFixtures

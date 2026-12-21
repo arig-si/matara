@@ -56,11 +56,11 @@ config :matara, :execution_create_ms, to_timeout(second: 30)
 config :matara, :execution_destroy_ms, to_timeout(minute: 2)
 config :matara, :execution_fast_poll_ms, to_timeout(second: 1)
 config :matara, :execution_list_ms, to_timeout(second: 30)
+config :matara, :execution_mcp_server, MataraWeb.WorkItemMcp.InProcess
 config :matara, :execution_poll_ms, to_timeout(second: 30)
 config :matara, :execution_start_agent_ms, to_timeout(minute: 5)
 config :matara, :execution_stop_agent_ms, to_timeout(minute: 2)
 config :matara, :execution_sweep_ms, to_timeout(second: 30)
-config :matara, :execution_tools, MataraWeb.WorkItemMcp.Tools
 config :matara, :execution_turn_retry_ms, to_timeout(second: 2)
 config :matara, :execution_wake_retry_ms, 250
 config :matara, :execution_workbench_ready_after_ms, to_timeout(minute: 5)

@@ -44,7 +44,7 @@ defmodule Matara.Execution.AgentTest do
     assert text =~ "Request:\nDeliver"
 
     assert_receive {:tool_result, %{"result" => %{"content" => [%{"text" => view}]}}}
-    assert view =~ "Work Item #{id}"
+    assert %{"id" => ^id} = JSON.decode!(view)
 
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     assert_receive {:from_matara, "agent/message", _}

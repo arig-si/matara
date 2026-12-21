@@ -65,11 +65,10 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
 
     schemas = Map.new(tools, &{&1["name"], &1["inputSchema"]})
     assert %{"required" => ["text"], "properties" => ask_fields} = schemas["ask"]
-    assert Enum.sort(Map.keys(ask_fields)) == ~w(item_id regarding text wait)
+    assert Enum.sort(Map.keys(ask_fields)) == ~w(regarding text wait work_item_id)
 
-    assert %{"required" => ["ask_id", "answer"], "properties" => answer_fields} =
-             schemas["answer"]
-
+    assert %{"required" => required, "properties" => answer_fields} = schemas["answer"]
+    assert Enum.sort(required) == ~w(answer ask_id)
     assert Enum.sort(Map.keys(answer_fields)) == ~w(answer ask_id)
 
     assert Enum.sort(Enum.map(tools, & &1["name"])) ==
@@ -79,29 +78,36 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
       params = ~s({"name":"#{name}","arguments":#{args}})
       assert %{"result" => result} = conn |> rpc(path, "tools/call", params) |> json_response(200)
       assert %{"isError" => ^error?, "content" => [%{"type" => "text", "text" => text}]} = result
-      text
+
+      case result do
+        %{"structuredContent" => structured} -> structured
+        _ -> text
+      end
     end
 
-    refute call.("work_order", "{}", false) =~ "Acceptance:"
-    work_item = call.("work_item", "{}", false)
-    assert work_item =~ "Deliver the change."
-    assert work_item =~ "Budget: $9223372036.85, spent: $0.00"
-    assert call.("commit_work_item", ~s({"understanding":"Ready"}), false) =~ "Committed to"
+    assert %{"id" => ^order} = call.("work_order", "{}", false)
 
-    assert call.("commit_work_item", ~s({"understanding":"Again"}), true) ==
-             "You can only commit on Work Item #{item} during handoff, and it is currently in_work."
+    assert %{"request" => "Deliver the change.", "budget_nano" => 9_223_372_036_854_775_807} =
+             call.("work_item", "{}", false)
+
+    assert %{"state" => "in_work"} =
+             call.("commit_work_item", ~s({"understanding":"Ready"}), false)
+
+    assert %{"code" => "rule"} = call.("commit_work_item", ~s({"understanding":"Again"}), true)
 
     child =
-      ~s({"supplier":"build","title":"Child","request":"Build","acceptance":"Works","budget":9007199254.74})
+      ~s({"supplier":"build","title":"Child","request":"Build","acceptance":"Works","budget_nano":9007199254740991})
 
-    created = call.("create_work_item", child, false)
-    assert created =~ "with budget $9007199254.74"
-    ["Created", "Work", "Item", child_id | _] = String.split(created)
-    amount = ~s({"item_id":"#{child_id}","amount":3e-2})
-    assert call.("add_budget", amount, false) =~ "Added $0.03"
-    excess = ~s({"item_id":"#{child_id}","amount":0.030})
-    assert call.("add_budget", excess, true) =~ "in dollars and cents"
-    assert call.("ask", ~s({"text":"Is the result ready?"}), false) =~ "Sent Ask"
+    assert %{"id" => child_id, "budget_nano" => 9_007_199_254_740_991} =
+             call.("create_work_item", child, false)
+
+    amount = ~s({"work_item_id":"#{child_id}","amount_nano":30000000})
+
+    assert %{"budget_nano" => 9_007_199_284_740_991} =
+             call.("add_budget", amount, false)
+
+    assert %{"data" => [%{"name" => "build"}]} = call.("stations", "{}", false)
+    assert %{"state" => "open"} = call.("ask", ~s({"text":"Is the result ready?"}), false)
 
     worker_token =
       runtime_resource(runtime, :post, "/items/#{child_id}/runner-token", %{"run" => 1})["token"]
@@ -114,23 +120,20 @@ defmodule MataraWeb.WorkItemMcp.AgentWalkthroughTest do
                "wait" => true
              })
 
-    assert call.("answer", ~s({"question_id":"#{ask_id}","answer":"Main"}), true) ==
-             "ask_id is required."
+    assert %{"state" => "answered", "answer" => "Main"} =
+             call.("answer", ~s({"ask_id":"#{ask_id}","answer":"Main"}), false)
 
-    assert call.("answer", ~s({"ask_id":"#{ask_id}","answer":"Main"}), false) ==
-             "Answered Ask #{ask_id}. It is now answered."
-
-    assert call.("repositories", "{}", false) == "Work Order #{order} has no Repositories."
+    assert %{"data" => []} = call.("repositories", "{}", false)
     repo = ~s({"name":"empty","deliverable":true})
 
-    assert call.("create_repository", repo, false) =~
-             "Created Repository empty in Work Order #{order}"
+    assert %{"name" => "empty", "work_order_id" => ^order, "clone_url" => _} =
+             call.("create_repository", repo, false)
 
-    assert call.("create_repository", repo, true) ==
-             "name is already in use by a Repository in this Work Order."
+    assert %{"code" => "invalid_input", "fields" => %{"name" => [_]}} =
+             call.("create_repository", ~s({"name":"empty"}), true)
 
-    assert call.("return_result", ~s({"result":"Ready"}), false) =~
-             "Returned the result for Work Item"
+    assert %{"children" => [%{"id" => ^child_id}]} = call.("budget", "{}", false)
+    assert %{"state" => "in_review"} = call.("return_result", ~s({"result":"Ready"}), false)
   end
 
   defp mcp_conn(token) do

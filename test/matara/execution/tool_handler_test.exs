@@ -6,13 +6,13 @@ defmodule Matara.Execution.ToolHandlerTest do
   alias Matara.Execution.ToolHandler
   alias Matara.Execution.WorkerScope
   alias Matara.WorkSubscribers
-  alias MataraWeb.WorkItemMcp.Tools
+  alias MataraWeb.WorkItemMcp.InProcess
 
   setup do
     id = work_item(nil, %{}, %{}, [])
     :ok = WorkerScope.assign(id)
     WorkSubscribers.run(WorkSubscribers.all())
-    %{id: id, handler: ToolHandler.handler(id, Tools)}
+    %{id: id, handler: ToolHandler.handler(id, InProcess)}
   end
 
   defp call(handler, name, arguments) do
@@ -23,25 +23,37 @@ defmodule Matara.Execution.ToolHandlerTest do
     })
   end
 
-  test "a tool error is the same sentence over mcp/message and from the tool", ctx do
-    assert {:mcp, %{isError: true, content: [%{text: text}]}} =
-             call(ctx.handler, "commit_work_item", %{})
+  test "lists the tools the HTTP Work Item MCP lists", ctx do
+    assert {:mcp, %{"tools" => tools, ttlMs: 0}} =
+             ctx.handler.("mcp/message", %{
+               "serverId" => "matara",
+               "method" => "tools/list"
+             })
 
-    assert text == "understanding is required."
-
-    assert {:error, ^text} = Tools.call("commit_work_item", WorkerScope.scope(ctx.id), %{})
+    expected = Enum.map(MataraWeb.WorkItemMcp.Server.__components__(:tool), & &1.name)
+    assert Enum.sort(Enum.map(tools, & &1["name"])) == Enum.sort(expected)
+    assert length(tools) == 19
+    assert Enum.all?(tools, &(is_map(&1["inputSchema"]) and is_binary(&1["description"])))
   end
 
-  test "an error that is not a sentence is turned into one by the tool", ctx do
-    assert {:mcp, %{isError: true, content: [%{text: text}]}} =
-             call(ctx.handler, "accept", %{"item_id" => ctx.id})
+  test "a call is answered as the HTTP Work Item MCP answers it", ctx do
+    assert {:mcp, %{"content" => [%{"text" => text}], resultType: "complete"} = result} =
+             call(ctx.handler, "work_item", %{})
 
-    refute text =~ "Changeset"
-    refute text =~ "%{"
-    assert String.ends_with?(text, ".")
+    assert %{"id" => id} = JSON.decode!(text)
+    assert id == ctx.id
+    assert result["structuredContent"]["id"] == ctx.id
+    refute result["isError"]
+  end
 
-    assert {:error, ^text} =
-             Tools.call("accept", WorkerScope.scope(ctx.id), %{"item_id" => ctx.id})
+  test "a tool that refuses is an error result with the tool's own payload", ctx do
+    assert {:mcp, %{"isError" => true, "structuredContent" => %{"code" => "forbidden"}}} =
+             call(ctx.handler, "accept", %{"work_item_id" => ctx.id})
+  end
+
+  test "input that does not fit the schema is refused as Anubis refuses it", ctx do
+    assert {:error, -32_602, message} = call(ctx.handler, "commit_work_item", %{})
+    assert message =~ "understanding"
   end
 
   test "arguments that are not an object are refused", ctx do
@@ -49,6 +61,11 @@ defmodule Matara.Execution.ToolHandlerTest do
       assert {:error, -32_602, _} = call(ctx.handler, "work_item", bad)
     end
 
-    assert {:mcp, %{content: [_]}} = call(ctx.handler, "work_item", nil)
+    assert {:mcp, %{"content" => [_]}} = call(ctx.handler, "work_item", nil)
+  end
+
+  test "a tool that does not exist is refused", ctx do
+    assert {:error, -32_602, message} = call(ctx.handler, "nope", %{})
+    assert message =~ "Tool not found"
   end
 end

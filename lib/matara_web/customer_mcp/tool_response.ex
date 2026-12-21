@@ -4,7 +4,6 @@ defmodule MataraWeb.CustomerMcp.ToolResponse do
   alias Anubis.Server.Response
 
   @messages %{
-    unauthenticated: "Authentication required",
     forbidden: "Forbidden",
     not_found: "Not found",
     conflict: "Conflict"
