@@ -96,7 +96,11 @@ invalid or expired one 401.
 | --- | --- |
 | `GET /runner/setup` | 200 with `station_id,floor_revision_id,load_on_start[],skills[{name,sha256,size}]`. Intersect `load_on_start` with the assigned Skill names. |
 | `GET /runner/skills/{name}` | Send `Accept: */*`. 200 with the gzip bytes of a Skill of the Station, its length and a quoted digest ETag. |
-| `GET /runner/work-item` | 200 with the [Work Item view](#work-item-view-and-files). This read preserves the parked mark and inbox cursor. |
+| `GET /runner/work-item` | 200 with the Work Item, as the REST API's `WorkItemDetail`. This read preserves the parked mark and inbox cursor. |
+| `GET /runner/station` | 200 with the Work Item's [Station](#station-and-files). |
+| `GET /runner/stations` | 200 with the Stations it can hand off to. |
+| `GET /runner/revision` | 200 with the Station's Revision. |
+| `GET /runner/floor` | 200 with the Revision's Floor. |
 | `GET /runner/wake` | Send `Accept: text/event-stream`. Read the response as [SSE](#wake). |
 
 ## Run reports
@@ -144,39 +148,26 @@ user's token and answer a runner token with 403.
 
 ## Running the Work Item
 
-### Work Item view and Files
+### Station and Files
 
-The Work Item view includes `work_item_id,order_id,floor_id,floor_name,revision_id,revision_number,kind,title,request,attempt,
-acceptance,state,pending,handoff_rounds,push_back_round,commitment,result,
-budget_nano,spent_nano,customer_id,submitted_by,customer_station_name,
-attachments,station,profile,stations`. The item states are
-`in_handoff,pushed_back,in_work,paused,in_review,accepted,cancelled`.
-Subtract `push_back_round` from `handoff_rounds` for rounds remaining.
-The Floor name is current. The JSON integer `revision_number` comes from the
-Work Order's pinned Revision.
+The item states are `in_handoff,pushed_back,in_work,paused,in_review,accepted,cancelled`.
+Subtract the Work Item's `push_back_count` from the Revision's `handoff_rounds` for
+rounds remaining. The Floor name is current. The wake stream carries the inbox count.
 
-- `station` has `id,name,title,job,prompt,mcp_servers`. The server list is
-  an array of objects with only `name`, in declaration order, for the
-  selected Codex or Claude Code Profile. With no declarations or any
-  other selected harness, it is empty. Setup responses omit the list.
-  `station.setup` is a script string or null. The runner uses it on initial
-  assignment and keeps it out of model input.
-- The selected `profile` is null or has
-  `name,harness,model,effort,harness_settings`.
-- `stations` lists allowed destinations in position and ID order.
-  Each has `name,title,job,load,profiles`. Their profiles have
-  `name,harness,model,effort,when,cost_hint,recommended`.
-- `run` is null or the current Run: `number,state,session`. Its `state` and
-  `session` are null or the stored facts. The state has
-  `value,waiting_for,reason,crashes,run,since`. The session has
-  `status,waiting_for,until,reason,retry,retries,turn,run,since`.
-- `attachments` entries have `label,url,sha256,size,media_type`. For a File,
-  require the exact path `/worker/v1/attachments/{sha256}`, then
-  request it from the configured Matara origin with the item bearer and
-  redirects disabled. Check the exact size and SHA-256 before writing the
-  bytes to `<MATARUNNER_HOME>/inputs/<item-id>/<sha256>`. An external link
-  has an absolute URL and null digest, size and media type. Pass it through
-  without the bearer.
+- The Station has `id,revision_id,group_id,name,title,job,prompt,position,skills,
+  extensions,setup,profiles,mcp_server_names`. The server names follow declaration
+  order. `setup` is a script string or null. The runner uses it on initial assignment
+  and keeps it out of model input. Only the Runner of a Work Item reads its Station.
+- The selected Profile is the one in the Station's `profiles` named by the Work Item's
+  `profile`, or none when that is null. Reading the Station fails when the selected
+  Profile's stored `harness_settings` are no longer supported.
+- `/runner/stations` lists the allowed destinations in position and ID order. Each has
+  `id,name,title,job,profiles`. Their profiles have no `harness_settings`.
+- Work Item `attachments` entries have `label` and either `url` or `file_sha256`. For a
+  File, request `/worker/v1/attachments/{file_sha256}` from the configured Matara
+  origin with the item bearer and redirects disabled. Check the SHA-256 before writing
+  the bytes to `<MATARUNNER_HOME>/inputs/<item-id>/<sha256>`. Pass an external link
+  through without the bearer.
 
 ### Station setup
 
@@ -202,14 +193,14 @@ receive these values. These values take precedence over Profile environment.
 | Variable | Source |
 | --- | --- |
 | `MATARA_URL` | Runner-side HTTP(S) origin without a trailing slash |
-| `MATARA_FLOOR_NAME` | Work Item view `floor_name` |
-| `MATARA_FLOOR_ID` | Work Item view `floor_id` |
-| `MATARA_REVISION_ID` | Work Item view `revision_id` |
-| `MATARA_REVISION` | Work Item view `revision_number` as a decimal string |
-| `MATARA_STATION_NAME` | Work Item view `station.name` |
-| `MATARA_STATION_ID` | Work Item view `station.id`, checked against launch config |
-| `MATARA_WORK_ORDER_ID` | Work Item view `order_id` |
-| `MATARA_WORK_ITEM_ID` | Work Item view `work_item_id`, checked against assignment |
+| `MATARA_FLOOR_NAME` | Floor `name` |
+| `MATARA_FLOOR_ID` | Revision `floor_id` |
+| `MATARA_REVISION_ID` | Revision `id` |
+| `MATARA_REVISION` | Revision `number` as a decimal string |
+| `MATARA_STATION_NAME` | Station `name` |
+| `MATARA_STATION_ID` | Station `id`, checked against launch config |
+| `MATARA_WORK_ORDER_ID` | Work Item `work_order_id` |
+| `MATARA_WORK_ITEM_ID` | Work Item `id`, checked against assignment |
 | `MATARA_RUN` | Assigned launch generation as decimal |
 | `MATARA_TOKEN` | Work Item bearer from the configured token file |
 
@@ -461,7 +452,7 @@ mcp_servers:
       X-Tenant: acme
 ```
 
-For a Work Item view with `"mcp_servers":[{"name":"crm"}]`, give the
+For a Station with `"mcp_server_names":["crm"]`, give the
 harness a separate server named `crm` at
 `<matara-origin>/work_items/<item-id>/mcp/crm`. Derive the address from
 the configured Matara origin, the assigned item ID and the declared name.

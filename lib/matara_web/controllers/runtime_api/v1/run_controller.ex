@@ -5,6 +5,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
   import MataraWeb.Rest.ViewHelpers, only: [as_data: 2]
 
   alias Matara.OpenApiSchema.CurrentRunResponse
+  alias Matara.OpenApiSchema.RunResponse
   alias Matara.Runtime
   alias Matara.Work
   alias MataraWeb.Rest.Operations
@@ -14,7 +15,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
   plug :require_json_object
 
   def index(conn, scope, %{id: id} = params),
-    do: respond(conn, Runtime.list_runs(scope, id, page_params(params)))
+    do: respond(conn, Runtime.list_runs(scope, id, page_params(params)), :ok, RunResponse)
 
   def mint_token(conn, scope, %{id: id}) do
     with {:ok, work_order, version} <- Work.assign_worker(scope, id, "runner:#{id}"),

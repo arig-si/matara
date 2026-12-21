@@ -22,26 +22,40 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Runtime.RunStream
   alias Matara.Runtime.UseCases
   alias Matara.Runtime.Views.CurrentRun
+  alias Matara.Runtime.Views.Run
   alias Matara.Runtime.Workers.RunnerTokenCleanup
   alias Matara.Runtime.WorkItemRuns
   alias Matara.Work
 
   @setup_output_salt "work item setup output"
 
-  def fetch_runner_work_item(scope, work_item_id) do
-    with {:ok, view} <- Work.fetch_worker_view(scope, work_item_id),
-         {:ok, item} <- Work.fetch_work_item(work_item_id) do
-      station = Map.fetch!(Revisions.station_launch_details([item.station_id]), item.station_id)
+  def fetch_runner_work_item(scope, work_item_id),
+    do: {:ok, Work.get_work_item!(scope, work_item_id)}
 
-      {:ok,
-       Map.merge(view, %{
-         floor_id: station.floor_id,
-         floor_name: Map.fetch!(Floors.floor_names([station.floor_id]), station.floor_id),
-         revision_id: station.revision_id,
-         revision_number: station.revision_number,
-         station: Map.put(view.station, :setup, station.setup)
-       })}
-    end
+  def fetch_runner_station(scope, work_item_id) do
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
+         do: Revisions.fetch_runner_station(scope, item.station_id, item.profile)
+  end
+
+  def list_runner_handoff_destinations(scope, work_item_id) do
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
+         do: Revisions.list_handoff_destinations(scope, item.station_id)
+  end
+
+  def fetch_runner_revision(scope, work_item_id) do
+    with {:ok, station} <- runner_station(work_item_id),
+         do: Revisions.fetch_revision(scope, station.revision_id)
+  end
+
+  def fetch_runner_floor(scope, work_item_id) do
+    with {:ok, station} <- runner_station(work_item_id),
+         do: Floors.fetch_floor(scope, station.floor_id)
+  end
+
+  defp runner_station(work_item_id) do
+    with {:ok, item} <- Work.fetch_work_item(work_item_id),
+         do:
+           {:ok, Map.fetch!(Revisions.station_launch_details([item.station_id]), item.station_id)}
   end
 
   def fetch_runner_setup(scope, work_item_id) do
@@ -80,10 +94,13 @@ defmodule Matara.Runtime.UseCases.Runs do
              page
            ) do
       runs = current_runs(Enum.map(page.data, & &1.id))
-      stations = Revisions.station_launch_details(Enum.map(page.data, & &1.station_id))
 
-      with {:ok, page} <- Page.map_page({:ok, page}, &run(&1, runs[&1.id], stations)),
-           do: {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
+      {:ok,
+       %{
+         page
+         | data: Enum.map(page.data, &run(&1, runs[&1.id])),
+           next_after: page.next_after && to_string(page.next_after)
+       }}
     end
   end
 
@@ -198,21 +215,13 @@ defmodule Matara.Runtime.UseCases.Runs do
     if Floors.floor_exists?(floor_id), do: :ok, else: {:error, :not_found}
   end
 
-  defp run(row, current_run, stations) do
-    station = Map.fetch!(stations, row.station_id)
-
-    with {:ok, profile} <- Revisions.selected_profile(station.profiles, row.profile) do
-      {:ok,
-       %{
-         work_item_id: to_string(row.id),
-         supplying_station_id: row.station_id,
-         station_name: station.name,
-         profile: profile,
-         desired_state: CurrentRun.desired_state(current_run, row),
-         state: current_run && current_run.state,
-         image: station.image
-       }}
-    end
+  defp run(row, current_run) do
+    %Run{
+      work_item_id: to_string(row.id),
+      station_id: row.station_id,
+      desired_state: CurrentRun.desired_state(current_run, row),
+      state: current_run && current_run.state
+    }
   end
 
   defp state_params(item, %{state: state}) do

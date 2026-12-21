@@ -2,8 +2,9 @@
 
 1. Read one installation-wide Runtime token from a file and use it to list Floors.
 2. Read the runs for each Floor.
-3. Use the desired state, the state, the image and the selected Profile to decide which
-   runners to start, keep running, replace or stop.
+3. Use the desired state and the state to decide which runners to start, keep running,
+   replace or stop. Read a Run's Station and its Revision for the Station name and the
+   image.
 4. Mint a Work Item token bound to the assigned generation for each runner
    you start, and pass it to that runner.
 5. Report changes to the Run's state. Each runner sends its own heartbeat.
@@ -74,8 +75,7 @@ Authorization: Bearer <runtime-token>
 ## List a Floor's runs
 
 The list includes a Work Item until its desired state and state are both stopped.
-The image comes from `runtime.docker.image` on the Work Order's Revision.
-Image, selected profile and state can each be null. The desired state follows the Work
+The state can be null. The desired state follows the Work
 Item's state: `running` while it is `in_handoff` or `in_work`, `idle` with
 `reason: "customer"` while it is `pushed_back` or `in_review`, `idle` with
 `reason: "budget"` while it is `paused`, and `stopped` once it has ended. While the
@@ -92,22 +92,23 @@ Authorization: Bearer <runtime-token>
 {
   "data": [{
     "work_item_id": "019adaa0-0000-7000-8000-000000000004",
-    "supplying_station_id": "019adaa0-0000-7000-8000-000000000003",
-    "station_name": "build",
+    "station_id": "019adaa0-0000-7000-8000-000000000003",
     "desired_state": {
       "value": "running", "run": 0, "since": "2026-11-29T14:10:00Z",
       "reason": null, "detail": null
     },
-    "state": null,
-    "image": "example.com/matara-runner:1",
-    "profile": {
-      "name": "default", "harness": "codex", "model": "gpt-6.2-sol",
-      "effort": "medium", "harness_settings": {}
-    }
+    "state": null
   }],
   "next_after": null
 }
 ```
+
+## Read a Station and a Revision
+
+`GET /runtime/v1/stations/{id}` returns the Station with its MCP servers by name only,
+in `mcp_server_names`. `GET /runtime/v1/revisions/{id}` returns the Revision. The image
+is `runtime.docker.image` on the Station's Revision, when it is a string. Both are
+frozen once a Work Order uses them, so a Runtime may keep them.
 
 ## Mint a runner token
 
