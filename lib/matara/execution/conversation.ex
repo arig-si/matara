@@ -240,9 +240,8 @@ defmodule Matara.Execution.Conversation do
     Enum.filter(state.record.stops, &(now - &1 < @stop_window))
   end
 
-  defp stop_agent(state) do
-    apply(WorkbenchProviders, :stop_agent, [Scope.system(), state.provider_id, state.workbench_id])
-  end
+  defp stop_agent(state),
+    do: WorkbenchProviders.stop_agent(Scope.system(), state.provider_id, state.workbench_id)
 
   defp reset_and_start(state, stops) do
     changes = %{
