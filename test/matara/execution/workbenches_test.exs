@@ -158,12 +158,13 @@ defmodule Matara.Execution.WorkbenchesTest do
     Workbenches.delete(wb)
 
     assert Conversations.fetch(to_string(wb)) == nil
+  end
 
   test "a record holds the longest offer and reference the wire allows", ctx do
     id = work_item(ctx.provider)
 
     assert {:ok, _} =
-             Matara.Execution.Workbenches.insert(
+             Workbenches.insert(
                id: Matara.Ids.new_workbench_id(),
                work_item_id: TypeID.from_string!(id),
                provider_id: ctx.provider.id,
