@@ -14,7 +14,7 @@ defmodule Matara.Execution.WorkbenchCleanup do
   @destroy_ms to_timeout(minute: 2)
 
   def run(%TreeConfig{} = options, provider_id) do
-    Telemetry.span(%{provider_id: provider_id}, [:reconcile], fn ->
+    Telemetry.span(%{provider_id: provider_id}, [:workbench_cleanup], fn ->
       strays = destroy_strays(provider_id)
 
       released =
@@ -66,7 +66,7 @@ defmodule Matara.Execution.WorkbenchCleanup do
           },
           [:workbench, :destroyed],
           %{lifetime: Telemetry.since_recorded(deleted.inserted_at)},
-          %{by: :reconcile}
+          %{by: :workbench_cleanup}
         )
 
         WorkItemEvents.publish(

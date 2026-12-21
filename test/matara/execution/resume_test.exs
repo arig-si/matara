@@ -26,7 +26,7 @@ defmodule Matara.Execution.ResumeTest do
   end
 
   test "a provider that connects has its unknown Workbenches destroyed", ctx do
-    watch([:reconcile, :stop], %{provider_id: to_string(ctx.provider.id)})
+    watch([:workbench_cleanup, :stop], %{provider_id: to_string(ctx.provider.id)})
     id = work_item(ctx.provider)
     {old_agent, provider} = start_agent(ctx, [])
     Execution.ensure_work_item(id, ctx.options)
@@ -53,7 +53,7 @@ defmodule Matara.Execution.ResumeTest do
     )
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^stray}}
-    assert_receive {:telemetry, [:reconcile, :stop], _, _}, 3_000
+    assert_receive {:telemetry, [:workbench_cleanup, :stop], _, _}, 3_000
     refute_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
   end
 
