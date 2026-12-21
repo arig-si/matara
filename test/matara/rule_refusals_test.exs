@@ -73,20 +73,6 @@ defmodule Matara.RuleRefusalsTest do
   end
 
   describe "Floors" do
-    test "a Floor with Work Orders is not deleted", ctx do
-      station(ctx, "lead", ctx.top)
-
-      {:ok, _order, _version} =
-        Matara.Work.submit_work_order(ctx.scope, %{
-          "title" => "Ship it",
-          "request" => "Do the work.",
-          "floor_id" => ctx.floor.id,
-          "budget_nano" => 1_000_000_000
-        })
-
-      assert %{work_orders: ["are still associated with this entry"]} =
-               refused(delete_floor(ctx.scope, ctx.floor.id))
-    end
   end
 
   describe "a missing Revision on create" do

@@ -11,6 +11,8 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
       runtime_fixture: 1
     ]
 
+  import MataraWeb.CustomerMcpCase, only: [assert_amount_result: 2]
+
   alias Matara.Ids
 
   @path "/mcp"
@@ -104,7 +106,7 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
       }
     }
 
-    assert %{"isError" => false, "structuredContent" => %{"work_order_id" => order_id}} =
+    assert %{"isError" => false, "structuredContent" => %{"id" => order_id}} =
              client |> bearer(first) |> result("tools/call", create)
 
     get_order = %{"name" => "get_work_order", "arguments" => %{"work_order_id" => order_id}}
@@ -178,16 +180,16 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
              )
   end
 
-  test "oversized integer amounts give the same tool input errors", %{client: client} do
+  test "oversized integer amounts are refused as invalid params", %{client: client} do
     {_, token} = owner_fixture()
     authenticated = bearer(client, token)
     order = to_string(Ids.new_work_order_id())
     oversized = String.duplicate("9", 60)
 
-    for {delta, code} <- [
-          {oversized, "invalid_input"},
-          {"9223372036854775808", "invalid_input"},
-          {"9223372036854775807", "not_found"}
+    for {delta, result} <- [
+          {oversized, :invalid_params},
+          {"9223372036854775808", :invalid_params},
+          {"9223372036854775807", :not_found}
         ] do
       body = """
       {"jsonrpc":"2.0","id":"amount","method":"tools/call","params":{
@@ -196,24 +198,20 @@ defmodule MataraWeb.CustomerMcp.StatelessTest do
       }}
       """
 
-      assert %{
-               status: 200,
-               body: %{
-                 "id" => "amount",
-                 "result" => %{"isError" => true, "structuredContent" => %{"code" => ^code}}
-               }
-             } =
-               Req.post!(authenticated,
-                 url: @path,
-                 body: body,
-                 headers: [
-                   {"accept", "application/json"},
-                   {"content-type", "application/json"},
-                   {"mcp-protocol-version", @protocol},
-                   {"mcp-method", "tools/call"},
-                   {"mcp-name", "add_budget"}
-                 ]
-               )
+      response =
+        Req.post!(authenticated,
+          url: @path,
+          body: body,
+          headers: [
+            {"accept", "application/json"},
+            {"content-type", "application/json"},
+            {"mcp-protocol-version", @protocol},
+            {"mcp-method", "tools/call"},
+            {"mcp-name", "add_budget"}
+          ]
+        )
+
+      assert_amount_result(response, result)
     end
   end
 
