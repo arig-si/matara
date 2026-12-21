@@ -11,7 +11,7 @@ A test file mirrors the path of the code it tests in:
   - `rest/v1/`
   - `runtime_api/v1/`
   - `worker_api/v1/`
-- `test/matara_web/live/`: one file per LiveView page, and per browser controller that sits beside the LiveViews.
+- `test/matara_web/live/`: one file per LiveView page.
 
 A test file names what it tests, and does not mirror a file, in:
 
