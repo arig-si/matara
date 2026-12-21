@@ -519,7 +519,6 @@
       {["Matara.Execution", "Matara.Execution.*"],
        [
          "Matara.Work.*.*",
-         "Matara.Revisions.*.*",
          "Matara.Floors.*.*",
          "Matara.WorkbenchProviders.*.*"
        ]},
