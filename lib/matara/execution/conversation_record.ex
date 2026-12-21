@@ -20,11 +20,12 @@ defmodule Matara.Execution.ConversationRecord do
     field :reported_nano, :integer, default: 0
     field :stops, {:array, :integer}, default: []
     field :caps, :map, default: %{}
+    field :generation, :integer, default: 0
 
     timestamps(type: :utc_datetime_usec)
   end
 
-  @columns ~w(phase intro session_id received sent turns next_request in_flight pending_tools reported_nano stops caps)a
+  @columns ~w(phase intro session_id received sent turns next_request in_flight pending_tools reported_nano stops caps generation)a
 
   def columns, do: @columns
 end

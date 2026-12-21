@@ -21,6 +21,8 @@ defmodule Matara.Execution.Conversation do
   @max_stops 2
   @max_delay to_timeout(second: 30)
   @flush_ms 200
+  @max_attempts 3
+  @max_line 7_900_000
 
   def start(args), do: DynamicSupervisor.start_child(@supervisor, {__MODULE__, args})
 
@@ -39,7 +41,7 @@ defmodule Matara.Execution.Conversation do
   def close(work_item_id), do: call(work_item_id, :close)
 
   defp call(work_item_id, message) do
-    GenServer.call(via(work_item_id), message, 15_000)
+    GenServer.call(via(work_item_id), message, 60_000)
   catch
     :exit, _reason -> {:error, :not_running}
   end
@@ -62,6 +64,7 @@ defmodule Matara.Execution.Conversation do
         record: record,
         step: step,
         delay: retry_ms(),
+        attempts: 0,
         logic: nil,
         logic_ref: nil,
         outcome: nil,
@@ -91,16 +94,24 @@ defmodule Matara.Execution.Conversation do
   def handle_call({:prompt, text, intro?}, _from, state) do
     record = state.record
 
-    if record.phase == "ready" and is_nil(record.in_flight) and state.step == :running do
-      state =
-        state
-        |> put_record(turns: record.turns + 1, intro: if(intro?, do: nil, else: record.intro))
-        |> request("session/prompt", prompt_params(state, text), "prompt")
-        |> commit()
+    cond do
+      intro? and is_nil(record.intro) ->
+        {:reply, {:error, :already_introduced}, state}
 
-      {:reply, :ok, state}
-    else
-      {:reply, {:error, :busy}, state}
+      byte_size(text) > @max_line - 1_000 ->
+        {:reply, {:error, :too_large}, state}
+
+      record.phase == "ready" and is_nil(record.in_flight) and state.step == :running ->
+        state =
+          state
+          |> put_record(turns: record.turns + 1, intro: if(intro?, do: nil, else: record.intro))
+          |> request("session/prompt", prompt_params(state, text), "prompt")
+          |> commit()
+
+        {:reply, :ok, state}
+
+      true ->
+        {:reply, {:error, :busy}, state}
     end
   end
 
@@ -117,8 +128,11 @@ defmodule Matara.Execution.Conversation do
     end
   end
 
-  def handle_call({:report, nano}, _from, state),
-    do: {:reply, :ok, state |> put_record(reported_nano: nano) |> mark_dirty()}
+  def handle_call({:report, nano}, _from, state) do
+    state = put_record(state, reported_nano: nano)
+    Conversations.save(state.workbench_id, columns(state.record))
+    {:reply, :ok, %{state | dirty?: false}}
+  end
 
   def handle_call(:close, _from, state) do
     Conversations.delete(state.workbench_id)
@@ -130,6 +144,12 @@ defmodule Matara.Execution.Conversation do
         {:workbench_provider, _id, {:client_message, id, seq, text}},
         %{workbench_id: id, step: :running} = state
       ), do: {:noreply, state |> client_message(seq, text) |> commit()}
+
+  def handle_info(
+        {:workbench_provider, _id, {:agent_exited, id, code}},
+        %{workbench_id: id, step: step} = state
+      )
+      when step != :failed, do: {:noreply, fail(state, {:agent_exited, code})}
 
   def handle_info({:workbench_provider, _id, :connected}, %{step: :running} = state),
     do: {:noreply, proceed(%{state | step: :attach})}
@@ -153,12 +173,16 @@ defmodule Matara.Execution.Conversation do
 
   defp proceed(%{step: :start} = state) do
     with :ok <- start_agent(state),
-         {:ok, _theirs} <- attach(state, 0) do
-      state
-      |> put_record(phase: "initializing")
-      |> handshake()
-      |> Map.put(:step, :running)
-      |> commit()
+         {:ok, theirs} <- attach(state, 0) do
+      if theirs == 0 do
+        state
+        |> put_record(phase: "initializing")
+        |> handshake()
+        |> Map.merge(%{step: :running, attempts: 0})
+        |> commit()
+      else
+        restart(%{state | step: :restart})
+      end
     else
       {:error, reason} -> trouble(state, reason, :start)
     end
@@ -166,7 +190,7 @@ defmodule Matara.Execution.Conversation do
 
   defp proceed(%{step: :attach} = state) do
     case attach(state, state.record.received) do
-      {:ok, theirs} -> resend(%{state | step: :running, delay: retry_ms()}, theirs)
+      {:ok, theirs} -> resend(%{state | step: :running, delay: retry_ms(), attempts: 0}, theirs)
       {:error, reason} -> trouble(state, reason, :attach)
     end
   end
@@ -209,30 +233,53 @@ defmodule Matara.Execution.Conversation do
       :unknown_agent -> restart(%{state | step: :restart_without_stop})
       :gone -> restart(%{state | step: :restart})
       {:fatal, reason} -> fail(state, reason)
-      :retry -> wait(%{state | step: step})
+      :refused -> refused(state, reason, step)
     end
+  end
+
+  defp refused(state, reason, step) do
+    if state.attempts + 1 >= @max_attempts,
+      do: fail(state, {:provider_refused, reason}),
+      else: wait(%{state | step: step, attempts: state.attempts + 1})
   end
 
   defp classify(reason) when reason in [:not_connected, :timeout], do: :connection
   defp classify(%ProviderError{code: -32_005}), do: :unknown_agent
   defp classify(%ProviderError{code: code}) when code in [-32_006, -32_602], do: :gone
   defp classify(%ProviderError{code: -32_003} = error), do: {:fatal, {:agent_start_failed, error}}
-  defp classify(%ProviderError{code: -32_004} = error), do: {:fatal, {:agent_start_failed, error}}
-  defp classify(_other), do: :retry
+  defp classify(%ProviderError{code: -32_004}), do: {:fatal, :workbench_gone}
+  defp classify(_other), do: :refused
 
-  defp restart(%{step: :restart_without_stop} = state),
-    do: reset_and_start(state, recent_stops(state))
-
-  defp restart(%{step: :restart} = state) do
+  defp restart(state) do
     stops = recent_stops(state)
 
-    if length(stops) >= @max_stops do
-      fail(state, :too_many_stops)
-    else
-      case stop_agent(state) do
-        :ok -> reset_and_start(state, stops ++ [System.system_time(:millisecond)])
-        {:error, _reason} -> wait(state)
-      end
+    cond do
+      length(stops) >= @max_stops ->
+        fail(state, :too_many_stops)
+
+      state.step == :restart_without_stop ->
+        reset_and_start(state, stops ++ [System.system_time(:millisecond)])
+
+      true ->
+        case stop_agent(state) do
+          :ok ->
+            drop_client_messages(state.workbench_id)
+            reset_and_start(state, stops ++ [System.system_time(:millisecond)])
+
+          {:error, reason} ->
+            if classify(reason) == :connection,
+              do: wait(%{state | step: :restart}),
+              else: refused(state, reason, :restart)
+        end
+    end
+  end
+
+  defp drop_client_messages(workbench_id) do
+    receive do
+      {:workbench_provider, _id, {:client_message, ^workbench_id, _seq, _text}} ->
+        drop_client_messages(workbench_id)
+    after
+      0 -> :ok
     end
   end
 
@@ -254,12 +301,22 @@ defmodule Matara.Execution.Conversation do
       in_flight: nil,
       pending_tools: %{},
       stops: stops,
-      caps: %{}
+      caps: %{},
+      generation: state.record.generation + 1
     }
 
     Conversations.reset(state.workbench_id, changes)
     record = struct(state.record, changes)
-    proceed(%{state | record: record, step: :start, out: [], events: []})
+
+    proceed(%{
+      state
+      | record: record,
+        step: :start,
+        out: [],
+        events: [:restarted],
+        outcome: nil,
+        attempts: 0
+    })
   end
 
   defp wait(state) do
@@ -323,8 +380,9 @@ defmodule Matara.Execution.Conversation do
   defp handle_message(state, %Error{id: id} = error), do: answered(state, id, {:error, error})
 
   defp handle_message(state, %Request{id: id, method: "mcp/message", params: params}) do
-    tools = Map.put(state.record.pending_tools, to_string(id), %{"id" => id, "params" => params})
-    state |> put_record(pending_tools: tools) |> event({:tool_request, to_string(id), params})
+    key = "#{state.record.generation}:#{id}"
+    tools = Map.put(state.record.pending_tools, key, %{"id" => id, "params" => params})
+    state |> put_record(pending_tools: tools) |> event({:tool_request, key, params})
   end
 
   defp handle_message(state, %Request{
@@ -423,7 +481,7 @@ defmodule Matara.Execution.Conversation do
         )
 
       state
-      |> put_record(caps: Map.put(caps, "system_in_prompt", prepend != nil))
+      |> put_record(caps: Map.put(caps, "system_in_prompt", prepend != nil), reported_nano: 0)
       |> request("session/new", params, "session")
     end
   end
@@ -493,7 +551,8 @@ defmodule Matara.Execution.Conversation do
       {:ready,
        %{
          intro: intro(state.record.intro),
-         prepend_system?: state.record.caps["system_in_prompt"] == true
+         prepend_system?: state.record.caps["system_in_prompt"] == true,
+         reported: state.record.reported_nano
        }}
     )
   end
@@ -513,8 +572,13 @@ defmodule Matara.Execution.Conversation do
     |> queue(line)
   end
 
-  defp respond(state, id, {:mcp, result}),
-    do: queue(state, JSONRPC.encode(%Result{id: id, result: %{result: result}}))
+  defp respond(state, id, {:mcp, result}) do
+    line = JSONRPC.encode(%Result{id: id, result: %{result: result}})
+
+    if byte_size(line) > @max_line,
+      do: respond(state, id, {:error, -32_603, "The tool result is too large to send"}),
+      else: queue(state, line)
+  end
 
   defp respond(state, id, :cancelled),
     do: queue(state, JSONRPC.encode(%Result{id: id, result: %{outcome: %{outcome: "cancelled"}}}))

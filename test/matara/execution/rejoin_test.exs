@@ -132,7 +132,7 @@ defmodule Matara.Execution.RejoinTest do
     assert {:ok, %{prompting?: true, ready?: true}} = Conversation.status(run.id)
     refute_receive {:session_new, _}, 300
 
-    ScriptedAgent.release(run.agent)
+    ScriptedAgent.release(run.agent, :ok)
     await(fn -> match?({:ok, %{prompting?: false}}, Conversation.status(run.id)) end)
   end
 
