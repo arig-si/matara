@@ -169,7 +169,7 @@ defmodule Matara.Work.WorkOrder do
       {:ok,
        Enum.flat_map(open_subtree(work_order, item), fn cancelled ->
          [
-           work_item_cancelled(work_order, cancelled, params)
+           work_item_cancelled(work_order, cancelled, item, params)
            | close_asks(work_order, cancelled, :cancelled)
          ]
        end)}
@@ -400,6 +400,7 @@ defmodule Matara.Work.WorkOrder do
       work_item_id: item.id,
       work_order_id: work_order.id,
       understanding_text_id: params.understanding_text_id,
+      committed_by_station_id: item.station_id,
       state: :in_work
     }
   end
@@ -411,6 +412,7 @@ defmodule Matara.Work.WorkOrder do
       reasons_text_id: params.reasons_text_id,
       round: item.push_back_count + 1,
       rounds: params.handoff_rounds,
+      pushed_back_by_station_id: item.station_id,
       state: :pushed_back
     }
   end
@@ -427,6 +429,7 @@ defmodule Matara.Work.WorkOrder do
       acceptance_text_id: edits[:acceptance_text_id],
       rounds_reset: item.state != :pushed_back,
       amended_by_user_id: params.amended_by_user_id,
+      amended_by_station_id: customer_station(item, params.amended_by_user_id),
       state: :in_handoff
     }
   end
@@ -437,6 +440,7 @@ defmodule Matara.Work.WorkOrder do
       work_order_id: work_order.id,
       result_text_id: params.result_text_id,
       attempt: item.attempt,
+      returned_by_station_id: item.station_id,
       state: :in_review,
       attachments: attachments(params),
       bundles: Map.get(params, :bundles, [])
@@ -449,6 +453,7 @@ defmodule Matara.Work.WorkOrder do
       work_order_id: work_order.id,
       attempt: item.attempt,
       accepted_by_user_id: params.accepted_by_user_id,
+      accepted_by_station_id: customer_station(item, params.accepted_by_user_id),
       state: :accepted
     }
   end
@@ -460,17 +465,19 @@ defmodule Matara.Work.WorkOrder do
       reason_text_id: params.reason_text_id,
       attempt: item.attempt,
       rejected_by_user_id: params.rejected_by_user_id,
+      rejected_by_station_id: customer_station(item, params.rejected_by_user_id),
       state: :in_work
     }
   end
 
-  defp work_item_cancelled(work_order, item, params) do
+  defp work_item_cancelled(work_order, item, cancelled_with, params) do
     %WorkItemCancelled{
       work_item_id: item.id,
       work_order_id: work_order.id,
       cancelled_with: params.work_item_id,
       reason_text_id: params.reason_text_id,
       cancelled_by_user_id: params.cancelled_by_user_id,
+      cancelled_by_station_id: customer_station(cancelled_with, params.cancelled_by_user_id),
       state: :cancelled
     }
   end
@@ -496,7 +503,8 @@ defmodule Matara.Work.WorkOrder do
       delta_nano: params.delta_nano,
       old_nano: item.budget_nano,
       new_nano: item.budget_nano + params.delta_nano,
-      changed_by_user_id: params.changed_by_user_id
+      changed_by_user_id: params.changed_by_user_id,
+      changed_by_station_id: customer_station(item, params.changed_by_user_id)
     }
   end
 
@@ -508,21 +516,33 @@ defmodule Matara.Work.WorkOrder do
       reason: params.reason,
       detail: params.detail,
       raised_by: params.raised_by,
+      raised_by_station_id: item.station_id,
       raised_at: params.raised_at
     }
   end
 
   defp blocker_cleared(work_order, params) do
+    {:ok, item} = fetch_work_item(work_order, params.work_item_id)
+
     %BlockerCleared{
       blocker_id: params.blocker_id,
       work_item_id: params.work_item_id,
       work_order_id: work_order.id,
       cleared_by_user_id: params.cleared_by_user_id,
+      cleared_by_station_id: clearing_station(item, params),
       cleared_by: params.cleared_by,
       cleared_at: params.cleared_at,
       reason_text_id: params.reason_text_id
     }
   end
+
+  defp customer_station(item, nil), do: item.customer_station_id
+  defp customer_station(_item, _user_id), do: nil
+
+  defp clearing_station(_item, %{cleared_by: nil}), do: nil
+  defp clearing_station(_item, %{cleared_by_user_id: user_id}) when not is_nil(user_id), do: nil
+  defp clearing_station(%{worker: worker} = item, %{cleared_by: worker}), do: item.station_id
+  defp clearing_station(item, _params), do: item.customer_station_id
 
   defp work_item_worker_assigned(work_order, item, params) do
     %WorkItemWorkerAssigned{

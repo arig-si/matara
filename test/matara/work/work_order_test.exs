@@ -7,6 +7,8 @@ defmodule Matara.Work.WorkOrderTest do
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.AskClosed
   alias Matara.Work.Events.Attachment
+  alias Matara.Work.Events.BlockerCleared
+  alias Matara.Work.Events.BlockerRaised
   alias Matara.Work.Events.WorkItemAccepted
   alias Matara.Work.Events.WorkItemAmended
   alias Matara.Work.Events.WorkItemBudgetChanged
@@ -930,6 +932,121 @@ defmodule Matara.Work.WorkOrderTest do
                  :create_child_work_item,
                  child_params(ctx.root, %{budget_nano: 70})
                )
+    end
+  end
+
+  describe "the Station that acted" do
+    setup :children_tree
+
+    setup ctx do
+      {work_order, child} = add_child(ctx.work_order, ctx.root)
+      %{work_order: work_order, child: child}
+    end
+
+    test "is the supplying Station when its Worker acts", ctx do
+      station_id = ctx.station_id
+
+      assert {:ok, [%WorkItemPushedBack{pushed_back_by_station_id: ^station_id}], _} =
+               act(ctx.work_order, :push_back_work_item, push_back_params(ctx, 2))
+
+      assert {:ok, [%WorkItemCommitted{committed_by_station_id: ^station_id}], work_order} =
+               act(ctx.work_order, :commit_work_item, commit_params(ctx))
+
+      assert {:ok, [%WorkItemReturned{returned_by_station_id: ^station_id}], _} =
+               act(work_order, :return_work_item, return_params(ctx))
+    end
+
+    test "is the customer Station when no user acts", ctx do
+      %{station_id: station_id, child: %{id: id}} = ctx
+      in_review = put_state(ctx.work_order, id, :in_review)
+
+      pushed_back = put_state(ctx.work_order, id, :pushed_back)
+
+      assert {:ok, [%WorkItemAmended{amended_by_station_id: ^station_id}], _} =
+               act(pushed_back, :amend_work_item, %{
+                 amend_params(ctx)
+                 | work_item_id: id,
+                   amended_by_user_id: nil
+               })
+
+      assert {:ok, [%WorkItemAccepted{accepted_by_station_id: ^station_id} | _], _} =
+               act(in_review, :accept_work_item, %{work_item_id: id, accepted_by_user_id: nil})
+
+      assert {:ok, [%WorkItemRejected{rejected_by_station_id: ^station_id} | _], _} =
+               act(in_review, :reject_work_item, %{
+                 work_item_id: id,
+                 reason: "Not packed",
+                 rejected_by_user_id: nil
+               })
+
+      assert {:ok, [%WorkItemBudgetChanged{changed_by_station_id: ^station_id} | _], _} =
+               act(ctx.work_order, :change_budget, %{
+                 work_item_id: id,
+                 delta_nano: 1,
+                 changed_by_user_id: nil
+               })
+    end
+
+    test "is the customer Station of the Work Item a cancellation started at", ctx do
+      %{station_id: station_id, child: %{id: id}} = ctx
+      {work_order, _grandchild} = add_child(ctx.work_order, id, %{budget_nano: 10})
+
+      assert {:ok, [first, second], _} = act(work_order, :cancel_work_item, cancel_params(id))
+      assert %WorkItemCancelled{cancelled_by_station_id: ^station_id} = first
+      assert %WorkItemCancelled{cancelled_by_station_id: ^station_id} = second
+    end
+
+    test "is no Station when a user acts", ctx do
+      assert {:ok, [%WorkItemAmended{amended_by_station_id: nil}], _} =
+               ctx.work_order
+               |> put_state(ctx.root, :pushed_back)
+               |> act(:amend_work_item, amend_params(ctx))
+
+      assert {:ok, [%WorkItemCancelled{cancelled_by_station_id: nil} | _], _} =
+               act(
+                 ctx.work_order,
+                 :cancel_work_item,
+                 cancel_params(ctx.root, nil, ctx.user_id)
+               )
+    end
+
+    test "is on a Blocker's events", ctx do
+      %{station_id: customer_station_id, child: %{id: id, station_id: station_id}} = ctx
+      blocker_id = Ids.new_blocker_id()
+      work_order = act!(ctx.work_order, :assign_worker, %{work_item_id: id, worker: "packer"})
+
+      assert {:ok, [%BlockerRaised{raised_by_station_id: ^station_id} = raised]} =
+               WorkOrder.raise_blocker(work_order, %{
+                 blocker_id: blocker_id,
+                 work_item_id: id,
+                 reason: "needs_access",
+                 detail: nil,
+                 raised_by: "packer",
+                 raised_at: DateTime.utc_now()
+               })
+
+      work_order = rebuild(work_order, [raised])
+
+      clear = %{
+        blocker_id: blocker_id,
+        work_item_id: id,
+        reason: nil,
+        cleared_by_user_id: nil,
+        cleared_by: "packer",
+        cleared_at: DateTime.utc_now()
+      }
+
+      assert {:ok, [%BlockerCleared{cleared_by_station_id: ^station_id}], _} =
+               act(work_order, :clear_blocker, clear)
+
+      assert {:ok, [%BlockerCleared{cleared_by_station_id: ^customer_station_id}], _} =
+               act(work_order, :clear_blocker, %{clear | cleared_by: "lead"})
+
+      assert {:ok, [%BlockerCleared{cleared_by_station_id: nil}], _} =
+               act(work_order, :clear_blocker, %{clear | cleared_by: nil})
+
+      assert {:ok, [%BlockerCleared{cleared_by_station_id: nil}], _} =
+               act(work_order, :clear_blocker, %{clear | cleared_by_user_id: ctx.user_id})
     end
   end
 

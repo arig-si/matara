@@ -10,6 +10,7 @@ defmodule Matara.Work.Events.WorkItemAccepted do
     field :work_order_id, TypeID, prefix: Ids.work_order_prefix()
     field :attempt, :integer
     field :accepted_by_user_id, Ecto.UUID
+    field :accepted_by_station_id, Ecto.UUID
     field :state, Ecto.Enum, values: WorkItemState.values()
   end
 end

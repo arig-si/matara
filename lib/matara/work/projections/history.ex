@@ -23,7 +23,6 @@ defmodule Matara.Work.Projections.History do
   alias Matara.Work.History
   alias Matara.Work.Partition
   alias Matara.Work.Text
-  alias Matara.Work.Views
 
   @kinds %{
     WorkItemCreated => "created",
@@ -48,7 +47,6 @@ defmodule Matara.Work.Projections.History do
     :work_order_id,
     :work_item_id,
     :state,
-    :answered_by_station_id,
     :asked_at,
     :answered_at,
     :raised_at,
@@ -67,16 +65,14 @@ defmodule Matara.Work.Projections.History do
 
   defp project(multi, {at, %type{} = event}) when is_map_key(@kinds, type) do
     Multi.run(multi, :history, fn repo, _changes ->
-      item = repo.get!(Views.WorkItem, event.work_item_id)
-
       {text_ids, detail} = Text.split_ids(detail(event))
 
       entry =
         History.write(repo, %{
-          work_order_id: item.work_order_id,
-          work_item_id: item.id,
+          work_order_id: event.work_order_id,
+          work_item_id: event.work_item_id,
           kind: kind(event),
-          actor: actor(repo, item, event),
+          actor: actor(event),
           to_state: Map.get(event, :state),
           detail: detail,
           text_ids: text_ids,
@@ -95,50 +91,17 @@ defmodule Matara.Work.Projections.History do
   defp kind(%WorkItemCreated{parent_id: nil}), do: "submitted"
   defp kind(%type{}), do: Map.fetch!(@kinds, type)
 
-  defp actor(_repo, _item, %WorkItemCreated{parent_id: nil} = event),
-    do: user_or(event.created_by_user_id, nil)
+  defp actor(%WorkItemCreated{parent_id: nil} = event), do: user_or(event.created_by_user_id, nil)
 
-  defp actor(_repo, item, %WorkItemCreated{}), do: {:station, item.customer_station_id}
+  defp actor(%WorkItemCreated{} = event), do: {:station, event.customer_station_id}
+  defp actor(%AskAsked{} = event), do: {:station, event.asking_station_id}
 
-  defp actor(_repo, item, %type{})
-       when type in [WorkItemCommitted, WorkItemPushedBack, WorkItemReturned],
-       do: {:station, item.station_id}
+  defp actor(%module{} = event),
+    do: user_or(by(event, module, "_by_user_id"), by(event, module, "_by_station_id"))
 
-  defp actor(_repo, item, %WorkItemAmended{} = event),
-    do: user_or(event.amended_by_user_id, item.customer_station_id)
-
-  defp actor(_repo, item, %WorkItemAccepted{} = event),
-    do: user_or(event.accepted_by_user_id, item.customer_station_id)
-
-  defp actor(_repo, item, %WorkItemRejected{} = event),
-    do: user_or(event.rejected_by_user_id, item.customer_station_id)
-
-  defp actor(_repo, item, %WorkItemBudgetChanged{} = event),
-    do: user_or(event.changed_by_user_id, item.customer_station_id)
-
-  defp actor(repo, _item, %WorkItemCancelled{} = event) do
-    cancelled_with = repo.get!(Views.WorkItem, event.cancelled_with)
-    user_or(event.cancelled_by_user_id, cancelled_with.customer_station_id)
+  defp by(event, module, suffix) do
+    Enum.find_value(by_fields(module, suffix), &Map.get(event, &1))
   end
-
-  defp actor(_repo, _item, %AskAsked{} = event), do: {:station, event.asking_station_id}
-
-  defp actor(_repo, _item, %AskAnswered{} = event),
-    do: user_or(event.answered_by_user_id, event.answered_by_station_id)
-
-  defp actor(_repo, item, %BlockerRaised{}), do: {:station, item.station_id}
-
-  defp actor(_repo, item, %BlockerCleared{cleared_by_user_id: nil} = event) do
-    cond do
-      is_nil(event.cleared_by) -> :system
-      event.cleared_by == item.worker -> {:station, item.station_id}
-      true -> {:station, item.customer_station_id}
-    end
-  end
-
-  defp actor(_repo, _item, %BlockerCleared{} = event), do: {:user, event.cleared_by_user_id}
-
-  defp actor(_repo, _item, _event), do: :system
 
   defp user_or(nil, nil), do: :system
   defp user_or(nil, station_id), do: {:station, station_id}
@@ -147,13 +110,15 @@ defmodule Matara.Work.Projections.History do
   defp detail(%module{} = event) do
     event
     |> Ecto.embedded_dump(:json)
-    |> Map.drop(@omitted ++ by_user_fields(module))
+    |> Map.drop(
+      @omitted ++ by_fields(module, "_by_user_id") ++ by_fields(module, "_by_station_id")
+    )
     |> Map.reject(fn {_field, value} -> is_nil(value) end)
   end
 
-  defp by_user_fields(module) do
+  defp by_fields(module, suffix) do
     for field <- module.__schema__(:fields),
-        String.ends_with?(Atom.to_string(field), "_by_user_id"),
+        String.ends_with?(Atom.to_string(field), suffix),
         do: field
   end
 end
