@@ -7,8 +7,8 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderControllerTest do
 
   alias Matara.WorkbenchProviders
 
-  @create_attrs %{"name" => "Studio"}
-  @update_attrs %{"name" => "Home GPU"}
+  @create_attrs %{"name" => "Workshop"}
+  @update_attrs %{"name" => "Workshop GPU"}
   @invalid_attrs %{"name" => nil}
 
   setup :register_and_authorize_owner
@@ -37,7 +37,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderControllerTest do
 
       conn = get(conn, ~p"/rest/v1/workbench-providers/#{id}")
 
-      assert %{"id" => ^id, "name" => "Studio", "floor_grants" => ^grants} =
+      assert %{"id" => ^id, "name" => "Workshop", "floor_grants" => ^grants} =
                json_response(conn, 200)["data"]
 
       assert_operation_response(conn, "get_workbench_provider")
@@ -63,7 +63,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderControllerTest do
       assert_operation_response(conn, "update_workbench_provider")
 
       conn = get(authorize(build_conn(), token), ~p"/rest/v1/workbench-providers/#{id}")
-      assert %{"id" => ^id, "name" => "Home GPU"} = json_response(conn, 200)["data"]
+      assert %{"id" => ^id, "name" => "Workshop GPU"} = json_response(conn, 200)["data"]
     end
 
     test "renders errors when data is invalid", %{conn: conn, workbench_provider: provider} do

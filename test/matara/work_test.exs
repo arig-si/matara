@@ -8,7 +8,7 @@ defmodule Matara.WorkTest do
   describe "floor_has_work_orders?/1" do
     test "tells whether a Floor has Work Orders" do
       member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
-      floor = floor_fixture("Waiting")
+      floor = floor_fixture("Work waiting")
       other_floor = floor_fixture("Empty")
 
       {:ok, _work_order, _version} =

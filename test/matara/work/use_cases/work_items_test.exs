@@ -46,7 +46,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     viewer = Accounts.scope_for_user(AcceptanceFixtures.user(:viewer))
-    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Work"})
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Work items"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     {:ok, station} =
