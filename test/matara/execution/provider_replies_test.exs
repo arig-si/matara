@@ -93,8 +93,8 @@ defmodule Matara.Execution.ProviderRepliesTest do
   end
 
   describe "attach" do
-    test "begins the conversation of a fresh agent with no history" do
-      assert :begin_conversation = ProviderReplies.reply(:attaching, :attach, {:ok, 0}, @ctx)
+    test "begins the handshake of a fresh agent with no history" do
+      assert :begin_handshake = ProviderReplies.reply(:attaching, :attach, {:ok, 0}, @ctx)
     end
 
     test "restarts a fresh agent that has history" do
@@ -132,7 +132,7 @@ defmodule Matara.Execution.ProviderRepliesTest do
   end
 
   test "a reply that does not belong to the state is ignored" do
-    assert :ignore = ProviderReplies.reply(:conversing, :create, :ok, @ctx)
+    assert :ignore = ProviderReplies.reply(:attached, :create, :ok, @ctx)
     assert :ignore = ProviderReplies.reply(:creating, :destroy, :ok, @ctx)
   end
 

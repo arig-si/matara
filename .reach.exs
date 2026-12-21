@@ -242,8 +242,8 @@
     ],
     execution_domain: [
       "Matara.Execution.Workbench",
-      "Matara.Execution.ConversationRecord",
-      "Matara.Execution.StoredMessage",
+      "Matara.Execution.AcpLink",
+      "Matara.Execution.RetransmissionBuffer.Message",
       "Matara.Execution.Placement"
     ],
     execution_core: [
@@ -273,7 +273,8 @@
       "Matara.Execution.Sweep",
       "Matara.Execution.LlmWorker",
       "Matara.Execution.LlmWorker.Data",
-      "Matara.Execution.Conversations",
+      "Matara.Execution.AcpLinks",
+      "Matara.Execution.RetransmissionBuffer",
       "Matara.Execution.ToolHandler",
       "Matara.Execution.Spend",
       "Matara.Execution.Telemetry",
@@ -517,8 +518,8 @@
          "Matara.WorkbenchProviders.Workbench",
          "Matara.WorkbenchProviders.ProviderError",
          "Matara.Execution.Workbench",
-         "Matara.Execution.ConversationRecord",
-         "Matara.Execution.StoredMessage",
+         "Matara.Execution.AcpLink",
+         "Matara.Execution.RetransmissionBuffer.Message",
          "Matara.Execution.Acp",
          "Matara.Execution.Acp.*",
          "Matara.Execution.Numbering",

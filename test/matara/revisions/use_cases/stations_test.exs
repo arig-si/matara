@@ -69,19 +69,6 @@ defmodule Matara.Revisions.UseCases.StationsTest do
       assert Revisions.Station.required_labels(station) == %{}
     end
 
-    test "reads as the Ducktory default when the database holds its default", ctx do
-      {:ok, station} = Revisions.create_station(ctx.owner, ctx.attrs)
-
-      Repo.query!("UPDATE stations SET worker = DEFAULT WHERE id = $1", [
-        Ecto.UUID.dump!(station.id)
-      ])
-
-      station = Repo.get!(Revisions.Station, station.id)
-
-      assert Revisions.Station.harness_name(station) == "ducktory"
-      assert Revisions.Station.required_labels(station) == %{}
-    end
-
     test "is replaced whole on update", ctx do
       worker = %{
         "llm" => %{

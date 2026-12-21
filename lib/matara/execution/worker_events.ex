@@ -2,7 +2,7 @@ defmodule Matara.Execution.WorkerEvents do
   @moduledoc "What an event that is not the answer to a request means for an LLM Worker in each state."
 
   @creating [:creating, :listing, :awaiting_ready]
-  @exit_states [:attaching, :conversing]
+  @exit_states [:attaching, :attached]
   @request_states [:creating, :listing, :starting_agent, :attaching, :stopping, :closing]
 
   def workbench_changed(:closing, _provider_state), do: :ignore
@@ -19,6 +19,6 @@ defmodule Matara.Execution.WorkerEvents do
   def connected(state, nil) when state in @request_states, do: :ask_again
   def connected(state, _request) when state in @request_states, do: :ignore
   def connected(:awaiting_ready, _request), do: {:next, :listing}
-  def connected(:conversing, _request), do: {:next, :attaching}
+  def connected(:attached, _request), do: {:next, :attaching}
   def connected(_state, _request), do: :ignore
 end

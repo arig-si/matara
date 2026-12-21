@@ -90,7 +90,7 @@ defmodule Matara.Execution.DispatcherTest do
     Execution.ensure_work_item(id, ctx.options)
     wb = make_ready(ctx, provider)
     assert_receive {:prompt, _}
-    assert {:ok, %{state: :conversing}} = LlmWorker.status(ctx.options, id)
+    assert {:ok, %{state: :attached}} = LlmWorker.status(ctx.options, id)
 
     Supervisor.terminate_child(ctx.options.supervisor, Dispatcher)
 

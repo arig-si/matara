@@ -19,6 +19,24 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]
 
+config :matara, Matara.Execution,
+  mcp_server: MataraWeb.WorkItemMcp.InProcess,
+  timings: [
+    ready_after: to_timeout(minute: 5),
+    wake_retry: 250,
+    create: to_timeout(second: 30),
+    list: to_timeout(second: 30),
+    start_agent: to_timeout(minute: 5),
+    attach: to_timeout(second: 30),
+    stop_agent: to_timeout(minute: 2),
+    destroy: to_timeout(minute: 2),
+    turn_retry: to_timeout(second: 2),
+    poll: to_timeout(second: 30),
+    fast_poll: to_timeout(second: 1),
+    sweep: to_timeout(second: 30),
+    backoff: to_timeout(second: 1)
+  ]
+
 # Configure the mailer
 #
 # By default it uses the "Local" adapter which stores the emails
@@ -49,21 +67,6 @@ config :matara, Oban,
   plugins: [
     {Oban.Plugins.Cron, crontab: [{"*/10 * * * *", Matara.CrossContext.ScheduleFloorHardDeletes}]}
   ]
-
-config :matara, :execution_attach_ms, to_timeout(second: 30)
-config :matara, :execution_backoff_ms, to_timeout(second: 1)
-config :matara, :execution_create_ms, to_timeout(second: 30)
-config :matara, :execution_destroy_ms, to_timeout(minute: 2)
-config :matara, :execution_fast_poll_ms, to_timeout(second: 1)
-config :matara, :execution_list_ms, to_timeout(second: 30)
-config :matara, :execution_mcp_server, MataraWeb.WorkItemMcp.InProcess
-config :matara, :execution_poll_ms, to_timeout(second: 30)
-config :matara, :execution_start_agent_ms, to_timeout(minute: 5)
-config :matara, :execution_stop_agent_ms, to_timeout(minute: 2)
-config :matara, :execution_sweep_ms, to_timeout(second: 30)
-config :matara, :execution_turn_retry_ms, to_timeout(second: 2)
-config :matara, :execution_wake_retry_ms, 250
-config :matara, :execution_workbench_ready_after_ms, to_timeout(minute: 5)
 
 config :matara, :scopes,
   user: [

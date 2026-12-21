@@ -3,7 +3,7 @@ defmodule Matara.Execution.WorkerEventsTest do
 
   alias Matara.Execution.WorkerEvents
 
-  @states ~w(assigning creating awaiting_ready listing preparing starting_agent attaching stopping conversing closing)a
+  @states ~w(assigning creating awaiting_ready listing preparing starting_agent attaching stopping attached closing)a
 
   test "a Workbench that fails closes the worker in every state but closing" do
     for state <- @states -- [:closing],
@@ -16,7 +16,7 @@ defmodule Matara.Execution.WorkerEventsTest do
     for state <- [:creating, :listing, :awaiting_ready],
         do: assert(:ready = WorkerEvents.workbench_changed(state, :ready))
 
-    for state <- [:assigning, :preparing, :conversing, :closing],
+    for state <- [:assigning, :preparing, :attached, :closing],
         do: assert(:ignore = WorkerEvents.workbench_changed(state, :ready))
   end
 
@@ -27,10 +27,10 @@ defmodule Matara.Execution.WorkerEventsTest do
     assert :ignore = WorkerEvents.work_item_ended(:closing)
   end
 
-  test "an agent that exited matters only while attaching or conversing" do
-    for state <- [:attaching, :conversing], do: assert(:close = WorkerEvents.agent_exited(state))
+  test "an agent that exited matters only while attaching or attached" do
+    for state <- [:attaching, :attached], do: assert(:close = WorkerEvents.agent_exited(state))
 
-    for state <- @states -- [:attaching, :conversing],
+    for state <- @states -- [:attaching, :attached],
         do: assert(:ignore = WorkerEvents.agent_exited(state))
   end
 
@@ -41,7 +41,7 @@ defmodule Matara.Execution.WorkerEventsTest do
     end
 
     assert {:next, :listing} = WorkerEvents.connected(:awaiting_ready, nil)
-    assert {:next, :attaching} = WorkerEvents.connected(:conversing, nil)
+    assert {:next, :attaching} = WorkerEvents.connected(:attached, nil)
     assert :ignore = WorkerEvents.connected(:assigning, nil)
     assert :ignore = WorkerEvents.connected(:preparing, nil)
   end

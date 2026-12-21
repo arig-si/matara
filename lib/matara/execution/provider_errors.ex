@@ -1,5 +1,5 @@
 defmodule Matara.Execution.ProviderErrors do
-  @moduledoc "What an error from a Workbench Provider means for the conversation."
+  @moduledoc "What an error from a Workbench Provider means for the ACP link."
 
   alias Matara.WorkbenchProviders.ProviderError
 

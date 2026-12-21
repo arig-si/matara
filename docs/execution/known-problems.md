@@ -8,11 +8,11 @@ Matara records a tool call when the agent asks for it and drops the record when 
 
 ## A Turn in flight is lost when Matara cannot rejoin the agent
 
-When Matara cannot rejoin a running agent, it stops the agent and resumes its session. The *Turn* in flight is lost. For a *Harness* that cannot resume a session, the conversation starts again on the same files.
+When Matara cannot rejoin a running agent, it stops the agent and resumes its session. The *Turn* in flight is lost. For a *Harness* that cannot resume a session, the agent starts a new session on the same files.
 
 ## Stopping an agent mid-Turn and resuming is tried only with Claude Code
 
-An acceptance run stopped Claude Code during a command and resumed its session: the conversation was kept, the interrupted command ran a second time, and `return_result` ran once. Stopping an agent mid-*Turn* and resuming has not been tried with another *Harness*.
+An acceptance run stopped Claude Code during a command and resumed its session: the session was kept, the interrupted command ran a second time, and `return_result` ran once. Stopping an agent mid-*Turn* and resuming has not been tried with another *Harness*.
 
 ## An idle Work Item holds its Workbench
 
@@ -34,9 +34,9 @@ It never gives up by itself, which was decided. Execution can say why it waits, 
 
 When an agent ends a *Turn* while its *Work Item* still needs work and nothing new is in its inbox, Matara waits for something to arrive and never prompts it again. Nothing in Execution decides that such a *Work Item* needs a nudge. Closing it takes a decision on when to prompt an agent that has stopped on its own.
 
-## Matara's sent messages pile up until the next attach
+## The retransmission buffer grows until the next attach
 
-Matara keeps every message it sent an agent, in its database, until the next `agent/attach`, because that is the only point where the protocol tells it what the provider received. On a connection that never drops, this grows for the whole run. Closing it needs the protocol to acknowledge messages outside `agent/attach`.
+Matara keeps every message it sent an agent in its retransmission buffer, in its database, until the next `agent/attach`, because that is the only point where the protocol tells it what the provider received. On a connection that never drops, this grows for the whole run. Closing it needs the protocol to acknowledge messages outside `agent/attach`.
 
 ## The Dispatcher retries and sweeps on a timer
 

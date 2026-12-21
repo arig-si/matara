@@ -8,7 +8,7 @@ defmodule Matara.Execution.WorkbenchesTest do
 
   alias Matara.Access.Scope
   alias Matara.Execution
-  alias Matara.Execution.Conversations
+  alias Matara.Execution.AcpLinks
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkerScope
@@ -139,7 +139,7 @@ defmodule Matara.Execution.WorkbenchesTest do
              Execution.explain_wait(@owner, second, ctx.options)
   end
 
-  test "deleting a Workbench deletes its conversation and messages", ctx do
+  test "deleting a Workbench deletes its ACP link and retransmission buffer", ctx do
     id = work_item(ctx.provider)
     wb = Matara.Ids.new_workbench_id()
 
@@ -152,12 +152,12 @@ defmodule Matara.Execution.WorkbenchesTest do
         state: :ready
       )
 
-    Conversations.insert(to_string(wb), id)
-    assert Conversations.fetch(to_string(wb))
+    AcpLinks.insert(to_string(wb), id)
+    assert AcpLinks.fetch(to_string(wb))
 
     Workbenches.delete(wb)
 
-    assert Conversations.fetch(to_string(wb)) == nil
+    assert AcpLinks.fetch(to_string(wb)) == nil
   end
 
   test "a record holds the longest offer and reference the wire allows", ctx do

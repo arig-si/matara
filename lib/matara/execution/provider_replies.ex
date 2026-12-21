@@ -14,7 +14,7 @@ defmodule Matara.Execution.ProviderReplies do
           | {:retry_destroy, term()}
           | {:close, {:blocker, String.t(), String.t()}}
           | {:restart, :stop | :no_stop}
-          | :begin_conversation
+          | :begin_handshake
           | {:rejoin, non_neg_integer()}
           | :stopped
           | :destroyed
@@ -41,7 +41,7 @@ defmodule Matara.Execution.ProviderReplies do
 
   def reply(:starting_agent, :start_agent, {:error, reason}, ctx), do: problem(reason, ctx)
 
-  def reply(:attaching, :attach, {:ok, 0}, %{mode: :fresh}), do: :begin_conversation
+  def reply(:attaching, :attach, {:ok, 0}, %{mode: :fresh}), do: :begin_handshake
   def reply(:attaching, :attach, {:ok, _history}, %{mode: :fresh}), do: {:restart, :stop}
   def reply(:attaching, :attach, {:ok, theirs}, %{mode: :rejoin}), do: {:rejoin, theirs}
 

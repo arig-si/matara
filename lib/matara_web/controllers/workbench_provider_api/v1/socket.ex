@@ -20,7 +20,11 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
 
   @call_timeout_ms 15_000
   @abandon_ms to_timeout(minute: 10)
-  @offers_retry_ms Application.compile_env(:matara, :workbench_provider_offers_retry_ms, 5_000)
+  @offers_retry_ms Application.compile_env(
+                     :matara,
+                     [WorkbenchProviders, :offers_retry],
+                     5_000
+                   )
 
   @protocol_error 1002
   @unsupported_data 1003
