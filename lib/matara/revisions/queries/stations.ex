@@ -90,7 +90,8 @@ defmodule Matara.Revisions.Queries.Stations do
         title: station.title,
         job: station.job,
         skills: station.skills,
-        profiles: station.profiles
+        profiles: station.profiles,
+        worker: station.worker
       }
   end
 

@@ -6,6 +6,7 @@ defmodule Matara.Revisions.UseCases.StationsTest do
   alias Matara.CrossContext
   alias Matara.Floors
   alias Matara.Ids
+  alias Matara.Repo
   alias Matara.Revisions
 
   @crm %{
@@ -33,6 +34,53 @@ defmodule Matara.Revisions.UseCases.StationsTest do
         "profiles" => [profile("codex", true)]
       }
     }
+  end
+
+  describe "worker" do
+    test "is read through the Station's accessors", ctx do
+      worker = %{
+        "llm" => %{
+          "harness" => %{"codex" => %{"model" => "example", "anything" => [1]}},
+          "workbench" => %{"requires" => %{"gpu" => "nvidia"}}
+        }
+      }
+
+      assert {:ok, station} =
+               Revisions.create_station(ctx.owner, Map.put(ctx.attrs, "worker", worker))
+
+      station = Repo.get!(Revisions.Station, station.id)
+
+      assert Revisions.Station.harness_name(station) == "codex"
+
+      assert Revisions.Station.harness_settings(station) == %{
+               "model" => "example",
+               "anything" => [1]
+             }
+
+      assert Revisions.Station.required_labels(station) == %{"gpu" => "nvidia"}
+    end
+
+    test "defaults to the Ducktory Harness without settings or requirements", ctx do
+      assert {:ok, station} = Revisions.create_station(ctx.owner, ctx.attrs)
+      station = Repo.get!(Revisions.Station, station.id)
+
+      assert Revisions.Station.harness_name(station) == "ducktory"
+      assert Revisions.Station.harness_settings(station) == %{}
+      assert Revisions.Station.required_labels(station) == %{}
+    end
+
+    test "is refused with another worker kind, an unknown key or a non-object", ctx do
+      for worker <- [
+            %{"human" => %{}},
+            %{"llm" => %{"harness" => %{"a" => %{}}, "x" => 1}},
+            "llm"
+          ] do
+        assert {:error, changeset} =
+                 Revisions.create_station(ctx.owner, Map.put(ctx.attrs, "worker", worker))
+
+        assert %{worker: _} = errors_on(changeset)
+      end
+    end
   end
 
   describe "create_station/2" do

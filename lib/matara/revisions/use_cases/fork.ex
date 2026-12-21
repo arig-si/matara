@@ -67,7 +67,8 @@ defmodule Matara.Revisions.UseCases.Fork do
             Map.merge(fields, %{
               revision_id: fork_id,
               group_id: Map.fetch!(group_ids, station.group_id),
-              profiles: Enum.map(station.profiles, &%{&1 | id: nil})
+              profiles: Enum.map(station.profiles, &%{&1 | id: nil}),
+              worker: station.worker
             })
           )
           |> Repo.insert!(@station_write_options)
