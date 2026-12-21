@@ -9,8 +9,14 @@ defmodule MataraWeb.Rest.Schemas do
   alias Matara.OpenApiSchema.ChildWorkItemResponse
   alias Matara.OpenApiSchema.CurrentRunResponse
   alias Matara.OpenApiSchema.FloorResponse
+  alias Matara.OpenApiSchema.FloorSecretResponse
+  alias Matara.OpenApiSchema.ProfileResponse
+  alias Matara.OpenApiSchema.RevisionResponse
   alias Matara.OpenApiSchema.RunnerApprovalRequestResponse
+  alias Matara.OpenApiSchema.SecretReferenceStatusResponse
   alias Matara.OpenApiSchema.StationGroupResponse
+  alias Matara.OpenApiSchema.StationResponse
+  alias Matara.OpenApiSchema.StationSetupResponse
   alias Matara.OpenApiSchema.WorkItemAttachmentResponse
   alias Matara.OpenApiSchema.WorkItemDetailResponse
   alias Matara.OpenApiSchema.WorkItemListEntryResponse
@@ -28,8 +34,14 @@ defmodule MataraWeb.Rest.Schemas do
     ChildWorkItemResponse,
     CurrentRunResponse,
     FloorResponse,
+    FloorSecretResponse,
+    ProfileResponse,
+    RevisionResponse,
     RunnerApprovalRequestResponse,
+    SecretReferenceStatusResponse,
     StationGroupResponse,
+    StationResponse,
+    StationSetupResponse,
     WorkItemAttachmentResponse,
     WorkItemDetailResponse,
     WorkItemListEntryResponse,
@@ -91,8 +103,6 @@ defmodule MataraWeb.Rest.Schemas do
         object(%{identifier: ref("ExtensionIdentifier"), registered: boolean()}),
       "ExtensionPage" => extension_page("Extension"),
       "ExtensionReferencePage" => extension_page("ExtensionReferenceStatus"),
-      "FloorSecret" => object(%{name: key(), last_set_at: timestamp()}),
-      "SecretReferenceStatus" => object(%{name: key(), set: boolean()}),
       "SetFloorSecret" =>
         object(%{
           value: %{
@@ -131,24 +141,6 @@ defmodule MataraWeb.Rest.Schemas do
           })
         ),
       "Run" => run_entry(),
-      "Revision" =>
-        object(
-          Map.merge(revision_fields(), %{
-            id: id(),
-            floor_id: id(),
-            number: integer(1),
-            frozen: boolean()
-          })
-        ),
-      "Station" => station_response(),
-      "Profile" => object(profile_fields(), Map.keys(profile_fields()) -- [:harness_settings]),
-      "StationSetup" =>
-        object(%{
-          station_id: id(),
-          floor_revision_id: id(),
-          load_on_start: array(key()),
-          skills: array(object(%{name: key(), sha256: text(64), size: integer(0)}))
-        }),
       "RunnerWorkItem" => runner_work_item(item),
       "Error" => object(%{errors: object(%{detail: text()})}),
       "ValidationError" =>
@@ -166,6 +158,7 @@ defmodule MataraWeb.Rest.Schemas do
   defdelegate enum(values), to: OpenApi
   defdelegate id, to: OpenApi, as: :uuid
   defdelegate integer(minimum), to: OpenApi
+  defdelegate key, to: OpenApi
   defdelegate nullable(schema), to: OpenApi
   defdelegate object(properties, required \\ nil), to: OpenApi
   defdelegate required_text(max), to: OpenApi
@@ -315,27 +308,7 @@ defmodule MataraWeb.Rest.Schemas do
     ])
   end
 
-  def key, do: %{text(64) | minLength: 1, pattern: "^[a-z][a-z0-9-]*$"}
-
-  defp keys(max), do: %{array(key()) | maxItems: max, uniqueItems: true}
-
-  defp position, do: integer(0)
-
-  defp configuration_object do
-    %Schema{type: :object, description: "Opaque JSON object of up to 65,536 bytes."}
-  end
-
-  def revision_fields,
-    do: %{runtime: configuration_object(), handoff_rounds: integer(0), load_on_start: keys(25)}
-
-  def group_fields do
-    %{
-      name: key(),
-      parent_group_id: nullable(id()),
-      root_station_id: nullable(id()),
-      position: position()
-    }
-  end
+  def group_fields, do: Map.drop(StationGroupResponse.schema().properties, [:id, :revision_id])
 
   def workbench_provider_fields,
     do: %{name: required_text(200), floor_grants: array(object(%{floor_id: id()}))}
@@ -359,80 +332,19 @@ defmodule MataraWeb.Rest.Schemas do
     object(%{data: array(ref(resource)), next_after: nullable(extension_identifier())})
   end
 
-  defp station_response do
-    fields =
-      Map.merge(station_fields(), %{
-        id: id(),
-        revision_id: id(),
-        profiles: array(ref("Profile")),
-        mcp_servers: array(mcp_server([:name, :url, :headers]))
-      })
+  def station_input do
+    properties = StationResponse.schema().properties
+    mcp_server = properties.mcp_servers.items
+    profile = ProfileResponse.schema().properties
 
-    object(fields, Map.keys(fields) -- [:prompt])
+    properties
+    |> Map.drop([:id, :revision_id])
+    |> Map.put(:mcp_servers, array(%{mcp_server | required: [:name, :url]}))
+    |> Map.put(:profiles, array(object(profile, [:harness, :model, :name, :when])))
   end
 
-  def station_fields do
-    %{
-      group_id: id(),
-      name: key(),
-      title: nullable(text(200)),
-      job: nullable(text(500)),
-      prompt: nullable(text(10_000)),
-      position: position(),
-      skills: keys(100),
-      mcp_servers: array(mcp_server([:name, :url])),
-      extensions: %Schema{
-        type: :object,
-        additionalProperties: %Schema{type: :object},
-        description:
-          "Opaque JSON objects keyed by Extension identifier. Each key must satisfy the " <>
-            "ExtensionIdentifier schema. Replaces the whole map on update. " <>
-            "Unsupported with any remote-acp Profile except to clear existing data."
-      },
-      setup: %Schema{
-        type: :string,
-        nullable: true,
-        description:
-          "UTF-8 shell script without NUL. An empty string is a no-op script. " <>
-            "Null clears the script. Strings are unsupported with any remote-acp Profile. " <>
-            "Setup can pass environment values to the harness as NAME=value lines in MATARA_ENV_FILE."
-      },
-      profiles: array(object(profile_fields(), [:name, :harness, :model, :when]))
-    }
-  end
-
-  defp mcp_server(required) do
-    headers = %Schema{
-      type: :object,
-      additionalProperties: %Schema{oneOf: [text(), object(%{secret: key()})]}
-    }
-
-    object(
-      %{
-        name: key(),
-        url: %Schema{
-          type: :string,
-          format: :uri,
-          description: "Absolute HTTP(S) URL without userinfo or a fragment."
-        },
-        headers: headers
-      },
-      required
-    )
-  end
-
-  defp profile_fields do
-    %{
-      name: key(),
-      harness: required_text(64),
-      model: required_text(200),
-      when: required_text(500),
-      effort: nullable(text(32)),
-      cost_hint: nullable(text(200)),
-      recommended: boolean(),
-      harness_settings: configuration_object()
-    }
-  end
+  defp station_fields, do: StationResponse.schema().properties
+  defp profile_fields, do: ProfileResponse.schema().properties
 
   def user_role, do: enum(~w(owner admin member viewer))
   def token_kind, do: enum(~w(user runtime runner workbench_provider))

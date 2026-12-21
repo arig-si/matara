@@ -2576,6 +2576,16 @@ components:
       type: object
     StationSetup:
       additionalProperties: false
+      description: What a Runner installs before its Station starts.
+      example:
+        floor_revision_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        load_on_start:
+          - a
+        skills:
+          - name: a
+            sha256: ""
+            size: 0
+        station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
       properties:
         floor_revision_id:
           format: uuid
@@ -2613,12 +2623,19 @@ components:
         station_id:
           format: uuid
           type: string
+      readOnly: true
       required:
+        - station_id
         - floor_revision_id
         - load_on_start
         - skills
-        - station_id
+      title: StationSetupResponse
       type: object
+      x-order:
+        - station_id
+        - floor_revision_id
+        - load_on_start
+        - skills
     ValidationError:
       additionalProperties: false
       properties:

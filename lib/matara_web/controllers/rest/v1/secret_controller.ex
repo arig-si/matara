@@ -4,6 +4,7 @@ defmodule MataraWeb.Rest.V1.SecretController do
   import MataraWeb.Rest.Schemas, only: [key: 0, ref: 1]
 
   alias Matara.Floors
+  alias Matara.OpenApiSchema.FloorSecretResponse
   alias MataraWeb.Rest.Errors
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -11,7 +12,8 @@ defmodule MataraWeb.Rest.V1.SecretController do
   plug :require_json_object when action != :update
 
   def index(conn, scope, %{id: id} = params),
-    do: respond(conn, Floors.list_secrets(scope, id, page_params(params)))
+    do:
+      respond(conn, Floors.list_secrets(scope, id, page_params(params)), :ok, FloorSecretResponse)
 
   def update(conn, scope, %{id: id}) do
     # Refused before the body, which holds the secret, is read.
@@ -23,7 +25,7 @@ defmodule MataraWeb.Rest.V1.SecretController do
     secret = Floors.get_secret!(scope, id, conn.path_params["name"])
 
     with {:ok, secret} <- Floors.delete_secret(scope, secret),
-         do: render(conn, :show, secret: secret)
+         do: respond(conn, {:ok, secret}, :ok, FloorSecretResponse)
   end
 
   defp update_secret(conn, scope, id) do
@@ -62,7 +64,7 @@ defmodule MataraWeb.Rest.V1.SecretController do
   defp write_secret(conn, scope, id, body) do
     with {:ok, value} <- decode_secret(body),
          {:ok, metadata} <- Floors.set_secret(scope, id, conn.path_params["name"], value) do
-      respond(conn, {:ok, metadata})
+      respond(conn, {:ok, metadata}, :ok, FloorSecretResponse)
     else
       {:error, :invalid_secret_value} ->
         Errors.invalid(conn, %{value: ["requires one string value"]})

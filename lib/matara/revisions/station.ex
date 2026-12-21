@@ -1,6 +1,7 @@
 defmodule Matara.Revisions.Station do
   @moduledoc false
   use Matara.Schema
+  use Matara.OpenApi
 
   import Ecto.Changeset
   import Matara.Configuration
@@ -24,6 +25,68 @@ defmodule Matara.Revisions.Station do
     field :setup, :string, redact: true
     embeds_many :profiles, Profile, on_replace: :delete
   end
+
+  @headers %Schema{
+    type: :object,
+    additionalProperties: %Schema{oneOf: [text(), object(%{secret: key()})]}
+  }
+
+  @url %Schema{
+    type: :string,
+    format: :uri,
+    description: "Absolute HTTP(S) URL without userinfo or a fragment."
+  }
+
+  open_api_property(key: :id, schema: uuid())
+  open_api_property(key: :revision_id, schema: uuid())
+  open_api_property(key: :group_id, schema: uuid())
+  open_api_property(key: :name, schema: key())
+  open_api_property(key: :title, schema: nullable(text(200)))
+  open_api_property(key: :job, schema: nullable(text(500)))
+  open_api_property(key: :prompt, schema: nullable(text(10_000)))
+  open_api_property(key: :position, schema: integer(0))
+  open_api_property(key: :skills, schema: keys(100))
+
+  open_api_property(
+    key: :mcp_servers,
+    schema: array(object(%{name: key(), url: @url, headers: @headers}))
+  )
+
+  open_api_property(
+    key: :extensions,
+    schema: %Schema{
+      type: :object,
+      additionalProperties: %Schema{type: :object},
+      description:
+        "Opaque JSON objects keyed by Extension identifier. Each key must satisfy the " <>
+          "ExtensionIdentifier schema. Replaces the whole map on update. " <>
+          "Unsupported with any remote-acp Profile except to clear existing data."
+    }
+  )
+
+  open_api_property(
+    key: :setup,
+    schema: %Schema{
+      type: :string,
+      nullable: true,
+      description:
+        "UTF-8 shell script without NUL. An empty string is a no-op script. " <>
+          "Null clears the script. Strings are unsupported with any remote-acp Profile. " <>
+          "Setup can pass environment values to the harness as NAME=value lines in MATARA_ENV_FILE."
+    }
+  )
+
+  open_api_property(key: :profiles, schema: array(Matara.OpenApiSchema.ProfileResponse))
+
+  @fields ~w(id revision_id group_id name title job prompt position skills mcp_servers extensions
+             setup profiles)a
+
+  open_api_schema(
+    title: "Station",
+    description: "A role in a Revision that does Work Items.",
+    properties: @fields,
+    required: @fields -- [:prompt]
+  )
 
   def changeset(station, attrs) do
     changeset =

@@ -9,6 +9,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
   import MataraWeb.Rest.ViewHelpers, only: [as_data: 2]
 
   alias Matara.OpenApiSchema.CurrentRunResponse
+  alias Matara.OpenApiSchema.StationSetupResponse
   alias Matara.Runtime
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -23,7 +24,13 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
   end
 
   def setup(conn, scope, _params),
-    do: respond(conn, Runtime.fetch_runner_setup(scope, scope.subject_id))
+    do:
+      respond(
+        conn,
+        Runtime.fetch_runner_setup(scope, scope.subject_id),
+        :ok,
+        StationSetupResponse
+      )
 
   def heartbeat(conn, scope, _params) do
     with {:ok, current_run} <-
