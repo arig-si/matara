@@ -124,4 +124,30 @@ defmodule Matara.Execution.DispatcherTest do
     assert is_reference(timer)
     assert map_size(:sys.get_state(Dispatcher).timers) == 1
   end
+
+  test "a provider whose offers are not known yet is told apart from one with none", ctx do
+    id = work_item(ctx.provider)
+    Execution.ensure_work_item(id)
+
+    MataraWeb.ScriptedWorkbenchProvider.connect!(ctx.port, ctx.token,
+      script: %{
+        "offers/list" => fn _ ->
+          Process.sleep(400)
+          {:ok, %{"offers" => []}}
+        end
+      }
+    )
+
+    assert_receive {:workbench_provider, _, :connected}
+    Dispatcher.settle()
+
+    assert {:ok, reason} = Execution.explain_wait(@owner, id)
+    assert reason =~ "has not reported its offers yet"
+
+    assert_receive {:workbench_provider, _, {:offers, []}}, 2_000
+    Dispatcher.settle()
+
+    assert {:ok, "no Workbench Provider offers a Workbench"} =
+             Execution.explain_wait(@owner, id)
+  end
 end

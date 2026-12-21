@@ -53,7 +53,8 @@ defmodule Matara.Execution.Dispatcher do
       tasks: %{},
       reconciling: MapSet.new(),
       pending: MapSet.new(),
-      needs_offer: %{}
+      needs_offer: %{},
+      unknown: MapSet.new()
     }
 
     :ets.new(@waiting_table, [:named_table, :public, :set, read_concurrency: true])
@@ -82,15 +83,23 @@ defmodule Matara.Execution.Dispatcher do
 
   @impl true
   def handle_info({:workbench_provider, id, :connected}, state) do
-    offers = Map.put_new(state.offers, id, [])
-    {:noreply, %{state | offers: offers} |> reconcile(id) |> replace_waiting()}
+    state = %{state | unknown: unknown_unless_known(state, id)}
+    {:noreply, state |> reconcile(id) |> replace_waiting()}
   end
 
   def handle_info({:workbench_provider, id, :disconnected}, state),
-    do: {:noreply, %{state | offers: Map.delete(state.offers, id)}}
+    do:
+      {:noreply,
+       %{state | offers: Map.delete(state.offers, id), unknown: MapSet.delete(state.unknown, id)}}
 
   def handle_info({:workbench_provider, id, {:offers, offers}}, state),
-    do: {:noreply, replace_waiting(%{state | offers: Map.put(state.offers, id, offers)})}
+    do:
+      {:noreply,
+       replace_waiting(%{
+         state
+         | offers: Map.put(state.offers, id, offers),
+           unknown: MapSet.delete(state.unknown, id)
+       })}
 
   def handle_info({:workbench_provider, _id, _event}, state), do: {:noreply, state}
 
@@ -211,7 +220,7 @@ defmodule Matara.Execution.Dispatcher do
                                                           {state, ready, grants} ->
         {granted, grants} = granted(grants, need.floor_id)
 
-        case choose(need.requires, granted, state.offers, used) do
+        case choose(need.requires, granted, state, used) do
           {:ok, _provider_id, _offer} ->
             {state, [work_item_id | ready], grants}
 
@@ -301,7 +310,7 @@ defmodule Matara.Execution.Dispatcher do
         floor_id = floor_id(item)
         {granted, _grants} = granted(%{}, floor_id)
 
-        case choose(requires, granted, state.offers, Workbenches.used()) do
+        case choose(requires, granted, state, Workbenches.used()) do
           {:ok, provider_id, offer} ->
             state |> drop_waiting(work_item_id) |> start_worker(item, station, provider_id, offer)
 
@@ -311,13 +320,29 @@ defmodule Matara.Execution.Dispatcher do
     end
   end
 
-  defp choose(requires, granted, offers, used) do
+  defp choose(requires, granted, %{offers: offers, unknown: unknown}, used) do
     allowed = Map.filter(offers, fn {provider_id, _offers} -> provider_id in granted end)
 
-    if map_size(offers) > 0 and map_size(allowed) == 0,
-      do: {:error, "no connected Workbench Provider is granted to the Floor"},
-      else: Placement.choose(requires, allowed, used)
+    result =
+      if map_size(offers) > 0 and map_size(allowed) == 0,
+        do: {:error, "no connected Workbench Provider is granted to the Floor"},
+        else: Placement.choose(requires, allowed, used)
+
+    case result do
+      {:error, reason} ->
+        if MapSet.size(unknown) > 0,
+          do:
+            {:error,
+             reason <> " (a connected Workbench Provider has not reported its offers yet)"},
+          else: result
+
+      ok ->
+        ok
+    end
   end
+
+  defp unknown_unless_known(state, id),
+    do: if(Map.has_key?(state.offers, id), do: state.unknown, else: MapSet.put(state.unknown, id))
 
   defp floor_id(item),
     do: Revisions.station_launch_details([item.station_id])[item.station_id].floor_id
