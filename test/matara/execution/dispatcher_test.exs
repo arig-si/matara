@@ -1,5 +1,5 @@
 defmodule Matara.Execution.DispatcherTest do
-  use Matara.DataCase, async: false
+  use Matara.DataCase, async: true
 
   import Matara.ExecutionFixtures
 
@@ -9,6 +9,7 @@ defmodule Matara.Execution.DispatcherTest do
   alias Matara.EventStore
   alias Matara.Execution
   alias Matara.Execution.Dispatcher
+  alias Matara.Execution.LlmWorker
   alias Matara.Execution.Workbenches
   alias Matara.Ids
   alias Matara.Work.Projections
@@ -40,7 +41,8 @@ defmodule Matara.Execution.DispatcherTest do
     id = work_item(ctx.provider)
     {_agent, _provider} = start_agent(ctx, [])
     Dispatcher.settle(ctx.options)
-    refute_receive {:from_matara, "workbench/create", _}, 100
+    assert Registry.count(ctx.options.registry) == 0
+    refute_received {:from_matara, "workbench/create", _}
 
     send(ctx.options.dispatcher, :tick)
 
@@ -73,7 +75,7 @@ defmodule Matara.Execution.DispatcherTest do
 
     wb = to_string(wb)
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 1_000
-    Process.sleep(100)
+    assert_receive {:execution, :dispatcher, :workbench_destroyed, %{workbench_id: ^wb}}, 1_000
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
 
@@ -84,7 +86,7 @@ defmodule Matara.Execution.DispatcherTest do
     Execution.ensure_work_item(id, ctx.options)
     wb = make_ready(ctx, provider)
     assert_receive {:prompt, _}
-    Process.sleep(200)
+    assert {:ok, %{state: :conversing}} = LlmWorker.status(ctx.options, id)
 
     Supervisor.terminate_child(ctx.options.supervisor, Dispatcher)
 
@@ -96,7 +98,7 @@ defmodule Matara.Execution.DispatcherTest do
     Supervisor.restart_child(ctx.options.supervisor, Dispatcher)
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 1_000
-    Process.sleep(100)
+    assert_receive {:execution, :dispatcher, :workbench_destroyed, %{workbench_id: ^wb}}, 1_000
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
 

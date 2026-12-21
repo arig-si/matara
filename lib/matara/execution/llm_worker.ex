@@ -9,6 +9,7 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.Prompts
   alias Matara.Execution.ProviderErrors
   alias Matara.Execution.Spend
+  alias Matara.Execution.Telemetry
   alias Matara.Execution.ToolHandler
   alias Matara.Execution.Turns
   alias Matara.Execution.Workbenches
@@ -122,14 +123,20 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   @impl true
-  def handle_event(:enter, :closing, :closing, _data),
-    do: {:keep_state_and_data, [{:state_timeout, 0, :go}]}
+  def handle_event(:enter, :closing, :closing, data) do
+    Telemetry.worker(data, :state, %{state: :closing})
+    {:keep_state_and_data, [{:state_timeout, 0, :go}]}
+  end
 
-  def handle_event(:enter, _old, :closing, data),
-    do: {:keep_state, close_cleared(data), [{:state_timeout, 0, :go}]}
+  def handle_event(:enter, _old, :closing, data) do
+    Telemetry.worker(data, :state, %{state: :closing})
+    {:keep_state, close_cleared(data), [{:state_timeout, 0, :go}]}
+  end
 
-  def handle_event(:enter, _old, _state, _data),
-    do: {:keep_state_and_data, [{:state_timeout, 0, :go}]}
+  def handle_event(:enter, _old, state, data) do
+    Telemetry.worker(data, :state, %{state: state})
+    {:keep_state_and_data, [{:state_timeout, 0, :go}]}
+  end
 
   def handle_event({:call, from}, :status, state, data),
     do: {:keep_state_and_data, [{:reply, from, {:ok, status_of(state, data)}}]}
@@ -429,6 +436,7 @@ defmodule Matara.Execution.LlmWorker do
 
   defp reply(:closing, :destroy, :ok, data) do
     Workbenches.delete(data.workbench_id)
+    Telemetry.worker(data, :workbench_destroyed)
     closing_step(%{data | destroyed?: true})
   end
 
@@ -701,12 +709,15 @@ defmodule Matara.Execution.LlmWorker do
     else
       record = %{data.record | reported_nano: reported}
       Conversations.save(record, [])
+      Telemetry.worker(data, :cost_reported, %{reported_nano: reported})
       {:keep, %{data | record: record, reported: reported}, actions}
     end
   end
 
-  defp effect({:turn_ended, outcome}, data, actions),
-    do: continue(turn_ended(data, outcome), actions)
+  defp effect({:turn_ended, outcome}, data, actions) do
+    Telemetry.worker(data, :turn_ended)
+    continue(turn_ended(data, outcome), actions)
+  end
 
   defp effect({:failed, :workbench_gone}, data, _actions), do: {:done, replace(data)}
 
@@ -870,6 +881,7 @@ defmodule Matara.Execution.LlmWorker do
   defp closing_step(%Data{action: {:blocker, reason, detail}, blocker_raised?: false} = data) do
     case WorkerScope.raise_blocker(data.work_item_id, reason, detail) do
       :ok ->
+        Telemetry.worker(data, :blocker_raised, %{reason: reason})
         {:stop, :normal}
 
       {:error, {:rule, _message}} ->

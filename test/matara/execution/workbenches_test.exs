@@ -1,5 +1,5 @@
 defmodule Matara.Execution.WorkbenchesTest do
-  use Matara.DataCase, async: false
+  use Matara.DataCase, async: true
 
   import Matara.ExecutionFixtures
 
@@ -90,7 +90,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     })
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
-    Process.sleep(100)
+    assert_receive {:execution, :worker, :blocker_raised, %{work_item_id: ^id}}, 3_000
     assert [%{reason: "workbench_failed", detail: "no disk"}] = open_blockers(ctx, id)
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
@@ -101,7 +101,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     Execution.ensure_work_item(id, ctx.options)
 
     assert_receive {:from_matara, "workbench/destroy", _}, 2_000
-    Process.sleep(100)
+    assert_receive {:execution, :worker, :blocker_raised, %{work_item_id: ^id}}, 3_000
     assert [%{reason: "workbench_failed"}] = open_blockers(ctx, id)
   end
 
@@ -119,7 +119,7 @@ defmodule Matara.Execution.WorkbenchesTest do
     })
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
-    Process.sleep(100)
+    assert_receive {:execution, :worker, :blocker_raised, %{work_item_id: ^id}}, 3_000
     assert [%{reason: "agent_start_failed"}] = open_blockers(ctx, id)
   end
 

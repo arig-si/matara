@@ -4,9 +4,6 @@ defmodule Matara.Work.Views.WorkItemAttachment do
   use Matara.Schema, :view
   use Matara.OpenApi
 
-  alias Matara.Work.Events.WorkItemCreated
-  alias Matara.Work.Events.WorkItemReturned
-
   @primary_key false
   schema "work_item_attachment_views" do
     field :work_item_id, TypeID,
@@ -41,37 +38,4 @@ defmodule Matara.Work.Views.WorkItemAttachment do
     properties: [:label, :url, :file_sha256],
     required: [:label]
   )
-
-  def project(multi, %WorkItemCreated{} = event),
-    do: insert(multi, event, event.attachments, "input", 1)
-
-  def project(multi, %WorkItemReturned{} = event),
-    do: insert(multi, event, event.attachments ++ event.bundles, "returned", event.attempt)
-
-  def project(multi, _event), do: multi
-
-  defp insert(multi, _event, [], _kind, _attempt), do: multi
-
-  defp insert(multi, event, attachments, kind, attempt) do
-    rows =
-      attachments
-      |> Enum.with_index()
-      |> Enum.map(fn {attachment, position} ->
-        %{
-          work_item_id: event.work_item_id,
-          kind: kind,
-          attempt: attempt,
-          position: position,
-          work_order_id: event.work_order_id,
-          label: attachment.label,
-          url: attachment.url,
-          file_sha256: attachment.file_sha256
-        }
-      end)
-
-    Multi.insert_all(multi, {__MODULE__, event.work_item_id, kind, attempt}, __MODULE__, rows,
-      on_conflict: :nothing,
-      conflict_target: [:work_item_id, :kind, :attempt, :position]
-    )
-  end
 end

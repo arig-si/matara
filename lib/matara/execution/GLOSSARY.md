@@ -13,8 +13,5 @@ The software an agent runs, such as Ducktory, Claude Code or Codex.
 **LLM Worker**:
 A *Worker* that does its work through an agent.
 
-**Workbench**:
-A place where an agent works with files and runs commands, supplied by a *Workbench Provider*.
-
 **Workbench Offer**:
 A kind of *Workbench* a *Workbench Provider* can supply.

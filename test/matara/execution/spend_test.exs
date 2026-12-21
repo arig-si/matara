@@ -1,5 +1,5 @@
 defmodule Matara.Execution.SpendTest do
-  use Matara.DataCase, async: false
+  use Matara.DataCase, async: true
 
   import Matara.ExecutionFixtures, only: [work_item: 4]
 

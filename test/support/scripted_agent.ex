@@ -37,6 +37,8 @@ defmodule MataraWeb.ScriptedAgent do
 
   @impl true
   def init({test, opts}) do
+    Process.put(:"$callers", [test])
+
     {:ok,
      %__MODULE__{
        test: test,

@@ -1,6 +1,7 @@
 defmodule Matara.Execution.RejoinTest do
-  use Matara.DataCase, async: false
+  use Matara.DataCase, async: true
 
+  import Matara.ExecutionEvents
   import Matara.ExecutionFixtures
   import MataraWeb.ScriptedWorkbenchProvider, only: [workbench: 4]
 
@@ -31,16 +32,9 @@ defmodule Matara.Execution.RejoinTest do
     assert_receive {:from_matara, "agent/start", _}
     assert_receive {:from_matara, "agent/attach", _}
     assert_receive {:prompt, _}
+    if !opts[:hold], do: await_turn_end(id)
     flush()
     %{id: id, agent: agent, provider: provider, wb: wb}
-  end
-
-  defp flush do
-    receive do
-      _message -> flush()
-    after
-      300 -> :ok
-    end
   end
 
   defp lists(wb), do: {:ok, %{"workbenches" => [workbench(wb, "general", "ready", "r")]}}
@@ -79,7 +73,7 @@ defmodule Matara.Execution.RejoinTest do
 
     assert_receive {:from_matara, "agent/message", %{"seq" => ^seq, "message" => message}}, 1_000
     assert message =~ "while you were away"
-    refute_receive {:from_matara, "agent/message", %{"message" => "{\"id\":1" <> _}}, 100
+    refute_received {:from_matara, "agent/message", %{"message" => "{\"id\":1" <> _}}
   end
 
   test "a worker that crashes is replaced by one that rejoins the agent from what was stored",
@@ -88,18 +82,18 @@ defmodule Matara.Execution.RejoinTest do
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
     old = worker(ctx, run.id)
 
+    drain_states(run.id)
     GenServer.stop(old, :boom)
-    await(fn -> worker(ctx, run.id) not in [nil, old] end)
+    await_replacement(run.id, old)
 
     assert_receive {:from_matara, "agent/attach", %{"lastReceived" => seen}}, 1_000
     assert seen > 0
 
-    await(fn ->
-      match?({:ok, %{state: :conversing, ready?: true}}, LlmWorker.status(ctx.options, run.id))
-    end)
+    await_state(run.id, :conversing)
+    assert {:ok, %{state: :conversing, ready?: true}} = LlmWorker.status(ctx.options, run.id)
 
-    refute_receive {:from_matara, "agent/start", _}, 300
-    refute_receive {:session_new, _}, 50
+    refute_received {:from_matara, "agent/start", _}
+    refute_received {:session_new, _}
 
     assert :ok = prompt_when_idle(ctx, run.id, "still there?")
     assert_receive {:prompt, [%{"text" => "still there?"}]}, 1_000
@@ -112,6 +106,7 @@ defmodule Matara.Execution.RejoinTest do
     Supervisor.terminate_child(ctx.options.supervisor, Dispatcher)
 
     shutdown_workers(ctx.options)
+    drain_states(run.id)
 
     assert worker(ctx, run.id) == nil
     assert %{request_kind: :prompt} = Conversations.fetch(run.wb)
@@ -119,9 +114,9 @@ defmodule Matara.Execution.RejoinTest do
     Supervisor.restart_child(ctx.options.supervisor, Dispatcher)
     Dispatcher.sweep(ctx.options)
 
-    await(fn -> match?({:ok, %{state: :conversing}}, LlmWorker.status(ctx.options, run.id)) end)
+    await_state(run.id, :conversing)
     assert {:ok, %{prompting?: true, ready?: true}} = LlmWorker.status(ctx.options, run.id)
-    refute_receive {:session_new, _}, 300
+    refute_received {:session_new, _}
 
     ScriptedAgent.release(run.agent, :ok)
     await(fn -> match?({:ok, %{prompting?: false}}, LlmWorker.status(ctx.options, run.id)) end)
@@ -196,7 +191,7 @@ defmodule Matara.Execution.RejoinTest do
     assert_receive {:from_matara, "agent/start", _}, 1_000
     assert_receive {:prompt, [%{"text" => text}]}, 2_000
     assert text =~ "restarted"
-    refute_receive {:from_matara, "agent/stop", _}, 100
+    refute_received {:from_matara, "agent/stop", _}
   end
 
   test "a third stop of one agent within ten minutes raises a Blocker instead", ctx do
@@ -217,9 +212,10 @@ defmodule Matara.Execution.RejoinTest do
     end
 
     lose(ctx, run)
-    refute_receive {:from_matara, "agent/stop", _}, 300
     assert_receive {:from_matara, "workbench/destroy", _}, 2_000
-    await(fn -> match?([%{reason: "agent_restarted_too_often"}], blockers(ctx, run.id)) end)
+    refute_received {:from_matara, "agent/stop", _}
+    await_blocker(run.id)
+    assert [%{reason: "agent_restarted_too_often"}] = blockers(ctx, run.id)
     assert {:ok, %{state: _}} = Work.fetch_work_item(run.id)
   end
 

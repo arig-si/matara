@@ -1,6 +1,7 @@
 defmodule Matara.Execution.ReviewTest do
-  use Matara.DataCase, async: false
+  use Matara.DataCase, async: true
 
+  import Matara.ExecutionEvents
   import Matara.ExecutionFixtures
   import MataraWeb.ScriptedWorkbenchProvider, only: [workbench: 4]
 
@@ -24,16 +25,9 @@ defmodule Matara.Execution.ReviewTest do
     assert_receive {:from_matara, "agent/start", _}
     assert_receive {:from_matara, "agent/attach", _}
     assert_receive {:prompt, _}
+    if !opts[:hold], do: await_turn_end(id)
     flush()
     %{id: id, agent: agent, provider: provider, wb: wb}
-  end
-
-  defp flush do
-    receive do
-      _message -> flush()
-    after
-      300 -> :ok
-    end
   end
 
   defp lists(wb), do: {:ok, %{"workbenches" => [workbench(wb, "general", "ready", "r")]}}
@@ -106,7 +100,8 @@ defmodule Matara.Execution.ReviewTest do
     Execution.ensure_work_item(id, ctx.options)
     make_ready(ctx, provider)
 
-    await(fn -> match?([%{reason: "agent_restarted_too_often"}], blockers(ctx, id)) end)
+    await_blocker(id)
+    assert [%{reason: "agent_restarted_too_often"}] = blockers(ctx, id)
 
     starts =
       fn ->
@@ -127,10 +122,11 @@ defmodule Matara.Execution.ReviewTest do
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
 
     old = worker(ctx, run.id)
+    drain_states(run.id)
     GenServer.stop(old, :boom)
     ScriptedAgent.release(run.agent, :error)
 
-    await(fn -> worker(ctx, run.id) not in [nil, old] end)
+    await_replacement(run.id, old)
 
     await(fn ->
       match?({:ok, %{retries: retries}} when retries > 0, LlmWorker.status(ctx.options, run.id))
@@ -142,19 +138,22 @@ defmodule Matara.Execution.ReviewTest do
   test "spend continues from zero after a new session", ctx do
     run = running_agent(ctx, cost: %{"amount" => 0.5, "currency" => "USD"})
     id = run.id
-    await(fn -> spent(ctx, id) == 500_000_000 end)
+    await_cost(id, 500_000_000)
+    assert spent(ctx, id) == 500_000_000
 
     ScriptedAgent.set_cost(run.agent, %{"amount" => 0.3, "currency" => "USD"})
     lose(ctx, run)
 
     assert_receive {:prompt, [%{"text" => text}]}, 3_000
     assert text =~ "restarted"
-    await(fn -> spent(ctx, id) == 800_000_000 end)
+    await_cost(id, 300_000_000)
+    assert spent(ctx, id) == 800_000_000
   end
 
   test "what was reported is stored at once", ctx do
     run = running_agent(ctx, cost: %{"amount" => 0.5, "currency" => "USD"})
-    await(fn -> match?(%{reported_nano: 500_000_000}, Conversations.fetch(run.wb)) end)
+    await_cost(run.id, 500_000_000)
+    assert %{reported_nano: 500_000_000} = Conversations.fetch(run.wb)
   end
 
   test "an agent that exits while the worker is away is not forgotten", ctx do
@@ -165,7 +164,8 @@ defmodule Matara.Execution.ReviewTest do
     GenServer.stop(old, :boom)
     ScriptedAgent.exit(run.agent, 9)
 
-    await(fn -> match?([%{reason: "agent_exited"}], blockers(ctx, run.id)) end)
+    await_blocker(run.id)
+    assert [%{reason: "agent_exited"}] = blockers(ctx, run.id)
   end
 
   test "a provider that keeps answering with an error raises a Blocker", ctx do
@@ -177,7 +177,8 @@ defmodule Matara.Execution.ReviewTest do
     Execution.ensure_work_item(id, ctx.options)
     make_ready(ctx, provider)
 
-    await(fn -> match?([%{reason: "agent_failed"}], blockers(ctx, id)) end)
+    await_blocker(id)
+    assert [%{reason: "agent_failed"}] = blockers(ctx, id)
   end
 
   test "an unknown Workbench is replaced", ctx do
@@ -230,8 +231,7 @@ defmodule Matara.Execution.ReviewTest do
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => wb}}, 2_000
     assert wb == run.wb
 
-    await(fn ->
-      match?([%{reason: "workbench_failed", detail: "disk gone"}], blockers(ctx, run.id))
-    end)
+    await_blocker(run.id)
+    assert [%{reason: "workbench_failed", detail: "disk gone"}] = blockers(ctx, run.id)
   end
 end

@@ -69,6 +69,7 @@ config :matara, :execution_sweep_ms, to_timeout(hour: 1)
 config :matara, :execution_turn_retry_ms, 10
 config :matara, :execution_wake_retry_ms, 20
 config :matara, :execution_workbench_ready_after_ms, 300
+config :matara, :sql_sandbox, true
 config :matara, dev_routes: true
 config :matara, secrets_key: "test-only-matara-secrets-key-0123456789abcdef"
 config :matara, wake_scope_refresh_ms: 50

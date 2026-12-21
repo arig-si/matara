@@ -65,6 +65,7 @@ defmodule Matara.ExecutionFixtures do
 
   def setup_execution(overrides \\ []) do
     options = Options.unique(Keyword.merge([callers: [self()]], overrides))
+    Matara.ExecutionEvents.attach(options)
     start_supervised!({Matara.Execution.Supervisor, options})
 
     port = ScriptedWorkbenchProvider.start_server!()
