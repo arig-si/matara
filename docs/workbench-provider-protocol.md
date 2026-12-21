@@ -1,12 +1,15 @@
 # Workbench Provider protocol, version 1
 
-A Workbench Provider holds one WebSocket connection to a server. This reference says how to open it, what is sent on it and when it ends.
+A Workbench Provider holds one WebSocket connection to a server.
+This reference says how to open it, what is sent on it and when it ends.
+It is meant to be enough to write a provider.
 
 The words MUST, SHOULD and MAY say what a conforming implementation does.
 
 ## Opening the connection
 
-Open a WebSocket ([RFC 6455](https://www.rfc-editor.org/rfc/rfc6455)) over HTTP/1.1 to `/workbench-provider/v1/socket` on the server, and send the token the server issued to the provider as a bearer token:
+Open a WebSocket ([RFC 6455](https://www.rfc-editor.org/rfc/rfc6455)) over HTTP/1.1 to `/workbench-provider/v1/socket` on the server.
+Send the token the server issued to the provider as a bearer token:
 
 ```http
 GET /workbench-provider/v1/socket HTTP/1.1
@@ -18,7 +21,8 @@ Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
 Authorization: Bearer <token>
 ```
 
-Use `wss` unless the connection never leaves a trusted network: the token is a secret.
+Use `wss` unless the connection never leaves a trusted network.
+The token is a secret.
 
 | Response | Meaning |
 | --- | --- |
@@ -28,19 +32,47 @@ Use `wss` unless the connection never leaves a trusted network: the token is a s
 
 ## Messages
 
-Every message is one [JSON-RPC 2.0](https://www.jsonrpc.org/specification) object in one WebSocket text message of valid UTF-8, at most 8,000,000 bytes.
+Every message is one [JSON-RPC 2.0](https://www.jsonrpc.org/specification) object.
+It is sent in one WebSocket text message of valid UTF-8, at most 8,000,000 bytes.
 
 - A request `id` is a string or an integer.
 - `params` is an object, an array, `null` or left out.
 - Batches are not supported. A server answers one with "Invalid Request".
 
-A receiver of a request MUST answer it with a result or an error that carries its `id`. A receiver MUST ignore a notification whose method it does not know, and MUST answer a request whose method it does not know with "Method not found".
+A receiver:
 
-Version 1 defines `initialize`, which the provider calls, and the methods under [Offers](#offers), [Workbenches](#workbenches) and [Agents](#agents), which the server calls. Notifications go in both directions.
+- MUST answer a request with a result or an error that carries its `id`.
+- MUST answer a request whose method it does not know with "Method not found".
+- MUST ignore a notification whose method it does not know.
+
+Version 1 defines these methods:
+
+| Method | Kind | Sent by |
+| --- | --- | --- |
+| [`initialize`](#initialize) | request | provider |
+| [`offers/list`](#offerslist) | request | server |
+| [`offers/changed`](#offerschanged) | notification | provider |
+| [`workbench/create`](#workbenchcreate) | request | server |
+| [`workbench/changed`](#workbenchcreate) | notification | provider |
+| [`workbench/list`](#workbenchlist) | request | server |
+| [`workbench/destroy`](#workbenchdestroy) | request | server |
+| [`agent/start`](#agentstart) | request | server |
+| [`agent/attach`](#agentattach) | request | server |
+| [`agent/stop`](#agentstop) | request | server |
+| [`agent/message`](#agentmessage-clientmessage) | notification | server |
+| [`client/message`](#agentmessage-clientmessage) | notification | provider |
+| [`agent/exited`](#agentexited) | notification | provider |
 
 ### `initialize`
 
-The provider speaks first. It sends `initialize` with the protocol version it speaks:
+| | |
+| --- | --- |
+| Direction | provider to server, first message on the connection |
+| Params | `protocolVersion`: integer, the version the provider speaks |
+| Result | `protocolVersion` and `workbenchProvider` |
+| Errors | "Unsupported protocol version", "Invalid params", "Invalid Request" |
+
+The provider sends `initialize` with the protocol version it speaks:
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1}}
@@ -58,39 +90,63 @@ The server answers with the version and the Workbench Provider that the token be
 | `workbenchProvider.id` | string | Identifies the Workbench Provider: a [TypeID](https://github.com/jetify-com/typeid) with the prefix `wprv`. |
 | `workbenchProvider.name` | string | Its name when the connection opened. |
 
-The provider is connected once the server has sent this result. A provider SHOULD ignore fields of the result that it does not know.
+Rules:
 
-The server closes a connection that has not initialized within 5 seconds of opening.
+- The provider is connected once the server has sent this result.
+- A provider SHOULD ignore fields of the result that it does not know.
+- The server closes a connection that has not initialized within 5 seconds of opening.
+- A second `initialize` on a connected connection gets "Invalid Request".
+- An `initialize` without an integer `protocolVersion` gets "Invalid params" and leaves the connection open.
 
-A server that does not speak the requested version answers with an error that lists the versions it speaks, then closes the connection:
+A server that does not speak the requested version answers with an error that lists the versions it speaks.
+Then it closes the connection:
 
 ```json
 {"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"Unsupported protocol version","data":{"supported":[1]}}}
 ```
 
-An `initialize` without an integer `protocolVersion` gets "Invalid params" and leaves the connection open. A second `initialize` on a connected connection gets "Invalid Request".
-
 ## Offers
 
-An offer is a name, labels and a capacity. Labels are strings, keys and values. The capacity is the number of Workbenches the provider can hold for that offer at once. An offer does not list Harnesses.
+An offer is a name, labels and a capacity.
+
+- Labels are strings: keys and values.
+- The capacity is the number of Workbenches the provider can hold for that offer at once.
+- An offer does not list Harnesses.
 
 ### `offers/list`
+
+| | |
+| --- | --- |
+| Direction | server to provider |
+| Params | none |
+| Result | `offers`: a list of offers, each with `name`, `labels` and `capacity` |
+| Errors | none of its own |
 
 The server asks what the provider offers:
 
 ```json
 {"jsonrpc":"2.0","id":3,"method":"offers/list"}
 {"jsonrpc":"2.0","id":3,"result":{"offers":[
-  {"name":"general","labels":{"os":"linux"},"capacity":4},
+  {"name":"matara-workbench","labels":{"os":"linux"},"capacity":4},
   {"name":"audio","labels":{"os":"linux","gpu":"nvidia"},"capacity":1}
 ]}}
 ```
 
-The server asks after `initialize` and after each `offers/changed`. The list is not paged.
+Rules:
+
+- The server asks after `initialize`.
+- The server asks after each `offers/changed`.
+- The list is not paged.
 
 ### `offers/changed`
 
-The provider says when its offers changed. The server then asks `offers/list`:
+| | |
+| --- | --- |
+| Direction | provider to server, notification |
+| Params | none |
+
+The provider says when its offers changed.
+The server then asks `offers/list`:
 
 ```json
 {"jsonrpc":"2.0","method":"offers/changed"}
@@ -98,13 +154,31 @@ The provider says when its offers changed. The server then asks `offers/list`:
 
 ## Workbenches
 
-`workbenchId` is chosen by the server. A provider treats it as an opaque string.
+`workbenchId` is chosen by the server.
+A provider treats it as an opaque string.
 
-A Workbench has a `state`: `creating`, `ready` or `failed`. A `failed` Workbench carries a `message`. `reference` is one string that the provider formats to name the underlying thing in its own terms; the server stores and shows it and never reads into it.
+A Workbench has these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `workbenchId` | The ID the server chose. |
+| `offer` | The name of the offer it was created on. |
+| `state` | `creating`, `ready` or `failed`. |
+| `message` | Carried by a `failed` Workbench. |
+| `reference` | One string that the provider formats to name the underlying thing in its own terms. The server stores and shows it and never reads into it. |
 
 ### `workbench/create`
 
-The server asks for a Workbench of an offer and names it. The provider answers at once, then reports the Workbench with `workbench/changed` when it is ready or has failed:
+| | |
+| --- | --- |
+| Direction | server to provider |
+| Params | `workbenchId`: string; `offer`: string, an offer name |
+| Result | `{}`, at once |
+| Errors | "Unknown offer", "No capacity" |
+
+The server asks for a Workbench of an offer and names it.
+The provider answers at once.
+Then it reports the Workbench with `workbench/changed` when it is ready or has failed:
 
 ```json
 {"jsonrpc":"2.0","id":7,"method":"workbench/create","params":{"workbenchId":"wb_01h455vb4pex5vsknk084sn02q","offer":"audio"}}
@@ -114,9 +188,23 @@ The server asks for a Workbench of an offer and names it. The provider answers a
   {"workbenchId":"wb_01h455vb4pex5vsknk084sn02q","offer":"audio","state":"ready","reference":"docker:3f2a9c81d0be"}}}
 ```
 
-`workbench/create` fails for an unknown offer and for an offer with no capacity left. A repeated `workbench/create` for an ID that exists succeeds and creates nothing.
+Rules:
+
+- `workbench/create` fails for an unknown offer.
+- `workbench/create` fails for an offer with no capacity left.
+- A repeated `workbench/create` for an ID that exists succeeds and creates nothing.
+
+`workbench/changed` is a notification from the provider.
+Its param `workbench` is the Workbench, with the fields above.
 
 ### `workbench/list`
+
+| | |
+| --- | --- |
+| Direction | server to provider |
+| Params | none |
+| Result | `workbenches`: a list of Workbenches |
+| Errors | none of its own |
 
 The server asks which Workbenches exist:
 
@@ -131,6 +219,13 @@ A destroyed Workbench leaves the list.
 
 ### `workbench/destroy`
 
+| | |
+| --- | --- |
+| Direction | server to provider |
+| Params | `workbenchId`: string |
+| Result | `{}` |
+| Errors | none of its own |
+
 ```json
 {"jsonrpc":"2.0","id":9,"method":"workbench/destroy","params":{"workbenchId":"wb_01h455vb4pex5vsknk084sn02q"}}
 {"jsonrpc":"2.0","id":9,"result":{}}
@@ -140,9 +235,17 @@ A destroyed Workbench leaves the list.
 
 ## Agents
 
-An agent is one running instance of a Harness. A Workbench has one agent.
+An agent is one running instance of a Harness.
+A Workbench has one agent.
 
 ### `agent/start`
+
+| | |
+| --- | --- |
+| Direction | server to provider |
+| Params | `workbenchId`: string; `harness`: string, the Harness's name |
+| Result | `{}` |
+| Errors | "Unsupported Harness", "Unknown Workbench" |
 
 The server asks the provider to provide an agent of a Harness for a Workbench:
 
@@ -151,9 +254,21 @@ The server asks the provider to provide an agent of a Harness for a Workbench:
 {"jsonrpc":"2.0","id":8,"result":{}}
 ```
 
-Whether the agent is a process inside the Workbench or something the provider runs itself is the provider's business. A provider that can't supply the Harness answers with an error. A second `agent/start` for a Workbench whose agent is still running succeeds and starts nothing; for one whose agent has exited it starts a new agent.
+Rules:
+
+- Whether the agent is a process inside the Workbench or something the provider runs itself is the provider's business.
+- A provider that can't supply the Harness answers with an error.
+- A second `agent/start` for a Workbench whose agent is still running succeeds and starts nothing.
+- An `agent/start` for a Workbench whose agent has exited starts a new agent.
 
 ### `agent/attach`
+
+| | |
+| --- | --- |
+| Direction | server to provider |
+| Params | `workbenchId`: string; `lastReceived`: integer, the last `client/message` the server received |
+| Result | `lastReceived`: integer, the last `agent/message` the provider received |
+| Errors | "Unknown Workbench", "Unknown agent", "Messages gone", "Invalid params" |
 
 The server opens the agent's ACP stream:
 
@@ -162,11 +277,24 @@ The server opens the agent's ACP stream:
 {"jsonrpc":"2.0","id":5,"result":{"lastReceived":0}}
 ```
 
-Nothing flows until the server sends `agent/attach`. Each side says the last message number it received: `lastReceived` in the request is the last `client/message` the server received, and in the answer the last `agent/message` the provider received. Each side then sends from the next number. The first attach uses 0.
+Rules:
 
-`agent/attach` fails when a message the server needs is gone or the agent no longer exists. A `lastReceived` greater than the number of messages the provider has sent gets "Invalid params".
+- Nothing flows until the server sends `agent/attach`.
+- Each side says the last message number it received.
+- Each side then sends from the next number.
+- The first attach uses 0.
+- `agent/attach` fails when a message the server needs is gone.
+- `agent/attach` fails when the agent no longer exists.
+- A `lastReceived` greater than the number of messages the provider has sent gets "Invalid params".
 
 ### `agent/stop`
+
+| | |
+| --- | --- |
+| Direction | server to provider |
+| Params | `workbenchId`: string |
+| Result | `{}`, once the agent has ended |
+| Errors | "Unknown Workbench" |
 
 The server asks the provider to end a Workbench's agent:
 
@@ -175,20 +303,49 @@ The server asks the provider to end a Workbench's agent:
 {"jsonrpc":"2.0","id":11,"result":{}}
 ```
 
-The provider answers once the agent has ended. `agent/stop` succeeds for a Workbench that has no agent. The Workbench and its files stay, and no `agent/exited` follows. Afterwards `agent/attach` fails with "Unknown agent", and the next `agent/start` starts an agent whose messages are numbered from 1 in both directions.
+Rules:
+
+- The provider answers once the agent has ended.
+- `agent/stop` succeeds for a Workbench that has no agent.
+- The Workbench and its files stay.
+- No `agent/exited` follows.
+- Afterwards `agent/attach` fails with "Unknown agent".
+- The next `agent/start` starts an agent whose messages are numbered from 1 in both directions.
 
 ### `agent/message`, `client/message`
 
-The agent's ACP messages travel as notifications, numbered from 1 in each direction. `agent/message` is a message for the agent, sent by the server. `client/message` is a message for the client, sent by the provider on the agent's behalf. The client is the ACP client: the party that talks to the agent.
+| | `agent/message` | `client/message` |
+| --- | --- | --- |
+| Direction | server to provider, notification | provider to server, notification |
+| For | the agent | the client |
+| Params | `workbenchId`, `seq`, `message` | `workbenchId`, `seq`, `message` |
+
+The agent's ACP messages travel as notifications.
+They are numbered from 1 in each direction.
+
+- `agent/message` is a message for the agent, sent by the server.
+- `client/message` is a message for the client, sent by the provider on the agent's behalf.
+- The client is the ACP client: the party that talks to the agent.
 
 ```json
 {"jsonrpc":"2.0","method":"agent/message","params":{"workbenchId":"wb_…","seq":1,"message":"{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",…}"}}
 {"jsonrpc":"2.0","method":"client/message","params":{"workbenchId":"wb_…","seq":1,"message":"{\"jsonrpc\":\"2.0\",\"id\":0,\"result\":{…}}"}}
 ```
 
-`message` is a string the provider doesn't read. A provider ignores an `agent/message` for a Workbench that has no agent. A provider that receives an `agent/message` whose `seq` is not the next one closes the connection, so that the next `agent/attach` brings both sides back in step; a server ignores a `client/message` whose `seq` is not the next one. A provider drops a message whose frame would exceed the size limit, and the message takes no number.
+Rules:
+
+- `message` is a string the provider doesn't read.
+- A provider ignores an `agent/message` for a Workbench that has no agent.
+- A provider that receives an `agent/message` whose `seq` is not the next one closes the connection, so that the next `agent/attach` brings both sides back in step.
+- A server ignores a `client/message` whose `seq` is not the next one.
+- A provider drops a message whose frame would exceed the size limit, and the message takes no number.
 
 ### `agent/exited`
+
+| | |
+| --- | --- |
+| Direction | provider to server, notification |
+| Params | `workbenchId`: string; `exitCode`: integer, present when the agent was a process that had one |
 
 The provider says when the agent ended:
 
@@ -196,11 +353,16 @@ The provider says when the agent ended:
 {"jsonrpc":"2.0","method":"agent/exited","params":{"workbenchId":"wb_…","exitCode":0}}
 ```
 
-`exitCode` is present when the agent was a process that had one.
-
 ## After a dropped connection
 
-Workbenches and agents outlive a dropped connection. The provider keeps a bounded amount of undelivered messages. After connecting and `initialize` again, the server sends `offers/list`, `workbench/list`, and `agent/attach` for each agent it keeps.
+Workbenches and agents outlive a dropped connection.
+The provider keeps a bounded amount of undelivered messages.
+
+After connecting and `initialize` again, the server sends:
+
+- `offers/list`
+- `workbench/list`
+- `agent/attach` for each agent it keeps
 
 ## Not in the protocol
 
@@ -227,15 +389,33 @@ Workbenches and agents outlive a dropped connection. The provider keeps a bounde
 
 An error does not close the connection, except "Unsupported protocol version".
 
-A reply is a message with `result` or `error` and no `method`. A reply is broken when `jsonrpc` is not `"2.0"`, when it has both `result` and `error`, when `id` is not a string or an integer (an error reply MAY use `null`), or when `error` has no integer `code`. A server closes the connection on a broken reply, and ignores any other reply to a request it did not send.
+### Broken replies
+
+A reply is a message with `result` or `error` and no `method`.
+A reply is broken when:
+
+- `jsonrpc` is not `"2.0"`.
+- It has both `result` and `error`.
+- `id` is not a string or an integer. An error reply MAY use `null`.
+- `error` has no integer `code`.
+
+A server closes the connection on a broken reply.
+It ignores any other reply to a request it did not send.
 
 ## Keeping the connection open
 
-A server closes a connection on which it has received nothing for 90 seconds. A provider with nothing to say sends WebSocket Ping frames; every 30 seconds is enough. The server answers each with a Pong. A provider MUST also answer the Pings it receives.
+- A server closes a connection on which it has received nothing for 90 seconds.
+- A provider with nothing to say sends WebSocket Ping frames. Every 30 seconds is enough.
+- The server answers each Ping with a Pong.
+- A provider MUST also answer the Pings it receives.
 
 ## One connection for each provider
 
-A Workbench Provider has one connection. When a second connection initializes, the server closes the first. A connection that has not initialized replaces nothing, and it does not matter which of the provider's tokens each one used.
+A Workbench Provider has one connection.
+
+- When a second connection initializes, the server closes the first.
+- A connection that has not initialized replaces nothing.
+- It does not matter which of the provider's tokens each connection used.
 
 ## Closing
 
@@ -252,4 +432,5 @@ The server closes the connection with one of these codes:
 | `4002` | A newer connection replaced this one. | Do not connect again at once: two processes are using the same Workbench Provider. |
 | `4003` | The token was revoked, or the Workbench Provider was deleted. | Get a new token. |
 
-A connection can also end with another code or with none, for example when the server restarts or when the network fails. A provider SHOULD then connect again, waiting longer after each failed attempt.
+A connection can also end with another code or with none, for example when the server restarts or when the network fails.
+A provider SHOULD then connect again, waiting longer after each failed attempt.
