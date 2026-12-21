@@ -12,7 +12,7 @@ defmodule Matara.Acceptance.ClearBlockerTest do
   alias Matara.WorkSubscribers
 
   setup do
-    subscribers = WorkSubscribers.start()
+    subscribers = WorkSubscribers.all()
 
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Blockers"})
@@ -53,7 +53,7 @@ defmodule Matara.Acceptance.ClearBlockerTest do
   test "retrying a blocked Work Item returns it without the Blocker", ctx do
     report = %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"}
     {:ok, _} = Runtime.report_state(Scope.system(), ctx.root, report)
-    WorkSubscribers.settle(ctx.subscribers)
+    WorkSubscribers.run(ctx.subscribers)
 
     assert %{blockers: [_]} = Work.get_work_item!(ctx.scope, ctx.root)
     assert {:ok, %{blockers: []}} = CrossContext.act_on_item(ctx.scope, ctx.root, "retry", %{})

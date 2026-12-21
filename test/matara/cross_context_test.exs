@@ -308,9 +308,7 @@ defmodule Matara.CrossContextTest do
                bundles: [%Attachment{label: "app.bundle", file_sha256: sha256}]
              } = List.last(stored_events(ctx.work_order))
 
-      [Projections.Attachments.projection()]
-      |> WorkSubscribers.start()
-      |> WorkSubscribers.settle()
+      WorkSubscribers.run([Projections.Attachments.projection()])
 
       assert {:ok, %{sha256: ^sha256}} =
                Floors.fetch_file(
@@ -585,10 +583,10 @@ defmodule Matara.CrossContextTest do
 
     test "writes the Blockers raised and cleared on a Work Item", ctx do
       handlers =
-        WorkSubscribers.start([
+        [
           Matara.Runtime.EventHandlers.RaisedBlockers.event_handler(),
           Matara.Runtime.EventHandlers.ClearedBlockers.event_handler()
-        ])
+        ]
 
       {:ok, _, _version} =
         commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
@@ -600,7 +598,7 @@ defmodule Matara.CrossContextTest do
           "reason" => "no arm64"
         })
 
-      WorkSubscribers.settle(handlers)
+      WorkSubscribers.run(handlers)
 
       {:ok, _, _version} =
         Runtime.retry_runner(ctx.owner, ctx.child, %{"reason" => "Rebuilt the image"})
@@ -736,7 +734,7 @@ defmodule Matara.CrossContextTest do
     {:ok, _, _version} =
       Work.raise_blocker(orders.b.supplier, orders.b.root, %{"reason" => "crashes"})
 
-    [Projections.Blockers.projection()] |> WorkSubscribers.start() |> WorkSubscribers.settle()
+    WorkSubscribers.run([Projections.Blockers.projection()])
 
     {:ok, _} = post_ask(orders.asked.supplier, orders.asked.root, %{"text" => "Which door?"})
     return(orders.reviewed)
@@ -836,7 +834,7 @@ defmodule Matara.CrossContextTest do
 
   describe "act_on_item/4" do
     test "an Owner can retry a blocked child" do
-      subscribers = WorkSubscribers.start()
+      subscribers = WorkSubscribers.all()
       owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
       {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Retry blocked child"})
       revision = floor.default_revision_id
@@ -862,10 +860,10 @@ defmodule Matara.CrossContextTest do
                  "crashes" => 3
                })
 
-      WorkSubscribers.settle(subscribers)
+      WorkSubscribers.run(subscribers)
       assert %{blockers: [%{reason: "crashes"}]} = item(owner, child.id)
       assert {:ok, _} = CrossContext.act_on_item(owner, to_string(child.id), "retry", %{})
-      WorkSubscribers.settle(subscribers)
+      WorkSubscribers.run(subscribers)
       assert %{blockers: []} = item(owner, child.id)
     end
   end
@@ -875,7 +873,7 @@ defmodule Matara.CrossContextTest do
     scope = Accounts.scope_for_user(owner)
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
 
-    %{subscribers: WorkSubscribers.start(), scope: scope, member: member}
+    %{subscribers: WorkSubscribers.all(), scope: scope, member: member}
   end
 
   defp floor(scope, name) do
@@ -950,7 +948,7 @@ defmodule Matara.CrossContextTest do
       assert {:ok, _} =
                post_ask(runner, asked.root_item_id, %{"text" => "Which release?"})
 
-      WorkSubscribers.settle(ctx.subscribers)
+      WorkSubscribers.run(ctx.subscribers)
 
       assert {:ok, %{data: [first, second]}} = CrossContext.list_floor_rows(ctx.scope, 10)
       assert first.id == alpha.id

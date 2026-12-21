@@ -12,7 +12,7 @@ defmodule Matara.Revisions.UseCases.ContentsTest do
   setup do
     owner = AcceptanceFixtures.user(:owner)
     scope = Accounts.scope_for_user(owner)
-    %{scope: scope, subscribers: WorkSubscribers.start()}
+    %{scope: scope, subscribers: WorkSubscribers.all()}
   end
 
   describe "list_floor_revisions/4" do

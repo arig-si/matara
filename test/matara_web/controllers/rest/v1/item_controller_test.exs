@@ -115,11 +115,11 @@ defmodule MataraWeb.Rest.V1.ItemControllerTest do
 
   describe "retry item" do
     test "renders the Work Item without its Blocker", %{conn: conn, item: item} do
-      subscribers = WorkSubscribers.start()
+      subscribers = WorkSubscribers.all()
 
       report = %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"}
       {:ok, _} = Runtime.report_state(Scope.system(), item, report)
-      WorkSubscribers.settle(subscribers)
+      WorkSubscribers.run(subscribers)
 
       conn = post(conn, ~p"/rest/v1/items/#{item}/retry", %{"reason" => "Rebuilt the image."})
       assert %{"id" => ^item, "blockers" => []} = json_response(conn, 200)["data"]

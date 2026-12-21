@@ -14,7 +14,7 @@ defmodule Matara.WorkOrderPageFixtures do
   alias Matara.WorkSubscribers
 
   def floor_with_stations do
-    subscribers = WorkSubscribers.start()
+    subscribers = WorkSubscribers.all()
     owner = AcceptanceFixtures.user(:owner)
     customer = Accounts.scope_for_user(owner)
 
@@ -57,7 +57,7 @@ defmodule Matara.WorkOrderPageFixtures do
     %{id: to_string(order.id), root_item_id: to_string(order.root_work_item_id)}
   end
 
-  def settle(%{subscribers: subscribers}), do: WorkSubscribers.settle(subscribers)
+  def settle(%{subscribers: subscribers}), do: WorkSubscribers.run(subscribers)
 
   def runner(_ctx, item_id) do
     {:ok, %{token: token}} = Matara.WorkFixtures.mint_worker_token(item_id)
