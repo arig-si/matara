@@ -32,6 +32,21 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
     pid
   end
 
+  defp call(fun, scope, id), do: outcome(apply(WorkbenchProviders, fun, [scope, id]))
+  defp call(fun, scope, id, a), do: outcome(apply(WorkbenchProviders, fun, [scope, id, a]))
+  defp call(fun, scope, id, a, b), do: outcome(apply(WorkbenchProviders, fun, [scope, id, a, b]))
+
+  defp outcome({:ok, ref}) do
+    receive do
+      {^ref, reply} -> reply
+      {:DOWN, ^ref, _, _, _} -> {:error, :not_connected}
+    after
+      2_000 -> :no_answer
+    end
+  end
+
+  defp outcome({:error, _reason} = error), do: error
+
   describe "offers" do
     test "are asked for after initialize", ctx do
       connect(ctx, offers: [offer("general", %{"os" => "linux"}, 4)])
@@ -107,7 +122,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
       ScriptedWorkbenchProvider.script(provider, "workbench/destroy", {:ok, %{}})
 
       for _ <- 1..5, do: ScriptedWorkbenchProvider.notify(provider, "offers/changed")
-      assert :ok = WorkbenchProviders.destroy_workbench(@owner, ctx.id, "wb_1")
+      assert :ok = call(:destroy_workbench, @owner, ctx.id, "wb_1")
       refute_received {:from_matara, "offers/list", _}
 
       ScriptedWorkbenchProvider.script(provider, "offers/list", {:ok, %{"offers" => []}})
@@ -165,7 +180,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
       provider = connect(ctx)
       ScriptedWorkbenchProvider.script(provider, "workbench/create", {:ok, %{}})
 
-      assert :ok = WorkbenchProviders.create_workbench(@owner, ctx.id, "wb_1", "audio")
+      assert :ok = call(:create_workbench, @owner, ctx.id, "wb_1", "audio")
 
       assert_receive {:from_matara, "workbench/create",
                       %{"workbenchId" => "wb_1", "offer" => "audio"}}
@@ -196,26 +211,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
                   message: nil
                 },
                 %Workbench{id: "wb_2", state: :failed, message: "boom"}
-              ]} = WorkbenchProviders.list_workbenches(@owner, ctx.id)
-    end
-
-    test "a request started without waiting is answered by a message", ctx do
-      provider = connect(ctx)
-      ScriptedWorkbenchProvider.script(provider, "workbench/create", {:ok, %{}})
-
-      assert {:ok, ref} =
-               WorkbenchProviders.start_request(
-                 @owner,
-                 ctx.id,
-                 {:create_workbench, "wb_1", "audio"}
-               )
-
-      assert_receive {^ref, :ok}
-    end
-
-    test "a request cannot be started for a provider that is not connected", ctx do
-      assert {:error, :not_connected} =
-               WorkbenchProviders.start_request(@owner, ctx.id, :list_workbenches)
+              ]} = call(:list_workbenches, @owner, ctx.id)
     end
 
     test "workbench/destroy, agent/start and agent/attach", ctx do
@@ -227,12 +223,12 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
         {:ok, %{"lastReceived" => n + 2}}
       end)
 
-      assert :ok = WorkbenchProviders.destroy_workbench(@owner, ctx.id, "wb_1")
-      assert :ok = WorkbenchProviders.start_agent(@owner, ctx.id, "wb_1", "claude-code")
-      assert {:ok, 5} = WorkbenchProviders.attach_agent(@owner, ctx.id, "wb_1", 3)
+      assert :ok = call(:destroy_workbench, @owner, ctx.id, "wb_1")
+      assert :ok = call(:start_agent, @owner, ctx.id, "wb_1", "claude-code")
+      assert {:ok, 5} = call(:attach_agent, @owner, ctx.id, "wb_1", 3)
 
       ScriptedWorkbenchProvider.script(provider, "agent/stop", {:ok, %{}})
-      assert :ok = WorkbenchProviders.stop_agent(@owner, ctx.id, "wb_1")
+      assert :ok = call(:stop_agent, @owner, ctx.id, "wb_1")
       assert_receive {:from_matara, "agent/stop", %{"workbenchId" => "wb_1"}}
 
       ScriptedWorkbenchProvider.script(
@@ -241,7 +237,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
         {:error, -32_004, "Unknown Workbench"}
       )
 
-      assert {:error, %{code: -32_004}} = WorkbenchProviders.stop_agent(@owner, ctx.id, "wb_2")
+      assert {:error, %{code: -32_004}} = call(:stop_agent, @owner, ctx.id, "wb_2")
 
       assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => "wb_1"}}
 
@@ -262,7 +258,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
       )
 
       assert {:error, %ProviderError{message: message, data: nil}} =
-               WorkbenchProviders.create_workbench(@owner, ctx.id, "wb_1", "audio")
+               call(:create_workbench, @owner, ctx.id, "wb_1", "audio")
 
       assert String.length(message) == 1_000
     end
@@ -285,7 +281,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
       )
 
       assert {:ok, [%Workbench{message: message}]} =
-               WorkbenchProviders.list_workbenches(@owner, ctx.id)
+               call(:list_workbenches, @owner, ctx.id)
 
       assert String.length(message) == 4_000
 
@@ -295,7 +291,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
         {:ok, %{"workbenches" => [huge]}}
       )
 
-      assert {:error, :invalid_response} = WorkbenchProviders.list_workbenches(@owner, ctx.id)
+      assert {:error, :invalid_response} = call(:list_workbenches, @owner, ctx.id)
     end
 
     test "calls that cannot be sent do not crash the connection", ctx do
@@ -303,17 +299,14 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
       ScriptedWorkbenchProvider.script(provider, "workbench/create", {:ok, %{}})
 
       assert {:error, :invalid_request} =
-               WorkbenchProviders.create_workbench(@owner, ctx.id, <<255>>, "audio")
+               call(:create_workbench, @owner, ctx.id, <<255>>, "audio")
 
-      assert :ok =
-               WorkbenchProviders.create_workbench(@owner, ctx.id, "wb_1", "audio",
-                 timeout: :infinity
-               )
+      assert :ok = call(:create_workbench, @owner, ctx.id, "wb_1", "audio")
 
       assert :ok = WorkbenchProviders.send_agent_message(@owner, ctx.id, "wb_1", 1, <<255>>)
 
       ScriptedWorkbenchProvider.script(provider, "workbench/list", {:ok, %{"workbenches" => []}})
-      assert {:ok, []} = WorkbenchProviders.list_workbenches(@owner, ctx.id)
+      assert {:ok, []} = call(:list_workbenches, @owner, ctx.id)
       refute_received {:from_matara, "agent/message", _}
     end
 
@@ -333,36 +326,34 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
       )
 
       assert {:error, %ProviderError{code: -32_002, message: "No capacity", data: nil}} =
-               WorkbenchProviders.create_workbench(@owner, ctx.id, "wb_1", "audio")
+               call(:create_workbench, @owner, ctx.id, "wb_1", "audio")
 
       assert {:error, %ProviderError{code: -32_003, data: %{"harness" => "x"}}} =
-               WorkbenchProviders.start_agent(@owner, ctx.id, "wb_1", "x")
+               call(:start_agent, @owner, ctx.id, "wb_1", "x")
     end
 
-    test "a provider that does not answer fails the call, and a late answer is ignored", ctx do
+    test "a call is accepted at once and answered by a message whenever the provider answers",
+         ctx do
+      provider = connect(ctx)
+      ScriptedWorkbenchProvider.script(provider, "workbench/destroy", {:hold, "slow"})
+
+      assert {:ok, ref} = WorkbenchProviders.destroy_workbench(@owner, ctx.id, "wb_1")
+      assert_receive {:from_matara, "workbench/destroy", _}
+      refute_receive {^ref, _}, 150
+
+      ScriptedWorkbenchProvider.reply(provider, "slow", {:ok, %{}})
+      assert_receive {^ref, :ok}
+    end
+
+    test "a call whose connection goes away is answered as down", ctx do
       provider = connect(ctx)
       ScriptedWorkbenchProvider.script(provider, "workbench/destroy", :no_answer)
 
-      assert {:error, :timeout} =
-               WorkbenchProviders.destroy_workbench(@owner, ctx.id, "wb_1", timeout: 100)
+      assert {:ok, ref} = WorkbenchProviders.destroy_workbench(@owner, ctx.id, "wb_1")
+      assert_receive {:from_matara, "workbench/destroy", _}
+      GenServer.stop(provider)
 
-      ScriptedWorkbenchProvider.script(provider, "workbench/destroy", {:ok, %{}})
-      assert :ok = WorkbenchProviders.destroy_workbench(@owner, ctx.id, "wb_1")
-    end
-
-    test "a late answer does not reach the caller's mailbox", ctx do
-      provider = connect(ctx)
-      ScriptedWorkbenchProvider.script(provider, "workbench/destroy", {:hold, "late"})
-
-      assert {:error, :timeout} =
-               WorkbenchProviders.destroy_workbench(@owner, ctx.id, "wb_1", timeout: 100)
-
-      ScriptedWorkbenchProvider.reply(provider, "late", {:ok, %{}})
-      ScriptedWorkbenchProvider.script(provider, "workbench/list", {:ok, %{"workbenches" => []}})
-      assert {:ok, []} = WorkbenchProviders.list_workbenches(@owner, ctx.id)
-
-      {:messages, messages} = Process.info(self(), :messages)
-      refute Enum.any?(messages, &match?({ref, _} when is_reference(ref), &1))
+      assert_receive {:DOWN, ^ref, :process, _, _}, 2_000
     end
 
     test "concurrent calls get their own answers, whatever the order and the noise", ctx do
@@ -374,7 +365,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
 
       tasks =
         for n <- 1..3,
-            do: Task.async(fn -> WorkbenchProviders.attach_agent(@owner, ctx.id, "wb_1", n) end)
+            do: Task.async(fn -> call(:attach_agent, @owner, ctx.id, "wb_1", n) end)
 
       for _ <- 1..3, do: assert_receive({:from_matara, "agent/attach", _})
 
@@ -405,28 +396,17 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
       )
 
       assert {:error, :invalid_response} =
-               WorkbenchProviders.attach_agent(@owner, ctx.id, "wb_1", 0)
+               call(:attach_agent, @owner, ctx.id, "wb_1", 0)
 
-      assert {:error, :invalid_response} = WorkbenchProviders.list_workbenches(@owner, ctx.id)
+      assert {:error, :invalid_response} = call(:list_workbenches, @owner, ctx.id)
     end
 
     test "a provider that is not connected cannot be called", ctx do
       assert {:error, :not_connected} =
-               WorkbenchProviders.create_workbench(@owner, ctx.id, "wb_1", "a")
+               call(:create_workbench, @owner, ctx.id, "wb_1", "a")
 
       assert {:error, :not_connected} =
                WorkbenchProviders.send_agent_message(@owner, ctx.id, "wb_1", 1, "{}")
-    end
-
-    test "a call in flight fails when the provider goes away", ctx do
-      provider = connect(ctx)
-      ScriptedWorkbenchProvider.script(provider, "workbench/destroy", :no_answer)
-
-      task = Task.async(fn -> WorkbenchProviders.destroy_workbench(@owner, ctx.id, "wb_1") end)
-      assert_receive {:from_matara, "workbench/destroy", _}
-      GenServer.stop(provider)
-
-      assert {:error, :not_connected} = Task.await(task)
     end
   end
 

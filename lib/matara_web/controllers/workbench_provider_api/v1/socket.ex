@@ -68,14 +68,14 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
   def handle_info(message, state) when message in [:token_revoked, :workbench_provider_deleted],
     do: close(@unauthorized, state)
 
-  def handle_info({:provider_call, from, command, timeout}, state)
-      when is_reference(from) and is_integer(timeout) and timeout > 0 do
-    case build_request(command, from, timeout, state) do
+  def handle_info({:provider_call, from, command}, state) when is_reference(from) do
+    case build_request(command, from, state) do
       {:ok, frame, state} ->
+        send(from, {from, :accepted})
         {:push, frame, state}
 
       :error ->
-        send(from, {from, {:error, :invalid_request}})
+        send(from, {from, {:rejected, :invalid_request}})
         {:ok, state}
     end
   end
@@ -102,8 +102,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
       {:offers, _} ->
         state |> offers_failed("timed out") |> push()
 
-      {from, _command} ->
-        answer(from, {:error, :timeout})
+      {_from, _command} ->
         {:ok, state}
     end
   end
@@ -154,18 +153,19 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
   defp push({[], state}), do: {:ok, state}
   defp push({frames, state}), do: {:push, frames, state}
 
-  defp build_request(command, from, timeout, state) do
+  defp build_request(command, from, state) do
     with {:ok, {method, params}} <- Protocol.request(command) do
       id = state.next_id
-      Process.send_after(self(), {:call_timeout, id}, timeout)
       state = %{state | next_id: id + 1, pending: Map.put(state.pending, id, {from, command})}
       {:ok, frame(%Request{id: id, method: method, params: params}), state}
     end
   end
 
   defp request_offers(%{offers_request: nil} = state) do
-    {:ok, frame, state} = build_request(:list_offers, :offers, @call_timeout_ms, state)
-    {[frame], %{state | offers_request: state.next_id - 1}}
+    {:ok, frame, state} = build_request(:list_offers, :offers, state)
+    id = state.next_id - 1
+    Process.send_after(self(), {:call_timeout, id}, @call_timeout_ms)
+    {[frame], %{state | offers_request: id}}
   end
 
   defp request_offers(state), do: {[], %{state | offers_again?: true}}

@@ -46,6 +46,7 @@ defmodule Matara.Execution.LlmWorker do
       :restart,
       delay: 0,
       attempts: 0,
+      silences: 0,
       mode: :fresh,
       blocker_raised?: false,
       destroyed?: false,
@@ -62,6 +63,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   @max_delay to_timeout(second: 30)
+  @max_silences 3
   @flush_ms 200
   @agent_states [:starting_agent, :attaching, :stopping, :conversing]
   @request_states [:creating, :listing, :starting_agent, :attaching, :stopping, :closing]
@@ -156,10 +158,10 @@ defmodule Matara.Execution.LlmWorker do
         %Data{request: {ref, kind}} = data
       ), do: answered(data, kind, {:error, :not_connected})
 
-  def handle_event({:timeout, :request}, ref, _state, %Data{request: {ref, kind}} = data),
-    do: answered(data, kind, {:error, :timeout})
-
-  def handle_event({:timeout, :request}, _ref, _state, _data), do: :keep_state_and_data
+  def handle_event(:state_timeout, :no_answer, _state, %Data{request: {ref, kind}} = data) do
+    Process.demonitor(ref, [:flush])
+    no_answer(%{data | request: nil}, kind)
+  end
 
   def handle_event(:info, {ref, reply}, _state, %Data{tools: tools} = data)
       when is_map_key(tools, ref) do
@@ -288,14 +290,26 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp go(:creating, data),
-    do: issue(data, :create, {:create_workbench, data.workbench_id, data.offer})
+    do:
+      issue(data, :create, fn ->
+        WorkbenchProviders.create_workbench(
+          Scope.system(),
+          data.provider_id,
+          data.workbench_id,
+          data.offer
+        )
+      end)
 
   defp go(:awaiting_ready, data) do
     left = max(data.deadline - System.monotonic_time(:millisecond), 0)
     {:keep_state, fresh(data), [{:state_timeout, left, :ready_timeout}]}
   end
 
-  defp go(:listing, data), do: issue(data, :list, :list_workbenches)
+  defp go(:listing, data),
+    do:
+      issue(data, :list, fn ->
+        WorkbenchProviders.list_workbenches(Scope.system(), data.provider_id)
+      end)
 
   defp go(:preparing, data) do
     with {:ok, data} <- ensure_system(data),
@@ -307,12 +321,32 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp go(:starting_agent, data),
-    do: issue(data, :start_agent, {:start_agent, data.workbench_id, data.harness})
+    do:
+      issue(data, :start_agent, fn ->
+        WorkbenchProviders.start_agent(
+          Scope.system(),
+          data.provider_id,
+          data.workbench_id,
+          data.harness
+        )
+      end)
 
   defp go(:attaching, data),
-    do: issue(data, :attach, {:attach_agent, data.workbench_id, cursor(data)})
+    do:
+      issue(data, :attach, fn ->
+        WorkbenchProviders.attach_agent(
+          Scope.system(),
+          data.provider_id,
+          data.workbench_id,
+          cursor(data)
+        )
+      end)
 
-  defp go(:stopping, data), do: issue(data, :stop_agent, {:stop_agent, data.workbench_id})
+  defp go(:stopping, data),
+    do:
+      issue(data, :stop_agent, fn ->
+        WorkbenchProviders.stop_agent(Scope.system(), data.provider_id, data.workbench_id)
+      end)
 
   defp go(:conversing, data) do
     {data, actions} = start_pending_tools(data)
@@ -325,11 +359,11 @@ defmodule Matara.Execution.LlmWorker do
 
   defp go(:closing, data), do: closing_step(data)
 
-  defp issue(data, kind, command) do
-    case WorkbenchProviders.start_request(Scope.system(), data.provider_id, command) do
+  defp issue(data, kind, ask) do
+    case ask.() do
       {:ok, ref} ->
         {:keep_state, %{data | request: {ref, kind}},
-         [{{:timeout, :request}, data.options.timings.request, ref}]}
+         [{:state_timeout, Map.fetch!(data.options.timings, kind), :no_answer}]}
 
       {:error, reason} ->
         {:keep_state_and_data, [{:next_event, :internal, {:reply, kind, {:error, reason}}}]}
@@ -338,8 +372,20 @@ defmodule Matara.Execution.LlmWorker do
 
   defp answered(data, kind, reply),
     do:
-      {:keep_state, %{data | request: nil},
-       [{{:timeout, :request}, :cancel}, {:next_event, :internal, {:reply, kind, reply}}]}
+      {:keep_state, %{data | request: nil, silences: 0},
+       [{:state_timeout, :cancel}, {:next_event, :internal, {:reply, kind, reply}}]}
+
+  defp no_answer(data, :destroy), do: retry(data)
+
+  defp no_answer(%Data{silences: silences} = data, kind) when silences + 1 >= @max_silences do
+    close(data, {:blocker, silent_reason(kind), "The Workbench Provider did not answer #{kind}."})
+  end
+
+  defp no_answer(data, _kind), do: retry(%{data | silences: data.silences + 1})
+
+  defp silent_reason(kind) when kind in [:create, :list], do: "workbench_failed"
+  defp silent_reason(:start_agent), do: "agent_start_failed"
+  defp silent_reason(_kind), do: "agent_failed"
 
   defp reply(:creating, :create, :ok, data), do: {:next_state, :awaiting_ready, data}
   defp reply(:creating, :create, {:error, reason}, data), do: create_failed(data, reason)
@@ -780,16 +826,17 @@ defmodule Matara.Execution.LlmWorker do
 
       {ref, _kind} ->
         Process.demonitor(ref, [:flush])
-
-        {:next_state, :closing, %{data | request: nil},
-         [{{:timeout, :request}, :cancel} | actions]}
+        {:next_state, :closing, %{data | request: nil}, actions}
     end
   end
 
   defp close_cleared(data), do: %{data | attempts: 0, delay: data.options.timings.wake_retry}
 
   defp closing_step(%Data{destroyed?: false} = data),
-    do: issue(data, :destroy, {:destroy_workbench, data.workbench_id})
+    do:
+      issue(data, :destroy, fn ->
+        WorkbenchProviders.destroy_workbench(Scope.system(), data.provider_id, data.workbench_id)
+      end)
 
   defp closing_step(%Data{action: {:blocker, reason, detail}, blocker_raised?: false} = data) do
     case WorkerScope.raise_blocker(data.work_item_id, reason, detail) do
@@ -809,7 +856,7 @@ defmodule Matara.Execution.LlmWorker do
       {:keep_state, %{data | delay: min(data.delay * 2, @max_delay)},
        [{:state_timeout, data.delay, :retry}]}
 
-  defp fresh(data), do: %{data | delay: data.options.timings.wake_retry, attempts: 0}
+  defp fresh(data), do: %{data | delay: data.options.timings.wake_retry, attempts: 0, silences: 0}
 
   defp workbench_failed(workbench),
     do: {:blocker, "workbench_failed", workbench.message || "The Workbench failed."}
