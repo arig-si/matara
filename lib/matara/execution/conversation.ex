@@ -1,28 +1,17 @@
 defmodule Matara.Execution.Conversation do
-  @moduledoc "The ACP conversation with one Workbench's agent, which outlives the logic that drives it."
+  @moduledoc "The process that carries the ACP conversation with one Workbench's agent; the conversation itself is `Matara.Execution.Acp`."
   use GenServer, restart: :transient
 
-  alias ACP.SessionSettings
-  alias JSONRPC.Error
-  alias JSONRPC.Notification
-  alias JSONRPC.Request
-  alias JSONRPC.Result
   alias Matara.Access.Scope
+  alias Matara.Execution.Acp
   alias Matara.Execution.Conversations
-  alias Matara.Execution.ToolHandler
+  alias Matara.Execution.ProviderErrors
   alias Matara.WorkbenchProviders
-  alias Matara.WorkbenchProviders.ProviderError
 
   @registry Matara.Execution.ConversationRegistry
   @supervisor Matara.Execution.ConversationSupervisor
-  @cwd "/workspace"
-  @server "matara"
-  @stop_window to_timeout(minute: 10)
-  @max_stops 2
   @max_delay to_timeout(second: 30)
   @flush_ms 200
-  @max_attempts 3
-  @max_line 7_900_000
 
   def start(args), do: DynamicSupervisor.start_child(@supervisor, {__MODULE__, args})
 
@@ -55,7 +44,7 @@ defmodule Matara.Execution.Conversation do
     {record, step} =
       case Conversations.fetch(args.workbench_id) do
         nil -> {Conversations.insert(args.workbench_id, args.work_item_id), :start}
-        %{phase: "start"} = record -> {record, :start}
+        %{phase: :start} = record -> {record, :start}
         record -> {record, :attach}
       end
 
@@ -69,8 +58,6 @@ defmodule Matara.Execution.Conversation do
         logic_ref: nil,
         outcome: nil,
         failed: nil,
-        out: [],
-        events: [],
         dirty?: false
       })
 
@@ -91,46 +78,26 @@ defmodule Matara.Execution.Conversation do
 
   def handle_call(:status, _from, state), do: {:reply, {:ok, snapshot(state)}, state}
 
+  def handle_call({:prompt, _text, _intro?}, _from, %{step: step} = state) when step != :running,
+    do: {:reply, {:error, :busy}, state}
+
   def handle_call({:prompt, text, intro?}, _from, state) do
-    record = state.record
-
-    cond do
-      intro? and is_nil(record.intro) ->
-        {:reply, {:error, :already_introduced}, state}
-
-      byte_size(text) > @max_line - 1_000 ->
-        {:reply, {:error, :too_large}, state}
-
-      record.phase == "ready" and is_nil(record.in_flight) and state.step == :running ->
-        state =
-          state
-          |> put_record(turns: record.turns + 1, intro: if(intro?, do: nil, else: record.intro))
-          |> request("session/prompt", prompt_params(state, text), "prompt")
-          |> commit()
-
-        {:reply, :ok, state}
-
-      true ->
-        {:reply, {:error, :busy}, state}
+    case Acp.prompt(state.record, text, intro?) do
+      {:ok, step} -> {:reply, :ok, apply_step(state, step)}
+      {:error, reason} -> {:reply, {:error, reason}, state}
     end
   end
 
-  def handle_call({:answer, request_id, reply}, _from, state) do
-    key = to_string(request_id)
-
-    case Map.pop(state.record.pending_tools, key) do
-      {nil, _tools} ->
-        {:reply, {:error, :unknown_request}, state}
-
-      {%{"id" => id}, tools} ->
-        state = state |> put_record(pending_tools: tools) |> respond(id, reply) |> commit()
-        {:reply, :ok, state}
+  def handle_call({:answer, key, reply}, _from, state) do
+    case Acp.answer(state.record, key, reply) do
+      {:ok, step} -> {:reply, :ok, apply_step(state, step)}
+      {:error, reason} -> {:reply, {:error, reason}, state}
     end
   end
 
   def handle_call({:report, nano}, _from, state) do
-    state = put_record(state, reported_nano: nano)
-    Conversations.save(state.workbench_id, columns(state.record))
+    state = %{state | record: %{state.record | reported_nano: nano}}
+    Conversations.save(state.record, [])
     {:reply, :ok, %{state | dirty?: false}}
   end
 
@@ -143,7 +110,15 @@ defmodule Matara.Execution.Conversation do
   def handle_info(
         {:workbench_provider, _id, {:client_message, id, seq, text}},
         %{workbench_id: id, step: :running} = state
-      ), do: {:noreply, state |> client_message(seq, text) |> commit()}
+      ) do
+    context = %{settings: state.settings, system: state.system}
+
+    case Acp.receive_message(state.record, seq, text, context) do
+      :duplicate -> {:noreply, state}
+      :gap -> {:noreply, proceed(%{state | step: :attach})}
+      {:ok, step} -> {:noreply, apply_step(state, step)}
+    end
+  end
 
   def handle_info(
         {:workbench_provider, _id, {:agent_exited, id, code}},
@@ -175,11 +150,7 @@ defmodule Matara.Execution.Conversation do
     with :ok <- start_agent(state),
          {:ok, theirs} <- attach(state, 0) do
       if theirs == 0 do
-        state
-        |> put_record(phase: "initializing")
-        |> handshake()
-        |> Map.merge(%{step: :running, attempts: 0})
-        |> commit()
+        state |> apply_step(Acp.begin(state.record)) |> Map.merge(%{step: :running, attempts: 0})
       else
         restart(%{state | step: :restart})
       end
@@ -218,6 +189,9 @@ defmodule Matara.Execution.Conversation do
         last_received
       )
 
+  defp stop_agent(state),
+    do: WorkbenchProviders.stop_agent(Scope.system(), state.provider_id, state.workbench_id)
+
   defp resend(state, theirs) do
     Conversations.confirm(state.workbench_id, theirs)
 
@@ -228,7 +202,7 @@ defmodule Matara.Execution.Conversation do
   end
 
   defp trouble(state, reason, step) do
-    case classify(reason) do
+    case ProviderErrors.classify(reason) do
       :connection -> wait(%{state | step: step})
       :unknown_agent -> restart(%{state | step: :restart_without_stop})
       :gone -> restart(%{state | step: :restart})
@@ -238,39 +212,35 @@ defmodule Matara.Execution.Conversation do
   end
 
   defp refused(state, reason, step) do
-    if state.attempts + 1 >= @max_attempts,
-      do: fail(state, {:provider_refused, reason}),
-      else: wait(%{state | step: step, attempts: state.attempts + 1})
+    case ProviderErrors.refusal(state.attempts) do
+      :give_up -> fail(state, {:provider_refused, reason})
+      :retry -> wait(%{state | step: step, attempts: state.attempts + 1})
+    end
   end
 
-  defp classify(reason) when reason in [:not_connected, :timeout], do: :connection
-  defp classify(%ProviderError{code: -32_005}), do: :unknown_agent
-  defp classify(%ProviderError{code: code}) when code in [-32_006, -32_602], do: :gone
-  defp classify(%ProviderError{code: -32_003} = error), do: {:fatal, {:agent_start_failed, error}}
-  defp classify(%ProviderError{code: -32_004}), do: {:fatal, :workbench_gone}
-  defp classify(_other), do: :refused
-
   defp restart(state) do
-    stops = recent_stops(state)
-
-    cond do
-      length(stops) >= @max_stops ->
+    case Acp.restart_allowed(state.record, System.system_time(:millisecond)) do
+      {:error, :too_many_stops} ->
         fail(state, :too_many_stops)
 
-      state.step == :restart_without_stop ->
+      {:ok, stops} ->
+        stop_and_reset(state, stops)
+    end
+  end
+
+  defp stop_and_reset(%{step: :restart_without_stop} = state, stops),
+    do: reset_and_start(state, stops ++ [System.system_time(:millisecond)])
+
+  defp stop_and_reset(state, stops) do
+    case stop_agent(state) do
+      :ok ->
+        drop_client_messages(state.workbench_id)
         reset_and_start(state, stops ++ [System.system_time(:millisecond)])
 
-      true ->
-        case stop_agent(state) do
-          :ok ->
-            drop_client_messages(state.workbench_id)
-            reset_and_start(state, stops ++ [System.system_time(:millisecond)])
-
-          {:error, reason} ->
-            if classify(reason) == :connection,
-              do: wait(%{state | step: :restart}),
-              else: refused(state, reason, :restart)
-        end
+      {:error, reason} ->
+        if ProviderErrors.classify(reason) == :connection,
+          do: wait(%{state | step: :restart}),
+          else: refused(state, reason, :restart)
     end
   end
 
@@ -283,40 +253,13 @@ defmodule Matara.Execution.Conversation do
     end
   end
 
-  defp recent_stops(state) do
-    now = System.system_time(:millisecond)
-    Enum.filter(state.record.stops, &(now - &1 < @stop_window))
-  end
-
-  defp stop_agent(state),
-    do: WorkbenchProviders.stop_agent(Scope.system(), state.provider_id, state.workbench_id)
-
   defp reset_and_start(state, stops) do
-    changes = %{
-      phase: "start",
-      intro: "restarted",
-      sent: 0,
-      received: 0,
-      next_request: 1,
-      in_flight: nil,
-      pending_tools: %{},
-      stops: stops,
-      caps: %{},
-      generation: state.record.generation + 1
-    }
+    record = Acp.restarted(state.record, stops)
+    Conversations.reset(state.workbench_id, record)
 
-    Conversations.reset(state.workbench_id, changes)
-    record = struct(state.record, changes)
-
-    proceed(%{
-      state
-      | record: record,
-        step: :start,
-        out: [],
-        events: [:restarted],
-        outcome: nil,
-        attempts: 0
-    })
+    %{state | record: record, step: :start, outcome: nil, attempts: 0}
+    |> deliver([:restarted])
+    |> proceed()
   end
 
   defp wait(state) do
@@ -324,283 +267,43 @@ defmodule Matara.Execution.Conversation do
     %{state | delay: min(state.delay * 2, @max_delay)}
   end
 
-  defp fail(state, reason) do
-    %{state | step: :failed, failed: reason} |> event({:failed, reason}) |> commit()
-  end
+  defp fail(state, reason),
+    do: deliver(%{state | step: :failed, failed: reason}, [{:failed, reason}])
 
   defp snapshot(state) do
     record = state.record
 
     %{
-      ready?: record.phase == "ready",
-      intro: intro(record.intro),
-      prompting?: match?(%{"kind" => "prompt"}, record.in_flight),
+      ready?: record.phase == :ready,
+      intro: record.intro,
+      prompting?: record.request_kind == :prompt,
       tools:
         for({_key, %{"id" => id, "params" => params}} <- record.pending_tools, do: {id, params}),
       outcome: state.outcome,
       reported: record.reported_nano,
-      prepend_system?: record.caps["system_in_prompt"] == true
+      prepend_system?: record.system_in_prompt
     }
   end
 
-  defp intro("first"), do: :first
-  defp intro("restarted"), do: :restarted
-  defp intro(_other), do: nil
+  defp apply_step(state, %Acp.Step{record: record, out: out, effects: effects}) do
+    state = %{state | record: record}
 
-  defp handshake(state) do
-    intro = if state.record.intro == "restarted", do: "restarted", else: "first"
+    state =
+      if out == [] do
+        mark_dirty(state)
+      else
+        Conversations.save(record, out)
+        for {seq, line} <- out, do: send_line(state, seq, line)
+        %{state | dirty?: false}
+      end
 
-    state
-    |> put_record(intro: intro)
-    |> request("initialize", %{protocolVersion: 1, clientCapabilities: %{}}, "initialize")
-  end
-
-  defp client_message(state, seq, text) do
-    received = state.record.received
-
-    cond do
-      seq <= received -> state
-      seq == received + 1 -> state |> put_record(received: seq) |> handle_text(text)
-      true -> proceed(%{state | step: :attach})
-    end
-  end
-
-  defp handle_text(state, text) do
-    with {:ok, decoded} <- JSONRPC.decode(text),
-         {:ok, message} <- JSONRPC.parse(decoded) do
-      handle_message(state, message)
-    else
-      _invalid -> state
-    end
-  end
-
-  defp handle_message(state, %Result{id: id, result: result}),
-    do: answered(state, id, {:ok, result})
-
-  defp handle_message(state, %Error{id: id} = error), do: answered(state, id, {:error, error})
-
-  defp handle_message(state, %Request{id: id, method: "mcp/message", params: params}) do
-    key = "#{state.record.generation}:#{id}"
-    tools = Map.put(state.record.pending_tools, key, %{"id" => id, "params" => params})
-    state |> put_record(pending_tools: tools) |> event({:tool_request, key, params})
-  end
-
-  defp handle_message(state, %Request{
-         id: id,
-         method: "session/request_permission",
-         params: params
-       }), do: respond(state, id, ToolHandler.permission(params))
-
-  defp handle_message(state, %Request{id: id}),
-    do: respond(state, id, {:error, -32_601, "Method not found"})
-
-  defp handle_message(state, %Notification{
-         method: "session/update",
-         params: %{"update" => %{"sessionUpdate" => "usage_update", "cost" => cost}}
-       }), do: event(state, {:cost, cost})
-
-  defp handle_message(state, %Notification{}), do: state
-
-  defp answered(%{record: %{in_flight: %{"id" => id, "kind" => kind}}} = state, id, outcome) do
-    state = put_record(state, in_flight: nil)
-    on_answer(state, kind, outcome)
-  end
-
-  defp answered(state, _id, _outcome), do: state
-
-  defp on_answer(state, "initialize", {:ok, %{"protocolVersion" => 1} = result}) do
-    capabilities = result["agentCapabilities"] || %{}
-    session = capabilities["sessionCapabilities"] || %{}
-
-    if get_in(capabilities, ["mcpCapabilities", "acp"]) == true do
-      caps = %{"resume" => session["resume"] not in [nil, false], "session" => session}
-      state = put_record(state, caps: caps)
-      begin_session(state, caps)
-    else
-      fail_now(state, :mcp_unsupported)
-    end
-  end
-
-  defp on_answer(state, "initialize", _other), do: fail_now(state, {:rpc, "initialize", :invalid})
-
-  defp on_answer(state, "session", {:ok, result}) do
-    session_id = result["sessionId"] || state.record.session_id
-
-    if is_binary(session_id) do
-      state
-      |> put_record(session_id: session_id, phase: "configuring")
-      |> configure(result["configOptions"])
-    else
-      fail_now(state, {:rpc, "session", :invalid})
-    end
-  end
-
-  defp on_answer(state, "configure", {:ok, result}) do
-    model = state.settings["model"]
-
-    if is_nil(result["configOptions"]) or confirmed?(result["configOptions"], model),
-      do: ready(state),
-      else:
-        fail_now(
-          state,
-          {:unsupported, "Agent could not confirm the requested model config option"}
-        )
-  end
-
-  defp on_answer(state, "prompt", {:ok, %{"stopReason" => "end_turn"}}),
-    do: event(state, {:turn_ended, :ok})
-
-  defp on_answer(state, "prompt", {:ok, result}),
-    do: event(state, {:turn_ended, {:failed, {:incomplete, result["stopReason"]}}})
-
-  defp on_answer(state, "prompt", {:error, %Error{code: code, message: message}}),
-    do: event(state, {:turn_ended, {:failed, {:rpc, code, message}}})
-
-  defp on_answer(state, kind, {:error, %Error{code: code, message: message}}),
-    do: fail_now(state, {:rpc, kind, code, message})
-
-  defp on_answer(state, kind, _other), do: fail_now(state, {:rpc, kind, :invalid})
-
-  defp begin_session(state, caps) do
-    record = state.record
-    mcp = [%{type: "acp", name: @server, serverId: @server}]
-
-    if record.intro == "restarted" and caps["resume"] and is_binary(record.session_id) do
-      request(
-        state,
-        "session/resume",
-        %{sessionId: record.session_id, cwd: @cwd, mcpServers: mcp},
-        "session"
-      )
-    else
-      {params, prepend} =
-        SessionSettings.new_session_request(
-          %SessionSettings{system_prompt: state.system},
-          caps["session"] || %{},
-          %{cwd: @cwd, mcpServers: mcp}
-        )
-
-      state
-      |> put_record(caps: Map.put(caps, "system_in_prompt", prepend != nil), reported_nano: 0)
-      |> request("session/new", params, "session")
-    end
-  end
-
-  defp configure(state, config_options) do
-    model = state.settings["model"]
-
-    cond do
-      not is_binary(model) -> ready(state)
-      confirmed?(config_options, model) -> ready(state)
-      true -> select_model(state, config_options, model)
-    end
-  end
-
-  defp select_model(state, nil, model) do
-    params = %{
-      sessionId: state.record.session_id,
-      configId: "model",
-      type: "select",
-      value: model
-    }
-
-    request(state, "session/set_config_option", params, "configure")
-  end
-
-  defp select_model(state, config_options, model) do
-    option = model_option(config_options)
-
-    if option && offered?(option["options"], model) do
-      params = %{
-        sessionId: state.record.session_id,
-        configId: option["id"],
-        type: "select",
-        value: model
-      }
-
-      request(state, "session/set_config_option", params, "configure")
-    else
-      fail_now(state, {:unsupported, "Agent could not confirm the requested model config option"})
-    end
-  end
-
-  defp model_option(options) when is_list(options),
-    do: Enum.find(options, &(&1["category"] == "model" and &1["type"] == "select"))
-
-  defp model_option(_options), do: nil
-
-  defp confirmed?(options, model) do
-    match?(%{"currentValue" => ^model}, model_option(options))
-  end
-
-  defp offered?(options, value) when is_list(options) do
-    Enum.any?(options, fn
-      %{"value" => ^value} -> true
-      %{"options" => group} -> offered?(group, value)
-      _ -> false
+    effects
+    |> Enum.reduce(state, fn
+      {:failed, reason}, state -> %{state | step: :failed, failed: reason}
+      _effect, state -> state
     end)
+    |> deliver(effects)
   end
-
-  defp offered?(_options, _value), do: false
-
-  defp ready(state) do
-    state = put_record(state, phase: "ready")
-
-    event(
-      state,
-      {:ready,
-       %{
-         intro: intro(state.record.intro),
-         prepend_system?: state.record.caps["system_in_prompt"] == true,
-         reported: state.record.reported_nano
-       }}
-    )
-  end
-
-  defp fail_now(state, reason),
-    do: event(%{state | step: :failed, failed: reason}, {:failed, reason})
-
-  defp prompt_params(state, text),
-    do: %{sessionId: state.record.session_id, prompt: [%{type: "text", text: text}]}
-
-  defp request(state, method, params, kind) do
-    id = state.record.next_request
-    line = JSONRPC.encode(%Request{id: id, method: method, params: params})
-
-    state
-    |> put_record(next_request: id + 1, in_flight: %{"id" => id, "kind" => kind})
-    |> queue(line)
-  end
-
-  defp respond(state, id, {:mcp, result}) do
-    line = JSONRPC.encode(%Result{id: id, result: %{result: result}})
-
-    if byte_size(line) > @max_line,
-      do: respond(state, id, {:error, -32_603, "The tool result is too large to send"}),
-      else: queue(state, line)
-  end
-
-  defp respond(state, id, :cancelled),
-    do: queue(state, JSONRPC.encode(%Result{id: id, result: %{outcome: %{outcome: "cancelled"}}}))
-
-  defp respond(state, id, {:selected, option_id}),
-    do:
-      queue(
-        state,
-        JSONRPC.encode(%Result{
-          id: id,
-          result: %{outcome: %{outcome: "selected", optionId: option_id}}
-        })
-      )
-
-  defp respond(state, id, {:error, code, message}),
-    do: queue(state, JSONRPC.encode(%Error{id: id, code: code, message: message}))
-
-  defp queue(state, line), do: %{state | out: state.out ++ [line]}
-
-  defp event(state, event), do: %{state | events: state.events ++ [event]}
-
-  defp put_record(state, changes), do: %{state | record: struct(state.record, changes)}
 
   defp mark_dirty(%{dirty?: true} = state), do: state
 
@@ -612,24 +315,8 @@ defmodule Matara.Execution.Conversation do
   defp flush(%{dirty?: false} = state), do: state
 
   defp flush(state) do
-    Conversations.save(state.workbench_id, columns(state.record))
+    Conversations.save(state.record, [])
     %{state | dirty?: false}
-  end
-
-  defp columns(record), do: Map.take(record, Matara.Execution.ConversationRecord.columns())
-
-  defp commit(state), do: state |> persist_and_send() |> deliver()
-
-  defp persist_and_send(%{out: []} = state), do: mark_dirty(state)
-
-  defp persist_and_send(state) do
-    first = state.record.sent + 1
-    lines = state.out |> Enum.with_index(first) |> Enum.map(fn {line, seq} -> {seq, line} end)
-    state = put_record(state, sent: first + length(lines) - 1)
-
-    Conversations.save(state.workbench_id, columns(state.record), lines)
-    for {seq, line} <- lines, do: send_line(state, seq, line)
-    %{state | out: [], dirty?: false}
   end
 
   defp send_line(state, seq, line),
@@ -642,8 +329,8 @@ defmodule Matara.Execution.Conversation do
         line
       )
 
-  defp deliver(%{events: events} = state) do
-    Enum.reduce(events, %{state | events: []}, fn event, state ->
+  defp deliver(state, events) do
+    Enum.reduce(events, state, fn event, state ->
       cond do
         state.logic ->
           send(state.logic, {:conversation, self(), event})

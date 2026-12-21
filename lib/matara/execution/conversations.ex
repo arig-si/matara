@@ -4,9 +4,8 @@ defmodule Matara.Execution.Conversations do
   import Ecto.Query
 
   alias Matara.Execution.ConversationRecord
+  alias Matara.Execution.StoredMessage
   alias Matara.Repo
-
-  @table "execution_messages"
 
   def fetch(workbench_id), do: Repo.get(ConversationRecord, workbench_id)
 
@@ -22,30 +21,29 @@ defmodule Matara.Execution.Conversations do
     fetch(workbench_id)
   end
 
-  def reset(workbench_id, changes) do
+  def reset(workbench_id, record) do
     Repo.transact(fn ->
-      Repo.delete_all(from(m in @table, where: m.workbench_id == ^dump(workbench_id)))
-      save(workbench_id, changes)
-      {:ok, :reset}
+      Repo.delete_all(from(m in StoredMessage, where: m.workbench_id == ^workbench_id))
+      save(record, [])
     end)
   end
 
-  def save(workbench_id, changes) when changes == %{}, do: workbench_id
-  def save(workbench_id, changes), do: save(workbench_id, changes, [])
-
-  def save(workbench_id, changes, lines) do
+  def save(%ConversationRecord{} = record, lines) do
     Repo.transact(fn ->
+      changes = record |> Map.take(ConversationRecord.columns()) |> Map.to_list()
+
       Repo.update_all(
-        from(r in ConversationRecord, where: r.workbench_id == ^workbench_id),
-        set: Enum.to_list(changes) ++ [updated_at: DateTime.utc_now()]
+        from(r in ConversationRecord, where: r.workbench_id == ^record.workbench_id),
+        set: changes ++ [updated_at: DateTime.utc_now()]
       )
 
       if lines != [] do
-        id = dump(workbench_id)
-
         Repo.insert_all(
-          @table,
-          for({seq, line} <- lines, do: %{workbench_id: id, seq: seq, line: line})
+          StoredMessage,
+          for(
+            {seq, line} <- lines,
+            do: %{workbench_id: record.workbench_id, seq: seq, line: line}
+          )
         )
       end
 
@@ -55,8 +53,8 @@ defmodule Matara.Execution.Conversations do
 
   def messages_after(workbench_id, seq) do
     Repo.all(
-      from m in @table,
-        where: m.workbench_id == ^dump(workbench_id) and m.seq > ^seq,
+      from m in StoredMessage,
+        where: m.workbench_id == ^workbench_id and m.seq > ^seq,
         order_by: m.seq,
         select: {m.seq, m.line}
     )
@@ -64,16 +62,12 @@ defmodule Matara.Execution.Conversations do
 
   def confirm(workbench_id, upto) do
     Repo.delete_all(
-      from(m in @table, where: m.workbench_id == ^dump(workbench_id) and m.seq <= ^upto)
+      from(m in StoredMessage, where: m.workbench_id == ^workbench_id and m.seq <= ^upto)
     )
   end
 
-  def delete(workbench_id) do
-    Repo.delete_all(from(m in @table, where: m.workbench_id == ^dump(workbench_id)))
-    Repo.delete_all(from(r in ConversationRecord, where: r.workbench_id == ^workbench_id))
-  end
-
-  defp dump(workbench_id), do: to_string(workbench_id)
+  def delete(workbench_id),
+    do: Repo.delete_all(from(r in ConversationRecord, where: r.workbench_id == ^workbench_id))
 
   defp typeid(%TypeID{} = id), do: id
   defp typeid(id) when is_binary(id), do: TypeID.from_string!(id)

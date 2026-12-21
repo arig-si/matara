@@ -123,7 +123,7 @@ defmodule Matara.Execution.RejoinTest do
     shutdown_workers()
 
     assert conversation(run.id) == nil
-    assert %{in_flight: %{"kind" => "prompt"}} = Conversations.fetch(run.wb)
+    assert %{request_kind: :prompt} = Conversations.fetch(run.wb)
 
     start_supervised!(Dispatcher)
     Dispatcher.sweep()

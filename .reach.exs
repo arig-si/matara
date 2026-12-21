@@ -236,7 +236,16 @@
     execution_domain: [
       "Matara.Execution.Workbench",
       "Matara.Execution.ConversationRecord",
+      "Matara.Execution.StoredMessage",
       "Matara.Execution.Placement"
+    ],
+    execution_core: [
+      "Matara.Execution.Acp",
+      "Matara.Execution.Acp.*",
+      "Matara.Execution.Numbering",
+      "Matara.Execution.ProviderErrors",
+      "Matara.Execution.Turns",
+      "Matara.Execution.Prompts"
     ],
     execution_app: [
       "Matara.Execution",
@@ -245,7 +254,6 @@
       "Matara.Execution.LlmWorker",
       "Matara.Execution.Conversation",
       "Matara.Execution.Conversations",
-      "Matara.Execution.Prompts",
       "Matara.Execution.ToolHandler",
       "Matara.Execution.Waker",
       "Matara.Execution.Spend",
@@ -357,6 +365,13 @@
         :runtime_domain
       ],
       execution_domain: [:shared_domain, :workbench_providers_domain],
+      execution_core: [
+        :shared_domain,
+        :acp,
+        :json_rpc,
+        :workbench_providers_domain,
+        :execution_domain
+      ],
       execution_app: [
         :acp,
         :json_rpc,
@@ -373,7 +388,8 @@
         :runtime_domain,
         :workbench_providers_domain,
         :workbench_providers_app,
-        :execution_domain
+        :execution_domain,
+        :execution_core
       ],
       cross_context: [
         :shared_domain,
@@ -480,6 +496,12 @@
          "Matara.WorkbenchProviders.ProviderError",
          "Matara.Execution.Workbench",
          "Matara.Execution.ConversationRecord",
+         "Matara.Execution.StoredMessage",
+         "Matara.Execution.Acp",
+         "Matara.Execution.Acp.*",
+         "Matara.Execution.Numbering",
+         "Matara.Execution.ProviderErrors",
+         "Matara.Execution.Turns",
          "Matara.Execution.Placement",
          "Matara.Work.WorkOrder",
          "Matara.Work.WorkOrder.*",
