@@ -10,13 +10,9 @@ Matara records a tool call when the agent asks for it and drops the record when 
 
 When Matara cannot rejoin a running agent, it stops the agent and resumes its session. The *Turn* in flight is lost. For a *Harness* that cannot resume a session, the conversation starts again on the same files.
 
-## Stopping an agent mid-Turn and resuming has not been tried
+## Stopping an agent mid-Turn and resuming is tried only with Claude Code
 
-Stopping an agent in the middle of a *Turn*, with tool calls running, and then resuming its session has not been tried with a real agent. Only a stop between *Turns* was tested, with Claude Code.
-
-## The Ducktory agent cannot resume a session
-
-So it is the *Harness* of the entry above that starts the conversation again on the same files.
+An acceptance run stopped Claude Code during a command and resumed its session: the conversation was kept, the interrupted command ran a second time, and `return_result` ran once. Stopping an agent mid-*Turn* and resuming has not been tried with another *Harness*.
 
 ## An idle Work Item holds its Workbench
 
