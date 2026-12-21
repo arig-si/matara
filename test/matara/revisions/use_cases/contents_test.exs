@@ -51,7 +51,7 @@ defmodule Matara.Revisions.UseCases.ContentsTest do
 
   describe "read_revision_contents/3" do
     test "reads what a Revision holds by its number", ctx do
-      floor = floor(ctx.scope, "Held")
+      floor = floor(ctx.scope, "Holding")
       [group] = groups(ctx.scope, floor.default_revision_id)
 
       assert {:ok, station} =
@@ -77,7 +77,7 @@ defmodule Matara.Revisions.UseCases.ContentsTest do
       assert {:ok, contents} = Revisions.read_revision_contents(ctx.scope, floor.id, 1)
       assert contents.revision.number == 1
       assert contents.revision.frozen == false
-      assert [%{name: "held", root_station_id: root}] = contents.groups
+      assert [%{name: "holding", root_station_id: root}] = contents.groups
       assert root == station.id
 
       assert [%{name: "lead", job: "Lead the work", profiles: [profile]} = shown] =
@@ -137,7 +137,7 @@ defmodule Matara.Revisions.UseCases.ContentsTest do
 
     test "an unknown Revision number or Floor is not found", ctx do
       floor = floor(ctx.scope, "Known")
-      other = floor(ctx.scope, "Other")
+      other = floor(ctx.scope, "Other contents")
       fork_times(ctx.scope, other, 1)
 
       assert {:error, :not_found} = Revisions.read_revision_contents(ctx.scope, floor.id, 2)

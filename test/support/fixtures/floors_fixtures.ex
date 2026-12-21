@@ -15,6 +15,8 @@ defmodule Matara.FloorsFixtures do
   alias Matara.Revisions.Revision
   alias Matara.Revisions.Skill
 
+  def unique_floor_name(name), do: "#{name} #{System.unique_integer([:positive])}"
+
   def deleted_floor(scope, name) do
     {:ok, %{id: floor}} = CrossContext.create_floor(scope, %{"name" => name})
     {:ok, _} = ByID.delete_floor(scope, floor)

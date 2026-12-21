@@ -110,7 +110,7 @@ defmodule MataraWeb.Rest.V1.StationControllerTest do
   end
 
   defp create_revision(%{scope: scope}) do
-    {:ok, floor} = Matara.CrossContext.create_floor(scope, %{"name" => "CRM Floor"})
+    {:ok, floor} = Matara.CrossContext.create_floor(scope, %{"name" => "Station requests"})
     revision = floor.default_revision_id
     {:ok, %{data: [group]}} = Revisions.list_groups(scope, revision, %{})
     attrs = %{"revision_id" => revision, "group_id" => group.id, "name" => "lead"}

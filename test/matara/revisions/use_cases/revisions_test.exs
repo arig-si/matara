@@ -10,7 +10,7 @@ defmodule Matara.Revisions.UseCases.RevisionsTest do
 
   setup do
     scope = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
-    {:ok, floor} = CrossContext.create_floor(scope, %{"name" => "Reads"})
+    {:ok, floor} = CrossContext.create_floor(scope, %{"name" => "Revision reads"})
     %{scope: scope, revision: Revisions.get_revision!(scope, floor.default_revision_id)}
   end
 
