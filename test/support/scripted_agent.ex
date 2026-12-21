@@ -27,7 +27,8 @@ defmodule MataraWeb.ScriptedAgent do
   def attach(agent, provider), do: GenServer.call(agent, {:attach, provider})
   def reset(agent), do: GenServer.call(agent, :reset)
   def received(agent), do: GenServer.call(agent, :received)
-  def release(agent), do: GenServer.call(agent, :release)
+  def release(agent, mode \\ :ok), do: GenServer.call(agent, {:release, mode})
+  def set_cost(agent, cost), do: GenServer.call(agent, {:set_cost, cost})
 
   def attach_reply(agent, last_received),
     do: GenServer.call(agent, {:attach_reply, last_received})
@@ -57,10 +58,17 @@ defmodule MataraWeb.ScriptedAgent do
 
   def handle_call(:received, _from, state), do: {:reply, state.received, state}
 
-  def handle_call(:release, _from, %{held: nil} = state), do: {:reply, :ok, state}
+  def handle_call({:release, _mode}, _from, %{held: nil} = state), do: {:reply, :ok, state}
 
-  def handle_call(:release, _from, %{held: id} = state),
+  def handle_call({:release, :ok}, _from, %{held: id} = state),
     do: {:reply, :ok, reply(%{state | held: nil}, id, %{stopReason: "end_turn"})}
+
+  def handle_call({:release, :error}, _from, %{held: id} = state) do
+    message = %{jsonrpc: "2.0", id: id, error: %{code: -32_000, message: "boom"}}
+    {:reply, :ok, send_client(%{state | held: nil}, message)}
+  end
+
+  def handle_call({:set_cost, cost}, _from, state), do: {:reply, :ok, %{state | cost: cost}}
 
   def handle_call({:attach_reply, last_received}, _from, state) do
     Process.send_after(self(), {:replay, last_received}, 30)

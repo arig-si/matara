@@ -103,16 +103,6 @@ defmodule Matara.Execution.LlmWorker do
     )
   end
 
-  def handle_info(
-        {:workbench_provider, _id, {:agent_exited, id, code}},
-        %{workbench_id: id, stage: :running} = state
-      ),
-      do:
-        close(
-          state,
-          {:blocker, "agent_exited", "The agent exited#{if code, do: " with code #{code}"}."}
-        )
-
   def handle_info(:workbench_provider_deleted, state) do
     Conversation.close(state.work_item_id)
     Workbenches.delete(state.workbench_id)
@@ -270,19 +260,21 @@ defmodule Matara.Execution.LlmWorker do
         turn: if(snapshot.prompting?, do: :prompting, else: :idle)
     }
 
-    state = Enum.reduce(snapshot.tools, state, &start_tool/2)
-
-    case snapshot.outcome do
-      nil ->
-        state
-
-      outcome ->
-        then(%{state | turn: :idle, retries: state.retries}, &elem(turn_ended(&1, outcome), 1))
-    end
+    Enum.reduce(snapshot.tools, state, &start_tool/2)
   end
 
+  defp conversation_event(:restarted, state),
+    do: {:noreply, %{state | turn: :idle, ready?: false, intro: nil, retries: 0}}
+
   defp conversation_event({:ready, ready}, state),
-    do: decide(%{state | ready?: true, intro: ready.intro, prepend?: ready.prepend_system?})
+    do:
+      decide(%{
+        state
+        | ready?: true,
+          intro: ready.intro,
+          prepend?: ready.prepend_system?,
+          reported: ready.reported
+      })
 
   defp conversation_event({:tool_request, id, params}, state),
     do: {:noreply, start_tool({id, params}, state)}
@@ -294,6 +286,12 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp conversation_event({:turn_ended, outcome}, state), do: turn_ended(state, outcome)
+
+  defp conversation_event({:failed, :workbench_gone}, state) do
+    Conversation.close(state.work_item_id)
+    Workbenches.delete(state.workbench_id)
+    {:stop, {:shutdown, :workbench_gone}, state}
+  end
 
   defp conversation_event({:failed, reason}, state), do: close(state, failure(reason))
 
@@ -308,6 +306,9 @@ defmodule Matara.Execution.LlmWorker do
     do:
       {:blocker, "agent_restarted_too_often",
        "The agent had to be stopped and started again three times within ten minutes."}
+
+  defp failure({:agent_exited, code}),
+    do: {:blocker, "agent_exited", "The agent exited#{if code, do: " with code #{code}"}."}
 
   defp failure({:agent_start_failed, reason}),
     do: {:blocker, "agent_start_failed", "The agent could not be started: #{inspect(reason)}"}
@@ -369,6 +370,8 @@ defmodule Matara.Execution.LlmWorker do
 
         case Conversation.prompt(state.work_item_id, text, true) do
           :ok -> {:noreply, %{state | turn: :prompting, intro: nil}}
+          {:error, :already_introduced} -> {:noreply, schedule_poll(%{state | intro: nil})}
+          {:error, :too_large} -> too_large(state)
           {:error, _busy} -> {:noreply, schedule_poll(state)}
         end
 
@@ -380,9 +383,13 @@ defmodule Matara.Execution.LlmWorker do
   defp prompt(state, text) do
     case Conversation.prompt(state.work_item_id, text) do
       :ok -> {:noreply, %{state | turn: :prompting}}
+      {:error, :too_large} -> too_large(state)
       {:error, _busy} -> {:noreply, schedule_poll(state)}
     end
   end
+
+  defp too_large(state),
+    do: close(state, {:blocker, "agent_failed", "A message to the agent was too large to send."})
 
   defp schedule_poll(%{poll: timer} = state) do
     if is_reference(timer), do: Process.cancel_timer(timer)
@@ -400,9 +407,9 @@ defmodule Matara.Execution.LlmWorker do
     end
   end
 
-  defp close(state, action) do
-    Conversation.close(state.work_item_id)
+  defp close(%{stage: :closing} = state, _action), do: {:noreply, state}
 
+  defp close(state, action) do
     state =
       state
       |> cancel_timer()
@@ -428,6 +435,7 @@ defmodule Matara.Execution.LlmWorker do
            state.workbench_id
          ) do
       :ok ->
+        Conversation.close(state.work_item_id)
         Workbenches.delete(state.workbench_id)
         %{state | destroyed?: true}
 
