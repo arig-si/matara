@@ -37,6 +37,12 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
       else: :error
   end
 
+  def request({:stop_agent, workbench_id}) do
+    if text?(workbench_id),
+      do: {:ok, {"agent/stop", %{workbenchId: workbench_id}}},
+      else: :error
+  end
+
   def request({:attach_agent, workbench_id, last_received}) do
     if text?(workbench_id) and is_integer(last_received) and last_received >= 0,
       do: {:ok, {"agent/attach", %{workbenchId: workbench_id, lastReceived: last_received}}},
