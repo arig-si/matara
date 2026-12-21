@@ -55,6 +55,7 @@ config :matara, MataraWeb.Endpoint,
 # Oban runs no jobs on its own in tests.
 config :matara, Oban, testing: :manual
 config :matara, :email_enabled, true
+config :matara, :execution_workbench_ready_after_ms, 300
 config :matara, dev_routes: true
 config :matara, secrets_key: "test-only-matara-secrets-key-0123456789abcdef"
 config :matara, wake_scope_refresh_ms: 50
