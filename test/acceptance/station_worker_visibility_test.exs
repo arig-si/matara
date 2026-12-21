@@ -1,5 +1,5 @@
 defmodule Matara.Acceptance.StationWorkerVisibilityTest do
-  use MataraWeb.ConnCase, async: false
+  use MataraWeb.ConnCase, async: true
 
   import Matara.AcceptanceFixtures,
     only: [
@@ -16,7 +16,6 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.EventStore
   alias Matara.Floors
   alias Matara.Revisions
   alias Matara.Work
@@ -28,13 +27,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
        %{tmp_dir: tmp_dir} do
     subscribers = WorkSubscribers.start()
 
-    start_supervised!(
-      EventStore.subscriber_spec(Projections.Attachments.projection(),
-        callers: [self()],
-        listen: false,
-        poll_interval: :infinity
-      )
-    )
+    WorkSubscribers.start_named(Projections.Attachments.projection())
 
     {owner_user, owner} = owner_fixture()
     scope = Accounts.scope_for_user(owner_user)

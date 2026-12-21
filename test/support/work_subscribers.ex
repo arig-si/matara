@@ -25,24 +25,39 @@ defmodule Matara.WorkSubscribers do
 
   def start(subscribers) do
     for subscriber <- subscribers do
-      start_named(%{
-        subscriber
-        | name: "#{subscriber.name}_#{System.unique_integer([:positive])}"
-      })
+      copy = copy(subscriber)
+      start_copy(copy, copy.name)
+      copy
     end
   end
 
   def start_named(subscriber) do
+    subscriber |> copy() |> start_copy(subscriber.name)
+    subscriber
+  end
+
+  def start_shared(subscriber) do
     start_supervised!(
-      EventStore.subscriber_spec(subscriber,
-        callers: [self()],
-        listen: false,
-        poll_interval: :infinity
-      ),
+      EventStore.subscriber_spec(subscriber, listen: false, poll_interval: :infinity),
       id: subscriber.name
     )
 
     subscriber
+  end
+
+  defp copy(subscriber),
+    do: %{subscriber | name: "#{subscriber.name}_#{System.unique_integer([:positive])}"}
+
+  defp start_copy(copy, registered_as) do
+    start_supervised!(
+      EventStore.subscriber_spec(copy,
+        callers: [self()],
+        registered_as: registered_as,
+        listen: false,
+        poll_interval: :infinity
+      ),
+      id: copy.name
+    )
   end
 
   def settle(subscribers) do

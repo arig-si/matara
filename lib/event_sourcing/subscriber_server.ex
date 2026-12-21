@@ -23,19 +23,33 @@ defmodule EventSourcing.SubscriberServer do
     }
   end
 
-  def start_link(store, subscriber, opts),
-    do: GenServer.start_link(__MODULE__, {store, subscriber, opts}, name: name(store, subscriber))
+  def start_link(store, subscriber, opts) do
+    owner = opts |> Keyword.get(:callers, []) |> List.last()
+    registered = Keyword.get(opts, :registered_as, subscriber.name)
+    key = {subscriber.partition, registered, owner}
+    name = {:via, Registry, {SubscriberSupervisor.registry(store), key}}
+    GenServer.start_link(__MODULE__, {store, subscriber, opts}, name: name)
+  end
 
   def await(store, subscriber, stream_name, stream_version, timeout) do
-    GenServer.call(name(store, subscriber), {:await, stream_name, stream_version}, timeout)
+    case whereis(store, subscriber) do
+      nil -> {:error, :subscriber_not_running}
+      pid -> GenServer.call(pid, {:await, stream_name, stream_version}, timeout)
+    end
   catch
     :exit, {:noproc, _call} -> {:error, :subscriber_not_running}
     :exit, {:timeout, _call} -> {:error, :timeout}
   end
 
-  defp name(store, subscriber) do
-    key = {subscriber.partition, subscriber.name}
-    {:via, Registry, {SubscriberSupervisor.registry(store), key}}
+  defp whereis(store, subscriber) do
+    registry = SubscriberSupervisor.registry(store)
+
+    Enum.find_value([self() | Process.get(:"$callers", [])] ++ [nil], fn owner ->
+      case Registry.lookup(registry, {subscriber.partition, subscriber.name, owner}) do
+        [{pid, _value}] -> pid
+        [] -> nil
+      end
+    end)
   end
 
   @impl true

@@ -1,9 +1,8 @@
 defmodule MataraWeb.Rest.V1.BlockerControllerTest do
-  use MataraWeb.ConnCase, async: false
+  use MataraWeb.ConnCase, async: true
 
   import OpenApiSpex.TestAssertions
 
-  alias Matara.EventStore
   alias Matara.Work
   alias Matara.Work.Projections
   alias Matara.WorkSubscribers
@@ -33,13 +32,7 @@ defmodule MataraWeb.Rest.V1.BlockerControllerTest do
     id = to_string(Work.new_blocker_id())
     subscribers = WorkSubscribers.start()
 
-    start_supervised!(
-      EventStore.subscriber_spec(Projections.Blockers.projection(),
-        callers: [self()],
-        listen: false,
-        poll_interval: :infinity
-      )
-    )
+    WorkSubscribers.start_named(Projections.Blockers.projection())
 
     {:ok, _, _version} =
       Work.raise_blocker(worker_scope(item), item, %{"id" => id, "reason" => "needs_access"})

@@ -116,6 +116,22 @@ defmodule EventSourcing.ProjectionTest do
              EventStore.await_subscriber(projection, ctx.stream, 1)
   end
 
+  test "a subscriber started for a process is found by it and the processes it calls", ctx do
+    projection = totals()
+    copy = %{projection | name: "totals-copy"}
+    start_supervised!(projection_spec(copy, registered_as: projection.name))
+
+    {:ok, _, version} = Counter.add(ctx.stream, [1], ctx.opts)
+    await = fn -> EventStore.await_subscriber(projection, ctx.stream, version) end
+
+    assert await.() == :ok
+    assert Task.await(Task.async(await)) == :ok
+
+    test = self()
+    spawn_link(fn -> send(test, {:stranger, await.()}) end)
+    assert_receive {:stranger, {:error, :subscriber_not_running}}
+  end
+
   test "follows only its own partition", ctx do
     other = ctx.stream <> "-other"
     projection = totals()

@@ -1,5 +1,5 @@
 defmodule Matara.Acceptance.ClearBlockerTest do
-  use MataraWeb.ConnCase, async: false
+  use MataraWeb.ConnCase, async: true
 
   import Matara.AcceptanceFixtures,
     only: [owner_fixture: 0, request: 3, resource: 3, resource: 4]
@@ -7,7 +7,6 @@ defmodule Matara.Acceptance.ClearBlockerTest do
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.CrossContext
-  alias Matara.EventStore
   alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Projections
@@ -16,13 +15,7 @@ defmodule Matara.Acceptance.ClearBlockerTest do
   setup do
     subscribers = WorkSubscribers.start()
 
-    start_supervised!(
-      EventStore.subscriber_spec(Projections.Blockers.projection(),
-        callers: [self()],
-        listen: false,
-        poll_interval: :infinity
-      )
-    )
+    WorkSubscribers.start_named(Projections.Blockers.projection())
 
     {user, owner} = owner_fixture()
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Blockers"})

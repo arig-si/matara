@@ -1,5 +1,5 @@
 defmodule MataraWeb.Rest.V1.AskControllerTest do
-  use MataraWeb.ConnCase, async: false
+  use MataraWeb.ConnCase, async: true
 
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
