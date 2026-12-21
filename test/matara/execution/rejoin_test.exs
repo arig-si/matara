@@ -6,7 +6,7 @@ defmodule Matara.Execution.RejoinTest do
   import MataraWeb.ScriptedWorkbenchProvider, only: [workbench: 4]
 
   alias Matara.Execution
-  alias Matara.Execution.Conversations
+  alias Matara.Execution.AcpLinks
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.LlmWorker
   alias Matara.Work
@@ -90,7 +90,7 @@ defmodule Matara.Execution.RejoinTest do
     assert seen > 0
 
     await_rejoined(run.id)
-    assert {:ok, %{state: :conversing, ready?: true}} = LlmWorker.status(ctx.options, run.id)
+    assert {:ok, %{state: :attached, ready?: true}} = LlmWorker.status(ctx.options, run.id)
 
     refute_received {:from_matara, "agent/start", _}
     refute_received {:session_new, _}
@@ -109,7 +109,7 @@ defmodule Matara.Execution.RejoinTest do
     drain(run.id)
 
     assert worker(ctx, run.id) == nil
-    assert %{request_kind: :prompt} = Conversations.fetch(run.wb)
+    assert %{request_kind: :prompt} = AcpLinks.fetch(run.wb)
 
     watch([:turn, :start], %{work_item_id: run.id})
     Supervisor.restart_child(ctx.options.supervisor, Dispatcher)

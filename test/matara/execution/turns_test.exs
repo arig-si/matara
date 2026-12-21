@@ -3,12 +3,12 @@ defmodule Matara.Execution.TurnsTest do
 
   alias Matara.Execution.Turns
 
-  @idle %{record: %{phase: :ready, intro: nil}, turn: :idle}
+  @idle %{record: %{handshake_state: :done, turns: 1}, turn: :idle}
 
   test "knows when it is waiting for the agent" do
     assert Turns.idle?(@idle)
     refute Turns.idle?(%{@idle | turn: :prompting})
-    refute Turns.idle?(%{@idle | record: %{phase: :initializing, intro: nil}})
+    refute Turns.idle?(%{@idle | record: %{handshake_state: :initializing, turns: 1}})
   end
 
   test "ends when the Work Item has ended" do
@@ -17,7 +17,7 @@ defmodule Matara.Execution.TurnsTest do
 
   test "introduces the agent first, then prompts for what is unread" do
     wake = {:ok, %{ended: false, state: "in_work", unread: 2}}
-    assert :introduce = Turns.next(%{@idle | record: %{phase: :ready, intro: :first}}, wake)
+    assert :introduce = Turns.next(%{@idle | record: %{handshake_state: :done, turns: 0}}, wake)
     assert {:prompt, text} = Turns.next(@idle, wake)
     assert text =~ "2 pending"
   end

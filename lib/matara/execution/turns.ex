@@ -7,7 +7,9 @@ defmodule Matara.Execution.Turns do
   @running_states ~w(in_handoff in_work)
   @retries 3
 
-  def idle?(%{record: %{phase: phase}, turn: turn}), do: phase == :ready and turn == :idle
+  def idle?(%{record: %{handshake_state: state}, turn: turn}),
+    do: state == :done and turn == :idle
+
   def idle?(%{record: nil}), do: false
 
   def next(run, {:ok, wake}), do: after_wake(run, wake)
@@ -18,7 +20,7 @@ defmodule Matara.Execution.Turns do
 
   defp after_wake(run, %{state: state, unread: unread}) when state in @running_states do
     cond do
-      run.record.intro != nil -> :introduce
+      run.record.turns == 0 -> :introduce
       is_integer(unread) and unread > 0 -> {:prompt, Prompts.wake(unread)}
       true -> :idle
     end

@@ -3,14 +3,14 @@ defmodule Matara.Execution.AcpTest do
 
   alias Matara.Execution.Acp
   alias Matara.Execution.Acp.Step
-  alias Matara.Execution.ConversationRecord
+  alias Matara.Execution.AcpLink
 
   @context %{settings: %{"model" => "m"}, system: "You are the worker."}
   @acp %{"mcpCapabilities" => %{"acp" => true}}
 
   defp record(changes \\ []) do
     struct(
-      %ConversationRecord{
+      %AcpLink{
         workbench_id: TypeID.new("wb"),
         work_item_id: TypeID.new("wi")
       },
@@ -57,7 +57,7 @@ defmodule Matara.Execution.AcpTest do
   describe "the handshake" do
     test "starts with initialize, numbered from 1" do
       assert %Step{
-               record: %{phase: :initializing, intro: :first, request_kind: :initialize, sent: 1},
+               record: %{handshake_state: :initializing, request_kind: :initialize, sent: 1},
                out: [{1, line}]
              } = Acp.begin(record())
 
@@ -81,17 +81,19 @@ defmodule Matara.Execution.AcpTest do
         )
 
       assert ["session/set_config_option"] = sent_methods(step)
-      assert %{phase: :configuring, session_id: "s1", request_kind: :configure} = step.record
+
+      assert %{handshake_state: :configuring, session_id: "s1", request_kind: :configure} =
+               step.record
 
       step = feed(step.record, 3, result(3, %{"configOptions" => [model_option("m")]}))
 
-      assert %{phase: :ready, request_id: nil} = step.record
-      assert [{:ready, %{intro: :first, prepend_system?: true, reported: 0}}] = step.effects
+      assert %{handshake_state: :done, request_id: nil} = step.record
+      assert [{:ready, %{prepend_system?: true, reported: 0}}] = step.effects
     end
 
     test "skips the model when the agent already has it" do
       record = configured_record()
-      assert %{phase: :ready} = record
+      assert %{handshake_state: :done} = record
     end
 
     test "fails when the agent does not declare MCP over ACP" do
@@ -109,7 +111,7 @@ defmodule Matara.Execution.AcpTest do
     end
 
     test "resumes the stored session of a restarted agent that can resume" do
-      record = record(session_id: "s1", intro: :restarted, resumable: true)
+      record = record(session_id: "s1", generation: 1, resumable: true)
       %Step{record: record} = Acp.begin(record)
 
       capabilities = %{
@@ -125,7 +127,7 @@ defmodule Matara.Execution.AcpTest do
     end
 
     test "starts a new session for a restarted agent that cannot resume" do
-      %Step{record: record} = Acp.begin(record(session_id: "s1", intro: :restarted))
+      %Step{record: record} = Acp.begin(record(session_id: "s1", generation: 1))
       step = feed(record, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => @acp}))
       assert ["session/new"] = sent_methods(step)
       assert %{reported_nano: 0} = step.record
@@ -151,9 +153,9 @@ defmodule Matara.Execution.AcpTest do
 
     test "accepts an intro once" do
       record = configured_record()
-      assert %{intro: :first} = record
+      assert %{turns: 0} = record
       assert {:ok, %Step{record: introduced}} = Acp.prompt(record, "hello", true)
-      assert %{intro: nil} = introduced
+      assert %{turns: 1} = introduced
 
       assert {:error, :already_introduced} =
                Acp.prompt(%{introduced | request_kind: nil, request_id: nil}, "hello", true)
@@ -261,8 +263,8 @@ defmodule Matara.Execution.AcpTest do
       restarted = Acp.restarted(record, [1, 2])
 
       assert %{
-               phase: :start,
-               intro: :restarted,
+               handshake_state: :not_started,
+               turns: 0,
                sent: 0,
                received: 0,
                next_request: 1,

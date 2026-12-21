@@ -1,13 +1,16 @@
 defmodule Matara.Execution.ReviewTest do
   use Matara.DataCase, async: true
 
+  import Ecto.Query
   import Matara.ExecutionEvents
   import Matara.ExecutionFixtures
   import MataraWeb.ScriptedWorkbenchProvider, only: [workbench: 4]
 
   alias Matara.Execution
-  alias Matara.Execution.Conversations
+  alias Matara.Execution.AcpLink
+  alias Matara.Execution.AcpLinks
   alias Matara.Execution.LlmWorker
+  alias Matara.Repo
   alias MataraWeb.ScriptedAgent
   alias MataraWeb.ScriptedWorkbenchProvider
 
@@ -75,11 +78,11 @@ defmodule Matara.Execution.ReviewTest do
     assert {:ok, %{turn: :prompting}} = LlmWorker.status(ctx.options, run.id)
   end
 
-  test "a Conversation started for an agent that already has history stops it first", ctx do
+  test "an ACP link started for an agent that already has history stops it first", ctx do
     run = running_agent(ctx)
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
 
-    Conversations.delete(run.wb)
+    Repo.delete_all(from(l in AcpLink, where: l.workbench_id == ^run.wb))
     GenServer.stop(worker(ctx, run.id), :boom)
 
     assert_receive {:from_matara, "agent/stop", _}, 3_000
@@ -157,7 +160,7 @@ defmodule Matara.Execution.ReviewTest do
   test "what was reported is stored at once", ctx do
     run = running_agent(ctx, cost: %{"amount" => 0.5, "currency" => "USD"})
     await_cost(run.id, 500_000_000)
-    assert %{reported_nano: 500_000_000} = Conversations.fetch(run.wb)
+    assert %{reported_nano: 500_000_000} = AcpLinks.fetch(run.wb)
   end
 
   test "an agent that exits while the worker is away is not forgotten", ctx do
@@ -208,21 +211,21 @@ defmodule Matara.Execution.ReviewTest do
 
   test "a tool request is tied to the agent it came from", ctx do
     run = running_agent(ctx, tool_calls: [{"work_item", %{}}])
-    assert %{generation: 0} = Conversations.fetch(run.wb)
+    assert %{generation: 0} = AcpLinks.fetch(run.wb)
 
     lose(ctx, run)
     assert_receive {:prompt, _}, 3_000
-    assert %{generation: 1} = Conversations.fetch(run.wb)
+    assert %{generation: 1} = AcpLinks.fetch(run.wb)
   end
 
   test "a message that does not fit on the wire takes no number", ctx do
     run = running_agent(ctx)
-    before = Conversations.fetch(run.wb).sent
+    before = AcpLinks.fetch(run.wb).sent
 
     assert {:error, :too_large} =
              LlmWorker.prompt(ctx.options, run.id, String.duplicate("x", 8_000_000))
 
-    assert Conversations.fetch(run.wb).sent == before
+    assert AcpLinks.fetch(run.wb).sent == before
   end
 
   test "a Workbench that fails while its agent runs is noticed", ctx do

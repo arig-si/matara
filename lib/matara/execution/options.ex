@@ -35,8 +35,6 @@ defmodule Matara.Execution.Options do
     handler?: false
   ]
 
-  @timing_keys ~w(ready_after wake_retry create list start_agent attach stop_agent destroy turn_retry poll fast_poll sweep backoff)a
-
   def default(overrides \\ []) do
     base = %__MODULE__{
       supervisor: Matara.Execution.Supervisor,
@@ -45,7 +43,7 @@ defmodule Matara.Execution.Options do
       workers: Matara.Execution.WorkerSupervisor,
       dispatcher: Matara.Execution.Dispatcher,
       waiting: :execution_waiting,
-      mcp_server: Application.fetch_env!(:matara, :execution_mcp_server),
+      mcp_server: Keyword.fetch!(config(), :mcp_server),
       timings: timings_from_env()
     }
 
@@ -63,7 +61,7 @@ defmodule Matara.Execution.Options do
       workers: name.(:workers),
       dispatcher: name.(:dispatcher),
       waiting: name.(:waiting),
-      mcp_server: Application.fetch_env!(:matara, :execution_mcp_server),
+      mcp_server: Keyword.fetch!(config(), :mcp_server),
       timings: timings_from_env()
     }
 
@@ -76,22 +74,7 @@ defmodule Matara.Execution.Options do
     %{options | timings: struct!(options.timings, timings)}
   end
 
-  defp timings_from_env do
-    values = for key <- @timing_keys, do: {key, Application.fetch_env!(:matara, env_key(key))}
-    struct!(Timings, values)
-  end
+  defp timings_from_env, do: struct!(Timings, Keyword.fetch!(config(), :timings))
 
-  defp env_key(:ready_after), do: :execution_workbench_ready_after_ms
-  defp env_key(:wake_retry), do: :execution_wake_retry_ms
-  defp env_key(:create), do: :execution_create_ms
-  defp env_key(:list), do: :execution_list_ms
-  defp env_key(:start_agent), do: :execution_start_agent_ms
-  defp env_key(:attach), do: :execution_attach_ms
-  defp env_key(:stop_agent), do: :execution_stop_agent_ms
-  defp env_key(:destroy), do: :execution_destroy_ms
-  defp env_key(:turn_retry), do: :execution_turn_retry_ms
-  defp env_key(:poll), do: :execution_poll_ms
-  defp env_key(:fast_poll), do: :execution_fast_poll_ms
-  defp env_key(:sweep), do: :execution_sweep_ms
-  defp env_key(:backoff), do: :execution_backoff_ms
+  defp config, do: Application.fetch_env!(:matara, Matara.Execution)
 end

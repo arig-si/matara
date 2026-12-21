@@ -1,5 +1,5 @@
 defmodule Matara.Execution.Numbering do
-  @moduledoc "Numbers the messages of one direction of a conversation, from 1."
+  @moduledoc "Numbers the messages of one direction of an ACP link, from 1."
 
   def number(record, lines) do
     first = record.sent + 1

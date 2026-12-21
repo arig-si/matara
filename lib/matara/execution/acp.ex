@@ -1,12 +1,12 @@
 defmodule Matara.Execution.Acp do
-  @moduledoc "The ACP conversation as pure functions: a stored record and a message in, a record, messages to send and effects out."
+  @moduledoc "The ACP link to an agent as pure functions: a stored record and a message in, a record, messages to send and effects out."
 
   alias ACP.SessionSettings
   alias JSONRPC.Error
   alias JSONRPC.Notification
   alias JSONRPC.Request
   alias JSONRPC.Result
-  alias Matara.Execution.ConversationRecord
+  alias Matara.Execution.AcpLink
   alias Matara.Execution.Numbering
 
   defmodule Step do
@@ -21,15 +21,13 @@ defmodule Matara.Execution.Acp do
   @stop_window to_timeout(minute: 10)
   @max_stops 2
 
-  def begin(%ConversationRecord{} = record) do
-    intro = if record.intro == :restarted, do: :restarted, else: :first
-
-    %Step{record: %{record | intro: intro, phase: :initializing}}
+  def begin(%AcpLink{} = record) do
+    %Step{record: %{record | handshake_state: :initializing}}
     |> request("initialize", %{protocolVersion: 1, clientCapabilities: %{}}, :initialize)
     |> number()
   end
 
-  def receive_message(%ConversationRecord{} = record, seq, text, context) do
+  def receive_message(%AcpLink{} = record, seq, text, context) do
     case Numbering.accept(record, seq) do
       :duplicate ->
         :duplicate
@@ -43,20 +41,16 @@ defmodule Matara.Execution.Acp do
     end
   end
 
-  def prompt(%ConversationRecord{} = record, text, intro?) do
+  def prompt(%AcpLink{} = record, text, intro?) do
     cond do
-      intro? and is_nil(record.intro) ->
+      intro? and record.turns > 0 ->
         {:error, :already_introduced}
 
       byte_size(text) > @max_line - 1_000 ->
         {:error, :too_large}
 
-      record.phase == :ready and is_nil(record.request_id) ->
-        record = %{
-          record
-          | turns: record.turns + 1,
-            intro: if(intro?, do: nil, else: record.intro)
-        }
+      record.handshake_state == :done and is_nil(record.request_id) ->
+        record = %{record | turns: record.turns + 1}
 
         step =
           %Step{record: record}
@@ -74,7 +68,7 @@ defmodule Matara.Execution.Acp do
     end
   end
 
-  def answer(%ConversationRecord{} = record, key, reply) do
+  def answer(%AcpLink{} = record, key, reply) do
     case Map.pop(record.pending_tools, key) do
       {nil, _tools} ->
         {:error, :unknown_request}
@@ -94,11 +88,11 @@ defmodule Matara.Execution.Acp do
 
   def permission(_params), do: :cancelled
 
-  def restarted(%ConversationRecord{} = record, stops) do
+  def restarted(%AcpLink{} = record, stops) do
     %{
       record
-      | phase: :start,
-        intro: :restarted,
+      | handshake_state: :not_started,
+        turns: 0,
         sent: 0,
         received: 0,
         next_request: 1,
@@ -113,7 +107,7 @@ defmodule Matara.Execution.Acp do
     }
   end
 
-  def restart_allowed(%ConversationRecord{} = record, now) do
+  def restart_allowed(%AcpLink{} = record, now) do
     stops = Enum.filter(record.stops, &(now - &1 < @stop_window))
     if length(stops) >= @max_stops, do: {:error, :too_many_stops}, else: {:ok, stops}
   end
@@ -186,7 +180,7 @@ defmodule Matara.Execution.Acp do
 
     if is_binary(session_id) do
       step
-      |> put(session_id: session_id, phase: :configuring)
+      |> put(session_id: session_id, handshake_state: :configuring)
       |> configure(result["configOptions"], context)
     else
       fail(step, {:rpc, :session, :invalid})
@@ -220,7 +214,7 @@ defmodule Matara.Execution.Acp do
     record = step.record
     mcp = [%{type: "acp", name: @server, serverId: @server}]
 
-    if record.intro == :restarted and record.resumable and is_binary(record.session_id) do
+    if record.generation > 0 and record.resumable and is_binary(record.session_id) do
       request(
         step,
         "session/resume",
@@ -291,13 +285,12 @@ defmodule Matara.Execution.Acp do
   defp offered?(_options, _value), do: false
 
   defp ready(step) do
-    step = put(step, phase: :ready)
+    step = put(step, handshake_state: :done)
 
     effect(
       step,
       {:ready,
        %{
-         intro: step.record.intro,
          prepend_system?: step.record.system_in_prompt,
          reported: step.record.reported_nano
        }}

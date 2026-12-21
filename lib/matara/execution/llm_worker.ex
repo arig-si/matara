@@ -4,13 +4,14 @@ defmodule Matara.Execution.LlmWorker do
 
   alias Matara.Access.Scope
   alias Matara.Execution.Acp
+  alias Matara.Execution.AcpLinks
   alias Matara.Execution.AgentEffects
   alias Matara.Execution.Backoff
   alias Matara.Execution.Blockers
-  alias Matara.Execution.Conversations
   alias Matara.Execution.Options
   alias Matara.Execution.Prompts
   alias Matara.Execution.ProviderReplies
+  alias Matara.Execution.RetransmissionBuffer
   alias Matara.Execution.Spend
   alias Matara.Execution.Telemetry
   alias Matara.Execution.ToolHandler
@@ -141,7 +142,7 @@ defmodule Matara.Execution.LlmWorker do
   def handle_event({:call, from}, :status, state, data),
     do: {:keep_state_and_data, [{:reply, from, {:ok, status_of(state, data)}}]}
 
-  def handle_event({:call, from}, {:prompt, text}, :conversing, data) do
+  def handle_event({:call, from}, {:prompt, text}, :attached, data) do
     case Acp.prompt(data.record, text, false) do
       {:ok, step} ->
         {data, actions} = apply_step(data, step)
@@ -154,7 +155,7 @@ defmodule Matara.Execution.LlmWorker do
     end
   end
 
-  def handle_event({:call, from}, {:prompt, _text}, state, _data) when state != :conversing,
+  def handle_event({:call, from}, {:prompt, _text}, state, _data) when state != :attached,
     do: {:keep_state_and_data, [{:reply, from, {:error, :not_running}}]}
 
   def handle_event(:internal, {:reply, kind, reply}, state, data),
@@ -239,7 +240,7 @@ defmodule Matara.Execution.LlmWorker do
   def handle_event(
         :info,
         {:workbench_provider, _id, {:client_message, id, seq, text}},
-        :conversing,
+        :attached,
         %Data{workbench_id: id} = data
       ), do: client_message(data, seq, text)
 
@@ -249,9 +250,9 @@ defmodule Matara.Execution.LlmWorker do
         state,
         %Data{workbench_id: id}
       )
-      when state != :conversing, do: :keep_state_and_data
+      when state != :attached, do: :keep_state_and_data
 
-  def handle_event(:info, {:work_item_inbox, _id}, :conversing, data), do: decide(data)
+  def handle_event(:info, {:work_item_inbox, _id}, :attached, data), do: decide(data)
 
   def handle_event(:info, {:work_item_ended, _id}, state, data) do
     case WorkerEvents.work_item_ended(state) do
@@ -260,13 +261,13 @@ defmodule Matara.Execution.LlmWorker do
     end
   end
 
-  def handle_event(:info, {:work_item_inbox, _id}, state, _data) when state != :conversing,
+  def handle_event(:info, {:work_item_inbox, _id}, state, _data) when state != :attached,
     do: :keep_state_and_data
 
-  def handle_event({:timeout, :poll}, :poll, :conversing, data), do: decide(data)
+  def handle_event({:timeout, :poll}, :poll, :attached, data), do: decide(data)
   def handle_event({:timeout, :poll}, :poll, _state, _data), do: :keep_state_and_data
 
-  def handle_event({:timeout, :retry_turn}, text, :conversing, data),
+  def handle_event({:timeout, :retry_turn}, text, :attached, data),
     do: send_prompt(%{data | turn: :idle}, text)
 
   def handle_event({:timeout, :retry_turn}, _text, _state, _data), do: :keep_state_and_data
@@ -362,7 +363,7 @@ defmodule Matara.Execution.LlmWorker do
         WorkbenchProviders.stop_agent(Scope.system(), data.provider_id, data.workbench_id)
       end)
 
-  defp go(:conversing, data) do
+  defp go(:attached, data) do
     {data, actions} = start_pending_tools(data)
 
     case decide(data) do
@@ -461,9 +462,9 @@ defmodule Matara.Execution.LlmWorker do
   defp apply_decision({:close, blocker}, _state, _kind, _reply, data), do: close(data, blocker)
   defp apply_decision(:replace, _state, _kind, _reply, data), do: replace(data)
 
-  defp apply_decision(:begin_conversation, _state, _kind, _reply, data) do
+  defp apply_decision(:begin_handshake, _state, _kind, _reply, data) do
     {data, actions} = apply_step(data, Acp.begin(data.record))
-    {:next_state, :conversing, %{data | mode: :rejoin, attempts: 0}, actions}
+    {:next_state, :attached, %{data | mode: :rejoin, attempts: 0}, actions}
   end
 
   defp apply_decision({:rejoin, theirs}, _state, _kind, _reply, data), do: rejoined(data, theirs)
@@ -504,14 +505,14 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp rejoined(data, theirs) do
-    Conversations.confirm(data.workbench_id, theirs)
+    RetransmissionBuffer.confirm(data.workbench_id, theirs)
 
-    for {seq, line} <- Conversations.messages_after(data.workbench_id, theirs),
+    for {seq, line} <- RetransmissionBuffer.list(data.workbench_id, theirs),
         do: send_line(data, seq, line)
 
     data = data |> fresh() |> from_record() |> agent_started(:rejoin)
     WorkItemEvents.publish(data.work_item_id, :agent_rejoined)
-    {:next_state, :conversing, data}
+    {:next_state, :attached, data}
   end
 
   defp from_record(%Data{record: %{request_kind: :prompt}} = data),
@@ -580,7 +581,7 @@ defmodule Matara.Execution.LlmWorker do
 
   defp reset(data, stops) do
     record = Acp.restarted(data.record, stops)
-    Conversations.reset(data.workbench_id, record)
+    record = AcpLinks.reset(data.workbench_id, record)
 
     {:next_state, :starting_agent,
      %{
@@ -656,15 +657,15 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp load_record(data) do
-    case Conversations.fetch(data.workbench_id) do
-      %{phase: phase} = record when phase != :start ->
+    case AcpLinks.fetch(data.workbench_id) do
+      %{handshake_state: state} = record when state != :not_started ->
         {:next_state, :attaching, %{data | record: record, mode: :rejoin}}
 
       %{} = record ->
         {:next_state, :starting_agent, %{data | record: record, mode: :fresh}}
 
       nil ->
-        record = Conversations.insert(data.workbench_id, data.work_item_id)
+        record = AcpLinks.insert(data.workbench_id, data.work_item_id)
         {:next_state, :starting_agent, %{data | record: record, mode: :fresh}}
     end
   end
@@ -688,9 +689,9 @@ defmodule Matara.Execution.LlmWorker do
     if out == [] do
       mark_dirty(data)
     else
-      Conversations.save(record, out)
+      saved = AcpLinks.save(record, out)
       for {seq, line} <- out, do: send_line(data, seq, line)
-      {%{data | dirty?: false}, []}
+      {%{data | record: saved, dirty?: false}, []}
     end
   end
 
@@ -705,8 +706,7 @@ defmodule Matara.Execution.LlmWorker do
   defp flush(%Data{dirty?: false} = data), do: data
 
   defp flush(data) do
-    Conversations.save(data.record, [])
-    %{data | dirty?: false}
+    %{data | record: AcpLinks.save(data.record, []), dirty?: false}
   end
 
   defp run_effects(effects, data, actions) do
@@ -727,7 +727,7 @@ defmodule Matara.Execution.LlmWorker do
   defp perform(:agent_ready, data, actions) do
     WorkItemEvents.publish(
       data.work_item_id,
-      {:agent_started, %{restarted?: data.record.intro == :restarted}}
+      {:agent_started, %{restarted?: data.record.generation > 0}}
     )
 
     continue(decide(agent_started(data, :fresh)), actions)
@@ -745,8 +745,7 @@ defmodule Matara.Execution.LlmWorker do
     if reported == data.record.reported_nano do
       {:cont, data, actions}
     else
-      record = %{data.record | reported_nano: reported}
-      Conversations.save(record, [])
+      record = AcpLinks.save(%{data.record | reported_nano: reported}, [])
       WorkItemEvents.publish(data.work_item_id, {:cost_reported, reported})
       {:cont, %{data | record: record}, actions}
     end
@@ -806,10 +805,9 @@ defmodule Matara.Execution.LlmWorker do
     case worker_view(data) do
       {:ok, view} ->
         text =
-          case data.record.intro do
-            :first -> Prompts.first_prompt(view)
-            :restarted -> Prompts.restarted()
-          end
+          if data.record.generation > 0,
+            do: Prompts.restarted(),
+            else: Prompts.first_prompt(view)
 
         text = if data.record.system_in_prompt, do: data.system <> "\n\n" <> text, else: text
 
@@ -947,9 +945,8 @@ defmodule Matara.Execution.LlmWorker do
     %{
       state: state,
       record: data.record,
-      ready?: data.record != nil and data.record.phase == :ready,
+      ready?: data.record != nil and data.record.handshake_state == :done,
       prompting?: data.record != nil and data.record.request_kind == :prompt,
-      intro: data.record && data.record.intro,
       turn: data.turn,
       retries: data.retries,
       prepend?: data.record != nil and data.record.system_in_prompt,
