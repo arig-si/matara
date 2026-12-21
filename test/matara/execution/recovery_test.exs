@@ -76,7 +76,7 @@ defmodule Matara.Execution.RecoveryTest do
     assert Registry.count(Matara.Execution.Registry) == 1
 
     dispatcher = Process.whereis(Dispatcher)
-    Process.exit(dispatcher, :kill)
+    GenServer.stop(dispatcher, :boom)
     await(fn -> Process.whereis(Dispatcher) not in [nil, dispatcher] end)
     Dispatcher.settle()
 
@@ -97,7 +97,7 @@ defmodule Matara.Execution.RecoveryTest do
 
     for _round <- 1..3 do
       pid = worker(run.id)
-      Process.exit(pid, :kill)
+      GenServer.stop(pid, :boom)
       await(fn -> (worker(run.id) || pid) != pid end)
     end
 

@@ -12,6 +12,7 @@ defmodule Matara.Execution.LlmWorker do
   require Logger
 
   @max_delay to_timeout(second: 30)
+  @stop_wait to_timeout(second: 1)
 
   def start(args),
     do: DynamicSupervisor.start_child(Matara.Execution.WorkerSupervisor, {__MODULE__, args})
@@ -331,7 +332,17 @@ defmodule Matara.Execution.LlmWorker do
     %{state | session: nil, received: 0, sent: 0, outbox: %{}}
   end
 
-  defp stop_session(%{session: session}) when is_pid(session), do: Process.exit(session, :kill)
+  defp stop_session(%{session: session}) when is_pid(session) do
+    ref = Process.monitor(session)
+    send(session, :interrupt_acp)
+
+    receive do
+      {:DOWN, ^ref, :process, ^session, _reason} -> :ok
+    after
+      @stop_wait -> Process.exit(session, :kill)
+    end
+  end
+
   defp stop_session(_state), do: :ok
 
   defp connection_problem?(reason), do: reason in [:not_connected, :timeout]

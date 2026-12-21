@@ -16,27 +16,43 @@ defmodule Matara.Execution.AgentSession do
   def start_link(args), do: Task.start_link(fn -> run(args) end)
 
   defp run(args) do
+    scope = WorkerScope.scope(args.work_item_id)
+
+    case fetch_view(scope, args.work_item_id, 20) do
+      {:ok, view} ->
+        send(args.owner, {:session_ended, self(), outcome(session(args, view))})
+
+      {:error, reason} ->
+        detail = "The Work Item could not be read: #{inspect(reason)}"
+        send(args.owner, {:session_ended, self(), {:blocker, "agent_failed", detail}})
+    end
+  end
+
+  defp fetch_view(scope, work_item_id, attempts) do
+    case Work.fetch_worker_view(scope, work_item_id) do
+      {:error, :not_found} when attempts > 1 ->
+        Process.sleep(250)
+        fetch_view(scope, work_item_id, attempts - 1)
+
+      result ->
+        result
+    end
+  end
+
+  defp session(args, view) do
     owner = args.owner
-    work_item_id = args.work_item_id
-    scope = WorkerScope.scope(work_item_id)
-
-    {:ok, view} = Work.fetch_worker_view(scope, work_item_id)
     system = Prompts.system(view)
-
     connect = fn -> {self(), fn line -> GenServer.call(owner, {:write, line}, :infinity) end} end
 
-    result =
-      Client.with_session(
-        {:stream, connect},
-        @cwd,
-        ["matara"],
-        ToolHandler.handler(work_item_id),
-        fn session -> turns(session, args, view, system) end,
-        session_settings: settings(args.settings, system),
-        timeout: timeout()
-      )
-
-    send(owner, {:session_ended, self(), outcome(result)})
+    Client.with_session(
+      {:stream, connect},
+      @cwd,
+      ["matara"],
+      ToolHandler.handler(args.work_item_id),
+      fn session -> turns(session, args, view, system) end,
+      session_settings: settings(args.settings, system),
+      timeout: timeout()
+    )
   end
 
   defp settings(settings, system) do
