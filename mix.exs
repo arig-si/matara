@@ -21,6 +21,7 @@ defmodule Matara.MixProject do
           ~r/^ExOpenApiUtils\.Mapper\.Matara\./,
           ~r/^Jason\.Encoder\.Matara\.OpenApiSchema\./,
           ~r/^Matara\.OpenApiSchema\./,
+          ~r/^Inspect\.Matara\./,
           ~r/^MataraOps\./,
           ~r/^MataraWeb\.Volt\./,
           Matara.Files.Storage.S3
