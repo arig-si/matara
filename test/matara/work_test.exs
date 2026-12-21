@@ -12,7 +12,7 @@ defmodule Matara.WorkTest do
       other_floor = floor_fixture("Empty")
 
       {:ok, _work_order, _version} =
-        Work.submit_work_order(member, %{
+        submit_work_order(member, %{
           "floor_id" => floor.id,
           "title" => "Delivery",
           "request" => "Deliver",

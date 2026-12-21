@@ -34,7 +34,7 @@ defmodule Matara.Runtime.BlockersTest do
       })
 
     {:ok, work_order, _version} =
-      Work.submit_work_order(member, %{
+      submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
         "request" => "Deliver",
@@ -97,7 +97,7 @@ defmodule Matara.Runtime.BlockersTest do
   test "a runner with no Worker assigned raises its Blocker as its Run without assigning one",
        ctx do
     {:ok, work_order, _version} =
-      Work.submit_work_order(ctx.member, %{
+      submit_work_order(ctx.member, %{
         "floor_id" => ctx.work_order.floor_id,
         "title" => "Unassigned",
         "request" => "Deliver",

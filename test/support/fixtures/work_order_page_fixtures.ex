@@ -41,7 +41,7 @@ defmodule Matara.WorkOrderPageFixtures do
 
   def submit(%{customer: customer, floor: floor}, attrs \\ %{}) do
     {:ok, order, _version} =
-      Work.submit_work_order(
+      Matara.WorkFixtures.submit_work_order(
         customer,
         Map.merge(
           %{

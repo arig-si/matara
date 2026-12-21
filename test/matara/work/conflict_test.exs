@@ -31,7 +31,7 @@ defmodule Matara.Work.ConflictTest do
       })
 
     {:ok, work_order, _version} =
-      Work.submit_work_order(owner, %{
+      submit_work_order(owner, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
         "request" => "Prepare the delivery",

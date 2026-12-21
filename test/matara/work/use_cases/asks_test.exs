@@ -63,7 +63,7 @@ defmodule Matara.Work.UseCases.AsksTest do
           "name" => "packer"
         })
 
-      {:ok, submitted, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      {:ok, submitted, _version} = submit_work_order(ctx.member, ctx.attrs)
       root = submitted.root_work_item_id
       supplier = worker_scope(root)
 
@@ -211,7 +211,7 @@ defmodule Matara.Work.UseCases.AsksTest do
       on_child = ask(ctx.supplier, ctx.child, "Size?")
       box = ask(ctx.packer, ctx.child, "Box?")
       ids = Enum.sort([on_root, on_child, box])
-      {:ok, other, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      {:ok, other, _version} = submit_work_order(ctx.member, ctx.attrs)
       other_supplier = worker_scope(other.root_work_item_id)
       {:ok, _} = post_ask(other_supplier, other.root_work_item_id, %{"text" => "Elsewhere"})
 
@@ -274,7 +274,7 @@ defmodule Matara.Work.UseCases.AsksTest do
       attrs = %{"title" => "Delivery", "request" => "Prepare the delivery", "budget_nano" => 100}
 
       assert {:ok, %{id: order, root_work_item_id: root}, _version} =
-               Work.submit_work_order(submitter, Map.put(attrs, "floor_id", floor.id))
+               submit_work_order(submitter, Map.put(attrs, "floor_id", floor.id))
 
       order = to_string(order)
       root = to_string(root)
@@ -379,7 +379,7 @@ defmodule Matara.Work.UseCases.AsksTest do
     {lead, packer} = {station.("lead"), station.("packer")}
 
     {:ok, submitted, _version} =
-      Work.submit_work_order(member, %{
+      submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
         "request" => "Deliver",

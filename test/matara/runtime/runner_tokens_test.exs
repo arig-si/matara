@@ -32,7 +32,7 @@ defmodule Matara.Runtime.RunnerTokensTest do
       })
 
     {:ok, work_order, _version} =
-      Work.submit_work_order(member, %{
+      submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
         "request" => "Deliver",
