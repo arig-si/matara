@@ -7,23 +7,37 @@ defmodule Matara.Execution.Reconcile do
   alias Matara.Execution.Options
   alias Matara.Execution.Telemetry
   alias Matara.Execution.Workbenches
+  alias Matara.Execution.WorkItemEvents
   alias Matara.WorkbenchProviders
 
   @list_ms to_timeout(second: 30)
   @destroy_ms to_timeout(minute: 2)
 
   def run(%Options{} = options, provider_id) do
-    with {:ok, listed} <- list(provider_id) do
-      for workbench <- listed, not recorded?(workbench.id, provider_id) do
-        destroy(provider_id, workbench.id)
-        announce(options, workbench.id)
-      end
+    Telemetry.span(%{provider_id: provider_id}, [:reconcile], fn ->
+      strays = destroy_strays(provider_id)
+
+      released =
+        provider_id
+        |> Workbenches.list_for_provider()
+        |> Enum.count(&release_idle(options, provider_id, &1))
+
+      {:ok, %{destroyed: strays + released}}
+    end)
+  end
+
+  defp destroy_strays(provider_id) do
+    case list(provider_id) do
+      {:ok, listed} ->
+        recorded = MapSet.new(Workbenches.list_for_provider(provider_id), &to_string(&1.id))
+
+        Enum.count(listed, fn workbench ->
+          workbench.id not in recorded and destroy(provider_id, workbench.id) == :ok
+        end)
+
+      {:error, _reason} ->
+        0
     end
-
-    for row <- Workbenches.list_for_provider(provider_id),
-        do: release_idle(options, provider_id, row)
-
-    :ok
   end
 
   defp release_idle(options, provider_id, row) do
@@ -31,15 +45,39 @@ defmodule Matara.Execution.Reconcile do
 
     if Dispatcher.hold(options, work_item_id) == :ok do
       try do
-        if Candidates.fetch(work_item_id) == :unwanted do
-          with :ok <- destroy(provider_id, to_string(row.id)) do
-            Workbenches.delete(row.id)
-            announce(options, to_string(row.id))
-          end
-        end
+        Candidates.fetch(work_item_id) == :unwanted and
+          destroy(provider_id, to_string(row.id)) == :ok and destroyed(row)
       after
         Dispatcher.release(options, work_item_id)
       end
+    else
+      false
+    end
+  end
+
+  defp destroyed(row) do
+    case Workbenches.delete(row.id) do
+      {:ok, deleted} ->
+        Telemetry.emit(
+          %{
+            work_item_id: deleted.work_item_id,
+            workbench_id: deleted.id,
+            provider_id: deleted.provider_id
+          },
+          [:workbench, :destroyed],
+          %{lifetime: Telemetry.since_recorded(deleted.inserted_at)},
+          %{by: :reconcile}
+        )
+
+        WorkItemEvents.publish(
+          deleted.work_item_id,
+          {:workbench_destroyed, to_string(deleted.id)}
+        )
+
+        true
+
+      :none ->
+        false
     end
   end
 
@@ -52,9 +90,6 @@ defmodule Matara.Execution.Reconcile do
         WorkbenchProviders.destroy_workbench(Scope.system(), provider_id, workbench_id),
         @destroy_ms
       )
-
-  defp announce(options, workbench_id),
-    do: Telemetry.dispatcher(options, :workbench_destroyed, %{workbench_id: workbench_id})
 
   defp wait({:ok, ref}, timeout) do
     receive do
@@ -72,7 +107,4 @@ defmodule Matara.Execution.Reconcile do
   end
 
   defp wait({:error, _reason} = error, _timeout), do: error
-
-  defp recorded?(workbench_id, provider_id),
-    do: Enum.any?(Workbenches.list_for_provider(provider_id), &(to_string(&1.id) == workbench_id))
 end

@@ -6,6 +6,7 @@ defmodule Matara.Execution do
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.Options
   alias Matara.Execution.Workbenches
+  alias Matara.Execution.WorkItemEvents
 
   @impl true
   def authorize(:read_workbenches, %Scope{kind: :user}, _params), do: true
@@ -20,6 +21,13 @@ defmodule Matara.Execution do
     with :ok <- Bodyguard.permit(__MODULE__, :read_workbenches, scope),
          do: Workbenches.fetch_for_work_item(work_item_id)
   end
+
+  def subscribe_work_item(scope, work_item_id) do
+    with :ok <- Bodyguard.permit(__MODULE__, :read_workbenches, scope),
+         do: WorkItemEvents.subscribe(work_item_id)
+  end
+
+  defdelegate unsubscribe_work_item(work_item_id), to: WorkItemEvents, as: :unsubscribe
 
   def explain_wait(scope, work_item_id, options \\ Options.default()) do
     with :ok <- Bodyguard.permit(__MODULE__, :read_workbenches, scope) do

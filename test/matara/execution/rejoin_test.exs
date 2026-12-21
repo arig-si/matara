@@ -82,14 +82,14 @@ defmodule Matara.Execution.RejoinTest do
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
     old = worker(ctx, run.id)
 
-    drain_states(run.id)
+    drain(run.id)
     GenServer.stop(old, :boom)
-    await_replacement(run.id, old)
+    await_replacement(run.id)
 
     assert_receive {:from_matara, "agent/attach", %{"lastReceived" => seen}}, 1_000
     assert seen > 0
 
-    await_state(run.id, :conversing)
+    await_rejoined(run.id)
     assert {:ok, %{state: :conversing, ready?: true}} = LlmWorker.status(ctx.options, run.id)
 
     refute_received {:from_matara, "agent/start", _}
@@ -106,15 +106,17 @@ defmodule Matara.Execution.RejoinTest do
     Supervisor.terminate_child(ctx.options.supervisor, Dispatcher)
 
     shutdown_workers(ctx.options)
-    drain_states(run.id)
+    drain(run.id)
 
     assert worker(ctx, run.id) == nil
     assert %{request_kind: :prompt} = Conversations.fetch(run.wb)
 
+    watch([:turn, :start], %{work_item_id: run.id})
     Supervisor.restart_child(ctx.options.supervisor, Dispatcher)
     Dispatcher.sweep(ctx.options)
 
-    await_state(run.id, :conversing)
+    await_rejoined(run.id)
+    assert_receive {:telemetry, [:turn, :start], _, %{intro?: false}}
     assert {:ok, %{prompting?: true, ready?: true}} = LlmWorker.status(ctx.options, run.id)
     refute_received {:session_new, _}
 

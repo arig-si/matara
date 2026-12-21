@@ -122,11 +122,11 @@ defmodule Matara.Execution.ReviewTest do
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
 
     old = worker(ctx, run.id)
-    drain_states(run.id)
+    drain(run.id)
     GenServer.stop(old, :boom)
     ScriptedAgent.release(run.agent, :error)
 
-    await_replacement(run.id, old)
+    await_replacement(run.id)
 
     await(fn ->
       match?({:ok, %{retries: retries}} when retries > 0, LlmWorker.status(ctx.options, run.id))

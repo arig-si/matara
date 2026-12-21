@@ -66,7 +66,7 @@ defmodule Matara.Execution.AgentTest do
     wb = make_ready(ctx, provider)
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
-    assert_receive {:execution, :worker, :blocker_raised, %{work_item_id: ^id}}, 3_000
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
     assert [%{reason: "harness_unsupported", detail: detail}] = blockers(ctx, id)
     assert detail =~ "cannot work with Matara"
   end
@@ -84,7 +84,7 @@ defmodule Matara.Execution.AgentTest do
     })
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 2_000
-    assert_receive {:execution, :worker, :blocker_raised, %{work_item_id: ^id}}, 3_000
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
 
     assert [%{reason: "agent_exited", detail: "The agent exited with code 3."}] =
              blockers(ctx, id)

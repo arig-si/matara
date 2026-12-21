@@ -17,14 +17,22 @@ defmodule Matara.Execution.Workbenches do
     end
   end
 
-  def update(workbench_id, changes),
-    do:
-      Repo.update_all(from(workbench in Workbench, where: workbench.id == ^workbench_id),
-        set: changes
-      )
+  def update(workbench_id, changes) do
+    query = from(workbench in Workbench, where: workbench.id == ^workbench_id, select: workbench)
+
+    case Repo.update_all(query, set: changes) do
+      {1, [workbench]} -> {:ok, workbench}
+      {0, []} -> :none
+    end
+  end
 
   def delete(workbench_id) do
-    Repo.delete_all(from(workbench in Workbench, where: workbench.id == ^workbench_id))
+    query = from(workbench in Workbench, where: workbench.id == ^workbench_id, select: workbench)
+
+    case Repo.delete_all(query) do
+      {1, [workbench]} -> {:ok, workbench}
+      {0, []} -> :none
+    end
   end
 
   def list_for_provider(provider_id),

@@ -475,11 +475,12 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
       assert_receive {:workbench_provider, ^id, {:agent_exited, "wb_1", nil}}
     end
 
-    test "client messages and exits go only to the topic of their Workbench", ctx do
+    test "changes, client messages and exits go only to the topic of their Workbench", ctx do
       provider = connect(ctx)
       id = ctx.id
       WorkbenchProviders.subscribe_to_workbench_providers()
       WorkbenchProviders.subscribe_to_agent(id, "wb_1")
+      WorkbenchProviders.subscribe_to_agent(id, "wb_3")
 
       for wb <- ["wb_1", "wb_2"] do
         ScriptedWorkbenchProvider.notify(provider, "client/message", %{
@@ -495,7 +496,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
         "workbench" => workbench("wb_3", "a")
       })
 
-      assert_receive {:workbench_provider, ^id, {:workbench_changed, _}}
+      assert_receive {:workbench_provider, ^id, {:workbench_changed, %Workbench{id: "wb_3"}}}
 
       assert_receive {:workbench_provider, ^id, {:client_message, "wb_1", 1, "{}"}}
       assert_receive {:workbench_provider, ^id, {:agent_exited, "wb_1", nil}}

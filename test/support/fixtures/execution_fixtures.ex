@@ -53,7 +53,9 @@ defmodule Matara.ExecutionFixtures do
         do: Work.submit_work_order(member, attrs),
         else: submit_work_order(member, attrs)
 
-    to_string(work_order.root_work_item_id)
+    id = to_string(work_order.root_work_item_id)
+    Matara.Execution.WorkItemEvents.subscribe(id)
+    id
   end
 
   def grant(provider, floor_id) do
@@ -65,7 +67,6 @@ defmodule Matara.ExecutionFixtures do
 
   def setup_execution(overrides \\ []) do
     options = Options.unique(Keyword.merge([callers: [self()]], overrides))
-    Matara.ExecutionEvents.attach(options)
     start_supervised!({Matara.Execution.Supervisor, options})
 
     port = ScriptedWorkbenchProvider.start_server!()
