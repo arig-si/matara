@@ -3,6 +3,8 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderTokenController do
 
   import MataraWeb.Rest.Schemas, only: [ref: 1]
 
+  alias Matara.OpenApiSchema.IssuedWorkbenchProviderTokenResponse
+  alias Matara.OpenApiSchema.WorkbenchProviderTokenResponse
   alias Matara.WorkbenchProviders
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -14,15 +16,18 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderTokenController do
 
     with tokens when is_list(tokens) <-
            WorkbenchProviders.list_workbench_provider_tokens(scope, provider),
-         do: render(conn, :index, tokens: tokens)
+         do: respond(conn, {:ok, tokens}, :ok, Schemas.array(WorkbenchProviderTokenResponse))
   end
 
   def create(conn, scope, %{id: id}) do
     provider = WorkbenchProviders.get_workbench_provider!(scope, id)
 
-    with {:ok, token} <-
-           WorkbenchProviders.create_workbench_provider_token(scope, provider, conn.body_params),
-         do: conn |> put_status(:created) |> render(:create, token: token)
+    respond(
+      conn,
+      WorkbenchProviders.create_workbench_provider_token(scope, provider, conn.body_params),
+      :created,
+      IssuedWorkbenchProviderTokenResponse
+    )
   end
 
   def open_api_operation(:index) do
@@ -45,7 +50,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderTokenController do
       :issue_workbench_provider_token,
       "IssuedWorkbenchProviderToken",
       [:id],
-      Schemas.object(%{name: Schemas.required_text(200)}),
+      Schemas.object(Map.take(WorkbenchProviderTokenResponse.schema().properties, [:name])),
       status: 201,
       description:
         "Owner only. Issues a new bearer. The provider's other bearers stay valid. " <>

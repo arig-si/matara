@@ -3,19 +3,24 @@ defmodule MataraWeb.Rest.V1.TokenController do
 
   alias Matara.Accounts
   alias Matara.CrossContext
+  alias Matara.OpenApiSchema.IssuedTokenResponse
+  alias Matara.OpenApiSchema.TokenResponse
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
 
   plug :require_json_object
 
   def create(conn, scope, _params) do
-    with {:ok, token} <- Accounts.create_access_token(scope, conn.body_params),
-         do: conn |> put_status(:created) |> render(:create, token: token)
+    respond(
+      conn,
+      Accounts.create_access_token(scope, conn.body_params),
+      :created,
+      IssuedTokenResponse
+    )
   end
 
   def delete(conn, scope, %{id: id}) do
-    with {:ok, token} <- CrossContext.revoke_token(scope, id),
-         do: render(conn, :show, token: token)
+    respond(conn, CrossContext.revoke_token(scope, id), :ok, TokenResponse)
   end
 
   def open_api_operation(:create) do
