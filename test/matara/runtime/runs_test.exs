@@ -57,7 +57,7 @@ defmodule Matara.Runtime.RunsTest do
     supplier = runner(root)
 
     {:ok, work_order, _version} =
-      Work.create_child_work_item(supplier, root, %{
+      create_child_work_item(supplier, root, %{
         "title" => "Packing",
         "request" => "Pack it",
         "budget_nano" => 40,
@@ -68,7 +68,7 @@ defmodule Matara.Runtime.RunsTest do
     packer_runner = runner(child)
 
     {:ok, work_order, _version} =
-      Work.create_child_work_item(packer_runner, child, %{
+      create_child_work_item(packer_runner, child, %{
         "title" => "Wrapping",
         "request" => "Wrap it",
         "budget_nano" => 10,
@@ -192,8 +192,8 @@ defmodule Matara.Runtime.RunsTest do
   end
 
   test "a paused Work Item holds only its own runner", ctx do
-    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
-    {:ok, _, _version} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 40})
+    {:ok, _, _version} = commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = report_spend(ctx.packer, ctx.child, %{"amount_nano" => 40})
     runs = runs(ctx)
 
     assert desired_state(runs, ctx.child) == budget()
@@ -204,12 +204,12 @@ defmodule Matara.Runtime.RunsTest do
       Runtime.report_state(Scope.system(), ctx.grandchild, %{"value" => "running", "run" => 0})
 
     {:ok, _, _version} =
-      Work.cancel_work_item(ctx.packer, ctx.grandchild, %{"reason" => "Not needed"})
+      cancel_work_item(ctx.packer, ctx.grandchild, %{"reason" => "Not needed"})
 
     runs = runs(ctx)
     assert runs[ctx.grandchild].desired_state["value"] == "stopped"
 
-    {:ok, _, _version} = Work.change_budget(ctx.supplier, ctx.child, %{"delta_nano" => 10})
+    {:ok, _, _version} = change_budget(ctx.supplier, ctx.child, %{"delta_nano" => 10})
     assert desired_state(runs(ctx), ctx.child) == running()
   end
 

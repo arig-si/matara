@@ -34,7 +34,7 @@ defmodule Matara.Acceptance.AllocationTest do
     assert {:ok, scope} = CrossContext.authenticate_token(token)
 
     assert {:ok, %{id: child}} =
-             Work.create_child(scope, root, %{
+             create_child(scope, root, %{
                "supplying_station_id" => build,
                "title" => "Open child",
                "request" => "Build",
@@ -48,7 +48,7 @@ defmodule Matara.Acceptance.AllocationTest do
 
     assert to_string(listed) == child
 
-    assert {:ok, _, _version} = Work.report_spend(scope, root, %{"amount_nano" => 1_000_000_000})
+    assert {:ok, _, _version} = report_spend(scope, root, %{"amount_nano" => 1_000_000_000})
 
     assert {:ok,
             %{
@@ -70,9 +70,9 @@ defmodule Matara.Acceptance.AllocationTest do
              Allocation.call("create_work_item", scope, Map.put(args, "budget", Decimal.new("4")))
 
     assert {:error, {:rule, "amount " <> ^refusal}} =
-             Work.act(scope, child, "change_budget", %{"delta_nano" => 4_000_000_000})
+             act(scope, child, "change_budget", %{"delta_nano" => 4_000_000_000})
 
-    assert {:ok, %{state: "cancelled"}} = Work.act(scope, child, "cancel", %{})
+    assert {:ok, %{state: "cancelled"}} = act(scope, child, "cancel", %{})
 
     assert {:ok, message} =
              Allocation.call("create_work_item", scope, Map.put(args, "budget", "4"))

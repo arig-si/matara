@@ -11,7 +11,6 @@ defmodule Matara.Runtime.RunnersTest do
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Runtime.Views.CurrentRun
-  alias Matara.Work
   alias Matara.Work.Views.WorkItem
 
   setup do
@@ -95,7 +94,7 @@ defmodule Matara.Runtime.RunnersTest do
 
     test "leaves an ended Work Item as it was", ctx do
       assert {:ok, _, _version} =
-               Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+               cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
 
       assert {:ok, %CurrentRun{heard: nil}} =
                Runtime.report_heartbeat(Scope.system(), ctx.root, %{"run" => 0})
@@ -131,7 +130,7 @@ defmodule Matara.Runtime.RunnersTest do
 
     test "leaves an ended Work Item unparked", ctx do
       assert {:ok, _, _version} =
-               Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+               cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
 
       assert {:ok, %{parked: nil}} = Runtime.park_runner(Scope.system(), ctx.root)
     end

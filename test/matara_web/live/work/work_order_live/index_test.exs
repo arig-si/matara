@@ -9,7 +9,6 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
   alias Matara.CrossContext
   alias Matara.Repo
   alias Matara.Revisions
-  alias Matara.Work
   alias Matara.Work.Views
   alias Matara.WorkSubscribers
 
@@ -44,7 +43,7 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
 
     review = submit(ctx, ctx.viewer, "Your returned delivery")
 
-    assert {:ok, _} = Work.act(ctx.viewer, cancelled.root_item_id, "cancel", %{})
+    assert {:ok, _} = act(ctx.viewer, cancelled.root_item_id, "cancel", %{})
 
     assert {:ok, _} =
              post_ask(runner(ask), ask.root_item_id, %{
@@ -72,7 +71,7 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
              [review.title, ask.title] ++
                open_titles ++ [other_customer.title, cancelled.title]
 
-    assert {:ok, _} = Work.act(ctx.viewer, review.root_item_id, "accept", %{})
+    assert {:ok, _} = act(ctx.viewer, review.root_item_id, "accept", %{})
     WorkSubscribers.settle(ctx.subscribers)
 
     assert titles(view) ==
@@ -172,7 +171,7 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
   end
 
   defp return_order(%{root_item_id: root}, runner) do
-    assert {:ok, _} = Work.act(runner, root, "commit", %{"understanding" => "Ready"})
-    assert {:ok, _} = Work.act(runner, root, "return", %{"result" => "Delivered"})
+    assert {:ok, _} = act(runner, root, "commit", %{"understanding" => "Ready"})
+    assert {:ok, _} = act(runner, root, "return", %{"result" => "Delivered"})
   end
 end

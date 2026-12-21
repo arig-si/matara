@@ -20,6 +20,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
   def mint_token(conn, scope, %{id: id}) do
     with {:ok, work_order, version} <- Work.assign_worker(scope, id, "runner:#{id}"),
          :ok <- Work.await_attachments(work_order.id, version),
+         :ok <- Work.await_work_items(work_order.id, version),
          {:ok, token} <- Runtime.mint_runner_token(scope, id, conn.body_params) do
       respond(conn, {:ok, token}, :created)
     end

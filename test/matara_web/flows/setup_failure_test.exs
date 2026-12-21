@@ -42,10 +42,10 @@ defmodule MataraWeb.Flows.SetupFailureTest do
       runtime_resource(runtime, :post, "/items/#{root}/runner-token", %{"run" => 1})["token"]
 
     {:ok, lead_scope} = CrossContext.authenticate_token(lead_runner)
-    {:ok, _} = Work.act(lead_scope, root, "commit", %{"understanding" => "Ready"})
+    {:ok, _} = act(lead_scope, root, "commit", %{"understanding" => "Ready"})
 
     {:ok, %{id: child}} =
-      Work.create_child(lead_scope, root, %{
+      create_child(lead_scope, root, %{
         "supplier" => "build",
         "title" => "Configure",
         "request" => "Prepare the feature.",

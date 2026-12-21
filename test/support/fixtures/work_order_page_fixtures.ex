@@ -2,6 +2,7 @@ defmodule Matara.WorkOrderPageFixtures do
   @moduledoc false
 
   import Matara.FloorsFixtures, only: [unique_floor_name: 1]
+  import Matara.WorkFixtures, only: [act: 4, create_child: 3, report_spend: 3]
 
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
@@ -10,7 +11,6 @@ defmodule Matara.WorkOrderPageFixtures do
   alias Matara.CrossContext
   alias Matara.Revisions
   alias Matara.Runtime
-  alias Matara.Work
   alias Matara.WorkSubscribers
 
   def floor_with_stations do
@@ -66,7 +66,7 @@ defmodule Matara.WorkOrderPageFixtures do
   end
 
   def commit(runner, item_id) do
-    {:ok, _item} = Work.act(runner, item_id, "commit", %{"understanding" => "Ready"})
+    {:ok, _item} = act(runner, item_id, "commit", %{"understanding" => "Ready"})
     :ok
   end
 
@@ -79,7 +79,7 @@ defmodule Matara.WorkOrderPageFixtures do
 
   def child(runner, parent_id, attrs \\ %{}) do
     {:ok, child} =
-      Work.create_child(
+      create_child(
         runner,
         parent_id,
         Map.merge(
@@ -98,13 +98,13 @@ defmodule Matara.WorkOrderPageFixtures do
 
   def spend(runner, item_id, nano) do
     {:ok, _, _version} =
-      Work.report_spend(runner, item_id, %{"amount_nano" => nano, "model" => "qa"})
+      report_spend(runner, item_id, %{"amount_nano" => nano, "model" => "qa"})
 
     :ok
   end
 
   def deliver(runner, item_id, result \\ "# Done\n\nIt works.") do
-    {:ok, _item} = Work.act(runner, item_id, "return", %{"result" => result})
+    {:ok, _item} = act(runner, item_id, "return", %{"result" => result})
     :ok
   end
 end

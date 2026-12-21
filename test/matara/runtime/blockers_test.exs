@@ -129,7 +129,7 @@ defmodule Matara.Runtime.BlockersTest do
     {:ok, _} =
       report(ctx, %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"})
 
-    {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Not needed"})
+    {:ok, _, _version} = cancel_work_item(ctx.member, ctx.root, %{"reason" => "Not needed"})
     settle(ctx)
 
     assert open_blockers(ctx) == []
@@ -140,7 +140,7 @@ defmodule Matara.Runtime.BlockersTest do
     {:ok, _} = report(ctx, %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"})
     settle(ctx)
     assert [%Blocker{}] = open_blockers(ctx)
-    {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Not needed"})
+    {:ok, _, _version} = cancel_work_item(ctx.member, ctx.root, %{"reason" => "Not needed"})
 
     version = stream_version(ctx.root)
     order_version = stream_version(ctx.work_order.id)
@@ -348,9 +348,9 @@ defmodule Matara.Runtime.BlockersTest do
     assert {:ok, _} = running(ctx, 0)
 
     assert {:ok, _, _version} =
-             Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
+             commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
 
-    assert {:ok, _, _version} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 100})
+    assert {:ok, _, _version} = report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 100})
 
     settle(ctx)
     assert :ok = Watch.sweep(since(ctx, 3_600), @silence)

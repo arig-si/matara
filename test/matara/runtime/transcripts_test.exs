@@ -11,7 +11,6 @@ defmodule Matara.Runtime.TranscriptsTest do
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Runtime.TranscriptPart
-  alias Matara.Work
 
   @cap 64 * 1024 * 1024
   @cut ~s({"kind":"cut","reason":"transcript over 64 MB"}\n)
@@ -84,10 +83,10 @@ defmodule Matara.Runtime.TranscriptsTest do
 
   defp start_second_attempt(ctx) do
     {:ok, _, _version} =
-      Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "Deliver"})
+      commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "Deliver"})
 
-    {:ok, _, _version} = Work.return_work_item(ctx.supplier, ctx.root, %{"result" => "Done"})
-    {:ok, _, _version} = Work.reject_work_item(ctx.member, ctx.root, %{"reason" => "Again"})
+    {:ok, _, _version} = return_work_item(ctx.supplier, ctx.root, %{"result" => "Done"})
+    {:ok, _, _version} = reject_work_item(ctx.member, ctx.root, %{"reason" => "Again"})
   end
 
   test "appends parts and reads them in order, appending no event", ctx do

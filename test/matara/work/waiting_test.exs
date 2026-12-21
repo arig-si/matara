@@ -7,7 +7,6 @@ defmodule Matara.Work.WaitingTest do
   alias Matara.CrossContext
   alias Matara.Revisions
   alias Matara.Runtime
-  alias Matara.Work
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -40,7 +39,7 @@ defmodule Matara.Work.WaitingTest do
     supplier = worker_scope(root)
 
     {:ok, work_order, _version} =
-      Work.create_child_work_item(supplier, root, %{
+      create_child_work_item(supplier, root, %{
         "title" => "Packing",
         "request" => "Pack it",
         "budget_nano" => 40,

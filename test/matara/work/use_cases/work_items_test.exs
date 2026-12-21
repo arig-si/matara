@@ -112,12 +112,12 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       root = ctx.root
 
       assert {:ok, _, _version} =
-               Work.push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
+               push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
 
       assert %{state: "pushed_back", push_back_count: 1} = view(root)
 
       assert {:ok, _, _version} =
-               Work.amend_work_item(ctx.owner, to_string(root), %{
+               amend_work_item(ctx.owner, to_string(root), %{
                  "reply" => "Home",
                  "title" => "Delivery home"
                })
@@ -125,21 +125,21 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       assert %{state: "in_handoff", title: "Delivery home", push_back_count: 1} = view(root)
 
       assert {:ok, _, _version} =
-               Work.commit_work_item(ctx.supplier, root, %{"understanding" => "I will deliver"})
+               commit_work_item(ctx.supplier, root, %{"understanding" => "I will deliver"})
 
-      assert {:ok, _, _version} = Work.return_work_item(ctx.supplier, root, %{"result" => "Done"})
+      assert {:ok, _, _version} = return_work_item(ctx.supplier, root, %{"result" => "Done"})
       assert %{state: "in_review", returned_attempt: 1} = view(root)
 
       assert {:ok, _, _version} =
-               Work.reject_work_item(ctx.member, root, %{"reason" => "Wrong door"})
+               reject_work_item(ctx.member, root, %{"reason" => "Wrong door"})
 
       assert %{state: "in_work", attempt: 2} = view(root)
 
       assert {:ok, _, _version} =
-               Work.return_work_item(ctx.supplier, root, %{"result" => "Done again"})
+               return_work_item(ctx.supplier, root, %{"result" => "Done again"})
 
       assert {:ok, %WorkOrder{} = work_order, _version} =
-               Work.accept_work_item(ctx.member, root, %{})
+               accept_work_item(ctx.member, root, %{})
 
       assert %{state: :accepted, attempt: 2} = work_order.work_items[root]
 
@@ -175,28 +175,28 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       )
 
       assert {:ok, _, _version} =
-               Work.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "?"})
+               push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "?"})
 
-      assert {:ok, _, _version} = Work.amend_work_item(ctx.member, ctx.root, %{"reply" => "Home"})
+      assert {:ok, _, _version} = amend_work_item(ctx.member, ctx.root, %{"reply" => "Home"})
 
       assert {:error, {:rule, "You have used all 1 rounds of push back" <> _}} =
-               Work.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "?"})
+               push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "?"})
     end
 
     test "returns refusals without appending", ctx do
       assert {:error, {:forbidden, message}} =
-               Work.commit_work_item(ctx.member, ctx.root, %{"understanding" => "Me"})
+               commit_work_item(ctx.member, ctx.root, %{"understanding" => "Me"})
 
       assert message == "Only the Worker of Work Item #{ctx.root} can commit it."
 
-      assert {:error, {:rule, _message}} = Work.accept_work_item(ctx.member, ctx.root, %{})
+      assert {:error, {:rule, _message}} = accept_work_item(ctx.member, ctx.root, %{})
       assert length(stored_events(ctx.submitted)) == 3
       assert %{state: "in_handoff"} = view(ctx.root)
     end
 
     test "returns invalid input before reading the Work Order", ctx do
       assert {:error, %Ecto.Changeset{} = changeset} =
-               Work.reject_work_item(ctx.member, Ids.new_work_item_id(), %{"reason" => ""})
+               reject_work_item(ctx.member, Ids.new_work_item_id(), %{"reason" => ""})
 
       assert %{reason: ["must say what the supplier should change"]} = errors_on(changeset)
     end
@@ -204,12 +204,12 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
     test "is not found for an id that is not a Work Item", ctx do
       for id <- [Ids.new_work_item_id(), Ecto.UUID.generate()] do
         assert {:error, :not_found} =
-                 Work.commit_work_item(ctx.supplier, id, %{"understanding" => "Me"})
+                 commit_work_item(ctx.supplier, id, %{"understanding" => "Me"})
       end
 
       for id <- [ctx.submitted.id, "x"] do
         assert_raise CastError, fn ->
-          Work.commit_work_item(ctx.supplier, id, %{"understanding" => "Me"})
+          commit_work_item(ctx.supplier, id, %{"understanding" => "Me"})
         end
       end
     end
@@ -242,22 +242,22 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       root = ctx.root
 
       {:ok, _, _version} =
-        Work.push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
+        push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
 
       {:ok, _, _version} =
-        Work.amend_work_item(ctx.member, root, %{
+        amend_work_item(ctx.member, root, %{
           "reply" => "Home",
           "request" => "Prepare the delivery at home",
           "acceptance" => "At the door"
         })
 
       {:ok, _, _version} =
-        Work.commit_work_item(ctx.supplier, root, %{"understanding" => "I will"})
+        commit_work_item(ctx.supplier, root, %{"understanding" => "I will"})
 
       {:ok, _} = post_ask(ctx.supplier, root, %{"text" => "Which door?"})
-      {:ok, _, _version} = Work.return_work_item(ctx.supplier, root, %{"result" => "Done"})
-      {:ok, _, _version} = Work.reject_work_item(ctx.member, root, %{"reason" => "Wrong door"})
-      {:ok, _, _version} = Work.cancel_work_item(ctx.member, root, %{"reason" => "Not needed"})
+      {:ok, _, _version} = return_work_item(ctx.supplier, root, %{"result" => "Done"})
+      {:ok, _, _version} = reject_work_item(ctx.member, root, %{"reason" => "Wrong door"})
+      {:ok, _, _version} = cancel_work_item(ctx.member, root, %{"reason" => "Not needed"})
 
       bodies = [
         "Prepare the delivery",
@@ -282,12 +282,12 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       root = ctx.root
 
       {:ok, _, _version} =
-        Work.push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
+        push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
 
       before = Repo.get!(Views.WorkItem, root).request_text_id
 
       {:ok, _, _version} =
-        Work.amend_work_item(ctx.member, root, %{
+        amend_work_item(ctx.member, root, %{
           "reply" => "Home",
           "request" => "Prepare the delivery at home"
         })
@@ -302,10 +302,10 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       root = ctx.root
 
       {:ok, _, _version} =
-        Work.push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
+        push_back_work_item(ctx.supplier, root, %{"reasons" => "Which address?"})
 
       {:ok, _, _version} =
-        Work.amend_work_item(ctx.member, root, %{
+        amend_work_item(ctx.member, root, %{
           "reply" => "Keep it",
           "request" => "Prepare the delivery"
         })
@@ -325,10 +325,10 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
     test "writes no text for a refused command", ctx do
       {:ok, _, _version} =
-        Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
+        commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
 
       assert {:error, {:rule, _}} =
-               Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "Again"})
+               commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "Again"})
 
       refute "Again" in texts(ctx.submitted)
     end
@@ -371,7 +371,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
     test "creates a child for a Station named or given by id, and shows it", ctx do
       assert {:ok, work_order, _version} =
-               Work.create_child_work_item(
+               create_child_work_item(
                  ctx.supplier,
                  to_string(ctx.root),
                  child_attrs(%{"supplier" => "packer"})
@@ -392,7 +392,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
                {ctx.root, ctx.packer.id, ctx.station.id}
 
       assert {:ok, _, _version} =
-               Work.create_child_work_item(
+               create_child_work_item(
                  ctx.supplier,
                  ctx.root,
                  child_attrs(%{"supplying_station_id" => ctx.packer.id})
@@ -403,14 +403,14 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
     test "refuses a Station the parent does not send to", ctx do
       assert {:error, {:rule, "supplier must name a Station you send to" <> _}} =
-               Work.create_child_work_item(
+               create_child_work_item(
                  ctx.supplier,
                  ctx.root,
                  child_attrs(%{"supplier" => "lead"})
                )
 
       assert {:error, :not_found} =
-               Work.create_child_work_item(
+               create_child_work_item(
                  ctx.supplier,
                  ctx.root,
                  child_attrs(%{"supplying_station_id" => Ecto.UUID.generate()})
@@ -421,7 +421,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
     test "takes a child through handoff and review with its parent's runner as customer", ctx do
       {:ok, work_order, _version} =
-        Work.create_child_work_item(
+        create_child_work_item(
           ctx.supplier,
           ctx.root,
           child_attrs(%{"supplier" => "packer"})
@@ -431,20 +431,20 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       child_supplier = worker_scope(child.id)
 
       assert {:ok, _, _version} =
-               Work.commit_work_item(child_supplier, child.id, %{"understanding" => "OK"})
+               commit_work_item(child_supplier, child.id, %{"understanding" => "OK"})
 
       assert {:ok, _, _version} =
-               Work.return_work_item(child_supplier, child.id, %{"result" => "Packed"})
+               return_work_item(child_supplier, child.id, %{"result" => "Packed"})
 
-      assert {:error, {:forbidden, message}} = Work.accept_work_item(ctx.member, child.id, %{})
+      assert {:error, {:forbidden, message}} = accept_work_item(ctx.member, child.id, %{})
       assert message == "Only the customer of Work Item #{child.id} can accept it."
-      assert {:ok, _, _version} = Work.accept_work_item(ctx.supplier, child.id, %{})
+      assert {:ok, _, _version} = accept_work_item(ctx.supplier, child.id, %{})
       assert %{state: "accepted"} = view(child.id)
     end
 
     test "cancels a Work Item and the open ones below it, and shows them cancelled", ctx do
       {:ok, work_order, _version} =
-        Work.create_child_work_item(
+        create_child_work_item(
           ctx.supplier,
           ctx.root,
           child_attrs(%{"supplier" => "packer"})
@@ -453,10 +453,10 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       child = only_child(work_order, ctx.root)
 
       assert {:error, {:forbidden, _}} =
-               Work.cancel_work_item(ctx.supplier, ctx.root, %{"reason" => "Stop"})
+               cancel_work_item(ctx.supplier, ctx.root, %{"reason" => "Stop"})
 
       assert {:ok, work_order, _version} =
-               Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Not needed"})
+               cancel_work_item(ctx.member, ctx.root, %{"reason" => "Not needed"})
 
       assert %{state: "cancelled"} = view(ctx.root)
       assert %{state: "cancelled"} = view(child.id)
@@ -474,7 +474,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       assert stored_work_order(work_order) == work_order
 
       assert {:error, {:rule, "Work Item " <> _}} =
-               Work.cancel_work_item(ctx.member, ctx.root, %{})
+               cancel_work_item(ctx.member, ctx.root, %{})
     end
   end
 
@@ -491,7 +491,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       supplier = worker_scope(root)
 
       {:ok, work_order, _version} =
-        Work.create_child_work_item(supplier, root, %{
+        create_child_work_item(supplier, root, %{
           "title" => "Packing",
           "request" => "Pack it",
           "budget_nano" => 40,
@@ -511,13 +511,13 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
     test "counts spend up the tree, pauses at the budget and resumes when it is raised", ctx do
       assert {:ok, _, _version} =
-               Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+               commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
       assert {:error, {:forbidden, _}} =
-               Work.report_spend(ctx.supplier, ctx.child, %{"amount_nano" => 5})
+               report_spend(ctx.supplier, ctx.child, %{"amount_nano" => 5})
 
       assert {:ok, _, _version} =
-               Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 40, "model" => "m"})
+               report_spend(ctx.packer, ctx.child, %{"amount_nano" => 40, "model" => "m"})
 
       assert %{state: "paused", spent_nano: 40, own_spend_nano: 40, budget_nano: 40} =
                view(ctx.child)
@@ -525,18 +525,18 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       assert %{state: "in_handoff", spent_nano: 40, own_spend_nano: 0} = view(ctx.root)
 
       assert {:error, {:rule, "A Station can only add budget to a child item."}} =
-               Work.change_budget(ctx.supplier, ctx.child, %{"delta_nano" => -1})
+               change_budget(ctx.supplier, ctx.child, %{"delta_nano" => -1})
 
       assert {:error, {:forbidden, _}} =
-               Work.change_budget(ctx.packer, ctx.child, %{"delta_nano" => 1})
+               change_budget(ctx.packer, ctx.child, %{"delta_nano" => 1})
 
       assert {:ok, _, _version} =
-               Work.change_budget(ctx.supplier, ctx.child, %{"delta_nano" => 10})
+               change_budget(ctx.supplier, ctx.child, %{"delta_nano" => 10})
 
       assert %{state: "in_work", budget_nano: 50} = view(ctx.child)
 
       assert {:ok, work_order, _version} =
-               Work.change_budget(ctx.member, ctx.root, %{"delta_nano" => -10})
+               change_budget(ctx.member, ctx.root, %{"delta_nano" => -10})
 
       assert %{budget_nano: 90} = view(ctx.root)
 
@@ -592,7 +592,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
     child = fn title, budget ->
       {:ok, work_order, _version} =
-        Work.create_child_work_item(supplier, root, %{
+        create_child_work_item(supplier, root, %{
           "title" => title,
           "request" => "Pack it",
           "budget_nano" => budget,
@@ -676,12 +676,12 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       assert root.state_changed_at == root.created_at
 
       {:ok, _, _version} =
-        Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
+        commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
 
       {:ok, %{data: [root | _]}} = Work.list_work_items(ctx.member, ctx.work_order_id, %{})
       assert DateTime.after?(root.state_changed_at, root.created_at)
 
-      {:ok, _, _version} = Work.change_budget(ctx.member, ctx.root, %{"delta_nano" => 10})
+      {:ok, _, _version} = change_budget(ctx.member, ctx.root, %{"delta_nano" => 10})
 
       {:ok, %{data: [after_budget | _]}} =
         Work.list_work_items(ctx.member, ctx.work_order_id, %{})
@@ -736,9 +736,9 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
     test "gives a runner the allocation of its budget", ctx do
       {:ok, _, _version} =
-        Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 15})
+        report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 15})
 
-      {:ok, _, _version} = Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 5})
+      {:ok, _, _version} = report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 5})
 
       assert {:ok, %{allocation: allocation}} = Work.fetch_budget(ctx.supplier, ctx.root)
 
@@ -751,7 +751,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
     end
 
     test "leaves out what an ended child held", ctx do
-      {:ok, _, _version} = Work.cancel_work_item(ctx.supplier, ctx.wrapping, %{"reason" => "No"})
+      {:ok, _, _version} = cancel_work_item(ctx.supplier, ctx.wrapping, %{"reason" => "No"})
 
       assert {:ok, %{allocation: %{held_nano: 40, unallocated_nano: 60}}} =
                Work.fetch_budget(ctx.supplier, ctx.root)
@@ -759,7 +759,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
     test "a child that spent more than its budget holds nothing", ctx do
       {:ok, _, _version} =
-        Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 50})
+        report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 50})
 
       assert {:ok, %{allocation: %{spent_nano: 50, held_nano: 20, unallocated_nano: 30}}} =
                Work.fetch_budget(ctx.supplier, ctx.root)
@@ -767,10 +767,10 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
     test "gives the allocation and each child with its supplier", ctx do
       {:ok, _, _version} =
-        Work.report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 15})
+        report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 15})
 
       {:ok, _, _version} =
-        Work.commit_work_item(ctx.packing_supplier, ctx.packing, %{"understanding" => "Ok"})
+        commit_work_item(ctx.packing_supplier, ctx.packing, %{"understanding" => "Ok"})
 
       assert {:ok, %{allocation: allocation, children: [packing, wrapping]}} =
                Work.fetch_budget(ctx.supplier, ctx.root)
@@ -810,12 +810,12 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       stranger = stranger()
 
       assert {:error, {:forbidden, message}} =
-               Work.commit_work_item(stranger, ctx.root, %{"understanding" => "Mine"})
+               commit_work_item(stranger, ctx.root, %{"understanding" => "Mine"})
 
       assert message == "Only the Worker of Work Item #{ctx.root} can commit it."
 
       assert {:error, {:forbidden, _}} =
-               Work.create_child_work_item(stranger, ctx.root, %{
+               create_child_work_item(stranger, ctx.root, %{
                  "title" => "Mine",
                  "request" => "Mine",
                  "budget_nano" => 1,
@@ -823,7 +823,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
                })
 
       assert {:error, :not_found} =
-               Work.commit_work_item(ctx.supplier, missing_work_item_id(), %{
+               commit_work_item(ctx.supplier, missing_work_item_id(), %{
                  "understanding" => "Mine"
                })
     end
@@ -875,13 +875,13 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       assert {:ok, runner} = authenticate_token(token)
 
       assert {:error, {:forbidden, _}} =
-               Work.act(customer, root, "commit", %{"understanding" => "Ready"})
+               act(customer, root, "commit", %{"understanding" => "Ready"})
 
       assert {:ok, %{state: "pushed_back", push_back_count: 1}} =
-               Work.act(runner, root, "push_back", %{"reasons" => "Please clarify"})
+               act(runner, root, "push_back", %{"reasons" => "Please clarify"})
 
       assert {:ok, child} =
-               Work.create_child(runner, root, %{
+               create_child(runner, root, %{
                  "supplying_station_id" => helper.id,
                  "title" => "Investigate",
                  "request" => "Check the inputs",
@@ -889,12 +889,12 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
                })
 
       assert {:ok, %{state: "in_handoff", push_back_count: 1}} =
-               Work.act(customer, root, "amend", %{"reply" => "Updated", "request" => "Deliver"})
+               act(customer, root, "amend", %{"reply" => "Updated", "request" => "Deliver"})
 
-      assert {:ok, _} = Work.act(runner, root, "commit", %{"understanding" => "Ready"})
+      assert {:ok, _} = act(runner, root, "commit", %{"understanding" => "Ready"})
 
       assert {:ok, _, _version} =
-               Work.report_spend(runner, root, %{
+               report_spend(runner, root, %{
                  "amount_nano" => 100,
                  "input_tokens" => 3,
                  "model" => "example-model"
@@ -908,7 +908,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       assert %{state: "in_handoff"} = item(customer, child.id)
 
       assert {:ok, %{state: "in_work"}} =
-               Work.act(customer, root, "change_budget", %{"delta_nano" => 1})
+               act(customer, root, "change_budget", %{"delta_nano" => 1})
 
       assert {:ok, %{session: %{"status" => "gave_up"}}} =
                Runtime.report_session(Scope.system(), root, %{
@@ -928,7 +928,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       attachment = %{"label" => "Result", "url" => "https://example.com/result"}
 
       assert {:ok, _} =
-               Work.act(runner, root, "return", %{
+               act(runner, root, "return", %{
                  "result" => "Delivered",
                  "attachments" => [attachment]
                })
@@ -943,7 +943,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
                %{kind: "returned", attempt: 1, label: "Result", url: "https://example.com/result"}
              ] = Enum.sort_by(attachments, & &1.kind)
 
-      assert {:ok, _} = Work.act(customer, root, "reject", %{"reason" => "One more pass"})
+      assert {:ok, _} = act(customer, root, "reject", %{"reason" => "One more pass"})
 
       assert %{
                state: "in_work",
@@ -960,8 +960,8 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
       assert %{detail: %{"attempt" => 1}, reason_text: %{body: "One more pass"}} = rejection
 
-      assert {:ok, _} = Work.act(runner, root, "return", %{"result" => "Delivered again"})
-      assert {:ok, %{state: "accepted"}} = Work.act(customer, root, "accept", %{})
+      assert {:ok, _} = act(runner, root, "return", %{"result" => "Delivered again"})
+      assert {:ok, %{state: "accepted"}} = act(customer, root, "accept", %{})
       assert %{state: "in_handoff"} = item(customer, child.id)
       assert %{state: "accepted"} = item(customer, root)
     end
@@ -982,17 +982,17 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       }
 
       assert {:error, {:rule, "attachments[0].file_sha256 must be" <> _}} =
-               Work.create_child_work_item(
+               create_child_work_item(
                  supplier,
                  root,
                  Map.put(child, "attachments", [%{"label" => "X", "file_sha256" => ctx.other}])
                )
 
       assert {:error, %Ecto.Changeset{}} =
-               Work.create_child_work_item(supplier, root, Map.put(child, "attachments", "x"))
+               create_child_work_item(supplier, root, Map.put(child, "attachments", "x"))
 
       assert {:ok, work_order, _version} =
-               Work.create_child_work_item(
+               create_child_work_item(
                  supplier,
                  root,
                  Map.put(child, "attachments", [
@@ -1010,7 +1010,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
     test "a supplier returns what it can read, and keeps reading it after a rejection", ctx do
       {work_order, root, supplier} = submit_attached(ctx)
-      {:ok, _, _version} = Work.commit_work_item(supplier, root, %{"understanding" => "I will"})
+      {:ok, _, _version} = commit_work_item(supplier, root, %{"understanding" => "I will"})
 
       returned = %{
         "result" => "Done",
@@ -1021,20 +1021,20 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       }
 
       assert {:error, {:rule, "attachments[0].file_sha256 must be" <> _}} =
-               Work.return_work_item(supplier, root, %{
+               return_work_item(supplier, root, %{
                  "result" => "Done",
                  "attachments" => [%{"label" => "X", "file_sha256" => ctx.other}]
                })
 
-      assert {:ok, _, _version} = Work.return_work_item(supplier, root, returned)
+      assert {:ok, _, _version} = return_work_item(supplier, root, returned)
 
       assert %WorkItemReturned{attachments: [%{file_sha256: input}, %{url: url}]} =
                List.last(stored_events(work_order))
 
       assert {input, url} == {ctx.input, "https://example.com/photo"}
 
-      {:ok, _, _version} = Work.reject_work_item(ctx.member, root, %{"reason" => "Again"})
-      assert {:ok, _, _version} = Work.return_work_item(supplier, root, returned)
+      {:ok, _, _version} = reject_work_item(ctx.member, root, %{"reason" => "Again"})
+      assert {:ok, _, _version} = return_work_item(supplier, root, returned)
       WorkSubscribers.settle(ctx.subscribers)
 
       assert [

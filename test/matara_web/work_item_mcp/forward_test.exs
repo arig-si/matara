@@ -4,7 +4,6 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
   import Matara.AcceptanceFixtures
 
   alias Matara.CrossContext
-  alias Matara.Work
 
   @secret "Bearer crm-fixture-credential"
   @protocol "2025-11-25"
@@ -100,7 +99,7 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
     {:ok, scope} = CrossContext.authenticate_token(ctx.runner)
 
     {:ok, %{id: peer}} =
-      Work.create_child(scope, ctx.id, %{
+      create_child(scope, ctx.id, %{
         "supplier" => "peer",
         "title" => "Peer",
         "request" => "Handle the peer item.",
@@ -388,13 +387,13 @@ defmodule MataraWeb.WorkItemMcp.ForwardTest do
 
   test "accepting a returned Work Item aborts an already-started stream", ctx do
     {:ok, scope} = CrossContext.authenticate_token(ctx.runner)
-    {:ok, _} = Work.act(scope, ctx.id, "commit", %{"understanding" => "Ready"})
+    {:ok, _} = act(scope, ctx.id, "commit", %{"understanding" => "Ready"})
     client = open_stream(ctx, "cancel=yes")
 
     try do
       assert {:ok, "HTTP/1.1 200 " <> _} = :gen_tcp.recv(client, 0, 2_000)
       assert_receive :waiting_for_disconnect, 2_000
-      {:ok, _} = Work.act(scope, ctx.id, "return", %{"result" => "Done"})
+      {:ok, _} = act(scope, ctx.id, "return", %{"result" => "Done"})
       resource(ctx.owner, :post, "/items/#{ctx.id}/accept", %{})
       Matara.WorkSubscribers.settle(ctx.subscribers)
 

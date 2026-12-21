@@ -71,7 +71,6 @@ defmodule Matara.Work do
   defdelegate accept_work_item(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
   defdelegate reject_work_item(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
   defdelegate cancel_work_item(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
-  defdelegate create_child(scope, parent_id, attrs), to: UseCases.WorkItems
   defdelegate create_child_work_item(scope, parent_id, attrs, opts \\ []), to: UseCases.WorkItems
   defdelegate report_spend(scope, work_item_id, attrs, opts \\ []), to: UseCases.WorkItems
   defdelegate assign_worker(scope, work_item_id, worker), to: UseCases.WorkItems
@@ -95,6 +94,7 @@ defmodule Matara.Work do
   defdelegate post_ask(scope, work_item_id, attrs), to: UseCases.Asks
   defdelegate fetch_ask(scope, ask_id), to: UseCases.Asks
   defdelegate await_asks(work_order_id, version), to: UseCases.Subscriptions
+  defdelegate await_work_items(work_order_id, version), to: UseCases.Subscriptions
   defdelegate await_work_orders(work_order_id, version), to: UseCases.Subscriptions
   defdelegate answer_ask(scope, ask_id, attrs, opts \\ []), to: UseCases.Asks
 
@@ -120,4 +120,5 @@ defmodule Matara.Work do
   defdelegate decode_event(recorded_event), to: Matara.Work.Codec, as: :decode
   defdelegate parse_ask_id(id), to: Ids
   defdelegate new_ask_id, to: Ids
+  defdelegate new_work_item_id, to: Ids
 end

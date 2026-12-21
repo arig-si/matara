@@ -1,7 +1,6 @@
 defmodule MataraWeb.CustomerMcp.Tools.AmendWorkOrderTest do
   use MataraWeb.CustomerMcpCase, async: true
 
-  alias Matara.Work
   alias MataraWeb.CustomerMcp.Tools.AmendWorkOrder
 
   test "replies to a push-back on the root Work Item" do
@@ -9,7 +8,7 @@ defmodule MataraWeb.CustomerMcp.Tools.AmendWorkOrderTest do
     %{id: id, root_item_id: root_item_id} = work_order_fixture(customer)
 
     assert {:ok, _work_item} =
-             Work.act(worker_scope(root_item_id), root_item_id, "push_back", %{
+             act(worker_scope(root_item_id), root_item_id, "push_back", %{
                "reasons" => "Clarify the request."
              })
 
