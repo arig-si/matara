@@ -43,7 +43,7 @@ defmodule Matara.Runtime.RunnerViewTest do
     packer = station.(%{"name" => "packer"})
 
     {:ok, submitted, _version} =
-      Work.submit_work_order(member, %{
+      submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
         "request" => "Prepare the delivery",
@@ -191,7 +191,7 @@ defmodule Matara.Runtime.RunnerViewTest do
         })
 
       {:ok, submitted, _version} =
-        Work.submit_work_order(ctx.member, %{
+        submit_work_order(ctx.member, %{
           "floor_id" => floor.id,
           "title" => "Launch",
           "request" => "Run the task.",

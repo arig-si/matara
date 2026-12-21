@@ -9,7 +9,6 @@ defmodule Matara.Floors.UseCases.SecretsTest do
   alias Matara.Floors
   alias Matara.Floors.Secret
   alias Matara.Revisions
-  alias Matara.Work
 
   @crm_token %{"secret" => "crm-token"}
 
@@ -162,7 +161,7 @@ defmodule Matara.Floors.UseCases.SecretsTest do
       "budget_nano" => 100
     }
 
-    {:ok, %{root_work_item_id: item}, _version} = Work.submit_work_order(member, order)
+    {:ok, %{root_work_item_id: item}, _version} = submit_work_order(member, order)
 
     {:ok, %{token: token}} =
       mint_worker_token(to_string(item))

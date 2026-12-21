@@ -140,7 +140,7 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
 
   defp submit(ctx, scope, title, attrs \\ %{}) do
     assert {:ok, work_order, _version} =
-             Work.submit_work_order(
+             submit_work_order(
                scope,
                Map.merge(
                  %{

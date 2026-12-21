@@ -14,6 +14,9 @@ defmodule Matara.Work.UseCases.Subscriptions do
   def await_blockers(work_order_id, version),
     do: await(Projections.Blockers.projection(), work_order_id, version)
 
+  def await_work_orders(work_order_id, version),
+    do: await(Projections.WorkOrders.projection(), work_order_id, version)
+
   defp await(projection, work_order_id, version) do
     cond do
       Environment.sandbox?() -> EventStore.run_in_sandbox(projection)

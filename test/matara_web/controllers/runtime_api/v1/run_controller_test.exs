@@ -7,7 +7,6 @@ defmodule MataraWeb.RuntimeApi.V1.RunControllerTest do
   alias Matara.CrossContext
   alias Matara.Repo
   alias Matara.Runtime
-  alias Matara.Work
   alias Matara.Work.Views.WorkItem
   alias Matara.WorkSubscribers
 
@@ -19,7 +18,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunControllerTest do
     test "lists the runs of a floor", %{conn: conn, scope: scope} do
       subscribers = WorkSubscribers.start()
       floor = floor_fixture()
-      {:ok, work_order, _version} = Work.submit_work_order(scope, order_attrs(floor))
+      {:ok, work_order, _version} = submit_work_order(scope, order_attrs(floor))
 
       item = to_string(work_order.root_work_item_id)
       WorkSubscribers.settle(subscribers)

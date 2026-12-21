@@ -8,7 +8,6 @@ defmodule Matara.Revisions.ContentsTest do
   alias Matara.CrossContext
   alias Matara.Floors
   alias Matara.Revisions
-  alias Matara.Work
   alias Matara.WorkSubscribers
 
   setup do
@@ -114,7 +113,7 @@ defmodule Matara.Revisions.ContentsTest do
              ByID.update_group(ctx.scope, group.id, %{"root_station_id" => station.id})
 
     assert {:ok, _, _version} =
-             Work.submit_work_order(ctx.scope, %{
+             submit_work_order(ctx.scope, %{
                "floor_id" => floor.id,
                "title" => "Freeze it",
                "request" => "Deliver it",
