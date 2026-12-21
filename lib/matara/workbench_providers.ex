@@ -9,7 +9,9 @@ defmodule Matara.WorkbenchProviders do
   alias Matara.Access.Tokens
   alias Matara.Input
   alias Matara.Repo
+  alias Matara.WorkbenchProviders.Calls
   alias Matara.WorkbenchProviders.Connections
+  alias Matara.WorkbenchProviders.Events
   alias Matara.WorkbenchProviders.WorkbenchProvider
   alias Matara.WorkbenchProviders.WorkbenchProviderPrincipal
   alias Matara.WorkbenchProviders.WorkbenchProviderToken
@@ -39,8 +41,48 @@ defmodule Matara.WorkbenchProviders do
   def subscribe_to_workbench_provider_deletion(id),
     do: Phoenix.PubSub.subscribe(Matara.PubSub, topic(id))
 
-  defdelegate connect_workbench_provider(id), to: Connections, as: :register
-  defdelegate disconnect_workbench_provider(id), to: Connections, as: :unregister
+  def connect_workbench_provider(id) do
+    :ok = Connections.register(id)
+    Events.publish(id, :connected)
+    :ok
+  end
+
+  def disconnect_workbench_provider(id) do
+    if Connections.unregister(id) == :unregistered, do: Events.publish(id, :disconnected)
+    :ok
+  end
+
+  defdelegate subscribe_to_workbench_provider(id), to: Events, as: :subscribe
+  defdelegate subscribe_to_workbench_providers(), to: Events, as: :subscribe_to_all
+  defdelegate publish_workbench_provider_event(id, event), to: Events, as: :publish
+
+  def list_connected_offers do
+    Map.new(Connections.all(), fn {id, _pid} ->
+      case Calls.read_offers(id) do
+        {:ok, offers} -> {id, offers}
+        {:error, _} -> {id, []}
+      end
+    end)
+  end
+
+  def list_offers(id), do: Calls.read_offers(id)
+
+  def create_workbench(id, workbench_id, offer, opts \\ []),
+    do: Calls.call(id, {:create_workbench, workbench_id, offer}, opts)
+
+  def list_workbenches(id, opts \\ []), do: Calls.call(id, :list_workbenches, opts)
+
+  def destroy_workbench(id, workbench_id, opts \\ []),
+    do: Calls.call(id, {:destroy_workbench, workbench_id}, opts)
+
+  def start_agent(id, workbench_id, harness, opts \\ []),
+    do: Calls.call(id, {:start_agent, workbench_id, harness}, opts)
+
+  def attach_agent(id, workbench_id, last_received, opts \\ []),
+    do: Calls.call(id, {:attach_agent, workbench_id, last_received}, opts)
+
+  def send_agent_message(id, workbench_id, seq, message),
+    do: Calls.notify(id, {:agent_message, workbench_id, seq, message})
 
   def list_workbench_providers(scope) do
     with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope) do
