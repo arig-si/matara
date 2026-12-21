@@ -15,9 +15,4 @@ defmodule MataraWeb.WorkItemMcp.Tools.StationsTest do
     assert Map.has_key?(station, "id")
     refute Map.has_key?(station, "load")
   end
-
-  test "answers unauthenticated for a scope without a token", ctx do
-    assert {:error, %{"code" => "unauthenticated"}} =
-             call_tool(Stations, unauthenticated_scope(ctx), %{})
-  end
 end

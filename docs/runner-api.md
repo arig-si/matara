@@ -440,7 +440,7 @@ Work Item's budget and the Work Items it created, `stations` with
 `create_repository` and `repositories` with Repositories and their `clone_url`.
 `inbox` answers with text. A refusal sets `isError` and answers `code`
 (`forbidden`, `not_found`, `conflict`, `rule`, `invalid_input`,
-`unauthenticated` or `internal_error`), `message` and, for `invalid_input`,
+or `internal_error`), `message` and, for `invalid_input`,
 `fields`.
 
 During a budget pause, the runner can read its Work Item, Work Order,

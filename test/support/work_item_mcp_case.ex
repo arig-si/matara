@@ -83,8 +83,6 @@ defmodule MataraWeb.WorkItemMcpCase do
     scope
   end
 
-  def unauthenticated_scope(%{item_id: item_id}), do: WorkFixtures.worker_scope(item_id)
-
   def call_tool(tool, scope, args) do
     assert {:ok, params} = tool.mcp_schema(args)
     assert {:reply, response, _frame} = tool.execute(params, Frame.new(%{current_scope: scope}))

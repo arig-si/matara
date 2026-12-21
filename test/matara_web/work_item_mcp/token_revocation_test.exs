@@ -1,4 +1,4 @@
-defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
+defmodule MataraWeb.WorkItemMcp.TokenRevocationTest do
   use MataraWeb.ConnCase, async: false
 
   import Matara.AcceptanceFixtures,
@@ -10,16 +10,14 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
       runtime_resource: 4
     ]
 
-  alias Anubis.Server.Frame
   alias Matara.Accounts
   alias Matara.CrossContext
-  alias MataraWeb.WorkItemMcp.Tools.WorkItem
 
   @protocol "2025-11-25"
 
   setup do
     {user, owner} = owner_fixture()
-    %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Scope refresh"})
+    %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Token revocation"})
     [%{"id" => revision}] = resource(owner, :get, "/floors/#{floor}/revisions")
     [%{"id" => group}] = resource(owner, :get, "/revisions/#{revision}/station-groups")
     attrs = %{"group_id" => group, "prompt" => "Do the work.", "name" => "lead"}
@@ -29,7 +27,7 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
     %{"root_work_item_id" => item} =
       resource(owner, :post, "/orders", %{
         "floor_id" => floor,
-        "title" => "Scope refresh",
+        "title" => "Token revocation",
         "request" => "Deliver the change.",
         "budget_nano" => 1_000_000_000
       })
@@ -41,12 +39,12 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
 
     {:ok, scope} = CrossContext.authenticate_token(runner)
 
-    %{item: item, runner: runner, scope: scope, owner: Accounts.scope_for_user(user)}
+    %{runner: runner, scope: scope, owner: Accounts.scope_for_user(user)}
   end
 
   test "an open session refuses the next tool call after its runner token is revoked", ctx do
     path = "/worker/v1/mcp"
-    client = %{"name" => "scope-refresh", "version" => "1"}
+    client = %{"name" => "token-revocation", "version" => "1"}
     init = %{"protocolVersion" => @protocol, "capabilities" => %{}, "clientInfo" => client}
     initialized = rpc(mcp_conn(ctx.runner), path, "initialize", init)
     assert [session] = get_resp_header(initialized, "mcp-session-id")
@@ -66,17 +64,6 @@ defmodule MataraWeb.WorkItemMcp.ScopeRefreshTest do
     assert {:ok, _token} = CrossContext.revoke_token(ctx.owner, ctx.scope.token_id)
 
     assert response(rpc(conn, path, "tools/call", params), 401)
-  end
-
-  test "a tool call with a kept scope whose runner token is revoked answers unauthenticated",
-       ctx do
-    frame = Frame.new(%{current_scope: ctx.scope})
-    assert {:reply, %{isError: false}, _frame} = WorkItem.execute(%{}, frame)
-
-    assert {:ok, _token} = CrossContext.revoke_token(ctx.owner, ctx.scope.token_id)
-
-    assert {:reply, %{isError: true, structured_content: %{code: :unauthenticated}}, _frame} =
-             WorkItem.execute(%{}, frame)
   end
 
   defp mcp_conn(token) do

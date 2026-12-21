@@ -14,9 +14,4 @@ defmodule MataraWeb.WorkItemMcp.Tools.RepositoriesTest do
     assert {:ok, %{"data" => [%{"name" => "app", "deliverable" => false, "clone_url" => _}]}} =
              call_tool(Repositories, ctx.supplier, %{})
   end
-
-  test "answers unauthenticated for a scope without a token", ctx do
-    assert {:error, %{"code" => "unauthenticated"}} =
-             call_tool(Repositories, unauthenticated_scope(ctx), %{})
-  end
 end
