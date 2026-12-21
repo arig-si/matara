@@ -151,31 +151,31 @@ The server asks the provider to provide an agent of a Harness for a Workbench:
 {"jsonrpc":"2.0","id":8,"result":{}}
 ```
 
-Whether the agent is a process inside the Workbench or something the provider runs itself is the provider's business. A provider that can't supply the Harness answers with an error.
+Whether the agent is a process inside the Workbench or something the provider runs itself is the provider's business. A provider that can't supply the Harness answers with an error. A second `agent/start` for a Workbench that already has an agent succeeds and starts nothing.
 
 ### `agent/attach`
 
 The server opens the agent's ACP stream:
 
 ```json
-{"jsonrpc":"2.0","id":5,"method":"agent/attach","params":{"workbenchId":"wb_01h455vb4pex5vsknk084sn02q","lastOutput":0}}
-{"jsonrpc":"2.0","id":5,"result":{"lastInput":0}}
+{"jsonrpc":"2.0","id":5,"method":"agent/attach","params":{"workbenchId":"wb_01h455vb4pex5vsknk084sn02q","lastReceived":0}}
+{"jsonrpc":"2.0","id":5,"result":{"lastReceived":0}}
 ```
 
-Nothing flows until the server sends `agent/attach`. `lastOutput` is the last output line the server received. `lastInput` in the answer is the last input line the provider received. Each side then sends from the next number. The first attach uses 0.
+Nothing flows until the server sends `agent/attach`. Each side says the last message number it received: `lastReceived` in the request is the last `client/message` the server received, and in the answer the last `agent/message` the provider received. Each side then sends from the next number. The first attach uses 0.
 
-`agent/attach` fails when a line the server needs is gone or the agent no longer exists.
+`agent/attach` fails when a message the server needs is gone or the agent no longer exists.
 
-### `agent/input`, `agent/output`
+### `agent/message`, `client/message`
 
-The agent's ACP lines travel as notifications, one line each, numbered from 1 in each direction: `agent/input` from the server to the provider, `agent/output` from the provider to the server.
+The agent's ACP messages travel as notifications, numbered from 1 in each direction. `agent/message` is a message for the agent, sent by the server. `client/message` is a message for the client, sent by the provider on the agent's behalf. The client is the ACP client: the party that talks to the agent.
 
 ```json
-{"jsonrpc":"2.0","method":"agent/input","params":{"workbenchId":"wb_…","seq":1,"line":"{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",…}"}}
-{"jsonrpc":"2.0","method":"agent/output","params":{"workbenchId":"wb_…","seq":1,"line":"{\"jsonrpc\":\"2.0\",\"id\":0,\"result\":{…}}"}}
+{"jsonrpc":"2.0","method":"agent/message","params":{"workbenchId":"wb_…","seq":1,"message":"{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",…}"}}
+{"jsonrpc":"2.0","method":"client/message","params":{"workbenchId":"wb_…","seq":1,"message":"{\"jsonrpc\":\"2.0\",\"id\":0,\"result\":{…}}"}}
 ```
 
-`line` is a string the provider doesn't read.
+`message` is a string the provider doesn't read. A provider ignores an `agent/message` for a Workbench that has no agent.
 
 ### `agent/exited`
 
@@ -189,7 +189,7 @@ The provider says when the agent ended:
 
 ## After a dropped connection
 
-Workbenches and agents outlive a dropped connection. The provider keeps a bounded amount of undelivered output. After connecting and `initialize` again, the server sends `offers/list`, `workbench/list`, and `agent/attach` for each agent it keeps.
+Workbenches and agents outlive a dropped connection. The provider keeps a bounded amount of undelivered messages. After connecting and `initialize` again, the server sends `offers/list`, `workbench/list`, and `agent/attach` for each agent it keeps.
 
 ## Not in the protocol
 
@@ -212,7 +212,7 @@ Workbenches and agents outlive a dropped connection. The provider keeps a bounde
 | `-32003` | Unsupported Harness | `agent/start` named a Harness the provider cannot supply. |
 | `-32004` | Unknown Workbench | `agent/start` or `agent/attach` named a Workbench the provider does not know. |
 | `-32005` | Unknown agent | `agent/attach` named a Workbench whose agent no longer exists. |
-| `-32006` | Output gone | `agent/attach` needs an output line the provider no longer keeps. |
+| `-32006` | Messages gone | `agent/attach` needs a message the provider no longer keeps. |
 
 An error does not close the connection, except "Unsupported protocol version".
 
