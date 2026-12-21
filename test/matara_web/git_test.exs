@@ -150,7 +150,7 @@ defmodule MataraWeb.GitTest do
     {:ok, scope} = CrossContext.authenticate_token(ctx.runner)
     {:ok, _} = act(scope, ctx.item, "commit", %{"understanding" => "Ready"})
     {:ok, _} = act(scope, ctx.item, "return", %{"result" => "Built"})
-    [Projections.Attachments.projection()] |> WorkSubscribers.start() |> WorkSubscribers.settle()
+    WorkSubscribers.run([Projections.Attachments.projection()])
 
     assert %{"returned_attachments" => [%{"label" => "app.bundle", "file_sha256" => sha}]} =
              resource(ctx.owner, :get, "/items/#{ctx.item}")

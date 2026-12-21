@@ -15,7 +15,7 @@ defmodule MataraWeb.RuntimeApi.V1.WakeControllerTest do
   setup %{runner: runner} do
     {url, headers} = wake_url(runner)
     {:ok, scope} = CrossContext.authenticate_token(runner)
-    %{subscribers: WorkSubscribers.start(), url: url, headers: headers, runner_scope: scope}
+    %{subscribers: WorkSubscribers.all(), url: url, headers: headers, runner_scope: scope}
   end
 
   describe "show" do
@@ -72,6 +72,6 @@ defmodule MataraWeb.RuntimeApi.V1.WakeControllerTest do
 
   defp act_and_settle(ctx, scope, action, attrs) do
     assert {:ok, _} = act(scope, ctx.item, action, attrs)
-    WorkSubscribers.settle(ctx.subscribers)
+    WorkSubscribers.run(ctx.subscribers)
   end
 end

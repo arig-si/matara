@@ -44,7 +44,7 @@ defmodule Matara.Runtime.BlockersTest do
     root = to_string(work_order.root_work_item_id)
 
     %{
-      subscribers: WorkSubscribers.start(),
+      subscribers: WorkSubscribers.all(),
       owner: owner,
       member: member,
       work_order: work_order,
@@ -69,7 +69,7 @@ defmodule Matara.Runtime.BlockersTest do
     DateTime.shift(at, second: seconds)
   end
 
-  defp settle(ctx), do: WorkSubscribers.settle(ctx.subscribers)
+  defp settle(ctx), do: WorkSubscribers.run(ctx.subscribers)
 
   defp open_blockers(ctx), do: Repo.all(Blocker.open(where(Blocker, work_item_id: ^ctx.root)))
 
@@ -145,10 +145,7 @@ defmodule Matara.Runtime.BlockersTest do
     version = stream_version(ctx.root)
     order_version = stream_version(ctx.work_order.id)
 
-    [Matara.Runtime.EventHandlers.RaisedBlockers.event_handler()]
-    |> WorkSubscribers.start()
-    |> WorkSubscribers.settle()
-
+    WorkSubscribers.run([Matara.Runtime.EventHandlers.RaisedBlockers.event_handler()])
     assert stream_version(ctx.root) == version
     assert stream_version(ctx.work_order.id) == order_version
   end
@@ -184,10 +181,7 @@ defmodule Matara.Runtime.BlockersTest do
 
     version = stream_version(ctx.root)
 
-    [Matara.Runtime.EventHandlers.ClearedBlockers.event_handler()]
-    |> WorkSubscribers.start()
-    |> WorkSubscribers.settle()
-
+    WorkSubscribers.run([Matara.Runtime.EventHandlers.ClearedBlockers.event_handler()])
     assert stream_version(ctx.root) == version
 
     assert %WorkItemRuns{blocker: nil, run: 2} =
@@ -293,7 +287,7 @@ defmodule Matara.Runtime.BlockersTest do
     settle(ctx)
     cleared = Repo.reload!(blocker)
 
-    [Projections.Blockers.projection()] |> WorkSubscribers.start() |> WorkSubscribers.settle()
+    WorkSubscribers.run([Projections.Blockers.projection()])
 
     assert Repo.reload!(blocker) == cleared
   end

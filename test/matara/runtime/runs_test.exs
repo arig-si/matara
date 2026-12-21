@@ -6,7 +6,6 @@ defmodule Matara.Runtime.RunsTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.EventStore
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Runtime.Views.Run
@@ -78,30 +77,17 @@ defmodule Matara.Runtime.RunsTest do
     {:ok, child_id} = Matara.Ids.parse_work_item_id(child)
     grandchild = to_string(hd(work_order.work_items[child_id].child_ids))
 
-    subscribers =
-      for subscriber <- [
-            Projections.Inbox.projection(),
-            Matara.Runtime.EventHandlers.RaisedBlockers.event_handler(),
-            Matara.Runtime.EventHandlers.ClearedBlockers.event_handler()
-          ] do
-        subscriber = %{
-          subscriber
-          | name: "#{subscriber.name}_#{System.unique_integer([:positive])}"
-        }
-
-        start_supervised!(EventStore.subscriber_spec(subscriber, callers: [self()]),
-          id: subscriber.name
-        )
-
-        subscriber
-      end
+    subscribers = [
+      Projections.Inbox.projection(),
+      Matara.Runtime.EventHandlers.RaisedBlockers.event_handler(),
+      Matara.Runtime.EventHandlers.ClearedBlockers.event_handler()
+    ]
 
     %{
       owner: owner,
       member: member,
       floor: floor,
       subscribers: subscribers,
-      streams: [to_string(submitted.id), root, child, grandchild],
       root: root,
       child: child,
       grandchild: grandchild,
@@ -114,24 +100,7 @@ defmodule Matara.Runtime.RunsTest do
 
   defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
 
-  defp settle(ctx) do
-    await(ctx)
-    await(ctx)
-  end
-
-  defp await(ctx) do
-    for stream <- ctx.streams, {:ok, [_ | _] = events} <- [EventStore.read(stream)] do
-      for subscriber <- ctx.subscribers,
-          do:
-            true =
-              EventStore.await_subscriber(subscriber, stream, length(events)) in [
-                :ok,
-                {:error, :event_not_found}
-              ]
-    end
-
-    :ok
-  end
+  defp settle(ctx), do: Matara.WorkSubscribers.run(ctx.subscribers)
 
   defp runs(ctx) do
     settle(ctx)

@@ -258,7 +258,7 @@ defmodule Matara.Work.UseCases.AsksTest do
 
   describe "customer Asks" do
     test "submitter and other Owners can answer customer Asks while Stations answer their own" do
-      subscribers = WorkSubscribers.start()
+      subscribers = WorkSubscribers.all()
       submitter = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
       owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
       other_member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
@@ -329,7 +329,7 @@ defmodule Matara.Work.UseCases.AsksTest do
       assert {:ok, %{data: [%{id: ^customer_ask, answered_by_user_id: ^owner_id}]}} =
                Work.list_asks(owner, order, %{"state" => "answered", "addressed_to" => "me"})
 
-      WorkSubscribers.settle(subscribers)
+      WorkSubscribers.run(subscribers)
       customer_ask_id = to_string(customer_ask)
 
       assert {:ok,

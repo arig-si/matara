@@ -16,7 +16,7 @@ defmodule MataraWeb.Flows.SetupFailureTest do
   @reason "Station setup failed (exit status 7)."
 
   setup do
-    subscribers = WorkSubscribers.start()
+    subscribers = WorkSubscribers.all()
     {user, owner} = owner_fixture()
     runtime = runtime_fixture(user)
     %{"id" => floor} = resource(owner, :post, "/floors", %{"name" => "Setup Floor"})
@@ -125,13 +125,13 @@ defmodule MataraWeb.Flows.SetupFailureTest do
                runner |> runtime_request(:put, report_path, body) |> json_response(422)
     end
 
-    WorkSubscribers.settle(subscribers)
+    WorkSubscribers.run(subscribers)
     watch_session_telemetry()
 
     assert %{"setup_output" => nil} =
              receipt = runtime_resource(runner, :put, report_path, report)
 
-    WorkSubscribers.settle(subscribers)
+    WorkSubscribers.run(subscribers)
 
     assert %{"blockers" => [%{"reason" => "gave_up", "detail" => @reason}]} =
              resource(owner, :get, item)
@@ -156,7 +156,7 @@ defmodule MataraWeb.Flows.SetupFailureTest do
              run["work_item_id"] == child and run["setup_output"] == @tail
            end)
 
-    WorkSubscribers.settle(subscribers)
+    WorkSubscribers.run(subscribers)
     events = resource(owner, :get, "/orders/#{order}/history")
     spec = MataraWeb.Rest.ApiSpec.spec()
     Enum.each(events, &assert_schema(&1, "WorkOrderHistoryEntry", spec))
@@ -174,7 +174,7 @@ defmodule MataraWeb.Flows.SetupFailureTest do
     assert %{"setup_output" => ""} = resource(owner, :get, item <> "/run")
     {:ok, lead_scope} = CrossContext.authenticate_token(lead_runner)
     {:ok, _} = CrossContext.act_on_item(lead_scope, child, "retry", %{})
-    WorkSubscribers.settle(subscribers)
+    WorkSubscribers.run(subscribers)
 
     assert response(
              runtime_request(runner, :put, report_path, %{report | "setup_output" => ""}),
@@ -207,7 +207,7 @@ defmodule MataraWeb.Flows.SetupFailureTest do
       "reason" => @reason
     })
 
-    WorkSubscribers.settle(ctx.subscribers)
+    WorkSubscribers.run(ctx.subscribers)
     detail = request(ctx.owner, :get, path)
     assert_operation_response(detail, "get_order")
 
