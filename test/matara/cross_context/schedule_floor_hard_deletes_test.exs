@@ -3,10 +3,10 @@ defmodule Matara.CrossContext.ScheduleFloorHardDeletesTest do
   use Oban.Testing, repo: Matara.Repo
 
   import Ecto.Query
+  import Matara.FloorsFixtures
 
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
-  alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.CrossContext.HardDeleteFloor
   alias Matara.CrossContext.ScheduleFloorHardDeletes
@@ -14,17 +14,6 @@ defmodule Matara.CrossContext.ScheduleFloorHardDeletesTest do
 
   setup do
     %{scope: Accounts.scope_for_user(AcceptanceFixtures.user(:owner))}
-  end
-
-  defp backdate(floor, minutes) do
-    deleted_at = DateTime.shift(DateTime.utc_now(), minute: -minutes)
-    Repo.update_all(from(f in Floor, where: f.id == ^floor), set: [deleted_at: deleted_at])
-  end
-
-  defp deleted_floor(scope, name) do
-    {:ok, %{id: floor}} = CrossContext.create_floor(scope, %{"name" => name})
-    {:ok, _} = ByID.delete_floor(scope, floor)
-    floor
   end
 
   test "a cron job enqueues one unique hard delete job per due Floor", %{scope: scope} do

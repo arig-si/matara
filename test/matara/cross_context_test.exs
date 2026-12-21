@@ -5,6 +5,7 @@ defmodule Matara.CrossContextTest do
   import Matara.AcceptanceFixtures, only: [user: 1]
   import Matara.ByID, only: [rename_floor: 3]
   import Matara.CrossContext, only: [authenticate_token: 1, create_floor: 2]
+  import Matara.FloorsFixtures
 
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
@@ -16,17 +17,14 @@ defmodule Matara.CrossContextTest do
   alias Matara.Files
   alias Matara.Floors
   alias Matara.Floors.Floor
-  alias Matara.Floors.FloorFile
   alias Matara.Floors.UseCases.Files, as: FloorsFiles
   alias Matara.Ids
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Revisions.Revision
-  alias Matara.Revisions.Skill
   alias Matara.Revisions.StationGroup
   alias Matara.Runtime
   alias Matara.Work
-  alias Matara.Work.Codec
   alias Matara.Work.Events.Attachment
   alias Matara.Work.Events.WorkItemReturned
   alias Matara.Work.History
@@ -147,11 +145,9 @@ defmodule Matara.CrossContextTest do
       packer: packer,
       work_order: work_order,
       root: root,
-      supplier: runner(root)
+      supplier: worker_scope(root)
     }
   end
-
-  defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
 
   defp create(ctx, attrs), do: CrossContext.create_repository(ctx.supplier, ctx.root, attrs)
 
@@ -168,14 +164,6 @@ defmodule Matara.CrossContextTest do
   defp git(dir, args) do
     {output, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
     output
-  end
-
-  defp stored_events(work_order) do
-    {:ok, recorded} = EventStore.read(to_string(work_order.id))
-
-    recorded
-    |> Enum.map(&Codec.decode/1)
-    |> Enum.reject(&match?(%Matara.Work.Events.WorkItemWorkerAssigned{}, &1))
   end
 
   describe "create_repository/3" do
@@ -354,7 +342,7 @@ defmodule Matara.CrossContextTest do
         })
 
       [child] = work_order.work_items[ctx.root].child_ids
-      child_supplier = runner(child)
+      child_supplier = worker_scope(child)
 
       {:ok, _, _version} =
         Work.commit_work_item(child_supplier, child, %{"understanding" => "I will"})
@@ -918,11 +906,6 @@ defmodule Matara.CrossContextTest do
     %{root_item_id: to_string(root.id), created_at: root.created_at}
   end
 
-  defp backdate(floor, minutes) do
-    deleted_at = DateTime.shift(DateTime.utc_now(), minute: -minutes)
-    Repo.update_all(from(f in Floor, where: f.id == ^floor), set: [deleted_at: deleted_at])
-  end
-
   describe "list_floor_rows/2" do
     setup :floor_rows_tree
 
@@ -1118,52 +1101,6 @@ defmodule Matara.CrossContextTest do
     refute Repo.exists?(from f in Floor, where: f.id == ^floor)
   end
 
-  defp floor_with_files(scope, dir, name) do
-    {:ok, %{id: floor, default_revision_id: revision}} =
-      CrossContext.create_floor(scope, %{"name" => name})
-
-    assert {:ok, %{sha256: note}} = Floors.put_file(scope, floor, text_upload(dir, name))
-
-    assert %{sha256: archive} =
-             put_skill_file!(scope, revision, "playbook", skill_upload(dir, name))
-
-    for digest <- [note, archive], do: assert(File.exists?(stored(digest)))
-    {floor, [note, archive]}
-  end
-
-  defp held_file_ids(floor) do
-    floor_files = from f in FloorFile, where: f.floor_id == ^floor, select: f.file_id
-
-    skills =
-      from s in Skill,
-        join: r in Revision,
-        on: r.id == s.revision_id,
-        where: r.floor_id == ^floor,
-        select: s.file_id
-
-    Repo.all(floor_files) ++ Repo.all(skills)
-  end
-
-  defp stored(digest), do: Path.join([Environment.data_dir(), "files", digest])
-
-  defp text_upload(dir, text) do
-    path = Path.join(dir, "#{text}.txt")
-    File.write!(path, "#{text} #{System.unique_integer()}")
-    %Plug.Upload{path: path, filename: "#{text}.txt", content_type: "text/plain"}
-  end
-
-  defp skill_upload(dir, name) do
-    path = Path.join(dir, "#{name}.tar.gz")
-    skill = "# #{name} #{System.unique_integer()}\n"
-    :ok = :erl_tar.create(String.to_charlist(path), [{~c"SKILL.md", skill}], [:compressed])
-    %Plug.Upload{path: path, filename: "#{name}.tar.gz", content_type: "application/gzip"}
-  end
-
-  defp put_skill_file!(scope, revision, name, upload) do
-    {:ok, skill} = ByID.put_skill(scope, revision, name, upload)
-    Revisions.get_skill_file!(scope, skill)
-  end
-
   describe "hard_delete_floor/2 and the Files of the Floor" do
     @describetag :tmp_dir
     setup :file_ownership_scope
@@ -1179,11 +1116,11 @@ defmodule Matara.CrossContextTest do
       assert {:ok, %{id: ^first_id}} = Floors.put_file(scope, first, upload)
 
       hard_delete(scope, first)
-      assert File.exists?(stored(digest))
+      assert File.exists?(stored_file(digest))
       assert {:ok, _} = Floors.fetch_file(scope, second, digest, Work.attached_files(scope))
 
       hard_delete(scope, second)
-      refute File.exists?(stored(digest))
+      refute File.exists?(stored_file(digest))
     end
 
     test "deleting a Floor removes its Floor Files, Skills, Files and bytes", %{
@@ -1196,7 +1133,7 @@ defmodule Matara.CrossContextTest do
       hard_delete(scope, floor)
       assert held_file_ids(floor) == []
       assert {:ok, %{}} == Files.get_files(Scope.system(), file_ids)
-      for digest <- digests, do: refute(File.exists?(stored(digest)))
+      for digest <- digests, do: refute(File.exists?(stored_file(digest)))
     end
 
     test "the next hard delete finishes an interrupted one", %{scope: scope, tmp_dir: dir} do
@@ -1210,7 +1147,7 @@ defmodule Matara.CrossContextTest do
       hard_delete(scope, floor)
       assert held_file_ids(floor) == []
       assert {:ok, %{}} == Files.get_files(Scope.system(), file_ids)
-      for digest <- digests, do: refute(File.exists?(stored(digest)))
+      for digest <- digests, do: refute(File.exists?(stored_file(digest)))
     end
 
     test "the next hard delete finishes one interrupted after the Skills", %{
@@ -1227,7 +1164,7 @@ defmodule Matara.CrossContextTest do
       hard_delete(scope, floor)
       assert held_file_ids(floor) == []
       assert {:ok, %{}} == Files.get_files(Scope.system(), file_ids)
-      for digest <- digests, do: refute(File.exists?(stored(digest)))
+      for digest <- digests, do: refute(File.exists?(stored_file(digest)))
     end
 
     test "the hard delete removes shared bytes only when no other File uses them", %{
@@ -1245,10 +1182,10 @@ defmodule Matara.CrossContextTest do
       assert {:ok, %{sha256: ^digest}} = Floors.put_file(scope, other, shared)
 
       hard_delete(scope, floor)
-      assert File.exists?(stored(digest))
+      assert File.exists?(stored_file(digest))
 
       hard_delete(scope, other)
-      refute File.exists?(stored(digest))
+      refute File.exists?(stored_file(digest))
     end
 
     test "the hard delete keeps the Skills of a Floor that is not deleted", %{
@@ -1260,7 +1197,7 @@ defmodule Matara.CrossContextTest do
 
       assert {:error, :not_found} = CrossContext.hard_delete_floor(Scope.system(), floor)
       assert held_file_ids(floor) == file_ids
-      for digest <- digests, do: assert(File.exists?(stored(digest)))
+      for digest <- digests, do: assert(File.exists?(stored_file(digest)))
     end
   end
 end

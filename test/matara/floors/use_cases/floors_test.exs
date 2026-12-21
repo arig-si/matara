@@ -2,6 +2,7 @@ defmodule Matara.Floors.UseCases.FloorsTest do
   use Matara.DataCase, async: false
 
   import Ecto.Query
+  import Matara.FloorsFixtures
 
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
@@ -102,11 +103,6 @@ defmodule Matara.Floors.UseCases.FloorsTest do
     end
   end
 
-  defp backdate(floor, minutes) do
-    deleted_at = DateTime.shift(DateTime.utc_now(), minute: -minutes)
-    Repo.update_all(from(f in Floor, where: f.id == ^floor), set: [deleted_at: deleted_at])
-  end
-
   describe "get_floor!/2" do
     test "gets a Floor only as a user", ctx do
       {:ok, floor} = CrossContext.create_floor(ctx.owner, %{"name" => "Alpha"})
@@ -139,12 +135,6 @@ defmodule Matara.Floors.UseCases.FloorsTest do
       backdate(floor, 12 * 60)
       assert {:ok, [^floor]} = Floors.floors_due_for_hard_delete(Scope.system())
     end
-  end
-
-  defp text_upload(dir, text) do
-    path = Path.join(dir, "#{text}.txt")
-    File.write!(path, "#{text} #{System.unique_integer()}")
-    %Plug.Upload{path: path, filename: "#{text}.txt", content_type: "text/plain"}
   end
 
   describe "the floors table" do

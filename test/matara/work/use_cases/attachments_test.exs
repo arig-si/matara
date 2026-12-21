@@ -5,12 +5,10 @@ defmodule Matara.Work.UseCases.AttachmentsTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.EventStore
   alias Matara.Floors
   alias Matara.Revisions
   alias Matara.Revisions.Revision
   alias Matara.Work
-  alias Matara.Work.Codec
   alias Matara.Work.Events.Attachment
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkItemReturned
@@ -73,16 +71,6 @@ defmodule Matara.Work.UseCases.AttachmentsTest do
     sha256
   end
 
-  defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
-
-  defp stored_events(work_order) do
-    {:ok, recorded} = EventStore.read(to_string(work_order.id))
-
-    recorded
-    |> Enum.map(&Codec.decode/1)
-    |> Enum.reject(&match?(%Matara.Work.Events.WorkItemWorkerAssigned{}, &1))
-  end
-
   defp attachment_rows(work_item_id) do
     Repo.all(
       from a in Views.WorkItemAttachment,
@@ -96,7 +84,7 @@ defmodule Matara.Work.UseCases.AttachmentsTest do
     {:ok, work_order, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
     WorkSubscribers.settle(ctx.subscribers)
     root = work_order.root_work_item_id
-    {work_order, root, runner(root)}
+    {work_order, root, worker_scope(root)}
   end
 
   defp readable?(scope, floor_id, sha256),
@@ -220,7 +208,7 @@ defmodule Matara.Work.UseCases.AttachmentsTest do
       [child_id] = work_order.work_items[root].child_ids
       assert attachment_rows(child_id) == [{"input", 1, "Address", nil, ctx.input}]
 
-      child_supplier = runner(child_id)
+      child_supplier = worker_scope(child_id)
       assert {:ok, %{sha256: _}} = Work.fetch_input_file(child_supplier, child_id, ctx.input)
     end
 
