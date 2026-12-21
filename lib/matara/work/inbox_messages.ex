@@ -46,7 +46,7 @@ defmodule Matara.Work.InboxMessages do
 
   defp describe(%{kind: :returned, detail: detail} = entry, actor),
     do:
-      "Result returned by #{actor} for Work Item #{detail["work_item_id"]}. Use accept(item_id) or reject(item_id, reason).\n#{entry.result_text.body}"
+      "Result returned by #{actor} for Work Item #{detail["work_item_id"]}. Use accept(work_item_id) or reject(work_item_id, reason).\n#{entry.result_text.body}"
 
   defp describe(%{kind: :budget_changed, detail: detail}, actor),
     do:
@@ -56,7 +56,7 @@ defmodule Matara.Work.InboxMessages do
     id = detail["work_item_id"]
 
     "#{actor} pushed back on Work Item #{id} (round #{detail["round"]} of #{detail["rounds"]}). Its reasons:\n#{entry.reasons_text.body}\n" <>
-      "Reply with amend_work_item(item_id: \"#{id}\", reply, title?, request?, acceptance?), changing the item or keeping it as it is."
+      "Reply with amend_work_item(work_item_id: \"#{id}\", reply, title?, request?, acceptance?), changing the item or keeping it as it is."
   end
 
   defp describe(%{kind: :committed, detail: detail} = entry, actor),
@@ -110,8 +110,8 @@ defmodule Matara.Work.InboxMessages do
 
     "The Worker of Work Item #{id} is blocked (#{detail["reason"]}), and it raised a Blocker " <>
       "that stays open until it is cleared. Why:\n#{detail["detail"]}\n" <>
-      "retry(item_id: \"#{id}\", reason?) clears the Blocker and starts it again as it is; " <>
-      "amend_work_item(item_id: \"#{id}\", reply, title?, request?, acceptance?) changes it first and sends it back to handoff; " <>
-      "cancel(item_id: \"#{id}\", reason?) drops it. (reject is only for a result it returned.)"
+      "retry(work_item_id: \"#{id}\", reason?) clears the Blocker and starts it again as it is; " <>
+      "amend_work_item(work_item_id: \"#{id}\", reply, title?, request?, acceptance?) changes it first and sends it back to handoff; " <>
+      "cancel(work_item_id: \"#{id}\", reason?) drops it. (reject is only for a result it returned.)"
   end
 end

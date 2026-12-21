@@ -4,12 +4,13 @@ defmodule MataraWeb.Flows.SetupFailureTest do
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
 
+  alias Anubis.Server.Frame
   alias Matara.CrossContext
   alias Matara.Repo
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
   alias Matara.WorkSubscribers
-  alias MataraWeb.WorkItemMcp.Reads
+  alias MataraWeb.WorkItemMcp.Tools
 
   @script "printf setup-script-marker"
   @tail "setup-output-marker <script>\nlast line"
@@ -82,9 +83,11 @@ defmodule MataraWeb.Flows.SetupFailureTest do
     assert {:ok, view} = Work.fetch_worker_view(supplier_scope, child)
     refute Map.has_key?(view.station, :setup)
 
-    for tool <- ["work_item", "stations"] do
-      assert {:ok, text} = Reads.call(tool, supplier_scope, %{})
-      refute text =~ @script
+    for tool <- [Tools.WorkItem, Tools.Stations] do
+      assert {:reply, response, _frame} =
+               tool.execute(%{}, Frame.new(%{current_scope: supplier_scope}))
+
+      refute JSON.encode!(response.structured_content) =~ @script
     end
 
     for path <- ["/runner/station", "/runner/stations"],
@@ -163,7 +166,10 @@ defmodule MataraWeb.Flows.SetupFailureTest do
     refute JSON.encode!(events) =~ "setup-output-marker"
     assert response(request(viewer, :get, item <> "/transcript"), 200) == ""
     {:ok, customer_scope} = CrossContext.authenticate_token(lead_runner)
-    assert {:ok, inbox} = Reads.call("inbox", customer_scope, %{})
+
+    assert {:reply, %{content: [%{"text" => inbox}]}, _frame} =
+             Tools.Inbox.execute(%{}, Frame.new(%{current_scope: customer_scope}))
+
     assert inbox =~ @reason
     refute inbox =~ "setup-output-marker"
 

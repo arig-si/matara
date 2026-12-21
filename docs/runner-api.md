@@ -419,16 +419,29 @@ other metadata. On an upstream 404 it discards the cached session and
 initializes again on the next request.
 
 Use the input schemas from `tools/list`. Call `tools/call` with `params.name`
-and an object in `params.arguments`. Tool input refusals return text with
-`result.isError: true` and name the field, for example
-“attachments[0].label is required.” A malformed arguments envelope produces a
-JSON-RPC invalid-params error. Each attachment needs a label and either a File
-SHA-256 or a URL. An Ask carries a question or a direction and stays open
-until answered or until its Work Item is accepted or cancelled. When
-asking your customer about an earlier Ask addressed to you with `ask`, set
-`regarding` to the ID of that Ask. Call `answer` with the `ask_id` and
-`answer` fields. Child allocation amounts accept exact USD numbers or strings
-with up to two decimal places.
+and an object in `params.arguments`. Matara checks the arguments against the
+tool's input schema before it runs the tool. Arguments that do not fit, such as
+a missing field, a malformed id or an amount that is not a whole number,
+produce a JSON-RPC invalid-params error that names the field. Each attachment
+needs a label and either a File SHA-256 or a URL. An Ask carries a question or a
+direction and stays open until answered or until its Work Item is accepted or
+cancelled. When asking your customer about an earlier Ask addressed to you with
+`ask`, set `regarding` to the ID of that Ask. Call `answer` with the `ask_id`
+and `answer` fields. Child allocation amounts, `budget_nano` and `amount_nano`,
+are positive whole nanodollars (1 USD is 1,000,000,000).
+
+Every tool except `inbox` answers with JSON in `structuredContent`, on
+`2025-03-26` as JSON text in `content`. The tools that act on a Work Item,
+`create_work_item` and the Work Item tools named by `work_item_id`, answer with
+the Work Item. `work_item` adds its request, `work_order` answers with the Work
+Order, `ask` and `answer` with the Ask, `budget` with the allocation of the
+Work Item's budget and the Work Items it created, `stations` with
+`data`, the Stations you send to, and
+`create_repository` and `repositories` with Repositories and their `clone_url`.
+`inbox` answers with text. A refusal sets `isError` and answers `code`
+(`forbidden`, `not_found`, `conflict`, `rule`, `invalid_input`,
+`unauthenticated` or `internal_error`), `message` and, for `invalid_input`,
+`fields`.
 
 During a budget pause, the runner can read its Work Item, Work Order,
 Stations, Repositories, Budget and inbox. Mutating tools return a refusal
