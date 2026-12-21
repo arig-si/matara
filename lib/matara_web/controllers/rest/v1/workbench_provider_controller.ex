@@ -96,7 +96,9 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderController do
       :delete_workbench_provider,
       "WorkbenchProvider",
       [id: Schemas.workbench_provider_id()],
-      nil, description: "Delete a Workbench Provider")
+      nil,
+      description: "Delete a Workbench Provider"
+    )
   end
 
   defp fields, do: Map.delete(WorkbenchProviderResponse.schema().properties, :id)
