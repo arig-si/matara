@@ -25,6 +25,7 @@ defmodule Matara.Execution.LlmWorker do
   def init(args) do
     Process.flag(:trap_exit, true)
     WorkbenchProviders.subscribe_to_workbench_provider(args.provider_id)
+    WorkbenchProviders.subscribe_to_workbench_provider_deletion(args.provider_id)
     WorkbenchProviders.subscribe_to_agent(args.provider_id, args.workbench_id)
 
     state =
@@ -120,6 +121,11 @@ defmodule Matara.Execution.LlmWorker do
           state,
           {:blocker, "agent_exited", "The agent exited#{if code, do: " with code #{code}"}."}
         )
+
+  def handle_info(:workbench_provider_deleted, state) do
+    Workbenches.delete(state.workbench_id)
+    {:stop, {:shutdown, :provider_deleted}, state}
+  end
 
   def handle_info({:workbench_provider, _id, :connected}, state), do: connected(state)
 

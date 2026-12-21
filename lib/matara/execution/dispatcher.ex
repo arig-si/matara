@@ -301,7 +301,7 @@ defmodule Matara.Execution.Dispatcher do
   defp place(item, station, state) do
     work_item_id = to_string(item.id)
 
-    case Workbenches.fetch_for_work_item(item.id) do
+    case recorded_workbench(item.id) do
       {:ok, workbench} ->
         launch(item, station, workbench, true, state)
 
@@ -317,6 +317,17 @@ defmodule Matara.Execution.Dispatcher do
           {:error, reason} ->
             put_waiting(state, work_item_id, reason, %{requires: requires, floor_id: floor_id})
         end
+    end
+  end
+
+  defp recorded_workbench(work_item_id) do
+    with {:ok, workbench} <- Workbenches.fetch_for_work_item(work_item_id) do
+      if WorkbenchProviders.workbench_provider_exists?(Scope.system(), workbench.provider_id) do
+        {:ok, workbench}
+      else
+        Workbenches.delete(workbench.id)
+        {:error, :not_found}
+      end
     end
   end
 
