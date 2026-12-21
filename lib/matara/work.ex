@@ -110,7 +110,6 @@ defmodule Matara.Work do
   defdelegate notify_repository_created(work_order), to: UseCases.Repositories
 
   defdelegate parse_work_item_id(id), to: Ids
-  defdelegate parse_work_order_id(id), to: Ids
   defdelegate new_blocker_id, to: Ids
 
   def blocker_raised?(id), do: Views.Blocker |> where(id: ^id) |> Repo.exists?()

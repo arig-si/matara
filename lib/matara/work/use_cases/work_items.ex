@@ -265,7 +265,6 @@ defmodule Matara.Work.UseCases.WorkItems do
   def fetch_blocker(scope, work_item_id, blocker_id) do
     with {:ok, item} <-
            Views.WorkItem |> Queries.WorkItems.readable_by(scope) |> Repo.fetch(work_item_id),
-         {:ok, blocker_id} <- find_blocker_id(blocker_id),
          %Views.Blocker{} = blocker <-
            Repo.get_by(Views.Blocker, id: blocker_id, work_item_id: item.id) do
       {:ok, blocker}
