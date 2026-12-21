@@ -14,6 +14,8 @@ defmodule Matara.Work.Events.WorkItemAmended do
     field :acceptance_text_id, Ecto.UUID
     field :rounds_reset, :boolean
     field :amended_by_user_id, Ecto.UUID
+    field :amended_by_station_id, Ecto.UUID
     field :state, Ecto.Enum, values: WorkItemState.values()
+    field :amended_at, :utc_datetime_usec
   end
 end

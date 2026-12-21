@@ -155,8 +155,6 @@ defmodule Matara.Work.Views.WorkItem do
     do: for(a <- attachments, a.kind == kind and a.attempt == attempt, do: a)
 
   def project(multi, %WorkItemCreated{} = event) do
-    now = DateTime.utc_now()
-
     Multi.insert(
       multi,
       {__MODULE__, event.work_item_id, :created},
@@ -172,8 +170,8 @@ defmodule Matara.Work.Views.WorkItem do
         profile: event.profile,
         budget_nano: event.budget_nano,
         state: to_string(event.state),
-        created_at: now,
-        state_changed_at: now
+        created_at: event.created_at,
+        state_changed_at: event.created_at
       },
       on_conflict: :nothing,
       conflict_target: :id
@@ -182,14 +180,17 @@ defmodule Matara.Work.Views.WorkItem do
 
   def project(multi, %WorkItemCommitted{} = event),
     do:
-      set(multi, event, :committed,
+      set(multi, event, :committed, event.committed_at,
         state: to_string(event.state),
         commitment_text_id: event.understanding_text_id
       )
 
   def project(multi, %WorkItemPushedBack{} = event),
     do:
-      set(multi, event, :pushed_back, state: to_string(event.state), push_back_count: event.round)
+      set(multi, event, :pushed_back, event.pushed_back_at,
+        state: to_string(event.state),
+        push_back_count: event.round
+      )
 
   def project(multi, %WorkItemAmended{} = event) do
     edits =
@@ -198,11 +199,12 @@ defmodule Matara.Work.Views.WorkItem do
       |> Enum.reject(fn {_field, value} -> is_nil(value) end)
 
     reset = if event.rounds_reset, do: [push_back_count: 0, commitment_text_id: nil], else: []
-    set(multi, event, :amended, [state: to_string(event.state)] ++ edits ++ reset)
+    changes = [state: to_string(event.state)] ++ edits ++ reset
+    set(multi, event, :amended, event.amended_at, changes)
   end
 
   def project(multi, %WorkItemReturned{} = event) do
-    set(multi, event, :returned,
+    set(multi, event, :returned, event.returned_at,
       state: to_string(event.state),
       result_text_id: event.result_text_id,
       returned_attempt: event.attempt
@@ -210,13 +212,25 @@ defmodule Matara.Work.Views.WorkItem do
   end
 
   def project(multi, %WorkItemAccepted{} = event),
-    do: set(multi, event, :accepted, state: to_string(event.state), ended_at: DateTime.utc_now())
+    do:
+      set(multi, event, :accepted, event.accepted_at,
+        state: to_string(event.state),
+        ended_at: event.accepted_at
+      )
 
   def project(multi, %WorkItemRejected{} = event),
-    do: set(multi, event, :rejected, state: to_string(event.state), attempt: event.attempt + 1)
+    do:
+      set(multi, event, :rejected, event.rejected_at,
+        state: to_string(event.state),
+        attempt: event.attempt + 1
+      )
 
   def project(multi, %WorkItemCancelled{} = event),
-    do: set(multi, event, :cancelled, state: to_string(event.state), ended_at: DateTime.utc_now())
+    do:
+      set(multi, event, :cancelled, event.cancelled_at,
+        state: to_string(event.state),
+        ended_at: event.cancelled_at
+      )
 
   def project(multi, %WorkItemSpendReported{} = event) do
     multi
@@ -248,23 +262,23 @@ defmodule Matara.Work.Views.WorkItem do
   end
 
   def project(multi, %WorkItemBudgetChanged{} = event),
-    do: set(multi, event, :budget_changed, budget_nano: event.new_nano)
+    do: set(multi, event, :budget_changed, nil, budget_nano: event.new_nano)
 
   def project(multi, %WorkItemPaused{} = event),
-    do: set(multi, event, :paused, state: to_string(event.state))
+    do: set(multi, event, :paused, event.paused_at, state: to_string(event.state))
 
   def project(multi, %WorkItemResumed{} = event),
-    do: set(multi, event, :resumed, state: to_string(event.state))
+    do: set(multi, event, :resumed, event.resumed_at, state: to_string(event.state))
 
   def project(multi, %WorkItemWorkerAssigned{} = event),
-    do: set(multi, event, :worker_assigned, worker: event.worker)
+    do: set(multi, event, :worker_assigned, nil, worker: event.worker)
 
   def project(multi, _event), do: multi
 
-  defp set(multi, event, step, changes) do
+  defp set(multi, event, step, at, changes) do
     changes =
       if Keyword.has_key?(changes, :state),
-        do: changes ++ [state_changed_at: DateTime.utc_now()],
+        do: changes ++ [state_changed_at: at],
         else: changes
 
     Multi.update_all(

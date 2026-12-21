@@ -11,5 +11,6 @@ defmodule Matara.Work.Events.WorkItemResumed do
     field :spent_nano, :integer
     field :budget_nano, :integer
     field :state, Ecto.Enum, values: WorkItemState.values()
+    field :resumed_at, :utc_datetime_usec
   end
 end
