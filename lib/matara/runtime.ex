@@ -6,7 +6,6 @@ defmodule Matara.Runtime do
   alias Matara.Repo
   alias Matara.Runtime.ApprovalHistory
   alias Matara.Runtime.Queries
-  alias Matara.Runtime.RunnerPrincipal
   alias Matara.Runtime.UseCases
   alias Matara.Runtime.Views
 
@@ -34,7 +33,6 @@ defmodule Matara.Runtime do
   defdelegate revoke_runner_token(scope, token), to: UseCases.Runs
 
   defdelegate authenticate_runner_token(token), to: UseCases.Runs
-  defdelegate parse_runner_principal(principal), to: RunnerPrincipal, as: :from_principal
   defdelegate refresh_runner_scope(scope, token), to: UseCases.Runs
 
   defdelegate append_transcript(scope, work_item_id, attrs), to: UseCases.Transcripts
@@ -57,12 +55,10 @@ defmodule Matara.Runtime do
 
   defdelegate list_approval_history(scope, work_order_id, page), to: UseCases.Approvals
   defdelegate approval_history(work_order_id), to: ApprovalHistory, as: :list
-  defdelegate approval_history_kinds, to: ApprovalHistory, as: :kinds
   defdelegate subscribe_approval_history(work_order_id), to: ApprovalHistory, as: :subscribe
   defdelegate unsubscribe_approval_history(work_order_id), to: ApprovalHistory, as: :unsubscribe
   defdelegate subscribe_approval_work_orders, to: ApprovalHistory, as: :subscribe_work_orders
   def current_run(work_item_id), do: Repo.get(Views.CurrentRun, work_item_id)
   defdelegate current_runs(work_item_ids), to: UseCases.Runs
   defdelegate setup_output(current_run), to: UseCases.Runs
-  defdelegate parked_since(current_run), to: Views.CurrentRun
 end

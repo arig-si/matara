@@ -82,7 +82,6 @@ defmodule Matara.Extensions.Extension do
     end)
   end
 
-  def identifier_pattern, do: @identifier_pattern
   def identifier_regex, do: @identifier_regex
 
   def identifier?(value) when is_binary(value), do: Regex.match?(@identifier_regex, value)

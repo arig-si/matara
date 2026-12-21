@@ -140,8 +140,6 @@ defmodule Matara.Work.UseCases.WorkOrders do
   def subscribe_work_orders,
     do: Phoenix.PubSub.subscribe(Matara.PubSub, History.work_orders_topic())
 
-  def history_kinds, do: History.kinds()
-
   def unsubscribe_history(work_order_id),
     do: Phoenix.PubSub.unsubscribe(Matara.PubSub, History.topic(work_order_id))
 

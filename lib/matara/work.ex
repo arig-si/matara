@@ -15,7 +15,6 @@ defmodule Matara.Work do
   alias Matara.Work.WorkItemState
 
   defdelegate authorize(action, scope, params), to: Policy
-  defdelegate worker?(item, scope), to: Policy
 
   defdelegate fetch_worker_view(scope, work_item_id), to: UseCases.WorkerViews
   defdelegate fetch_worker_wake(scope, work_item_id), to: UseCases.WorkerViews
@@ -50,7 +49,6 @@ defmodule Matara.Work do
   defdelegate root_push_back(work_order_id), to: UseCases.WorkOrders
   defdelegate get_work_order_history!(scope, id), to: UseCases.WorkOrders
   defdelegate list_history(scope, work_order_id, page), to: UseCases.WorkOrders
-  defdelegate history_kinds, to: UseCases.WorkOrders
   defdelegate subscribe_history(scope, work_order_id), to: UseCases.WorkOrders
   defdelegate unsubscribe_history(work_order_id), to: UseCases.WorkOrders
 
@@ -112,11 +110,7 @@ defmodule Matara.Work do
   defdelegate notify_repository_created(work_order), to: UseCases.Repositories
 
   defdelegate parse_work_item_id(id), to: Ids
-  defdelegate work_item_prefix, to: Ids
-  defdelegate work_order_prefix, to: Ids
-  defdelegate blocker_prefix, to: Ids
   defdelegate new_blocker_id, to: Ids
-  defdelegate work_item_id_format, to: Ids
 
   def blocker_raised?(id), do: Views.Blocker |> where(id: ^id) |> Repo.exists?()
   def fetch_work_item(work_item_id), do: Repo.fetch(Views.WorkItem, work_item_id)
