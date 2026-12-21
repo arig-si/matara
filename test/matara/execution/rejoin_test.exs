@@ -174,6 +174,21 @@ defmodule Matara.Execution.RejoinTest do
     assert text =~ "restarted"
   end
 
+  test "a resume that lists no config options still gets the model set", ctx do
+    run = running_agent(ctx, capabilities: @resume, resume_options: false)
+    drop(run.provider)
+
+    connect_agent(ctx, run.agent,
+      attach: &gone_unless_first/1,
+      script: %{"workbench/list" => lists(run.wb)}
+    )
+
+    assert_receive {:session_resume, _}, 2_000
+    assert_receive {:config_option, %{"configId" => "model", "value" => "m"}}, 1_000
+    assert_receive {:prompt, [%{"text" => text}]}, 2_000
+    assert text =~ "restarted"
+  end
+
   test "an agent that no longer exists is started again without being stopped", ctx do
     run = running_agent(ctx)
     drop(run.provider)

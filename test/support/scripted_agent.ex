@@ -15,6 +15,7 @@ defmodule MataraWeb.ScriptedAgent do
     cost: nil,
     between: nil,
     permission: false,
+    resume_options: true,
     received: 0,
     history: [],
     hold: false,
@@ -42,6 +43,7 @@ defmodule MataraWeb.ScriptedAgent do
        between: opts[:between],
        hold: Keyword.get(opts, :hold, false),
        permission: Keyword.get(opts, :permission, false),
+       resume_options: Keyword.get(opts, :resume_options, true),
        capabilities: Keyword.get(opts, :capabilities, %{"mcpCapabilities" => %{"acp" => true}})
      }}
   end
@@ -115,12 +117,17 @@ defmodule MataraWeb.ScriptedAgent do
          state
        ) do
     send(state.test, {:config_option, params})
-    reply(state, id, %{configOptions: model_options(params["value"])})
+
+    reply(
+      state,
+      id,
+      if(state.resume_options, do: %{configOptions: model_options(params["value"])}, else: %{})
+    )
   end
 
   defp handle_acp(%{"method" => "session/resume", "id" => id} = message, state) do
     send(state.test, {:session_resume, message["params"]})
-    reply(state, id, %{configOptions: model_options()})
+    reply(state, id, if(state.resume_options, do: %{configOptions: model_options()}, else: %{}))
   end
 
   defp handle_acp(%{"method" => "session/prompt", "id" => id, "params" => params}, state) do

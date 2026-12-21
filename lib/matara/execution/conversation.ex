@@ -380,7 +380,7 @@ defmodule Matara.Execution.Conversation do
   defp on_answer(state, "configure", {:ok, result}) do
     model = state.settings["model"]
 
-    if confirmed?(result["configOptions"], model),
+    if is_nil(result["configOptions"]) or confirmed?(result["configOptions"], model),
       do: ready(state),
       else:
         fail_now(
@@ -436,6 +436,17 @@ defmodule Matara.Execution.Conversation do
       confirmed?(config_options, model) -> ready(state)
       true -> select_model(state, config_options, model)
     end
+  end
+
+  defp select_model(state, nil, model) do
+    params = %{
+      sessionId: state.record.session_id,
+      configId: "model",
+      type: "select",
+      value: model
+    }
+
+    request(state, "session/set_config_option", params, "configure")
   end
 
   defp select_model(state, config_options, model) do
