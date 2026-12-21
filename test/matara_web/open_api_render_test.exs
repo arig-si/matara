@@ -8,11 +8,11 @@ defmodule MataraWeb.OpenApiRenderTest do
   alias OpenApiSpex.Schema
 
   test "renders an entity in the shape its schema declares" do
-    floor = floor_fixture("West")
+    floor = floor_fixture("North")
 
     assert render(floor) == %{
              "id" => floor.id,
-             "name" => "West",
+             "name" => "North",
              "top_group_name" => floor.top_group_name,
              "default_revision_id" => floor.default_revision_id
            }
@@ -21,11 +21,11 @@ defmodule MataraWeb.OpenApiRenderTest do
   end
 
   test "renders only the properties of the named shape" do
-    floor = floor_fixture("West")
+    floor = floor_fixture("North")
 
     assert render(floor, FloorResponse) == render(floor)
 
     assert render(floor, %Schema{type: :object, properties: %{name: %Schema{type: :string}}}) ==
-             %{"name" => "West"}
+             %{"name" => "North"}
   end
 end

@@ -28,7 +28,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
     assert %{
              "title" => "Ship the page",
-             "floor" => %{"name" => "Page Floor", "href" => floor_href},
+             "floor" => %{"name" => floor_name, "href" => floor_href},
              "step" => %{"current" => "Submitted", "next" => "Committed", "number" => 1},
              "state" => %{
                "label" => "Submitted for",
@@ -44,6 +44,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
              "actionable" => true
            } = order(view)
 
+    assert floor_name == ctx.floor.name
     assert floor_href == "/floors/#{ctx.floor.id}"
     assert order(view)["ordersHref"] == "/orders"
     assert order(view)["submission"] =~ "Build the page. · Revision 1 · submitted by"

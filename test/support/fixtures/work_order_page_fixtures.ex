@@ -5,6 +5,7 @@ defmodule Matara.WorkOrderPageFixtures do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.FloorsFixtures
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
@@ -14,7 +15,7 @@ defmodule Matara.WorkOrderPageFixtures do
     subscribers = WorkSubscribers.start()
     owner = AcceptanceFixtures.user(:owner)
     customer = Accounts.scope_for_user(owner)
-    {:ok, floor} = CrossContext.create_floor(customer, %{"name" => "Page Floor"})
+    {:ok, floor} = CrossContext.create_floor(customer, %{"name" => FloorsFixtures.unique_floor_name("Page Floor")})
     {:ok, %{data: [group]}} = Revisions.list_groups(customer, floor.default_revision_id, %{})
 
     for name <- ["builder", "tester"] do

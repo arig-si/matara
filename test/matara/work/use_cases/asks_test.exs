@@ -28,7 +28,7 @@ defmodule Matara.Work.UseCases.AsksTest do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     viewer = Accounts.scope_for_user(AcceptanceFixtures.user(:viewer))
-    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Work"})
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Asks"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     {:ok, station} =
@@ -362,8 +362,8 @@ defmodule Matara.Work.UseCases.AsksTest do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     stranger = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
-    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Waiting"})
-    {:ok, other_floor} = CrossContext.create_floor(owner, %{"name" => "Empty"})
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Asks waiting"})
+    {:ok, other_floor} = CrossContext.create_floor(owner, %{"name" => "Asks empty"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     station = fn name ->

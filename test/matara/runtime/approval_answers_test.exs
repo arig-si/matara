@@ -18,7 +18,7 @@ defmodule Matara.Runtime.ApprovalAnswersTest do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     stranger = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
-    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Approvals"})
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Approval answers"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     station = fn name ->

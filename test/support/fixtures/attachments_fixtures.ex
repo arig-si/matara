@@ -9,6 +9,7 @@ defmodule Matara.AttachmentsFixtures do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Floors
+  alias Matara.FloorsFixtures
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Work
@@ -19,7 +20,7 @@ defmodule Matara.AttachmentsFixtures do
   def attachments_floor(ctx) do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
-    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Attached"})
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => FloorsFixtures.unique_floor_name("Attached")})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     {:ok, lead} =

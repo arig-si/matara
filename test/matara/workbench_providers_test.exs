@@ -139,7 +139,7 @@ defmodule Matara.WorkbenchProvidersTest do
       provider: provider,
       floor: floor
     } do
-      {:ok, other} = Floors.create_floor(@owner, %{name: "Other"})
+      {:ok, other} = Floors.create_floor(@owner, %{name: "Ungranted"})
 
       assert {:ok, provider} =
                WorkbenchProviders.update_workbench_provider(@owner, provider, %{
