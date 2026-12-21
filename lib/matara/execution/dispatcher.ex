@@ -51,6 +51,7 @@ defmodule Matara.Execution.Dispatcher do
   @impl true
   def handle_info({:workbench_provider, id, :connected}, state) do
     offers = Map.put_new(state.offers, id, [])
+    reconcile(id, state)
     {:noreply, replace_waiting(%{state | offers: offers})}
   end
 
@@ -62,9 +63,16 @@ defmodule Matara.Execution.Dispatcher do
 
   def handle_info({:workbench_provider, _id, _event}, state), do: {:noreply, state}
 
-  def handle_info({:DOWN, _ref, :process, pid, _reason}, state) do
-    workers = Map.reject(state.workers, fn {_work_item_id, worker} -> worker == pid end)
-    {:noreply, replace_waiting(%{state | workers: workers})}
+  def handle_info({:DOWN, _ref, :process, pid, reason}, state) do
+    {gone, workers} =
+      Map.split_with(state.workers, fn {_work_item_id, worker} -> worker == pid end)
+
+    state = %{state | workers: workers}
+
+    state =
+      if reason == :normal, do: state, else: gone |> Map.keys() |> Enum.reduce(state, &place/2)
+
+    {:noreply, replace_waiting(state)}
   end
 
   defp replace_waiting(state), do: state.waiting |> Map.keys() |> Enum.reduce(state, &place/2)
@@ -77,12 +85,18 @@ defmodule Matara.Execution.Dispatcher do
          {:ok, station} <- Revisions.fetch_runtime_station(Scope.system(), item.station_id) do
       requires = Station.required_labels(station)
 
-      case choose(requires, floor_id(item), state.offers) do
-        {:ok, provider_id, offer} ->
-          start_worker(item, station, provider_id, offer, state)
+      case Workbenches.fetch_for_work_item(item.id) do
+        {:ok, workbench} ->
+          launch(item, station, workbench, true, state)
 
-        {:error, reason} ->
-          %{state | waiting: Map.put(state.waiting, work_item_id, reason)}
+        {:error, :not_found} ->
+          case choose(requires, floor_id(item), state.offers) do
+            {:ok, provider_id, offer} ->
+              start_worker(item, station, provider_id, offer, state)
+
+            {:error, reason} ->
+              %{state | waiting: Map.put(state.waiting, work_item_id, reason)}
+          end
       end
     else
       _ -> %{state | waiting: Map.delete(state.waiting, work_item_id)}
@@ -103,9 +117,8 @@ defmodule Matara.Execution.Dispatcher do
 
   defp start_worker(item, station, provider_id, offer, state) do
     id = Matara.Ids.new_workbench_id()
-    work_item_id = to_string(item.id)
 
-    {:ok, _workbench} =
+    {:ok, workbench} =
       Workbenches.insert(
         id: id,
         work_item_id: item.id,
@@ -114,14 +127,21 @@ defmodule Matara.Execution.Dispatcher do
         state: :creating
       )
 
+    launch(item, station, workbench, false, state)
+  end
+
+  defp launch(item, station, workbench, resume?, state) do
+    work_item_id = to_string(item.id)
+
     {:ok, pid} =
       LlmWorker.start(%{
         work_item_id: work_item_id,
-        workbench_id: to_string(id),
-        provider_id: provider_id,
-        offer: offer,
+        workbench_id: to_string(workbench.id),
+        provider_id: workbench.provider_id,
+        offer: workbench.offer,
         harness: Station.harness_name(station),
-        settings: Station.harness_settings(station)
+        settings: Station.harness_settings(station),
+        resume: resume?
       })
 
     Process.monitor(pid)
@@ -131,6 +151,33 @@ defmodule Matara.Execution.Dispatcher do
       | workers: Map.put(state.workers, work_item_id, pid),
         waiting: Map.delete(state.waiting, work_item_id)
     }
+  end
+
+  defp reconcile(provider_id, state) do
+    live = state.workers |> Map.keys() |> MapSet.new()
+
+    Task.start(fn ->
+      with {:ok, listed} <- WorkbenchProviders.list_workbenches(provider_id) do
+        rows = Map.new(Workbenches.list_for_provider(provider_id), &{to_string(&1.id), &1})
+
+        for workbench <- listed,
+            not is_map_key(rows, workbench.id),
+            do: WorkbenchProviders.destroy_workbench(provider_id, workbench.id)
+
+        unwanted(rows, live)
+      end
+    end)
+  end
+
+  defp unwanted(rows, live) do
+    idle = for {_id, row} <- rows, to_string(row.work_item_id) not in live, do: row
+    ids = Enum.map(idle, & &1.work_item_id)
+    states = Work.work_item_states(ids)
+
+    for row <- idle, state = states[row.work_item_id], state.state not in @running_states do
+      if WorkbenchProviders.destroy_workbench(row.provider_id, to_string(row.id)) == :ok,
+        do: Workbenches.delete(row.id)
+    end
   end
 
   defp blocked?(%{worker: nil}), do: false

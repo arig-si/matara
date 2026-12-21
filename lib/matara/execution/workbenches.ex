@@ -26,6 +26,9 @@ defmodule Matara.Execution.Workbenches do
   def delete(workbench_id),
     do: Repo.delete_all(from(workbench in Workbench, where: workbench.id == ^workbench_id))
 
+  def list_for_provider(provider_id),
+    do: Repo.all(from workbench in Workbench, where: workbench.provider_id == ^provider_id)
+
   def used do
     from(workbench in Workbench,
       group_by: [workbench.provider_id, workbench.offer],

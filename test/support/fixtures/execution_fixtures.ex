@@ -1,14 +1,25 @@
 defmodule Matara.ExecutionFixtures do
   @moduledoc false
 
+  import ExUnit.Assertions
+  import ExUnit.Callbacks, only: [on_exit: 1, start_supervised!: 1]
+  import Matara.WorkbenchProvidersFixtures
   import Matara.WorkFixtures, only: [floor_fixture: 0, submit_work_order: 2]
+  import MataraWeb.ScriptedWorkbenchProvider, only: [offer: 3, workbench: 4]
 
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
+  alias Matara.Execution.Dispatcher
+  alias Matara.Execution.WorkerScope
+  alias Matara.Execution.WorkerSupervisor
   alias Matara.Revisions
+  alias Matara.Work
   alias Matara.WorkbenchProviders
+  alias Matara.WorkSubscribers
+  alias MataraWeb.ScriptedAgent
+  alias MataraWeb.ScriptedWorkbenchProvider
 
   @owner %Scope{kind: :user, role: :owner}
 
@@ -47,5 +58,66 @@ defmodule Matara.ExecutionFixtures do
       WorkbenchProviders.update_workbench_provider(@owner, provider, %{
         floor_grants: [%{floor_id: floor_id}]
       })
+  end
+
+  def setup_execution do
+    start_supervised!(Dispatcher)
+
+    on_exit(fn ->
+      for {_, pid, _, _} <- DynamicSupervisor.which_children(WorkerSupervisor),
+          do: DynamicSupervisor.terminate_child(WorkerSupervisor, pid)
+    end)
+
+    port = ScriptedWorkbenchProvider.start_server!()
+    provider = workbench_provider_fixture(@owner, %{name: "home"})
+
+    {:ok, token} =
+      WorkbenchProviders.create_workbench_provider_token(@owner, provider, %{"name" => "t"})
+
+    WorkbenchProviders.subscribe_to_workbench_provider(provider.id)
+    %{port: port, provider: provider, token: token}
+  end
+
+  def start_agent(ctx, opts) do
+    {:ok, agent} = ScriptedAgent.start_link(self(), opts)
+    {agent, connect_agent(ctx, agent, opts)}
+  end
+
+  def connect_agent(ctx, agent, opts \\ []) do
+    provider =
+      ScriptedWorkbenchProvider.connect!(ctx.port, ctx.token,
+        offers: [offer("general", %{}, 1)],
+        owner: agent,
+        script: Map.merge(script_defaults(opts), Keyword.get(opts, :script, %{}))
+      )
+
+    ScriptedAgent.attach(agent, provider)
+    assert_receive {:workbench_provider, _, {:offers, _}}
+    provider
+  end
+
+  defp script_defaults(opts) do
+    %{
+      "workbench/create" => {:ok, %{}},
+      "workbench/destroy" => {:ok, %{}},
+      "agent/start" => {:ok, %{}},
+      "agent/attach" => Keyword.get(opts, :attach, {:ok, %{"lastReceived" => 0}})
+    }
+  end
+
+  def make_ready(provider) do
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
+    WorkSubscribers.run(WorkSubscribers.all())
+
+    ScriptedWorkbenchProvider.notify(provider, "workbench/changed", %{
+      "workbench" => workbench(wb, "general", "ready", "ref")
+    })
+
+    wb
+  end
+
+  def blockers(id) do
+    WorkSubscribers.run(WorkSubscribers.all())
+    Work.get_work_item!(WorkerScope.scope(id), id).blockers
   end
 end

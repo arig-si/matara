@@ -13,12 +13,13 @@ defmodule MataraWeb.ScriptedAgent do
     capabilities: %{},
     pending: nil,
     cost: nil,
-    exits_on_prompt: false
+    between: nil
   ]
 
   def start_link(test, opts \\ []), do: GenServer.start_link(__MODULE__, {test, opts})
 
   def attach(agent, provider), do: GenServer.call(agent, {:attach, provider})
+  def reset(agent), do: GenServer.call(agent, :reset)
 
   @impl true
   def init({test, opts}) do
@@ -28,6 +29,7 @@ defmodule MataraWeb.ScriptedAgent do
        seq: 0,
        tool_calls: Keyword.get(opts, :tool_calls, []),
        cost: opts[:cost],
+       between: opts[:between],
        capabilities: Keyword.get(opts, :capabilities, %{"mcpCapabilities" => %{"acp" => true}})
      }}
   end
@@ -36,10 +38,15 @@ defmodule MataraWeb.ScriptedAgent do
   def handle_call({:attach, provider}, _from, state),
     do: {:reply, :ok, %{state | provider: provider}}
 
+  def handle_call(:reset, _from, state), do: {:reply, :ok, %{state | seq: 0, pending: nil}}
+
   @impl true
-  def handle_info({:from_matara, "agent/message", %{"message" => message}} = event, state) do
+  def handle_info(
+        {:from_matara, "agent/message", %{"message" => message, "workbenchId" => id}} = event,
+        state
+      ) do
     send(state.test, event)
-    {:noreply, handle_acp(JSON.decode!(message), state)}
+    {:noreply, handle_acp(JSON.decode!(message), %{state | workbench_id: id})}
   end
 
   def handle_info({:from_matara, "workbench/create", %{"workbenchId" => id}} = event, state) do
@@ -82,6 +89,7 @@ defmodule MataraWeb.ScriptedAgent do
 
   defp handle_acp(%{"id" => "tool-" <> _, "result" => result}, state) do
     send(state.test, {:tool_result, result})
+    if state.between, do: state.between.()
     next_tool_call(state)
   end
 
