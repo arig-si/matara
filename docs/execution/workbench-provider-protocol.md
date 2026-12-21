@@ -166,6 +166,17 @@ Nothing flows until the server sends `agent/attach`. Each side says the last mes
 
 `agent/attach` fails when a message the server needs is gone or the agent no longer exists. A `lastReceived` greater than the number of messages the provider has sent gets "Invalid params".
 
+### `agent/stop`
+
+The server asks the provider to end a Workbench's agent:
+
+```json
+{"jsonrpc":"2.0","id":11,"method":"agent/stop","params":{"workbenchId":"wb_01h455vb4pex5vsknk084sn02q"}}
+{"jsonrpc":"2.0","id":11,"result":{}}
+```
+
+The provider answers once the agent has ended. `agent/stop` succeeds for a Workbench that has no agent. The Workbench and its files stay, and no `agent/exited` follows. Afterwards `agent/attach` fails with "Unknown agent", and the next `agent/start` starts an agent whose messages are numbered from 1 in both directions.
+
 ### `agent/message`, `client/message`
 
 The agent's ACP messages travel as notifications, numbered from 1 in each direction. `agent/message` is a message for the agent, sent by the server. `client/message` is a message for the client, sent by the provider on the agent's behalf. The client is the ACP client: the party that talks to the agent.
@@ -210,7 +221,7 @@ Workbenches and agents outlive a dropped connection. The provider keeps a bounde
 | `-32001` | Unknown offer | `workbench/create` named an offer the provider does not have. |
 | `-32002` | No capacity | `workbench/create` named an offer with no capacity left. |
 | `-32003` | Unsupported Harness | `agent/start` named a Harness the provider cannot supply. |
-| `-32004` | Unknown Workbench | `agent/start` or `agent/attach` named a Workbench the provider does not know. |
+| `-32004` | Unknown Workbench | `agent/start`, `agent/stop` or `agent/attach` named a Workbench the provider does not know. |
 | `-32005` | Unknown agent | `agent/attach` named a Workbench whose agent no longer exists. |
 | `-32006` | Messages gone | `agent/attach` needs a message the provider no longer keeps. |
 
