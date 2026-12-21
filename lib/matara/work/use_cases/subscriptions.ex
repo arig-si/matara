@@ -5,6 +5,9 @@ defmodule Matara.Work.UseCases.Subscriptions do
   alias Matara.EventStore
   alias Matara.Work.Projections
 
+  def await_asks(work_order_id, version),
+    do: await(Projections.Asks.projection(), work_order_id, version)
+
   def await_attachments(work_order_id, version),
     do: await(Projections.Attachments.projection(), work_order_id, version)
 

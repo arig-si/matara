@@ -15,5 +15,6 @@ defmodule Matara.Work.Events.AskAsked do
     field :text_id, Ecto.UUID
     field :wait, :boolean
     field :regarding_id, TypeID, prefix: Ids.ask_prefix()
+    field :asked_at, :utc_datetime_usec
   end
 end

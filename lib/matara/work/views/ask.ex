@@ -3,9 +3,6 @@ defmodule Matara.Work.Views.Ask do
   use Matara.Schema, :view
   use Matara.OpenApi
 
-  alias Matara.Work.Events.AskAnswered
-  alias Matara.Work.Events.AskAsked
-  alias Matara.Work.Events.AskClosed
   alias Matara.Work.Text
   alias Matara.Work.Views.WorkOrder
 
@@ -68,50 +65,4 @@ defmodule Matara.Work.Views.Ask do
 
   defp answered_by(%{state: :answered}, asked_to), do: asked_to
   defp answered_by(_ask, _asked_to), do: nil
-
-  def project(multi, %AskAsked{} = event) do
-    Multi.insert(
-      multi,
-      {__MODULE__, event.ask_id, :asked},
-      %__MODULE__{
-        id: event.ask_id,
-        work_order_id: event.work_order_id,
-        work_item_id: event.work_item_id,
-        asking_work_item_id: event.asking_work_item_id,
-        asking_station_id: event.asking_station_id,
-        asked_to_kind: event.asked_to_kind,
-        asked_to_id: event.asked_to_id,
-        asked_to_work_item_id: event.asked_to_work_item_id,
-        text_id: event.text_id,
-        wait: event.wait,
-        regarding_id: event.regarding_id,
-        asked_at: DateTime.utc_now()
-      },
-      on_conflict: :nothing,
-      conflict_target: :id
-    )
-  end
-
-  def project(multi, %AskAnswered{} = event) do
-    set(multi, event, :answered,
-      state: :answered,
-      answer_text_id: event.answer_text_id,
-      answered_by_user_id: event.answered_by_user_id,
-      answered_at: DateTime.utc_now()
-    )
-  end
-
-  def project(multi, %AskClosed{} = event),
-    do: set(multi, event, :closed, state: :closed, close_reason: event.reason)
-
-  def project(multi, _event), do: multi
-
-  defp set(multi, event, step, changes) do
-    Multi.update_all(
-      multi,
-      {__MODULE__, event.ask_id, step},
-      from(ask in __MODULE__, where: ask.id == ^event.ask_id),
-      set: changes
-    )
-  end
 end

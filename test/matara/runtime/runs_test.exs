@@ -214,7 +214,7 @@ defmodule Matara.Runtime.RunsTest do
   end
 
   test "a blocked runner's Run is desired idle and its customer is told, until a retry", ctx do
-    {:ok, _} = Work.post_ask(ctx.packer, ctx.child, %{"text" => "Which box?", "wait" => true})
+    {:ok, _} = post_ask(ctx.packer, ctx.child, %{"text" => "Which box?", "wait" => true})
     for crashes <- 1..3, do: {:ok, _} = crash(ctx.child, crashes)
     runs = runs(ctx)
 

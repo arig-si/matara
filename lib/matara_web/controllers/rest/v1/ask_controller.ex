@@ -15,7 +15,9 @@ defmodule MataraWeb.Rest.V1.AskController do
   end
 
   def answer(conn, scope, %{id: id}) do
-    with {:ok, ask} <- Work.post_answer(scope, id, conn.body_params),
+    with {:ok, work_order, version} <- Work.answer_ask(scope, id, conn.body_params),
+         :ok <- Work.await_asks(work_order.id, version),
+         {:ok, ask} <- Work.fetch_ask(scope, id),
          do: render(conn, :show, ask: ask)
   end
 
