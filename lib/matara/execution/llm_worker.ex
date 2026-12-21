@@ -14,6 +14,7 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.Turns
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkerScope
+  alias Matara.Execution.WorkItemEvents
   alias Matara.Work
   alias Matara.WorkbenchProviders
   alias Matara.WorkbenchProviders.Workbench
@@ -45,6 +46,10 @@ defmodule Matara.Execution.LlmWorker do
       :request,
       :action,
       :restart,
+      :inserted_at,
+      :request_started,
+      :turn_span,
+      :agent_started_at,
       delay: 0,
       attempts: 0,
       silences: 0,
@@ -112,27 +117,27 @@ defmodule Matara.Execution.LlmWorker do
       harness: args.harness,
       settings: args.settings,
       deadline: System.monotonic_time(:millisecond) + remaining(args),
+      inserted_at: Map.get(args, :inserted_at),
       delay: args.options.timings.wake_retry
     }
+
+    WorkItemEvents.publish(
+      args.work_item_id,
+      {:worker_started, %{workbench_id: args.workbench_id, recovered?: args.resume}}
+    )
 
     {:ok, if(args.resume, do: :listing, else: :assigning), data}
   end
 
   @impl true
-  def handle_event(:enter, :closing, :closing, data) do
-    Telemetry.worker(data, :state, %{state: :closing})
-    {:keep_state_and_data, [{:state_timeout, 0, :go}]}
-  end
+  def handle_event(:enter, :closing, :closing, _data),
+    do: {:keep_state_and_data, [{:state_timeout, 0, :go}]}
 
-  def handle_event(:enter, _old, :closing, data) do
-    Telemetry.worker(data, :state, %{state: :closing})
-    {:keep_state, close_cleared(data), [{:state_timeout, 0, :go}]}
-  end
+  def handle_event(:enter, _old, :closing, data),
+    do: {:keep_state, close_cleared(data), [{:state_timeout, 0, :go}]}
 
-  def handle_event(:enter, _old, state, data) do
-    Telemetry.worker(data, :state, %{state: state})
-    {:keep_state_and_data, [{:state_timeout, 0, :go}]}
-  end
+  def handle_event(:enter, _old, _state, _data),
+    do: {:keep_state_and_data, [{:state_timeout, 0, :go}]}
 
   def handle_event({:call, from}, :status, state, data),
     do: {:keep_state_and_data, [{:reply, from, {:ok, status_of(state, data)}}]}
@@ -141,7 +146,9 @@ defmodule Matara.Execution.LlmWorker do
     case Acp.prompt(data.record, text, false) do
       {:ok, step} ->
         {data, actions} = apply_step(data, step)
-        {:keep_state, %{data | turn: :prompting}, [{:reply, from, :ok} | actions]}
+
+        {:keep_state, start_turn(%{data | turn: :prompting}, false),
+         [{:reply, from, :ok} | actions]}
 
       {:error, reason} ->
         {:keep_state_and_data, [{:reply, from, {:error, reason}}]}
@@ -168,6 +175,7 @@ defmodule Matara.Execution.LlmWorker do
 
   def handle_event(:state_timeout, :no_answer, _state, %Data{request: {ref, kind}} = data) do
     Process.demonitor(ref, [:flush])
+    request_finished(data, kind, :no_answer)
     no_answer(%{data | request: nil}, kind)
   end
 
@@ -216,13 +224,6 @@ defmodule Matara.Execution.LlmWorker do
         state,
         %Data{workbench_id: id} = data
       ), do: workbench_changed(state, workbench, data)
-
-  def handle_event(
-        :info,
-        {:workbench_provider, _id, {:workbench_changed, %Workbench{}}},
-        _state,
-        _data
-      ), do: :keep_state_and_data
 
   def handle_event(
         :info,
@@ -331,7 +332,9 @@ defmodule Matara.Execution.LlmWorker do
 
   defp go(:starting_agent, data),
     do:
-      issue(data, :start_agent, fn ->
+      data
+      |> agent_clock()
+      |> issue(:start_agent, fn ->
         WorkbenchProviders.start_agent(
           Scope.system(),
           data.provider_id,
@@ -342,7 +345,9 @@ defmodule Matara.Execution.LlmWorker do
 
   defp go(:attaching, data),
     do:
-      issue(data, :attach, fn ->
+      data
+      |> agent_clock()
+      |> issue(:attach, fn ->
         WorkbenchProviders.attach_agent(
           Scope.system(),
           data.provider_id,
@@ -368,21 +373,48 @@ defmodule Matara.Execution.LlmWorker do
 
   defp go(:closing, data), do: closing_step(data)
 
+  defp agent_clock(%Data{agent_started_at: nil} = data),
+    do: %{data | agent_started_at: System.monotonic_time()}
+
+  defp agent_clock(data), do: data
+
   defp issue(data, kind, ask) do
     case ask.() do
       {:ok, ref} ->
-        {:keep_state, %{data | request: {ref, kind}},
+        {:keep_state, %{data | request: {ref, kind}, request_started: System.monotonic_time()},
          [{:state_timeout, Map.fetch!(data.options.timings, kind), :no_answer}]}
 
       {:error, reason} ->
+        Telemetry.emit(data, [:provider_request, :stop], %{duration: 0}, %{
+          kind: kind,
+          result: :error
+        })
+
         {:keep_state_and_data, [{:next_event, :internal, {:reply, kind, {:error, reason}}}]}
     end
   end
 
-  defp answered(data, kind, reply),
-    do:
-      {:keep_state, %{data | request: nil, silences: 0},
-       [{:state_timeout, :cancel}, {:next_event, :internal, {:reply, kind, reply}}]}
+  defp answered(data, kind, reply) do
+    request_finished(data, kind, if(failed?(reply), do: :error, else: :ok))
+
+    {:keep_state, %{data | request: nil, silences: 0},
+     [{:state_timeout, :cancel}, {:next_event, :internal, {:reply, kind, reply}}]}
+  end
+
+  defp failed?({:error, _reason}), do: true
+  defp failed?(_reply), do: false
+
+  defp request_finished(data, kind, result) do
+    Telemetry.emit(
+      data,
+      [:provider_request, :stop],
+      %{duration: Telemetry.since(data.request_started)},
+      %{
+        kind: kind,
+        result: result
+      }
+    )
+  end
 
   defp no_answer(data, :destroy), do: retry(data)
 
@@ -431,8 +463,7 @@ defmodule Matara.Execution.LlmWorker do
   defp reply(:stopping, :stop_agent, {:error, reason}, data), do: problem(data, reason)
 
   defp reply(:closing, :destroy, :ok, data) do
-    Workbenches.delete(data.workbench_id)
-    Telemetry.worker(data, :workbench_destroyed)
+    destroyed(data)
     closing_step(%{data | destroyed?: true})
   end
 
@@ -450,6 +481,19 @@ defmodule Matara.Execution.LlmWorker do
   defp reply(state, kind, reply, _data) do
     Logger.warning("Ignoring a stale #{kind} reply #{inspect(reply)} in #{state}")
     :keep_state_and_data
+  end
+
+  defp destroyed(data) do
+    with {:ok, workbench} <- Workbenches.delete(data.workbench_id) do
+      Telemetry.emit(
+        data,
+        [:workbench, :destroyed],
+        %{lifetime: Telemetry.since_recorded(workbench.inserted_at)},
+        %{by: :worker}
+      )
+
+      WorkItemEvents.publish(data.work_item_id, {:workbench_destroyed, data.workbench_id})
+    end
   end
 
   defp create_failed(data, reason) do
@@ -518,11 +562,56 @@ defmodule Matara.Execution.LlmWorker do
     for {seq, line} <- Conversations.messages_after(data.workbench_id, theirs),
         do: send_line(data, seq, line)
 
-    {:next_state, :conversing, data |> fresh() |> from_record()}
+    data = data |> fresh() |> from_record() |> agent_started(:rejoin)
+    WorkItemEvents.publish(data.work_item_id, :agent_rejoined)
+    {:next_state, :conversing, data}
   end
 
-  defp from_record(%Data{record: record} = data) do
-    %{data | turn: if(record.request_kind == :prompt, do: :prompting, else: :idle)}
+  defp from_record(%Data{record: %{request_kind: :prompt}} = data),
+    do: start_turn_span(%{data | turn: :prompting}, false)
+
+  defp from_record(data), do: %{data | turn: :idle}
+
+  defp agent_started(%Data{agent_started_at: started} = data, mode) when is_integer(started) do
+    Telemetry.emit(data, [:agent, :started], %{duration: Telemetry.since(started)}, %{mode: mode})
+    %{data | agent_started_at: nil}
+  end
+
+  defp agent_started(data, _mode), do: data
+
+  defp start_turn_span(data, intro?) do
+    meta = %{harness: data.harness, model: data.settings["model"], intro?: intro?}
+    Telemetry.emit(data, [:turn, :start], %{system_time: System.system_time()}, meta)
+
+    %{
+      data
+      | turn_span: %{
+          started: System.monotonic_time(),
+          reported: data.record.reported_nano,
+          intro?: intro?
+        }
+    }
+  end
+
+  defp stop_turn_span(%Data{turn_span: nil} = data, _outcome), do: data
+
+  defp stop_turn_span(%Data{turn_span: span} = data, outcome) do
+    Telemetry.emit(
+      data,
+      [:turn, :stop],
+      %{
+        duration: Telemetry.since(span.started),
+        cost_nano: data.record.reported_nano - span.reported
+      },
+      %{
+        harness: data.harness,
+        model: data.settings["model"],
+        intro?: span.intro?,
+        outcome: if(outcome == :ok, do: :ok, else: :failed)
+      }
+    )
+
+    %{data | turn_span: nil}
   end
 
   defp restart(data, kind) do
@@ -576,11 +665,22 @@ defmodule Matara.Execution.LlmWorker do
   defp connected(state, _data) when state in [:assigning, :preparing], do: :keep_state_and_data
 
   defp workbench_changed(state, %Workbench{} = workbench, data) do
-    Workbenches.update(workbench.id,
-      state: workbench.state,
-      reference: workbench.reference,
-      message: workbench.message
-    )
+    recorded =
+      Workbenches.update(workbench.id,
+        state: workbench.state,
+        reference: workbench.reference,
+        message: workbench.message
+      )
+
+    with {:ok, row} <- recorded do
+      WorkItemEvents.publish(data.work_item_id, {:workbench_changed, row})
+
+      if row.state == :ready and state in @creating_states,
+        do:
+          Telemetry.emit(data, [:workbench, :ready], %{
+            duration: Telemetry.since_recorded(row.inserted_at)
+          })
+    end
 
     case {state, workbench.state} do
       {:closing, _any} -> :keep_state_and_data
@@ -671,7 +771,14 @@ defmodule Matara.Execution.LlmWorker do
     end
   end
 
-  defp effect({:ready, _ready}, data, actions), do: continue(decide(data), actions)
+  defp effect({:ready, _ready}, data, actions) do
+    WorkItemEvents.publish(
+      data.work_item_id,
+      {:agent_started, %{restarted?: data.record.intro == :restarted}}
+    )
+
+    continue(decide(agent_started(data, :fresh)), actions)
+  end
 
   defp effect({:tool_request, key, params}, data, actions) do
     {data, more} = start_tool(data, key, params)
@@ -687,14 +794,14 @@ defmodule Matara.Execution.LlmWorker do
     else
       record = %{data.record | reported_nano: reported}
       Conversations.save(record, [])
-      Telemetry.worker(data, :cost_reported, %{reported_nano: reported})
+      WorkItemEvents.publish(data.work_item_id, {:cost_reported, reported})
       {:keep, %{data | record: record}, actions}
     end
   end
 
   defp effect({:turn_ended, outcome}, data, actions) do
-    Telemetry.worker(data, :turn_ended)
-    continue(turn_ended(data, outcome), actions)
+    WorkItemEvents.publish(data.work_item_id, {:turn_ended, outcome})
+    continue(turn_ended(stop_turn_span(data, outcome), outcome), actions)
   end
 
   defp effect({:failed, :workbench_gone}, data, _actions), do: {:done, replace(data)}
@@ -758,7 +865,7 @@ defmodule Matara.Execution.LlmWorker do
         case Acp.prompt(data.record, text, true) do
           {:ok, step} ->
             {data, actions} = apply_step(data, step)
-            {:keep_state, %{data | turn: :prompting}, actions}
+            {:keep_state, start_turn(%{data | turn: :prompting}, true), actions}
 
           {:error, :already_introduced} ->
             {:keep_state, data, [poll_action(data)]}
@@ -778,11 +885,16 @@ defmodule Matara.Execution.LlmWorker do
     end
   end
 
+  defp start_turn(data, intro?) do
+    WorkItemEvents.publish(data.work_item_id, {:turn_started, %{intro?: intro?}})
+    start_turn_span(data, intro?)
+  end
+
   defp send_prompt(data, text) do
     case Acp.prompt(data.record, text, false) do
       {:ok, step} ->
         {data, actions} = apply_step(data, step)
-        {:keep_state, %{data | turn: :prompting}, actions}
+        {:keep_state, start_turn(%{data | turn: :prompting}, false), actions}
 
       {:error, :too_large} ->
         close(data, {:blocker, "agent_failed", "A message to the agent was too large to send."})
@@ -866,7 +978,8 @@ defmodule Matara.Execution.LlmWorker do
   defp closing_step(%Data{action: {:blocker, reason, detail}, blocker_raised?: false} = data) do
     case WorkerScope.raise_blocker(data.work_item_id, reason, detail) do
       :ok ->
-        Telemetry.worker(data, :blocker_raised, %{reason: reason})
+        Telemetry.emit(data, [:blocker_raised], %{}, %{reason: reason})
+        WorkItemEvents.publish(data.work_item_id, {:blocker_raised, reason})
         {:stop, :normal}
 
       {:error, {:rule, _message}} ->

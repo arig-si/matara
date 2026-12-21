@@ -120,9 +120,9 @@ defmodule Matara.Execution.RecoveryTest do
 
     for _round <- 1..3 do
       pid = worker(ctx, run.id)
-      drain_states(run.id)
+      drain(run.id)
       GenServer.stop(pid, :boom)
-      await_replacement(run.id, pid)
+      await_replacement(run.id)
     end
 
     assert {count, _at} = :sys.get_state(ctx.options.dispatcher).failures[run.id]
@@ -145,7 +145,7 @@ defmodule Matara.Execution.RecoveryTest do
     ScriptedWorkbenchProvider.notify(provider, "agent/exited", %{"workbenchId" => wb})
 
     for _try <- 1..3, do: assert_receive(:destroy_tried, 1_000)
-    assert_receive {:execution, :worker, :blocker_raised, %{work_item_id: ^id}}, 3_000
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
     assert {:ok, []} = Execution.list_workbenches(@owner)
     assert [%{reason: "agent_exited"}] = blockers(ctx, id)
   end
@@ -155,6 +155,8 @@ defmodule Matara.Execution.RecoveryTest do
     id = work_item([ctx.provider, idle])
     wb = record(idle, id, :creating)
     :ok = WorkerScope.assign(id)
+
+    watch([:provider_request, :stop], %{work_item_id: id})
 
     {:ok, pid} =
       LlmWorker.start(ctx.options, %{
@@ -169,7 +171,10 @@ defmodule Matara.Execution.RecoveryTest do
       })
 
     for _retry <- 1..3,
-        do: assert_receive({:execution, :worker, :state, %{work_item_id: ^id, state: :creating}})
+        do:
+          assert_receive(
+            {:telemetry, [:provider_request, :stop], _, %{kind: :create, result: :error}}
+          )
 
     assert Process.alive?(pid)
     assert [] = blockers(ctx, id)
@@ -250,6 +255,7 @@ defmodule Matara.Execution.RecoveryTest do
   end
 
   test "reconciliation decides with the records of the moment it destroys", ctx do
+    watch([:reconcile, :stop], %{provider_id: to_string(ctx.provider.id)})
     test = self()
     id = work_item(ctx.provider)
     stray = to_string(Ids.new_workbench_id())
@@ -281,7 +287,7 @@ defmodule Matara.Execution.RecoveryTest do
       {:ok, %{"workbenches" => [workbench(stray, "general", "ready", "r")]}}
     )
 
-    assert_receive {:execution, :dispatcher, :reconciled, _}, 3_000
+    assert_receive {:telemetry, [:reconcile, :stop], _, _}, 3_000
     refute_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^stray}}
   end
 

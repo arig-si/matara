@@ -19,7 +19,7 @@ defmodule Matara.Execution.NoAnswerTest do
     Execution.ensure_work_item(id, ctx.options)
 
     for _ <- 1..3, do: assert_receive({:from_matara, "workbench/create", _}, 2_000)
-    assert_receive {:execution, :worker, :blocker_raised, %{work_item_id: ^id}}, 3_000
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
     assert [%{reason: "workbench_failed"}] = blockers(ctx, id)
   end
 

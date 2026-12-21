@@ -264,6 +264,7 @@
       "Matara.Execution.ToolHandler",
       "Matara.Execution.Spend",
       "Matara.Execution.Telemetry",
+      "Matara.Execution.WorkItemEvents",
       "Matara.Execution.Tools",
       "Matara.Execution.Workbenches",
       "Matara.Execution.WorkerScope",

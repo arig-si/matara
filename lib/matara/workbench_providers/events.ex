@@ -15,6 +15,9 @@ defmodule Matara.WorkbenchProviders.Events do
   def publish(id, {:agent_exited, workbench_id, _code} = event),
     do: broadcast(agent_topic(id, workbench_id), id, event)
 
+  def publish(id, {:workbench_changed, %{id: workbench_id}} = event),
+    do: broadcast(agent_topic(id, workbench_id), id, event)
+
   def publish(id, event) do
     broadcast(topic(id), id, event)
     broadcast(@all_topic, id, event)

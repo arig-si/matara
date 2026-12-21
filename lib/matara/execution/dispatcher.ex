@@ -9,8 +9,8 @@ defmodule Matara.Execution.Dispatcher do
   alias Matara.Execution.Placement
   alias Matara.Execution.Reconcile
   alias Matara.Execution.Sweep
-  alias Matara.Execution.Telemetry
   alias Matara.Execution.Workbenches
+  alias Matara.Execution.WorkItemEvents
   alias Matara.WorkbenchProviders
 
   require Logger
@@ -147,9 +147,6 @@ defmodule Matara.Execution.Dispatcher do
     end
   end
 
-  def handle_info({:workbench_provider, _id, {:workbench_changed, _workbench}}, state),
-    do: {:noreply, state}
-
   def handle_info({:workbench_provider, _id, {:client_message, _wb, _seq, _text}}, state),
     do: {:noreply, state}
 
@@ -194,8 +191,7 @@ defmodule Matara.Execution.Dispatcher do
   def handle_info({ref, _result}, %State{reconciling: reconciling} = state)
       when is_map_key(reconciling, ref) do
     Process.demonitor(ref, [:flush])
-    {provider_id, pid} = reconciling[ref]
-    Telemetry.dispatcher(state.options, :reconciled, %{provider_id: provider_id})
+    {_provider_id, pid} = reconciling[ref]
     {:noreply, state |> reconciled(ref, pid) |> release()}
   end
 
@@ -386,8 +382,12 @@ defmodule Matara.Execution.Dispatcher do
     ]
 
     case Workbenches.insert(attrs) do
-      {:ok, workbench} -> launch(state, candidate, workbench, false)
-      {:error, %Ecto.Changeset{}} -> state
+      {:ok, workbench} ->
+        WorkItemEvents.publish(candidate.work_item_id, {:workbench_changed, workbench})
+        launch(state, candidate, workbench, false)
+
+      {:error, %Ecto.Changeset{}} ->
+        state
     end
   end
 
