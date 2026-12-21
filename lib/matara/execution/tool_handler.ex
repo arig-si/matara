@@ -30,7 +30,11 @@ defmodule Matara.Execution.ToolHandler do
       "mcp/message",
       %{"serverId" => @server, "method" => "tools/call", "params" => %{"name" => name} = params}
       when is_binary(name) ->
-        reply(call(name, scope, Map.get(params, "arguments") || %{}))
+        case Map.get(params, "arguments") do
+          arguments when is_map(arguments) -> reply(call(name, scope, arguments))
+          nil -> reply(call(name, scope, %{}))
+          _other -> {:error, -32_602, "arguments must be an object"}
+        end
 
       "session/request_permission", params ->
         allow(params)
@@ -51,7 +55,7 @@ defmodule Matara.Execution.ToolHandler do
   end
 
   defp message(reason) when is_binary(reason), do: reason
-  defp message(reason), do: inspect(reason)
+  defp message(reason), do: "The tool failed: #{inspect(reason)}"
 
   defp reply(result), do: {:mcp, Map.put(result, :resultType, "complete")}
 
