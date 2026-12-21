@@ -11,10 +11,10 @@ defmodule MataraWeb.CustomerMcp.Tools.GetWorkOrderTest do
     assert {:ok, payload} = call_tool(GetWorkOrder, submitter, %{"work_order_id" => id})
 
     assert Enum.sort(Map.keys(payload)) ==
-             ~w(customer_id due_on floor_id revision_id root_work_item root_work_item_id submitted_by work_order_id)
+             ~w(customer_id due_on floor_id id revision_id root_work_item root_work_item_id submitted_by)
 
     assert %{
-             "work_order_id" => ^id,
+             "id" => ^id,
              "root_work_item_id" => ^root_item_id,
              "root_work_item" => %{"id" => ^root_item_id, "state" => "in_handoff"}
            } =
