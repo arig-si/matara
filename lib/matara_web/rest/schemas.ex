@@ -10,9 +10,12 @@ defmodule MataraWeb.Rest.Schemas do
   alias Matara.OpenApiSchema.CurrentRunResponse
   alias Matara.OpenApiSchema.FloorResponse
   alias Matara.OpenApiSchema.FloorSecretResponse
+  alias Matara.OpenApiSchema.HandoffDestinationResponse
   alias Matara.OpenApiSchema.ProfileResponse
   alias Matara.OpenApiSchema.RevisionResponse
   alias Matara.OpenApiSchema.RunnerApprovalRequestResponse
+  alias Matara.OpenApiSchema.RunResponse
+  alias Matara.OpenApiSchema.RuntimeStationResponse
   alias Matara.OpenApiSchema.SecretReferenceStatusResponse
   alias Matara.OpenApiSchema.StationGroupResponse
   alias Matara.OpenApiSchema.StationResponse
@@ -35,9 +38,12 @@ defmodule MataraWeb.Rest.Schemas do
     CurrentRunResponse,
     FloorResponse,
     FloorSecretResponse,
+    HandoffDestinationResponse,
     ProfileResponse,
     RevisionResponse,
+    RunResponse,
     RunnerApprovalRequestResponse,
+    RuntimeStationResponse,
     SecretReferenceStatusResponse,
     StationGroupResponse,
     StationResponse,
@@ -76,8 +82,6 @@ defmodule MataraWeb.Rest.Schemas do
   defp refs(value, _names), do: value
 
   defp defined do
-    item = WorkItemResponse.schema().properties
-
     %{
       "ExtensionIdentifier" => extension_identifier(),
       "ExtensionAddress" => %Schema{
@@ -140,8 +144,6 @@ defmodule MataraWeb.Rest.Schemas do
             description: "Bearer credential returned only on issue."
           })
         ),
-      "Run" => run_entry(),
-      "RunnerWorkItem" => runner_work_item(item),
       "Error" => object(%{errors: object(%{detail: text()})}),
       "ValidationError" =>
         object(%{
@@ -170,14 +172,6 @@ defmodule MataraWeb.Rest.Schemas do
   def data_schema(resource), do: object(%{data: resource})
   def work_order_id, do: work_id("wo")
   def work_item_id, do: work_id("wi")
-
-  defp desired_state_value, do: enum(~w(running idle stopped))
-
-  defp desired_state_reason,
-    do:
-      enum(
-        ~w(customer budget held_gave_up held_crashes held_not_responding held_image_incompatible)
-      )
 
   def signed_integer, do: integer(-9_223_372_036_854_775_808)
 
@@ -219,95 +213,6 @@ defmodule MataraWeb.Rest.Schemas do
     }
   end
 
-  defp run_entry do
-    object(%{
-      work_item_id: work_item_id(),
-      supplying_station_id: id(),
-      station_name: key(),
-      desired_state:
-        object(%{
-          value: desired_state_value(),
-          reason: nullable(desired_state_reason()),
-          detail: nullable(text(2_000)),
-          since: timestamp(),
-          run: counter(0)
-        }),
-      state: run_fields().state,
-      image: nullable(text()),
-      profile: selected_profile()
-    })
-  end
-
-  defp selected_profile do
-    profile_fields()
-    |> Map.take([:name, :harness, :model, :effort, :harness_settings])
-    |> object()
-    |> nullable()
-  end
-
-  defp runner_work_item(item) do
-    station = station_fields()
-    station_fields = Map.take(station, [:name, :title, :job])
-    peer_profile = profile_fields() |> Map.delete(:harness_settings) |> object()
-
-    shared_fields =
-      ~w(work_order_id title acceptance state attempt commitment result budget_nano spent_nano)a
-
-    item
-    |> Map.take(shared_fields)
-    |> Map.merge(%{
-      work_item_id: work_item_id(),
-      floor_id: id(),
-      floor_name: text(),
-      revision_id: id(),
-      revision_number: integer(1),
-      kind: enum(~w(work_order work_item)),
-      customer_id: nullable(id()),
-      submitted_by: nullable(WorkOrderResponse.schema().properties.submitted_by),
-      customer_station_name: nullable(station.name),
-      request: required_text(100_000),
-      handoff_rounds: integer(0),
-      push_back_round: item.push_back_count,
-      pending: integer(0),
-      attachments:
-        array(
-          object(%{
-            label: required_text(200),
-            url: text(),
-            sha256: nullable(text(64)),
-            size: nullable(integer(0)),
-            media_type: nullable(text())
-          })
-        ),
-      station:
-        object(
-          Map.merge(station_fields, %{
-            id: id(),
-            prompt: station.prompt,
-            setup: nullable(text()),
-            mcp_servers: array(object(%{name: key()}))
-          })
-        ),
-      profile: selected_profile(),
-      stations:
-        array(
-          object(Map.merge(station_fields, %{load: integer(0), profiles: array(peer_profile)}))
-        )
-    })
-    |> object()
-  end
-
-  defp run_fields do
-    Map.take(CurrentRunResponse.schema().properties, [
-      :heard,
-      :parked_since,
-      :not_responding,
-      :silences,
-      :state,
-      :session
-    ])
-  end
-
   def group_fields, do: Map.drop(StationGroupResponse.schema().properties, [:id, :revision_id])
 
   def workbench_provider_fields,
@@ -342,9 +247,6 @@ defmodule MataraWeb.Rest.Schemas do
     |> Map.put(:mcp_servers, array(%{mcp_server | required: [:name, :url]}))
     |> Map.put(:profiles, array(object(profile, [:harness, :model, :name, :when])))
   end
-
-  defp station_fields, do: StationResponse.schema().properties
-  defp profile_fields, do: ProfileResponse.schema().properties
 
   def user_role, do: enum(~w(owner admin member viewer))
   def token_kind, do: enum(~w(user runtime runner workbench_provider))

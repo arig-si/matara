@@ -13,6 +13,10 @@ defmodule Matara.Runtime do
   defdelegate authorize(action, scope, params), to: Matara.Runtime.Policy
 
   defdelegate fetch_runner_work_item(scope, work_item_id), to: UseCases.Runs
+  defdelegate fetch_runner_station(scope, work_item_id), to: UseCases.Runs
+  defdelegate list_runner_handoff_destinations(scope, work_item_id), to: UseCases.Runs
+  defdelegate fetch_runner_revision(scope, work_item_id), to: UseCases.Runs
+  defdelegate fetch_runner_floor(scope, work_item_id), to: UseCases.Runs
   defdelegate fetch_runner_setup(scope, work_item_id), to: UseCases.Runs
   defdelegate fetch_runner_skill_file(scope, work_item_id, name), to: UseCases.Runs
   defdelegate mcp_server_for_runner(scope, work_item_id, name), to: UseCases.Runs

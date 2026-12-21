@@ -472,6 +472,89 @@ paths:
           description: Invalid request fields
       summary: Mint runner token
       tags: []
+  /runtime/v1/revisions/{id}:
+    get:
+      callbacks: {}
+      deprecated: false
+      operationId: get_runtime_revision
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Revision"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Get runtime revision
+      tags: []
   /runtime/v1/runner/approval-diagnostics/{request_id}:
     put:
       callbacks: {}
@@ -896,6 +979,82 @@ paths:
           description: Invalid request fields
       summary: Close approval request
       tags: []
+  /runtime/v1/runner/floor:
+    get:
+      callbacks: {}
+      deprecated: false
+      operationId: runner_floor
+      parameters: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Floor"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Runner floor
+      tags: []
   /runtime/v1/runner/heartbeat:
     put:
       callbacks: {}
@@ -1051,6 +1210,82 @@ paths:
                 $ref: "#/components/schemas/ValidationError"
           description: Invalid request fields
       summary: Park runner
+      tags: []
+  /runtime/v1/runner/revision:
+    get:
+      callbacks: {}
+      deprecated: false
+      operationId: runner_revision
+      parameters: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Revision"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Runner revision
       tags: []
   /runtime/v1/runner/session:
     put:
@@ -1442,6 +1677,161 @@ paths:
           description: Invalid request fields
       summary: Download runner skill
       tags: []
+  /runtime/v1/runner/station:
+    get:
+      callbacks: {}
+      deprecated: false
+      operationId: runner_station
+      parameters: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/RuntimeStation"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Runner station
+      tags: []
+  /runtime/v1/runner/stations:
+    get:
+      callbacks: {}
+      deprecated: false
+      description: The Stations the Runner's Station can hand off to.
+      operationId: list_runner_handoff_destinations
+      parameters: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    items:
+                      $ref: "#/components/schemas/HandoffDestination"
+                    type: array
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: List runner handoff destinations
+      tags: []
   /runtime/v1/runner/transcript:
     post:
       callbacks: {}
@@ -1645,7 +2035,7 @@ paths:
                 additionalProperties: false
                 properties:
                   data:
-                    $ref: "#/components/schemas/RunnerWorkItem"
+                    $ref: "#/components/schemas/WorkItemDetail"
                 required:
                   - data
                 type: object
@@ -1707,8 +2097,145 @@ paths:
           description: Invalid request fields
       summary: Runner work item
       tags: []
+  /runtime/v1/stations/{id}:
+    get:
+      callbacks: {}
+      deprecated: false
+      operationId: get_runtime_station
+      parameters:
+        - description: Resource identifier
+          in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  data:
+                    $ref: "#/components/schemas/RuntimeStation"
+                required:
+                  - data
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Malformed request
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Missing or invalid bearer credential
+          headers:
+            WWW-Authenticate:
+              schema:
+                enum:
+                  - Bearer
+                type: string
+              style: simple
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation forbidden for this principal
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Resource absent or outside this principal's scope
+        "406":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Only application/json is available
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Operation conflicts with current state
+        "413":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+          description: Request body too large
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+          description: Invalid request fields
+      summary: Get runtime station
+      tags: []
 components:
   schemas:
+    Blocker:
+      additionalProperties: false
+      description: Something that keeps a Work Item from going on.
+      example:
+        cleared_at: "2020-04-20T16:20:00Z"
+        detail: ""
+        id: ""
+        raised_at: "2020-04-20T16:20:00Z"
+        raised_by: ""
+        reason: a
+        work_item_id: ""
+      properties:
+        cleared_at:
+          format: date-time
+          nullable: true
+          type: string
+        detail:
+          maxLength: 20000
+          nullable: true
+          type: string
+        id:
+          pattern: ^blk_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        raised_at:
+          format: date-time
+          type: string
+        raised_by:
+          type: string
+        reason:
+          maxLength: 100
+          minLength: 1
+          type: string
+        work_item_id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+      readOnly: true
+      required:
+        - id
+        - work_item_id
+        - reason
+        - detail
+        - raised_by
+        - raised_at
+        - cleared_at
+      title: BlockerResponse
+      type: object
+      x-order:
+        - id
+        - work_item_id
+        - reason
+        - detail
+        - raised_by
+        - raised_at
+        - cleared_at
     CurrentRun:
       additionalProperties: false
       description: The current Run of a Work Item.
@@ -1962,6 +2489,59 @@ components:
         - name
         - top_group_name
         - default_revision_id
+    HandoffDestination:
+      additionalProperties: false
+      description: A Station a Worker can hand off to, without its configuration.
+      example:
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        job: ""
+        name: a
+        profiles:
+          - cost_hint: ""
+            effort: ""
+            harness: a
+            harness_settings: {}
+            model: a
+            name: a
+            recommended: false
+            when: a
+        title: ""
+      properties:
+        id:
+          format: uuid
+          type: string
+        job:
+          maxLength: 500
+          nullable: true
+          type: string
+        name:
+          maxLength: 64
+          minLength: 1
+          pattern: ^[a-z][a-z0-9-]*$
+          type: string
+        profiles:
+          items:
+            $ref: "#/components/schemas/Profile"
+          type: array
+        title:
+          maxLength: 200
+          nullable: true
+          type: string
+      readOnly: true
+      required:
+        - id
+        - name
+        - title
+        - job
+        - profiles
+      title: HandoffDestinationResponse
+      type: object
+      x-order:
+        - id
+        - name
+        - title
+        - job
+        - profiles
     IssuedToken:
       additionalProperties: false
       properties:
@@ -1975,8 +2555,150 @@ components:
         - id
         - token
       type: object
+    Profile:
+      additionalProperties: false
+      description: A way a Station's agent can run.
+      example:
+        cost_hint: ""
+        effort: ""
+        harness: a
+        harness_settings: {}
+        model: a
+        name: a
+        recommended: false
+        when: a
+      properties:
+        cost_hint:
+          maxLength: 200
+          nullable: true
+          type: string
+        effort:
+          maxLength: 32
+          nullable: true
+          type: string
+        harness:
+          maxLength: 64
+          minLength: 1
+          type: string
+        harness_settings:
+          description: Opaque JSON object of up to 65,536 bytes.
+          type: object
+        model:
+          maxLength: 200
+          minLength: 1
+          type: string
+        name:
+          maxLength: 64
+          minLength: 1
+          pattern: ^[a-z][a-z0-9-]*$
+          type: string
+        recommended:
+          type: boolean
+        when:
+          maxLength: 500
+          minLength: 1
+          type: string
+      readOnly: true
+      required:
+        - name
+        - harness
+        - model
+        - when
+        - effort
+        - cost_hint
+        - recommended
+      title: ProfileResponse
+      type: object
+      x-order:
+        - name
+        - harness
+        - model
+        - when
+        - effort
+        - cost_hint
+        - recommended
+        - harness_settings
+    Revision:
+      additionalProperties: false
+      description: A version of a Floor's configuration.
+      example:
+        floor_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        frozen: false
+        handoff_rounds: 0
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        load_on_start:
+          - a
+        number: 1
+        runtime: {}
+      properties:
+        floor_id:
+          format: uuid
+          type: string
+        frozen:
+          type: boolean
+        handoff_rounds:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        id:
+          format: uuid
+          type: string
+        load_on_start:
+          items:
+            maxLength: 64
+            minLength: 1
+            pattern: ^[a-z][a-z0-9-]*$
+            type: string
+          maxItems: 25
+          type: array
+          uniqueItems: true
+        number:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        runtime:
+          description: Opaque JSON object of up to 65,536 bytes.
+          type: object
+      readOnly: true
+      required:
+        - id
+        - floor_id
+        - number
+        - frozen
+        - runtime
+        - handoff_rounds
+        - load_on_start
+      title: RevisionResponse
+      type: object
+      x-order:
+        - id
+        - floor_id
+        - number
+        - frozen
+        - runtime
+        - handoff_rounds
+        - load_on_start
     Run:
       additionalProperties: false
+      description: What Matara wants of a Work Item's Runner, and what its Runtime reported.
+      example:
+        desired_state:
+          detail: ""
+          reason: customer
+          run: 0
+          since: "2020-04-20T16:20:00Z"
+          value: running
+        state:
+          crashes: 0
+          reason: ""
+          run: 0
+          since: "2020-04-20T16:20:00Z"
+          value: running
+          waiting_for: a
+        station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        work_item_id: ""
       properties:
         desired_state:
           additionalProperties: false
@@ -2013,40 +2735,6 @@ components:
             - run
             - since
             - value
-          type: object
-        image:
-          nullable: true
-          type: string
-        profile:
-          additionalProperties: false
-          nullable: true
-          properties:
-            effort:
-              maxLength: 32
-              nullable: true
-              type: string
-            harness:
-              maxLength: 64
-              minLength: 1
-              type: string
-            harness_settings:
-              description: Opaque JSON object of up to 65,536 bytes.
-              type: object
-            model:
-              maxLength: 200
-              minLength: 1
-              type: string
-            name:
-              maxLength: 64
-              minLength: 1
-              pattern: ^[a-z][a-z0-9-]*$
-              type: string
-          required:
-            - effort
-            - harness
-            - harness_settings
-            - model
-            - name
           type: object
         state:
           additionalProperties: false
@@ -2087,26 +2775,25 @@ components:
             - value
             - waiting_for
           type: object
-        station_name:
-          maxLength: 64
-          minLength: 1
-          pattern: ^[a-z][a-z0-9-]*$
-          type: string
-        supplying_station_id:
+        station_id:
           format: uuid
           type: string
         work_item_id:
           pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
+      readOnly: true
       required:
-        - desired_state
-        - image
-        - profile
-        - state
-        - station_name
-        - supplying_station_id
         - work_item_id
+        - station_id
+        - desired_state
+        - state
+      title: RunResponse
       type: object
+      x-order:
+        - work_item_id
+        - station_id
+        - desired_state
+        - state
     RunnerApprovalRequest:
       additionalProperties: false
       description: An Approval Request as the Runner that raised it reads it.
@@ -2254,326 +2941,124 @@ components:
         - answered_at
         - closed_at
         - close_reason
-    RunnerWorkItem:
+    RuntimeStation:
       additionalProperties: false
+      description: "A Station as the Runtime sees it: its MCP servers by name only."
+      example:
+        extensions: {}
+        group_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        job: ""
+        mcp_server_names:
+          - a
+        name: a
+        position: 0
+        profiles:
+          - cost_hint: ""
+            effort: ""
+            harness: a
+            harness_settings: {}
+            model: a
+            name: a
+            recommended: false
+            when: a
+        prompt: ""
+        revision_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        setup: ""
+        skills:
+          - a
+        title: ""
       properties:
-        acceptance:
-          maxLength: 100000
-          nullable: true
-          type: string
-        attachments:
-          items:
-            additionalProperties: false
-            properties:
-              label:
-                maxLength: 200
-                minLength: 1
-                type: string
-              media_type:
-                nullable: true
-                type: string
-              sha256:
-                maxLength: 64
-                nullable: true
-                type: string
-              size:
-                format: int64
-                maximum: 9223372036854775807
-                minimum: 0
-                nullable: true
-                type: integer
-              url:
-                type: string
-            required:
-              - label
-              - media_type
-              - sha256
-              - size
-              - url
+        extensions:
+          additionalProperties:
             type: object
-          type: array
-        attempt:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
-        budget_nano:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
-        commitment:
-          maxLength: 100000
-          nullable: true
-          type: string
-        customer_id:
+          description: Opaque JSON objects keyed by Extension identifier. Each key must satisfy the ExtensionIdentifier schema. Replaces the whole map on update. Unsupported with any remote-acp Profile except to clear existing data.
+          type: object
+        group_id:
           format: uuid
+          type: string
+        id:
+          format: uuid
+          type: string
+        job:
+          maxLength: 500
           nullable: true
           type: string
-        customer_station_name:
+        mcp_server_names:
+          items:
+            maxLength: 64
+            minLength: 1
+            pattern: ^[a-z][a-z0-9-]*$
+            type: string
+          type: array
+        name:
           maxLength: 64
           minLength: 1
-          nullable: true
           pattern: ^[a-z][a-z0-9-]*$
           type: string
-        floor_id:
-          format: uuid
-          type: string
-        floor_name:
-          type: string
-        handoff_rounds:
+        position:
           format: int64
           maximum: 9223372036854775807
           minimum: 0
           type: integer
-        kind:
-          enum:
-            - work_order
-            - work_item
-          type: string
-        pending:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        profile:
-          additionalProperties: false
-          nullable: true
-          properties:
-            effort:
-              maxLength: 32
-              nullable: true
-              type: string
-            harness:
-              maxLength: 64
-              minLength: 1
-              type: string
-            harness_settings:
-              description: Opaque JSON object of up to 65,536 bytes.
-              type: object
-            model:
-              maxLength: 200
-              minLength: 1
-              type: string
-            name:
-              maxLength: 64
-              minLength: 1
-              pattern: ^[a-z][a-z0-9-]*$
-              type: string
-          required:
-            - effort
-            - harness
-            - harness_settings
-            - model
-            - name
-          type: object
-        push_back_round:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        request:
-          maxLength: 100000
-          minLength: 1
-          type: string
-        result:
+        profiles:
+          items:
+            $ref: "#/components/schemas/Profile"
+          type: array
+        prompt:
+          maxLength: 10000
           nullable: true
           type: string
         revision_id:
           format: uuid
           type: string
-        revision_number:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 1
-          type: integer
-        spent_nano:
-          format: int64
-          maximum: 9223372036854775807
-          minimum: 0
-          type: integer
-        state:
-          enum:
-            - in_handoff
-            - pushed_back
-            - in_work
-            - paused
-            - in_review
-            - accepted
-            - cancelled
-          type: string
-        station:
-          additionalProperties: false
-          properties:
-            id:
-              format: uuid
-              type: string
-            job:
-              maxLength: 500
-              nullable: true
-              type: string
-            mcp_servers:
-              items:
-                additionalProperties: false
-                properties:
-                  name:
-                    maxLength: 64
-                    minLength: 1
-                    pattern: ^[a-z][a-z0-9-]*$
-                    type: string
-                required:
-                  - name
-                type: object
-              type: array
-            name:
-              maxLength: 64
-              minLength: 1
-              pattern: ^[a-z][a-z0-9-]*$
-              type: string
-            prompt:
-              maxLength: 10000
-              nullable: true
-              type: string
-            setup:
-              nullable: true
-              type: string
-            title:
-              maxLength: 200
-              nullable: true
-              type: string
-          required:
-            - id
-            - job
-            - mcp_servers
-            - name
-            - prompt
-            - setup
-            - title
-          type: object
-        stations:
-          items:
-            additionalProperties: false
-            properties:
-              job:
-                maxLength: 500
-                nullable: true
-                type: string
-              load:
-                format: int64
-                maximum: 9223372036854775807
-                minimum: 0
-                type: integer
-              name:
-                maxLength: 64
-                minLength: 1
-                pattern: ^[a-z][a-z0-9-]*$
-                type: string
-              profiles:
-                items:
-                  additionalProperties: false
-                  properties:
-                    cost_hint:
-                      maxLength: 200
-                      nullable: true
-                      type: string
-                    effort:
-                      maxLength: 32
-                      nullable: true
-                      type: string
-                    harness:
-                      maxLength: 64
-                      minLength: 1
-                      type: string
-                    model:
-                      maxLength: 200
-                      minLength: 1
-                      type: string
-                    name:
-                      maxLength: 64
-                      minLength: 1
-                      pattern: ^[a-z][a-z0-9-]*$
-                      type: string
-                    recommended:
-                      type: boolean
-                    when:
-                      maxLength: 500
-                      minLength: 1
-                      type: string
-                  required:
-                    - cost_hint
-                    - effort
-                    - harness
-                    - model
-                    - name
-                    - recommended
-                    - when
-                  type: object
-                type: array
-              title:
-                maxLength: 200
-                nullable: true
-                type: string
-            required:
-              - job
-              - load
-              - name
-              - profiles
-              - title
-            type: object
-          type: array
-        submitted_by:
-          additionalProperties: false
+        setup:
+          description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Strings are unsupported with any remote-acp Profile. Setup can pass environment values to the harness as NAME=value lines in MATARA_ENV_FILE.
           nullable: true
-          properties:
-            id:
-              format: uuid
-              type: string
-            kind:
-              enum:
-                - user
-              type: string
-          required:
-            - id
-            - kind
-          type: object
+          type: string
+        skills:
+          items:
+            maxLength: 64
+            minLength: 1
+            pattern: ^[a-z][a-z0-9-]*$
+            type: string
+          maxItems: 100
+          type: array
+          uniqueItems: true
         title:
-          maxLength: 1000
-          minLength: 1
+          maxLength: 200
+          nullable: true
           type: string
-        work_item_id:
-          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
-        work_order_id:
-          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
-          type: string
+      readOnly: true
       required:
-        - acceptance
-        - attachments
-        - attempt
-        - budget_nano
-        - commitment
-        - customer_id
-        - customer_station_name
-        - floor_id
-        - floor_name
-        - handoff_rounds
-        - kind
-        - pending
-        - profile
-        - push_back_round
-        - request
-        - result
+        - id
         - revision_id
-        - revision_number
-        - spent_nano
-        - state
-        - station
-        - stations
-        - submitted_by
+        - group_id
+        - name
         - title
-        - work_item_id
-        - work_order_id
+        - job
+        - position
+        - skills
+        - extensions
+        - setup
+        - profiles
+        - mcp_server_names
+      title: RuntimeStationResponse
       type: object
+      x-order:
+        - id
+        - revision_id
+        - group_id
+        - name
+        - title
+        - job
+        - prompt
+        - position
+        - skills
+        - extensions
+        - setup
+        - profiles
+        - mcp_server_names
     StationSetup:
       additionalProperties: false
       description: What a Runner installs before its Station starts.
@@ -2649,6 +3134,220 @@ components:
       required:
         - errors
       type: object
+    WorkItemAttachment:
+      additionalProperties: false
+      description: A labelled URL or File given to a Work Item.
+      example:
+        file_sha256: exampleexampleexampleexampleexampleexampleexampleexampleexamplee
+        label: a
+        url: ""
+      properties:
+        file_sha256:
+          maxLength: 64
+          minLength: 64
+          pattern: ^[0-9a-f]{64}$
+          type: string
+        label:
+          maxLength: 200
+          minLength: 1
+          type: string
+        url:
+          description: An absolute HTTP or HTTPS URL.
+          format: uri
+          maxLength: 2048
+          type: string
+      readOnly: true
+      required:
+        - label
+      title: WorkItemAttachmentResponse
+      type: object
+      x-order:
+        - label
+        - url
+        - file_sha256
+    WorkItemDetail:
+      additionalProperties: false
+      description: A Work Item with its request.
+      example:
+        acceptance: ""
+        attachments:
+          - file_sha256: exampleexampleexampleexampleexampleexampleexampleexampleexamplee
+            label: a
+            url: ""
+        attempt: 1
+        blockers:
+          - cleared_at: "2020-04-20T16:20:00Z"
+            detail: ""
+            id: ""
+            raised_at: "2020-04-20T16:20:00Z"
+            raised_by: ""
+            reason: a
+            work_item_id: ""
+        budget_nano: 1
+        commitment: ""
+        customer_station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        id: ""
+        own_spend_nano: 0
+        parent_id: ""
+        profile: ""
+        push_back_count: 0
+        request: a
+        result: ""
+        returned_attachments:
+          - file_sha256: exampleexampleexampleexampleexampleexampleexampleexampleexamplee
+            label: a
+            url: ""
+        returned_attempt: 1
+        spent_nano: 0
+        state: in_handoff
+        station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        title: a
+        work_order_id: ""
+      properties:
+        acceptance:
+          maxLength: 100000
+          nullable: true
+          type: string
+        attachments:
+          items:
+            $ref: "#/components/schemas/WorkItemAttachment"
+          maxItems: 100
+          type: array
+        attempt:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        blockers:
+          description: The open Blockers of the Work Item.
+          items:
+            $ref: "#/components/schemas/Blocker"
+          type: array
+        budget_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          type: integer
+        commitment:
+          maxLength: 100000
+          nullable: true
+          type: string
+        customer_station_id:
+          format: uuid
+          nullable: true
+          type: string
+        id:
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        own_spend_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        parent_id:
+          nullable: true
+          pattern: ^wi_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+        profile:
+          maxLength: 64
+          nullable: true
+          pattern: ^[a-z][a-z0-9-]*$
+          type: string
+        push_back_count:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        request:
+          maxLength: 100000
+          minLength: 1
+          type: string
+        result:
+          nullable: true
+          type: string
+        returned_attachments:
+          items:
+            $ref: "#/components/schemas/WorkItemAttachment"
+          maxItems: 100
+          type: array
+        returned_attempt:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 1
+          nullable: true
+          type: integer
+        spent_nano:
+          format: int64
+          maximum: 9223372036854775807
+          minimum: 0
+          type: integer
+        state:
+          enum:
+            - in_handoff
+            - pushed_back
+            - in_work
+            - paused
+            - in_review
+            - accepted
+            - cancelled
+          type: string
+        station_id:
+          format: uuid
+          type: string
+        title:
+          maxLength: 1000
+          minLength: 1
+          type: string
+        work_order_id:
+          pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
+          type: string
+      readOnly: true
+      required:
+        - id
+        - work_order_id
+        - parent_id
+        - station_id
+        - customer_station_id
+        - title
+        - acceptance
+        - profile
+        - budget_nano
+        - own_spend_nano
+        - spent_nano
+        - state
+        - attempt
+        - push_back_count
+        - returned_attempt
+        - commitment
+        - result
+        - attachments
+        - returned_attachments
+        - blockers
+        - request
+      title: WorkItemDetailResponse
+      type: object
+      x-order:
+        - id
+        - work_order_id
+        - parent_id
+        - station_id
+        - customer_station_id
+        - title
+        - acceptance
+        - profile
+        - budget_nano
+        - own_spend_nano
+        - spent_nano
+        - state
+        - attempt
+        - push_back_count
+        - returned_attempt
+        - commitment
+        - result
+        - attachments
+        - returned_attachments
+        - blockers
+        - request
   securitySchemes:
     bearer:
       scheme: bearer

@@ -30,6 +30,7 @@ defmodule Matara.Revisions do
 
   defdelegate create_first_revision(scope, floor), to: UseCases.Revisions
   defdelegate get_revision!(scope, id), to: UseCases.Revisions
+  defdelegate fetch_revision(scope, id), to: UseCases.Revisions
   defdelegate handoff_rounds(scope, revision_id), to: UseCases.Revisions
   defdelegate list_revisions(scope, floor_id, page), to: UseCases.Revisions
   defdelegate update_revision(scope, id, attrs), to: UseCases.Revisions
@@ -55,6 +56,9 @@ defmodule Matara.Revisions do
   defdelegate list_extension_references(scope, revision_id, page), to: UseCases.Stations
   defdelegate list_secret_references(scope, revision_id, page), to: UseCases.Stations
   defdelegate agent_configuration(scope, station_id, profile_name), to: UseCases.Stations
+  defdelegate fetch_runtime_station(scope, id), to: UseCases.Stations
+  defdelegate fetch_runner_station(scope, station_id, profile_name), to: UseCases.Stations
+  defdelegate list_handoff_destinations(scope, station_id), to: UseCases.Stations
   defdelegate station_mcp_server(scope, station_id, name), to: UseCases.Stations
 
   defdelegate get_skill!(scope, revision_id, name), to: UseCases.Skills

@@ -184,6 +184,8 @@ defmodule MataraWeb.Router do
 
     get "/floors", FloorController, :index
     get "/floors/:id/runs", RunController, :index
+    get "/stations/:id", StationController, :show
+    get "/revisions/:id", RevisionController, :show
     post "/items/:id/runner-token", RunController, :mint_token
     put "/items/:id/run/state", RunController, :report_state
   end
@@ -192,6 +194,10 @@ defmodule MataraWeb.Router do
     pipe_through [:runtime_api, :runner_bearer]
 
     get "/work-item", RunnerController, :work_item
+    get "/station", RunnerController, :station
+    get "/stations", RunnerController, :stations
+    get "/revision", RunnerController, :revision
+    get "/floor", RunnerController, :floor
     get "/setup", RunnerController, :setup
     put "/heartbeat", RunnerController, :heartbeat
     put "/parked", RunnerController, :park
