@@ -6,7 +6,9 @@ Matara identifies each *Workbench Provider* and records which *Floors* may use i
 
 **Floor Grant** — Permission for one *Floor* to use a specific *Workbench Provider*.
 
-**Workbench** — A place where a *Runner* can work with files and run commands.
+**Workbench** — A place where an agent works with files and runs commands, supplied by a *Workbench Provider*.
+
+**Workbench Offer** — A kind of *Workbench* a *Workbench Provider* can supply.
 
 **Workbench Provider** — A service that supplies *Workbenches* to Matara.
 
