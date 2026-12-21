@@ -151,7 +151,7 @@ The server asks the provider to provide an agent of a Harness for a Workbench:
 {"jsonrpc":"2.0","id":8,"result":{}}
 ```
 
-Whether the agent is a process inside the Workbench or something the provider runs itself is the provider's business. A provider that can't supply the Harness answers with an error. A second `agent/start` for a Workbench that already has an agent succeeds and starts nothing.
+Whether the agent is a process inside the Workbench or something the provider runs itself is the provider's business. A provider that can't supply the Harness answers with an error. A second `agent/start` for a Workbench whose agent is still running succeeds and starts nothing; for one whose agent has exited it starts a new agent.
 
 ### `agent/attach`
 
@@ -164,7 +164,7 @@ The server opens the agent's ACP stream:
 
 Nothing flows until the server sends `agent/attach`. Each side says the last message number it received: `lastReceived` in the request is the last `client/message` the server received, and in the answer the last `agent/message` the provider received. Each side then sends from the next number. The first attach uses 0.
 
-`agent/attach` fails when a message the server needs is gone or the agent no longer exists.
+`agent/attach` fails when a message the server needs is gone or the agent no longer exists. A `lastReceived` greater than the number of messages the provider has sent gets "Invalid params".
 
 ### `agent/message`, `client/message`
 
@@ -175,7 +175,7 @@ The agent's ACP messages travel as notifications, numbered from 1 in each direct
 {"jsonrpc":"2.0","method":"client/message","params":{"workbenchId":"wb_…","seq":1,"message":"{\"jsonrpc\":\"2.0\",\"id\":0,\"result\":{…}}"}}
 ```
 
-`message` is a string the provider doesn't read. A provider ignores an `agent/message` for a Workbench that has no agent.
+`message` is a string the provider doesn't read. A provider ignores an `agent/message` for a Workbench that has no agent. A provider that receives an `agent/message` whose `seq` is not the next one closes the connection, so that the next `agent/attach` brings both sides back in step; a server ignores a `client/message` whose `seq` is not the next one. A provider drops a message whose frame would exceed the size limit, and the message takes no number.
 
 ### `agent/exited`
 
