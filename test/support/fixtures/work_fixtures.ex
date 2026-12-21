@@ -7,13 +7,17 @@ defmodule Matara.WorkFixtures do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.EventStore
   alias Matara.Ids
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Runtime.Views.CurrentRun
   alias Matara.Work
+  alias Matara.Work.Codec
+  alias Matara.Work.Events.WorkItemWorkerAssigned
   alias Matara.Work.Views.WorkItem
+  alias Matara.Work.WorkOrder
 
   def floor_fixture(name \\ "Deliveries") do
     owner = :owner |> AcceptanceFixtures.user() |> Accounts.scope_for_user()
@@ -49,6 +53,16 @@ defmodule Matara.WorkFixtures do
     Runtime.mint_runner_token(%Scope{kind: :runtime}, work_item_id, %{"run" => 1})
   end
 
+  def stored_events(work_order) do
+    work_order
+    |> decoded_events()
+    |> Enum.reject(&match?(%WorkItemWorkerAssigned{}, &1))
+  end
+
+  def stored_work_order(work_order),
+    do:
+      work_order |> decoded_events() |> Enum.reduce(%WorkOrder{}, &WorkOrder.apply_event(&2, &1))
+
   def stranger_scope(work_item_id), do: runner_scope(work_item_id, Ids.new_work_item_id())
 
   def record_run(work_item_id, run \\ 1) do
@@ -57,6 +71,11 @@ defmodule Matara.WorkFixtures do
     Repo.insert!(%CurrentRun{id: item.id, work_order_id: item.work_order_id, run: run},
       on_conflict: :nothing
     )
+  end
+
+  defp decoded_events(work_order) do
+    {:ok, recorded} = EventStore.read(to_string(work_order.id))
+    Enum.map(recorded, &Codec.decode/1)
   end
 
   defp assign(scope) do

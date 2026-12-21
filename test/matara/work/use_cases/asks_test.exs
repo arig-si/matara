@@ -6,12 +6,10 @@ defmodule Matara.Work.UseCases.AsksTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.EventStore
   alias Matara.Ids
   alias Matara.Repo
   alias Matara.Revisions
   alias Matara.Work
-  alias Matara.Work.Codec
   alias Matara.Work.Events.AskAnswered
   alias Matara.Work.Events.AskAsked
   alias Matara.Work.Events.AskClosed
@@ -57,16 +55,6 @@ defmodule Matara.Work.UseCases.AsksTest do
     }
   end
 
-  defp stored_events(work_order) do
-    {:ok, recorded} = EventStore.read(to_string(work_order.id))
-
-    recorded
-    |> Enum.map(&Codec.decode/1)
-    |> Enum.reject(&match?(%Matara.Work.Events.WorkItemWorkerAssigned{}, &1))
-  end
-
-  defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
-
   describe "asks" do
     setup ctx do
       {:ok, _} =
@@ -77,7 +65,7 @@ defmodule Matara.Work.UseCases.AsksTest do
 
       {:ok, submitted, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
       root = submitted.root_work_item_id
-      supplier = runner(root)
+      supplier = worker_scope(root)
 
       {:ok, work_order, _version} =
         Work.create_child_work_item(supplier, root, %{
@@ -94,7 +82,7 @@ defmodule Matara.Work.UseCases.AsksTest do
         root: root,
         child: child,
         supplier: supplier,
-        packer: runner(child)
+        packer: worker_scope(child)
       }
     end
 
@@ -222,7 +210,7 @@ defmodule Matara.Work.UseCases.AsksTest do
       box = ask(ctx.packer, ctx.child, "Box?")
       ids = Enum.sort([on_root, on_child, box])
       {:ok, other, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
-      other_supplier = runner(other.root_work_item_id)
+      other_supplier = worker_scope(other.root_work_item_id)
       {:ok, _} = Work.post_ask(other_supplier, other.root_work_item_id, %{"text" => "Elsewhere"})
 
       assert {:ok, %{data: asks, next_after: nil}} =
