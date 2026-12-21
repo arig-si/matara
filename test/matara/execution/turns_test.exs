@@ -3,12 +3,12 @@ defmodule Matara.Execution.TurnsTest do
 
   alias Matara.Execution.Turns
 
-  @idle %{ready?: true, turn: :idle, intro: nil}
+  @idle %{record: %{phase: :ready, intro: nil}, turn: :idle}
 
   test "knows when it is waiting for the agent" do
     assert Turns.idle?(@idle)
     refute Turns.idle?(%{@idle | turn: :prompting})
-    refute Turns.idle?(%{@idle | ready?: false})
+    refute Turns.idle?(%{@idle | record: %{phase: :initializing, intro: nil}})
   end
 
   test "ends when the Work Item has ended" do
@@ -17,7 +17,7 @@ defmodule Matara.Execution.TurnsTest do
 
   test "introduces the agent first, then prompts for what is unread" do
     wake = {:ok, %{ended: false, state: "in_work", unread: 2}}
-    assert :introduce = Turns.next(%{@idle | intro: :first}, wake)
+    assert :introduce = Turns.next(%{@idle | record: %{phase: :ready, intro: :first}}, wake)
     assert {:prompt, text} = Turns.next(@idle, wake)
     assert text =~ "2 pending"
   end
@@ -27,9 +27,8 @@ defmodule Matara.Execution.TurnsTest do
     assert :idle = Turns.next(@idle, {:ok, %{ended: false, state: "in_review", unread: 5}})
   end
 
-  test "fails when the Work Item cannot be read" do
-    assert {:fail, detail} = Turns.next(@idle, {:error, :not_found})
-    assert detail =~ "could not be read"
+  test "tries again when the Work Item cannot be read" do
+    assert :read_failed = Turns.next(@idle, {:error, :not_found})
   end
 
   test "retries a failed Turn three times, then gives up" do

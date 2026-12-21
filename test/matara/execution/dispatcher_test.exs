@@ -102,6 +102,36 @@ defmodule Matara.Execution.DispatcherTest do
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
 
+  test "a hold of a reconcile task that is killed is dropped", ctx do
+    id = work_item(ctx.provider)
+    wb = Ids.new_workbench_id()
+
+    {:ok, _} =
+      Workbenches.insert(
+        id: wb,
+        work_item_id: TypeID.from_string!(id),
+        provider_id: ctx.provider.id,
+        offer: "general",
+        state: :ready
+      )
+
+    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
+    WorkFixtures.cancel_work_item(member, id, %{})
+
+    {_agent, _provider} = start_agent(ctx, script: %{"workbench/destroy" => {:hold, "destroy"}})
+
+    wb = to_string(wb)
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
+    assert %{^id => task} = :sys.get_state(ctx.options.dispatcher).releasing
+
+    down = Process.monitor(task)
+    Process.exit(task, :kill)
+    assert_receive {:DOWN, ^down, :process, ^task, :killed}
+    Dispatcher.settle(ctx.options)
+
+    assert :sys.get_state(ctx.options.dispatcher).releasing == %{}
+  end
+
   test "explain_wait answers while the Dispatcher is busy", ctx do
     id = work_item(ctx.provider)
     Execution.ensure_work_item(id, ctx.options)

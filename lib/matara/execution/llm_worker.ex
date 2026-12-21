@@ -54,12 +54,8 @@ defmodule Matara.Execution.LlmWorker do
       destroyed?: false,
       subscribed?: false,
       dirty?: false,
-      ready?: false,
-      intro: nil,
-      prepend?: false,
       turn: :idle,
       retries: 0,
-      reported: 0,
       tools: %{}
     ]
   end
@@ -526,14 +522,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp from_record(%Data{record: record} = data) do
-    %{
-      data
-      | ready?: record.phase == :ready,
-        intro: record.intro,
-        prepend?: record.system_in_prompt,
-        reported: record.reported_nano,
-        turn: if(record.request_kind == :prompt, do: :prompting, else: :idle)
-    }
+    %{data | turn: if(record.request_kind == :prompt, do: :prompting, else: :idle)}
   end
 
   defp restart(data, kind) do
@@ -559,8 +548,6 @@ defmodule Matara.Execution.LlmWorker do
        | record: record,
          mode: :fresh,
          attempts: 0,
-         ready?: false,
-         intro: nil,
          turn: :idle,
          retries: 0,
          dirty?: false
@@ -684,17 +671,7 @@ defmodule Matara.Execution.LlmWorker do
     end
   end
 
-  defp effect({:ready, ready}, data, actions) do
-    data = %{
-      data
-      | ready?: true,
-        intro: ready.intro,
-        prepend?: ready.prepend_system?,
-        reported: ready.reported
-    }
-
-    continue(decide(data), actions)
-  end
+  defp effect({:ready, _ready}, data, actions), do: continue(decide(data), actions)
 
   defp effect({:tool_request, key, params}, data, actions) do
     {data, more} = start_tool(data, key, params)
@@ -702,15 +679,16 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp effect({:cost, cost}, data, actions) do
-    reported = Spend.observe(data.work_item_id, data.settings["model"], data.reported, cost)
+    reported =
+      Spend.observe(data.work_item_id, data.settings["model"], data.record.reported_nano, cost)
 
-    if reported == data.reported do
+    if reported == data.record.reported_nano do
       {:keep, data, actions}
     else
       record = %{data.record | reported_nano: reported}
       Conversations.save(record, [])
       Telemetry.worker(data, :cost_reported, %{reported_nano: reported})
-      {:keep, %{data | record: record, reported: reported}, actions}
+      {:keep, %{data | record: record}, actions}
     end
   end
 
@@ -752,31 +730,38 @@ defmodule Matara.Execution.LlmWorker do
 
     case Turns.next(data, wake) do
       :done -> close(data, :done)
-      :introduce -> introduce(data)
-      {:prompt, text} -> send_prompt(data, text)
-      :idle -> {:keep_state, data, [poll_action(data)]}
-      {:fail, detail} -> close(data, {:blocker, "agent_failed", detail})
+      :introduce -> introduce(read_ok(data))
+      {:prompt, text} -> send_prompt(read_ok(data), text)
+      :idle -> {:keep_state, read_ok(data), [poll_action(data)]}
+      :read_failed -> read_failed(data)
     end
+  end
+
+  defp read_ok(data), do: %{data | delay: data.options.timings.wake_retry}
+
+  defp read_failed(data) do
+    {:keep_state, %{data | delay: min(data.delay * 2, @max_delay)},
+     [{{:timeout, :poll}, data.delay, :poll}]}
   end
 
   defp introduce(data) do
     case worker_view(data) do
       {:ok, view} ->
         text =
-          case data.intro do
+          case data.record.intro do
             :first -> Prompts.first_prompt(view)
             :restarted -> Prompts.restarted()
           end
 
-        text = if data.prepend?, do: data.system <> "\n\n" <> text, else: text
+        text = if data.record.system_in_prompt, do: data.system <> "\n\n" <> text, else: text
 
         case Acp.prompt(data.record, text, true) do
           {:ok, step} ->
             {data, actions} = apply_step(data, step)
-            {:keep_state, %{data | turn: :prompting, intro: nil}, actions}
+            {:keep_state, %{data | turn: :prompting}, actions}
 
           {:error, :already_introduced} ->
-            {:keep_state, %{data | intro: nil}, [poll_action(data)]}
+            {:keep_state, data, [poll_action(data)]}
 
           {:error, :too_large} ->
             close(
@@ -789,7 +774,7 @@ defmodule Matara.Execution.LlmWorker do
         end
 
       {:error, _reason} ->
-        {:keep_state, data, [poll_action(data)]}
+        read_failed(data)
     end
   end
 
@@ -858,7 +843,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp close(data, action, actions \\ []) do
-    data = %{data | action: action, ready?: false}
+    data = %{data | action: action}
 
     case data.request do
       nil ->
@@ -942,13 +927,13 @@ defmodule Matara.Execution.LlmWorker do
     %{
       state: state,
       record: data.record,
-      ready?: data.ready?,
+      ready?: data.record != nil and data.record.phase == :ready,
       prompting?: data.record != nil and data.record.request_kind == :prompt,
-      intro: data.intro,
+      intro: data.record && data.record.intro,
       turn: data.turn,
       retries: data.retries,
-      prepend?: data.prepend?,
-      reported: data.reported,
+      prepend?: data.record != nil and data.record.system_in_prompt,
+      reported: data.record && data.record.reported_nano,
       subscribed?: data.subscribed?
     }
   end
