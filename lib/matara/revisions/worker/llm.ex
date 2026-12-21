@@ -20,6 +20,7 @@ defmodule Matara.Revisions.Worker.Llm do
       type: :object,
       minProperties: 1,
       maxProperties: 1,
+      example: %{"claude-code" => %{}},
       additionalProperties: %Schema{type: :object},
       description:
         "Exactly one key, the Harness's name, holding that Harness's settings as written."

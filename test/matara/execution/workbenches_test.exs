@@ -136,4 +136,18 @@ defmodule Matara.Execution.WorkbenchesTest do
     assert {:ok, "every offer that carries the required labels is full"} =
              Execution.explain_wait(@owner, second, ctx.options)
   end
+
+  test "a record holds the longest offer and reference the wire allows", ctx do
+    id = work_item(ctx.provider)
+
+    assert {:ok, _} =
+             Matara.Execution.Workbenches.insert(
+               id: Matara.Ids.new_workbench_id(),
+               work_item_id: TypeID.from_string!(id),
+               provider_id: ctx.provider.id,
+               offer: String.duplicate("o", 256),
+               reference: String.duplicate("r", 1_000),
+               state: :ready
+             )
+  end
 end
