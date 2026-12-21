@@ -36,7 +36,8 @@ defmodule Matara.Work.Views.WorkItemTest do
       acceptance_text_id: acceptance,
       profile: "default",
       budget_nano: 100,
-      state: :in_handoff
+      state: :in_handoff,
+      created_at: ~U[2026-12-21 10:00:00.000000Z]
     }
 
     assert [{{WorkItem, ^id, :created}, {:insert, changeset, opts}}] =
@@ -51,8 +52,8 @@ defmodule Matara.Work.Views.WorkItemTest do
              acceptance_text_id: ^acceptance,
              profile: "default",
              budget_nano: 100,
-             created_at: %DateTime{} = created_at,
-             state_changed_at: created_at
+             created_at: ~U[2026-12-21 10:00:00.000000Z],
+             state_changed_at: ~U[2026-12-21 10:00:00.000000Z]
            } = Ecto.Changeset.apply_changes(changeset)
 
     assert opts[:on_conflict] == :nothing
@@ -78,37 +79,37 @@ defmodule Matara.Work.Views.WorkItemTest do
     {step, changes}
   end
 
-  defp without_time({step, changes}) do
-    {step,
-     Enum.map(changes, fn
-       {:ended_at, %DateTime{}} -> {:ended_at, :now}
-       {:state_changed_at, %DateTime{}} -> {:state_changed_at, :now}
-       change -> change
-     end)}
-  end
-
   test "follows the Work Item through handoff, review and cancel", %{work_order_id: wo, id: id} do
     ids = %{work_order_id: wo, work_item_id: id}
     [text, other] = [Ecto.UUID.generate(), Ecto.UUID.generate()]
+    at = DateTime.utc_now()
 
     for {event, step, changes} <- [
-          {%WorkItemCommitted{understanding_text_id: text, state: :in_work}, :committed,
-           [state: "in_work", commitment_text_id: text, state_changed_at: :now]},
-          {%WorkItemPushedBack{reasons_text_id: text, round: 2, rounds: 5, state: :pushed_back},
-           :pushed_back, [state: "pushed_back", push_back_count: 2, state_changed_at: :now]},
+          {%WorkItemCommitted{committed_at: at, understanding_text_id: text, state: :in_work},
+           :committed, [state: "in_work", commitment_text_id: text, state_changed_at: at]},
+          {%WorkItemPushedBack{
+             pushed_back_at: at,
+             reasons_text_id: text,
+             round: 2,
+             rounds: 5,
+             state: :pushed_back
+           }, :pushed_back, [state: "pushed_back", push_back_count: 2, state_changed_at: at]},
           {%WorkItemAmended{
+             amended_at: at,
              reply_text_id: text,
              acceptance_text_id: other,
              rounds_reset: false,
              state: :in_handoff
-           }, :amended, [state: "in_handoff", acceptance_text_id: other, state_changed_at: :now]},
+           }, :amended, [state: "in_handoff", acceptance_text_id: other, state_changed_at: at]},
           {%WorkItemAmended{
+             amended_at: at,
              reply_text_id: text,
              request_text_id: other,
              rounds_reset: false,
              state: :in_handoff
-           }, :amended, [state: "in_handoff", request_text_id: other, state_changed_at: :now]},
+           }, :amended, [state: "in_handoff", request_text_id: other, state_changed_at: at]},
           {%WorkItemAmended{
+             amended_at: at,
              reply_text_id: text,
              title: "Delivery home",
              rounds_reset: true,
@@ -119,33 +120,39 @@ defmodule Matara.Work.Views.WorkItemTest do
              title: "Delivery home",
              push_back_count: 0,
              commitment_text_id: nil,
-             state_changed_at: :now
+             state_changed_at: at
            ]},
-          {%WorkItemReturned{result_text_id: text, attempt: 2, state: :in_review}, :returned,
-           [state: "in_review", result_text_id: text, returned_attempt: 2, state_changed_at: :now]},
-          {%WorkItemAccepted{attempt: 2, state: :accepted}, :accepted,
-           [state: "accepted", ended_at: :now, state_changed_at: :now]},
-          {%WorkItemRejected{reason_text_id: text, attempt: 1, state: :in_work}, :rejected,
-           [state: "in_work", attempt: 2, state_changed_at: :now]},
-          {%WorkItemCancelled{reason_text_id: text, state: :cancelled}, :cancelled,
-           [state: "cancelled", ended_at: :now, state_changed_at: :now]}
+          {%WorkItemReturned{
+             returned_at: at,
+             result_text_id: text,
+             attempt: 2,
+             state: :in_review
+           }, :returned,
+           [state: "in_review", result_text_id: text, returned_attempt: 2, state_changed_at: at]},
+          {%WorkItemAccepted{accepted_at: at, attempt: 2, state: :accepted}, :accepted,
+           [state: "accepted", ended_at: at, state_changed_at: at]},
+          {%WorkItemRejected{rejected_at: at, reason_text_id: text, attempt: 1, state: :in_work},
+           :rejected, [state: "in_work", attempt: 2, state_changed_at: at]},
+          {%WorkItemCancelled{cancelled_at: at, reason_text_id: text, state: :cancelled},
+           :cancelled, [state: "cancelled", ended_at: at, state_changed_at: at]}
         ] do
-      assert event |> struct!(ids) |> update() |> without_time() == {step, changes}
+      assert event |> struct!(ids) |> update() == {step, changes}
     end
   end
 
   test "follows the budget and the paused state", %{work_order_id: wo, id: id} do
     ids = %{work_order_id: wo, work_item_id: id}
+    at = DateTime.utc_now()
 
     for {event, step, changes} <- [
           {%WorkItemBudgetChanged{delta_nano: 10, old_nano: 40, new_nano: 50}, :budget_changed,
            [budget_nano: 50]},
-          {%WorkItemPaused{spent_nano: 40, budget_nano: 40, state: :paused}, :paused,
-           [state: "paused", state_changed_at: :now]},
-          {%WorkItemResumed{spent_nano: 40, budget_nano: 50, state: :in_work}, :resumed,
-           [state: "in_work", state_changed_at: :now]}
+          {%WorkItemPaused{paused_at: at, spent_nano: 40, budget_nano: 40, state: :paused},
+           :paused, [state: "paused", state_changed_at: at]},
+          {%WorkItemResumed{resumed_at: at, spent_nano: 40, budget_nano: 50, state: :in_work},
+           :resumed, [state: "in_work", state_changed_at: at]}
         ] do
-      assert event |> struct!(ids) |> update() |> without_time() == {step, changes}
+      assert event |> struct!(ids) |> update() == {step, changes}
     end
   end
 

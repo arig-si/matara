@@ -43,15 +43,8 @@ defmodule Matara.Work.Projections.History do
     BlockerCleared => "blocker_cleared"
   }
 
-  @omitted [
-    :work_order_id,
-    :work_item_id,
-    :state,
-    :asked_at,
-    :answered_at,
-    :raised_at,
-    :cleared_at
-  ]
+  @omitted [:work_order_id, :work_item_id, :state]
+  @omitted_suffixes ~w(_by_user_id _by_station_id _at)
 
   def projection do
     %Projection{
@@ -110,9 +103,7 @@ defmodule Matara.Work.Projections.History do
   defp detail(%module{} = event) do
     event
     |> Ecto.embedded_dump(:json)
-    |> Map.drop(
-      @omitted ++ by_fields(module, "_by_user_id") ++ by_fields(module, "_by_station_id")
-    )
+    |> Map.drop(@omitted ++ Enum.flat_map(@omitted_suffixes, &by_fields(module, &1)))
     |> Map.reject(fn {_field, value} -> is_nil(value) end)
   end
 

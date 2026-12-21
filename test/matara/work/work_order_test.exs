@@ -43,7 +43,8 @@ defmodule Matara.Work.WorkOrderTest do
       profile: "default",
       budget_nano: 100,
       root_work_item_id: Ids.new_work_item_id(),
-      submitted_by_user_id: Ecto.UUID.generate()
+      submitted_by_user_id: Ecto.UUID.generate(),
+      at: ~U[2026-12-21 10:00:00.000000Z]
     }
 
     %{params: params, new: %WorkOrder{id: Ids.new_work_order_id()}}
@@ -552,7 +553,8 @@ defmodule Matara.Work.WorkOrderTest do
                   request_text_id: ^request,
                   acceptance_text_id: nil,
                   profile: "default",
-                  budget_nano: 100
+                  budget_nano: 100,
+                  created_at: ~U[2026-12-21 10:00:00.000000Z]
                 }
               ]} = WorkOrder.submit_work_order(new, p)
 
@@ -1008,6 +1010,36 @@ defmodule Matara.Work.WorkOrderTest do
                  :cancel_work_item,
                  cancel_params(ctx.root, nil, ctx.user_id)
                )
+    end
+
+    test "comes with the time of the action", ctx do
+      at = ~U[2026-12-21 10:00:00.000000Z]
+      root = ctx.root
+      timed = &Map.put(&1, :at, at)
+      in_state = &put_state(ctx.work_order, root, &1)
+
+      assert {:ok, [%WorkItemPushedBack{pushed_back_at: ^at}], _} =
+               act(ctx.work_order, :push_back_work_item, timed.(push_back_params(ctx, 2)))
+
+      assert {:ok, [%WorkItemAmended{amended_at: ^at}], _} =
+               act(in_state.(:pushed_back), :amend_work_item, timed.(amend_params(ctx)))
+
+      assert {:ok, [%WorkItemReturned{returned_at: ^at}], _} =
+               act(in_state.(:in_work), :return_work_item, timed.(return_params(ctx)))
+
+      assert {:ok, [%WorkItemRejected{rejected_at: ^at} | _], _} =
+               act(in_state.(:in_review), :reject_work_item, timed.(reject_params(ctx)))
+
+      assert {:ok, [_spent, %WorkItemPaused{paused_at: ^at}], paused} =
+               act(in_state.(:in_work), :report_spend, timed.(spend(root, 150)))
+
+      assert {:ok, [_changed, %WorkItemResumed{resumed_at: ^at}], _} =
+               act(paused, :change_budget, %{
+                 work_item_id: root,
+                 delta_nano: 100,
+                 changed_by_user_id: ctx.user_id,
+                 at: at
+               })
     end
 
     test "is on a Blocker's events", ctx do

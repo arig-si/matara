@@ -167,7 +167,8 @@ defmodule Matara.Work.UseCases.WorkOrders do
         params
         |> Map.merge(%{
           root_work_item_id: Ids.new_work_item_id(),
-          submitted_by_user_id: scope.subject_id
+          submitted_by_user_id: scope.subject_id,
+          at: DateTime.utc_now()
         })
         |> Text.refer(id, [:request, :acceptance])
 

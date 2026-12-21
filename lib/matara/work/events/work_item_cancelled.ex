@@ -13,5 +13,6 @@ defmodule Matara.Work.Events.WorkItemCancelled do
     field :cancelled_by_user_id, Ecto.UUID
     field :cancelled_by_station_id, Ecto.UUID
     field :state, Ecto.Enum, values: WorkItemState.values()
+    field :cancelled_at, :utc_datetime_usec
   end
 end

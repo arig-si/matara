@@ -140,7 +140,12 @@ defmodule Matara.Work.UseCases.WorkItems do
          {:ok, bundles} <- deliverable_bundles(item) do
       {params, texts} =
         params
-        |> Map.merge(%{work_item_id: item.id, attachments: attachments, bundles: bundles})
+        |> Map.merge(%{
+          work_item_id: item.id,
+          attachments: attachments,
+          bundles: bundles,
+          at: DateTime.utc_now()
+        })
         |> Text.refer(item.work_order_id, [:result])
 
       append(item.work_order_id, &WorkOrder.return_work_item(&1, params), texts, opts)
@@ -209,7 +214,8 @@ defmodule Matara.Work.UseCases.WorkItems do
           child_work_item_id: Ids.new_work_item_id(),
           station_id: station_id,
           profile: profile,
-          attachments: attachments
+          attachments: attachments,
+          at: DateTime.utc_now()
         })
         |> Text.refer(parent.work_order_id, [:request, :acceptance])
 
@@ -353,6 +359,7 @@ defmodule Matara.Work.UseCases.WorkItems do
        Map.merge(params, %{
          work_item_id: found.id,
          work_order_id: found.work_order_id,
+         at: DateTime.utc_now(),
          handoff_rounds: Revisions.handoff_rounds(scope, found.work_order.revision_id)
        })}
     end

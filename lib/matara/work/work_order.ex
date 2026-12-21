@@ -71,7 +71,8 @@ defmodule Matara.Work.WorkOrder do
   def commit_work_item(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- WorkItem.check(item, :commit) do
-      {:ok, check_budget(work_order, item, [work_item_committed(work_order, item, params)])}
+      {:ok,
+       check_budget(work_order, item, [work_item_committed(work_order, item, params)], params.at)}
     end
   end
 
@@ -144,7 +145,8 @@ defmodule Matara.Work.WorkOrder do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- check_parent_not_paused(work_order, item),
          :ok <- WorkItem.check(item, :reject) do
-      {:ok, check_budget(work_order, item, [work_item_rejected(work_order, item, params)])}
+      {:ok,
+       check_budget(work_order, item, [work_item_rejected(work_order, item, params)], params.at)}
     end
   end
 
@@ -190,7 +192,13 @@ defmodule Matara.Work.WorkOrder do
   def report_spend(%__MODULE__{} = work_order, params) do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- check_spend(work_order, item, params.amount_nano) do
-      {:ok, check_budget(work_order, item, [work_item_spend_reported(work_order, item, params)])}
+      {:ok,
+       check_budget(
+         work_order,
+         item,
+         [work_item_spend_reported(work_order, item, params)],
+         params.at
+       )}
     end
   end
 
@@ -201,7 +209,7 @@ defmodule Matara.Work.WorkOrder do
          :ok <- check_budget_increase(work_order, item, params.delta_nano),
          :ok <- check_new_budget(item, params.delta_nano) do
       events = [work_item_budget_changed(work_order, item, params)]
-      {:ok, check_budget(work_order, item, events, resume: true)}
+      {:ok, check_budget(work_order, item, events, params.at, resume: true)}
     end
   end
 
@@ -340,7 +348,7 @@ defmodule Matara.Work.WorkOrder do
          {:error, {:rule, "amount_nano would exceed 64-bit spend for this item or an ancestor"}}
   end
 
-  defp check_budget(work_order, item, events, opts \\ []) do
+  defp check_budget(work_order, item, events, at, opts \\ []) do
     after_events = Enum.reduce(events, work_order, &apply_event(&2, &1))
     [target | ancestors] = lineage(after_events, item.id)
 
@@ -349,8 +357,8 @@ defmodule Matara.Work.WorkOrder do
         [{target, opts[:resume] == true} | Enum.map(ancestors, &{&1, false})],
         fn {item, resume?} ->
           case WorkItem.budget_change(item, resume?) do
-            :paused -> [work_item_paused(work_order, item)]
-            :resumed -> [work_item_resumed(work_order, item)]
+            :paused -> [work_item_paused(work_order, item, at)]
+            :resumed -> [work_item_resumed(work_order, item, at)]
             nil -> []
           end
         end
@@ -391,6 +399,7 @@ defmodule Matara.Work.WorkOrder do
       profile: params.profile,
       budget_nano: params.budget_nano,
       state: :in_handoff,
+      created_at: params.at,
       attachments: attachments(params)
     }
   end
@@ -401,7 +410,8 @@ defmodule Matara.Work.WorkOrder do
       work_order_id: work_order.id,
       understanding_text_id: params.understanding_text_id,
       committed_by_station_id: item.station_id,
-      state: :in_work
+      state: :in_work,
+      committed_at: params.at
     }
   end
 
@@ -413,7 +423,8 @@ defmodule Matara.Work.WorkOrder do
       round: item.push_back_count + 1,
       rounds: params.handoff_rounds,
       pushed_back_by_station_id: item.station_id,
-      state: :pushed_back
+      state: :pushed_back,
+      pushed_back_at: params.at
     }
   end
 
@@ -430,7 +441,8 @@ defmodule Matara.Work.WorkOrder do
       rounds_reset: item.state != :pushed_back,
       amended_by_user_id: params.amended_by_user_id,
       amended_by_station_id: customer_station(item, params.amended_by_user_id),
-      state: :in_handoff
+      state: :in_handoff,
+      amended_at: params.at
     }
   end
 
@@ -442,6 +454,7 @@ defmodule Matara.Work.WorkOrder do
       attempt: item.attempt,
       returned_by_station_id: item.station_id,
       state: :in_review,
+      returned_at: params.at,
       attachments: attachments(params),
       bundles: Map.get(params, :bundles, [])
     }
@@ -454,7 +467,8 @@ defmodule Matara.Work.WorkOrder do
       attempt: item.attempt,
       accepted_by_user_id: params.accepted_by_user_id,
       accepted_by_station_id: customer_station(item, params.accepted_by_user_id),
-      state: :accepted
+      state: :accepted,
+      accepted_at: params.at
     }
   end
 
@@ -466,7 +480,8 @@ defmodule Matara.Work.WorkOrder do
       attempt: item.attempt,
       rejected_by_user_id: params.rejected_by_user_id,
       rejected_by_station_id: customer_station(item, params.rejected_by_user_id),
-      state: :in_work
+      state: :in_work,
+      rejected_at: params.at
     }
   end
 
@@ -478,7 +493,8 @@ defmodule Matara.Work.WorkOrder do
       reason_text_id: params.reason_text_id,
       cancelled_by_user_id: params.cancelled_by_user_id,
       cancelled_by_station_id: customer_station(cancelled_with, params.cancelled_by_user_id),
-      state: :cancelled
+      state: :cancelled,
+      cancelled_at: params.at
     }
   end
 
@@ -552,23 +568,25 @@ defmodule Matara.Work.WorkOrder do
     }
   end
 
-  defp work_item_paused(work_order, item) do
+  defp work_item_paused(work_order, item, at) do
     %WorkItemPaused{
       work_item_id: item.id,
       work_order_id: work_order.id,
       spent_nano: item.spent_nano,
       budget_nano: item.budget_nano,
-      state: :paused
+      state: :paused,
+      paused_at: at
     }
   end
 
-  defp work_item_resumed(work_order, item) do
+  defp work_item_resumed(work_order, item, at) do
     %WorkItemResumed{
       work_item_id: item.id,
       work_order_id: work_order.id,
       spent_nano: item.spent_nano,
       budget_nano: item.budget_nano,
-      state: :in_work
+      state: :in_work,
+      resumed_at: at
     }
   end
 
