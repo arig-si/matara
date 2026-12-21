@@ -219,4 +219,31 @@ defmodule Matara.Work.UseCases.InboxTest do
 
     refute_received {:work_item_inbox, _id}
   end
+
+  describe "subscribe_work_item_ended/1" do
+    test "tells the subscriber when the Work Item ends", ctx do
+      child = to_string(ctx.child)
+      :ok = Work.subscribe_work_item_ended(child)
+      item = Work.get_work_item!(ctx.packer, child)
+      refute Work.work_item_ended?(item)
+
+      {:ok, _, _version} = cancel_work_item(ctx.supplier, child, %{"reason" => "Late"})
+      settle(ctx)
+
+      assert_receive {:work_item_ended, ^child}
+      item = Work.get_work_item!(ctx.packer, child)
+      assert Work.work_item_ended?(item)
+    end
+
+    test "tells nothing while the Work Item has not ended", ctx do
+      child = to_string(ctx.child)
+      :ok = Work.subscribe_work_item_ended(child)
+
+      {:ok, _, _version} =
+        commit_work_item(ctx.packer, child, %{"understanding" => "Ok"})
+
+      settle(ctx)
+      refute_received {:work_item_ended, _}
+    end
+  end
 end

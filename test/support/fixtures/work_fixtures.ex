@@ -22,6 +22,7 @@ defmodule Matara.WorkFixtures do
   alias Matara.Work.Views.Ask
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.WorkOrder
+  alias Matara.WorkSubscribers
 
   def floor_fixture(name \\ unique_floor_name("Deliveries")) do
     owner = :owner |> AcceptanceFixtures.user() |> Accounts.scope_for_user()
@@ -30,6 +31,30 @@ defmodule Matara.WorkFixtures do
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, revision, %{})
     {:ok, _} = ByID.create_station(owner, revision, %{"group_id" => group.id, "name" => "lead"})
     floor
+  end
+
+  def assigned_work_order(_context) do
+    owner = :owner |> AcceptanceFixtures.user() |> Accounts.scope_for_user()
+    member = :member |> AcceptanceFixtures.user() |> Accounts.scope_for_user()
+
+    {:ok, work_order, _version} =
+      submit_work_order(member, %{
+        "floor_id" => floor_fixture().id,
+        "title" => "Delivery",
+        "request" => "Deliver",
+        "budget_nano" => 100
+      })
+
+    root = to_string(work_order.root_work_item_id)
+
+    %{
+      owner: owner,
+      member: member,
+      work_order: work_order,
+      root: root,
+      supplier: worker_scope(root),
+      subscribers: WorkSubscribers.all()
+    }
   end
 
   def submit_work_order(scope, attrs, opts \\ []) do
