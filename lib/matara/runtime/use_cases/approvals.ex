@@ -191,15 +191,13 @@ defmodule Matara.Runtime.UseCases.Approvals do
   end
 
   defp list_waiting(requests, page) do
-    with {:ok, work_order_id} <- work_order_filter(page["work_order_id"]) do
-      requests
-      |> where([request], request.state == "waiting")
-      |> where_work_order(work_order_id)
-      |> Page.paginate(:id, page, &ApprovalRequest.project/1)
-      |> case do
-        {:ok, page} -> {:ok, %{page | data: with_station_names(page.data)}}
-        error -> error
-      end
+    requests
+    |> where([request], request.state == "waiting")
+    |> where_work_order(page["work_order_id"])
+    |> Page.paginate(:id, page, &ApprovalRequest.project/1)
+    |> case do
+      {:ok, page} -> {:ok, %{page | data: with_station_names(page.data)}}
+      error -> error
     end
   end
 
@@ -358,15 +356,6 @@ defmodule Matara.Runtime.UseCases.Approvals do
 
   defp find(requests, id) do
     Repo.one(where(requests, [request], request.id == ^id))
-  end
-
-  defp work_order_filter(nil), do: {:ok, nil}
-
-  defp work_order_filter(id) do
-    case Work.parse_work_order_id(id) do
-      {:ok, id} -> {:ok, id}
-      :error -> invalid_input(:work_order_id, "must be a Work Order id")
-    end
   end
 
   defp where_work_order(requests, nil), do: requests
