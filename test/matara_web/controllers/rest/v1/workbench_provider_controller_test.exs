@@ -5,6 +5,8 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderControllerTest do
   import Matara.WorkbenchProvidersFixtures
   import OpenApiSpex.TestAssertions
 
+  alias Matara.WorkbenchProviders
+
   @create_attrs %{"name" => "Studio"}
   @update_attrs %{"name" => "Home GPU"}
   @invalid_attrs %{"name" => nil}
@@ -55,6 +57,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderControllerTest do
       token: token,
       workbench_provider: %{id: id}
     } do
+      id = to_string(id)
       conn = patch(conn, ~p"/rest/v1/workbench-providers/#{id}", JSON.encode!(@update_attrs))
       assert %{"id" => ^id} = json_response(conn, 200)["data"]
       assert_operation_response(conn, "update_workbench_provider")
@@ -76,7 +79,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderControllerTest do
 
     test "deletes chosen workbench_provider", %{conn: conn, workbench_provider: provider} do
       conn = delete(conn, ~p"/rest/v1/workbench-providers/#{provider.id}")
-      assert json_response(conn, 200)["data"]["id"] == provider.id
+      assert json_response(conn, 200)["data"]["id"] == to_string(provider.id)
       assert_operation_response(conn, "delete_workbench_provider")
 
       assert_error_sent 404, fn ->
@@ -86,6 +89,33 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderControllerTest do
   end
 
   describe "show workbench_provider" do
+    test "renders whether the provider is connected", %{conn: conn, scope: scope} do
+      provider = workbench_provider_fixture(scope)
+
+      {:ok, token} =
+        WorkbenchProviders.create_workbench_provider_token(scope, provider, %{"name" => "home"})
+
+      path = ~p"/rest/v1/workbench-providers/#{provider.id}"
+
+      assert json_response(get(conn, path), 200)["data"]["connected"] == false
+
+      test_pid = self()
+
+      Task.start_link(fn ->
+        {:ok, _} = WorkbenchProviders.connect_workbench_provider(provider.id, token.id)
+        send(test_pid, :connected)
+        receive do: (:stop -> :ok)
+      end)
+
+      assert_receive :connected
+      assert %{"connected" => true} = json_response(get(conn, path), 200)["data"]
+
+      assert [%{"connected" => true}] =
+               json_response(get(conn, ~p"/rest/v1/workbench-providers"), 200)["data"]
+
+      assert_operation_response(get(conn, path), "get_workbench_provider")
+    end
+
     test "renders a bad request for a malformed id", %{conn: conn} do
       assert_error_sent 400, fn -> get(conn, ~p"/rest/v1/workbench-providers/nonsense") end
     end

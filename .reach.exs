@@ -105,6 +105,7 @@
     ],
     workbench_providers_app: [
       "Matara.WorkbenchProviders",
+      "Matara.WorkbenchProviders.Connections",
       "Matara.WorkbenchProviders.Workers.TokenCleanup"
     ],
     revisions_domain: [
@@ -356,7 +357,8 @@
         :work_app,
         :runtime_domain,
         :runtime_app,
-        :cross_context
+        :cross_context,
+        :json_rpc
       ],
       ops: [
         :infrastructure,
