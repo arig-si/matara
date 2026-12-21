@@ -1,10 +1,12 @@
 defmodule Matara.Extensions.Extension do
   @moduledoc false
-  use Ecto.Schema
+  use Matara.OpenApi
 
   import Ecto.Changeset
   import Ecto.Query, only: [where: 2]
   import Matara.Access.Scope, only: [is_owner: 1]
+
+  alias OpenApiSpex.Schema
 
   @identifier_pattern ~S"^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
   @identifier_regex Regex.compile!(@identifier_pattern, [:dollar_endonly])
@@ -16,7 +18,53 @@ defmodule Matara.Extensions.Extension do
     field :address, :string
     field :ciphertext, :binary, redact: true
     field :registered_at, :utc_datetime_usec
+    field :key, :string, virtual: true, redact: true
   end
+
+  open_api_property(
+    key: :identifier,
+    schema: %Schema{type: :string, minLength: 1, maxLength: 253, pattern: @identifier_pattern}
+  )
+
+  open_api_property(
+    key: :address,
+    schema: %Schema{
+      type: :string,
+      format: :uri,
+      description:
+        "Absolute HTTP(S) URL without credentials, a query or a fragment. " <>
+          "An explicit port must be 1–65535. Encode the optional base path and use complete percent escapes."
+    }
+  )
+
+  open_api_property(key: :registered_at, schema: timestamp())
+
+  open_api_property(
+    key: :key,
+    schema: %Schema{
+      type: :string,
+      minLength: 43,
+      maxLength: 43,
+      pattern: "^[A-Za-z0-9_-]{43}$",
+      description: "Credential disclosed only in the successful registration response."
+    }
+  )
+
+  @fields [:identifier, :address, :registered_at]
+
+  open_api_schema(
+    title: "Extension",
+    description: "A registered Extension.",
+    properties: @fields,
+    required: @fields
+  )
+
+  open_api_schema(
+    title: "ExtensionRegistration",
+    description: "An Extension as its registration returns it, with its key.",
+    properties: @fields ++ [:key],
+    required: @fields ++ [:key]
+  )
 
   def readable_by(queryable, scope) when is_owner(scope), do: queryable
   def readable_by(queryable, _scope), do: where(queryable, false)

@@ -1,6 +1,7 @@
 defmodule Matara.Accounts.User do
   @moduledoc false
   use Matara.Schema
+  use Matara.OpenApi
 
   import Ecto.Changeset
 
@@ -14,6 +15,25 @@ defmodule Matara.Accounts.User do
 
     timestamps(type: :utc_datetime)
   end
+
+  open_api_property(key: :id, schema: uuid())
+  open_api_property(key: :email, schema: text(160))
+  open_api_property(key: :role, schema: enum(~w(owner admin member viewer)))
+  open_api_property(key: :password, schema: text())
+
+  open_api_schema(
+    title: "User",
+    description: "A person who signs in to Matara.",
+    properties: [:id, :email, :role],
+    required: [:id, :email, :role]
+  )
+
+  open_api_schema(
+    title: "CreatedUser",
+    description: "A User as its creation returns it, with the generated password.",
+    properties: [:id, :email, :role, :password],
+    required: [:id, :email, :role, :password]
+  )
 
   @doc """
   A user changeset for registering or changing the email.

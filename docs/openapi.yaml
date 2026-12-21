@@ -425,7 +425,22 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ExtensionPage"
+                additionalProperties: false
+                properties:
+                  data:
+                    items:
+                      $ref: "#/components/schemas/Extension"
+                    type: array
+                  next_after:
+                    maxLength: 253
+                    minLength: 1
+                    nullable: true
+                    pattern: ^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$
+                    type: string
+                required:
+                  - data
+                  - next_after
+                type: object
           description: OK
         "400":
           content:
@@ -583,7 +598,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RegisterExtension"
+              additionalProperties: false
+              properties:
+                address:
+                  description: Absolute HTTP(S) URL without credentials, a query or a fragment. An explicit port must be 1–65535. Encode the optional base path and use complete percent escapes.
+                  format: uri
+                  type: string
+              required:
+                - address
+              type: object
         description: Request attributes
         required: true
       responses:
@@ -3994,7 +4017,22 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ExtensionReferencePage"
+                additionalProperties: false
+                properties:
+                  data:
+                    items:
+                      $ref: "#/components/schemas/ExtensionReferenceStatus"
+                    type: array
+                  next_after:
+                    maxLength: 253
+                    minLength: 1
+                    nullable: true
+                    pattern: ^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$
+                    type: string
+                required:
+                  - data
+                  - next_after
+                type: object
           description: OK
         "400":
           content:
@@ -7268,6 +7306,12 @@ components:
         - spent_nano
     CreatedUser:
       additionalProperties: false
+      description: A User as its creation returns it, with the generated password.
+      example:
+        email: ""
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        password: ""
+        role: owner
       properties:
         email:
           maxLength: 160
@@ -7284,12 +7328,19 @@ components:
             - member
             - viewer
           type: string
+      readOnly: true
       required:
-        - email
         - id
-        - password
+        - email
         - role
+        - password
+      title: CreatedUserResponse
       type: object
+      x-order:
+        - id
+        - email
+        - role
+        - password
     CurrentRun:
       additionalProperties: false
       description: The current Run of a Work Item.
@@ -7508,80 +7559,81 @@ components:
       type: object
     Extension:
       additionalProperties: false
+      description: A registered Extension.
+      example:
+        address: ""
+        identifier: a
+        registered_at: "2020-04-20T16:20:00Z"
       properties:
         address:
-          $ref: "#/components/schemas/ExtensionAddress"
+          description: Absolute HTTP(S) URL without credentials, a query or a fragment. An explicit port must be 1–65535. Encode the optional base path and use complete percent escapes.
+          format: uri
+          type: string
         identifier:
-          $ref: "#/components/schemas/ExtensionIdentifier"
+          maxLength: 253
+          minLength: 1
+          pattern: ^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$
+          type: string
         registered_at:
           format: date-time
           type: string
+      readOnly: true
       required:
-        - address
         - identifier
+        - address
         - registered_at
+      title: ExtensionResponse
       type: object
-    ExtensionAddress:
-      description: Absolute HTTP(S) URL without credentials, a query or a fragment. An explicit port must be 1–65535. Encode the optional base path and use complete percent escapes.
-      format: uri
-      type: string
+      x-order:
+        - identifier
+        - address
+        - registered_at
     ExtensionIdentifier:
       maxLength: 253
       minLength: 1
       pattern: ^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$
       type: string
-    ExtensionPage:
-      additionalProperties: false
-      properties:
-        data:
-          items:
-            $ref: "#/components/schemas/Extension"
-          type: array
-        next_after:
-          maxLength: 253
-          minLength: 1
-          nullable: true
-          pattern: ^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$
-          type: string
-      required:
-        - data
-        - next_after
-      type: object
-    ExtensionReferencePage:
-      additionalProperties: false
-      properties:
-        data:
-          items:
-            $ref: "#/components/schemas/ExtensionReferenceStatus"
-          type: array
-        next_after:
-          maxLength: 253
-          minLength: 1
-          nullable: true
-          pattern: ^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$
-          type: string
-      required:
-        - data
-        - next_after
-      type: object
     ExtensionReferenceStatus:
       additionalProperties: false
+      description: An Extension a Revision refers to, and whether it is registered.
+      example:
+        identifier: a
+        registered: false
       properties:
         identifier:
-          $ref: "#/components/schemas/ExtensionIdentifier"
+          maxLength: 253
+          minLength: 1
+          pattern: ^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$
+          type: string
         registered:
           type: boolean
+      readOnly: true
       required:
         - identifier
         - registered
+      title: ExtensionReferenceStatusResponse
       type: object
+      x-order:
+        - identifier
+        - registered
     ExtensionRegistration:
       additionalProperties: false
+      description: An Extension as its registration returns it, with its key.
+      example:
+        address: ""
+        identifier: a
+        key: exampleexampleexampleexampleexampleexamplee
+        registered_at: "2020-04-20T16:20:00Z"
       properties:
         address:
-          $ref: "#/components/schemas/ExtensionAddress"
+          description: Absolute HTTP(S) URL without credentials, a query or a fragment. An explicit port must be 1–65535. Encode the optional base path and use complete percent escapes.
+          format: uri
+          type: string
         identifier:
-          $ref: "#/components/schemas/ExtensionIdentifier"
+          maxLength: 253
+          minLength: 1
+          pattern: ^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$
+          type: string
         key:
           description: Credential disclosed only in the successful registration response.
           maxLength: 43
@@ -7591,12 +7643,19 @@ components:
         registered_at:
           format: date-time
           type: string
+      readOnly: true
       required:
-        - address
         - identifier
-        - key
+        - address
         - registered_at
+        - key
+      title: ExtensionRegistrationResponse
       type: object
+      x-order:
+        - identifier
+        - address
+        - registered_at
+        - key
     Floor:
       additionalProperties: false
       description: A workspace with a history of Revisions.
@@ -7660,6 +7719,10 @@ components:
         - last_set_at
     IssuedToken:
       additionalProperties: false
+      description: A bearer credential as its issue returns it.
+      example:
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        token: ""
       properties:
         id:
           format: uuid
@@ -7667,12 +7730,23 @@ components:
         token:
           description: Bearer credential returned only on issue.
           type: string
+      readOnly: true
       required:
         - id
         - token
+      title: IssuedTokenResponse
       type: object
+      x-order:
+        - id
+        - token
     IssuedWorkbenchProviderToken:
       additionalProperties: false
+      description: A Workbench Provider Token as its issue returns it, with its bearer.
+      example:
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        issued_at: "2020-04-20T16:20:00Z"
+        name: a
+        token: ""
       properties:
         id:
           format: uuid
@@ -7687,12 +7761,19 @@ components:
         token:
           description: Bearer credential returned only on issue.
           type: string
+      readOnly: true
       required:
         - id
-        - issued_at
         - name
+        - issued_at
         - token
+      title: IssuedWorkbenchProviderTokenResponse
       type: object
+      x-order:
+        - id
+        - name
+        - issued_at
+        - token
     Profile:
       additionalProperties: false
       description: A way a Station's agent can run.
@@ -7756,14 +7837,6 @@ components:
         - cost_hint
         - recommended
         - harness_settings
-    RegisterExtension:
-      additionalProperties: false
-      properties:
-        address:
-          $ref: "#/components/schemas/ExtensionAddress"
-      required:
-        - address
-      type: object
     Revision:
       additionalProperties: false
       description: A version of a Floor's configuration.
@@ -8062,6 +8135,11 @@ components:
         - position
     Token:
       additionalProperties: false
+      description: A bearer credential and whom it names.
+      example:
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        kind: user
+        subject_id: ""
       properties:
         id:
           format: uuid
@@ -8077,13 +8155,24 @@ components:
           description: User, Work Item or Workbench Provider identifier. Null for Runtime.
           nullable: true
           type: string
+      readOnly: true
       required:
         - id
         - kind
         - subject_id
+      title: TokenResponse
       type: object
+      x-order:
+        - id
+        - kind
+        - subject_id
     User:
       additionalProperties: false
+      description: A person who signs in to Matara.
+      example:
+        email: ""
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        role: owner
       properties:
         email:
           maxLength: 160
@@ -8098,11 +8187,17 @@ components:
             - member
             - viewer
           type: string
+      readOnly: true
       required:
-        - email
         - id
+        - email
         - role
+      title: UserResponse
       type: object
+      x-order:
+        - id
+        - email
+        - role
     ValidationError:
       additionalProperties: false
       properties:
@@ -8997,6 +9092,12 @@ components:
         - detail
     WorkbenchProvider:
       additionalProperties: false
+      description: A service that supplies Workbenches to Matara, and the Floors granted to it.
+      example:
+        floor_grants:
+          - floor_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        name: a
       properties:
         floor_grants:
           items:
@@ -9016,13 +9117,24 @@ components:
           maxLength: 200
           minLength: 1
           type: string
+      readOnly: true
       required:
-        - floor_grants
         - id
         - name
+        - floor_grants
+      title: WorkbenchProviderResponse
       type: object
+      x-order:
+        - id
+        - name
+        - floor_grants
     WorkbenchProviderToken:
       additionalProperties: false
+      description: A named credential an Owner issues to a Workbench Provider.
+      example:
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        issued_at: "2020-04-20T16:20:00Z"
+        name: a
       properties:
         id:
           format: uuid
@@ -9034,11 +9146,17 @@ components:
           maxLength: 200
           minLength: 1
           type: string
+      readOnly: true
       required:
         - id
-        - issued_at
         - name
+        - issued_at
+      title: WorkbenchProviderTokenResponse
       type: object
+      x-order:
+        - id
+        - name
+        - issued_at
   securitySchemes:
     bearer:
       scheme: bearer

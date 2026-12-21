@@ -2,20 +2,24 @@ defmodule MataraWeb.Rest.V1.UserController do
   use MataraWeb.Rest.Controller
 
   alias Matara.Accounts
+  alias Matara.OpenApiSchema.CreatedUserResponse
+  alias Matara.OpenApiSchema.UserResponse
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
+
+  @user UserResponse.schema().properties
 
   plug :require_json_object
 
   def index(conn, scope, params),
-    do: respond(conn, Accounts.list_users(scope, page_params(params)))
+    do: respond(conn, Accounts.list_users(scope, page_params(params)), :ok, UserResponse)
 
   def create(conn, scope, _params) do
-    with {:ok, user} <- Accounts.create_user(scope, conn.body_params),
-         do: conn |> put_status(:created) |> render(:created, user: user)
+    respond(conn, Accounts.create_user(scope, conn.body_params), :created, CreatedUserResponse)
   end
 
-  def show(conn, scope, %{id: id}), do: render(conn, :show, user: Accounts.get_user!(scope, id))
+  def show(conn, scope, %{id: id}),
+    do: respond(conn, {:ok, Accounts.get_user!(scope, id)}, :ok, UserResponse)
 
   def open_api_operation(:index),
     do: %{Operations.page(:list_users, "User", []) | description: "Owner only. Ordered by ID."}
@@ -26,7 +30,7 @@ defmodule MataraWeb.Rest.V1.UserController do
       "CreatedUser",
       [],
       Schemas.object(
-        %{email: Schemas.text(160), role: %{Schemas.user_role() | default: "viewer"}},
+        %{email: @user.email, role: %{@user.role | default: "viewer"}},
         [:email]
       ),
       status: 201,
