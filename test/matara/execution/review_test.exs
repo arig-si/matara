@@ -82,6 +82,7 @@ defmodule Matara.Execution.ReviewTest do
     run = running_agent(ctx)
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
 
+    await(fn -> match?({_state, %{dirty?: false}}, :sys.get_state(worker(ctx, run.id))) end)
     Repo.delete_all(from(l in AcpLink, where: l.workbench_id == ^run.wb))
     GenServer.stop(worker(ctx, run.id), :boom)
 
