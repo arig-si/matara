@@ -40,13 +40,15 @@ defmodule Matara.Execution.ToolHandlerTest do
     assert {:mcp, %{"content" => [%{"text" => text}], resultType: "complete"} = result} =
              call(ctx.handler, "work_item", %{})
 
-    assert text =~ "Work Item #{ctx.id}"
+    assert %{"id" => id} = JSON.decode!(text)
+    assert id == ctx.id
+    assert result["structuredContent"]["id"] == ctx.id
     refute result["isError"]
   end
 
   test "a tool that refuses is an error result with the tool's own payload", ctx do
     assert {:mcp, %{"isError" => true, "structuredContent" => %{"code" => "forbidden"}}} =
-             call(ctx.handler, "accept", %{"item_id" => ctx.id})
+             call(ctx.handler, "accept", %{"work_item_id" => ctx.id})
   end
 
   test "input that does not fit the schema is refused as Anubis refuses it", ctx do
