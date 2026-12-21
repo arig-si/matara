@@ -36,4 +36,24 @@ defmodule Matara.Execution.PlacementTest do
     assert {:error, "every offer that carries os=linux is full"} =
              Placement.choose(%{"os" => "linux"}, offers, %{{"p1", "a"} => 1})
   end
+
+  describe "select" do
+    test "uses only the offers of providers the Floor is granted" do
+      offers = %{"p1" => [offer("a", %{}, 1)], "p2" => [offer("b", %{}, 1)]}
+
+      assert {:ok, "p2", "b"} =
+               Placement.select(%{requires: %{}, granted: ["p2"]}, offers, [], %{})
+
+      assert {:error, "no connected Workbench Provider is granted to the Floor"} =
+               Placement.select(%{requires: %{}, granted: ["p3"]}, offers, [], %{})
+    end
+
+    test "says when a connected provider has not reported its offers yet" do
+      assert {:error, reason} =
+               Placement.select(%{requires: %{}, granted: ["p1"]}, %{}, ["p1"], %{})
+
+      assert reason ==
+               "no Workbench Provider offers a Workbench (a connected Workbench Provider has not reported its offers yet)"
+    end
+  end
 end

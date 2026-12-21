@@ -2,12 +2,11 @@ defmodule Matara.Execution.ToolHandler do
   @moduledoc "Answers what an agent asks of its client: the Work Item MCP, and permissions."
 
   alias Matara.Execution.Acp
-  alias Matara.Execution.Tools
   alias Matara.Execution.WorkerScope
 
   @server "matara"
 
-  def handler(work_item_id) do
+  def handler(work_item_id, tools) do
     scope = WorkerScope.scope(work_item_id)
 
     fn
@@ -26,14 +25,14 @@ defmodule Matara.Execution.ToolHandler do
         })
 
       "mcp/message", %{"serverId" => @server, "method" => "tools/list"} ->
-        reply(%{ttlMs: 0, cacheScope: "private", tools: Enum.map(Tools.list(), &describe/1)})
+        reply(%{ttlMs: 0, cacheScope: "private", tools: Enum.map(tools.list(), &describe/1)})
 
       "mcp/message",
       %{"serverId" => @server, "method" => "tools/call", "params" => %{"name" => name} = params}
       when is_binary(name) ->
         case Map.get(params, "arguments") do
-          arguments when is_map(arguments) -> reply(call(name, scope, arguments))
-          nil -> reply(call(name, scope, %{}))
+          arguments when is_map(arguments) -> reply(call(tools, name, scope, arguments))
+          nil -> reply(call(tools, name, scope, %{}))
           _other -> {:error, -32_602, "arguments must be an object"}
         end
 
@@ -48,8 +47,8 @@ defmodule Matara.Execution.ToolHandler do
   defp describe({name, description, schema}),
     do: %{name: name, description: description, inputSchema: schema}
 
-  defp call(name, scope, arguments) do
-    case Tools.call(name, scope, arguments) do
+  defp call(tools, name, scope, arguments) do
+    case tools.call(name, scope, arguments) do
       {:ok, text} -> %{content: [%{type: "text", text: text}]}
       {:error, reason} -> %{isError: true, content: [%{type: "text", text: message(reason)}]}
     end

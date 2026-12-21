@@ -142,6 +142,24 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
     end
   end
 
+  describe "presence" do
+    test "a restarted Presence watches the connected providers again", ctx do
+      provider = connect(ctx, offers: [offer("general", %{}, 2)])
+      assert_receive {:workbench_provider, _, {:offers, [_]}}
+
+      old = Process.whereis(Matara.WorkbenchProviders.Presence)
+      ref = Process.monitor(old)
+      Process.exit(old, :kill)
+      assert_receive {:DOWN, ^ref, :process, ^old, :killed}
+
+      assert_receive {:workbench_provider, _, {:offers, [%Offer{name: "general"}]}}, 2_000
+      assert %{} = WorkbenchProviders.list_connected_offers(@owner)
+
+      GenServer.stop(provider)
+      assert_receive {:workbench_provider, _, :disconnected}, 2_000
+    end
+  end
+
   describe "calls" do
     test "workbench/create sends the Workbench and offer and returns :ok", ctx do
       provider = connect(ctx)

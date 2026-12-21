@@ -4,6 +4,7 @@ defmodule Matara.Execution do
 
   alias Matara.Access.Scope
   alias Matara.Execution.Dispatcher
+  alias Matara.Execution.Options
   alias Matara.Execution.Workbenches
 
   @impl true
@@ -20,14 +21,15 @@ defmodule Matara.Execution do
          do: Workbenches.fetch_for_work_item(work_item_id)
   end
 
-  def explain_wait(scope, work_item_id) do
+  def explain_wait(scope, work_item_id, options \\ Options.default()) do
     with :ok <- Bodyguard.permit(__MODULE__, :read_workbenches, scope) do
-      case Dispatcher.explain_wait(work_item_id) do
+      case Dispatcher.explain_wait(options, work_item_id) do
         {:ok, reason} -> {:ok, reason}
         :error -> {:error, :not_found}
       end
     end
   end
 
-  defdelegate ensure_work_item(work_item_id), to: Dispatcher, as: :ensure
+  def ensure_work_item(work_item_id, options \\ Options.default()),
+    do: Dispatcher.ensure(options, work_item_id)
 end

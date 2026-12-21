@@ -3,6 +3,23 @@ defmodule Matara.Execution.Placement do
 
   alias Matara.WorkbenchProviders.Offer
 
+  def select(%{requires: requires, granted: granted}, offers, unknown, used) do
+    allowed = Map.filter(offers, fn {provider_id, _offers} -> provider_id in granted end)
+
+    result =
+      if map_size(offers) > 0 and map_size(allowed) == 0,
+        do: {:error, "no connected Workbench Provider is granted to the Floor"},
+        else: choose(requires, allowed, used)
+
+    case result do
+      {:error, reason} when unknown != [] ->
+        {:error, reason <> " (a connected Workbench Provider has not reported its offers yet)"}
+
+      result ->
+        result
+    end
+  end
+
   def choose(requires, offers, used) do
     all = for {provider_id, list} <- offers, offer <- list, do: {provider_id, offer}
     fitting = Enum.filter(all, fn {_provider_id, offer} -> fits?(offer, requires) end)

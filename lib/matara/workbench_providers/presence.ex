@@ -32,7 +32,9 @@ defmodule Matara.WorkbenchProviders.Presence do
   @impl true
   def init(nil) do
     :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
-    {:ok, %{}}
+
+    {:ok,
+     Enum.reduce(Connections.all(), %{}, fn {id, pid}, monitors -> rewatch(monitors, id, pid) end)}
   end
 
   @impl true
@@ -40,6 +42,13 @@ defmodule Matara.WorkbenchProviders.Presence do
     ref = Process.monitor(pid)
     :ets.insert(@table, {id, pid, :unknown})
     {:reply, :ok, Map.put(monitors, ref, {id, pid})}
+  end
+
+  defp rewatch(monitors, id, pid) do
+    ref = Process.monitor(pid)
+    :ets.insert(@table, {id, pid, :unknown})
+    send(pid, :retry_offers)
+    Map.put(monitors, ref, {id, pid})
   end
 
   @impl true

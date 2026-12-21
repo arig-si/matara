@@ -16,8 +16,13 @@ defmodule Matara.Execution.WorkerScope do
       principal: principal(work_item_id)
     }
 
-  def assign(work_item_id) do
+  def dumped_principal(work_item_id) do
     {:ok, worker} = Principal.dump(principal(work_item_id))
+    worker
+  end
+
+  def assign(work_item_id) do
+    worker = dumped_principal(work_item_id)
 
     with {:ok, _order, _version} <-
            Work.assign_worker(%Scope{kind: :runtime}, to_string(work_item_id), worker),

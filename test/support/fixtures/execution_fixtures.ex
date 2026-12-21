@@ -2,7 +2,7 @@ defmodule Matara.ExecutionFixtures do
   @moduledoc false
 
   import ExUnit.Assertions
-  import ExUnit.Callbacks, only: [on_exit: 1, start_supervised!: 1]
+  import ExUnit.Callbacks, only: [start_supervised!: 1]
   import Matara.WorkbenchProvidersFixtures
   import Matara.WorkFixtures, only: [floor_fixture: 0, submit_work_order: 2]
   import MataraWeb.ScriptedWorkbenchProvider, only: [offer: 3, workbench: 4]
@@ -11,9 +11,8 @@ defmodule Matara.ExecutionFixtures do
   alias Matara.Access.Scope
   alias Matara.Accounts
   alias Matara.ByID
-  alias Matara.Execution.Dispatcher
+  alias Matara.Execution.Options
   alias Matara.Execution.WorkerScope
-  alias Matara.Execution.WorkerSupervisor
   alias Matara.Revisions
   alias Matara.Work
   alias Matara.WorkbenchProviders
@@ -64,10 +63,9 @@ defmodule Matara.ExecutionFixtures do
       })
   end
 
-  def setup_execution do
-    start_supervised!(Dispatcher)
-
-    on_exit(&shutdown_workers/0)
+  def setup_execution(overrides \\ []) do
+    options = Options.unique(Keyword.merge([callers: [self()]], overrides))
+    start_supervised!({Matara.Execution.Supervisor, options})
 
     port = ScriptedWorkbenchProvider.start_server!()
     provider = workbench_provider_fixture(@owner, %{name: "home"})
@@ -76,26 +74,26 @@ defmodule Matara.ExecutionFixtures do
       WorkbenchProviders.create_workbench_provider_token(@owner, provider, %{"name" => "t"})
 
     WorkbenchProviders.subscribe_to_workbench_provider(provider.id)
-    %{port: port, provider: provider, token: token}
+    %{options: options, port: port, provider: provider, token: token}
   end
 
-  def shutdown_workers do
-    wait_for_tasks(100)
+  def shutdown_workers(options) do
+    wait_for_tasks(options, 100)
 
-    for {_, pid, _, _} <- DynamicSupervisor.which_children(WorkerSupervisor) do
+    for {_, pid, _, _} <- DynamicSupervisor.which_children(options.workers) do
       _ = :sys.get_state(pid)
-      DynamicSupervisor.terminate_child(WorkerSupervisor, pid)
+      DynamicSupervisor.terminate_child(options.workers, pid)
     end
   end
 
-  defp wait_for_tasks(0), do: :ok
+  defp wait_for_tasks(_options, 0), do: :ok
 
-  defp wait_for_tasks(tries) do
-    if Task.Supervisor.children(Matara.Execution.TaskSupervisor) == [] do
+  defp wait_for_tasks(options, tries) do
+    if Task.Supervisor.children(options.tasks) == [] do
       :ok
     else
       Process.sleep(20)
-      wait_for_tasks(tries - 1)
+      wait_for_tasks(options, tries - 1)
     end
   end
 
@@ -134,9 +132,9 @@ defmodule Matara.ExecutionFixtures do
     }
   end
 
-  def make_ready(provider) do
+  def make_ready(ctx, provider) do
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
-    WorkSubscribers.run(WorkSubscribers.all())
+    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
 
     ScriptedWorkbenchProvider.notify(provider, "workbench/changed", %{
       "workbench" => workbench(wb, "general", "ready", "ref")
@@ -145,8 +143,8 @@ defmodule Matara.ExecutionFixtures do
     wb
   end
 
-  def blockers(id) do
-    WorkSubscribers.run(WorkSubscribers.all())
+  def blockers(ctx, id) do
+    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
     Work.get_work_item!(WorkerScope.scope(id), id).blockers
   end
 end
