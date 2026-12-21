@@ -283,7 +283,7 @@ defmodule Matara.WorkbenchProvidersTest do
     end
   end
 
-  defp connect(%{provider: provider, token: token}) do
+  defp connect(%{provider: provider}) do
     test_pid = self()
 
     {:ok, pid} =

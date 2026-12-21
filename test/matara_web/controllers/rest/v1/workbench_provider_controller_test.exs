@@ -92,9 +92,6 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderControllerTest do
     test "renders whether the provider is connected", %{conn: conn, scope: scope} do
       provider = workbench_provider_fixture(scope)
 
-      {:ok, token} =
-        WorkbenchProviders.create_workbench_provider_token(scope, provider, %{"name" => "home"})
-
       path = ~p"/rest/v1/workbench-providers/#{provider.id}"
 
       assert json_response(get(conn, path), 200)["data"]["connected"] == false
