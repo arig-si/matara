@@ -661,6 +661,29 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
     end
   end
 
+  describe "fetch_blocker/3" do
+    setup :assigned_work_order
+
+    test "its customer and Worker read a Blocker and others do not", ctx do
+      {:ok, _, _version} =
+        Work.raise_blocker(ctx.supplier, ctx.root, %{"reason" => "needs_access"})
+
+      WorkSubscribers.run(ctx.subscribers)
+
+      [%{id: id} = blocker] =
+        Repo.all(Views.Blocker.open(where(Views.Blocker, work_item_id: ^ctx.root)))
+
+      for scope <- [ctx.member, ctx.supplier],
+          do: assert({:ok, ^blocker} = Work.fetch_blocker(scope, ctx.root, to_string(id)))
+
+      assert {:error, :not_found} =
+               Work.fetch_blocker(stranger_scope(ctx.root), ctx.root, to_string(id))
+
+      assert {:error, :not_found} =
+               Work.fetch_blocker(ctx.member, ctx.root, to_string(Work.new_blocker_id()))
+    end
+  end
+
   describe "list_work_items/3" do
     setup :reads_tree
 

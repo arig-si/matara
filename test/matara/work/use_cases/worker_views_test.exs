@@ -1,25 +1,19 @@
-defmodule Matara.Runtime.RunnerViewTest do
+defmodule Matara.Work.UseCases.WorkerViewsTest do
   use Matara.DataCase, async: true
 
-  import Ecto.Query
-
   alias Matara.AcceptanceFixtures
-  alias Matara.Access.Scope
-  alias Matara.Access.Tokens
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
   alias Matara.Revisions
-  alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Projections
-  alias Matara.Work.Views.WorkItem
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
-    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Runner view"})
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Worker views"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     station = fn attrs ->
@@ -87,12 +81,7 @@ defmodule Matara.Runtime.RunnerViewTest do
     :ok = EventStore.await_subscriber(ctx.projection, ctx.stream, length(events))
   end
 
-  defp ended_ago(id, seconds) do
-    ended_at = DateTime.shift(DateTime.utc_now(), second: -seconds)
-    {1, _} = Repo.update_all(from(i in WorkItem, where: i.id == ^id), set: [ended_at: ended_at])
-  end
-
-  describe "Work.fetch_worker_view/2" do
+  describe "fetch_worker_view/2" do
     test "gives a root Work Item's runner its view, naming the Work Order's customer", ctx do
       {:ok, _, _version} =
         commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
@@ -153,65 +142,6 @@ defmodule Matara.Runtime.RunnerViewTest do
                Work.fetch_worker_view(ctx.packer_runner, missing_work_item_id())
 
       assert {:error, :not_found} = Work.fetch_worker_view(stranger_scope(ctx.root), ctx.root)
-    end
-  end
-
-  describe "refresh_scope/1 for a runner" do
-    setup ctx do
-      {:ok, %{token: raw}} = Runtime.mint_runner_token(Scope.system(), ctx.root, %{"run" => 2})
-      {:ok, token} = Tokens.fetch_by_raw(raw)
-      {:ok, scope} = Runtime.authenticate_runner_token(token)
-      %{scope: scope, token: token}
-    end
-
-    test "gives the scope again while the Work Item has not ended", ctx do
-      assert CrossContext.refresh_scope(ctx.scope) == {:ok, ctx.scope}
-    end
-
-    test "keeps the scope valid for one hour after the Work Item ended", ctx do
-      {:ok, _, _version} = cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
-      ended_ago(ctx.root, 3590)
-      assert {:ok, _} = CrossContext.refresh_scope(ctx.scope)
-      ended_ago(ctx.root, 3600)
-      assert {:error, :work_item_ended} = CrossContext.refresh_scope(ctx.scope)
-    end
-
-    test "refuses another Work Item's scope and other scopes", ctx do
-      assert {:error, :principal_mismatch} =
-               CrossContext.refresh_scope(%{ctx.scope | subject_id: ctx.child})
-
-      assert {:error, :principal_mismatch} = Runtime.refresh_runner_scope(ctx.member, ctx.token)
-    end
-
-    test "refuses a revoked token", ctx do
-      {:ok, _} = Runtime.revoke_runner_token(ctx.owner, ctx.token)
-      assert {:error, :not_found} = CrossContext.refresh_scope(ctx.scope)
-    end
-  end
-
-  describe "work_item_ended?/1 and subscribe_work_item_ended/1" do
-    test "tells the subscriber when the Work Item ends", ctx do
-      :ok = Work.subscribe_work_item_ended(ctx.child)
-      item = Work.get_work_item!(ctx.packer_runner, ctx.child)
-      refute Work.work_item_ended?(item)
-
-      {:ok, _, _version} = cancel_work_item(ctx.supplier, ctx.child, %{"reason" => "Late"})
-      settle(ctx)
-
-      child = ctx.child
-      assert_receive {:work_item_ended, ^child}
-      item = Work.get_work_item!(ctx.packer_runner, ctx.child)
-      assert Work.work_item_ended?(item)
-    end
-
-    test "tells nothing while the Work Item has not ended", ctx do
-      :ok = Work.subscribe_work_item_ended(ctx.child)
-
-      {:ok, _, _version} =
-        commit_work_item(ctx.packer_runner, ctx.child, %{"understanding" => "Ok"})
-
-      settle(ctx)
-      refute_received {:work_item_ended, _}
     end
   end
 
