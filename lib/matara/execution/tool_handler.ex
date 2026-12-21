@@ -1,6 +1,7 @@
 defmodule Matara.Execution.ToolHandler do
   @moduledoc "Answers what an agent asks of its client: the Work Item MCP, and permissions."
 
+  alias Matara.Execution.Acp
   alias Matara.Execution.Tools
   alias Matara.Execution.WorkerScope
 
@@ -37,7 +38,7 @@ defmodule Matara.Execution.ToolHandler do
         end
 
       "session/request_permission", params ->
-        permission(params)
+        Acp.permission(params)
 
       _, _ ->
         {:error, -32_601, "Unsupported method"}
@@ -58,14 +59,4 @@ defmodule Matara.Execution.ToolHandler do
   defp message(reason), do: "The tool failed: #{inspect(reason)}"
 
   defp reply(result), do: {:mcp, Map.put(result, :resultType, "complete")}
-
-  def permission(%{"options" => options}) when is_list(options) do
-    option =
-      Enum.find(options, &(&1["kind"] == "allow_once")) ||
-        Enum.find(options, &(&1["kind"] == "allow_always"))
-
-    if option, do: {:selected, option["optionId"]}, else: :cancelled
-  end
-
-  def permission(_params), do: :cancelled
 end

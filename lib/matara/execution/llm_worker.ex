@@ -7,6 +7,7 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Execution.Prompts
   alias Matara.Execution.Spend
   alias Matara.Execution.ToolHandler
+  alias Matara.Execution.Turns
   alias Matara.Execution.Waker
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkerScope
@@ -17,8 +18,6 @@ defmodule Matara.Execution.LlmWorker do
   require Logger
 
   @max_delay to_timeout(second: 30)
-  @retries 3
-  @running_states ~w(in_handoff in_work)
   @tasks Matara.Execution.TaskSupervisor
 
   def start(args),
@@ -316,46 +315,35 @@ defmodule Matara.Execution.LlmWorker do
   defp failure(reason),
     do: {:blocker, "agent_failed", "The agent session failed: #{inspect(reason)}"}
 
-  defp turn_ended(state, :ok), do: decide(%{state | turn: :idle, retries: 0})
+  defp turn_ended(state, outcome) do
+    case Turns.after_turn(state.retries, outcome) do
+      {:continue, retries} ->
+        decide(%{state | turn: :idle, retries: retries})
 
-  defp turn_ended(state, {:failed, cause}) do
-    if state.retries >= @retries do
-      close(
-        state,
-        {:blocker, "gave_up",
-         "The agent failed #{@retries + 1} Turns in a row: #{inspect(cause)}"}
-      )
-    else
-      text = Prompts.continue_after(inspect(cause))
-      Process.send_after(self(), {:retry_turn, text}, turn_retry_ms() * (state.retries + 1))
-      {:noreply, %{state | turn: :retrying, retries: state.retries + 1}}
+      {:retry, retries, text, multiplier} ->
+        Process.send_after(self(), {:retry_turn, text}, turn_retry_ms() * multiplier)
+        {:noreply, %{state | turn: :retrying, retries: retries}}
+
+      {:give_up, detail} ->
+        close(state, {:blocker, "gave_up", detail})
     end
   end
 
-  defp decide(%{ready?: true, turn: :idle} = state) do
-    case Work.fetch_worker_wake(WorkerScope.scope(state.work_item_id), state.work_item_id) do
-      {:ok, %{ended: true}} ->
-        close(state, :done)
-
-      {:ok, %{state: item_state, unread: unread}} when item_state in @running_states ->
-        cond do
-          state.intro != nil -> introduce(state)
-          is_integer(unread) and unread > 0 -> prompt(state, Prompts.wake(unread))
-          true -> {:noreply, schedule_poll(state)}
-        end
-
-      {:ok, _idle} ->
-        {:noreply, schedule_poll(state)}
-
-      {:error, reason} ->
-        close(
-          state,
-          {:blocker, "agent_failed", "The Work Item could not be read: #{inspect(reason)}"}
-        )
-    end
+  defp decide(state) do
+    if Turns.idle?(state), do: decide_idle(state), else: {:noreply, state}
   end
 
-  defp decide(state), do: {:noreply, state}
+  defp decide_idle(state) do
+    wake = Work.fetch_worker_wake(WorkerScope.scope(state.work_item_id), state.work_item_id)
+
+    case Turns.next(state, wake) do
+      :done -> close(state, :done)
+      :introduce -> introduce(state)
+      {:prompt, text} -> prompt(state, text)
+      :idle -> {:noreply, schedule_poll(state)}
+      {:fail, detail} -> close(state, {:blocker, "agent_failed", detail})
+    end
+  end
 
   defp introduce(state) do
     case worker_view(state) do

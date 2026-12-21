@@ -8,24 +8,31 @@ defmodule Matara.Execution.ConversationRecord do
                 autogenerate: false}
   schema "execution_conversations" do
     field :work_item_id, TypeID, prefix: Ids.work_item_prefix(), type: :uuid
-    field :phase, :string, default: "start"
-    field :intro, :string
+
+    field :phase, Ecto.Enum,
+      values: [:start, :initializing, :session, :configuring, :ready],
+      default: :start
+
+    field :intro, Ecto.Enum, values: [:first, :restarted]
     field :session_id, :string
     field :received, :integer, default: 0
     field :sent, :integer, default: 0
     field :turns, :integer, default: 0
     field :next_request, :integer, default: 1
-    field :in_flight, :map
+    field :request_id, :integer
+    field :request_kind, Ecto.Enum, values: [:initialize, :session, :configure, :prompt]
     field :pending_tools, :map, default: %{}
     field :reported_nano, :integer, default: 0
     field :stops, {:array, :integer}, default: []
-    field :caps, :map, default: %{}
+    field :resumable, :boolean, default: false
+    field :system_in_prompt, :boolean, default: false
+    field :session_capabilities, :map, default: %{}
     field :generation, :integer, default: 0
 
     timestamps(type: :utc_datetime_usec)
   end
 
-  @columns ~w(phase intro session_id received sent turns next_request in_flight pending_tools reported_nano stops caps generation)a
+  @columns ~w(phase intro session_id received sent turns next_request request_id request_kind pending_tools reported_nano stops resumable system_in_prompt session_capabilities generation)a
 
   def columns, do: @columns
 end
