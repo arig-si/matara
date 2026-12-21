@@ -8,7 +8,7 @@ defmodule MataraWeb.OrderApprovalsTest do
   alias Matara.WorkSubscribers
 
   setup do
-    subscribers = WorkSubscribers.start()
+    subscribers = WorkSubscribers.all()
     {owner, user} = owner_fixture()
     runtime = runtime_fixture(owner)
     %{"id" => floor} = resource(user, :post, "/floors", %{"name" => "Approval Floor"})
@@ -37,7 +37,7 @@ defmodule MataraWeb.OrderApprovalsTest do
       runtime_resource(runtime, :post, item <> "/runner-token", %{"run" => 1})
 
     runtime_resource(runtime, :put, item <> "/run/state", %{"value" => "running", "run" => 1})
-    WorkSubscribers.settle(subscribers)
+    WorkSubscribers.run(subscribers)
 
     %{
       subscribers: subscribers,

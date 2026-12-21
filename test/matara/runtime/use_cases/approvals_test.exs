@@ -494,10 +494,7 @@ defmodule Matara.Runtime.UseCases.ApprovalsTest do
 
       assert [_, _] = history("approval_request_closed")
 
-      [ApprovalClosing.event_handler()]
-      |> Matara.WorkSubscribers.start()
-      |> Matara.WorkSubscribers.settle()
-
+      Matara.WorkSubscribers.run([ApprovalClosing.event_handler()])
       assert [_, _] = history("approval_request_closed")
     end
 

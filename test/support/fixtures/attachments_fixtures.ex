@@ -58,13 +58,13 @@ defmodule Matara.AttachmentsFixtures do
       input: input,
       other: other,
       attrs: attrs,
-      subscribers: WorkSubscribers.start([Projections.Attachments.projection()])
+      subscribers: [Projections.Attachments.projection()]
     }
   end
 
   def submit_attached(ctx) do
     {:ok, work_order, _version} = submit_work_order(ctx.member, ctx.attrs)
-    WorkSubscribers.settle(ctx.subscribers)
+    WorkSubscribers.run(ctx.subscribers)
     root = work_order.root_work_item_id
     {work_order, root, worker_scope(root)}
   end
