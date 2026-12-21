@@ -25,7 +25,8 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
 
   @impl true
   def init(%__MODULE__{} = state) do
-    :ok = WorkbenchProviders.subscribe_to_connection_end(state.workbench_provider, state.token_id)
+    :ok = WorkbenchProviders.subscribe_to_token_revocation(state.token_id)
+    :ok = WorkbenchProviders.subscribe_to_workbench_provider_deletion(state.workbench_provider.id)
     Process.send_after(self(), :initialize_timeout, @initialize_timeout_ms)
     {:ok, state}
   end

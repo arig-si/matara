@@ -34,10 +34,10 @@ defmodule Matara.WorkbenchProviders do
     end
   end
 
-  def subscribe_to_connection_end(%WorkbenchProvider{id: id}, token_id) do
-    Tokens.subscribe(token_id)
-    Phoenix.PubSub.subscribe(Matara.PubSub, topic(id))
-  end
+  defdelegate subscribe_to_token_revocation(token_id), to: Tokens, as: :subscribe
+
+  def subscribe_to_workbench_provider_deletion(id),
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, topic(id))
 
   defdelegate connect_workbench_provider(id), to: Connections, as: :register
   defdelegate disconnect_workbench_provider(id), to: Connections, as: :unregister
@@ -81,7 +81,13 @@ defmodule Matara.WorkbenchProviders do
 
   def delete_workbench_provider(scope, %WorkbenchProvider{} = workbench_provider) do
     with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope),
-         {:ok, deleted} <- delete_and_schedule_cleanup(workbench_provider) do
+         {:ok, deleted} <-
+           Repo.transact(fn ->
+             with {:ok, deleted} <- Repo.delete(workbench_provider),
+                  {:ok, _job} <- TokenCleanup.enqueue(deleted.id) do
+               {:ok, deleted}
+             end
+           end) do
       Phoenix.PubSub.broadcast(Matara.PubSub, topic(deleted.id), :workbench_provider_deleted)
       {:ok, deleted}
     end
@@ -111,15 +117,6 @@ defmodule Matara.WorkbenchProviders do
       Tokens.notify_revoked(token.id)
       {:ok, token}
     end
-  end
-
-  defp delete_and_schedule_cleanup(workbench_provider) do
-    Repo.transact(fn ->
-      with {:ok, deleted} <- Repo.delete(workbench_provider),
-           {:ok, _job} <- TokenCleanup.enqueue(deleted.id) do
-        {:ok, deleted}
-      end
-    end)
   end
 
   defp topic(id), do: "workbench-provider:#{id}"

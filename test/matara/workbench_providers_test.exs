@@ -179,14 +179,14 @@ defmodule Matara.WorkbenchProvidersTest do
     end
 
     test "deleting the provider tells the processes subscribed to it", ctx do
-      WorkbenchProviders.subscribe_to_connection_end(ctx.provider, ctx.token.id)
+      WorkbenchProviders.subscribe_to_workbench_provider_deletion(ctx.provider.id)
       {:ok, _} = WorkbenchProviders.delete_workbench_provider(@owner, ctx.provider)
 
       assert_receive :workbench_provider_deleted
     end
 
     test "revoking a token tells the processes subscribed to it", ctx do
-      Tokens.subscribe(ctx.token.id)
+      WorkbenchProviders.subscribe_to_token_revocation(ctx.token.id)
 
       {:ok, _} =
         WorkbenchProviders.delete_workbench_provider_token(@owner, access_token(ctx.token))
