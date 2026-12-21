@@ -36,7 +36,7 @@ defmodule Matara.Execution.EventsTest do
     assert_receive {:execution_work_item, ^id, {:workbench_changed, %Workbench{state: :creating}}}
     assert_receive {:execution_work_item, ^id, {:workbench_changed, %Workbench{state: :ready}}}
     assert_receive {:execution_work_item, ^id, {:agent_started, %{restarted?: false}}}
-    assert_receive {:execution_work_item, ^id, {:turn_started, %{intro?: true}}}
+    assert_receive {:execution_work_item, ^id, {:turn_started, %{turn: 1}}}
     assert_receive {:execution_work_item, ^id, {:cost_reported, 500_000_000}}
     assert_receive {:execution_work_item, ^id, {:turn_ended, :ok}}
 
@@ -47,10 +47,10 @@ defmodule Matara.Execution.EventsTest do
                     %{mode: :fresh, provider_id: _}}
 
     assert_receive {:telemetry, [:turn, :start], _,
-                    %{intro?: true, harness: "claude-code", model: "m"}}
+                    %{turn: 1, harness: "claude-code", model: "m"}}
 
     assert_receive {:telemetry, [:turn, :stop], %{duration: _, cost_nano: 500_000_000},
-                    %{intro?: true, outcome: :ok, workbench_id: ^wb}}
+                    %{turn: 1, outcome: :ok, workbench_id: ^wb}}
 
     assert_receive {:telemetry, [:provider_request, :stop], %{duration: _},
                     %{kind: :create, result: :ok}}

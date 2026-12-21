@@ -51,7 +51,7 @@ defmodule Matara.Execution.ProviderDeletionTest do
 
     WorkbenchProviders.subscribe_to_workbench_provider(other.id)
     start_agent(%{ctx | provider: other, token: token}, [])
-    Dispatcher.sweep(ctx.options)
+    Dispatcher.resync(ctx.options)
 
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => created}}, 1_000
     assert created != to_string(gone)

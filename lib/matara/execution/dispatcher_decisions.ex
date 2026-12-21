@@ -1,13 +1,14 @@
-defmodule Matara.Execution.Wakeups do
-  @moduledoc "What the Dispatcher does with the answers of its reads and sweeps, as pure decisions."
+defmodule Matara.Execution.DispatcherDecisions do
+  @moduledoc "What the Dispatcher does with the answers of its reads and resyncs, as pure decisions."
 
   def read_finished(true, _result), do: :read_again
   def read_finished(false, result), do: {:use, result}
 
-  def waiting_to_forget(waiting_ids, swept_ids), do: Enum.reject(waiting_ids, &(&1 in swept_ids))
+  def waiting_to_forget(waiting_ids, resynced_ids),
+    do: Enum.reject(waiting_ids, &(&1 in resynced_ids))
 
-  def to_prepare(swept_ids, closed, now, window, registered?) do
-    Enum.reject(swept_ids, fn id ->
+  def to_prepare(resynced_ids, closed, now, window, registered?) do
+    Enum.reject(resynced_ids, fn id ->
       registered?.(id) or recently_closed?(closed, id, now, window)
     end)
   end

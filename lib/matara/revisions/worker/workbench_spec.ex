@@ -1,4 +1,4 @@
-defmodule Matara.Revisions.Worker.Workbench do
+defmodule Matara.Revisions.Worker.WorkbenchSpec do
   @moduledoc false
   use Matara.Schema
   use Matara.OpenApi
@@ -29,7 +29,7 @@ defmodule Matara.Revisions.Worker.Workbench do
   )
 
   open_api_schema(
-    title: "WorkbenchRequirements",
+    title: "WorkbenchSpec",
     description: "What a Station requires of its Workbench.",
     properties: [:requires],
     required: [:requires]

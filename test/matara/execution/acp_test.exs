@@ -8,7 +8,7 @@ defmodule Matara.Execution.AcpTest do
   @context %{settings: %{"model" => "m"}, system: "You are the worker."}
   @acp %{"mcpCapabilities" => %{"acp" => true}}
 
-  defp record(changes \\ []) do
+  defp link(changes \\ []) do
     struct(
       %AcpLink{
         workbench_id: TypeID.new("wb"),
@@ -23,25 +23,25 @@ defmodule Matara.Execution.AcpTest do
   defp request(id, method, params),
     do: JSON.encode!(%{jsonrpc: "2.0", id: id, method: method, params: params})
 
-  defp feed(record, seq, text, context \\ @context) do
-    assert {:ok, %Step{} = step} = Acp.receive_message(record, seq, text, context)
+  defp feed(link, seq, text, context \\ @context) do
+    assert {:ok, %Step{} = step} = Acp.receive_message(link, seq, text, context)
     step
   end
 
   defp sent_methods(%Step{out: out}),
     do: for({_seq, line} <- out, do: JSON.decode!(line)["method"])
 
-  defp configured_record do
-    record = record()
-    %Step{record: record} = Acp.begin(record)
+  defp configured_link do
+    link = link()
+    %Step{link: link} = Acp.begin(link)
 
-    %Step{record: record} =
-      feed(record, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => @acp}))
+    %Step{link: link} =
+      feed(link, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => @acp}))
 
-    %Step{record: record} =
-      feed(record, 2, result(2, %{"sessionId" => "s1", "configOptions" => [model_option("m")]}))
+    %Step{link: link} =
+      feed(link, 2, result(2, %{"sessionId" => "s1", "configOptions" => [model_option("m")]}))
 
-    record
+    link
   end
 
   defp model_option(current) do
@@ -57,17 +57,17 @@ defmodule Matara.Execution.AcpTest do
   describe "the handshake" do
     test "starts with initialize, numbered from 1" do
       assert %Step{
-               record: %{handshake_state: :initializing, request_kind: :initialize, sent: 1},
+               link: %{handshake_state: :initializing, request_kind: :initialize, sent: 1},
                out: [{1, line}]
-             } = Acp.begin(record())
+             } = Acp.begin(link())
 
       assert %{"method" => "initialize", "id" => 1} = JSON.decode!(line)
     end
 
     test "goes on to session/new with the Work Item MCP, then to ready" do
-      %Step{record: record} = Acp.begin(record())
+      %Step{link: link} = Acp.begin(link())
 
-      step = feed(record, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => @acp}))
+      step = feed(link, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => @acp}))
       assert ["session/new"] = sent_methods(step)
 
       assert %{"params" => %{"mcpServers" => [%{"type" => "acp", "name" => "matara"}]}} =
@@ -75,7 +75,7 @@ defmodule Matara.Execution.AcpTest do
 
       step =
         feed(
-          step.record,
+          step.link,
           2,
           result(2, %{"sessionId" => "s1", "configOptions" => [model_option("default")]})
         )
@@ -83,36 +83,36 @@ defmodule Matara.Execution.AcpTest do
       assert ["session/set_config_option"] = sent_methods(step)
 
       assert %{handshake_state: :configuring, session_id: "s1", request_kind: :configure} =
-               step.record
+               step.link
 
-      step = feed(step.record, 3, result(3, %{"configOptions" => [model_option("m")]}))
+      step = feed(step.link, 3, result(3, %{"configOptions" => [model_option("m")]}))
 
-      assert %{handshake_state: :done, request_id: nil} = step.record
+      assert %{handshake_state: :done, request_id: nil} = step.link
       assert [{:ready, %{prepend_system?: true, reported: 0}}] = step.effects
     end
 
     test "skips the model when the agent already has it" do
-      record = configured_record()
-      assert %{handshake_state: :done} = record
+      link = configured_link()
+      assert %{handshake_state: :done} = link
     end
 
     test "fails when the agent does not declare MCP over ACP" do
-      %Step{record: record} = Acp.begin(record())
-      step = feed(record, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => %{}}))
+      %Step{link: link} = Acp.begin(link())
+      step = feed(link, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => %{}}))
       assert [{:failed, :mcp_unsupported}] = step.effects
     end
 
     test "fails when the model is not offered" do
-      %Step{record: record} = Acp.begin(record())
-      step = feed(record, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => @acp}))
+      %Step{link: link} = Acp.begin(link())
+      step = feed(link, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => @acp}))
       other = %{model_option("default") | "options" => [%{"value" => "default"}]}
-      step = feed(step.record, 2, result(2, %{"sessionId" => "s1", "configOptions" => [other]}))
+      step = feed(step.link, 2, result(2, %{"sessionId" => "s1", "configOptions" => [other]}))
       assert [{:failed, {:unsupported, _message}}] = step.effects
     end
 
     test "resumes the stored session of a restarted agent that can resume" do
-      record = record(session_id: "s1", generation: 1, resumable: true)
-      %Step{record: record} = Acp.begin(record)
+      link = link(session_id: "s1", generation: 1, resumable: true)
+      %Step{link: link} = Acp.begin(link)
 
       capabilities = %{
         "mcpCapabilities" => %{"acp" => true},
@@ -120,96 +120,96 @@ defmodule Matara.Execution.AcpTest do
       }
 
       step =
-        feed(record, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => capabilities}))
+        feed(link, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => capabilities}))
 
       assert ["session/resume"] = sent_methods(step)
       assert %{"params" => %{"sessionId" => "s1"}} = step.out |> hd() |> elem(1) |> JSON.decode!()
     end
 
     test "starts a new session for a restarted agent that cannot resume" do
-      %Step{record: record} = Acp.begin(record(session_id: "s1", generation: 1))
-      step = feed(record, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => @acp}))
+      %Step{link: link} = Acp.begin(link(session_id: "s1", generation: 1))
+      step = feed(link, 1, result(1, %{"protocolVersion" => 1, "agentCapabilities" => @acp}))
       assert ["session/new"] = sent_methods(step)
-      assert %{reported_nano: 0} = step.record
+      assert %{reported_nano: 0} = step.link
     end
   end
 
   describe "numbering" do
     test "ignores a message it has seen and reports a gap" do
-      record = configured_record()
-      assert :duplicate = Acp.receive_message(record, 2, "{}", @context)
-      assert :gap = Acp.receive_message(record, 9, "{}", @context)
+      link = configured_link()
+      assert :duplicate = Acp.receive_message(link, 2, "{}", @context)
+      assert :gap = Acp.receive_message(link, 9, "{}", @context)
     end
   end
 
   describe "prompts" do
     test "sends a prompt when ready and idle, and not while one is in flight" do
-      record = configured_record()
-      assert {:ok, %Step{record: busy, out: [{_seq, line}]}} = Acp.prompt(record, "go", false)
+      link = configured_link()
+      assert {:ok, %Step{link: busy, out: [{_seq, line}]}} = Acp.prompt(link, "go", false)
       assert %{"method" => "session/prompt"} = JSON.decode!(line)
       assert %{request_kind: :prompt, turns: 1} = busy
       assert {:error, :busy} = Acp.prompt(busy, "again", false)
     end
 
-    test "accepts an intro once" do
-      record = configured_record()
-      assert %{turns: 0} = record
-      assert {:ok, %Step{record: introduced}} = Acp.prompt(record, "hello", true)
+    test "accepts the opening prompt once" do
+      link = configured_link()
+      assert %{turns: 0} = link
+      assert {:ok, %Step{link: introduced}} = Acp.prompt(link, "hello", true)
       assert %{turns: 1} = introduced
 
-      assert {:error, :already_introduced} =
+      assert {:error, :opening_sent} =
                Acp.prompt(%{introduced | request_kind: nil, request_id: nil}, "hello", true)
     end
 
     test "refuses a prompt that does not fit on the wire and numbers nothing" do
-      record = configured_record()
-      assert {:error, :too_large} = Acp.prompt(record, String.duplicate("x", 8_000_000), false)
+      link = configured_link()
+      assert {:error, :too_large} = Acp.prompt(link, String.duplicate("x", 8_000_000), false)
     end
 
     test "tells how a Turn ended" do
-      {:ok, %Step{record: record}} = Acp.prompt(configured_record(), "go", false)
-      id = record.request_id
+      {:ok, %Step{link: link}} = Acp.prompt(configured_link(), "go", false)
+      id = link.request_id
 
       assert [{:turn_ended, :ok}] =
-               feed(record, 3, result(id, %{"stopReason" => "end_turn"})).effects
+               feed(link, 3, result(id, %{"stopReason" => "end_turn"})).effects
 
       assert [{:turn_ended, {:failed, {:incomplete, "refusal"}}}] =
-               feed(record, 3, result(id, %{"stopReason" => "refusal"})).effects
+               feed(link, 3, result(id, %{"stopReason" => "refusal"})).effects
 
       error = JSON.encode!(%{jsonrpc: "2.0", id: id, error: %{code: -32_000, message: "boom"}})
-      assert [{:turn_ended, {:failed, {:rpc, -32_000, "boom"}}}] = feed(record, 3, error).effects
+      assert [{:turn_ended, {:failed, {:rpc, -32_000, "boom"}}}] = feed(link, 3, error).effects
     end
   end
 
   describe "requests of the agent" do
     test "keeps a tool request until it is answered, keyed by the agent's generation" do
-      record = %{configured_record() | generation: 2}
+      link = %{configured_link() | generation: 2}
 
       step =
         feed(
-          record,
+          link,
           3,
           request("tool-1", "mcp/message", %{"serverId" => "matara", "method" => "tools/list"})
         )
 
       assert [{:tool_request, "2:tool-1", %{"method" => "tools/list"}}] = step.effects
-      assert %{"2:tool-1" => %{"id" => "tool-1"}} = step.record.pending_tools
+      assert %{"2:tool-1" => %{"id" => "tool-1"}} = step.link.pending_tools
 
-      assert {:ok, %Step{record: answered, out: [{_seq, line}]}} =
-               Acp.answer(step.record, "2:tool-1", {:mcp, %{tools: []}})
+      assert {:ok, %Step{link: answered, out: [{_seq, line}]}} =
+               Acp.answer(step.link, "2:tool-1", {:mcp, %{tools: []}})
 
       assert %{"id" => "tool-1", "result" => %{"result" => %{"tools" => []}}} = JSON.decode!(line)
       assert answered.pending_tools == %{}
       assert {:error, :unknown_request} = Acp.answer(answered, "2:tool-1", {:mcp, %{}})
-      assert {:error, :unknown_request} = Acp.answer(step.record, "1:tool-1", {:mcp, %{}})
+      assert {:error, :unknown_request} = Acp.answer(step.link, "1:tool-1", {:mcp, %{}})
     end
 
     test "answers a result that is too large with an error" do
-      record = configured_record()
-      step = feed(record, 3, request(7, "mcp/message", %{}))
+      link = configured_link()
+      step = feed(link, 3, request(7, "mcp/message", %{}))
 
       {:ok, %Step{out: [{_seq, line}]}} =
-        Acp.answer(step.record, "0:7", {:mcp, %{text: String.duplicate("x", 8_000_000)}})
+        Acp.answer(step.link, "0:7", {:mcp, %{text: String.duplicate("x", 8_000_000)}})
 
       assert %{"error" => %{"message" => "The tool result is too large to send"}} =
                JSON.decode!(line)
@@ -223,7 +223,7 @@ defmodule Matara.Execution.AcpTest do
 
       step =
         feed(
-          configured_record(),
+          configured_link(),
           3,
           request("p", "session/request_permission", %{"options" => options})
         )
@@ -235,7 +235,7 @@ defmodule Matara.Execution.AcpTest do
     end
 
     test "refuses a method it does not know" do
-      step = feed(configured_record(), 3, request("x", "fs/read", %{}))
+      step = feed(configured_link(), 3, request("x", "fs/read", %{}))
       assert [{_seq, line}] = step.out
       assert %{"error" => %{"code" => -32_601}} = JSON.decode!(line)
     end
@@ -253,14 +253,14 @@ defmodule Matara.Execution.AcpTest do
           }
         })
 
-      assert [{:cost, %{"amount" => 1.5}}] = feed(configured_record(), 3, note).effects
+      assert [{:cost, %{"amount" => 1.5}}] = feed(configured_link(), 3, note).effects
     end
   end
 
   describe "a restart" do
     test "starts the numbering again and bumps the generation" do
-      record = %{configured_record() | pending_tools: %{"0:a" => %{}}}
-      restarted = Acp.restarted(record, [1, 2])
+      link = %{configured_link() | pending_tools: %{"0:a" => %{}}}
+      restarted = Acp.restarted(link, [1, 2])
 
       assert %{
                handshake_state: :not_started,
@@ -280,14 +280,14 @@ defmodule Matara.Execution.AcpTest do
 
     test "is allowed twice within ten minutes, and a third time is not" do
       now = 1_000_000_000
-      assert {:ok, []} = Acp.restart_allowed(record(), now)
-      assert {:ok, [_one]} = Acp.restart_allowed(record(stops: [now - 1_000]), now)
+      assert {:ok, []} = Acp.restart_allowed(link(), now)
+      assert {:ok, [_one]} = Acp.restart_allowed(link(stops: [now - 1_000]), now)
 
       assert {:error, :too_many_stops} =
-               Acp.restart_allowed(record(stops: [now - 1_000, now - 2_000]), now)
+               Acp.restart_allowed(link(stops: [now - 1_000, now - 2_000]), now)
 
       assert {:ok, [_recent]} =
-               Acp.restart_allowed(record(stops: [now - 700_000, now - 2_000]), now)
+               Acp.restart_allowed(link(stops: [now - 700_000, now - 2_000]), now)
     end
   end
 end

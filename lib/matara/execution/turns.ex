@@ -7,10 +7,9 @@ defmodule Matara.Execution.Turns do
   @running_states ~w(in_handoff in_work)
   @retries 3
 
-  def idle?(%{record: %{handshake_state: state}, turn: turn}),
-    do: state == :done and turn == :idle
+  def idle?(%{link: %{handshake_state: state}, turn: turn}), do: state == :done and turn == :idle
 
-  def idle?(%{record: nil}), do: false
+  def idle?(%{link: nil}), do: false
 
   def next(run, {:ok, wake}), do: after_wake(run, wake)
 
@@ -20,7 +19,7 @@ defmodule Matara.Execution.Turns do
 
   defp after_wake(run, %{state: state, unread: unread}) when state in @running_states do
     cond do
-      run.record.turns == 0 -> :introduce
+      run.link.turns == 0 -> :opening_prompt
       is_integer(unread) and unread > 0 -> {:prompt, Prompts.wake(unread)}
       true -> :idle
     end
@@ -37,7 +36,7 @@ defmodule Matara.Execution.Turns do
     do: {:retry, retries + 1, Prompts.continue_after(inspect(cause)), retries + 1}
 
   def prompt_result({:ok, step}), do: {:started, step}
-  def prompt_result({:error, :already_introduced}), do: :poll
+  def prompt_result({:error, :opening_sent}), do: :poll
   def prompt_result({:error, :busy}), do: :poll
   def prompt_result({:error, :too_large}), do: {:close, Blockers.message_too_large()}
 end

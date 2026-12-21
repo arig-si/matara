@@ -199,7 +199,7 @@ defmodule Matara.Execution.RecoveryTest do
 
     {_agent, _provider} = start_agent(ctx, script: %{"workbench/list" => flaky})
 
-    Dispatcher.sweep(ctx.options)
+    Dispatcher.resync(ctx.options)
     assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}, 2_000
   end
 

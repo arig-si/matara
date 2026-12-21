@@ -3,21 +3,24 @@ defmodule Matara.Execution.TurnsTest do
 
   alias Matara.Execution.Turns
 
-  @idle %{record: %{handshake_state: :done, turns: 1}, turn: :idle}
+  @idle %{link: %{handshake_state: :done, turns: 1}, turn: :idle}
 
   test "knows when it is waiting for the agent" do
     assert Turns.idle?(@idle)
     refute Turns.idle?(%{@idle | turn: :prompting})
-    refute Turns.idle?(%{@idle | record: %{handshake_state: :initializing, turns: 1}})
+    refute Turns.idle?(%{@idle | link: %{handshake_state: :initializing, turns: 1}})
   end
 
   test "ends when the Work Item has ended" do
     assert :done = Turns.next(@idle, {:ok, %{ended: true, state: "accepted", unread: 0}})
   end
 
-  test "introduces the agent first, then prompts for what is unread" do
+  test "sends the opening prompt first, then prompts for what is unread" do
     wake = {:ok, %{ended: false, state: "in_work", unread: 2}}
-    assert :introduce = Turns.next(%{@idle | record: %{handshake_state: :done, turns: 0}}, wake)
+
+    assert :opening_prompt =
+             Turns.next(%{@idle | link: %{handshake_state: :done, turns: 0}}, wake)
+
     assert {:prompt, text} = Turns.next(@idle, wake)
     assert text =~ "2 pending"
   end
@@ -43,7 +46,7 @@ defmodule Matara.Execution.TurnsTest do
   test "what happens to a prompt that was refused" do
     assert {:started, :step} = Turns.prompt_result({:ok, :step})
     assert :poll = Turns.prompt_result({:error, :busy})
-    assert :poll = Turns.prompt_result({:error, :already_introduced})
+    assert :poll = Turns.prompt_result({:error, :opening_sent})
     assert {:close, {:blocker, "agent_failed", _}} = Turns.prompt_result({:error, :too_large})
   end
 end

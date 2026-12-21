@@ -3,7 +3,7 @@ defmodule Matara.Execution.EventHandlers.WorkItemWakeups do
 
   alias EventSourcing.EventHandler
   alias Matara.Execution.Dispatcher
-  alias Matara.Execution.Options
+  alias Matara.Execution.TreeConfig
   alias Matara.Work
   alias Matara.Work.Events.BlockerCleared
   alias Matara.Work.Events.WorkItemAmended
@@ -12,7 +12,7 @@ defmodule Matara.Execution.EventHandlers.WorkItemWakeups do
   alias Matara.Work.Events.WorkItemRejected
   alias Matara.Work.Events.WorkItemResumed
 
-  def event_handler(options \\ Options.default()) do
+  def event_handler(options \\ TreeConfig.default()) do
     %EventHandler{
       name: "execution_work_item_wakeups",
       partition: Work.partition_name(),

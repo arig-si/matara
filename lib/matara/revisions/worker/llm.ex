@@ -6,12 +6,12 @@ defmodule Matara.Revisions.Worker.Llm do
   import Ecto.Changeset
 
   alias Matara.Revisions.Worker
-  alias Matara.Revisions.Worker.Workbench
+  alias Matara.Revisions.Worker.WorkbenchSpec
 
   @primary_key false
   embedded_schema do
     field :harness, :map, default: %{"ducktory" => %{}}
-    embeds_one :workbench, Workbench, on_replace: :delete
+    embeds_one :workbench, WorkbenchSpec, on_replace: :delete
   end
 
   open_api_property(
@@ -29,7 +29,7 @@ defmodule Matara.Revisions.Worker.Llm do
 
   open_api_property(
     key: :workbench,
-    schema: nullable(Matara.OpenApiSchema.WorkbenchRequirementsResponse.schema())
+    schema: nullable(Matara.OpenApiSchema.WorkbenchSpecResponse.schema())
   )
 
   open_api_schema(

@@ -113,10 +113,10 @@ defmodule Matara.Execution.RejoinTest do
 
     watch([:turn, :start], %{work_item_id: run.id})
     Supervisor.restart_child(ctx.options.supervisor, Dispatcher)
-    Dispatcher.sweep(ctx.options)
+    Dispatcher.resync(ctx.options)
 
     await_rejoined(run.id)
-    assert_receive {:telemetry, [:turn, :start], _, %{intro?: false}}
+    assert_receive {:telemetry, [:turn, :start], _, %{turn: 1}}
     assert {:ok, %{prompting?: true, ready?: true}} = LlmWorker.status(ctx.options, run.id)
     refute_received {:session_new, _}
 

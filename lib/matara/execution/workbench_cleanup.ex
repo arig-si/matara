@@ -1,19 +1,19 @@
-defmodule Matara.Execution.Reconcile do
+defmodule Matara.Execution.WorkbenchCleanup do
   @moduledoc "Makes what a Workbench Provider holds agree with what Execution records, deciding with the records and workers of the moment it destroys."
 
   alias Matara.Access.Scope
-  alias Matara.Execution.Candidates
   alias Matara.Execution.Dispatcher
-  alias Matara.Execution.Options
   alias Matara.Execution.Telemetry
+  alias Matara.Execution.TreeConfig
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkItemEvents
+  alias Matara.Execution.WorkItemNeeds
   alias Matara.WorkbenchProviders
 
   @list_ms to_timeout(second: 30)
   @destroy_ms to_timeout(minute: 2)
 
-  def run(%Options{} = options, provider_id) do
+  def run(%TreeConfig{} = options, provider_id) do
     Telemetry.span(%{provider_id: provider_id}, [:reconcile], fn ->
       strays = destroy_strays(provider_id)
 
@@ -45,7 +45,7 @@ defmodule Matara.Execution.Reconcile do
 
     if Dispatcher.hold(options, work_item_id) == :ok do
       try do
-        Candidates.fetch(work_item_id) == :unwanted and
+        WorkItemNeeds.fetch(work_item_id) == :unwanted and
           destroy(provider_id, to_string(row.id)) == :ok and destroyed(row)
       after
         Dispatcher.release(options, work_item_id)

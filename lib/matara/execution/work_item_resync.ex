@@ -1,4 +1,4 @@
-defmodule Matara.Execution.Sweep do
+defmodule Matara.Execution.WorkItemResync do
   @moduledoc "Lists the Work Items that still hold a Workbench: not accepted and not cancelled."
 
   alias Matara.Access.Scope

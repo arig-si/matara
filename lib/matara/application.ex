@@ -37,7 +37,7 @@ defmodule Matara.Application do
   defp execution_options do
     quiet? = Environment.sandbox?() or Environment.iex?()
 
-    Matara.Execution.Options.default(
+    Matara.Execution.TreeConfig.default(
       dispatcher?: not Environment.sandbox?(),
       handler?: not quiet?
     )

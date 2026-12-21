@@ -3,15 +3,15 @@ defmodule Matara.Execution.Dispatcher do
   use GenServer
 
   alias Matara.Access.Scope
-  alias Matara.Execution.Candidates
+  alias Matara.Execution.DispatcherDecisions
   alias Matara.Execution.LlmWorker
-  alias Matara.Execution.Options
-  alias Matara.Execution.Placement
-  alias Matara.Execution.Reconcile
-  alias Matara.Execution.Sweep
-  alias Matara.Execution.Wakeups
+  alias Matara.Execution.TreeConfig
+  alias Matara.Execution.WorkbenchCleanup
   alias Matara.Execution.Workbenches
+  alias Matara.Execution.WorkbenchPlacement
   alias Matara.Execution.WorkItemEvents
+  alias Matara.Execution.WorkItemNeeds
+  alias Matara.Execution.WorkItemResync
   alias Matara.WorkbenchProviders
 
   require Logger
@@ -40,34 +40,34 @@ defmodule Matara.Execution.Dispatcher do
       again: MapSet.new(),
       releasing: %{},
       closed: %{},
-      sweeping: nil,
+      resyncing: nil,
       settlers: []
     ]
   end
 
-  def child_spec(%Options{} = options),
+  def child_spec(%TreeConfig{} = options),
     do: %{id: __MODULE__, start: {__MODULE__, :start_link, [options]}}
 
-  def start_link(%Options{} = options),
+  def start_link(%TreeConfig{} = options),
     do: GenServer.start_link(__MODULE__, options, name: options.dispatcher)
 
-  def ensure(%Options{} = options, work_item_id),
+  def ensure(%TreeConfig{} = options, work_item_id),
     do: GenServer.cast(options.dispatcher, {:ensure, to_string(work_item_id)})
 
-  def sweep(%Options{} = options), do: GenServer.call(options.dispatcher, :sweep, :infinity)
+  def resync(%TreeConfig{} = options), do: GenServer.call(options.dispatcher, :resync, :infinity)
 
-  def hold(%Options{} = options, work_item_id) do
+  def hold(%TreeConfig{} = options, work_item_id) do
     GenServer.call(options.dispatcher, {:hold, to_string(work_item_id)})
   catch
     :exit, _reason -> :busy
   end
 
-  def release(%Options{} = options, work_item_id),
+  def release(%TreeConfig{} = options, work_item_id),
     do: GenServer.cast(options.dispatcher, {:release, to_string(work_item_id)})
 
-  def settle(%Options{} = options), do: GenServer.call(options.dispatcher, :settle, :infinity)
+  def settle(%TreeConfig{} = options), do: GenServer.call(options.dispatcher, :settle, :infinity)
 
-  def explain_wait(%Options{} = options, work_item_id) do
+  def explain_wait(%TreeConfig{} = options, work_item_id) do
     with tid when tid != :undefined <- :ets.whereis(options.waiting),
          [{_id, reason}] <- :ets.lookup(tid, to_string(work_item_id)) do
       {:ok, reason}
@@ -77,7 +77,7 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   @impl true
-  def init(%Options{} = options) do
+  def init(%TreeConfig{} = options) do
     Process.put(:"$callers", options.callers)
     :ets.new(options.waiting, [:named_table, :public, :set, read_concurrency: true])
     WorkbenchProviders.subscribe_to_workbench_providers()
@@ -92,11 +92,11 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   @impl true
-  def handle_continue(:load, state), do: {:noreply, state |> start_sweep() |> reconcile_all()}
+  def handle_continue(:load, state), do: {:noreply, state |> start_resync() |> reconcile_all()}
 
   @impl true
-  def handle_call(:sweep, from, state),
-    do: {:noreply, %{state | settlers: [from | state.settlers]} |> start_sweep() |> release()}
+  def handle_call(:resync, from, state),
+    do: {:noreply, %{state | settlers: [from | state.settlers]} |> start_resync() |> release()}
 
   def handle_call({:hold, work_item_id}, {pid, _tag}, state) do
     if Registry.lookup(state.options.registry, work_item_id) == [] and
@@ -164,7 +164,7 @@ defmodule Matara.Execution.Dispatcher do
 
   def handle_info(:tick, state) do
     schedule_tick(state.options)
-    {:noreply, state |> start_sweep() |> reconcile_all() |> release()}
+    {:noreply, state |> start_resync() |> reconcile_all() |> release()}
   end
 
   def handle_info({ref, result}, %State{preparing: preparing} = state)
@@ -174,7 +174,7 @@ defmodule Matara.Execution.Dispatcher do
     state = %{state | preparing: preparing}
 
     state =
-      case Wakeups.read_finished(MapSet.member?(state.again, work_item_id), result) do
+      case DispatcherDecisions.read_finished(MapSet.member?(state.again, work_item_id), result) do
         :read_again ->
           state |> Map.update!(:again, &MapSet.delete(&1, work_item_id)) |> prepare(work_item_id)
 
@@ -185,10 +185,10 @@ defmodule Matara.Execution.Dispatcher do
     {:noreply, state |> next_pending() |> release()}
   end
 
-  def handle_info({ref, result}, %State{sweeping: ref} = state) do
+  def handle_info({ref, result}, %State{resyncing: ref} = state) do
     Process.demonitor(ref, [:flush])
-    state = %{state | sweeping: nil}
-    {:noreply, state |> swept(result) |> release()}
+    state = %{state | resyncing: nil}
+    {:noreply, state |> resynced(result) |> release()}
   end
 
   def handle_info({ref, _result}, %State{reconciling: reconciling} = state)
@@ -206,9 +206,9 @@ defmodule Matara.Execution.Dispatcher do
     {:noreply, state |> next_pending() |> release()}
   end
 
-  def handle_info({:DOWN, ref, :process, _pid, reason}, %State{sweeping: ref} = state) do
-    Logger.error("The sweep of Work Items crashed: #{inspect(reason)}")
-    {:noreply, release(%{state | sweeping: nil})}
+  def handle_info({:DOWN, ref, :process, _pid, reason}, %State{resyncing: ref} = state) do
+    Logger.error("The resync of Work Items crashed: #{inspect(reason)}")
+    {:noreply, release(%{state | resyncing: nil})}
   end
 
   def handle_info({:DOWN, ref, :process, pid, _reason}, %State{reconciling: rec} = state)
@@ -253,7 +253,9 @@ defmodule Matara.Execution.Dispatcher do
 
   defp start_prepare(state, work_item_id) do
     task =
-      Task.Supervisor.async_nolink(state.options.tasks, fn -> Candidates.fetch(work_item_id) end)
+      Task.Supervisor.async_nolink(state.options.tasks, fn ->
+        WorkItemNeeds.fetch(work_item_id)
+      end)
 
     %{state | preparing: Map.put(state.preparing, task.ref, work_item_id)}
   end
@@ -268,8 +270,8 @@ defmodule Matara.Execution.Dispatcher do
     end
   end
 
-  defp prepared(state, work_item_id, {:ok, candidate}),
-    do: state |> forget(work_item_id) |> place(candidate)
+  defp prepared(state, work_item_id, {:ok, need}),
+    do: state |> forget(work_item_id) |> place(need)
 
   defp prepared(state, work_item_id, :unwanted), do: forget(state, work_item_id)
   defp prepared(state, work_item_id, {:later, reason}), do: later(state, work_item_id, reason)
@@ -322,8 +324,8 @@ defmodule Matara.Execution.Dispatcher do
     |> schedule(work_item_id, delay)
   end
 
-  defp place(state, candidate) do
-    work_item_id = candidate.work_item_id
+  defp place(state, need) do
+    work_item_id = need.work_item_id
 
     cond do
       Registry.lookup(state.options.registry, work_item_id) != [] ->
@@ -333,14 +335,14 @@ defmodule Matara.Execution.Dispatcher do
         later(state, work_item_id, "its Workbench is being released")
 
       true ->
-        place_free(state, candidate)
+        place_free(state, need)
     end
   end
 
-  defp place_free(state, candidate) do
-    case recorded_workbench(candidate.item.id) do
-      {:ok, workbench} -> launch(state, candidate, workbench, true)
-      :none -> select_offer(state, candidate)
+  defp place_free(state, need) do
+    case recorded_workbench(need.item.id) do
+      {:ok, workbench} -> launch(state, need, workbench, true)
+      :none -> select_offer(state, need)
     end
   end
 
@@ -359,26 +361,26 @@ defmodule Matara.Execution.Dispatcher do
     end
   end
 
-  defp select_offer(state, candidate) do
-    case Placement.select(
-           candidate,
+  defp select_offer(state, need) do
+    case WorkbenchPlacement.select(
+           need,
            state.offers,
            MapSet.to_list(state.unknown),
            Workbenches.used()
          ) do
       {:ok, provider_id, offer} ->
-        record_and_launch(state, candidate, provider_id, offer)
+        record_and_launch(state, need, provider_id, offer)
 
       {:error, reason} ->
-        :ets.insert(state.options.waiting, {candidate.work_item_id, reason})
-        %{state | needs_offer: Map.put(state.needs_offer, candidate.work_item_id, candidate)}
+        :ets.insert(state.options.waiting, {need.work_item_id, reason})
+        %{state | needs_offer: Map.put(state.needs_offer, need.work_item_id, need)}
     end
   end
 
-  defp record_and_launch(state, candidate, provider_id, offer) do
+  defp record_and_launch(state, need, provider_id, offer) do
     attrs = [
       id: Matara.Ids.new_workbench_id(),
-      work_item_id: candidate.item.id,
+      work_item_id: need.item.id,
       provider_id: provider_id,
       offer: offer,
       state: :creating
@@ -386,40 +388,38 @@ defmodule Matara.Execution.Dispatcher do
 
     case Workbenches.insert(attrs) do
       {:ok, workbench} ->
-        WorkItemEvents.publish(candidate.work_item_id, {:workbench_changed, workbench})
-        launch(state, candidate, workbench, false)
+        WorkItemEvents.publish(need.work_item_id, {:workbench_changed, workbench})
+        launch(state, need, workbench, false)
 
       {:error, %Ecto.Changeset{}} ->
         state
     end
   end
 
-  defp launch(state, candidate, workbench, resume?) do
+  defp launch(state, need, workbench, resume?) do
     args = %{
-      work_item_id: candidate.work_item_id,
+      work_item_id: need.work_item_id,
       workbench_id: to_string(workbench.id),
       provider_id: workbench.provider_id,
       offer: workbench.offer,
       inserted_at: workbench.inserted_at,
-      harness: candidate.harness,
-      settings: candidate.settings,
+      harness: need.harness,
+      settings: need.settings,
       resume: resume?
     }
 
     case LlmWorker.start(state.options, args) do
       {:ok, pid} ->
-        monitor(state, candidate.work_item_id, pid)
+        monitor(state, need.work_item_id, pid)
 
       {:error, {:already_started, _pid}} ->
         state
 
       {:error, reason} ->
-        Logger.error(
-          "Could not start the worker of #{candidate.work_item_id}: #{inspect(reason)}"
-        )
+        Logger.error("Could not start the worker of #{need.work_item_id}: #{inspect(reason)}")
 
-        :back_off = Wakeups.launch_failed(reason)
-        back_off(state, candidate.work_item_id)
+        :back_off = DispatcherDecisions.launch_failed(reason)
+        back_off(state, need.work_item_id)
     end
   end
 
@@ -430,8 +430,8 @@ defmodule Matara.Execution.Dispatcher do
     unknown = MapSet.to_list(state.unknown)
 
     {state, ready} =
-      Enum.reduce(state.needs_offer, {state, []}, fn {work_item_id, candidate}, {state, ready} ->
-        case Placement.select(candidate, state.offers, unknown, used) do
+      Enum.reduce(state.needs_offer, {state, []}, fn {work_item_id, need}, {state, ready} ->
+        case WorkbenchPlacement.select(need, state.offers, unknown, used) do
           {:ok, _provider_id, _offer} ->
             {state, [work_item_id | ready]}
 
@@ -473,27 +473,29 @@ defmodule Matara.Execution.Dispatcher do
   defp unknown_unless_known(state, id),
     do: if(Map.has_key?(state.offers, id), do: state.unknown, else: MapSet.put(state.unknown, id))
 
-  defp start_sweep(%State{sweeping: nil} = state) do
+  defp start_resync(%State{resyncing: nil} = state) do
     task =
-      Task.Supervisor.async_nolink(state.options.tasks, fn -> Sweep.running_work_item_ids() end)
+      Task.Supervisor.async_nolink(state.options.tasks, fn ->
+        WorkItemResync.running_work_item_ids()
+      end)
 
-    %{state | sweeping: task.ref}
+    %{state | resyncing: task.ref}
   end
 
-  defp start_sweep(state), do: state
+  defp start_resync(state), do: state
 
-  defp swept(state, {:ok, ids}) do
+  defp resynced(state, {:ok, ids}) do
     now = System.monotonic_time(:millisecond)
-    closed = Wakeups.recent(state.closed, now, @projection_lag_ms)
+    closed = DispatcherDecisions.recent(state.closed, now, @projection_lag_ms)
 
     state =
       state.needs_offer
       |> Map.keys()
-      |> Wakeups.waiting_to_forget(ids)
+      |> DispatcherDecisions.waiting_to_forget(ids)
       |> Enum.reduce(%{state | closed: closed}, &forget(&2, &1))
 
     ids
-    |> Wakeups.to_prepare(
+    |> DispatcherDecisions.to_prepare(
       closed,
       now,
       @projection_lag_ms,
@@ -502,8 +504,8 @@ defmodule Matara.Execution.Dispatcher do
     |> Enum.reduce(state, &prepare(&2, &1))
   end
 
-  defp swept(state, {:error, reason}) do
-    Logger.warning("The sweep of Work Items could not list them all: #{inspect(reason)}")
+  defp resynced(state, {:error, reason}) do
+    Logger.warning("The resync of Work Items could not list them all: #{inspect(reason)}")
     state
   end
 
@@ -516,7 +518,9 @@ defmodule Matara.Execution.Dispatcher do
       options = state.options
 
       task =
-        Task.Supervisor.async_nolink(options.tasks, fn -> Reconcile.run(options, provider_id) end)
+        Task.Supervisor.async_nolink(options.tasks, fn ->
+          WorkbenchCleanup.run(options, provider_id)
+        end)
 
       %{state | reconciling: Map.put(state.reconciling, task.ref, {provider_id, task.pid})}
     end
@@ -534,7 +538,7 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   defp idle?(state),
-    do: state.preparing == %{} and MapSet.size(state.pending) == 0 and is_nil(state.sweeping)
+    do: state.preparing == %{} and MapSet.size(state.pending) == 0 and is_nil(state.resyncing)
 
-  defp schedule_tick(options), do: Process.send_after(self(), :tick, options.timings.sweep)
+  defp schedule_tick(options), do: Process.send_after(self(), :tick, options.timings.resync)
 end
