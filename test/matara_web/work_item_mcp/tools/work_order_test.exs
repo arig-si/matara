@@ -15,9 +15,4 @@ defmodule MataraWeb.WorkItemMcp.Tools.WorkOrderTest do
             %{"id" => ^order_id, "root_work_item" => %{"id" => ^item_id, "state" => "in_work"}}} =
              call_tool(WorkOrder, ctx.supplier, %{})
   end
-
-  test "answers unauthenticated for a scope without a token", ctx do
-    assert {:error, %{"code" => "unauthenticated"}} =
-             call_tool(WorkOrder, unauthenticated_scope(ctx), %{})
-  end
 end

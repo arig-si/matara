@@ -13,7 +13,6 @@ defmodule MataraWeb.WorkItemMcp.Transport do
   @session_salt "work item MCP session"
   @transport StreamableHTTP.init(server: MataraWeb.WorkItemMcp.Server)
   @refusals %{
-    unauthenticated: {401, "Authentication required"},
     forbidden: {403, "Forbidden"},
     not_found: {404, "Not found"},
     conflict: {409, "Conflict"}
