@@ -245,7 +245,13 @@
       "Matara.Execution.Numbering",
       "Matara.Execution.ProviderErrors",
       "Matara.Execution.Turns",
-      "Matara.Execution.Prompts"
+      "Matara.Execution.Prompts",
+      "Matara.Execution.Blockers",
+      "Matara.Execution.ProviderReplies",
+      "Matara.Execution.WorkerEvents",
+      "Matara.Execution.AgentEffects",
+      "Matara.Execution.Backoff",
+      "Matara.Execution.Wakeups"
     ],
     execution_app: [
       "Matara.Execution",

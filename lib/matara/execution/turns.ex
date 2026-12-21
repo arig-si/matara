@@ -1,6 +1,7 @@
 defmodule Matara.Execution.Turns do
   @moduledoc "When the agent of a Work Item is prompted again, as pure functions."
 
+  alias Matara.Execution.Blockers
   alias Matara.Execution.Prompts
 
   @running_states ~w(in_handoff in_work)
@@ -28,8 +29,13 @@ defmodule Matara.Execution.Turns do
   def after_turn(_retries, :ok), do: {:continue, 0}
 
   def after_turn(retries, {:failed, cause}) when retries >= @retries,
-    do: {:give_up, "The agent failed #{@retries + 1} Turns in a row: #{inspect(cause)}"}
+    do: {:give_up, Blockers.gave_up(@retries + 1, cause)}
 
   def after_turn(retries, {:failed, cause}),
     do: {:retry, retries + 1, Prompts.continue_after(inspect(cause)), retries + 1}
+
+  def prompt_result({:ok, step}), do: {:started, step}
+  def prompt_result({:error, :already_introduced}), do: :poll
+  def prompt_result({:error, :busy}), do: :poll
+  def prompt_result({:error, :too_large}), do: {:close, Blockers.message_too_large()}
 end
