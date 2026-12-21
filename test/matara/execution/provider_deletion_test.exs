@@ -1,5 +1,5 @@
 defmodule Matara.Execution.ProviderDeletionTest do
-  use Matara.DataCase, async: false
+  use Matara.DataCase, async: true
 
   import Matara.ExecutionFixtures
   import Matara.WorkbenchProvidersFixtures

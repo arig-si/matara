@@ -47,6 +47,10 @@ defmodule MataraWeb.Endpoint do
   @dashboard_logger RequestLogger.init(param_key: "request_logger", cookie_key: "request_logger")
   plug :dashboard_request_logger
 
+  if Application.compile_env(:matara, :sql_sandbox, false) do
+    plug Phoenix.Ecto.SQL.Sandbox
+  end
+
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 

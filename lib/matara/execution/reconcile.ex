@@ -4,6 +4,7 @@ defmodule Matara.Execution.Reconcile do
   alias Matara.Access.Scope
   alias Matara.Execution.Candidates
   alias Matara.Execution.Options
+  alias Matara.Execution.Telemetry
   alias Matara.Execution.Workbenches
   alias Matara.WorkbenchProviders
 
@@ -14,11 +15,15 @@ defmodule Matara.Execution.Reconcile do
     with {:ok, listed} <- list(provider_id) do
       for workbench <- listed, not recorded?(workbench.id, provider_id) do
         destroy(provider_id, workbench.id)
+        announce(options, workbench.id)
       end
     end
 
     for row <- Workbenches.list_for_provider(provider_id), idle?(options, row) do
-      with :ok <- destroy(provider_id, to_string(row.id)), do: Workbenches.delete(row.id)
+      with :ok <- destroy(provider_id, to_string(row.id)) do
+        Workbenches.delete(row.id)
+        announce(options, to_string(row.id))
+      end
     end
 
     :ok
@@ -33,6 +38,9 @@ defmodule Matara.Execution.Reconcile do
         WorkbenchProviders.destroy_workbench(Scope.system(), provider_id, workbench_id),
         @destroy_ms
       )
+
+  defp announce(options, workbench_id),
+    do: Telemetry.dispatcher(options, :workbench_destroyed, %{workbench_id: workbench_id})
 
   defp wait({:ok, ref}, timeout) do
     receive do
