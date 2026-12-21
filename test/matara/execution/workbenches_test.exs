@@ -1,21 +1,17 @@
 defmodule Matara.Execution.WorkbenchesTest do
   use Matara.DataCase, async: false
 
+  import Matara.ExecutionFixtures
   import Matara.WorkbenchProvidersFixtures
-  import Matara.WorkFixtures, only: [floor_fixture: 0, submit_work_order: 2]
 
   import MataraWeb.ScriptedWorkbenchProvider,
     only: [offer: 3, workbench: 4]
 
-  alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
-  alias Matara.Accounts
-  alias Matara.ByID
   alias Matara.Execution
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.WorkerScope
   alias Matara.Execution.WorkerSupervisor
-  alias Matara.Revisions
   alias Matara.Work
   alias Matara.WorkbenchProviders
   alias Matara.WorkSubscribers
@@ -46,36 +42,9 @@ defmodule Matara.Execution.WorkbenchesTest do
     ScriptedWorkbenchProvider.script(pid, "workbench/create", {:ok, %{}})
     ScriptedWorkbenchProvider.script(pid, "workbench/destroy", {:ok, %{}})
     ScriptedWorkbenchProvider.script(pid, "agent/start", {:ok, %{}})
+    ScriptedWorkbenchProvider.script(pid, "agent/attach", {:ok, %{"lastReceived" => 0}})
     assert_receive {:workbench_provider, _, {:offers, _}}
     pid
-  end
-
-  defp work_item(requires \\ %{}) do
-    floor = floor_fixture()
-    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
-    member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
-    {:ok, %{data: [station]}} = Revisions.list_stations(owner, floor.default_revision_id, %{})
-
-    {:ok, _} =
-      ByID.update_station(owner, station.id, %{
-        "worker" => %{
-          "llm" => %{
-            "harness" => %{"claude-code" => %{"model" => "m"}},
-            "workbench" => %{"requires" => requires}
-          }
-        }
-      })
-
-    {:ok, work_order, _} =
-      submit_work_order(member, %{
-        "floor_id" => floor.id,
-        "title" => "Delivery",
-        "request" => "Deliver",
-        "supplying_station_id" => station.id,
-        "budget_nano" => 100
-      })
-
-    to_string(work_order.root_work_item_id)
   end
 
   defp open_blockers(id) do
@@ -84,7 +53,7 @@ defmodule Matara.Execution.WorkbenchesTest do
   end
 
   test "a Work Item waits for an offer, says why, and is placed when one appears", ctx do
-    id = work_item(%{"gpu" => "nvidia"})
+    id = work_item(ctx.provider, %{"gpu" => "nvidia"})
     Execution.ensure_work_item(id)
     Dispatcher.settle()
 
@@ -118,7 +87,7 @@ defmodule Matara.Execution.WorkbenchesTest do
   end
 
   test "a Workbench that fails is destroyed and raises a Blocker", ctx do
-    id = work_item()
+    id = work_item(ctx.provider)
     pid = connect(ctx, [offer("a", %{}, 1)])
     Execution.ensure_work_item(id)
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
@@ -134,7 +103,7 @@ defmodule Matara.Execution.WorkbenchesTest do
   end
 
   test "a Workbench that is not ready in time raises a Blocker", ctx do
-    id = work_item()
+    id = work_item(ctx.provider)
     connect(ctx, [offer("a", %{}, 1)])
     Execution.ensure_work_item(id)
 
@@ -144,7 +113,7 @@ defmodule Matara.Execution.WorkbenchesTest do
   end
 
   test "an agent that cannot be started destroys the Workbench and raises a Blocker", ctx do
-    id = work_item()
+    id = work_item(ctx.provider)
     pid = connect(ctx, [offer("a", %{}, 1)])
     ScriptedWorkbenchProvider.script(pid, "agent/start", {:error, -32_003, "Unsupported Harness"})
     Execution.ensure_work_item(id)
@@ -160,8 +129,8 @@ defmodule Matara.Execution.WorkbenchesTest do
   end
 
   test "an offer's capacity counts the Workbenches Execution holds", ctx do
-    first = work_item()
-    second = work_item()
+    first = work_item(ctx.provider)
+    second = work_item(ctx.provider)
     connect(ctx, [offer("a", %{}, 1)])
 
     Execution.ensure_work_item(first)

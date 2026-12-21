@@ -67,6 +67,14 @@ defmodule Matara.WorkbenchProviders do
 
   def list_offers(id), do: Calls.read_offers(id)
 
+  def list_granted_workbench_provider_ids(floor_id) do
+    Repo.all(
+      from grant in Matara.WorkbenchProviders.FloorGrant,
+        where: grant.floor_id == ^floor_id,
+        select: grant.workbench_provider_id
+    )
+  end
+
   def create_workbench(id, workbench_id, offer, opts \\ []),
     do: Calls.call(id, {:create_workbench, workbench_id, offer}, opts)
 
