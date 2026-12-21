@@ -343,7 +343,6 @@ just those tests or `mise exec -- mix test --include slow` to run the full suite
   Regenerate these files from the repository root with `mise exec -- mix matara.openapi`; CI runs it with `--check`.
 
 - Connect an MCP client to `/mcp` with a User's bearer token to submit, monitor, and review Work Orders.
-- A Workbench Provider connects to `/workbench-provider/v1/socket` with its token, as the [Workbench Provider protocol](docs/workbench-provider-protocol.md) describes.
 - Runner launch, REST operations, and MCP tools are described in the [Runner API](docs/runner-api.md).
 - [Writing an Extension](docs/writing-an-extension.md) describes calls from a Station to an Extension service.
 - Runtime reconciliation and runner token issuance are described in the [Runtime API](docs/runtime-api.md).
