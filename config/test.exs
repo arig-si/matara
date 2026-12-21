@@ -56,6 +56,7 @@ config :matara, MataraWeb.Endpoint,
 config :matara, Oban, testing: :manual
 config :matara, :email_enabled, true
 config :matara, :execution_acp_timeout_ms, 2_000
+config :matara, :execution_backoff_ms, 20
 config :matara, :execution_sweep_ms, to_timeout(hour: 1)
 config :matara, :execution_turn_retry_ms, 10
 config :matara, :execution_wake_retry_ms, 20
@@ -65,6 +66,7 @@ config :matara, secrets_key: "test-only-matara-secrets-key-0123456789abcdef"
 config :matara, wake_scope_refresh_ms: 50
 config :matara, workbench_provider_idle_timeout_ms: 2_000
 config :matara, workbench_provider_initialize_timeout_ms: 1_000
+config :matara, workbench_provider_offers_retry_ms: 100
 
 # Initialize plugs at runtime for faster test compilation
 config :phoenix, :plug_init_mode, :runtime

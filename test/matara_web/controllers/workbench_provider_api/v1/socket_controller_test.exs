@@ -106,6 +106,22 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.SocketControllerTest do
     assert_disconnected(ctx)
   end
 
+  test "a message over 8,000,000 bytes closes the connection with 1009", ctx do
+    client = ctx |> open() |> initialized()
+    client = send_text(client, String.duplicate("a", 8_000_001))
+    assert_closed(client, 1009)
+    assert_disconnected(ctx)
+  end
+
+  test "compression is not negotiated", ctx do
+    {:ok, client} =
+      WorkbenchProviderClient.connect(ctx.port, bearer(ctx.token.token),
+        extensions: [Mint.WebSocket.PerMessageDeflate]
+      )
+
+    assert client.websocket.extensions == []
+  end
+
   test "a binary frame closes the connection", ctx do
     ctx |> open() |> send_frame({:binary, "{}"}) |> assert_closed(1003)
   end

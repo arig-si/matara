@@ -2,32 +2,62 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
   @moduledoc false
 
   alias Matara.WorkbenchProviders.Offer
+  alias Matara.WorkbenchProviders.ProviderError
   alias Matara.WorkbenchProviders.Workbench
 
   @states %{"creating" => :creating, "ready" => :ready, "failed" => :failed}
 
-  def request(:list_offers), do: {"offers/list", %{}}
-  def request(:list_workbenches), do: {"workbench/list", %{}}
+  @max_offers 100
+  @max_labels 50
+  @max_workbenches 1_000
+  @max_name_bytes 256
+  @max_reference_bytes 1_000
+  @max_message_chars 4_000
+  @max_error_message_chars 1_000
+  @max_error_data_bytes 4_096
 
-  def request({:create_workbench, workbench_id, offer}),
-    do: {"workbench/create", %{workbenchId: workbench_id, offer: offer}}
+  def request(:list_offers), do: {:ok, {"offers/list", %{}}}
+  def request(:list_workbenches), do: {:ok, {"workbench/list", %{}}}
 
-  def request({:destroy_workbench, workbench_id}),
-    do: {"workbench/destroy", %{workbenchId: workbench_id}}
+  def request({:create_workbench, workbench_id, offer}) do
+    if text?(workbench_id) and text?(offer),
+      do: {:ok, {"workbench/create", %{workbenchId: workbench_id, offer: offer}}},
+      else: :error
+  end
 
-  def request({:start_agent, workbench_id, harness}),
-    do: {"agent/start", %{workbenchId: workbench_id, harness: harness}}
+  def request({:destroy_workbench, workbench_id}) do
+    if text?(workbench_id),
+      do: {:ok, {"workbench/destroy", %{workbenchId: workbench_id}}},
+      else: :error
+  end
 
-  def request({:attach_agent, workbench_id, last_received}),
-    do: {"agent/attach", %{workbenchId: workbench_id, lastReceived: last_received}}
+  def request({:start_agent, workbench_id, harness}) do
+    if text?(workbench_id) and text?(harness),
+      do: {:ok, {"agent/start", %{workbenchId: workbench_id, harness: harness}}},
+      else: :error
+  end
 
-  def agent_message(workbench_id, seq, message),
-    do: {"agent/message", %{workbenchId: workbench_id, seq: seq, message: message}}
+  def request({:attach_agent, workbench_id, last_received}) do
+    if text?(workbench_id) and is_integer(last_received) and last_received >= 0,
+      do: {:ok, {"agent/attach", %{workbenchId: workbench_id, lastReceived: last_received}}},
+      else: :error
+  end
 
-  def result(:list_offers, %{"offers" => offers}) when is_list(offers), do: all(offers, &offer/1)
+  def request(_command), do: :error
 
-  def result(:list_workbenches, %{"workbenches" => workbenches}) when is_list(workbenches),
-    do: all(workbenches, &workbench/1)
+  def agent_message(workbench_id, seq, message) do
+    if text?(workbench_id) and is_integer(seq) and seq > 0 and text?(message),
+      do: {:ok, {"agent/message", %{workbenchId: workbench_id, seq: seq, message: message}}},
+      else: :error
+  end
+
+  def result(:list_offers, %{"offers" => offers}) when is_list(offers) do
+    if length(offers) <= @max_offers, do: all(offers, &offer/1), else: :error
+  end
+
+  def result(:list_workbenches, %{"workbenches" => workbenches}) when is_list(workbenches) do
+    if length(workbenches) <= @max_workbenches, do: all(workbenches, &workbench/1), else: :error
+  end
 
   def result({:attach_agent, _, _}, %{"lastReceived" => last_received})
       when is_integer(last_received) and last_received >= 0, do: {:ok, last_received}
@@ -36,12 +66,22 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
   def result(command, %{}) when is_tuple(command), do: :ok
   def result(_command, _result), do: :error
 
+  def provider_error(code, message, data) do
+    %ProviderError{
+      code: code,
+      message: if(is_binary(message), do: truncate(message, @max_error_message_chars)),
+      data: bounded_data(data)
+    }
+  end
+
   def notification("workbench/changed", %{"workbench" => workbench}) do
     case workbench(workbench) do
       {:ok, workbench} -> {:ok, {:workbench_changed, workbench}}
-      :error -> :ignore
+      :error -> {:error, :malformed}
     end
   end
+
+  def notification("workbench/changed", _params), do: {:error, :malformed}
 
   def notification("client/message", %{
         "workbenchId" => workbench_id,
@@ -51,21 +91,25 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
       when is_binary(workbench_id) and is_integer(seq) and seq > 0 and is_binary(message),
       do: {:ok, {:client_message, workbench_id, seq, message}}
 
+  def notification("client/message", _params), do: {:error, :malformed}
+
   def notification("agent/exited", %{"workbenchId" => workbench_id} = params)
       when is_binary(workbench_id) do
     case Map.get(params, "exitCode") do
-      code when is_nil(code) or is_integer(code) -> {:ok, {:agent_exited, workbench_id, code}}
-      _ -> :ignore
+      code when is_integer(code) -> {:ok, {:agent_exited, workbench_id, code}}
+      _ -> {:ok, {:agent_exited, workbench_id, nil}}
     end
   end
 
+  def notification("agent/exited", _params), do: {:error, :malformed}
   def notification(_method, _params), do: :ignore
 
   defp offer(%{"name" => name, "labels" => labels, "capacity" => capacity})
        when is_binary(name) and is_map(labels) and is_integer(capacity) and capacity >= 0 do
-    if Enum.all?(labels, fn {key, value} -> is_binary(key) and is_binary(value) end),
-      do: {:ok, %Offer{name: name, labels: labels, capacity: capacity}},
-      else: :error
+    if short?(name) and map_size(labels) <= @max_labels and
+         Enum.all?(labels, fn {key, value} -> short?(key) and short?(value) end),
+       do: {:ok, %Offer{name: name, labels: labels, capacity: capacity}},
+       else: :error
   end
 
   defp offer(_), do: :error
@@ -76,19 +120,20 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
        )
        when is_binary(id) and is_binary(offer) and is_map_key(@states, state) and
               is_binary(reference) do
-    case Map.get(workbench, "message") do
-      message when is_nil(message) or is_binary(message) ->
-        {:ok,
-         %Workbench{
-           id: id,
-           offer: offer,
-           state: Map.fetch!(@states, state),
-           reference: reference,
-           message: message
-         }}
+    message = Map.get(workbench, "message")
 
-      _ ->
-        :error
+    if short?(id) and short?(offer) and byte_size(reference) <= @max_reference_bytes and
+         (is_nil(message) or is_binary(message)) do
+      {:ok,
+       %Workbench{
+         id: id,
+         offer: offer,
+         state: Map.fetch!(@states, state),
+         reference: reference,
+         message: message && truncate(message, @max_message_chars)
+       }}
+    else
+      :error
     end
   end
 
@@ -106,5 +151,16 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
       {:ok, parsed} -> {:ok, Enum.reverse(parsed)}
       :error -> :error
     end
+  end
+
+  defp text?(value), do: is_binary(value) and String.valid?(value)
+  defp short?(value), do: is_binary(value) and byte_size(value) <= @max_name_bytes
+
+  defp truncate(text, chars), do: String.slice(text, 0, chars)
+
+  defp bounded_data(nil), do: nil
+
+  defp bounded_data(data) do
+    if byte_size(JSON.encode!(data)) <= @max_error_data_bytes, do: data
   end
 end

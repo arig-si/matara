@@ -12,8 +12,11 @@ defmodule Matara.Execution.Supervisor do
   @impl true
   def init(_opts) do
     children =
-      [{DynamicSupervisor, name: Matara.Execution.WorkerSupervisor, strategy: :one_for_one}] ++
-        running()
+      [
+        {Registry, keys: :unique, name: Matara.Execution.Registry},
+        {Task.Supervisor, name: Matara.Execution.TaskSupervisor},
+        {DynamicSupervisor, name: Matara.Execution.WorkerSupervisor, strategy: :one_for_one}
+      ] ++ running()
 
     Supervisor.init(children, strategy: :one_for_one)
   end
