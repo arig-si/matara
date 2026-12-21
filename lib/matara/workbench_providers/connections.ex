@@ -30,6 +30,15 @@ defmodule Matara.WorkbenchProviders.Connections do
     end
   end
 
+  def all do
+    for name <- :global.registered_names(),
+        match?({__MODULE__, _id}, name),
+        pid = :global.whereis_name(name),
+        is_pid(pid),
+        into: %{},
+        do: {elem(name, 1), pid}
+  end
+
   defp locked(id, fun), do: :global.trans({name(id), self()}, fun)
   defp name(id), do: {__MODULE__, id}
 end

@@ -24,23 +24,25 @@ defmodule Matara.Execution.DispatcherTest do
     id = work_item(ctx.provider, %{}, %{"model" => "m"}, project: false)
     {_agent, _provider} = start_agent(ctx, [])
 
-    Execution.ensure_work_item(id)
-    Dispatcher.settle()
-    assert {:ok, "the Work Item is not readable yet"} = Execution.explain_wait(@owner, id)
+    Execution.ensure_work_item(id, ctx.options)
+    Dispatcher.settle(ctx.options)
+
+    assert {:ok, "the Work Item is not readable yet"} =
+             Execution.explain_wait(@owner, id, ctx.options)
 
     :ok = EventStore.run_in_sandbox(Projections.WorkItems.projection())
 
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => _}}, 1_000
-    assert {:error, :not_found} = Execution.explain_wait(@owner, id)
+    assert {:error, :not_found} = Execution.explain_wait(@owner, id, ctx.options)
   end
 
   test "a running Work Item nobody woke the Dispatcher for is placed by its next sweep", ctx do
     id = work_item(ctx.provider)
     {_agent, _provider} = start_agent(ctx, [])
-    Dispatcher.settle()
+    Dispatcher.settle(ctx.options)
     refute_receive {:from_matara, "workbench/create", _}, 100
 
-    send(Dispatcher, :tick)
+    send(ctx.options.dispatcher, :tick)
 
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => _}}, 1_000
     assert {:ok, %{work_item_id: placed}} = Execution.fetch_workbench_for_work_item(@owner, id)
@@ -64,10 +66,10 @@ defmodule Matara.Execution.DispatcherTest do
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     WorkFixtures.cancel_work_item(member, id, %{})
 
-    stop_supervised!(Dispatcher)
+    Supervisor.terminate_child(ctx.options.supervisor, Dispatcher)
 
     {_agent, _provider} = start_agent(ctx, [])
-    start_supervised!(Dispatcher)
+    Supervisor.restart_child(ctx.options.supervisor, Dispatcher)
 
     wb = to_string(wb)
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 1_000
@@ -79,19 +81,19 @@ defmodule Matara.Execution.DispatcherTest do
        ctx do
     id = work_item(ctx.provider)
     {_agent, provider} = start_agent(ctx, [])
-    Execution.ensure_work_item(id)
-    wb = make_ready(provider)
+    Execution.ensure_work_item(id, ctx.options)
+    wb = make_ready(ctx, provider)
     assert_receive {:prompt, _}
     Process.sleep(200)
 
-    stop_supervised!(Dispatcher)
+    Supervisor.terminate_child(ctx.options.supervisor, Dispatcher)
 
-    shutdown_workers()
+    shutdown_workers(ctx.options)
 
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     WorkFixtures.cancel_work_item(member, id, %{})
 
-    start_supervised!(Dispatcher)
+    Supervisor.restart_child(ctx.options.supervisor, Dispatcher)
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 1_000
     Process.sleep(100)
@@ -100,33 +102,33 @@ defmodule Matara.Execution.DispatcherTest do
 
   test "explain_wait answers while the Dispatcher is busy", ctx do
     id = work_item(ctx.provider)
-    Execution.ensure_work_item(id)
-    Dispatcher.settle()
+    Execution.ensure_work_item(id, ctx.options)
+    Dispatcher.settle(ctx.options)
 
-    :sys.suspend(Dispatcher)
+    :sys.suspend(ctx.options.dispatcher)
 
     try do
       assert {:ok, "no Workbench Provider offers a Workbench"} =
-               Execution.explain_wait(@owner, id)
+               Execution.explain_wait(@owner, id, ctx.options)
     after
-      :sys.resume(Dispatcher)
+      :sys.resume(ctx.options.dispatcher)
     end
   end
 
   test "a Work Item that is asked about again keeps one retry timer", ctx do
     id = work_item(ctx.provider, %{}, %{"model" => "m"}, project: false)
 
-    for _ask <- 1..5, do: Execution.ensure_work_item(id)
-    Dispatcher.settle()
+    for _ask <- 1..5, do: Execution.ensure_work_item(id, ctx.options)
+    Dispatcher.settle(ctx.options)
 
-    assert %{^id => timer} = :sys.get_state(Dispatcher).timers
+    assert %{^id => timer} = :sys.get_state(ctx.options.dispatcher).timers
     assert is_reference(timer)
-    assert map_size(:sys.get_state(Dispatcher).timers) == 1
+    assert map_size(:sys.get_state(ctx.options.dispatcher).timers) == 1
   end
 
   test "a provider whose offers are not known yet is told apart from one with none", ctx do
     id = work_item(ctx.provider)
-    Execution.ensure_work_item(id)
+    Execution.ensure_work_item(id, ctx.options)
 
     MataraWeb.ScriptedWorkbenchProvider.connect!(ctx.port, ctx.token,
       script: %{
@@ -139,16 +141,21 @@ defmodule Matara.Execution.DispatcherTest do
 
     assert_receive {:workbench_provider, _, :connected}
 
-    assert eventually(fn -> match?({:ok, "no Workbench Provider offers" <> _}, reason(id)) end)
-    assert {:ok, reason} = reason(id)
+    assert eventually(fn ->
+             match?({:ok, "no Workbench Provider offers" <> _}, reason(ctx, id))
+           end)
+
+    assert {:ok, reason} = reason(ctx, id)
     assert reason =~ "has not reported its offers yet"
 
-    assert eventually(fn -> reason(id) == {:ok, "no Workbench Provider offers a Workbench"} end)
+    assert eventually(fn ->
+             reason(ctx, id) == {:ok, "no Workbench Provider offers a Workbench"}
+           end)
   end
 
-  defp reason(id) do
-    Dispatcher.settle()
-    Execution.explain_wait(@owner, id)
+  defp reason(ctx, id) do
+    Dispatcher.settle(ctx.options)
+    Execution.explain_wait(@owner, id, ctx.options)
   end
 
   defp eventually(fun, tries \\ 100) do

@@ -2,30 +2,34 @@ defmodule Matara.Execution.Supervisor do
   @moduledoc false
   use Supervisor
 
-  alias Matara.Environment
   alias Matara.EventStore
   alias Matara.Execution.Dispatcher
-  alias Matara.Execution.EventHandlers
+  alias Matara.Execution.EventHandlers.WorkItemWakeups
+  alias Matara.Execution.Options
 
-  def start_link(opts), do: Supervisor.start_link(__MODULE__, opts, name: __MODULE__)
+  def child_spec(%Options{} = options),
+    do: %{id: options.supervisor, start: {__MODULE__, :start_link, [options]}, type: :supervisor}
+
+  def start_link(%Options{} = options),
+    do: Supervisor.start_link(__MODULE__, options, name: options.supervisor)
 
   @impl true
-  def init(_opts) do
+  def init(%Options{} = options) do
     children =
       [
-        {Registry, keys: :unique, name: Matara.Execution.Registry},
-        {Task.Supervisor, name: Matara.Execution.TaskSupervisor},
-        {DynamicSupervisor, name: Matara.Execution.WorkerSupervisor, strategy: :one_for_one}
-      ] ++ running()
+        {Registry, keys: :unique, name: options.registry},
+        {Task.Supervisor, name: options.tasks},
+        {DynamicSupervisor, name: options.workers, strategy: :one_for_one}
+      ] ++ dispatcher(options) ++ handler(options)
 
-    Supervisor.init(children, strategy: :one_for_one)
+    Supervisor.init(children, strategy: :rest_for_one)
   end
 
-  defp running do
-    if Environment.sandbox?() or Environment.iex?() do
-      []
-    else
-      [Dispatcher, EventStore.subscriber_spec(EventHandlers.WorkItemWakeups.event_handler())]
-    end
-  end
+  defp dispatcher(%Options{dispatcher?: true} = options), do: [{Dispatcher, options}]
+  defp dispatcher(%Options{dispatcher?: false}), do: []
+
+  defp handler(%Options{handler?: true} = options),
+    do: [EventStore.subscriber_spec(WorkItemWakeups.event_handler(options))]
+
+  defp handler(%Options{handler?: false}), do: []
 end

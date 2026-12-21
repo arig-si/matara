@@ -12,7 +12,7 @@ defmodule Matara.Execution.ToolHandlerTest do
     id = work_item(nil, %{}, %{}, [])
     :ok = WorkerScope.assign(id)
     WorkSubscribers.run(WorkSubscribers.all())
-    %{id: id, handler: ToolHandler.handler(id)}
+    %{id: id, handler: ToolHandler.handler(id, Tools)}
   end
 
   defp call(handler, name, arguments) do

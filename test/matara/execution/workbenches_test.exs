@@ -30,24 +30,25 @@ defmodule Matara.Execution.WorkbenchesTest do
     pid
   end
 
-  defp open_blockers(id) do
-    WorkSubscribers.run(WorkSubscribers.all())
+  defp open_blockers(ctx, id) do
+    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
     Work.get_work_item!(WorkerScope.scope(id), id).blockers
   end
 
   test "a Work Item waits for an offer, says why, and is placed when one appears", ctx do
     id = work_item(ctx.provider, %{"gpu" => "nvidia"})
-    Execution.ensure_work_item(id)
-    Dispatcher.settle()
+    Execution.ensure_work_item(id, ctx.options)
+    Dispatcher.settle(ctx.options)
 
-    assert {:ok, "no Workbench Provider offers a Workbench"} = Execution.explain_wait(@owner, id)
+    assert {:ok, "no Workbench Provider offers a Workbench"} =
+             Execution.explain_wait(@owner, id, ctx.options)
 
     pid = connect(ctx, [offer("plain", %{}, 1)])
 
     waited =
       Enum.find_value(1..50, fn _try ->
-        Dispatcher.settle()
-        reason = Execution.explain_wait(@owner, id)
+        Dispatcher.settle(ctx.options)
+        reason = Execution.explain_wait(@owner, id, ctx.options)
         reason == {:ok, "no offer carries gpu=nvidia"} || (Process.sleep(20) && nil)
       end)
 
@@ -62,10 +63,10 @@ defmodule Matara.Execution.WorkbenchesTest do
     ScriptedWorkbenchProvider.notify(pid, "offers/changed")
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb, "offer" => "gpu"}}
 
-    assert {:error, :not_found} = Execution.explain_wait(@owner, id)
+    assert {:error, :not_found} = Execution.explain_wait(@owner, id, ctx.options)
     assert {:ok, [%{state: :creating, offer: "gpu"}]} = Execution.list_workbenches(@owner)
 
-    WorkSubscribers.run(WorkSubscribers.all())
+    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
 
     ScriptedWorkbenchProvider.notify(pid, "workbench/changed", %{
       "workbench" => workbench(wb, "gpu", "ready", "docker:1")
@@ -81,7 +82,7 @@ defmodule Matara.Execution.WorkbenchesTest do
   test "a Workbench that fails is destroyed and raises a Blocker", ctx do
     id = work_item(ctx.provider)
     pid = connect(ctx, [offer("a", %{}, 1)])
-    Execution.ensure_work_item(id)
+    Execution.ensure_work_item(id, ctx.options)
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
 
     ScriptedWorkbenchProvider.notify(pid, "workbench/changed", %{
@@ -90,28 +91,28 @@ defmodule Matara.Execution.WorkbenchesTest do
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     Process.sleep(100)
-    assert [%{reason: "workbench_failed", detail: "no disk"}] = open_blockers(id)
+    assert [%{reason: "workbench_failed", detail: "no disk"}] = open_blockers(ctx, id)
     assert {:ok, []} = Execution.list_workbenches(@owner)
   end
 
   test "a Workbench that is not ready in time raises a Blocker", ctx do
     id = work_item(ctx.provider)
     connect(ctx, [offer("a", %{}, 1)])
-    Execution.ensure_work_item(id)
+    Execution.ensure_work_item(id, ctx.options)
 
     assert_receive {:from_matara, "workbench/destroy", _}, 2_000
     Process.sleep(100)
-    assert [%{reason: "workbench_failed"}] = open_blockers(id)
+    assert [%{reason: "workbench_failed"}] = open_blockers(ctx, id)
   end
 
   test "an agent that cannot be started destroys the Workbench and raises a Blocker", ctx do
     id = work_item(ctx.provider)
     pid = connect(ctx, [offer("a", %{}, 1)])
     ScriptedWorkbenchProvider.script(pid, "agent/start", {:error, -32_003, "Unsupported Harness"})
-    Execution.ensure_work_item(id)
+    Execution.ensure_work_item(id, ctx.options)
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
 
-    WorkSubscribers.run(WorkSubscribers.all())
+    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
 
     ScriptedWorkbenchProvider.notify(pid, "workbench/changed", %{
       "workbench" => workbench(wb, "a", "ready", "r")
@@ -119,7 +120,7 @@ defmodule Matara.Execution.WorkbenchesTest do
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     Process.sleep(100)
-    assert [%{reason: "agent_start_failed"}] = open_blockers(id)
+    assert [%{reason: "agent_start_failed"}] = open_blockers(ctx, id)
   end
 
   test "an offer's capacity counts the Workbenches Execution holds", ctx do
@@ -127,12 +128,12 @@ defmodule Matara.Execution.WorkbenchesTest do
     second = work_item(ctx.provider)
     connect(ctx, [offer("a", %{}, 1)])
 
-    Execution.ensure_work_item(first)
+    Execution.ensure_work_item(first, ctx.options)
     assert_receive {:from_matara, "workbench/create", _}
-    Execution.ensure_work_item(second)
-    Dispatcher.settle()
+    Execution.ensure_work_item(second, ctx.options)
+    Dispatcher.settle(ctx.options)
 
     assert {:ok, "every offer that carries the required labels is full"} =
-             Execution.explain_wait(@owner, second)
+             Execution.explain_wait(@owner, second, ctx.options)
   end
 end

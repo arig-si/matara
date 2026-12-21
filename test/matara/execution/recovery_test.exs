@@ -21,13 +21,13 @@ defmodule Matara.Execution.RecoveryTest do
     setup_execution()
   end
 
-  defp worker(id), do: :sys.get_state(Dispatcher).workers[id]
+  defp worker(ctx, id), do: LlmWorker.whereis(ctx.options, id)
 
   defp running_agent(ctx, opts \\ []) do
     id = work_item(ctx.provider)
     {agent, provider} = start_agent(ctx, opts)
-    Execution.ensure_work_item(id)
-    wb = make_ready(provider)
+    Execution.ensure_work_item(id, ctx.options)
+    wb = make_ready(ctx, provider)
     assert_receive {:from_matara, "agent/start", _}
     assert_receive {:from_matara, "agent/attach", _}
     assert_receive {:prompt, _}
@@ -72,16 +72,16 @@ defmodule Matara.Execution.RecoveryTest do
 
   test "a new Dispatcher adopts the LlmWorkers that exist and starts no second one", ctx do
     run = running_agent(ctx)
-    old = worker(run.id)
-    assert Registry.count(Matara.Execution.Registry) == 1
+    old = worker(ctx, run.id)
+    assert Registry.count(ctx.options.registry) == 1
 
-    dispatcher = Process.whereis(Dispatcher)
+    dispatcher = Process.whereis(ctx.options.dispatcher)
     GenServer.stop(dispatcher, :boom)
-    await(fn -> Process.whereis(Dispatcher) not in [nil, dispatcher] end)
-    Dispatcher.settle()
+    await(fn -> Process.whereis(ctx.options.dispatcher) not in [nil, dispatcher] end)
+    Dispatcher.settle(ctx.options)
 
-    assert worker(run.id) == old
-    assert Registry.count(Matara.Execution.Registry) == 1
+    assert worker(ctx, run.id) == old
+    assert Registry.count(ctx.options.registry) == 1
     refute_receive {:from_matara, "agent/start", _}, 300
     refute_receive {:from_matara, "workbench/destroy", _}, 100
   end
@@ -96,14 +96,14 @@ defmodule Matara.Execution.RecoveryTest do
     )
 
     for _round <- 1..3 do
-      pid = worker(run.id)
+      pid = worker(ctx, run.id)
       GenServer.stop(pid, :boom)
-      await(fn -> (worker(run.id) || pid) != pid end)
+      await(fn -> (worker(ctx, run.id) || pid) != pid end)
     end
 
-    assert {count, _at} = :sys.get_state(Dispatcher).failures[run.id]
+    assert {count, _at} = :sys.get_state(ctx.options.dispatcher).failures[run.id]
     assert count >= 3
-    await(fn -> worker(run.id) != nil end)
+    await(fn -> worker(ctx, run.id) != nil end)
     assert {:ok, [_one]} = Execution.list_workbenches(@owner)
   end
 
@@ -113,8 +113,8 @@ defmodule Matara.Execution.RecoveryTest do
     {_agent, provider} =
       start_agent(ctx, script: %{"workbench/destroy" => failing(2, self(), :destroy_tried)})
 
-    Execution.ensure_work_item(id)
-    wb = make_ready(provider)
+    Execution.ensure_work_item(id, ctx.options)
+    wb = make_ready(ctx, provider)
     assert_receive {:from_matara, "agent/attach", _}
     assert_receive {:prompt, _}
 
@@ -122,7 +122,7 @@ defmodule Matara.Execution.RecoveryTest do
 
     for _try <- 1..3, do: assert_receive(:destroy_tried, 1_000)
     await(fn -> match?({:ok, []}, Execution.list_workbenches(@owner)) end)
-    assert [%{reason: "agent_exited"}] = blockers(id)
+    assert [%{reason: "agent_exited"}] = blockers(ctx, id)
   end
 
   test "a connection that is not there is waited out, not blocked on", ctx do
@@ -132,7 +132,7 @@ defmodule Matara.Execution.RecoveryTest do
     :ok = WorkerScope.assign(id)
 
     {:ok, pid} =
-      LlmWorker.start(%{
+      LlmWorker.start(ctx.options, %{
         work_item_id: id,
         workbench_id: wb,
         provider_id: idle.id,
@@ -145,7 +145,7 @@ defmodule Matara.Execution.RecoveryTest do
 
     Process.sleep(150)
     assert Process.alive?(pid)
-    assert [] = blockers(id)
+    assert [] = blockers(ctx, id)
 
     {:ok, token} =
       WorkbenchProviders.create_workbench_provider_token(@owner, idle, %{"name" => "t"})
@@ -160,20 +160,20 @@ defmodule Matara.Execution.RecoveryTest do
     id = work_item(ctx.provider)
     wb = record(ctx.provider, id)
     :ok = WorkerScope.assign(id)
-    Matara.WorkSubscribers.run(Matara.WorkSubscribers.all())
+    Matara.WorkSubscribers.run(Matara.WorkSubscribers.all(ctx.options))
 
     flaky =
       failing(2, self(), :list_tried, %{"workbenches" => [workbench(wb, "general", "ready", "r")]})
 
     {_agent, _provider} = start_agent(ctx, script: %{"workbench/list" => flaky})
 
-    Dispatcher.sweep()
+    Dispatcher.sweep(ctx.options)
     assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}, 2_000
   end
 
   test "a stale end of session and a stale timer change nothing", ctx do
     run = running_agent(ctx)
-    pid = worker(run.id)
+    pid = worker(ctx, run.id)
 
     send(pid, {:session_ended, self(), :done})
     send(pid, {:ready_timeout, make_ref()})
@@ -186,9 +186,9 @@ defmodule Matara.Execution.RecoveryTest do
     id = work_item(ctx.provider)
 
     {_agent, provider} = start_agent(ctx, [])
-    Execution.ensure_work_item(id)
+    Execution.ensure_work_item(id, ctx.options)
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
-    pid = worker(id)
+    pid = worker(ctx, id)
 
     ScriptedWorkbenchProvider.script(
       provider,
@@ -219,8 +219,8 @@ defmodule Matara.Execution.RecoveryTest do
       )
 
     assert_receive :listing
-    send(Dispatcher, :tick)
-    send(Dispatcher, :tick)
+    send(ctx.options.dispatcher, :tick)
+    send(ctx.options.dispatcher, :tick)
     refute_receive :listing, 200
   end
 

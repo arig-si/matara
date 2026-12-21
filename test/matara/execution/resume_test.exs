@@ -27,8 +27,8 @@ defmodule Matara.Execution.ResumeTest do
   test "a provider that connects has its unknown Workbenches destroyed", ctx do
     id = work_item(ctx.provider)
     {old_agent, provider} = start_agent(ctx, [])
-    Execution.ensure_work_item(id)
-    wb = make_ready(provider)
+    Execution.ensure_work_item(id, ctx.options)
+    wb = make_ready(ctx, provider)
     assert_receive {:prompt, _}
     drop(provider)
     GenServer.stop(old_agent)
@@ -68,7 +68,7 @@ defmodule Matara.Execution.ResumeTest do
       )
 
     :ok = WorkerScope.assign(id)
-    WorkSubscribers.run(WorkSubscribers.all())
+    WorkSubscribers.run(WorkSubscribers.all(ctx.options))
 
     {:ok, agent} = ScriptedAgent.start_link(self(), [])
 
@@ -79,7 +79,7 @@ defmodule Matara.Execution.ResumeTest do
       }
     )
 
-    Dispatcher.sweep()
+    Dispatcher.sweep(ctx.options)
 
     wb = to_string(wb)
     assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}
@@ -105,7 +105,7 @@ defmodule Matara.Execution.ResumeTest do
     {_agent, _provider} =
       start_agent(ctx, script: %{"workbench/list" => {:ok, %{"workbenches" => []}}})
 
-    Dispatcher.sweep()
+    Dispatcher.sweep(ctx.options)
 
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => created}}
     assert created != to_string(gone)

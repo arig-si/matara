@@ -31,8 +31,8 @@ defmodule Matara.Execution.AgentTest do
         1
       )
 
-    Execution.ensure_work_item(id)
-    wb = make_ready(provider)
+    Execution.ensure_work_item(id, ctx.options)
+    wb = make_ready(ctx, provider)
 
     assert_receive {:from_matara, "agent/attach", %{"workbenchId" => ^wb, "lastReceived" => 0}}
 
@@ -50,10 +50,10 @@ defmodule Matara.Execution.AgentTest do
     assert_receive {:from_matara, "agent/message", _}
 
     WorkFixtures.cancel_work_item(member, id, %{})
-    Matara.WorkSubscribers.run(Matara.WorkSubscribers.all())
+    Matara.WorkSubscribers.run(Matara.WorkSubscribers.all(ctx.options))
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
 
-    assert [] = blockers(id)
+    assert [] = blockers(ctx, id)
     assert {:ok, []} = Execution.list_workbenches(@owner)
     {:ok, item} = Work.fetch_work_item(id)
     assert item.own_spend_nano == 500_000_000
@@ -62,20 +62,20 @@ defmodule Matara.Execution.AgentTest do
   test "a Harness that does not declare MCP over ACP raises a Blocker", ctx do
     id = work_item(ctx.provider)
     {_agent, provider} = start_agent(ctx, capabilities: %{})
-    Execution.ensure_work_item(id)
-    wb = make_ready(provider)
+    Execution.ensure_work_item(id, ctx.options)
+    wb = make_ready(ctx, provider)
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
     Process.sleep(100)
-    assert [%{reason: "harness_unsupported", detail: detail}] = blockers(id)
+    assert [%{reason: "harness_unsupported", detail: detail}] = blockers(ctx, id)
     assert detail =~ "cannot work with Matara"
   end
 
   test "an agent that exits raises a Blocker and its Workbench is destroyed", ctx do
     id = work_item(ctx.provider)
     {_agent, provider} = start_agent(ctx, [])
-    Execution.ensure_work_item(id)
-    wb = make_ready(provider)
+    Execution.ensure_work_item(id, ctx.options)
+    wb = make_ready(ctx, provider)
     assert_receive {:from_matara, "agent/attach", _}
 
     ScriptedWorkbenchProvider.notify(provider, "agent/exited", %{
@@ -85,24 +85,26 @@ defmodule Matara.Execution.AgentTest do
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 2_000
     Process.sleep(100)
-    assert [%{reason: "agent_exited", detail: "The agent exited with code 3."}] = blockers(id)
+
+    assert [%{reason: "agent_exited", detail: "The agent exited with code 3."}] =
+             blockers(ctx, id)
   end
 
   test "a Work Item is placed only on a provider its Floor may use", ctx do
     id = work_item(nil)
     start_agent(ctx, [])
-    Execution.ensure_work_item(id)
-    Dispatcher.settle()
+    Execution.ensure_work_item(id, ctx.options)
+    Dispatcher.settle(ctx.options)
 
     assert {:ok, "no connected Workbench Provider is granted to the Floor"} =
-             Execution.explain_wait(@owner, id)
+             Execution.explain_wait(@owner, id, ctx.options)
   end
 
   test "an agent's permission request is allowed", ctx do
     id = work_item(ctx.provider)
     {_agent, provider} = start_agent(ctx, permission: true)
-    Execution.ensure_work_item(id)
-    make_ready(provider)
+    Execution.ensure_work_item(id, ctx.options)
+    make_ready(ctx, provider)
 
     assert_receive {:permission_answer,
                     %{"outcome" => %{"outcome" => "selected", "optionId" => "yes"}}},

@@ -5,6 +5,7 @@ defmodule Matara.Execution.LlmWorker do
   alias Matara.Access.Scope
   alias Matara.Execution.Acp
   alias Matara.Execution.Conversations
+  alias Matara.Execution.Options
   alias Matara.Execution.Prompts
   alias Matara.Execution.ProviderErrors
   alias Matara.Execution.Spend
@@ -20,8 +21,17 @@ defmodule Matara.Execution.LlmWorker do
 
   defmodule Data do
     @moduledoc false
-    @enforce_keys [:work_item_id, :workbench_id, :provider_id, :offer, :harness, :settings]
+    @enforce_keys [
+      :options,
+      :work_item_id,
+      :workbench_id,
+      :provider_id,
+      :offer,
+      :harness,
+      :settings
+    ]
     defstruct [
+      :options,
       :work_item_id,
       :workbench_id,
       :provider_id,
@@ -51,7 +61,6 @@ defmodule Matara.Execution.LlmWorker do
     ]
   end
 
-  @tasks Matara.Execution.TaskSupervisor
   @max_delay to_timeout(second: 30)
   @flush_ms 200
   @agent_states [:starting_agent, :attaching, :stopping, :conversing]
@@ -60,18 +69,25 @@ defmodule Matara.Execution.LlmWorker do
   def child_spec(args),
     do: %{id: __MODULE__, start: {__MODULE__, :start_link, [args]}, restart: :temporary}
 
-  def start(args),
-    do: DynamicSupervisor.start_child(Matara.Execution.WorkerSupervisor, child_spec(args))
+  def start(%Options{} = options, args) do
+    args = Map.put(args, :options, options)
+    DynamicSupervisor.start_child(options.workers, child_spec(args))
+  end
 
-  def start_link(args), do: :gen_statem.start_link(via(args.work_item_id), __MODULE__, args, [])
+  def start_link(args),
+    do: :gen_statem.start_link(via(args.options, args.work_item_id), __MODULE__, args, [])
 
-  def via(work_item_id), do: {:via, Registry, {Matara.Execution.Registry, work_item_id}}
+  def via(%Options{registry: registry}, work_item_id),
+    do: {:via, Registry, {registry, work_item_id}}
 
-  def status(work_item_id), do: call(work_item_id, :status)
-  def prompt(work_item_id, text), do: call(work_item_id, {:prompt, text})
+  def whereis(%Options{} = options, work_item_id),
+    do: GenServer.whereis(via(options, work_item_id))
 
-  defp call(work_item_id, message) do
-    :gen_statem.call(via(work_item_id), message, 60_000)
+  def status(options, work_item_id), do: call(options, work_item_id, :status)
+  def prompt(options, work_item_id, text), do: call(options, work_item_id, {:prompt, text})
+
+  defp call(options, work_item_id, message) do
+    :gen_statem.call(via(options, work_item_id), message, 60_000)
   catch
     :exit, _reason -> {:error, :not_running}
   end
@@ -81,11 +97,13 @@ defmodule Matara.Execution.LlmWorker do
 
   @impl true
   def init(args) do
+    Process.put(:"$callers", args.options.callers)
     WorkbenchProviders.subscribe_to_workbench_provider(args.provider_id)
     WorkbenchProviders.subscribe_to_workbench_provider_deletion(args.provider_id)
     WorkbenchProviders.subscribe_to_agent(args.provider_id, args.workbench_id)
 
     data = %Data{
+      options: args.options,
       work_item_id: args.work_item_id,
       workbench_id: args.workbench_id,
       provider_id: args.provider_id,
@@ -93,7 +111,7 @@ defmodule Matara.Execution.LlmWorker do
       harness: args.harness,
       settings: args.settings,
       deadline: System.monotonic_time(:millisecond) + remaining(args),
-      delay: retry_ms()
+      delay: args.options.timings.wake_retry
     }
 
     {:ok, if(args.resume, do: :listing, else: :assigning), data}
@@ -246,7 +264,7 @@ defmodule Matara.Execution.LlmWorker do
   def handle_event(:state_timeout, :retry, _state, _data), do: {:repeat_state_and_data, []}
 
   def handle_event(:state_timeout, :ready_timeout, :awaiting_ready, data) do
-    minutes = div(ready_after(), 60_000)
+    minutes = div(data.options.timings.ready_after, 60_000)
 
     close(
       data,
@@ -310,7 +328,8 @@ defmodule Matara.Execution.LlmWorker do
   defp issue(data, kind, command) do
     case WorkbenchProviders.start_request(Scope.system(), data.provider_id, command) do
       {:ok, ref} ->
-        {:keep_state, %{data | request: {ref, kind}}, [{{:timeout, :request}, request_ms(), ref}]}
+        {:keep_state, %{data | request: {ref, kind}},
+         [{{:timeout, :request}, data.options.timings.request, ref}]}
 
       {:error, reason} ->
         {:keep_state_and_data, [{:next_event, :internal, {:reply, kind, {:error, reason}}}]}
@@ -638,7 +657,7 @@ defmodule Matara.Execution.LlmWorker do
 
       {:retry, retries, text, multiplier} ->
         {:keep_state, %{data | turn: :retrying, retries: retries},
-         [{{:timeout, :retry_turn}, turn_retry_ms() * multiplier, text}]}
+         [{{:timeout, :retry_turn}, data.options.timings.turn_retry * multiplier, text}]}
 
       {:give_up, detail} ->
         close(data, {:blocker, "gave_up", detail})
@@ -710,7 +729,9 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp poll_action(data) do
-    interval = if data.subscribed?, do: poll_ms(), else: fast_poll_ms()
+    interval =
+      if data.subscribed?, do: data.options.timings.poll, else: data.options.timings.fast_poll
+
     {{:timeout, :poll}, interval, :poll}
   end
 
@@ -726,8 +747,11 @@ defmodule Matara.Execution.LlmWorker do
     if key in Map.values(data.tools) do
       {data, []}
     else
-      handler = ToolHandler.handler(data.work_item_id)
-      task = Task.Supervisor.async_nolink(@tasks, fn -> handler.("mcp/message", params) end)
+      handler = ToolHandler.handler(data.work_item_id, data.options.tools)
+
+      task =
+        Task.Supervisor.async_nolink(data.options.tasks, fn -> handler.("mcp/message", params) end)
+
       {%{data | tools: Map.put(data.tools, task.ref, key)}, []}
     end
   end
@@ -762,7 +786,7 @@ defmodule Matara.Execution.LlmWorker do
     end
   end
 
-  defp close_cleared(data), do: %{data | attempts: 0, delay: retry_ms()}
+  defp close_cleared(data), do: %{data | attempts: 0, delay: data.options.timings.wake_retry}
 
   defp closing_step(%Data{destroyed?: false} = data),
     do: issue(data, :destroy, {:destroy_workbench, data.workbench_id})
@@ -785,7 +809,7 @@ defmodule Matara.Execution.LlmWorker do
       {:keep_state, %{data | delay: min(data.delay * 2, @max_delay)},
        [{:state_timeout, data.delay, :retry}]}
 
-  defp fresh(data), do: %{data | delay: retry_ms(), attempts: 0}
+  defp fresh(data), do: %{data | delay: data.options.timings.wake_retry, attempts: 0}
 
   defp workbench_failed(workbench),
     do: {:blocker, "workbench_failed", workbench.message || "The Workbench failed."}
@@ -838,15 +862,8 @@ defmodule Matara.Execution.LlmWorker do
     }
   end
 
-  defp remaining(%{inserted_at: %DateTime{} = at}),
-    do: max(ready_after() - DateTime.diff(DateTime.utc_now(), at, :millisecond), 0)
+  defp remaining(%{inserted_at: %DateTime{} = at, options: options}),
+    do: max(options.timings.ready_after - DateTime.diff(DateTime.utc_now(), at, :millisecond), 0)
 
-  defp remaining(_args), do: ready_after()
-
-  defp request_ms, do: Application.fetch_env!(:matara, :execution_request_ms)
-  defp retry_ms, do: Application.fetch_env!(:matara, :execution_wake_retry_ms)
-  defp turn_retry_ms, do: Application.fetch_env!(:matara, :execution_turn_retry_ms)
-  defp poll_ms, do: Application.fetch_env!(:matara, :execution_poll_ms)
-  defp fast_poll_ms, do: Application.fetch_env!(:matara, :execution_fast_poll_ms)
-  defp ready_after, do: Application.fetch_env!(:matara, :execution_workbench_ready_after_ms)
+  defp remaining(%{options: options}), do: options.timings.ready_after
 end
