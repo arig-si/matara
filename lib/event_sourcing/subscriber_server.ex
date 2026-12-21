@@ -38,15 +38,21 @@ defmodule EventSourcing.SubscriberServer do
     {:via, Registry, {SubscriberSupervisor.registry(store), key}}
   end
 
+  def run(store, subscriber) do
+    with {:ok, state} <- state(store, subscriber, poll_interval: :infinity) do
+      case read(state) do
+        %{failures: 0} -> :ok
+        failed -> failed |> cancel() |> then(fn _state -> {:error, :subscriber_failed} end)
+      end
+    end
+  end
+
   @impl true
   def init({store, subscriber, opts}) do
-    repo = store.repo()
     if callers = opts[:callers], do: Process.put(:"$callers", callers)
 
-    case Streams.partition_id(repo, subscriber.partition) do
-      {:ok, partition_id} ->
-        subscription = subscription(repo, subscriber, partition_id)
-
+    case state(store, subscriber, opts) do
+      {:ok, state} ->
         if Keyword.get(opts, :listen, true) do
           Postgrex.Notifications.listen(
             SubscriberSupervisor.notifications(store),
@@ -54,24 +60,33 @@ defmodule EventSourcing.SubscriberServer do
           )
         end
 
-        state = %{
-          repo: repo,
-          subscriber: subscriber,
-          partition_id: partition_id,
-          subscription_id: subscription.id,
-          last_seen: subscription.last_seen,
-          waiters: [],
-          failures: 0,
-          one_by_one_until: 0,
-          timer: nil,
-          batch_size: Keyword.get(opts, :batch_size, 100),
-          poll_interval: Keyword.get(opts, :poll_interval, 5_000)
-        }
-
         {:ok, state, {:continue, :catch_up}}
 
       {:error, :partition_not_found} ->
         {:stop, {:partition_not_found, subscriber.partition}}
+    end
+  end
+
+  defp state(store, subscriber, opts) do
+    repo = store.repo()
+
+    with {:ok, partition_id} <- Streams.partition_id(repo, subscriber.partition) do
+      subscription = subscription(repo, subscriber, partition_id)
+
+      {:ok,
+       %{
+         repo: repo,
+         subscriber: subscriber,
+         partition_id: partition_id,
+         subscription_id: subscription.id,
+         last_seen: subscription.last_seen,
+         waiters: [],
+         failures: 0,
+         one_by_one_until: 0,
+         timer: nil,
+         batch_size: Keyword.get(opts, :batch_size, 100),
+         poll_interval: Keyword.get(opts, :poll_interval, 5_000)
+       }}
     end
   end
 
