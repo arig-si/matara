@@ -4,7 +4,7 @@ Problems in Execution that were left open on purpose. Read this before you revie
 
 ## A tool call can run twice
 
-If Matara performed a tool call and went down before recording its answer, the call is replayed, or a resumed agent decides to call it again. Work refuses most repeats by its own rules, but the tools that create or change something without a rule against a repeat can do it twice: `create_work_item` creates a second child, `ask` sends a second *Ask*, and `add_budget` moves the budget again. A replayed `inbox` returns nothing, because the first call marked its entries read, so the agent never sees them. The user left this open on 2026-12-21; closing it needs a record of answered calls, or tools that are safe to repeat.
+Matara records a tool call when the agent asks for it and drops the record when it answers. If Matara performed a call and went down before recording its answer, the call is replayed, or a resumed agent decides to call it again. Work refuses most repeats by its own rules, but the tools that create or change something without a rule against a repeat can do it twice: `create_work_item` creates a second child, `ask` sends a second *Ask*, and `add_budget` moves the budget again. A replayed `inbox` returns nothing, because the first call marked its entries read, so the agent never sees them. The user left this open on 2026-12-21; closing it needs a record of what each call did, or tools that are safe to repeat.
 
 ## A Turn in flight is lost when Matara cannot rejoin the agent
 
@@ -18,6 +18,14 @@ Stopping an agent in the middle of a *Turn*, with tool calls running, and then r
 
 So it is the *Harness* of the entry above that starts the conversation again on the same files.
 
+## Spend can be counted twice
+
+If Matara is killed between Work accepting a spend report and Execution recording that it reported it, the same amount is reported again after the replay. Work was left unchanged on purpose. Closing it needs Work to recognise a repeated report, with a key on the report.
+
+## Who owns the inference API
+
+For the Ducktory *Harness*, the Workbench Provider's configuration holds the API address, the models, their prices and context size, and a *Station* only names a model. The user accepted this on 2026-12-21 and expects it to move: tuning it in a *Floor* file can matter, and the provider may not stay in charge of the inference API, its cost and its capabilities. Matara extensions are the likely home. Don't extend the provider's model settings without asking.
+
 ## A Work Item that no offer fits waits forever without a flag
 
 It never gives up by itself, which was decided. Execution can say why it waits, but nothing shows that in the UI or the API yet. Closing it means exposing the reason.
@@ -28,7 +36,7 @@ When an agent ends a *Turn* while its *Work Item* still needs work and nothing n
 
 ## Matara's sent messages pile up until the next attach
 
-Matara keeps every message it sent an agent until the next `agent/attach`, because that is the only point where the protocol tells it what the provider received. On a connection that never drops, this grows for the whole run. Closing it needs the protocol to acknowledge messages outside `agent/attach`.
+Matara keeps every message it sent an agent, in its database, until the next `agent/attach`, because that is the only point where the protocol tells it what the provider received. On a connection that never drops, this grows for the whole run. Closing it needs the protocol to acknowledge messages outside `agent/attach`.
 
 ## The Dispatcher retries and sweeps on a timer
 
