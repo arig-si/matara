@@ -391,7 +391,18 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   defp station_topology(station) do
     station
-    |> Map.take([:id, :revision_id, :group_id, :name, :title, :job, :prompt, :position, :skills])
+    |> Map.take([
+      :id,
+      :revision_id,
+      :group_id,
+      :name,
+      :title,
+      :job,
+      :prompt,
+      :position,
+      :skills,
+      :worker
+    ])
     |> Map.put(:profiles, Enum.map(station.profiles, &profile_projection/1))
   end
 
