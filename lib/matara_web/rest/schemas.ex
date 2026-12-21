@@ -1,16 +1,21 @@
 defmodule MataraWeb.Rest.Schemas do
   @moduledoc false
-  alias Matara.Extensions
   alias Matara.OpenApi
   alias Matara.OpenApiSchema.ApprovalHistoryEntryResponse
   alias Matara.OpenApiSchema.ApprovalRequestResponse
   alias Matara.OpenApiSchema.AskResponse
   alias Matara.OpenApiSchema.BlockerResponse
   alias Matara.OpenApiSchema.ChildWorkItemResponse
+  alias Matara.OpenApiSchema.CreatedUserResponse
   alias Matara.OpenApiSchema.CurrentRunResponse
+  alias Matara.OpenApiSchema.ExtensionReferenceStatusResponse
+  alias Matara.OpenApiSchema.ExtensionRegistrationResponse
+  alias Matara.OpenApiSchema.ExtensionResponse
   alias Matara.OpenApiSchema.FloorResponse
   alias Matara.OpenApiSchema.FloorSecretResponse
   alias Matara.OpenApiSchema.HandoffDestinationResponse
+  alias Matara.OpenApiSchema.IssuedTokenResponse
+  alias Matara.OpenApiSchema.IssuedWorkbenchProviderTokenResponse
   alias Matara.OpenApiSchema.ProfileResponse
   alias Matara.OpenApiSchema.RevisionResponse
   alias Matara.OpenApiSchema.RunnerApprovalRequestResponse
@@ -20,6 +25,10 @@ defmodule MataraWeb.Rest.Schemas do
   alias Matara.OpenApiSchema.StationGroupResponse
   alias Matara.OpenApiSchema.StationResponse
   alias Matara.OpenApiSchema.StationSetupResponse
+  alias Matara.OpenApiSchema.TokenResponse
+  alias Matara.OpenApiSchema.UserResponse
+  alias Matara.OpenApiSchema.WorkbenchProviderResponse
+  alias Matara.OpenApiSchema.WorkbenchProviderTokenResponse
   alias Matara.OpenApiSchema.WorkItemAttachmentResponse
   alias Matara.OpenApiSchema.WorkItemDetailResponse
   alias Matara.OpenApiSchema.WorkItemListEntryResponse
@@ -35,10 +44,16 @@ defmodule MataraWeb.Rest.Schemas do
     AskResponse,
     BlockerResponse,
     ChildWorkItemResponse,
+    CreatedUserResponse,
     CurrentRunResponse,
+    ExtensionReferenceStatusResponse,
+    ExtensionRegistrationResponse,
+    ExtensionResponse,
     FloorResponse,
     FloorSecretResponse,
     HandoffDestinationResponse,
+    IssuedTokenResponse,
+    IssuedWorkbenchProviderTokenResponse,
     ProfileResponse,
     RevisionResponse,
     RunResponse,
@@ -48,12 +63,16 @@ defmodule MataraWeb.Rest.Schemas do
     StationGroupResponse,
     StationResponse,
     StationSetupResponse,
+    TokenResponse,
+    UserResponse,
     WorkItemAttachmentResponse,
     WorkItemDetailResponse,
     WorkItemListEntryResponse,
     WorkItemResponse,
     WorkOrderHistoryEntryResponse,
-    WorkOrderResponse
+    WorkOrderResponse,
+    WorkbenchProviderResponse,
+    WorkbenchProviderTokenResponse
   ]
 
   def components do
@@ -83,30 +102,7 @@ defmodule MataraWeb.Rest.Schemas do
 
   defp defined do
     %{
-      "ExtensionIdentifier" => extension_identifier(),
-      "ExtensionAddress" => %Schema{
-        type: :string,
-        format: :uri,
-        description:
-          "Absolute HTTP(S) URL without credentials, a query or a fragment. " <>
-            "An explicit port must be 1–65535. Encode the optional base path and use complete percent escapes."
-      },
-      "RegisterExtension" => object(%{address: ref("ExtensionAddress")}),
-      "Extension" => object(extension_fields()),
-      "ExtensionRegistration" =>
-        object(
-          Map.put(extension_fields(), :key, %Schema{
-            type: :string,
-            minLength: 43,
-            maxLength: 43,
-            pattern: "^[A-Za-z0-9_-]{43}$",
-            description: "Credential disclosed only in the successful registration response."
-          })
-        ),
-      "ExtensionReferenceStatus" =>
-        object(%{identifier: ref("ExtensionIdentifier"), registered: boolean()}),
-      "ExtensionPage" => extension_page("Extension"),
-      "ExtensionReferencePage" => extension_page("ExtensionReferenceStatus"),
+      "ExtensionIdentifier" => ExtensionResponse.schema().properties.identifier,
       "SetFloorSecret" =>
         object(%{
           value: %{
@@ -116,34 +112,6 @@ defmodule MataraWeb.Rest.Schemas do
               description: "Complete ASCII HTTP header value, at most 8192 bytes."
           }
         }),
-      "User" => object(%{id: id(), email: text(160), role: user_role()}),
-      "CreatedUser" => object(%{id: id(), email: text(160), role: user_role(), password: text()}),
-      "Token" =>
-        object(
-          %{
-            id: id(),
-            kind: token_kind(),
-            subject_id: %{
-              nullable(text())
-              | description: "User, Work Item or Workbench Provider identifier. Null for Runtime."
-            }
-          },
-          [:id, :kind, :subject_id]
-        ),
-      "IssuedToken" =>
-        object(%{
-          id: id(),
-          token: %Schema{type: :string, description: "Bearer credential returned only on issue."}
-        }),
-      "WorkbenchProvider" => object(Map.put(workbench_provider_fields(), :id, id())),
-      "WorkbenchProviderToken" => object(workbench_provider_token_fields()),
-      "IssuedWorkbenchProviderToken" =>
-        object(
-          Map.put(workbench_provider_token_fields(), :token, %Schema{
-            type: :string,
-            description: "Bearer credential returned only on issue."
-          })
-        ),
       "Error" => object(%{errors: object(%{detail: text()})}),
       "ValidationError" =>
         object(%{
@@ -215,28 +183,6 @@ defmodule MataraWeb.Rest.Schemas do
 
   def group_fields, do: Map.drop(StationGroupResponse.schema().properties, [:id, :revision_id])
 
-  def workbench_provider_fields,
-    do: %{name: required_text(200), floor_grants: array(object(%{floor_id: id()}))}
-
-  defp workbench_provider_token_fields,
-    do: %{id: id(), name: required_text(200), issued_at: timestamp()}
-
-  defp extension_identifier do
-    %Schema{type: :string, minLength: 1, maxLength: 253, pattern: Extensions.identifier_pattern()}
-  end
-
-  defp extension_fields do
-    %{
-      identifier: ref("ExtensionIdentifier"),
-      address: ref("ExtensionAddress"),
-      registered_at: timestamp()
-    }
-  end
-
-  defp extension_page(resource) do
-    object(%{data: array(ref(resource)), next_after: nullable(extension_identifier())})
-  end
-
   def station_input do
     properties = StationResponse.schema().properties
     mcp_server = properties.mcp_servers.items
@@ -247,7 +193,4 @@ defmodule MataraWeb.Rest.Schemas do
     |> Map.put(:mcp_servers, array(%{mcp_server | required: [:name, :url]}))
     |> Map.put(:profiles, array(object(profile, [:harness, :model, :name, :when])))
   end
-
-  def user_role, do: enum(~w(owner admin member viewer))
-  def token_kind, do: enum(~w(user runtime runner workbench_provider))
 end

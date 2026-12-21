@@ -32,7 +32,11 @@
     access_domain: [
       "Matara.Access.Scope",
       "Matara.Access.Principal",
-      "Matara.Access.AccessToken"
+      "Matara.Access.AccessToken",
+      "Matara.OpenApiSchema.TokenRequest",
+      "Matara.OpenApiSchema.TokenResponse",
+      "Matara.OpenApiSchema.IssuedTokenRequest",
+      "Matara.OpenApiSchema.IssuedTokenResponse"
     ],
     access_app: ["Matara.Access", "Matara.Access.Tokens"],
     accounts_domain: [
@@ -41,7 +45,11 @@
       "Matara.Accounts.UserPrincipal",
       "Matara.Accounts.RuntimePrincipal",
       "Matara.Accounts.Policy",
-      "Matara.Accounts.Queries.*"
+      "Matara.Accounts.Queries.*",
+      "Matara.OpenApiSchema.UserRequest",
+      "Matara.OpenApiSchema.UserResponse",
+      "Matara.OpenApiSchema.CreatedUserRequest",
+      "Matara.OpenApiSchema.CreatedUserResponse"
     ],
     accounts_app: [
       "Matara.Accounts",
@@ -61,7 +69,11 @@
     ],
     extensions_domain: [
       "Matara.Extensions.Extension",
-      "Matara.Extensions.Policy"
+      "Matara.Extensions.Policy",
+      "Matara.OpenApiSchema.ExtensionRequest",
+      "Matara.OpenApiSchema.ExtensionResponse",
+      "Matara.OpenApiSchema.ExtensionRegistrationRequest",
+      "Matara.OpenApiSchema.ExtensionRegistrationResponse"
     ],
     extensions_app: ["Matara.Extensions"],
     floors_domain: [
@@ -82,7 +94,14 @@
     workbench_providers_domain: [
       "Matara.WorkbenchProviders.WorkbenchProvider",
       "Matara.WorkbenchProviders.FloorGrant",
-      "Matara.WorkbenchProviders.WorkbenchProviderPrincipal"
+      "Matara.WorkbenchProviders.WorkbenchProviderPrincipal",
+      "Matara.WorkbenchProviders.WorkbenchProviderToken",
+      "Matara.OpenApiSchema.WorkbenchProviderRequest",
+      "Matara.OpenApiSchema.WorkbenchProviderResponse",
+      "Matara.OpenApiSchema.WorkbenchProviderTokenRequest",
+      "Matara.OpenApiSchema.WorkbenchProviderTokenResponse",
+      "Matara.OpenApiSchema.IssuedWorkbenchProviderTokenRequest",
+      "Matara.OpenApiSchema.IssuedWorkbenchProviderTokenResponse"
     ],
     workbench_providers_app: [
       "Matara.WorkbenchProviders",
@@ -94,6 +113,7 @@
       "Matara.Revisions.Station",
       "Matara.Revisions.Profile",
       "Matara.Revisions.SecretReferenceStatus",
+      "Matara.Revisions.ExtensionReferenceStatus",
       "Matara.Revisions.StationSetup",
       "Matara.Revisions.Skill",
       "Matara.Revisions.MCPServers",
@@ -111,6 +131,8 @@
       "Matara.OpenApiSchema.HandoffDestinationResponse",
       "Matara.OpenApiSchema.RuntimeStationRequest",
       "Matara.OpenApiSchema.RuntimeStationResponse",
+      "Matara.OpenApiSchema.ExtensionReferenceStatusRequest",
+      "Matara.OpenApiSchema.ExtensionReferenceStatusResponse",
       "Matara.OpenApiSchema.SecretReferenceStatusRequest",
       "Matara.OpenApiSchema.SecretReferenceStatusResponse",
       "Matara.OpenApiSchema.StationSetupRequest",
@@ -245,7 +267,7 @@
         :files_app,
         :repositories_domain
       ],
-      extensions_domain: [:access_domain],
+      extensions_domain: [:shared_domain, :access_domain],
       extensions_app: [:infrastructure, :extensions_domain],
       floors_domain: [:shared_domain, :access_domain],
       floors_app: [:shared_domain, :infrastructure, :access_domain, :files_app, :floors_domain],
@@ -382,6 +404,7 @@
          "Matara.Revisions.Station",
          "Matara.Revisions.Profile",
          "Matara.Revisions.SecretReferenceStatus",
+         "Matara.Revisions.ExtensionReferenceStatus",
          "Matara.Revisions.StationSetup",
          "Matara.Revisions.Skill",
          "Matara.Revisions.MCPServers",
@@ -392,6 +415,7 @@
          "Matara.WorkbenchProviders.WorkbenchProvider",
          "Matara.WorkbenchProviders.FloorGrant",
          "Matara.WorkbenchProviders.WorkbenchProviderPrincipal",
+         "Matara.WorkbenchProviders.WorkbenchProviderToken",
          "Matara.Work.WorkOrder",
          "Matara.Work.WorkOrder.*",
          "Matara.Work.Events.*",
