@@ -30,9 +30,17 @@ defmodule Matara.WorkFixtures do
     floor
   end
 
+  def submit_work_order(scope, attrs, opts \\ []) do
+    with {:ok, _work_order, _version} = submitted <-
+           Work.submit_work_order(scope, attrs, opts) do
+      :ok = EventStore.run_in_sandbox(Projections.WorkOrders.projection())
+      submitted
+    end
+  end
+
   def work_order_fixture(submitter) do
     {:ok, work_order, _version} =
-      Work.submit_work_order(submitter, %{
+      submit_work_order(submitter, %{
         "floor_id" => floor_fixture().id,
         "title" => "Delivery",
         "request" => "Prepare the delivery.",

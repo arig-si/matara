@@ -33,8 +33,8 @@ defmodule Matara.Runtime.RunnersTest do
       "budget_nano" => 100
     }
 
-    {:ok, work_order, _version} = Work.submit_work_order(member, attrs)
-    {:ok, other, _version} = Work.submit_work_order(member, attrs)
+    {:ok, work_order, _version} = submit_work_order(member, attrs)
+    {:ok, other, _version} = submit_work_order(member, attrs)
 
     %{
       owner: owner,

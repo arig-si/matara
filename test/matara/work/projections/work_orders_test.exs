@@ -1,4 +1,4 @@
-defmodule Matara.Work.Views.WorkOrderTest do
+defmodule Matara.Work.Projections.WorkOrdersTest do
   use ExUnit.Case, async: true
 
   alias Ecto.Multi
@@ -6,6 +6,8 @@ defmodule Matara.Work.Views.WorkOrderTest do
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
+  alias Matara.Work.History
+  alias Matara.Work.Projections
   alias Matara.Work.Views.WorkOrder
 
   setup do
@@ -25,8 +27,7 @@ defmodule Matara.Work.Views.WorkOrderTest do
       due_on: ~D[2026-12-31]
     }
 
-    assert [{{WorkOrder, ^id, :created}, {:insert, changeset, opts}}] =
-             Multi.new() |> WorkOrder.project(event) |> Multi.to_list()
+    assert [work_order: {:insert, changeset, opts}] = project(Multi.new(), event)
 
     assert %WorkOrder{
              id: ^id,
@@ -51,8 +52,8 @@ defmodule Matara.Work.Views.WorkOrderTest do
       submitted_by_user_id: user_id
     }
 
-    assert [{{WorkOrder, ^id, :submitted}, {:update_all, query, updates, []}}] =
-             Multi.new() |> WorkOrder.project(event) |> Multi.to_list()
+    assert [work_order: {:update_all, query, updates, []}, submitted: {:put, ^id}] =
+             project(Multi.new(), event)
 
     assert [%{expr: {:==, [], [_field, {:^, [], [0]}]}, params: [{^id, _type}]}] = query.wheres
 
@@ -64,7 +65,19 @@ defmodule Matara.Work.Views.WorkOrderTest do
   test "leaves the Multi unchanged for an event it does not use", %{id: id, root_id: root_id} do
     multi = Multi.put(Multi.new(), :before, 1)
 
-    assert WorkOrder.project(multi, %WorkItemCreated{work_item_id: root_id, work_order_id: id}) ==
-             multi
+    assert project(multi, %WorkItemCreated{work_item_id: root_id, work_order_id: id}) ==
+             Multi.to_list(multi)
   end
+
+  test "tells the Work Order pages after it is submitted", %{id: id} do
+    topic = History.topic(to_string(id))
+    Phoenix.PubSub.subscribe(Matara.PubSub, topic)
+
+    Projections.WorkOrders.projection().after_commit.(%{submitted: id})
+
+    assert_received {:work_order_history, _id}
+  end
+
+  defp project(multi, event),
+    do: multi |> Projections.WorkOrders.projection().project.(event) |> Multi.to_list()
 end

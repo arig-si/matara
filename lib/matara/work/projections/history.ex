@@ -1,8 +1,6 @@
 defmodule Matara.Work.Projections.History do
   @moduledoc false
 
-  import Ecto.Query
-
   alias Ecto.Multi
   alias EventSourcing.Projection
   alias Matara.Work.Codec
@@ -97,14 +95,8 @@ defmodule Matara.Work.Projections.History do
   defp kind(%WorkItemCreated{parent_id: nil}), do: "submitted"
   defp kind(%type{}), do: Map.fetch!(@kinds, type)
 
-  defp actor(repo, _item, %WorkItemCreated{parent_id: nil} = event) do
-    from(work_order in Views.WorkOrder,
-      where: work_order.id == ^event.work_order_id,
-      select: work_order.submitted_by_user_id
-    )
-    |> repo.one()
-    |> user_or(nil)
-  end
+  defp actor(_repo, _item, %WorkItemCreated{parent_id: nil} = event),
+    do: user_or(event.created_by_user_id, nil)
 
   defp actor(_repo, item, %WorkItemCreated{}), do: {:station, item.customer_station_id}
 

@@ -2,7 +2,7 @@ defmodule Matara.AttachmentsFixtures do
   @moduledoc false
 
   import Ecto.Query
-  import Matara.WorkFixtures, only: [worker_scope: 1]
+  import Matara.WorkFixtures, only: [submit_work_order: 2, worker_scope: 1]
 
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
@@ -62,7 +62,7 @@ defmodule Matara.AttachmentsFixtures do
   end
 
   def submit_attached(ctx) do
-    {:ok, work_order, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+    {:ok, work_order, _version} = submit_work_order(ctx.member, ctx.attrs)
     WorkSubscribers.settle(ctx.subscribers)
     root = work_order.root_work_item_id
     {work_order, root, worker_scope(root)}

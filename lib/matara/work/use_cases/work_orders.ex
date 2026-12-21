@@ -183,7 +183,6 @@ defmodule Matara.Work.UseCases.WorkOrders do
         attempts: 3,
         projections: [
           &Text.insert(&1, &2, texts),
-          &Views.WorkOrder.project/2,
           &Views.WorkItem.project/2
         ]
       )

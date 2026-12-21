@@ -46,7 +46,7 @@ defmodule Matara.Runtime.RunsTest do
       })
 
     {:ok, submitted, _version} =
-      Work.submit_work_order(member, %{
+      submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
         "request" => "Prepare the delivery",

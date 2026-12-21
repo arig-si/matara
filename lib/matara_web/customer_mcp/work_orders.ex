@@ -13,7 +13,8 @@ defmodule MataraWeb.CustomerMcp.WorkOrders do
 
   def submit(scope, params) do
     with {:ok, scope} <- refresh_scope(scope),
-         {:ok, submitted, _version} <- Work.submit_work_order(scope, attrs(params)),
+         {:ok, submitted, version} <- Work.submit_work_order(scope, attrs(params)),
+         :ok <- Work.await_work_orders(submitted.id, version),
          do: read(scope, submitted.id)
   end
 

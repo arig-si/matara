@@ -92,7 +92,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
   describe "handoff and review" do
     setup ctx do
-      {:ok, submitted, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      {:ok, submitted, _version} = submit_work_order(ctx.member, ctx.attrs)
       root = submitted.root_work_item_id
 
       %{
@@ -217,7 +217,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
   describe "texts" do
     setup ctx do
-      {:ok, submitted, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      {:ok, submitted, _version} = submit_work_order(ctx.member, ctx.attrs)
       root = submitted.root_work_item_id
 
       %{
@@ -319,7 +319,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
       assert Enum.sort(texts(ctx.submitted)) == ["Prepare the delivery", "Which door?"]
 
-      {:ok, other, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      {:ok, other, _version} = submit_work_order(ctx.member, ctx.attrs)
       assert texts(other) == ["Prepare the delivery"]
     end
 
@@ -350,7 +350,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
           "name" => "packer"
         })
 
-      {:ok, submitted, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      {:ok, submitted, _version} = submit_work_order(ctx.member, ctx.attrs)
       root = submitted.root_work_item_id
 
       %{
@@ -486,7 +486,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
           "name" => "packer"
         })
 
-      {:ok, submitted, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
+      {:ok, submitted, _version} = submit_work_order(ctx.member, ctx.attrs)
       root = submitted.root_work_item_id
       supplier = worker_scope(root)
 
@@ -578,7 +578,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       })
 
     {:ok, work_order, _version} =
-      Work.submit_work_order(member, %{
+      submit_work_order(member, %{
         "floor_id" => floor.id,
         "title" => "Delivery",
         "request" => "Deliver",
@@ -860,7 +860,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       helper = station(customer, floor.default_revision_id, group.id, "helper")
 
       assert {:ok, order, _version} =
-               Work.submit_work_order(customer, %{
+               submit_work_order(customer, %{
                  "floor_id" => floor.id,
                  "title" => "Delivery",
                  "request" => " ",
