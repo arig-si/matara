@@ -2,9 +2,21 @@
 
 Problems in Execution that were left open on purpose. Read this before you review or work on this code, so you don't report one again or "fix" one without knowing why it was left. An entry is removed when its problem is closed.
 
-## An agent's conversation is lost when Matara or its worker restarts
+## A tool call can run twice
 
-Matara keeps nothing of the ACP session. After a restart of Matara, or a crash of the process that works one *Work Item*, it can only begin a new session with the agent. This was left open until the *Trajectory*, the record of an agent's work, exists; it is not designed yet. Resuming would be built on it.
+If Matara performed a tool call and went down before recording its answer, the call is replayed, or a resumed agent decides to call it again. Work refuses most repeats by its own rules, but the tools that create or change something without a rule against a repeat can do it twice: `create_work_item` creates a second child, `ask` sends a second *Ask*, and `add_budget` moves the budget again. A replayed `inbox` returns nothing, because the first call marked its entries read, so the agent never sees them. The user left this open on 2026-12-21; closing it needs a record of answered calls, or tools that are safe to repeat.
+
+## A Turn in flight is lost when Matara cannot rejoin the agent
+
+When Matara cannot rejoin a running agent, it stops the agent and resumes its session. The *Turn* in flight is lost. For a *Harness* that cannot resume a session, the conversation starts again on the same files.
+
+## Stopping an agent mid-Turn and resuming has not been tried
+
+Stopping an agent in the middle of a *Turn*, with tool calls running, and then resuming its session has not been tried with a real agent. Only a stop between *Turns* was tested, with Claude Code.
+
+## The Ducktory agent cannot resume a session
+
+So it is the *Harness* of the entry above that starts the conversation again on the same files.
 
 ## A Work Item that no offer fits waits forever without a flag
 
