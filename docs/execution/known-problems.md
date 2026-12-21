@@ -18,6 +18,10 @@ Stopping an agent in the middle of a *Turn*, with tool calls running, and then r
 
 So it is the *Harness* of the entry above that starts the conversation again on the same files.
 
+## An idle Work Item holds its Workbench
+
+A *Workbench* is held from the moment its *Work Item* is placed until the *Work Item* is accepted or cancelled, including while it waits in review, is pushed back, is paused, or waits for its children. This is the simple version, kept on purpose. Every held *Workbench* counts against its offer's capacity, so an offer can fill with waiting parents whose children then cannot be placed; with a capacity of 1, one parent and its child deadlock. It is left open to investigate. The answer is expected to depend on the provider and how it runs its workloads, so releasing an idle *Workbench* is not something to build into Matara alone.
+
 ## Spend can be counted twice
 
 If Matara is killed between Work accepting a spend report and Execution recording that it reported it, the same amount is reported again after the replay. Work was left unchanged on purpose. Closing it needs Work to recognise a repeated report, with a key on the report.
