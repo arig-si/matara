@@ -4,23 +4,14 @@ defmodule MataraWeb.RuntimeApi.V1.RunControllerTest do
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
 
-  alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Repo
-  alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Views.WorkItem
   alias Matara.WorkSubscribers
 
   @state_attrs %{"value" => "running", "run" => 1}
-  @profile %{
-    "name" => "codex",
-    "harness" => "codex",
-    "model" => "example",
-    "when" => "By default",
-    "recommended" => true
-  }
 
   setup :register_and_authorize_runtime
 
@@ -28,11 +19,6 @@ defmodule MataraWeb.RuntimeApi.V1.RunControllerTest do
     test "lists the runs of a floor", %{conn: conn, scope: scope} do
       subscribers = WorkSubscribers.start()
       floor = floor_fixture()
-      runtime = %{"docker" => %{"image" => "example.com/runner:1"}}
-
-      {:ok, _} =
-        ByID.update_revision(scope, floor.default_revision_id, %{"runtime" => runtime})
-
       {:ok, work_order, _version} = Work.submit_work_order(scope, order_attrs(floor))
 
       item = to_string(work_order.root_work_item_id)
@@ -44,8 +30,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunControllerTest do
                "data" => [
                  %{
                    "work_item_id" => ^item,
-                   "station_name" => "lead",
-                   "image" => "example.com/runner:1",
+                   "station_id" => _station,
                    "desired_state" => %{"run" => 0},
                    "state" => nil
                  }
@@ -54,20 +39,6 @@ defmodule MataraWeb.RuntimeApi.V1.RunControllerTest do
              } = json_response(conn, 200)
 
       assert_operation_response(conn, "list_runs")
-    end
-
-    test "renders errors for a Station with stored unsupported settings", ctx do
-      %{conn: conn, scope: scope} = ctx
-      subscribers = WorkSubscribers.start()
-      floor = floor_fixture()
-      {:ok, %{data: [station]}} = Revisions.list_stations(scope, floor.default_revision_id, %{})
-      {:ok, _} = ByID.update_station(scope, station.id, %{"profiles" => [@profile]})
-      {:ok, _, _version} = Work.submit_work_order(scope, order_attrs(floor))
-      unsupported_settings_fixture(station.id)
-      WorkSubscribers.settle(subscribers)
-
-      conn = get(conn, ~p"/runtime/v1/floors/#{floor.id}/runs")
-      assert %{"harness_settings" => [_]} = json_response(conn, 422)["errors"]
     end
   end
 

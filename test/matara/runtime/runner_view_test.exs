@@ -162,24 +162,13 @@ defmodule Matara.Runtime.RunnerViewTest do
     end
   end
 
-  describe "fetch_runner_work_item/2" do
-    test "adds the Floor, the Revision and the Station's setup", ctx do
-      assert {:ok, work_item} = Runtime.fetch_runner_work_item(ctx.supplier, ctx.root)
+  describe "fetch_runner_station/2" do
+    test "gives the Runner's Station with its setup and MCP server names only", ctx do
+      assert {:ok, station} = Runtime.fetch_runner_station(ctx.supplier, ctx.root)
 
-      assert %{floor_id: floor_id, floor_name: "Runner view", revision_number: number} =
-               work_item
-
-      assert floor_id == ctx.floor.id
-      assert is_integer(number)
-      assert Map.has_key?(work_item.station, :setup)
-      assert work_item.title == "Delivery"
-    end
-
-    test "hides the other Stations' configuration", ctx do
-      assert {:ok, %{stations: [peer]}} = Runtime.fetch_runner_work_item(ctx.supplier, ctx.root)
-
-      assert peer.name == "packer"
-      for key <- [:prompt, :setup, :extensions, :mcp_servers], do: refute(Map.has_key?(peer, key))
+      assert station.id == ctx.lead.id
+      assert station.mcp_server_names == []
+      assert Map.has_key?(station, :setup)
     end
 
     test "refuses a Station with stored unsupported harness settings", ctx do
@@ -212,7 +201,28 @@ defmodule Matara.Runtime.RunnerViewTest do
       root = to_string(submitted.root_work_item_id)
       unsupported_settings_fixture(station.id)
 
-      assert {:error, _} = Runtime.fetch_runner_work_item(worker_scope(root), root)
+      assert {:error, _} = Runtime.fetch_runner_station(worker_scope(root), root)
+    end
+  end
+
+  describe "list_runner_handoff_destinations/2" do
+    test "hides the other Stations' configuration", ctx do
+      assert {:ok, [peer]} = Runtime.list_runner_handoff_destinations(ctx.supplier, ctx.root)
+
+      assert peer.name == "packer"
+      for key <- [:prompt, :setup, :extensions, :mcp_servers], do: refute(Map.has_key?(peer, key))
+    end
+  end
+
+  describe "fetch_runner_revision/2 and fetch_runner_floor/2" do
+    test "give the Revision and the Floor of the Runner's Station", ctx do
+      assert {:ok, revision} = Runtime.fetch_runner_revision(ctx.supplier, ctx.root)
+      assert revision.id == ctx.floor.default_revision_id
+
+      assert {:ok, %{id: floor_id, name: "Runner view"}} =
+               Runtime.fetch_runner_floor(ctx.supplier, ctx.root)
+
+      assert floor_id == ctx.floor.id
     end
   end
 

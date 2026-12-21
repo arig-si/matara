@@ -56,23 +56,28 @@ defmodule MataraWeb.Flows.RunnerStartupTest do
            } = runtime_resource(runner, :get, "/runner/setup")
 
     assert %{
-             "work_item_id" => ^item_id,
+             "id" => ^item_id,
              "work_order_id" => ^order,
-             "floor_id" => ^floor,
-             "floor_name" => "Renamed Floor",
-             "revision_id" => ^revision,
-             "revision_number" => 2,
+             "station_id" => ^station,
              "request" => "Run the task.",
-             "state" => "in_handoff",
-             "pending" => 0,
-             "station" => %{
-               "id" => ^station,
-               "setup" => nil,
-               "prompt" => "Build the change.",
-               "mcp_servers" => []
-             },
-             "profile" => %{"name" => "default", "harness_settings" => %{}}
+             "state" => "in_handoff"
            } = runtime_resource(runner, :get, "/runner/work-item")
+
+    assert %{
+             "id" => ^station,
+             "setup" => nil,
+             "prompt" => "Build the change.",
+             "mcp_server_names" => [],
+             "profiles" => [%{"name" => "default", "harness_settings" => %{}}]
+           } = runtime_resource(runner, :get, "/runner/station")
+
+    assert [] = runtime_resource(runner, :get, "/runner/stations")
+
+    assert %{"id" => ^revision, "number" => 2, "floor_id" => ^floor} =
+             runtime_resource(runner, :get, "/runner/revision")
+
+    assert %{"id" => ^floor, "name" => "Renamed Floor"} =
+             runtime_resource(runner, :get, "/runner/floor")
 
     assert %{"heard" => %{"run" => 1, "at" => heard_at}} =
              runtime_resource(runner, :put, "/runner/heartbeat", %{"run" => 1})

@@ -75,8 +75,8 @@ defmodule MataraWeb.Flows.SetupFailureTest do
   test "only the Runner of the Work Item reads the Station script", context do
     %{child: child, station: station, runner: runner, lead_runner: lead_runner} = context
 
-    assert %{"station" => %{"id" => ^station, "setup" => @script}} =
-             runtime_resource(runner, :get, "/runner/work-item")
+    assert %{"id" => ^station, "setup" => @script} =
+             runtime_resource(runner, :get, "/runner/station")
 
     {:ok, supplier_scope} = CrossContext.authenticate_token(runner)
     assert {:ok, view} = Work.fetch_worker_view(supplier_scope, child)
@@ -87,7 +87,8 @@ defmodule MataraWeb.Flows.SetupFailureTest do
       refute text =~ @script
     end
 
-    refute JSON.encode!(runtime_resource(lead_runner, :get, "/runner/work-item")) =~ @script
+    for path <- ["/runner/station", "/runner/stations"],
+        do: refute(JSON.encode!(runtime_resource(lead_runner, :get, path)) =~ @script)
   end
 
   test "a setup give-up tail stays private to Work Order viewers and clears with the Blocker",

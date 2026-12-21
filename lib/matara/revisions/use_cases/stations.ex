@@ -188,6 +188,24 @@ defmodule Matara.Revisions.UseCases.Stations do
     end
   end
 
+  def fetch_runtime_station(%Scope{}, id) do
+    with {:ok, station} <- fetch(Station, id), do: {:ok, Station.with_mcp_server_names(station)}
+  end
+
+  def fetch_runner_station(%Scope{}, station_id, profile_name) do
+    with {:ok, station} <- fetch(Station, station_id),
+         {:ok, _profile} <- Queries.Profiles.selected_profile(station.profiles, profile_name),
+         do: {:ok, Station.with_mcp_server_names(station)}
+  end
+
+  def list_handoff_destinations(%Scope{}, station_id) do
+    with {:ok, station, revision} <- fetch_station(station_id),
+         {:ok, group} <- fetch(in_revision(StationGroup, revision.id), station.group_id) do
+      peers = station |> Queries.Stations.handoff_destinations(group) |> Repo.all()
+      {:ok, Enum.map(peers, &peer_projection/1)}
+    end
+  end
+
   def agent_configuration(%Scope{}, station_id, profile_name) do
     with {:ok, station, revision} <- fetch_station(station_id),
          {:ok, group} <- fetch(in_revision(StationGroup, revision.id), station.group_id),

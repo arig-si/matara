@@ -28,6 +28,8 @@ defmodule MataraWeb.Contracts.RuntimeTest do
     for {method, path} <- [
           {:get, "/floors"},
           {:get, "/floors/#{id}/runs"},
+          {:get, "/stations/#{id}"},
+          {:get, "/revisions/#{id}"},
           {:post, "/items/#{id}/runner-token"},
           {:put, "/items/#{id}/run/state"}
         ] do
@@ -46,6 +48,10 @@ defmodule MataraWeb.Contracts.RuntimeTest do
 
     for {method, path} <- [
           {:get, "/runner/work-item"},
+          {:get, "/runner/station"},
+          {:get, "/runner/stations"},
+          {:get, "/runner/revision"},
+          {:get, "/runner/floor"},
           {:get, "/runner/setup"},
           {:get, "/runner/skills/review"},
           {:put, "/runner/heartbeat"},

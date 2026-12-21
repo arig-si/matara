@@ -9,7 +9,12 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
   import MataraWeb.Rest.ViewHelpers, only: [as_data: 2]
 
   alias Matara.OpenApiSchema.CurrentRunResponse
+  alias Matara.OpenApiSchema.FloorResponse
+  alias Matara.OpenApiSchema.HandoffDestinationResponse
+  alias Matara.OpenApiSchema.RevisionResponse
+  alias Matara.OpenApiSchema.RuntimeStationResponse
   alias Matara.OpenApiSchema.StationSetupResponse
+  alias Matara.OpenApiSchema.WorkItemDetailResponse
   alias Matara.Runtime
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -18,10 +23,39 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
 
   plug :require_json_object when action != :report_session
 
-  def work_item(conn, scope, _params) do
-    with {:ok, view} <- Runtime.fetch_runner_work_item(scope, scope.subject_id),
-         do: render(conn, :work_item, view: view)
-  end
+  def work_item(conn, scope, _params),
+    do:
+      respond(
+        conn,
+        Runtime.fetch_runner_work_item(scope, scope.subject_id),
+        :ok,
+        WorkItemDetailResponse
+      )
+
+  def station(conn, scope, _params),
+    do:
+      respond(
+        conn,
+        Runtime.fetch_runner_station(scope, scope.subject_id),
+        :ok,
+        RuntimeStationResponse
+      )
+
+  def stations(conn, scope, _params),
+    do:
+      respond(
+        conn,
+        Runtime.list_runner_handoff_destinations(scope, scope.subject_id),
+        :ok,
+        Schemas.array(HandoffDestinationResponse)
+      )
+
+  def revision(conn, scope, _params),
+    do:
+      respond(conn, Runtime.fetch_runner_revision(scope, scope.subject_id), :ok, RevisionResponse)
+
+  def floor(conn, scope, _params),
+    do: respond(conn, Runtime.fetch_runner_floor(scope, scope.subject_id), :ok, FloorResponse)
 
   def setup(conn, scope, _params),
     do:
@@ -50,7 +84,20 @@ defmodule MataraWeb.RuntimeApi.V1.RunnerController do
     end)
   end
 
-  def open_api_operation(:work_item), do: Operations.read(:runner_work_item, "RunnerWorkItem", [])
+  def open_api_operation(:work_item), do: Operations.read(:runner_work_item, "WorkItemDetail", [])
+
+  def open_api_operation(:station), do: Operations.read(:runner_station, "RuntimeStation", [])
+
+  def open_api_operation(:stations) do
+    schema = Schemas.data_schema(Schemas.array(Schemas.ref("HandoffDestination")))
+
+    :list_runner_handoff_destinations
+    |> Operations.build([], schema, 200, nil)
+    |> Map.put(:description, "The Stations the Runner's Station can hand off to.")
+  end
+
+  def open_api_operation(:revision), do: Operations.read(:runner_revision, "Revision", [])
+  def open_api_operation(:floor), do: Operations.read(:runner_floor, "Floor", [])
 
   def open_api_operation(:setup), do: Operations.read(:runner_setup, "StationSetup", [])
 
