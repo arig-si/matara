@@ -80,7 +80,17 @@ defmodule Matara.Revisions.Station do
   )
 
   open_api_property(key: :profiles, schema: array(Matara.OpenApiSchema.ProfileResponse))
-  open_api_property(key: :worker, schema: Matara.OpenApiSchema.WorkerResponse.schema())
+
+  open_api_property(
+    key: :worker,
+    schema: %{
+      Matara.OpenApiSchema.WorkerResponse.schema()
+      | description:
+          "How the Station's work is done. Replaces the whole worker on update: " <>
+            "a worker without workbench clears the Station's requirements."
+    }
+  )
+
   open_api_property(key: :mcp_server_names, schema: array(key()))
 
   @fields ~w(id revision_id group_id name title job prompt position skills mcp_servers extensions
@@ -102,7 +112,7 @@ defmodule Matara.Revisions.Station do
     required: (@runtime_fields -- [:prompt]) ++ [:mcp_server_names]
   )
 
-  @destination_fields ~w(id name title job profiles worker)a
+  @destination_fields ~w(id name title job profiles)a
 
   open_api_schema(
     title: "HandoffDestination",
@@ -198,8 +208,9 @@ defmodule Matara.Revisions.Station do
 
   defp cast_worker(changeset) do
     case changeset.params do
-      %{"worker" => %{}} ->
-        cast_embed(changeset, :worker)
+      %{"worker" => %{} = worker} ->
+        params = Map.update(changeset.params, "worker", worker, &replacing/1)
+        cast_embed(%{changeset | params: params}, :worker)
 
       %{"worker" => _} ->
         add_error(changeset, :worker, "must be an object with exactly one key, llm")
@@ -208,6 +219,11 @@ defmodule Matara.Revisions.Station do
         changeset
     end
   end
+
+  defp replacing(%{"llm" => %{} = llm} = worker),
+    do: %{worker | "llm" => Map.put_new(llm, "workbench", nil)}
+
+  defp replacing(worker), do: worker
 
   defp cast_mcp_servers(changeset) do
     case changeset.params do
