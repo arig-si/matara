@@ -19,6 +19,7 @@ defmodule Matara.Application do
        transport: {:streamable_http, start: true}, session_store: false},
       {DNSCluster, query: Application.get_env(:matara, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Matara.PubSub},
+      Matara.WorkbenchProviders.Presence,
       {Oban, oban_opts()},
       Matara.Work.Supervisor,
       Matara.Runtime.Supervisor,

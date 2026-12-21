@@ -2,6 +2,7 @@ defmodule Matara.Execution.LlmWorker do
   @moduledoc "The Worker of one Work Item that does its work through an agent on a Workbench."
   use GenServer, restart: :temporary
 
+  alias Matara.Access.Scope
   alias Matara.Execution.AgentSession
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkerScope
@@ -19,6 +20,7 @@ defmodule Matara.Execution.LlmWorker do
   def init(args) do
     Process.flag(:trap_exit, true)
     WorkbenchProviders.subscribe_to_workbench_provider(args.provider_id)
+    WorkbenchProviders.subscribe_to_agent(args.provider_id, args.workbench_id)
 
     state =
       Map.merge(args, %{stage: :creating, session: nil, received: 0, sent: 0, outbox: %{}})
@@ -30,7 +32,12 @@ defmodule Matara.Execution.LlmWorker do
   def handle_continue(:create, state) do
     :ok = WorkerScope.assign(state.work_item_id)
 
-    case WorkbenchProviders.create_workbench(state.provider_id, state.workbench_id, state.offer) do
+    case WorkbenchProviders.create_workbench(
+           Scope.system(),
+           state.provider_id,
+           state.workbench_id,
+           state.offer
+         ) do
       :ok ->
         timer = Process.send_after(self(), :ready_timeout, ready_after())
         {:noreply, Map.put(state, :timer, timer)}
@@ -45,7 +52,15 @@ defmodule Matara.Execution.LlmWorker do
   @impl true
   def handle_call({:write, line}, _from, state) do
     seq = state.sent + 1
-    WorkbenchProviders.send_agent_message(state.provider_id, state.workbench_id, seq, line)
+
+    WorkbenchProviders.send_agent_message(
+      Scope.system(),
+      state.provider_id,
+      state.workbench_id,
+      seq,
+      line
+    )
+
     {:reply, :ok, %{state | sent: seq, outbox: Map.put(state.outbox, seq, line)}}
   end
 
@@ -128,9 +143,19 @@ defmodule Matara.Execution.LlmWorker do
     state = %{state | received: 0, sent: 0, outbox: %{}}
 
     with :ok <-
-           WorkbenchProviders.start_agent(state.provider_id, state.workbench_id, state.harness),
+           WorkbenchProviders.start_agent(
+             Scope.system(),
+             state.provider_id,
+             state.workbench_id,
+             state.harness
+           ),
          {:ok, _last_received} <-
-           WorkbenchProviders.attach_agent(state.provider_id, state.workbench_id, 0) do
+           WorkbenchProviders.attach_agent(
+             Scope.system(),
+             state.provider_id,
+             state.workbench_id,
+             0
+           ) do
       {:ok, session} =
         AgentSession.start_link(%{
           owner: self(),
@@ -152,7 +177,7 @@ defmodule Matara.Execution.LlmWorker do
   defp stop_session(_state), do: :ok
 
   defp resume(state) do
-    case WorkbenchProviders.list_workbenches(state.provider_id) do
+    case WorkbenchProviders.list_workbenches(Scope.system(), state.provider_id) do
       {:ok, listed} ->
         resume(state, Enum.find(listed, &(&1.id == state.workbench_id)))
 
@@ -185,7 +210,12 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp reattach(state) do
-    case WorkbenchProviders.attach_agent(state.provider_id, state.workbench_id, state.received) do
+    case WorkbenchProviders.attach_agent(
+           Scope.system(),
+           state.provider_id,
+           state.workbench_id,
+           state.received
+         ) do
       {:ok, theirs} -> {:noreply, resend(state, theirs)}
       {:error, :not_connected} -> {:noreply, state}
       {:error, :timeout} -> {:noreply, retry_later(state, :retry_attach)}
@@ -197,6 +227,7 @@ defmodule Matara.Execution.LlmWorker do
     for seq <- (theirs + 1)..state.sent//1,
         do:
           WorkbenchProviders.send_agent_message(
+            Scope.system(),
             state.provider_id,
             state.workbench_id,
             seq,
@@ -214,7 +245,11 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp destroy(state) do
-    case WorkbenchProviders.destroy_workbench(state.provider_id, state.workbench_id) do
+    case WorkbenchProviders.destroy_workbench(
+           Scope.system(),
+           state.provider_id,
+           state.workbench_id
+         ) do
       :ok ->
         Workbenches.delete(state.workbench_id)
 

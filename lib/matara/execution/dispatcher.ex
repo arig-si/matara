@@ -35,7 +35,7 @@ defmodule Matara.Execution.Dispatcher do
 
   @impl true
   def handle_continue(:load, state) do
-    state = %{state | offers: WorkbenchProviders.list_connected_offers()}
+    state = %{state | offers: WorkbenchProviders.list_connected_offers(Scope.system())}
     {:noreply, state |> sweep_work_items() |> reconcile_all()}
   end
 
@@ -171,7 +171,7 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   defp choose(requires, floor_id, offers) do
-    granted = WorkbenchProviders.list_granted_workbench_provider_ids(floor_id)
+    granted = WorkbenchProviders.list_granted_workbench_provider_ids(Scope.system(), floor_id)
     allowed = Map.filter(offers, fn {provider_id, _offers} -> provider_id in granted end)
 
     if map_size(offers) > 0 and map_size(allowed) == 0,
@@ -240,12 +240,12 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   defp destroy_unrecorded(provider_id) do
-    with {:ok, listed} <- WorkbenchProviders.list_workbenches(provider_id) do
+    with {:ok, listed} <- WorkbenchProviders.list_workbenches(Scope.system(), provider_id) do
       recorded = Map.new(Workbenches.list_for_provider(provider_id), &{to_string(&1.id), true})
 
       for workbench <- listed,
           not is_map_key(recorded, workbench.id),
-          do: WorkbenchProviders.destroy_workbench(provider_id, workbench.id)
+          do: WorkbenchProviders.destroy_workbench(Scope.system(), provider_id, workbench.id)
     end
   end
 
@@ -255,8 +255,9 @@ defmodule Matara.Execution.Dispatcher do
     states = Work.work_item_states(ids)
 
     for row <- idle, state = states[row.work_item_id], state.state not in @running_states do
-      if WorkbenchProviders.destroy_workbench(row.provider_id, to_string(row.id)) == :ok,
-        do: Workbenches.delete(row.id)
+      if WorkbenchProviders.destroy_workbench(Scope.system(), row.provider_id, to_string(row.id)) ==
+           :ok,
+         do: Workbenches.delete(row.id)
     end
   end
 
