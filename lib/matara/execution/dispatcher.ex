@@ -15,6 +15,10 @@ defmodule Matara.Execution.Dispatcher do
 
   @running_states ~w(in_handoff in_work)
   @max_attempts 240
+  @max_backoff to_timeout(minute: 1)
+  @calm to_timeout(minute: 2)
+  @registry Matara.Execution.Registry
+  @tasks Matara.Execution.TaskSupervisor
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
 
@@ -30,7 +34,19 @@ defmodule Matara.Execution.Dispatcher do
   def init(_opts) do
     WorkbenchProviders.subscribe_to_workbench_providers()
     schedule_tick()
-    {:ok, %{offers: %{}, waiting: %{}, workers: %{}, attempts: %{}}, {:continue, :load}}
+
+    state = %{
+      offers: %{},
+      waiting: %{},
+      workers: %{},
+      attempts: %{},
+      timers: %{},
+      failures: %{},
+      tasks: %{},
+      reconciling: MapSet.new()
+    }
+
+    {:ok, adopt_existing(state), {:continue, :load}}
   end
 
   @impl true
@@ -53,8 +69,7 @@ defmodule Matara.Execution.Dispatcher do
   @impl true
   def handle_info({:workbench_provider, id, :connected}, state) do
     offers = Map.put_new(state.offers, id, [])
-    reconcile(id, state)
-    {:noreply, replace_waiting(%{state | offers: offers})}
+    {:noreply, %{state | offers: offers} |> reconcile(id) |> replace_waiting()}
   end
 
   def handle_info({:workbench_provider, id, :disconnected}, state),
@@ -65,12 +80,16 @@ defmodule Matara.Execution.Dispatcher do
 
   def handle_info({:workbench_provider, _id, _event}, state), do: {:noreply, state}
 
-  def handle_info({:retry, work_item_id}, state), do: {:noreply, place(work_item_id, state)}
+  def handle_info({:retry, work_item_id}, state),
+    do: {:noreply, place(work_item_id, %{state | timers: Map.delete(state.timers, work_item_id)})}
 
   def handle_info(:tick, state) do
     schedule_tick()
     {:noreply, state |> sweep_work_items() |> reconcile_all()}
   end
+
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, %{tasks: tasks} = state)
+      when is_map_key(tasks, ref), do: {:noreply, finish_task(state, ref)}
 
   def handle_info({:DOWN, _ref, :process, pid, reason}, state) do
     {gone, workers} =
@@ -79,9 +98,60 @@ defmodule Matara.Execution.Dispatcher do
     state = %{state | workers: workers}
 
     state =
-      if reason == :normal, do: state, else: gone |> Map.keys() |> Enum.reduce(state, &place/2)
+      Enum.reduce(Map.keys(gone), state, fn work_item_id, state ->
+        if reason == :normal, do: state, else: back_off(work_item_id, state)
+      end)
 
     {:noreply, replace_waiting(state)}
+  end
+
+  def handle_info({ref, result}, %{tasks: tasks} = state) when is_map_key(tasks, ref) do
+    Process.demonitor(ref, [:flush])
+    {kind, provider_id} = Map.fetch!(tasks, ref)
+    state = finish_task(state, ref)
+    {:noreply, task_result(kind, provider_id, result, state)}
+  end
+
+  def handle_info(_message, state), do: {:noreply, state}
+
+  defp adopt_existing(state) do
+    @registry
+    |> Registry.select([{{:"$1", :"$2", :_}, [], [{{:"$1", :"$2"}}]}])
+    |> Enum.reduce(state, fn {work_item_id, pid}, state -> track(state, work_item_id, pid) end)
+  end
+
+  defp track(state, work_item_id, pid) do
+    if state.workers[work_item_id] != pid, do: Process.monitor(pid)
+
+    %{
+      state
+      | workers: Map.put(state.workers, work_item_id, pid),
+        waiting: Map.delete(state.waiting, work_item_id)
+    }
+  end
+
+  defp back_off(work_item_id, state) do
+    now = System.monotonic_time(:millisecond)
+
+    count =
+      case state.failures[work_item_id] do
+        {count, at} when now - at < @calm -> count + 1
+        _ -> 1
+      end
+
+    delay = min(backoff_ms() * Integer.pow(2, count - 1), @max_backoff)
+
+    state
+    |> Map.update!(:failures, &Map.put(&1, work_item_id, {count, now}))
+    |> schedule(work_item_id, delay)
+  end
+
+  defp schedule(state, work_item_id, delay) do
+    with timer when is_reference(timer) <- state.timers[work_item_id],
+         do: Process.cancel_timer(timer)
+
+    timer = Process.send_after(self(), {:retry, work_item_id}, delay)
+    %{state | timers: Map.put(state.timers, work_item_id, timer)}
   end
 
   defp replace_waiting(state), do: state.waiting |> Map.keys() |> Enum.reduce(state, &place/2)
@@ -142,7 +212,7 @@ defmodule Matara.Execution.Dispatcher do
           attempts: Map.delete(state.attempts, work_item_id)
       }
     else
-      Process.send_after(self(), {:retry, work_item_id}, retry_ms())
+      state = schedule(state, work_item_id, retry_ms())
 
       %{
         state
@@ -183,81 +253,48 @@ defmodule Matara.Execution.Dispatcher do
     do: Revisions.station_launch_details([item.station_id])[item.station_id].floor_id
 
   defp start_worker(item, station, provider_id, offer, state) do
-    id = Matara.Ids.new_workbench_id()
+    attrs = [
+      id: Matara.Ids.new_workbench_id(),
+      work_item_id: item.id,
+      provider_id: provider_id,
+      offer: offer,
+      state: :creating
+    ]
 
-    {:ok, workbench} =
-      Workbenches.insert(
-        id: id,
-        work_item_id: item.id,
-        provider_id: provider_id,
-        offer: offer,
-        state: :creating
-      )
+    case Workbenches.insert(attrs) do
+      {:ok, workbench} ->
+        launch(item, station, workbench, false, state)
 
-    launch(item, station, workbench, false, state)
+      {:error, _changeset} ->
+        later(to_string(item.id), "the Workbench could not be recorded", state)
+    end
   end
 
   defp launch(item, station, workbench, resume?, state) do
     work_item_id = to_string(item.id)
 
-    {:ok, pid} =
+    result =
       LlmWorker.start(%{
         work_item_id: work_item_id,
         workbench_id: to_string(workbench.id),
         provider_id: workbench.provider_id,
         offer: workbench.offer,
+        inserted_at: workbench.inserted_at,
         harness: Station.harness_name(station),
         settings: Station.harness_settings(station),
         resume: resume?
       })
 
-    Process.monitor(pid)
+    case result do
+      {:ok, pid} ->
+        track(state, work_item_id, pid)
 
-    %{
-      state
-      | workers: Map.put(state.workers, work_item_id, pid),
-        waiting: Map.delete(state.waiting, work_item_id)
-    }
-  end
+      {:error, {:already_started, pid}} ->
+        track(state, work_item_id, pid)
 
-  defp reconcile_all(state) do
-    for provider_id <- Map.keys(state.offers), do: reconcile(provider_id, state)
-    state
-  end
-
-  defp schedule_tick,
-    do: Process.send_after(self(), :tick, Application.fetch_env!(:matara, :execution_sweep_ms))
-
-  defp retry_ms, do: Application.fetch_env!(:matara, :execution_wake_retry_ms)
-
-  defp reconcile(provider_id, state) do
-    live = state.workers |> Map.keys() |> MapSet.new()
-
-    Task.start(fn ->
-      destroy_unrecorded(provider_id)
-      unwanted(Map.new(Workbenches.list_for_provider(provider_id), &{to_string(&1.id), &1}), live)
-    end)
-  end
-
-  defp destroy_unrecorded(provider_id) do
-    with {:ok, listed} <- WorkbenchProviders.list_workbenches(Scope.system(), provider_id) do
-      recorded = Map.new(Workbenches.list_for_provider(provider_id), &{to_string(&1.id), true})
-
-      for workbench <- listed,
-          not is_map_key(recorded, workbench.id),
-          do: WorkbenchProviders.destroy_workbench(Scope.system(), provider_id, workbench.id)
-    end
-  end
-
-  defp unwanted(rows, live) do
-    idle = for {_id, row} <- rows, to_string(row.work_item_id) not in live, do: row
-    ids = Enum.map(idle, & &1.work_item_id)
-    states = Work.work_item_states(ids)
-
-    for row <- idle, state = states[row.work_item_id], state.state not in @running_states do
-      if WorkbenchProviders.destroy_workbench(Scope.system(), row.provider_id, to_string(row.id)) ==
-           :ok,
-         do: Workbenches.delete(row.id)
+      {:error, _reason} ->
+        if !resume?, do: Workbenches.delete(workbench.id)
+        later(work_item_id, "the worker of the Work Item could not be started", state)
     end
   end
 
@@ -271,28 +308,99 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   defp sweep_work_items(state) do
-    floor_ids = all_floor_ids(nil, [])
-
-    floor_ids
+    nil
+    |> floor_ids([])
     |> Enum.flat_map(&running_work_item_ids(&1, nil, []))
     |> Enum.reduce(state, &place/2)
   end
 
-  defp all_floor_ids(after_id, acc) do
-    {:ok, page} = Floors.list_all_floors(Scope.system(), page_params(after_id))
-    acc = acc ++ Enum.map(page.data, & &1.id)
-    if page.next_after, do: all_floor_ids(page.next_after, acc), else: acc
+  defp floor_ids(after_id, acc) do
+    case Floors.list_all_floors(Scope.system(), page_params(after_id)) do
+      {:ok, page} ->
+        acc = Enum.reduce(page.data, acc, &[&1.id | &2])
+        if page.next_after, do: floor_ids(page.next_after, acc), else: acc
+
+      {:error, _reason} ->
+        acc
+    end
   end
 
   defp running_work_item_ids(floor_id, after_id, acc) do
-    {:ok, page} = Work.list_work_item_states_on_floor(floor_id, [], page_params(after_id))
+    case Work.list_work_item_states_on_floor(floor_id, [], page_params(after_id)) do
+      {:ok, page} ->
+        acc =
+          Enum.reduce(page.data, acc, fn row, acc ->
+            if row.state in @running_states, do: [to_string(row.id) | acc], else: acc
+          end)
 
-    acc =
-      acc ++ for(row <- page.data, row.state in @running_states, do: to_string(row.id))
+        if page.next_after, do: running_work_item_ids(floor_id, page.next_after, acc), else: acc
 
-    if page.next_after, do: running_work_item_ids(floor_id, page.next_after, acc), else: acc
+      {:error, _reason} ->
+        acc
+    end
   end
 
   defp page_params(nil), do: %{"limit" => 100}
   defp page_params(after_id), do: %{"limit" => 100, "after" => to_string(after_id)}
+
+  defp reconcile_all(state), do: Enum.reduce(Map.keys(state.offers), state, &reconcile(&2, &1))
+
+  defp reconcile(state, provider_id) do
+    if MapSet.member?(state.reconciling, provider_id),
+      do: state,
+      else:
+        start_task(state, :list, provider_id, fn ->
+          WorkbenchProviders.list_workbenches(Scope.system(), provider_id)
+        end)
+  end
+
+  defp start_task(state, kind, provider_id, fun) do
+    task = Task.Supervisor.async_nolink(@tasks, fun)
+
+    %{
+      state
+      | tasks: Map.put(state.tasks, task.ref, {kind, provider_id}),
+        reconciling: MapSet.put(state.reconciling, provider_id)
+    }
+  end
+
+  defp finish_task(state, ref) do
+    {{_kind, provider_id}, tasks} = Map.pop(state.tasks, ref)
+    %{state | tasks: tasks, reconciling: MapSet.delete(state.reconciling, provider_id)}
+  end
+
+  defp task_result(:list, provider_id, {:ok, listed}, state) do
+    rows = Map.new(Workbenches.list_for_provider(provider_id), &{to_string(&1.id), &1})
+    strays = for workbench <- listed, not is_map_key(rows, workbench.id), do: {workbench.id, nil}
+
+    idle =
+      for {_id, row} <- rows,
+          not Map.has_key?(state.workers, to_string(row.work_item_id)),
+          wanted(to_string(row.work_item_id), state) == :unwanted,
+          do: {to_string(row.id), row.id}
+
+    case strays ++ idle do
+      [] ->
+        state
+
+      destroys ->
+        start_task(state, :destroy, provider_id, fn -> destroy_all(provider_id, destroys) end)
+    end
+  end
+
+  defp task_result(_kind, _provider_id, _result, state), do: state
+
+  defp destroy_all(provider_id, destroys) do
+    for {workbench_id, row_id} <- destroys do
+      with :ok <- WorkbenchProviders.destroy_workbench(Scope.system(), provider_id, workbench_id),
+           true <- row_id != nil,
+           do: Workbenches.delete(row_id)
+    end
+  end
+
+  defp schedule_tick,
+    do: Process.send_after(self(), :tick, Application.fetch_env!(:matara, :execution_sweep_ms))
+
+  defp retry_ms, do: Application.fetch_env!(:matara, :execution_wake_retry_ms)
+  defp backoff_ms, do: Application.fetch_env!(:matara, :execution_backoff_ms)
 end
