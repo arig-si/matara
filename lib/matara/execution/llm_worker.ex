@@ -927,7 +927,7 @@ defmodule Matara.Execution.LlmWorker do
     if key in Map.values(data.tools) do
       {data, []}
     else
-      handler = ToolHandler.handler(data.work_item_id, data.options.tools)
+      handler = ToolHandler.handler(data.work_item_id, data.options.mcp_server)
 
       task =
         Task.Supervisor.async_nolink(data.options.tasks, fn -> handler.("mcp/message", params) end)

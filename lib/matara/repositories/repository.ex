@@ -1,6 +1,7 @@
 defmodule Matara.Repositories.Repository do
   @moduledoc false
   use Matara.Schema
+  use Matara.OpenApi
 
   import Ecto.Changeset
 
@@ -16,6 +17,18 @@ defmodule Matara.Repositories.Repository do
     field :name, :string
     field :deliverable, :boolean, default: false
   end
+
+  open_api_property(key: :id, schema: uuid())
+  open_api_property(key: :work_order_id, schema: id("wo"))
+  open_api_property(key: :name, schema: %{text(63) | pattern: "^[A-Za-z0-9][A-Za-z0-9_-]*$"})
+  open_api_property(key: :deliverable, schema: boolean())
+
+  open_api_schema(
+    title: "Repository",
+    description: "An empty-at-first git Repository of a Work Order.",
+    properties: [:id, :work_order_id, :name, :deliverable],
+    required: [:id, :work_order_id, :name, :deliverable]
+  )
 
   def name_format, do: @name
 

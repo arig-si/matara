@@ -28,7 +28,7 @@ defmodule Matara.Execution.Options do
     :workers,
     :dispatcher,
     :waiting,
-    :tools,
+    :mcp_server,
     :timings,
     callers: [],
     dispatcher?: true,
@@ -45,7 +45,7 @@ defmodule Matara.Execution.Options do
       workers: Matara.Execution.WorkerSupervisor,
       dispatcher: Matara.Execution.Dispatcher,
       waiting: :execution_waiting,
-      tools: Application.fetch_env!(:matara, :execution_tools),
+      mcp_server: Application.fetch_env!(:matara, :execution_mcp_server),
       timings: timings_from_env()
     }
 
@@ -63,7 +63,7 @@ defmodule Matara.Execution.Options do
       workers: name.(:workers),
       dispatcher: name.(:dispatcher),
       waiting: name.(:waiting),
-      tools: Application.fetch_env!(:matara, :execution_tools),
+      mcp_server: Application.fetch_env!(:matara, :execution_mcp_server),
       timings: timings_from_env()
     }
 

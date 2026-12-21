@@ -761,20 +761,15 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
       {:ok, _, _version} = report_spend(ctx.supplier, ctx.root, %{"amount_nano" => 5})
 
-      assert {:ok, %{allocation: allocation}} = Work.fetch_budget(ctx.supplier, ctx.root)
+      assert {:ok, allocation} = Work.fetch_budget(ctx.supplier, ctx.root)
 
-      assert allocation == %{
-               budget_nano: 100,
-               spent_nano: 20,
-               held_nano: 45,
-               unallocated_nano: 35
-             }
+      assert %{budget_nano: 100, spent_nano: 20, held_nano: 45, unallocated_nano: 35} = allocation
     end
 
     test "leaves out what an ended child held", ctx do
       {:ok, _, _version} = cancel_work_item(ctx.supplier, ctx.wrapping, %{"reason" => "No"})
 
-      assert {:ok, %{allocation: %{held_nano: 40, unallocated_nano: 60}}} =
+      assert {:ok, %{held_nano: 40, unallocated_nano: 60}} =
                Work.fetch_budget(ctx.supplier, ctx.root)
     end
 
@@ -782,34 +777,23 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       {:ok, _, _version} =
         report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 50})
 
-      assert {:ok, %{allocation: %{spent_nano: 50, held_nano: 20, unallocated_nano: 30}}} =
+      assert {:ok, %{spent_nano: 50, held_nano: 20, unallocated_nano: 30}} =
                Work.fetch_budget(ctx.supplier, ctx.root)
     end
 
-    test "gives the allocation and each child with its supplier", ctx do
+    test "gives the allocation and each child", ctx do
       {:ok, _, _version} =
         report_spend(ctx.packing_supplier, ctx.packing, %{"amount_nano" => 15})
 
       {:ok, _, _version} =
         commit_work_item(ctx.packing_supplier, ctx.packing, %{"understanding" => "Ok"})
 
-      assert {:ok, %{allocation: allocation, children: [packing, wrapping]}} =
+      assert {:ok, %{children: [packing, wrapping]} = allocation} =
                Work.fetch_budget(ctx.supplier, ctx.root)
 
-      assert allocation == %{
-               budget_nano: 100,
-               spent_nano: 15,
-               held_nano: 45,
-               unallocated_nano: 40
-             }
+      assert %{budget_nano: 100, spent_nano: 15, held_nano: 45, unallocated_nano: 40} = allocation
 
-      assert %{
-               title: "Packing",
-               budget_nano: 40,
-               spent_nano: 15,
-               state: "in_work",
-               supplier: "packer"
-             } = packing
+      assert %{title: "Packing", budget_nano: 40, spent_nano: 15, state: "in_work"} = packing
 
       assert to_string(packing.id) == ctx.packing
       assert %{title: "Wrapping", state: "in_handoff", spent_nano: 0} = wrapping

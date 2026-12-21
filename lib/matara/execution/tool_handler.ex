@@ -6,7 +6,7 @@ defmodule Matara.Execution.ToolHandler do
 
   @server "matara"
 
-  def handler(work_item_id, tools) do
+  def handler(work_item_id, mcp_server) do
     scope = WorkerScope.scope(work_item_id)
 
     fn
@@ -24,16 +24,27 @@ defmodule Matara.Execution.ToolHandler do
           }
         })
 
-      "mcp/message", %{"serverId" => @server, "method" => "tools/list"} ->
-        reply(%{ttlMs: 0, cacheScope: "private", tools: Enum.map(tools.list(), &describe/1)})
+      "mcp/message", %{"serverId" => @server, "method" => "tools/list"} = params ->
+        case mcp_server.handle_request(scope, request(params)) do
+          {:ok, result} -> reply(Map.merge(%{ttlMs: 0, cacheScope: "private"}, result))
+          {:error, code, message} -> {:error, code, message}
+        end
 
       "mcp/message",
-      %{"serverId" => @server, "method" => "tools/call", "params" => %{"name" => name} = params}
+      %{"serverId" => @server, "method" => "tools/call", "params" => %{"name" => name} = call}
       when is_binary(name) ->
-        case Map.get(params, "arguments") do
-          arguments when is_map(arguments) -> reply(call(tools, name, scope, arguments))
-          nil -> reply(call(tools, name, scope, %{}))
-          _other -> {:error, -32_602, "arguments must be an object"}
+        case Map.get(call, "arguments") do
+          arguments when is_map(arguments) or is_nil(arguments) ->
+            case mcp_server.handle_request(
+                   scope,
+                   request(%{"method" => "tools/call", "params" => call})
+                 ) do
+              {:ok, result} -> reply(result)
+              {:error, code, message} -> {:error, code, message}
+            end
+
+          _other ->
+            {:error, -32_602, "arguments must be an object"}
         end
 
       "session/request_permission", params ->
@@ -44,18 +55,7 @@ defmodule Matara.Execution.ToolHandler do
     end
   end
 
-  defp describe({name, description, schema}),
-    do: %{name: name, description: description, inputSchema: schema}
-
-  defp call(tools, name, scope, arguments) do
-    case tools.call(name, scope, arguments) do
-      {:ok, text} -> %{content: [%{type: "text", text: text}]}
-      {:error, reason} -> %{isError: true, content: [%{type: "text", text: message(reason)}]}
-    end
-  end
-
-  defp message(reason) when is_binary(reason), do: reason
-  defp message(reason), do: "The tool failed: #{inspect(reason)}"
+  defp request(params), do: Map.take(params, ["method", "params"])
 
   defp reply(result), do: {:mcp, Map.put(result, :resultType, "complete")}
 end

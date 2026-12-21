@@ -19,6 +19,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   alias Matara.Work.UseCases
   alias Matara.Work.Views
   alias Matara.Work.Worker
+  alias Matara.Work.WorkItemAllocation
   alias Matara.Work.WorkOrder
   alias Matara.Work.WorkOrder.Params
 
@@ -57,38 +58,22 @@ defmodule Matara.Work.UseCases.WorkItems do
          do: {:ok, budget(item)}
   end
 
-  defp allocation(item) do
+  defp budget(item) do
+    children = Repo.all(from(child in Queries.WorkItems.children(item.id), order_by: child.id))
+
     held =
-      from(child in Queries.WorkItems.children(item.id),
-        where: is_nil(child.ended_at),
-        select: {child.budget_nano, child.spent_nano}
-      )
-      |> Repo.all()
-      |> Enum.map(fn {budget, spent} -> max(0, budget - spent) end)
+      children
+      |> Enum.reject(& &1.ended_at)
+      |> Enum.map(&max(0, &1.budget_nano - &1.spent_nano))
       |> Enum.sum()
 
-    %{
+    %WorkItemAllocation{
       budget_nano: item.budget_nano,
       spent_nano: item.spent_nano,
       held_nano: held,
-      unallocated_nano: item.budget_nano - item.spent_nano - held
+      unallocated_nano: item.budget_nano - item.spent_nano - held,
+      children: children
     }
-  end
-
-  defp budget(item) do
-    names = UseCases.WorkOrders.station_names(item.work_order_id)
-
-    children =
-      from(child in Queries.WorkItems.children(item.id),
-        order_by: child.id,
-        select: {child.station_id, map(child, [:id, :title, :budget_nano, :spent_nano, :state])}
-      )
-      |> Repo.all()
-      |> Enum.map(fn {station_id, child} ->
-        Map.put(child, :supplier, Map.fetch!(names, station_id))
-      end)
-
-    %{allocation: allocation(item), children: children}
   end
 
   def ended_by(%type{} = event) when type in [WorkItemAccepted, WorkItemCancelled] do

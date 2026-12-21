@@ -45,7 +45,8 @@ defmodule Matara.Work.UseCases.WorkerViews do
            unread: unread_count(item.id),
            station: config.station,
            profile: config.profile,
-           stations: with_load(config.stations)
+           stations:
+             Enum.map(config.stations, &Map.take(&1, [:id, :name, :title, :job, :profiles]))
          },
          customer(item)
        )}
@@ -97,27 +98,6 @@ defmodule Matara.Work.UseCases.WorkerViews do
     Enum.map(rows, fn
       %{file_sha256: nil} = row -> %{label: row.label, url: row.url}
       row -> %{label: row.label, file: Map.fetch!(files, row.file_sha256)}
-    end)
-  end
-
-  defp with_load([]), do: []
-
-  defp with_load(stations) do
-    ids = Enum.map(stations, & &1.id)
-
-    loads =
-      from(item in Views.WorkItem,
-        where: item.station_id in ^ids and item.state == "in_work",
-        group_by: item.station_id,
-        select: {item.station_id, count()}
-      )
-      |> Repo.all()
-      |> Map.new()
-
-    Enum.map(stations, fn station ->
-      station
-      |> Map.take([:name, :title, :job, :profiles])
-      |> Map.put(:load, Map.get(loads, station.id, 0))
     end)
   end
 

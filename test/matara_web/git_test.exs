@@ -107,18 +107,17 @@ defmodule MataraWeb.GitTest do
       text
     end
 
-    created = call.("create_repository", %{"name" => "app"})
-    listed = call.("repositories", %{})
+    assert %{"clone_url" => created_url} =
+             JSON.decode!(call.("create_repository", %{"name" => "app"}))
 
-    for response <- [created, listed] do
-      assert response =~ "Clone URL: #{runner_url}#{path}"
-      assert response =~ "Use the clone address only for your own Git operations."
-      assert response =~ "Keep it out of results and answers."
-      assert response =~ "download deliverable repositories"
-    end
+    assert %{"data" => [%{"clone_url" => listed_url}]} = JSON.decode!(call.("repositories", %{}))
+    assert created_url == runner_url <> path
+    assert listed_url == runner_url <> path
 
     Application.delete_env(:matara, :runner_url)
-    assert call.("repositories", %{}) =~ "Clone URL: #{public_url}#{path}"
+
+    assert %{"data" => [%{"clone_url" => public}]} = JSON.decode!(call.("repositories", %{}))
+    assert public == public_url <> path
 
     call.("commit_work_item", %{"understanding" => "Ready"})
     authored_result = "Cloned from #{runner_url}#{path}"

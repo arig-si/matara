@@ -3,9 +3,10 @@ defmodule Matara.Acceptance.AllocationTest do
 
   import Matara.AcceptanceFixtures
 
+  alias Anubis.Server.Frame
   alias Matara.CrossContext
   alias Matara.Work
-  alias MataraWeb.WorkItemMcp.Allocation
+  alias MataraWeb.WorkItemMcp.Tools.CreateWorkItem
 
   test "creation and increases share the parent's remaining budget, and cancellation releases it" do
     {user, owner} = owner_fixture()
@@ -52,31 +53,42 @@ defmodule Matara.Acceptance.AllocationTest do
 
     assert {:ok,
             %{
-              allocation: %{
-                budget_nano: 10_000_000_000,
-                spent_nano: 1_000_000_000,
-                held_nano: 6_000_000_000,
-                unallocated_nano: 3_000_000_000
-              }
+              budget_nano: 10_000_000_000,
+              spent_nano: 1_000_000_000,
+              held_nano: 6_000_000_000,
+              unallocated_nano: 3_000_000_000
             }} = Work.fetch_budget(scope, root)
 
-    args = %{"supplier" => "build", "title" => "Second", "request" => "Build", "acceptance" => ""}
+    args = %{
+      "supplier" => "build",
+      "title" => "Second",
+      "request" => "Build",
+      "acceptance" => "",
+      "budget_nano" => 4_000_000_000
+    }
 
     refusal =
       "of $4.00 is more than your unallocated budget of $3.00 " <>
         "(budget $10.00, spent $1.00, held by your open items $6.00)"
 
-    assert {:error, {:rule, "budget " <> ^refusal}} =
-             Allocation.call("create_work_item", scope, Map.put(args, "budget", Decimal.new("4")))
+    assert %{isError: true, structured_content: %{code: :rule, message: "budget " <> ^refusal}} =
+             create_work_item(scope, args)
 
     assert {:error, {:rule, "amount " <> ^refusal}} =
              act(scope, child, "change_budget", %{"delta_nano" => 4_000_000_000})
 
     assert {:ok, %{state: "cancelled"}} = act(scope, child, "cancel", %{})
 
-    assert {:ok, message} =
-             Allocation.call("create_work_item", scope, Map.put(args, "budget", "4"))
+    assert %{isError: false, structured_content: %{"budget_nano" => 4_000_000_000}} =
+             create_work_item(scope, args)
+  end
 
-    assert message =~ "with budget $4.00 and profile none"
+  defp create_work_item(scope, args) do
+    assert {:ok, params} = CreateWorkItem.mcp_schema(args)
+
+    assert {:reply, response, _frame} =
+             CreateWorkItem.execute(params, Frame.new(%{current_scope: scope}))
+
+    response
   end
 end

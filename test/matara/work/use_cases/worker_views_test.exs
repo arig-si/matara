@@ -115,7 +115,8 @@ defmodule Matara.Work.UseCases.WorkerViewsTest do
       assert view.submitted_by == %{kind: "user", id: ctx.member.subject_id}
       assert view.station.name == "lead"
       assert is_integer(view.handoff_rounds)
-      assert [%{name: "packer", load: 1}] = view.stations
+      assert [%{name: "packer"} = station] = view.stations
+      refute Map.has_key?(station, :load)
     end
 
     test "names the customer Station of a child Work Item", ctx do

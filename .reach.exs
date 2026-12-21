@@ -61,7 +61,11 @@
       "Matara.Files.Policy"
     ],
     files_app: ["Matara.Files"],
-    repositories_domain: ["Matara.Repositories.Repository"],
+    repositories_domain: [
+      "Matara.Repositories.Repository",
+      "Matara.OpenApiSchema.RepositoryRequest",
+      "Matara.OpenApiSchema.RepositoryResponse"
+    ],
     repositories_app: [
       "Matara.Repositories",
       "Matara.Repositories.GitStorage",
@@ -164,6 +168,7 @@
       "Matara.Work.Events.*",
       "Matara.Work.Codec",
       "Matara.Work.WorkItemState",
+      "Matara.Work.WorkItemAllocation",
       "Matara.Work.InboxMessages",
       "Matara.Work.Policy",
       "Matara.Work.Text",
@@ -189,7 +194,9 @@
       "Matara.OpenApiSchema.WorkOrderHistoryEntryRequest",
       "Matara.OpenApiSchema.WorkOrderHistoryEntryResponse",
       "Matara.OpenApiSchema.BlockerRequest",
-      "Matara.OpenApiSchema.BlockerResponse"
+      "Matara.OpenApiSchema.BlockerResponse",
+      "Matara.OpenApiSchema.WorkItemAllocationRequest",
+      "Matara.OpenApiSchema.WorkItemAllocationResponse"
     ],
     work_app: [
       "Matara.Work",
@@ -265,7 +272,7 @@
       "Matara.Execution.Spend",
       "Matara.Execution.Telemetry",
       "Matara.Execution.WorkItemEvents",
-      "Matara.Execution.Tools",
+      "Matara.Execution.McpServer",
       "Matara.Execution.Workbenches",
       "Matara.Execution.WorkerScope",
       "Matara.Execution.EventHandlers.*"
@@ -421,6 +428,7 @@
         :access_app,
         :accounts_domain,
         :accounts_app,
+        :repositories_domain,
         :repositories_app,
         :extensions_domain,
         :extensions_app,
@@ -516,6 +524,7 @@
          "Matara.Work.Events.*",
          "Matara.Work.Codec",
          "Matara.Work.WorkItemState",
+         "Matara.Work.WorkItemAllocation",
          "Matara.Work.InboxMessages",
          "Matara.Work.Policy",
          "Matara.Work.Text",
@@ -540,6 +549,7 @@
        ]},
       {"Matara.*.Projections.*", ["Matara.*.UseCases.*", "Matara.EventStore.*"]},
       {"MataraWeb.CustomerMcp.*", ["MataraWeb.Rest.*"]},
+      {"MataraWeb.WorkItemMcp.*", ["MataraWeb.Rest.*"]},
       {["MataraWeb", "MataraWeb.*", "Matara.CrossContext", "Matara.CrossContext.*"],
        [
          "Matara.Access.*.*",
