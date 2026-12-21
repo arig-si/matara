@@ -55,6 +55,8 @@ defmodule Matara.Floors.UseCases.Floors do
     end
   end
 
+  def fetch_floor(%Scope{}, id), do: Repo.fetch(Queries.Floors.floors(), id)
+
   def get_floor!(scope, id),
     do: Queries.Floors.floors() |> Queries.Floors.readable_by(scope) |> Repo.get!(id)
 

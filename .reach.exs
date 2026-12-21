@@ -107,6 +107,10 @@
       "Matara.OpenApiSchema.RevisionResponse",
       "Matara.OpenApiSchema.StationRequest",
       "Matara.OpenApiSchema.StationResponse",
+      "Matara.OpenApiSchema.HandoffDestinationRequest",
+      "Matara.OpenApiSchema.HandoffDestinationResponse",
+      "Matara.OpenApiSchema.RuntimeStationRequest",
+      "Matara.OpenApiSchema.RuntimeStationResponse",
       "Matara.OpenApiSchema.SecretReferenceStatusRequest",
       "Matara.OpenApiSchema.SecretReferenceStatusResponse",
       "Matara.OpenApiSchema.StationSetupRequest",
@@ -178,7 +182,9 @@
       "Matara.OpenApiSchema.ApprovalHistoryEntryRequest",
       "Matara.OpenApiSchema.ApprovalHistoryEntryResponse",
       "Matara.OpenApiSchema.CurrentRunRequest",
-      "Matara.OpenApiSchema.CurrentRunResponse"
+      "Matara.OpenApiSchema.CurrentRunResponse",
+      "Matara.OpenApiSchema.RunRequest",
+      "Matara.OpenApiSchema.RunResponse"
     ],
     runtime_app: [
       "Matara.Runtime",

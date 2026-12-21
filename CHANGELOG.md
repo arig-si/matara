@@ -31,6 +31,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Let the Runtime and the Runner read each context's own shapes (#372)
 - Make every Customer MCP tool an Anubis component (#370)
 - Keep the Customer MCP from calling MataraWeb.Rest (#368)
 - Give Asks, history and Runner reports the wire their contexts declare (#363)

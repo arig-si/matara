@@ -9,6 +9,7 @@ defmodule Matara.Runtime.RunsTest do
   alias Matara.EventStore
   alias Matara.Revisions
   alias Matara.Runtime
+  alias Matara.Runtime.Views.Run
   alias Matara.Work
   alias Matara.Work.Projections
 
@@ -159,11 +160,8 @@ defmodule Matara.Runtime.RunsTest do
 
     assert runs |> Map.keys() |> Enum.sort() == Enum.sort([ctx.root, ctx.child, ctx.grandchild])
 
-    assert %{
-             supplying_station_id: station_id,
-             station_name: "packer",
-             profile: _profile,
-             image: nil,
+    assert %Run{
+             station_id: station_id,
              desired_state: %{"value" => "running", "run" => 0, "since" => since},
              state: %{"value" => "running", "run" => 0}
            } = runs[ctx.child]

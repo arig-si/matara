@@ -24,6 +24,7 @@ defmodule Matara.Revisions.Station do
     field :extensions, ExtensionData, default: %{}
     field :setup, :string, redact: true
     embeds_many :profiles, Profile, on_replace: :delete
+    field :mcp_server_names, {:array, :string}, virtual: true
   end
 
   @headers %Schema{
@@ -77,6 +78,7 @@ defmodule Matara.Revisions.Station do
   )
 
   open_api_property(key: :profiles, schema: array(Matara.OpenApiSchema.ProfileResponse))
+  open_api_property(key: :mcp_server_names, schema: array(key()))
 
   @fields ~w(id revision_id group_id name title job prompt position skills mcp_servers extensions
              setup profiles)a
@@ -87,6 +89,27 @@ defmodule Matara.Revisions.Station do
     properties: @fields,
     required: @fields -- [:prompt]
   )
+
+  @runtime_fields @fields -- [:mcp_servers]
+
+  open_api_schema(
+    title: "RuntimeStation",
+    description: "A Station as the Runtime sees it: its MCP servers by name only.",
+    properties: @runtime_fields ++ [:mcp_server_names],
+    required: (@runtime_fields -- [:prompt]) ++ [:mcp_server_names]
+  )
+
+  @destination_fields ~w(id name title job profiles)a
+
+  open_api_schema(
+    title: "HandoffDestination",
+    description: "A Station a Worker can hand off to, without its configuration.",
+    properties: @destination_fields,
+    required: @destination_fields
+  )
+
+  def with_mcp_server_names(%__MODULE__{} = station),
+    do: %{station | mcp_server_names: Enum.map(station.mcp_servers, & &1["name"])}
 
   def changeset(station, attrs) do
     changeset =
