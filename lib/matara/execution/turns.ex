@@ -6,18 +6,18 @@ defmodule Matara.Execution.Turns do
   @running_states ~w(in_handoff in_work)
   @retries 3
 
-  def idle?(%{ready?: ready?, turn: turn}), do: ready? and turn == :idle
+  def idle?(%{record: %{phase: phase}, turn: turn}), do: phase == :ready and turn == :idle
+  def idle?(%{record: nil}), do: false
 
   def next(run, {:ok, wake}), do: after_wake(run, wake)
 
-  def next(_run, {:error, reason}),
-    do: {:fail, "The Work Item could not be read: #{inspect(reason)}"}
+  def next(_run, {:error, _reason}), do: :read_failed
 
   defp after_wake(_run, %{ended: true}), do: :done
 
   defp after_wake(run, %{state: state, unread: unread}) when state in @running_states do
     cond do
-      run.intro != nil -> :introduce
+      run.record.intro != nil -> :introduce
       is_integer(unread) and unread > 0 -> {:prompt, Prompts.wake(unread)}
       true -> :idle
     end

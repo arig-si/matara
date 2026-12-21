@@ -24,7 +24,6 @@ defmodule Matara.Execution.Workbenches do
       )
 
   def delete(workbench_id) do
-    Matara.Execution.Conversations.delete(workbench_id)
     Repo.delete_all(from(workbench in Workbench, where: workbench.id == ^workbench_id))
   end
 

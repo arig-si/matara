@@ -8,7 +8,9 @@ defmodule Matara.Execution.WorkbenchesTest do
 
   alias Matara.Access.Scope
   alias Matara.Execution
+  alias Matara.Execution.Conversations
   alias Matara.Execution.Dispatcher
+  alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkerScope
   alias Matara.Work
   alias Matara.WorkSubscribers
@@ -135,5 +137,26 @@ defmodule Matara.Execution.WorkbenchesTest do
 
     assert {:ok, "every offer that carries the required labels is full"} =
              Execution.explain_wait(@owner, second, ctx.options)
+  end
+
+  test "deleting a Workbench deletes its conversation and messages", ctx do
+    id = work_item(ctx.provider)
+    wb = Matara.Ids.new_workbench_id()
+
+    {:ok, _} =
+      Workbenches.insert(
+        id: wb,
+        work_item_id: TypeID.from_string!(id),
+        provider_id: ctx.provider.id,
+        offer: "general",
+        state: :ready
+      )
+
+    Conversations.insert(to_string(wb), id)
+    assert Conversations.fetch(to_string(wb))
+
+    Workbenches.delete(wb)
+
+    assert Conversations.fetch(to_string(wb)) == nil
   end
 end

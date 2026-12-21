@@ -37,7 +37,7 @@ defmodule Matara.Execution.Dispatcher do
       attempts: %{},
       reconciling: %{},
       again: MapSet.new(),
-      releasing: MapSet.new(),
+      releasing: %{},
       closed: %{},
       sweeping: nil,
       settlers: []
@@ -97,10 +97,10 @@ defmodule Matara.Execution.Dispatcher do
   def handle_call(:sweep, from, state),
     do: {:noreply, %{state | settlers: [from | state.settlers]} |> start_sweep() |> release()}
 
-  def handle_call({:hold, work_item_id}, _from, state) do
+  def handle_call({:hold, work_item_id}, {pid, _tag}, state) do
     if Registry.lookup(state.options.registry, work_item_id) == [] and
-         not MapSet.member?(state.releasing, work_item_id) do
-      {:reply, :ok, %{state | releasing: MapSet.put(state.releasing, work_item_id)}}
+         not is_map_key(state.releasing, work_item_id) and reconciling?(state, pid) do
+      {:reply, :ok, %{state | releasing: Map.put(state.releasing, work_item_id, pid)}}
     else
       {:reply, :busy, state}
     end
@@ -114,7 +114,7 @@ defmodule Matara.Execution.Dispatcher do
     do: {:noreply, state |> prepare(work_item_id) |> release()}
 
   def handle_cast({:release, work_item_id}, state) do
-    state = %{state | releasing: MapSet.delete(state.releasing, work_item_id)}
+    state = %{state | releasing: Map.delete(state.releasing, work_item_id)}
     {:noreply, state |> prepare(work_item_id) |> release()}
   end
 
@@ -194,8 +194,9 @@ defmodule Matara.Execution.Dispatcher do
   def handle_info({ref, _result}, %State{reconciling: reconciling} = state)
       when is_map_key(reconciling, ref) do
     Process.demonitor(ref, [:flush])
-    Telemetry.dispatcher(state.options, :reconciled, %{provider_id: reconciling[ref]})
-    {:noreply, release(%{state | reconciling: Map.delete(reconciling, ref)})}
+    {provider_id, pid} = reconciling[ref]
+    Telemetry.dispatcher(state.options, :reconciled, %{provider_id: provider_id})
+    {:noreply, state |> reconciled(ref, pid) |> release()}
   end
 
   def handle_info({:DOWN, ref, :process, _pid, reason}, %State{preparing: preparing} = state)
@@ -211,9 +212,8 @@ defmodule Matara.Execution.Dispatcher do
     {:noreply, release(%{state | sweeping: nil})}
   end
 
-  def handle_info({:DOWN, ref, :process, _pid, _reason}, %State{reconciling: rec} = state)
-      when is_map_key(rec, ref),
-      do: {:noreply, release(%{state | reconciling: Map.delete(rec, ref)})}
+  def handle_info({:DOWN, ref, :process, pid, _reason}, %State{reconciling: rec} = state)
+      when is_map_key(rec, ref), do: {:noreply, state |> reconciled(ref, pid) |> release()}
 
   def handle_info({:DOWN, ref, :process, _pid, reason}, %State{monitors: monitors} = state)
       when is_map_key(monitors, ref) do
@@ -330,7 +330,7 @@ defmodule Matara.Execution.Dispatcher do
       Registry.lookup(state.options.registry, work_item_id) != [] ->
         state
 
-      MapSet.member?(state.releasing, work_item_id) ->
+      is_map_key(state.releasing, work_item_id) ->
         later(state, work_item_id, "its Workbench is being released")
 
       true ->
@@ -440,6 +440,22 @@ defmodule Matara.Execution.Dispatcher do
     Enum.reduce(ready, state, &prepare(&2, &1))
   end
 
+  defp reconciling?(state, pid),
+    do: Enum.any?(state.reconciling, fn {_ref, {_provider_id, task_pid}} -> task_pid == pid end)
+
+  defp reconciled(state, ref, pid) do
+    {held, releasing} =
+      Enum.split_with(state.releasing, fn {_id, task_pid} -> task_pid == pid end)
+
+    state = %{
+      state
+      | reconciling: Map.delete(state.reconciling, ref),
+        releasing: Map.new(releasing)
+    }
+
+    Enum.reduce(held, state, fn {work_item_id, _pid}, state -> prepare(state, work_item_id) end)
+  end
+
   defp closed(state, work_item_id),
     do: %{
       state
@@ -485,7 +501,7 @@ defmodule Matara.Execution.Dispatcher do
   defp reconcile_all(state), do: Enum.reduce(Map.keys(state.offers), state, &reconcile(&2, &1))
 
   defp reconcile(state, provider_id) do
-    if provider_id in Map.values(state.reconciling) do
+    if Enum.any?(state.reconciling, fn {_ref, {id, _pid}} -> id == provider_id end) do
       state
     else
       options = state.options
@@ -493,7 +509,7 @@ defmodule Matara.Execution.Dispatcher do
       task =
         Task.Supervisor.async_nolink(options.tasks, fn -> Reconcile.run(options, provider_id) end)
 
-      %{state | reconciling: Map.put(state.reconciling, task.ref, provider_id)}
+      %{state | reconciling: Map.put(state.reconciling, task.ref, {provider_id, task.pid})}
     end
   end
 
