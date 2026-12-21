@@ -123,10 +123,14 @@ defmodule Matara.Execution.ReviewTest do
 
     old = worker(ctx, run.id)
     drain(run.id)
+    watch([:turn, :stop], %{work_item_id: run.id})
     GenServer.stop(old, :boom)
     ScriptedAgent.release(run.agent, :error)
 
     await_replacement(run.id)
+
+    assert_receive {:telemetry, [:turn, :stop], _, %{outcome: :failed, cause: {:rpc, _, _}}},
+                   3_000
 
     await(fn ->
       match?({:ok, %{retries: retries}} when retries > 0, LlmWorker.status(ctx.options, run.id))

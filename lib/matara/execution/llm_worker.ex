@@ -593,6 +593,9 @@ defmodule Matara.Execution.LlmWorker do
     }
   end
 
+  defp cause(:ok), do: nil
+  defp cause({:failed, cause}), do: cause
+
   defp stop_turn_span(%Data{turn_span: nil} = data, _outcome), do: data
 
   defp stop_turn_span(%Data{turn_span: span} = data, outcome) do
@@ -607,7 +610,8 @@ defmodule Matara.Execution.LlmWorker do
         harness: data.harness,
         model: data.settings["model"],
         intro?: span.intro?,
-        outcome: if(outcome == :ok, do: :ok, else: :failed)
+        outcome: if(outcome == :ok, do: :ok, else: :failed),
+        cause: cause(outcome)
       }
     )
 
