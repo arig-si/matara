@@ -8,6 +8,7 @@ defmodule MataraWeb.Rest.Controller do
   import Plug.Conn
 
   alias MataraWeb.Rest.Errors
+  alias MataraWeb.Rest.ViewHelpers
 
   defmacro __using__(_opts) do
     quote do
@@ -17,6 +18,7 @@ defmodule MataraWeb.Rest.Controller do
         only: [
           respond: 2,
           respond: 3,
+          respond: 4,
           page_params: 1,
           require_json_object: 2,
           with_private_body: 2
@@ -41,6 +43,14 @@ defmodule MataraWeb.Rest.Controller do
   def respond(conn, {:ok, %{data: _, next_after: _} = page}, :ok), do: json(conn, page)
   def respond(conn, {:ok, data}, status), do: conn |> put_status(status) |> json(%{data: data})
   def respond(_conn, {:error, _} = error, _status), do: error
+
+  def respond(conn, {:ok, %{data: _, next_after: _} = page}, :ok, response),
+    do: json(conn, ViewHelpers.as_page(page, response))
+
+  def respond(conn, {:ok, entity}, status, response),
+    do: conn |> put_status(status) |> json(ViewHelpers.as_data(entity, response))
+
+  def respond(_conn, {:error, _} = error, _status, _response), do: error
 
   def page_params(params), do: Map.take(params, ["after", "limit"])
 

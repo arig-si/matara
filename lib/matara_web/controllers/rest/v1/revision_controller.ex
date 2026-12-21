@@ -3,27 +3,43 @@ defmodule MataraWeb.Rest.V1.RevisionController do
 
   import MataraWeb.Rest.Schemas, only: [ref: 1]
 
+  alias Matara.OpenApiSchema.RevisionResponse
+  alias Matara.OpenApiSchema.SecretReferenceStatusResponse
   alias Matara.Revisions
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
 
+  @settings [:runtime, :handoff_rounds, :load_on_start]
+
   plug :require_json_object
 
   def index(conn, scope, %{id: id} = params),
-    do: respond(conn, Revisions.list_revisions(scope, id, page_params(params)))
+    do:
+      respond(
+        conn,
+        Revisions.list_revisions(scope, id, page_params(params)),
+        :ok,
+        RevisionResponse
+      )
 
   def update(conn, scope, %{id: id}) do
     revision = Revisions.get_revision!(scope, id)
 
     with {:ok, revision} <- Revisions.update_revision(scope, revision, conn.body_params),
-         do: render(conn, :show, revision: revision)
+         do: respond(conn, {:ok, revision}, :ok, RevisionResponse)
   end
 
   def fork(conn, scope, %{id: id}),
-    do: respond(conn, Revisions.fork_revision(scope, id), :created)
+    do: respond(conn, Revisions.fork_revision(scope, id), :created, RevisionResponse)
 
   def secret_references(conn, scope, %{id: id} = params),
-    do: respond(conn, Revisions.list_secret_references(scope, id, page_params(params)))
+    do:
+      respond(
+        conn,
+        Revisions.list_secret_references(scope, id, page_params(params)),
+        :ok,
+        SecretReferenceStatusResponse
+      )
 
   def extension_references(conn, scope, %{id: id} = params),
     do: respond(conn, Revisions.list_extension_references(scope, id, page_params(params)))
@@ -35,7 +51,7 @@ defmodule MataraWeb.Rest.V1.RevisionController do
       :update_revision,
       "Revision",
       [:id],
-      Schemas.object(Schemas.revision_fields(), []),
+      Schemas.object(Map.take(RevisionResponse.schema().properties, @settings), []),
       description: "Updates settings on an editable Revision. Runtime is replaced whole."
     )
   end

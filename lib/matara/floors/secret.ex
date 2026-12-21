@@ -1,6 +1,6 @@
 defmodule Matara.Floors.Secret do
   @moduledoc false
-  use Ecto.Schema
+  use Matara.OpenApi
 
   alias Matara.Configuration
   alias Matara.Input
@@ -14,6 +14,16 @@ defmodule Matara.Floors.Secret do
     field :ciphertext, :binary, redact: true
     field :last_set_at, :utc_datetime_usec
   end
+
+  open_api_property(key: :name, schema: key())
+  open_api_property(key: :last_set_at, schema: timestamp())
+
+  open_api_schema(
+    title: "FloorSecret",
+    description: "A secret stored on a Floor. Its value is never shown.",
+    properties: [:name, :last_set_at],
+    required: [:name, :last_set_at]
+  )
 
   def referenced_names(headers),
     do: headers |> Enum.flat_map(&header_reference/1) |> Enum.uniq() |> Enum.sort()
