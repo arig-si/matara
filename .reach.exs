@@ -267,7 +267,7 @@
         :files_app,
         :repositories_domain
       ],
-      extensions_domain: [:access_domain],
+      extensions_domain: [:shared_domain, :access_domain],
       extensions_app: [:infrastructure, :extensions_domain],
       floors_domain: [:shared_domain, :access_domain],
       floors_app: [:shared_domain, :infrastructure, :access_domain, :files_app, :floors_domain],
