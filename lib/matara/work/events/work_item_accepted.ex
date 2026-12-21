@@ -12,5 +12,6 @@ defmodule Matara.Work.Events.WorkItemAccepted do
     field :accepted_by_user_id, Ecto.UUID
     field :accepted_by_station_id, Ecto.UUID
     field :state, Ecto.Enum, values: WorkItemState.values()
+    field :accepted_at, :utc_datetime_usec
   end
 end

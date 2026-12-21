@@ -13,6 +13,7 @@ defmodule Matara.Work.Events.WorkItemReturned do
     field :result_text_id, Ecto.UUID
     field :attempt, :integer
     field :state, Ecto.Enum, values: WorkItemState.values()
+    field :returned_at, :utc_datetime_usec
     embeds_many :attachments, Attachment
     embeds_many :bundles, Attachment
   end

@@ -11,5 +11,6 @@ defmodule Matara.Work.Events.WorkItemPaused do
     field :spent_nano, :integer
     field :budget_nano, :integer
     field :state, Ecto.Enum, values: WorkItemState.values()
+    field :paused_at, :utc_datetime_usec
   end
 end

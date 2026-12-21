@@ -13,5 +13,6 @@ defmodule Matara.Work.Events.WorkItemPushedBack do
     field :round, :integer
     field :rounds, :integer
     field :state, Ecto.Enum, values: WorkItemState.values()
+    field :pushed_back_at, :utc_datetime_usec
   end
 end

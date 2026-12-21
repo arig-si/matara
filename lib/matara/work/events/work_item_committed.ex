@@ -11,5 +11,6 @@ defmodule Matara.Work.Events.WorkItemCommitted do
     field :committed_by_station_id, Ecto.UUID
     field :understanding_text_id, Ecto.UUID
     field :state, Ecto.Enum, values: WorkItemState.values()
+    field :committed_at, :utc_datetime_usec
   end
 end
