@@ -13,7 +13,8 @@ defmodule MataraWeb.WorkerApi.V1.SpendController do
   def create(conn, scope, _params) do
     id = scope.subject_id
 
-    with {:ok, _work_order, _version} <- Work.report_spend(scope, id, conn.body_params),
+    with {:ok, work_order, version} <- Work.report_spend(scope, id, conn.body_params),
+         :ok <- Work.await_work_items(work_order.id, version),
          do: render(conn, :spend, item: Work.get_work_item!(scope, id))
   end
 

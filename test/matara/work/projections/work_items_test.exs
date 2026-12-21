@@ -1,4 +1,4 @@
-defmodule Matara.Work.Views.WorkItemTest do
+defmodule Matara.Work.Projections.WorkItemsTest do
   use ExUnit.Case, async: true
 
   alias Ecto.Multi
@@ -17,6 +17,8 @@ defmodule Matara.Work.Views.WorkItemTest do
   alias Matara.Work.Events.WorkItemSpendReported
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
+  alias Matara.Work.History
+  alias Matara.Work.Projections
   alias Matara.Work.Views.WorkItem
 
   setup do
@@ -41,7 +43,7 @@ defmodule Matara.Work.Views.WorkItemTest do
     }
 
     assert [{{WorkItem, ^id, :created}, {:insert, changeset, opts}}] =
-             Multi.new() |> WorkItem.project(event) |> Multi.to_list()
+             project(event)
 
     assert %WorkItem{
              id: ^id,
@@ -66,13 +68,28 @@ defmodule Matara.Work.Views.WorkItemTest do
           %WorkOrderCreated{work_order_id: ctx.work_order_id},
           %WorkOrderSubmitted{work_order_id: ctx.work_order_id, root_work_item_id: ctx.id}
         ] do
-      assert WorkItem.project(multi, event) == multi
+      assert Projections.WorkItems.projection().project.(multi, event) == multi
     end
   end
 
+  test "tells the Work Order pages after a Work Item changes", ctx do
+    Phoenix.PubSub.subscribe(Matara.PubSub, History.topic(to_string(ctx.work_order_id)))
+
+    event = %WorkItemCommitted{work_item_id: ctx.id, work_order_id: ctx.work_order_id}
+    assert {:put, id} = Multi.to_list(changed(event))[:work_order_id]
+
+    Projections.WorkItems.projection().after_commit.(%{work_order_id: id})
+
+    assert_received {:work_order_history, _id}
+  end
+
+  defp changed(event), do: Projections.WorkItems.projection().project.(Multi.new(), event)
+
+  defp project(event), do: event |> changed() |> Multi.to_list() |> Keyword.delete(:work_order_id)
+
   defp update(event) do
     assert [{{WorkItem, id, step}, {:update_all, query, [set: changes], []}}] =
-             Multi.new() |> WorkItem.project(event) |> Multi.to_list()
+             project(event)
 
     assert id == event.work_item_id
     assert inspect(query) =~ "where: w0.id == ^"
@@ -169,7 +186,7 @@ defmodule Matara.Work.Views.WorkItemTest do
              {{WorkItem, ^id, :spend_reported},
               {:update_all, own, [inc: [own_spend_nano: 25]], []}},
              {{WorkItem, ^id, :spent}, {:update_all, line, [inc: [spent_nano: 25]], []}}
-           ] = Multi.new() |> WorkItem.project(event) |> Multi.to_list()
+           ] = project(event)
 
     assert inspect(own) =~ "where: w0.id == ^"
     assert inspect(line) =~ "WITH RECURSIVE"
@@ -188,7 +205,7 @@ defmodule Matara.Work.Views.WorkItemTest do
     }
 
     assert [{_name, {:insert, changeset, _opts}}] =
-             Multi.new() |> WorkItem.project(event) |> Multi.to_list()
+             project(event)
 
     assert %WorkItem{parent_id: ^parent_id, customer_station_id: ^customer_station_id} =
              Ecto.Changeset.apply_changes(changeset)
@@ -202,7 +219,7 @@ defmodule Matara.Work.Views.WorkItemTest do
     }
 
     assert [{_name, {:insert, changeset, _opts}}] =
-             Multi.new() |> WorkItem.project(event) |> Multi.to_list()
+             project(event)
 
     assert %WorkItem{state: "in_handoff", attempt: 1, push_back_count: 0} =
              Ecto.Changeset.apply_changes(changeset)

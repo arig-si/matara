@@ -36,8 +36,33 @@ defmodule Matara.WorkFixtures do
     with {:ok, _work_order, _version} = submitted <-
            Work.submit_work_order(scope, attrs, opts) do
       :ok = EventStore.run_in_sandbox(Projections.WorkOrders.projection())
-      submitted
+      projected(submitted)
     end
+  end
+
+  for command <- ~w(commit_work_item push_back_work_item amend_work_item return_work_item
+        accept_work_item reject_work_item cancel_work_item create_child_work_item report_spend
+        change_budget)a do
+    def unquote(command)(scope, work_item_id, attrs, opts \\ []),
+      do: projected(apply(Work, unquote(command), [scope, work_item_id, attrs, opts]))
+  end
+
+  def act(scope, work_item_id, action, attrs) do
+    with {:ok, _work_order, _version} <- projected(Work.act(scope, work_item_id, action, attrs)),
+         do: Work.acted_work_item(work_item_id)
+  end
+
+  def create_child(scope, parent_id, attrs) do
+    id = to_string(Ids.new_work_item_id())
+
+    with {:ok, _work_order, _version} <-
+           create_child_work_item(scope, parent_id, Map.put(attrs, "id", id)),
+         do: Work.acted_work_item(id)
+  end
+
+  def projected(result) do
+    :ok = EventStore.run_in_sandbox(Projections.WorkItems.projection())
+    result
   end
 
   def work_order_fixture(submitter) do
@@ -123,7 +148,7 @@ defmodule Matara.WorkFixtures do
     {:ok, worker} = Principal.dump(scope.principal)
 
     {:ok, _work_order, _version} =
-      Work.assign_worker(%Scope{kind: :runtime}, scope.subject_id, worker)
+      projected(Work.assign_worker(%Scope{kind: :runtime}, scope.subject_id, worker))
 
     scope
   end

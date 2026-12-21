@@ -11,7 +11,11 @@ defmodule MataraWeb.WorkItemMcp.Allocation do
     with {:ok, amount} <- Money.parse(args["budget"], "budget"),
          attrs = Map.take(args, ~w(supplier title request acceptance profile attachments)),
          attrs = attrs |> Map.put("budget_nano", amount) |> omit_nil_attachments(),
-         {:ok, child} <- Work.create_child(scope, scope.subject_id, attrs) do
+         id = to_string(Work.new_work_item_id()),
+         {:ok, work_order, version} <-
+           Work.create_child_work_item(scope, scope.subject_id, Map.put(attrs, "id", id)),
+         :ok <- Work.await_work_items(work_order.id, version),
+         {:ok, child} <- Work.acted_work_item(id) do
       {:ok,
        "Created Work Item #{child.id} for #{args["supplier"]} with budget #{format(amount)} " <>
          "and profile #{child.profile || "none"}. Its state is #{child.state}. " <>

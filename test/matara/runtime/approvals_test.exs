@@ -9,7 +9,6 @@ defmodule Matara.Runtime.ApprovalsTest do
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Runtime.ApprovalRequest
-  alias Matara.Work
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -269,7 +268,7 @@ defmodule Matara.Runtime.ApprovalsTest do
 
   test "every command is refused once the Work Item ended", ctx do
     {:ok, :created, request} = raise_request(ctx)
-    {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
+    {:ok, _, _version} = cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
     ended = {:error, {:rule, "Work Item ended"}}
 
     assert ^ended = raise_request(ctx, %{"request_id" => Ecto.UUID.generate()})

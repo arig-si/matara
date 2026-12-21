@@ -45,7 +45,7 @@ defmodule Matara.Work.UseCases.InboxTest do
     supplier = worker_scope(root)
 
     {:ok, work_order, _version} =
-      Work.create_child_work_item(supplier, root, %{
+      create_child_work_item(supplier, root, %{
         "title" => "Packing",
         "request" => "Pack it",
         "budget_nano" => 40,
@@ -84,11 +84,11 @@ defmodule Matara.Work.UseCases.InboxTest do
   end
 
   test "writes the entries of a Work Item's inbox as the projection reaches them", ctx do
-    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
-    {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+    {:ok, _, _version} = commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
 
     {:ok, _, _version} =
-      Work.reject_work_item(ctx.supplier, ctx.child, %{"reason" => "Wrong box"})
+      reject_work_item(ctx.supplier, ctx.child, %{"reason" => "Wrong box"})
 
     settle(ctx)
 
@@ -108,7 +108,7 @@ defmodule Matara.Work.UseCases.InboxTest do
   end
 
   test "words an unread entry with the names its actors have when it is read", ctx do
-    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
     settle(ctx)
 
     Repo.update_all(where(Station, name: "packer"), set: [name: "wrapper"])
@@ -122,8 +122,8 @@ defmodule Matara.Work.UseCases.InboxTest do
   end
 
   test "rebuilds the inbox from the events and keeps what was read", ctx do
-    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
-    {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+    {:ok, _, _version} = commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
     settle(ctx)
 
     {:ok, %{entries: [first, second]}} = Work.list_unread_entries(ctx.supplier, ctx.root)
@@ -140,8 +140,8 @@ defmodule Matara.Work.UseCases.InboxTest do
   end
 
   test "marks entries read up to a position, never back and never past the newest", ctx do
-    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
-    {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+    {:ok, _, _version} = commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
     settle(ctx)
 
     {:ok, %{entries: [first, second]}} = Work.list_unread_entries(ctx.supplier, ctx.root)
@@ -158,10 +158,10 @@ defmodule Matara.Work.UseCases.InboxTest do
              Work.mark_entries_read(ctx.supplier, ctx.root, second.position + 1_000)
 
     {:ok, _, _version} =
-      Work.reject_work_item(ctx.supplier, ctx.child, %{"reason" => "Wrong box"})
+      reject_work_item(ctx.supplier, ctx.child, %{"reason" => "Wrong box"})
 
     {:ok, _, _version} =
-      Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed again"})
+      return_work_item(ctx.packer, ctx.child, %{"result" => "Packed again"})
 
     settle(ctx)
 
@@ -173,7 +173,7 @@ defmodule Matara.Work.UseCases.InboxTest do
   end
 
   test "reads and marks without touching the Work Order's stream", ctx do
-    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
     version = settle(ctx)
 
     {:ok, %{entries: [entry]}} = Work.list_unread_entries(ctx.supplier, ctx.root)
@@ -201,8 +201,8 @@ defmodule Matara.Work.UseCases.InboxTest do
     :ok = Work.subscribe_inbox(ctx.supplier, ctx.root)
     {root, child} = {to_string(ctx.root), to_string(ctx.child)}
 
-    {:ok, _, _version} = Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
-    {:ok, _, _version} = Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
+    {:ok, _, _version} = commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+    {:ok, _, _version} = commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
     settle(ctx)
 
     assert_received {:work_item_inbox, ^root}
@@ -214,7 +214,7 @@ defmodule Matara.Work.UseCases.InboxTest do
              Work.read_inbox(ctx.supplier, ctx.root)
 
     :ok = Work.unsubscribe_inbox(ctx.root)
-    {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+    {:ok, _, _version} = return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
     settle(ctx)
 
     refute_received {:work_item_inbox, _id}

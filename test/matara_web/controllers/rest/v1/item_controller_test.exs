@@ -5,7 +5,6 @@ defmodule MataraWeb.Rest.V1.ItemControllerTest do
 
   alias Matara.Access.Scope
   alias Matara.Runtime
-  alias Matara.Work
   alias Matara.WorkSubscribers
 
   setup :register_and_authorize_owner
@@ -134,13 +133,13 @@ defmodule MataraWeb.Rest.V1.ItemControllerTest do
   end
 
   defp push_back(%{item: item}) do
-    {:ok, _, _} = Work.push_back_work_item(worker_scope(item), item, %{"reasons" => "Clarify."})
+    {:ok, _, _} = push_back_work_item(worker_scope(item), item, %{"reasons" => "Clarify."})
     :ok
   end
 
   defp return_for_review(%{item: item}) do
-    {:ok, _, _} = Work.commit_work_item(worker_scope(item), item, %{"understanding" => "Ready"})
-    {:ok, _, _} = Work.return_work_item(worker_scope(item), item, %{"result" => "Done."})
+    {:ok, _, _} = commit_work_item(worker_scope(item), item, %{"understanding" => "Ready"})
+    {:ok, _, _} = return_work_item(worker_scope(item), item, %{"result" => "Done."})
     :ok
   end
 

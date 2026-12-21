@@ -109,7 +109,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
       assert is_integer(blocked_at)
 
-      {:ok, _} = Work.act(ctx.customer, root_id, "cancel", %{})
+      {:ok, _} = act(ctx.customer, root_id, "cancel", %{})
       settle(ctx)
 
       assert %{"now" => nil, "items" => [%{"endedAt" => ended_at} | _]} = timeline(view)
@@ -139,7 +139,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       deliver(ctx.runner, root_id, "First **try**")
       view = open(ctx)
 
-      {:ok, _} = Work.act(ctx.customer, root_id, "reject", %{"reason" => "Add the links"})
+      {:ok, _} = act(ctx.customer, root_id, "reject", %{"reason" => "Add the links"})
       settle(ctx)
 
       assert %{
@@ -159,7 +159,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
       deliver(ctx.runner, root_id, "Second try")
       settle(ctx)
-      {:ok, _} = Work.act(ctx.customer, root_id, "accept", %{})
+      {:ok, _} = act(ctx.customer, root_id, "accept", %{})
       settle(ctx)
 
       assert %{
@@ -175,7 +175,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       view = open(ctx)
 
       {:ok, _} =
-        Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{"reason" => "Not needed"})
+        act(ctx.customer, ctx.order.root_item_id, "cancel", %{"reason" => "Not needed"})
 
       settle(ctx)
 
@@ -190,7 +190,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       deliver(ctx.runner, root_id, "All done")
       view = open(ctx)
 
-      {:ok, _} = Work.act(ctx.customer, root_id, "accept", %{})
+      {:ok, _} = act(ctx.customer, root_id, "accept", %{})
       settle(ctx)
 
       assert %{"status" => "accepted", "resultSanitizedHtml" => "<p>All done</p>" <> _} =
@@ -211,12 +211,12 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
 
     test "shows the understanding and the earlier rounds", ctx do
       root_id = ctx.order.root_item_id
-      {:ok, _} = Work.act(ctx.runner, root_id, "push_back", %{"reasons" => "Which **one**?"})
+      {:ok, _} = act(ctx.runner, root_id, "push_back", %{"reasons" => "Which **one**?"})
       view = open(ctx)
 
       assert %{"rounds" => []} = request(view)
 
-      {:ok, _} = Work.act(ctx.customer, root_id, "amend", %{"reply" => "The new one"})
+      {:ok, _} = act(ctx.customer, root_id, "amend", %{"reply" => "The new one"})
       settle(ctx)
       commit(ctx.runner, root_id)
       settle(ctx)
@@ -425,7 +425,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
       render_hook(view, "open_dialog", %{"name" => unquote(name)})
       assert props(view)["dialog"] == unquote(name)
 
-      {:ok, _} = Work.act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
+      {:ok, _} = act(ctx.customer, ctx.order.root_item_id, "cancel", %{})
       settle(ctx)
 
       assert %{"dialog" => nil, "error" => nil, "order" => order} = props(view)

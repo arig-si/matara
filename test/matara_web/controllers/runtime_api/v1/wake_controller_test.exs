@@ -28,14 +28,14 @@ defmodule MataraWeb.RuntimeApi.V1.WakeControllerTest do
       baseline = frame("approval_changed", %{revision: 0})
       await_frames(stream, frame("state", %{state: "in_handoff"}) <> baseline)
 
-      act(ctx, customer, "change_budget", %{"delta_nano" => 1})
+      act_and_settle(ctx, customer, "change_budget", %{"delta_nano" => 1})
       await_frames(stream, frame("inbox", %{pending: 1}))
       assert {:ok, %{pending: 0}} = Work.read_inbox(runner, id)
 
       for _ <- 1..2 do
-        act(ctx, runner, "commit", %{"understanding" => "Ready"})
+        act_and_settle(ctx, runner, "commit", %{"understanding" => "Ready"})
         await_frames(stream, frame("state", %{state: "in_work"}))
-        act(ctx, customer, "amend", %{"reply" => "Clarified"})
+        act_and_settle(ctx, customer, "amend", %{"reply" => "Clarified"})
 
         await_frames(
           stream,
@@ -45,7 +45,7 @@ defmodule MataraWeb.RuntimeApi.V1.WakeControllerTest do
         assert {:ok, %{pending: 0}} = Work.read_inbox(runner, id)
       end
 
-      act(ctx, customer, "cancel", %{})
+      act_and_settle(ctx, customer, "cancel", %{})
 
       cancelled = frame("cancelled", %{state: "cancelled"})
       await_frames(stream, frame("state", %{state: "cancelled"}) <> cancelled)
@@ -70,8 +70,8 @@ defmodule MataraWeb.RuntimeApi.V1.WakeControllerTest do
     end
   end
 
-  defp act(ctx, scope, action, attrs) do
-    assert {:ok, _} = Work.act(scope, ctx.item, action, attrs)
+  defp act_and_settle(ctx, scope, action, attrs) do
+    assert {:ok, _} = act(scope, ctx.item, action, attrs)
     WorkSubscribers.settle(ctx.subscribers)
   end
 end

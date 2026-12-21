@@ -83,6 +83,7 @@ defmodule Matara.Work.WorkOrder.Params do
   end
 
   @create_child_work_item %{
+    id: :string,
     title: :string,
     request: :string,
     acceptance: :string,
@@ -105,6 +106,10 @@ defmodule Matara.Work.WorkOrder.Params do
       less_than_or_equal_to: Input.max_bigint()
     )
     |> validate(:supplier, 64, :nonempty_string)
+    |> update_change(:id, &parse_work_item_id/1)
+    |> validate_change(:id, fn _, id ->
+      if id == :error, do: [id: "must be a Work Item id"], else: []
+    end)
     |> validate_one_target()
     |> apply_action(:create_child_work_item)
   end
@@ -245,12 +250,11 @@ defmodule Matara.Work.WorkOrder.Params do
     end
   end
 
-  defp parse_ask_id(value) do
-    case Ids.parse_ask_id(value) do
-      {:ok, id} -> id
-      :error -> :error
-    end
-  end
+  defp parse_ask_id(value), do: parsed(Ids.parse_ask_id(value))
+  defp parse_work_item_id(value), do: parsed(Ids.parse_work_item_id(value))
+
+  defp parsed({:ok, id}), do: id
+  defp parsed(:error), do: :error
 
   defp blank_to_nil(text) do
     case String.trim(text) do

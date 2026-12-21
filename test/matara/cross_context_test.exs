@@ -205,7 +205,7 @@ defmodule Matara.CrossContextTest do
         CrossContext.create_repository(ctx.supplier, "nope", %{"name" => "app"})
       end
 
-      {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{"reason" => "Stop"})
+      {:ok, _, _version} = cancel_work_item(ctx.member, ctx.root, %{"reason" => "Stop"})
 
       assert {:error, {:rule, "Work Item " <> _}} = create(ctx, %{"name" => "app"})
     end
@@ -295,10 +295,10 @@ defmodule Matara.CrossContextTest do
       commit(ctx, notes.id, "notes")
 
       {:ok, _, _version} =
-        Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
+        commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "I will"})
 
       assert {:ok, _, _version} =
-               Work.return_work_item(ctx.supplier, ctx.root, %{
+               return_work_item(ctx.supplier, ctx.root, %{
                  "result" => "Done",
                  "attachments" => [%{"label" => "Photo", "url" => "https://example.com/photo"}]
                })
@@ -334,7 +334,7 @@ defmodule Matara.CrossContextTest do
       commit(ctx, app.id, "app")
 
       {:ok, work_order, _version} =
-        Work.create_child_work_item(ctx.supplier, ctx.root, %{
+        create_child_work_item(ctx.supplier, ctx.root, %{
           "title" => "Packing",
           "request" => "Pack it",
           "budget_nano" => 40,
@@ -345,9 +345,9 @@ defmodule Matara.CrossContextTest do
       child_supplier = worker_scope(child)
 
       {:ok, _, _version} =
-        Work.commit_work_item(child_supplier, child, %{"understanding" => "I will"})
+        commit_work_item(child_supplier, child, %{"understanding" => "I will"})
 
-      {:ok, _, _version} = Work.return_work_item(child_supplier, child, %{"result" => "Packed"})
+      {:ok, _, _version} = return_work_item(child_supplier, child, %{"result" => "Packed"})
 
       assert %WorkItemReturned{bundles: []} = List.last(stored_events(ctx.work_order))
     end
@@ -385,7 +385,7 @@ defmodule Matara.CrossContextTest do
     supplier = history_runner(root)
 
     {:ok, work_order, _version} =
-      Work.create_child_work_item(supplier, root, %{
+      create_child_work_item(supplier, root, %{
         "title" => "Packing",
         "request" => "Pack it",
         "budget_nano" => 40,
@@ -450,9 +450,9 @@ defmodule Matara.CrossContextTest do
 
     test "gives the whole History of a Work Order as a list, oldest first", ctx do
       {:ok, _, _version} =
-        Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+        commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
-      {:ok, _, _version} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 5})
+      {:ok, _, _version} = report_spend(ctx.packer, ctx.child, %{"amount_nano" => 5})
 
       %{data: entries} = history(ctx.member, ctx)
       whole = CrossContext.get_work_order_history!(ctx.member, ctx.work_order_id)
@@ -462,13 +462,13 @@ defmodule Matara.CrossContextTest do
 
     test "writes an entry for each event a user should see, oldest first", ctx do
       {:ok, _, _version} =
-        Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+        commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
-      {:ok, _, _version} = Work.report_spend(ctx.packer, ctx.child, %{"amount_nano" => 5})
-      {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+      {:ok, _, _version} = report_spend(ctx.packer, ctx.child, %{"amount_nano" => 5})
+      {:ok, _, _version} = return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
 
       {:ok, _, _version} =
-        Work.reject_work_item(ctx.supplier, ctx.child, %{"reason" => "Wrong box"})
+        reject_work_item(ctx.supplier, ctx.child, %{"reason" => "Wrong box"})
 
       %{data: [submitted, created, committed, returned, rejected], next_after: nil} =
         history(ctx.member, ctx)
@@ -519,7 +519,7 @@ defmodule Matara.CrossContextTest do
 
     test "names each actor as it is when the History is read", ctx do
       {:ok, _, _version} =
-        Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+        commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
       settle(ctx)
       {:ok, work_item_id} = Ids.parse_work_item_id(ctx.child)
@@ -547,9 +547,9 @@ defmodule Matara.CrossContextTest do
 
     test "lists newest first, in pages, and only the kinds asked for", ctx do
       {:ok, _, _version} =
-        Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+        commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
-      {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+      {:ok, _, _version} = return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
 
       page = history(ctx.member, ctx, %{"order" => "desc", "limit" => "2"})
       assert [{_, "returned"}, {_, "committed"}] = kinds(page)
@@ -591,7 +591,7 @@ defmodule Matara.CrossContextTest do
         ])
 
       {:ok, _, _version} =
-        Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+        commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
       {:ok, _} =
         Runtime.report_state(Scope.system(), ctx.child, %{
@@ -627,7 +627,7 @@ defmodule Matara.CrossContextTest do
       :ok = CrossContext.subscribe_history(ctx.member, ctx.work_order_id)
 
       {:ok, _, _version} =
-        Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+        commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
       settle(ctx)
 
@@ -639,7 +639,7 @@ defmodule Matara.CrossContextTest do
       :ok = CrossContext.subscribe_orders()
 
       {:ok, _, _version} =
-        Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+        commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
       settle(ctx)
 
@@ -650,15 +650,15 @@ defmodule Matara.CrossContextTest do
       assert Work.root_push_back(ctx.work_order_id) == nil
 
       {:ok, _, _version} =
-        Work.push_back_work_item(ctx.packer, ctx.child, %{"reasons" => "Which box?"})
+        push_back_work_item(ctx.packer, ctx.child, %{"reasons" => "Which box?"})
 
       {:ok, _, _version} =
-        Work.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "Which door?"})
+        push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "Which door?"})
 
-      {:ok, _, _version} = Work.amend_work_item(ctx.member, ctx.root, %{"reply" => "Front"})
+      {:ok, _, _version} = amend_work_item(ctx.member, ctx.root, %{"reply" => "Front"})
 
       {:ok, _, _version} =
-        Work.push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "Which floor?"})
+        push_back_work_item(ctx.supplier, ctx.root, %{"reasons" => "Which floor?"})
 
       settle(ctx)
 
@@ -731,7 +731,7 @@ defmodule Matara.CrossContextTest do
       )
 
     {:ok, _, _version} =
-      Work.report_spend(orders.b.supplier, orders.b.root, %{"amount_nano" => 30})
+      report_spend(orders.b.supplier, orders.b.root, %{"amount_nano" => 30})
 
     {:ok, _, _version} =
       Work.raise_blocker(orders.b.supplier, orders.b.root, %{"reason" => "crashes"})
@@ -742,15 +742,15 @@ defmodule Matara.CrossContextTest do
     return(orders.reviewed)
 
     {:ok, _, _version} =
-      Work.push_back_work_item(orders.pushed.supplier, orders.pushed.root, %{
+      push_back_work_item(orders.pushed.supplier, orders.pushed.root, %{
         "reasons" => "Which address?"
       })
 
     return(orders.accepted)
-    {:ok, _, _version} = Work.accept_work_item(member, orders.accepted.root, %{})
+    {:ok, _, _version} = accept_work_item(member, orders.accepted.root, %{})
 
     {:ok, _, _version} =
-      Work.cancel_work_item(member, orders.cancelled.root, %{"reason" => "Late"})
+      cancel_work_item(member, orders.cancelled.root, %{"reason" => "Late"})
 
     approval_request_fixture(orders.approval.supplier.subject_id)
 
@@ -759,9 +759,9 @@ defmodule Matara.CrossContextTest do
 
   defp return(order) do
     {:ok, _, _version} =
-      Work.commit_work_item(order.supplier, order.root, %{"understanding" => "OK"})
+      commit_work_item(order.supplier, order.root, %{"understanding" => "OK"})
 
-    {:ok, _, _version} = Work.return_work_item(order.supplier, order.root, %{"result" => "Done"})
+    {:ok, _, _version} = return_work_item(order.supplier, order.root, %{"result" => "Done"})
   end
 
   defp titles(scope, limit) do
@@ -854,7 +854,7 @@ defmodule Matara.CrossContextTest do
       {:ok, parent} = authenticate_token(parent_token)
 
       {:ok, child} =
-        Work.create_child(parent, root, Map.put(attrs, "supplying_station_id", build.id))
+        create_child(parent, root, Map.put(attrs, "supplying_station_id", build.id))
 
       assert {:ok, %{blocker: %{"reason" => "crashes"}}} =
                Runtime.report_state(Scope.system(), child.id, %{
@@ -940,7 +940,7 @@ defmodule Matara.CrossContextTest do
       asked = submit(ctx, ctx.member, alpha, "Delivery with an Ask")
       last = submit(ctx, ctx.scope, alpha, "Plain delivery")
 
-      assert {:ok, _} = Work.act(ctx.scope, cancelled.root_item_id, "cancel", %{})
+      assert {:ok, _} = act(ctx.scope, cancelled.root_item_id, "cancel", %{})
 
       assert {:ok, %{token: token}} =
                mint_worker_token(asked.root_item_id)

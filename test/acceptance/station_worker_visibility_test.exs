@@ -18,7 +18,6 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
   alias Matara.CrossContext
   alias Matara.Floors
   alias Matara.Revisions
-  alias Matara.Work
   alias Matara.WorkSubscribers
 
   @tag :tmp_dir
@@ -78,10 +77,10 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     viewer = user_token(user(:viewer)).token
 
     assert {:ok, first_scope} = CrossContext.authenticate_token(first_worker)
-    assert {:ok, _} = Work.act(first_scope, root, "commit", %{"understanding" => "Ready"})
+    assert {:ok, _} = act(first_scope, root, "commit", %{"understanding" => "Ready"})
 
     assert {:ok, %{id: child_id}} =
-             Work.create_child(first_scope, root, %{
+             create_child(first_scope, root, %{
                "supplying_station_id" => second,
                "title" => "Child",
                "request" => "Prepare the child work",

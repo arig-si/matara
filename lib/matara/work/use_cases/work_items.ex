@@ -184,14 +184,6 @@ defmodule Matara.Work.UseCases.WorkItems do
     end
   end
 
-  def create_child(scope, parent_id, attrs) do
-    with {:ok, work_order, _version} <- create_child_work_item(scope, parent_id, attrs),
-         {:ok, parent_id} <- Ids.parse_work_item_id(parent_id) do
-      child_id = List.last(work_order.work_items[parent_id].child_ids)
-      {:ok, child_id |> acted_work_item() |> elem(1)}
-    end
-  end
-
   def create_child_work_item(scope, parent_id, attrs, opts \\ []) do
     with {:ok, params} <- Params.create_child_work_item(attrs),
          {:ok, parent} <- authorize_item(scope, :create_child, parent_id),
@@ -207,11 +199,11 @@ defmodule Matara.Work.UseCases.WorkItems do
            Revisions.select_profile(parent.work_order.revision_id, station_id, params.profile) do
       {params, texts} =
         params
-        |> Map.drop([:supplier, :supplying_station_id])
+        |> Map.drop([:id, :supplier, :supplying_station_id])
         |> Map.merge(%{
           work_item_id: parent.id,
           work_order_id: parent.work_order_id,
-          child_work_item_id: Ids.new_work_item_id(),
+          child_work_item_id: params.id || Ids.new_work_item_id(),
           station_id: station_id,
           profile: profile,
           attachments: attachments,
@@ -298,8 +290,7 @@ defmodule Matara.Work.UseCases.WorkItems do
   def act(scope, work_item_id, action, attrs) when is_map_key(@actions, action) do
     {module, function} = @actions[action]
 
-    with {:ok, _state, _version} <- apply(module, function, [scope, work_item_id, attrs]),
-         do: acted_work_item(work_item_id)
+    apply(module, function, [scope, work_item_id, attrs])
   end
 
   def act(_scope, _work_item_id, _action, _attrs), do: {:error, :conflict}

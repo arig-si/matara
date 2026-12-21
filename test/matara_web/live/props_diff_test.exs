@@ -9,7 +9,6 @@ defmodule MataraWeb.PropsDiffTest do
   alias Matara.CrossContext
   alias Matara.Revisions
   alias Matara.Runtime
-  alias Matara.Work
   alias MataraWeb.SvelteClient
 
   setup %{conn: conn} do
@@ -30,7 +29,7 @@ defmodule MataraWeb.PropsDiffTest do
     before = SvelteClient.watch(view, "Orders")
     assert [%{"title" => "Plain"}, %{"title" => "Waits for approval"}] = before["orders"]
 
-    {:ok, _} = Work.act(ctx.customer, plain.root_item_id, "cancel", %{})
+    {:ok, _} = act(ctx.customer, plain.root_item_id, "cancel", %{})
     settle(ctx)
 
     patched = SvelteClient.patch(before, view)
@@ -52,7 +51,7 @@ defmodule MataraWeb.PropsDiffTest do
     before = SvelteClient.watch(view, "OrderSummary")
     assert before["order"]["actionable"]
 
-    {:ok, _} = Work.act(ctx.customer, order.root_item_id, "cancel", %{})
+    {:ok, _} = act(ctx.customer, order.root_item_id, "cancel", %{})
     settle(ctx)
 
     patched = SvelteClient.patch(before, view)
@@ -80,7 +79,7 @@ defmodule MataraWeb.PropsDiffTest do
     before = SvelteClient.watch(view, "OrderSummary")
     assert [%{"endedAt" => nil}] = before["timeline"]["items"]
 
-    {:ok, _} = Work.act(ctx.customer, order.root_item_id, "cancel", %{})
+    {:ok, _} = act(ctx.customer, order.root_item_id, "cancel", %{})
     settle(ctx)
 
     patched = SvelteClient.patch(before, view)

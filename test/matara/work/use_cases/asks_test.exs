@@ -68,7 +68,7 @@ defmodule Matara.Work.UseCases.AsksTest do
       supplier = worker_scope(root)
 
       {:ok, work_order, _version} =
-        Work.create_child_work_item(supplier, root, %{
+        create_child_work_item(supplier, root, %{
           "title" => "Packing",
           "request" => "Pack it",
           "budget_nano" => 40,
@@ -178,15 +178,15 @@ defmodule Matara.Work.UseCases.AsksTest do
       on_root = ask(ctx.supplier, ctx.root, "Door?")
 
       {:ok, _, _version} =
-        Work.commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
+        commit_work_item(ctx.packer, ctx.child, %{"understanding" => "OK"})
 
-      {:ok, _, _version} = Work.return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
-      {:ok, _, _version} = Work.accept_work_item(ctx.supplier, ctx.child, %{})
+      {:ok, _, _version} = return_work_item(ctx.packer, ctx.child, %{"result" => "Packed"})
+      {:ok, _, _version} = accept_work_item(ctx.supplier, ctx.child, %{})
 
       assert %{state: :closed, close_reason: :accepted} = ask_view(on_child)
       assert %{state: :open} = ask_view(on_root)
 
-      {:ok, _, _version} = Work.cancel_work_item(ctx.member, ctx.root, %{})
+      {:ok, _, _version} = cancel_work_item(ctx.member, ctx.root, %{})
       assert %{state: :closed, close_reason: :cancelled} = ask_view(on_root)
 
       assert [
@@ -281,10 +281,10 @@ defmodule Matara.Work.UseCases.AsksTest do
 
       lead_runner = token_runner(root)
 
-      assert {:ok, _} = Work.act(lead_runner, root, "commit", %{"understanding" => "Ready"})
+      assert {:ok, _} = act(lead_runner, root, "commit", %{"understanding" => "Ready"})
 
       assert {:ok, %{id: child}} =
-               Work.create_child(
+               create_child(
                  lead_runner,
                  root,
                  Map.put(attrs, "supplying_station_id", build.id)
@@ -390,7 +390,7 @@ defmodule Matara.Work.UseCases.AsksTest do
     supplier = worker_scope(root)
 
     {:ok, work_order, _version} =
-      Work.create_child_work_item(supplier, root, %{
+      create_child_work_item(supplier, root, %{
         "title" => "Packing",
         "request" => "Pack it",
         "budget_nano" => 40,

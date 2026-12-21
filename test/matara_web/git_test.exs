@@ -5,7 +5,6 @@ defmodule MataraWeb.GitTest do
 
   alias Matara.CrossContext
   alias Matara.Repositories.GitStorage.Walgit
-  alias Matara.Work
   alias Matara.Work.Projections
   alias Matara.WorkSubscribers
 
@@ -149,8 +148,8 @@ defmodule MataraWeb.GitTest do
     assert git(copy, ["rev-parse", "HEAD"]) == git(local, ["rev-parse", "HEAD"])
 
     {:ok, scope} = CrossContext.authenticate_token(ctx.runner)
-    {:ok, _} = Work.act(scope, ctx.item, "commit", %{"understanding" => "Ready"})
-    {:ok, _} = Work.act(scope, ctx.item, "return", %{"result" => "Built"})
+    {:ok, _} = act(scope, ctx.item, "commit", %{"understanding" => "Ready"})
+    {:ok, _} = act(scope, ctx.item, "return", %{"result" => "Built"})
     [Projections.Attachments.projection()] |> WorkSubscribers.start() |> WorkSubscribers.settle()
 
     assert %{"returned_attachments" => [%{"label" => "app.bundle", "file_sha256" => sha}]} =

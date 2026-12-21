@@ -5,7 +5,6 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
 
   alias Matara.Access.Scope
   alias Matara.Runtime
-  alias Matara.Work
   alias MataraWeb.Work.WorkOrderLive.Data.Read
 
   setup do
@@ -113,7 +112,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
       runner = runner(ctx, order.root_item_id)
 
       {:ok, _} =
-        Work.act(runner, order.root_item_id, "push_back", %{"reasons" => "Which one?"})
+        act(runner, order.root_item_id, "push_back", %{"reasons" => "Which one?"})
 
       slices = read(ctx, order)
 
@@ -148,7 +147,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
     test "rejected, it starts a second attempt and keeps the first", ctx do
       {order, runner} = started(ctx)
       deliver(runner, order.root_item_id, "First try.")
-      {:ok, _} = Work.act(ctx.customer, order.root_item_id, "reject", %{"reason" => "Shorter"})
+      {:ok, _} = act(ctx.customer, order.root_item_id, "reject", %{"reason" => "Shorter"})
       slices = read(ctx, order)
 
       assert [%{attempt: 1, decision: %{kind: :rejected}}] = slices.outcome.rejected
@@ -167,7 +166,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
     test "accepted: all steps done, totals, no counters", ctx do
       {order, runner} = started(ctx)
       deliver(runner, order.root_item_id, "All done.")
-      {:ok, _} = Work.act(ctx.customer, order.root_item_id, "accept", %{})
+      {:ok, _} = act(ctx.customer, order.root_item_id, "accept", %{})
       slices = read(ctx, order)
 
       assert %{state: "accepted", label: "Accepted", step: 5, next: nil, duration: nil, at: at} =
@@ -190,7 +189,7 @@ defmodule MataraWeb.Work.WorkOrderLive.Data.ReadTest do
         post_ask(runner, order.root_item_id, %{"text" => "Which release?", "wait" => true})
 
       {:ok, _} =
-        Work.act(ctx.customer, order.root_item_id, "cancel", %{"reason" => "Not needed"})
+        act(ctx.customer, order.root_item_id, "cancel", %{"reason" => "Not needed"})
 
       slices = read(ctx, order)
 

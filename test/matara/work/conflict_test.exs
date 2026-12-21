@@ -9,7 +9,6 @@ defmodule Matara.Work.ConflictTest do
   alias Matara.CrossContext
   alias Matara.EventStore
   alias Matara.Revisions
-  alias Matara.Work
   alias Matara.Work.Codec
   alias Matara.Work.Events.WorkItemCommitted
   alias Matara.Work.Events.WorkItemPaused
@@ -45,10 +44,10 @@ defmodule Matara.Work.ConflictTest do
     %{work_order_id: work_order.id, root: root, supplier: supplier}
   end
 
-  defp commit(ctx), do: Work.commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
+  defp commit(ctx), do: commit_work_item(ctx.supplier, ctx.root, %{"understanding" => "OK"})
 
   defp report_spend(ctx, amount),
-    do: Work.report_spend(ctx.supplier, ctx.root, %{"amount_nano" => amount})
+    do: report_spend(ctx.supplier, ctx.root, %{"amount_nano" => amount})
 
   defp compete(ctx, action, texts \\ %{}) do
     aggregate = %Aggregate{
@@ -69,7 +68,7 @@ defmodule Matara.Work.ConflictTest do
 
     AggregateServer.execute(competitor, action,
       partition_id: Partition.id(),
-      projections: [&Text.insert(&1, &2, texts), &Views.WorkItem.project/2]
+      projections: [&Text.insert(&1, &2, texts)]
     )
   end
 

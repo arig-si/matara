@@ -182,10 +182,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
         partition_id: Partition.id(),
         stream_type: "work_order",
         attempts: 3,
-        projections: [
-          &Text.insert(&1, &2, texts),
-          &Views.WorkItem.project/2
-        ]
+        projections: [&Text.insert(&1, &2, texts)]
       )
 
     EventStore.execute(to_string(id), work_order(id), action, opts)

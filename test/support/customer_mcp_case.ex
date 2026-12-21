@@ -6,7 +6,6 @@ defmodule MataraWeb.CustomerMcpCase do
   alias Anubis.Server.Frame
   alias Matara.AcceptanceFixtures
   alias Matara.Accounts
-  alias Matara.Work
   alias Matara.WorkFixtures
 
   using opts do
@@ -21,8 +20,11 @@ defmodule MataraWeb.CustomerMcpCase do
 
   def return_for_review(%{root_item_id: root_item_id}) do
     worker = WorkFixtures.worker_scope(root_item_id)
-    {:ok, _} = Work.act(worker, root_item_id, "commit", %{"understanding" => "Ready"})
-    {:ok, _} = Work.act(worker, root_item_id, "return", %{"result" => "Ready for review."})
+    {:ok, _} = WorkFixtures.act(worker, root_item_id, "commit", %{"understanding" => "Ready"})
+
+    {:ok, _} =
+      WorkFixtures.act(worker, root_item_id, "return", %{"result" => "Ready for review."})
+
     :ok
   end
 

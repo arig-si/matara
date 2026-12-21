@@ -9,7 +9,6 @@ defmodule Matara.RetiredEventsTest do
   alias Matara.EventStore
   alias Matara.Revisions
   alias Matara.Runtime.RunStream
-  alias Matara.Work
   alias Matara.Work.Partition
   alias Matara.Work.Projections
 
@@ -68,7 +67,7 @@ defmodule Matara.RetiredEventsTest do
     store_retired(ctx.work_order_id, "work_item.profile_changed")
 
     assert {:ok, _work_order, _version} =
-             Work.commit_work_item(worker_scope(ctx.root), ctx.root, %{"understanding" => "OK"})
+             commit_work_item(worker_scope(ctx.root), ctx.root, %{"understanding" => "OK"})
   end
 
   test "loading a Work Item's Runs skips a stored retired event", ctx do
