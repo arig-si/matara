@@ -11,7 +11,7 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
   alias MataraWeb.WorkItemMcp.Reads
 
   test "inbox returns formatted messages and advances the runner's cursor" do
-    subscribers = WorkSubscribers.start()
+    subscribers = WorkSubscribers.all()
     customer = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     {:ok, floor} = CrossContext.create_floor(customer, %{"name" => "Inbox tool"})
     {:ok, %{data: [group]}} = Revisions.list_groups(customer, floor.default_revision_id, %{})
@@ -36,7 +36,7 @@ defmodule MataraWeb.WorkItemMcp.ReadsTest do
     {:ok, runner} = CrossContext.authenticate_token(token)
     {:ok, ask} = post_ask(runner, id, %{"text" => "Which input?"})
     {:ok, _ask} = post_answer(customer, to_string(ask.id), %{"answer" => "The brief."})
-    WorkSubscribers.settle(subscribers)
+    WorkSubscribers.run(subscribers)
 
     assert read_up_to(id) == 0
 

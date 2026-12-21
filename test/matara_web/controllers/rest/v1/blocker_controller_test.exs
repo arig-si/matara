@@ -29,12 +29,12 @@ defmodule MataraWeb.Rest.V1.BlockerControllerTest do
     order = work_order_fixture(scope)
     item = order.root_item_id
     id = to_string(Work.new_blocker_id())
-    subscribers = WorkSubscribers.start()
+    subscribers = WorkSubscribers.all()
 
     {:ok, _, _version} =
       Work.raise_blocker(worker_scope(item), item, %{"id" => id, "reason" => "needs_access"})
 
-    WorkSubscribers.settle(subscribers)
+    WorkSubscribers.run(subscribers)
 
     %{item: item, blocker: id}
   end

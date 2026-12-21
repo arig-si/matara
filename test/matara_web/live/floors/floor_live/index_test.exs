@@ -20,7 +20,7 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
       conn: log_in_user(conn, owner),
       owner: owner,
       scope: scope,
-      subscribers: WorkSubscribers.start()
+      subscribers: WorkSubscribers.all()
     }
   end
 
@@ -93,7 +93,7 @@ defmodule MataraWeb.Floors.FloorLive.IndexTest do
 
     station(ctx.scope, floor.default_revision_id, "build")
     submit(ctx.scope, floor, "A new delivery")
-    WorkSubscribers.settle(ctx.subscribers)
+    WorkSubscribers.run(ctx.subscribers)
     assert [%{"open" => 1}] = rows(view)
   end
 

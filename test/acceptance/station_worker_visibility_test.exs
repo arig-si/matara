@@ -23,7 +23,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
   @tag :tmp_dir
   test "a child Worker reads only its own input Files, and Asks its customer",
        %{tmp_dir: tmp_dir} do
-    subscribers = WorkSubscribers.start()
+    subscribers = WorkSubscribers.all()
 
     {owner_user, owner} = owner_fixture()
     scope = Accounts.scope_for_user(owner_user)
@@ -107,7 +107,7 @@ defmodule Matara.Acceptance.StationWorkerVisibilityTest do
     assert {:ok, worker_scope} = CrossContext.authenticate_token(worker)
     ask_attrs = %{"text" => "Child Ask", "wait" => true}
     assert {:ok, %{id: ask}} = post_ask(worker_scope, child_id, ask_attrs)
-    WorkSubscribers.settle(subscribers)
+    WorkSubscribers.run(subscribers)
 
     assert {:ok, %{state: :answered}} =
              post_answer(first_scope, to_string(ask), %{"answer" => "Yes"})

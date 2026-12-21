@@ -632,9 +632,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
     setup :reads_tree
 
     test "gives a user the Work Item with its texts and attachments", ctx do
-      [Projections.Attachments.projection()]
-      |> WorkSubscribers.start()
-      |> WorkSubscribers.settle()
+      WorkSubscribers.run([Projections.Attachments.projection()])
 
       assert %Views.WorkItem{
                title: "Delivery",
@@ -848,7 +846,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
   describe "the handoff journey" do
     test "a customer and supplier hand off, pause, reject and finish with open descendants" do
-      subscribers = WorkSubscribers.start()
+      subscribers = WorkSubscribers.all()
 
       customer =
         AccountsFixtures.user_fixture() |> Ecto.Changeset.change(role: :owner) |> Repo.update!()
@@ -917,12 +915,12 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
                  "run" => 1
                })
 
-      WorkSubscribers.settle(subscribers)
+      WorkSubscribers.run(subscribers)
 
       assert %{blockers: [%{reason: "gave_up"}]} = item(customer, root)
 
       assert {:ok, _} = CrossContext.act_on_item(customer, root, "retry", %{})
-      WorkSubscribers.settle(subscribers)
+      WorkSubscribers.run(subscribers)
       assert %{blockers: []} = item(customer, root)
 
       attachment = %{"label" => "Result", "url" => "https://example.com/result"}
@@ -933,7 +931,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
                  "attachments" => [attachment]
                })
 
-      WorkSubscribers.settle(subscribers)
+      WorkSubscribers.run(subscribers)
 
       assert %{state: "in_review", returned_attempt: 1, attachments: attachments} =
                item(customer, root)
@@ -953,7 +951,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
                commitment_text: %{body: "Ready"}
              } = item(customer, root)
 
-      WorkSubscribers.settle(subscribers)
+      WorkSubscribers.run(subscribers)
 
       assert {:ok, %{data: [rejection]}} =
                Work.list_history(customer, order_id, %{"kind" => "rejected"})
@@ -1000,7 +998,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
                  ])
                )
 
-      WorkSubscribers.settle(ctx.subscribers)
+      WorkSubscribers.run(ctx.subscribers)
       [child_id] = work_order.work_items[root].child_ids
       assert attachment_rows(child_id) == [{"input", 1, "Address", nil, ctx.input}]
 
@@ -1035,7 +1033,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
       {:ok, _, _version} = reject_work_item(ctx.member, root, %{"reason" => "Again"})
       assert {:ok, _, _version} = return_work_item(supplier, root, returned)
-      WorkSubscribers.settle(ctx.subscribers)
+      WorkSubscribers.run(ctx.subscribers)
 
       assert [
                {"input", 1, _, _, _},
