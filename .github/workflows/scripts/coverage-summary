@@ -16,7 +16,8 @@ fi
 echo "$total" >"$out"
 
 threshold=$(sed -nE 's/.*threshold: *([0-9.]+).*/\1/p' mix.exs | head -n1)
-main=$(tr -d "[:space:]" <"$baseline" 2>/dev/null || true)
+main=""
+if [ -f "$baseline" ]; then main=$(tr -d "[:space:]" <"$baseline"); fi
 
 line="Coverage ${total}%"
 if [ -n "$main" ]; then
