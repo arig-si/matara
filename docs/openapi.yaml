@@ -5180,7 +5180,7 @@ paths:
                   nullable: true
                   type: string
                 worker:
-                  description: How a Station's work is done. It has exactly one key, naming the kind of Worker.
+                  description: "How the Station's work is done. Replaces the whole worker on update: a worker without workbench clears the Station's requirements."
                   properties:
                     llm:
                       description: A Worker that does its work through an agent of a Harness.
@@ -5200,7 +5200,9 @@ paths:
                               additionalProperties:
                                 maxLength: 200
                                 type: string
-                              description: Labels a Workbench Offer must carry, each with the same value, to take this Station's work.
+                              description: Labels a Workbench Offer must carry, each with the same value, to take this Station's work. At most 50 labels; a name has 1 to 100 characters.
+                              maxProperties: 50
+                              minProperties: 0
                               type: object
                           required:
                             - requires
@@ -5706,7 +5708,7 @@ paths:
                   nullable: true
                   type: string
                 worker:
-                  description: How a Station's work is done. It has exactly one key, naming the kind of Worker.
+                  description: "How the Station's work is done. Replaces the whole worker on update: a worker without workbench clears the Station's requirements."
                   properties:
                     llm:
                       description: A Worker that does its work through an agent of a Harness.
@@ -5726,7 +5728,9 @@ paths:
                               additionalProperties:
                                 maxLength: 200
                                 type: string
-                              description: Labels a Workbench Offer must carry, each with the same value, to take this Station's work.
+                              description: Labels a Workbench Offer must carry, each with the same value, to take this Station's work. At most 50 labels; a name has 1 to 100 characters.
+                              maxProperties: 50
+                              minProperties: 0
                               type: object
                           required:
                             - requires
@@ -8145,7 +8149,7 @@ components:
           nullable: true
           type: string
         worker:
-          description: How a Station's work is done. It has exactly one key, naming the kind of Worker.
+          description: "How the Station's work is done. Replaces the whole worker on update: a worker without workbench clears the Station's requirements."
           example:
             llm:
               harness: {}
@@ -8176,7 +8180,9 @@ components:
                       additionalProperties:
                         maxLength: 200
                         type: string
-                      description: Labels a Workbench Offer must carry, each with the same value, to take this Station's work.
+                      description: Labels a Workbench Offer must carry, each with the same value, to take this Station's work. At most 50 labels; a name has 1 to 100 characters.
+                      maxProperties: 50
+                      minProperties: 0
                       type: object
                   readOnly: true
                   required:

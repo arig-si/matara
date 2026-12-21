@@ -69,6 +69,76 @@ defmodule Matara.Revisions.UseCases.StationsTest do
       assert Revisions.Station.required_labels(station) == %{}
     end
 
+    test "reads as the Ducktory default when the database holds its default", ctx do
+      {:ok, station} = Revisions.create_station(ctx.owner, ctx.attrs)
+
+      Repo.query!("UPDATE stations SET worker = DEFAULT WHERE id = $1", [
+        Ecto.UUID.dump!(station.id)
+      ])
+
+      station = Repo.get!(Revisions.Station, station.id)
+
+      assert Revisions.Station.harness_name(station) == "ducktory"
+      assert Revisions.Station.required_labels(station) == %{}
+    end
+
+    test "is replaced whole on update", ctx do
+      worker = %{
+        "llm" => %{
+          "harness" => %{"codex" => %{}},
+          "workbench" => %{"requires" => %{"gpu" => "nvidia"}}
+        }
+      }
+
+      {:ok, station} = Revisions.create_station(ctx.owner, Map.put(ctx.attrs, "worker", worker))
+
+      {:ok, station} =
+        Revisions.update_station(ctx.owner, station, %{
+          "worker" => %{"llm" => %{"harness" => %{"codex" => %{}}}}
+        })
+
+      assert Revisions.Station.required_labels(station) == %{}
+      assert Revisions.Station.harness_name(station) == "codex"
+
+      assert {:error, changeset} =
+               Revisions.update_station(ctx.owner, station, %{"worker" => %{}})
+
+      assert %{worker: _} = errors_on(changeset)
+    end
+
+    test "refuses null, oversized and nameless labels", ctx do
+      for requires <- [
+            nil,
+            %{"" => "x"},
+            %{"gpu" => String.duplicate("x", 201)},
+            %{String.duplicate("n", 101) => "x"},
+            Map.new(1..51, &{"label#{&1}", "x"})
+          ] do
+        worker = %{
+          "llm" => %{"harness" => %{"codex" => %{}}, "workbench" => %{"requires" => requires}}
+        }
+
+        assert {:error, changeset} =
+                 Revisions.create_station(ctx.owner, Map.put(ctx.attrs, "worker", worker))
+
+        assert %{worker: _} = errors_on(changeset)
+      end
+    end
+
+    test "is left out of the handoff destinations", ctx do
+      {:ok, root} = Revisions.create_station(ctx.owner, ctx.attrs)
+      worker = %{"llm" => %{"harness" => %{"codex" => %{"secret" => "x"}}}}
+
+      {:ok, _peer} =
+        Revisions.create_station(
+          ctx.owner,
+          Map.put(%{ctx.attrs | "name" => "peer"}, "worker", worker)
+        )
+
+      assert {:ok, [destination]} = Revisions.list_handoff_destinations(ctx.owner, root.id)
+      refute Map.has_key?(destination, :worker)
+    end
+
     test "is refused with another worker kind, an unknown key or a non-object", ctx do
       for worker <- [
             %{"human" => %{}},

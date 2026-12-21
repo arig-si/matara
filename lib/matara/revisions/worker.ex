@@ -26,11 +26,18 @@ defmodule Matara.Revisions.Worker do
     worker
     |> cast(attrs, [])
     |> refuse_other_keys(attrs, ["llm"], "must have exactly one key, llm")
+    |> require_key(attrs, "llm", "must have exactly one key, llm")
     |> cast_embed(:llm, required: true)
   end
 
   def changeset(worker, _attrs),
     do: worker |> change() |> add_error(:base, "must be an object with exactly one key, llm")
+
+  def require_key(changeset, attrs, key, message) do
+    if Enum.any?(Map.keys(attrs), &(to_string(&1) == key)),
+      do: changeset,
+      else: add_error(changeset, :base, message)
+  end
 
   def refuse_other_keys(changeset, attrs, allowed, message) do
     unknown = attrs |> Map.keys() |> Enum.map(&to_string/1) |> Kernel.--(allowed)

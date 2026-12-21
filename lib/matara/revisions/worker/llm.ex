@@ -46,6 +46,7 @@ defmodule Matara.Revisions.Worker.Llm do
       ~w(harness workbench),
       "has only the keys harness and workbench"
     )
+    |> Worker.require_key(attrs, "harness", "must name its Harness")
     |> validate_harness()
     |> cast_embed(:workbench)
   end
