@@ -4,14 +4,16 @@ defmodule Matara.WorkbenchProviders.Calls do
   alias Matara.WorkbenchProviders.Connections
 
   @default_timeout_ms 15_000
-  @read_timeout_ms 5_000
+  @max_timeout_ms 300_000
 
   def call(id, command, opts) do
-    timeout = Keyword.get(opts, :timeout, @default_timeout_ms)
-    ask(id, &{:provider_call, &1, command, timeout}, timeout)
-  end
+    timeout = timeout(Keyword.get(opts, :timeout))
 
-  def read_offers(id), do: ask(id, &{:provider_offers, &1}, @read_timeout_ms)
+    case Connections.whereis(id) do
+      nil -> {:error, :not_connected}
+      pid -> ask(pid, command, timeout)
+    end
+  end
 
   def notify(id, command) do
     case Connections.whereis(id) do
@@ -24,27 +26,25 @@ defmodule Matara.WorkbenchProviders.Calls do
     end
   end
 
-  defp ask(id, build_message, timeout) do
-    case Connections.whereis(id) do
-      nil -> {:error, :not_connected}
-      pid -> ask_socket(pid, build_message, timeout)
-    end
-  end
+  defp timeout(timeout) when is_integer(timeout) and timeout > 0,
+    do: min(timeout, @max_timeout_ms)
 
-  defp ask_socket(pid, build_message, timeout) do
-    monitor = Process.monitor(pid)
-    send(pid, build_message.({self(), monitor}))
+  defp timeout(_), do: @default_timeout_ms
+
+  defp ask(pid, command, timeout) do
+    ref = Process.monitor(pid, alias: :demonitor)
+    send(pid, {:provider_call, ref, command, timeout})
 
     receive do
-      {^monitor, reply} ->
-        Process.demonitor(monitor, [:flush])
+      {^ref, reply} ->
+        Process.demonitor(ref, [:flush])
         reply
 
-      {:DOWN, ^monitor, _, _, _} ->
+      {:DOWN, ^ref, _, _, _} ->
         {:error, :not_connected}
     after
       timeout + 1_000 ->
-        Process.demonitor(monitor, [:flush])
+        Process.demonitor(ref, [:flush])
         {:error, :timeout}
     end
   end

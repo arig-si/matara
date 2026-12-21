@@ -2,6 +2,7 @@ defmodule Matara.Execution.LlmWorker do
   @moduledoc "The Worker of one Work Item that does its work through an agent on a Workbench."
   use GenServer, restart: :temporary
 
+  alias Matara.Access.Scope
   alias Matara.Execution.AgentSession
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkerScope
@@ -23,6 +24,7 @@ defmodule Matara.Execution.LlmWorker do
   def init(args) do
     Process.flag(:trap_exit, true)
     WorkbenchProviders.subscribe_to_workbench_provider(args.provider_id)
+    WorkbenchProviders.subscribe_to_agent(args.provider_id, args.workbench_id)
 
     state =
       Map.merge(args, %{
@@ -55,7 +57,15 @@ defmodule Matara.Execution.LlmWorker do
   @impl true
   def handle_call({:write, line}, _from, state) do
     seq = state.sent + 1
-    WorkbenchProviders.send_agent_message(state.provider_id, state.workbench_id, seq, line)
+
+    WorkbenchProviders.send_agent_message(
+      Scope.system(),
+      state.provider_id,
+      state.workbench_id,
+      seq,
+      line
+    )
+
     {:reply, :ok, %{state | sent: seq, outbox: Map.put(state.outbox, seq, line)}}
   end
 
@@ -139,7 +149,12 @@ defmodule Matara.Execution.LlmWorker do
   defp connected(%{stage: :closing} = state), do: finish_closing(state)
 
   defp create(state) do
-    case WorkbenchProviders.create_workbench(state.provider_id, state.workbench_id, state.offer) do
+    case WorkbenchProviders.create_workbench(
+           Scope.system(),
+           state.provider_id,
+           state.workbench_id,
+           state.offer
+         ) do
       :ok ->
         {:noreply, arm_timer(%{state | stage: :creating})}
 
@@ -156,7 +171,7 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp resume(state) do
-    case WorkbenchProviders.list_workbenches(state.provider_id) do
+    case WorkbenchProviders.list_workbenches(Scope.system(), state.provider_id) do
       {:ok, listed} -> resume(state, Enum.find(listed, &(&1.id == state.workbench_id)))
       {:error, _reason} -> {:noreply, wait(state)}
     end
@@ -179,9 +194,19 @@ defmodule Matara.Execution.LlmWorker do
     state = state |> cancel_timer() |> stop_session_state()
 
     with :ok <-
-           WorkbenchProviders.start_agent(state.provider_id, state.workbench_id, state.harness),
+           WorkbenchProviders.start_agent(
+             Scope.system(),
+             state.provider_id,
+             state.workbench_id,
+             state.harness
+           ),
          {:ok, _last_received} <-
-           WorkbenchProviders.attach_agent(state.provider_id, state.workbench_id, 0) do
+           WorkbenchProviders.attach_agent(
+             Scope.system(),
+             state.provider_id,
+             state.workbench_id,
+             0
+           ) do
       {:ok, session} =
         AgentSession.start_link(%{
           owner: self(),
@@ -204,7 +229,12 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp reattach(state) do
-    case WorkbenchProviders.attach_agent(state.provider_id, state.workbench_id, state.received) do
+    case WorkbenchProviders.attach_agent(
+           Scope.system(),
+           state.provider_id,
+           state.workbench_id,
+           state.received
+         ) do
       {:ok, theirs} ->
         {:noreply, resend(state, theirs)}
 
@@ -217,6 +247,7 @@ defmodule Matara.Execution.LlmWorker do
     for seq <- (theirs + 1)..state.sent//1,
         do:
           WorkbenchProviders.send_agent_message(
+            Scope.system(),
             state.provider_id,
             state.workbench_id,
             seq,
@@ -247,7 +278,11 @@ defmodule Matara.Execution.LlmWorker do
   defp destroy(%{destroyed?: true} = state), do: state
 
   defp destroy(state) do
-    case WorkbenchProviders.destroy_workbench(state.provider_id, state.workbench_id) do
+    case WorkbenchProviders.destroy_workbench(
+           Scope.system(),
+           state.provider_id,
+           state.workbench_id
+         ) do
       :ok ->
         Workbenches.delete(state.workbench_id)
         %{state | destroyed?: true}

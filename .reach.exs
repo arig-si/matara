@@ -110,6 +110,7 @@
       "Matara.WorkbenchProviders",
       "Matara.WorkbenchProviders.Connections",
       "Matara.WorkbenchProviders.Calls",
+      "Matara.WorkbenchProviders.Presence",
       "Matara.WorkbenchProviders.Events",
       "Matara.WorkbenchProviders.Workers.TokenCleanup"
     ],
@@ -414,6 +415,7 @@
         :accounts_app,
         :extensions_app,
         :floors_app,
+        :workbench_providers_app,
         :work_app,
         :runtime_app,
         :execution_app,

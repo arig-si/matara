@@ -10,7 +10,7 @@ defmodule MataraWeb.ScriptedWorkbenchProvider do
 
   @ping_interval_ms 500
 
-  defstruct [:conn, :ref, :websocket, :owner, script: %{}, offers: []]
+  defstruct [:conn, :ref, :websocket, :owner, script: %{}, offers: [], held: %{}]
 
   def start_server! do
     server =
@@ -39,6 +39,10 @@ defmodule MataraWeb.ScriptedWorkbenchProvider do
 
   def notify(provider, method, params \\ %{}),
     do: GenServer.call(provider, {:notify, method, params})
+
+  def reply(provider, tag, reply), do: GenServer.call(provider, {:reply, tag, reply})
+
+  def reply_to(provider, id, reply), do: GenServer.call(provider, {:reply_to, id, reply})
 
   def send_text(provider, text), do: GenServer.call(provider, {:send_text, text})
 
@@ -93,6 +97,12 @@ defmodule MataraWeb.ScriptedWorkbenchProvider do
     state = send_json(%{jsonrpc: "2.0", method: method, params: params}, state)
     {:reply, :ok, state}
   end
+
+  def handle_call({:reply, tag, reply}, _from, state),
+    do: {:reply, :ok, send_reply(Map.fetch!(state.held, tag), reply, state)}
+
+  def handle_call({:reply_to, id, reply}, _from, state),
+    do: {:reply, :ok, send_reply(id, reply, state)}
 
   def handle_call({:send_text, text}, _from, state),
     do: {:reply, :ok, send_frame({:text, text}, state)}
@@ -158,9 +168,12 @@ defmodule MataraWeb.ScriptedWorkbenchProvider do
   defp answer(id, method, params, state) do
     case run_script(method, params, state) do
       :no_answer -> state
-      reply -> send_json(Map.put(reply_body(reply), :id, id), state)
+      {:hold, tag} -> %{state | held: Map.put(state.held, tag, id)}
+      reply -> send_reply(id, reply, state)
     end
   end
+
+  defp send_reply(id, reply, state), do: send_json(Map.put(reply_body(reply), :id, id), state)
 
   defp run_script(method, params, state) do
     case Map.fetch(state.script, method) do

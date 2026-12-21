@@ -7,8 +7,9 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
   alias JSONRPC.Request
   alias JSONRPC.Result
   alias Matara.WorkbenchProviders
-  alias Matara.WorkbenchProviders.ProviderError
   alias MataraWeb.WorkbenchProviderApi.V1.Protocol
+
+  require Logger
 
   @protocol_version 1
   @initialize_timeout_ms Application.compile_env(
@@ -18,6 +19,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
                          )
 
   @call_timeout_ms 15_000
+  @offers_retry_ms Application.compile_env(:matara, :workbench_provider_offers_retry_ms, 5_000)
 
   @protocol_error 1002
   @unsupported_data 1003
@@ -29,9 +31,9 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
   defstruct [
     :workbench_provider,
     :token_id,
-    :offers_request,
+    offers_request: nil,
+    offers_again?: false,
     initialized?: false,
-    offers: [],
     next_id: 1,
     pending: %{}
   ]
@@ -66,24 +68,47 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
   def handle_info(message, state) when message in [:token_revoked, :workbench_provider_deleted],
     do: close(@unauthorized, state)
 
-  def handle_info({:provider_call, {pid, ref} = from, command, timeout}, state)
-      when is_pid(pid) and is_reference(ref), do: push_request(command, from, timeout, state)
+  def handle_info({:provider_call, from, command, timeout}, state)
+      when is_reference(from) and is_integer(timeout) and timeout > 0 do
+    case build_request(command, from, timeout, state) do
+      {:ok, frame, state} ->
+        {:push, frame, state}
 
-  def handle_info({:provider_offers, {pid, ref}}, state) do
-    send(pid, {ref, {:ok, state.offers}})
-    {:ok, state}
+      :error ->
+        send(from, {from, {:error, :invalid_request}})
+        {:ok, state}
+    end
   end
 
   def handle_info({:provider_notify, {:agent_message, workbench_id, seq, message}}, state) do
-    {method, params} = Protocol.agent_message(workbench_id, seq, message)
-    reply(%Notification{method: method, params: params}, state)
+    case Protocol.agent_message(workbench_id, seq, message) do
+      {:ok, {method, params}} ->
+        reply(%Notification{method: method, params: params}, state)
+
+      :error ->
+        Logger.warning("Dropped an agent/message that does not fit the protocol")
+        {:ok, state}
+    end
   end
 
   def handle_info({:call_timeout, id}, state) do
     {entry, pending} = Map.pop(state.pending, id)
-    answer(entry, {:error, :timeout})
-    {:ok, %{state | pending: pending}}
+    state = %{state | pending: pending}
+
+    case entry do
+      nil ->
+        {:ok, state}
+
+      {:offers, _} ->
+        state |> offers_failed("timed out") |> push()
+
+      {from, _command} ->
+        answer(from, {:error, :timeout})
+        {:ok, state}
+    end
   end
+
+  def handle_info(:retry_offers, state), do: state |> request_offers() |> push()
 
   def handle_info(_message, state), do: {:ok, state}
 
@@ -100,11 +125,20 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
   defp handle_message(%Request{id: id}, state), do: reply(Error.new(id, :method_not_found), state)
 
   defp handle_message(%Notification{method: "offers/changed"}, %{initialized?: true} = state),
-    do: push_request(:list_offers, :offers, @call_timeout_ms, state)
+    do: state |> request_offers() |> push()
 
   defp handle_message(%Notification{} = notification, %{initialized?: true} = state) do
-    with {:ok, event} <- Protocol.notification(notification.method, notification.params) do
-      WorkbenchProviders.publish_workbench_provider_event(state.workbench_provider.id, event)
+    case Protocol.notification(notification.method, notification.params) do
+      {:ok, event} ->
+        WorkbenchProviders.publish_workbench_provider_event(state.workbench_provider.id, event)
+
+      {:error, :malformed} ->
+        Logger.warning(
+          "Dropped a malformed #{notification.method} notification from Workbench Provider #{state.workbench_provider.id}"
+        )
+
+      :ignore ->
+        :ok
     end
 
     {:ok, state}
@@ -112,60 +146,71 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
 
   defp handle_message(%type{id: id} = message, state) when type in [Result, Error] do
     {entry, pending} = Map.pop(state.pending, id)
-    {:ok, settle(entry, id, message, %{state | pending: pending})}
+    state |> Map.put(:pending, pending) |> settle(entry, message) |> push()
   end
 
   defp handle_message(_message, state), do: {:ok, state}
 
-  defp push_request(command, from, timeout, state) do
-    {request_frame, state} = build_request(command, from, timeout, state)
-    {:push, request_frame, state}
-  end
+  defp push({[], state}), do: {:ok, state}
+  defp push({frames, state}), do: {:push, frames, state}
 
   defp build_request(command, from, timeout, state) do
-    id = state.next_id
-    {method, params} = Protocol.request(command)
-    Process.send_after(self(), {:call_timeout, id}, timeout)
-
-    state = %{
-      state
-      | next_id: id + 1,
-        pending: Map.put(state.pending, id, {from, command}),
-        offers_request: if(from == :offers, do: id, else: state.offers_request)
-    }
-
-    {frame(%Request{id: id, method: method, params: params}), state}
-  end
-
-  defp settle(nil, _id, _message, state), do: state
-
-  defp settle({:offers, :list_offers}, id, %Result{result: result}, %{offers_request: id} = state) do
-    case Protocol.result(:list_offers, result) do
-      {:ok, offers} ->
-        WorkbenchProviders.publish_workbench_provider_event(
-          state.workbench_provider.id,
-          {:offers, offers}
-        )
-
-        %{state | offers: offers}
-
-      :error ->
-        state
+    with {:ok, {method, params}} <- Protocol.request(command) do
+      id = state.next_id
+      Process.send_after(self(), {:call_timeout, id}, timeout)
+      state = %{state | next_id: id + 1, pending: Map.put(state.pending, id, {from, command})}
+      {:ok, frame(%Request{id: id, method: method, params: params}), state}
     end
   end
 
-  defp settle({:offers, _}, _id, _message, state), do: state
-
-  defp settle({from, command}, _id, %Result{result: result}, state) do
-    answer({from, command}, call_result(command, result))
-    state
+  defp request_offers(%{offers_request: nil} = state) do
+    {:ok, frame, state} = build_request(:list_offers, :offers, @call_timeout_ms, state)
+    {[frame], %{state | offers_request: state.next_id - 1}}
   end
 
-  defp settle({from, command}, _id, %Error{} = error, state) do
-    provider_error = %ProviderError{code: error.code, message: error.message, data: error.data}
-    answer({from, command}, {:error, provider_error})
-    state
+  defp request_offers(state), do: {[], %{state | offers_again?: true}}
+
+  defp settle(state, nil, _message), do: {[], state}
+
+  defp settle(state, {:offers, :list_offers}, %Result{result: result}) do
+    case Protocol.result(:list_offers, result) do
+      {:ok, offers} -> offers_received(state, offers)
+      :error -> offers_failed(state, "malformed answer")
+    end
   end
+
+  defp settle(state, {:offers, _}, %Error{code: code}), do: offers_failed(state, "error #{code}")
+
+  defp settle(state, {from, command}, %Result{result: result}) do
+    answer(from, call_result(command, result))
+    {[], state}
+  end
+
+  defp settle(state, {from, _command}, %Error{} = error) do
+    answer(from, {:error, Protocol.provider_error(error.code, error.message, error.data)})
+    {[], state}
+  end
+
+  defp offers_received(state, offers) do
+    id = state.workbench_provider.id
+    WorkbenchProviders.store_offers(id, offers)
+    WorkbenchProviders.publish_workbench_provider_event(id, {:offers, offers})
+    offers_settled(state)
+  end
+
+  defp offers_failed(state, reason) do
+    Logger.warning(
+      "Could not read the offers of Workbench Provider #{state.workbench_provider.id}: #{reason}"
+    )
+
+    if not state.offers_again?, do: Process.send_after(self(), :retry_offers, @offers_retry_ms)
+    offers_settled(state)
+  end
+
+  defp offers_settled(%{offers_again?: true} = state),
+    do: request_offers(%{state | offers_request: nil, offers_again?: false})
+
+  defp offers_settled(state), do: {[], %{state | offers_request: nil}}
 
   defp call_result(command, result) do
     case Protocol.result(command, result) do
@@ -174,8 +219,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
     end
   end
 
-  defp answer({{pid, ref}, _command}, reply), do: send(pid, {ref, reply})
-  defp answer(_entry, _reply), do: :ok
+  defp answer(from, reply), do: send(from, {from, reply})
 
   defp initialize(%Request{id: id, params: %{"protocolVersion" => @protocol_version}}, state) do
     provider = state.workbench_provider
@@ -186,10 +230,8 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
       workbenchProvider: %{id: to_string(provider.id), name: provider.name}
     }
 
-    {offers_request, state} =
-      build_request(:list_offers, :offers, @call_timeout_ms, %{state | initialized?: true})
-
-    {:push, [frame(%Result{id: id, result: result}), offers_request], state}
+    {frames, state} = request_offers(%{state | initialized?: true})
+    {:push, [frame(%Result{id: id, result: result}) | frames], state}
   end
 
   defp initialize(%Request{id: id, params: %{"protocolVersion" => version}}, state)

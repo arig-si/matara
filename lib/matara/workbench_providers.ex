@@ -6,12 +6,14 @@ defmodule Matara.WorkbenchProviders do
   import Matara.Access.Scope, only: [is_owner: 1]
 
   alias Matara.Access.AccessToken
+  alias Matara.Access.Scope
   alias Matara.Access.Tokens
   alias Matara.Input
   alias Matara.Repo
   alias Matara.WorkbenchProviders.Calls
   alias Matara.WorkbenchProviders.Connections
   alias Matara.WorkbenchProviders.Events
+  alias Matara.WorkbenchProviders.Presence
   alias Matara.WorkbenchProviders.WorkbenchProvider
   alias Matara.WorkbenchProviders.WorkbenchProviderPrincipal
   alias Matara.WorkbenchProviders.WorkbenchProviderToken
@@ -43,31 +45,32 @@ defmodule Matara.WorkbenchProviders do
 
   def connect_workbench_provider(id) do
     :ok = Connections.register(id)
+    :ok = Presence.watch(id)
     Events.publish(id, :connected)
     :ok
   end
 
   def disconnect_workbench_provider(id) do
-    if Connections.unregister(id) == :unregistered, do: Events.publish(id, :disconnected)
+    Connections.unregister(id)
     :ok
   end
 
   defdelegate subscribe_to_workbench_provider(id), to: Events, as: :subscribe
   defdelegate subscribe_to_workbench_providers(), to: Events, as: :subscribe_to_all
-  defdelegate publish_workbench_provider_event(id, event), to: Events, as: :publish
+  defdelegate subscribe_to_agent(id, workbench_id), to: Events, as: :subscribe_to_agent
 
-  def list_connected_offers do
-    Map.new(Connections.all(), fn {id, _pid} ->
-      case Calls.read_offers(id) do
-        {:ok, offers} -> {id, offers}
-        {:error, _} -> {id, []}
-      end
-    end)
+  def publish_workbench_provider_event(id, event) do
+    if Connections.whereis(id) == self(), do: Events.publish(id, event)
+    :ok
   end
 
-  def list_offers(id), do: Calls.read_offers(id)
+  defdelegate store_offers(id, offers), to: Presence, as: :put_offers
 
-  def list_granted_workbench_provider_ids(floor_id) do
+  def list_connected_offers(%Scope{}), do: Presence.known_offers()
+
+  def list_offers(%Scope{}, id), do: Presence.offers(id)
+
+  def list_granted_workbench_provider_ids(%Scope{}, floor_id) do
     Repo.all(
       from grant in Matara.WorkbenchProviders.FloorGrant,
         where: grant.floor_id == ^floor_id,
@@ -75,21 +78,21 @@ defmodule Matara.WorkbenchProviders do
     )
   end
 
-  def create_workbench(id, workbench_id, offer, opts \\ []),
+  def create_workbench(%Scope{}, id, workbench_id, offer, opts \\ []),
     do: Calls.call(id, {:create_workbench, workbench_id, offer}, opts)
 
-  def list_workbenches(id, opts \\ []), do: Calls.call(id, :list_workbenches, opts)
+  def list_workbenches(%Scope{}, id, opts \\ []), do: Calls.call(id, :list_workbenches, opts)
 
-  def destroy_workbench(id, workbench_id, opts \\ []),
+  def destroy_workbench(%Scope{}, id, workbench_id, opts \\ []),
     do: Calls.call(id, {:destroy_workbench, workbench_id}, opts)
 
-  def start_agent(id, workbench_id, harness, opts \\ []),
+  def start_agent(%Scope{}, id, workbench_id, harness, opts \\ []),
     do: Calls.call(id, {:start_agent, workbench_id, harness}, opts)
 
-  def attach_agent(id, workbench_id, last_received, opts \\ []),
+  def attach_agent(%Scope{}, id, workbench_id, last_received, opts \\ []),
     do: Calls.call(id, {:attach_agent, workbench_id, last_received}, opts)
 
-  def send_agent_message(id, workbench_id, seq, message),
+  def send_agent_message(%Scope{}, id, workbench_id, seq, message),
     do: Calls.notify(id, {:agent_message, workbench_id, seq, message})
 
   def list_workbench_providers(scope) do
