@@ -6,13 +6,11 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.EventStore
   alias Matara.Floors
   alias Matara.Ids
   alias Matara.Revisions
   alias Matara.Revisions.Revision
   alias Matara.Work
-  alias Matara.Work.Codec
   alias Matara.Work.Events.WorkItemCreated
   alias Matara.Work.Events.WorkOrderCreated
   alias Matara.Work.Events.WorkOrderSubmitted
@@ -51,24 +49,6 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
     }
   end
 
-  defp rebuild(work_order) do
-    {:ok, recorded} = EventStore.read(to_string(work_order.id))
-
-    recorded
-    |> Enum.map(&Codec.decode/1)
-    |> Enum.reduce(%WorkOrder{}, &WorkOrder.apply_event(&2, &1))
-  end
-
-  defp stored_events(work_order) do
-    {:ok, recorded} = EventStore.read(to_string(work_order.id))
-
-    recorded
-    |> Enum.map(&Codec.decode/1)
-    |> Enum.reject(&match?(%Matara.Work.Events.WorkItemWorkerAssigned{}, &1))
-  end
-
-  defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
-
   describe "submit_work_order/3" do
     test "submits a Work Order to its own stream", ctx do
       attrs = Map.put(ctx.attrs, "customer_email", ctx.member.user.email)
@@ -87,7 +67,7 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
       assert [%WorkOrderCreated{}, %WorkOrderSubmitted{}, %WorkItemCreated{}] =
                stored_events(work_order)
 
-      assert rebuild(work_order) == work_order
+      assert stored_work_order(work_order) == work_order
       assert Repo.get!(Revision, ctx.floor.default_revision_id).frozen
     end
 
@@ -209,7 +189,7 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
     test "lets a runner see the Work Order of its own Work Item only", ctx do
       {:ok, submitted, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
       {:ok, other, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
-      runner = runner(submitted.root_work_item_id)
+      runner = worker_scope(submitted.root_work_item_id)
 
       assert %Views.WorkOrder{} = Work.get_work_order!(runner, submitted.id)
 
@@ -296,7 +276,7 @@ defmodule Matara.Work.UseCases.WorkOrdersTest do
     end
 
     test "refuses a runner", ctx do
-      runner = runner(ctx.first.root_work_item_id)
+      runner = worker_scope(ctx.first.root_work_item_id)
 
       assert {:error, {:forbidden, "Only a user can list Work Orders."}} =
                Work.list_work_orders(runner, %{})
