@@ -2,16 +2,14 @@ defmodule Matara.FilesTest do
   use Matara.DataCase, async: true
 
   import Ecto.Query
+  import Matara.FloorsFixtures
 
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
   alias Matara.Accounts
-  alias Matara.ByID
   alias Matara.CrossContext
-  alias Matara.Environment
   alias Matara.Files
   alias Matara.Floors
-  alias Matara.Revisions
   alias Matara.Revisions.Skill
 
   @id Ecto.UUID.generate()
@@ -59,26 +57,6 @@ defmodule Matara.FilesTest do
     %{scope: Accounts.scope_for_user(AcceptanceFixtures.user(:owner))}
   end
 
-  defp stored(digest), do: Path.join([Environment.data_dir(), "files", digest])
-
-  defp skill_upload(dir, name) do
-    path = Path.join(dir, "#{name}.tar.gz")
-    skill = "# #{name} #{System.unique_integer()}\n"
-    :ok = :erl_tar.create(String.to_charlist(path), [{~c"SKILL.md", skill}], [:compressed])
-    %Plug.Upload{path: path, filename: "#{name}.tar.gz", content_type: "application/gzip"}
-  end
-
-  defp text_upload(dir, text) do
-    path = Path.join(dir, "#{text}.txt")
-    File.write!(path, "#{text} #{System.unique_integer()}")
-    %Plug.Upload{path: path, filename: "#{text}.txt", content_type: "text/plain"}
-  end
-
-  defp put_skill_file!(scope, revision, name, upload) do
-    {:ok, skill} = ByID.put_skill(scope, revision, name, upload)
-    Revisions.get_skill_file!(scope, skill)
-  end
-
   describe "delete_files/2" do
     @describetag :tmp_dir
     setup :file_ownership_scope
@@ -103,7 +81,7 @@ defmodule Matara.FilesTest do
 
       for file <- [floor_file, skill_file] do
         assert Files.delete_files(Scope.system(), [file]) == {:error, :held}
-        assert File.exists?(stored(file.sha256))
+        assert File.exists?(stored_file(file.sha256))
         assert {:ok, _} = Files.fetch_file(Scope.system(), file.id)
       end
     end

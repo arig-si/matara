@@ -42,7 +42,7 @@ defmodule Matara.Work.UseCases.InboxTest do
       })
 
     root = submitted.root_work_item_id
-    supplier = runner(root)
+    supplier = worker_scope(root)
 
     {:ok, work_order, _version} =
       Work.create_child_work_item(supplier, root, %{
@@ -68,11 +68,9 @@ defmodule Matara.Work.UseCases.InboxTest do
       root: root,
       child: child,
       supplier: supplier,
-      packer: runner(child)
+      packer: worker_scope(child)
     }
   end
-
-  defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
 
   defp settle(ctx) do
     {:ok, events} = EventStore.read(ctx.stream)

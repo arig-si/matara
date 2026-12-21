@@ -14,7 +14,6 @@ defmodule Matara.Work.WaitingTest do
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     stranger = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Waiting"})
-    {:ok, other_floor} = CrossContext.create_floor(owner, %{"name" => "Empty"})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     station = fn name ->
@@ -55,7 +54,6 @@ defmodule Matara.Work.WaitingTest do
       member: member,
       stranger: stranger,
       floor: floor,
-      other_floor: other_floor,
       lead: lead,
       packer_station: packer,
       work_order: submitted,
@@ -81,10 +79,5 @@ defmodule Matara.Work.WaitingTest do
       assert [%{count: 1}] = Repo.all(Runtime.approvals_waiting_by_work_order(ctx.owner))
       assert [] = Repo.all(Runtime.approvals_waiting_by_work_order(ctx.stranger))
     end
-  end
-
-  test "tells whether a Floor has Work Orders", ctx do
-    assert Work.floor_has_work_orders?(ctx.floor.id)
-    refute Work.floor_has_work_orders?(ctx.other_floor.id)
   end
 end

@@ -80,24 +80,6 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
     }
   end
 
-  defp rebuild(work_order) do
-    {:ok, recorded} = EventStore.read(to_string(work_order.id))
-
-    recorded
-    |> Enum.map(&Codec.decode/1)
-    |> Enum.reduce(%WorkOrder{}, &WorkOrder.apply_event(&2, &1))
-  end
-
-  defp stored_events(work_order) do
-    {:ok, recorded} = EventStore.read(to_string(work_order.id))
-
-    recorded
-    |> Enum.map(&Codec.decode/1)
-    |> Enum.reject(&match?(%Matara.Work.Events.WorkItemWorkerAssigned{}, &1))
-  end
-
-  defp runner(work_item_id), do: worker_scope(to_string(work_item_id))
-
   describe "user_id/1" do
     setup :user_id_scopes
 
@@ -115,7 +97,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       %{
         submitted: submitted,
         root: root,
-        supplier: runner(root)
+        supplier: worker_scope(root)
       }
     end
 
@@ -182,7 +164,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
              ] = stored_events(work_order)
 
       assert {amended_by, rejected_by} == {ctx.owner.subject_id, ctx.member.subject_id}
-      assert rebuild(work_order) == work_order
+      assert stored_work_order(work_order) == work_order
     end
 
     test "uses the push back rounds of the Work Order's Revision", ctx do
@@ -240,7 +222,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
       %{
         submitted: submitted,
         root: root,
-        supplier: runner(root)
+        supplier: worker_scope(root)
       }
     end
 
@@ -374,7 +356,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
         packer: packer,
         submitted: submitted,
         root: root,
-        supplier: runner(root)
+        supplier: worker_scope(root)
       }
     end
 
@@ -445,7 +427,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
         )
 
       child = only_child(work_order, ctx.root)
-      child_supplier = runner(child.id)
+      child_supplier = worker_scope(child.id)
 
       assert {:ok, _, _version} =
                Work.commit_work_item(child_supplier, child.id, %{"understanding" => "OK"})
@@ -488,7 +470,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
                %WorkItemCancelled{work_item_id: ^child_id, cancelled_with: ^root}
              ] = stored_events(work_order)
 
-      assert rebuild(work_order) == work_order
+      assert stored_work_order(work_order) == work_order
 
       assert {:error, {:rule, "Work Item " <> _}} =
                Work.cancel_work_item(ctx.member, ctx.root, %{})
@@ -505,7 +487,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
 
       {:ok, submitted, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
       root = submitted.root_work_item_id
-      supplier = runner(root)
+      supplier = worker_scope(root)
 
       {:ok, work_order, _version} =
         Work.create_child_work_item(supplier, root, %{
@@ -522,7 +504,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
         root: root,
         child: child,
         supplier: supplier,
-        packer: runner(child)
+        packer: worker_scope(child)
       }
     end
 
@@ -572,7 +554,7 @@ defmodule Matara.Work.UseCases.WorkItemsTest do
                %WorkItemBudgetChanged{delta_nano: -10, changed_by_user_id: ^member_id}
              ] = stored_events(work_order)
 
-      assert rebuild(work_order) == work_order
+      assert stored_work_order(work_order) == work_order
     end
   end
 
