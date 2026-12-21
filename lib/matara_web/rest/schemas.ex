@@ -193,5 +193,18 @@ defmodule MataraWeb.Rest.Schemas do
     |> Map.drop([:id, :revision_id])
     |> Map.put(:mcp_servers, array(%{mcp_server | required: [:name, :url]}))
     |> Map.put(:profiles, array(object(profile, [:harness, :model, :name, :when])))
+    |> Map.put(:worker, writable(properties.worker))
   end
+
+  defp writable(%Schema{} = schema) do
+    %{
+      schema
+      | readOnly: nil,
+        example: nil,
+        properties:
+          schema.properties && Map.new(schema.properties, fn {k, v} -> {k, writable(v)} end)
+    }
+  end
+
+  defp writable(other), do: other
 end
