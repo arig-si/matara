@@ -3,17 +3,20 @@
 # summary to stdout. The baseline file, when it exists, holds main's total.
 set -euo pipefail
 
-log=${1:?usage: coverage-summary <test-log> [main-total-file]}
+log=${1:?usage: coverage-summary <test-log> [main-total-file] [total-out-file]}
 baseline=${2:-/dev/null}
+out=${3:-/dev/null}
 
-total=$(sed -nE 's/^ *([0-9.]+)% \| Total.*/\1/p' "$log" | tail -n1)
+total=$(sed -nE 's/^\|? *([0-9.]+)% \| Total.*/\1/p' "$log" | tail -n1)
 if [ -z "$total" ]; then
   echo "No coverage total in $log" >&2
   exit 1
 fi
 
+echo "$total" >"$out"
+
 threshold=$(sed -nE 's/.*threshold: *([0-9.]+).*/\1/p' mix.exs | head -n1)
-main=$(tr -d '[:space:]' <"$baseline")
+main=$(tr -d "[:space:]" <"$baseline" 2>/dev/null || true)
 
 line="Coverage ${total}%"
 if [ -n "$main" ]; then

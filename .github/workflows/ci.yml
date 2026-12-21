@@ -117,13 +117,11 @@ jobs:
             gh run download "$run_id" --name coverage-main --dir baseline || true
           fi
 
-          line=$(.github/workflows/scripts/coverage-summary test.log baseline/total)
+          mkdir -p coverage
+          line=$(.github/workflows/scripts/coverage-summary test.log baseline/total coverage/total)
           echo "line=$line" >> "$GITHUB_OUTPUT"
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=Coverage::$line"
-
-          mkdir -p coverage
-          sed -nE 's/^ *([0-9.]+)% \| Total.*/\1/p' test.log | tail -n1 > coverage/total
 
       - name: Keep main's coverage for pull requests
         if: ${{ github.event_name == 'push' && !cancelled() && steps.coverage.outcome == 'success' }}
