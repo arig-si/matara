@@ -15,12 +15,10 @@ defmodule Matara.Work.UseCases.Subscriptions do
     do: await(Projections.Blockers.projection(), work_order_id, version)
 
   defp await(projection, work_order_id, version) do
-    case EventStore.await_subscriber(projection, to_string(work_order_id), version) do
-      {:error, :subscriber_not_running} = error ->
-        if Environment.sandbox?() or Environment.iex?(), do: :ok, else: error
-
-      result ->
-        result
+    cond do
+      Environment.sandbox?() -> EventStore.run_in_sandbox(projection)
+      Environment.iex?() -> :ok
+      true -> EventStore.await_subscriber(projection, to_string(work_order_id), version)
     end
   end
 end
