@@ -4,7 +4,7 @@ None of this is implemented yet. It is the agreed target for how Matara places W
 
 - [workbench-provider-protocol.md](./workbench-provider-protocol.md): the whole Workbench Provider protocol, including `initialize`.
 - [glossary.md](./glossary.md): the language of Execution, a new context. *Workbench* here replaces its definition in the Workbench Providers glossary.
-- [decisions/](./decisions): decision records, unnumbered:
+- [decisions/](./decisions): working decisions that hold until the code settles. They are not ADRs. Once the code settles, it represents them and these files go away. Whether any of them deserves an ADR is decided separately, at the end:
   - [offers-are-pulled-and-announced.md](./decisions/offers-are-pulled-and-announced.md)
   - [offers-do-not-list-harnesses.md](./decisions/offers-do-not-list-harnesses.md)
   - [where-an-agent-runs-is-the-providers-knowledge.md](./decisions/where-an-agent-runs-is-the-providers-knowledge.md)

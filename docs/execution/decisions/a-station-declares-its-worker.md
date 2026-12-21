@@ -1,8 +1,4 @@
----
-status: accepted
-title: A Station declares its Worker
-summary: A Station's `worker` key replaces `profiles`; it names one Harness with its settings and optional Workbench requirements, and a Station has one way to run.
----
+# A Station declares its Worker
 
 A Station states how its work is done under `worker`, which replaces `profiles`:
 
