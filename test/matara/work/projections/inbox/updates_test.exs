@@ -115,7 +115,8 @@ defmodule Matara.Work.Projections.Inbox.UpdatesTest do
       ask_to: ask_to,
       text: text,
       wait: true,
-      regarding_id: nil
+      regarding_id: nil,
+      asked_at: DateTime.utc_now()
     })
   end
 
@@ -299,7 +300,12 @@ defmodule Matara.Work.Projections.Inbox.UpdatesTest do
 
     story =
       story
-      |> act(:answer_ask, %{ask_id: incoming, answer: "Large", answered_by_user_id: nil})
+      |> act(:answer_ask, %{
+        ask_id: incoming,
+        answer: "Large",
+        answered_by_user_id: nil,
+        answered_at: DateTime.utc_now()
+      })
       |> ask(ctx.root, :customer, "Which door?")
 
     outgoing = last_ask_id(story, ctx.root)
@@ -308,7 +314,8 @@ defmodule Matara.Work.Projections.Inbox.UpdatesTest do
       act(story, :answer_ask, %{
         ask_id: outgoing,
         answer: "The back door",
-        answered_by_user_id: ctx.member
+        answered_by_user_id: ctx.member,
+        answered_at: DateTime.utc_now()
       })
 
     assert texts(story, ctx.root, ctx.names) == [
@@ -388,7 +395,15 @@ defmodule Matara.Work.Projections.Inbox.UpdatesTest do
 
     story = ask(ctx.story, ctx.child, :customer, "Which size?")
     ask_id = last_ask_id(story, ctx.child)
-    story = act(story, :answer_ask, %{ask_id: ask_id, answer: "Large", answered_by_user_id: nil})
+
+    story =
+      act(story, :answer_ask, %{
+        ask_id: ask_id,
+        answer: "Large",
+        answered_by_user_id: nil,
+        answered_at: DateTime.utc_now()
+      })
+
     answered = List.last(story.events)
 
     assert Updates.updates_for(answered, %{}) == []

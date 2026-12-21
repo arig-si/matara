@@ -87,15 +87,17 @@ defmodule Matara.Work.UseCases.AsksTest do
     end
 
     defp ask(runner, work_item_id, text, attrs \\ %{}) do
-      {:ok, ask} = Work.post_ask(runner, work_item_id, Map.put(attrs, "text", text))
+      {:ok, ask} = post_ask(runner, work_item_id, Map.put(attrs, "text", text))
       to_string(ask.id)
     end
 
-    defp ask_view(id),
-      do:
-        Views.Ask
-        |> Repo.get!(id |> Ids.parse_ask_id() |> elem(1))
-        |> Repo.preload([:text, :answer_text])
+    defp ask_view(id) do
+      project_asks()
+
+      Views.Ask
+      |> Repo.get!(id |> Ids.parse_ask_id() |> elem(1))
+      |> Repo.preload([:text, :answer_text])
+    end
 
     test "asks the member, who answers by the Ask's id alone", ctx do
       ask_id = ask(ctx.supplier, ctx.root, "Which door?", %{"wait" => true})
@@ -105,12 +107,12 @@ defmodule Matara.Work.UseCases.AsksTest do
                ask_view(ask_id)
 
       assert {:error, {:forbidden, message}} =
-               Work.answer_ask(ctx.viewer, ask_id, %{"answer" => "Back"})
+               answer_ask(ctx.viewer, ask_id, %{"answer" => "Back"})
 
       assert message == "Ask #{ask_id} is not addressed to you."
 
       assert {:ok, _, _version} =
-               Work.answer_ask(ctx.member, ask_id, %{"answer" => "The back door"})
+               answer_ask(ctx.member, ask_id, %{"answer" => "The back door"})
 
       assert %{
                state: :answered,
@@ -120,7 +122,7 @@ defmodule Matara.Work.UseCases.AsksTest do
              } = ask_view(ask_id)
 
       assert {:error, {:rule, "Ask " <> _}} =
-               Work.answer_ask(ctx.member, ask_id, %{"answer" => "Again"})
+               answer_ask(ctx.member, ask_id, %{"answer" => "Again"})
 
       assert [_, _, _, _, %AskAsked{}, %AskAnswered{}] = events = stored_events(ctx.submitted)
 
@@ -133,7 +135,7 @@ defmodule Matara.Work.UseCases.AsksTest do
       incoming = ask(ctx.supplier, ctx.child, "Size?")
 
       assert {:error, {:forbidden, _}} =
-               Work.answer_ask(ctx.supplier, incoming, %{"answer" => "Large"})
+               answer_ask(ctx.supplier, incoming, %{"answer" => "Large"})
 
       about_it =
         ask(ctx.packer, ctx.child, "The customer asks the size", %{"regarding_id" => incoming})
@@ -141,33 +143,33 @@ defmodule Matara.Work.UseCases.AsksTest do
       assert %{asked_to_kind: :station, regarding_id: regarding_id} = ask_view(about_it)
       assert to_string(regarding_id) == incoming
 
-      assert {:ok, _, _version} = Work.answer_ask(ctx.supplier, about_it, %{"answer" => "Large"})
-      assert {:ok, _, _version} = Work.answer_ask(ctx.packer, incoming, %{"answer" => "Large"})
+      assert {:ok, _, _version} = answer_ask(ctx.supplier, about_it, %{"answer" => "Large"})
+      assert {:ok, _, _version} = answer_ask(ctx.packer, incoming, %{"answer" => "Large"})
       assert %{state: :answered} = ask_view(incoming)
     end
 
     test "refuses callers who may not ask, unknown Work Item and Ask ids, and malformed Ask ids",
          ctx do
       assert {:error, {:forbidden, message}} =
-               Work.post_ask(ctx.member, ctx.root, %{"text" => "Hi"})
+               post_ask(ctx.member, ctx.root, %{"text" => "Hi"})
 
       assert message ==
                "Only the Worker of Work Item #{ctx.root} or the Worker of its parent can ask about it."
 
-      assert {:error, {:forbidden, _}} = Work.post_ask(ctx.packer, ctx.root, %{"text" => "Hi"})
-      assert {:error, %Ecto.Changeset{}} = Work.post_ask(ctx.supplier, ctx.root, %{})
+      assert {:error, {:forbidden, _}} = post_ask(ctx.packer, ctx.root, %{"text" => "Hi"})
+      assert {:error, %Ecto.Changeset{}} = post_ask(ctx.supplier, ctx.root, %{})
 
       assert_raise CastError, fn ->
-        Work.post_ask(ctx.supplier, ctx.submitted.id, %{"text" => "Hi"})
+        post_ask(ctx.supplier, ctx.submitted.id, %{"text" => "Hi"})
       end
 
       assert {:error, :not_found} =
-               Work.post_ask(ctx.supplier, Ids.new_work_item_id(), %{"text" => "Hi"})
+               post_ask(ctx.supplier, Ids.new_work_item_id(), %{"text" => "Hi"})
 
       assert {:error, :not_found} =
-               Work.answer_ask(ctx.member, to_string(Ids.new_ask_id()), %{"answer" => "A"})
+               answer_ask(ctx.member, to_string(Ids.new_ask_id()), %{"answer" => "A"})
 
-      assert_raise CastError, fn -> Work.answer_ask(ctx.member, "nope", %{"answer" => "A"}) end
+      assert_raise CastError, fn -> answer_ask(ctx.member, "nope", %{"answer" => "A"}) end
       assert length(stored_events(ctx.submitted)) == 4
     end
 
@@ -211,7 +213,7 @@ defmodule Matara.Work.UseCases.AsksTest do
       ids = Enum.sort([on_root, on_child, box])
       {:ok, other, _version} = Work.submit_work_order(ctx.member, ctx.attrs)
       other_supplier = worker_scope(other.root_work_item_id)
-      {:ok, _} = Work.post_ask(other_supplier, other.root_work_item_id, %{"text" => "Elsewhere"})
+      {:ok, _} = post_ask(other_supplier, other.root_work_item_id, %{"text" => "Elsewhere"})
 
       assert {:ok, %{data: asks, next_after: nil}} =
                Work.list_asks(ctx.member, ctx.submitted.id, %{})
@@ -292,10 +294,10 @@ defmodule Matara.Work.UseCases.AsksTest do
       build_runner = token_runner(child)
 
       assert {:ok, %{id: customer_ask}} =
-               Work.post_ask(lead_runner, root, %{"text" => "Which release?"})
+               post_ask(lead_runner, root, %{"text" => "Which release?"})
 
       assert {:ok, %{id: internal_ask}} =
-               Work.post_ask(build_runner, child, %{"text" => "Which branch?", "wait" => true})
+               post_ask(build_runner, child, %{"text" => "Which branch?", "wait" => true})
 
       open_for_me = %{"state" => "open", "addressed_to" => "me"}
       reply = %{"answer" => "Use the latest."}
@@ -304,17 +306,17 @@ defmodule Matara.Work.UseCases.AsksTest do
         assert {:ok, %{data: [%{id: ^customer_ask}]}} =
                  Work.list_asks(user, order, open_for_me)
 
-        assert {:error, {:forbidden, _}} = Work.answer_ask(user, internal_ask, reply)
+        assert {:error, {:forbidden, _}} = answer_ask(user, internal_ask, reply)
       end
 
       assert {:ok, %{data: []}} = Work.list_asks(other_member, order, open_for_me)
       assert {:ok, %{data: [_, _]}} = Work.list_asks(other_member, order, %{})
-      assert {:error, {:forbidden, _}} = Work.answer_ask(other_member, customer_ask, reply)
+      assert {:error, {:forbidden, _}} = answer_ask(other_member, customer_ask, reply)
 
       assert Work.ask_addressed_to?(Repo.get!(Views.Ask, internal_ask), lead_runner)
 
-      assert {:error, {:forbidden, _}} = Work.answer_ask(build_runner, internal_ask, reply)
-      assert {:error, {:forbidden, _}} = Work.answer_ask(lead_runner, customer_ask, reply)
+      assert {:error, {:forbidden, _}} = answer_ask(build_runner, internal_ask, reply)
+      assert {:error, {:forbidden, _}} = answer_ask(lead_runner, customer_ask, reply)
 
       assert {:ok,
               %{
@@ -322,7 +324,7 @@ defmodule Matara.Work.UseCases.AsksTest do
                 asked_to_id: ^submitter_id,
                 state: :answered,
                 answered_by_user_id: ^owner_id
-              }} = Work.post_answer(owner, customer_ask, reply)
+              }} = post_answer(owner, customer_ask, reply)
 
       assert {:ok, %{data: [%{id: ^customer_ask, answered_by_user_id: ^owner_id}]}} =
                Work.list_asks(owner, order, %{"state" => "answered", "addressed_to" => "me"})
@@ -341,10 +343,10 @@ defmodule Matara.Work.UseCases.AsksTest do
               }} = Work.list_history(submitter, order, %{"kind" => "ask_answered"})
 
       assert {:ok, %{id: another_ask}} =
-               Work.post_ask(lead_runner, root, %{"text" => "When should it ship?"})
+               post_ask(lead_runner, root, %{"text" => "When should it ship?"})
 
       assert {:ok, %{state: :answered, answered_by_user_id: ^submitter_id}} =
-               Work.post_answer(submitter, another_ask, reply)
+               post_answer(submitter, another_ask, reply)
 
       assert {:ok,
               %{
@@ -352,7 +354,7 @@ defmodule Matara.Work.UseCases.AsksTest do
                 asked_to_kind: :station,
                 asked_to_id: ^lead_id,
                 answered_by_user_id: nil
-              }} = Work.post_answer(lead_runner, internal_ask, reply)
+              }} = post_answer(lead_runner, internal_ask, reply)
     end
   end
 
@@ -415,7 +417,7 @@ defmodule Matara.Work.UseCases.AsksTest do
   end
 
   defp waiting_ask(runner, work_item_id, text) do
-    {:ok, ask} = Work.post_ask(runner, work_item_id, %{"text" => text})
+    {:ok, ask} = post_ask(runner, work_item_id, %{"text" => text})
     to_string(ask.id)
   end
 
@@ -461,7 +463,7 @@ defmodule Matara.Work.UseCases.AsksTest do
       assert {:ok, %{data: []}} =
                Work.list_addressed_open_asks(ctx.stranger, ctx.work_order_id, %{})
 
-      {:ok, _, _version} = Work.answer_ask(ctx.member, ctx.to_member, %{"answer" => "Back"})
+      {:ok, _, _version} = answer_ask(ctx.member, ctx.to_member, %{"answer" => "Back"})
 
       assert {:ok, %{data: []}} =
                Work.list_addressed_open_asks(ctx.member, ctx.work_order_id, %{})

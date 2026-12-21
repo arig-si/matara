@@ -107,6 +107,13 @@ defmodule Matara.Work.Policy do
   def authorize(action, _scope, order) when is_map_key(@order_user_reads, action),
     do: forbidden("Only a user can #{@order_user_reads[action]} Work Order #{order.id}.")
 
+  def authorize(:fetch_ask, %Scope{kind: :user}, _ask), do: true
+
+  def authorize(:fetch_ask, scope, ask) do
+    (ask_addressed_to?(ask, scope) or worker_of?(ask.asking_work_item_id, scope)) ||
+      forbidden("Only a user, its asker or its addressee can read Ask #{ask.id}.")
+  end
+
   def authorize(:answer, scope, ask) do
     ask_addressed_to?(ask, scope) ||
       forbidden("Ask #{ask.id} is not addressed to you.")

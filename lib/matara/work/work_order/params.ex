@@ -144,13 +144,17 @@ defmodule Matara.Work.WorkOrder.Params do
     |> apply_action(:raise_blocker)
   end
 
-  @ask %{text: :string, wait: :boolean, regarding_id: :string}
+  @ask %{id: :string, text: :string, wait: :boolean, regarding_id: :string}
 
   def ask(attrs) do
     {blank(@ask), @ask}
     |> cast(attrs, Map.keys(@ask), empty_values: [])
     |> validate_required([:text])
     |> validate(:text, 20_000, :nonempty_string)
+    |> update_change(:id, &parse_ask_id/1)
+    |> validate_change(:id, fn _, id ->
+      if id == :error, do: [id: "must be an Ask id"], else: []
+    end)
     |> update_change(:regarding_id, &parse_ask_id/1)
     |> validate_change(:regarding_id, fn _, id ->
       if id == :error, do: [regarding_id: "is invalid"], else: []

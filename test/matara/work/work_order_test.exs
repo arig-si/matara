@@ -388,11 +388,12 @@ defmodule Matara.Work.WorkOrderTest do
       ask_id: Ids.new_ask_id(),
       text: "Which door?",
       wait: false,
-      regarding_id: nil
+      regarding_id: nil,
+      asked_at: DateTime.utc_now()
     }
   end
 
-  defp answer(ask_id), do: %{ask_id: ask_id, answer: "The back door", answered_by_user_id: nil}
+  defp answer(ask_id), do: answer_params(ask_id)
 
   defp paused_refusal(id) do
     {:error,
@@ -463,7 +464,8 @@ defmodule Matara.Work.WorkOrderTest do
         ask_id: Ids.new_ask_id(),
         text: "Which door?",
         wait: false,
-        regarding_id: nil
+        regarding_id: nil,
+        asked_at: DateTime.utc_now()
       },
       edits
     )
@@ -474,8 +476,14 @@ defmodule Matara.Work.WorkOrderTest do
     {act!(work_order, :ask, params), params.ask_id}
   end
 
-  defp answer_params(ask_id, user_id \\ nil),
-    do: %{ask_id: ask_id, answer: "The back door", answered_by_user_id: user_id}
+  defp answer_params(ask_id, user_id \\ nil) do
+    %{
+      ask_id: ask_id,
+      answer: "The back door",
+      answered_by_user_id: user_id,
+      answered_at: DateTime.utc_now()
+    }
+  end
 
   defp attachments_tree(_ctx) do
     root = Ids.new_work_item_id()

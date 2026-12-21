@@ -16,20 +16,30 @@ defmodule MataraWeb.WorkItemMcp.Lifecycle do
   def call("ask", scope, args) do
     id = args["item_id"] || scope.subject_id
 
+    ask_id = to_string(Work.new_ask_id())
+
     params = %{
+      "id" => ask_id,
       "text" => args["text"],
       "wait" => args["wait"],
       "regarding_id" => args["regarding"]
     }
 
-    with {:ok, ask} <- Work.post_ask(scope, id, params) do
+    with {:ok, work_order, version} <- Work.post_ask(scope, id, params),
+         :ok <- Work.await_asks(work_order.id, version),
+         {:ok, ask} <- Work.fetch_ask(scope, ask_id) do
       {:ok,
        "Sent Ask #{ask.id} to #{Work.ask_recipient_name(ask)}. The answer will arrive in your inbox."}
     end
   end
 
   def call("answer", scope, args) do
-    with {:ok, ask} <- Work.post_answer(scope, args["ask_id"], Map.take(args, ["answer"])) do
+    ask_id = args["ask_id"]
+
+    with {:ok, work_order, version} <-
+           Work.answer_ask(scope, ask_id, Map.take(args, ["answer"])),
+         :ok <- Work.await_asks(work_order.id, version),
+         {:ok, ask} <- Work.fetch_ask(scope, ask_id) do
       {:ok, "Answered Ask #{ask.id}. It is now #{ask.state}."}
     end
   end

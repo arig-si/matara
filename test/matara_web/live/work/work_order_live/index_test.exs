@@ -47,7 +47,7 @@ defmodule MataraWeb.Work.WorkOrderLive.IndexTest do
     assert {:ok, _} = Work.act(ctx.viewer, cancelled.root_item_id, "cancel", %{})
 
     assert {:ok, _} =
-             Work.post_ask(runner(ask), ask.root_item_id, %{
+             post_ask(runner(ask), ask.root_item_id, %{
                "text" => "Which release?"
              })
 

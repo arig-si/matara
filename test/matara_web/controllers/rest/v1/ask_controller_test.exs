@@ -1,8 +1,11 @@
 defmodule MataraWeb.Rest.V1.AskControllerTest do
-  use MataraWeb.ConnCase, async: true
+  use MataraWeb.ConnCase, async: false
 
   import Matara.AcceptanceFixtures
   import OpenApiSpex.TestAssertions
+
+  alias Matara.Work.Projections
+  alias Matara.WorkSubscribers
 
   @answer_attrs %{"answer" => "Use the latest release."}
   @invalid_attrs %{"answer" => nil}
@@ -70,6 +73,8 @@ defmodule MataraWeb.Rest.V1.AskControllerTest do
 
   defp create_ask(%{scope: scope}) do
     order = work_order_fixture(scope)
-    %{order: order.id, ask: ask_fixture(order)}
+    ask = ask_fixture(order)
+    WorkSubscribers.start_named(Projections.Asks.projection())
+    %{order: order.id, ask: ask}
   end
 end

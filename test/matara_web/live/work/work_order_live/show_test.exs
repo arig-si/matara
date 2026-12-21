@@ -262,7 +262,7 @@ defmodule MataraWeb.Work.WorkOrderLive.ShowTest do
         child(ctx.runner, root_id, %{"request" => "Check **all** of it.<script>x()</script>"})
 
       {:ok, _} =
-        Work.post_ask(ctx.runner, root_id, %{"text" => "Which release?", "wait" => false})
+        post_ask(ctx.runner, root_id, %{"text" => "Which release?", "wait" => false})
 
       view = open(ctx)
       render_patch(view, ~p"/orders/#{ctx.order.id}?item=#{child.id}")
