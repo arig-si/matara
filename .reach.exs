@@ -415,6 +415,7 @@
         :accounts_app,
         :extensions_app,
         :floors_app,
+        :workbench_providers_app,
         :work_app,
         :runtime_app,
         :execution_app,
