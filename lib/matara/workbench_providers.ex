@@ -81,24 +81,21 @@ defmodule Matara.WorkbenchProviders do
     )
   end
 
-  def start_request(%Scope{}, id, command, opts \\ []), do: Calls.start(id, command, opts)
+  def create_workbench(%Scope{}, id, workbench_id, offer),
+    do: Calls.start(id, {:create_workbench, workbench_id, offer})
 
-  def create_workbench(%Scope{}, id, workbench_id, offer, opts \\ []),
-    do: Calls.call(id, {:create_workbench, workbench_id, offer}, opts)
+  def list_workbenches(%Scope{}, id), do: Calls.start(id, :list_workbenches)
 
-  def list_workbenches(%Scope{}, id, opts \\ []), do: Calls.call(id, :list_workbenches, opts)
+  def destroy_workbench(%Scope{}, id, workbench_id),
+    do: Calls.start(id, {:destroy_workbench, workbench_id})
 
-  def destroy_workbench(%Scope{}, id, workbench_id, opts \\ []),
-    do: Calls.call(id, {:destroy_workbench, workbench_id}, opts)
+  def start_agent(%Scope{}, id, workbench_id, harness),
+    do: Calls.start(id, {:start_agent, workbench_id, harness})
 
-  def start_agent(%Scope{}, id, workbench_id, harness, opts \\ []),
-    do: Calls.call(id, {:start_agent, workbench_id, harness}, opts)
+  def stop_agent(%Scope{}, id, workbench_id), do: Calls.start(id, {:stop_agent, workbench_id})
 
-  def stop_agent(%Scope{}, id, workbench_id, opts \\ []),
-    do: Calls.call(id, {:stop_agent, workbench_id}, opts)
-
-  def attach_agent(%Scope{}, id, workbench_id, last_received, opts \\ []),
-    do: Calls.call(id, {:attach_agent, workbench_id, last_received}, opts)
+  def attach_agent(%Scope{}, id, workbench_id, last_received),
+    do: Calls.start(id, {:attach_agent, workbench_id, last_received})
 
   def send_agent_message(%Scope{}, id, workbench_id, seq, message),
     do: Calls.notify(id, {:agent_message, workbench_id, seq, message})

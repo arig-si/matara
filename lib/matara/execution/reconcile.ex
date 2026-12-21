@@ -7,21 +7,49 @@ defmodule Matara.Execution.Reconcile do
   alias Matara.Execution.Workbenches
   alias Matara.WorkbenchProviders
 
+  @list_ms to_timeout(second: 30)
+  @destroy_ms to_timeout(minute: 2)
+
   def run(%Options{} = options, provider_id) do
-    with {:ok, listed} <- WorkbenchProviders.list_workbenches(Scope.system(), provider_id) do
-      for workbench <- listed,
-          not recorded?(workbench.id, provider_id),
-          do: WorkbenchProviders.destroy_workbench(Scope.system(), provider_id, workbench.id)
+    with {:ok, listed} <- list(provider_id) do
+      for workbench <- listed, not recorded?(workbench.id, provider_id) do
+        destroy(provider_id, workbench.id)
+      end
     end
 
     for row <- Workbenches.list_for_provider(provider_id), idle?(options, row) do
-      with :ok <-
-             WorkbenchProviders.destroy_workbench(Scope.system(), provider_id, to_string(row.id)),
-           do: Workbenches.delete(row.id)
+      with :ok <- destroy(provider_id, to_string(row.id)), do: Workbenches.delete(row.id)
     end
 
     :ok
   end
+
+  defp list(provider_id),
+    do: wait(WorkbenchProviders.list_workbenches(Scope.system(), provider_id), @list_ms)
+
+  defp destroy(provider_id, workbench_id),
+    do:
+      wait(
+        WorkbenchProviders.destroy_workbench(Scope.system(), provider_id, workbench_id),
+        @destroy_ms
+      )
+
+  defp wait({:ok, ref}, timeout) do
+    receive do
+      {^ref, reply} ->
+        Process.demonitor(ref, [:flush])
+        reply
+
+      {:DOWN, ^ref, _, _, _} ->
+        {:error, :not_connected}
+    after
+      timeout ->
+        Process.demonitor(ref, [:flush])
+        {:error, :no_answer}
+    end
+  end
+
+  defp wait({:error, _reason} = error, _timeout), do: error
 
   defp recorded?(workbench_id, provider_id),
     do: Enum.any?(Workbenches.list_for_provider(provider_id), &(to_string(&1.id) == workbench_id))
