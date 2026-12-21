@@ -5,11 +5,11 @@ defmodule Matara.Execution.AgentSession do
   alias ACP.SessionSettings
   alias Matara.Execution.Prompts
   alias Matara.Execution.ToolHandler
+  alias Matara.Execution.Waker
   alias Matara.Execution.WorkerScope
   alias Matara.Work
 
   @retries 3
-  @poll_ms 500
   @cwd "/workspace"
   @turn_timeout to_timeout(hour: 6)
 
@@ -90,7 +90,9 @@ defmodule Matara.Execution.AgentSession do
       work_item_id: args.work_item_id,
       turn: 1,
       reported: 0,
-      model: args.settings["model"]
+      model: args.settings["model"],
+      waker: Waker.start_link(self(), args.work_item_id),
+      subscribed?: false
     }
 
     loop(state, first, 0)
@@ -145,12 +147,25 @@ defmodule Matara.Execution.AgentSession do
   end
 
   defp wait(state) do
-    case Client.await_interrupt(state.session, @poll_ms) do
+    state = subscribed(state)
+
+    case Client.await_interrupt(state.session, poll_ms(state)) do
       :interrupted -> :done
       {:error, _} = error -> error
-      :timeout -> check(state)
+      reason when reason in [:timeout, :woken] -> check(state)
     end
   end
+
+  defp subscribed(%{waker: waker} = state) do
+    receive do
+      {:waker, ^waker, status} -> %{state | subscribed?: status == :ok}
+    after
+      0 -> state
+    end
+  end
+
+  defp poll_ms(%{subscribed?: true}), do: Application.fetch_env!(:matara, :execution_poll_ms)
+  defp poll_ms(_state), do: Application.fetch_env!(:matara, :execution_fast_poll_ms)
 
   defp check(state) do
     case Work.fetch_worker_wake(WorkerScope.scope(state.work_item_id), state.work_item_id) do
