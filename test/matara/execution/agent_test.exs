@@ -97,4 +97,15 @@ defmodule Matara.Execution.AgentTest do
     assert {:ok, "no connected Workbench Provider is granted to the Floor"} =
              Execution.explain_wait(@owner, id)
   end
+
+  test "an agent's permission request is allowed", ctx do
+    id = work_item(ctx.provider)
+    {_agent, provider} = start_agent(ctx, permission: true)
+    Execution.ensure_work_item(id)
+    make_ready(provider)
+
+    assert_receive {:permission_answer,
+                    %{"outcome" => %{"outcome" => "selected", "optionId" => "yes"}}},
+                   2_000
+  end
 end

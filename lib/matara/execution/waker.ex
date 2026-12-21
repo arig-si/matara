@@ -31,8 +31,8 @@ defmodule Matara.Execution.Waker do
 
   defp listen(session) do
     receive do
-      {:work_item_inbox, _id} -> send(session, :wake_acp)
-      {:work_item_ended, _id} -> send(session, :wake_acp)
+      {:work_item_inbox, _id} -> send(session, :wake)
+      {:work_item_ended, _id} -> send(session, :wake)
     end
 
     listen(session)

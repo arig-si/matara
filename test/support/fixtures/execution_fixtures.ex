@@ -68,8 +68,9 @@ defmodule Matara.ExecutionFixtures do
     start_supervised!(Dispatcher)
 
     on_exit(fn ->
-      for {_, pid, _, _} <- DynamicSupervisor.which_children(WorkerSupervisor),
-          do: DynamicSupervisor.terminate_child(WorkerSupervisor, pid)
+      for supervisor <- [WorkerSupervisor, Matara.Execution.ConversationSupervisor],
+          {_, pid, _, _} <- DynamicSupervisor.which_children(supervisor),
+          do: DynamicSupervisor.terminate_child(supervisor, pid)
     end)
 
     port = ScriptedWorkbenchProvider.start_server!()
@@ -92,7 +93,7 @@ defmodule Matara.ExecutionFixtures do
       ScriptedWorkbenchProvider.connect!(ctx.port, ctx.token,
         offers: [offer("general", %{}, 1)],
         owner: agent,
-        script: Map.merge(script_defaults(opts), Keyword.get(opts, :script, %{}))
+        script: Map.merge(script_defaults(agent, opts), Keyword.get(opts, :script, %{}))
       )
 
     ScriptedAgent.attach(agent, provider)
@@ -100,13 +101,20 @@ defmodule Matara.ExecutionFixtures do
     provider
   end
 
-  defp script_defaults(opts) do
+  defp script_defaults(agent, opts) do
     %{
+      "agent/stop" => fn _params ->
+        ScriptedAgent.reset(agent)
+        {:ok, %{}}
+      end,
       "workbench/list" => {:ok, %{"workbenches" => []}},
       "workbench/create" => {:ok, %{}},
       "workbench/destroy" => {:ok, %{}},
       "agent/start" => {:ok, %{}},
-      "agent/attach" => Keyword.get(opts, :attach, {:ok, %{"lastReceived" => 0}})
+      "agent/attach" =>
+        Keyword.get(opts, :attach, fn %{"lastReceived" => last} ->
+          {:ok, %{"lastReceived" => ScriptedAgent.attach_reply(agent, last)}}
+        end)
     }
   end
 

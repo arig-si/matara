@@ -85,9 +85,9 @@ defmodule Matara.Execution.DispatcherTest do
 
     stop_supervised!(Dispatcher)
 
-    for {_, pid, _, _} <-
-          DynamicSupervisor.which_children(WorkerSupervisor),
-        do: DynamicSupervisor.terminate_child(WorkerSupervisor, pid)
+    for supervisor <- [WorkerSupervisor, Matara.Execution.ConversationSupervisor],
+        {_, pid, _, _} <- DynamicSupervisor.which_children(supervisor),
+        do: DynamicSupervisor.terminate_child(supervisor, pid)
 
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     WorkFixtures.cancel_work_item(member, id, %{})

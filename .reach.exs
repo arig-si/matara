@@ -235,6 +235,7 @@
     ],
     execution_domain: [
       "Matara.Execution.Workbench",
+      "Matara.Execution.ConversationRecord",
       "Matara.Execution.Placement"
     ],
     execution_app: [
@@ -242,7 +243,8 @@
       "Matara.Execution.Supervisor",
       "Matara.Execution.Dispatcher",
       "Matara.Execution.LlmWorker",
-      "Matara.Execution.AgentSession",
+      "Matara.Execution.Conversation",
+      "Matara.Execution.Conversations",
       "Matara.Execution.Prompts",
       "Matara.Execution.ToolHandler",
       "Matara.Execution.Waker",
@@ -357,6 +359,7 @@
       execution_domain: [:shared_domain, :workbench_providers_domain],
       execution_app: [
         :acp,
+        :json_rpc,
         :event_sourcing,
         :shared_domain,
         :infrastructure,
@@ -476,6 +479,7 @@
          "Matara.WorkbenchProviders.Workbench",
          "Matara.WorkbenchProviders.ProviderError",
          "Matara.Execution.Workbench",
+         "Matara.Execution.ConversationRecord",
          "Matara.Execution.Placement",
          "Matara.Work.WorkOrder",
          "Matara.Work.WorkOrder.*",

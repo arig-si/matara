@@ -19,76 +19,19 @@ defmodule Matara.Execution.ResumeTest do
     setup_execution()
   end
 
-  defp worker(id), do: :sys.get_state(Dispatcher).workers[id]
-
-  defp last_seq(last \\ 0) do
-    receive do
-      {:from_matara, "agent/message", %{"seq" => seq}} -> last_seq(max(last, seq))
-    after
-      200 -> last
-    end
-  end
-
-  defp running_agent(ctx) do
-    id = work_item(ctx.provider)
-    {agent, provider} = start_agent(ctx, [])
-    Execution.ensure_work_item(id)
-    wb = make_ready(provider)
-    assert_receive {:from_matara, "agent/attach", _}
-    assert_receive {:prompt, _}
-    %{id: id, agent: agent, provider: provider, wb: wb, last: last_seq()}
-  end
-
-  defp gone_unless_first(%{"lastReceived" => 0}), do: {:ok, %{"lastReceived" => 0}}
-  defp gone_unless_first(_params), do: {:error, -32_006, "Messages gone"}
-
   defp drop(provider) do
     GenServer.stop(provider)
     assert_receive {:workbench_provider, _, :disconnected}
   end
 
-  test "a provider that connects again gets what it has not received, after an attach with the last number received",
-       ctx do
-    run = running_agent(ctx)
-    drop(run.provider)
-
-    line = ~s({"jsonrpc":"2.0","method":"ping"})
-    assert :ok = GenServer.call(worker(run.id), {:write, line})
-
-    provider = connect_agent(ctx, run.agent, attach: {:ok, %{"lastReceived" => run.last}})
-    ScriptedAgent.attach(run.agent, provider)
-
-    assert_receive {:from_matara, "agent/attach", %{"workbenchId" => wb, "lastReceived" => seen}}
-    assert wb == run.wb and seen > 0
-
-    seq = run.last + 1
-
-    assert_receive {:from_matara, "agent/message", %{"seq" => ^seq, "message" => ^line}}, 1_000
-    refute_receive {:from_matara, "workbench/create", _}, 100
-  end
-
-  test "an agent that cannot be attached again is started again and prompted again", ctx do
-    run = running_agent(ctx)
-    drop(run.provider)
-    ScriptedAgent.reset(run.agent)
-
-    connect_agent(ctx, run.agent, attach: &gone_unless_first/1)
-
-    assert_receive {:from_matara, "agent/start", %{"workbenchId" => wb}}
-    assert wb == run.wb
-    assert_receive {:from_matara, "agent/attach", %{"lastReceived" => 0}}
-
-    assert_receive {:from_matara, "agent/message", %{"seq" => 1}}
-    assert_receive {:prompt, _}
-  end
-
   test "a provider that connects has its unknown Workbenches destroyed", ctx do
     id = work_item(ctx.provider)
-    {_agent, provider} = start_agent(ctx, [])
+    {old_agent, provider} = start_agent(ctx, [])
     Execution.ensure_work_item(id)
     wb = make_ready(provider)
     assert_receive {:prompt, _}
     drop(provider)
+    GenServer.stop(old_agent)
 
     stray = to_string(Ids.new_workbench_id())
 

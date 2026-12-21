@@ -15,6 +15,9 @@ defmodule Matara.Execution.Supervisor do
       [
         {Registry, keys: :unique, name: Matara.Execution.Registry},
         {Task.Supervisor, name: Matara.Execution.TaskSupervisor},
+        {Registry, keys: :unique, name: Matara.Execution.ConversationRegistry},
+        {DynamicSupervisor,
+         name: Matara.Execution.ConversationSupervisor, strategy: :one_for_one},
         {DynamicSupervisor, name: Matara.Execution.WorkerSupervisor, strategy: :one_for_one}
       ] ++ running()
 
