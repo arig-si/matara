@@ -19,9 +19,4 @@ defmodule MataraWeb.WorkItemMcp.Tools.BudgetTest do
               "children" => [%{"id" => ^child_id, "budget_nano" => 100_000_000}]
             }} = call_tool(Budget, ctx.supplier, %{})
   end
-
-  test "answers unauthenticated for a scope without a token", ctx do
-    assert {:error, %{"code" => "unauthenticated"}} =
-             call_tool(Budget, unauthenticated_scope(ctx), %{})
-  end
 end

@@ -2,10 +2,8 @@ defmodule MataraWeb.WorkItemMcp.ToolResponse do
   @moduledoc false
 
   alias Anubis.Server.Response
-  alias Matara.CrossContext
 
   @messages %{
-    unauthenticated: "Authentication required",
     forbidden: "Forbidden",
     not_found: "Not found",
     conflict: "Conflict",
@@ -13,12 +11,8 @@ defmodule MataraWeb.WorkItemMcp.ToolResponse do
     subscriber_not_running: "Not ready yet. Try again."
   }
 
-  def reply(frame, fun) do
-    result =
-      with {:ok, scope} <- refresh_scope(frame.assigns.current_scope), do: fun.(scope)
-
-    {:reply, tool_response(result, frame), frame}
-  end
+  def reply(frame, fun),
+    do: {:reply, tool_response(fun.(frame.assigns.current_scope), frame), frame}
 
   def tool_response({:ok, text}, _frame) when is_binary(text),
     do: Response.text(Response.tool(), text)
@@ -30,10 +24,6 @@ defmodule MataraWeb.WorkItemMcp.ToolResponse do
     |> error_payload()
     |> encode(frame.context.protocol_version)
     |> Map.put(:isError, true)
-  end
-
-  defp refresh_scope(scope) do
-    with {:error, _reason} <- CrossContext.refresh_scope(scope), do: {:error, :unauthenticated}
   end
 
   defp encode(payload, "2025-03-26"), do: Response.json(Response.tool(), payload)

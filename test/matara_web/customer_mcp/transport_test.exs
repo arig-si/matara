@@ -338,36 +338,13 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
              })
   end
 
-  test "a token revoked while its call waits is refused", %{client: client} do
+  test "an open session refuses the next call after its token is revoked", %{client: client} do
     %{id: token_id, token: token} = user_token(user(:member))
     session = client |> bearer(token) |> open_session(@path)
-    [public_id] = Req.Request.get_header(session, "mcp-session-id")
 
-    assert {:ok, {_, native_id}} =
-             Phoenix.Token.verify(@endpoint, "customer MCP session", public_id)
+    Matara.Repo.delete!(Matara.Repo.get!(Matara.Access.AccessToken, token_id))
 
-    registry = Anubis.Server.Registry.registry_name(MataraWeb.CustomerMcp.Server)
-    assert {:ok, pid} = Anubis.Server.Registry.Local.lookup_session(registry, native_id)
-
-    get_order = %{
-      "name" => "get_work_order",
-      "arguments" => %{"work_order_id" => to_string(Ids.new_work_order_id())}
-    }
-
-    :ok = :sys.suspend(pid)
-
-    call =
-      try do
-        call = Task.async(fn -> rpc_result(session, @path, "tools/call", get_order) end)
-        wait_for_request(pid)
-        Matara.Repo.delete!(Matara.Repo.get!(Matara.Access.AccessToken, token_id))
-        call
-      after
-        :ok = :sys.resume(pid)
-      end
-
-    assert %{"isError" => true, "structuredContent" => %{"code" => "unauthenticated"}} =
-             Task.await(call)
+    assert %{status: 401} = rpc(session, @path, "tools/list")
   end
 
   test "an encoded customer path uses the same endpoint pipeline", %{client: client} do
@@ -399,23 +376,6 @@ defmodule MataraWeb.CustomerMcp.TransportTest do
       """
 
       session |> post_body(body, "application/json") |> assert_amount_result(result)
-    end
-  end
-
-  defp wait_for_request(pid, attempts \\ 200)
-
-  defp wait_for_request(_pid, 0),
-    do: flunk("The POST request did not reach the suspended MCP session")
-
-  defp wait_for_request(pid, attempts) do
-    {:messages, messages} = Process.info(pid, :messages)
-
-    if !Enum.any?(
-         messages,
-         &match?({:"$gen_call", _, {:mcp_request, %{"method" => "tools/call"}, _}}, &1)
-       ) do
-      Process.sleep(10)
-      wait_for_request(pid, attempts - 1)
     end
   end
 

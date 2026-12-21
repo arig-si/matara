@@ -11,11 +11,6 @@ defmodule MataraWeb.WorkItemMcp.Tools.InboxTest do
     assert {:ok, "Nothing new."} = call_tool(Inbox, ctx.supplier, %{})
   end
 
-  test "answers unauthenticated for a scope without a token", ctx do
-    assert {:error, %{"code" => "unauthenticated"}} =
-             call_tool(Inbox, unauthenticated_scope(ctx), %{})
-  end
-
   test "formats the messages and advances the cursor", ctx do
     subscribers = Matara.WorkSubscribers.all()
     {:ok, ask} = post_ask(ctx.supplier, ctx.item_id, %{"text" => "Which input?"})

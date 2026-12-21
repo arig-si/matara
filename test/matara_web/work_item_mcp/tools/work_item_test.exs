@@ -20,9 +20,4 @@ defmodule MataraWeb.WorkItemMcp.Tools.WorkItemTest do
               "attachments" => []
             }} = call_tool(WorkItem, ctx.supplier, %{})
   end
-
-  test "answers unauthenticated for a scope without a token", ctx do
-    assert {:error, %{"code" => "unauthenticated"}} =
-             call_tool(WorkItem, unauthenticated_scope(ctx), %{})
-  end
 end
