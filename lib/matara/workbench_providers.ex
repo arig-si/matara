@@ -92,6 +92,9 @@ defmodule Matara.WorkbenchProviders do
   def start_agent(%Scope{}, id, workbench_id, harness, opts \\ []),
     do: Calls.call(id, {:start_agent, workbench_id, harness}, opts)
 
+  def stop_agent(%Scope{}, id, workbench_id, opts \\ []),
+    do: Calls.call(id, {:stop_agent, workbench_id}, opts)
+
   def attach_agent(%Scope{}, id, workbench_id, last_received, opts \\ []),
     do: Calls.call(id, {:attach_agent, workbench_id, last_received}, opts)
 

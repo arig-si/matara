@@ -194,6 +194,18 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
       assert :ok = WorkbenchProviders.start_agent(@owner, ctx.id, "wb_1", "claude-code")
       assert {:ok, 5} = WorkbenchProviders.attach_agent(@owner, ctx.id, "wb_1", 3)
 
+      ScriptedWorkbenchProvider.script(provider, "agent/stop", {:ok, %{}})
+      assert :ok = WorkbenchProviders.stop_agent(@owner, ctx.id, "wb_1")
+      assert_receive {:from_matara, "agent/stop", %{"workbenchId" => "wb_1"}}
+
+      ScriptedWorkbenchProvider.script(
+        provider,
+        "agent/stop",
+        {:error, -32_004, "Unknown Workbench"}
+      )
+
+      assert {:error, %{code: -32_004}} = WorkbenchProviders.stop_agent(@owner, ctx.id, "wb_2")
+
       assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => "wb_1"}}
 
       assert_receive {:from_matara, "agent/start",
