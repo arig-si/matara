@@ -58,6 +58,10 @@ defmodule MataraWeb.Router do
       refused: "Only the Worker of a Work Item can call this route."
   end
 
+  pipeline :workbench_provider_bearer do
+    plug MataraWeb.Plugs.WorkbenchProviderAuth
+  end
+
   pipeline :runner_work_item do
     plug MataraWeb.Plugs.RunnerWorkItem
   end
@@ -226,6 +230,12 @@ defmodule MataraWeb.Router do
     pipe_through [:worker_api, :worker_bearer]
 
     post "/spend", SpendController, :create
+  end
+
+  scope "/workbench-provider/v1", MataraWeb.WorkbenchProviderApi.V1, log: false do
+    pipe_through :workbench_provider_bearer
+
+    get "/socket", SocketController, :show
   end
 
   scope "/worker/v1", MataraWeb.WorkerApi.V1, log: false do

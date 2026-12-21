@@ -36,7 +36,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderTokenController do
     %{
       Operations.build(
         :list_workbench_provider_tokens,
-        Operations.path_parameters([:id]),
+        Operations.path_parameters(id: Schemas.workbench_provider_id()),
         schema,
         200,
         nil
@@ -49,7 +49,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderTokenController do
     Operations.write(
       :issue_workbench_provider_token,
       "IssuedWorkbenchProviderToken",
-      [:id],
+      [id: Schemas.workbench_provider_id()],
       Schemas.object(Map.take(WorkbenchProviderTokenResponse.schema().properties, [:name])),
       status: 201,
       description:

@@ -128,6 +128,86 @@ defmodule Matara.WorkbenchProvidersTest do
     end
   end
 
+  describe "connections" do
+    setup do
+      provider = workbench_provider_fixture(@owner)
+      %{provider: provider, token: token_fixture(provider, "home-gpu")}
+    end
+
+    test "authenticate_workbench_provider/1 names the provider and the token", ctx do
+      assert {:ok, provider, token_id} =
+               WorkbenchProviders.authenticate_workbench_provider(ctx.token.token)
+
+      assert provider.id == ctx.provider.id
+      assert token_id == ctx.token.id
+    end
+
+    test "authenticate_workbench_provider/1 refuses unknown tokens and deleted providers", ctx do
+      assert {:error, :unauthenticated} =
+               WorkbenchProviders.authenticate_workbench_provider("nope")
+
+      {:ok, _} = WorkbenchProviders.delete_workbench_provider(@owner, ctx.provider)
+
+      assert {:error, :unauthenticated} =
+               WorkbenchProviders.authenticate_workbench_provider(ctx.token.token)
+    end
+
+    test "connect_workbench_provider/1 connects until the connection process ends", ctx do
+      refute connected?(ctx.provider)
+      connection = connect(ctx)
+      assert connected?(ctx.provider)
+
+      disconnect(connection)
+      refute connected?(ctx.provider)
+    end
+
+    test "a later connection replaces the earlier one", ctx do
+      first = connect(ctx)
+      second = connect(ctx)
+
+      assert_receive {^first, :connection_replaced}
+      refute_receive {^second, _}
+      assert connected?(ctx.provider)
+    end
+
+    test "disconnect_workbench_provider/1 of a replaced connection keeps the new one", ctx do
+      first = connect(ctx)
+      _second = connect(ctx)
+
+      disconnect(first)
+      assert connected?(ctx.provider)
+    end
+
+    test "deleting the provider tells the processes subscribed to it", ctx do
+      WorkbenchProviders.subscribe_to_workbench_provider_deletion(ctx.provider.id)
+      {:ok, _} = WorkbenchProviders.delete_workbench_provider(@owner, ctx.provider)
+
+      assert_receive :workbench_provider_deleted
+    end
+
+    test "revoking a token tells the processes subscribed to it", ctx do
+      WorkbenchProviders.subscribe_to_token_revocation(ctx.token.id)
+
+      {:ok, _} =
+        WorkbenchProviders.delete_workbench_provider_token(@owner, access_token(ctx.token))
+
+      assert_receive :token_revoked
+    end
+
+    test "list and get say which providers are connected", ctx do
+      other = workbench_provider_fixture(@owner)
+      connect(ctx)
+
+      connected =
+        Map.new(WorkbenchProviders.list_workbench_providers(@owner), &{&1.id, &1.connected})
+
+      assert connected == %{ctx.provider.id => true, other.id => false}
+
+      assert WorkbenchProviders.get_workbench_provider!(@owner, ctx.provider.id).connected
+      refute WorkbenchProviders.get_workbench_provider!(@owner, other.id).connected
+    end
+  end
+
   describe "floor_grants" do
     setup do
       {:ok, floor} = Floors.create_floor(@owner, %{name: "Studio"})
@@ -201,6 +281,45 @@ defmodule Matara.WorkbenchProvidersTest do
       refute Repo.exists?(Ecto.assoc(provider, :floor_grants))
       assert WorkbenchProviders.list_workbench_providers(@owner) == [other]
     end
+  end
+
+  defp connect(%{provider: provider}) do
+    test_pid = self()
+
+    {:ok, pid} =
+      Task.start_link(fn ->
+        WorkbenchProviders.connect_workbench_provider(provider.id)
+        send(test_pid, {self(), :connected})
+        relay(test_pid, provider.id)
+      end)
+
+    assert_receive {^pid, :connected}
+    pid
+  end
+
+  defp relay(test_pid, id) do
+    receive do
+      :disconnect ->
+        WorkbenchProviders.disconnect_workbench_provider(id)
+        send(test_pid, {self(), :disconnected})
+
+      message ->
+        send(test_pid, {self(), message})
+        relay(test_pid, id)
+    end
+  end
+
+  defp disconnect(pid) do
+    send(pid, :disconnect)
+    assert_receive {^pid, :disconnected}
+  end
+
+  defp connected?(provider),
+    do: WorkbenchProviders.get_workbench_provider!(@owner, provider.id).connected
+
+  defp access_token(%{id: id}) do
+    {:ok, token} = Tokens.fetch(id)
+    token
   end
 
   defp token_fixture(workbench_provider, name) do

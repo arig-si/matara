@@ -140,6 +140,7 @@ defmodule MataraWeb.Rest.Schemas do
   def data_schema(resource), do: object(%{data: resource})
   def work_order_id, do: work_id("wo")
   def work_item_id, do: work_id("wi")
+  def workbench_provider_id, do: work_id("wprv")
 
   def signed_integer, do: integer(-9_223_372_036_854_775_808)
 
