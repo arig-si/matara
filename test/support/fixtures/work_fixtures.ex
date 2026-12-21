@@ -1,6 +1,8 @@
 defmodule Matara.WorkFixtures do
   @moduledoc false
 
+  import Matara.FloorsFixtures, only: [unique_floor_name: 1]
+
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Principal
   alias Matara.Access.Scope
@@ -21,7 +23,7 @@ defmodule Matara.WorkFixtures do
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.WorkOrder
 
-  def floor_fixture(name \\ "Deliveries") do
+  def floor_fixture(name \\ unique_floor_name("Deliveries")) do
     owner = :owner |> AcceptanceFixtures.user() |> Accounts.scope_for_user()
     {:ok, floor} = CrossContext.create_floor(owner, %{"name" => name})
     revision = floor.default_revision_id

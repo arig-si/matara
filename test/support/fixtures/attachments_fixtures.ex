@@ -2,6 +2,7 @@ defmodule Matara.AttachmentsFixtures do
   @moduledoc false
 
   import Ecto.Query
+  import Matara.FloorsFixtures, only: [unique_floor_name: 1]
   import Matara.WorkFixtures, only: [submit_work_order: 2, worker_scope: 1]
 
   alias Matara.AcceptanceFixtures
@@ -19,7 +20,7 @@ defmodule Matara.AttachmentsFixtures do
   def attachments_floor(ctx) do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
-    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => "Attached"})
+    {:ok, floor} = CrossContext.create_floor(owner, %{"name" => unique_floor_name("Attached")})
     {:ok, %{data: [group]}} = Revisions.list_groups(owner, floor.default_revision_id, %{})
 
     {:ok, lead} =

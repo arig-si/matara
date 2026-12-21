@@ -21,7 +21,7 @@ defmodule Matara.CrossContext.ScheduleFloorHardDeletesTest do
 
     due = deleted_floor(scope, "Due")
     deleted_floor(scope, "Recent")
-    {:ok, _} = CrossContext.create_floor(scope, %{"name" => "Live"})
+    {:ok, _} = CrossContext.create_floor(scope, %{"name" => "Not deleted"})
     backdate(due, 12 * 60)
 
     assert :ok = perform_job(ScheduleFloorHardDeletes, %{})

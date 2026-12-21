@@ -22,9 +22,10 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
     submit(ctx)
     settle(ctx)
     view = open(ctx)
+    name = ctx.floor.name
 
     assert %{
-             "name" => "Page Floor",
+             "name" => ^name,
              "defaultRevision" => 1,
              "revisions" => 1,
              "stations" => 2,
@@ -346,9 +347,10 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
       assert edit(view) == nil
 
       render_hook(view, "open_edit", %{})
+      name = ctx.floor.name
 
       assert %{
-               "name" => "Page Floor",
+               "name" => ^name,
                "revisionId" => id,
                "revisions" => [%{"value" => id, "label" => "Revision 1"}],
                "confirming" => false
@@ -372,7 +374,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
 
       save(view, ctx, "")
       assert edit(view)["nameError"] == "can't be blank"
-      assert shown(view)["name"] == "Page Floor"
+      assert shown(view)["name"] == ctx.floor.name
 
       render_hook(view, "change_floor", %{"floor" => params(ctx, "A")})
       assert %{"nameError" => nil, "name" => "A"} = edit(view)
@@ -401,7 +403,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
       save(view, ctx, "Mine now")
 
       assert edit(view)["error"] =~ "Only an Owner or an admin"
-      assert shown(view)["name"] == "Page Floor"
+      assert shown(view)["name"] == ctx.floor.name
     end
   end
 
@@ -464,7 +466,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
   end
 
   test "answers not found for a deleted Floor", ctx do
-    {:ok, floor} = CrossContext.create_floor(ctx.customer, %{"name" => "Gone"})
+    {:ok, floor} = CrossContext.create_floor(ctx.customer, %{"name" => "Deleted elsewhere"})
     {:ok, _} = ByID.mark_floor_deleted(ctx.customer, floor.id)
 
     assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{floor.id}") end

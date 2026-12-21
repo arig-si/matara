@@ -172,7 +172,7 @@ defmodule Matara.Runtime.RunnerViewTest do
     end
 
     test "refuses a Station with stored unsupported harness settings", ctx do
-      {:ok, floor} = CrossContext.create_floor(ctx.owner, %{"name" => "Profiles"})
+      {:ok, floor} = CrossContext.create_floor(ctx.owner, %{"name" => "Runner profiles"})
       {:ok, %{data: [group]}} = Revisions.list_groups(ctx.owner, floor.default_revision_id, %{})
 
       {:ok, station} =
