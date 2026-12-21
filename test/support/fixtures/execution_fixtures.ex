@@ -39,7 +39,7 @@ defmodule Matara.ExecutionFixtures do
         }
       })
 
-    if provider, do: grant(provider, floor.id)
+    for provider <- List.wrap(provider), do: grant(provider, floor.id)
 
     attrs = %{
       "floor_id" => floor.id,

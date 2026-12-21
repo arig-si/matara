@@ -1,0 +1,270 @@
+defmodule Matara.Execution.RecoveryTest do
+  use Matara.DataCase, async: false
+
+  import Matara.ExecutionFixtures
+  import Matara.WorkbenchProvidersFixtures
+  import MataraWeb.ScriptedWorkbenchProvider, only: [workbench: 4]
+
+  alias Matara.Access.Scope
+  alias Matara.Execution
+  alias Matara.Execution.Dispatcher
+  alias Matara.Execution.LlmWorker
+  alias Matara.Execution.Workbenches
+  alias Matara.Execution.WorkerScope
+  alias Matara.Ids
+  alias Matara.WorkbenchProviders
+  alias MataraWeb.ScriptedWorkbenchProvider
+
+  @owner %Scope{kind: :user, role: :owner}
+
+  setup do
+    setup_execution()
+  end
+
+  defp worker(id), do: :sys.get_state(Dispatcher).workers[id]
+
+  defp running_agent(ctx, opts \\ []) do
+    id = work_item(ctx.provider)
+    {agent, provider} = start_agent(ctx, opts)
+    Execution.ensure_work_item(id)
+    wb = make_ready(provider)
+    assert_receive {:from_matara, "agent/start", _}
+    assert_receive {:from_matara, "agent/attach", _}
+    assert_receive {:prompt, _}
+    %{id: id, agent: agent, provider: provider, wb: wb}
+  end
+
+  defp record(provider, id, state \\ :ready) do
+    wb = Ids.new_workbench_id()
+
+    {:ok, _} =
+      Workbenches.insert(
+        id: wb,
+        work_item_id: TypeID.from_string!(id),
+        provider_id: provider.id,
+        offer: "general",
+        state: state
+      )
+
+    to_string(wb)
+  end
+
+  defp await(fun, tries \\ 100) do
+    cond do
+      fun.() -> :ok
+      tries == 0 -> flunk("the condition did not hold")
+      true -> Process.sleep(20) && await(fun, tries - 1)
+    end
+  end
+
+  defp failing(times, test, tag, result \\ %{}) do
+    counter = :counters.new(1, [])
+
+    fn _params ->
+      :counters.add(counter, 1, 1)
+      send(test, tag)
+
+      if :counters.get(counter, 1) <= times,
+        do: {:error, -32_603, "Internal error"},
+        else: {:ok, result}
+    end
+  end
+
+  test "a new Dispatcher adopts the LlmWorkers that exist and starts no second one", ctx do
+    run = running_agent(ctx)
+    old = worker(run.id)
+    assert Registry.count(Matara.Execution.Registry) == 1
+
+    dispatcher = Process.whereis(Dispatcher)
+    Process.exit(dispatcher, :kill)
+    await(fn -> Process.whereis(Dispatcher) not in [nil, dispatcher] end)
+    Dispatcher.settle()
+
+    assert worker(run.id) == old
+    assert Registry.count(Matara.Execution.Registry) == 1
+    refute_receive {:from_matara, "agent/start", _}, 300
+    refute_receive {:from_matara, "workbench/destroy", _}, 100
+  end
+
+  test "an LlmWorker that crashes is replaced with a growing delay, not at once", ctx do
+    run = running_agent(ctx)
+
+    ScriptedWorkbenchProvider.script(
+      run.provider,
+      "workbench/list",
+      {:ok, %{"workbenches" => [workbench(run.wb, "general", "ready", "r")]}}
+    )
+
+    for _round <- 1..3 do
+      pid = worker(run.id)
+      Process.exit(pid, :kill)
+      await(fn -> (worker(run.id) || pid) != pid end)
+    end
+
+    assert {count, _at} = :sys.get_state(Dispatcher).failures[run.id]
+    assert count >= 3
+    await(fn -> worker(run.id) != nil end)
+    assert {:ok, [_one]} = Execution.list_workbenches(@owner)
+  end
+
+  test "a Workbench that is destroyed fails over until the provider destroys it", ctx do
+    id = work_item(ctx.provider)
+
+    {_agent, provider} =
+      start_agent(ctx, script: %{"workbench/destroy" => failing(2, self(), :destroy_tried)})
+
+    Execution.ensure_work_item(id)
+    wb = make_ready(provider)
+    assert_receive {:from_matara, "agent/attach", _}
+    assert_receive {:prompt, _}
+
+    ScriptedWorkbenchProvider.notify(provider, "agent/exited", %{"workbenchId" => wb})
+
+    for _try <- 1..3, do: assert_receive(:destroy_tried, 1_000)
+    await(fn -> match?({:ok, []}, Execution.list_workbenches(@owner)) end)
+    assert [%{reason: "agent_exited"}] = blockers(id)
+  end
+
+  test "a connection that is not there is waited out, not blocked on", ctx do
+    idle = workbench_provider_fixture(@owner, %{name: "idle"})
+    id = work_item([ctx.provider, idle])
+    wb = record(idle, id, :creating)
+    :ok = WorkerScope.assign(id)
+
+    {:ok, pid} =
+      LlmWorker.start(%{
+        work_item_id: id,
+        workbench_id: wb,
+        provider_id: idle.id,
+        offer: "general",
+        inserted_at: DateTime.utc_now(),
+        harness: "claude-code",
+        settings: %{},
+        resume: false
+      })
+
+    Process.sleep(150)
+    assert Process.alive?(pid)
+    assert [] = blockers(id)
+
+    {:ok, token} =
+      WorkbenchProviders.create_workbench_provider_token(@owner, idle, %{"name" => "t"})
+
+    WorkbenchProviders.subscribe_to_workbench_provider(idle.id)
+    start_agent(%{ctx | provider: idle, token: token}, [])
+
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => ^wb}}, 2_000
+  end
+
+  test "a resume that gets an error from the provider is tried again", ctx do
+    id = work_item(ctx.provider)
+    wb = record(ctx.provider, id)
+    :ok = WorkerScope.assign(id)
+    Matara.WorkSubscribers.run(Matara.WorkSubscribers.all())
+
+    flaky =
+      failing(2, self(), :list_tried, %{"workbenches" => [workbench(wb, "general", "ready", "r")]})
+
+    {_agent, _provider} = start_agent(ctx, script: %{"workbench/list" => flaky})
+
+    Dispatcher.sweep()
+    assert_receive {:from_matara, "agent/start", %{"workbenchId" => ^wb}}, 2_000
+  end
+
+  test "a stale end of session and a stale timer change nothing", ctx do
+    run = running_agent(ctx)
+    pid = worker(run.id)
+
+    send(pid, {:session_ended, self(), :done})
+    send(pid, {:ready_timeout, make_ref()})
+
+    refute_receive {:from_matara, "workbench/destroy", _}, 300
+    assert Process.alive?(pid)
+  end
+
+  test "a provider that keeps reconnecting does not keep a Workbench from timing out", ctx do
+    id = work_item(ctx.provider)
+
+    {_agent, provider} = start_agent(ctx, [])
+    Execution.ensure_work_item(id)
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => wb}}
+    pid = worker(id)
+
+    ScriptedWorkbenchProvider.script(
+      provider,
+      "workbench/list",
+      {:ok, %{"workbenches" => [workbench(wb, "general", "creating", "r")]}}
+    )
+
+    for _beat <- 1..8 do
+      send(pid, {:workbench_provider, ctx.provider.id, :connected})
+      Process.sleep(60)
+    end
+
+    assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 1_000
+  end
+
+  test "a Workbench is not reconciled twice at once", ctx do
+    test = self()
+
+    {_agent, _provider} =
+      start_agent(ctx,
+        script: %{
+          "workbench/list" => fn _ ->
+            send(test, :listing)
+            Process.sleep(300)
+            {:ok, %{"workbenches" => []}}
+          end
+        }
+      )
+
+    assert_receive :listing
+    send(Dispatcher, :tick)
+    send(Dispatcher, :tick)
+    refute_receive :listing, 200
+  end
+
+  test "reconciliation decides with the records of the moment it destroys", ctx do
+    test = self()
+    id = work_item(ctx.provider)
+    stray = to_string(Ids.new_workbench_id())
+
+    {_agent, _provider} =
+      start_agent(ctx,
+        script: %{
+          "workbench/list" => fn _ ->
+            send(test, :listing)
+            Process.sleep(300)
+            {:ok, %{"workbenches" => [workbench(stray, "general", "ready", "r")]}}
+          end
+        }
+      )
+
+    assert_receive :listing
+
+    {:ok, _} =
+      Workbenches.insert(
+        id: TypeID.from_string!(stray),
+        work_item_id: TypeID.from_string!(id),
+        provider_id: ctx.provider.id,
+        offer: "general",
+        state: :ready
+      )
+
+    refute_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^stray}}, 700
+  end
+
+  test "a second record for one Work Item is refused, not raised", ctx do
+    id = work_item(ctx.provider)
+    record(ctx.provider, id)
+
+    assert {:error, _changeset} =
+             Workbenches.insert(
+               id: Ids.new_workbench_id(),
+               work_item_id: TypeID.from_string!(id),
+               provider_id: ctx.provider.id,
+               offer: "general",
+               state: :creating
+             )
+  end
+end

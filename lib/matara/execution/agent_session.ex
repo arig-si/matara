@@ -36,7 +36,7 @@ defmodule Matara.Execution.AgentSession do
         timeout: timeout()
       )
 
-    send(owner, {:session_ended, outcome(result)})
+    send(owner, {:session_ended, self(), outcome(result)})
   end
 
   defp settings(settings, system) do
