@@ -241,6 +241,10 @@
       "Matara.Execution.Supervisor",
       "Matara.Execution.Dispatcher",
       "Matara.Execution.LlmWorker",
+      "Matara.Execution.AgentSession",
+      "Matara.Execution.Prompts",
+      "Matara.Execution.ToolHandler",
+      "Matara.Execution.Tools",
       "Matara.Execution.Workbenches",
       "Matara.Execution.WorkerScope",
       "Matara.Execution.EventHandlers.*"
@@ -349,6 +353,7 @@
       ],
       execution_domain: [:shared_domain, :workbench_providers_domain],
       execution_app: [
+        :acp,
         :event_sourcing,
         :shared_domain,
         :infrastructure,
@@ -399,6 +404,7 @@
         :work_app,
         :runtime_domain,
         :runtime_app,
+        :execution_app,
         :cross_context,
         :json_rpc
       ],

@@ -77,7 +77,7 @@ defmodule Matara.Execution.Dispatcher do
          {:ok, station} <- Revisions.fetch_runtime_station(Scope.system(), item.station_id) do
       requires = Station.required_labels(station)
 
-      case Placement.choose(requires, state.offers, Workbenches.used()) do
+      case choose(requires, floor_id(item), state.offers) do
         {:ok, provider_id, offer} ->
           start_worker(item, station, provider_id, offer, state)
 
@@ -88,6 +88,18 @@ defmodule Matara.Execution.Dispatcher do
       _ -> %{state | waiting: Map.delete(state.waiting, work_item_id)}
     end
   end
+
+  defp choose(requires, floor_id, offers) do
+    granted = WorkbenchProviders.list_granted_workbench_provider_ids(floor_id)
+    allowed = Map.filter(offers, fn {provider_id, _offers} -> provider_id in granted end)
+
+    if map_size(offers) > 0 and map_size(allowed) == 0,
+      do: {:error, "no connected Workbench Provider is granted to the Floor"},
+      else: Placement.choose(requires, allowed, Workbenches.used())
+  end
+
+  defp floor_id(item),
+    do: Revisions.station_launch_details([item.station_id])[item.station_id].floor_id
 
   defp start_worker(item, station, provider_id, offer, state) do
     id = Matara.Ids.new_workbench_id()

@@ -50,6 +50,9 @@ config :matara, Oban,
     {Oban.Plugins.Cron, crontab: [{"*/10 * * * *", Matara.CrossContext.ScheduleFloorHardDeletes}]}
   ]
 
+config :matara, :execution_acp_timeout_ms, to_timeout(minute: 1)
+config :matara, :execution_tools, MataraWeb.WorkItemMcp.Tools
+config :matara, :execution_turn_retry_ms, to_timeout(second: 2)
 config :matara, :execution_workbench_ready_after_ms, to_timeout(minute: 5)
 
 config :matara, :scopes,
