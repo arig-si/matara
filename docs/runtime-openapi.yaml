@@ -2544,6 +2544,10 @@ components:
         - profiles
     IssuedToken:
       additionalProperties: false
+      description: A bearer credential as its issue returns it.
+      example:
+        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        token: ""
       properties:
         id:
           format: uuid
@@ -2551,10 +2555,15 @@ components:
         token:
           description: Bearer credential returned only on issue.
           type: string
+      readOnly: true
       required:
         - id
         - token
+      title: IssuedTokenResponse
       type: object
+      x-order:
+        - id
+        - token
     Profile:
       additionalProperties: false
       description: A way a Station's agent can run.

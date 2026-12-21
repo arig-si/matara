@@ -4,6 +4,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderController do
   import MataraWeb.Rest.Operations, only: [write: 5]
   import MataraWeb.Rest.Schemas, only: [ref: 1]
 
+  alias Matara.OpenApiSchema.WorkbenchProviderResponse
   alias Matara.WorkbenchProviders
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
@@ -12,33 +13,43 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderController do
 
   def index(conn, scope, _params) do
     with providers when is_list(providers) <- WorkbenchProviders.list_workbench_providers(scope),
-         do: render(conn, :index, workbench_providers: providers)
+         do: respond(conn, {:ok, providers}, :ok, Schemas.array(WorkbenchProviderResponse))
   end
 
   def show(conn, scope, %{id: id}) do
     provider = WorkbenchProviders.get_workbench_provider!(scope, id)
-    render(conn, :show, workbench_provider: provider)
+    respond(conn, {:ok, provider}, :ok, WorkbenchProviderResponse)
   end
 
   def create(conn, scope, _params) do
-    with {:ok, provider} <-
-           WorkbenchProviders.create_workbench_provider(scope, conn.body_params),
-         do: conn |> put_status(:created) |> render(:show, workbench_provider: provider)
+    respond(
+      conn,
+      WorkbenchProviders.create_workbench_provider(scope, conn.body_params),
+      :created,
+      WorkbenchProviderResponse
+    )
   end
 
   def update(conn, scope, %{id: id}) do
     provider = WorkbenchProviders.get_workbench_provider!(scope, id)
 
-    with {:ok, provider} <-
-           WorkbenchProviders.update_workbench_provider(scope, provider, conn.body_params),
-         do: render(conn, :show, workbench_provider: provider)
+    respond(
+      conn,
+      WorkbenchProviders.update_workbench_provider(scope, provider, conn.body_params),
+      :ok,
+      WorkbenchProviderResponse
+    )
   end
 
   def delete(conn, scope, %{id: id}) do
     provider = WorkbenchProviders.get_workbench_provider!(scope, id)
 
-    with {:ok, provider} <- WorkbenchProviders.delete_workbench_provider(scope, provider),
-         do: render(conn, :show, workbench_provider: provider)
+    respond(
+      conn,
+      WorkbenchProviders.delete_workbench_provider(scope, provider),
+      :ok,
+      WorkbenchProviderResponse
+    )
   end
 
   def open_api_operation(:index) do
@@ -57,7 +68,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderController do
     }
 
   def open_api_operation(:create) do
-    schema = Schemas.object(Schemas.workbench_provider_fields(), [:name])
+    schema = Schemas.object(fields(), [:name])
 
     write(:create_workbench_provider, "WorkbenchProvider", [], schema,
       status: 201,
@@ -66,7 +77,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderController do
   end
 
   def open_api_operation(:update) do
-    schema = Schemas.object(Schemas.workbench_provider_fields(), [])
+    schema = Schemas.object(fields(), [])
 
     write(:update_workbench_provider, "WorkbenchProvider", [:id], schema,
       description:
@@ -79,4 +90,6 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderController do
       description: "Delete a Workbench Provider"
     )
   end
+
+  defp fields, do: Map.delete(WorkbenchProviderResponse.schema().properties, :id)
 end

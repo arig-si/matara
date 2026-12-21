@@ -3,6 +3,7 @@ defmodule MataraWeb.Rest.V1.RevisionController do
 
   import MataraWeb.Rest.Schemas, only: [ref: 1]
 
+  alias Matara.OpenApiSchema.ExtensionReferenceStatusResponse
   alias Matara.OpenApiSchema.RevisionResponse
   alias Matara.OpenApiSchema.SecretReferenceStatusResponse
   alias Matara.Revisions
@@ -42,7 +43,13 @@ defmodule MataraWeb.Rest.V1.RevisionController do
       )
 
   def extension_references(conn, scope, %{id: id} = params),
-    do: respond(conn, Revisions.list_extension_references(scope, id, page_params(params)))
+    do:
+      respond(
+        conn,
+        Revisions.list_extension_references(scope, id, page_params(params)),
+        :ok,
+        ExtensionReferenceStatusResponse
+      )
 
   def open_api_operation(:index), do: Operations.page(:list_revisions, "Revision", [:id])
 
@@ -80,7 +87,10 @@ defmodule MataraWeb.Rest.V1.RevisionController do
       Operations.build(
         :list_extension_references,
         params,
-        ref("ExtensionReferencePage"),
+        Operations.page_schema(
+          ref("ExtensionReferenceStatus"),
+          ExtensionReferenceStatusResponse.schema().properties.identifier
+        ),
         200,
         nil
       )

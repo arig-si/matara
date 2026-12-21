@@ -4,6 +4,8 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
   import MataraWeb.Rest.Schemas, only: [ref: 1]
 
   alias Matara.Extensions
+  alias Matara.OpenApiSchema.ExtensionRegistrationResponse
+  alias Matara.OpenApiSchema.ExtensionResponse
   alias MataraWeb.Rest.Operations
   alias MataraWeb.Rest.Schemas
   alias OpenApiSpex.Header
@@ -11,24 +13,38 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
 
   plug :require_json_object
 
-  def index(conn, scope, params), do: respond(conn, Extensions.list(scope, page_params(params)))
+  def index(conn, scope, params),
+    do: respond(conn, Extensions.list(scope, page_params(params)), :ok, ExtensionResponse)
 
   def update(conn, scope, _params),
     do:
-      respond(conn, Extensions.register(scope, conn.path_params["identifier"], conn.body_params))
+      respond(
+        conn,
+        Extensions.register(scope, conn.path_params["identifier"], conn.body_params),
+        :ok,
+        ExtensionRegistrationResponse
+      )
 
   def delete(conn, scope, _params) do
     extension = Extensions.get_extension!(scope, conn.path_params["identifier"])
 
-    with {:ok, extension} <- Extensions.delete_extension(scope, extension),
-         do: render(conn, :show, extension: extension)
+    respond(conn, Extensions.delete_extension(scope, extension), :ok, ExtensionResponse)
   end
 
   def open_api_operation(:index) do
     params = Operations.pagination_parameters(ref("ExtensionIdentifier"))
 
     %{
-      Operations.build(:list_extensions, params, ref("ExtensionPage"), 200, nil)
+      Operations.build(
+        :list_extensions,
+        params,
+        Operations.page_schema(
+          ref("Extension"),
+          ExtensionResponse.schema().properties.identifier
+        ),
+        200,
+        nil
+      )
       | description: "Owner only. Ordered by ascending ASCII identifier."
     }
   end
@@ -50,7 +66,9 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
         [identifier_parameter()],
         200,
         response,
-        Operations.request_body(ref("RegisterExtension"))
+        Operations.request_body(
+          Schemas.object(Map.take(ExtensionResponse.schema().properties, [:address]))
+        )
       )
 
     %{

@@ -17,6 +17,7 @@ defmodule Matara.Revisions.UseCases.Stations do
   alias Matara.Page
   alias Matara.Repo
   alias Matara.Revisions
+  alias Matara.Revisions.ExtensionReferenceStatus
   alias Matara.Revisions.MCPServers
   alias Matara.Revisions.Queries
   alias Matara.Revisions.Revision
@@ -120,7 +121,7 @@ defmodule Matara.Revisions.UseCases.Stations do
         from(reference in subquery(identifiers)),
         :identifier,
         page,
-        &Function.identity/1,
+        &struct(ExtensionReferenceStatus, &1),
         Extension.identifier_regex()
       )
     end

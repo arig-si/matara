@@ -12,7 +12,9 @@ defmodule Matara.Access.Tokens do
     end
   end
 
-  def fetch(id), do: Repo.fetch(AccessToken, id)
+  def fetch(id) do
+    with {:ok, token} <- Repo.fetch(AccessToken, id), do: {:ok, AccessToken.derive(token)}
+  end
 
   def create(%AccessToken{} = token) do
     raw = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
