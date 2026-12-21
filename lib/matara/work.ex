@@ -112,7 +112,6 @@ defmodule Matara.Work do
   defdelegate notify_repository_created(work_order), to: UseCases.Repositories
 
   defdelegate parse_work_item_id(id), to: Ids
-  defdelegate parse_work_order_id(id), to: Ids
   defdelegate work_item_prefix, to: Ids
   defdelegate work_order_prefix, to: Ids
   defdelegate blocker_prefix, to: Ids
