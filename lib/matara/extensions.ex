@@ -17,7 +17,6 @@ defmodule Matara.Extensions do
   @private_query [log: false, telemetry_event: nil]
 
   defdelegate identifier?(value), to: Extension
-  defdelegate identifier_pattern, to: Extension
 
   def encrypted_keys, do: Repo.all(from e in Extension, select: {e, @salt})
 

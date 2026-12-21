@@ -5,7 +5,6 @@ defmodule Matara.Revisions do
 
   @behaviour Bodyguard.Policy
 
-  alias Matara.Revisions.Queries
   alias Matara.Revisions.UseCases
 
   defdelegate authorize(action, scope, params), to: Matara.Revisions.Policy
@@ -26,7 +25,6 @@ defmodule Matara.Revisions do
   defdelegate station_counts(revision_ids), to: UseCases.Stations
 
   defdelegate select_profile(revision_id, station_id, name), to: UseCases.Profiles
-  defdelegate selected_profile(profiles, name), to: Queries.Profiles
 
   defdelegate create_first_revision(scope, floor), to: UseCases.Revisions
   defdelegate get_revision!(scope, id), to: UseCases.Revisions

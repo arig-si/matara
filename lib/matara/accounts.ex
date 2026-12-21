@@ -22,9 +22,6 @@ defmodule Matara.Accounts do
 
   defdelegate authorize(action, scope, params), to: Matara.Accounts.Policy
 
-  defdelegate parse_user_principal(principal), to: UserPrincipal, as: :from_principal
-  defdelegate parse_runtime_principal(principal), to: RuntimePrincipal, as: :from_principal
-
   def authenticate_token(%AccessToken{} = token), do: token_scope(token)
 
   def authenticate_runtime_token(%AccessToken{id: token_id, principal: principal}) do
