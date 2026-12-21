@@ -19,19 +19,6 @@ defmodule Matara.Execution.ResumeTest do
     setup_execution()
   end
 
-  defp worker(id), do: :sys.get_state(Dispatcher).workers[id]
-
-  defp running_agent(ctx) do
-    id = work_item(ctx.provider)
-    {agent, provider} = start_agent(ctx, [])
-    Execution.ensure_work_item(id)
-    wb = make_ready(provider)
-    assert_receive {:from_matara, "agent/start", _}
-    assert_receive {:from_matara, "agent/attach", _}
-    assert_receive {:prompt, _}
-    %{id: id, agent: agent, provider: provider, wb: wb}
-  end
-
   defp drop(provider) do
     GenServer.stop(provider)
     assert_receive {:workbench_provider, _, :disconnected}

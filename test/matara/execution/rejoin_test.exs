@@ -4,7 +4,6 @@ defmodule Matara.Execution.RejoinTest do
   import Matara.ExecutionFixtures
   import MataraWeb.ScriptedWorkbenchProvider, only: [workbench: 4]
 
-  alias Matara.Access.Scope
   alias Matara.Execution
   alias Matara.Execution.Conversation
   alias Matara.Execution.Conversations
@@ -13,7 +12,6 @@ defmodule Matara.Execution.RejoinTest do
   alias MataraWeb.ScriptedAgent
   alias MataraWeb.ScriptedWorkbenchProvider
 
-  @owner %Scope{kind: :user, role: :owner}
   @resume %{
     "mcpCapabilities" => %{"acp" => true},
     "sessionCapabilities" => %{"resume" => %{}}

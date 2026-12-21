@@ -2,7 +2,6 @@ defmodule Matara.Execution.WorkbenchesTest do
   use Matara.DataCase, async: false
 
   import Matara.ExecutionFixtures
-  import Matara.WorkbenchProvidersFixtures
 
   import MataraWeb.ScriptedWorkbenchProvider,
     only: [offer: 3, workbench: 4]
@@ -12,7 +11,6 @@ defmodule Matara.Execution.WorkbenchesTest do
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.WorkerScope
   alias Matara.Work
-  alias Matara.WorkbenchProviders
   alias Matara.WorkSubscribers
   alias MataraWeb.ScriptedWorkbenchProvider
 

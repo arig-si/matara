@@ -30,6 +30,7 @@ defmodule Matara.Execution.LlmWorker do
 
   @impl true
   def init(args) do
+    Process.flag(:trap_exit, true)
     WorkbenchProviders.subscribe_to_workbench_provider(args.provider_id)
     WorkbenchProviders.subscribe_to_workbench_provider_deletion(args.provider_id)
     WorkbenchProviders.subscribe_to_agent(args.provider_id, args.workbench_id)
