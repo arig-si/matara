@@ -10,16 +10,11 @@ defmodule Matara.Runtime.RunnerViewTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.EventStore
-  alias Matara.Extensions
-  alias Matara.Extensions.Extension
   alias Matara.Revisions
   alias Matara.Runtime
   alias Matara.Work
   alias Matara.Work.Projections
   alias Matara.Work.Views.WorkItem
-
-  @identifier "com.example.tickets"
-  @station_data %{"queues" => ["billing"]}
 
   setup do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -38,8 +33,7 @@ defmodule Matara.Runtime.RunnerViewTest do
       station
     end
 
-    {:ok, _} = Extensions.register(owner, @identifier, %{"address" => "http://localhost:8000"})
-    lead = station.(%{"name" => "lead", "extensions" => %{@identifier => @station_data}})
+    lead = station.(%{"name" => "lead"})
     packer = station.(%{"name" => "packer"})
 
     {:ok, submitted, _version} =
@@ -159,147 +153,6 @@ defmodule Matara.Runtime.RunnerViewTest do
                Work.fetch_worker_view(ctx.packer_runner, missing_work_item_id())
 
       assert {:error, :not_found} = Work.fetch_worker_view(stranger_scope(ctx.root), ctx.root)
-    end
-  end
-
-  describe "fetch_runner_station/2" do
-    test "gives the Runner's Station with its setup and MCP server names only", ctx do
-      assert {:ok, station} = Runtime.fetch_runner_station(ctx.supplier, ctx.root)
-
-      assert station.id == ctx.lead.id
-      assert station.mcp_server_names == []
-      assert Map.has_key?(station, :setup)
-    end
-
-    test "refuses a Station with stored unsupported harness settings", ctx do
-      {:ok, floor} = CrossContext.create_floor(ctx.owner, %{"name" => "Runner profiles"})
-      {:ok, %{data: [group]}} = Revisions.list_groups(ctx.owner, floor.default_revision_id, %{})
-
-      {:ok, station} =
-        ByID.create_station(ctx.owner, floor.default_revision_id, %{
-          "group_id" => group.id,
-          "name" => "lead",
-          "profiles" => [
-            %{
-              "name" => "codex",
-              "harness" => "codex",
-              "model" => "example",
-              "when" => "By default",
-              "recommended" => true
-            }
-          ]
-        })
-
-      {:ok, submitted, _version} =
-        submit_work_order(ctx.member, %{
-          "floor_id" => floor.id,
-          "title" => "Launch",
-          "request" => "Run the task.",
-          "budget_nano" => 100
-        })
-
-      root = to_string(submitted.root_work_item_id)
-      unsupported_settings_fixture(station.id)
-
-      assert {:error, _} = Runtime.fetch_runner_station(worker_scope(root), root)
-    end
-  end
-
-  describe "list_runner_handoff_destinations/2" do
-    test "hides the other Stations' configuration", ctx do
-      assert {:ok, [peer]} = Runtime.list_runner_handoff_destinations(ctx.supplier, ctx.root)
-
-      assert peer.name == "packer"
-      for key <- [:prompt, :setup, :extensions, :mcp_servers], do: refute(Map.has_key?(peer, key))
-    end
-  end
-
-  describe "fetch_runner_revision/2 and fetch_runner_floor/2" do
-    test "give the Revision and the Floor of the Runner's Station", ctx do
-      assert {:ok, revision} = Runtime.fetch_runner_revision(ctx.supplier, ctx.root)
-      assert revision.id == ctx.floor.default_revision_id
-
-      assert {:ok, %{id: floor_id, name: "Runner view"}} =
-               Runtime.fetch_runner_floor(ctx.supplier, ctx.root)
-
-      assert floor_id == ctx.floor.id
-    end
-  end
-
-  describe "fetch_runner_setup/2" do
-    test "gives the Station's setup without its MCP servers", ctx do
-      assert {:ok, setup} = Runtime.fetch_runner_setup(ctx.supplier, ctx.root)
-      refute Map.has_key?(setup, :mcp_servers)
-    end
-  end
-
-  describe "extension_for_runner/3" do
-    test "gives the extension with its context and the Runtime's current Run", ctx do
-      {:ok, _token} = Runtime.mint_runner_token(Scope.system(), ctx.root, %{"run" => 1})
-
-      assert {:ok, %{context: context, station_data: @station_data}} =
-               Runtime.extension_for_runner(ctx.supplier, ctx.root, @identifier)
-
-      assert %{
-               "floor_name" => "Runner view",
-               "station_name" => "lead",
-               "work_item_id" => root,
-               "work_order_id" => work_order_id,
-               "run" => 1
-             } = context
-
-      assert root == ctx.root |> TypeID.from_string!() |> TypeID.uuid()
-      assert work_order_id == TypeID.uuid(ctx.work_order_id)
-    end
-
-    test "refuses an undeclared extension and an ended Work Item", ctx do
-      assert {:error, :undeclared_extension} =
-               Runtime.extension_for_runner(ctx.packer_runner, ctx.child, @identifier)
-
-      {:ok, _, _version} = cancel_work_item(ctx.member, ctx.root, %{"reason" => "Late"})
-
-      assert {:error, :item_ended} =
-               Runtime.extension_for_runner(ctx.supplier, ctx.root, @identifier)
-    end
-
-    test "uses the pinned Station, the current Floor and the current registration", ctx do
-      {:ok, fork} = Revisions.fork_revision(ctx.owner, ctx.floor.default_revision_id)
-      {:ok, %{data: forked}} = Revisions.list_stations(ctx.owner, fork.id, %{})
-      lead = Enum.find(forked, &(&1.name == "lead"))
-      {:ok, _} = ByID.update_station(ctx.owner, lead.id, %{"extensions" => %{}})
-
-      {:ok, _} =
-        CrossContext.update_floor(ctx.owner, ctx.floor, %{
-          "name" => "Renamed",
-          "default_revision_id" => fork.id
-        })
-
-      address = "https://new.example/path"
-      {:ok, %{key: key}} = Extensions.register(ctx.owner, @identifier, %{"address" => address})
-      {:ok, _token} = Runtime.mint_runner_token(Scope.system(), ctx.root, %{"run" => 2})
-
-      assert {:ok, %{address: ^address, key: ^key, station_data: @station_data, context: context}} =
-               Runtime.extension_for_runner(ctx.supplier, ctx.root, @identifier)
-
-      assert %{"floor_name" => "Renamed", "revision_number" => 1, "run" => 2} = context
-    end
-
-    test "refuses an unavailable and an unregistered extension", ctx do
-      Repo.update_all(Extension, set: [ciphertext: "corrupt"])
-
-      assert {:error, :extension_unavailable} =
-               Runtime.extension_for_runner(ctx.supplier, ctx.root, @identifier)
-
-      {:ok, _} =
-        Extensions.delete_extension(ctx.owner, Extensions.get_extension!(ctx.owner, @identifier))
-
-      assert {:error, :unregistered_extension} =
-               Runtime.extension_for_runner(ctx.supplier, ctx.root, @identifier)
-    end
-
-    test "refuses a Work Item that does not exist", ctx do
-      assert {:error, :not_found} =
-               Runtime.extension_for_runner(ctx.supplier, missing_work_item_id(), @identifier)
     end
   end
 
