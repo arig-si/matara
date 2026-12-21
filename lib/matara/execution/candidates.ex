@@ -8,8 +8,6 @@ defmodule Matara.Execution.Candidates do
   alias Matara.Work
   alias Matara.WorkbenchProviders
 
-  @running_states ~w(in_handoff in_work)
-
   defmodule Candidate do
     @moduledoc false
     @enforce_keys [:work_item_id, :item, :requires, :floor_id, :granted, :harness, :settings]
@@ -44,8 +42,7 @@ defmodule Matara.Execution.Candidates do
     end
   end
 
-  defp running(%{state: state}) when state in @running_states, do: :ok
-  defp running(%{state: _state}), do: :unwanted
+  defp running(item), do: if(Work.work_item_ended?(item), do: :unwanted, else: :ok)
 
   defp unblocked(%{worker: nil}), do: :ok
 

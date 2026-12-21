@@ -1,11 +1,9 @@
 defmodule Matara.Execution.Sweep do
-  @moduledoc "Lists the Work Items that are running now."
+  @moduledoc "Lists the Work Items that still hold a Workbench: not accepted and not cancelled."
 
   alias Matara.Access.Scope
   alias Matara.Floors
   alias Matara.Work
-
-  @running_states ~w(in_handoff in_work)
 
   def running_work_item_ids do
     with {:ok, floor_ids} <- floor_ids(nil, []) do
@@ -29,7 +27,7 @@ defmodule Matara.Execution.Sweep do
     with {:ok, page} <- Work.list_work_item_states_on_floor(floor_id, [], page_params(after_id)) do
       acc =
         Enum.reduce(page.data, acc, fn row, acc ->
-          if row.state in @running_states, do: [to_string(row.id) | acc], else: acc
+          if Work.work_item_ended?(row), do: acc, else: [to_string(row.id) | acc]
         end)
 
       if page.next_after, do: running_on(floor_id, page.next_after, acc), else: {:ok, acc}

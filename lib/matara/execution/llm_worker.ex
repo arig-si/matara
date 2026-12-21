@@ -47,6 +47,7 @@ defmodule Matara.Execution.LlmWorker do
       delay: 0,
       attempts: 0,
       silences: 0,
+      relist?: false,
       mode: :fresh,
       blocker_raised?: false,
       destroyed?: false,
@@ -65,7 +66,8 @@ defmodule Matara.Execution.LlmWorker do
   @max_delay to_timeout(second: 30)
   @max_silences 3
   @flush_ms 200
-  @agent_states [:starting_agent, :attaching, :stopping, :conversing]
+  @creating_states [:creating, :listing, :awaiting_ready]
+  @exit_states [:attaching, :conversing]
   @request_states [:creating, :listing, :starting_agent, :attaching, :stopping, :closing]
 
   def child_spec(args),
@@ -120,6 +122,9 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   @impl true
+  def handle_event(:enter, :closing, :closing, _data),
+    do: {:keep_state_and_data, [{:state_timeout, 0, :go}]}
+
   def handle_event(:enter, _old, :closing, data),
     do: {:keep_state, close_cleared(data), [{:state_timeout, 0, :go}]}
 
@@ -222,12 +227,12 @@ defmodule Matara.Execution.LlmWorker do
         state,
         %Data{workbench_id: id} = data
       )
-      when state in @agent_states, do: close(data, agent_exited(code))
+      when state in @exit_states, do: close(data, agent_exited(code))
 
   def handle_event(:info, {:workbench_provider, _id, {:agent_exited, id, _code}}, state, %Data{
         workbench_id: id
       })
-      when state not in @agent_states, do: :keep_state_and_data
+      when state not in @exit_states, do: :keep_state_and_data
 
   def handle_event(
         :info,
@@ -245,12 +250,10 @@ defmodule Matara.Execution.LlmWorker do
       when state != :conversing, do: :keep_state_and_data
 
   def handle_event(:info, {:work_item_inbox, _id}, :conversing, data), do: decide(data)
-  def handle_event(:info, {:work_item_ended, _id}, :conversing, data), do: decide(data)
+  def handle_event(:info, {:work_item_ended, _id}, :closing, _data), do: :keep_state_and_data
+  def handle_event(:info, {:work_item_ended, _id}, _state, data), do: close(data, :done)
 
   def handle_event(:info, {:work_item_inbox, _id}, state, _data) when state != :conversing,
-    do: :keep_state_and_data
-
-  def handle_event(:info, {:work_item_ended, _id}, state, _data) when state != :conversing,
     do: :keep_state_and_data
 
   def handle_event({:timeout, :poll}, :poll, :conversing, data), do: decide(data)
@@ -314,7 +317,10 @@ defmodule Matara.Execution.LlmWorker do
   defp go(:preparing, data) do
     with {:ok, data} <- ensure_system(data),
          {:ok, data} <- ensure_subscribed(data) do
-      load_record(data)
+      case Work.fetch_worker_wake(WorkerScope.scope(data.work_item_id), data.work_item_id) do
+        {:ok, %{ended: true}} -> close(data, :done)
+        _other -> load_record(data)
+      end
     else
       {:error, _reason} -> retry(data)
     end
@@ -377,15 +383,25 @@ defmodule Matara.Execution.LlmWorker do
 
   defp no_answer(data, :destroy), do: retry(data)
 
-  defp no_answer(%Data{silences: silences} = data, kind) when silences + 1 >= @max_silences do
-    close(data, {:blocker, silent_reason(kind), "The Workbench Provider did not answer #{kind}."})
+  defp no_answer(%Data{silences: silences} = data, :create) when silences + 1 >= @max_silences do
+    close(
+      data,
+      {:blocker, "workbench_failed", "The Workbench Provider did not answer create."}
+    )
   end
 
-  defp no_answer(data, _kind), do: retry(%{data | silences: data.silences + 1})
+  defp no_answer(data, :create), do: retry(%{data | silences: data.silences + 1, relist?: true})
 
-  defp silent_reason(kind) when kind in [:create, :list], do: "workbench_failed"
-  defp silent_reason(:start_agent), do: "agent_start_failed"
-  defp silent_reason(_kind), do: "agent_failed"
+  defp no_answer(data, kind) do
+    Logger.warning(
+      "Workbench Provider #{data.provider_id} did not answer #{kind} for #{data.workbench_id}; asking again"
+    )
+
+    retry(data)
+  end
+
+  defp reply(:creating, :create, :ok, %Data{relist?: true} = data),
+    do: {:next_state, :listing, %{data | relist?: false}}
 
   defp reply(:creating, :create, :ok, data), do: {:next_state, :awaiting_ready, data}
   defp reply(:creating, :create, {:error, reason}, data), do: create_failed(data, reason)
@@ -417,8 +433,14 @@ defmodule Matara.Execution.LlmWorker do
   end
 
   defp reply(:closing, :destroy, {:error, reason}, data) do
-    Logger.warning("Could not destroy Workbench #{data.workbench_id}: #{inspect(reason)}")
-    retry(data)
+    case ProviderErrors.classify(reason) do
+      {:fatal, :workbench_gone} ->
+        reply(:closing, :destroy, :ok, data)
+
+      _other ->
+        Logger.warning("Could not destroy Workbench #{data.workbench_id}: #{inspect(reason)}")
+        retry(data)
+    end
   end
 
   defp reply(state, kind, reply, _data) do
@@ -429,7 +451,7 @@ defmodule Matara.Execution.LlmWorker do
   defp create_failed(data, reason) do
     case ProviderErrors.classify(reason) do
       :connection ->
-        retry(data)
+        retry(%{data | relist?: true})
 
       _answer ->
         close(
@@ -568,7 +590,7 @@ defmodule Matara.Execution.LlmWorker do
     case {state, workbench.state} do
       {:closing, _any} -> :keep_state_and_data
       {_state, :failed} -> close(data, workbench_failed(workbench))
-      {:awaiting_ready, :ready} -> {:next_state, :preparing, data}
+      {state, :ready} when state in @creating_states -> {:next_state, :preparing, forget(data)}
       {_state, _other} -> :keep_state_and_data
     end
   end
@@ -817,6 +839,13 @@ defmodule Matara.Execution.LlmWorker do
     end
   end
 
+  defp forget(%Data{request: nil} = data), do: data
+
+  defp forget(%Data{request: {ref, _kind}} = data) do
+    Process.demonitor(ref, [:flush])
+    %{data | request: nil}
+  end
+
   defp close(data, action, actions \\ []) do
     data = %{data | action: action, ready?: false}
 
@@ -841,6 +870,9 @@ defmodule Matara.Execution.LlmWorker do
   defp closing_step(%Data{action: {:blocker, reason, detail}, blocker_raised?: false} = data) do
     case WorkerScope.raise_blocker(data.work_item_id, reason, detail) do
       :ok ->
+        {:stop, :normal}
+
+      {:error, {:rule, _message}} ->
         {:stop, :normal}
 
       {:error, error} ->

@@ -18,6 +18,7 @@ defmodule Matara.Execution.Dispatcher do
   @max_attempts 240
   @max_backoff to_timeout(minute: 1)
   @calm to_timeout(minute: 2)
+  @projection_lag_ms to_timeout(second: 5)
 
   defmodule State do
     @moduledoc false
@@ -34,6 +35,9 @@ defmodule Matara.Execution.Dispatcher do
       timers: %{},
       attempts: %{},
       reconciling: %{},
+      again: MapSet.new(),
+      releasing: MapSet.new(),
+      closed: %{},
       sweeping: nil,
       settlers: []
     ]
@@ -49,6 +53,16 @@ defmodule Matara.Execution.Dispatcher do
     do: GenServer.cast(options.dispatcher, {:ensure, to_string(work_item_id)})
 
   def sweep(%Options{} = options), do: GenServer.call(options.dispatcher, :sweep, :infinity)
+
+  def hold(%Options{} = options, work_item_id) do
+    GenServer.call(options.dispatcher, {:hold, to_string(work_item_id)})
+  catch
+    :exit, _reason -> :busy
+  end
+
+  def release(%Options{} = options, work_item_id),
+    do: GenServer.cast(options.dispatcher, {:release, to_string(work_item_id)})
+
   def settle(%Options{} = options), do: GenServer.call(options.dispatcher, :settle, :infinity)
 
   def explain_wait(%Options{} = options, work_item_id) do
@@ -82,12 +96,26 @@ defmodule Matara.Execution.Dispatcher do
   def handle_call(:sweep, from, state),
     do: {:noreply, %{state | settlers: [from | state.settlers]} |> start_sweep() |> release()}
 
+  def handle_call({:hold, work_item_id}, _from, state) do
+    if Registry.lookup(state.options.registry, work_item_id) == [] and
+         not MapSet.member?(state.releasing, work_item_id) do
+      {:reply, :ok, %{state | releasing: MapSet.put(state.releasing, work_item_id)}}
+    else
+      {:reply, :busy, state}
+    end
+  end
+
   def handle_call(:settle, from, state),
     do: {:noreply, release(%{state | settlers: [from | state.settlers]})}
 
   @impl true
   def handle_cast({:ensure, work_item_id}, state),
     do: {:noreply, state |> prepare(work_item_id) |> release()}
+
+  def handle_cast({:release, work_item_id}, state) do
+    state = %{state | releasing: MapSet.delete(state.releasing, work_item_id)}
+    {:noreply, state |> prepare(work_item_id) |> release()}
+  end
 
   @impl true
   def handle_info({:workbench_provider, id, :connected}, state) do
@@ -137,7 +165,15 @@ defmodule Matara.Execution.Dispatcher do
     Process.demonitor(ref, [:flush])
     {work_item_id, preparing} = Map.pop(preparing, ref)
     state = %{state | preparing: preparing}
-    {:noreply, state |> prepared(work_item_id, result) |> next_pending() |> release()}
+
+    state =
+      if MapSet.member?(state.again, work_item_id) do
+        state |> Map.update!(:again, &MapSet.delete(&1, work_item_id)) |> prepare(work_item_id)
+      else
+        prepared(state, work_item_id, result)
+      end
+
+    {:noreply, state |> next_pending() |> release()}
   end
 
   def handle_info({ref, result}, %State{sweeping: ref} = state) do
@@ -156,7 +192,8 @@ defmodule Matara.Execution.Dispatcher do
       when is_map_key(preparing, ref) do
     {work_item_id, preparing} = Map.pop(preparing, ref)
     Logger.error("Reading Work Item #{work_item_id} for placement crashed: #{inspect(reason)}")
-    {:noreply, %{state | preparing: preparing} |> next_pending() |> release()}
+    state = %{state | preparing: preparing, again: MapSet.delete(state.again, work_item_id)}
+    {:noreply, state |> next_pending() |> release()}
   end
 
   def handle_info({:DOWN, ref, :process, _pid, reason}, %State{sweeping: ref} = state) do
@@ -175,7 +212,7 @@ defmodule Matara.Execution.Dispatcher do
 
     state =
       if reason == :normal,
-        do: state,
+        do: closed(state, work_item_id),
         else: back_off(state, work_item_id)
 
     {:noreply, state |> replace_waiting() |> release()}
@@ -195,7 +232,7 @@ defmodule Matara.Execution.Dispatcher do
   defp prepare(%State{preparing: preparing} = state, work_item_id) do
     cond do
       work_item_id in Map.values(preparing) ->
-        state
+        %{state | again: MapSet.put(state.again, work_item_id)}
 
       map_size(preparing) >= @max_prepares ->
         %{state | pending: MapSet.put(state.pending, work_item_id)}
@@ -279,16 +316,22 @@ defmodule Matara.Execution.Dispatcher do
   defp place(state, candidate) do
     work_item_id = candidate.work_item_id
 
-    if Registry.lookup(state.options.registry, work_item_id) == [] do
-      case recorded_workbench(candidate.item.id) do
-        {:ok, workbench} ->
-          launch(state, candidate, workbench, true)
+    cond do
+      Registry.lookup(state.options.registry, work_item_id) != [] ->
+        state
 
-        :none ->
-          select_offer(state, candidate)
-      end
-    else
-      state
+      MapSet.member?(state.releasing, work_item_id) ->
+        later(state, work_item_id, "its Workbench is being released")
+
+      true ->
+        place_free(state, candidate)
+    end
+  end
+
+  defp place_free(state, candidate) do
+    case recorded_workbench(candidate.item.id) do
+      {:ok, workbench} -> launch(state, candidate, workbench, true)
+      :none -> select_offer(state, candidate)
     end
   end
 
@@ -351,8 +394,18 @@ defmodule Matara.Execution.Dispatcher do
     }
 
     case LlmWorker.start(state.options, args) do
-      {:ok, pid} -> monitor(state, candidate.work_item_id, pid)
-      {:error, {:already_started, _pid}} -> state
+      {:ok, pid} ->
+        monitor(state, candidate.work_item_id, pid)
+
+      {:error, {:already_started, _pid}} ->
+        state
+
+      {:error, reason} ->
+        Logger.error(
+          "Could not start the worker of #{candidate.work_item_id}: #{inspect(reason)}"
+        )
+
+        back_off(state, candidate.work_item_id)
     end
   end
 
@@ -377,6 +430,12 @@ defmodule Matara.Execution.Dispatcher do
     Enum.reduce(ready, state, &prepare(&2, &1))
   end
 
+  defp closed(state, work_item_id),
+    do: %{
+      state
+      | closed: Map.put(state.closed, work_item_id, System.monotonic_time(:millisecond))
+    }
+
   defp unknown_unless_known(state, id),
     do: if(Map.has_key?(state.offers, id), do: state.unknown, else: MapSet.put(state.unknown, id))
 
@@ -390,8 +449,17 @@ defmodule Matara.Execution.Dispatcher do
   defp start_sweep(state), do: state
 
   defp swept(state, {:ok, ids}) do
+    now = System.monotonic_time(:millisecond)
+    closed = Map.filter(state.closed, fn {_id, at} -> now - at < @projection_lag_ms end)
+
+    state =
+      state.needs_offer
+      |> Map.keys()
+      |> Enum.reject(&(&1 in ids))
+      |> Enum.reduce(%{state | closed: closed}, &forget(&2, &1))
+
     ids
-    |> Enum.reject(&(Registry.lookup(state.options.registry, &1) != []))
+    |> Enum.reject(&(Registry.lookup(state.options.registry, &1) != [] or is_map_key(closed, &1)))
     |> Enum.reduce(state, &prepare(&2, &1))
   end
 
