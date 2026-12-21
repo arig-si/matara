@@ -14,6 +14,7 @@ defmodule Matara.Execution.Dispatcher do
   alias Matara.WorkbenchProviders
 
   @running_states ~w(in_handoff in_work)
+  @max_attempts 240
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
 
@@ -28,13 +29,14 @@ defmodule Matara.Execution.Dispatcher do
   @impl true
   def init(_opts) do
     WorkbenchProviders.subscribe_to_workbench_providers()
-    {:ok, %{offers: %{}, waiting: %{}, workers: %{}}, {:continue, :load}}
+    schedule_tick()
+    {:ok, %{offers: %{}, waiting: %{}, workers: %{}, attempts: %{}}, {:continue, :load}}
   end
 
   @impl true
   def handle_continue(:load, state) do
     state = %{state | offers: WorkbenchProviders.list_connected_offers()}
-    {:noreply, sweep_work_items(state)}
+    {:noreply, state |> sweep_work_items() |> reconcile_all()}
   end
 
   @impl true
@@ -63,6 +65,13 @@ defmodule Matara.Execution.Dispatcher do
 
   def handle_info({:workbench_provider, _id, _event}, state), do: {:noreply, state}
 
+  def handle_info({:retry, work_item_id}, state), do: {:noreply, place(work_item_id, state)}
+
+  def handle_info(:tick, state) do
+    schedule_tick()
+    {:noreply, state |> sweep_work_items() |> reconcile_all()}
+  end
+
   def handle_info({:DOWN, _ref, :process, pid, reason}, state) do
     {gone, workers} =
       Map.split_with(state.workers, fn {_work_item_id, worker} -> worker == pid end)
@@ -78,28 +87,86 @@ defmodule Matara.Execution.Dispatcher do
   defp replace_waiting(state), do: state.waiting |> Map.keys() |> Enum.reduce(state, &place/2)
 
   defp place(work_item_id, state) do
+    case wanted(work_item_id, state) do
+      {:ok, item, station} ->
+        place(item, station, %{state | attempts: Map.delete(state.attempts, work_item_id)})
+
+      :unwanted ->
+        %{
+          state
+          | waiting: Map.delete(state.waiting, work_item_id),
+            attempts: Map.delete(state.attempts, work_item_id)
+        }
+
+      {:later, reason} ->
+        later(work_item_id, reason, state)
+    end
+  end
+
+  defp wanted(work_item_id, state) do
     with false <- Map.has_key?(state.workers, work_item_id),
-         {:ok, item} <- Work.fetch_work_item(work_item_id),
+         {:ok, item} <- fetch_item(work_item_id),
          true <- item.state in @running_states,
-         false <- blocked?(item),
-         {:ok, station} <- Revisions.fetch_runtime_station(Scope.system(), item.station_id) do
-      requires = Station.required_labels(station)
-
-      case Workbenches.fetch_for_work_item(item.id) do
-        {:ok, workbench} ->
-          launch(item, station, workbench, true, state)
-
-        {:error, :not_found} ->
-          case choose(requires, floor_id(item), state.offers) do
-            {:ok, provider_id, offer} ->
-              start_worker(item, station, provider_id, offer, state)
-
-            {:error, reason} ->
-              %{state | waiting: Map.put(state.waiting, work_item_id, reason)}
-          end
-      end
+         {:ok, false} <- blocked?(item),
+         {:ok, station} <- fetch_station(item) do
+      {:ok, item, station}
     else
-      _ -> %{state | waiting: Map.delete(state.waiting, work_item_id)}
+      true -> :unwanted
+      false -> :unwanted
+      {:ok, true} -> :unwanted
+      {:later, _reason} = later -> later
+    end
+  end
+
+  defp fetch_item(work_item_id) do
+    case Work.fetch_work_item(work_item_id) do
+      {:ok, item} -> {:ok, item}
+      {:error, _reason} -> {:later, "the Work Item is not readable yet"}
+    end
+  end
+
+  defp fetch_station(item) do
+    case Revisions.fetch_runtime_station(Scope.system(), item.station_id) do
+      {:ok, station} -> {:ok, station}
+      {:error, _reason} -> {:later, "the Station of the Work Item is not readable yet"}
+    end
+  end
+
+  defp later(work_item_id, reason, state) do
+    attempts = Map.get(state.attempts, work_item_id, 0) + 1
+
+    if attempts > @max_attempts do
+      %{
+        state
+        | waiting: Map.delete(state.waiting, work_item_id),
+          attempts: Map.delete(state.attempts, work_item_id)
+      }
+    else
+      Process.send_after(self(), {:retry, work_item_id}, retry_ms())
+
+      %{
+        state
+        | waiting: Map.put(state.waiting, work_item_id, reason),
+          attempts: Map.put(state.attempts, work_item_id, attempts)
+      }
+    end
+  end
+
+  defp place(item, station, state) do
+    work_item_id = to_string(item.id)
+
+    case Workbenches.fetch_for_work_item(item.id) do
+      {:ok, workbench} ->
+        launch(item, station, workbench, true, state)
+
+      {:error, :not_found} ->
+        case choose(Station.required_labels(station), floor_id(item), state.offers) do
+          {:ok, provider_id, offer} ->
+            start_worker(item, station, provider_id, offer, state)
+
+          {:error, reason} ->
+            %{state | waiting: Map.put(state.waiting, work_item_id, reason)}
+        end
     end
   end
 
@@ -153,20 +220,33 @@ defmodule Matara.Execution.Dispatcher do
     }
   end
 
+  defp reconcile_all(state) do
+    for provider_id <- Map.keys(state.offers), do: reconcile(provider_id, state)
+    state
+  end
+
+  defp schedule_tick,
+    do: Process.send_after(self(), :tick, Application.fetch_env!(:matara, :execution_sweep_ms))
+
+  defp retry_ms, do: Application.fetch_env!(:matara, :execution_wake_retry_ms)
+
   defp reconcile(provider_id, state) do
     live = state.workers |> Map.keys() |> MapSet.new()
 
     Task.start(fn ->
-      with {:ok, listed} <- WorkbenchProviders.list_workbenches(provider_id) do
-        rows = Map.new(Workbenches.list_for_provider(provider_id), &{to_string(&1.id), &1})
-
-        for workbench <- listed,
-            not is_map_key(rows, workbench.id),
-            do: WorkbenchProviders.destroy_workbench(provider_id, workbench.id)
-
-        unwanted(rows, live)
-      end
+      destroy_unrecorded(provider_id)
+      unwanted(Map.new(Workbenches.list_for_provider(provider_id), &{to_string(&1.id), &1}), live)
     end)
+  end
+
+  defp destroy_unrecorded(provider_id) do
+    with {:ok, listed} <- WorkbenchProviders.list_workbenches(provider_id) do
+      recorded = Map.new(Workbenches.list_for_provider(provider_id), &{to_string(&1.id), true})
+
+      for workbench <- listed,
+          not is_map_key(recorded, workbench.id),
+          do: WorkbenchProviders.destroy_workbench(provider_id, workbench.id)
+    end
   end
 
   defp unwanted(rows, live) do
@@ -180,11 +260,13 @@ defmodule Matara.Execution.Dispatcher do
     end
   end
 
-  defp blocked?(%{worker: nil}), do: false
+  defp blocked?(%{worker: nil}), do: {:ok, false}
 
   defp blocked?(item) do
     work_item = Work.get_work_item!(WorkerScope.scope(item.id), to_string(item.id))
-    work_item.blockers != []
+    {:ok, work_item.blockers != []}
+  rescue
+    Ecto.NoResultsError -> {:later, "the Work Item is not readable yet"}
   end
 
   defp sweep_work_items(state) do

@@ -23,7 +23,7 @@ defmodule Matara.ExecutionFixtures do
 
   @owner %Scope{kind: :user, role: :owner}
 
-  def work_item(provider, requires \\ %{}, settings \\ %{"model" => "m"}) do
+  def work_item(provider, requires \\ %{}, settings \\ %{"model" => "m"}, opts \\ []) do
     floor = floor_fixture()
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
@@ -41,14 +41,18 @@ defmodule Matara.ExecutionFixtures do
 
     if provider, do: grant(provider, floor.id)
 
+    attrs = %{
+      "floor_id" => floor.id,
+      "title" => "Delivery",
+      "request" => "Deliver",
+      "supplying_station_id" => station.id,
+      "budget_nano" => 1_000_000_000_000
+    }
+
     {:ok, work_order, _} =
-      submit_work_order(member, %{
-        "floor_id" => floor.id,
-        "title" => "Delivery",
-        "request" => "Deliver",
-        "supplying_station_id" => station.id,
-        "budget_nano" => 1_000_000_000_000
-      })
+      if opts[:project] == false,
+        do: Work.submit_work_order(member, attrs),
+        else: submit_work_order(member, attrs)
 
     to_string(work_order.root_work_item_id)
   end
@@ -98,6 +102,7 @@ defmodule Matara.ExecutionFixtures do
 
   defp script_defaults(opts) do
     %{
+      "workbench/list" => {:ok, %{"workbenches" => []}},
       "workbench/create" => {:ok, %{}},
       "workbench/destroy" => {:ok, %{}},
       "agent/start" => {:ok, %{}},
