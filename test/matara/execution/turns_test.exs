@@ -36,7 +36,14 @@ defmodule Matara.Execution.TurnsTest do
     assert {:retry, 1, text, 1} = Turns.after_turn(0, {:failed, :boom})
     assert text =~ "ended with an error"
     assert {:retry, 3, _text, 3} = Turns.after_turn(2, {:failed, :boom})
-    assert {:give_up, detail} = Turns.after_turn(3, {:failed, :boom})
+    assert {:give_up, {:blocker, "gave_up", detail}} = Turns.after_turn(3, {:failed, :boom})
     assert detail =~ "4 Turns in a row"
+  end
+
+  test "what happens to a prompt that was refused" do
+    assert {:started, :step} = Turns.prompt_result({:ok, :step})
+    assert :poll = Turns.prompt_result({:error, :busy})
+    assert :poll = Turns.prompt_result({:error, :already_introduced})
+    assert {:close, {:blocker, "agent_failed", _}} = Turns.prompt_result({:error, :too_large})
   end
 end

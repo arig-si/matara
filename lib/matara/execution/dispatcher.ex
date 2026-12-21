@@ -9,6 +9,7 @@ defmodule Matara.Execution.Dispatcher do
   alias Matara.Execution.Placement
   alias Matara.Execution.Reconcile
   alias Matara.Execution.Sweep
+  alias Matara.Execution.Wakeups
   alias Matara.Execution.Workbenches
   alias Matara.Execution.WorkItemEvents
   alias Matara.WorkbenchProviders
@@ -173,10 +174,12 @@ defmodule Matara.Execution.Dispatcher do
     state = %{state | preparing: preparing}
 
     state =
-      if MapSet.member?(state.again, work_item_id) do
-        state |> Map.update!(:again, &MapSet.delete(&1, work_item_id)) |> prepare(work_item_id)
-      else
-        prepared(state, work_item_id, result)
+      case Wakeups.read_finished(MapSet.member?(state.again, work_item_id), result) do
+        :read_again ->
+          state |> Map.update!(:again, &MapSet.delete(&1, work_item_id)) |> prepare(work_item_id)
+
+        {:use, result} ->
+          prepared(state, work_item_id, result)
       end
 
     {:noreply, state |> next_pending() |> release()}
@@ -415,6 +418,7 @@ defmodule Matara.Execution.Dispatcher do
           "Could not start the worker of #{candidate.work_item_id}: #{inspect(reason)}"
         )
 
+        :back_off = Wakeups.launch_failed(reason)
         back_off(state, candidate.work_item_id)
     end
   end
@@ -480,16 +484,21 @@ defmodule Matara.Execution.Dispatcher do
 
   defp swept(state, {:ok, ids}) do
     now = System.monotonic_time(:millisecond)
-    closed = Map.filter(state.closed, fn {_id, at} -> now - at < @projection_lag_ms end)
+    closed = Wakeups.recent(state.closed, now, @projection_lag_ms)
 
     state =
       state.needs_offer
       |> Map.keys()
-      |> Enum.reject(&(&1 in ids))
+      |> Wakeups.waiting_to_forget(ids)
       |> Enum.reduce(%{state | closed: closed}, &forget(&2, &1))
 
     ids
-    |> Enum.reject(&(Registry.lookup(state.options.registry, &1) != [] or is_map_key(closed, &1)))
+    |> Wakeups.to_prepare(
+      closed,
+      now,
+      @projection_lag_ms,
+      &(Registry.lookup(state.options.registry, &1) != [])
+    )
     |> Enum.reduce(state, &prepare(&2, &1))
   end
 
