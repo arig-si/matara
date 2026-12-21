@@ -38,6 +38,8 @@ defmodule EventSourcing.EventStore do
       def await_subscriber(subscriber, stream_name, stream_version, timeout \\ 5_000),
         do: SubscriberServer.await(__MODULE__, subscriber, stream_name, stream_version, timeout)
 
+      def run_subscriber(subscriber), do: SubscriberServer.run(__MODULE__, subscriber)
+
       def skipped_events(subscriber), do: SkippedEvents.list(repo(), subscriber)
 
       def retry_skipped_event(subscriber, event_number),

@@ -1,13 +1,11 @@
 defmodule MataraWeb.Rest.V1.ItemControllerTest do
-  use MataraWeb.ConnCase, async: false
+  use MataraWeb.ConnCase, async: true
 
   import OpenApiSpex.TestAssertions
 
   alias Matara.Access.Scope
-  alias Matara.EventStore
   alias Matara.Runtime
   alias Matara.Work
-  alias Matara.Work.Projections
   alias Matara.WorkSubscribers
 
   setup :register_and_authorize_owner
@@ -119,14 +117,6 @@ defmodule MataraWeb.Rest.V1.ItemControllerTest do
   describe "retry item" do
     test "renders the Work Item without its Blocker", %{conn: conn, item: item} do
       subscribers = WorkSubscribers.start()
-
-      start_supervised!(
-        EventStore.subscriber_spec(Projections.Blockers.projection(),
-          callers: [self()],
-          listen: false,
-          poll_interval: :infinity
-        )
-      )
 
       report = %{"value" => "image_incompatible", "run" => 1, "reason" => "no arm64"}
       {:ok, _} = Runtime.report_state(Scope.system(), item, report)

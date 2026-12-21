@@ -22,7 +22,6 @@ defmodule Matara.WorkFixtures do
   alias Matara.Work.Views.Ask
   alias Matara.Work.Views.WorkItem
   alias Matara.Work.WorkOrder
-  alias Matara.WorkSubscribers
 
   def floor_fixture(name \\ unique_floor_name("Deliveries")) do
     owner = :owner |> AcceptanceFixtures.user() |> Accounts.scope_for_user()
@@ -74,7 +73,7 @@ defmodule Matara.WorkFixtures do
   end
 
   def project_asks do
-    [Projections.Asks.projection()] |> WorkSubscribers.start() |> WorkSubscribers.settle()
+    :ok = EventStore.run_in_sandbox(Projections.Asks.projection())
   end
 
   def worker_scope(work_item_id), do: assign(runner_scope(work_item_id, work_item_id))
