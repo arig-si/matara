@@ -93,9 +93,23 @@ defmodule MataraWeb.ScriptedAgent do
     seq = event |> elem(2) |> Map.fetch!("seq") |> then(&{:ok, &1}) |> elem(1)
     state = %{state | workbench_id: id}
 
-    if seq == state.received + 1,
-      do: {:noreply, handle_acp(JSON.decode!(message), %{state | received: seq})},
-      else: {:noreply, state}
+    if seq == state.received + 1 do
+      Process.send_after(self(), :ack, 50)
+      {:noreply, handle_acp(JSON.decode!(message), %{state | received: seq})}
+    else
+      {:noreply, state}
+    end
+  end
+
+  def handle_info(:ack, state) do
+    ScriptedWorkbenchProvider.notify(state.provider, "messages/ack", %{
+      "workbenchId" => state.workbench_id,
+      "lastReceived" => state.received
+    })
+
+    {:noreply, state}
+  catch
+    :exit, _provider_gone -> {:noreply, state}
   end
 
   def handle_info({:from_matara, "workbench/create", %{"workbenchId" => id}} = event, state) do
@@ -258,7 +272,6 @@ defmodule MataraWeb.ScriptedAgent do
     ScriptedWorkbenchProvider.notify(state.provider, "client/message", %{
       "workbenchId" => state.workbench_id,
       "seq" => seq,
-      "lastReceived" => state.received,
       "message" => message
     })
   catch

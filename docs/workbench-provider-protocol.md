@@ -61,6 +61,7 @@ Version 1 defines these methods:
 | [`agent/stop`](#agentstop) | request | server |
 | [`agent/message`](#agentmessage-clientmessage) | notification | server |
 | [`client/message`](#agentmessage-clientmessage) | notification | provider |
+| [`messages/ack`](#messagesack) | notification | both |
 | [`agent/exited`](#agentexited) | notification | provider |
 
 ### `initialize`
@@ -318,7 +319,7 @@ Rules:
 | --- | --- | --- |
 | Direction | server to provider, notification | provider to server, notification |
 | For | the agent | the client |
-| Params | `workbenchId`, `seq`, `lastReceived`, `message` | `workbenchId`, `seq`, `lastReceived`, `message` |
+| Params | `workbenchId`, `seq`, `message` | `workbenchId`, `seq`, `message` |
 
 The agent's ACP messages travel as notifications.
 They are numbered from 1 in each direction.
@@ -328,19 +329,38 @@ They are numbered from 1 in each direction.
 - The client is the ACP client: the party that talks to the agent.
 
 ```json
-{"jsonrpc":"2.0","method":"agent/message","params":{"workbenchId":"wb_…","seq":1,"lastReceived":0,"message":"{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",…}"}}
-{"jsonrpc":"2.0","method":"client/message","params":{"workbenchId":"wb_…","seq":1,"lastReceived":1,"message":"{\"jsonrpc\":\"2.0\",\"id\":0,\"result\":{…}}"}}
+{"jsonrpc":"2.0","method":"agent/message","params":{"workbenchId":"wb_…","seq":1,"message":"{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",…}"}}
+{"jsonrpc":"2.0","method":"client/message","params":{"workbenchId":"wb_…","seq":1,"message":"{\"jsonrpc\":\"2.0\",\"id\":0,\"result\":{…}}"}}
 ```
 
 Rules:
 
 - `message` is a string the provider doesn't read.
-- `lastReceived` is required. It is the number of the last message the sender received from the other side for this agent, 0 if none. It means the same as in `agent/attach`.
-- The receiver may drop the messages it kept up to `lastReceived`. A `lastReceived` higher than the number of messages the receiver sent is ignored.
 - A provider ignores an `agent/message` for a Workbench that has no agent.
 - A provider that receives an `agent/message` whose `seq` is not the next one closes the connection, so that the next `agent/attach` brings both sides back in step.
 - A server ignores a `client/message` whose `seq` is not the next one.
 - A provider drops a message whose frame would exceed the size limit, and the message takes no number.
+
+### `messages/ack`
+
+| | |
+| --- | --- |
+| Direction | either side, notification |
+| Params | `workbenchId`: string; `lastReceived`: integer, the number of the last message the sender received from the other side for this agent, 0 if none |
+
+An endpoint says which messages it received, so that the other side can drop what it kept.
+It means the same as `lastReceived` in `agent/attach`.
+
+```json
+{"jsonrpc":"2.0","method":"messages/ack","params":{"workbenchId":"wb_…","lastReceived":7}}
+```
+
+Rules:
+
+- The receiver may drop the messages it kept up to `lastReceived`.
+- A `lastReceived` higher than the number of messages the receiver sent is ignored.
+- An endpoint acknowledges within a few seconds of receiving a message. It need not acknowledge each message.
+- An endpoint acknowledges only what it will not ask for again after a restart.
 
 ### `agent/exited`
 
@@ -358,7 +378,7 @@ The provider says when the agent ended:
 ## After a dropped connection
 
 Workbenches and agents outlive a dropped connection.
-The provider keeps a bounded amount of undelivered messages, and drops the ones the server confirms with `lastReceived`.
+The provider keeps a bounded amount of undelivered messages, and drops the ones the server confirms with `messages/ack`.
 
 After connecting and `initialize` again, the server sends:
 

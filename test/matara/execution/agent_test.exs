@@ -48,6 +48,12 @@ defmodule Matara.Execution.AgentTest do
     assert %{"id" => ^id} = JSON.decode!(view)
     assert_buffer_confirmed(wb)
 
+    assert_receive {:from_matara, "messages/ack",
+                    %{"workbenchId" => ^wb, "lastReceived" => seen}},
+                   1_000
+
+    assert seen > 0
+
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     assert_receive {:from_matara, "agent/message", _}
 
@@ -63,6 +69,9 @@ defmodule Matara.Execution.AgentTest do
 
   defp assert_buffer_confirmed(wb, tries \\ 40) do
     case RetransmissionBuffer.list(wb, 0) do
+      [] ->
+        :ok
+
       [{seq, _} | _] when seq > 1 ->
         :ok
 

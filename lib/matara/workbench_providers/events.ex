@@ -9,7 +9,10 @@ defmodule Matara.WorkbenchProviders.Events do
   def subscribe_to_agent(id, workbench_id),
     do: Phoenix.PubSub.subscribe(Matara.PubSub, agent_topic(id, workbench_id))
 
-  def publish(id, {:client_message, workbench_id, _seq, _last_received, _message} = event),
+  def publish(id, {:client_message, workbench_id, _seq, _message} = event),
+    do: broadcast(agent_topic(id, workbench_id), id, event)
+
+  def publish(id, {:messages_ack, workbench_id, _last_received} = event),
     do: broadcast(agent_topic(id, workbench_id), id, event)
 
   def publish(id, {:agent_exited, workbench_id, _code} = event),
