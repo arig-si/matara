@@ -1,6 +1,7 @@
 defmodule Matara.Execution.RecoveryTest do
   use Matara.DataCase, async: true
 
+  import ExUnit.CaptureLog
   import Matara.ExecutionEvents
   import Matara.ExecutionFixtures
   import Matara.WorkbenchProvidersFixtures
@@ -99,7 +100,7 @@ defmodule Matara.Execution.RecoveryTest do
     assert Registry.count(ctx.options.registry) == 1
 
     dispatcher = Process.whereis(ctx.options.dispatcher)
-    GenServer.stop(dispatcher, :boom)
+    crash(dispatcher, ctx.options.dispatcher)
     await(fn -> Process.whereis(ctx.options.dispatcher) not in [nil, dispatcher] end)
     Dispatcher.settle(ctx.options)
 
@@ -121,7 +122,7 @@ defmodule Matara.Execution.RecoveryTest do
     for _round <- 1..3 do
       pid = worker(ctx, run.id)
       drain(run.id)
-      GenServer.stop(pid, :boom)
+      crash(pid, run.id)
       await_replacement(run.id)
     end
 
@@ -142,10 +143,15 @@ defmodule Matara.Execution.RecoveryTest do
     assert_receive {:from_matara, "agent/attach", _}
     assert_receive {:prompt, _}
 
-    ScriptedWorkbenchProvider.notify(provider, "agent/exited", %{"workbenchId" => wb})
+    log =
+      capture_log(fn ->
+        ScriptedWorkbenchProvider.notify(provider, "agent/exited", %{"workbenchId" => wb})
 
-    for _try <- 1..3, do: assert_receive(:destroy_tried, 1_000)
-    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
+        for _try <- 1..3, do: assert_receive(:destroy_tried, 1_000)
+        assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
+      end)
+
+    assert log =~ "Could not destroy Workbench #{wb}"
     assert {:ok, []} = Execution.list_workbenches(@owner)
     assert [%{reason: "agent_exited"}] = blockers(ctx, id)
   end
@@ -207,10 +213,17 @@ defmodule Matara.Execution.RecoveryTest do
     run = running_agent(ctx)
     pid = worker(ctx, run.id)
 
-    send(pid, {:session_ended, self(), :done})
-    send(pid, {:ready_timeout, make_ref()})
+    stale = make_ref()
 
-    assert {:ok, _status} = LlmWorker.status(ctx.options, run.id)
+    log =
+      capture_log(fn ->
+        send(pid, {:session_ended, self(), :done})
+        send(pid, {:ready_timeout, stale})
+        assert {:ok, _status} = LlmWorker.status(ctx.options, run.id)
+      end)
+
+    assert log =~ "Unexpected :info event {:session_ended, #{inspect(self())}, :done} in attached"
+    assert log =~ "Unexpected :info event {:ready_timeout, #{inspect(stale)}} in attached"
     refute_received {:from_matara, "workbench/destroy", _}
     assert Process.alive?(pid)
   end
@@ -231,6 +244,7 @@ defmodule Matara.Execution.RecoveryTest do
 
     assert Process.alive?(pid)
     keep_reconnecting(ctx, id, wb, System.monotonic_time(:millisecond) + 3_000)
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, _}}, 3_000
   end
 
   test "a Workbench is not cleanup_finished twice at once", ctx do

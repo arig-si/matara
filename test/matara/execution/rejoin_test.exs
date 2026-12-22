@@ -83,7 +83,7 @@ defmodule Matara.Execution.RejoinTest do
     old = worker(ctx, run.id)
 
     drain(run.id)
-    GenServer.stop(old, :boom)
+    crash(old, run.id)
     await_replacement(run.id)
 
     assert_receive {:from_matara, "agent/attach", %{"lastReceived" => seen}}, 1_000

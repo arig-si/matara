@@ -84,7 +84,7 @@ defmodule Matara.Execution.ReviewTest do
 
     await(fn -> match?({_state, %{dirty?: false}}, :sys.get_state(worker(ctx, run.id))) end)
     Repo.delete_all(from(l in AcpLink, where: l.workbench_id == ^run.wb))
-    GenServer.stop(worker(ctx, run.id), :boom)
+    crash(worker(ctx, run.id), run.id)
 
     assert_receive {:from_matara, "agent/stop", _}, 3_000
     assert_receive {:prompt, [%{"text" => text}]}, 3_000
@@ -128,7 +128,7 @@ defmodule Matara.Execution.ReviewTest do
     old = worker(ctx, run.id)
     drain(run.id)
     watch([:turn, :stop], %{work_item_id: run.id})
-    GenServer.stop(old, :boom)
+    crash(old, run.id)
     ScriptedAgent.release(run.agent, :error)
 
     await_replacement(run.id)
@@ -169,7 +169,7 @@ defmodule Matara.Execution.ReviewTest do
     ScriptedWorkbenchProvider.script(run.provider, "workbench/list", lists(run.wb))
 
     old = worker(ctx, run.id)
-    GenServer.stop(old, :boom)
+    crash(old, run.id)
     ScriptedAgent.exit(run.agent, 9)
 
     await_blocker(run.id)
