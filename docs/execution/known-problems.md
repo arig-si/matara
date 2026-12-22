@@ -54,6 +54,10 @@ An agent's permission requests are all allowed, and the Workbench containers the
 
 Offers don't list Harnesses, so a *Station* that needs a particular image must require a label that only that offer carries. Otherwise it can be placed on an offer that can't supply its *Harness*, and `agent/start` fails with a *Blocker*. Closing it depends on how Harnesses get installed, which isn't known yet.
 
+## Whether to support a remote agent is not decided
+
+The old run path had a `remote-acp` *Harness*: the runner dialed an agent over a WebSocket instead of starting one. Execution has none. An agent is whatever the provider starts for a *Workbench*, and `agent/start` carries only the *Harness*'s name, so neither a *Station*'s settings nor a *Floor* secret can tell a provider where a remote agent is. The acceptance suite reaches its stand-in agent with a WebSocket client that the provider runs as a *Harness* command inside the *Workbench*. The user left this open on 2026-12-22. Closing it takes a decision on whether `remote-acp` is supported, and if so whether `agent/start` carries the *Station*'s *Harness* settings or Matara dials the agent itself.
+
 ## The old run path is still present
 
 A *Station* still has Profiles beside `worker`, and the Runtime with the old run path is still present but unused. A Runtime connected to the same Matara would also start Runs for the same *Work Items*. Both go when the old path is deleted.
