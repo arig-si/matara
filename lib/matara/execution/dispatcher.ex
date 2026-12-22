@@ -151,6 +151,9 @@ defmodule Matara.Execution.Dispatcher do
   def handle_info({:workbench_provider, _id, {:client_message, _wb, _seq, _text}}, state),
     do: {:noreply, state}
 
+  def handle_info({:workbench_provider, _id, {:messages_ack, _wb, _last_received}}, state),
+    do: {:noreply, state}
+
   def handle_info({:workbench_provider, _id, {:agent_exited, _wb, _code}}, state),
     do: {:noreply, state}
 

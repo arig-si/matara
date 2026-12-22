@@ -428,6 +428,30 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
     end
   end
 
+  describe "messages/ack" do
+    test "reaches the provider as a notification", ctx do
+      connect(ctx)
+
+      assert :ok = WorkbenchProviders.send_messages_ack(@owner, ctx.id, "wb_1", 7)
+
+      assert_receive {:from_matara, "messages/ack",
+                      %{"workbenchId" => "wb_1", "lastReceived" => 7}}
+    end
+
+    test "an acknowledgement from a provider is published", ctx do
+      provider = connect(ctx)
+      id = ctx.id
+      WorkbenchProviders.subscribe_to_agent(id, "wb_1")
+
+      ScriptedWorkbenchProvider.notify(provider, "messages/ack", %{
+        "workbenchId" => "wb_1",
+        "lastReceived" => 4
+      })
+
+      assert_receive {:workbench_provider, ^id, {:messages_ack, "wb_1", 4}}
+    end
+  end
+
   describe "events" do
     test "what a provider says is published", ctx do
       provider = connect(ctx)

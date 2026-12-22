@@ -61,6 +61,7 @@ Version 1 defines these methods:
 | [`agent/stop`](#agentstop) | request | server |
 | [`agent/message`](#agentmessage-clientmessage) | notification | server |
 | [`client/message`](#agentmessage-clientmessage) | notification | provider |
+| [`messages/ack`](#messagesack) | notification | both |
 | [`agent/exited`](#agentexited) | notification | provider |
 
 ### `initialize`
@@ -340,6 +341,27 @@ Rules:
 - A server ignores a `client/message` whose `seq` is not the next one.
 - A provider drops a message whose frame would exceed the size limit, and the message takes no number.
 
+### `messages/ack`
+
+| | |
+| --- | --- |
+| Direction | either side, notification |
+| Params | `workbenchId`: string; `lastReceived`: integer, the number of the last message the sender received from the other side for this agent, 0 if none |
+
+An endpoint says which messages it received, so that the other side can drop what it kept.
+It means the same as `lastReceived` in `agent/attach`.
+
+```json
+{"jsonrpc":"2.0","method":"messages/ack","params":{"workbenchId":"wb_…","lastReceived":7}}
+```
+
+Rules:
+
+- The receiver may drop the messages it kept up to `lastReceived`.
+- A `lastReceived` higher than the number of messages the receiver sent is ignored.
+- An endpoint acknowledges within a few seconds of receiving a message. It need not acknowledge each message.
+- An endpoint acknowledges only what it will not ask for again after a restart.
+
 ### `agent/exited`
 
 | | |
@@ -356,7 +378,7 @@ The provider says when the agent ended:
 ## After a dropped connection
 
 Workbenches and agents outlive a dropped connection.
-The provider keeps a bounded amount of undelivered messages.
+The provider keeps a bounded amount of undelivered messages, and drops the ones the server confirms with `messages/ack`.
 
 After connecting and `initialize` again, the server sends:
 

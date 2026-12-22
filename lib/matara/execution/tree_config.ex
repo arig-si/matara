@@ -16,6 +16,7 @@ defmodule Matara.Execution.TreeConfig do
       :poll,
       :fast_poll,
       :resync,
+      :ack,
       :backoff
     ]
     defstruct @enforce_keys

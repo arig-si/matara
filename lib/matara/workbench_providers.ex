@@ -97,6 +97,9 @@ defmodule Matara.WorkbenchProviders do
   def attach_agent(%Scope{}, id, workbench_id, last_received),
     do: Calls.start(id, {:attach_agent, workbench_id, last_received})
 
+  def send_messages_ack(%Scope{}, id, workbench_id, last_received),
+    do: Calls.notify(id, {:messages_ack, workbench_id, last_received})
+
   def send_agent_message(%Scope{}, id, workbench_id, seq, message),
     do: Calls.notify(id, {:agent_message, workbench_id, seq, message})
 
