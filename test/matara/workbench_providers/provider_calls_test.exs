@@ -303,7 +303,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
 
       assert :ok = call(:create_workbench, @owner, ctx.id, "wb_1", "audio")
 
-      assert :ok = WorkbenchProviders.send_agent_message(@owner, ctx.id, "wb_1", 1, <<255>>)
+      assert :ok = WorkbenchProviders.send_agent_message(@owner, ctx.id, "wb_1", 1, 0, <<255>>)
 
       ScriptedWorkbenchProvider.script(provider, "workbench/list", {:ok, %{"workbenches" => []}})
       assert {:ok, []} = call(:list_workbenches, @owner, ctx.id)
@@ -406,7 +406,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
                call(:create_workbench, @owner, ctx.id, "wb_1", "a")
 
       assert {:error, :not_connected} =
-               WorkbenchProviders.send_agent_message(@owner, ctx.id, "wb_1", 1, "{}")
+               WorkbenchProviders.send_agent_message(@owner, ctx.id, "wb_1", 1, 0, "{}")
     end
   end
 
@@ -420,11 +420,17 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
                  ctx.id,
                  "wb_1",
                  7,
+                 4,
                  ~s({"jsonrpc":"2.0"})
                )
 
       assert_receive {:from_matara, "agent/message",
-                      %{"workbenchId" => "wb_1", "seq" => 7, "message" => ~s({"jsonrpc":"2.0"})}}
+                      %{
+                        "workbenchId" => "wb_1",
+                        "seq" => 7,
+                        "lastReceived" => 4,
+                        "message" => ~s({"jsonrpc":"2.0"})
+                      }}
     end
   end
 
@@ -446,10 +452,11 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
       ScriptedWorkbenchProvider.notify(provider, "client/message", %{
         "workbenchId" => "wb_1",
         "seq" => 1,
+        "lastReceived" => 0,
         "message" => "{}"
       })
 
-      assert_receive {:workbench_provider, ^id, {:client_message, "wb_1", 1, "{}"}}
+      assert_receive {:workbench_provider, ^id, {:client_message, "wb_1", 1, 0, "{}"}}
 
       ScriptedWorkbenchProvider.notify(provider, "agent/exited", %{
         "workbenchId" => "wb_1",
@@ -486,6 +493,7 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
         ScriptedWorkbenchProvider.notify(provider, "client/message", %{
           "workbenchId" => wb,
           "seq" => 1,
+          "lastReceived" => 0,
           "message" => "{}"
         })
 
@@ -498,9 +506,9 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
 
       assert_receive {:workbench_provider, ^id, {:workbench_changed, %Workbench{id: "wb_3"}}}
 
-      assert_receive {:workbench_provider, ^id, {:client_message, "wb_1", 1, "{}"}}
+      assert_receive {:workbench_provider, ^id, {:client_message, "wb_1", 1, 0, "{}"}}
       assert_receive {:workbench_provider, ^id, {:agent_exited, "wb_1", nil}}
-      refute_received {:workbench_provider, _, {:client_message, _, _, _}}
+      refute_received {:workbench_provider, _, {:client_message, _, _, _, _}}
       refute_received {:workbench_provider, _, {:agent_exited, _, _}}
     end
 
@@ -512,15 +520,18 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
         ExUnit.CaptureLog.capture_log(fn ->
           for {method, params} <- [
                 {"workbench/changed", %{"workbench" => %{"state" => "ready"}}},
-                {"client/message", %{"workbenchId" => "wb_1", "seq" => 0, "message" => "{}"}},
+                {"client/message",
+                 %{"workbenchId" => "wb_1", "seq" => 0, "lastReceived" => 0, "message" => "{}"}},
+                {"client/message", %{"workbenchId" => "wb_1", "seq" => 1, "message" => "{}"}},
                 {"agent/exited", %{"seq" => 1}},
                 {"unknown", %{}},
-                {"client/message", %{"workbenchId" => "ok", "seq" => 1, "message" => "m"}}
+                {"client/message",
+                 %{"workbenchId" => "ok", "seq" => 1, "lastReceived" => 0, "message" => "m"}}
               ] do
             ScriptedWorkbenchProvider.notify(provider, method, params)
           end
 
-          assert_receive {:workbench_provider, _, {:client_message, "ok", 1, "m"}}
+          assert_receive {:workbench_provider, _, {:client_message, "ok", 1, 0, "m"}}
         end)
 
       assert log =~ "malformed workbench/changed notification"

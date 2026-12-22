@@ -8,6 +8,7 @@ defmodule Matara.Execution.AgentTest do
   alias Matara.Accounts
   alias Matara.Execution
   alias Matara.Execution.Dispatcher
+  alias Matara.Execution.RetransmissionBuffer
   alias Matara.Work
   alias Matara.WorkFixtures
   alias MataraWeb.ScriptedWorkbenchProvider
@@ -45,6 +46,7 @@ defmodule Matara.Execution.AgentTest do
 
     assert_receive {:tool_result, %{"result" => %{"content" => [%{"text" => view}]}}}
     assert %{"id" => ^id} = JSON.decode!(view)
+    assert_buffer_confirmed(wb)
 
     member = Accounts.scope_for_user(AcceptanceFixtures.user(:member))
     assert_receive {:from_matara, "agent/message", _}
@@ -57,6 +59,20 @@ defmodule Matara.Execution.AgentTest do
     assert {:ok, []} = Execution.list_workbenches(@owner)
     {:ok, item} = Work.fetch_work_item(id)
     assert item.own_spend_nano == 500_000_000
+  end
+
+  defp assert_buffer_confirmed(wb, tries \\ 40) do
+    case RetransmissionBuffer.list(wb, 0) do
+      [{seq, _} | _] when seq > 1 ->
+        :ok
+
+      _ when tries > 0 ->
+        Process.sleep(50)
+        assert_buffer_confirmed(wb, tries - 1)
+
+      buffer ->
+        flunk("the buffer kept every message: #{inspect(buffer)}")
+    end
   end
 
   test "a Harness that does not declare MCP over ACP raises a Blocker", ctx do

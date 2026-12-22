@@ -258,6 +258,7 @@ defmodule MataraWeb.ScriptedAgent do
     ScriptedWorkbenchProvider.notify(state.provider, "client/message", %{
       "workbenchId" => state.workbench_id,
       "seq" => seq,
+      "lastReceived" => state.received,
       "message" => message
     })
   catch

@@ -51,10 +51,14 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
 
   def request(_command), do: :error
 
-  def agent_message(workbench_id, seq, message) do
-    if text?(workbench_id) and is_integer(seq) and seq > 0 and text?(message),
-      do: {:ok, {"agent/message", %{workbenchId: workbench_id, seq: seq, message: message}}},
-      else: :error
+  def agent_message(workbench_id, seq, last_received, message) do
+    if text?(workbench_id) and is_integer(seq) and seq > 0 and is_integer(last_received) and
+         last_received >= 0 and text?(message),
+       do:
+         {:ok,
+          {"agent/message",
+           %{workbenchId: workbench_id, seq: seq, lastReceived: last_received, message: message}}},
+       else: :error
   end
 
   def result(:list_offers, %{"offers" => offers}) when is_list(offers) do
@@ -92,10 +96,12 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
   def notification("client/message", %{
         "workbenchId" => workbench_id,
         "seq" => seq,
+        "lastReceived" => last_received,
         "message" => message
       })
-      when is_binary(workbench_id) and is_integer(seq) and seq > 0 and is_binary(message),
-      do: {:ok, {:client_message, workbench_id, seq, message}}
+      when is_binary(workbench_id) and is_integer(seq) and seq > 0 and is_integer(last_received) and
+             last_received >= 0 and is_binary(message),
+      do: {:ok, {:client_message, workbench_id, seq, last_received, message}}
 
   def notification("client/message", _params), do: {:error, :malformed}
 

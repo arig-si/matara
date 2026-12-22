@@ -86,8 +86,11 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
     end
   end
 
-  def handle_info({:provider_notify, {:agent_message, workbench_id, seq, message}}, state) do
-    case Protocol.agent_message(workbench_id, seq, message) do
+  def handle_info(
+        {:provider_notify, {:agent_message, workbench_id, seq, last_received, message}},
+        state
+      ) do
+    case Protocol.agent_message(workbench_id, seq, last_received, message) do
       {:ok, {method, params}} ->
         reply(%Notification{method: method, params: params}, state)
 
