@@ -1,6 +1,7 @@
 defmodule Matara.Execution.NoAnswerTest do
   use Matara.DataCase, async: true
 
+  import ExUnit.CaptureLog
   import Matara.ExecutionFixtures
 
   alias Matara.Execution
@@ -29,7 +30,13 @@ defmodule Matara.Execution.NoAnswerTest do
     Execution.ensure_work_item(id, ctx.options)
     wb = make_ready(ctx, provider)
 
-    for _ <- 1..5, do: assert_receive({:from_matara, "agent/start", _}, 2_000)
+    log =
+      capture_log(fn ->
+        for _ <- 1..5, do: assert_receive({:from_matara, "agent/start", _}, 2_000)
+        stop_supervised!(ctx.options.supervisor)
+      end)
+
+    assert log =~ "did not answer start_agent for #{wb}; asking again"
     refute_received {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}
     assert [] = blockers(ctx, id)
   end
