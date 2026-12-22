@@ -11,6 +11,15 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.SocketControllerTest do
 
   @owner %Scope{kind: :user, role: :owner}
 
+  defmodule FrameLog do
+    @moduledoc false
+
+    def log(%{msg: msg}, %{config: %{test: test}}) do
+      if inspect(msg) =~ "max_frame_size_exceeded", do: send(test, :max_frame_size_logged)
+      :ok
+    end
+  end
+
   setup do
     server =
       start_supervised!(
@@ -107,10 +116,19 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.SocketControllerTest do
   end
 
   test "a message over 8,000,000 bytes closes the connection with 1009", ctx do
-    client = ctx |> open() |> initialized()
-    client = send_text(client, String.duplicate("a", 8_000_001))
-    assert_closed(client, 1009)
-    assert_disconnected(ctx)
+    :ok = :logger.add_handler(:frame_log, __MODULE__.FrameLog, %{config: %{test: self()}})
+    on_exit(fn -> :logger.remove_handler(:frame_log) end)
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        client = ctx |> open() |> initialized()
+        client = send_text(client, String.duplicate("a", 8_000_001))
+        assert_closed(client, 1009)
+        assert_disconnected(ctx)
+        assert_receive :max_frame_size_logged, 2_000
+      end)
+
+    assert log =~ "max_frame_size_exceeded"
   end
 
   test "compression is not negotiated", ctx do

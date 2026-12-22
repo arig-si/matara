@@ -22,6 +22,14 @@ defmodule Matara.ExecutionFixtures do
 
   @owner %Scope{kind: :user, role: :owner}
 
+  def crash(pid, owner_name) do
+    log = ExUnit.CaptureLog.capture_log(fn -> GenServer.stop(pid, :boom) end)
+
+    assert log =~ "terminating"
+    assert log =~ to_string(owner_name)
+    assert log =~ ":boom"
+  end
+
   def work_item(provider, requires \\ %{}, settings \\ %{"model" => "m"}, opts \\ []) do
     floor = floor_fixture()
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))

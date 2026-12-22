@@ -74,22 +74,27 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
     end
 
     test "a malformed offers answer keeps the old offers and is asked for again", ctx do
-      provider = connect(ctx, offers: [offer("a")])
-      assert_receive {:workbench_provider, _, {:offers, [_]}}
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          provider = connect(ctx, offers: [offer("a")])
+          assert_receive {:workbench_provider, _, {:offers, [_]}}
 
-      ScriptedWorkbenchProvider.script(provider, "offers/list", {:ok, %{"offers" => [%{}]}})
-      ScriptedWorkbenchProvider.notify(provider, "offers/changed")
-      assert_receive {:from_matara, "offers/list", _}
-      assert_receive {:from_matara, "offers/list", _}
-      assert {:ok, [%Offer{name: "a"}]} = WorkbenchProviders.list_offers(@owner, ctx.id)
+          ScriptedWorkbenchProvider.script(provider, "offers/list", {:ok, %{"offers" => [%{}]}})
+          ScriptedWorkbenchProvider.notify(provider, "offers/changed")
+          assert_receive {:from_matara, "offers/list", _}
+          assert_receive {:from_matara, "offers/list", _}
+          assert {:ok, [%Offer{name: "a"}]} = WorkbenchProviders.list_offers(@owner, ctx.id)
 
-      ScriptedWorkbenchProvider.script(
-        provider,
-        "offers/list",
-        {:ok, %{"offers" => [offer("b")]}}
-      )
+          ScriptedWorkbenchProvider.script(
+            provider,
+            "offers/list",
+            {:ok, %{"offers" => [offer("b")]}}
+          )
 
-      assert_receive {:workbench_provider, _, {:offers, [%Offer{name: "b"}]}}, 1_000
+          assert_receive {:workbench_provider, _, {:offers, [%Offer{name: "b"}]}}, 1_000
+        end)
+
+      assert log =~ "Could not read the offers of Workbench Provider #{ctx.id}: malformed answer"
     end
 
     test "offers are not known until the first answer", ctx do
@@ -134,21 +139,28 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
     end
 
     test "offers over the limits are refused", ctx do
-      labels = Map.new(1..51, &{"k#{&1}", "v"})
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          labels = Map.new(1..51, &{"k#{&1}", "v"})
 
-      provider =
-        connect(ctx, script: %{"offers/list" => {:ok, %{"offers" => [offer("a", labels, 1)]}}})
+          provider =
+            connect(ctx,
+              script: %{"offers/list" => {:ok, %{"offers" => [offer("a", labels, 1)]}}}
+            )
 
-      assert_receive {:from_matara, "offers/list", _}
-      assert {:error, :not_known_yet} = WorkbenchProviders.list_offers(@owner, ctx.id)
+          assert_receive {:from_matara, "offers/list", _}
+          assert {:error, :not_known_yet} = WorkbenchProviders.list_offers(@owner, ctx.id)
 
-      ScriptedWorkbenchProvider.script(
-        provider,
-        "offers/list",
-        {:ok, %{"offers" => [offer("a")]}}
-      )
+          ScriptedWorkbenchProvider.script(
+            provider,
+            "offers/list",
+            {:ok, %{"offers" => [offer("a")]}}
+          )
 
-      assert_receive {:workbench_provider, _, {:offers, [_]}}, 1_000
+          assert_receive {:workbench_provider, _, {:offers, [_]}}, 1_000
+        end)
+
+      assert log =~ "Could not read the offers of Workbench Provider #{ctx.id}"
     end
 
     test "a provider that is not connected has none", ctx do
@@ -295,19 +307,29 @@ defmodule Matara.WorkbenchProviders.ProviderCallsTest do
     end
 
     test "calls that cannot be sent do not crash the connection", ctx do
-      provider = connect(ctx)
-      ScriptedWorkbenchProvider.script(provider, "workbench/create", {:ok, %{}})
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          provider = connect(ctx)
+          ScriptedWorkbenchProvider.script(provider, "workbench/create", {:ok, %{}})
 
-      assert {:error, :invalid_request} =
-               call(:create_workbench, @owner, ctx.id, <<255>>, "audio")
+          assert {:error, :invalid_request} =
+                   call(:create_workbench, @owner, ctx.id, <<255>>, "audio")
 
-      assert :ok = call(:create_workbench, @owner, ctx.id, "wb_1", "audio")
+          assert :ok = call(:create_workbench, @owner, ctx.id, "wb_1", "audio")
 
-      assert :ok = WorkbenchProviders.send_agent_message(@owner, ctx.id, "wb_1", 1, <<255>>)
+          assert :ok = WorkbenchProviders.send_agent_message(@owner, ctx.id, "wb_1", 1, <<255>>)
 
-      ScriptedWorkbenchProvider.script(provider, "workbench/list", {:ok, %{"workbenches" => []}})
-      assert {:ok, []} = call(:list_workbenches, @owner, ctx.id)
-      refute_received {:from_matara, "agent/message", _}
+          ScriptedWorkbenchProvider.script(
+            provider,
+            "workbench/list",
+            {:ok, %{"workbenches" => []}}
+          )
+
+          assert {:ok, []} = call(:list_workbenches, @owner, ctx.id)
+          refute_received {:from_matara, "agent/message", _}
+        end)
+
+      assert log =~ "Dropped an agent/message that does not fit the protocol"
     end
 
     test "a provider's error comes back as it is", ctx do
