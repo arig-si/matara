@@ -57,6 +57,12 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
       else: :error
   end
 
+  def messages_ack(workbench_id, last_received) do
+    if text?(workbench_id) and is_integer(last_received) and last_received >= 0,
+      do: {:ok, {"messages/ack", %{workbenchId: workbench_id, lastReceived: last_received}}},
+      else: :error
+  end
+
   def result(:list_offers, %{"offers" => offers}) when is_list(offers) do
     if length(offers) <= @max_offers, do: all(offers, &offer/1), else: :error
   end
@@ -98,6 +104,12 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Protocol do
       do: {:ok, {:client_message, workbench_id, seq, message}}
 
   def notification("client/message", _params), do: {:error, :malformed}
+
+  def notification("messages/ack", %{"workbenchId" => workbench_id, "lastReceived" => last})
+      when is_binary(workbench_id) and is_integer(last) and last >= 0,
+      do: {:ok, {:messages_ack, workbench_id, last}}
+
+  def notification("messages/ack", _params), do: {:error, :malformed}
 
   def notification("agent/exited", %{"workbenchId" => workbench_id} = params)
       when is_binary(workbench_id) do

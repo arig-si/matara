@@ -34,10 +34,6 @@ It never gives up by itself, which was decided. Execution can say why it waits, 
 
 When an agent ends a *Turn* while its *Work Item* still needs work and nothing new is in its inbox, Matara waits for something to arrive and never prompts it again. Nothing in Execution decides that such a *Work Item* needs a nudge. Closing it takes a decision on when to prompt an agent that has stopped on its own.
 
-## The retransmission buffer grows until the next attach
-
-Matara keeps every message it sent an agent in its retransmission buffer, in its database, until the next `agent/attach`, because that is the only point where the protocol tells it what the provider received. On a connection that never drops, this grows for the whole run. Closing it needs the protocol to acknowledge messages outside `agent/attach`.
-
 ## The Dispatcher retries and resyncs on a timer
 
 The Dispatcher can be woken by a *Work* event before Work's read model has the *Work Item*, so it retries on a timer and resyncs all running *Work Items* periodically. The cause is the wake-up arriving too early; the timer is a net under it. Closing it means waking the Dispatcher only once the read model has caught up.

@@ -26,11 +26,12 @@ defmodule Matara.Execution.AcpLinks do
     saved
   end
 
-  def save(%AcpLink{} = link, lines) do
+  def save(%AcpLink{} = link, lines, confirmed \\ 0) do
     {:ok, saved} =
       Repo.transact(fn ->
         saved = update!(link)
         RetransmissionBuffer.store(link.workbench_id, lines)
+        if confirmed > 0, do: RetransmissionBuffer.confirm(link.workbench_id, confirmed)
         {:ok, saved}
       end)
 

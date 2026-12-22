@@ -37,6 +37,15 @@ defmodule Matara.Execution.AcpLinksTest do
     assert [{2, "b"}] = RetransmissionBuffer.list(ctx.wb, 1)
   end
 
+  test "saving with a confirmation drops the confirmed lines in the same save", ctx do
+    link = AcpLinks.insert(ctx.wb, ctx.item)
+    link = AcpLinks.save(%{link | sent: 2}, [{1, "a"}, {2, "b"}])
+
+    AcpLinks.save(%{link | sent: 3}, [{3, "c"}], 2)
+
+    assert [{3, "c"}] = RetransmissionBuffer.list(ctx.wb, 0)
+  end
+
   test "a stale copy cannot be saved", ctx do
     link = AcpLinks.insert(ctx.wb, ctx.item)
     AcpLinks.save(%{link | sent: 1}, [{1, "a"}])

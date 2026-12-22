@@ -97,6 +97,17 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.Socket do
     end
   end
 
+  def handle_info({:provider_notify, {:messages_ack, workbench_id, last_received}}, state) do
+    case Protocol.messages_ack(workbench_id, last_received) do
+      {:ok, {method, params}} ->
+        reply(%Notification{method: method, params: params}, state)
+
+      :error ->
+        Logger.warning("Dropped a messages/ack that does not fit the protocol")
+        {:ok, state}
+    end
+  end
+
   def handle_info({:call_timeout, id}, state) do
     {entry, pending} = Map.pop(state.pending, id)
     state = %{state | pending: pending}

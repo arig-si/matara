@@ -64,6 +64,8 @@ defmodule Matara.Execution.LlmWorker do
       destroyed?: false,
       subscribed?: false,
       dirty?: false,
+      confirmed: 0,
+      acks: %{sent: 0, at: nil, timer: nil},
       turn: :idle,
       retries: 0,
       tools: %{}
@@ -251,6 +253,27 @@ defmodule Matara.Execution.LlmWorker do
         %Data{workbench_id: id}
       )
       when state != :attached, do: :keep_state_and_data
+
+  def handle_event(
+        :info,
+        {:workbench_provider, _id, {:messages_ack, id, last_received}},
+        :attached,
+        %Data{workbench_id: id} = data
+      ) do
+    {data, actions} = data |> confirm(last_received) |> mark_dirty()
+    {:keep_state, data, actions}
+  end
+
+  def handle_event(
+        :info,
+        {:workbench_provider, _id, {:messages_ack, id, _last_received}},
+        state,
+        %Data{workbench_id: id}
+      )
+      when state != :attached, do: :keep_state_and_data
+
+  def handle_event(:info, :ack_due, :attached, data), do: {:keep_state, acknowledge(data)}
+  def handle_event(:info, :ack_due, _state, _data), do: :keep_state_and_data
 
   def handle_event(:info, {:work_item_inbox, _id}, :attached, data), do: decide(data)
 
@@ -599,6 +622,9 @@ defmodule Matara.Execution.LlmWorker do
     receive do
       {:workbench_provider, _id, {:client_message, ^workbench_id, _seq, _text}} ->
         drop_client_messages(workbench_id)
+
+      {:workbench_provider, _id, {:messages_ack, ^workbench_id, _last_received}} ->
+        drop_client_messages(workbench_id)
     after
       0 -> :ok
     end
@@ -679,9 +705,41 @@ defmodule Matara.Execution.LlmWorker do
     case Acp.receive_message(data.link, seq, text, context) do
       :duplicate -> :keep_state_and_data
       :gap -> {:next_state, :attaching, %{data | mode: :rejoin}}
-      {:ok, step} -> step_with_effects(data, step)
+      {:ok, step} -> data |> arm_ack() |> step_with_effects(step)
     end
   end
+
+  defp confirm(data, last_received),
+    do: %{data | confirmed: Enum.max([data.confirmed, min(last_received, data.link.sent)])}
+
+  defp arm_ack(%Data{acks: %{timer: nil} = acks} = data) do
+    due = ack_delay(data)
+    %{data | acks: %{acks | timer: Process.send_after(self(), :ack_due, due)}}
+  end
+
+  defp arm_ack(data), do: data
+
+  defp ack_delay(%Data{acks: %{at: nil}}), do: 0
+  defp ack_delay(data), do: max(data.options.timings.ack - (now_ms() - data.acks.at), 0)
+
+  defp acknowledge(data) do
+    data = flush(%{data | acks: %{data.acks | timer: nil}})
+
+    if data.link.received > data.acks.sent do
+      WorkbenchProviders.send_messages_ack(
+        Scope.system(),
+        data.provider_id,
+        data.workbench_id,
+        data.link.received
+      )
+
+      %{data | acks: %{data.acks | sent: data.link.received, at: now_ms()}}
+    else
+      data
+    end
+  end
+
+  defp now_ms, do: System.monotonic_time(:millisecond)
 
   defp apply_step(data, %Acp.Step{link: link, out: out}) do
     data = %{data | link: link}
@@ -689,9 +747,9 @@ defmodule Matara.Execution.LlmWorker do
     if out == [] do
       mark_dirty(data)
     else
-      saved = AcpLinks.save(link, out)
+      saved = AcpLinks.save(link, out, data.confirmed)
       for {seq, line} <- out, do: send_line(data, seq, line)
-      {%{data | link: saved, dirty?: false}, []}
+      {%{data | link: saved, dirty?: false, confirmed: 0}, []}
     end
   end
 
@@ -706,7 +764,7 @@ defmodule Matara.Execution.LlmWorker do
   defp flush(%Data{dirty?: false} = data), do: data
 
   defp flush(data) do
-    %{data | link: AcpLinks.save(data.link, []), dirty?: false}
+    %{data | link: AcpLinks.save(data.link, [], data.confirmed), dirty?: false, confirmed: 0}
   end
 
   defp run_effects(effects, data, actions) do
@@ -745,9 +803,9 @@ defmodule Matara.Execution.LlmWorker do
     if reported == data.link.reported_nano do
       {:cont, data, actions}
     else
-      link = AcpLinks.save(%{data.link | reported_nano: reported}, [])
+      link = AcpLinks.save(%{data.link | reported_nano: reported}, [], data.confirmed)
       WorkItemEvents.publish(data.work_item_id, {:cost_reported, reported})
-      {:cont, %{data | link: link}, actions}
+      {:cont, %{data | link: link, confirmed: 0}, actions}
     end
   end
 
@@ -929,7 +987,15 @@ defmodule Matara.Execution.LlmWorker do
       {:keep_state, %{data | delay: Backoff.next(data.delay)},
        [{:state_timeout, data.delay, :retry}]}
 
-  defp fresh(data), do: %{data | delay: data.options.timings.wake_retry, attempts: 0, silences: 0}
+  defp fresh(data),
+    do: %{
+      data
+      | confirmed: 0,
+        acks: %{data.acks | sent: 0, timer: nil},
+        delay: data.options.timings.wake_retry,
+        attempts: 0,
+        silences: 0
+    }
 
   defp send_line(data, seq, line),
     do:

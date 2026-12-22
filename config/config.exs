@@ -34,6 +34,7 @@ config :matara, Matara.Execution,
     poll: to_timeout(second: 30),
     fast_poll: to_timeout(second: 1),
     resync: to_timeout(second: 30),
+    ack: to_timeout(second: 1),
     backoff: to_timeout(second: 1)
   ]
 
