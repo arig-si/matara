@@ -55,7 +55,6 @@ defmodule Matara.Execution.LlmWorker do
       :request_started,
       :turn_span,
       :agent_started_at,
-      :acked_at,
       delay: 0,
       attempts: 0,
       silences: 0,
@@ -66,8 +65,7 @@ defmodule Matara.Execution.LlmWorker do
       subscribed?: false,
       dirty?: false,
       confirmed: 0,
-      acked: 0,
-      ack_timer: nil,
+      acks: %{sent: 0, at: nil, timer: nil},
       turn: :idle,
       retries: 0,
       tools: %{}
@@ -714,20 +712,20 @@ defmodule Matara.Execution.LlmWorker do
   defp confirm(data, last_received),
     do: %{data | confirmed: Enum.max([data.confirmed, min(last_received, data.link.sent)])}
 
-  defp arm_ack(%Data{ack_timer: nil} = data) do
+  defp arm_ack(%Data{acks: %{timer: nil} = acks} = data) do
     due = ack_delay(data)
-    %{data | ack_timer: Process.send_after(self(), :ack_due, due)}
+    %{data | acks: %{acks | timer: Process.send_after(self(), :ack_due, due)}}
   end
 
   defp arm_ack(data), do: data
 
-  defp ack_delay(%Data{acked_at: nil}), do: 0
-  defp ack_delay(data), do: max(data.options.timings.ack - (now_ms() - data.acked_at), 0)
+  defp ack_delay(%Data{acks: %{at: nil}}), do: 0
+  defp ack_delay(data), do: max(data.options.timings.ack - (now_ms() - data.acks.at), 0)
 
   defp acknowledge(data) do
-    data = flush(%{data | ack_timer: nil})
+    data = flush(%{data | acks: %{data.acks | timer: nil}})
 
-    if data.link.received > data.acked do
+    if data.link.received > data.acks.sent do
       WorkbenchProviders.send_messages_ack(
         Scope.system(),
         data.provider_id,
@@ -735,7 +733,7 @@ defmodule Matara.Execution.LlmWorker do
         data.link.received
       )
 
-      %{data | acked: data.link.received, acked_at: now_ms()}
+      %{data | acks: %{data.acks | sent: data.link.received, at: now_ms()}}
     else
       data
     end
@@ -993,8 +991,7 @@ defmodule Matara.Execution.LlmWorker do
     do: %{
       data
       | confirmed: 0,
-        acked: 0,
-        ack_timer: nil,
+        acks: %{data.acks | sent: 0, timer: nil},
         delay: data.options.timings.wake_retry,
         attempts: 0,
         silences: 0
