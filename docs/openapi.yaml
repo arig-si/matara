@@ -5179,6 +5179,50 @@ paths:
                   maxLength: 200
                   nullable: true
                   type: string
+                worker:
+                  description: "How the Station's work is done. Replaces the whole worker on update: a worker without workbench clears the Station's requirements."
+                  properties:
+                    llm:
+                      description: A Worker that does its work through an agent of a Harness.
+                      properties:
+                        harness:
+                          additionalProperties:
+                            type: object
+                          description: Exactly one key, the Harness's name, holding that Harness's settings as written.
+                          maxProperties: 1
+                          minProperties: 1
+                          type: object
+                        workbench:
+                          description: What a Station requires of its Workbench.
+                          nullable: true
+                          properties:
+                            requires:
+                              additionalProperties:
+                                maxLength: 200
+                                type: string
+                              description: Labels a Workbench Offer must carry, each with the same value, to take this Station's work. At most 50 labels; a name has 1 to 100 characters.
+                              maxProperties: 50
+                              minProperties: 0
+                              type: object
+                          required:
+                            - requires
+                          title: WorkbenchSpecResponse
+                          type: object
+                          x-order:
+                            - requires
+                      required:
+                        - harness
+                      title: LlmWorkerResponse
+                      type: object
+                      x-order:
+                        - harness
+                        - workbench
+                  required:
+                    - llm
+                  title: WorkerResponse
+                  type: object
+                  x-order:
+                    - llm
               required:
                 - group_id
                 - name
@@ -5663,6 +5707,50 @@ paths:
                   maxLength: 200
                   nullable: true
                   type: string
+                worker:
+                  description: "How the Station's work is done. Replaces the whole worker on update: a worker without workbench clears the Station's requirements."
+                  properties:
+                    llm:
+                      description: A Worker that does its work through an agent of a Harness.
+                      properties:
+                        harness:
+                          additionalProperties:
+                            type: object
+                          description: Exactly one key, the Harness's name, holding that Harness's settings as written.
+                          maxProperties: 1
+                          minProperties: 1
+                          type: object
+                        workbench:
+                          description: What a Station requires of its Workbench.
+                          nullable: true
+                          properties:
+                            requires:
+                              additionalProperties:
+                                maxLength: 200
+                                type: string
+                              description: Labels a Workbench Offer must carry, each with the same value, to take this Station's work. At most 50 labels; a name has 1 to 100 characters.
+                              maxProperties: 50
+                              minProperties: 0
+                              type: object
+                          required:
+                            - requires
+                          title: WorkbenchSpecResponse
+                          type: object
+                          x-order:
+                            - requires
+                      required:
+                        - harness
+                      title: LlmWorkerResponse
+                      type: object
+                      x-order:
+                        - harness
+                        - workbench
+                  required:
+                    - llm
+                  title: WorkerResponse
+                  type: object
+                  x-order:
+                    - llm
               type: object
         description: Request attributes
         required: true
@@ -7967,6 +8055,12 @@ components:
         skills:
           - a
         title: ""
+        worker:
+          llm:
+            harness:
+              claude-code: {}
+            workbench:
+              requires: {}
       properties:
         extensions:
           additionalProperties:
@@ -8055,6 +8149,68 @@ components:
           maxLength: 200
           nullable: true
           type: string
+        worker:
+          description: "How the Station's work is done. Replaces the whole worker on update: a worker without workbench clears the Station's requirements."
+          example:
+            llm:
+              harness:
+                claude-code: {}
+              workbench:
+                requires: {}
+          properties:
+            llm:
+              description: A Worker that does its work through an agent of a Harness.
+              example:
+                harness:
+                  claude-code: {}
+                workbench:
+                  requires: {}
+              properties:
+                harness:
+                  additionalProperties:
+                    type: object
+                  description: Exactly one key, the Harness's name, holding that Harness's settings as written.
+                  example:
+                    claude-code: {}
+                  maxProperties: 1
+                  minProperties: 1
+                  type: object
+                workbench:
+                  description: What a Station requires of its Workbench.
+                  example:
+                    requires: {}
+                  nullable: true
+                  properties:
+                    requires:
+                      additionalProperties:
+                        maxLength: 200
+                        type: string
+                      description: Labels a Workbench Offer must carry, each with the same value, to take this Station's work. At most 50 labels; a name has 1 to 100 characters.
+                      maxProperties: 50
+                      minProperties: 0
+                      type: object
+                  readOnly: true
+                  required:
+                    - requires
+                  title: WorkbenchSpecResponse
+                  type: object
+                  x-order:
+                    - requires
+              readOnly: true
+              required:
+                - harness
+              title: LlmWorkerResponse
+              type: object
+              x-order:
+                - harness
+                - workbench
+          readOnly: true
+          required:
+            - llm
+          title: WorkerResponse
+          type: object
+          x-order:
+            - llm
       readOnly: true
       required:
         - id
@@ -8069,6 +8225,7 @@ components:
         - extensions
         - setup
         - profiles
+        - worker
       title: StationResponse
       type: object
       x-order:
@@ -8085,6 +8242,7 @@ components:
         - extensions
         - setup
         - profiles
+        - worker
     StationGroup:
       additionalProperties: false
       description: A node in a Revision's tree that contains Stations.

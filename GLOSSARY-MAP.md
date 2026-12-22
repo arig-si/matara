@@ -10,6 +10,7 @@
 - [Floors](./lib/matara/floors/GLOSSARY.md)
 - [Workbench Providers](./lib/matara/workbench_providers/GLOSSARY.md)
 - [Revisions](./lib/matara/revisions/GLOSSARY.md)
+- [Execution](./lib/matara/execution/GLOSSARY.md): places *Work Items* on *Workbenches* and drives their agents
 - [Work](./lib/matara/work/GLOSSARY.md): hands *Work Items* of a *Work Order* to *Workers* and follows them to the end
 - [Runtime](./lib/matara/runtime/GLOSSARY.md): keeps track of the *Runs* that complete *Work Items*: which *Run* is current, and what is reported about each
 

@@ -9,6 +9,7 @@ defmodule Matara.Revisions.Station do
   alias Matara.Revisions.ExtensionData
   alias Matara.Revisions.MCPServers
   alias Matara.Revisions.Profile
+  alias Matara.Revisions.Worker
   alias Matara.Text
 
   schema "stations" do
@@ -24,6 +25,7 @@ defmodule Matara.Revisions.Station do
     field :extensions, ExtensionData, default: %{}
     field :setup, :string, redact: true
     embeds_many :profiles, Profile, on_replace: :delete
+    embeds_one :worker, Worker, defaults_to_struct: true, on_replace: :update
     field :mcp_server_names, {:array, :string}, virtual: true
   end
 
@@ -78,10 +80,21 @@ defmodule Matara.Revisions.Station do
   )
 
   open_api_property(key: :profiles, schema: array(Matara.OpenApiSchema.ProfileResponse))
+
+  open_api_property(
+    key: :worker,
+    schema: %{
+      Matara.OpenApiSchema.WorkerResponse.schema()
+      | description:
+          "How the Station's work is done. Replaces the whole worker on update: " <>
+            "a worker without workbench clears the Station's requirements."
+    }
+  )
+
   open_api_property(key: :mcp_server_names, schema: array(key()))
 
   @fields ~w(id revision_id group_id name title job prompt position skills mcp_servers extensions
-             setup profiles)a
+             setup profiles worker)a
 
   open_api_schema(
     title: "Station",
@@ -111,6 +124,15 @@ defmodule Matara.Revisions.Station do
   def with_mcp_server_names(%__MODULE__{} = station),
     do: %{station | mcp_server_names: Enum.map(station.mcp_servers, & &1["name"])}
 
+  def harness_name(%__MODULE__{worker: %{llm: llm}}), do: llm.harness |> Map.keys() |> hd()
+
+  def harness_settings(%__MODULE__{worker: %{llm: llm}}), do: llm.harness |> Map.values() |> hd()
+
+  def required_labels(%__MODULE__{worker: %{llm: %{workbench: %{requires: requires}}}}),
+    do: requires
+
+  def required_labels(%__MODULE__{}), do: %{}
+
   def changeset(station, attrs) do
     changeset =
       station
@@ -132,6 +154,7 @@ defmodule Matara.Revisions.Station do
       |> validate_required(:extensions)
       |> Text.validate(:setup, nil)
       |> cast_profiles()
+      |> cast_worker()
       |> cast_mcp_servers()
       |> unique_constraint([:revision_id, :name], error_key: :name)
 
@@ -182,6 +205,25 @@ defmodule Matara.Revisions.Station do
           else: put_embed(changeset, :profiles, profiles)
     end
   end
+
+  defp cast_worker(changeset) do
+    case changeset.params do
+      %{"worker" => %{} = worker} ->
+        params = Map.update(changeset.params, "worker", worker, &replacing/1)
+        cast_embed(%{changeset | params: params}, :worker)
+
+      %{"worker" => _} ->
+        add_error(changeset, :worker, "must be an object with exactly one key, llm")
+
+      _ ->
+        changeset
+    end
+  end
+
+  defp replacing(%{"llm" => %{} = llm} = worker),
+    do: %{worker | "llm" => Map.put_new(llm, "workbench", nil)}
+
+  defp replacing(worker), do: worker
 
   defp cast_mcp_servers(changeset) do
     case changeset.params do

@@ -19,6 +19,25 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]
 
+config :matara, Matara.Execution,
+  mcp_server: MataraWeb.WorkItemMcp.InProcess,
+  timings: [
+    ready_after: to_timeout(minute: 5),
+    wake_retry: 250,
+    create: to_timeout(second: 30),
+    list: to_timeout(second: 30),
+    start_agent: to_timeout(minute: 5),
+    attach: to_timeout(second: 30),
+    stop_agent: to_timeout(minute: 2),
+    destroy: to_timeout(minute: 2),
+    turn_retry: to_timeout(second: 2),
+    poll: to_timeout(second: 30),
+    fast_poll: to_timeout(second: 1),
+    resync: to_timeout(second: 30),
+    ack: to_timeout(second: 1),
+    backoff: to_timeout(second: 1)
+  ]
+
 # Configure the mailer
 #
 # By default it uses the "Local" adapter which stores the emails

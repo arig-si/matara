@@ -11,6 +11,15 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.SocketControllerTest do
 
   @owner %Scope{kind: :user, role: :owner}
 
+  defmodule FrameLog do
+    @moduledoc false
+
+    def log(%{msg: msg}, %{config: %{test: test}}) do
+      if inspect(msg) =~ "max_frame_size_exceeded", do: send(test, :max_frame_size_logged)
+      :ok
+    end
+  end
+
   setup do
     server =
       start_supervised!(
@@ -28,7 +37,7 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.SocketControllerTest do
     refute connected?(ctx)
 
     client = send_message(client, initialize(1))
-    {reply, _client} = receive_message(client)
+    {reply, client} = receive_message(client)
 
     assert reply == %{
              "jsonrpc" => "2.0",
@@ -40,6 +49,9 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.SocketControllerTest do
            }
 
     assert connected?(ctx)
+
+    {request, _client} = receive_message(client)
+    assert %{"jsonrpc" => "2.0", "id" => _, "method" => "offers/list"} = request
   end
 
   test "a connection that does not initialize is closed", ctx do
@@ -101,6 +113,31 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.SocketControllerTest do
     |> assert_closed(1002)
 
     assert_disconnected(ctx)
+  end
+
+  test "a message over 8,000,000 bytes closes the connection with 1009", ctx do
+    :ok = :logger.add_handler(:frame_log, __MODULE__.FrameLog, %{config: %{test: self()}})
+    on_exit(fn -> :logger.remove_handler(:frame_log) end)
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        client = ctx |> open() |> initialized()
+        client = send_text(client, String.duplicate("a", 8_000_001))
+        assert_closed(client, 1009)
+        assert_disconnected(ctx)
+        assert_receive :max_frame_size_logged, 2_000
+      end)
+
+    assert log =~ "max_frame_size_exceeded"
+  end
+
+  test "compression is not negotiated", ctx do
+    {:ok, client} =
+      WorkbenchProviderClient.connect(ctx.port, bearer(ctx.token.token),
+        extensions: [Mint.WebSocket.PerMessageDeflate]
+      )
+
+    assert client.websocket.extensions == []
   end
 
   test "a binary frame closes the connection", ctx do
@@ -188,7 +225,8 @@ defmodule MataraWeb.WorkbenchProviderApi.V1.SocketControllerTest do
 
   defp initialized(client) do
     {%{"result" => _}, client} = client |> send_message(initialize(1)) |> receive_message()
-    client
+    {%{"id" => id, "method" => "offers/list"}, client} = receive_message(client)
+    send_message(client, %{jsonrpc: "2.0", id: id, result: %{offers: []}})
   end
 
   defp bearer(token), do: [{"authorization", "Bearer #{token}"}]

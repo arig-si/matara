@@ -6,10 +6,14 @@ defmodule Matara.WorkbenchProviders do
   import Matara.Access.Scope, only: [is_owner: 1]
 
   alias Matara.Access.AccessToken
+  alias Matara.Access.Scope
   alias Matara.Access.Tokens
   alias Matara.Input
   alias Matara.Repo
+  alias Matara.WorkbenchProviders.Calls
   alias Matara.WorkbenchProviders.Connections
+  alias Matara.WorkbenchProviders.Events
+  alias Matara.WorkbenchProviders.Presence
   alias Matara.WorkbenchProviders.WorkbenchProvider
   alias Matara.WorkbenchProviders.WorkbenchProviderPrincipal
   alias Matara.WorkbenchProviders.WorkbenchProviderToken
@@ -39,8 +43,65 @@ defmodule Matara.WorkbenchProviders do
   def subscribe_to_workbench_provider_deletion(id),
     do: Phoenix.PubSub.subscribe(Matara.PubSub, topic(id))
 
-  defdelegate connect_workbench_provider(id), to: Connections, as: :register
-  defdelegate disconnect_workbench_provider(id), to: Connections, as: :unregister
+  def connect_workbench_provider(id) do
+    :ok = Connections.register(id)
+    :ok = Presence.watch(id)
+    Events.publish(id, :connected)
+    :ok
+  end
+
+  def disconnect_workbench_provider(id) do
+    Connections.unregister(id)
+    :ok
+  end
+
+  defdelegate subscribe_to_workbench_provider(id), to: Events, as: :subscribe
+  defdelegate subscribe_to_workbench_providers(), to: Events, as: :subscribe_to_all
+  defdelegate subscribe_to_agent(id, workbench_id), to: Events, as: :subscribe_to_agent
+
+  def publish_workbench_provider_event(id, event) do
+    if Connections.whereis(id) == self(), do: Events.publish(id, event)
+    :ok
+  end
+
+  defdelegate store_offers(id, offers), to: Presence, as: :put_offers
+
+  def workbench_provider_exists?(%Scope{}, id),
+    do: Repo.exists?(from(p in WorkbenchProvider, where: p.id == ^id))
+
+  def list_connected_offers(%Scope{}), do: Presence.known_offers()
+
+  def list_offers(%Scope{}, id), do: Presence.offers(id)
+
+  def list_granted_workbench_provider_ids(%Scope{}, floor_id) do
+    Repo.all(
+      from grant in Matara.WorkbenchProviders.FloorGrant,
+        where: grant.floor_id == ^floor_id,
+        select: grant.workbench_provider_id
+    )
+  end
+
+  def create_workbench(%Scope{}, id, workbench_id, offer),
+    do: Calls.start(id, {:create_workbench, workbench_id, offer})
+
+  def list_workbenches(%Scope{}, id), do: Calls.start(id, :list_workbenches)
+
+  def destroy_workbench(%Scope{}, id, workbench_id),
+    do: Calls.start(id, {:destroy_workbench, workbench_id})
+
+  def start_agent(%Scope{}, id, workbench_id, harness),
+    do: Calls.start(id, {:start_agent, workbench_id, harness})
+
+  def stop_agent(%Scope{}, id, workbench_id), do: Calls.start(id, {:stop_agent, workbench_id})
+
+  def attach_agent(%Scope{}, id, workbench_id, last_received),
+    do: Calls.start(id, {:attach_agent, workbench_id, last_received})
+
+  def send_messages_ack(%Scope{}, id, workbench_id, last_received),
+    do: Calls.notify(id, {:messages_ack, workbench_id, last_received})
+
+  def send_agent_message(%Scope{}, id, workbench_id, seq, message),
+    do: Calls.notify(id, {:agent_message, workbench_id, seq, message})
 
   def list_workbench_providers(scope) do
     with :ok <- Bodyguard.permit(__MODULE__, :manage_workbench_providers, scope) do

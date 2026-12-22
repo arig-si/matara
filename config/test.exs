@@ -35,6 +35,24 @@ config :live_svelte, ssr: false, enable_props_diff: false
 # Print only warnings and errors during test
 config :logger, level: :warning
 
+config :matara, Matara.Execution,
+  timings: [
+    ready_after: 300,
+    wake_retry: 20,
+    create: to_timeout(second: 16),
+    list: to_timeout(second: 16),
+    start_agent: to_timeout(second: 16),
+    attach: to_timeout(second: 16),
+    stop_agent: to_timeout(second: 16),
+    destroy: to_timeout(second: 16),
+    turn_retry: 10,
+    poll: to_timeout(second: 20),
+    fast_poll: 100,
+    resync: to_timeout(hour: 1),
+    ack: 100,
+    backoff: 20
+  ]
+
 # In test we don't send emails
 config :matara, Matara.Mailer, adapter: Swoosh.Adapters.Test
 config :matara, Matara.Repo, database_config
@@ -44,6 +62,8 @@ config :matara, Matara.Repo,
   pool_size: System.schedulers_online() * 2,
   queue_target: 5_000,
   queue_interval: 10_000
+
+config :matara, Matara.WorkbenchProviders, offers_retry: 100
 
 # We don't run a server during test. If one is required,
 # you can enable the server option below.
@@ -55,6 +75,7 @@ config :matara, MataraWeb.Endpoint,
 # Oban runs no jobs on its own in tests.
 config :matara, Oban, testing: :manual
 config :matara, :email_enabled, true
+config :matara, :sql_sandbox, true
 config :matara, dev_routes: true
 config :matara, secrets_key: "test-only-matara-secrets-key-0123456789abcdef"
 config :matara, wake_scope_refresh_ms: 50

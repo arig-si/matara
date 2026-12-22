@@ -19,9 +19,11 @@ defmodule Matara.Application do
        transport: {:streamable_http, start: true}, session_store: false},
       {DNSCluster, query: Application.get_env(:matara, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Matara.PubSub},
+      Matara.WorkbenchProviders.Presence,
       {Oban, oban_opts()},
       Matara.Work.Supervisor,
       Matara.Runtime.Supervisor,
+      {Matara.Execution.Supervisor, execution_options()},
       MataraWeb.Volt.SSR,
       MataraWeb.Endpoint
     ]
@@ -30,6 +32,15 @@ defmodule Matara.Application do
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: Matara.Supervisor]
     Supervisor.start_link(children, opts)
+  end
+
+  defp execution_options do
+    quiet? = Environment.sandbox?() or Environment.iex?()
+
+    Matara.Execution.TreeConfig.default(
+      dispatcher?: not Environment.sandbox?(),
+      handler?: not quiet?
+    )
   end
 
   @doc "Oban's options. An IEx session runs no queues and no plugins, so no cron."

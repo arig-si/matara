@@ -377,7 +377,7 @@ defmodule Matara.Revisions.UseCases.Stations do
   defp station_projection(station) do
     station
     |> station_topology()
-    |> Map.merge(Map.take(station, [:mcp_servers, :extensions, :setup]))
+    |> Map.merge(Map.take(station, [:mcp_servers, :extensions, :setup, :worker]))
   end
 
   defp peer_projection(station) do
@@ -391,7 +391,17 @@ defmodule Matara.Revisions.UseCases.Stations do
 
   defp station_topology(station) do
     station
-    |> Map.take([:id, :revision_id, :group_id, :name, :title, :job, :prompt, :position, :skills])
+    |> Map.take([
+      :id,
+      :revision_id,
+      :group_id,
+      :name,
+      :title,
+      :job,
+      :prompt,
+      :position,
+      :skills
+    ])
     |> Map.put(:profiles, Enum.map(station.profiles, &profile_projection/1))
   end
 

@@ -51,6 +51,59 @@ defmodule MataraWeb.Rest.V1.StationControllerTest do
       assert_operation_response(conn, "create_station")
     end
 
+    test "stores and returns the worker as written", %{
+      conn: conn,
+      revision: revision,
+      group: group
+    } do
+      worker = %{
+        "llm" => %{
+          "harness" => %{"claude-code" => %{"model" => "claude-sonnet-5-5"}},
+          "workbench" => %{"requires" => %{"gpu" => "nvidia"}}
+        }
+      }
+
+      attrs = %{"name" => "gpu", "group_id" => group, "worker" => worker}
+      conn = post(conn, ~p"/rest/v1/revisions/#{revision}/stations", JSON.encode!(attrs))
+
+      assert %{"worker" => ^worker} = json_response(conn, 201)["data"]
+      assert_operation_response(conn, "create_station")
+    end
+
+    test "returns the Ducktory Harness for a Station without a worker", %{
+      conn: conn,
+      revision: revision,
+      group: group
+    } do
+      attrs = %{"name" => "plain", "group_id" => group}
+      conn = post(conn, ~p"/rest/v1/revisions/#{revision}/stations", JSON.encode!(attrs))
+
+      assert %{"worker" => %{"llm" => %{"harness" => %{"ducktory" => %{}}, "workbench" => nil}}} =
+               json_response(conn, 201)["data"]
+    end
+
+    test "refuses a worker with another key or a harness with two keys", %{
+      conn: conn,
+      revision: revision,
+      group: group
+    } do
+      for worker <- [
+            %{"human" => %{}},
+            %{"llm" => %{"harness" => %{"codex" => %{}, "ducktory" => %{}}}},
+            %{"llm" => %{"harness" => %{}}},
+            %{
+              "llm" => %{
+                "harness" => %{"codex" => %{}},
+                "workbench" => %{"requires" => %{"a" => 1}}
+              }
+            }
+          ] do
+        attrs = %{"name" => "bad", "group_id" => group, "worker" => worker}
+        conn = post(conn, ~p"/rest/v1/revisions/#{revision}/stations", JSON.encode!(attrs))
+        assert json_response(conn, 422)["errors"] != %{}
+      end
+    end
+
     test "renders errors when data is invalid", %{conn: conn, revision: revision} do
       conn = post(conn, ~p"/rest/v1/revisions/#{revision}/stations", JSON.encode!(@invalid_attrs))
       assert json_response(conn, 422)["errors"] != %{}

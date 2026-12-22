@@ -86,6 +86,9 @@ defmodule ACP.Connection do
       :interrupt_acp ->
         :interrupted
 
+      :wake_acp ->
+        :woken
+
       {exit, {:exit_status, code}} when exit in [transport_id, exit_source] ->
         {:error, {:exit, code}}
     after

@@ -13,8 +13,11 @@ The software an agent runs, such as Ducktory, Claude Code or Codex.
 **LLM Worker**:
 A *Worker* that does its work through an agent.
 
+**Turn**:
+One prompt to the agent and everything it does until it stops. An agent's *Turns* are counted from 1, and a restarted agent counts from 1 again.
+
 **Workbench**:
-A place where an agent works with files and runs commands, supplied by a *Workbench Provider*.
+The compute environment where an agent works with files and runs commands, supplied by a *Workbench Provider*.
 
 **Workbench Offer**:
 A kind of *Workbench* a *Workbench Provider* can supply.

@@ -100,6 +100,9 @@
       "Matara.WorkbenchProviders.FloorGrant",
       "Matara.WorkbenchProviders.WorkbenchProviderPrincipal",
       "Matara.WorkbenchProviders.WorkbenchProviderToken",
+      "Matara.WorkbenchProviders.Offer",
+      "Matara.WorkbenchProviders.Workbench",
+      "Matara.WorkbenchProviders.ProviderError",
       "Matara.OpenApiSchema.WorkbenchProviderRequest",
       "Matara.OpenApiSchema.WorkbenchProviderResponse",
       "Matara.OpenApiSchema.WorkbenchProviderTokenRequest",
@@ -110,6 +113,9 @@
     workbench_providers_app: [
       "Matara.WorkbenchProviders",
       "Matara.WorkbenchProviders.Connections",
+      "Matara.WorkbenchProviders.Calls",
+      "Matara.WorkbenchProviders.Presence",
+      "Matara.WorkbenchProviders.Events",
       "Matara.WorkbenchProviders.Workers.TokenCleanup"
     ],
     revisions_domain: [
@@ -117,6 +123,7 @@
       "Matara.Revisions.StationGroup",
       "Matara.Revisions.Station",
       "Matara.Revisions.Profile",
+      "Matara.Revisions.Worker*",
       "Matara.Revisions.SecretReferenceStatus",
       "Matara.Revisions.ExtensionReferenceStatus",
       "Matara.Revisions.StationSetup",
@@ -128,6 +135,12 @@
       "Matara.Revisions.Queries.*",
       "Matara.OpenApiSchema.ProfileRequest",
       "Matara.OpenApiSchema.ProfileResponse",
+      "Matara.OpenApiSchema.WorkerRequest",
+      "Matara.OpenApiSchema.WorkerResponse",
+      "Matara.OpenApiSchema.LlmWorkerRequest",
+      "Matara.OpenApiSchema.LlmWorkerResponse",
+      "Matara.OpenApiSchema.WorkbenchSpecRequest",
+      "Matara.OpenApiSchema.WorkbenchSpecResponse",
       "Matara.OpenApiSchema.RevisionRequest",
       "Matara.OpenApiSchema.RevisionResponse",
       "Matara.OpenApiSchema.StationRequest",
@@ -226,6 +239,50 @@
       "Matara.Runtime.RunStream",
       "Matara.Runtime.Watch",
       "Matara.Runtime.Workers.*"
+    ],
+    execution_domain: [
+      "Matara.Execution.Workbench",
+      "Matara.Execution.AcpLink",
+      "Matara.Execution.RetransmissionBuffer.Message",
+      "Matara.Execution.WorkbenchPlacement"
+    ],
+    execution_core: [
+      "Matara.Execution.Acp",
+      "Matara.Execution.Acp.*",
+      "Matara.Execution.MessageNumbers",
+      "Matara.Execution.ProviderErrors",
+      "Matara.Execution.Turns",
+      "Matara.Execution.Prompts",
+      "Matara.Execution.Blockers",
+      "Matara.Execution.ProviderReplies",
+      "Matara.Execution.WorkerEvents",
+      "Matara.Execution.AgentEffects",
+      "Matara.Execution.Backoff",
+      "Matara.Execution.DispatcherDecisions"
+    ],
+    execution_app: [
+      "Matara.Execution",
+      "Matara.Execution.Supervisor",
+      "Matara.Execution.Dispatcher",
+      "Matara.Execution.Dispatcher.State",
+      "Matara.Execution.WorkItemNeeds",
+      "Matara.Execution.WorkItemNeeds.*",
+      "Matara.Execution.TreeConfig",
+      "Matara.Execution.TreeConfig.*",
+      "Matara.Execution.WorkbenchCleanup",
+      "Matara.Execution.WorkItemResync",
+      "Matara.Execution.LlmWorker",
+      "Matara.Execution.LlmWorker.Data",
+      "Matara.Execution.AcpLinks",
+      "Matara.Execution.RetransmissionBuffer",
+      "Matara.Execution.ToolHandler",
+      "Matara.Execution.Spend",
+      "Matara.Execution.Telemetry",
+      "Matara.Execution.WorkItemEvents",
+      "Matara.Execution.McpServer",
+      "Matara.Execution.Workbenches",
+      "Matara.Execution.WorkerScope",
+      "Matara.Execution.EventHandlers.*"
     ],
     cross_context: [
       "Matara.CrossContext",
@@ -329,6 +386,33 @@
         :work_app,
         :runtime_domain
       ],
+      execution_domain: [:shared_domain, :workbench_providers_domain],
+      execution_core: [
+        :shared_domain,
+        :acp,
+        :json_rpc,
+        :workbench_providers_domain,
+        :execution_domain
+      ],
+      execution_app: [
+        :acp,
+        :json_rpc,
+        :event_sourcing,
+        :shared_domain,
+        :infrastructure,
+        :event_store,
+        :access_domain,
+        :floors_app,
+        :revisions_domain,
+        :revisions_app,
+        :work_domain,
+        :work_app,
+        :runtime_domain,
+        :workbench_providers_domain,
+        :workbench_providers_app,
+        :execution_domain,
+        :execution_core
+      ],
       cross_context: [
         :shared_domain,
         :infrastructure,
@@ -365,6 +449,7 @@
         :work_app,
         :runtime_domain,
         :runtime_app,
+        :execution_app,
         :cross_context,
         :json_rpc
       ],
@@ -374,8 +459,10 @@
         :accounts_app,
         :extensions_app,
         :floors_app,
+        :workbench_providers_app,
         :work_app,
         :runtime_app,
+        :execution_app,
         :web
       ]
     ]
@@ -413,6 +500,7 @@
          "Matara.Revisions.StationGroup",
          "Matara.Revisions.Station",
          "Matara.Revisions.Profile",
+         "Matara.Revisions.Worker*",
          "Matara.Revisions.SecretReferenceStatus",
          "Matara.Revisions.ExtensionReferenceStatus",
          "Matara.Revisions.StationSetup",
@@ -426,6 +514,18 @@
          "Matara.WorkbenchProviders.FloorGrant",
          "Matara.WorkbenchProviders.WorkbenchProviderPrincipal",
          "Matara.WorkbenchProviders.WorkbenchProviderToken",
+         "Matara.WorkbenchProviders.Offer",
+         "Matara.WorkbenchProviders.Workbench",
+         "Matara.WorkbenchProviders.ProviderError",
+         "Matara.Execution.Workbench",
+         "Matara.Execution.AcpLink",
+         "Matara.Execution.RetransmissionBuffer.Message",
+         "Matara.Execution.Acp",
+         "Matara.Execution.Acp.*",
+         "Matara.Execution.MessageNumbers",
+         "Matara.Execution.ProviderErrors",
+         "Matara.Execution.Turns",
+         "Matara.Execution.WorkbenchPlacement",
          "Matara.Work.WorkOrder",
          "Matara.Work.WorkOrder.*",
          "Matara.Work.Events.*",
@@ -468,7 +568,14 @@
          "Matara.Revisions.*.*",
          "Matara.Repositories.*.*",
          "Matara.Work.*.*",
-         "Matara.Runtime.*.*"
+         "Matara.Runtime.*.*",
+         "Matara.Execution.*.*"
+       ]},
+      {["Matara.Execution", "Matara.Execution.*"],
+       [
+         "Matara.Work.*.*",
+         "Matara.Floors.*.*",
+         "Matara.WorkbenchProviders.*.*"
        ]},
       {["Matara.Runtime", "Matara.Runtime.*"],
        [
