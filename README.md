@@ -25,7 +25,6 @@ It contains a root Work Item and any Work Items delegated from it.
 
 **Work Item** is a request assigned to a supplying Station.
 Its supplier commits to the request and returns a result for the customer to accept or send back.
-Accepting a Work Item also ends the open Work Items below it: those that returned a result are accepted, and the rest are cancelled.
 
 **Budget** is the amount available to spend on a Work Item.
 A supplier can allocate some of it to child Work Items.
