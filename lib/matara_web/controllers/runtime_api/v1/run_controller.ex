@@ -33,7 +33,7 @@ defmodule MataraWeb.RuntimeApi.V1.RunController do
 
   def open_api_operation(:index) do
     :list_runs
-    |> Operations.page("Run", [:id])
+    |> Operations.page("Run", id: Schemas.floor_id())
     |> Map.put(
       :description,
       "Includes items until their desired state and state are both stopped."

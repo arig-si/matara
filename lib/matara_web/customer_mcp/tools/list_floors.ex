@@ -16,8 +16,7 @@ defmodule MataraWeb.CustomerMcp.Tools.ListFloors do
       description: "Number of entries per page, from 1 to 100. Defaults to 50."
 
     field :after, :string,
-      format: "uuid",
-      description: "Floor UUID from next_after. Returns rows strictly after this UUID."
+      description: "Floor id (flr_...) from next_after. Returns rows strictly after this id."
   end
 
   @impl true

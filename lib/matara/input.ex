@@ -2,6 +2,7 @@ defmodule Matara.Input do
   @moduledoc false
   import Ecto.Changeset
 
+  alias Matara.Ids
   alias Matara.Text
 
   @max_bigint 9_223_372_036_854_775_807
@@ -36,6 +37,9 @@ defmodule Matara.Input do
       Map.new(fields, fn
         {field, :id} ->
           {field, Ecto.UUID}
+
+        {field, :floor_id} ->
+          {field, :any}
 
         {field, rule}
         when rule in [:string, :nonblank_string, :nonempty_string, :iso_date] or is_list(rule) ->
@@ -83,6 +87,13 @@ defmodule Matara.Input do
     case parse_uuid(raw) do
       {:ok, _id} -> []
       :error -> [{field, "must be a UUID"}]
+    end
+  end
+
+  defp validate_value(field, :floor_id, raw, _value) do
+    case Ids.parse_floor_id(raw) do
+      {:ok, _id} -> []
+      :error -> [{field, "is invalid"}]
     end
   end
 

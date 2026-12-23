@@ -63,10 +63,10 @@ Authorization: Bearer <runtime-token>
 ```json
 {
   "data": [{
-    "id": "019adaa0-0000-7000-8000-000000000001",
+    "id": "flr_01kepth0007000800000000001",
     "name": "Build",
     "top_group_name": "build",
-    "default_revision_id": "019adaa0-0000-7000-8000-000000000002"
+    "default_revision_id": "rev_01kepth0007000800000000002"
   }],
   "next_after": null
 }
@@ -84,7 +84,7 @@ with `reason: "held_<reason>"`, where the reason is `gave_up`, `crashes`,
 `not_responding` or `image_incompatible`, and the Blocker's detail in `detail`.
 
 ```http
-GET /runtime/v1/floors/019adaa0-0000-7000-8000-000000000001/runs HTTP/1.1
+GET /runtime/v1/floors/flr_01kepth0007000800000000001/runs HTTP/1.1
 Authorization: Bearer <runtime-token>
 ```
 

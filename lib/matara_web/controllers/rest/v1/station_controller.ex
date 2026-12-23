@@ -44,7 +44,8 @@ defmodule MataraWeb.Rest.V1.StationController do
     station = Schemas.ref("Station")
 
     parameters =
-      Operations.path_parameters([:id]) ++ Operations.pagination_parameters(Schemas.id())
+      Operations.path_parameters(id: Schemas.revision_id()) ++
+        Operations.pagination_parameters(Schemas.id())
 
     Operations.build(
       :list_stations,
@@ -57,7 +58,7 @@ defmodule MataraWeb.Rest.V1.StationController do
 
   def open_api_operation(:create) do
     schema = Schemas.object(Schemas.station_input(), [:group_id, :name])
-    write(:create_station, "Station", [:id], schema, status: 201)
+    write(:create_station, "Station", [id: Schemas.revision_id()], schema, status: 201)
   end
 
   def open_api_operation(:update),

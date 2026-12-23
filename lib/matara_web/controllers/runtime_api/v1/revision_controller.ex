@@ -10,5 +10,5 @@ defmodule MataraWeb.RuntimeApi.V1.RevisionController do
     do: respond(conn, Revisions.fetch_revision(scope, id), :ok, RevisionResponse)
 
   def open_api_operation(:show),
-    do: Operations.read(:get_runtime_revision, "Revision", id: Schemas.id())
+    do: Operations.read(:get_runtime_revision, "Revision", id: Schemas.revision_id())
 end

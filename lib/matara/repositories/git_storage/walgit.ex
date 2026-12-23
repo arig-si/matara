@@ -198,7 +198,9 @@ defmodule Matara.Repositories.GitStorage.Walgit do
   end
 
   defp url(repository),
-    do: config(:url) <> "/#{repository.floor_id}/#{repository.work_order_id}.#{repository.name}"
+    do:
+      config(:url) <>
+        "/#{TypeID.uuid(repository.floor_id)}/#{repository.work_order_id}.#{repository.name}"
 
   defp token, do: config(:token)
   defp config(key), do: :matara |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(key)

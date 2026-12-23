@@ -22,7 +22,11 @@ defmodule Matara.WorkbenchProviders.WorkbenchProvider do
 
   open_api_property(key: :id, schema: id(Ids.workbench_provider_prefix()))
   open_api_property(key: :name, schema: required_text(200))
-  open_api_property(key: :floor_grants, schema: array(object(%{floor_id: uuid()})))
+
+  open_api_property(
+    key: :floor_grants,
+    schema: array(object(%{floor_id: id(Ids.floor_prefix())}))
+  )
 
   open_api_property(key: :connected, schema: boolean())
 

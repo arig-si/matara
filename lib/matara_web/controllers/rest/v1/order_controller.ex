@@ -1,7 +1,7 @@
 defmodule MataraWeb.Rest.V1.OrderController do
   use MataraWeb.Rest.Controller
 
-  import MataraWeb.Rest.Schemas, only: [enum: 1, id: 0, nullable: 1]
+  import MataraWeb.Rest.Schemas, only: [enum: 1, nullable: 1]
 
   alias Matara.OpenApiSchema.WorkOrderHistoryEntryResponse
   alias Matara.Work
@@ -37,7 +37,15 @@ defmodule MataraWeb.Rest.V1.OrderController do
 
   def open_api_operation(:index) do
     operation = Operations.page(:list_orders, "WorkOrder", [])
-    floor = Operation.parameter(:floor_id, :query, id(), "Only the Work Orders of this Floor")
+
+    floor =
+      Operation.parameter(
+        :floor_id,
+        :query,
+        Schemas.floor_id(),
+        "Only the Work Orders of this Floor"
+      )
+
     order = Operation.parameter(:order, :query, enum(~w(asc desc)), "Work Order id order")
     %{operation | parameters: operation.parameters ++ [floor, order]}
   end
@@ -47,8 +55,8 @@ defmodule MataraWeb.Rest.V1.OrderController do
       Schemas.work_item_input()
       |> Map.merge(Schemas.order_owner_fields())
       |> Map.merge(%{
-        floor_id: id(),
-        revision_id: nullable(id()),
+        floor_id: Schemas.floor_id(),
+        revision_id: nullable(Schemas.revision_id()),
         customer_email: Schemas.required_text(160)
       })
 

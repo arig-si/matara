@@ -9,5 +9,6 @@ defmodule MataraWeb.RuntimeApi.V1.FloorController do
          do: json(conn, as_page(page))
   end
 
-  def open_api_operation(:index), do: Operations.page(:list_runtime_floors, "Floor", [])
+  def open_api_operation(:index),
+    do: Operations.page(:list_runtime_floors, "Floor", [], [], MataraWeb.Rest.Schemas.floor_id())
 end

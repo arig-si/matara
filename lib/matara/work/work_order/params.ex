@@ -8,8 +8,8 @@ defmodule Matara.Work.WorkOrder.Params do
   alias Matara.Input
 
   @submit_work_order %{
-    floor_id: Ecto.UUID,
-    revision_id: Ecto.UUID,
+    floor_id: :any,
+    revision_id: :any,
     customer_id: Ecto.UUID,
     customer_email: :string,
     due_on: :date,
@@ -24,6 +24,14 @@ defmodule Matara.Work.WorkOrder.Params do
     {blank(@submit_work_order), @submit_work_order}
     |> cast(attrs, Map.keys(@submit_work_order), empty_values: [])
     |> validate_required([:floor_id, :title, :request, :budget_nano])
+    |> update_change(:floor_id, &parse_floor_id/1)
+    |> validate_change(:floor_id, fn _, id ->
+      if id == :error, do: [floor_id: "is invalid"], else: []
+    end)
+    |> update_change(:revision_id, &parse_revision_id/1)
+    |> validate_change(:revision_id, fn _, id ->
+      if id == :error, do: [revision_id: "is invalid"], else: []
+    end)
     |> validate(:customer_email, 160, :nonempty_string)
     |> validate(:title, 1_000, :nonempty_string)
     |> validate(:request, 100_000, :nonempty_string)
@@ -250,6 +258,9 @@ defmodule Matara.Work.WorkOrder.Params do
     end
   end
 
+  defp parse_floor_id(value), do: parsed(Ids.parse_floor_id(value))
+  defp parse_revision_id(nil), do: nil
+  defp parse_revision_id(value), do: parsed(Ids.parse_revision_id(value))
   defp parse_ask_id(value), do: parsed(Ids.parse_ask_id(value))
   defp parse_work_item_id(value), do: parsed(Ids.parse_work_item_id(value))
 

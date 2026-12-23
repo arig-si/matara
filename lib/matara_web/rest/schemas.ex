@@ -138,6 +138,8 @@ defmodule MataraWeb.Rest.Schemas do
   defdelegate work_id(prefix), to: OpenApi, as: :id
 
   def data_schema(resource), do: object(%{data: resource})
+  def floor_id, do: work_id("flr")
+  def revision_id, do: work_id("rev")
   def work_order_id, do: work_id("wo")
   def work_item_id, do: work_id("wi")
   def workbench_provider_id, do: work_id("wprv")

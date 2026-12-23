@@ -6,6 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
+- Give Floors and Revisions typed IDs (#446)
 - End the open Work Items below an accepted Work Item (#444)
 
 ### Added

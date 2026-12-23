@@ -235,7 +235,7 @@ defmodule MataraWeb.GitTest do
 
     assert {:ok, _} = create_repository(ctx, %{"name" => "app"})
 
-    path = "/#{ctx.floor}/#{ctx.order}.app"
+    path = "/#{TypeID.uuid(TypeID.from_string!(ctx.floor))}/#{ctx.order}.app"
     assert_receive {"PUT", ^path, "", headers}
     assert {"authorization", "Bearer matara"} in headers
 

@@ -10,6 +10,7 @@
       "Matara.OpenApi",
       "TypeID",
       "ExOpenApiUtils.Mapper.TypeID",
+      "JSON.Encoder.TypeID",
       "Matara.Input",
       "Matara.Configuration",
       "Matara.Money",

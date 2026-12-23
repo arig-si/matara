@@ -5,6 +5,7 @@ defmodule Matara.Revisions.UseCases.Revisions do
 
   alias Matara.Access.Scope
   alias Matara.Floors
+  alias Matara.Ids
   alias Matara.Input
   alias Matara.Page
   alias Matara.Repo
@@ -78,7 +79,11 @@ defmodule Matara.Revisions.UseCases.Revisions do
     with :ok <- Bodyguard.permit(Revisions, :list_revisions, scope),
          true <- Floors.floor_exists?(floor_id) || {:error, :not_found} do
       query = Queries.Revisions.floor_revisions(floor_id)
-      Page.paginate(query, :id, page, &revision_projection/1)
+
+      with {:ok, page} <-
+             Page.paginate(query, :id, page, &revision_projection/1, Ids.revision_id_format()) do
+        {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
+      end
     end
   end
 

@@ -34,7 +34,8 @@ defmodule MataraWeb.Rest.V1.FloorController do
          do: json(conn, as_data(floor))
   end
 
-  def open_api_operation(:index), do: Operations.page(:list_floors, "Floor", [])
+  def open_api_operation(:index),
+    do: Operations.page(:list_floors, "Floor", [], [], Schemas.floor_id())
 
   def open_api_operation(:create) do
     schema =
@@ -48,13 +49,17 @@ defmodule MataraWeb.Rest.V1.FloorController do
 
   def open_api_operation(:update) do
     schema =
-      Schemas.object(%{name: Schemas.required_text(200), default_revision_id: Schemas.id()}, [])
+      Schemas.object(
+        %{name: Schemas.required_text(200), default_revision_id: Schemas.revision_id()},
+        []
+      )
 
-    write(:rename_floor, "Floor", [:id], schema,
+    write(:rename_floor, "Floor", [id: Schemas.floor_id()], schema,
       summary: "Update Floor name or Default Revision",
       description: "The Default Revision must belong to the Floor and be complete."
     )
   end
 
-  def open_api_operation(:delete), do: write(:delete_floor, "Floor", [:id], nil)
+  def open_api_operation(:delete),
+    do: write(:delete_floor, "Floor", [id: Schemas.floor_id()], nil)
 end

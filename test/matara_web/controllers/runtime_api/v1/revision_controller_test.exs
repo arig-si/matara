@@ -12,7 +12,7 @@ defmodule MataraWeb.RuntimeApi.V1.RevisionControllerTest do
       conn = get(conn, ~p"/runtime/v1/revisions/#{floor.default_revision_id}")
 
       assert %{"id" => id, "runtime" => %{}} = json_response(conn, 200)["data"]
-      assert id == floor.default_revision_id
+      assert id == to_string(floor.default_revision_id)
       assert_operation_response(conn, "get_runtime_revision")
     end
 

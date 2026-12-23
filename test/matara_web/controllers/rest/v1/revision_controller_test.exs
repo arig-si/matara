@@ -14,7 +14,7 @@ defmodule MataraWeb.Rest.V1.RevisionControllerTest do
     test "lists all revisions of a floor", %{conn: conn, floor: floor} do
       conn = get(conn, ~p"/rest/v1/floors/#{floor.id}/revisions")
       assert [%{"id" => id, "number" => 1}] = json_response(conn, 200)["data"]
-      assert id == floor.default_revision_id
+      assert id == to_string(floor.default_revision_id)
       assert_operation_response(conn, "list_revisions")
     end
   end
@@ -23,7 +23,7 @@ defmodule MataraWeb.Rest.V1.RevisionControllerTest do
     setup [:create_floor]
 
     test "renders revision when data is valid", %{conn: conn, floor: floor} do
-      id = floor.default_revision_id
+      id = to_string(floor.default_revision_id)
       conn = patch(conn, ~p"/rest/v1/revisions/#{id}", JSON.encode!(@update_attrs))
 
       assert %{"id" => ^id, "handoff_rounds" => 5, "runtime" => %{"docker" => _}} =

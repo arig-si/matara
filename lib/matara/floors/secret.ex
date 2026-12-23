@@ -3,13 +3,14 @@ defmodule Matara.Floors.Secret do
   use Matara.OpenApi
 
   alias Matara.Configuration
+  alias Matara.Ids
   alias Matara.Input
 
   @max_value_bytes 8192
 
   @primary_key false
   schema "floor_secrets" do
-    field :floor_id, :binary_id, primary_key: true
+    field :floor_id, TypeID, prefix: Ids.floor_prefix(), type: :uuid, primary_key: true
     field :name, :string, primary_key: true
     field :ciphertext, :binary, redact: true
     field :last_set_at, :utc_datetime_usec

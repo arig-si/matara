@@ -24,8 +24,7 @@ defmodule MataraWeb.Rest.Operations do
     build(name, path_parameters(path), data_schema(ref(resource)), 200, nil)
   end
 
-  def page(name, resource, path, filters \\ []) do
-    cursor = id()
+  def page(name, resource, path, filters \\ [], cursor \\ id()) do
     response = page_schema(ref(resource), cursor)
     parameters = path_parameters(path) ++ pagination_parameters(cursor) ++ filters
     build(name, parameters, response, 200, nil)

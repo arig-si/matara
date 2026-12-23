@@ -6,6 +6,7 @@ defmodule Matara.Revisions.Station do
   import Ecto.Changeset
   import Matara.Configuration
 
+  alias Matara.Ids
   alias Matara.Revisions.ExtensionData
   alias Matara.Revisions.MCPServers
   alias Matara.Revisions.Profile
@@ -13,7 +14,8 @@ defmodule Matara.Revisions.Station do
   alias Matara.Text
 
   schema "stations" do
-    belongs_to :revision, Matara.Revisions.Revision
+    field :revision_id, TypeID, prefix: Ids.revision_prefix(), type: :uuid
+    belongs_to :revision, Matara.Revisions.Revision, define_field: false
     belongs_to :group, Matara.Revisions.StationGroup, type: Ecto.UUID
     field :name, :string
     field :title, :string
@@ -41,7 +43,7 @@ defmodule Matara.Revisions.Station do
   }
 
   open_api_property(key: :id, schema: uuid())
-  open_api_property(key: :revision_id, schema: uuid())
+  open_api_property(key: :revision_id, schema: id(Ids.revision_prefix()))
   open_api_property(key: :group_id, schema: uuid())
   open_api_property(key: :name, schema: key())
   open_api_property(key: :title, schema: nullable(text(200)))
