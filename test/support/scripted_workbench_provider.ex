@@ -4,6 +4,7 @@ defmodule MataraWeb.ScriptedWorkbenchProvider do
 
   import ExUnit.Callbacks, only: [start_supervised!: 1]
 
+  alias MataraWeb.ScriptedAgent
   alias MataraWeb.WorkbenchProviderClient
   alias Mint.HTTP
   alias Mint.WebSocket
@@ -48,6 +49,9 @@ defmodule MataraWeb.ScriptedWorkbenchProvider do
 
   def notify(provider, method, params \\ %{}),
     do: GenServer.call(provider, {:notify, method, params})
+
+  def notify_async(provider, method, params),
+    do: GenServer.cast(provider, {:notify, method, params})
 
   def reply(provider, tag, reply), do: GenServer.call(provider, {:reply, tag, reply})
 
@@ -95,6 +99,8 @@ defmodule MataraWeb.ScriptedWorkbenchProvider do
       offers: Keyword.get(opts, :offers, [])
     }
 
+    if agent = opts[:agent], do: ScriptedAgent.attach(agent, self())
+
     schedule_ping()
     {:ok, state, {:continue, {:frames, client.frames}}}
   end
@@ -119,6 +125,10 @@ defmodule MataraWeb.ScriptedWorkbenchProvider do
 
   def handle_call({:send_text, text}, _from, state),
     do: {:reply, :ok, send_frame({:text, text}, state)}
+
+  @impl true
+  def handle_cast({:notify, method, params}, state),
+    do: {:noreply, send_json(%{jsonrpc: "2.0", method: method, params: params}, state)}
 
   @impl true
   def handle_info(:ping, state) do

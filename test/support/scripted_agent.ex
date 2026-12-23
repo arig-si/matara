@@ -102,14 +102,12 @@ defmodule MataraWeb.ScriptedAgent do
   end
 
   def handle_info(:ack, state) do
-    ScriptedWorkbenchProvider.notify(state.provider, "messages/ack", %{
+    ScriptedWorkbenchProvider.notify_async(state.provider, "messages/ack", %{
       "workbenchId" => state.workbench_id,
       "lastReceived" => state.received
     })
 
     {:noreply, state}
-  catch
-    :exit, _provider_gone -> {:noreply, state}
   end
 
   def handle_info({:from_matara, "workbench/create", %{"workbenchId" => id}} = event, state) do
@@ -260,21 +258,17 @@ defmodule MataraWeb.ScriptedAgent do
   end
 
   defp notify_exit(state, code) do
-    ScriptedWorkbenchProvider.notify(state.provider, "agent/exited", %{
+    ScriptedWorkbenchProvider.notify_async(state.provider, "agent/exited", %{
       "workbenchId" => state.workbench_id,
       "exitCode" => code
     })
-  catch
-    :exit, _provider_gone -> :ok
   end
 
   defp notify(state, seq, message) do
-    ScriptedWorkbenchProvider.notify(state.provider, "client/message", %{
+    ScriptedWorkbenchProvider.notify_async(state.provider, "client/message", %{
       "workbenchId" => state.workbench_id,
       "seq" => seq,
       "message" => message
     })
-  catch
-    :exit, _provider_gone -> :ok
   end
 end
