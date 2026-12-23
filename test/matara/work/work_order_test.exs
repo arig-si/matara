@@ -904,7 +904,9 @@ defmodule Matara.Work.WorkOrderTest do
                %WorkItemCancelled{work_item_id: ^b}
              ] = events
 
-      for event <- Enum.drop(events, 2) do
+      [_root, _a | cancelled] = events
+
+      for event <- cancelled do
         assert %WorkItemCancelled{
                  cancelled_with: ^root,
                  reason_text_id: nil,

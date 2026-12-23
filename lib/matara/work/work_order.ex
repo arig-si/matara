@@ -136,7 +136,11 @@ defmodule Matara.Work.WorkOrder do
     with {:ok, item} <- fetch_work_item(work_order, params.work_item_id),
          :ok <- check_parent_not_paused(work_order, item),
          :ok <- WorkItem.check(item, :accept) do
-      {:ok, Enum.flat_map(open_subtree(work_order, item), &settle(work_order, &1, item, params))}
+      {:ok,
+       Enum.flat_map(
+         open_subtree(work_order, item),
+         &accept_or_cancel(work_order, &1, item, params)
+       )}
     end
   end
 
@@ -281,19 +285,19 @@ defmodule Matara.Work.WorkOrder do
         do: ask_closed(work_order, ask, reason)
   end
 
-  defp settle(work_order, %{state: :in_review} = item, accepted, params) do
+  defp accept_or_cancel(work_order, %{state: :in_review} = item, accepted_with, params) do
     [
-      work_item_accepted(work_order, item, accepted, params)
+      work_item_accepted(work_order, item, accepted_with, params)
       | close_asks(work_order, item, :accepted)
     ]
   end
 
-  defp settle(work_order, item, accepted, params) do
+  defp accept_or_cancel(work_order, item, accepted_with, params) do
     params =
       Map.merge(params, %{reason_text_id: nil, cancelled_by_user_id: params.accepted_by_user_id})
 
     [
-      work_item_cancelled(work_order, item, accepted, params)
+      work_item_cancelled(work_order, item, accepted_with, params)
       | close_asks(work_order, item, :cancelled)
     ]
   end
