@@ -183,9 +183,12 @@ defmodule Matara.Extensions.Hub do
     connections =
       for {identifier, {pid, {:up, _}}} <- current, into: %{}, do: {identifier, pid}
 
+    connected = Health.connected(statuses)
+
     :ets.insert(name,
       faults: faults,
-      connected: Health.connected(statuses),
+      connected: connected,
+      healthy_connected: if(faults == [], do: connected, else: :unhealthy),
       connections: connections
     )
 

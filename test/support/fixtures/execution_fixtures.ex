@@ -49,7 +49,8 @@ defmodule Matara.ExecutionFixtures do
             "workbench" => %{"requires" => requires}
           }
         },
-        "setup" => opts[:setup]
+        "setup" => opts[:setup],
+        "extensions" => Keyword.get(opts, :extensions, %{})
       })
 
     for provider <- List.wrap(provider), do: grant(provider, floor.id)
@@ -81,7 +82,14 @@ defmodule Matara.ExecutionFixtures do
 
   def setup_execution(overrides \\ []) do
     options = unique_tree_config(Keyword.merge([callers: [self()]], overrides))
-    start_supervised!({Matara.Extensions.Supervisor, name: options.extensions, callers: [self()]})
+
+    start_supervised!(
+      {Matara.Extensions.Supervisor,
+       name: options.extensions,
+       callers: [self()],
+       handlers: %{"workbench/exec" => Matara.Execution.ExtensionRequests}}
+    )
+
     start_supervised!({Matara.Execution.Supervisor, options})
 
     port = ScriptedWorkbenchProvider.start_server!()

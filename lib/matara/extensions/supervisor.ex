@@ -28,7 +28,13 @@ defmodule Matara.Extensions.Supervisor do
   def init(options) do
     name = options[:name]
     :ets.new(name, [:named_table, :public, :set, read_concurrency: true])
-    :ets.insert(name, faults: [Health.unread()], connected: [], connections: %{})
+
+    :ets.insert(name,
+      faults: [Health.unread()],
+      connected: [],
+      healthy_connected: :unhealthy,
+      connections: %{}
+    )
 
     parts = [
       registry: Module.concat(name, Registry),

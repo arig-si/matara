@@ -64,7 +64,7 @@ A *Station* still has Profiles beside `worker`, and the Runtime with the old run
 
 ## Not carried over from the old run path
 
-The *Transcript*, *Heartbeats*, *Approval Requests*, Skills and Extensions. A *Work Item* run by Execution shows no *Transcript*.
+The *Transcript*, *Heartbeats*, *Approval Requests* and Skills. A *Work Item* run by Execution shows no *Transcript*.
 
 ## A Setup cut off by a restart or a lost connection starts over
 

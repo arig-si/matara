@@ -39,7 +39,8 @@ defmodule Matara.Extensions.Connection do
   def request(connection, method, params, timeout),
     do: call(connection, {:request, method, params, timeout})
 
-  def notify(connection, method, params), do: call(connection, {:notify, method, params})
+  def notify(connection, method, params),
+    do: GenServer.cast(connection, {:notify, method, params})
 
   defp call(connection, message) do
     GenServer.call(connection, message, :infinity)
@@ -86,15 +87,21 @@ defmodule Matara.Extensions.Connection do
     end
   end
 
-  def handle_call({:notify, method, params}, _from, %{stage: :up} = state) do
+  def handle_call(_message, _from, state), do: {:reply, {:error, :not_connected}, state}
+
+  @impl true
+  def handle_cast({:notify, method, params}, %{stage: :up} = state) do
     text = JSONRPC.encode(%Notification{method: method, params: params})
 
-    if too_large?(text),
-      do: {:reply, {:error, :too_large}, state},
-      else: {:reply, :ok, push(state, {:text, text})}
+    if too_large?(text) do
+      Logger.warning("Did not send #{method} to Extension #{state.identifier}: too large")
+      {:noreply, state}
+    else
+      {:noreply, push(state, {:text, text})}
+    end
   end
 
-  def handle_call(_message, _from, state), do: {:reply, {:error, :not_connected}, state}
+  def handle_cast({:notify, _method, _params}, state), do: {:noreply, state}
 
   @impl true
   def handle_info(:connect, state), do: {:noreply, connect(state)}

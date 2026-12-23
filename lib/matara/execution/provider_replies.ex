@@ -1,5 +1,5 @@
 defmodule Matara.Execution.ProviderReplies do
-  @moduledoc "What each reply of a Workbench Provider, or its silence, means for an LLM Worker in each state, as a decision for the worker to apply."
+  @moduledoc "What each reply of a Workbench Provider or an Extension, or its silence, means for an LLM Worker in each state, as a decision for the worker to apply."
 
   alias Matara.Execution.Blockers
   alias Matara.Execution.ProviderErrors
@@ -54,6 +54,12 @@ defmodule Matara.Execution.ProviderReplies do
     end
   end
 
+  def reply(:setting_up, :prepare, {:ok, _result}, _ctx), do: :step_done
+  def reply(:setting_up, :prepare, {:error, :not_connected}, _ctx), do: :start_over
+
+  def reply(:setting_up, :prepare, {:error, reason}, %{step: step}),
+    do: {:close, Blockers.setup_failed(step, extension_reason(reason))}
+
   def reply(:starting_agent, :start_agent, :ok, _ctx),
     do: {:next, :attaching, mode: :fresh, attempts: 0}
 
@@ -87,6 +93,9 @@ defmodule Matara.Execution.ProviderReplies do
 
   def silence(:destroy, _ctx), do: {:retry, []}
 
+  def silence(:prepare, %{step: step}),
+    do: {:close, Blockers.setup_failed(step, extension_reason(:timeout))}
+
   def silence(:setup, %{step: step}),
     do: {:close, Blockers.setup_failed(step, "Command timed out")}
 
@@ -117,6 +126,15 @@ defmodule Matara.Execution.ProviderReplies do
 
   defp error_reason(:invalid_request),
     do: "the command could not be sent to the Workbench Provider"
+
+  defp extension_reason(:timeout), do: "no answer within 60 minutes"
+  defp extension_reason(:too_large), do: "the request to the Extension is too large"
+
+  defp extension_reason({:refused, _code, message}) when is_binary(message),
+    do: String.replace(message, <<0>>, "")
+
+  defp extension_reason({:refused, code, _message}),
+    do: "the Extension answered with error #{code}"
 
   defp listed(nil), do: :replace
   defp listed(%{state: :ready}), do: {:next, :preparing, []}
