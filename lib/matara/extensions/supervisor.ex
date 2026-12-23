@@ -22,6 +22,8 @@ defmodule Matara.Extensions.Supervisor do
     Supervisor.start_link(__MODULE__, options, name: Module.concat(options[:name], Supervisor))
   end
 
+  def tasks(name), do: Module.concat(name, Tasks)
+
   @impl true
   def init(options) do
     name = options[:name]
@@ -30,7 +32,7 @@ defmodule Matara.Extensions.Supervisor do
 
     parts = [
       registry: Module.concat(name, Registry),
-      tasks: Module.concat(name, Tasks),
+      tasks: tasks(name),
       connections: Module.concat(name, Connections)
     ]
 

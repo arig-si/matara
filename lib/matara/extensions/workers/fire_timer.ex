@@ -1,34 +1,36 @@
 defmodule Matara.Extensions.Workers.FireTimer do
   @moduledoc false
 
-  use Oban.Worker, queue: :extension_timers, max_attempts: 61
+  use Oban.Worker, queue: :default
 
   alias Matara.Extensions
+  alias Matara.Extensions.Timers
 
   require Logger
 
+  @deliveries 61
+  @seconds_between_deliveries 60
   @answer_timeout to_timeout(minute: 1)
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: args} = job) do
+  def perform(%Oban.Job{args: args, meta: meta}) do
     %{"identifier" => identifier, "timer_id" => timer_id, "at" => at, "payload" => payload} = args
-    params = %{timerId: timer_id, at: at, payload: JSON.decode!(payload)}
 
-    case Extensions.request(identifier, "timer/fired", params, @answer_timeout) do
-      {:ok, _result} ->
-        :ok
-
-      {:error, reason} ->
-        if job.attempt >= job.max_attempts do
-          Logger.warning(
-            "Dropped timer #{timer_id} of Extension #{identifier}: it was not answered in an hour"
-          )
-        end
-
-        {:error, reason}
+    if Map.get(meta, "snoozed", 0) < @deliveries do
+      params = %{timerId: timer_id, at: at, payload: JSON.decode!(payload)}
+      deliver(identifier, timer_id, params)
+      {:snooze, @seconds_between_deliveries}
+    else
+      Logger.warning(
+        "Dropped timer #{timer_id} of Extension #{identifier}: it was not answered in an hour"
+      )
     end
   end
 
-  @impl Oban.Worker
-  def backoff(_job), do: 60
+  defp deliver(identifier, timer_id, params) do
+    Extensions.request_in_background(identifier, "timer/fired", params, @answer_timeout, fn
+      {:ok, _result} -> Timers.cancel(identifier, timer_id)
+      {:error, _reason} -> :ok
+    end)
+  end
 end

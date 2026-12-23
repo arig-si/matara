@@ -11,25 +11,28 @@ defmodule Matara.Extensions.Workers.FireTimerTest do
   alias Matara.Extensions.Workers.FireTimer
   alias MataraWeb.ScriptedExtension
 
-  @identifier "com.example.alarm"
-  @args %{
-    identifier: @identifier,
-    timer_id: "tmr_01kd5qrfm4f8ksy2ay7x1c9v3h",
-    at: "2026-12-23T15:20:00Z",
-    payload: ~s({"workbenchId":"wb_1"})
-  }
+  @first "com.example.alarm"
+  @second "com.example.other"
 
-  defp connected(_context) do
+  setup do
     url = ScriptedExtension.start!()
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
-    {:ok, _registered} = Extensions.register(owner, @identifier, %{"websocket_url" => url})
+
+    for identifier <- [@first, @second] do
+      {:ok, _registered} = Extensions.register(owner, identifier, %{"websocket_url" => url})
+    end
+
     Extensions.subscribe_to_faults()
     start_supervised!({ExtensionsSupervisor, callers: [self()]})
-    assert_receive {:extension_connected, socket}, 2_000
-    assert_receive {:from_matara, ^socket, %{"method" => "initialize"} = request}, 2_000
-    ScriptedExtension.answer_initialize(socket, request)
+    sockets = Map.new([initialized(), initialized()])
     assert_healthy()
-    %{socket: socket}
+    %{socket: sockets[@first], other: sockets[@second]}
+  end
+
+  defp initialized do
+    assert_receive {:from_matara, socket, %{"method" => "initialize"} = request}, 2_000
+    ScriptedExtension.answer_initialize(socket, request)
+    {request["params"]["extension"]["identifier"], socket}
   end
 
   defp assert_healthy do
@@ -37,58 +40,115 @@ defmodule Matara.Extensions.Workers.FireTimerTest do
     if faults != [], do: assert_healthy()
   end
 
-  defp answer_fired(socket, answer) do
-    task = Task.async(fn -> perform_job(FireTimer, @args) end)
+  defp call(socket, method, params) do
+    id = System.unique_integer([:positive])
+    message = %{"jsonrpc" => "2.0", "id" => id, "method" => method, "params" => params}
+    ScriptedExtension.push(socket, message)
+    assert_receive {:from_matara, ^socket, %{"id" => ^id} = answer}, 2_000
+    answer
+  end
+
+  defp create!(socket, payload \\ %{}) do
+    params = %{"at" => "2000-01-01T12:00:00Z", "payload" => payload}
+    %{"result" => %{"timerId" => timer_id}} = call(socket, "timer/create", params)
+    timer_id
+  end
+
+  defp run_due_timers, do: Oban.drain_queue(queue: :default, with_scheduled: true)
+
+  defp fired(socket) do
     assert_receive {:from_matara, ^socket, %{"method" => "timer/fired"} = request}, 2_000
+    request
+  end
+
+  defp answer(socket, request, answer) do
     message = Map.merge(%{"jsonrpc" => "2.0", "id" => request["id"]}, answer)
     ScriptedExtension.push(socket, message)
-    {request["params"], Task.await(task)}
   end
 
-  describe "with the Extension connected" do
-    setup :connected
+  defp state, do: Matara.Repo.one!(Oban.Job).state
 
-    test "sends timer/fired with the payload as it was", %{socket: socket} do
-      assert {params, :ok} = answer_fired(socket, %{"result" => %{}})
-
-      assert params == %{
-               "timerId" => @args.timer_id,
-               "at" => @args.at,
-               "payload" => %{"workbenchId" => "wb_1"}
-             }
-    end
-
-    test "fails on an error answer, to be sent again", %{socket: socket} do
-      error = %{"error" => %{"code" => -32_603, "message" => "Internal error"}}
-
-      assert {_params, {:error, %JSONRPC.Error{code: -32_603}}} = answer_fired(socket, error)
-    end
-
-    test "takes timer/create from the Extension", %{socket: socket} do
-      ScriptedExtension.push(socket, %{
-        "jsonrpc" => "2.0",
-        "id" => 7,
-        "method" => "timer/create",
-        "params" => %{"at" => "2099-01-01T12:00:00Z", "payload" => %{}}
-      })
-
-      assert_receive {:from_matara, ^socket, %{"id" => 7, "result" => result}}, 2_000
-      assert %{"timerId" => "tmr_" <> _} = result
+  defp assert_state(expected, tries \\ 100) do
+    cond do
+      state() == expected -> :ok
+      tries == 0 -> assert state() == expected
+      true -> Process.sleep(10) && assert_state(expected, tries - 1)
     end
   end
 
-  test "is sent again each minute for an hour, then dropped and logged" do
-    assert FireTimer.new(@args).changes.max_attempts == 61
-    assert FireTimer.backoff(%Oban.Job{attempt: 30}) == 60
+  test "sends timer/fired to its creator only, until a result ends it", ctx do
+    timer_id = create!(ctx.socket, %{"workbenchId" => "wb_1"})
 
-    early = capture_log(fn -> perform_job(FireTimer, @args, attempt: 60) end)
-    refute early =~ @args.timer_id
+    run_due_timers()
+    request = fired(ctx.socket)
 
-    last =
-      capture_log(fn ->
-        assert perform_job(FireTimer, @args, attempt: 61) == {:error, :not_connected}
-      end)
+    assert request["params"] == %{
+             "timerId" => timer_id,
+             "at" => "2000-01-01T12:00:00Z",
+             "payload" => %{"workbenchId" => "wb_1"}
+           }
 
-    assert last =~ "Dropped timer #{@args.timer_id} of Extension #{@identifier}"
+    other = ctx.other
+    refute_receive {:from_matara, ^other, %{"method" => "timer/fired"}}, 100
+
+    answer(ctx.socket, request, %{"result" => %{}})
+    assert_state("cancelled")
+  end
+
+  test "sends a timer again that was not answered or got an error", %{socket: socket} do
+    timer_id = create!(socket)
+
+    run_due_timers()
+    fired(socket)
+    assert state() == "scheduled"
+
+    run_due_timers()
+    error = %{"error" => %{"code" => -32_603, "message" => "Internal error"}}
+    answer(socket, fired(socket), error)
+
+    run_due_timers()
+    last = fired(socket)
+    assert last["params"]["timerId"] == timer_id
+
+    answer(socket, last, %{"result" => %{}})
+    assert_state("cancelled")
+  end
+
+  test "cancels a timer over the connection, also while it is being sent again", ctx do
+    timer_id = create!(ctx.socket)
+    run_due_timers()
+    fired(ctx.socket)
+
+    assert %{"error" => %{"code" => -32_013}} =
+             call(ctx.other, "timer/cancel", %{"timerId" => timer_id})
+
+    assert %{"result" => %{}} = call(ctx.socket, "timer/cancel", %{"timerId" => timer_id})
+    assert state() == "cancelled"
+  end
+
+  test "drops and logs a timer not answered in an hour", %{socket: socket} do
+    timer_id = create!(socket)
+    Matara.Repo.update_all(Oban.Job, set: [meta: %{"snoozed" => 60}])
+
+    run_due_timers()
+    fired(socket)
+    assert state() == "scheduled"
+
+    log = capture_log(fn -> run_due_timers() end)
+
+    assert log =~ "Dropped timer #{timer_id} of Extension #{@first}"
+    assert state() == "completed"
+    refute_receive {:from_matara, ^socket, %{"method" => "timer/fired"}}, 100
+  end
+
+  test "keeps a timer whose Extension is not connected for the next minute" do
+    args = %{
+      identifier: "com.example.gone",
+      timer_id: "tmr_01kd5qrfm4f8ksy2ay7x1c9v3h",
+      at: "2000-01-01T12:00:00Z",
+      payload: "{}"
+    }
+
+    assert perform_job(FireTimer, args) == {:snooze, 60}
   end
 end

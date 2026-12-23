@@ -9,9 +9,21 @@ defmodule Matara.Extensions.TimersTest do
   alias Matara.Extensions.Workers.FireTimer
 
   @identifier "com.example.timers"
-  @other "com.example.other"
+  @other "com.example.timers-other"
   @unknown {:error, -32_013, "Unknown timer"}
   @invalid {:error, -32_602, "Invalid params"}
+
+  setup do
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    register(owner, @identifier)
+    register(owner, @other)
+    %{owner: owner}
+  end
+
+  defp register(owner, identifier) do
+    {:ok, _registered} =
+      Extensions.register(owner, identifier, %{"websocket_url" => "ws://timers.example/matara"})
+  end
 
   defp create(params, identifier \\ @identifier),
     do: Timers.handle_request(identifier, "timer/create", params)
@@ -53,6 +65,9 @@ defmodule Matara.Extensions.TimersTest do
     test "refuses params that do not fit" do
       at = "2099-01-01T12:00:00Z"
 
+      too_large = %{"a" => String.duplicate("x", 16_385 - byte_size(~s({"a":""})))}
+      assert byte_size(JSON.encode!(too_large)) == 16_385
+
       for params <- [
             nil,
             %{"at" => at},
@@ -61,7 +76,7 @@ defmodule Matara.Extensions.TimersTest do
             %{"at" => "in 50 minutes", "payload" => %{}},
             %{"at" => "2099-01-01T12:00:00+02:00", "payload" => %{}},
             %{"at" => "2099-01-01T12:00:00", "payload" => %{}},
-            %{"at" => at, "payload" => %{"a" => String.duplicate("x", 16_384)}}
+            %{"at" => at, "payload" => too_large}
           ] do
         assert create(params) == @invalid
       end
@@ -108,12 +123,13 @@ defmodule Matara.Extensions.TimersTest do
     end
   end
 
-  test "deleting an Extension drops its timers and no other's" do
-    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+  test "answers Unknown timer to an ID that is not a timer's" do
+    for timer_id <- ["", "tmr_", "wb_01kd5qrfm4f8ksy2ay7x1c9v3h", "tmr_" <> <<0>>, <<0>>] do
+      assert cancel(timer_id) == @unknown
+    end
+  end
 
-    {:ok, _registered} =
-      Extensions.register(owner, @identifier, %{"websocket_url" => "ws://timers.example/matara"})
-
+  test "deleting an Extension drops its timers and no other's", %{owner: owner} do
     create!()
     create!(@other)
 
@@ -121,6 +137,11 @@ defmodule Matara.Extensions.TimersTest do
              Extensions.delete_extension(owner, Extensions.get_extension!(owner, @identifier))
 
     assert [%{args: %{"identifier" => @other}}] = all_enqueued(worker: FireTimer)
+    assert states() == ["cancelled", "scheduled"]
+
+    assert {:error, -32_603, "Internal error"} =
+             create(%{"at" => "2099-01-01T12:00:00Z", "payload" => %{}})
+
     assert states() == ["cancelled", "scheduled"]
   end
 end

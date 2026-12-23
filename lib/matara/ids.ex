@@ -28,6 +28,7 @@ defmodule Matara.Ids do
   def parse_ask_id(value), do: parse(value, ask_prefix())
   def parse_blocker_id(value), do: parse(value, blocker_prefix())
   def parse_workbench_provider_id(value), do: parse(value, workbench_provider_prefix())
+  def parse_timer_id(value), do: parse(value, timer_prefix())
   def parse_workbench_id(value), do: parse(value, workbench_prefix())
 
   def floor_id_format, do: ~r/\Aflr_[0-7][0-9a-hjkmnp-tv-z]{25}\z/
