@@ -56,6 +56,7 @@ Version 1 defines these methods:
 | [`workbench/changed`](#workbenchcreate) | notification | provider |
 | [`workbench/list`](#workbenchlist) | request | server |
 | [`workbench/destroy`](#workbenchdestroy) | request | server |
+| [`workbench/exec`](#workbenchexec) | request | server |
 | [`agent/start`](#agentstart) | request | server |
 | [`agent/attach`](#agentattach) | request | server |
 | [`agent/stop`](#agentstop) | request | server |
@@ -234,6 +235,38 @@ A destroyed Workbench leaves the list.
 
 `workbench/destroy` succeeds for a Workbench the provider doesn't know.
 
+### `workbench/exec`
+
+| | |
+| --- | --- |
+| Direction | server to provider |
+| Params | `workbenchId`: string; `command`: list of strings; `stdin`: string, optional; `env`: object of strings, optional; `timeoutMs`: integer, 1 to 3,600,000 |
+| Result | `exitCode`: integer; `stdout`, `stderr`: strings; `truncated`: boolean |
+| Errors | "Unknown Workbench", "Command timed out", "Invalid params" |
+
+The server asks the provider to run a command in a ready Workbench:
+
+```json
+{"jsonrpc":"2.0","id":12,"method":"workbench/exec","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
+  "command":["sh","-s"],
+  "stdin":"set -e\napt-get install -y ripgrep\n",
+  "env":{"DEBIAN_FRONTEND":"noninteractive"},
+  "timeoutMs":600000}}
+{"jsonrpc":"2.0","id":12,"result":{"exitCode":0,"stdout":"…","stderr":"","truncated":false}}
+```
+
+Rules:
+
+- The provider answers when the command has ended. A non-zero `exitCode` is a result, not an error.
+- The command runs as the same user, with the same home and in the same folder as the agent, so what it leaves on disk is what the agent finds.
+- `stdout` and `stderr` each keep their last 1,000,000 bytes; `truncated` says that something was cut.
+- A provider replaces bytes that are not UTF-8 with U+FFFD.
+- When the answer would exceed the size limit of a message, a provider cuts more from the start of `stdout` and `stderr`, and `truncated` is `true`.
+- After `timeoutMs` the provider ends the command and answers "Command timed out".
+- If the connection closes before the answer, the answer is lost: the server cannot tell whether the command finished.
+- A provider MUST NOT log `stdin` or `env`.
+
 ## Agents
 
 An agent is one running instance of a Harness.
@@ -389,7 +422,7 @@ After connecting and `initialize` again, the server sends:
 ## Not in the protocol
 
 - Harnesses in offers
-- Reading or writing files or running commands in a Workbench
+- Reading or writing files in a Workbench
 - Model credentials
 
 ## Errors
@@ -405,9 +438,10 @@ After connecting and `initialize` again, the server sends:
 | `-32001` | Unknown offer | `workbench/create` named an offer the provider does not have. |
 | `-32002` | No capacity | `workbench/create` named an offer with no capacity left. |
 | `-32003` | Unsupported Harness | `agent/start` named a Harness the provider cannot supply. |
-| `-32004` | Unknown Workbench | `agent/start`, `agent/stop` or `agent/attach` named a Workbench the provider does not know. |
+| `-32004` | Unknown Workbench | `workbench/exec`, `agent/start`, `agent/stop` or `agent/attach` named a Workbench the provider does not know. |
 | `-32005` | Unknown agent | `agent/attach` named a Workbench whose agent no longer exists. |
 | `-32006` | Messages gone | `agent/attach` needs a message the provider no longer keeps. |
+| `-32007` | Command timed out | The command of a `workbench/exec` ran longer than its `timeoutMs`. |
 
 An error does not close the connection, except "Unsupported protocol version".
 
