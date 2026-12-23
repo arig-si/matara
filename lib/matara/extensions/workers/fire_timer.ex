@@ -7,7 +7,7 @@ defmodule Matara.Extensions.Workers.FireTimer do
 
   require Logger
 
-  @answer_timeout to_timeout(second: 10)
+  @answer_timeout to_timeout(minute: 1)
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args} = job) do
