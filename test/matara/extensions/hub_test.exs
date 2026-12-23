@@ -18,6 +18,7 @@ defmodule Matara.Extensions.HubTest do
     hub = :"extensions_#{System.unique_integer([:positive])}"
     Extensions.subscribe_to_faults(hub)
     start_supervised!({Hub, name: hub, callers: [self()], timings: @timings})
+    assert_receive {:extension_faults, []}
 
     %{
       hub: hub,
