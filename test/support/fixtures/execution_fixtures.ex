@@ -149,10 +149,10 @@ defmodule Matara.ExecutionFixtures do
       ScriptedWorkbenchProvider.connect!(ctx.port, ctx.token,
         offers: [offer("general", %{}, 1)],
         owner: agent,
+        agent: agent,
         script: Map.merge(script_defaults(agent, opts), Keyword.get(opts, :script, %{}))
       )
 
-    ScriptedAgent.attach(agent, provider)
     assert_receive {:workbench_provider, _, {:offers, _}}
     provider
   end

@@ -60,6 +60,7 @@ defmodule Matara.Execution.AgentTest do
     WorkFixtures.cancel_work_item(member, id, %{})
     Matara.WorkSubscribers.run(Matara.WorkSubscribers.all(ctx.options))
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
+    assert_receive {:execution_work_item, ^id, {:workbench_destroyed, ^wb}}, 3_000
 
     assert [] = blockers(ctx, id)
     assert {:ok, []} = Execution.list_workbenches(@owner)
