@@ -86,6 +86,9 @@ defmodule Matara.Execution.ExtensionRequestsTest do
     assert exec(%{"workbenchId" => record(ctx, :creating), "command" => ["true"]}) ==
              @unavailable
 
+    assert exec(%{"workbenchId" => record(ctx, :failed), "command" => ["true"]}) ==
+             @unavailable
+
     assert exec(%{"workbenchId" => record(ctx), "command" => ["true"]}) == @unavailable
   end
 

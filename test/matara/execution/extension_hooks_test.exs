@@ -23,8 +23,8 @@ defmodule Matara.Execution.ExtensionHooksTest do
   @alpha "com.example.alpha"
   @beta "com.example.beta"
 
-  setup do
-    setup_execution()
+  setup tags do
+    setup_execution(timings: Map.get(tags, :timings, []))
   end
 
   defp owner, do: Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
@@ -102,6 +102,26 @@ defmodule Matara.Execution.ExtensionHooksTest do
         "error" => %{"code" => -32_603, "message" => message}
       })
 
+  defp destroyed(socket, wb),
+    do:
+      assert_receive(
+        {:from_matara, ^socket,
+         %{"method" => "workbench/destroyed", "params" => %{"workbenchId" => ^wb}}},
+        3_000
+      )
+
+  defp assert_no_tasks(ctx, tries \\ 100) do
+    case Task.Supervisor.children(ctx.options.tasks) do
+      [] ->
+        :ok
+
+      _running ->
+        if tries == 0, do: flunk("a task is still running")
+        Process.sleep(10)
+        assert_no_tasks(ctx, tries - 1)
+    end
+  end
+
   defp ready(provider, wb),
     do:
       ScriptedWorkbenchProvider.notify(provider, "workbench/changed", %{
@@ -134,7 +154,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
              "configuration" => %{"repositories" => ["a/b"]}
            } = first["params"]
 
-    refute_received {:from_matara, ^alpha, %{"method" => "workbench/prepare"}}
+    refute_receive {:from_matara, ^alpha, %{"method" => "workbench/prepare"}}, 100
     refute_received {:from_matara, "workbench/exec", _}
     succeed(beta, first)
 
@@ -169,7 +189,7 @@ defmodule Matara.Execution.ExtensionHooksTest do
   end
 
   test "a failed Extension stops the chain and blocks the Work Item", ctx do
-    alpha = extension(@alpha)
+    alpha = extension(@alpha, %{"events" => ["workbench/destroyed"]})
     beta = extension(@beta)
     %{id: id, wb: wb} = place(healthy(ctx, 2), setup: "true\n")
 
@@ -182,16 +202,32 @@ defmodule Matara.Execution.ExtensionHooksTest do
 
     detail = "Setup failed at Extension #{@alpha}: no token"
     assert [%{detail: ^detail}] = blockers(ctx, id)
+    destroyed(alpha, wb)
+  end
+
+  @tag timings: [prepare: 500]
+  test "an Extension that never answers blocks the Work Item and is no longer waited for", ctx do
+    alpha = extension(@alpha)
+    %{id: id, wb: wb} = place(healthy(ctx, 1))
+    prepare_of(alpha, wb)
+
+    assert_receive {:execution_work_item, ^id, {:blocker_raised, "setup_failed"}}, 3_000
+    detail = "Setup failed at Extension #{@alpha}: no answer within 60 minutes"
+    assert [%{detail: ^detail}] = blockers(ctx, id)
+    assert_no_tasks(ctx)
   end
 
   test "an Extension that drops during Setup gets a new Workbench and no Blocker", ctx do
     alpha = extension(@alpha)
-    %{id: id, wb: wb, provider: provider} = place(healthy(ctx, 1))
+    beta = extension(@beta, %{"hooks" => [], "events" => ["workbench/destroyed"]})
+    %{id: id, wb: wb, provider: provider} = place(healthy(ctx, 2))
     prepare_of(alpha, wb)
 
     ScriptedExtension.disconnect(alpha)
 
     assert_receive {:from_matara, "workbench/destroy", %{"workbenchId" => ^wb}}, 3_000
+    destroyed(beta, wb)
+    assert_no_tasks(ctx)
     {socket, request} = await_initialize(@alpha)
     refute_receive {:from_matara, "workbench/create", _}, 200
 

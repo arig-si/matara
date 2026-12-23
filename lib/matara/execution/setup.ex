@@ -15,7 +15,7 @@ defmodule Matara.Execution.Setup do
   defmodule Step do
     @moduledoc false
     @enforce_keys [:name, :action]
-    defstruct [:name, :action]
+    defstruct [:name, :action, :task]
   end
 
   def steps(workbench, hub) do

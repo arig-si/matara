@@ -177,10 +177,9 @@ defmodule Matara.Execution.LlmWorker do
         %Data{request: {ref, kind}} = data
       ), do: answered(data, kind, {:error, :not_connected})
 
-  def handle_event(:state_timeout, :no_answer, _state, %Data{request: {ref, kind}} = data) do
-    Process.demonitor(ref, [:flush])
+  def handle_event(:state_timeout, :no_answer, _state, %Data{request: {_ref, kind}} = data) do
     request_finished(data, kind, :no_answer)
-    no_answer(%{data | request: nil}, kind)
+    no_answer(forget(data), kind)
   end
 
   def handle_event(:info, {ref, reply}, _state, %Data{tools: tools} = data)
@@ -209,6 +208,7 @@ defmodule Matara.Execution.LlmWorker do
     do: :keep_state_and_data
 
   def handle_event(:info, :workbench_provider_deleted, _state, data) do
+    stop_prepare(data)
     delete_workbench(data)
     {:stop, {:shutdown, :provider_deleted}}
   end
@@ -375,15 +375,15 @@ defmodule Matara.Execution.LlmWorker do
         )
       end)
 
-  defp go(:setting_up, %Data{steps: [%{action: {:prepare, identifier, params}} | _rest]} = data) do
+  defp go(
+         :setting_up,
+         %Data{steps: [%{action: {:prepare, identifier, params}} = step | rest]} = data
+       ) do
     %{tasks: tasks, extensions: hub} = data.options
+    task = Task.Supervisor.async_nolink(tasks, fn -> Setup.prepare(identifier, params, hub) end)
+    data = %{data | steps: [%{step | task: task.pid} | rest]}
 
-    issue(data, :prepare, fn ->
-      task =
-        Task.Supervisor.async_nolink(tasks, fn -> Setup.prepare(identifier, params, hub) end)
-
-      {:ok, task.ref}
-    end)
+    issue(data, :prepare, fn -> {:ok, task.ref} end)
   end
 
   defp go(:starting_agent, data),
@@ -1010,22 +1010,18 @@ defmodule Matara.Execution.LlmWorker do
   defp forget(%Data{request: nil} = data), do: data
 
   defp forget(%Data{request: {ref, _kind}} = data) do
+    stop_prepare(data)
     Process.demonitor(ref, [:flush])
     %{data | request: nil}
   end
 
-  defp close(data, action, actions \\ []) do
-    data = %{data | action: action}
+  defp stop_prepare(%Data{request: {_ref, :prepare}, steps: [%{task: pid} | _rest]} = data),
+    do: Task.Supervisor.terminate_child(data.options.tasks, pid)
 
-    case data.request do
-      nil ->
-        {:next_state, :closing, data, actions}
+  defp stop_prepare(_data), do: :ok
 
-      {ref, _kind} ->
-        Process.demonitor(ref, [:flush])
-        {:next_state, :closing, %{data | request: nil}, actions}
-    end
-  end
+  defp close(data, action, actions \\ []),
+    do: {:next_state, :closing, forget(%{data | action: action}), actions}
 
   defp close_cleared(data), do: %{data | attempts: 0, delay: data.options.timings.wake_retry}
 
