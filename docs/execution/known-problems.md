@@ -64,7 +64,11 @@ A *Station* still has Profiles beside `worker`, and the Runtime with the old run
 
 ## Not carried over from the old run path
 
-The *Transcript*, *Heartbeats*, *Approval Requests*, setup scripts, Skills and Extensions. A *Work Item* run by Execution shows no *Transcript*.
+The *Transcript*, *Heartbeats*, *Approval Requests*, Skills and Extensions. A *Work Item* run by Execution shows no *Transcript*.
+
+## A Setup cut off by a restart or a lost connection starts over
+
+A Setup in flight when Matara restarts or the connection to the *Workbench Provider* drops starts over on a new *Workbench*. The command is not rejoined and its result is lost, so a long setup script runs again from the start.
 
 ## One Matara node is assumed
 

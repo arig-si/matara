@@ -13,6 +13,9 @@ The software an agent runs, such as Ducktory, Claude Code or Codex.
 **LLM Worker**:
 A *Worker* that does its work through an agent.
 
+**Setup**:
+What happens to a new *Workbench* between its *Workbench Provider* reporting it ready and its agent starting.
+
 **Turn**:
 One prompt to the agent and everything it does until it stops. An agent's *Turns* are counted from 1, and a restarted agent counts from 1 again.
 

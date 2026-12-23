@@ -8,6 +8,7 @@ defmodule Matara.Execution.TreeConfig do
       :wake_retry,
       :create,
       :list,
+      :setup,
       :start_agent,
       :attach,
       :stop_agent,
