@@ -4,6 +4,10 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+
+- End the open Work Items below an accepted Work Item (#000)
+
 ### Added
 
 - Run Work Items on Workbenches that providers offer (#440)

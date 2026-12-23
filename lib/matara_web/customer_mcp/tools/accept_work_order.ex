@@ -1,5 +1,5 @@
 defmodule MataraWeb.CustomerMcp.Tools.AcceptWorkOrder do
-  @moduledoc "Accept the current delivery of a Work Order in in_review. Returns the Work Order."
+  @moduledoc "Accept the current delivery of a Work Order in in_review. Open descendants that returned a result are accepted, the rest cancelled. Returns the Work Order."
 
   use Anubis.Server.Component, type: :tool
 

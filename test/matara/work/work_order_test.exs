@@ -867,6 +867,79 @@ defmodule Matara.Work.WorkOrderTest do
     end
   end
 
+  describe "accept_work_item/2 with Work Items below" do
+    setup :children_tree
+
+    setup ctx do
+      {work_order, a} = add_child(ctx.work_order, ctx.root, %{budget_nano: 30})
+      {work_order, b} = add_child(work_order, ctx.root, %{budget_nano: 30})
+      {work_order, a1} = add_child(work_order, a.id, %{budget_nano: 10})
+      {work_order, a2} = add_child(work_order, a.id, %{budget_nano: 10})
+
+      %{work_order: work_order, a: a.id, b: b.id, a1: a1.id, a2: a2.id}
+    end
+
+    test "accepts those that returned a result and cancels the rest", ctx do
+      {root, a, b, a1, a2} = {ctx.root, ctx.a, ctx.b, ctx.a1, ctx.a2}
+      user_id = ctx.user_id
+
+      work_order =
+        ctx.work_order
+        |> put_state(root, :in_review)
+        |> put_state(a, :in_review)
+        |> put_state(b, :pushed_back)
+        |> put_state(a2, :in_work)
+
+      assert {:ok, events, work_order} =
+               act(work_order, :accept_work_item, %{
+                 work_item_id: root,
+                 accepted_by_user_id: user_id
+               })
+
+      assert [
+               %WorkItemAccepted{work_item_id: ^root},
+               %WorkItemAccepted{work_item_id: ^a, accepted_by_user_id: ^user_id},
+               %WorkItemCancelled{work_item_id: ^a1},
+               %WorkItemCancelled{work_item_id: ^a2},
+               %WorkItemCancelled{work_item_id: ^b}
+             ] = events
+
+      for event <- Enum.drop(events, 2) do
+        assert %WorkItemCancelled{
+                 cancelled_with: ^root,
+                 reason_text_id: nil,
+                 cancelled_by_user_id: ^user_id
+               } = event
+      end
+
+      for id <- [root, a], do: assert(%{state: :accepted} = work_order.work_items[id])
+      for id <- [a1, a2, b], do: assert(%{state: :cancelled} = work_order.work_items[id])
+    end
+
+    test "accepts a returned grandchild and leaves ended Work Items alone", ctx do
+      {a, a1, a2} = {ctx.a, ctx.a1, ctx.a2}
+
+      work_order =
+        ctx.work_order
+        |> put_state(a, :in_review)
+        |> put_state(a1, :in_review)
+        |> put_state(a2, :cancelled)
+
+      assert {:ok, events, work_order} =
+               act(work_order, :accept_work_item, %{work_item_id: a, accepted_by_user_id: nil})
+
+      station_id = ctx.station_id
+
+      assert [
+               %WorkItemAccepted{work_item_id: ^a, accepted_by_station_id: ^station_id},
+               %WorkItemAccepted{work_item_id: ^a1, accepted_by_station_id: ^station_id}
+             ] = events
+
+      assert %{state: :in_handoff} = work_order.work_items[ctx.root]
+      assert %{state: :in_handoff} = work_order.work_items[ctx.b]
+    end
+  end
+
   describe "cancel_work_item/2" do
     setup :children_tree
 
@@ -1546,6 +1619,20 @@ defmodule Matara.Work.WorkOrderTest do
       assert %{state: :closed, close_reason: :accepted} = work_order.asks[first]
       assert %{state: :answered} = work_order.asks[answered]
       assert %{state: :open} = work_order.asks[on_root]
+    end
+
+    test "accepting closes the open Asks of the Work Items it ends below", ctx do
+      {work_order, on_child} = add_ask(ctx.work_order, ctx.child, :customer)
+      work_order = put_state(work_order, ctx.root, :in_review)
+      {root, child} = {ctx.root, ctx.child}
+
+      assert {:ok,
+              [
+                %WorkItemAccepted{work_item_id: ^root},
+                %WorkItemCancelled{work_item_id: ^child},
+                %AskClosed{ask_id: ^on_child, work_item_id: ^child, reason: :cancelled}
+              ], _} =
+               act(work_order, :accept_work_item, %{work_item_id: root, accepted_by_user_id: nil})
     end
 
     test "cancelling closes the open Asks of every Work Item it cancels", ctx do
