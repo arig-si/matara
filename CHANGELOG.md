@@ -6,7 +6,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Changed
 
-- Run a Station's setup script in the Workbench before the agent starts (#PR)
+- Run a Station's setup script in the Workbench before the agent starts (#448)
 - Give Floors and Revisions typed IDs (#446)
 - End the open Work Items below an accepted Work Item (#444)
 
