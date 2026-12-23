@@ -10,8 +10,7 @@ defmodule MataraWeb.CustomerMcp.Tools.CreateWorkOrder do
   schema do
     field :floor_id, :string,
       required: true,
-      format: "uuid",
-      description: "Floor UUID from list_floors.data[].id."
+      description: "Floor id (flr_...) from list_floors.data[].id."
 
     field :title, :string,
       required: true,
@@ -28,8 +27,8 @@ defmodule MataraWeb.CustomerMcp.Tools.CreateWorkOrder do
       description: "Positive budget in nanodollars (1 USD is 1 billion)."
 
     field :revision_id, :string,
-      format: "uuid",
-      description: "UUID of a Revision on this Floor. Defaults to the Floor default Revision."
+      description:
+        "Id (rev_...) of a Revision on this Floor. Defaults to the Floor default Revision."
 
     field :profile, :string,
       regex: ~r/^[a-z][a-z0-9-]{0,63}$/,

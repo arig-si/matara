@@ -6,18 +6,19 @@ defmodule Matara.Floors.Floor do
   import Ecto.Changeset
   import Matara.Configuration
 
+  alias Matara.Ids
   alias Matara.Text
+  alias Matara.TypedId
 
+  @primary_key {:id, TypedId, prefix: Ids.floor_prefix(), read_after_writes: true}
   schema "floors" do
     field :name, :string
     field :top_group_name, :string
     field :deleted_at, :utc_datetime_usec
-    field :default_revision_id, Ecto.UUID
+    field :default_revision_id, TypedId, prefix: Ids.revision_prefix()
   end
 
-  @uuid %Schema{type: :string, format: :uuid}
-
-  open_api_property(key: :id, schema: @uuid)
+  open_api_property(key: :id, schema: id(Ids.floor_prefix()))
   open_api_property(key: :name, schema: %Schema{type: :string, minLength: 1, maxLength: 200})
 
   open_api_property(
@@ -30,7 +31,7 @@ defmodule Matara.Floors.Floor do
     }
   )
 
-  open_api_property(key: :default_revision_id, schema: @uuid)
+  open_api_property(key: :default_revision_id, schema: id(Ids.revision_prefix()))
 
   open_api_schema(
     title: "Floor",

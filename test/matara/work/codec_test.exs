@@ -35,8 +35,8 @@ defmodule Matara.Work.CodecTest do
       {"work_order.created",
        %WorkOrderCreated{
          work_order_id: work_order_id,
-         floor_id: Ecto.UUID.generate(),
-         revision_id: Ecto.UUID.generate(),
+         floor_id: Ids.new_floor_id(),
+         revision_id: Ids.new_revision_id(),
          customer_id: nil,
          due_on: ~D[2026-12-31]
        }},
@@ -235,6 +235,19 @@ defmodule Matara.Work.CodecTest do
       assert %EventData{event_type: ^type} = data = Codec.encode(event)
       assert Codec.decode(stored(data)) == event
     end
+  end
+
+  test "loads an event stored with plain Floor and Revision UUIDs" do
+    floor_id = Ids.new_floor_id()
+    revision_id = Ids.new_revision_id()
+
+    stored = %RecordedEvent{
+      event_type: "work_order.created",
+      data: %{"floor_id" => TypeID.uuid(floor_id), "revision_id" => TypeID.uuid(revision_id)}
+    }
+
+    assert %WorkOrderCreated{floor_id: ^floor_id, revision_id: ^revision_id} =
+             Codec.decode(stored)
   end
 
   test "stores ids as TypeID strings" do

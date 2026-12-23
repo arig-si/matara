@@ -6,10 +6,11 @@ defmodule Matara.Work.WorkOrder.Params do
 
   alias Matara.Ids
   alias Matara.Input
+  alias Matara.TypedId
 
   @submit_work_order %{
-    floor_id: Ecto.UUID,
-    revision_id: Ecto.UUID,
+    floor_id: Ecto.ParameterizedType.init(TypedId, prefix: Ids.floor_prefix()),
+    revision_id: Ecto.ParameterizedType.init(TypedId, prefix: Ids.revision_prefix()),
     customer_id: Ecto.UUID,
     customer_email: :string,
     due_on: :date,

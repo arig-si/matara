@@ -5,6 +5,7 @@ defmodule MataraWeb.Rest.FileOperations do
     only: [data_schema: 1, id: 0, object: 1, text: 0]
 
   alias MataraWeb.Rest.Operations
+  alias MataraWeb.Rest.Schemas
   alias OpenApiSpex.Header
   alias OpenApiSpex.Operation
   alias OpenApiSpex.Schema
@@ -16,8 +17,8 @@ defmodule MataraWeb.Rest.FileOperations do
     409 => "Conflict"
   }
 
-  def floor_id, do: Operations.path_parameter(:id, id(), "Floor ID")
-  def revision_id, do: Operations.path_parameter(:id, id(), "Revision ID")
+  def floor_id, do: Operations.path_parameter(:id, Schemas.floor_id(), "Floor ID")
+  def revision_id, do: Operations.path_parameter(:id, Schemas.revision_id(), "Revision ID")
 
   def page(action, parameters, metadata, cursor) do
     response = Operations.json_response("OK", Operations.page_schema(metadata, cursor))

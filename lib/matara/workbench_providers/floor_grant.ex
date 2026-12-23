@@ -5,10 +5,11 @@ defmodule Matara.WorkbenchProviders.FloorGrant do
   import Ecto.Changeset
 
   alias Matara.Ids
+  alias Matara.TypedId
 
   schema "wp_floor_grants" do
     field :workbench_provider_id, TypeID, prefix: Ids.workbench_provider_prefix(), type: :uuid
-    field :floor_id, Ecto.UUID
+    field :floor_id, TypedId, prefix: Ids.floor_prefix()
 
     timestamps(type: :utc_datetime)
   end

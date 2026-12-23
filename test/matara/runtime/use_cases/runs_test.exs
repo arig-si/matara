@@ -513,7 +513,7 @@ defmodule Matara.Runtime.UseCases.RunsTest do
     end
 
     test "lists the Runs only of a Floor that exists" do
-      assert {:error, :not_found} = Runtime.list_runs(Scope.system(), Ecto.UUID.generate(), %{})
+      assert {:error, :not_found} = Runtime.list_runs(Scope.system(), Ids.new_floor_id(), %{})
     end
 
     test "a paused Work Item holds only its own runner", ctx do

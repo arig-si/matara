@@ -51,20 +51,28 @@ defmodule MataraWeb.Rest.V1.RevisionController do
         ExtensionReferenceStatusResponse
       )
 
-  def open_api_operation(:index), do: Operations.page(:list_revisions, "Revision", [:id])
+  def open_api_operation(:index),
+    do:
+      Operations.page(
+        :list_revisions,
+        "Revision",
+        [id: Schemas.floor_id()],
+        [],
+        Schemas.revision_id()
+      )
 
   def open_api_operation(:update) do
     Operations.write(
       :update_revision,
       "Revision",
-      [:id],
+      [id: Schemas.revision_id()],
       Schemas.object(Map.take(RevisionResponse.schema().properties, @settings), []),
       description: "Updates settings on an editable Revision. Runtime is replaced whole."
     )
   end
 
   def open_api_operation(:fork) do
-    Operations.write(:fork_revision, "Revision", [:id], nil,
+    Operations.write(:fork_revision, "Revision", [id: Schemas.revision_id()], nil,
       status: 201,
       description: "Copies configuration into the next editable Revision of the Floor."
     )
@@ -72,7 +80,8 @@ defmodule MataraWeb.Rest.V1.RevisionController do
 
   def open_api_operation(:secret_references) do
     parameters =
-      Operations.path_parameters([:id]) ++ Operations.pagination_parameters(Schemas.key())
+      Operations.path_parameters(id: Schemas.revision_id()) ++
+        Operations.pagination_parameters(Schemas.key())
 
     response = Operations.page_schema(ref("SecretReferenceStatus"), Schemas.key())
     Operations.build(:list_secret_references, parameters, response, 200, nil)
@@ -80,7 +89,7 @@ defmodule MataraWeb.Rest.V1.RevisionController do
 
   def open_api_operation(:extension_references) do
     params =
-      Operations.path_parameters([:id]) ++
+      Operations.path_parameters(id: Schemas.revision_id()) ++
         Operations.pagination_parameters(ref("ExtensionIdentifier"))
 
     %{

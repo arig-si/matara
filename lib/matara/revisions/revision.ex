@@ -6,8 +6,13 @@ defmodule Matara.Revisions.Revision do
   import Ecto.Changeset
   import Matara.Configuration
 
+  alias Matara.Ids
+  alias Matara.TypedId
+
+  @primary_key {:id, TypedId, prefix: Ids.revision_prefix(), read_after_writes: true}
   schema "revisions" do
-    belongs_to :floor, Matara.Floors.Floor
+    field :floor_id, TypedId, prefix: Ids.floor_prefix()
+    belongs_to :floor, Matara.Floors.Floor, define_field: false
     field :number, :integer
     field :frozen, :boolean, default: false
     field :runtime, :map, default: %{}
@@ -19,8 +24,8 @@ defmodule Matara.Revisions.Revision do
     has_many :skills, Matara.Revisions.Skill, preload_order: [:name]
   end
 
-  open_api_property(key: :id, schema: uuid())
-  open_api_property(key: :floor_id, schema: uuid())
+  open_api_property(key: :id, schema: id(Ids.revision_prefix()))
+  open_api_property(key: :floor_id, schema: id(Ids.floor_prefix()))
   open_api_property(key: :number, schema: integer(1))
   open_api_property(key: :frozen, schema: boolean())
   open_api_property(key: :runtime, schema: configuration_object())

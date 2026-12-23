@@ -9,7 +9,7 @@ defmodule MataraWeb.CustomerMcp.Tools.CreateWorkOrderTest do
     %{
       floor: floor,
       args: %{
-        "floor_id" => floor.id,
+        "floor_id" => to_string(floor.id),
         "title" => "Delivery",
         "request" => "Prepare the delivery.",
         "budget_nano" => 100
@@ -46,8 +46,8 @@ defmodule MataraWeb.CustomerMcp.Tools.CreateWorkOrderTest do
              }
            } = work_order
 
-    assert floor_id == floor.id
-    assert revision_id == floor.default_revision_id
+    assert floor_id == to_string(floor.id)
+    assert revision_id == to_string(floor.default_revision_id)
     assert customer_id == customer.subject_id
   end
 

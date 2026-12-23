@@ -28,7 +28,7 @@ defmodule MataraWeb.Rest.V1.WorkbenchProviderControllerTest do
 
   describe "create workbench_provider" do
     test "renders workbench_provider when data is valid", %{conn: conn} do
-      grants = [%{"floor_id" => floor_fixture().id}]
+      grants = [%{"floor_id" => to_string(floor_fixture().id)}]
       attrs = Map.put(@create_attrs, "floor_grants", grants)
 
       conn = post(conn, ~p"/rest/v1/workbench-providers", JSON.encode!(attrs))

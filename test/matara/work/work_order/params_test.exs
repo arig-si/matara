@@ -3,9 +3,10 @@ defmodule Matara.Work.WorkOrder.ParamsTest do
 
   import Matara.DataCase, only: [errors_on: 1]
 
+  alias Matara.Ids
   alias Matara.Work.WorkOrder.Params
 
-  @floor_id Ecto.UUID.generate()
+  @floor_id to_string(Ids.new_floor_id())
   @attrs %{
     "floor_id" => @floor_id,
     "title" => "Delivery",
@@ -19,7 +20,7 @@ defmodule Matara.Work.WorkOrder.ParamsTest do
 
       assert {:ok,
               %{
-                floor_id: @floor_id,
+                floor_id: floor_id,
                 revision_id: nil,
                 customer_id: nil,
                 customer_email: nil,
@@ -30,6 +31,8 @@ defmodule Matara.Work.WorkOrder.ParamsTest do
                 profile: nil,
                 budget_nano: 100
               }} = Params.submit_work_order(attrs)
+
+      assert to_string(floor_id) == @floor_id
     end
 
     test "requires the floor, title, request and budget" do
@@ -226,7 +229,7 @@ defmodule Matara.Work.WorkOrder.ParamsTest do
       assert {:ok, %{text: "Which door?", wait: false, regarding_id: nil}} =
                Params.ask(%{"text" => "Which door?"})
 
-      id = Matara.Ids.new_ask_id()
+      id = Ids.new_ask_id()
 
       assert {:ok, %{wait: true, regarding_id: ^id}} =
                Params.ask(%{

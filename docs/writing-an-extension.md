@@ -52,7 +52,8 @@ request data. Use HTTPS when the key would otherwise cross an untrusted network.
 | `X-Matara-Context` | Compact UTF-8 JSON object encoded as unpadded base64url. |
 | `X-Matara-Station-Data` | The Station's exact declared JSON object encoded the same way. Nested objects, arrays, and scalar JSON values retain their types. |
 
-The context contains UUID strings for `floor_id`, `revision_id`, `station_id`,
+The context contains a Floor id (`flr_…`) for `floor_id`, a Revision id
+(`rev_…`) for `revision_id`, and UUID strings for `station_id`,
 `work_order_id`, and `work_item_id`. The `floor_name` and `station_name` are
 strings. The `revision_number` is the integer number of the Work Order's pinned
 Revision. The `run` is the Work Item's current launch generation, as the Runtime

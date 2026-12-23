@@ -3,6 +3,7 @@ defmodule MataraWeb.Floors.FloorLive.Data.Edit do
 
   import MataraWeb.ErrorMessages, only: [translate_error: 1]
 
+  alias Matara.Ids
   alias Matara.Revisions
 
   @revision_limit 200
@@ -24,7 +25,7 @@ defmodule MataraWeb.Floors.FloorLive.Data.Edit do
   end
 
   def draft(edit, params),
-    do: clear(%{edit | name: params["name"], revision_id: params["default_revision_id"]})
+    do: clear(%{edit | name: params["name"], revision_id: revision_id(params)})
 
   def attrs(%{revision_id: id, default_revision_id: id} = edit), do: %{"name" => edit.name}
   def attrs(edit), do: %{"name" => edit.name, "default_revision_id" => edit.revision_id}
@@ -48,6 +49,15 @@ defmodule MataraWeb.Floors.FloorLive.Data.Edit do
   end
 
   def not_deleted(edit, reason), do: %{clear(edit) | confirming?: false, error: message(reason)}
+
+  defp revision_id(%{"default_revision_id" => value}) do
+    case Ids.parse_revision_id(value) do
+      {:ok, id} -> id
+      :error -> value
+    end
+  end
+
+  defp revision_id(_params), do: nil
 
   defp clear(edit), do: Map.merge(edit, %{name_errors: [], revision_errors: [], error: nil})
 

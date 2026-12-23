@@ -36,7 +36,8 @@ defmodule MataraWeb.Rest.V1.StationGroupController do
          do: json(conn, as_data(group))
   end
 
-  def open_api_operation(:index), do: Operations.page(:list_groups, "StationGroup", [:id])
+  def open_api_operation(:index),
+    do: Operations.page(:list_groups, "StationGroup", id: Schemas.revision_id())
 
   def open_api_operation(:create) do
     fields =
@@ -45,7 +46,7 @@ defmodule MataraWeb.Rest.V1.StationGroupController do
       |> Map.put(:parent_group_id, Schemas.id())
 
     schema = Schemas.object(fields, [:name, :parent_group_id])
-    write(:create_group, "StationGroup", [:id], schema, status: 201)
+    write(:create_group, "StationGroup", [id: Schemas.revision_id()], schema, status: 201)
   end
 
   def open_api_operation(:update) do

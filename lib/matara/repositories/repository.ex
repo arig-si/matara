@@ -5,7 +5,9 @@ defmodule Matara.Repositories.Repository do
 
   import Ecto.Changeset
 
+  alias Matara.Ids
   alias Matara.Input
+  alias Matara.TypedId
 
   @name ~r/\A[A-Za-z0-9][A-Za-z0-9_-]{0,62}\z/
 
@@ -13,7 +15,7 @@ defmodule Matara.Repositories.Repository do
 
   schema "repositories" do
     field :work_order_id, :string
-    field :floor_id, :binary_id
+    field :floor_id, TypedId, prefix: Ids.floor_prefix()
     field :name, :string
     field :deliverable, :boolean, default: false
   end

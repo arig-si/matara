@@ -6,6 +6,7 @@ defmodule Matara.RuleRefusalsTest do
 
   alias Matara.Accounts
   alias Matara.CrossContext
+  alias Matara.Ids
   alias Matara.Revisions
 
   @frozen %{revision: ["is frozen"]}
@@ -77,7 +78,7 @@ defmodule Matara.RuleRefusalsTest do
 
   describe "a missing Revision on create" do
     test "of a group, a Station and a Skill", ctx do
-      missing = Ecto.UUID.generate()
+      missing = Ids.new_revision_id()
       message = %{revision_id: ["does not exist"]}
 
       assert refused(create_group(ctx.scope, missing, %{"name" => "ops"})) == message

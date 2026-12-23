@@ -40,6 +40,7 @@ defmodule MataraWeb.Rest.V1.FloorControllerTest do
 
     test "renders floor when data is valid", %{conn: conn, floor: %{id: id}} do
       conn = patch(conn, ~p"/rest/v1/floors/#{id}", JSON.encode!(@update_attrs))
+      id = to_string(id)
       assert %{"id" => ^id, "name" => "Returns"} = json_response(conn, 200)["data"]
       assert_operation_response(conn, "rename_floor")
     end
@@ -55,7 +56,7 @@ defmodule MataraWeb.Rest.V1.FloorControllerTest do
 
     test "deletes chosen floor", %{conn: conn, floor: floor} do
       conn = delete(conn, ~p"/rest/v1/floors/#{floor.id}")
-      assert json_response(conn, 200)["data"]["id"] == floor.id
+      assert json_response(conn, 200)["data"]["id"] == to_string(floor.id)
       assert_operation_response(conn, "delete_floor")
 
       conn = get(conn, ~p"/rest/v1/floors")

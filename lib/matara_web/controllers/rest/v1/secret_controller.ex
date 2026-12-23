@@ -42,7 +42,10 @@ defmodule MataraWeb.Rest.V1.SecretController do
   end
 
   def open_api_operation(:index) do
-    parameters = Operations.path_parameters([:id]) ++ Operations.pagination_parameters(key())
+    parameters =
+      Operations.path_parameters(id: Schemas.floor_id()) ++
+        Operations.pagination_parameters(key())
+
     response = Operations.page_schema(ref("FloorSecret"), key())
     Operations.build(:list_secrets, parameters, response, 200, nil)
   end
@@ -54,7 +57,7 @@ defmodule MataraWeb.Rest.V1.SecretController do
 
   defp mutation(name, body) do
     parameters =
-      Operations.path_parameters([:id]) ++
+      Operations.path_parameters(id: Schemas.floor_id()) ++
         [Operations.path_parameter(:name, key(), "Secret name")]
 
     response = Schemas.data_schema(ref("FloorSecret"))

@@ -11,10 +11,10 @@ defmodule MataraWeb.OpenApiRenderTest do
     floor = floor_fixture("North")
 
     assert render(floor) == %{
-             "id" => floor.id,
+             "id" => to_string(floor.id),
              "name" => "North",
              "top_group_name" => floor.top_group_name,
-             "default_revision_id" => floor.default_revision_id
+             "default_revision_id" => to_string(floor.default_revision_id)
            }
 
     assert render([floor]) == [render(floor)]

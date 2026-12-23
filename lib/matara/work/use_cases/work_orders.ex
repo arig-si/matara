@@ -48,7 +48,7 @@ defmodule Matara.Work.UseCases.WorkOrders do
   def list_work_orders(scope, page) do
     with :ok <- Bodyguard.permit(Work, :list_work_orders, scope),
          {:ok, filters} <-
-           Input.parse_input(page, [floor_id: :id, order: ~w(asc desc)], [:floor_id, :order]),
+           Input.parse_input(page, [floor_id: :floor_id, order: ~w(asc desc)], [:floor_id, :order]),
          {:ok, page} <-
            Views.WorkOrder
            |> Queries.WorkOrders.with_root()

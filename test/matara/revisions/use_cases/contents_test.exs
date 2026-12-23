@@ -6,6 +6,7 @@ defmodule Matara.Revisions.UseCases.ContentsTest do
   alias Matara.Accounts
   alias Matara.ByID
   alias Matara.CrossContext
+  alias Matara.Ids
   alias Matara.Revisions
   alias Matara.WorkSubscribers
 
@@ -144,7 +145,7 @@ defmodule Matara.Revisions.UseCases.ContentsTest do
       assert {:error, :not_found} = Revisions.read_revision_contents(ctx.scope, floor.id, 0)
 
       assert {:error, :not_found} =
-               Revisions.read_revision_contents(ctx.scope, Ecto.UUID.generate(), 1)
+               Revisions.read_revision_contents(ctx.scope, Ids.new_floor_id(), 1)
     end
 
     test "the system reads a Revision's contents", ctx do

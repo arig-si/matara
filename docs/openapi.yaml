@@ -698,7 +698,7 @@ paths:
           name: after
           required: false
           schema:
-            format: uuid
+            pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Page size
           in: query
@@ -721,8 +721,8 @@ paths:
                       $ref: "#/components/schemas/Floor"
                     type: array
                   next_after:
-                    format: uuid
                     nullable: true
+                    pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
                     type: string
                 required:
                   - data
@@ -893,7 +893,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       responses:
         "200":
@@ -976,7 +976,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       requestBody:
         content:
@@ -985,7 +985,7 @@ paths:
               additionalProperties: false
               properties:
                 default_revision_id:
-                  format: uuid
+                  pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
                   type: string
                 name:
                   maxLength: 200
@@ -1075,7 +1075,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Exclusive cursor
           in: query
@@ -1200,7 +1200,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       requestBody:
         content:
@@ -1317,7 +1317,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Identifier
           in: path
@@ -1415,14 +1415,14 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Exclusive cursor
           in: query
           name: after
           required: false
           schema:
-            format: uuid
+            pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Page size
           in: query
@@ -1445,8 +1445,8 @@ paths:
                       $ref: "#/components/schemas/Revision"
                     type: array
                   next_after:
-                    format: uuid
                     nullable: true
+                    pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
                     type: string
                 required:
                   - data
@@ -1521,7 +1521,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Exclusive cursor
           in: query
@@ -1631,7 +1631,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Secret name
           in: path
@@ -1722,7 +1722,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Secret name
           in: path
@@ -2888,7 +2888,7 @@ paths:
           name: floor_id
           required: false
           schema:
-            format: uuid
+            pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Work Order id order
           in: query
@@ -3056,7 +3056,7 @@ paths:
                   nullable: true
                   type: string
                 floor_id:
-                  format: uuid
+                  pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
                   type: string
                 profile:
                   maxLength: 64
@@ -3068,8 +3068,8 @@ paths:
                   minLength: 1
                   type: string
                 revision_id:
-                  format: uuid
                   nullable: true
+                  pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
                   type: string
                 title:
                   maxLength: 1000
@@ -3885,7 +3885,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       requestBody:
         content:
@@ -3995,7 +3995,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Exclusive cursor
           in: query
@@ -4103,7 +4103,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       responses:
         "201":
@@ -4186,7 +4186,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Exclusive cursor
           in: query
@@ -4296,7 +4296,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Exclusive cursor
           in: query
@@ -4417,7 +4417,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       requestBody:
         content:
@@ -4534,7 +4534,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Skill name
           in: path
@@ -4638,7 +4638,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Identifier
           in: path
@@ -4736,7 +4736,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Exclusive cursor
           in: query
@@ -4841,7 +4841,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       requestBody:
         content:
@@ -4949,7 +4949,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
         - description: Exclusive cursor
           in: query
@@ -5054,7 +5054,7 @@ paths:
           name: id
           required: true
           schema:
-            format: uuid
+            pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
             type: string
       requestBody:
         content:
@@ -6383,7 +6383,7 @@ paths:
                     additionalProperties: false
                     properties:
                       floor_id:
-                        format: uuid
+                        pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
                         type: string
                     required:
                       - floor_id
@@ -6661,7 +6661,7 @@ paths:
                     additionalProperties: false
                     properties:
                       floor_id:
-                        format: uuid
+                        pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
                         type: string
                     required:
                       - floor_id
@@ -7752,16 +7752,16 @@ components:
       additionalProperties: false
       description: A workspace with a history of Revisions.
       example:
-        default_revision_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
-        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        default_revision_id: ""
+        id: ""
         name: a
         top_group_name: a
       properties:
         default_revision_id:
-          format: uuid
+          pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         id:
-          format: uuid
+          pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         name:
           maxLength: 200
@@ -7933,17 +7933,17 @@ components:
       additionalProperties: false
       description: A version of a Floor's configuration.
       example:
-        floor_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        floor_id: ""
         frozen: false
         handoff_rounds: 0
-        id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        id: ""
         load_on_start:
           - a
         number: 1
         runtime: {}
       properties:
         floor_id:
-          format: uuid
+          pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         frozen:
           type: boolean
@@ -7953,7 +7953,7 @@ components:
           minimum: 0
           type: integer
         id:
-          format: uuid
+          pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         load_on_start:
           items:
@@ -8050,7 +8050,7 @@ components:
             recommended: false
             when: a
         prompt: ""
-        revision_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        revision_id: ""
         setup: ""
         skills:
           - a
@@ -8130,7 +8130,7 @@ components:
           nullable: true
           type: string
         revision_id:
-          format: uuid
+          pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         setup:
           description: UTF-8 shell script without NUL. An empty string is a no-op script. Null clears the script. Strings are unsupported with any remote-acp Profile. Setup can pass environment values to the harness as NAME=value lines in MATARA_ENV_FILE.
@@ -8251,7 +8251,7 @@ components:
         name: a
         parent_group_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
         position: 0
-        revision_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        revision_id: ""
         root_station_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
       properties:
         id:
@@ -8272,7 +8272,7 @@ components:
           minimum: 0
           type: integer
         revision_id:
-          format: uuid
+          pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         root_station_id:
           format: uuid
@@ -8957,9 +8957,9 @@ components:
       example:
         customer_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
         due_on: "2020-04-20"
-        floor_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        floor_id: ""
         id: ""
-        revision_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+        revision_id: ""
         root_work_item:
           acceptance: ""
           attachments:
@@ -9010,13 +9010,13 @@ components:
           nullable: true
           type: string
         floor_id:
-          format: uuid
+          pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         id:
           pattern: ^wo_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         revision_id:
-          format: uuid
+          pattern: ^rev_[0-7][0-9a-hjkmnp-tv-z]{25}$
           type: string
         root_work_item:
           $ref: "#/components/schemas/WorkItemListEntry"
@@ -9258,7 +9258,7 @@ components:
       example:
         connected: false
         floor_grants:
-          - floor_id: "02ef9c5f-29e6-48fc-9ec3-7ed57ed351f6"
+          - floor_id: ""
         id: ""
         name: a
       properties:
@@ -9269,7 +9269,7 @@ components:
             additionalProperties: false
             properties:
               floor_id:
-                format: uuid
+                pattern: ^flr_[0-7][0-9a-hjkmnp-tv-z]{25}$
                 type: string
             required:
               - floor_id

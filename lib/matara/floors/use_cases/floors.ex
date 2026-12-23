@@ -8,6 +8,7 @@ defmodule Matara.Floors.UseCases.Floors do
   alias Matara.Floors.Floor
   alias Matara.Floors.Queries
   alias Matara.Floors.UseCases
+  alias Matara.Ids
   alias Matara.Page
   alias Matara.Repo
 
@@ -34,7 +35,12 @@ defmodule Matara.Floors.UseCases.Floors do
 
   def list_all_floors(%Scope{}, page), do: paginate_floors(Queries.Floors.floors(), page)
 
-  defp paginate_floors(floors, page), do: Page.paginate(floors, :id, page, &Function.identity/1)
+  defp paginate_floors(floors, page) do
+    with {:ok, page} <-
+           Page.paginate(floors, :id, page, &Function.identity/1, Ids.floor_id_format()) do
+      {:ok, %{page | next_after: page.next_after && to_string(page.next_after)}}
+    end
+  end
 
   def list_floors_by_name(scope, limit) do
     with :ok <- Bodyguard.permit(Floors, :list_floors_by_name, scope) do

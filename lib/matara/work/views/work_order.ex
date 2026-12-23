@@ -3,14 +3,16 @@ defmodule Matara.Work.Views.WorkOrder do
   use Matara.Schema, :view
   use Matara.OpenApi
 
+  alias Matara.Ids
   alias Matara.OpenApiSchema.WorkItemListEntryResponse
+  alias Matara.TypedId
   alias Matara.Work.Views.Ask
   alias Matara.Work.Views.WorkItem
 
   @primary_key {:id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid}
   schema "work_order_views" do
-    field :floor_id, Ecto.UUID
-    field :revision_id, Ecto.UUID
+    field :floor_id, TypedId, prefix: Ids.floor_prefix()
+    field :revision_id, TypedId, prefix: Ids.revision_prefix()
     field :customer_id, Ecto.UUID
     field :due_on, :date
     field :status, :string
@@ -25,8 +27,8 @@ defmodule Matara.Work.Views.WorkOrder do
   end
 
   open_api_property(key: :id, schema: id("wo"))
-  open_api_property(key: :revision_id, schema: uuid())
-  open_api_property(key: :floor_id, schema: uuid())
+  open_api_property(key: :revision_id, schema: id(Ids.revision_prefix()))
+  open_api_property(key: :floor_id, schema: id(Ids.floor_prefix()))
   open_api_property(key: :root_work_item_id, schema: id("wi"))
   open_api_property(key: :root_work_item, schema: WorkItemListEntryResponse)
   open_api_property(key: :submitted_by, schema: object(%{kind: enum(["user"]), id: uuid()}))

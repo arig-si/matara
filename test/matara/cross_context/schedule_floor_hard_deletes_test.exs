@@ -27,7 +27,8 @@ defmodule Matara.CrossContext.ScheduleFloorHardDeletesTest do
     assert :ok = perform_job(ScheduleFloorHardDeletes, %{})
     assert :ok = perform_job(ScheduleFloorHardDeletes, %{})
 
-    assert [%Oban.Job{args: %{"floor_id" => ^due}}] = all_enqueued(worker: HardDeleteFloor)
+    due_id = to_string(due)
+    assert [%Oban.Job{args: %{"floor_id" => ^due_id}}] = all_enqueued(worker: HardDeleteFloor)
     assert Repo.exists?(from f in Floor, where: f.id == ^due)
   end
 
