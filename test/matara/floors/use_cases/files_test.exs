@@ -7,7 +7,6 @@ defmodule Matara.Floors.UseCases.FilesTest do
   alias Matara.ByID
   alias Matara.CrossContext
   alias Matara.Floors
-  alias Matara.Ids
   alias Matara.Revisions
   alias Matara.Work
 
@@ -80,7 +79,7 @@ defmodule Matara.Floors.UseCases.FilesTest do
     end
 
     test "an unknown floor is not found before the role is checked", ctx do
-      assert {:error, :not_found} = list_files(ctx.system, Ids.new_floor_id())
+      assert {:error, :not_found} = list_files(ctx.system, Ecto.UUID.generate())
     end
   end
 

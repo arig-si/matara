@@ -10,7 +10,6 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
   alias Matara.CrossContext
   alias Matara.Floors
   alias Matara.Floors.Floor
-  alias Matara.Ids
   alias Matara.Repo
   alias Matara.Revisions
 
@@ -327,7 +326,7 @@ defmodule MataraWeb.Floors.FloorLive.ShowTest do
   test "answers not found for an unknown Revision or Floor", ctx do
     assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{ctx.floor.id}?revision=9") end
     assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{ctx.floor.id}?revision=x") end
-    assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{Ids.new_floor_id()}") end
+    assert_error_sent 404, fn -> get(ctx.conn, ~p"/floors/#{Ecto.UUID.generate()}") end
   end
 
   test "answers a bad request for a malformed Floor id", ctx do

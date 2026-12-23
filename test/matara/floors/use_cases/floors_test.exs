@@ -4,7 +4,6 @@ defmodule Matara.Floors.UseCases.FloorsTest do
   import Ecto.Query
   import Matara.FloorsFixtures
 
-  alias Ecto.Query.CastError
   alias Matara.AcceptanceFixtures
   alias Matara.Access.Scope
   alias Matara.Accounts
@@ -12,7 +11,6 @@ defmodule Matara.Floors.UseCases.FloorsTest do
   alias Matara.CrossContext
   alias Matara.Floors
   alias Matara.Floors.Floor
-  alias Matara.Ids
   alias Matara.Revisions
 
   @moduletag :tmp_dir
@@ -111,10 +109,10 @@ defmodule Matara.Floors.UseCases.FloorsTest do
       assert %{name: "Alpha"} = Floors.get_floor!(ctx.owner, floor.id)
 
       assert_raise Ecto.NoResultsError, fn ->
-        Floors.get_floor!(ctx.owner, Ids.new_floor_id())
+        Floors.get_floor!(ctx.owner, Ecto.UUID.generate())
       end
 
-      assert_raise CastError, fn ->
+      assert_raise Ecto.Query.CastError, fn ->
         Floors.get_floor!(ctx.owner, "not-a-floor")
       end
 

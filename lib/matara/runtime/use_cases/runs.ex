@@ -484,9 +484,9 @@ defmodule Matara.Runtime.UseCases.Runs do
   defp extension_context(item, station, run) do
     {:ok,
      %{
-       "floor_id" => to_string(station.floor_id),
+       "floor_id" => station.floor_id,
        "floor_name" => Map.fetch!(Floors.floor_names([station.floor_id]), station.floor_id),
-       "revision_id" => to_string(station.revision_id),
+       "revision_id" => station.revision_id,
        "revision_number" => station.revision_number,
        "station_id" => item.station_id,
        "station_name" => station.name,

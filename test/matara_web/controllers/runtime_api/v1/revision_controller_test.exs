@@ -3,8 +3,6 @@ defmodule MataraWeb.RuntimeApi.V1.RevisionControllerTest do
 
   import OpenApiSpex.TestAssertions
 
-  alias Matara.Ids
-
   setup :register_and_authorize_runtime
 
   describe "show" do
@@ -19,7 +17,7 @@ defmodule MataraWeb.RuntimeApi.V1.RevisionControllerTest do
     end
 
     test "renders not found for an unknown Revision", %{conn: conn} do
-      conn = get(conn, ~p"/runtime/v1/revisions/#{Ids.new_revision_id()}")
+      conn = get(conn, ~p"/runtime/v1/revisions/#{Ecto.UUID.generate()}")
       assert json_response(conn, 404)
     end
   end
