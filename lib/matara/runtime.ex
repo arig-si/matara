@@ -19,7 +19,6 @@ defmodule Matara.Runtime do
   defdelegate fetch_runner_setup(scope, work_item_id), to: UseCases.Runs
   defdelegate fetch_runner_skill_file(scope, work_item_id, name), to: UseCases.Runs
   defdelegate mcp_server_for_runner(scope, work_item_id, name), to: UseCases.Runs
-  defdelegate extension_for_runner(scope, work_item_id, identifier), to: UseCases.Runs
   defdelegate report_heartbeat(scope, work_item_id, attrs), to: UseCases.Runs
   defdelegate list_runs(scope, floor_id, page), to: UseCases.Runs
   defdelegate get_current_run!(scope, work_item_id), to: UseCases.Runs

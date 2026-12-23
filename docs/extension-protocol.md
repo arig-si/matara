@@ -1,0 +1,180 @@
+# Extension protocol, version 1
+
+Matara holds one WebSocket connection to each registered Extension.
+This reference says how it is opened, what is sent on it and when it ends.
+It is meant to be enough to write an Extension.
+
+The words MUST, SHOULD and MAY say what a conforming implementation does.
+
+## Registration
+
+An Owner registers an Extension with `PUT /rest/v1/extensions/:identifier`:
+
+```json
+{"websocket_url":"wss://github-extension.internal:4000/matara"}
+```
+
+`websocket_url` is the address Matara connects to, `ws://` or `wss://` with a host.
+The response carries a key, returned only this once.
+The key is a secret.
+
+Registering the same identifier again replaces the key and the `websocket_url`.
+Matara then closes the open connection and connects anew.
+Deleting an Extension closes its connection.
+
+## Opening the connection
+
+Matara opens the connection and the Extension listens.
+An Extension does not open connections to Matara.
+
+Matara opens a WebSocket ([RFC 6455](https://www.rfc-editor.org/rfc/rfc6455)) over HTTP/1.1 to the `websocket_url`, with the key as a bearer token:
+
+```http
+GET /matara HTTP/1.1
+Host: github-extension.internal:4000
+Connection: Upgrade
+Upgrade: websocket
+Sec-WebSocket-Version: 13
+Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
+Authorization: Bearer <key>
+```
+
+The Extension MUST refuse a wrong key with `401 Unauthorized`.
+Use `wss` unless the connection never leaves a trusted network.
+
+Matara connects to every registered Extension when it starts and when one is registered.
+When a connection is lost or cannot be made, Matara tries again for as long as the Extension is registered: at once, then after 0.5 seconds, doubling each time up to 30 seconds, then every 30 seconds.
+The waits start over once a connection has stayed up for 30 seconds after `initialize` was answered.
+
+## Messages
+
+Every message is one [JSON-RPC 2.0](https://www.jsonrpc.org/specification) object.
+It is sent in one WebSocket text message of valid UTF-8, at most 8,000,000 bytes.
+
+- A request `id` is a string or an integer.
+- `params` is an object, an array, `null` or left out.
+- Batches are not supported. A batch is answered with "Invalid Request".
+
+A receiver:
+
+- MUST answer a request with a result or an error that carries its `id`.
+- MUST answer a request whose method it does not know with "Method not found".
+- MUST ignore a notification whose method it does not know.
+
+Version 1 defines these methods:
+
+| Method | Kind | Sent by |
+| --- | --- | --- |
+| [`initialize`](#initialize) | request | Matara |
+
+### `initialize`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension, first message on the connection |
+| Params | `protocolVersion`: integer; `extension.identifier`: string |
+| Result | `protocolVersion`, `hooks`, and optionally `events` and `dependsOn` |
+| Errors | "Unsupported protocol version" |
+
+Matara sends `initialize` on every connection.
+The Extension says what it wants in its answer:
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+  "protocolVersion":1,
+  "extension":{"identifier":"com.example.clone"}}}
+{"jsonrpc":"2.0","id":1,"result":{
+  "protocolVersion":1,
+  "hooks":["workbench/prepare"],
+  "events":["workbench/destroyed"],
+  "dependsOn":["si.arig.matara.github"]}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `extension.identifier` | The identifier this Extension is registered under on this instance. |
+| `hooks` | The Extension Hooks this Extension wants to be called for. May be empty. |
+| `events` | The Extension Events this Extension wants to be told. May be empty or left out. |
+| `dependsOn` | Identifiers of Extensions whose answer to an Extension Hook must come before this one is called. May be empty or left out. |
+
+The Extension Hook Matara knows is `workbench/prepare` and the Extension Event is `workbench/destroyed`.
+Matara does not send either yet.
+
+Rules:
+
+- An Extension that does not speak the version answers with an error that lists the versions it speaks:
+  `{"code":-32000,"message":"Unsupported protocol version","data":{"supported":[2]}}`.
+- An Extension Hook or Extension Event name Matara does not know is a fault of that Extension (see [Health](#health)).
+- Matara closes the connection when `initialize` is not answered within 5 seconds, when it is answered with an error, or when the result does not fit the table above.
+
+Rules for `dependsOn`:
+
+- It covers every Extension Hook of the Extension.
+- Extensions with no dependency between them are ordered by their identifiers.
+- A dependency that is not registered on the instance, or one that closes a cycle, is a fault. Matara keeps the connection.
+
+## Health
+
+Extensions are healthy when every registered Extension is connected, has answered `initialize`, and has no fault.
+It does not matter which Extension Hooks an Extension asked for.
+
+| Fault | Text |
+| --- | --- |
+| Not connected | `Extension si.arig.matara.github is unavailable` |
+| Matara could not read the registrations | `The registered Extensions could not be read` |
+| Unknown name | `Extension com.example.clone asks for an unknown Extension Hook: workbench/polish` (or `Extension Event`) |
+| Unknown dependency | `Extension com.example.clone depends on si.arig.matara.gitlab, which is not registered` |
+| Dependency cycle | `Dependency cycle: com.example.clone -> si.arig.matara.github -> com.example.clone` |
+
+While Extensions are not healthy:
+
+- No Work Item starts. It waits, without a Blocker, and starts by itself once they are healthy again. Work already running goes on.
+- The top bar of the UI shows a red dot to every signed-in user. Clicking or tapping the dot shows the faults' texts.
+- Matara logs each fault once when it appears.
+
+Matara starts and serves its UI and API even when an Extension cannot be reached.
+
+## Keeping the connection open
+
+- Matara sends a WebSocket Ping every 30 seconds. The Extension MUST answer each with a Pong.
+- Either side closes a connection on which it has received nothing for 90 seconds.
+
+## Broken replies
+
+A reply is a message with `result` or `error` and no `method`.
+A reply is broken when:
+
+- `jsonrpc` is not `"2.0"`.
+- It has both `result` and `error`.
+- `id` is not a string or an integer. An error reply MAY use `null`.
+- `error` has no integer `code`.
+
+Matara closes the connection on a broken reply.
+It ignores any other reply to a request it did not send.
+
+## Errors
+
+| Code | Message | Cause |
+| --- | --- | --- |
+| `-32700` | Parse error | The message is not JSON. The `id` is `null`. |
+| `-32600` | Invalid Request | The message is not a valid request. The `id` is `null` when the receiver cannot read one. |
+| `-32601` | Method not found | The method is unknown. |
+| `-32602` | Invalid params | The parameters do not fit the method. |
+| `-32603` | Internal error | The receiver failed to handle the request. |
+| `-32000` | Unsupported protocol version | See `initialize`. |
+
+## Closing
+
+Matara closes the connection with one of these codes:
+
+| Close code | Cause |
+| --- | --- |
+| `1000` | The Extension was registered again or deleted, or answers a close. |
+| `1002` | A broken reply, a broken WebSocket frame, an `initialize` answer that does not fit, or silence for too long. |
+| `1003` | A binary message. |
+| `1007` | Text that is not valid UTF-8. |
+| `1009` | A message that is too large. |
+| `4000` | `initialize` was not answered in time. |
+| `4001` | The protocol version is not supported. |
+
+A connection can also end with another code or with none, for example when Matara restarts or when the network fails.

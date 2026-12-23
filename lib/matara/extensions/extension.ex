@@ -10,12 +10,12 @@ defmodule Matara.Extensions.Extension do
 
   @identifier_pattern ~S"^(?=[a-z0-9.-]{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
   @identifier_regex Regex.compile!(@identifier_pattern, [:dollar_endonly])
-  @invalid_address "must be an absolute HTTP(S) URL without credentials, a query, or a fragment"
+  @invalid_websocket_url "must be a ws:// or wss:// URL with a host"
 
   @primary_key false
   schema "extensions" do
     field :identifier, :string, primary_key: true
-    field :address, :string
+    field :websocket_url, :string
     field :ciphertext, :binary, redact: true
     field :registered_at, :utc_datetime_usec
     field :key, :string, virtual: true, redact: true
@@ -27,13 +27,11 @@ defmodule Matara.Extensions.Extension do
   )
 
   open_api_property(
-    key: :address,
+    key: :websocket_url,
     schema: %Schema{
       type: :string,
       format: :uri,
-      description:
-        "Absolute HTTP(S) URL without credentials, a query or a fragment. " <>
-          "An explicit port must be 1–65535. Encode the optional base path and use complete percent escapes."
+      description: "The address Matara connects to: a ws:// or wss:// URL with a host."
     }
   )
 
@@ -50,7 +48,7 @@ defmodule Matara.Extensions.Extension do
     }
   )
 
-  @fields [:identifier, :address, :registered_at]
+  @fields [:identifier, :websocket_url, :registered_at]
 
   open_api_schema(
     title: "Extension",
@@ -71,14 +69,14 @@ defmodule Matara.Extensions.Extension do
 
   def changeset(extension, attrs) do
     extension
-    |> cast(attrs, [:identifier, :address],
-      message: fn field, _meta -> if field == :address, do: @invalid_address end
+    |> cast(attrs, [:identifier, :websocket_url],
+      message: fn field, _meta -> if field == :websocket_url, do: @invalid_websocket_url end
     )
     |> validate_required([:identifier], message: "is invalid")
-    |> validate_required([:address], message: @invalid_address)
+    |> validate_required([:websocket_url], message: @invalid_websocket_url)
     |> validate_format(:identifier, @identifier_regex, message: "is invalid")
-    |> validate_change(:address, fn :address, address ->
-      if address?(address), do: [], else: [address: @invalid_address]
+    |> validate_change(:websocket_url, fn :websocket_url, url ->
+      if websocket_url?(url), do: [], else: [websocket_url: @invalid_websocket_url]
     end)
   end
 
@@ -87,18 +85,16 @@ defmodule Matara.Extensions.Extension do
   def identifier?(value) when is_binary(value), do: Regex.match?(@identifier_regex, value)
   def identifier?(_value), do: false
 
-  def address?(value) when is_binary(value) do
-    with false <- Regex.match?(~r/[^\x21-\x7e]|%(?![a-fA-F0-9]{2})/, value),
-         false <- Regex.match?(~r{\Ahttps?://[^/]+:(?:/|\z)}i, value),
-         {:ok,
-          %URI{scheme: scheme, host: host, port: port, userinfo: nil, query: nil, fragment: nil}} <-
-           URI.new(value) do
-      scheme in ["http", "https"] and is_binary(host) and host != "" and
-        port in 1..65_535
-    else
-      _ -> false
+  def websocket_url?(value) when is_binary(value) do
+    case URI.new(value) do
+      {:ok, %URI{scheme: scheme, host: host, port: port}} ->
+        scheme in ["ws", "wss"] and is_binary(host) and host != "" and
+          (is_nil(port) or port in 1..65_535)
+
+      {:error, _part} ->
+        false
     end
   end
 
-  def address?(_value), do: false
+  def websocket_url?(_value), do: false
 end

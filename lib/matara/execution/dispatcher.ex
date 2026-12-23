@@ -12,6 +12,7 @@ defmodule Matara.Execution.Dispatcher do
   alias Matara.Execution.WorkItemEvents
   alias Matara.Execution.WorkItemNeeds
   alias Matara.Execution.WorkItemResync
+  alias Matara.Extensions
   alias Matara.WorkbenchProviders
 
   require Logger
@@ -81,6 +82,7 @@ defmodule Matara.Execution.Dispatcher do
     Process.put(:"$callers", options.callers)
     :ets.new(options.waiting, [:named_table, :public, :set, read_concurrency: true])
     WorkbenchProviders.subscribe_to_workbench_providers()
+    Extensions.subscribe_to_faults(options.extensions)
     schedule_tick(options)
 
     state = %State{
@@ -120,6 +122,11 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   @impl true
+  def handle_info({:extension_faults, []}, state),
+    do: {:noreply, state |> replace_waiting() |> release()}
+
+  def handle_info({:extension_faults, _faults}, state), do: {:noreply, state}
+
   def handle_info({:workbench_provider, id, :connected}, state) do
     if known?(id) do
       state = %{state | unknown: unknown_unless_known(state, id)}
@@ -365,6 +372,12 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   defp select_offer(state, need) do
+    if Extensions.healthy?(state.options.extensions),
+      do: place_on_offer(state, need),
+      else: wait(state, need, "Extensions are not healthy")
+  end
+
+  defp place_on_offer(state, need) do
     case WorkbenchPlacement.select(
            need,
            state.offers,
@@ -375,9 +388,13 @@ defmodule Matara.Execution.Dispatcher do
         record_and_launch(state, need, provider_id, offer)
 
       {:error, reason} ->
-        :ets.insert(state.options.waiting, {need.work_item_id, reason})
-        %{state | needs_offer: Map.put(state.needs_offer, need.work_item_id, need)}
+        wait(state, need, reason)
     end
+  end
+
+  defp wait(state, need, reason) do
+    :ets.insert(state.options.waiting, {need.work_item_id, reason})
+    %{state | needs_offer: Map.put(state.needs_offer, need.work_item_id, need)}
   end
 
   defp record_and_launch(state, need, provider_id, offer) do

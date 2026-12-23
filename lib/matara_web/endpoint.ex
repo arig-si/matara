@@ -189,9 +189,5 @@ defmodule MataraWeb.Endpoint do
   # Phoenix matches routes after decoding each segment.
   defp custom_transport_path?([segment]), do: URI.decode(segment) == "mcp"
 
-  defp custom_transport_path?([items, _id, extensions, _identifier | _suffix]) do
-    URI.decode(items) == "work_items" and URI.decode(extensions) == "extensions"
-  end
-
   defp custom_transport_path?(_path), do: false
 end

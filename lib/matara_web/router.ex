@@ -76,8 +76,6 @@ defmodule MataraWeb.Router do
     pipe_through [:runner_bearer, :runner_work_item]
 
     match :*, "/work_items/:id/mcp/:name", McpServer.Forward, []
-    match :*, "/work_items/:id/extensions/:identifier", Extension.Forward, []
-    match :*, "/work_items/:id/extensions/:identifier/*suffix", Extension.Forward, []
   end
 
   scope "/work_orders/:id/git", MataraWeb, log: false do

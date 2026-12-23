@@ -35,12 +35,12 @@ defmodule Matara.EncryptionTest do
   test "reads an Extension key stored before Matara.Encryption" do
     Repo.insert!(%Extension{
       identifier: "com.example.stored",
-      address: "http://x.test",
+      websocket_url: "ws://x.test",
       ciphertext: @extension_ciphertext,
       registered_at: DateTime.utc_now(:microsecond)
     })
 
-    assert Extensions.resolve("com.example.stored") ==
-             {:ok, %{address: "http://x.test", key: String.duplicate("A", 43)}}
+    assert [%{identifier: "com.example.stored", key: key}] = Extensions.connection_targets()
+    assert key.() == String.duplicate("A", 43)
   end
 end

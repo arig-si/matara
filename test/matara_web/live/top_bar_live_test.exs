@@ -23,6 +23,7 @@ defmodule MataraWeb.TopBarLiveTest do
 
     assert props(view) == %{
              "links" => [],
+             "faults" => [],
              "email" => nil,
              "homeHref" => "/",
              "settingsHref" => "/users/settings",
@@ -46,5 +47,66 @@ defmodule MataraWeb.TopBarLiveTest do
     {:ok, view, _html} = top_bar(ctx.conn, "")
 
     refute Enum.any?(props(view)["links"], & &1["current"])
+  end
+end
+
+defmodule MataraWeb.TopBarLiveExtensionsTest do
+  use MataraWeb.ConnCase, async: false
+
+  import Phoenix.LiveViewTest
+
+  alias Matara.AcceptanceFixtures
+  alias Matara.Accounts
+  alias Matara.Extensions
+  alias MataraWeb.TopBarLive
+
+  @unavailable "Extension com.example.clone is unavailable"
+
+  setup %{conn: conn} do
+    owner = AcceptanceFixtures.user(:owner)
+    start_supervised!({Matara.Extensions.Supervisor, callers: [self()]})
+
+    %{conn: log_in_user(conn, owner), scope: Accounts.scope_for_user(owner)}
+  end
+
+  defp top_bar(conn) do
+    {:ok, view, _html} = live_isolated(conn, TopBarLive, session: %{"section" => ""})
+    view
+  end
+
+  defp props(view), do: LiveSvelte.Test.get_svelte(view, name: "AppTopBar").props
+
+  defp register(scope) do
+    Extensions.subscribe_to_faults()
+
+    {:ok, _} =
+      Extensions.register(scope, "com.example.clone", %{"websocket_url" => "ws://127.0.0.1:1"})
+
+    assert_receive {:extension_faults, [@unavailable]}, 2_000
+  end
+
+  test "reads the faults when it mounts", ctx do
+    register(ctx.scope)
+
+    assert props(top_bar(ctx.conn))["faults"] == [@unavailable]
+  end
+
+  test "follows the faults as they change", ctx do
+    view = top_bar(ctx.conn)
+    register(ctx.scope)
+    render(view)
+    assert props(view)["faults"] == [@unavailable]
+
+    extension = Extensions.get_extension!(ctx.scope, "com.example.clone")
+    {:ok, _} = Extensions.delete_extension(ctx.scope, extension)
+    assert_receive {:extension_faults, []}, 2_000
+    render(view)
+    assert props(view)["faults"] == []
+  end
+
+  test "tells a visitor nothing", ctx do
+    register(ctx.scope)
+
+    assert props(top_bar(build_conn()))["faults"] == []
   end
 end

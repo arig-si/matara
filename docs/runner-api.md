@@ -44,8 +44,7 @@ its generation in the body or query of the calls that need one. A runner resumed
 under a newer generation keeps its token. Minting assigns the runner as the
 Worker of the Work Item and records the generation, so calls before any report
 already see it. A background job revokes the item's earlier tokens, which then receive 401.
-Minting for a generation below the recorded one returns 409. Extension calls
-carry the recorded generation.
+Minting for a generation below the recorded one returns 409.
 
 Matara accepts heartbeat, Session and state reports at or above the recorded
 generation. A lower generation returns 409 without changing the item.
@@ -207,21 +206,6 @@ receive these values. These values take precedence over Profile environment.
 The setup shell also receives `MATARA_ENV_FILE`. For example,
 `printf '%s\n' 'TICKETS_QUEUE=billing' >> "$MATARA_ENV_FILE"` gives the
 harness and its tool shells `TICKETS_QUEUE=billing`.
-
-A Station can use the script to provision a file through a declared Extension.
-
-```yaml
-- name: clerk
-  extensions:
-    com.example.tickets:
-      queues: [billing, returns]
-      may: { read: true, close: false }
-  setup: |
-    mkdir -p ~/.config/tickets
-    curl -fsS -H "Authorization: Bearer $MATARA_TOKEN" \
-      "$MATARA_URL/work_items/$MATARA_WORK_ITEM_ID/extensions/com.example.tickets/session" \
-      > ~/.config/tickets/session.json
-```
 
 ### Wake
 
