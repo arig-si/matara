@@ -114,6 +114,14 @@ defmodule Matara.Extensions do
   """
   def connected(hub \\ Hub), do: read_health(hub, :connected, [])
 
+  @doc "The connected Extensions, dependencies first, read at one moment at which they are healthy."
+  def healthy_connected(hub \\ Hub) do
+    case read_health(hub, :healthy_connected, :unhealthy) do
+      :unhealthy -> :unhealthy
+      connected -> {:ok, connected}
+    end
+  end
+
   def request(identifier, method, params, timeout, hub \\ Hub) do
     with {:ok, connection} <- connection(hub, identifier),
          do: Connection.request(connection, method, params, timeout)

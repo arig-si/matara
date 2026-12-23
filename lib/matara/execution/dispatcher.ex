@@ -350,19 +350,19 @@ defmodule Matara.Execution.Dispatcher do
   end
 
   defp place_free(state, need) do
-    case recorded_workbench(need.item.id) do
+    case recorded_workbench(state.options, need.item.id) do
       {:ok, workbench} -> launch(state, need, workbench, true)
       :none -> select_offer(state, need)
     end
   end
 
-  defp recorded_workbench(work_item_id) do
+  defp recorded_workbench(options, work_item_id) do
     case Workbenches.fetch_for_work_item(work_item_id) do
       {:ok, workbench} ->
         if WorkbenchProviders.workbench_provider_exists?(Scope.system(), workbench.provider_id) do
           {:ok, workbench}
         else
-          Workbenches.delete(workbench.id)
+          Workbenches.delete(workbench.id, options.extensions)
           :none
         end
 

@@ -66,6 +66,9 @@ Version 1 defines these methods:
 | Method | Kind | Sent by |
 | --- | --- | --- |
 | [`initialize`](#initialize) | request | Matara |
+| [`workbench/prepare`](#workbenchprepare) | request, an Extension Hook | Matara |
+| [`workbench/exec`](#workbenchexec) | request | Extension |
+| [`workbench/destroyed`](#workbenchdestroyed) | notification, an Extension Event | Matara |
 
 ### `initialize`
 
@@ -97,8 +100,7 @@ The Extension says what it wants in its answer:
 | `events` | The Extension Events this Extension wants to be told. May be empty or left out. |
 | `dependsOn` | Identifiers of Extensions whose answer to an Extension Hook must come before this one is called. May be empty or left out. |
 
-The Extension Hook Matara knows is `workbench/prepare` and the Extension Event is `workbench/destroyed`.
-Matara does not send either yet.
+The Extension Hook Matara knows is [`workbench/prepare`](#workbenchprepare) and the Extension Event is [`workbench/destroyed`](#workbenchdestroyed).
 
 Rules:
 
@@ -112,6 +114,96 @@ Rules for `dependsOn`:
 - It covers every Extension Hook of the Extension.
 - Extensions with no dependency between them are ordered by their identifiers.
 - A dependency that is not registered on the instance, or one that closes a cycle, is a fault. Matara keeps the connection.
+
+### `workbench/prepare`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `workbenchId`, `workItemId`, `workOrderId`: string; `floor`: object; `revision`: object; `station`, `harness`: string; `configuration`: object |
+| Result | `{}` |
+| Errors | Any; its `message` is shown to the user |
+
+Matara asks the Extension to prepare a new Workbench and waits.
+The call is part of Setup, what happens to a Workbench between its provider reporting it ready and its agent starting.
+
+```json
+{"jsonrpc":"2.0","id":40,"method":"workbench/prepare","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
+  "workItemId":"wi_01mah05gpkee09sd7rv8rt9rg5",
+  "workOrderId":"wo_01mah05gpkfdq9ka5tyg1zdbk8",
+  "floor":{"id":"flr_01mah05gpkee09sd7rv8rt9rg5","name":"Story Room"},
+  "revision":{"id":"rev_01mah05gpkfdq9ka5tyg1zdbk8","number":2},
+  "station":"story-writer",
+  "harness":"claude-code",
+  "configuration":{"repositories":["arig-si/matara"],"permissions":{"contents":"write"}}}}
+{"jsonrpc":"2.0","id":40,"result":{}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `floor` | The Floor's `id` and `name`. |
+| `revision` | The Revision's `id` and `number`. |
+| `station` | The Station's name. |
+| `harness` | The Harness the agent runs. |
+| `configuration` | The Station's `extensions.<identifier>` value as written, or `{}` when the Station has none. |
+
+Rules:
+
+- An Extension with nothing to do answers `{}`.
+- The Extension MAY send [`workbench/exec`](#workbenchexec) for this Workbench before it answers.
+- Extensions are called one at a time, those they depend on first, and before the Station's `setup` script.
+- Matara waits up to 60 minutes.
+- An error answer, or no answer in time, fails Setup: the Work Item gets a `setup_failed` Blocker, the Workbench is destroyed and no further Extension is called.
+- It is called once for a Workbench. After a failed Setup the next call names a new Workbench.
+- If Extensions stop being [healthy](#health) during Setup, also because of another Extension or one that already answered, Setup has not failed: Matara destroys the Workbench and starts over on a new one, once Extensions are healthy.
+
+### `workbench/exec`
+
+| | |
+| --- | --- |
+| Direction | Extension to Matara |
+| Params | `workbenchId`: string; `command`: list of strings; `stdin`: string, optional; `env`: object of strings, optional; `timeoutMs`: integer, 1 to 3,600,000, optional, 120,000 when left out |
+| Result | `exitCode`: integer; `stdout`, `stderr`: strings; `truncated`: boolean |
+| Errors | "Unknown Workbench", "Workbench unavailable", "Command timed out", "Invalid params", "Internal error" |
+
+Runs a command in a Workbench.
+Matara passes it to the Workbench's provider, and the params and the result mean what they do in the [Workbench Provider protocol](workbench-provider-protocol.md#workbenchexec).
+
+```json
+{"jsonrpc":"2.0","id":12,"method":"workbench/exec","params":{
+  "workbenchId":"wb_01h455vb4pex5vsknk084sn02q",
+  "command":["sh","-s"],
+  "stdin":"set -e\ngh auth setup-git\n",
+  "timeoutMs":600000}}
+{"jsonrpc":"2.0","id":12,"result":{"exitCode":0,"stdout":"","stderr":"","truncated":false}}
+```
+
+Rules:
+
+- It is allowed for any ready Workbench, not only during `workbench/prepare`.
+- A Workbench that was destroyed, or never existed, gets "Unknown Workbench". An Extension that comes back to a Workbench later MUST expect this.
+- A Workbench that is not ready, or whose provider is not connected, gets "Workbench unavailable".
+- A non-zero `exitCode` is a result, not an error.
+
+### `workbench/destroyed`
+
+| | |
+| --- | --- |
+| Direction | Matara to Extension |
+| Params | `workbenchId`: string |
+
+The Workbench is gone.
+
+```json
+{"jsonrpc":"2.0","method":"workbench/destroyed","params":{"workbenchId":"wb_01h455vb4pex5vsknk084sn02q"}}
+```
+
+Rules:
+
+- It is a notification: it has no `id` and gets no answer. There is no order between Extensions, and `dependsOn` plays no part.
+- It is sent for every Workbench that is destroyed, also one whose Setup failed, to every connected Extension that named it in `events`.
+- It is sent once and not kept: an Extension that is not connected at that moment does not get it. It is a hint for cleaning up early, and an Extension MUST still handle "Unknown Workbench".
 
 ## Health
 
@@ -129,6 +221,7 @@ It does not matter which Extension Hooks an Extension asked for.
 While Extensions are not healthy:
 
 - No Work Item starts. It waits, without a Blocker, and starts by itself once they are healthy again. Work already running goes on.
+- A Workbench in Setup is destroyed, without a Blocker, and its Work Item waits in the same way.
 - The top bar of the UI shows a red dot to every signed-in user. Clicking or tapping the dot shows the faults' texts.
 - Matara logs each fault once when it appears.
 
@@ -162,6 +255,9 @@ It ignores any other reply to a request it did not send.
 | `-32602` | Invalid params | The parameters do not fit the method. |
 | `-32603` | Internal error | The receiver failed to handle the request. |
 | `-32000` | Unsupported protocol version | See `initialize`. |
+| `-32004` | Unknown Workbench | The Workbench was destroyed, or never existed. |
+| `-32007` | Command timed out | The command ran longer than its `timeoutMs`. |
+| `-32012` | Workbench unavailable | The Workbench is not ready, or its provider is not connected. |
 
 ## Closing
 

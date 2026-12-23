@@ -158,6 +158,35 @@ defmodule Matara.Execution.ProviderRepliesTest do
     end
   end
 
+  describe "an Extension Hook" do
+    @hook Map.put(@ctx, :step, "Extension a.b")
+
+    defp hook(reply), do: ProviderReplies.reply(:setting_up, :prepare, reply, @hook)
+
+    test "is done when the Extension answers" do
+      assert :step_done = hook({:ok, %{}})
+    end
+
+    test "starts over when the connection is lost" do
+      assert :start_over = hook({:error, :not_connected})
+    end
+
+    test "fails with the reason" do
+      for {reply, why} <- [
+            {{:error, {:refused, -32_603, "no"}}, "no"},
+            {{:error, {:refused, -32_603, nil}}, "the Extension answered with error -32603"},
+            {{:error, :timeout}, "no answer within 60 minutes"},
+            {{:error, :too_large}, "the request to the Extension is too large"}
+          ] do
+        detail = "Setup failed at Extension a.b: " <> why
+        assert {:close, {:blocker, "setup_failed", ^detail}} = hook(reply)
+      end
+
+      assert {:close, {:blocker, "setup_failed", "Setup failed at Extension a.b: no answer" <> _}} =
+               ProviderReplies.silence(:prepare, @hook)
+    end
+  end
+
   describe "a step of Setup" do
     @step Map.put(@ctx, :step, "the step")
 

@@ -460,6 +460,19 @@ defmodule Matara.Extensions.HubTest do
              {:error, :not_connected}
   end
 
+  test "sending a notification does not wait for the connection", ctx do
+    ctx = with_hub(ctx)
+    register(ctx)
+    %{socket: socket} = healthy(ctx)
+    connection = :ets.lookup_element(ctx.hub, :connections, 2)[@identifier]
+
+    :sys.suspend(connection)
+    assert Extensions.notify(@identifier, "x/happened", %{}, ctx.hub) == :ok
+    :sys.resume(connection)
+
+    assert_receive {:from_matara, ^socket, %{"method" => "x/happened"}}
+  end
+
   defp drain_upgrades do
     receive do
       {:extension_upgrade, _path, _authorization} -> drain_upgrades()

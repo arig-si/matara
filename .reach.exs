@@ -284,6 +284,7 @@
       "Matara.Execution.WorkItemResync",
       "Matara.Execution.Setup",
       "Matara.Execution.Setup.*",
+      "Matara.Execution.ExtensionRequests",
       "Matara.Execution.LlmWorker",
       "Matara.Execution.LlmWorker.Data",
       "Matara.Execution.AcpLinks",
@@ -423,7 +424,8 @@
         :workbench_providers_app,
         :execution_domain,
         :execution_core,
-        :extensions_app
+        :extensions_app,
+        :extensions_domain
       ],
       cross_context: [
         :shared_domain,

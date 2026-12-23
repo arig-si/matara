@@ -4,6 +4,7 @@ defmodule Matara.Execution.Workbenches do
   import Ecto.Query
 
   alias Matara.Execution.Workbench
+  alias Matara.Extensions
   alias Matara.Repo
 
   def insert(attrs), do: %Workbench{} |> Workbench.changeset(Map.new(attrs)) |> Repo.insert()
@@ -26,12 +27,23 @@ defmodule Matara.Execution.Workbenches do
     end
   end
 
-  def delete(workbench_id) do
+  def fetch(workbench_id) do
+    case Repo.get(Workbench, workbench_id) do
+      nil -> {:error, :not_found}
+      workbench -> {:ok, workbench}
+    end
+  end
+
+  def delete(workbench_id, hub) do
     query = from(workbench in Workbench, where: workbench.id == ^workbench_id, select: workbench)
 
     case Repo.delete_all(query) do
-      {1, [workbench]} -> {:ok, workbench}
-      {0, []} -> :none
+      {1, [workbench]} ->
+        tell_destroyed(workbench, hub)
+        {:ok, workbench}
+
+      {0, []} ->
+        :none
     end
   end
 
@@ -45,6 +57,14 @@ defmodule Matara.Execution.Workbenches do
 
   def list_for_provider(provider_id),
     do: Repo.all(from workbench in Workbench, where: workbench.provider_id == ^provider_id)
+
+  defp tell_destroyed(workbench, hub) do
+    for %{identifier: identifier, events: events} <- Extensions.connected(hub),
+        "workbench/destroyed" in events do
+      params = %{workbenchId: to_string(workbench.id)}
+      Extensions.notify(identifier, "workbench/destroyed", params, hub)
+    end
+  end
 
   def used do
     from(workbench in Workbench,
