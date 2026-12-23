@@ -10,6 +10,7 @@ defmodule Matara.Extensions do
   alias Matara.Extensions.Extension
   alias Matara.Extensions.Health
   alias Matara.Extensions.Hub
+  alias Matara.Extensions.Timers
   alias Matara.Page
   alias Matara.Repo
 
@@ -71,6 +72,7 @@ defmodule Matara.Extensions do
     with :ok <- Bodyguard.permit(__MODULE__, :delete_extension, scope, extension),
          {:ok, deleted} <- Repo.delete(extension) do
       registrations_changed()
+      Timers.cancel_all(deleted.identifier)
       {:ok, deleted}
     end
   end

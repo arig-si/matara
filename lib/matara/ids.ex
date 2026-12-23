@@ -9,9 +9,11 @@ defmodule Matara.Ids do
   def blocker_prefix, do: "blk"
   def workbench_provider_prefix, do: "wprv"
   def workbench_prefix, do: "wb"
+  def timer_prefix, do: "tmr"
 
   def new_floor_id, do: TypeID.new(floor_prefix())
   def new_revision_id, do: TypeID.new(revision_prefix())
+  def new_timer_id, do: TypeID.new(timer_prefix())
   def new_work_order_id, do: TypeID.new(work_order_prefix())
   def new_work_item_id, do: TypeID.new(work_item_prefix())
   def new_ask_id, do: TypeID.new(ask_prefix())

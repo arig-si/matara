@@ -4,6 +4,7 @@ defmodule Matara.Extensions.Supervisor do
 
   alias Matara.Extensions.Health
   alias Matara.Extensions.Hub
+  alias Matara.Extensions.Timers
 
   def child_spec(options),
     do: %{
@@ -13,7 +14,10 @@ defmodule Matara.Extensions.Supervisor do
     }
 
   def start_link(options) do
-    options = Keyword.put_new(options, :name, Hub)
+    options =
+      options
+      |> Keyword.put_new(:name, Hub)
+      |> Keyword.update(:handlers, Timers.handlers(), &Map.merge(Timers.handlers(), &1))
 
     Supervisor.start_link(__MODULE__, options, name: Module.concat(options[:name], Supervisor))
   end
