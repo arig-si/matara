@@ -1,5 +1,5 @@
 defmodule MataraWeb.WorkItemMcp.Tools.Accept do
-  @moduledoc "Accept the result of a Work Item you created. Open descendants that returned a result are accepted, the rest cancelled. Returns the Work Item."
+  @moduledoc "Accept the result of a Work Item you created. Returns the Work Item."
 
   use Anubis.Server.Component, type: :tool
 

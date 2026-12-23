@@ -20,7 +20,7 @@ Who a *Work Item* is for: the user who submitted the *Work Order* for its root, 
 The *Station* a *Work Item* is assigned to.
 
 **Work Item**:
-A request assigned to a *Supplier* within a *Work Order*. Accepting it accepts the open *Work Items* below it that returned a result and cancels the rest; cancelling it cancels them all.
+A request assigned to a *Supplier* within a *Work Order*.
 
 **Work Order**:
 A tree of *Work Items* pinned to one *Revision*.
