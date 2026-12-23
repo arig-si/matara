@@ -11,6 +11,7 @@ All notable changes to matara are listed here. The format follows [Keep a Change
 
 ### Added
 
+- Describe workbench/exec in the Workbench Provider protocol (#447)
 - Run Work Items on Workbenches that providers offer (#440)
 - Connect a Workbench Provider over a WebSocket with its token (#389)
 - Manage a Workbench Provider's tokens through the REST API (#265)
