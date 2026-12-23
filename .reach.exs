@@ -77,6 +77,7 @@
       "Matara.Extensions.Policy",
       "Matara.Extensions.Health",
       "Matara.Extensions.Protocol",
+      "Matara.Extensions.RequestHandler",
       "Matara.OpenApiSchema.ExtensionRequest",
       "Matara.OpenApiSchema.ExtensionResponse",
       "Matara.OpenApiSchema.ExtensionRegistrationRequest",
@@ -84,6 +85,7 @@
     ],
     extensions_app: [
       "Matara.Extensions",
+      "Matara.Extensions.Supervisor",
       "Matara.Extensions.Hub",
       "Matara.Extensions.Connection"
     ],

@@ -41,6 +41,6 @@ defmodule Matara.EncryptionTest do
     })
 
     assert [%{identifier: "com.example.stored", key: key}] = Extensions.connection_targets()
-    assert key == String.duplicate("A", 43)
+    assert key.() == String.duplicate("A", 43)
   end
 end

@@ -39,7 +39,7 @@ defmodule MataraOps.SecretsTest do
         "key"
       ]
 
-    assert [%{key: ^key}] = Extensions.connection_targets()
+    assert stored_key() == key
 
     endpoint = Application.fetch_env!(:matara, MataraWeb.Endpoint)
     on_exit(fn -> Application.put_env(:matara, MataraWeb.Endpoint, endpoint) end)
@@ -50,7 +50,7 @@ defmodule MataraOps.SecretsTest do
       Keyword.put(endpoint, :secret_key_base, String.duplicate("rotated-", 12))
     )
 
-    assert [%{key: ^key}] = Extensions.connection_targets()
+    assert stored_key() == key
 
     Application.put_env(:matara, :secrets_key, String.duplicate("n", 40))
     assert [%{key: nil}] = Extensions.connection_targets()
@@ -58,7 +58,7 @@ defmodule MataraOps.SecretsTest do
     Application.put_env(:matara, :secrets_key_previous, original)
     assert {:ok, 2} = Secrets.reencrypt_all()
     Application.delete_env(:matara, :secrets_key_previous)
-    assert [%{key: ^key}] = Extensions.connection_targets()
+    assert stored_key() == key
   end
 
   test "the previous key is read, the current key writes, re-encryption drops the previous",
@@ -84,5 +84,10 @@ defmodule MataraOps.SecretsTest do
 
     assert Repo.get_by!(Secret, floor_id: floor, name: "crm-token").ciphertext ==
              "corrupt"
+  end
+
+  defp stored_key do
+    [%{key: stored}] = Extensions.connection_targets()
+    stored.()
   end
 end

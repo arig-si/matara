@@ -20,6 +20,20 @@ defmodule Matara.Extensions.HealthTest do
     assert order(statuses) == ["com.example.clone", "si.arig.matara.github"]
   end
 
+  test "writes a cycle of three in the direction of its dependencies" do
+    statuses = %{
+      "a.example" => up(["c.example"]),
+      "b.example" => up(["a.example"]),
+      "c.example" => up(["b.example"])
+    }
+
+    assert texts(statuses) == [
+             "Dependency cycle: a.example -> c.example -> b.example -> a.example"
+           ]
+
+    assert order(statuses) == ["a.example", "b.example", "c.example"]
+  end
+
   test "finds no fault in a registered dependency that is not connected, beyond its own" do
     statuses = %{"a.example" => up(["b.example"]), "b.example" => :down}
 

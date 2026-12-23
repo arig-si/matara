@@ -6,10 +6,15 @@ defmodule MataraWeb.ScriptedExtension do
 
   alias __MODULE__.Socket
 
-  def start! do
+  def start!(options \\ []) do
+    plug = {__MODULE__, {self(), Keyword.get(options, :status, 101)}}
+
     server =
       start_supervised!(
-        {Bandit, plug: {__MODULE__, self()}, port: 0, ip: :loopback, startup_log: false}
+        Supervisor.child_spec(
+          {Bandit, plug: plug, port: 0, ip: :loopback, startup_log: false},
+          id: make_ref()
+        )
       )
 
     {:ok, {_address, port}} = ThousandIsland.listener_info(server)
@@ -26,13 +31,16 @@ defmodule MataraWeb.ScriptedExtension do
   def disconnect(socket), do: send(socket, :disconnect)
 
   @impl Plug
-  def init(owner), do: owner
+  def init(options), do: options
 
   @impl Plug
-  def call(conn, owner) do
+  def call(conn, {owner, status}) do
     authorization = Plug.Conn.get_req_header(conn, "authorization")
     send(owner, {:extension_upgrade, conn.request_path, authorization})
-    WebSockAdapter.upgrade(conn, Socket, owner, [])
+
+    if status == 101,
+      do: WebSockAdapter.upgrade(conn, Socket, owner, []),
+      else: Plug.Conn.send_resp(conn, status, "")
   end
 
   defmodule Socket do

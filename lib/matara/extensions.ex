@@ -8,6 +8,7 @@ defmodule Matara.Extensions do
   alias Matara.Encryption
   alias Matara.Extensions.Connection
   alias Matara.Extensions.Extension
+  alias Matara.Extensions.Health
   alias Matara.Extensions.Hub
   alias Matara.Page
   alias Matara.Repo
@@ -100,16 +101,40 @@ defmodule Matara.Extensions do
   def publish_faults(hub, faults),
     do: Phoenix.PubSub.broadcast(Matara.PubSub, faults_topic(hub), {:extension_faults, faults})
 
-  def healthy?(hub \\ Hub), do: Hub.healthy?(hub)
+  def healthy?(hub \\ Hub), do: faults(hub) == []
 
-  def faults(hub \\ Hub), do: Hub.faults(hub)
+  def faults(hub \\ Hub), do: read_health(hub, :faults, [Health.unread()])
 
-  def connected(hub \\ Hub), do: Hub.connected(hub)
+  @doc """
+  The Extensions that are connected and have answered `initialize`, dependencies first.
+
+  It does not say whether Extensions are healthy: when they are not, the list leaves out
+  those that are not connected, keeps those that have a fault, and cannot honor a
+  dependency that is missing or cyclic. A caller of an Extension Hook checks `healthy?/1`.
+  """
+  def connected(hub \\ Hub), do: read_health(hub, :connected, [])
 
   def request(identifier, method, params, timeout, hub \\ Hub) do
-    case Hub.connection(hub, identifier) do
-      nil -> {:error, :not_connected}
-      connection -> Connection.request(connection, method, params, timeout)
+    with {:ok, connection} <- connection(hub, identifier),
+         do: Connection.request(connection, method, params, timeout)
+  end
+
+  def notify(identifier, method, params, hub \\ Hub) do
+    with {:ok, connection} <- connection(hub, identifier),
+         do: Connection.notify(connection, method, params)
+  end
+
+  defp connection(hub, identifier) do
+    case read_health(hub, :connections, %{}) do
+      %{^identifier => connection} -> {:ok, connection}
+      _not_connected -> {:error, :not_connected}
+    end
+  end
+
+  defp read_health(hub, key, without_table) do
+    case :ets.whereis(hub) do
+      :undefined -> without_table
+      table -> :ets.lookup_element(table, key, 2)
     end
   end
 
@@ -120,7 +145,7 @@ defmodule Matara.Extensions do
 
   defp decrypt_key(ciphertext) do
     case Encryption.decrypt(ciphertext, @salt) do
-      {:ok, key} -> key
+      {:ok, key} -> fn -> key end
       :error -> nil
     end
   end

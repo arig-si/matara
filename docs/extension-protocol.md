@@ -44,7 +44,7 @@ Use `wss` unless the connection never leaves a trusted network.
 
 Matara connects to every registered Extension when it starts and when one is registered.
 When a connection is lost or cannot be made, Matara tries again for as long as the Extension is registered: at once, then after 0.5 seconds, doubling each time up to 30 seconds, then every 30 seconds.
-The waits start over once an Extension has answered `initialize`.
+The waits start over once a connection has stayed up for 30 seconds after `initialize` was answered.
 
 ## Messages
 
@@ -121,6 +121,7 @@ It does not matter which Extension Hooks an Extension asked for.
 | Fault | Text |
 | --- | --- |
 | Not connected | `Extension si.arig.matara.github is unavailable` |
+| Matara could not read the registrations | `The registered Extensions could not be read` |
 | Unknown name | `Extension com.example.clone asks for an unknown Extension Hook: workbench/polish` (or `Extension Event`) |
 | Unknown dependency | `Extension com.example.clone depends on si.arig.matara.gitlab, which is not registered` |
 | Dependency cycle | `Dependency cycle: com.example.clone -> si.arig.matara.github -> com.example.clone` |

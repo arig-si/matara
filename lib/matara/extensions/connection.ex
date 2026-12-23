@@ -19,6 +19,7 @@ defmodule Matara.Extensions.Connection do
     initialize: 5_000,
     first_retry: 500,
     max_retry: 30_000,
+    stable: 30_000,
     ping: 30_000,
     silence: 90_000
   ]
@@ -31,12 +32,17 @@ defmodule Matara.Extensions.Connection do
   @initialize_timeout 4000
   @unsupported_protocol_version 4001
 
-  def start_link(options), do: GenServer.start_link(__MODULE__, options)
+  def start_link(options), do: GenServer.start_link(__MODULE__, options, name: options[:name])
 
   def close(connection), do: send(connection, :close)
 
-  def request(connection, method, params, timeout) do
-    GenServer.call(connection, {:request, method, params, timeout}, :infinity)
+  def request(connection, method, params, timeout),
+    do: call(connection, {:request, method, params, timeout})
+
+  def notify(connection, method, params), do: call(connection, {:notify, method, params})
+
+  defp call(connection, message) do
+    GenServer.call(connection, message, :infinity)
   catch
     :exit, _reason -> {:error, :not_connected}
   end
@@ -48,17 +54,20 @@ defmodule Matara.Extensions.Connection do
       url: options[:websocket_url],
       key: options[:key],
       hub: options[:hub],
+      registry: options[:registry],
+      registry_key: options[:registry_key],
+      tasks: options[:tasks],
+      handlers: options[:handlers],
       timings: Map.new(Keyword.merge(@timings, options[:timings])),
-      retries: 0,
+      retries: max(options[:crashes] - 1, 0),
       next_id: 1,
       pending: %{}
     }
 
-    {:ok, disconnected(state), {:continue, :connect}}
+    if options[:crashes] > 0,
+      do: {:ok, state |> disconnected() |> retry_later()},
+      else: {:ok, disconnected(state), {:continue, :connect}}
   end
-
-  @impl true
-  def format_status(status), do: Map.update!(status, :state, &%{&1 | key: "[redacted]"})
 
   @impl true
   def handle_continue(:connect, state), do: {:noreply, connect(state)}
@@ -68,7 +77,7 @@ defmodule Matara.Extensions.Connection do
     id = state.next_id
     text = JSONRPC.encode(%Request{id: id, method: method, params: params})
 
-    if byte_size(text) > @max_message_bytes do
+    if too_large?(text) do
       {:reply, {:error, :too_large}, state}
     else
       timer = Process.send_after(self(), {:request_timeout, id}, timeout)
@@ -77,13 +86,21 @@ defmodule Matara.Extensions.Connection do
     end
   end
 
-  def handle_call({:request, _method, _params, _timeout}, _from, state),
-    do: {:reply, {:error, :not_connected}, state}
+  def handle_call({:notify, method, params}, _from, %{stage: :up} = state) do
+    text = JSONRPC.encode(%Notification{method: method, params: params})
+
+    if too_large?(text),
+      do: {:reply, {:error, :too_large}, state},
+      else: {:reply, :ok, push(state, {:text, text})}
+  end
+
+  def handle_call(_message, _from, state), do: {:reply, {:error, :not_connected}, state}
 
   @impl true
   def handle_info(:connect, state), do: {:noreply, connect(state)}
 
   def handle_info(:close, state) do
+    Registry.unregister(state.registry, state.registry_key)
     disconnect(state, @normal)
     {:stop, :normal, state}
   end
@@ -101,6 +118,23 @@ defmodule Matara.Extensions.Connection do
       Process.send_after(self(), {:ping, ref}, state.timings.ping)
       {:noreply, push(state, :ping)}
     end
+  end
+
+  def handle_info({:stable, ref}, %{ref: ref, stage: :up} = state) do
+    tell_hub(state, {:extension_stable, state.identifier})
+    {:noreply, %{state | retries: 0}}
+  end
+
+  def handle_info({ref, answer}, state) when is_map_key(state.handling, ref) do
+    Process.demonitor(ref, [:flush])
+    {id, handling} = Map.pop(state.handling, ref)
+    {:noreply, answer(%{state | handling: handling}, id, answer)}
+  end
+
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, state)
+      when is_map_key(state.handling, ref) do
+    {id, handling} = Map.pop(state.handling, ref)
+    {:noreply, reply(%{state | handling: handling}, Error.new(id, :internal_error))}
   end
 
   def handle_info({:request_timeout, id}, state) do
@@ -134,6 +168,7 @@ defmodule Matara.Extensions.Connection do
       status: nil,
       headers: [],
       initialize_id: nil,
+      handling: %{},
       received_at: nil,
       partial_bytes: 0
     })
@@ -155,7 +190,7 @@ defmodule Matara.Extensions.Connection do
   end
 
   defp upgrade(scheme, conn, path, key) do
-    case WebSocket.upgrade(scheme, conn, path, [{"authorization", "Bearer " <> key}]) do
+    case WebSocket.upgrade(scheme, conn, path, [{"authorization", "Bearer " <> key.()}]) do
       {:ok, conn, ref} ->
         {:ok, conn, ref}
 
@@ -163,6 +198,10 @@ defmodule Matara.Extensions.Connection do
         Mint.HTTP.close(conn)
         {:error, reason}
     end
+  rescue
+    error ->
+      Mint.HTTP.close(conn)
+      {:error, error.__struct__}
   end
 
   defp endpoint(url) do
@@ -263,7 +302,13 @@ defmodule Matara.Extensions.Connection do
 
   defp frame(state, {:error, reason}), do: lost(state, reason, @protocol_error)
 
-  defp message(state, %Request{id: id}), do: reply(state, Error.new(id, :method_not_found))
+  defp message(state, %Request{id: id, method: method, params: params}) do
+    case state.handlers do
+      %{^method => handler} -> handle(state, id, handler, method, params)
+      _unknown -> reply(state, Error.new(id, :method_not_found))
+    end
+  end
+
   defp message(state, %Notification{}), do: state
 
   defp message(%{stage: :initializing, initialize_id: id} = state, %Result{id: id} = result) do
@@ -303,6 +348,33 @@ defmodule Matara.Extensions.Connection do
     %{state | pending: pending}
   end
 
+  defp handle(state, id, handler, method, params) do
+    identifier = state.identifier
+
+    task =
+      Task.Supervisor.async_nolink(state.tasks, fn ->
+        handler.handle_request(identifier, method, params)
+      end)
+
+    %{state | handling: Map.put(state.handling, task.ref, id)}
+  end
+
+  defp answer(state, id, answer) do
+    message =
+      case answer do
+        {:ok, result} -> %Result{id: id, result: result}
+        {:error, code, text} -> %Error{id: id, code: code, message: text}
+      end
+
+    text = JSONRPC.encode(message)
+
+    if too_large?(text),
+      do: reply(state, Error.new(id, :internal_error)),
+      else: push(state, {:text, text})
+  end
+
+  defp too_large?(text), do: byte_size(text) > @max_message_bytes
+
   defp outcome(%Result{result: result}), do: {:ok, result}
   defp outcome(%Error{} = error), do: {:error, error}
 
@@ -330,7 +402,8 @@ defmodule Matara.Extensions.Connection do
 
   defp initialized(state, announced) do
     report(state, {:up, announced})
-    %{state | stage: :up, retries: 0}
+    Process.send_after(self(), {:stable, state.ref}, state.timings.stable)
+    %{state | stage: :up}
   end
 
   defp reply(state, message), do: push(state, {:text, JSONRPC.encode(message)})
@@ -363,8 +436,12 @@ defmodule Matara.Extensions.Connection do
     Logger.debug("No connection with Extension #{state.identifier}: #{inspect(reason)}")
     disconnect(state, close_code)
     report(state, :down)
+    retry_later(%{disconnected(state) | pending: %{}})
+  end
+
+  defp retry_later(state) do
     Process.send_after(self(), :connect, retry_delay(state))
-    %{disconnected(state) | pending: %{}, retries: state.retries + 1}
+    %{state | retries: state.retries + 1}
   end
 
   defp disconnect(state, close_code) do
@@ -377,8 +454,14 @@ defmodule Matara.Extensions.Connection do
     if state.conn, do: Mint.HTTP.close(state.conn)
   end
 
-  defp report(state, status),
-    do: send(state.hub, {:extension_status, state.identifier, self(), status})
+  defp report(state, status) do
+    Registry.update_value(state.registry, state.registry_key, fn _ -> status end)
+    tell_hub(state, {:extension_status, state.identifier})
+  end
+
+  defp tell_hub(state, message) do
+    if hub = Process.whereis(state.hub), do: send(hub, message)
+  end
 
   defp retry_delay(%{retries: 0}), do: 0
 

@@ -3,6 +3,9 @@ defmodule Matara.Extensions.Health do
 
   @hooks ["workbench/prepare"]
   @events ["workbench/destroyed"]
+  @unread "The registered Extensions could not be read"
+
+  def unread, do: @unread
 
   def faults(statuses) do
     identifiers = statuses |> Map.keys() |> Enum.sort()

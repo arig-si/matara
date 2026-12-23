@@ -15,6 +15,7 @@ defmodule Matara.Execution.DispatcherTest do
   alias Matara.Ids
   alias Matara.Work.Projections
   alias Matara.WorkFixtures
+  alias MataraWeb.ScriptedExtension
 
   @owner %Scope{kind: :user, role: :owner}
 
@@ -42,11 +43,11 @@ defmodule Matara.Execution.DispatcherTest do
     owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
     {_agent, _provider} = start_agent(ctx, [])
     Extensions.subscribe_to_faults(ctx.options.extensions)
+    url = ScriptedExtension.start!()
 
-    {:ok, _} =
-      Extensions.register(owner, "com.example.clone", %{"websocket_url" => "ws://127.0.0.1:1"})
+    {:ok, _} = Extensions.register(owner, "com.example.clone", %{"websocket_url" => url})
 
-    assert_receive {:extension_faults, [_unavailable]}, 2_000
+    assert_receive {:from_matara, socket, %{"method" => "initialize"} = request}, 2_000
     id = work_item(ctx.provider)
     Execution.ensure_work_item(id, ctx.options)
     Dispatcher.settle(ctx.options)
@@ -57,9 +58,9 @@ defmodule Matara.Execution.DispatcherTest do
     refute_received {:from_matara, "workbench/create", _}
     assert Matara.Work.get_work_item!(owner, id).blockers == []
 
-    extension = Extensions.get_extension!(owner, "com.example.clone")
-    {:ok, _} = Extensions.delete_extension(owner, extension)
+    ScriptedExtension.answer_initialize(socket, request)
 
+    assert_receive {:extension_faults, []}, 2_000
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => _}}, 1_000
   end
 

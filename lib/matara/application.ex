@@ -40,7 +40,7 @@ defmodule Matara.Application do
     Supervisor.start_link(children, opts)
   end
 
-  defp extensions, do: if(Environment.sandbox?(), do: [], else: [Matara.Extensions.Hub])
+  defp extensions, do: if(Environment.sandbox?(), do: [], else: [Matara.Extensions.Supervisor])
 
   defp execution_options do
     quiet? = Environment.sandbox?() or Environment.iex?()

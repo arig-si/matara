@@ -1,5 +1,5 @@
 defmodule Matara.Extensions.Hub do
-  @moduledoc "Keeps one connection with each registered Extension and knows whether they are healthy."
+  @moduledoc "Keeps one connection with each registered Extension and writes down whether they are healthy."
   use GenServer
 
   alias Matara.Extensions
@@ -8,38 +8,27 @@ defmodule Matara.Extensions.Hub do
 
   require Logger
 
-  def child_spec(options),
-    do: %{
-      id: Keyword.get(options, :name, __MODULE__),
-      start: {__MODULE__, :start_link, [options]}
-    }
+  @read_retry 1_000
 
-  def start_link(options) do
-    options = Keyword.put_new(options, :name, __MODULE__)
-    GenServer.start_link(__MODULE__, options, name: options[:name])
-  end
-
-  def healthy?(hub), do: call(hub, :healthy?, false)
-  def faults(hub), do: call(hub, :faults, [])
-  def connected(hub), do: call(hub, :connected, [])
-  def connection(hub, identifier), do: call(hub, {:connection, identifier}, nil)
-
-  defp call(hub, message, not_running) do
-    if GenServer.whereis(hub), do: GenServer.call(hub, message), else: not_running
-  end
+  def start_link(options), do: GenServer.start_link(__MODULE__, options, name: options[:name])
 
   @impl true
   def init(options) do
     Process.put(:"$callers", Keyword.get(options, :callers, []))
-    {:ok, supervisor} = DynamicSupervisor.start_link(strategy: :one_for_one)
     Extensions.subscribe_to_registrations()
 
     state = %{
       name: options[:name],
+      registry: options[:registry],
+      tasks: options[:tasks],
+      supervisor: options[:connections],
       timings: Keyword.get(options, :timings, []),
-      supervisor: supervisor,
-      connections: %{},
-      faults: nil,
+      handlers: Keyword.get(options, :handlers, %{}),
+      read: Keyword.get(options, :read, &Extensions.connection_targets/0),
+      targets: nil,
+      monitors: %{},
+      crashes: %{},
+      retry: nil,
       logged: []
     }
 
@@ -47,122 +36,159 @@ defmodule Matara.Extensions.Hub do
   end
 
   @impl true
-  def format_status(status), do: Map.update!(status, :state, &redact/1)
-
-  defp redact(state) do
-    connections =
-      Map.new(state.connections, fn {identifier, connection} ->
-        {identifier, put_in(connection.target.key, "[redacted]")}
-      end)
-
-    %{state | connections: connections}
-  end
-
-  @impl true
   def handle_continue(:sync, state), do: {:noreply, sync(state)}
 
   @impl true
-  def handle_call(:healthy?, _from, state), do: {:reply, state.faults == [], state}
-  def handle_call(:faults, _from, state), do: {:reply, state.faults, state}
+  def handle_info(message, state) when message in [:extension_registrations, :read_again],
+    do: {:noreply, sync(state)}
 
-  def handle_call(:connected, _from, state),
-    do: {:reply, Health.connected(statuses(state)), state}
+  def handle_info({:extension_status, _identifier}, state), do: {:noreply, assess(state)}
 
-  def handle_call({:connection, identifier}, _from, state) do
-    case state.connections do
-      %{^identifier => %{status: {:up, _announced}, pid: pid}} -> {:reply, pid, state}
-      _not_up -> {:reply, nil, state}
-    end
-  end
-
-  @impl true
-  def handle_info(:extension_registrations, state), do: {:noreply, sync(state)}
-
-  def handle_info({:extension_status, identifier, pid, status}, state) do
-    case state.connections do
-      %{^identifier => %{pid: ^pid} = connection} ->
-        connections = Map.put(state.connections, identifier, %{connection | status: status})
-        {:noreply, assess(%{state | connections: connections})}
-
-      _replaced ->
-        {:noreply, state}
-    end
-  end
+  def handle_info({:extension_stable, identifier}, state),
+    do: {:noreply, %{state | crashes: Map.delete(state.crashes, identifier)}}
 
   def handle_info({:DOWN, ref, :process, _pid, reason}, state) do
-    case Enum.find(state.connections, fn {_identifier, connection} -> connection.ref == ref end) do
-      {identifier, connection} ->
-        Logger.error("The connection with Extension #{identifier} crashed: #{inspect(reason)}")
-        restarted = start_connection(state, connection.target, :down)
-        connections = Map.put(state.connections, identifier, restarted)
-        {:noreply, assess(%{state | connections: connections})}
+    {{identifier, _registered_at} = key, monitors} = Map.pop(state.monitors, ref)
+    state = %{state | monitors: monitors}
 
-      nil ->
-        {:noreply, state}
+    case state.targets do
+      %{^key => target} when reason != :normal ->
+        Logger.error("The connection with Extension #{identifier} crashed: #{describe(reason)}")
+        state = Map.update!(state, :crashes, &Map.update(&1, identifier, 1, fn n -> n + 1 end))
+        {:noreply, state |> start_connection(key, target) |> assess()}
+
+      _not_wanted ->
+        {:noreply, assess(state)}
     end
   end
 
+  defp describe({%exception{}, _stacktrace}), do: inspect(exception)
+  defp describe({reason, _stacktrace}) when is_atom(reason), do: inspect(reason)
+  defp describe(reason) when is_atom(reason), do: inspect(reason)
+  defp describe(_reason), do: "an unexpected exit"
+
   defp sync(state) do
-    targets = Map.new(Extensions.connection_targets(), &{&1.identifier, &1})
+    if state.retry, do: Process.cancel_timer(state.retry)
 
-    {kept, dropped} =
-      Map.split_with(state.connections, fn {identifier, connection} ->
-        match?(%{^identifier => _}, targets) and
-          targets[identifier].registered_at == connection.target.registered_at
-      end)
+    case read(state) do
+      {:ok, targets} ->
+        targets = Map.new(targets, &{{&1.identifier, &1.registered_at}, &1})
+        reconcile(%{state | targets: targets, retry: nil})
 
-    Enum.each(dropped, fn {_identifier, connection} -> close(connection) end)
-
-    connections =
-      Map.new(targets, fn {identifier, target} ->
-        {identifier,
-         Map.get_lazy(kept, identifier, fn -> start_connection(state, target, :connecting) end)}
-      end)
-
-    assess(%{state | connections: connections})
+      :error ->
+        retry = Process.send_after(self(), :read_again, @read_retry)
+        state = %{state | retry: retry}
+        if state.targets, do: state, else: assess(state)
+    end
   end
 
-  defp start_connection(_state, %{key: nil} = target, _status),
-    do: %{target: target, pid: nil, ref: nil, status: :down}
+  defp read(state) do
+    {:ok, state.read.()}
+  catch
+    kind, reason ->
+      Logger.error(
+        "Could not read the registered Extensions: " <>
+          Exception.format_banner(kind, reason, __STACKTRACE__)
+      )
 
-  defp start_connection(state, target, status) do
+      :error
+  end
+
+  defp reconcile(state) do
+    running = running(state)
+
+    for {key, pid, _status} <- running, not is_map_key(state.targets, key) do
+      Connection.close(pid)
+    end
+
+    monitored = Map.values(state.monitors)
+
+    state =
+      for {key, pid, _status} <- running,
+          is_map_key(state.targets, key),
+          key not in monitored,
+          reduce: state do
+        state -> monitor(state, key, pid)
+      end
+
+    present = Enum.map(running, &elem(&1, 0))
+
+    state =
+      for {key, target} <- state.targets, key not in present, reduce: state do
+        state -> start_connection(state, key, target)
+      end
+
+    assess(state)
+  end
+
+  defp running(state),
+    do: Registry.select(state.registry, [{{:"$1", :"$2", :"$3"}, [], [{{:"$1", :"$2", :"$3"}}]}])
+
+  defp start_connection(state, _key, %{key: nil}), do: state
+
+  defp start_connection(state, {identifier, _registered_at} = key, target) do
     spec =
       {Connection,
-       identifier: target.identifier,
+       name: {:via, Registry, {state.registry, key, :connecting}},
+       registry: state.registry,
+       registry_key: key,
+       tasks: state.tasks,
+       identifier: identifier,
        websocket_url: target.websocket_url,
        key: target.key,
-       hub: self(),
+       hub: state.name,
+       handlers: state.handlers,
+       crashes: Map.get(state.crashes, identifier, 0),
        timings: state.timings}
 
-    {:ok, pid} = DynamicSupervisor.start_child(state.supervisor, spec)
-    %{target: target, pid: pid, ref: Process.monitor(pid), status: status}
+    case DynamicSupervisor.start_child(state.supervisor, spec) do
+      {:ok, pid} -> monitor(state, key, pid)
+      {:error, {:already_started, pid}} -> monitor(state, key, pid)
+    end
   end
 
-  defp close(%{pid: nil}), do: :ok
-
-  defp close(%{pid: pid, ref: ref}) do
-    Process.demonitor(ref, [:flush])
-    Connection.close(pid)
-  end
+  defp monitor(state, key, pid),
+    do: %{state | monitors: Map.put(state.monitors, Process.monitor(pid), key)}
 
   defp assess(state) do
-    statuses = statuses(state)
-    faults = Health.faults(statuses)
-    texts = Enum.map(faults, &elem(&1, 1))
+    running = if state.targets, do: running(state), else: []
+    by_key = Map.new(running, fn {key, pid, status} -> {key, {pid, status}} end)
+
+    current =
+      for {{identifier, _} = key, target} <- state.targets || %{}, into: %{} do
+        {pid, status} = Map.get(by_key, key, {nil, missing_status(target)})
+        {identifier, {pid, status}}
+      end
+
+    statuses = Map.new(current, fn {identifier, {_pid, status}} -> {identifier, status} end)
+
+    faults =
+      if state.targets, do: Health.faults(statuses), else: [{nil, Health.unread()}]
 
     settled =
       for {identifier, text} <- faults, statuses[identifier] != :connecting, do: text
 
     Enum.each(settled -- state.logged, &Logger.warning/1)
+    publish(state.name, Enum.map(faults, &elem(&1, 1)), statuses, current)
 
-    if texts != state.faults, do: Extensions.publish_faults(state.name, texts)
-
-    %{state | faults: texts, logged: settled}
+    %{state | logged: settled}
   end
 
-  defp statuses(state),
-    do:
-      Map.new(state.connections, fn {identifier, connection} ->
-        {identifier, connection.status}
-      end)
+  defp missing_status(%{key: nil}), do: :down
+  defp missing_status(_target), do: :connecting
+
+  defp publish(name, faults, statuses, current) do
+    [faults: before] = :ets.lookup(name, :faults)
+
+    connections =
+      for {identifier, {pid, {:up, _}}} <- current, into: %{}, do: {identifier, pid}
+
+    :ets.insert(name,
+      faults: faults,
+      connected: Health.connected(statuses),
+      connections: connections
+    )
+
+    if faults != before, do: Extensions.publish_faults(name, faults)
+  end
 end
