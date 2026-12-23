@@ -12,29 +12,6 @@ This repository provides Matara's coordination engine, web interface, and APIs.
 The Matara CLI can start a Docker stack with Matara and a runtime that launches
 workers.
 
-## Concepts
-
-**Floor** is a workspace that defines how work is organized and run.
-Each Work Order uses a particular revision of the Floor.
-
-**Station** is a role with instructions, skills, and runner configuration.
-A Station supplies Work Items and can delegate to the Stations it is connected to.
-
-**Work Order** is a submitted brief with a budget.
-It contains a root Work Item and any Work Items delegated from it.
-
-**Work Item** is a request assigned to a supplying Station.
-Its supplier commits to the request and returns a result for the customer to accept or send back.
-
-**Budget** is the amount available to spend on a Work Item.
-A supplier can allocate some of it to child Work Items.
-
-**Ask** is a question or a direction sent during a Work Item.
-It stays open until answered or until its Work Item is accepted or cancelled.
-
-**Repository** is a Git repository associated with a Work Order.
-Stations use it to share code, and the submitter can clone it.
-
 ## Setup
 
 ### Start the full stack with the Matara CLI
