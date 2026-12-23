@@ -6,8 +6,8 @@ defmodule MataraWeb.Rest.V1.ExtensionControllerTest do
   alias Matara.Extensions
 
   @identifier "com.example.tickets"
-  @update_attrs %{"address" => "https://tickets.example/api%2Fv1/"}
-  @invalid_attrs %{"address" => nil}
+  @update_attrs %{"websocket_url" => "wss://tickets.example:4000/matara"}
+  @invalid_attrs %{"websocket_url" => nil}
 
   setup :register_and_authorize_owner
 
@@ -28,7 +28,7 @@ defmodule MataraWeb.Rest.V1.ExtensionControllerTest do
 
       assert %{
                "identifier" => @identifier,
-               "address" => "https://tickets.example/api%2Fv1/",
+               "websocket_url" => "wss://tickets.example:4000/matara",
                "key" => _
              } =
                json_response(conn, 200)["data"]

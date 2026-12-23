@@ -11,6 +11,7 @@ defmodule Matara.Execution.DispatcherTest do
   alias Matara.Execution.Dispatcher
   alias Matara.Execution.LlmWorker
   alias Matara.Execution.Workbenches
+  alias Matara.Extensions
   alias Matara.Ids
   alias Matara.Work.Projections
   alias Matara.WorkFixtures
@@ -35,6 +36,31 @@ defmodule Matara.Execution.DispatcherTest do
 
     assert_receive {:from_matara, "workbench/create", %{"workbenchId" => _}}, 1_000
     assert {:error, :not_found} = Execution.explain_wait(@owner, id, ctx.options)
+  end
+
+  test "no Work Item starts while the Extensions are not healthy", ctx do
+    owner = Accounts.scope_for_user(AcceptanceFixtures.user(:owner))
+    {_agent, _provider} = start_agent(ctx, [])
+    Extensions.subscribe_to_faults(ctx.options.extensions)
+
+    {:ok, _} =
+      Extensions.register(owner, "com.example.clone", %{"websocket_url" => "ws://127.0.0.1:1"})
+
+    assert_receive {:extension_faults, [_unavailable]}, 2_000
+    id = work_item(ctx.provider)
+    Execution.ensure_work_item(id, ctx.options)
+    Dispatcher.settle(ctx.options)
+
+    assert {:ok, "Extensions are not healthy"} =
+             Execution.explain_wait(@owner, id, ctx.options)
+
+    refute_received {:from_matara, "workbench/create", _}
+    assert Matara.Work.get_work_item!(owner, id).blockers == []
+
+    extension = Extensions.get_extension!(owner, "com.example.clone")
+    {:ok, _} = Extensions.delete_extension(owner, extension)
+
+    assert_receive {:from_matara, "workbench/create", %{"workbenchId" => _}}, 1_000
   end
 
   test "a running Work Item nobody woke the Dispatcher for is placed by its next resync", ctx do

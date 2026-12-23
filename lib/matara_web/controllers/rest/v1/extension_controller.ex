@@ -67,7 +67,7 @@ defmodule MataraWeb.Rest.V1.ExtensionController do
         200,
         response,
         Operations.request_body(
-          Schemas.object(Map.take(ExtensionResponse.schema().properties, [:address]))
+          Schemas.object(Map.take(ExtensionResponse.schema().properties, [:websocket_url]))
         )
       )
 

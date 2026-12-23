@@ -75,12 +75,18 @@
     extensions_domain: [
       "Matara.Extensions.Extension",
       "Matara.Extensions.Policy",
+      "Matara.Extensions.Health",
+      "Matara.Extensions.Protocol",
       "Matara.OpenApiSchema.ExtensionRequest",
       "Matara.OpenApiSchema.ExtensionResponse",
       "Matara.OpenApiSchema.ExtensionRegistrationRequest",
       "Matara.OpenApiSchema.ExtensionRegistrationResponse"
     ],
-    extensions_app: ["Matara.Extensions"],
+    extensions_app: [
+      "Matara.Extensions",
+      "Matara.Extensions.Hub",
+      "Matara.Extensions.Connection"
+    ],
     floors_domain: [
       "Matara.Floors.Floor",
       "Matara.Floors.FloorFile",
@@ -334,7 +340,7 @@
         :repositories_domain
       ],
       extensions_domain: [:shared_domain, :access_domain],
-      extensions_app: [:infrastructure, :extensions_domain],
+      extensions_app: [:json_rpc, :infrastructure, :extensions_domain],
       floors_domain: [:shared_domain, :access_domain],
       floors_app: [:shared_domain, :infrastructure, :access_domain, :files_app, :floors_domain],
       workbench_providers_domain: [:shared_domain, :access_domain],
@@ -379,8 +385,6 @@
         :access_domain,
         :access_app,
         :accounts_app,
-        :extensions_domain,
-        :extensions_app,
         :floors_app,
         :revisions_app,
         :work_domain,
@@ -412,7 +416,8 @@
         :workbench_providers_domain,
         :workbench_providers_app,
         :execution_domain,
-        :execution_core
+        :execution_core,
+        :extensions_app
       ],
       cross_context: [
         :shared_domain,
@@ -574,6 +579,7 @@
        ]},
       {["Matara.Execution", "Matara.Execution.*"],
        [
+         "Matara.Extensions.*.*",
          "Matara.Work.*.*",
          "Matara.Floors.*.*",
          "Matara.WorkbenchProviders.*.*"

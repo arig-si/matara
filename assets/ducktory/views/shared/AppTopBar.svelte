@@ -21,9 +21,10 @@
     settingsHref: string
     logInHref: string
     logOutAction: string
+    faults?: string[]
   }
 
-  let { links, email, homeHref, settingsHref, logInHref, logOutAction }: Props = $props()
+  let { links, email, homeHref, settingsHref, logInHref, logOutAction, faults = [] }: Props = $props()
 
   let logout = $state<HTMLFormElement>()
 
@@ -38,6 +39,20 @@
 
 <TopBar home={navigate(homeHref)} links={topBarLinks}>
   {#snippet end()}
+    {#if faults.length}
+      <Menu>
+        <MenuTrigger aria-label="Extensions are not healthy" variant="ghost" size="icon-sm">
+          <span class="size-3 rounded-full bg-destructive" aria-hidden="true"></span>
+        </MenuTrigger>
+        <MenuContent>
+          {#each faults as fault (fault)}
+            <MenuGroup>
+              <MenuGroupLabel variant="email">{fault}</MenuGroupLabel>
+            </MenuGroup>
+          {/each}
+        </MenuContent>
+      </Menu>
+    {/if}
     {#if email}
       <Menu>
         <MenuTrigger aria-label="Account" variant="avatar">

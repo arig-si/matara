@@ -7,7 +7,6 @@ defmodule Matara.Runtime.UseCases.Runs do
   alias Matara.Access.Scope
   alias Matara.Access.Tokens
   alias Matara.Encryption
-  alias Matara.Extensions
   alias Matara.Floors
   alias Matara.Ids
   alias Matara.Input
@@ -71,11 +70,6 @@ defmodule Matara.Runtime.UseCases.Runs do
   def mcp_server_for_runner(scope, work_item_id, name) do
     with {:ok, item} <- Work.fetch_work_item(work_item_id),
          do: Revisions.station_mcp_server(scope, item.station_id, name)
-  end
-
-  def extension_for_runner(%Scope{}, work_item_id, identifier) do
-    with {:ok, item} <- Work.fetch_work_item(work_item_id),
-         do: extension(item, identifier)
   end
 
   def report_heartbeat(%Scope{}, work_item_id, attrs) do
@@ -453,46 +447,5 @@ defmodule Matara.Runtime.UseCases.Runs do
 
   def current_runs(work_item_ids) do
     work_item_ids |> Queries.Runs.current_runs() |> Repo.all() |> Map.new(&{&1.id, &1})
-  end
-
-  def extension(item, identifier) do
-    with {:ok, station} <- extension_station(item),
-         {:ok, station_data} <- extension_declaration(station, identifier),
-         {:ok, context} <- extension_context(item, station, current_run_for(item).run),
-         {:ok, registration} <- Extensions.resolve(identifier) do
-      {:ok, Map.merge(registration, %{context: context, station_data: station_data})}
-    end
-  end
-
-  defp extension_station(%{station_id: station_id} = item) do
-    case Revisions.station_launch_details([station_id]) do
-      %{^station_id => station} ->
-        if Work.work_item_ended?(item), do: {:error, :item_ended}, else: {:ok, station}
-
-      _ ->
-        {:error, :not_found}
-    end
-  end
-
-  defp extension_declaration(station, identifier) do
-    case Map.fetch(station.extensions, identifier) do
-      :error -> {:error, :undeclared_extension}
-      {:ok, _} = declared -> declared
-    end
-  end
-
-  defp extension_context(item, station, run) do
-    {:ok,
-     %{
-       "floor_id" => station.floor_id,
-       "floor_name" => Map.fetch!(Floors.floor_names([station.floor_id]), station.floor_id),
-       "revision_id" => station.revision_id,
-       "revision_number" => station.revision_number,
-       "station_id" => item.station_id,
-       "station_name" => station.name,
-       "work_order_id" => TypeID.uuid(item.work_order_id),
-       "work_item_id" => TypeID.uuid(item.id),
-       "run" => run
-     }}
   end
 end

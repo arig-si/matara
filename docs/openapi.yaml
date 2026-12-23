@@ -600,12 +600,12 @@ paths:
             schema:
               additionalProperties: false
               properties:
-                address:
-                  description: Absolute HTTP(S) URL without credentials, a query or a fragment. An explicit port must be 1–65535. Encode the optional base path and use complete percent escapes.
+                websocket_url:
+                  description: "The address Matara connects to: a ws:// or wss:// URL with a host."
                   format: uri
                   type: string
               required:
-                - address
+                - websocket_url
               type: object
         description: Request attributes
         required: true
@@ -7653,14 +7653,10 @@ components:
       additionalProperties: false
       description: A registered Extension.
       example:
-        address: ""
         identifier: a
         registered_at: "2020-04-20T16:20:00Z"
+        websocket_url: ""
       properties:
-        address:
-          description: Absolute HTTP(S) URL without credentials, a query or a fragment. An explicit port must be 1–65535. Encode the optional base path and use complete percent escapes.
-          format: uri
-          type: string
         identifier:
           maxLength: 253
           minLength: 1
@@ -7669,16 +7665,20 @@ components:
         registered_at:
           format: date-time
           type: string
+        websocket_url:
+          description: "The address Matara connects to: a ws:// or wss:// URL with a host."
+          format: uri
+          type: string
       readOnly: true
       required:
         - identifier
-        - address
+        - websocket_url
         - registered_at
       title: ExtensionResponse
       type: object
       x-order:
         - identifier
-        - address
+        - websocket_url
         - registered_at
     ExtensionIdentifier:
       maxLength: 253
@@ -7712,15 +7712,11 @@ components:
       additionalProperties: false
       description: An Extension as its registration returns it, with its key.
       example:
-        address: ""
         identifier: a
         key: exampleexampleexampleexampleexampleexamplee
         registered_at: "2020-04-20T16:20:00Z"
+        websocket_url: ""
       properties:
-        address:
-          description: Absolute HTTP(S) URL without credentials, a query or a fragment. An explicit port must be 1–65535. Encode the optional base path and use complete percent escapes.
-          format: uri
-          type: string
         identifier:
           maxLength: 253
           minLength: 1
@@ -7735,17 +7731,21 @@ components:
         registered_at:
           format: date-time
           type: string
+        websocket_url:
+          description: "The address Matara connects to: a ws:// or wss:// URL with a host."
+          format: uri
+          type: string
       readOnly: true
       required:
         - identifier
-        - address
+        - websocket_url
         - registered_at
         - key
       title: ExtensionRegistrationResponse
       type: object
       x-order:
         - identifier
-        - address
+        - websocket_url
         - registered_at
         - key
     Floor:

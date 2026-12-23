@@ -23,6 +23,7 @@ defmodule MataraWeb.TopBarLiveTest do
 
     assert props(view) == %{
              "links" => [],
+             "faults" => [],
              "email" => nil,
              "homeHref" => "/",
              "settingsHref" => "/users/settings",
@@ -40,6 +41,16 @@ defmodule MataraWeb.TopBarLiveTest do
     assert %{"label" => "Floors", "href" => "/floors", "current" => true} = floors
 
     assert email == ctx.viewer.user.email
+  end
+
+  test "carries the Extension faults as they change", ctx do
+    {:ok, view, _html} = top_bar(ctx.conn, "")
+    assert props(view)["faults"] == []
+
+    send(view.pid, {:extension_faults, ["Extension com.example.a is unavailable"]})
+    render(view)
+
+    assert props(view)["faults"] == ["Extension com.example.a is unavailable"]
   end
 
   test "marks no section for a page outside them", ctx do

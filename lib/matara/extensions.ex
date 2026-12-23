@@ -1,20 +1,23 @@
 defmodule Matara.Extensions do
-  @moduledoc "Installation Extension registration."
+  @moduledoc "Installation Extension registration, and the connections Matara keeps with the registered Extensions."
 
   @behaviour Bodyguard.Policy
 
   import Ecto.Query
 
   alias Matara.Encryption
+  alias Matara.Extensions.Connection
   alias Matara.Extensions.Extension
+  alias Matara.Extensions.Hub
   alias Matara.Page
   alias Matara.Repo
 
   defdelegate authorize(action, scope, params), to: Matara.Extensions.Policy
 
   @salt "extension-key:v1"
-  @metadata [:identifier, :address, :registered_at]
+  @metadata [:identifier, :websocket_url, :registered_at]
   @private_query [log: false, telemetry_event: nil]
+  @registrations_topic "extensions:registrations"
 
   defdelegate identifier?(value), to: Extension
 
@@ -50,11 +53,13 @@ defmodule Matara.Extensions do
 
       options = [
         conflict_target: :identifier,
-        on_conflict: {:replace, [:address, :ciphertext, :registered_at]}
+        on_conflict: {:replace, [:websocket_url, :ciphertext, :registered_at]}
       ]
 
-      with {:ok, saved} <- Repo.insert(changeset, options ++ @private_query),
-           do: {:ok, saved |> Map.take(@metadata) |> Map.put(:key, key)}
+      with {:ok, saved} <- Repo.insert(changeset, options ++ @private_query) do
+        registrations_changed()
+        {:ok, saved |> Map.take(@metadata) |> Map.put(:key, key)}
+      end
     end
   end
 
@@ -63,32 +68,60 @@ defmodule Matara.Extensions do
 
   def delete_extension(scope, %Extension{} = extension) do
     with :ok <- Bodyguard.permit(__MODULE__, :delete_extension, scope, extension),
-         do: Repo.delete(extension)
-  end
-
-  @doc false
-  def resolve(identifier) do
-    query =
-      from extension in Extension,
-        where: extension.identifier == ^identifier,
-        select: {extension.address, extension.ciphertext}
-
-    case Repo.one(query, @private_query) do
-      nil ->
-        {:error, :unregistered_extension}
-
-      {address, ciphertext} ->
-        case Encryption.decrypt(ciphertext, @salt) do
-          {:ok, key} -> resolve_key(address, key)
-          :error -> {:error, :extension_unavailable}
-        end
+         {:ok, deleted} <- Repo.delete(extension) do
+      registrations_changed()
+      {:ok, deleted}
     end
   end
 
-  defp resolve_key(address, key) do
-    case Base.url_decode64(key, padding: false) do
-      {:ok, <<_::256>>} when byte_size(key) == 43 -> {:ok, %{address: address, key: key}}
-      _ -> {:error, :extension_unavailable}
+  def connection_targets do
+    query =
+      from extension in Extension,
+        select:
+          {extension.identifier, extension.websocket_url, extension.ciphertext,
+           extension.registered_at}
+
+    for {identifier, url, ciphertext, registered_at} <- Repo.all(query, @private_query) do
+      %{
+        identifier: identifier,
+        websocket_url: url,
+        key: decrypt_key(ciphertext),
+        registered_at: registered_at
+      }
+    end
+  end
+
+  def subscribe_to_registrations,
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, @registrations_topic)
+
+  def subscribe_to_faults(hub \\ Hub),
+    do: Phoenix.PubSub.subscribe(Matara.PubSub, faults_topic(hub))
+
+  def publish_faults(hub, faults),
+    do: Phoenix.PubSub.broadcast(Matara.PubSub, faults_topic(hub), {:extension_faults, faults})
+
+  def healthy?(hub \\ Hub), do: Hub.healthy?(hub)
+
+  def faults(hub \\ Hub), do: Hub.faults(hub)
+
+  def connected(hub \\ Hub), do: Hub.connected(hub)
+
+  def request(identifier, method, params, timeout, hub \\ Hub) do
+    case Hub.connection(hub, identifier) do
+      nil -> {:error, :not_connected}
+      connection -> Connection.request(connection, method, params, timeout)
+    end
+  end
+
+  defp registrations_changed,
+    do: Phoenix.PubSub.broadcast(Matara.PubSub, @registrations_topic, :extension_registrations)
+
+  defp faults_topic(hub), do: "extensions:faults:#{inspect(hub)}"
+
+  defp decrypt_key(ciphertext) do
+    case Encryption.decrypt(ciphertext, @salt) do
+      {:ok, key} -> key
+      :error -> nil
     end
   end
 end

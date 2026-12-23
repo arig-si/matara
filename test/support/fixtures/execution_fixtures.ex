@@ -75,6 +75,7 @@ defmodule Matara.ExecutionFixtures do
 
   def setup_execution(overrides \\ []) do
     options = unique_tree_config(Keyword.merge([callers: [self()]], overrides))
+    start_supervised!({Matara.Extensions.Hub, name: options.extensions, callers: [self()]})
     start_supervised!({Matara.Execution.Supervisor, options})
 
     port = ScriptedWorkbenchProvider.start_server!()
@@ -97,7 +98,8 @@ defmodule Matara.ExecutionFixtures do
       tasks: name.(:tasks),
       workers: name.(:workers),
       dispatcher: name.(:dispatcher),
-      waiting: name.(:waiting)
+      waiting: name.(:waiting),
+      extensions: name.(:extensions)
     ]
 
     TreeConfig.default(Keyword.merge(names, overrides))

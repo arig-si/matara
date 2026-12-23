@@ -35,11 +35,11 @@ defmodule MataraOps.SecretsTest do
     original: original
   } do
     key =
-      resource(token, :put, "/extensions/com.example.keyed", %{"address" => "http://x.test"})[
+      resource(token, :put, "/extensions/com.example.keyed", %{"websocket_url" => "ws://x.test"})[
         "key"
       ]
 
-    assert {:ok, %{key: ^key}} = Extensions.resolve("com.example.keyed")
+    assert [%{key: ^key}] = Extensions.connection_targets()
 
     endpoint = Application.fetch_env!(:matara, MataraWeb.Endpoint)
     on_exit(fn -> Application.put_env(:matara, MataraWeb.Endpoint, endpoint) end)
@@ -50,15 +50,15 @@ defmodule MataraOps.SecretsTest do
       Keyword.put(endpoint, :secret_key_base, String.duplicate("rotated-", 12))
     )
 
-    assert {:ok, %{key: ^key}} = Extensions.resolve("com.example.keyed")
+    assert [%{key: ^key}] = Extensions.connection_targets()
 
     Application.put_env(:matara, :secrets_key, String.duplicate("n", 40))
-    assert {:error, :extension_unavailable} = Extensions.resolve("com.example.keyed")
+    assert [%{key: nil}] = Extensions.connection_targets()
 
     Application.put_env(:matara, :secrets_key_previous, original)
     assert {:ok, 2} = Secrets.reencrypt_all()
     Application.delete_env(:matara, :secrets_key_previous)
-    assert {:ok, %{key: ^key}} = Extensions.resolve("com.example.keyed")
+    assert [%{key: ^key}] = Extensions.connection_targets()
   end
 
   test "the previous key is read, the current key writes, re-encryption drops the previous",

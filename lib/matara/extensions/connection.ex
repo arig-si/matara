@@ -1,0 +1,389 @@
+defmodule Matara.Extensions.Connection do
+  @moduledoc "The WebSocket Matara opens to one Extension, and the JSON-RPC spoken on it."
+  use GenServer, restart: :temporary
+
+  alias JSONRPC.Error
+  alias JSONRPC.Notification
+  alias JSONRPC.Request
+  alias JSONRPC.Result
+  alias Matara.Extensions.Protocol
+  alias Mint.WebSocket
+
+  require Logger
+
+  @max_message_bytes 8_000_000
+  @frame_overhead_bytes 65_536
+
+  @timings [
+    connect: 10_000,
+    initialize: 5_000,
+    first_retry: 500,
+    max_retry: 30_000,
+    ping: 30_000,
+    silence: 90_000
+  ]
+
+  @normal 1000
+  @protocol_error 1002
+  @unsupported_data 1003
+  @invalid_payload 1007
+  @too_large 1009
+  @initialize_timeout 4000
+  @unsupported_protocol_version 4001
+
+  def start_link(options), do: GenServer.start_link(__MODULE__, options)
+
+  def close(connection), do: send(connection, :close)
+
+  def request(connection, method, params, timeout) do
+    GenServer.call(connection, {:request, method, params, timeout}, :infinity)
+  catch
+    :exit, _reason -> {:error, :not_connected}
+  end
+
+  @impl true
+  def init(options) do
+    state = %{
+      identifier: options[:identifier],
+      url: options[:websocket_url],
+      key: options[:key],
+      hub: options[:hub],
+      timings: Map.new(Keyword.merge(@timings, options[:timings])),
+      retries: 0,
+      next_id: 1,
+      pending: %{}
+    }
+
+    {:ok, disconnected(state), {:continue, :connect}}
+  end
+
+  @impl true
+  def format_status(status), do: Map.update!(status, :state, &%{&1 | key: "[redacted]"})
+
+  @impl true
+  def handle_continue(:connect, state), do: {:noreply, connect(state)}
+
+  @impl true
+  def handle_call({:request, method, params, timeout}, from, %{stage: :up} = state) do
+    id = state.next_id
+    text = JSONRPC.encode(%Request{id: id, method: method, params: params})
+
+    if byte_size(text) > @max_message_bytes do
+      {:reply, {:error, :too_large}, state}
+    else
+      timer = Process.send_after(self(), {:request_timeout, id}, timeout)
+      pending = Map.put(state.pending, id, {from, timer})
+      {:noreply, push(%{state | next_id: id + 1, pending: pending}, {:text, text})}
+    end
+  end
+
+  def handle_call({:request, _method, _params, _timeout}, _from, state),
+    do: {:reply, {:error, :not_connected}, state}
+
+  @impl true
+  def handle_info(:connect, state), do: {:noreply, connect(state)}
+
+  def handle_info(:close, state) do
+    disconnect(state, @normal)
+    {:stop, :normal, state}
+  end
+
+  def handle_info({:connect_timeout, ref}, %{ref: ref, stage: :upgrading} = state),
+    do: {:noreply, lost(state, :connect_timeout)}
+
+  def handle_info({:initialize_timeout, ref}, %{ref: ref, stage: :initializing} = state),
+    do: {:noreply, lost(state, :initialize_timeout, @initialize_timeout)}
+
+  def handle_info({:ping, ref}, %{ref: ref} = state) do
+    if now() - state.received_at > state.timings.silence do
+      {:noreply, lost(state, :silent, @protocol_error)}
+    else
+      Process.send_after(self(), {:ping, ref}, state.timings.ping)
+      {:noreply, push(state, :ping)}
+    end
+  end
+
+  def handle_info({:request_timeout, id}, state) do
+    {entry, pending} = Map.pop(state.pending, id)
+    with {from, _timer} <- entry, do: GenServer.reply(from, {:error, :timeout})
+    {:noreply, %{state | pending: pending}}
+  end
+
+  def handle_info(_message, %{conn: nil} = state), do: {:noreply, state}
+
+  def handle_info(message, state) do
+    case WebSocket.stream(state.conn, message) do
+      {:ok, conn, responses} ->
+        {:noreply, received(%{state | conn: conn}, responses)}
+
+      {:error, conn, reason, responses} ->
+        state = received(%{state | conn: conn}, responses)
+        {:noreply, if(state.conn, do: lost(state, reason), else: state)}
+
+      :unknown ->
+        {:noreply, state}
+    end
+  end
+
+  defp disconnected(state) do
+    Map.merge(state, %{
+      conn: nil,
+      ref: nil,
+      websocket: nil,
+      stage: :idle,
+      status: nil,
+      headers: [],
+      initialize_id: nil,
+      received_at: nil,
+      partial_bytes: 0
+    })
+  end
+
+  defp connect(state) do
+    with {:ok, http, ws, uri} <- endpoint(state.url),
+         {:ok, conn} <-
+           Mint.HTTP.connect(http, uri.host, uri.port || default_port(http),
+             protocols: [:http1],
+             transport_opts: [timeout: state.timings.connect]
+           ),
+         {:ok, conn, ref} <- upgrade(ws, conn, path(uri), state.key) do
+      Process.send_after(self(), {:connect_timeout, ref}, state.timings.connect)
+      %{state | conn: conn, ref: ref, stage: :upgrading}
+    else
+      {:error, reason} -> lost(state, reason)
+    end
+  end
+
+  defp upgrade(scheme, conn, path, key) do
+    case WebSocket.upgrade(scheme, conn, path, [{"authorization", "Bearer " <> key}]) do
+      {:ok, conn, ref} ->
+        {:ok, conn, ref}
+
+      {:error, conn, reason} ->
+        Mint.HTTP.close(conn)
+        {:error, reason}
+    end
+  end
+
+  defp endpoint(url) do
+    case URI.new(url) do
+      {:ok, %URI{scheme: "ws", host: host} = uri} when host not in [nil, ""] ->
+        {:ok, :http, :ws, uri}
+
+      {:ok, %URI{scheme: "wss", host: host} = uri} when host not in [nil, ""] ->
+        {:ok, :https, :wss, uri}
+
+      _other ->
+        {:error, :invalid_url}
+    end
+  end
+
+  defp default_port(:http), do: 80
+  defp default_port(:https), do: 443
+
+  defp path(%URI{path: path, query: query}) do
+    path = if path in [nil, ""], do: "/", else: path
+    if query, do: path <> "?" <> query, else: path
+  end
+
+  defp received(state, []), do: state
+
+  defp received(%{ref: ref} = state, [{:status, ref, status} | responses]),
+    do: received(%{state | status: status}, responses)
+
+  defp received(%{ref: ref} = state, [{:headers, ref, headers} | responses]),
+    do: received(%{state | headers: state.headers ++ headers}, responses)
+
+  defp received(%{ref: ref, stage: :upgrading} = state, [{:done, ref} | responses]) do
+    case WebSocket.new(state.conn, ref, state.status, state.headers) do
+      {:ok, conn, websocket} ->
+        received(initialize(%{state | conn: conn, websocket: websocket}), responses)
+
+      {:error, conn, reason} ->
+        lost(%{state | conn: conn}, reason)
+    end
+  end
+
+  defp received(%{ref: ref, websocket: websocket} = state, [{:data, ref, data} | responses])
+       when not is_nil(websocket) do
+    state = %{state | received_at: now()}
+
+    case WebSocket.decode(websocket, data) do
+      {:ok, websocket, frames} ->
+        state = %{state | websocket: websocket}
+        state = state |> count_partial(data, frames) |> frames(ref, frames)
+        received(state, responses)
+
+      {:error, websocket, reason} ->
+        lost(%{state | websocket: websocket}, reason, @protocol_error)
+    end
+  end
+
+  defp received(%{ref: ref} = state, [{:error, ref, reason} | _responses]),
+    do: lost(state, reason)
+
+  defp received(state, [_response | responses]), do: received(state, responses)
+
+  defp count_partial(state, data, []),
+    do: %{state | partial_bytes: state.partial_bytes + byte_size(data)}
+
+  defp count_partial(state, _data, _frames), do: %{state | partial_bytes: 0}
+
+  defp frames(%{partial_bytes: bytes} = state, _ref, [])
+       when bytes > @max_message_bytes + @frame_overhead_bytes,
+       do: lost(state, :too_large, @too_large)
+
+  defp frames(state, _ref, []), do: state
+
+  defp frames(%{ref: ref} = state, ref, [frame | frames]),
+    do: state |> frame(frame) |> frames(ref, frames)
+
+  defp frames(state, _lost_ref, _frames), do: state
+
+  defp frame(state, {:text, text}) when byte_size(text) > @max_message_bytes,
+    do: lost(state, :too_large, @too_large)
+
+  defp frame(state, {:text, text}) do
+    with {:ok, decoded} <- JSONRPC.decode(text),
+         {:ok, message} <- JSONRPC.parse(decoded) do
+      message(state, message)
+    else
+      {:error, %Error{} = error} -> reply(state, error)
+      {:error, :invalid_response} -> lost(state, :broken_reply, @protocol_error)
+    end
+  end
+
+  defp frame(state, {:binary, _data}), do: lost(state, :binary_message, @unsupported_data)
+  defp frame(state, {:ping, data}), do: push(state, {:pong, data})
+  defp frame(state, {:pong, _data}), do: state
+  defp frame(state, {:close, code, _reason}), do: lost(state, {:closed, code}, @normal)
+
+  defp frame(state, {:error, {:invalid_utf8, _data}}),
+    do: lost(state, :invalid_utf8, @invalid_payload)
+
+  defp frame(state, {:error, reason}), do: lost(state, reason, @protocol_error)
+
+  defp message(state, %Request{id: id}), do: reply(state, Error.new(id, :method_not_found))
+  defp message(state, %Notification{}), do: state
+
+  defp message(%{stage: :initializing, initialize_id: id} = state, %Result{id: id} = result) do
+    case Protocol.announced(result.result) do
+      {:ok, announced} ->
+        initialized(state, announced)
+
+      {:error, :unsupported_version} ->
+        lost(state, :unsupported_version, @unsupported_protocol_version)
+
+      {:error, :malformed} ->
+        Logger.warning(
+          "Extension #{state.identifier} answered initialize with a malformed result"
+        )
+
+        lost(state, :malformed_initialize, @protocol_error)
+    end
+  end
+
+  defp message(%{stage: :initializing, initialize_id: id} = state, %Error{id: id} = error) do
+    Logger.warning(
+      "Extension #{state.identifier} refused initialize with error #{error.code}: #{inspect(error.message)}"
+    )
+
+    code = if error.code == -32_000, do: @unsupported_protocol_version, else: @protocol_error
+    lost(state, :initialize_refused, code)
+  end
+
+  defp message(state, %type{id: id} = message) when type in [Result, Error] do
+    {entry, pending} = Map.pop(state.pending, id)
+
+    with {from, timer} <- entry do
+      Process.cancel_timer(timer)
+      GenServer.reply(from, outcome(message))
+    end
+
+    %{state | pending: pending}
+  end
+
+  defp outcome(%Result{result: result}), do: {:ok, result}
+  defp outcome(%Error{} = error), do: {:error, error}
+
+  defp initialize(state) do
+    id = state.next_id
+    Process.send_after(self(), {:initialize_timeout, state.ref}, state.timings.initialize)
+    Process.send_after(self(), {:ping, state.ref}, state.timings.ping)
+
+    request = %Request{
+      id: id,
+      method: "initialize",
+      params: Protocol.initialize_params(state.identifier)
+    }
+
+    state = %{
+      state
+      | stage: :initializing,
+        initialize_id: id,
+        next_id: id + 1,
+        received_at: now()
+    }
+
+    push(state, {:text, JSONRPC.encode(request)})
+  end
+
+  defp initialized(state, announced) do
+    report(state, {:up, announced})
+    %{state | stage: :up, retries: 0}
+  end
+
+  defp reply(state, message), do: push(state, {:text, JSONRPC.encode(message)})
+
+  defp push(%{conn: nil} = state, _frame), do: state
+
+  defp push(state, frame) do
+    case send_frame(state, frame) do
+      {:ok, state} -> state
+      {:error, state, reason} -> lost(state, reason)
+    end
+  end
+
+  defp send_frame(state, frame) do
+    case WebSocket.encode(state.websocket, frame) do
+      {:ok, websocket, data} ->
+        state = %{state | websocket: websocket}
+
+        case WebSocket.stream_request_body(state.conn, state.ref, data) do
+          {:ok, conn} -> {:ok, %{state | conn: conn}}
+          {:error, conn, reason} -> {:error, %{state | conn: conn}, reason}
+        end
+
+      {:error, websocket, reason} ->
+        {:error, %{state | websocket: websocket}, reason}
+    end
+  end
+
+  defp lost(state, reason, close_code \\ nil) do
+    Logger.debug("No connection with Extension #{state.identifier}: #{inspect(reason)}")
+    disconnect(state, close_code)
+    report(state, :down)
+    Process.send_after(self(), :connect, retry_delay(state))
+    %{disconnected(state) | pending: %{}, retries: state.retries + 1}
+  end
+
+  defp disconnect(state, close_code) do
+    for {_id, {from, timer}} <- state.pending do
+      Process.cancel_timer(timer)
+      GenServer.reply(from, {:error, :not_connected})
+    end
+
+    if state.websocket && close_code, do: send_frame(state, {:close, close_code, ""})
+    if state.conn, do: Mint.HTTP.close(state.conn)
+  end
+
+  defp report(state, status),
+    do: send(state.hub, {:extension_status, state.identifier, self(), status})
+
+  defp retry_delay(%{retries: 0}), do: 0
+
+  defp retry_delay(%{retries: retries, timings: timings}),
+    do: min(timings.first_retry * Integer.pow(2, min(retries - 1, 20)), timings.max_retry)
+
+  defp now, do: System.monotonic_time(:millisecond)
+end

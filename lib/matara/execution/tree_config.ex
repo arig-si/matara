@@ -31,6 +31,7 @@ defmodule Matara.Execution.TreeConfig do
     :waiting,
     :mcp_server,
     :timings,
+    extensions: Matara.Extensions.Hub,
     callers: [],
     dispatcher?: true,
     handler?: false
