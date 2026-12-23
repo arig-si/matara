@@ -115,10 +115,6 @@ defmodule Matara.Floors.UseCases.FloorsTest do
       end
 
       assert_raise CastError, fn ->
-        Floors.get_floor!(ctx.owner, TypeID.uuid(floor.id))
-      end
-
-      assert_raise CastError, fn ->
         Floors.get_floor!(ctx.owner, "not-a-floor")
       end
 

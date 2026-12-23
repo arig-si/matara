@@ -5,14 +5,13 @@ defmodule Matara.Work.Views.WorkOrder do
 
   alias Matara.Ids
   alias Matara.OpenApiSchema.WorkItemListEntryResponse
-  alias Matara.TypedId
   alias Matara.Work.Views.Ask
   alias Matara.Work.Views.WorkItem
 
   @primary_key {:id, TypeID, prefix: Ids.work_order_prefix(), type: :uuid}
   schema "work_order_views" do
-    field :floor_id, TypedId, prefix: Ids.floor_prefix()
-    field :revision_id, TypedId, prefix: Ids.revision_prefix()
+    field :floor_id, TypeID, prefix: Ids.floor_prefix(), type: :uuid
+    field :revision_id, TypeID, prefix: Ids.revision_prefix(), type: :uuid
     field :customer_id, Ecto.UUID
     field :due_on, :date
     field :status, :string

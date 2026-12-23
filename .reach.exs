@@ -14,8 +14,7 @@
       "Matara.Input",
       "Matara.Configuration",
       "Matara.Money",
-      "Matara.Ids",
-      "Matara.TypedId"
+      "Matara.Ids"
     ],
     infrastructure: [
       "Matara",

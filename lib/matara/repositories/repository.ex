@@ -7,7 +7,6 @@ defmodule Matara.Repositories.Repository do
 
   alias Matara.Ids
   alias Matara.Input
-  alias Matara.TypedId
 
   @name ~r/\A[A-Za-z0-9][A-Za-z0-9_-]{0,62}\z/
 
@@ -15,7 +14,7 @@ defmodule Matara.Repositories.Repository do
 
   schema "repositories" do
     field :work_order_id, :string
-    field :floor_id, TypedId, prefix: Ids.floor_prefix()
+    field :floor_id, TypeID, prefix: Ids.floor_prefix(), type: :uuid
     field :name, :string
     field :deliverable, :boolean, default: false
   end

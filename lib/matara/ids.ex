@@ -34,16 +34,16 @@ defmodule Matara.Ids do
   def work_item_id_format, do: ~r/\Awi_[0-7][0-9a-hjkmnp-tv-z]{25}\z/
   def ask_id_format, do: ~r/\Aask_[0-7][0-9a-hjkmnp-tv-z]{25}\z/
 
-  def parse(%TypeID{prefix: prefix} = id, prefix), do: {:ok, id}
+  defp parse(%TypeID{prefix: prefix} = id, prefix), do: {:ok, id}
 
-  def parse(value, prefix) when is_binary(value) do
+  defp parse(value, prefix) when is_binary(value) do
     case TypeID.from_string(value) do
       {:ok, %TypeID{prefix: ^prefix} = id} -> {:ok, id}
       _ -> :error
     end
   end
 
-  def parse(_value, _prefix), do: :error
+  defp parse(_value, _prefix), do: :error
 end
 
 defimpl ExOpenApiUtils.Mapper, for: TypeID do

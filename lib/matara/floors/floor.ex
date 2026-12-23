@@ -8,14 +8,13 @@ defmodule Matara.Floors.Floor do
 
   alias Matara.Ids
   alias Matara.Text
-  alias Matara.TypedId
 
-  @primary_key {:id, TypedId, prefix: Ids.floor_prefix(), read_after_writes: true}
+  @primary_key {:id, TypeID, prefix: Ids.floor_prefix(), type: :uuid, read_after_writes: true}
   schema "floors" do
     field :name, :string
     field :top_group_name, :string
     field :deleted_at, :utc_datetime_usec
-    field :default_revision_id, TypedId, prefix: Ids.revision_prefix()
+    field :default_revision_id, TypeID, prefix: Ids.revision_prefix(), type: :uuid
   end
 
   open_api_property(key: :id, schema: id(Ids.floor_prefix()))

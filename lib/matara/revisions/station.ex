@@ -12,10 +12,9 @@ defmodule Matara.Revisions.Station do
   alias Matara.Revisions.Profile
   alias Matara.Revisions.Worker
   alias Matara.Text
-  alias Matara.TypedId
 
   schema "stations" do
-    field :revision_id, TypedId, prefix: Ids.revision_prefix()
+    field :revision_id, TypeID, prefix: Ids.revision_prefix(), type: :uuid
     belongs_to :revision, Matara.Revisions.Revision, define_field: false
     belongs_to :group, Matara.Revisions.StationGroup, type: Ecto.UUID
     field :name, :string

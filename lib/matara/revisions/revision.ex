@@ -7,11 +7,10 @@ defmodule Matara.Revisions.Revision do
   import Matara.Configuration
 
   alias Matara.Ids
-  alias Matara.TypedId
 
-  @primary_key {:id, TypedId, prefix: Ids.revision_prefix(), read_after_writes: true}
+  @primary_key {:id, TypeID, prefix: Ids.revision_prefix(), type: :uuid, read_after_writes: true}
   schema "revisions" do
-    field :floor_id, TypedId, prefix: Ids.floor_prefix()
+    field :floor_id, TypeID, prefix: Ids.floor_prefix(), type: :uuid
     belongs_to :floor, Matara.Floors.Floor, define_field: false
     field :number, :integer
     field :frozen, :boolean, default: false

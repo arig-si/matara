@@ -15,9 +15,9 @@ defmodule Matara.Floors.UseCases.Files do
     with :ok <- authorize_file(scope, floor_id, :write_file),
          {:ok, path} <- Files.upload_path(upload) do
       Files.with_upload(system(), path, upload.content_type, fn batch ->
-        lock_floor(floor_id, fn ->
+        lock_floor(floor_id, fn floor ->
           with :ok <- authorize_file(scope, floor_id, :write_file),
-               {:ok, [{_, file}]} <- record_files(floor_id, batch) do
+               {:ok, [{_, file}]} <- record_files(floor.id, batch) do
             {:ok, file}
           end
         end)
@@ -129,7 +129,7 @@ defmodule Matara.Floors.UseCases.Files do
   defp lock_floor(floor_id, fun) do
     Repo.transact(fn ->
       case UseCases.Floors.lock_floor(floor_id, :key_share) do
-        {:ok, _floor} -> fun.()
+        {:ok, floor} -> fun.(floor)
         {:error, :not_found} = error -> error
       end
     end)

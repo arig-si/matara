@@ -4,7 +4,6 @@ defmodule Matara.Input do
 
   alias Matara.Ids
   alias Matara.Text
-  alias Matara.TypedId
 
   @max_bigint 9_223_372_036_854_775_807
 
@@ -40,7 +39,7 @@ defmodule Matara.Input do
           {field, Ecto.UUID}
 
         {field, :floor_id} ->
-          {field, Ecto.ParameterizedType.init(TypedId, prefix: Ids.floor_prefix())}
+          {field, :any}
 
         {field, rule}
         when rule in [:string, :nonblank_string, :nonempty_string, :iso_date] or is_list(rule) ->
@@ -91,7 +90,12 @@ defmodule Matara.Input do
     end
   end
 
-  defp validate_value(_field, :floor_id, _raw, _value), do: []
+  defp validate_value(field, :floor_id, raw, _value) do
+    case Ids.parse_floor_id(raw) do
+      {:ok, _id} -> []
+      :error -> [{field, "is invalid"}]
+    end
+  end
 
   defp validate_value(field, :iso_date, raw, _value) do
     with {:ok, %Date{year: year} = date} when year in 1..9999 <- Date.from_iso8601(raw),

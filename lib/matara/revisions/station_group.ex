@@ -7,10 +7,9 @@ defmodule Matara.Revisions.StationGroup do
   import Matara.Configuration
 
   alias Matara.Ids
-  alias Matara.TypedId
 
   schema "station_groups" do
-    field :revision_id, TypedId, prefix: Ids.revision_prefix()
+    field :revision_id, TypeID, prefix: Ids.revision_prefix(), type: :uuid
     belongs_to :revision, Matara.Revisions.Revision, define_field: false
     belongs_to :parent_group, __MODULE__, type: Ecto.UUID
     belongs_to :root_station, Matara.Revisions.Station, type: Ecto.UUID

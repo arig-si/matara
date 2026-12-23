@@ -3,12 +3,11 @@ defmodule Matara.Revisions.StationSetup do
   use Matara.OpenApi
 
   alias Matara.Ids
-  alias Matara.TypedId
 
   @primary_key false
   embedded_schema do
     field :station_id, Ecto.UUID
-    field :floor_revision_id, TypedId, prefix: Ids.revision_prefix()
+    field :floor_revision_id, TypeID, prefix: Ids.revision_prefix(), type: :uuid
     field :load_on_start, {:array, :string}
     field :skills, {:array, :map}
   end
